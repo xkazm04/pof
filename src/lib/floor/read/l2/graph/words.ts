@@ -68,6 +68,13 @@ export function plainTrigger(raw: string): string {
   return capital(t.trim());
 }
 
+/** An engine name as a page title: `AM_Heavy_Overhead` -> "Heavy overhead". Other names are kept. */
+export function clipName(name: string): string {
+  if (!/^AM_/.test(name)) return name;
+  const side: Readonly<Record<string, string>> = { l: 'left', r: 'right', fwd: 'forward' };
+  return capital(wordsOf(name).replace(/ (l|r|fwd)$/, (_, s: string) => ` ${side[s]}`).replace(/^i frame/, 'i-frame'));
+}
+
 /** The first clause of a long engineering sentence, for a line that must stay short. */
 export function firstClause(t: string, max = 220): string {
   const cut = t.split(/(?<=[^\d.])[.;](?:\s|$)| \u2014 /)[0].trim();

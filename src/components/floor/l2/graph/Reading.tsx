@@ -4,14 +4,28 @@
 import type { GraphCheck, GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
 import { Icon } from '../../media/Icon';
 import { Section, plain } from '../parts';
-import type { Pick } from './Diagram';
+import { Sign, type Marks, type Pick } from './Diagram';
 import s from './graph.module.css';
 import d from '../L2Page.module.css';
 
 const GLYPH = { good: '\u2713', warn: '!', note: 'i' } as const;
 const TONE = { good: 'Good', warn: 'Problem', note: 'Note' } as const;
 
-export function Checks({ checks, onShow }: { checks: readonly GraphCheck[]; onShow?: (id: string) => void }) {
+/** The choice to mark on the diagram and in the text what one check is about. */
+export interface Marking { on: string | null; toggle: (key: string) => void }
+
+function MarkButton({ c, marking }: { c: GraphCheck; marking?: Marking }) {
+  return marking && c.marks?.length ? <button type="button" aria-pressed={marking.on === c.key} onClick={() => marking.toggle(c.key)}>{marking.on === c.key ? 'Stop marking them' : 'Mark which ones'}</button> : null;
+}
+
+/** What the signs mean, with how many there are, while a check's links are marked. */
+export function MarkKey({ marks }: { marks: Marks }) {
+  const kinds = new Map<string, { say: string; grave: boolean; n: number }>();
+  for (const m of marks.values()) kinds.set(m.say, { ...m, n: (kinds.get(m.say)?.n ?? 0) + 1 });
+  return <p className={s.key} role="status">{[...kinds.values()].sort((a, b) => Number(b.grave) - Number(a.grave)).map((m) => <span key={m.say}><Sign m={m} />{m.say}: {m.n}</span>)}</p>;
+}
+
+export function Checks({ checks, onShow, marking }: { checks: readonly GraphCheck[]; onShow?: (id: string) => void; marking?: Marking }) {
   const bad = checks.filter((c) => c.tone === 'warn').length;
   return (
     <Section title="At a glance" count={bad ? `${bad} ${bad === 1 ? 'problem' : 'problems'}` : undefined} dataRole="graph-checks">
@@ -22,6 +36,7 @@ export function Checks({ checks, onShow }: { checks: readonly GraphCheck[]; onSh
             <b>{c.title}</b>
             <p>{c.text}</p>
             {onShow && c.tone === 'warn' && c.nodes.length ? <button type="button" onClick={() => onShow(c.nodes[0])}>Show on the diagram</button> : null}
+            <MarkButton c={c} marking={marking} />
           </li>
         ))}
       </ul>
@@ -30,10 +45,10 @@ export function Checks({ checks, onShow }: { checks: readonly GraphCheck[]; onSh
 }
 
 /** The checks on one line, for when the diagram takes the whole width. */
-export function CheckStrip({ checks }: { checks: readonly GraphCheck[] }) {
+export function CheckStrip({ checks, marking }: { checks: readonly GraphCheck[]; marking?: Marking }) {
   return (
     <ul className={s.strip} aria-label="At a glance">
-      {checks.map((c) => <li key={c.key} data-tone={c.tone}><i aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i><div>{c.title}{c.tone === 'warn' ? <span>. {c.text}</span> : null}</div></li>)}
+      {checks.map((c) => <li key={c.key} data-tone={c.tone}><i aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i><div>{c.title}{c.tone === 'warn' ? <span>. {c.text}</span> : null}<MarkButton c={c} marking={marking} /></div></li>)}
     </ul>
   );
 }
@@ -111,16 +126,16 @@ export function EdgeReading({ doc, edge, onPick }: { doc: GraphDoc; edge: GraphE
         <p className={s.kindLine}>To</p>
         <button type="button" className={s.way} onClick={() => onPick({ node: edge.to })}><b>{nameOf(doc, edge.to)}</b><Icon name="open" size={15} /></button>
       </div>
-      {edge.condition && edge.condition !== edge.label ? <div className={s.facts}><div><h3>As the source writes it</h3><p className={s.raw}>{edge.condition}</p></div></div> : null}
+      {edge.condition && edge.condition !== edge.label ? <div className={s.facts}><div><h3>The rule in full</h3><p className={s.raw}>{edge.condition}</p></div></div> : null}
       {edge.facts?.length ? <Facts facts={edge.facts} /> : null}
     </>
   );
 }
 
 /** The whole graph as a list, in the order the source gives: the same information without the drawing. */
-export function AsText({ doc, className }: { doc: GraphDoc; className?: string }) {
+export function AsText({ doc, marks }: { doc: GraphDoc; marks?: Marks }) {
   return (
-    <div className={className ?? s.asText} data-testid="graph-text" tabIndex={className ? undefined : 0} role="region" aria-label={`The same as text: ${doc.nodes.length} ${doc.words.nodes}`}>
+    <div className={s.asText} data-testid="graph-text" tabIndex={0} role="region" aria-label={`The same as text: ${doc.nodes.length} ${doc.words.nodes}`}>
       <ol>
         {doc.nodes.map((n) => {
           const out = doc.edges.filter((e) => e.from === n.id);
@@ -132,7 +147,7 @@ export function AsText({ doc, className }: { doc: GraphDoc; className?: string }
               </div>
               <ul>
                 {n.body ? <li>{plain(n.body)}</li> : null}
-                {out.map((e) => <li key={e.id}>{'\u2192'} {nameOf(doc, e.to)}{e.label ? `: ${e.label}` : ''}</li>)}
+                {out.map((e) => { const m = marks?.get(e.id); return <li key={e.id} data-mark={m ? (m.grave ? 'grave' : 'light') : undefined}>{'\u2192'} {nameOf(doc, e.to)}{e.label ? `: ${e.label}` : ''}{m ? <strong><Sign m={m} />{m.say}</strong> : null}</li>; })}
                 {out.length ? null : <li>{n.role === 'end' ? 'Ends here.' : 'No way out is written.'}</li>}
               </ul>
             </li>

@@ -4,8 +4,9 @@
  * record has. Everything is stated by a source; what a source leaves out is absent, and `checks` says so in words.
  */
 import { z } from 'zod';
-import { Id, RawState, ShortText, Text } from '../shared';
+import { Id, ShortText, Text } from '../shared';
 import { Open, RecordCore } from '../l2Base';
+import { RuleStepSchema } from './rules';
 
 export const GRAPH_FORMS = ['states', 'screens', 'dialogue', 'story', 'tutorial', 'controls', 'clip'] as const;
 export type GraphForm = (typeof GRAPH_FORMS)[number];
@@ -64,6 +65,8 @@ export type GraphDoc = z.infer<typeof GraphDocSchema>;
 /** A reading of the graph, computed, in plain words. `nodes` are what it is about. */
 export const GraphCheckSchema = z.strictObject({
   key: Id, tone: z.enum(['good', 'warn', 'note']), title: ShortText, text: Text, nodes: z.array(Id),
+  /** The links it is about, each with what it says of that one; the page marks them on demand. `grave`: the worse kind. */
+  marks: z.array(z.strictObject({ edge: Id, say: ShortText, grave: z.boolean() })).optional(),
 });
 export type GraphCheck = z.infer<typeof GraphCheckSchema>;
 
@@ -105,15 +108,6 @@ export const GraphLessonSchema = z.strictObject({
 });
 export type GraphLesson = z.infer<typeof GraphLessonSchema>;
 
-/** One production step of the record with what its judge said. `for`: what the step is for, when nothing is written. */
-export const GraphStepSchema = z.strictObject({
-  name: ShortText, state: RawState, for: Text.optional(), score: z.number().optional(), verdict: z.enum(['pass', 'fail']).optional(),
-  stale: z.boolean().optional(), problem: Text.optional(), fix: Text.optional(),
-  /** Why it stands where it does, in plain words, and the check's own words, which Sources lists. */
-  reason: Text.optional(), raw: Text.optional(),
-});
-export type GraphStep = z.infer<typeof GraphStepSchema>;
-
 export const GraphSchema = Open({
   kind: z.literal('graph'),
   ...RecordCore,
@@ -128,7 +122,9 @@ export const GraphSchema = Open({
   lesson: GraphLessonSchema.optional(),
   /** Known limits the source itself lists. */
   limits: z.array(Text).optional(),
-  steps: z.array(GraphStepSchema),
-  siblings: z.array(z.strictObject({ key: Id, name: ShortText, desc: ShortText.optional(), written: z.number() })),
+  /** The production steps, graded and worded as on every record page. */
+  steps: z.array(RuleStepSchema),
+  /** Texts the page says in plainer words or leaves out, word for word, for Sources. `at`: the node or link. */
+  asWritten: z.array(z.strictObject({ of: ShortText, at: Id.optional(), text: Text })).optional(),
 });
 export type GraphItem = z.infer<typeof GraphSchema>;

@@ -32,7 +32,8 @@ export interface Scene { drawing: Drawing & { bands?: Record<string, Rect> }; li
 
 /** The first clause of a node's line that names no engine symbol: the whole of it is in the reading column. */
 export function shortBody(b: string | undefined): string | undefined {
-  const raw = b?.split(/[;:]\s/).map((x) => x.trim()).find((x) => x && !/[A-Za-z]\.[A-Z]|\w_\w|::|[a-z][A-Z]\w/.test(x))?.replace(/\b([a-z]+(?:-[a-z]+){2,})\b/g, (m) => m.replace(/-/g, ' '));
+  // What an ending sends to the game is read in the column; the box says what it means.
+  const raw = b?.replace(/^Fires \u201C[^\u201D]*\u201D[;.]\s*/, '').split(/[;:]\s/).map((x) => x.trim()).find((x) => x && !/[A-Za-z]\.[A-Z]|\w_\w|::|[a-z][A-Z]\w/.test(x))?.replace(/\b([a-z]+(?:-[a-z]+){2,})\b/g, (m) => m.replace(/-/g, ' '));
   const all = raw && raw.charAt(0).toUpperCase() + raw.slice(1);
   const t = all && all.length > 74 ? all.split(/(?<=[.!?])\s+(?=[A-Z])/)[0] : all;
   return t ? (t.length > 74 ? `${t.slice(0, 72).replace(/\s+\S*$/, '').replace(/[,;]?(\s+(a|an|the|in|of|and|to|from|with|on|for|by|or))+$/i, '')}\u2026` : t) : undefined;

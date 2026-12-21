@@ -1,16 +1,9 @@
 /**
- * The production steps of a record with what was said about each: written or not, whether its test passed, and the
- * newest judge's problem and proposed fix in the judge's own words with the rubric tags cut off. Same verdict rule as
- * the room (`read/l1/catalog.ts`): newest verdict per step, a failed one takes "done" back to "partial", and a verdict
- * on other content than today's is marked as older.
+ * The production steps of a record, graded and worded by the shared reader (`read/l2/stepGrade.ts`), so the page, its
+ * room row and every other record page say the same of a step. A step nobody has started says what it answers.
  */
-import type { GraphStep } from '@/lib/floor/model/l2/graph';
-import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
-import { listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
-import { listVerdicts } from '@/lib/status/judge-verdicts-db';
-import { trunc } from '../../derive';
-import { stepReason } from '../../stepReason';
-import { newestByStep } from '../stepGrade';
+import type { RuleStep } from '@/lib/floor/model/l2/rules';
+import { stepReader } from '../stepGrade';
 
 /** What each step answers, for a reader who sees it unwritten. Keyed by the pipeline's own step names. */
 const FOR: Readonly<Record<string, string>> = {
@@ -55,43 +48,6 @@ const FOR: Readonly<Record<string, string>> = {
   'UE Packaging': 'The files the engine needs.',
 };
 
-/** `[rubric v4+canon] [median-of-3: 83,83,85] <problem> FIX: <fix>` as its two halves. */
-export function splitFindings(raw: string): { problem?: string; fix?: string } {
-  const t = raw.replace(/^(\s*\[[^\]]*\])+\s*/, '').trim();
-  const i = t.search(/\bFIX:\s*/);
-  // The store cuts a finding at a fixed length: a text that stops mid-sentence says so.
-  const cut = (x: string) => (raw.length >= 1500 && /[\w,]$/.test(x) ? `${x}\u2026` : x);
-  const problem = i < 0 ? cut(t) : t.slice(0, i).trim();
-  const fix = i < 0 ? '' : cut(t.slice(i).replace(/^FIX:\s*/, '').trim());
-  return { ...(problem ? { problem } : {}), ...(fix ? { fix } : {}) };
-}
-
-export function recordSteps(catalogId: string, entityId: string): GraphStep[] {
-  const pipeline = getCatalogPipeline(catalogId);
-  if (!pipeline) return [];
-  const rows = new Map(listArtifactVerdicts(catalogId, entityId).map((a) => [a.step, a]));
-  const judged = newestByStep(listVerdicts(catalogId).filter((v) => v.entityId === entityId));
-  return pipeline.steps.map(({ label }) => {
-    const a = rows.get(label);
-    const purpose = FOR[label];
-    if (!a) return { name: label, state: 'missing', ...(purpose ? { for: purpose } : {}) };
-    const j = judged.get(label);
-    const raw = trunc(a.reason, 4000);
-    return {
-      name: label,
-      state: a.status === 'pass' && j?.verdict !== 'fail' ? 'done' : 'partial',
-      ...(purpose ? { for: purpose } : {}),
-      reason: stepReason(label, a.status, a.reason),
-      ...(raw ? { raw } : {}),
-      ...(j ? { verdict: j.verdict, score: j.score, ...splitFindings(j.findings) } : {}),
-      ...(j?.contentHash && a.contentHash && j.contentHash !== a.contentHash ? { stale: true } : {}),
-    };
-  });
-}
-
-/** How many steps of each entity are written, in one read per catalog. */
-export function writtenCounts(catalogId: string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const a of listArtifactVerdicts(catalogId)) out.set(a.entityId, (out.get(a.entityId) ?? 0) + 1);
-  return out;
+export function recordSteps(catalogId: string, entityId: string): RuleStep[] {
+  return stepReader(catalogId)(entityId).all.map((x) => (x.state === 'missing' && FOR[x.name] ? { ...x, reason: FOR[x.name] } : x));
 }

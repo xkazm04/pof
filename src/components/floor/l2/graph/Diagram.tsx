@@ -16,6 +16,8 @@ import type { Tip } from './layout';
 import s from './graph.module.css';
 
 export type Pick = { node: string } | { edge: string } | null;
+/** What a chosen check says of each link it names, by link id. */
+export type Marks = ReadonlyMap<string, { say: string; grave: boolean }>;
 
 export interface DiagramProps {
   doc: GraphDoc;
@@ -23,6 +25,7 @@ export interface DiagramProps {
   onPick: (p: Pick) => void;
   /** Nodes a check complains about. */
   warn?: ReadonlySet<string>;
+  marks?: Marks;
   /** Play-through: where it stands and the ways it came. */
   now?: string;
   been?: ReadonlySet<string>;
@@ -87,7 +90,7 @@ const tip = (t: Tip) => {
   return `${t.x},${t.y} ${t.x - t.dx * 10 + px * 5},${t.y - t.dy * 10 + py * 5} ${t.x - t.dx * 10 - px * 5},${t.y - t.dy * 10 - py * 5}`;
 };
 
-export default function Diagram({ doc, pick, onPick, warn, now, been, bar, onCramped, hold }: DiagramProps) {
+export default function Diagram({ doc, pick, onPick, warn, marks, now, been, bar, onCramped, hold }: DiagramProps) {
   const { ref, size, measure } = useStage(hold);
   const scene = useMemo(() => (measure ? buildScene(doc, { w: size.w - 4, h: size.h - 4 }, measure) : null), [doc, size, measure]);
   const [own, setOwn] = useState<number | null>(null);
@@ -144,10 +147,21 @@ export default function Diagram({ doc, pick, onPick, warn, now, been, bar, onCra
   const cramped = useMemo(() => !!scene && !!measure && scene.fit < 0.9 && buildScene(doc, { w: size.w + SIDE, h: size.h - STRIP }, measure).fit >= 0.91, [scene, measure, doc, size]);
   useIsoLayout(() => { if (cramped) onCramped?.(); }, [cramped, onCramped]);
 
-  // The play-through keeps the line it stands on in view.
-  const show = useCallback((id: string) => ref.current?.querySelector(`[data-node="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [ref]);
-  const at = now ?? (pick && 'node' in pick ? pick.node : undefined);
-  useEffect(() => { if (at && typeof CSS !== 'undefined' && 'escape' in CSS) show(at); }, [at, show, size]);
+  // What is chosen, or where the play-through stands, stays in view: also when the reading column opens beside a wide
+  // drawing, which narrows the viewport after the choice was made.
+  const edgeOn = pick && 'edge' in pick ? pick.edge : undefined;
+  const at = now ?? nodeOn;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || (!at && !edgeOn) || typeof CSS === 'undefined' || !('escape' in CSS)) return;
+    const target = at ? `[data-node="${CSS.escape(at)}"]` : `[data-edge="${CSS.escape(edgeOn ?? '')}"]`;
+    const show = () => el.querySelector(target)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    show();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(show);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [at, edgeOn, ref, scene, zoom]);
 
   return (
     <>
@@ -166,14 +180,24 @@ export default function Diagram({ doc, pick, onPick, warn, now, been, bar, onCra
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       >
         <span className={s.font} data-font="" aria-hidden="true">Hamburgefonstiv 0123</span>
-        {scene ? <Sheet doc={doc} scene={scene} zoom={zoom} pick={pick} onPick={onPick} warn={warn} now={now} been={been} stop={stop} onVisit={visit} /> : null}
+        {scene ? <Sheet doc={doc} scene={scene} zoom={zoom} pick={pick} onPick={onPick} warn={warn} marks={marks} now={now} been={been} stop={stop} onVisit={visit} /> : null}
       </div>
     </div>
     </>
   );
 }
 
-function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been, stop, onVisit }: Omit<DiagramProps, 'bar'> & { scene: Scene; zoom: number; stop?: string; onVisit: (id: string) => void }) {
+/** The sign a marked link carries, with its words for a reader who does not see it. */
+export function Sign({ m }: { m: { say: string; grave: boolean } }) {
+  return <i className={s.sign} data-mark={m.grave ? 'grave' : 'light'} role="img" aria-label={m.say} title={m.say}>{m.grave ? '!' : '\u2013'}</i>;
+}
+
+function FoldedSign({ say, grave, n }: { say: string; grave: boolean; n: number }) {
+  const words = `${n} of the ways here: ${say.charAt(0).toLowerCase()}${say.slice(1)}`;
+  return <i className={s.sign} data-folded="" data-mark={grave ? 'grave' : 'light'} role="img" aria-label={words} title={words}>{grave ? '!' : '\u2013'} {n}</i>;
+}
+
+function Sheet({ doc, scene, zoom, pick, onPick, warn, marks, now, been, stop, onVisit }: Omit<DiagramProps, 'bar'> & { scene: Scene; zoom: number; stop?: string; onVisit: (id: string) => void }) {
   const { drawing, links, text } = scene;
   const nodeOn = pick && 'node' in pick ? pick.node : undefined;
   const edgeOn = pick && 'edge' in pick ? pick.edge : undefined;
@@ -183,8 +207,16 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been, stop, onVisit 
     near: (!!focus && (l.a === focus || l.b === focus)) || undefined,
   });
 
+  /** Links drawn as "From any state" have no line of their own: the node they lead to carries their sign and number. */
+  const foldedMarks = (id: string) => {
+    const by = new Map<string, { say: string; grave: boolean; n: number }>();
+    for (const e of scene.any.get(id)?.edges ?? []) { const m = marks?.get(e.id); if (m) by.set(m.say, { ...m, n: (by.get(m.say)?.n ?? 0) + 1 }); }
+    return [...by.values()];
+  };
+  const markOf = (l: DrawnLink) => { const m = l.rows.flatMap((r) => marks?.get(r.edge.id) ?? []); return m.length ? (m.some((x) => x.grave) ? 'grave' : 'light') : undefined; };
+
   return (
-    <div className={s.sheet} style={{ width: drawing.w * zoom, height: drawing.h * zoom }}>
+    <div className={s.sheet} data-marking={marks ? '' : undefined} style={{ width: drawing.w * zoom, height: drawing.h * zoom }}>
       <div className={s.scaled} style={{ width: drawing.w, height: drawing.h, transform: `scale(${zoom})` }}>
         {Object.entries(drawing.bands ?? {}).map(([key, r]) => <div key={key} className={s.band} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}><b>{key}</b></div>)}
         <svg className={s.lines} width={drawing.w} height={drawing.h} aria-hidden="true">
@@ -192,12 +224,13 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been, stop, onVisit 
             const d = drawing.links[l.id];
             if (!d) return null;
             const st = stateOf(l);
+            const mark = markOf(l);
             const kind = l.influence ? 'influence' : l.rows.every((r) => r.edge.kind === 'back') ? 'back' : 'go';
             return (
               <g key={l.id} data-link={l.id}>
-                <path className={s.line} d={d.path} data-kind={kind} data-on={st.on} data-near={st.near} />
-                {l.rows.some((r) => r.toward === 'b') ? <polygon className={s.tip} points={tip(d.end)} data-on={st.on} data-near={st.near} /> : null}
-                {l.rows.some((r) => r.toward === 'a') ? <polygon className={s.tip} points={tip(d.start)} data-on={st.on} data-near={st.near} /> : null}
+                <path className={s.line} d={d.path} data-kind={kind} data-on={st.on} data-near={st.near} data-mark={mark} />
+                {l.rows.some((r) => r.toward === 'b') ? <polygon className={s.tip} points={tip(d.end)} data-on={st.on} data-near={st.near} data-mark={mark} /> : null}
+                {l.rows.some((r) => r.toward === 'a') ? <polygon className={s.tip} points={tip(d.start)} data-on={st.on} data-near={st.near} data-mark={mark} /> : null}
               </g>
             );
           })}
@@ -213,6 +246,7 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been, stop, onVisit 
             >
               {t.kick ? <span className={s.kick}>{t.kick}</span> : null}
               {t.any ? <span className={s.kick} data-any="">{t.any}</span> : null}
+              {foldedMarks(n.id).map((x) => <FoldedSign key={x.say} {...x} />)}
               <b>{t.title}</b>
               {t.body ? <small>{t.body}</small> : null}
               {t.loops.map((x) => <small key={x}>{x}</small>)}
@@ -228,12 +262,13 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been, stop, onVisit 
           const both = twoWay(l);
           return (
             <div key={l.id} className={s.tag} data-for={l.id} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
-              {l.rows.filter((x) => x.edge.label).map((x) => (
-                <button key={x.edge.id} type="button" tabIndex={-1} className={s.rule} data-kind={x.edge.kind} data-arrow={both || undefined} aria-pressed={edgeOn === x.edge.id} onClick={() => onPick(edgeOn === x.edge.id ? null : { edge: x.edge.id })}>
+              {l.rows.filter((x) => x.edge.label).map((x) => { const m = marks?.get(x.edge.id); return (
+                <button key={x.edge.id} type="button" tabIndex={-1} className={s.rule} data-edge={x.edge.id} data-mark={m ? (m.grave ? 'grave' : 'light') : undefined} data-kind={x.edge.kind} data-arrow={both || undefined} aria-pressed={edgeOn === x.edge.id} onClick={() => onPick(edgeOn === x.edge.id ? null : { edge: x.edge.id })}>
                   {both ? <i aria-hidden="true">{arrows[(x.toward === 'b') === ahead ? 0 : 1]}</i> : null}
                   <span>{x.edge.label}</span>
+                  {m ? <Sign m={m} /> : null}
                 </button>
-              ))}
+              ); })}
             </div>
           );
         })}

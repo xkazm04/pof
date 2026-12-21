@@ -71,7 +71,7 @@ export function seedFlow(flowId: string): GraphDoc {
     const mine = info.filter((x) => SCREEN_TO_FLOW[x.id] === n.id);
     const facts: GraphFact[] = mine.length ? [
       { label: 'What it shows', items: mine.map((x) => x.description) },
-      { label: 'Built from', items: mine.flatMap((x) => x.subWidgets).map((w) => capital(wordsOf(w))) },
+      { label: 'Built from', items: mine.flatMap((x) => x.subWidgets).filter((w) => !/^U[A-Z]/.test(w)).map((w) => capital(wordsOf(w))) },
       { label: 'Buttons', items: [...new Set(mine.map((x) => MODE[x.inputMode] ?? x.inputMode))] },
     ] : [];
     return {

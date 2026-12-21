@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
-import type { GraphDoc, GraphEdge, GraphNode, GraphStep } from '@/lib/floor/model/l2/graph';
+import type { GraphDoc, GraphEdge, GraphItem, GraphNode } from '@/lib/floor/model/l2/graph';
 import { buildScene, estimate, fitZoom, lines, shortBody, stepZoom, twoWay } from '@/components/floor/l2/graph/scene';
 import { drawnLinks, isBanded } from '@/components/floor/l2/graph/links';
 import { spread, type Drawing, type Rect } from '@/components/floor/l2/graph/layout';
 import Player, { standing, type Trail } from '@/components/floor/l2/graph/Player';
-import Dock, { openingOf } from '@/components/floor/l2/graph/Dock';
+import GraphPage from '@/components/floor/l2/graph';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
 import Diagram, { type Pick } from '@/components/floor/l2/graph/Diagram';
 import { nearest, type Way } from '@/components/floor/l2/graph/move';
 import { rulerOf } from '@/components/floor/l2/graph/Clip';
@@ -100,6 +101,18 @@ const TALK: GraphDoc = {
   ),
 };
 
+const RECORD: GraphItem = {
+  kind: 'graph', l1: { node: 'state-graph', id: 'x', name: 'X' }, title: 'X', state: 'partial', form: 'states', family: 'State graph', purpose: 'Decides.', graph: MACHINE, checks: [],
+  steps: [{ name: 'State Graph', state: 'done', reason: 'Passed its automatic check.' }, { name: 'Test Gate', state: 'partial', reason: 'The engine test is not built yet.' }], sources: [],
+};
+function page(item: GraphItem) {
+  Element.prototype.scrollIntoView ??= () => {}; // jsdom has none
+  const none = () => undefined;
+  const dir = {} as DeskContext['dir'];
+  const ctx = { gameId: 'pof', dir, page: { kind: 'graph', key: 'x', gameId: 'pof', item }, open: none, dialog: none, sources: none, close: none } as Partial<DeskContext> as DeskContext;
+  return render(<GraphPage ctx={ctx} item={item} />);
+}
+
 describe('graph page parts', () => {
   it('plays a conversation to its end and starts again', () => {
     const Host = () => { const [t, setT] = useState<Trail>([]); return <><output>{standing(TALK, t)}</output><Player doc={TALK} trail={t} onTrail={setT} /></>; };
@@ -158,24 +171,42 @@ describe('graph page parts', () => {
     }
   });
 
-  it('says a step\u2019s verdict in words and offers the rest of a long finding', () => {
-    const long = `The table is sound. It names every rule. ${'More detail follows here. '.repeat(30)}`.trim();
-    const steps: GraphStep[] = [
-      { name: 'Rules', reason: 'No engine test has run it.', state: 'partial', verdict: 'fail', score: 82, stale: true, problem: long, for: 'What moves it.' },
-      { name: 'Icon', state: 'missing' }, { name: 'Test', state: 'done' },
-    ];
-    const { container, getByText } = render(<Dock steps={steps} />);
-    expect(container.textContent).toContain('1 / 3');
-    fireEvent.click(getByText('Rules'));
-    expect(container.textContent).toContain('sent it back (82 of 100)');
-    expect(container.textContent).toContain('earlier version');
-    expect(container.textContent).toContain('No engine test has run it.');
-    expect(container.textContent).not.toContain(long);
-    fireEvent.click(getByText('Read all of it'));
-    expect(container.textContent).toContain(long);
-    fireEvent.click(getByText('Icon'));
-    expect(container.textContent).toContain('Nothing is written for this step yet.');
-    expect(openingOf('Short one.')).toBe('Short one.');
+  it('marks the changes a check names on the lines, on a folded node and in the text, and stops again', () => {
+    const { container, getByText, getByRole } = page({ ...RECORD, checks: [{ key: 'tests', tone: 'warn', title: 'Tested changes', text: 'One is not tested.', nodes: [], marks: [{ edge: 'chase>attackClose enough', say: 'Not tested', grave: true }, { edge: 'idle>deadHealth is zero', say: 'Only its rule is checked', grave: false }] }] });
+    const marked = () => [...container.querySelectorAll('[data-edge][data-mark]')].map((x) => x.textContent?.replace(/[^a-z ]/gi, '').trim());
+    expect(marked()).toEqual([]);
+    fireEvent.click(getByText('Mark which ones'));
+    expect(marked()).toEqual(['Close enough']);
+    expect(container.querySelector('[data-node="dead"] [data-folded]')?.getAttribute('aria-label')).toBe('1 of the ways here: only its rule is checked');
+    expect(getByRole('status').textContent).toContain('Not tested: 1');
+    fireEvent.click(getByText('As text'));
+    expect(container.querySelector('[data-testid="graph-text"]')?.textContent).toContain('Not tested');
+    fireEvent.click(getByText('Stop marking them'));
+    expect(container.querySelector('[data-testid="graph-text"]')?.textContent).not.toContain('Not tested');
+  });
+
+  it('keeps the reading column when a conversation is switched to Details, and after a node is closed', () => {
+    const { container, getByText } = page({ ...RECORD, form: 'dialogue', graph: TALK });
+    const wide = () => container.querySelector('[data-wide]') !== null;
+    fireEvent.click(getByText('Details'));
+    expect(wide()).toBe(false);
+    expect(container.textContent).toContain('At a glance');
+    fireEvent.click(getByText('Wide'));
+    expect(wide()).toBe(true);
+    fireEvent.click(container.querySelector('[data-node="hello"]') as Element);
+    fireEvent.click(getByText('Details'));
+    fireEvent.click(getByText('Close'));
+    expect(wide()).toBe(false);
+  });
+
+  it('says its state first and lists the production steps with their reasons', () => {
+    const { container } = page(RECORD);
+    const status = container.querySelector('[data-role="record-status"]')?.textContent ?? '';
+    expect(status).toContain('Partial');
+    expect(status).toContain('1 of 2 steps done');
+    expect(status).toContain('Next: Test Gate.');
+    expect(container.querySelector('[data-role="l2-production"]')?.textContent).toContain('The engine test is not built yet.');
+    expect(container.textContent).not.toContain('Not started');
   });
 
   it('numbers a ruler with the last frame on it', () => {

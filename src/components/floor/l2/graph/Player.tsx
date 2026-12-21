@@ -55,7 +55,7 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
           return (
             <button key={e.id} type="button" className={s.answer} onClick={() => onTrail([...trail, e.id])}>
               <b>{single && e.kind !== 'choice' ? 'Continue' : to?.player ? (to.title.startsWith('(') ? to.title : `\u201C${to.title}\u201D`) : e.label ?? to?.title}</b>
-              {e.kind === 'choice' && e.condition && !/^(Always selectable$|IA_)/.test(e.condition) ? <span>{e.condition}</span> : null}
+              {e.kind === 'choice' && e.condition && !/^Always selectable$/.test(e.condition) ? <span>{e.condition}</span> : null}
             </button>
           );
         })}
@@ -65,7 +65,7 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
             <button type="button" className={d.action} onClick={() => onTrail([])}>Start again</button>
           </div>
         ) : null}
-        {!ways.length && effects.length ? <Fold title="What it changes, as the source writes it"><Facts facts={effects} /></Fold> : null}
+        {!ways.length && effects.length ? <Fold title="What it changes"><Facts facts={effects} /></Fold> : null}
       </div>
     </div>
   );

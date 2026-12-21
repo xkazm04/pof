@@ -3,13 +3,13 @@
  * plays it, with its memory, rules and hooks. A row with a clip only shows the shared animation state table where that
  * table names the clip as its reference; no other row is given a state.
  */
-import type { GraphClip, GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
+import type { GraphCheck, GraphClip, GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
 import { ALL_MONTAGES, STATE_NODES, type MontageEntry } from '@/lib/seed-data/sub_animation/data';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { arr, obj, str } from '../catalog';
 import type { Built, StepData } from './built';
 import { graphChecks, unreachable } from './checks';
-import { capital, firstClause, listWords, plainRule, plural, titleAndBody, wordsOf } from './words';
+import { capital, clipName, firstClause, listWords, plainRule, plural, titleAndBody, wordsOf } from './words';
 
 const WORDS: GraphDoc['words'] = { node: 'state', nodes: 'states', edge: 'change', edges: 'changes' };
 
@@ -24,7 +24,7 @@ function memoryOf(state: string, blackboard: readonly unknown[]): string[] {
     const key = str(b?.key);
     if (!key || !uses.test(str(b?.usedBy) ?? '')) continue;
     const by = str(b?.updatedBy);
-    out.push(`${capital(wordsOf(key))} (${(str(b?.type) ?? 'value').replace(/\s*\(AActor\*\)/, '').toLowerCase()})${by ? `. ${capital(firstClause(by))}` : ''}`);
+    out.push(`${capital(wordsOf(key.replace(/Pct$/, '')))}${by ? `: ${capital(firstClause(by))}` : ''}`);
   }
   return out;
 }
@@ -127,7 +127,33 @@ function clipOf(m: MontageEntry, step: StepData): GraphClip {
   return {
     category: m.category, frames: m.totalFrames, fps: m.fps, seconds: seconds(m), blendInS: m.blendInTime, rootMotion: m.hasRootMotion, memoryMB: m.memorySizeMB,
     ...(marks.length ? { marks } : {}),
-    peers: ALL_MONTAGES.filter((p) => p.category === m.category).map((p) => ({ key: `anim-${p.id}`, name: p.name, seconds: seconds(p), blendInS: p.blendInTime, rootMotion: p.hasRootMotion })),
+    peers: ALL_MONTAGES.filter((p) => p.category === m.category).map((p) => ({ key: `anim-${p.id}`, name: clipName(p.name), seconds: seconds(p), blendInS: p.blendInTime, rootMotion: p.hasRootMotion })),
+  };
+}
+
+/** `chase->flee (why)` as the pair it names; what stands in brackets is comment. */
+const pairsOf = (list: unknown): Set<string> => new Set(arr(list).flatMap((x) =>
+  [...(str(x) ?? '').replace(/\([^)]*\)/g, '').matchAll(/(\w+)\s*->\s*(\w+)/g)].map((m) => `${m[1]}>${m[2]}`.toLowerCase())));
+
+/**
+ * How far the test plan goes. It names the changes it walks, those of which it only checks the rule, and those it
+ * leaves out; they are marked only when the three lists together are exactly the changes drawn.
+ */
+export function testedCheck(cover: Record<string, unknown> | undefined, edges: readonly GraphEdge[]): GraphCheck | undefined {
+  const total = cover?.edgesTotal; const walked = cover?.edgesWalked;
+  if (typeof total !== 'number' || typeof walked !== 'number') return undefined;
+  const base = { key: 'tests', tone: walked < total ? 'warn' as const : 'good' as const, title: 'Tested changes', nodes: [] };
+  const head = `The test plan walks ${walked} of the ${total} changes between states`;
+  if (walked >= total) return { ...base, text: `${head}.` };
+  const [run, rule, none] = [pairsOf(cover?.walked), pairsOf(cover?.predicateOnly), pairsOf(cover?.uncovered)];
+  const drawn = edges.map((e) => ({ id: e.id, pair: `${e.from}>${e.to}`.toLowerCase() }));
+  const named = new Set([...run, ...rule, ...none]);
+  const whole = run.size === walked && run.size + rule.size + none.size === total && named.size === total && drawn.length === total && drawn.every((e) => named.has(e.pair));
+  if (!whole) return { ...base, text: `${head}. It does not say exactly which ones the others are.` };
+  const parts = [rule.size ? `it checks only the rule of ${rule.size} more` : '', none.size ? `${none.size} ${none.size === 1 ? 'is' : 'are'} not tested at all` : ''].filter(Boolean);
+  return {
+    ...base, text: `${head}; ${parts.join(', and ')}.`,
+    marks: drawn.filter((e) => !run.has(e.pair)).map((e) => ({ edge: e.id, say: none.has(e.pair) ? 'Not tested' : 'Only its rule is checked', grave: none.has(e.pair) })),
   };
 }
 
@@ -138,10 +164,8 @@ export function buildStates(entity: StoredCatalogEntity, step: StepData): Built 
   if (graph) {
     const checks = graphChecks(graph);
     const cover = obj(obj(step('Test Gate')?.gate)?.coverage);
-    const total = cover?.edgesTotal; const walked = cover?.edgesWalked;
-    if (typeof total === 'number' && typeof walked === 'number') {
-      checks.push({ key: 'tests', tone: walked < total ? 'warn' : 'good', title: 'Tested changes', text: `The test plan walks ${walked} of the ${total} changes between states${walked < total ? `; ${total - walked} are never tried` : ''}.`, nodes: [] });
-    }
+    const tested = testedCheck(cover, graph.edges);
+    if (tested) checks.push(tested);
     return { form: 'states', graph, checks, ...(clip ? { clip } : {}) };
   }
   const shared = m ? sharedState(m.name) : undefined;

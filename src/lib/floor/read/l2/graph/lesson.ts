@@ -1,5 +1,5 @@
 /** A `tutorial-beats` row: what starts the lesson, which controls it takes away, its steps and every way it ends. */
-import type { GraphDoc, GraphEdge, GraphLesson, GraphNode } from '@/lib/floor/model/l2/graph';
+import type { GraphCheck, GraphDoc, GraphEdge, GraphLesson, GraphNode } from '@/lib/floor/model/l2/graph';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { arr, obj, str } from '../catalog';
 import { linkTo, type Built, type StepData } from './built';
@@ -14,6 +14,12 @@ const soften = (t: string): string => t
   .replace(/^Timeout with attemptIndex < (\d+)$/, (_, n: string) => (n === '1' ? 'Time runs out on try 1' : `Time runs out, try ${n} or earlier`))
   .replace(/^Timeout with attemptIndex == (\d+)$/, (_, n: string) => `Time runs out on try ${Number(n) + 1}`)
   .replace(/\b[a-z]+[A-Z]\w*\b/g, (m) => wordsOf(m)).replace(/ == /g, ' = ');
+
+/** The gates a lesson is skipped or repeated by, one by one: a saved setting, a level, a mark counted often enough. */
+const whenOf = (t: string): string => t.split(' OR ').map((c) => c
+  .replace(/^SaveProfileFlag:(\w+)$/, (_, f: string) => `the player\u2019s saved settings say \u201C${wordsOf(f)}\u201D`)
+  .replace(/^player_level >= (\d+)$/, 'the player is level $1 or higher')
+  .replace(/^GameplayTagStackCount:[\w.]*?(\w+\.\w+) >= (\d+)$/, (_, tag: string, n: string) => `\u201C${wordsOf(tag.replace('.', '_'))}\u201D was counted ${n} times`)).join(', or ');
 
 const actions = (csv: string | undefined): string[] => (csv ?? '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => capital(wordsOf(x)));
 
@@ -63,7 +69,7 @@ function lessonOf(step: StepData): GraphLesson | undefined {
   if (str(box?.unlockCondition)) lesson.unlock = (str(box?.unlockCondition) as string).split(' OR ').map((x) => wordsOf(x.replace(/^On/, ''))).join(', or ');
   const outcomes = (['success', 'skip', 'fail'] as const).flatMap((k) => {
     const o = obj(ends?.[k]);
-    return o ? [{ key: k, name: { success: 'Learned', skip: 'Skipped', fail: 'Not learned yet' }[k], ...(str(o.condition) ? { when: soften(str(o.condition) as string) } : {}), ...(str(o.effect) ? { effect: capital(soften(str(o.effect) as string)) } : {}) }] : [];
+    return o ? [{ key: k, name: OUTCOME[k], ...(str(o.condition) ? { when: whenOf(str(o.condition) as string) } : {}), ...(str(o.effect) ? { effect: capital(str(o.effect) as string) } : {}) }] : [];
   });
   if (outcomes.length) lesson.outcomes = outcomes;
   const lines = keys.flatMap((k) => { const m = /^(\w+):\s*en "(.+?)"(?:\s*\u00b7|$)/.exec(str(k) ?? ''); return m ? [{ key: m[1], name: capital(m[1].replace(/^TUT_[A-Z]+_/, '').replace(/_/g, ' ').toLowerCase()), text: m[2].replace(/\{(\w+)\}/g, (_, w: string) => (w === 'glyph' ? '[the button]' : `[${w.replace(/_/g, ' ')}]`)) }] : []; });
@@ -71,11 +77,34 @@ function lessonOf(step: StepData): GraphLesson | undefined {
   return Object.keys(lesson).length ? lesson : undefined;
 }
 
+const OUTCOME = { success: 'Learned', skip: 'Skipped', fail: 'Not learned yet' } as const;
+type OutcomeKey = keyof typeof OUTCOME;
+
+/**
+ * The endings the rules name against the steps drawn: a step that is one says which, and one that is no step is said
+ * in words. The source keeps skipping out of the steps on purpose, so it is never drawn as one.
+ */
+export function endings(graph: GraphDoc, sequence: Record<string, unknown> | undefined, outcomes: GraphLesson['outcomes'] = []): { graph: GraphDoc; checks: GraphCheck[] } {
+  const terminals = obj(sequence?.terminals);
+  const at = new Map((Object.keys(OUTCOME) as OutcomeKey[]).flatMap((k) => (graph.nodes.some((n) => n.id === terminals?.[k]) ? [[str(terminals?.[k]) as string, k] as const] : [])));
+  const nodes = graph.nodes.map((n) => { const k = at.get(n.id); return k ? { ...n, body: `Ends as \u201C${OUTCOME[k]}\u201D` } : n; });
+  const drawn = new Set<string>(at.values());
+  const checks = !terminals ? [] : outcomes.filter((o) => !drawn.has(o.key)).map((o): GraphCheck => ({
+    key: `end-${o.key}`, tone: 'note', title: `\u201C${o.name}\u201D is not drawn`, nodes: [],
+    text: new RegExp(`\\bbefore ${graph.entry} runs\\b`).test(str(terminals[o.key]) ?? '')
+      ? 'It is decided before the first step: the lesson is passed over and none of these steps runs.'
+      : 'The rules name it as an ending, but no step here is it.',
+  }));
+  return { graph: { ...graph, nodes }, checks };
+}
+
 export function buildLesson(_entity: StoredCatalogEntity, step: StepData): Built {
   const sequence = obj(step('Step Sequence')?.sequence);
-  const graph = sequenceGraph(sequence);
+  const steps = sequenceGraph(sequence);
   const lesson = lessonOf(step);
-  const checks: Built['checks'] = graph ? graphChecks(graph) : [{ key: 'none', tone: 'note', title: 'No steps written', text: 'Nothing says yet what the player is asked to do.', nodes: [] }];
+  const ended = steps ? endings(steps, sequence, lesson?.outcomes) : undefined;
+  const graph = ended?.graph;
+  const checks: Built['checks'] = graph && ended ? [...graphChecks(graph, { every: true }), ...ended.checks] : [{ key: 'none', tone: 'note', title: 'No steps written', text: 'Nothing says yet what the player is asked to do.', nodes: [] }];
   const tries = sequence?.maxRetries; const each = sequence?.timeoutPerStep;
   if (typeof tries === 'number' && typeof each === 'number') checks.push({ key: 'limit', tone: 'good', title: 'It always ends', text: `The player gets ${tries} tries of ${each} s; after the last one the lesson lets go on its own.`, nodes: [] });
   const links = [...arr(step('VFX / Audio Cue')?.links), ...arr(step('Pointer / Highlight 2D')?.links)].flatMap((l) => {

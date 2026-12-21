@@ -7,7 +7,6 @@ import { human } from '../parts';
 import c from './clip.module.css';
 
 const secs = (n: number) => `${Math.round(n * 100) / 100} s`;
-const clipName = (n: string) => { const t = human(n.replace(/^AM_/, '')); return t; };
 
 /** Frame numbers for the ruler: a round step that leaves at most ten. */
 export function rulerOf(frames: number): number[] {
@@ -37,7 +36,7 @@ export function ClipStrip({ clip }: { clip: GraphClip }) {
   );
 }
 
-export function ClipStage({ clip, itemKey, onOpen, titles }: { clip: GraphClip; itemKey: string; onOpen: (key: string) => void; titles: ReadonlyMap<string, string> }) {
+export function ClipStage({ clip, itemKey, onOpen }: { clip: GraphClip; itemKey: string; onOpen: (key: string) => void }) {
   const longest = Math.max(...clip.peers.map((p) => p.seconds));
   const rank = [...clip.peers].sort((a, b) => a.seconds - b.seconds).findIndex((p) => p.key === itemKey) + 1;
   return (
@@ -55,7 +54,7 @@ export function ClipStage({ clip, itemKey, onOpen, titles }: { clip: GraphClip; 
           <div className={c.peers} data-few={clip.peers.length <= 10 || undefined}>
             {clip.peers.map((p) => (
               <button key={p.key} type="button" className={c.peer} disabled={p.key === itemKey} aria-current={p.key === itemKey || undefined} onClick={() => onOpen(p.key)}>
-                <span>{titles.get(p.key) ?? clipName(p.name)}</span>
+                <span>{p.name}</span>
                 <span className={c.bar} data-moves={p.rootMotion || undefined} style={{ width: `${(p.seconds / longest) * 100}%` }}><i style={{ width: `${(p.blendInS / p.seconds) * 100}%` }} /></span>
                 <em>{secs(p.seconds)}</em>
               </button>

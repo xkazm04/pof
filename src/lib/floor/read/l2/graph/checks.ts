@@ -53,6 +53,8 @@ export interface CheckOptions {
   wayBack?: boolean;
   /** Dialogue: nodes are named by what is said, so they are quoted and the entry is "the opening line". */
   lines?: boolean;
+  /** The record has endings outside the graph: say "every step", never "everything". */
+  every?: boolean;
 }
 
 export function graphChecks(g: Shape, opt: CheckOptions = {}): GraphCheck[] {
@@ -68,7 +70,7 @@ export function graphChecks(g: Shape, opt: CheckOptions = {}): GraphCheck[] {
     const lost = unreachable(g);
     out.push(lost.length
       ? { key: 'reach', tone: 'warn', title: 'Never reached', text: `Nothing leads to ${named(lost)}, starting from ${entry}.`, nodes: lost }
-      : { key: 'reach', tone: 'good', title: 'Everything can be reached', text: `All ${g.nodes.length} ${nodes} can be reached from ${entry}.`, nodes: [] });
+      : { key: 'reach', tone: 'good', title: opt.every ? `Every ${node} can be reached` : 'Everything can be reached', text: `All ${g.nodes.length} ${nodes} can be reached from ${entry}.`, nodes: [] });
   }
 
   const dead = deadEnds(g);

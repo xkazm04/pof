@@ -1,10 +1,10 @@
-/** What each form's reader answers; `graph.ts` adds the record core, the steps and the siblings. */
+/** What each form's reader answers; `graph.ts` adds the record core and the steps. */
 import type { GraphItem } from '@/lib/floor/model/l2/graph';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { obj, stepArtifact } from '../catalog';
 
 export type Built = Pick<GraphItem, 'form' | 'checks'> &
-  Partial<Pick<GraphItem, 'graph' | 'controls' | 'clip' | 'lesson' | 'limits' | 'subtitle' | 'links'>>;
+  Partial<Pick<GraphItem, 'graph' | 'controls' | 'clip' | 'lesson' | 'limits' | 'subtitle' | 'links' | 'asWritten'>>;
 
 export type StepData = (step: string) => Record<string, unknown> | undefined;
 
