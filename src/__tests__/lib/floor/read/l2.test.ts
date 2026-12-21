@@ -81,7 +81,8 @@ describe('L2 read models', () => {
     seed();
     const index = FloorL2IndexSchema.parse(buildL2Index(game()));
     // economy: the story pages (one per decision card of the economy room, `l1/storyPages.ts`) merge into the index.
-    expect(Object.keys(index).sort()).toEqual(['acts', 'characters', 'districts', 'economy', 'weapons']);
+    // Other families add rooms of their own (each has its own test); the loop below opens every page of all of them.
+    expect(Object.keys(index)).toEqual(expect.arrayContaining(['acts', 'characters', 'districts', 'economy', 'weapons']));
     expect(index.acts['act:prologue']).toEqual([{ kind: 'questmap', key: 'act:prologue' }]);
     expect(index.districts['districts-2']).toEqual([{ kind: 'zone', key: 'districts-2' }]);
     for (const rows of Object.values(index)) for (const list of Object.values(rows)) for (const x of list) expect(page(x.kind, x.key).key).toBe(x.key);
