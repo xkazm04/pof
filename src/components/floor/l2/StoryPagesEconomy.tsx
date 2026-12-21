@@ -100,9 +100,9 @@ export function EconomyPage({ ctx, item }: { ctx: DeskContext; item: Economy }) 
 
   return (
     <div className={s.sheet}>
-      <RecordHead stamp={ECONOMY_KIND[kind]?.word ?? kind} meta={meta} title={item.title} intro={sim ? 'A flow of the economy simulator: an input someone set, not measured play.' : text(r.stateNote) ?? undefined} dataRole="l2-proof-title" />
+      <RecordHead stamp={ECONOMY_KIND[kind]?.word ?? kind} meta={meta} title={item.title} intro={sim ? 'A flow of the economy simulator: an input someone set, not measured play.' : text(r.stateNote)?.replace(/ \(status [^)]*\)/g, '')} dataRole="l2-proof-title" />
       <div className={s.cols}>
-        <div>
+        <div tabIndex={0} role="region" aria-label={item.title}>
           {purse ? <Section title="Where it moves"><Loop ctx={ctx} items={items} rec={rec} purse={purse} /></Section> : null}
           {sim && room ? <Section title="Beside the other flows"><Flows ctx={ctx} room={room} /><p className={s.quiet}>Base amount times how often it happens in an hour, before any growth with level.</p></Section> : null}
           {rungs.length ? <Section title="What it is made of" count={rungs.length}><ol className={s.rungs}>{rungs.map((x) => <li key={x}>{upper(x)}</li>)}</ol></Section> : null}

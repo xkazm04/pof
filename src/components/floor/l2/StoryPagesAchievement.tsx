@@ -54,7 +54,7 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
     <div className={s.sheet}>
       <RecordHead stamp="Achievement" meta={group ? [upper(group)] : []} title={name} intro={intro} figures={figures} dataRole="l2-proof-title" />
       <div className={s.cols}>
-        <div>
+        <div tabIndex={0} role="region" aria-label={item.title}>
           <div className={s.badge}>
             <div className={s.icon}>
               {/* The game's own icon file, shown as it is; next/image would re-encode it. */}
