@@ -5,10 +5,14 @@ import { installResolveHook } from './resolveHook.ts';
 
 installResolveHook();
 const [command, out] = process.argv.slice(2);
-if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study|dress|watch <directory>');
+if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study|dress|watch|guide <directory>');
 mkdirSync(out, { recursive: true });
 const file = join(out, 'fit.json');
-if (command === 'fit') {
+if (command === 'guide') {
+  const { paintGuide } = await import('./rollGuide.ts');
+  const { encodePng } = await import('@pof-std/engine-cook');
+  writeFileSync(join(out,'courier-uv.png'),await encodePng(paintGuide()));
+} else if (command === 'fit') {
   const { rehearse } = await import('./rollFit.ts');
   const rows = rehearse(12, step => process.stdout.write(`iteration ${step.iteration}, error ${step.error.toFixed(3)}\n`));
   writeFileSync(file, JSON.stringify(rows));

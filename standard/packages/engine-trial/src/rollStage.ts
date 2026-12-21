@@ -6,6 +6,7 @@ import {
   type FrameRequest, type MeshCommand, type ResourceCommand,
 } from '@pof-std/engine-render3d';
 import type { Vec3 } from '@pof-std/engine-motion';
+import { dressColours, paintTextures, type PaintPixels } from './rollPaint.ts';
 import { type RollActor } from './rollActor.ts';
 import { course, DEG } from './rollScore.ts';
 
@@ -29,9 +30,10 @@ export function follow(angle: Angle, t: number): Camera {
 }
 
 /** Quantise to Poof's skin1. Supply smooth normals and a perpendicular tangent for each vertex. */
-export function actorMesh(actor: RollActor): MeshCommand {
-  const { mesh, colors } = actor;
-  const command = pms1Mesh(1, [...mesh.positions], [{ indices: [...mesh.indices] }], [...mesh.uvs], [0,1,0], [...colors]);
+export function actorMesh(actor: RollActor, paint = false): MeshCommand {
+  const { mesh, colors } = paint ? dressColours(actor.mesh,actor.colors) : actor;
+  const { uvs } = mesh;
+  const command = pms1Mesh(1, [...mesh.positions], [{ indices: [...mesh.indices] }], [...uvs], [0,1,0], [...colors]);
   const data = new DataView(command.vertices.buffer, command.vertices.byteOffset, command.vertices.byteLength);
   for (let i = 0; i < mesh.normals.length / 3; i++) {
     const o = i * LAYOUT_STRIDE.pms1;
@@ -45,13 +47,13 @@ export function actorMesh(actor: RollActor): MeshCommand {
   return skin1From(command, [...mesh.joints], [...mesh.weights]);
 }
 
-export function stage(actor: RollActor) {
-  const body = actorMesh(actor);
+export function stage(actor: RollActor, sheet?: PaintPixels) {
+  const body = actorMesh(actor,!!sheet);
   const floor = pms1Mesh(2, [-24,0,-24, -24,0,24, 24,0,24, 24,0,-24],
     [{ indices: [0,1,2, 0,2,3] }], [0,0, 0,24, 24,24, 24,0], [0,1,0]);
   const commands: ResourceCommand[] = [
-    body, floor, flatTexture(3, [255, 202, 0, 255], false),
-    { ...flatMaterial(4, [255,255,255,255]), vertexColor: 'tint', family: 'painted', textures: [0, 0, 3, 0, 0] },
+    body, floor, ...(sheet ? paintTextures(sheet) : [flatTexture(3, [255, 202, 0, 255], false)]),
+    { ...flatMaterial(4, [255,255,255,255]), vertexColor: 'tint', family: 'painted', textures: [sheet ? 6 : 0, 0, 3, 0, 0] },
     { ...flatMaterial(5, [182,169,145,255]), family: 'ground' },
   ];
   const { world, handles } = worldOf([

@@ -26,6 +26,17 @@ declare global {
   interface Window { courier: Stage }
 }
 
+async function loadPaint() {
+  const file = await fetch('/courier-paint.png');
+  if (!file.ok) throw new Error('Missing courier paint');
+  const bitmap = await createImageBitmap(await file.blob(), { colorSpaceConversion:'none' });
+  const canvas = new OffscreenCanvas(bitmap.width,bitmap.height);
+  const c = canvas.getContext('2d')!;
+  c.drawImage(bitmap,0,0);
+  bitmap.close();
+  return c.getImageData(0,0,canvas.width,canvas.height);
+}
+
 const ex = createPoofExecutor();
 let actor: RollActor;
 let set: ReturnType<typeof stage>;
@@ -36,7 +47,7 @@ document.body.appendChild(canvas);
 window.courier = {
   async init(rows, model) {
     actor = model === 'body' ? bareActor() : courierActor(rows);
-    set = stage(actor);
+    set = stage(actor,model==='courier' ? await loadPaint() : undefined);
     animation = playback(rows);
     const init = await ex.init({ canvas, api: 'webgl2', width: 960, height: 540 });
     if (!init.ok) throw new Error(init.detail);

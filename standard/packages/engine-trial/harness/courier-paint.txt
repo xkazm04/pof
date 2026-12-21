@@ -1,0 +1,19 @@
+The courier-paint.png source was painted with the built-in Codex image_gen.
+Run the rollCli.ts guide command for the original 1152 px square UV layout.
+The original prompt follows.
+
+Paint over the supplied 3×3 square UV guide to make one finished, flat, high-resolution game albedo atlas for an original stylised adventure courier. This image is the edit target. Keep the 9 equally sized contiguous SQUARE cells, exact edges at thirds, all existing colors, exact seam and embroidered border placement. Full bleed all the way to every edge. Each square is itself the surface material, seen absolutely flat. No bevels at cell edges, no gaps, borders, labels, frame, text, letters, figures, faces, garment outlines, objects, cast shadows, spotlight, vignette or perspective.
+Use polished hand-painted action RPG art direction. Visible, confident broad and medium gouache brush marks with slightly irregular faceted silhouettes. Warm and cool hues broken purposefully into passages of color, satisfying little marks of wear. A restrained elegant handcrafted feel. Mid contrast, readable even at reduced size, even ambient illumination everywhere. Avoid procedural noise, photographic detail or muddy grunge.
+Top row from left to right
+1. Warm saddle tan calfskin jerkin. Follow both curved seams precisely, narrow honey-colored edge highlights with tiny saddle stitches, supple leather grain and a few thin golden abrasions.
+2. Russet boot leather, pronounced sweeping brush strokes with little groupings of light scuffs and nicks, no seams.
+3. Dark oxblood bridle leather. Fine blind embossed triangular braid exactly where indicated with warm worn edges.
+Middle row
+4. Jewel teal linen with subtle hand-woven crosshatching. Embroider the indicated zigzag border with warm wheat thread along the bottom as in the guide.
+5. Deep charcoal plum indigo trousers fabric. Worn twill weave with expressive diagonal cool lilac and warm charcoal angular painted facet marks, no seams or large folds.
+6. Red orange vermilion scarf, soft horizontal pigment strokes. Preserve the one indicated angular woven ochre border in its position.
+Bottom row
+7. Rich copper chestnut hair with painted striations flowing vertically top to bottom along the paths of the guide. Beautiful broken amber and rust streaks, stylized brush strands in tapering clusters.
+8. Hand-hammered golden brass, patches of burnished gold and angular glints, small abrasions.
+9. Matte apricot skin-tone pigment texture, gentle rosy and peach color variation from soft painterly strokes, very sparse pin dot freckles. Flat color swatch only, no anatomy.
+Return only the square 3 by 3 texture map, keeping the resolution high.
