@@ -1,7 +1,7 @@
 /** Daylight rehearsal court. One matte surface with broad mineral washes.
  * Its direct shadow is the actor's standard Poof shadow pass. The second
  * texture controls how much sky reaches the ground under a low limb. */
-import { pms1Mesh, type TextureCommand } from '@pof-std/engine-render3d';
+import { LAYOUT_STRIDE, PMS1_LAYOUT_OFFSETS, pms1Mesh, type TextureCommand } from '@pof-std/engine-render3d';
 import { texture } from './rollTexture.ts';
 import type { Vec3 } from '@pof-std/engine-motion';
 
@@ -11,11 +11,44 @@ const origin = 1.65;
 const u = (x:number)=>0.5+x*density/side;
 const v = (z:number)=>u(z-origin);
 
+/** The floor stays flat throughout the track. Roll the far edge up
+ * into a continuous backdrop to keep the horizon out of portraits. */
 export function court() {
-  const edge = 64;
-  const points = [-edge,0,-edge, -edge,0,edge, edge,0,edge, edge,0,-edge];
-  const uv = [u(-edge),v(-edge), u(-edge),v(edge), u(edge),v(edge), u(edge),v(-edge)];
-  return pms1Mesh(2,points,[{indices:[0,1,2, 0,2,3]}],uv,[0,1,0]);
+  const count = 128, steps = 18, radius = 5.36;
+  const points = [0,0,origin], uv = [.5,.5], colors = [255,255,255,255];
+  const indices:number[] = [];
+  const normals = [0,1,0];
+  for (let j=0;j<=steps+1;j++) {
+    const b = Math.PI*.5*Math.min(j/steps,1);
+    const r = radius+3.45*Math.sin(b);
+    const y = j>steps ? 14 : 3.45*(1-Math.cos(b));
+    const dim = Math.min(1,y*.47)**.7;
+    for (let i=0;i<count;i++) {
+      const a = i*2*Math.PI/count;
+      const x = Math.sin(a), z = Math.cos(a);
+      points.push(r*x,y,r*z+origin);
+      uv.push(u(r*x),v(r*z+origin));
+      colors.push(Math.round(255-149*dim),Math.round(255-138*dim),Math.round(255-117*dim),255);
+      normals.push(-x*Math.sin(b),Math.cos(b),-z*Math.sin(b));
+      const k = 1+j*count+i, next = 1+j*count+(i+1)%count;
+      if (!j) indices.push(0,k,next);
+      else indices.push(k-count,k,next, k-count,next,next-count);
+    }
+  }
+  const ground = pms1Mesh(2,points,[{indices}],uv,[0,1,0],colors);
+  const bytes = new DataView(ground.vertices.buffer);
+  for (let i=0;i<normals.length/3;i++) {
+    const o = i*LAYOUT_STRIDE.pms1;
+    const [x,y,z] = normals.slice(i*3,i*3+3);
+    const tangent = Math.abs(x)>.98 ? [0,0,1] : [1,0,0];
+    const d = x*tangent[0]+z*tangent[2];
+    for (let k=0;k<3;k++) {
+      bytes.setInt8(o+PMS1_LAYOUT_OFFSETS.normal+k,Math.round(127*normals[i*3+k]));
+      bytes.setInt8(o+PMS1_LAYOUT_OFFSETS.tangent+k,
+        Math.round(127*(tangent[k]-d*normals[i*3+k])/Math.sqrt(1-d*d)));
+    }
+  }
+  return ground;
 }
 
 // Project triangles from below and retain the nearest height in metres.
@@ -138,7 +171,7 @@ export function plaster(resolution = 2048) {
     const x = i/size*2-1, z = j/size*2-1;
     const fade = Math.min(1,6*(1-Math.max(Math.abs(x),Math.abs(z))));
     const k = j*size+i, q = k*4;
-    const shade = Math.min(1,Math.abs(x*1.22)**1.35+0.15*z*z);
+    const shade = Math.min(1,Math.abs(x*1.22)**1.35+0.15*z*z+0.85*Math.abs(z)**6);
     const wash = (relief[k]+3.2*(random()-0.5))*fade;
     bytes[q] = Math.round(158-36*shade+wash);
     bytes[q+1] = Math.round(150-16*shade+wash);

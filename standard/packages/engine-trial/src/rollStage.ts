@@ -1,7 +1,7 @@
 /** A small daylight set. It uses the same scene boundary as the trial worlds. */
 import { LOOKS, lookHash, normalizeOr, UP, type LookId } from '@pof-std/engine-materials';
 import {
-  flatMaterial, flatTexture, identity, LAYOUT_STRIDE, lookTo, multiply, ortho, PMS1_LAYOUT_OFFSETS,
+  flatMaterial, flatTexture, identity, LAYOUT_STRIDE, lookTo, multiply, ortho, perspective, PMS1_LAYOUT_OFFSETS,
   pms1Mesh, ROW_PART, skin1From, skinJointCount, worldOf,
   type FrameRequest, type MeshCommand, type ResourceCommand,
 } from '@pof-std/engine-render3d';
@@ -16,18 +16,23 @@ export interface Camera {
   azimuth: number;
   elevation: number;
   centre: Vec3;
-  /** Vertical span of the orthographic view in metres. */
+  /** Vertical span at the target, in metres. */
   span: number;
+  /** Omit for an orthographic camera. */
+  distance?: number;
 }
 
 export type Angle = 'side' | 'gameplay' | 'front';
 
 export function follow(angle: Angle, t: number): Camera {
   const z = course(t)[2];
+  // Stay level during the run, then ease down slightly through the roll.
+  // Keep the side profile at a fixed scale for contact and speed review.
+  const dip = 0.5+0.5*Math.cos(Math.PI*Math.min(1,Math.abs((t-50)/27)));
   switch (angle) {
-    case 'side': return { azimuth: -90, elevation: 5, centre: [0, 0.84, z + 0.17], span: 2.21 };
-    case 'front': return { azimuth: 0, elevation: 9, centre: [0, 0.84, z], span: 2.20 };
-    case 'gameplay': return { azimuth: -123, elevation: 37, centre: [0, 0.72, z + 0.23], span: 2.85 };
+    case 'side': return { azimuth: -90, elevation: 4.5, centre: [0, 0.846-0.165*dip, z+0.12], span: 2.12 };
+    case 'front': return { azimuth: 0, elevation: 9, centre: [0, 0.81-0.232*dip, z], span: 2.25, distance: 4.25 };
+    case 'gameplay': return { azimuth: -61, elevation: 39, centre: [0, 0.77-0.085*dip, z+0.19], span: 2.44, distance: 6 };
   }
 }
 
@@ -57,13 +62,13 @@ export function stage(actor: RollActor, sheet?: PaintPixels) {
     body, floor, ...(sheet ? paintTextures(sheet) : [flatTexture(3, [255, 202, 0, 255], false)]),
     { ...flatMaterial(4, [255,255,255,255]), vertexColor: 'tint', family: 'painted', textures: [sheet ? 6 : 0, 0, 3, 0, 0] },
     flatTexture(8,[255,239,0,255],false), plaster(),
-    { ...flatMaterial(5, [255,255,255,255]), family: 'ground',wrap:'clamp',textures:[7,0,8,0,0] },
+    { ...flatMaterial(5, [255,255,255,255]), family: 'ground',vertexColor:'tint',wrap:'clamp',textures:[7,0,8,0,0] },
   ];
   const { world, handles } = worldOf([
     { entity: 1, mesh: 1, material: 4, at: identity() },
     { entity: 2, mesh: 2, material: 5, at: identity() },
   ]);
-  world.create.boundsRadii.set([2.5, 92]);
+  world.create.boundsRadii.set([2.5, 19]);
   return { body, commands, world, handle: handles[0], count: skinJointCount(body) };
 }
 
@@ -75,14 +80,16 @@ export function daylight(
   const a = azimuth * DEG, b = elevation * DEG;
   const h = span / 2, w = h * viewport.width / viewport.height;
   const ray = [-Math.sin(a) * Math.cos(b), -Math.sin(b), -Math.cos(a) * Math.cos(b)];
-  const eye = centre.map((v, k) => v - 18 * ray[k]);
-  const sun = normalizeOr([-0.54, 0.84, 0.68], UP);
+  const eye = centre.map((v, k) => v - (camera.distance ?? 18) * ray[k]);
+  const sun = normalizeOr([-0.51, 0.96, 0.58], UP);
   const sunEye = [4 * sun[0], 0.8 + 4 * sun[1], targetZ + 4 * sun[2]];
   const sunView = lookTo(sunEye, sun.map(v => -v), UP);
-  const mapSize = 2048, radius = 2.2;
+  const mapSize = 4096, radius = 1.94;
   return {
     frame: tick, tick, alpha: 0, viewport, resetHistory: true,
-    view: lookTo(eye, ray, UP), projection: ortho(-w, w, -h, h, 0.1, 118),
+    view: lookTo(eye, ray, UP), projection: camera.distance
+      ? perspective(2*Math.atan(h/camera.distance),w/h,0.1,118)
+      : ortho(-w, w, -h, h, 0.1, 118),
     lighting: {
       look, lookHash: lookHash(LOOKS[look]), sunDirection: sun,
       sunRadiance: [1.32,1.15,0.96], skyZenith: [0.41,0.53,0.71],
@@ -91,7 +98,7 @@ export function daylight(
     },
     shadow: {
       viewProjection: multiply(ortho(-radius, radius, -radius, radius, 0.1, 9), sunView),
-      mapSize, texelWorld: radius * 2 / mapSize, depthBias: 0.0012, normalBias: 0.0026, fadeStart: 0.88,
+      mapSize, texelWorld: radius * 2 / mapSize, depthBias: 0.00055, normalBias: 0.0015, fadeStart: 0.88,
       draw: { handles: Uint32Array.of(handle), lods: Uint8Array.of(0), parts: Uint16Array.of(ROW_PART) },
     },
   };
