@@ -46,12 +46,14 @@ function headOf(item: TableItem): Head {
   }
 }
 
+const NOUN: Readonly<Record<TableItem['sheet']['type'], string>> = { affix: 'affix', loot: 'loot table', recipe: 'recipe', currency: 'currency', vendor: 'vendor', faction: 'faction', status: 'effect' };
+
 export default function TablePage({ ctx, item }: { ctx: DeskContext; item: TableItem }) {
   const h = headOf(item);
   const x = item.sheet;
   const shown = x.type === 'loot' ? x.drops : x.type === 'vendor' ? x.stock : x.type === 'faction' ? x.members : x.type === 'recipe' ? [...(x.output ? [x.output] : []), ...x.inputs.flatMap((i) => i.options ?? [])] : undefined;
   return (
-    <RulesFrame ctx={ctx} item={item} stamp={h.stamp} meta={h.meta} intro={h.intro} figures={h.figures} linksTitle={h.links} shown={shown} openWide>
+    <RulesFrame ctx={ctx} item={item} noun={NOUN[x.type]} stamp={h.stamp} meta={h.meta} intro={h.intro} figures={h.figures} linksTitle={h.links} shown={shown} openWide>
       {x.type === 'affix' ? <Affix x={x} /> : x.type === 'loot' ? <Loot x={x} me={ctx.page.key} onOpen={ctx.open} /> : x.type === 'recipe' ? <Recipe x={x} onOpen={ctx.open} />
         : x.type === 'currency' ? <Currency x={x} /> : x.type === 'vendor' ? <Vendor x={x} onOpen={ctx.open} /> : x.type === 'faction' ? <Faction x={x} onOpen={ctx.open} /> : <Status x={x} />}
     </RulesFrame>

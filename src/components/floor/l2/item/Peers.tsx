@@ -26,7 +26,7 @@ export function Peers({ item, me, onOpen }: { item: ItemItem; me: string; onOpen
   if (!p) {
     return (
       <Section title="Against its peers">
-        <p className={c.lead}>{item.siblings?.length ? `Its row states no figures that another ${plural} also has, so there is nothing to rank.` : `The only ${plural} in the catalog, so there is nothing to compare it with yet.`}</p>
+        <p className={c.lead}>{item.others ? `Its row states no figures that another ${plural} also has, so there is nothing to rank.` : `The only ${plural} in the catalog, so there is nothing to compare it with yet.`}</p>
       </Section>
     );
   }

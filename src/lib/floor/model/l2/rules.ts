@@ -41,9 +41,6 @@ export type Amount = z.infer<typeof AmountSchema>;
 
 export const RuleCore = {
   steps: z.array(RuleStepSchema),
-  siblings: z.array(SiblingSchema).optional(),
-  /** What the shelf is called ("Rings", "Prefixes on armour"). */
-  siblingsLabel: ShortText.optional(),
   /** Decisions nobody has written yet, in plain words. */
   undecided: z.array(ShortText).optional(),
   /** Places where two of the record's own sources disagree. */

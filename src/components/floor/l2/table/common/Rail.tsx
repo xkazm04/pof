@@ -2,9 +2,9 @@
 
 /**
  * The right column of a rules page: the records that use it, where production stands (`Production`, the list every
- * record shares) and its neighbours.
+ * record shares). No list of neighbours: the pager walks the list the reader came from.
  */
-import type { RuleStep, Sibling } from '@/lib/floor/model/l2/rules';
+import type { RuleStep } from '@/lib/floor/model/l2/rules';
 import type { Link } from '../../connections';
 import { LinksRow, Section } from '../../parts';
 import Production from '../../Production';
@@ -20,22 +20,19 @@ export function StepList({ steps, icon }: { steps: readonly RuleStep[]; icon?: {
   );
 }
 
-export function Rail({ steps, icon, links, linksTitle, siblings, siblingsLabel, onOpen }: {
-  /** Left out when the main region shows the steps. */
-  steps?: readonly RuleStep[]; icon?: { url: string }; links: readonly Link[]; linksTitle: string;
-  siblings?: readonly Sibling[]; siblingsLabel?: string; onOpen: (kind: string, key: string) => void;
+/** The records linked to this one: one under the other in the side column, in a row where there is room. */
+export function Links({ links, title, onOpen }: { links: readonly Link[]; title: string; onOpen: (kind: string, key: string) => void }) {
+  return links.length ? <Section title={title} count={links.length}><div className={s.railLinks}><LinksRow links={links} onOpen={onOpen} /></div></Section> : null;
+}
+
+export function Rail({ steps, icon, links, linksTitle, onOpen }: {
+  steps: readonly RuleStep[]; icon?: { url: string }; links: readonly Link[]; linksTitle: string;
+  onOpen: (kind: string, key: string) => void;
 }) {
   return (
     <div className={s.railInner}>
-      {links.length ? <Section title={linksTitle} count={links.length}><div className={s.railLinks}><LinksRow links={links} onOpen={onOpen} /></div></Section> : null}
-      {steps ? <StepList steps={steps} icon={icon} /> : null}
-      {siblings?.length ? (
-        <Section title={siblingsLabel ?? 'On the same shelf'}>
-          <ul className={s.shelf}>
-            {siblings.map((x) => <li key={x.key}><button type="button" onClick={() => onOpen(x.kind, x.key)}><span>{x.name}</span>{x.sub ? <small>{x.sub}</small> : null}</button></li>)}
-          </ul>
-        </Section>
-      ) : null}
+      <Links links={links} title={linksTitle} onOpen={onOpen} />
+      <StepList steps={steps} icon={icon} />
     </div>
   );
 }

@@ -42,6 +42,8 @@ export const ItemSchema = Open({
   ...RuleCore,
   type: ShortText,
   slot: ShortText,
+  /** How many other items share its slot. */
+  others: z.number().int().optional(),
   rarity: ShortText.optional(),
   itemLevel: z.number().optional(),
   requiredLevel: z.number().optional(),

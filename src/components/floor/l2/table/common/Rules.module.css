@@ -1,6 +1,7 @@
 /* The frame and the small charts of the rules pages (`item`, `table`). Tokens only; --pop, --sign, --softer, --rim,
    --pad come from the Desk root (`L2Page`). One hue carries every series; the current record or tier is the strong step. */
 .page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 25vw, 460px); border-top: var(--rim); }
+.page[data-single] { grid-template-columns: minmax(0, 1fr); }
 .main { min-height: 0; background: var(--softer); }
 .mainInner { padding: 20px var(--pad) 34px; display: flex; flex-direction: column; gap: 26px; }
 .rail { min-height: 0; border-left: var(--rim); background: var(--paper); }
@@ -59,12 +60,7 @@
 .iconRow { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 11px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
 .iconRow img { width: 64px; height: 64px; object-fit: cover; border: var(--rim); border-radius: var(--radius-s); }
 
-/* neighbours */
-.shelf { display: grid; gap: 1px; list-style: none; margin: 0; padding: 0; }
-.page .shelf button { width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-radius: var(--radius-s); font-size: 14px; }
-.page .shelf button:hover { background: var(--tint); }
-.shelf small { flex: none; max-width: 58%; text-align: right; }
-.railLinks { display: grid; gap: 6px; }
+.railLinks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 12px; }
 .page .railLinks button { width: 100%; }
 
 @container desk (max-width: 1080px) {

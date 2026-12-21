@@ -1,6 +1,6 @@
 /**
  * Server-only: what every rules record (`item`, `table`) reads the same way: its production steps with reasons and
- * verdicts, its generated icon, references to other records and its siblings. A reference is minted only for a record
+ * verdicts, its generated icon, and references to other records. A reference is minted only for a record
  * the game really has (its catalog is in the manifest and the row exists), so no page offers a dead link.
  */
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';

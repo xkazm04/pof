@@ -11,12 +11,9 @@ import { affixSheet, affixTitle } from './rules/affix';
 import { enemyName, lootSheet } from './rules/loot';
 import { factionSheet, statusSheet } from './rules/people';
 import { isReference, linkOf, namedIn, prose, readSteps, recordCtx, rollSteps, sourcesOf, TABLE_CATALOGS, type RecordCtx, type TableCatalog } from './rules/record';
-import { siblingRows } from './rules/siblings';
 import { currencySheet, recipeSheet, vendorSheet } from './rules/trade';
 
 interface Built { sheet: Sheet; title?: string; subtitle?: string; links?: L2Link[]; conflicts?: string[] }
-
-const side = (e: StoredCatalogEntity): string => { const d = obj(e.data); return d?.isPrefix === true || d?.side === 'prefix' ? 'prefix' : 'suffix'; };
 
 /** The catalog items a sheet links to, by id. */
 const itemsIn = (x: readonly { ref?: { kind: string; key: string } }[] | undefined): string[] => (x ?? []).flatMap((d) => (d.ref && (d.ref.kind === 'item' || d.ref.kind === 'weapon') ? [d.ref.key] : []));
@@ -53,21 +50,6 @@ const BUILD: Readonly<Record<TableCatalog, (r: RecordCtx) => Built>> = {
   },
 };
 
-/** The shelf a record sits on, and what tells its neighbours apart. */
-function shelf(r: RecordCtx): { rows: StoredCatalogEntity[]; label: string; sub: (e: StoredCatalogEntity) => string | undefined; name: (e: StoredCatalogEntity) => string } {
-  const all = catalogEntities(r.catalogId);
-  const plain = (e: StoredCatalogEntity) => e.name;
-  if (r.catalogId === 'affixes') {
-    const same = all.filter((e) => side(e) === side(r.entity));
-    const own = same.filter((e) => isReference(e) === isReference(r.entity));
-    // An affix that is the first of its kind in this game is shown beside the reference ones, and the label says so.
-    const [rows, from] = own.length > 1 ? [own, 'Other'] : [same, 'Reference'];
-    return { rows, label: `${from} ${side(r.entity) === 'prefix' ? 'prefixes' : 'suffixes'}`, name: (e) => affixTitle(e.name, obj(e.data) ?? {}), sub: (e) => { const t = obj(e.data)?.tiers; const n = Array.isArray(t) ? t.length : 0; return n ? `${n} ${n === 1 ? 'tier' : 'tiers'}` : undefined; } };
-  }
-  if (r.catalogId === 'loot-tables') return { rows: all, label: 'Other loot tables', name: (e) => `${enemyName(e)} loot`, sub: (e) => e.categoryPath?.[1] };
-  return { rows: all, label: 'On the same shelf', name: plain, sub: (e) => e.categoryPath?.[0] };
-}
-
 /** The name in lists: a reference affix by the stat it changes, a loot table by its enemy (their row names are codes). */
 const nameOf = (catalogId: string, e: StoredCatalogEntity): string =>
   catalogId === 'affixes' ? affixTitle(e.name, obj(e.data) ?? {}) : catalogId === 'loot-tables' ? `${enemyName(e)} loot` : e.name;
@@ -86,13 +68,11 @@ export const tableFamily: L2Family = {
     if (!r || !catalogId) return null;
     const b = BUILD[catalogId](r);
     const { steps, icon } = readSteps(r);
-    const s = shelf(r);
     const links = (b.links ?? []).filter((l, i, a) => a.findIndex((x) => x.kind === l.kind && x.key === l.key) === i);
     const item = asItem(`table/${key}`, compact({
       kind: 'table', l1: { node: catalogId, id: key, name: r.entity.name }, title: b.title ?? r.entity.name, subtitle: b.subtitle,
       description: prose(r, r.data.description), state: rollSteps(steps), sheet: b.sheet, steps, icon,
       links: links.length ? links : undefined, conflicts: b.conflicts?.length ? b.conflicts : undefined,
-      siblings: siblingRows(s.rows, key, 'table', s.sub, s.name), siblingsLabel: s.label,
       origin: isReference(r.entity) ? 'diablo1-ingest' : undefined, sources: sourcesOf(r, steps),
     }));
     return { kind: 'table', key, from: { node: catalogId, id: key }, item };
