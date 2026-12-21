@@ -185,3 +185,32 @@ it.each([
   expect(peak[REGIONS.indexOf('palmL')]).toBeLessThan(0.01);
   expect(peak[REGIONS.indexOf('palmR')]).toBeLessThan(0.01);
 });
+
+it('deflects the raised heels away from the blow while keeping the palms and crown steady', () => {
+  const c = rowan('A');
+  const start: Start = { body:'A',position:[0,0,0],facing:[1,0],speed:3.5 };
+  const make = () => player(c,new Ground([]),action,start);
+  const x = new Float32Array(c.surface.bind.length), y = x.slice();
+  for (const dir of [-1,1]) {
+    const a = make(), b = make();
+    let push = 0, drift = 0;
+    for (let i=0;i<47;i++) {
+      const input: Input = { stick:[3.5,0],roll:i===21,hit:null };
+      const p = a.tick(input).skin, q = b.tick(i===43 ? { ...input,hit:{ from:[0,dir] } } : input).skin;
+      if (i<43) continue;
+      c.surface.deform(p.matrices,x);
+      c.surface.deform(q.matrices,y);
+      for (let j=0;j<c.surface.region.length;j++) {
+        const part = REGIONS[c.surface.region[j]];
+        const dz = p.origin[2]+x[3*j+2]-q.origin[2]-y[3*j+2];
+        if (part==='heelL' || part==='heelR') push = Math.max(push,dz*dir);
+        if (part==='head' || part==='palmL' || part==='palmR') {
+          const dy = p.origin[1]+x[3*j+1]-q.origin[1]-y[3*j+1];
+          drift = Math.max(drift,Math.hypot(dy,dz));
+        }
+      }
+    }
+    expect(push).toBeGreaterThan(0.03);
+    expect(drift).toBeLessThan(0.01);
+  }
+});

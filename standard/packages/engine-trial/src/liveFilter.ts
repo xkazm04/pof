@@ -97,7 +97,11 @@ function brace(
 ) {
   const { first, x,z, normal, aligned, lift } = anchor;
   const w = first ? gentle(8,19.5,age)*gentle(29,20.8,age) : gentle(8.5,19.5,age)*gentle(35,25.25,age);
-  const dx = (x-target.position[0])*w, dz = (z-target.position[2])*w;
+  // As the wrist approaches the shoulder, yield the anchor early.
+  // A short lever can turn a small wrist correction into a wide
+  // elbow sweep at the end of the plant.
+  const unlock = first ? 0 : 0.6*ease(24,29,age)*ease(0.63,0.28,Math.hypot(...minus(target.position,shoulder))/length);
+  const dx = (x-target.position[0])*w*(1-unlock), dz = (z-target.position[2])*w*(1-unlock);
   const climb = -(dx*normal[0]+dz*normal[2])/normal[1];
   target.position[0] += dx;
   const land = first ? 18 : 19;

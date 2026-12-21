@@ -1,4 +1,7 @@
-import { quatMultiply, type Pose, type Vec3 } from '@pof-std/engine-motion';
+import {
+  jointRotation, quatConjugate, quatFromAxisAngle, quatMultiply, quatRotate, quatSlerp,
+  type Pose, type Vec3, type WorldJoints,
+} from '@pof-std/engine-motion';
 import { type playback } from './rollScore.ts';
 import { type ActorFrame, type Input, type Start } from './liveContract.ts';
 import { type Ground, type XZ } from './liveGround.ts';
@@ -12,13 +15,30 @@ import { at, blendTarget, projectLimb, bank, clamp, ease, local, mix, pitch, plu
 import { rollFilter } from './liveFilter.ts';
 import { angle, clock, duration, launch, redirect, resume, rollPhase, type Roll } from './liveRoll.ts';
 
-function recoil(p: Pose, from: XZ, heading: number, age: number) {
+function recoil(p: Pose, from: XZ, heading: number, age: number, phase: number, before?: WorldJoints, lead?: Roll['lead']) {
   const impulse = ease(0, 5, age) * ease(23, 5, age);
   const x = from[0]*Math.cos(heading) - from[1]*Math.sin(heading);
   const z = from[0]*Math.sin(heading) + from[1]*Math.cos(heading);
-  const lean = quatMultiply(bank(x*0.15*impulse), pitch(-z*0.17*impulse));
+  // Hold the cervical tuck while weight passes from palm to shoulder.
+  // Transfer the impulse to each free leg as it clears the floor.
+  const brace = ease(18.5,24,phase)*ease(39,30,phase);
+  const shoulder = impulse*(1-brace);
+  const lean = quatMultiply(bank(x*0.15*shoulder),pitch(-z*0.17*shoulder));
   setLocal(p, 'chest', quatMultiply(local(p,'chest'), lean));
-  setLocal(p, 'neck', quatMultiply(local(p,'neck'), lean));
+  if (phase>15 && before) {
+    const pelvis = jointRotation(before,'pelvis');
+    // World up crossed with the direction away from the blow,
+    // expressed in the hip frame of the inverted runner.
+    const axis = quatRotate(quatConjugate(pelvis),[-from[1],0,from[0]]);
+    for (const side of ['l','r'] as const) {
+      const clear = side===lead ? ease(18,24,phase) : ease(15,21,phase);
+      const tip = quatFromAxisAngle(axis,0.2*impulse*clear*ease(39,30,phase));
+      const joint = `thigh.${side}` as const;
+      setLocal(p,joint,quatMultiply(tip,local(p,joint)));
+    }
+  }
+  const neck = local(p,'neck');
+  setLocal(p,'neck',quatSlerp(quatMultiply(neck,lean),quatMultiply(quatConjugate(lean),neck),brace));
 }
 
 export interface Animated {
@@ -235,9 +255,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     if (hit) {
       // Absorb the blow with the shoulder and elbow while the hand
       // bears weight. Release the leading side first.
-      const before = roll && age>3 && age<31 ? forward(pose,rig) : undefined;
-      recoil(pose, hit.from, t.yaw, ++hit.age);
-      if (before && roll) {
+      const before = roll && age>3 && age<39 ? forward(pose,rig) : undefined;
+      recoil(pose,hit.from,t.yaw,++hit.age,age,before,roll?.lead);
+      if (before && roll && age<24) {
         const after = forward(pose,rig);
         for (const side of ['l','r'] as const) {
           const first = roll.lead===side;
