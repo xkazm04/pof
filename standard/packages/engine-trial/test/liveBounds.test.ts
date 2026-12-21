@@ -21,10 +21,12 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
     const { surface } = actor;
     const points = new Float32Array(surface.bind.length);
     const fast = skinBounds(surface);
+    const poses: Parameters<typeof fast>[] = [];
     const move = player(actor,ground,action,{ body, position:[-2,0,0], facing:[1,0], speed:3.5 });
     for (let i=0;i<100;i++) {
       const { skin } = move.tick({ stick:[3.5,0], roll:i===18, hit:i===56 ? { from:[0,1] } : null });
       const { origin, matrices } = skin;
+      poses.push([ground,origin,matrices,true]);
       const result = fast(ground,origin,matrices,true);
       surface.deform(matrices,points);
       const { gap, head } = clearance(ground,origin,points,surface.region);
@@ -63,6 +65,15 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
         Math.abs(low-result.lowest),Math.abs(high-result.highest),Math.abs(result.cx-x/n),Math.abs(result.cy-y/n),Math.abs(result.cz-z/n));
       visited += result.visited;
       total += n;
+    }
+    // Alternate distant poses. A hint from the preceding call must not
+    // remove a toe, a fingertip or the crown on an unrelated frame.
+    for (let i=0;i<100;i+=7) {
+      const sample = poses[(i+37)%100];
+      const first = fast(...sample);
+      fast(...poses[i]);
+      const again = fast(...sample);
+      expect([again.lowest,again.highest,again.gap,again.lip]).toEqual([first.lowest,first.highest,first.gap,first.lip]);
     }
   }
   expect(braced).toBeGreaterThan(0);

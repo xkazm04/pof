@@ -19,12 +19,14 @@ interface Cell {
   a: number; b: number; c: number;
   transforms: number[];
   vertices: number[];
+  skip: number;
+  probe: boolean;
 }
 
-function partition({ bind, weights, joints, count }: Surface) {
+function partition({ bind, weights, joints, count, region }: Surface) {
   const sums = new Float64Array(4*count);
   const bins = new Map<number,number[]>();
-  const grid = 16;
+  const grid = 36;
   for (let i=0,v=0;i<bind.length;i+=3,v++) {
     const x = bind[i], y = bind[i+1], z = bind[i+2];
     const key = (Math.floor(grid*x)*256+Math.floor(grid*y))*256+Math.floor(grid*z);
@@ -41,7 +43,10 @@ function partition({ bind, weights, joints, count }: Surface) {
     }
   }
   const cells: Cell[] = [];
-  for (const vertices of bins.values()) {
+  const bracing: number[] = [
+    REGIONS.indexOf('head'), hands.l.palm, hands.l.fingers, hands.r.palm, hands.r.fingers,
+  ];
+  function insert(vertices: number[]) {
     let x = Infinity, y = Infinity, z = Infinity;
     let u = -Infinity, v = -Infinity, w = -Infinity;
     const ids = new Set<number>();
@@ -53,9 +58,35 @@ function partition({ bind, weights, joints, count }: Surface) {
     }
     cells.push({
       x:(u+x)/2, y:(v+y)/2, z:(w+z)/2,
-      a:(u-x)/2, b:(v-y)/2, c:(w-z)/2, transforms:[...ids], vertices,
+      a:(u-x)/2, b:(v-y)/2, c:(w-z)/2, transforms:[...ids],
+      vertices, skip:0, probe:vertices.some(i => bracing.includes(region[i])),
     });
   }
+  // Lay out the tree in order so rejecting a parent skips the whole run.
+  // Cell membership is fixed in bind space. On each tick only surviving
+  // groups need their inner bounds transformed.
+  const coarse = grid/3;
+  function branch(arrays: number[][], scale: number) {
+    const groups = new Map<number,number[][]>();
+    for (const vertices of arrays) {
+      const i = 3*vertices[0];
+      const key = (Math.floor(scale*bind[i])*256+Math.floor(scale*bind[i+1]))*256+Math.floor(scale*bind[i+2]);
+      const list = groups.get(key);
+      if (list) list.push(vertices);
+      else groups.set(key,[vertices]);
+    }
+    for (const group of groups.values()) {
+      if (group.length===1) { insert(group[0]); continue; }
+      insert(group.flat());
+      const i = cells.length-1;
+      cells[i].vertices = [];
+      if (scale === coarse || group.length < 6) {
+        for (const vertices of group) insert(vertices);
+      } else branch(group,coarse);
+      cells[i].skip = cells.length-1-i;
+    }
+  }
+  branch([...bins.values()],coarse/3);
   return { cells, sums };
 }
 
@@ -91,7 +122,18 @@ export function skinBounds(surface: Surface) {
   cache.set(surface,data);
   const { cells, sums } = data;
   const n = cells.length;
-  const lo = new Float64Array(n), hi = new Float64Array(n);
+  // Evaluate the last extremal vertices in the new pose as initial
+  // bounds. They need no continuity assumption, even across a reset.
+  let lowIndex = 0, highIndex = 0;
+  function seed(p: Float32Array, v: number) {
+    const x = bind[v*3], y = bind[v*3+1], z = bind[v*3+2];
+    let h = 0;
+    for (let k=4*v;k<4*v+4;k++) if (weights[k]) {
+      const m = 12*joints[k];
+      h += weights[k]/255*(p[m+1]*x+p[m+4]*y+p[m+7]*z+p[m+10]-y);
+    }
+    return Math.fround(y+h);
+  }
   const pad = 0.00001; // Skin positions are rounded to float32 at the output.
   return (g: Ground, origin: Vec3, palette: Float32Array, lips: boolean, brace?: 'l' | 'r') => {
     let cx = 0, cy = 0, cz = 0;
@@ -102,9 +144,18 @@ export function skinBounds(surface: Surface) {
       cy += x*p[m+1]+y*p[m+4]+z*p[m+7]+count*p[m+10];
       cz += x*p[m+2]+y*p[m+5]+z*p[m+8]+count*p[m+11];
     }
-    let lowest = Infinity, highest = -Infinity;
+    let lowest = seed(p,lowIndex), highest = seed(p,highIndex);
+    let gap = origin[1]+lowest, lip = gap;
+    const global = ceiling(g,-Infinity,-Infinity,Infinity,Infinity,lips);
+    let visited = 0, head = Infinity, hand = Infinity;
+    // The bracing pass also needs points above the lowest contact.
+    // Outside this band the requested extension is already saturated.
+    const ids = brace && hands[brace];
+    const rim: number[] = [];
+    const stones: number[] = [];
+    const rocks = g.features.some(f=>f.type==='ellipsoid');
     for (let i=0;i<n;i++) {
-      const { x,y,z,a,b,c,transforms } = cells[i];
+      const { x,y,z,a,b,c,transforms,vertices,skip } = cells[i];
       let bottom = Infinity, top = -Infinity;
       for (let j=0;j<transforms.length;j++) {
         const m = transforms[j];
@@ -113,26 +164,10 @@ export function skinBounds(surface: Surface) {
         bottom = Math.min(bottom,py-ry);
         top = Math.max(top,py+ry);
       }
-      lo[i] = bottom-pad;
-      hi[i] = top+pad;
-      lowest = Math.min(lowest,hi[i]);
-      highest = Math.max(highest,lo[i]);
-    }
-    let gap = origin[1]+lowest, lip = gap;
-    const global = ceiling(g,-Infinity,-Infinity,Infinity,Infinity,lips);
-    let visited = 0, head = Infinity, hand = Infinity;
-    // The bracing pass also needs points above the lowest contact.
-    // Outside this band the requested extension is already saturated.
-    const ids = brace && hands[brace];
-    const band = ids ? 0.125 : 0;
-    const rim: number[] = [];
-    const stones: number[] = [];
-    const rocks = g.features.some(f=>f.type==='ellipsoid');
-    for (let i=0;i<n;i++) {
-      const floor = origin[1]+lo[i];
+      const floor = origin[1]+bottom-pad;
+      const band = ids && cells[i].probe ? 0.125 : 0;
       let contact = floor-global <= gap+band;
-      const extremes = lo[i] <= lowest || hi[i] >= highest;
-      const { x,y,z,a,b,c,transforms,vertices } = cells[i];
+      const extremes = bottom-pad <= lowest || top+pad >= highest;
       if (contact && global > 0) {
         let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
         for (let j=0;j<transforms.length;j++) {
@@ -147,13 +182,18 @@ export function skinBounds(surface: Surface) {
         const bound = ceiling(g,minX+origin[0]-pad,minZ+origin[2]-pad,maxX+origin[0]+pad,maxZ+origin[2]+pad,lips);
         contact = floor-bound <= gap+band;
       }
-      if (!contact && !extremes) continue;
+      if (!contact && !extremes) {
+        i += skip;
+        continue;
+      }
+      if (skip) continue;
       visited += vertices.length;
       for (let j=0;j<vertices.length;j++) {
         const v = vertices[j];
         const x = bind[3*v], y = bind[3*v+1], z = bind[3*v+2];
         let sx = 0, sy = 0, sz = 0;
-        for (let k=4*v;k<4*v+4;k++) {
+        const end = 4*v+(weights[4*v]===255 ? 1 : 4);
+        for (let k=4*v;k<end;k++) {
           if (!weights[k]) continue;
           const m = joints[k]*12, w = weights[k]/255;
           sy += w*(p[m+1]*x+p[m+4]*y+p[m+7]*z+p[m+10]-y);
@@ -163,8 +203,8 @@ export function skinBounds(surface: Surface) {
           }
         }
         const py = Math.fround(y+sy);
-        lowest = Math.min(lowest,py);
-        highest = Math.max(highest,py);
+        if (py < lowest) { lowest = py; lowIndex = v; }
+        if (py > highest) { highest = py; highIndex = v; }
         if (!contact) continue;
         const h = origin[1]+py;
         if (!global && !ids) {
