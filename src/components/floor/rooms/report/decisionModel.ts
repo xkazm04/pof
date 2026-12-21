@@ -14,6 +14,8 @@ export interface RoomDecision {
   /** The ruling or the draft without its paths and commands (the page has every word); undefined when nothing is
    *  written (never the question standing in for an answer). */
   text?: string;
+  /** Every written word, for the search. */
+  words: string;
   state: DecisionState;
   settled: boolean;
 }
@@ -25,7 +27,7 @@ export function decisionsOf(c: FloorL1): RoomDecision[] {
     if (!card.key) return [];
     const state = asState(card.state);
     const written = card.body !== card.question && card.body !== card.title;
-    return [{ key: card.key, area: card.key.split('.')[0], title: card.title, question: card.question, text: written ? rowWords(parseRuling(card.body).text) : undefined, state, settled: isSettled(state) }];
+    return [{ key: card.key, area: card.key.split('.')[0], title: card.title, question: card.question, text: written ? rowWords(parseRuling(card.body).text) : undefined, words: norm(`${card.title} ${card.question ?? ''} ${written ? card.body : ''}`), state, settled: isSettled(state) }];
   });
 }
 
@@ -35,7 +37,7 @@ export const leadFirst = (room: string, list: readonly RoomDecision[]): RoomDeci
   [...list].sort((a, b) => Number(b.key === LEAD[room]) - Number(a.key === LEAD[room]));
 
 export const matches = (d: RoomDecision, query: string, info: string): boolean =>
-  (info === 'all' || d.state === info) && (!query || norm(`${d.title} ${d.question ?? ''} ${d.text ?? ''}`).includes(query));
+  (info === 'all' || d.state === info) && (!query || d.words.includes(query));
 
 const TITLES: Readonly<Record<string, string>> = { vision: 'Vision', ship: 'Production and release', rights: 'Rights', tech: 'Technology', play: 'Play', systems: 'Systems', story: 'Story', look: 'Look' };
 export const decisionGroups = (list: readonly RoomDecision[]) => groupBy([...list], (d) => d.area).map(([area, items]) => ({ area, title: TITLES[area] ?? area, items }));

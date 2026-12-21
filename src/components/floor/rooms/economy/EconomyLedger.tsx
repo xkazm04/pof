@@ -110,7 +110,7 @@ export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: Eco
               })}
             </div>
           </div>
-        ) : <NoMatch onReset={() => { onQuery(''); setKind(''); }} />}
+        ) : <NoMatch q={q} onClearSearch={() => onQuery('')} filters={kind ? [KIND_PLURAL[kind]] : []} onClearFilters={() => setKind('')} onReset={() => { onQuery(''); setKind(''); }} />}
         <footer className={pg.paging} data-role="l1-pager">
           <span role="status"><b>{fmt(list.length)}</b>{` ${list.length === 1 ? 'item' : 'items'}${list.length < all.length ? ` of ${fmt(all.length)}` : ''}`}</span>
           {!flows && <StateKey states={states} className={pg.legend} />}

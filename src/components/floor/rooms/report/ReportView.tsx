@@ -56,7 +56,7 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   if (tech) body = <TechView collection={collection} rows={rows} all={all} decisions={list} query={query} info={info} />;
   else if (spend) body = <SpendView collection={collection} rows={rows} all={all} decisions={list} query={query} />;
   else if (!all.length) body = <PlainRecord collection={collection} query={query} />;
-  else if (!list.length) body = <div className={s.lines}><NoMatch onReset={reset} /></div>;
+  else if (!list.length) body = <div className={s.lines}><NoMatch q={q} onClearSearch={() => onQuery('')} filters={info === 'all' ? [] : [word]} onClearFilters={() => onInfo('all')} onReset={reset} /></div>;
   else if (collection.node === 'vision') body = <VisionView rows={rows} all={all} list={list} />;
   else if (few) body = <div className={v.few}><DecisionSheets rows={rows} list={list} />{later}</div>;
   else body = <DecisionPane rows={rows} all={all} list={list} />;
