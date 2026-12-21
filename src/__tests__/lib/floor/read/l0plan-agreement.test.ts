@@ -3,12 +3,18 @@
  *  - every recorded problem shows once: on the room that lists its decision, on the area it names, or on the Hall;
  *  - for every room where the tile and the room page both state a number (entries, entries started, entries done,
  *    decisions, decisions settled) the numbers are equal;
+ *  - a step the tile counts as done is done in at least one row of its room, also when a stored pass says that it never ran;
+ *  - the quest tile says how final its voices are in the words of the quest's row;
  *  - a lore facet nobody has read for is not known, never "not written".
  */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { placeBlockers } from '@/components/floor/plan/blockers';
-import { startedWords, summarize, type RoomSummary } from '@/components/floor/plan/summary';
+import { startedWords, stepLook, summarize, type RoomSummary } from '@/components/floor/plan/summary';
 import { decisionsOf } from '@/components/floor/rooms/report/decisionModel';
 import { FIXTURE_GAME_IDS, floorFixture } from '@/lib/floor/fixtures';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
@@ -24,6 +30,7 @@ import { openProblem, setMeta, writeDecision } from '@/lib/game-status/writes';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { upsertArtifact } from '@/lib/pipeline-artifacts-db';
 import { seededEntities } from '@/lib/catalog/seed';
+import { upsertVerdict } from '@/lib/status/judge-verdicts-db';
 import { stepsFor } from '@/lib/status/statusReads';
 
 const G = 'lanternfall';
@@ -131,6 +138,67 @@ describe('a tile and its room state the same numbers', () => {
     const items = sums.find((s) => s.id === 'items');
     expect(items?.started?.n).toBeGreaterThan(0);
     expect(items && startedWords(items)[0]).toMatch(/^\d+ of \d+ started$/);
+  });
+});
+
+describe('a stored pass that the room shows as Partial', () => {
+  const pof = () => {
+    const r = floorGame('pof', { now: T0, root: null, snapshot: null });
+    if (!r.ok) throw new Error(r.error.error);
+    const s = sumsOf(buildL0(r.data)).find((x) => x.id === 'items'), c = buildL1(r.data, 'items');
+    if (!s?.steps || !c) throw new Error('items');
+    const proven = s.steps.filter((x) => stepLook(x) === 'proven').map((x) => x.step);
+    // One rule for every step of the tile: done there means done in a row of the room.
+    for (const step of proven) expect(c.rows.some((row) => row.coverage[`step:${step}`] === 'done'), step).toBe(true);
+    return { proven, done: s.progress?.done, look: (step: string) => { const x = s.steps?.find((q) => q.step === step); return x && stepLook(x); }, rows: c.rows, started: s.started?.n };
+  };
+
+  it('is done on neither the tile nor the row, and still counts as started', () => {
+    const [e] = seededEntities('items'), steps = stepsFor('items');
+    const put = (step: string, data: Record<string, unknown>) => upsertArtifact({ catalogId: 'items', entityId: e.id, step, data, ueAssets: [], status: 'pass', tier: 'L3', reason: 'lane L0 test', updatedAt: T0.toISOString() });
+    for (const s of steps) put(s.label, { note: 'finished' });
+    const before = pof();
+    // A gate that passed does not outrank a review that failed: the row says Partial, so the tile does not say done.
+    const [reviewed] = before.proven;
+    upsertVerdict({ catalogId: 'items', entityId: e.id, step: reviewed, judge: 'llm-panel', verdict: 'fail', score: 40, findings: 'Too thin.', model: 'test', judgedAt: T0.toISOString() });
+    expect(pof().look(reviewed)).toBe('blocked');
+    expect(before.proven.length).toBeGreaterThan(0);
+    for (const s of steps) put(s.label, { note: 'finished', status: 'not run' });
+    const after = pof();
+    expect(after.proven).toEqual([]);
+    expect(after.done).toBe(0);
+    for (const step of before.proven.slice(1)) expect(after.look(step), step).toBe('waiting');
+    expect(after.rows.find((x) => x.id === e.id)?.coverage[`step:${before.proven[0]}`]).toBe('partial');
+    expect(after.started).toBe(before.started);
+  });
+});
+
+describe('the voices of a quest', () => {
+  let root = '';
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  /** The repository's own quest, with one line's sound file that the game's record calls temporary, or an approved take. */
+  const quests = (take?: string) => {
+    root = mkdtempSync(path.join(tmpdir(), 'floor-l0-voice-'));
+    mkdirSync(path.join(root, 'voice'));
+    writeFileSync(path.join(root, 'voice/rivet-my-hands.ogg'), 'x');
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    execFileSync('git', ['-C', root, 'add', '.'], { stdio: 'ignore' });
+    must(setMeta('gtai', { pitch: 'Robots', engine: 'web' }, o()));
+    must(setProduction('gtai', { acts: [], characters: [], inventory: [{ id: 'voice-lines', room: 'sound', kind: 'voice', label: 'Voice lines', items: [{ name: 'Quest 1 collect-call (23 lines)', state: 'partial', note: 'all 23 voiced TEMP (stock voices)' }] }] }, o()));
+    db.exec('CREATE TABLE voice_takes (gameId TEXT, lineId TEXT, verdict TEXT)');
+    if (take) db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?)').run('gtai', 'rivet-my-hands', take);
+    const g: FloorGame = { id: 'gtai', def: { id: 'gtai', title: 'GTAI', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root, snapshot: buildSnapshot('gtai', T0, { db }), db, now: T0, dataIds: ['gtai'] };
+    const s = sumsOf(buildL0(g)).find((x) => x.id === 'quests'), rows = buildL1(g, 'quests')?.rows.filter((x) => x.kind === 'quest') ?? [];
+    return { sub: s?.sub, voices: s?.area.metrics.find((x) => x.label === 'dialogue lines')?.breakdown, rows };
+  };
+
+  it.each([['temporary', undefined, { final: 0, recorded: 0, temporary: 1, 'not recorded': 22 }], ['final', 'approved', { final: 1, recorded: 0, temporary: 0, 'not recorded': 22 }]] as const)('one %s voice reads the same on the tile and in the room', (_, take, voices) => {
+    const q = quests(take);
+    expect(q.voices).toEqual(voices);
+    expect(q.rows).toHaveLength(1);
+    expect(`${q.sub}.`).toBe(q.rows[0].detail?.voice);
+    expect(q.rows[0].linesTemporary).toBe(voices.temporary);
   });
 });
 

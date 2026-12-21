@@ -18,13 +18,15 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import type { FloorL0Area } from '@/lib/floor/types';
 import { compact, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { combatTables, questLedger, storedLore, voiceLines, voiceTakes } from '../sources';
+import { combatTables, questLedger, storedLore, voiceLines } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
 import { dimensionsOf } from './roomDimensions';
 import { artState } from '../l2/artState';
 import { enemyTables } from '../l2/enemyTables';
 import { enemyCoverage } from '../l2/enemyChecks';
+import { questDocs } from '../l2/questDocs';
+import { countVoices, questVoices, voiceProgress } from '../l2/questVoice';
 
 type Area = FloorL0Area;
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
@@ -142,17 +144,19 @@ export function snapshotAreas(game: FloorGame): Area[] {
 
   const ledger = questLedger(game);
   if (ledger) {
-    const lines = voiceLines(game);
-    const takes = voiceTakes(game);
-    const voiced = lines.filter((l) => (takes.get(l.lineId)?.n ?? 0) > 0).length;
+    // The lines the Quests room counts, with the voices its rows and pages read (`l2/questVoice`).
+    const docs = questDocs(game).filter((d) => ledger.quests.some((q) => q.questId === d.id));
+    const written = docs.flatMap((d) => d.lines.map((l) => ({ quest: d.id, line: l.id })));
+    const said = questVoices(game);
+    const voices = countVoices((written.length ? written : voiceLines(game).map((l) => ({ quest: l.questId, line: l.lineId }))).map((x) => said.line(x.quest, x.line)));
     out.push({
       id: 'quests', group: 'story', label: 'Quests', state: ledger.quests.length ? 'measured' : 'partial',
       metrics: [
         { label: 'authored quests', value: ledger.quests.length, breakdown: tally(ledger.quests, (q) => q.act ?? undefined) },
-        ...(lines.length ? [{ label: 'dialogue lines', value: lines.length, breakdown: { recorded: voiced, 'not recorded': lines.length - voiced } }] : []),
+        ...(voices.lines ? [{ label: 'dialogue lines', value: voices.lines, breakdown: { final: voices.final, recorded: voices.recorded, temporary: voices.temporary, 'not recorded': voices.none }, note: voiceProgress(voices).text }] : []),
       ],
-      note: lines.length ? 'Dialogue and voice are shown inside Quests' : undefined,
-      source: `quest ledger (GET /api/games/${ledger.gameId}/quests) + voice_lines / voice_takes`,
+      note: voices.lines ? 'Dialogue and voice are shown inside Quests' : undefined,
+      source: `quest ledger (GET /api/games/${ledger.gameId}/quests) + the voices of its lines (read/l2/questVoice)`,
     });
   }
 

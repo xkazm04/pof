@@ -17,6 +17,7 @@ import { seededEntities } from '@/lib/catalog/seed';
 import { getAllFlows } from '@/lib/economy/definitions';
 import type { FloorL0Area } from '@/lib/floor/types';
 import type { FloorGame } from '../game';
+import { stepReader } from '../l2/stepGrade';
 import { sharedRows } from './sharedCatalog';
 
 type Area = FloorL0Area;
@@ -77,11 +78,35 @@ export function catalogsOf(game: FloorGame): CatalogSummary[] {
   return all.filter((c) => ids.has(c.catalogId));
 }
 
+/**
+ * What the lane is graded on: the stored results, read as the room reads them (`stepReader`). A stored pass that the room
+ * shows as Partial is no proof here either: its newest review failed (not passed), or its own text says that it is blocked
+ * or was never run (not checked). A passing review does not lift such a step. The stored rows and verdicts stay as they are.
+ */
+function laneEvidence(catalogId: string) {
+  const read = stepReader(catalogId);
+  const seen = new Map<string, ReturnType<typeof read>>();
+  const at = (entityId: string, step: string) => {
+    const mine = seen.get(entityId) ?? read(entityId);
+    seen.set(entityId, mine);
+    return mine.at(step);
+  };
+  return {
+    artifacts: listArtifactVerdicts(catalogId).map((a) => {
+      const x = a.status === 'pass' ? at(a.entityId, a.step) : undefined;
+      if (!x || x.state === 'done') return a;
+      return { ...a, status: x.verdict?.passed === false ? 'fail' as const : 'deferred' as const, reason: x.reason };
+    }),
+    verdicts: listVerdicts(catalogId).filter((v) => v.verdict === 'fail' || at(v.entityId, v.step).state === 'done'),
+  };
+}
+
 /** Lane health of one catalog on the readiness ladder, or undefined when it has no steps. */
 export function laneHealth(catalogId: string, label: string): Area['health'] {
   const steps = stepsFor(catalogId);
   if (!steps.length) return undefined;
-  const lane = buildSwimlane(catalogId, label, steps, listArtifactVerdicts(catalogId), listVerdicts(catalogId));
+  const { artifacts, verdicts } = laneEvidence(catalogId);
+  const lane = buildSwimlane(catalogId, label, steps, artifacts, verdicts);
   const rungs: Record<string, number> = Object.fromEntries(LADDER.map((r) => [r, 0]));
   let waiting = 0;
   let blocked = 0;
@@ -98,7 +123,7 @@ export function laneHealth(catalogId: string, label: string): Area['health'] {
   };
 }
 
-/** Entries with at least one production step written, among the entries the room lists (its rows are the same entities). */
+/** Entries with at least one production step written (a blocked step is written: Partial, not missing), among the entries the room lists (its rows are the same entities). */
 export function startedEntries(catalogId: string): { started: number; 'not started': number } {
   const steps = new Set(stepsFor(catalogId).map((s) => s.label)), ids = seededEntities(catalogId).map((e) => e.id);
   const touched = new Set(listArtifactVerdicts(catalogId).filter((a) => steps.has(a.step)).map((a) => a.entityId));

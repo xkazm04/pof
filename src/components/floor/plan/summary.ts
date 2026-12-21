@@ -180,14 +180,13 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     s.value = n; s.unit = n === 1 ? 'decision' : 'decisions'; s.size = n; s.sub = `${settled} of ${n} settled`;
     s.progress = { done: settled, partial: c('proposed'), todo: c('open') + c('asked') + c('blocked'), words: ['settled', 'proposed', 'open'] };
   } else if (a.health) {
-    const h = a.health;
-    const r = (k: string) => h.rungs[k] ?? 0;
+    const h = a.health, t = tally(h.stepList);
     const first = m[0];
     const fv = num(first?.value);
     if (first && fv !== undefined) { s.value = fv; s.unit = noun(first.label, fv); s.size = fv; }
     s.steps = h.stepList; s.blocked = h.blocked; s.waiting = h.waiting; s.readyPct = h.readyPct;
-    s.progress = { done: r('R4') + r('R5'), partial: r('R2') + r('R3'), todo: r('R0') + r('R1'), words: ['done', 'partial', 'missing'] };
-    s.sub = `${tally(h.stepList).proven} of ${h.steps} steps done`;
+    s.progress = { done: t.proven, partial: t.progress + t.blocked + t.waiting, todo: t.todo, words: ['done', 'partial', 'missing'] };
+    s.sub = `${t.proven} of ${h.steps} steps done`;
     const second = num(m[1]?.value);
     if (a.state === 'partial' && second !== undefined) s.unit = `flows \u00B7 ${second} curve`;
     if (fv === 1) s.early = true;
@@ -238,7 +237,9 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
       s.sub = `${lv} ${lead.label} \u00B7 ${second} ${m[1].label}`;
     } else if (lv !== undefined) {
       s.value = lv; s.unit = lead.unit ?? noun(lead.label, lv); s.size = lv;
-      s.sub = lead.breakdown ? Object.entries(lead.breakdown).map(([k, n]) => `${n} in ${k.replace(/^act/, 'act ')}`).join(' \u00B7 ') : 'count only, no status source';
+      // A quest room says how final its voices are, in the sentence its rows and pages use.
+      const voices = m.find((x) => x.label === 'dialogue lines')?.note;
+      s.sub = voices ? voices.replace(/\.$/, '') : lead.breakdown ? Object.entries(lead.breakdown).map(([k, n]) => `${n} in ${k.replace(/^act/, 'act ')}`).join(' \u00B7 ') : 'count only, no status source';
     }
   }
   if (a.state === 'partial') {
