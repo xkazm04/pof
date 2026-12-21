@@ -231,8 +231,9 @@ export function rollFilter(
       // When the press and heel strike coincide, the filter mixes
       // some of the turn into a foot that is still taking the load.
       if ((roll.brake || roll.pivotLoad) && age<8 && chain.startsWith('leg') && !chain.endsWith(roll.lead)) {
-        const late = roll.brake ? ease(0.885,0.97,roll.incoming) : roll.pivotLoad*ease(1.22,1.42,roll.incoming);
-        const hold = late*ease(0,2.7,age)*(roll.brake ? 0.66 : 0.81)*ease(7.75,2.4,age);
+        const late = roll.brake ? ease(0.885,0.97,roll.incoming) : roll.pivotLoad;
+        const push = roll.brake ? 0 : ease(1.38,1.18,roll.incoming);
+        const hold = late*ease(0,2.7,age)*(roll.brake ? 0.66 : 0.81+0.12*push)*ease(7.75+0.52*push,2.4+push,age);
         const flex = roll.brake ? 0 : 0.663*ease(0.32,0.64,roll.incoming-1+age/16);
         const pivot = shoe(rig,roll.brake ? roll.entry.feet[trail] : pivotFoot,flex);
         const lift = target.position[1];
@@ -258,7 +259,7 @@ export function rollFilter(
       // keep it above the lip until most of its lateral travel is over.
       const up = roll.nearRiser ? roll.brakeLoad*ease(0.06,0.12,roll.swingRise) :
         roll.brake ? ease(0.085,0.16,roll.swingRise)*ease(2.35,1.8,Math.abs(roll.turn)) : 0;
-      const crest = roll.pivotLoad*ease(0.06,0.16,roll.swingRise);
+      const crest = roll.downhillLoad*ease(0.06,0.16,roll.swingRise);
       const touch = plantTime(roll)-1.65*up-0.64*crest;
       const a = 0.68*ease(roll.retain ? 3 : 8,14,age);
       // A foot retained from the jog is already farther behind the
@@ -271,7 +272,7 @@ export function rollFilter(
       target.position[1] += 0.064*up*gentle(9.2,6,age)+0.047*crest*ease(9.6,5.5,age);
       // A sharp turn can straighten the pushing knee over one tick.
       // Ease into reach earlier during the transfer of weight.
-      plantLeg(pose,rig,roll.lead,target,-a,locked,roll.brake ? 0.25 : 0.07+0.18*roll.pivotLoad);
+      plantLeg(pose,rig,roll.lead,target,-a,locked,roll.brake ? 0.25 : 0.07+0.18*roll.downhillLoad);
     }
     // Counter-rotate the boot to preserve its world pitch.
     if (tuck && age>6 && age<24) {

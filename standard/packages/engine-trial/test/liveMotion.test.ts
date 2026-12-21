@@ -261,3 +261,26 @@ it('starts the next tuck with the head while the hands follow their existing swi
     }
   }
 });
+
+it('takes the load on the departing toe before a reversal from either stride', () => {
+  const floor = new Ground([]);
+  for (const body of ['A','B'] as const) {
+    const character = rowan(body);
+    const { surface } = character;
+    const points = new Float32Array(surface.bind.length);
+    for (const press of [3,10,20,27]) {
+      const me = player(character,floor,action,{ body,position:[0,0,0],facing:[1,0],speed:3.5 });
+      let air = 0, longest = 0;
+      for (let i=0;i<press+14;i++) {
+        const { skin } = me.tick({ stick:[i<press ? 3.5 : -3.5,0],roll:i===press,hit:null });
+        if (i<press) continue;
+        surface.deform(skin.matrices,points);
+        const { gap } = clearance(floor,skin.origin,points,surface.region);
+        air = gap>0.03 ? air+1 : 0;
+        longest = Math.max(longest,air);
+        if (i===press+2) expect(gap).toBeLessThan(0.02);
+      }
+      expect(longest).toBeLessThanOrEqual(5);
+    }
+  }
+});

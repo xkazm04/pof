@@ -139,22 +139,23 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const entry = strideCopy(stride);
   const recovery = startStride(r,world,along(48+gather),lead === 'r' ? 0.085 : 1.085);
   recovery.feet[lead] = landing;
+  // A pivot needs a loaded toe. In late swing or on a descent it
+  // has already peeled away, so only a reversal plants it again.
+  const available = ease(0.615,0.495,u)*ease(0.24,0.09,grade);
+  const pivot = 0.92*ease(0.81,2.04,magnitude)*Math.max(available,ease(1.95,2.38,magnitude));
+  const swingRise = takeoff.position[1]-stride.feet[lead].position[1];
+  const goalRise = takeoff.position[1]-stride.goal[lead].position[1];
+  const downhill = ease(1.95,2.67,magnitude)*ease(0.105,0.225,grade)*ease(0.065,0.19,Math.max(goalRise,-swingRise));
   return {
     along, lead, retain, brake, entry, travelling, recovery, takeoff, landing, initial, last, next,
     live:strideCopy(recovery), straight:[] as Pose[],
     // Load the brake foot more deeply on wide turns. If the heel
     // is already descending into contact, take the existing step.
     brakeLoad:brake ? load*ease(0.94,0.82,u) : 0,
-    // On a steep descent the downhill boot must take weight before
-    // both legs can turn back up the slope. A late press leaves
-    // less time to load this contact before the toe peels away.
-    pivotLoad:brake ? 0 : ease(1.95,2.67,magnitude)*ease(0.105,0.225,grade)*
-      ease(0.065,0.19,Math.max(takeoff.position[1]-stride.goal[lead].position[1],
-        stride.feet[lead].position[1]-takeoff.position[1]))*ease(1.6,2.5,start.speed),
+    pivotLoad:brake ? 0 : Math.max(pivot,downhill)*ease(1.6,2.5,start.speed),
+    downhillLoad:brake ? 0 : downhill*ease(1.6,2.5,start.speed),
     nearRiser:!!riser(world,x,z,1.4),
-    // Keep both height changes independent of the advancing jog preview.
-    swingRise:takeoff.position[1]-stride.feet[lead].position[1],
-    goalRise:takeoff.position[1]-stride.goal[lead].position[1],
+    swingRise, goalRise,
     age:0, gather, descent, incoming:footPhase(stride.phase,lead), turn:delta,
   };
 }
