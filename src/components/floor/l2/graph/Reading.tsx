@@ -1,0 +1,141 @@
+'use client';
+
+/** The reading column of a graph page: what the checks found, and the chosen state, screen, line or rule in full. */
+import type { GraphCheck, GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
+import { Icon } from '../../media/Icon';
+import { Section, plain } from '../parts';
+import type { Pick } from './Diagram';
+import s from './graph.module.css';
+import d from '../L2Page.module.css';
+
+const GLYPH = { good: '\u2713', warn: '!', note: 'i' } as const;
+const TONE = { good: 'Good', warn: 'Problem', note: 'Note' } as const;
+
+export function Checks({ checks, onShow }: { checks: readonly GraphCheck[]; onShow?: (id: string) => void }) {
+  const bad = checks.filter((c) => c.tone === 'warn').length;
+  return (
+    <Section title="At a glance" count={bad ? `${bad} ${bad === 1 ? 'problem' : 'problems'}` : undefined} dataRole="graph-checks">
+      <ul className={s.checks}>
+        {[...checks].sort((a, b) => 'warn good note'.indexOf(a.tone) - 'warn good note'.indexOf(b.tone)).map((c) => (
+          <li key={c.key} data-tone={c.tone}>
+            <i title={TONE[c.tone]} aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i>
+            <b>{c.title}</b>
+            <p>{c.text}</p>
+            {onShow && c.tone === 'warn' && c.nodes.length ? <button type="button" onClick={() => onShow(c.nodes[0])}>Show on the diagram</button> : null}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** The checks on one line, for when the diagram takes the whole width. */
+export function CheckStrip({ checks }: { checks: readonly GraphCheck[] }) {
+  return (
+    <ul className={s.strip} aria-label="At a glance">
+      {checks.map((c) => <li key={c.key} data-tone={c.tone}><i aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i><div>{c.title}{c.tone === 'warn' ? <span>. {c.text}</span> : null}</div></li>)}
+    </ul>
+  );
+}
+
+/** "Target actor (object). Set by ..." as a name with its line; other facts as they are. */
+function Fact({ text }: { text: string }) {
+  const m = /^([^.:]{2,70}\))\.\s+(.+)$/.exec(text) ?? /^([A-Z][^.:]{2,40}):\s+(.+)$/.exec(text);
+  return m ? <li><b>{m[1]}</b><span>{plain(m[2])}</span></li> : <li>{plain(text)}</li>;
+}
+
+export function Facts({ facts }: { facts: readonly GraphFact[] }) {
+  return facts.length ? (
+    <div className={s.facts}>
+      {facts.map((f) => <div key={f.label}><h4>{f.label}</h4><ul>{f.items.map((x, i) => <Fact key={i} text={x} />)}</ul></div>)}
+    </div>
+  ) : null;
+}
+
+const nameOf = (doc: GraphDoc, id: string): string => {
+  const n = doc.nodes.find((x) => x.id === id);
+  return n ? (n.speaker ? `\u201C${n.title}\u201D` : n.title) : id;
+};
+
+function Ways({ doc, edges, to, onPick }: { doc: GraphDoc; edges: readonly GraphEdge[]; to: boolean; onPick: (p: Pick) => void }) {
+  return (
+    <div className={s.ways}>
+      {edges.map((e) => (
+        <button key={e.id} type="button" className={s.way} onClick={() => onPick({ node: to ? e.to : e.from })}>
+          <b>{nameOf(doc, to ? e.to : e.from)}</b>
+          {e.label ? <span>{e.label}{e.kind === 'influence' ? ' (changes the odds, not a path)' : ''}</span> : null}
+          <Icon name={to ? 'open' : 'back'} size={15} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Head({ kind, title, onClose }: { kind: string; title: string; onClose: () => void }) {
+  return (
+    <div className={s.lead}>
+      <div style={{ flex: 1 }}><p>{kind}</p><h2>{title}</h2></div>
+      <button type="button" className={d.action} onClick={onClose}><Icon name="close" size={14} /> Close</button>
+    </div>
+  );
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+export function NodeReading({ doc, node, onPick }: { doc: GraphDoc; node: GraphNode; onPick: (p: Pick) => void }) {
+  const out = doc.edges.filter((e) => e.from === node.id);
+  const into = doc.edges.filter((e) => e.to === node.id);
+  const role = node.role === 'entry' ? ', the start' : node.role === 'end' ? ', an end' : '';
+  return (
+    <>
+      <Head kind={`${node.speaker ? `${node.speaker} \u00b7 ` : ''}${cap(doc.words.node)}${role}${node.group ? ` \u00b7 ${node.group}` : ''}`} title={nameOf(doc, node.id)} onClose={() => onPick(null)} />
+      {node.body ? <p>{plain(node.body)}</p> : null}
+      {node.loops?.length ? <p>Without leaving: {node.loops.join(', ')}.</p> : null}
+      <Section title="Leads to" count={out.length}>{out.length ? <Ways doc={doc} edges={out} to onPick={onPick} /> : <p>{node.role === 'end' ? 'Nothing: it ends here.' : 'Nothing is written.'}</p>}</Section>
+      <Section title="Comes from" count={into.length}>{into.length ? <Ways doc={doc} edges={into} to={false} onPick={onPick} /> : <p>{node.role === 'entry' ? 'Nothing: it starts here.' : 'Nothing is written.'}</p>}</Section>
+      {node.facts?.length ? <Facts facts={node.facts} /> : null}
+    </>
+  );
+}
+
+export function EdgeReading({ doc, edge, onPick }: { doc: GraphDoc; edge: GraphEdge; onPick: (p: Pick) => void }) {
+  return (
+    <>
+      <Head kind={edge.kind === 'choice' ? 'The player\u2019s choice' : edge.kind === 'back' ? 'A way back' : cap(doc.words.edge)} title={edge.label ?? 'No rule written'} onClose={() => onPick(null)} />
+      <div className={s.ways}>
+        <p className={s.kindLine}>From</p>
+        <button type="button" className={s.way} onClick={() => onPick({ node: edge.from })}><b>{nameOf(doc, edge.from)}</b><Icon name="back" size={15} /></button>
+        <p className={s.kindLine}>To</p>
+        <button type="button" className={s.way} onClick={() => onPick({ node: edge.to })}><b>{nameOf(doc, edge.to)}</b><Icon name="open" size={15} /></button>
+      </div>
+      {edge.condition && edge.condition !== edge.label ? <div className={s.facts}><div><h4>As the source writes it</h4><p className={s.raw}>{edge.condition}</p></div></div> : null}
+      {edge.facts?.length ? <Facts facts={edge.facts} /> : null}
+    </>
+  );
+}
+
+/** The whole graph as a list, in the order the source gives: the same information without the drawing. */
+export function AsText({ doc, className }: { doc: GraphDoc; className?: string }) {
+  return (
+    <div className={className ?? s.asText} data-testid="graph-text" tabIndex={className ? undefined : 0}>
+      <ol>
+        {doc.nodes.map((n) => {
+          const out = doc.edges.filter((e) => e.from === n.id);
+          return (
+            <li key={n.id}>
+              <div>
+                <b>{nameOf(doc, n.id)}</b>
+                <small>{[n.speaker, n.role === 'entry' ? 'Start' : n.role === 'end' ? 'End' : '', n.group].filter(Boolean).join(' \u00b7 ')}</small>
+              </div>
+              <ul>
+                {n.body ? <li>{plain(n.body)}</li> : null}
+                {out.map((e) => <li key={e.id}>{'\u2192'} {nameOf(doc, e.to)}{e.label ? `: ${e.label}` : ''}</li>)}
+                {out.length ? null : <li>{n.role === 'end' ? 'Ends here.' : 'No way out is written.'}</li>}
+              </ul>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
