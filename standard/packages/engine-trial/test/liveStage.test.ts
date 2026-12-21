@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { positionsOf } from '@pof-std/engine-render3d';
 import type { Course } from '../src/liveGround.ts';
-import { courseCommands, frameRequest, skyClear } from '../src/liveStage.ts';
+import { courseCommands, detail, frameRequest, skyClear } from '../src/liveStage.ts';
 
 const course: Course = {
   stations: [{ primitives:[
@@ -56,4 +56,26 @@ it('preserves the position of both risers and the shape of the rocks through qua
     error = Math.max(error,Math.abs(1-radius));
   }
   expect(error).toBeLessThan(0.0002);
+});
+
+it('keeps the follower at full detail and uses stable tiers for distant characters', () => {
+  for (const mode of ['side','gameplay'] as const) {
+    const f = frameRequest(course,mode,[0,0,0],{ width:1920,height:1080 },1,new Uint32Array(2),new Uint8Array(2));
+    expect(f.draw!.lods).toBe(f.shadow!.draw.lods);
+    for (const height of [1.783,1.962]) {
+      expect(detail(f,[0,0,0],height,2)).toBe(0);
+      const at = (pixels: number,last: number) => {
+        const depth = 540*f.projection[5]*height/pixels;
+        const z = (-depth-f.view[14]-0.5*height*f.view[6])/f.view[10];
+        return detail(f,[0,0,z],height,last);
+      };
+      expect(at(185,0)).toBe(1);
+      expect(at(207,1)).toBe(1);
+      expect(at(207,0)).toBe(0);
+      expect(at(100,0)).toBe(2);
+      expect(at(110,2)).toBe(2);
+      expect(at(110,1)).toBe(1);
+      expect(at(125,2)).toBe(1);
+    }
+  }
 });

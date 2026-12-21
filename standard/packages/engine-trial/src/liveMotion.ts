@@ -28,8 +28,8 @@ export interface Animated {
   state: string;
 }
 
-export function record(frame: Animated): ActorFrame {
-  return { palette: worldRows(frame.skin), collider: frame.collider, state: frame.state, lod: 'lod0' };
+export function record(frame: Animated, level = 0): ActorFrame {
+  return { palette: worldRows(frame.skin), collider: frame.collider, state: frame.state, lod: 'lod'+level };
 }
 
 // Limit flight through the gather, then let the runner open the stride

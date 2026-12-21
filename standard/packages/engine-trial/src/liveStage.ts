@@ -124,6 +124,19 @@ export function skyClear(description: string): Vec3 {
   return [(rgb>>16)/255, ((rgb>>8)&255)/255, (rgb&255)/255];
 }
 
+/** Bound apparent size by the full standing height at the runner's
+ * depth. A crouch or a dive should not toggle detail. Use a hysteresis
+ * band so a pair of runners keeping pace cannot flicker between tiers. */
+export function detail(frame: FrameRequest, root: Vec3, height: number, last: number) {
+  const v = frame.view;
+  const depth = -(v[2]*root[0]+v[6]*(root[1]+0.5*height)+v[10]*root[2]+v[14]);
+  if (depth<=0) return 2;
+  const pixels = 0.5*frame.viewport.height*frame.projection[5]*height/depth;
+  if (pixels >= (last===0 ? 190 : 220)) return 0;
+  if (pixels >= (last===2 ? 122 : 104)) return 1;
+  return 2;
+}
+
 export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast: Record<Body, Character>) {
   const ex = createPoofExecutor({ skyClear: skyClear(course.look.sky), doubleSidedSkin: true });
   const viewport = { width: canvas.width, height: canvas.height };
@@ -157,6 +170,7 @@ export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast:
       live.forEach(h => pool.free(h));
     }
     const models = actors.map(a => cast[a.body].surface);
+    const heights = actors.map(a => cast[a.body].rig.measurements.height);
     const { world } = worldOf([
       ...models.map(({model}, i) => ({ entity:i+1, mesh:model.mesh.id, material:model.materials[0].id, at:identity() })),
       { entity:101, mesh:40, material:42, at:identity() },
@@ -177,7 +191,7 @@ export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast:
     const boundsRadii = new Float32Array(handles.length).fill(3);
     const lods = new Uint8Array(live.length);
     return (frames: Animated[]) => {
-      if (camera.mode === 'none') return;
+      if (camera.mode === 'none') return lods;
       let offset = 0;
       frames.forEach(({ skin }, i) => {
         transforms.set(translateScale(...skin.origin,1), i*16);
@@ -191,8 +205,15 @@ export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast:
       const posed = ex.applyPoses!({ seq: ++seq, handles, jointCounts, matrices, boundsRadii });
       if (!posed.ok) throw new Error(JSON.stringify(posed));
       const frame = frameRequest(course,camera.mode,frames[camera.follow].root,viewport,seq,live,lods);
+      // Only index buffers change. Pose, collision and readback use the
+      // same palette for every level. The shadow list shares these LODs.
+      for (let i=0;i<frames.length;i++) {
+        const level = detail(frame,frames[i].root,heights[i],lods[i]);
+        lods[i] = Math.min(models[i].model.mesh.lods.length-1,level);
+      }
       const result = ex.render(frame);
       if (!result.drawn) throw new Error(JSON.stringify(result));
+      return lods;
     };
   }
   return { reset, destroy: () => ex.destroy() };

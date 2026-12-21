@@ -33,8 +33,8 @@ function reset(setup: Setup) {
 
 function advance(inputs: Input[], capture: boolean) {
   const actors = players.map((p, i) => p.tick(inputs[i]));
-  draw(actors);
-  return { tick: ++frame, actors: capture ? actors.map(record) : [] };
+  const lods = draw(actors);
+  return { tick: ++frame, actors: capture ? actors.map((a,i)=>record(a,lods[i])) : [] };
 }
 
 const down = new Set<string>();
