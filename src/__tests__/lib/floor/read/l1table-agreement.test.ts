@@ -22,7 +22,7 @@ import { indexRoom } from '@/components/floor/rooms/model/catalog';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
-import { upsertArtifact } from '@/lib/pipeline-artifacts-db';
+import { deleteArtifact, upsertArtifact } from '@/lib/pipeline-artifacts-db';
 
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 /** Pages built per room: every row of a room is graded by the same function, so a sample is enough. */
@@ -77,16 +77,23 @@ function disagreements(game: FloorGame, l1: FloorL1, links: Record<string, { kin
   return { compared, wrong };
 }
 
+/** What this file wrote: the files of one worker share a database, so it is taken out again. */
+const written: [string, string, string][] = [];
+const put = (catalogId: string, entityId: string, step: string, status: 'pass' | 'pending') => {
+  upsertArtifact({ catalogId, entityId, step, data: {}, ueAssets: [], status, reason: 'lane L1-TABLE test', updatedAt: T0.toISOString() });
+  written.push([catalogId, entityId, step]);
+};
+
 beforeAll(() => {
   for (const c of catalogsOf(catalogGame('pof'))) {
     const steps = getCatalogPipeline(c.catalogId)?.steps ?? [];
     seededEntities(c.catalogId).slice(0, 3).forEach((e, n) => steps.forEach((s, i) => {
-      if (n < 2 && (i + n) % 3 !== 2) upsertArtifact({ catalogId: c.catalogId, entityId: e.id, step: s.label, data: {}, ueAssets: [], status: (i + n) % 3 === 0 ? 'pass' : 'pending', reason: 'lane L1-TABLE test', updatedAt: T0.toISOString() });
-      if (n === 2 && i === 0) upsertArtifact({ catalogId: c.catalogId, entityId: e.id, step: 'Side work', data: {}, ueAssets: [], status: 'pass', reason: 'lane L1-TABLE test', updatedAt: T0.toISOString() });
+      if (n < 2 && (i + n) % 3 !== 2) put(c.catalogId, e.id, s.label, (i + n) % 3 === 0 ? 'pass' : 'pending');
+      if (n === 2 && i === 0) put(c.catalogId, e.id, 'Side work', 'pass');
     }));
   }
 });
-afterAll(() => { db.close(); });
+afterAll(() => { for (const w of written) deleteArtifact(...w); db.close(); });
 
 describe.each(['pof', 'gtai'])('%s: a row and its page', (id) => {
   const game = catalogGame(id);
