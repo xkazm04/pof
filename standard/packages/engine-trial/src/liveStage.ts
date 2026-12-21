@@ -1,0 +1,172 @@
+import { createPoofExecutor } from '@pof-std/engine-exec-poof';
+import { LOOKS, lookHash, normalizeOr, UP } from '@pof-std/engine-materials';
+import type { Vec3 } from '@pof-std/engine-motion';
+import {
+  createHandlePool, emptyBatch, flatMaterial, identity, LAYOUT_STRIDE, lookTo, multiply, ortho,
+  perspective, pms1Mesh, rgba8Texture, ROW_PART, translateScale, worldOf,
+  type FrameRequest, type ResourceCommand,
+} from '@pof-std/engine-render3d';
+import type { Body, Setup } from './liveContract.ts';
+import { slabHeight, type Course, type Feature } from './liveGround.ts';
+import type { Animated } from './liveMotion.ts';
+import type { Character } from './liveRowan.ts';
+import { minus, plus, times } from './liveLimb.ts';
+import { DEG } from './rollScore.ts';
+
+export function courseCommands(features: readonly Feature[]): ResourceCommand[] {
+  const pos: number[] = [], normals: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const point = (p: Vec3, n: readonly number[]) => {
+    uvs.push(p[0], p[2]);
+    normals.push(...n);
+    pos.push(...p);
+  };
+  const walls: number[] = [], sides: number[] = [], outward: number[] = [];
+  const quad = (i: number, a: number[]) => a.push(i,i+1,i+2,i,i+2,i+3);
+  quad(0, indices);
+  for (const [x,z] of [[-160,-160],[-160,460],[160,460],[160,-160]]) point([x,0,z], UP);
+  for (const p of features) {
+    if (p.type === 'ellipsoid') {
+      const [x,y,z] = p.center, [a,b,c] = p.radii;
+      const start = pos.length / 3;
+      const rays = 48, rings = 16;
+      for (let j = 0; j <= rings; j++) for (let i = 0; i < rays; i++) {
+        const t = j*Math.PI/(2*rings), s = i*2*Math.PI/rays;
+        const u = Math.sin(t)*Math.cos(s), v = Math.cos(t), w = Math.sin(t)*Math.sin(s);
+        point([x+a*u,y+b*v,z+c*w], normalizeOr([u/a,v/b,w/c], UP));
+        const l = start + j*rays + i, r = start + j*rays + (i+1)%rays;
+        if (j) {
+          indices.push(l-rays,r,l);
+          if (j>1) indices.push(l-rays,r-rays,r);
+        }
+      }
+      continue;
+    }
+    const [x,z] = p.min, [X,Z] = p.max;
+    const top: Vec3[] = [[x,z],[x,Z],[X,Z],[X,z]].map(([u,v]) => [u,slabHeight(p,u,v),v]);
+    const n = normalizeOr([(top[0][1] - top[3][1])/(X-x), 1, (top[0][1] - top[1][1])/(Z-z)],UP);
+    quad(pos.length/3, indices);
+    top.forEach(v => point(v,n));
+    top.forEach((v,i) => {
+      const b = top[(i+1)%4];
+      if (!v[1] && !b[1]) return;
+      quad(walls.length/3,sides);
+      walls.push(...v,v[0],0,v[2],b[0],0,b[2],...b);
+      for (let k = 0; k < 4; k++) outward.push(...normalizeOr([v[2]-b[2],0,b[0]-v[0]], UP));
+    });
+  }
+  function mesh(id: number, positions: number[], elements: number[], directions: number[], uv?: number[]) {
+    const m = pms1Mesh(id, positions, [{ indices: elements }], uv);
+    const dv = new DataView(m.vertices.buffer);
+    for (let i = 0; i < positions.length; i++) {
+      dv.setInt8(Math.floor(i/3)*LAYOUT_STRIDE.pms1 + 8 + i%3, Math.round(directions[i]*127));
+    }
+    return m;
+  }
+  const grid = rgba8Texture(44, 256, 256, true, (x, y, level) => {
+    const size = 256 >> level;
+    const cov = (v: number) => Math.min(1, Math.max(0, size*0.01 - Math.min(v,size-1-v)));
+    const q = Math.round(111 + 27 * (1-cov(x))*(1-cov(y)));
+    return [q,q,q-4,255];
+  }, 9);
+  return [
+    mesh(40,pos,indices,normals,uvs), mesh(41,walls,sides,outward), grid,
+    { ...flatMaterial(42, [255,255,255,255]), family:'ground', textures:[44,0,0,0,0] },
+    { ...flatMaterial(43, [119,115,108,255]), family:'ground' },
+  ];
+}
+
+const look = 'realistic-v1', hash = lookHash(LOOKS[look]);
+
+export function frameRequest(
+  course: Course, mode: 'side' | 'gameplay', root: Vec3, viewport: { width: number; height: number },
+  frame: number, handles: Uint32Array, lods: Uint8Array,
+): FrameRequest {
+  const { side, gameplay } = course.cameras;
+  const { sunDirection, sunIntensity, sunColour, ambient } = course.look;
+  const sun = normalizeOr(times(sunDirection,-1),UP);
+  const a = gameplay.yawDeg*DEG, b = gameplay.pitchDownDeg*DEG;
+  const ray: Vec3 = [Math.sin(a)*Math.cos(b), -Math.sin(b), Math.cos(a)*Math.cos(b)];
+  const target = plus(root, mode === 'side' ? side.lookAtOffset : gameplay.targetOffset);
+  const eye = mode === 'side' ? plus(root, side.offset) : minus(target,times(ray,gameplay.distance));
+  const mapSize = 2048, radius = 16;
+  const light = lookTo(plus(target, times([...sun], 30)), sun.map(v => -v), UP);
+  return {
+    frame, tick: frame, alpha: 0, viewport, resetHistory: true,
+    view: lookTo(eye, minus(target,eye), UP),
+    projection: perspective(course.cameras[mode].fovYDeg*DEG, viewport.width/viewport.height, 0.1, 125),
+    draw: { handles, lods },
+    lighting: {
+      look, lookHash: hash, sunDirection: sun, sunRadiance: times(sunColour, sunIntensity),
+      skyZenith: ambient, skyHorizon: ambient, ground: ambient, fogDensity: 0, fogHeightFalloff: 0, exposure: 1,
+    },
+    shadow: {
+      viewProjection: multiply(ortho(-radius,radius,-radius,radius,0.1,60), light),
+      mapSize, texelWorld: radius*2/mapSize, depthBias: 0.00006, normalBias: 0.006, fadeStart: 0.95,
+      draw: { handles, lods, parts: new Uint16Array(handles.length).fill(ROW_PART) },
+    },
+  };
+}
+
+export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast: Record<Body, Character>) {
+  const ex = createPoofExecutor();
+  const viewport = { width: canvas.width, height: canvas.height };
+  const init = await ex.init({ canvas, api:'webgl2', presentSamples:4, ...viewport });
+  if (!init.ok) throw new Error(init.detail);
+  const commands = courseCommands(course.stations.flatMap(s => s.primitives));
+  for (const c of Object.values(cast)) {
+    const { mesh, materials, textures } = c.surface.model;
+    commands.push(mesh, ...textures, ...materials);
+  }
+  const applied = await ex.applyResources({ seq:1, commands });
+  if (!applied.ok) throw new Error(JSON.stringify(applied));
+  const pool = createHandlePool(128);
+  let live = new Uint32Array(0);
+  let revision = 0, seq = 0;
+  function reset({ actors, camera }: Setup) {
+    if (live.length) {
+      const batch = emptyBatch(++revision);
+      batch.destroy.handles = live;
+      const gone = ex.applyWorld(batch);
+      if (!gone.ok) throw new Error(JSON.stringify(gone));
+      live.forEach(h => pool.free(h));
+    }
+    const models = actors.map(a => cast[a.body].surface);
+    const { world } = worldOf([
+      ...models.map(({model}, i) => ({ entity:i+1, mesh:model.mesh.id, material:model.materials[0].id, at:identity() })),
+      { entity:101, mesh:40, material:42, at:identity() },
+      { entity:102, mesh:41, material:43, at:identity() },
+    ]);
+    world.revision = ++revision;
+    live = Uint32Array.from(world.create.handles, () => pool.alloc());
+    world.create.handles = live;
+    world.create.boundsRadii.fill(3);
+    world.create.boundsRadii.fill(600, actors.length);
+    const placed = ex.applyWorld(world);
+    if (!placed.ok) throw new Error(JSON.stringify(placed));
+    const handles = live.subarray(0, actors.length);
+    const transforms = new Float32Array(actors.length * 16);
+    const jointCounts = Uint16Array.from(models, m => m.count);
+    const matrices = new Float32Array(jointCounts.reduce((a,b) => a+b, 0) * 12);
+    const boundsRadii = new Float32Array(handles.length).fill(3);
+    const lods = new Uint8Array(live.length);
+    return (frames: Animated[]) => {
+      if (camera.mode === 'none') return;
+      let offset = 0;
+      frames.forEach(({ skin }, i) => {
+        transforms.set(translateScale(...skin.origin,1), i*16);
+        matrices.set(skin.matrices,offset);
+        offset += skin.matrices.length;
+      });
+      const batch = emptyBatch(++revision);
+      batch.transform = { handles, transforms };
+      const moved = ex.applyWorld(batch);
+      if (!moved.ok) throw new Error(JSON.stringify(moved));
+      const posed = ex.applyPoses!({ seq: ++seq, handles, jointCounts, matrices, boundsRadii });
+      if (!posed.ok) throw new Error(JSON.stringify(posed));
+      const frame = frameRequest(course,camera.mode,frames[camera.follow].root,viewport,seq,live,lods);
+      const result = ex.render(frame);
+      if (!result.drawn) throw new Error(JSON.stringify(result));
+    };
+  }
+  return { reset, destroy: () => ex.destroy() };
+}
