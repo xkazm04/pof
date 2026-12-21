@@ -80,3 +80,18 @@ describe('stepPurpose', () => {
     expect(chainReason('Balance')).toBeUndefined();
   });
 });
+
+describe('the sentence a page quotes', () => {
+  const quote = (findings: string) => readVerdict(verdict({ verdict: 'fail', score: 70, findings }), undefined);
+  it('is one a reader can read; the full text stays folded', () => {
+    const v = quote('The stateMinDwell field is wrong but unused. However the shop never says when it closes.');
+    expect(v.quote).toBe('The shop never says when it closes.');
+    expect(v.full).toContain('stateMinDwell');
+  });
+  it('is left out when only praise can be read', () => {
+    expect(quote('Clean arithmetic throughout. But UGE_Gen_Dazed is missing.').quote).toBeUndefined();
+  });
+  it('shows where stored findings were cut off', () => {
+    expect(quote('Missing for a real implementation: base dro').quote).toMatch(/base\u2026$/);
+  });
+});

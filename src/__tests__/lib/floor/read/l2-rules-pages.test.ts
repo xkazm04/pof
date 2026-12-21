@@ -21,6 +21,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { builtInGame } from '@/lib/games/registry';
 import type { FloorGame } from '@/lib/floor/read/game';
 import { l2Ctx } from '@/lib/floor/read/l2/entry';
+import { internalWords } from '@/lib/floor/read/internalWords';
 import { itemFamily } from '@/lib/floor/read/l2/item';
 import { tableFamily } from '@/lib/floor/read/l2/table';
 
@@ -159,5 +160,22 @@ describe('tables', () => {
     if (g.type !== 'vendor' || p.type !== 'vendor') throw new Error('vendor');
     expect(g.stock[0]).toEqual({ name: 'Steel Chestplate', qty: 1, list: 194 });
     expect(p.stock[0].ref).toEqual({ kind: 'item', key: 'item-4' });
+  });
+});
+
+describe('no page of these kinds speaks to a programmer', () => {
+  /** Record keys and Sources are not copy; `full` is the reviewer's own text, folded under its own name. */
+  const NOT_COPY = new Set(['sources', 'raw', 'key', 'id', 'kind', 'type', 'l1', 'url', 'full']);
+  const copy = (v: unknown, at: string): string[] => typeof v === 'string' ? internalWords(v).map((w) => `${at}: ${w}`)
+    : Array.isArray(v) ? v.flatMap((x) => copy(x, at))
+      : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (NOT_COPY.has(k) ? [] : copy(x, `${at}.${k}`))) : [];
+  it.each(['pof', 'gtai'])('%s', (g) => {
+    const c = ctx(g);
+    const found = [itemFamily, tableFamily].flatMap((f) => f.index(c).flatMap((e) => copy(f.page(c, e.kind, e.key)?.item, e.key)));
+    expect(found).toEqual([]);
+  });
+  it('counts the test checks it leaves out', () => {
+    art('status-effects', 'status-chilled', 'Test Gate', { checks: ['C-01 the chill effect CDO resolves and its policy is HasDuration', 'C-02 cleanse removes State.Chilled at once'] });
+    expect(table('status-chilled').sheet).toMatchObject({ checks: ['cleanse removes the chilled state at once'], checksLeftOut: 1 });
   });
 });

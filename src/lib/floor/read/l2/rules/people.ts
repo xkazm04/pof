@@ -1,6 +1,7 @@
 /** The faction and status-effect sheets, read from their step artifacts. */
 import type { FactionSheet, StatusSheet } from '@/lib/floor/model/l2/tableSheets';
 import { compact } from '../../derive';
+import { isInternalWording } from '../../internalWords';
 import { arr, obj } from '../catalog';
 import { firstSentence, list, num, prose, refOf, text, type Json, type RecordCtx } from './record';
 
@@ -99,6 +100,8 @@ export function statusSheet(ctx: RecordCtx): StatusSheet {
     return total === undefined || dps === undefined || !name ? [] : [compact({ name: name.replace(/\s*\(.*\)/, '').replace(/^./, (c) => c.toUpperCase()), total, perSecond: dps, window: text(r.window) ?? '', stacking: text(r.stacking) ?? '', here: /the design/.test(name) ? true : undefined })];
   });
   const listed = !e && Array.isArray(gate?.checks) ? gate.checks.map((c) => String(c).replace(/^[A-Z]-?\d+\s*/, '')) : [];
+  // A state's tag reads as the state; a check that still names engine parts is counted and not shown.
+  const open = listed.map((c) => c.replace(/\b(removes|grants) State\.([A-Z][a-z]+)/g, (_, does: string, x: string) => `${does} the ${x.toLowerCase()} state`)).filter((c) => !isInternalWording(c));
   const src = refOf(ctx, obj(e?.crossReferences)?.sourceAbility ?? obj(e?.crossReferences)?.referenceHitSource, 'spellbook');
   const seedRef = src.ref ? src : refOf(ctx, /spellbook::[\w-]+/.exec(text(ctx.data.description) ?? '')?.[0], 'spellbook');
   const hit = num(b?.referenceHit);
@@ -114,7 +117,7 @@ export function statusSheet(ctx: RecordCtx): StatusSheet {
     does: e ? whatItDoes(e) : fromChecks(listed),
     resist: ladder.length ? ladder : scaled.length ? scaled : undefined, rivals: rivals.length ? rivals : undefined,
     engine: e ? engineDelta(e, b) : undefined,
-    checks: listed.length ? listed.slice(0, 14) : undefined,
+    checks: open.length ? open.slice(0, 14) : undefined, checksLeftOut: listed.length > open.length ? listed.length - open.length : undefined,
     sources: seedRef.name ? [compact({ name: seedRef.name, ref: seedRef.ref })] : undefined,
   });
 }

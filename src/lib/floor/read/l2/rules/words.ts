@@ -5,6 +5,7 @@
 import type { RuleVerdict } from '@/lib/floor/model/l2/rules';
 import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';
 import { trunc } from '../../derive';
+import { readable } from '../../internalWords';
 
 /** Reviewer findings without the machine tags in front, code marks and record addresses. */
 export function cleanFindings(t: string): string {
@@ -62,12 +63,24 @@ function firstTheme(body: string, picture: boolean): string | undefined {
   return best?.say;
 }
 
+/**
+ * The sentence a page quotes: the key one among those a reader can read. Code names stay in the folded full text. When
+ * only praise is left of a review that sent the step back, nothing is quoted: it would say the opposite.
+ */
+function quoteOf(full: string, whole: boolean): string | undefined {
+  const open = readable(full);
+  if (!open || (!whole && open !== full && !TURN.test(open))) return undefined;
+  const said = keySentence(open, whole);
+  // Some findings were stored cut off in the middle of a word.
+  return said && !/[.!?\u2026)"'\u201D\u2019]$/.test(said) ? `${said.replace(/\s+\S*$/, '')}\u2026` : said;
+}
+
 export function readVerdict(v: JudgeVerdict, currentHash: string | undefined): RuleVerdict {
   const full = cleanFindings(v.findings ?? '');
   const passed = v.verdict === 'pass';
   const picture = v.judge === 'vlm';
   const theme = passed ? undefined : themeOf(full, picture);
-  const quote = keySentence(full, passed || picture);
+  const quote = quoteOf(full, passed || picture);
   return {
     by: picture ? 'picture' : v.judge === 'human' ? 'owner' : 'design', passed,
     ...(Number.isFinite(v.score) ? { score: v.score } : {}),

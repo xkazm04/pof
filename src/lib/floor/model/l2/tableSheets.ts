@@ -98,6 +98,8 @@ export const StatusSheetSchema = z.strictObject({
   engine: z.array(z.strictObject({ label: ShortText, design: ShortText, built: ShortText })).optional(),
   /** What the planned test will prove. */
   checks: z.array(Text).optional(),
+  /** Checks of the plan that name engine parts; counted, not shown. */
+  checksLeftOut: N.optional(),
   sources: z.array(z.strictObject({ name: ShortText, ref: Ref.optional() })).optional(),
 });
 export type StatusSheet = z.infer<typeof StatusSheetSchema>;

@@ -32,6 +32,9 @@ export function powerOf(code: unknown): (Power & { curse: boolean; reduces: bool
 }
 
 /** `UARPGAttributeSet.FireResistance` -> `Fire resistance`. */
+/** The note on how a borrowed bonus carries over, with attributes by their words and the game not by its code. */
+const plainReason = (t: string | undefined): string | undefined => t?.replace(/\b[A-Z][a-z]+(?:[A-Z][a-z]+)+\b/g, (w) => attribute(w)?.toLowerCase() ?? w).replace(/\bPoF\b/g, 'this game');
+
 const attribute = (t: unknown): string | undefined => {
   const s = text(t)?.split('.').pop();
   return s ? s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase()) : undefined;
@@ -67,7 +70,7 @@ export function affixSheet(ctx: RecordCtx): AffixSheet {
     ...(p && p.curse !== p.reduces ? { lowers: true } : {}), ...(p?.flag ? { flag: true } : {}),
     spawnsOn, ...(text(d.minRarity) ? { minRarity: text(d.minRarity) } : {}),
     ...(grade === 'full' || grade === 'approximate' || grade === 'dropped'
-      ? { carry: { grade, reason: text(derived?.reason) ?? 'No reason is written.', targets: (Array.isArray(derived?.targets) ? derived.targets : []).map(attribute).filter((x): x is string => !!x) } } : {}),
+      ? { carry: { grade, reason: plainReason(text(derived?.reason)) ?? 'No reason is written.', targets: (Array.isArray(derived?.targets) ? derived.targets : []).map(attribute).filter((x): x is string => !!x) } } : {}),
     tiers: rows,
   };
 }
