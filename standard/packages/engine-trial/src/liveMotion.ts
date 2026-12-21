@@ -100,27 +100,57 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   let hit: { from: XZ; age: number } | undefined;
   const measure = skinBounds(surface);
 
-  type Frame = { pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
+  type Frame = { ground: Ground; pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
   let previousGap = 0, airborne = 0, entry = 0;
   const heights: number[] = [];
   let previousSkin: Skin | undefined;
   let path: Support[] = [];
   let planned: (Frame | undefined)[] = [];
+  let load: number[] = [];
+  let probed = 0, obstacle = false;
 
-  // Evaluate the known motion through the next four ticks. Save the
-  // matrices and support so each planned pose is skinned only once.
-  // A new hit or press invalidates the reuse for this tick.
+  // Plan the next four ticks of vertical support. If an obstacle might
+  // carry the crown before the shoulder lands, probe four ticks farther
+  // for hand placement. Keep the sampled palette unless contact or an
+  // input changes the pose.
   function preview(roll: Roll) {
     const t = roll.age;
-    for (let i=t;i<=t+4;i++) {
-      if (planned[i]) continue;
-      roll.age = i;
+    const phase = clock(roll);
+    const probe = obstacle && phase>7 && phase<30 ? 8 : 4;
+    const side = roll.lead==='l' ? 'r' : 'l';
+    for (let i=probed+1;i<=t+probe;i++) {
+      probed = roll.age = i;
       const pose = predict(), age = clock(roll);
       const root = roll.along(i);
       const g = world.near(root.x,root.z,3.6);
       const matrices = orient(c.skin(pose,rollPhase(age)),pose.root.rotation);
-      const support = measure(g,pose.root.position,matrices,true);
-      planned[i] = { pose, matrices, support };
+      const watch = obstacle && age>=17 && age<=29 && g.features.length>0;
+      const support = measure(g,pose.root.position,matrices,true,watch ? side : undefined);
+      // Spread the extra reach across the neighbouring forecasts so
+      // the elbow opens before the knot reaches the high point.
+      if (watch && support.head-support.gap<0.022) {
+        const reach = clamp(support.hand-support.head+0.022,0,0.118);
+        const pressure = reach*ease(0.022,0.008,support.head-support.gap);
+        for (let j=i-4;j<=i+4;j++) load[j] = Math.max(load[j]??0,pressure*ease(5,0,Math.abs(j-i)));
+      }
+      planned[i] = { ground:g, pose, matrices, support };
+    }
+    for (let i=t;i<=t+4;i++) {
+      if (path[i+3]) continue;
+      roll.age = i;
+      const age = clock(roll);
+      const frame = planned[i]!;
+      const { pose,ground:g } = frame;
+      const extend = (load[i]??0)*ease(15,20,age)*ease(31,26,age);
+      if (extend>0) {
+        const arm = forward(pose,rig);
+        const target = at(arm,`hand.${side}`);
+        target.position[1] -= extend;
+        projectLimb(pose,rig,arm,`arm.${side}`,target);
+        frame.matrices = orient(c.skin(pose,rollPhase(age)),pose.root.rotation);
+        frame.support = measure(g,pose.root.position,frame.matrices,true);
+      }
+      const { support } = frame;
       const floor = pose.root.position[1]+support.cy-support.gap;
       const cushion = Math.min(0.007,support.gap-support.lip);
       const cap = clearanceLimit(age,entry);
@@ -155,6 +185,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       airborne = ease(0.015,0.055,previousGap);
       path = [];
       planned = [];
+      load = [];
+      probed = 0;
+      obstacle = world.near(t.x,t.z,6).features.some(f=>f.type!=='ramp');
       predict = rollFilter(action,rig,world,roll,previous,last);
       queue = undefined;
       turnRate = 0;

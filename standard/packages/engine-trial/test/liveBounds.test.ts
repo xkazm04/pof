@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { playback, score } from '../src/rollScore.ts';
+import { REGIONS } from '../src/liveContract.ts';
 import { Ground } from '../src/liveGround.ts';
 import { rowan } from '../src/liveRowan.ts';
 import { clearance, lipClearance } from '../src/liveSkin.ts';
@@ -14,7 +15,7 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
     { type:'ellipsoid', center:[2,0,0], radii:[0.4,0.14,0.36] },
   ]);
   const action = playback(Array.from({ length:101 }, (_,i) => score(i)));
-  let error = 0, visited = 0, total = 0;
+  let error = 0, visited = 0, total = 0, braced = 0, tucked = 0;
   for (const body of ['A','B'] as const) {
     const actor = rowan(body);
     const { surface } = actor;
@@ -26,7 +27,7 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
       const { origin, matrices } = skin;
       const result = fast(ground,origin,matrices,true);
       surface.deform(matrices,points);
-      const { gap } = clearance(ground,origin,points,surface.region);
+      const { gap, head } = clearance(ground,origin,points,surface.region);
       const lip = lipClearance(ground,origin,points,gap);
       let low = Infinity, high = -Infinity, x = 0, y = 0, z = 0;
       for (let j=0;j<points.length;j+=3) {
@@ -37,12 +38,35 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
         z += points[j+2];
       }
       const n = points.length/3;
+      if (i>=32 && i<=50) for (const side of ['l','r'] as const) {
+        const probe = fast(ground,origin,matrices,true,side);
+        const palm = REGIONS.indexOf(side==='l' ? 'palmL' : 'palmR');
+        const finger = REGIONS.indexOf(side==='l' ? 'fingersL' : 'fingersR');
+        let hand = Infinity;
+        for (let v=0;v<n;v++) {
+          const id = surface.region[v];
+          if (id!==palm && id!==finger) continue;
+          const h = ground.height(origin[0]+points[3*v],origin[2]+points[3*v+2]);
+          hand = Math.min(hand,origin[1]+points[3*v+1]-h);
+        }
+        expect(probe.gap).toBeCloseTo(gap,6);
+        if (head<gap+0.125) {
+          expect(probe.head).toBeCloseTo(head,6);
+          tucked++;
+        }
+        if (hand<gap+0.125) {
+          expect(probe.hand).toBeCloseTo(hand,6);
+          braced++;
+        }
+      }
       error = Math.max(error,Math.abs(gap-result.gap),Math.abs(lip-result.lip),
         Math.abs(low-result.lowest),Math.abs(high-result.highest),Math.abs(result.cx-x/n),Math.abs(result.cy-y/n),Math.abs(result.cz-z/n));
       visited += result.visited;
       total += n;
     }
   }
+  expect(braced).toBeGreaterThan(0);
+  expect(tucked).toBeGreaterThan(0);
   expect(error).toBeLessThan(0.000001);
   expect(visited).toBeLessThan(total*0.25);
 });

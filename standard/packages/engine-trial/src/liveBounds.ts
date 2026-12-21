@@ -6,7 +6,13 @@
  */
 import type { Vec3 } from '@pof-std/engine-motion';
 import { lipCurvature, slabHeight, type Ground } from './liveGround.ts';
+import { REGIONS } from './liveContract.ts';
 import type { Surface } from './liveSkin.ts';
+
+const hands = {
+  l: { palm:REGIONS.indexOf('palmL'), fingers:REGIONS.indexOf('fingersL') },
+  r: { palm:REGIONS.indexOf('palmR'), fingers:REGIONS.indexOf('fingersR') },
+};
 
 interface Cell {
   x: number; y: number; z: number;
@@ -79,14 +85,15 @@ function ceiling(g: Ground, x: number, z: number, u: number, w: number, lips: bo
 }
 
 export function skinBounds(surface: Surface) {
-  const { bind, joints, weights } = surface;
+  const { bind, joints, weights, region } = surface;
+  const headId = REGIONS.indexOf('head');
   const data = cache.get(surface) ?? partition(surface);
   cache.set(surface,data);
   const { cells, sums } = data;
   const n = cells.length;
   const lo = new Float64Array(n), hi = new Float64Array(n);
   const pad = 0.00001; // Skin positions are rounded to float32 at the output.
-  return (g: Ground, origin: Vec3, palette: Float32Array, lips: boolean) => {
+  return (g: Ground, origin: Vec3, palette: Float32Array, lips: boolean, brace?: 'l' | 'r') => {
     let cx = 0, cy = 0, cz = 0;
     const p = palette;
     for (let o=0,m=0;o<sums.length;o+=4,m+=12) {
@@ -113,13 +120,17 @@ export function skinBounds(surface: Surface) {
     }
     let gap = origin[1]+lowest, lip = gap;
     const global = ceiling(g,-Infinity,-Infinity,Infinity,Infinity,lips);
-    let visited = 0;
+    let visited = 0, head = Infinity, hand = Infinity;
+    // The bracing pass also needs points above the lowest contact.
+    // Outside this band the requested extension is already saturated.
+    const ids = brace && hands[brace];
+    const band = ids ? 0.125 : 0;
     const rim: number[] = [];
     const stones: number[] = [];
     const rocks = g.features.some(f=>f.type==='ellipsoid');
     for (let i=0;i<n;i++) {
       const floor = origin[1]+lo[i];
-      let contact = floor-global <= gap;
+      let contact = floor-global <= gap+band;
       const extremes = lo[i] <= lowest || hi[i] >= highest;
       const { x,y,z,a,b,c,transforms,vertices } = cells[i];
       if (contact && global > 0) {
@@ -134,7 +145,7 @@ export function skinBounds(surface: Surface) {
           minZ = Math.min(minZ,pz-rz); maxZ = Math.max(maxZ,pz+rz);
         }
         const bound = ceiling(g,minX+origin[0]-pad,minZ+origin[2]-pad,maxX+origin[0]+pad,maxZ+origin[2]+pad,lips);
-        contact = floor-bound <= gap;
+        contact = floor-bound <= gap+band;
       }
       if (!contact && !extremes) continue;
       visited += vertices.length;
@@ -146,7 +157,7 @@ export function skinBounds(surface: Surface) {
           if (!weights[k]) continue;
           const m = joints[k]*12, w = weights[k]/255;
           sy += w*(p[m+1]*x+p[m+4]*y+p[m+7]*z+p[m+10]-y);
-          if (contact && global) {
+          if (contact && (global || ids)) {
             sx += w*(p[m]*x+p[m+3]*y+p[m+6]*z+p[m+9]-x);
             sz += w*(p[m+2]*x+p[m+5]*y+p[m+8]*z+p[m+11]-z);
           }
@@ -156,12 +167,17 @@ export function skinBounds(surface: Surface) {
         highest = Math.max(highest,py);
         if (!contact) continue;
         const h = origin[1]+py;
-        if (!global) {
+        if (!global && !ids) {
           gap = Math.min(gap,h);
           continue;
         }
         const px = origin[0]+Math.fround(x+sx), pz = origin[2]+Math.fround(z+sz);
-        gap = Math.min(gap,h-g.height(px,pz));
+        const distance = h-g.height(px,pz);
+        gap = Math.min(gap,distance);
+        if (ids) {
+          if (region[v]===headId) head = Math.min(head,distance);
+          if (region[v]===ids.palm || region[v]===ids.fingers) hand = Math.min(hand,distance);
+        }
         // Keep low points for the sweep against rounded obstacles.
         // Measure from the support plane before translating the pose.
         if (rocks && h-gap<global+0.08) stones.push(v);
@@ -176,7 +192,7 @@ export function skinBounds(surface: Surface) {
       }
     }
     return {
-      lowest, highest, gap, rim, stones, lip:Math.min(gap,lip), visited,
+      lowest, highest, gap, head, hand, rim, stones, lip:Math.min(gap,lip), visited,
       cx:3*cx/bind.length, cy:3*cy/bind.length, cz:3*cz/bind.length,
     };
   };
