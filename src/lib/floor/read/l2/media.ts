@@ -11,7 +11,8 @@
  */
 import type { ViewImageRef } from '@pof-std/contracts';
 import { AssetMediaSchema, type AssetMedia } from '@/lib/game-status/assetMedia';
-import type { MediaItem, Stage } from '@/lib/floor/types';
+import type { MediaFactsRecord, MediaItem, Stage } from '@/lib/floor/types';
+import { floorRoutes } from '@/lib/floor/routes';
 import { parseJsonWith } from '@/lib/floor/door';
 import { compact, trunc } from '../derive';
 import { hasTable, marks, type FloorGame } from '../game';
@@ -126,4 +127,38 @@ export function stage(
     media: some((o.media ?? []).filter((m): m is MediaItem => m !== undefined)),
     bullets: some(o.bullets), text: trunc(o.text, 4000), note: trunc(o.note, 4000), source: trunc(o.source, 4000), scope: o.scope,
   }) as Stage;
+}
+
+/** One registered file's ingest facts as the Desk reads them; undefined when ingest measured nothing for it. */
+export function factsOf(game: FloorGame, m: AssetMedia): MediaFactsRecord | undefined {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return someKeys(compact({
+    frameMs: m.type === 'gif' && Array.isArray(m.frames) ? m.frames : undefined,
+    strip: m.type === 'gif' && m.strip ? floorRoutes.media(game.id, m.strip) : undefined,
+    durationS: m.durationMs !== undefined && (m.type === 'audio' || Array.isArray(m.frames)) ? Math.round(m.durationMs) / 1000 : undefined,
+    peaks: m.type === 'audio' && m.peaks?.length ? m.peaks.map((p) => r1(p * 100)) : undefined,
+  }) as MediaFactsRecord);
+}
+
+/** Every media `path` a page names (any depth: stages, sections, variants). */
+function pathsIn(v: unknown, out: Set<string>): Set<string> {
+  if (Array.isArray(v)) { for (const x of v) pathsIn(x, out); return out; }
+  if (!v || typeof v !== 'object') return out;
+  const o = v as Record<string, unknown>;
+  if (typeof o.path === 'string' && (o.type === 'gif' || o.type === 'audio')) out.add(o.path);
+  for (const x of Object.values(o)) if (x && typeof x === 'object') pathsIn(x, out);
+  return out;
+}
+
+/** The page's measured media facts keyed by media path (`FloorL2.mediaFacts`), or undefined when none has any. */
+export function mediaFactsFor(game: FloorGame, item: unknown, all: readonly RegisteredMedia[] = registeredMedia(game)): Record<string, MediaFactsRecord> | undefined {
+  const paths = pathsIn(item, new Set());
+  if (!paths.size) return undefined;
+  const out: Record<string, MediaFactsRecord> = {};
+  for (const m of all) {
+    if (!paths.has(m.path) || out[m.path]) continue;
+    const f = factsOf(game, m.media);
+    if (f) out[m.path] = f;
+  }
+  return someKeys(out);
 }

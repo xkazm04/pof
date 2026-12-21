@@ -7,7 +7,7 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Facet, FloorL0Area, FloorL1, Row } from '@/lib/floor/types';
 import { compact, itemCoverage, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { imagePath } from '../l0/snapshotAreas';
+import { imagePath, missingImagesNote } from '../l0/snapshotAreas';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
 
 type Snap = StatusSnapshot;
@@ -44,6 +44,7 @@ export function inventoryCollection(game: FloorGame, inv: Inventory, area: Floor
     gameId: game.id, node: inv.id, title: area?.label ?? inv.label, source: `GET /api/games/${game.id}/status production.inventory[${inv.id}]`,
     real: true, kindHint: 'library', rows, facets,
     facts: [{ label: inv.label, value: rows.length, source: 'status snapshot' }],
+    ...(missingImagesNote(game, inv.items.map((x) => x.image)) ? { note: missingImagesNote(game, inv.items.map((x) => x.image)) } : {}),
   };
 }
 

@@ -1,21 +1,23 @@
 /**
  * `FloorL1`: one room's collection (`GET /api/games/[gameId]/floor/l1/[room]`), dispatched by the room's data:
- * a snapshot inventory group, the characters, acts (with quests), quests (with dialogue and voice), the combat lab's
- * enemies and abilities, tech, the decision rooms, the economy (with its items), LLM spend, or a catalog of a catalog
- * game. A room the plan draws but no source fills answers `null` (the page shows the room's honest summary); a room
- * the plan does not know is 404.
+ * a snapshot inventory group, the characters, acts (with quests), quests (with dialogue and voice), the dialogue lines
+ * (the Quests room's merged guest), the achievements, the combat lab's enemies and abilities, tech, the decision rooms,
+ * the economy (its decision cards plus the items written in `production.economy`), LLM spend, or a catalog of a
+ * catalog game. A room no source fills answers `null`, whether the plan draws it (the page shows the room's honest summary)
+ * or not (the route contract: `FloorSource.l1` is `FloorL1 | null`, so a missing room is an absence, not an error).
  *
  * Only real rows: the synthetic scale set stays a dev fixture (decision 6) and never comes from here.
  */
 import type { FloorL0Area, FloorL1 } from '@/lib/floor/types';
 import { listCatalogSummaries } from '@/lib/catalog/headless';
-import { failed, found, type FloorBuild } from '../serve';
+import { found, type FloorBuild } from '../serve';
 import type { FloorGame } from '../game';
 import { CATALOG_AREA, catalogsOf, laneHealth } from '../l0/catalogAreas';
 import { derivedAreas } from '../l0';
 import { applyStructure, storedStructure } from '../l0/structure';
 import { abilitiesCollection, economyItems, enemiesCollection, questRows, questsCollection } from './story';
 import { catalogCollection, economyFlowsCollection, llmCostCollection } from './catalog';
+import { achievementsCollection, dialogueCollection, withEconomyRows } from './production';
 import { actsCollection, charactersCollection, DECISION_ROOMS, decisionInfo, inventoryCollection, techInfo, visionLists } from './snapshot';
 
 /** The room as the plan draws it (label, state), without grading every catalog: catalog health only for this room. */
@@ -47,6 +49,8 @@ export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefin
     if (room === 'tech') { const c = techInfo(game, snap, area); if (c) return c; }
   }
   if (room === 'quests') { const c = questsCollection(game, title ?? 'Quests'); if (c) return c; }
+  if (room === 'dialogue') { const c = dialogueCollection(game, title); if (c) return c; }
+  if (room === 'achievements') { const c = achievementsCollection(game, snap?.production?.achievements, area); if (c) return c; }
   if (room === 'enemies') { const c = enemiesCollection(game); if (c) return c; }
   if (room === 'abilities') { const c = abilitiesCollection(game); if (c) return c; }
   if (room === 'llm-cost') return llmCostCollection(game);
@@ -60,13 +64,11 @@ export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefin
   if (snap && DECISION_ROOMS[room]) {
     const extra = room === 'vision' ? { lists: visionLists(snap) } : {};
     const c = decisionInfo(game, snap, room, title ?? room, DECISION_ROOMS[room], extra);
-    if (c) return withEconomy(c);
+    if (c) return withEconomy(room === 'economy' ? withEconomyRows(c, snap.production) : c);
   }
-  // Known to the plan, no collection behind it: null (an honest placeholder). Unknown room: undefined (404).
+  // Known to the plan, no collection behind it: null (an honest placeholder). Unknown room: undefined.
   return area ? null : undefined;
 }
 
-export const l1Build = (room: string): FloorBuild<FloorL1> => (game) => {
-  const c = buildL1(game, room);
-  return c === undefined ? failed(`${game.id} has no room "${room}"`, 404) : found(c);
-};
+/** A room with no collection, known to the plan or not, answers `null` (200): the route contract is `FloorL1 | null`. */
+export const l1Build = (room: string): FloorBuild<FloorL1> => (game) => found(buildL1(game, room) ?? null);

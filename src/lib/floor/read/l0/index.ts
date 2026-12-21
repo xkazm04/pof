@@ -35,11 +35,34 @@ export function planAreaIds(game: FloorGame): Set<string> {
   return new Set(applyStructure(derivedAreas(game), storedStructure(game)).areas.map((a) => a.id));
 }
 
-/** Derived areas: snapshot areas first, then catalog areas whose id the snapshot did not take, then LLM spend. */
+/**
+ * Areas that are a view of another area (owner, 2026-12-21: Dialogue and voice is a view of Quests). When both are
+ * derived, the guest is folded into its host: no tile of its own, and the host carries the guest's figures it does
+ * not already carry (by label). The guest's L1 collection still answers (`/floor/l1/dialogue`): the Quests room opens
+ * it as its Dialogue lines view.
+ */
+export const MERGED_AREAS: Readonly<Record<string, string>> = { dialogue: 'quests' };
+
+export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
+  const ids = new Set(areas.map((a) => a.id));
+  const folded = areas.filter((a) => MERGED_AREAS[a.id] && ids.has(MERGED_AREAS[a.id]));
+  if (!folded.length) return areas;
+  return areas.flatMap((a) => {
+    if (folded.includes(a)) return [];
+    const guests = folded.filter((g) => MERGED_AREAS[g.id] === a.id);
+    if (!guests.length) return [a];
+    const labels = new Set(a.metrics.map((m) => m.label));
+    const extra = guests.flatMap((g) => g.metrics.filter((m) => !labels.has(m.label)));
+    const note = [a.note, ...guests.map((g) => `${g.label} is a view of ${a.label} (owner, 2026-12-21)`)].filter(Boolean).join('; ');
+    return [{ ...a, metrics: [...a.metrics, ...extra], ...(note ? { note: note.slice(0, 4000) } : {}) }];
+  });
+}
+
+/** Derived areas: snapshot areas first, then catalog areas whose id the snapshot did not take, then LLM spend; merged views folded. */
 export function derivedAreas(game: FloorGame): FloorL0Area[] {
   const snap = snapshotAreas(game);
   const ids = new Set(snap.map((a) => a.id));
-  const out = [...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))];
+  const out = foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]);
   if (out.length) out.push(llmCostArea());
   return out;
 }

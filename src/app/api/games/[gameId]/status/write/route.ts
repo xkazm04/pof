@@ -6,7 +6,7 @@
  *  - `openProblem`    `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }`
  *  - `fixProblem`     `{ id, note?, by? }`
  *  - `addEvidence`    `{ dimension, name, passed, runRef?, checked?, by? }`
- *  - `importAssets`   `{ assets: [...], by? }`
+ *  - `importAssets`   `{ assets: [...], by? }` (GIF and audio facts measured from the files first; `data.mediaFacts` reports it)
  *  - `setMeta`        `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }`
  *  - `setView`        `{ target, room?, hall?, clear?, by? }` (blocks: `ViewBlockSchema` in `@pof-std/contracts`)
  *  - `setProduction`  `{ acts?, characters?, inventory?, metrics?, by? }` (each part replaces that part; `ProductionSchema`)
@@ -32,6 +32,7 @@ import {
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
 import { setLore, setStructure, setSurvey } from '@/lib/game-status/floorWrites';
+import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
 import type { SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
@@ -40,12 +41,17 @@ const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvid
 
 type Body = Record<string, unknown>;
 
-const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Body) => WriteResult<unknown>> = {
+const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Body) => WriteResult<unknown> | Promise<WriteResult<unknown>>> = {
   writeDecision: (g, b) => writeDecision(g, b as unknown as DecisionWrite),
   openProblem: (g, b) => openProblem(g, b as unknown as ProblemInput),
   fixProblem: (g, b) => fixProblem(g, b as unknown as { id: string; note?: string; by?: string }),
   addEvidence: (g, b) => addEvidence(g, b as unknown as { dimension: string; name: string; passed: boolean }),
-  importAssets: (g, b) => importAssets(g, b.assets as AssetInput[], typeof b.by === 'string' ? { by: b.by } : {}),
+  // GIF and audio facts are measured from the files before the write (`mediaFacts.ts`); the answer says what was not.
+  importAssets: async (g, b) => {
+    const { assets, report } = await withMeasuredMedia(g, b.assets);
+    const r = importAssets(g, assets as AssetInput[], typeof b.by === 'string' ? { by: b.by } : {});
+    return r.ok ? { ...r, data: { ...r.data, mediaFacts: report } } : r;
+  },
   setMeta: (g, b) => setMeta(g, b as MetaInput),
   setView: (g, b) => setView(g, b as unknown as ViewInput),
   setProduction: (g, b) => setProduction(g, b as ProductionInput),
@@ -75,7 +81,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     }
     const input: Body = { ...b };
     delete input.op;
-    const r = HANDLERS[op as (typeof STATUS_WRITE_OPS)[number]](gameId, input);
+    const r = await HANDLERS[op as (typeof STATUS_WRITE_OPS)[number]](gameId, input);
     if (!r.ok) return apiError(r.error, r.status);
     return apiSuccess(r.data);
   } catch (e) {

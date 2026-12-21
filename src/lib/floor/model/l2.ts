@@ -144,8 +144,26 @@ export const FloorL2ItemSchema = z.discriminatedUnion('kind', [
 ]);
 export type FloorL2Item = z.infer<typeof FloorL2ItemSchema>;
 
-/** One L2 page: the game, its key in `L2.games[game][kind]`, and the record. */
-export const FloorL2Schema = z.strictObject({ gameId: Id, key: Id, item: FloorL2ItemSchema });
+/**
+ * Facts measured at ingest for one media file of the page (never probed in the browser): a GIF's per-frame ms and its
+ * frame strip (a media-route URL, every frame top to bottom), an audio file's duration and peaks (0-100, one per bar).
+ */
+export const MediaFactsSchema = z.strictObject({
+  frameMs: z.array(z.number().min(0)).max(2000).optional(),
+  strip: z.string().min(1).max(1200).optional(),
+  durationS: z.number().min(0).optional(),
+  peaks: z.array(z.number().min(0).max(100)).max(4096).optional(),
+});
+export type MediaFactsRecord = z.infer<typeof MediaFactsSchema>;
+
+/**
+ * One L2 page: the game, its key in `L2.games[game][kind]`, and the record. `mediaFacts`: keyed by a media item's
+ * `path`, for the files of the page that have measured facts (absent when none do).
+ */
+export const FloorL2Schema = z.strictObject({
+  gameId: Id, key: Id, item: FloorL2ItemSchema,
+  mediaFacts: z.record(z.string().min(1).max(400), MediaFactsSchema).optional(),
+});
 export type FloorL2 = z.infer<typeof FloorL2Schema>;
 
 /** Which L2 pages an L1 row opens: `index[node][rowId]` -> `[{ kind, key }]` (a row can open several kinds). */

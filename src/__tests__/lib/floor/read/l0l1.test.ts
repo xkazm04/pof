@@ -5,7 +5,7 @@
  *    the codex is `no-source` until lore is written) and the Hall figures measured from the snapshot;
  *  - a `setStructure` override moves areas, keeps measured truth over a label, never gives an unmeasured area a
  *    number, and appends new data unplaced (stable lots);
- *  - every room the plan draws answers a parsed `FloorL1` or null, an unknown room is undefined (404);
+ *  - every room the plan draws answers a parsed `FloorL1` or null, an unknown room is undefined (the route answers null);
  *  - economy items and the story L2 pages come from the same rows.
  */
 import Database from 'better-sqlite3';

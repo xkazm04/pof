@@ -3,8 +3,9 @@
  * `@pof-std/contracts`). Same rules as `writes.ts`: validated first, one transaction, a history line, `status.changed`
  * after the commit; a refusal changes nothing.
  *
- *  - `setProduction { acts?, characters?, inventory?, by? }`: each part given replaces that part whole; parts left out
- *    keep what is stored. The result is validated as one (every act a character or an item names must exist). Writing
+ *  - `setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, by? }`: each part given
+ *    replaces that part whole; parts left out keep what is stored (`economy`: the ledger's items beside the decision
+ *    cards, each quoting its sentence; `achievements`: the game's achievements with their stages). The result is validated as one (every act a character or an item names must exist). Writing
  *    the same production again changes nothing and appends no history.
  *  - `logWork { id?, title?, state, room?, note?, by?, thoughtId? }`: start or plan a run (no id: a new one, `title`
  *    required) or move one (`id`); `thoughtId` links the run to the owner's thought it works (`writeWork` is the same
@@ -19,7 +20,8 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import {
   METRIC_HISTORY_MAX, PLAN_ROOM_IDS, ProductionBodySchema, WorkStateSchema, refineProduction, runParse,
-  type InventoryGroup, type ProductionAct, type ProductionCharacter, type TechMetric, type WorkState,
+  type AchievementsPart, type EconomyEntry, type InventoryGroup, type ProductionAct, type ProductionCharacter, type TechMetric,
+  type WorkState,
 } from '@pof-std/contracts';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 import type { ProductionRow, WorkRow } from './statusDb';
@@ -29,12 +31,17 @@ export interface ProductionInput {
   characters?: ProductionCharacter[];
   inventory?: InventoryGroup[];
   metrics?: TechMetric[];
+  economy?: EconomyEntry[];
+  achievements?: AchievementsPart;
   by?: string;
 }
 
 const ProductionInputSchema = ProductionBodySchema.superRefine(refineProduction);
-const PARTS = ['acts', 'characters', 'inventory', 'metrics'] as const;
+const PARTS = ['acts', 'characters', 'inventory', 'metrics', 'economy', 'achievements'] as const;
+/** The parts every stored production carries (the later parts are optional: absent = none written). */
 const EMPTY = { acts: [], characters: [], inventory: [], metrics: [] };
+const partJson = (body: Record<string, unknown>, k: (typeof PARTS)[number]): string =>
+  JSON.stringify(body[k] ?? (k in EMPTY ? [] : null));
 type Body = ReturnType<typeof ProductionInputSchema.parse>;
 
 /** Every `{ asset }` image the production names must be an imported asset of the game. */
@@ -42,6 +49,7 @@ function checkAssets(db: Database.Database, gameId: string, body: Body): void {
   const refs = [...new Set([
     ...body.characters.map((c) => c.image),
     ...body.inventory.flatMap((g) => g.items.map((i) => i.image)),
+    ...(body.achievements?.items ?? []).map((a) => a.image),
   ].flatMap((im) => (im && 'asset' in im ? [im.asset] : [])))];
   if (!refs.length) return;
   const known = new Set((db.prepare(`SELECT id FROM gs_assets WHERE game_id = ? AND id IN (${refs.map(() => '?').join(', ')})`)
@@ -66,7 +74,7 @@ export interface ProductionWriteResult { changed: string[]; historyId?: number }
 export function setProduction(gameId: string, input: ProductionInput, opts: WriteOpts = {}): WriteResult<ProductionWriteResult> {
   return run<ProductionWriteResult>(gameId, opts, (db, at) => {
     const given = PARTS.filter((k) => input?.[k] !== undefined);
-    if (!given.length) refuse('give acts, characters, inventory, metrics or any of them (each replaces that part whole)');
+    if (!given.length) refuse('give acts, characters, inventory, metrics, economy, achievements or any of them (each replaces that part whole)');
     const who = byOf(input.by);
     const { old, base } = readBody(db, gameId);
     const next = { ...base, ...Object.fromEntries(given.map((k) => [k, input[k]])) };
@@ -77,9 +85,13 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const json = JSON.stringify(body);
     if (old && old.body_json === json && old.by === who) return { value: { changed: [] }, changed: false };
     const before = old ? (JSON.parse(old.body_json) as Record<string, unknown>) : {};
-    const changed = PARTS.filter((k) => JSON.stringify(before[k] ?? []) !== JSON.stringify(body[k]));
+    const changed = PARTS.filter((k) => partJson(before, k) !== partJson(body, k));
     storeBody(db, gameId, json, who, at);
-    const counts = `${body.acts.length} acts, ${body.characters.length} characters, ${body.inventory.length} groups, ${body.metrics.length} indicators`;
+    const counts = [
+      `${body.acts.length} acts, ${body.characters.length} characters, ${body.inventory.length} groups, ${body.metrics.length} indicators`,
+      ...(body.economy ? [`${body.economy.length} economy items`] : []),
+      ...(body.achievements ? [`${body.achievements.items.length} achievements`] : []),
+    ].join(', ');
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'production-set', what: `Production set: ${changed.length ? changed.join(', ') : 'unchanged parts rewritten'} (${counts})`,
     });

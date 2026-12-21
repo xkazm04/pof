@@ -5,7 +5,7 @@
  * story group's derivation (`../l1/storyPages.ts`) so a row and its page cannot disagree.
  *
  * `index[node][rowId]` lists every page an L1 row opens (a row can open several kinds). A page lookup builds only the
- * family of the asked kind.
+ * family of the asked kind. A page carries `mediaFacts` (keyed by media path) for its files that ingest measured.
  */
 import type { FloorL2, FloorL2Index, L2Kind } from '@/lib/floor/types';
 import { L2_KINDS } from '@/lib/floor/types';
@@ -15,6 +15,7 @@ import { armsPages } from './arms';
 import { characterPages } from './character';
 import { l2Ctx, type L2Ctx, type L2Entry } from './entry';
 import { graphicsPages } from './graphics';
+import { mediaFactsFor } from './media';
 import { questmapPages } from './questmap';
 import { zonePages } from './zone';
 
@@ -57,14 +58,23 @@ export function buildL2Index(game: FloorGame): FloorL2Index {
   return index;
 }
 
+/** A page with the ingest facts of its GIFs and audio (`mediaFacts`, keyed by media path) when any has them. */
+function withFacts(game: FloorGame, page: FloorL2): FloorL2 {
+  const facts = mediaFactsFor(game, page.item);
+  return facts ? { ...page, mediaFacts: facts } : page;
+}
+
 /** One page, or null when the game has no page of that kind and key. */
 export function buildL2Page(game: FloorGame, kind: string, key: string): FloorL2 | null {
   if (!isL2Kind(kind)) return null;
-  if (STORY_KINDS.has(kind)) return storyL2Pages(game).pages.find((p) => p.item.kind === kind && p.key === key) ?? null;
+  if (STORY_KINDS.has(kind)) {
+    const page = storyL2Pages(game).pages.find((p) => p.item.kind === kind && p.key === key);
+    return page ? withFacts(game, page) : null;
+  }
   const family = FAMILY[kind];
   if (!family) return null;
   const hit = family(l2Ctx(game)).find((e) => e.kind === kind && e.key === key);
-  return hit ? { gameId: game.id, key: hit.key, item: hit.item } : null;
+  return hit ? withFacts(game, { gameId: game.id, key: hit.key, item: hit.item }) : null;
 }
 
 /** Pages per kind, for reports and tests. */

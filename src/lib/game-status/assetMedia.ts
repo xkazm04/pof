@@ -1,7 +1,9 @@
 /**
  * A media file's facts, registered with the file through `importAssets` (`{ assets: [{ id, name, path, media }] }`,
- * Floor Plan v2, 2026-12-21). The facts are measured once, at ingest, by the agent's recipe (frame count, duration,
- * poster, audio peaks); the page never probes a file to learn them. `for` ties the file to the L1 row and the L2 stage
+ * Floor Plan v2, 2026-12-21). The facts are measured once, at ingest, never by the page: the agent gives what its recipe
+ * knows (cells, timing, text), and Poof measures what the file itself says when it can read the file
+ * (`./mediaFacts.ts`: a GIF's per-frame times, size and frame strip; an audio file's duration and peaks), replacing
+ * any number given for those keys. `for` ties the file to the L1 row and the L2 stage
  * it is evidence of, which is how the Desk's Proof Sheet finds its pictures and clips.
  *
  * Stored as `gs_assets.media_json`; optional keys are omitted, never `null`.
@@ -39,11 +41,14 @@ export const AssetMediaSchema = z.strictObject({
   bytes: Count.optional(),
   w: Count.optional(),
   h: Count.optional(),
+  /** A frame count, or each frame's display time in ms (what ingest measures for a GIF). */
   frames: z.union([Count, z.array(z.number().min(0)).max(2000)]).optional(),
   durationMs: z.number().min(0).optional(),
+  /** Every frame of a GIF stacked top to bottom (a PNG Poof writes at ingest under `~/.pof/games/<id>/strips/`). */
+  strip: RelPath.optional(),
   /** A still for a clip, relative like the file itself. */
   poster: RelPath.optional(),
-  /** Audio peaks, 0..1, computed at ingest (the waveform the Hall draws). */
+  /** Audio peaks, 0..1 of full scale (the loudest sample per bucket), computed at ingest (the waveform drawn). */
   peaks: z.array(z.number().min(0).max(1)).max(4096).optional(),
   /** Position within its stage (lower first). */
   order: z.number().int().min(0).max(9999).optional(),

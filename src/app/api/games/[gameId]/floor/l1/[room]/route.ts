@@ -1,7 +1,8 @@
 /**
  * `GET /api/games/[gameId]/floor/l1/[room]` - one room's collection (`FloorL1`, `src/lib/floor/model/l1.ts`): facets,
- * rows with coverage, info content, economy items. `null` when the plan draws the room but no source fills it (the
- * page shows the room's honest summary); 404 for a room the plan does not know. Parsed against `FloorL1Schema` first.
+ * rows with coverage, info content, economy items. `null` when no source fills the room, whether the plan draws it
+ * (the page shows the room's honest summary) or not (`FloorSource.l1` is `FloorL1 | null`). Parsed against
+ * `FloorL1Schema` first.
  */
 import type { NextRequest } from 'next/server';
 import { FloorL1Schema } from '@/lib/floor/types';

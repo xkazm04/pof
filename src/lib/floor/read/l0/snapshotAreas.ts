@@ -9,21 +9,26 @@
  *  - the quest ledger (when a data id has one) -> `quests`, with the voiced lines (Dialogue merged into Quests,
  *    owner 2026-12-21); the combat lab -> `enemies` and `abilities`; agent-written lore -> `codex`;
  *  - decision dimensions with no count -> `decision-only` areas (economy, controls, AI and difficulty, saving,
- *    combat), each naming its decision area; `vision` reads the decision areas themselves.
+ *    combat), each naming its decision area; `vision` reads the decision areas themselves;
+ *  - `production.achievements` -> `achievements` (`./productionAreas`), and the economy area's note counts the items
+ *    written in `production.economy`. Voice lines are no area of their own: they are the Quests area's figures
+ *    (Dialogue merged into Quests, owner 2026-12-21; `foldMergedAreas` in `./index` folds any other source's dialogue).
  */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { FloorL0Area } from '@/lib/floor/types';
 import { compact, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { combatTables, questLedger, storedLore, voiceLines, voiceTakes } from '../sources';
+import { resolveGameFile } from '../places';
+import { achievementsArea } from './productionAreas';
 
 type Area = FloorL0Area;
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
 
 const KIND_GROUP: Readonly<Record<string, string>> = { weapons: 'equipment', environments: 'story' };
 
-/** A snapshot image (`{ path }` or `{ asset }`) as a game path the media route serves, or undefined. */
-export function imagePath(game: FloorGame, image: unknown): string | undefined {
+/** The game path a snapshot image (`{ path }` or `{ asset }`) names, whether or not the file is there. */
+export function namedImagePath(game: FloorGame, image: unknown): string | undefined {
   if (!image || typeof image !== 'object') return undefined;
   const im = image as { path?: unknown; asset?: unknown };
   if (typeof im.path === 'string') return im.path;
@@ -32,6 +37,39 @@ export function imagePath(game: FloorGame, image: unknown): string | undefined {
     return row ? row.path ?? row.id : undefined;
   }
   return undefined;
+}
+
+/** Per read: path -> whether the media route can serve it (the game root, then Poof's per-game area). */
+const served = new WeakMap<FloorGame, Map<string, boolean>>();
+
+/** True when the media route serves `rel` for the game (same resolver, so a listed picture never 404s). */
+export function imageServed(game: FloorGame, rel: string): boolean {
+  let seen = served.get(game);
+  if (!seen) served.set(game, (seen = new Map()));
+  let ok = seen.get(rel);
+  if (ok === undefined) {
+    try { ok = resolveGameFile(game.id, rel, { gameRoot: game.root }).ok; } catch { ok = false; }
+    seen.set(rel, ok);
+  }
+  return ok;
+}
+
+/**
+ * A snapshot image as a game path the media route serves, or undefined: a picture the production names but neither
+ * place holds (deleted or moved in the game repo since the agent wrote it) is left out, never served as a 404; the
+ * area's note counts them (`missingImagesNote`).
+ */
+export function imagePath(game: FloorGame, image: unknown): string | undefined {
+  const p = namedImagePath(game, image);
+  return p && imageServed(game, p) ? p : undefined;
+}
+
+/** "N of M pictures ... are not in the game folder" for a list of image refs, or undefined when all are served. */
+export function missingImagesNote(game: FloorGame, images: readonly unknown[]): string | undefined {
+  const named = images.map((im) => namedImagePath(game, im)).filter((p): p is string => !!p);
+  const missing = named.filter((p) => !imageServed(game, p));
+  if (!missing.length) return undefined;
+  return `${missing.length} of ${named.length} pictures the production names are not in the game folder or Poof's area (moved or deleted since it was written, first: ${missing[0]}); the agent rewrites the production to fix them`;
 }
 
 const metricValue = (v: unknown): number | string | undefined =>
@@ -44,6 +82,7 @@ function inventoryArea(game: FloorGame, inv: Inventory): Area {
     // `na` items count in the breakdown but are not listed as work (the plan's items are done / partial / todo).
     items: inv.items.flatMap((x) => (x.state === 'na' ? [] : [compact({ name: x.name, state: x.state, act: x.act, note: trunc(x.note, 4000), image: imagePath(game, x.image) })])),
     source: `status snapshot production.inventory[${inv.id}]`,
+    ...(missingImagesNote(game, inv.items.map((x) => x.image)) ? { note: missingImagesNote(game, inv.items.map((x) => x.image)) } : {}),
   };
 }
 
@@ -113,18 +152,25 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const cells = c.characters.facets.cells + c.places.facets.cells + c.factions.facets.cells;
     const done = c.characters.facets.all.done + c.places.facets.all.done + c.factions.facets.all.done;
     const started = c.characters.facets.all.partial + c.places.facets.all.partial + c.factions.facets.all.partial;
+    const entries = c.characters.total + c.places.total + c.factions.total + c.threads.total;
+    const pct = cells ? Math.round((100 * done) / cells) : 0;
     out.push({
       id: 'codex', group: 'story', label: 'Codex / lore', state: 'measured',
+      // The prototype's lore-l0: measured from the lore document (what it says, not what is built); the written share
+      // is written facets over all facet cells, and an unwritten facet is "not written", never "missing".
+      note: `${pct}% of facets written (${done} of ${cells}, ${started} started); ${c.gaps.total} named holes. Measured from the lore document: what it says, not what is built`,
       metrics: [
-        { label: 'lore entries', value: c.characters.total + c.places.total + c.factions.total + c.threads.total },
+        { label: 'lore entries', value: entries, breakdown: { characters: c.characters.total, places: c.places.total, factions: c.factions.total, threads: c.threads.total } },
         { label: 'facets written', value: cells ? Math.round((100 * done) / cells) : 0, unit: '%', of: cells, breakdown: { written: done, started, 'not written': cells - done - started } },
         { label: 'holes', value: c.gaps.total },
       ],
-      source: `lore written by ${lore.by} (setLore, ${lore.at})`,
+      source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
     });
   } else {
     out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: 'no lore written yet (an agent writes it with setLore)' });
   }
+  const achievements = achievementsArea(prod?.achievements);
+  if (achievements) out.push(achievements);
 
   if (prod?.characters.length) {
     const cs = prod.characters;
@@ -136,6 +182,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       id: 'characters', group: 'assets', label: 'Characters', state: 'measured',
       metrics: [{ label: 'characters', value: cs.length }, ...facet('visual'), ...facet('animation'), ...facet('sound')],
       roster: cs.map((c) => ({ ...compact({ id: c.id, name: c.name, role: c.role, image: imagePath(game, c.image) }), acts: c.acts ?? [] })),
+      ...(missingImagesNote(game, cs.map((c) => c.image)) ? { note: missingImagesNote(game, cs.map((c) => c.image)) } : {}),
       source: 'status snapshot production.characters',
     });
   }
@@ -154,6 +201,11 @@ export function snapshotAreas(game: FloorGame): Area[] {
   for (const d of DECISION_AREAS) {
     if (out.some((a) => a.id === d.id)) continue;
     const a = decisionArea(snap, d);
+    const eco = d.id === 'economy' ? prod?.economy ?? [] : [];
+    if (a && eco.length && a.state === 'decision-only') {
+      const valued = eco.filter((e) => e.value !== undefined).length;
+      a.note = `decision dimensions; ${eco.length} items read from them (${valued} with a stated value), no economy count is measured`;
+    }
     if (a) out.push(a);
   }
 

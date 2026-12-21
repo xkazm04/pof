@@ -11,6 +11,9 @@
  *    Poof derives every count and percentage, so a room never shows a verdict nobody can check.
  *  - `WorkRunSchema`: one piece of agent work (a lane, a night, a fix), planned, started, updated and finished by the agent.
  *  - `TechMetricSchema`: the measured indicators the Tech room shows as a dashboard.
+ *  - `EconomyEntrySchema` and `AchievementsPartSchema`: the economy's items beside its decision cards (each with the
+ *    sentence it is read from) and the achievements with their stages, both written by the agent through
+ *    `setProduction` (parts `economy`, `achievements`).
  *
  * Also the image reference every view and the production use (`ViewImageRefSchema`): a file the game serves.
  */
@@ -198,10 +201,97 @@ export const TechMetricSchema = z.strictObject({
 });
 export type TechMetric = z.infer<typeof TechMetricSchema>;
 
-const unique = (ids: string[], path: string, what: string, ctx: z.RefinementCtx) => {
+/* ------------------------------------------------------------ economy items */
+
+/** What an economy item is: a currency, a source that pays into one, a sink that spends one, a converter, a flow. */
+export const ECONOMY_ITEM_KINDS = ['currency', 'source', 'sink', 'converter', 'flow'] as const;
+/**
+ * How far an economy item is: `done` built and proven, `partial` built in part, `proposed` written in a decision and
+ * not built, `todo` planned and not built, `na` cut.
+ */
+export const EconomyItemStateSchema = z.enum(['done', 'partial', 'proposed', 'todo', 'na']);
+
+/**
+ * One item of the game's economy that is not a decision card: a currency, a source, a sink, read out of the design
+ * decisions' sentences or the game's files by the agent. The decision cards stay the decisions; these are the
+ * ledger's other rows. `quote` is the sentence the item is read from and `source` where that sentence lives, so every
+ * item can be checked. `value` only when a source states one (`valueSource` names it): left out, the ledger says
+ * "Not stated", never 0.
+ */
+export const EconomyEntrySchema = z.strictObject({
+  id: ItemId,
+  name: Short(80),
+  kind: z.enum(ECONOMY_ITEM_KINDS),
+  state: EconomyItemStateSchema,
+  /** Where it applies: "campaign", "wave modes", "gauntlet, between runs". */
+  mode: Short(60).optional(),
+  /** A source pays into this currency; a sink spends this currency (ids of currencies in the same part). */
+  into: ItemId.optional(),
+  from: ItemId.optional(),
+  /** The decision dimension the item is read from (`systems.economy`). */
+  decision: Short(60).optional(),
+  value: Short(120).optional(),
+  /** Why the value is what it is, or why none is stated. */
+  valueNote: Short(240).optional(),
+  valueSource: Short(240).optional(),
+  /** Why the state is what it is. */
+  stateNote: Short(400).optional(),
+  /** Named steps of a ladder or a menu, as the source lists them. */
+  rungs: z.array(Short(60)).max(16).optional(),
+  quote: Short(400),
+  source: Short(240),
+});
+export type EconomyEntry = z.infer<typeof EconomyEntrySchema>;
+
+/* ------------------------------------------------------------ achievements */
+
+const AchievementId = z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/, 'must be an id of letters, digits, "_", "." and "-", starting with a letter');
+
+/**
+ * One achievement as the game's files describe it, with how far each of its three stages is (`CoverageStateSchema`):
+ * the icon (a brief is `partial`, a picture in the game is `done`), the unlock conditions, and the implementation
+ * (wired in the build is `partial` until evidence proves it unlocks, `done` after). `difficulty` only when a source
+ * grades it; left out it is unknown.
+ */
+export const AchievementSchema = z.strictObject({
+  id: AchievementId,
+  name: Short(80),
+  description: Short(240).optional(),
+  /** The game's own grouping (`story`, `soul`, `absurd`). */
+  block: Short(40).optional(),
+  hidden: z.boolean().optional(),
+  missable: z.boolean().optional(),
+  /** The event that triggers it (`tutorial_completed`). */
+  trigger: Short(80).optional(),
+  stat: z.strictObject({ id: Short(64), goal: z.number().finite() }).optional(),
+  iconBrief: Short(240).optional(),
+  image: ViewImageRefSchema.optional(),
+  stages: z.strictObject({
+    icon: CoverageStateSchema,
+    conditions: CoverageStateSchema,
+    implemented: CoverageStateSchema,
+    difficulty: CoverageStateSchema.optional(),
+  }),
+});
+export type Achievement = z.infer<typeof AchievementSchema>;
+
+/**
+ * The game's achievements: where they were read from (`source`), how each stage was judged (`basis`, one sentence
+ * per stage, shown as the column's source), the planned total when a decision states one (`planned`, quoted), and
+ * the achievements themselves.
+ */
+export const AchievementsPartSchema = z.strictObject({
+  source: Short(240),
+  basis: z.strictObject({ icon: Short(240), conditions: Short(240), implemented: Short(240), difficulty: Short(240).optional() }),
+  planned: z.strictObject({ value: Short(20), decision: Short(60).optional(), quote: Short(400).optional(), source: Short(240) }).optional(),
+  items: z.array(AchievementSchema).max(200),
+});
+export type AchievementsPart = z.infer<typeof AchievementsPartSchema>;
+
+const unique = (ids: string[], path: string | string[], what: string, ctx: z.RefinementCtx) => {
   const seen = new Set<string>();
   ids.forEach((id, i) => {
-    if (seen.has(id)) ctx.addIssue({ code: 'custom', path: [path, i, 'id'], message: `duplicate ${what} id ${JSON.stringify(id)}` });
+    if (seen.has(id)) ctx.addIssue({ code: 'custom', path: [...[path].flat(), i, 'id'], message: `duplicate ${what} id ${JSON.stringify(id)}` });
     seen.add(id);
   });
 };
@@ -211,6 +301,10 @@ export const ProductionBodySchema = z.strictObject({
   characters: z.array(ProductionCharacterSchema).max(80),
   inventory: z.array(InventoryGroupSchema).max(24),
   metrics: z.array(TechMetricSchema).max(40).default([]),
+  /** The economy's items beside its decision cards; left out = none written. */
+  economy: z.array(EconomyEntrySchema).max(60).optional(),
+  /** The achievements; left out = none written. */
+  achievements: AchievementsPartSchema.optional(),
 });
 
 /** Every act a character or an item names must be one of `acts`; ids are unique. */
@@ -231,6 +325,14 @@ export function refineProduction(p: z.infer<typeof ProductionBodySchema>, ctx: z
   p.inventory.forEach((g, i) => g.items.forEach((it, j) => {
     if (it.act && !acts.has(it.act)) ctx.addIssue({ code: 'custom', path: ['inventory', i, 'items', j, 'act'], message: `unknown act ${JSON.stringify(it.act)}${known}` });
   }));
+  const eco = p.economy ?? [];
+  unique(eco.map((e) => e.id), 'economy', 'economy item', ctx);
+  const currencies = new Set(eco.filter((e) => e.kind === 'currency').map((e) => e.id));
+  eco.forEach((e, i) => (['into', 'from'] as const).forEach((k) => {
+    const ref = e[k];
+    if (ref && !currencies.has(ref)) ctx.addIssue({ code: 'custom', path: ['economy', i, k], message: `${k} ${JSON.stringify(ref)} is not a currency of this economy${currencies.size ? `: one of ${[...currencies].join(', ')}` : ': add the currency first'}` });
+  }));
+  if (p.achievements) unique(p.achievements.items.map((a) => a.id), ['achievements', 'items'], 'achievement', ctx);
 }
 
 export const ProductionSchema = ProductionBodySchema.extend({ by: z.string().min(1), updatedAt: IsoTime }).superRefine(refineProduction);
