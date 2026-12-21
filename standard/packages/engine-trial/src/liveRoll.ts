@@ -192,6 +192,10 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     const arc = Math.sin(Math.PI*w);
     const rise = takeoff.position[1] - base.position[1] + 0.09;
     target.position[1] += scaleOf(r)*arc*(0.065 + 0.063*ease(-0.15,0.09,rise));
+    if (roll.brake) {
+      const drop = roll.entry.feet[lead].position[1]-takeoff.position[1];
+      target.position[1] += 0.17*ease(0.055,0.135,drop)*ease(0,4,roll.age)*ease(1,0.32,w);
+    }
     target.rotation = quatMultiply(target.rotation,pitch(-0.11*arc));
   }
   target.position[1] += 0.126*ease(11.5,17,u);
@@ -225,7 +229,11 @@ function catchLegs(pose: Pose, r: RigInstance, roll: Roll, g: Ground) {
   const target = shoe(r,landing,a);
   target.position[1] += ease(44.5,36,u)*0.64*scaleOf(r);
   const flex = -Math.max(0,a);
-  plantLeg(pose,r,lead,target,flex,ease(35,44.5,u)*ease(60,56,u));
+  // Match the heel release to the outgoing stride. A sprint reaches
+  // toe-off sooner. Lock the ball longer as the step slows down.
+  const sprint = ease(3.55,4.24,roll.travelling.speed);
+  const release = ease(60-sprint,56-2*sprint,u);
+  plantLeg(pose,r,lead,target,flex,ease(35,44.5,u)*release);
   // Leave enough room to swing the trailing leg under the rising hip.
   const up = ease(41,49,u)*ease(60,54,u);
   if (up > 0) {

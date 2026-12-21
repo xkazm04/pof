@@ -39,3 +39,18 @@ it('keeps the knee forward and elbow back with bounded reach at the two singular
     expect(middle[2] * (arm ? -1 : 1)).toBeGreaterThan(0.25);
   }
 });
+
+it('eases the knee into full reach when the ankle moves outside the leg length', () => {
+  const flex = (d: number) => links(0.405,0.395,[0,-d,0],yaw(0),false).hinge[0];
+  const straight = flex(0.86);
+  expect(straight).toBeGreaterThan(0.09);
+  expect(flex(0.8)).toBeGreaterThan(straight);
+  let speed = 0, acceleration = 0;
+  for (let i=0;i<60;i++) {
+    const d = 0.76+i*0.001;
+    speed = Math.max(speed,Math.abs(flex(d+0.001)-flex(d)));
+    acceleration = Math.max(acceleration,Math.abs(flex(d+0.001)-2*flex(d)+flex(d-0.001)));
+  }
+  expect(speed).toBeLessThan(0.008);
+  expect(acceleration).toBeLessThan(0.001);
+});

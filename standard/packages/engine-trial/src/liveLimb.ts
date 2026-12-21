@@ -56,7 +56,12 @@ export function links(
 ) {
   const distance = Math.hypot(...delta);
   const c = (distance * distance - upper * upper - lower * lower) / (2 * upper * lower);
-  const angle = Math.acos(clamp(c, Math.cos((arm ? 151 : 156) * Math.PI / 180), 0.991));
+  // A hard change at the limit of travel whips the knee forward again
+  // as the target moves back in range. Match the first derivative over
+  // the last few millimetres and keep a small bend during push-off.
+  const excess = Math.max(0,0.07-Math.abs(0.97-c));
+  const reachLimit = arm ? Math.min(c,0.991) : Math.min(c,0.97)-excess*excess/0.28;
+  const angle = Math.acos(Math.max(reachLimit,Math.cos((arm ? 151 : 156) * Math.PI / 180)));
   const hinge = pitch(arm ? -angle : angle);
   const reach = quatRotate(frame, plus([0, -upper, 0], quatRotate(hinge, [0, -lower, 0])));
   const span = Math.hypot(...reach);

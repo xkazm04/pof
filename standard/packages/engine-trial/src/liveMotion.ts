@@ -40,6 +40,7 @@ function clearanceLimit(age: number) {
 interface Support {
   desired: number;
   floor: number;
+  fixed?: boolean;
 }
 
 // Minimise the sum of height deviations and squared vertical accelerations.
@@ -48,9 +49,10 @@ function balance(path: Support[], t: number) {
   const r = 4;
   const h: number[] = [];
   for (let i=t-r;i<=t+r;i++) h.push(path[i].desired);
-  const penalty = 2.4;
-  for (let k=0;k<16;k++) for (let j=0;j<=2*r;j++) {
+  const penalty = 7;
+  for (let k=0;k<32;k++) for (let j=0;j<=2*r;j++) {
     const i = k%2 ? 2*r-j : j;
+    if (path[t-r+i].fixed) continue;
     let d = 0, w = 0;
     if (i>=2) { d += 2*h[i-1]-h[i-2]; w++; }
     if (i>0 && i<2*r) { d += 2*(h[i-1]+h[i+1]); w+=4; }
@@ -77,7 +79,8 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   const measure = skinBounds(surface);
 
   type Frame = { pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
-  let watchEdge = false;
+  let watchEdge = false, previousGap = 0, airborne = 0;
+  const heights: number[] = [];
   let path: Support[] = [];
   let planned: (Frame | undefined)[] = [];
 
@@ -98,7 +101,11 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       const floor = pose.root.position[1]+support.cy-support.gap;
       const cushion = Math.min(0.007,support.gap-support.lip);
       const cap = clearanceLimit(age);
-      path[i] = { floor:floor+0.003+cushion, desired:floor+clamp(support.gap,0.003,cap)+cushion };
+      if (i===1) for (let j=0;j<4;j++) {
+        const y = heights[j+heights.length-4] ?? heights[0] ?? floor;
+        path[j] = { desired:y, floor:y, fixed:true };
+      }
+      path[i+3] = { floor:floor+0.003+cushion, desired:floor+clamp(support.gap,0.003,cap)+cushion };
     }
     roll.age = t;
     const frame = planned[t];
@@ -121,6 +128,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       // Choose once for the entire roll. The path can enter and leave
       // the broad phase several times during a tight reversal.
       watchEdge = world.near(t.x,t.z,6).features.some(f => f.type === 'box');
+      airborne = ease(0.015,0.055,previousGap);
       path = [];
       planned = [];
       predict = rollFilter(action,rig,world,roll,previous,last);
@@ -177,15 +185,26 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     const support = reuse?.support ?? measure(ground,origin,matrices,over>0);
     const gap = mix(support.gap,support.lip,over);
     let offset = clamp(gap, 0.002, cap)-gap;
-    if (ahead && roll && roll.age>=5) {
-      const height = balance(path,roll.age);
-      // Preserve the rising toe when decelerating out of a jog. Lead
-      // an upward correction before accepting a downward one.
-      const shift = Math.max(0.002-support.gap,height-support.cy-origin[1]);
-      const start = shift > offset ? ease(3,6,roll.age) : ease(5,9,roll.age);
+    if (ahead && roll) {
+      const height = balance(path,roll.age+3);
+      // The preview models an uninterrupted turn. Apply its clearance
+      // to the current contact patch, including recoil or a second dip.
+      const rise = height-ahead.support.cy-origin[1]+ahead.support.gap;
+      const shift = Math.max(0.002,rise)-support.gap;
+      // During push-off, preserve the rising toe. An airborne entry
+      // or a sudden change in support needs the full preview at once.
+      let rough = 0;
+      for (let i=roll.age;i<=roll.age+6;i++) {
+        const a = Math.abs(path[i-1].desired+path[i+1].desired-2*path[i].desired);
+        rough = Math.max(rough,a*(1-0.18*Math.abs(i-roll.age-3)));
+      }
+      const start = shift > offset ? 1 : Math.max(airborne,ease(5,10,roll.age),ease(0.032,0.074,rough));
       offset = mix(offset,shift,start*ease(52,47,age));
     }
     origin[1] += offset;
+    previousGap = support.gap+offset;
+    heights.push(origin[1]+support.cy);
+    if (heights.length>4) heights.shift();
     const { cx, cz, lowest, highest } = support;
     const center = plus(origin, [cx, (lowest+highest)*0.5, cz]);
     return {

@@ -122,3 +122,24 @@ it('keeps a continuous support history when a reversal leaves and re-enters the 
   expect(farthest).toBeGreaterThan(3.6);
   expect(last).toBeLessThan(0.5);
 });
+
+it('keeps ground contact through a blow to the chest as the shoulders roll onto the hip', () => {
+  const box = new Ground([{ type:'box', min:[-6,-6], max:[6,6], height:0.6 }]);
+  const character = rowan('B');
+  const start: Start = { body:'B', position:[0,0.6,0], facing:[1,0], speed:4 };
+  const make = () => player(character,box,action,start);
+  const a = make(), b = make();
+  const { surface } = character;
+  const points = new Float32Array(surface.bind.length);
+  for (let i=0;i<60;i++) {
+    const input: Input = { stick:i<12 ? [4,0] : [0,-4], roll:i===12, hit:null };
+    const x = a.tick(input), y = b.tick(i===47 ? { ...input,hit:{ from:[-0.8,0.6] } } : input);
+    if (i<48) continue;
+    const support = ({ skin }: typeof x) => {
+      surface.deform(skin.matrices,points);
+      return clearance(box,skin.origin,points,surface.region).gap;
+    };
+    expect(support(y)).toBeCloseTo(support(x),5);
+    if (i===52) expect(y.skin.matrices).not.toEqual(x.skin.matrices);
+  }
+});
