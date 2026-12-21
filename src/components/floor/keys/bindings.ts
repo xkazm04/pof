@@ -5,7 +5,7 @@
  * Scopes, innermost first: `dialog` > `find` > `hall` > `item` (the L2 Desk) > `room` (L1) > `map` (L0). A key
  * resolves in the TOP scope only (no fall-through: that is what leaked `[ ]`, `1-3`, `D` and `/` under the Desk);
  * `global` bindings apply under any non-modal top scope that does not bind the same key itself. A `surface` narrows a
- * binding to one surface of its scope (the lore Stripboard inside `room`, a map (`questmap`: story maps and
+ * binding to one surface of its scope (the lore Stripboard or a full lore record inside `room`, a map (`questmap`: story maps and
  * zone maps) or a state diagram (`diagram`) inside `item`, the match
  * compare inside `dialog`) and wins over the scope-wide binding of the same key.
  */
@@ -15,7 +15,7 @@ export type KeyScope = (typeof KEY_SCOPES)[number];
 /** Modal scopes: nothing below them, not even a global key, receives a key. */
 export const MODAL_SCOPES: readonly KeyScope[] = ['dialog', 'find'];
 
-export const KEY_SURFACES = ['punchcard', 'lore', 'questmap', 'diagram', 'match', 'keys'] as const;
+export const KEY_SURFACES = ['punchcard', 'lore', 'lorerecord', 'questmap', 'diagram', 'match', 'keys'] as const;
 export type KeySurface = (typeof KEY_SURFACES)[number];
 
 export interface KeyBinding {
@@ -75,13 +75,21 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'room', surface: 'punchcard', keys: ['Enter'], action: 'room.open', label: 'Open the row; from the search field, the first row', inInputs: true, source: 'room.js:366-367' },
   { scope: 'room', surface: 'lore', keys: ['Escape'], action: 'lore.back', label: 'Step back: clear the search, the selection, the filters, then leave', inInputs: true, source: 'lore.js:648-652' },
   { scope: 'room', surface: 'lore', keys: ['f'], action: 'lore.search', label: 'Search the board', source: 'lore.js:655' },
-  { scope: 'room', surface: 'lore', keys: ['n'], action: 'lore.nextHole', label: 'Next missing cell', line: 'Next missing cell; with Shift, the previous one', source: 'lore.js:656' },
-  { scope: 'room', surface: 'lore', keys: ['Shift+n'], action: 'lore.prevHole', label: 'Previous missing cell', line: 'Next missing cell; with Shift, the previous one', source: 'lore.js:656' },
-  { scope: 'room', surface: 'lore', keys: ['o'], action: 'lore.open', label: 'Open the selected row as a record', source: 'lore.js:657' },
+  { scope: 'room', surface: 'lore', keys: ['n'], action: 'lore.nextHole', label: 'Next missing cell or event', line: 'Next missing cell or event; with Shift, the previous one', source: 'lore.js:656' },
+  { scope: 'room', surface: 'lore', keys: ['Shift+n'], action: 'lore.prevHole', label: 'Previous missing cell or event', line: 'Next missing cell or event; with Shift, the previous one', source: 'lore.js:656' },
+  { scope: 'room', surface: 'lore', keys: ['o'], action: 'lore.open', label: 'Open the page of the selected row', source: 'lore.js:657' },
   { scope: 'room', surface: 'lore', keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], action: 'lore.move', label: 'Move between cells', source: 'lore.js:634-637' },
   { scope: 'room', surface: 'lore', keys: ['PageUp', 'PageDown'], action: 'lore.page', label: 'Ten rows up or down', source: 'lore.js:533' },
   { scope: 'room', surface: 'lore', keys: ['Home', 'End'], action: 'lore.ends', label: 'First or last cell of the row', source: 'lore.js:533' },
   { scope: 'room', surface: 'lore', keys: ['Enter'], action: 'lore.activate', label: 'Select what is focused', inInputs: true, source: 'lore.js:630, 639' },
+  { scope: 'room', surface: 'lorerecord', keys: ['Escape'], action: 'lore.back', label: 'Back to the story board', source: 'v2: LoreRecord' },
+  { scope: 'room', surface: 'lorerecord', keys: ['['], action: 'lore.prevRecord', label: 'Previous record of this kind', line: 'Previous or next record of this kind', source: 'v2: LoreRecord' },
+  { scope: 'room', surface: 'lorerecord', keys: [']'], action: 'lore.nextRecord', label: 'Next record of this kind', line: 'Previous or next record of this kind', source: 'v2: LoreRecord' },
+  { scope: 'room', surface: 'lorerecord', keys: ['o'], action: 'lore.open', label: 'Open its own page', source: 'v2: LoreRecord' },
+  { scope: 'room', surface: 'lorerecord', keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], action: 'lore.move', label: 'Move between cells', source: 'v2: LoreRecord' },
+  { scope: 'room', surface: 'lorerecord', keys: ['PageUp', 'PageDown'], action: 'lore.page', label: 'Ten rows up or down', source: 'v2: LoreRecord' },
+  { scope: 'room', surface: 'lorerecord', keys: ['Home', 'End'], action: 'lore.ends', label: 'First or last cell of the row', source: 'v2: LoreRecord' },
+  { scope: 'room', surface: 'lorerecord', keys: ['Enter'], action: 'lore.activate', label: 'Select what is focused', source: 'v2: LoreRecord' },
 
   /* item: the L2 Desk */
   { scope: 'item', keys: ['Escape'], action: 'item.back', label: 'Back to the room', source: 'detail.js:439-442' },

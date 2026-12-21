@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { resolveKey, type KeyContext } from './registry';
-import { KEY_SCOPES, MODAL_SCOPES, type KeyBinding, type KeyScope } from './bindings';
+import { FLOOR_BINDINGS, KEY_SCOPES, MODAL_SCOPES, type KeyBinding, type KeyScope } from './bindings';
 
 /** A handler gets the binding and the press itself (its target, its repeat); most need neither. The press is already prevented. */
 export type KeyHandlers = Partial<Record<string, (binding: KeyBinding, event: KeyboardEvent) => void>>;
@@ -64,7 +64,10 @@ export interface LiveKeys extends Pick<KeyContext, 'scopes' | 'surfaces'> { has:
 export function liveKeys(): LiveKeys {
   const all = [...live].map((r) => r.current).filter((l) => { const t = topOf(l); return t !== undefined && !MODAL_SCOPES.includes(t); });
   const deep = all.reduce<Listener | undefined>((a, l) => (!a || KEY_SCOPES.indexOf(topOf(l) ?? 'map') > KEY_SCOPES.indexOf(topOf(a) ?? 'map') ? l : a), undefined);
-  return { scopes: deep?.ctx.scopes ?? ['map'], surfaces: Object.assign({}, ...all.map((l) => l.ctx.surfaces ?? {})), has: (action) => all.some((l) => action in l.handlers) };
+  // The shell names a surface from the address; the part that answers that surface's keys knows better and comes last.
+  const answers = (l: Listener) => FLOOR_BINDINGS.some((b) => b.surface && b.scope !== 'global' && l.ctx.surfaces?.[b.scope] === b.surface && b.action in l.handlers);
+  const named = [...all.filter((l) => !answers(l)), ...all.filter(answers)];
+  return { scopes: deep?.ctx.scopes ?? ['map'], surfaces: Object.assign({}, ...named.map((l) => l.ctx.surfaces ?? {})), has: (action) => all.some((l) => action in l.handlers) };
 }
 
 export function useFloorKeys(ctx: Omit<KeyContext, 'inInput'>, handlers: KeyHandlers): void {

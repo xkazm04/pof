@@ -11,7 +11,7 @@ export interface ShortcutGroup { title: string; rows: ShortcutRow[] }
 
 const KEYCAP: Readonly<Record<string, string>> = { Escape: 'Esc', ArrowUp: '\u2191', ArrowDown: '\u2193', ArrowLeft: '\u2190', ArrowRight: '\u2192', PageUp: 'Page Up', PageDown: 'Page Down', '-': '\u2212' };
 const TITLE: Readonly<Record<KeyScope, string>> = { map: 'On the plan', room: 'In a room', item: 'On a record', hall: 'In the Hall', find: 'In Find', dialog: 'In this window' };
-const SURFACE: Partial<Record<KeySurface, string>> = { lore: 'On the story board', questmap: 'On a map or diagram', diagram: 'On a map or diagram', match: 'Comparing' };
+const SURFACE: Partial<Record<KeySurface, string>> = { lore: 'On the story board', lorerecord: 'On a story record', questmap: 'On a map or diagram', diagram: 'On a map or diagram', match: 'Comparing' };
 
 /** `Mod+Shift+k` as keycaps ("Ctrl K"; on a Mac the command key). */
 export function keycap(combo: string, mac = false): string {

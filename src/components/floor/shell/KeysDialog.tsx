@@ -3,13 +3,15 @@
 /**
  * `?`: every key that works in the open view, and what the marks on it mean. The keys come from the keymap registry,
  * less anything the view has not wired (`liveKeys`), so the list cannot drift from what a press does. On the plan the
- * marks are the honesty drawings, a room's bar and its step boxes; in a room or on a record they are the coverage states.
+ * marks are the honesty drawings, a room's bar and its step boxes; in a room or on a record they are the coverage states,
+ * and on the story board its own.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import k from '../keys/Keys.module.css';
 import { liveKeys, shortcutsFor, useFloorKeys } from '../keys';
 import { DemoTag, KEY_STEPS, Meter, Pips, Swatch } from '../plan/bars';
 import { STATE_MEANS } from './Footer';
+import { LoreMarks } from './LoreMarks';
 import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES, type CoverageState } from '@/lib/floor/states';
 import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
@@ -62,8 +64,12 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
   const [view] = useState(liveKeys); // read once, before this dialog takes the keys
   const { registered } = useGamesList();
   const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
-  const groups = shortcutsFor(view, { games: BUILT_IN_GAME_IDS.length + registered.length, mac, has: view.has });
   const top = view.scopes[view.scopes.length - 1];
+  const lore = top === 'room' ? view.surfaces?.room : undefined;
+  const board = lore === 'lore';
+  // O waits for a selected row; the list names it from the start, since its line says so.
+  const has = (action: string) => view.has(action) || (board && action === 'lore.open' && view.has('lore.search'));
+  const groups = shortcutsFor(view, { games: BUILT_IN_GAME_IDS.length + registered.length, mac, has });
   useEffect(() => {
     const d = dlg.current;
     if (d && !d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
@@ -87,7 +93,7 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
             </Fragment>
           ))}
         </section>
-        {top === 'map' ? <PlanMarks /> : top === 'hall' ? null : <CoverageMarks />}
+        {top === 'map' ? <PlanMarks /> : top === 'hall' ? null : board || lore === 'lorerecord' ? <LoreMarks /> : <CoverageMarks />}
       </div>
     </dialog>
   );

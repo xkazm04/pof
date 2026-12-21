@@ -32,5 +32,16 @@
 .glyph[data-state="partial"] { color: var(--partial-ink); }
 .glyph[data-state="missing"] { color: var(--signal-bad-ink); }
 .glyph[data-state="unknown"], .glyph[data-state="n/a"] { color: var(--ink-3); }
+.lore { /* the story board's own marks: the roles its stylesheet mixes on the board's root */
+  --lx-bad: var(--signal-bad); --lx-bad-ink: var(--signal-bad-ink); --lx-unk: color-mix(in srgb, var(--ink-3) 70%, var(--paper));
+  --lx-hatch: repeating-linear-gradient(135deg, var(--ink) 0 1.2px, transparent 1.2px 3.6px); --lx-dots: radial-gradient(circle, var(--lx-unk) 0 .9px, transparent 1.2px) 0 0 / 4px 4px; }
+.lore > div + div { margin-top: 14px; }
+.lore .marks { gap: 5px; }
+.lore i { font-style: normal; }
+.lore dt { color: var(--ink); font-size: 13px; }
+.pair { display: flex; align-items: center; gap: 6px; }
+.life { position: relative; display: block; width: 22px; height: 12px; }
+.life > i { left: 0; width: 100%; }
+.ink { display: block; width: 2px; height: 15px; background: var(--highlight); }
 @media (max-width: 750px) { .cols { grid-template-columns: minmax(0, 1fr); } .cols > section + section { border-left: 0; border-top: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }
