@@ -134,9 +134,10 @@ export function PunchTable(p: PunchTableProps) {
   const attrs = useMemo(() => (patterns ? [] : fitColumns(allAttrs, attrRoom)), [patterns, allAttrs, attrRoom]);
   const lined = useMemo(() => !patterns && idx.entries.some((d) => lineWithout(describeEntry(d, ctx), d.row, attrs) !== ''), [patterns, idx, ctx, attrs]);
   const template = [
-    `minmax(${NAME_MIN}px,${lined ? '1fr' : '1.6fr'})`,
+    `minmax(${NAME_MIN}px,1fr)`,
     ...(lined ? [`minmax(${ABOUT_MIN}px,1.5fr)`] : []),
-    ...attrs.map((a) => `${a.width}px`),
+    // Without a line to read, the fields share the width, so a value stays near its name on a wide screen.
+    ...attrs.map((a) => (lined ? `${a.width}px` : `minmax(${a.width}px,.42fr)`)),
     ...pre.map((c) => c.width),
     ...facetW.map((w) => `${w}px`),
     ...post.map((c) => c.width),
@@ -159,6 +160,7 @@ export function PunchTable(p: PunchTableProps) {
       ref={scroller}
       className={t.gridScroll}
       data-role="l1-scroller"
+      data-count={count}
       onPointerOver={(e) => hover(e.target, false)}
       onPointerOut={(e) => { if (!(e.relatedTarget instanceof Element && e.currentTarget.contains(e.relatedTarget) && e.relatedTarget.closest('[data-key]'))) hover(e.target, true); }}
       onFocus={(e) => {

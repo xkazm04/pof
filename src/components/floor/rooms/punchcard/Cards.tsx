@@ -31,8 +31,10 @@ const spell = (t: string | undefined): string => (t ?? '').replace(/; /g, ' \u00
 export function Cards({ rows, ctx, attrs, sel, onRow, onHover }: CardsProps) {
   const cols = rows.length <= 4 ? rows.length : 3;
   const pictured = rows.some((d) => pictureOf(d, ctx) !== null);
+  /** Nothing but words and states: a list of wide lines reads better than small boxes. */
+  const plain = !pictured && !ctx.steps.length;
   return (
-    <div className={s.cards} style={cssVars({ '--cols': Math.max(1, cols) })} data-wide={cols <= 2 ? '' : undefined} data-role="l1-cards" onPointerLeave={() => onHover(null, false)}>
+    <div className={s.cards} style={cssVars({ '--cols': Math.max(1, cols) })} data-wide={!plain && cols <= 2 ? '' : undefined} data-plain={plain ? '' : undefined} data-role="l1-cards" onPointerLeave={() => onHover(null, false)}>
       {rows.map((d, i) => {
         const href = ctx.hrefOf(d);
         const props = {

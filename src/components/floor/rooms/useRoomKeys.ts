@@ -59,11 +59,16 @@ export function useRoomKeys(a: RoomKeyActions): void {
     const toEnd = (end: boolean): Run => () => {
       const box = row()?.closest<HTMLElement>('[data-role="l1-scroller"]');
       if (!box) return;
+      const at = end ? Number(box.dataset.count) - 1 : 0;
       box.scrollTop = end ? box.scrollHeight : 0;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const all = [...box.querySelectorAll<HTMLElement>('[data-pick]')];
-        all[end ? all.length - 1 : 0]?.focus();
-      }));
+      // The end mounts a render after the scroll; give up quietly if the list changed meanwhile.
+      let tries = 12;
+      const land = () => {
+        const el = pick(at);
+        if (el) el.focus({ preventScroll: true });
+        else if (tries-- > 0) requestAnimationFrame(land);
+      };
+      requestAnimationFrame(land);
     };
     const when = (ok: () => boolean, run: Run): Run | undefined => (ok() ? run : undefined);
     return {

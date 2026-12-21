@@ -10,6 +10,9 @@ export const fmt = (n: number): string => NUMBER.format(n);
 
 export const cap = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
+/** A sentence start: a plain word is capitalised, an identifier or a path (`crowd_panic x2`, `src/a.ts`) stays as written. */
+export const sentence = (s: string): string => (/^[a-z]+(?=[\s,.;:!?)]|$)/.test(s) ? cap(s) : s);
+
 /** Two digits, the row and act numbering (`01`). */
 export const pad2 = (n: number): string => String(n).padStart(2, '0');
 

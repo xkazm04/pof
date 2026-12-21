@@ -107,7 +107,7 @@ export function usePunchView(idx: RoomIndex, kind: FloorL1['kindHint'], node: st
         delete filter[k];
         return { ...base(v), filter };
       }),
-      cycleOrder: (key: string) => setView((v) => ({ ...base(v), order: v.order === key ? `-${key}` : v.order === `-${key}` ? 'source' : key })),
+      cycleOrder: (key: string) => setView((v) => ({ ...base(v), order: v.order === key ? `-${key}` : v.order === `-${key}` ? def.order : key })),
       toggleSel: (id: string) => setView((v) => ({ ...v, sel: v.sel === id ? null : id })),
       choosePattern: (sig: string | null) => setView((v) => ({ ...base(v), mode: 'entries', pattern: sig, ...(sig ? { show: 'all' as const } : {}) })),
       chooseAct: (act: string | null) => setView(() => ({ ...def, act, show: 'all', mode: act ? 'entries' : def.mode })),

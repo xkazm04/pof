@@ -63,7 +63,7 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
   const planned = plannedFact(shown);
   if (planned && idx) return [fig(shown.rows.length, 'authored'), fig(planned.value, 'planned'), fig(idx.gaps, 'incomplete')];
   if (shown.rows.length && idx) {
-    if (idx.hasActs) return [fig(idx.acts.length, plural(idx.acts.length, 'act', 'acts')), fig(idx.storyEntries.length, 'story records'), fig(idx.gaps, 'incomplete')];
+    if (idx.hasActs) return [fig(idx.acts.length, plural(idx.acts.length, 'act', 'acts')), fig(idx.storyEntries.length, 'records'), fig(idx.gaps, 'incomplete')];
     const n = shown.rows.length;
     // Two equal numbers side by side say one thing twice: "39 entries, all incomplete".
     if (idx.fs.length && idx.gaps === n && n > 1) return [fig(n, 'entries'), fig('All', 'incomplete')];

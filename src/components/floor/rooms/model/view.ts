@@ -32,13 +32,24 @@ export interface PunchView {
   show: Show;
 }
 
-/** Libraries open on their gaps (owner: "showing by default those not completed"), when that hides anything. */
+/** Up to this many rows a room fits one screen: hiding the finished ones would only empty it. */
+const ONE_SCREEN = 20;
+
+/** Some of a library's records are incomplete and some are not. */
+const mixed = (idx: RoomIndex, kind: FloorL1['kindHint']) => kind === 'library' && idx.gaps > 0 && idx.gaps < idx.entries.length;
+
+/** Libraries open on their gaps (owner: "showing by default those not completed"): a long table hides the rest. */
 export function defaultShow(idx: RoomIndex, kind: FloorL1['kindHint']): Show {
-  return kind === 'library' && idx.gaps > 0 && idx.gaps < idx.entries.length && defaultMode(idx) === 'entries' ? 'gaps' : 'all';
+  return mixed(idx, kind) && idx.entries.length > ONE_SCREEN && defaultMode(idx) === 'entries' ? 'gaps' : 'all';
+}
+
+/** ... and a room that fits one screen, or shows pictures, keeps everything and puts the gaps first. */
+export function defaultOrder(idx: RoomIndex, kind: FloorL1['kindHint']): Order {
+  return mixed(idx, kind) && defaultShow(idx, kind) === 'all' && defaultMode(idx) !== 'cards' ? 'work' : 'source';
 }
 
 export function initialView(idx: RoomIndex, kind: FloorL1['kindHint']): PunchView {
-  return { q: '', filter: {}, mode: defaultMode(idx), order: 'source', page: 0, sel: null, pattern: null, act: null, show: defaultShow(idx, kind) };
+  return { q: '', filter: {}, mode: defaultMode(idx), order: defaultOrder(idx, kind), page: 0, sel: null, pattern: null, act: null, show: defaultShow(idx, kind) };
 }
 
 export interface Derived {
@@ -123,7 +134,7 @@ export function pageOf<T>(items: readonly T[], page: number): T[] {
 /** The view after locating one entry (the strip click, a Find hit): all entries, its page, it selected. */
 export function locate(idx: RoomIndex, kind: FloorL1['kindHint'], d: Entry): PunchView {
   const first = initialView(idx, kind);
-  const v: PunchView = { ...first, show: 'all', sel: d.id, mode: first.mode === 'acts' ? 'entries' : first.mode };
+  const v: PunchView = { ...first, show: 'all', order: 'source', sel: d.id, mode: first.mode === 'acts' ? 'entries' : first.mode };
   if (idx.hasActs && d.row.kind !== 'act') v.act = typeof d.row.act === 'string' ? d.row.act : null;
   const list = v.act ? idx.storyEntries.filter((x) => x.row.act === v.act) : idx.storyEntries;
   v.page = Math.max(0, Math.floor(list.indexOf(d) / PAGE_SIZE));

@@ -35,8 +35,8 @@ describe('room catalog', () => {
     // Every character has a gap: a filter that hides nothing is not switched on.
     expect(initialView(idx, 'library').show).toBe('all');
     const enemies = indexRoom(coll('enemies'));
-    const v = initialView(enemies, 'library');
-    expect(v.show).toBe('gaps');
+    expect(initialView(enemies, 'library')).toMatchObject({ show: 'all', order: 'work' });
+    const v = { ...initialView(enemies, 'library'), show: 'gaps' as const };
     const d = deriveView(enemies, v);
     expect(d.counts.gaps + d.counts.clear + d.counts.unknown).toBe(d.counts.all);
     expect(d.visible.every((e) => e.gap)).toBe(true);
@@ -48,7 +48,7 @@ describe('room catalog', () => {
 
   it('story rooms show their acts until something narrows them', () => {
     const acts = indexRoom(coll('acts'));
-    const v = initialView(acts, 'story');
+    const v = { ...initialView(acts, 'story'), mode: 'acts' as const };
     expect(deriveView(acts, v).overview).toBe(true);
     expect(deriveView(acts, { ...v, q: 'line' }).overview).toBe(false);
   });

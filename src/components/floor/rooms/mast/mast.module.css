@@ -58,7 +58,7 @@
 }
 .long { font-size: clamp(25px, 1.85vw, 36px); }
 
-.standing { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; }
+.standing { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; }
 .figures { font-size: 14px; display: flex; align-items: baseline; flex-wrap: wrap; color: var(--ink-2); gap: 0 5px; line-height: 1.35; }
 .figures b { font: 700 18px/1.1 var(--font-label); color: var(--ink); font-variant-numeric: tabular-nums; }
 .figures b em { font-style: normal; font-weight: 700; }

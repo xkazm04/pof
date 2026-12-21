@@ -42,7 +42,7 @@ export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: Pic
   const few = rows.length <= 12;
 
   return (
-    <div ref={scroller} className={s.scroll} data-role="l1-scroller" onPointerLeave={() => onHover(null, false)}>
+    <div ref={scroller} className={s.scroll} data-role="l1-scroller" data-count={rows.length} onPointerLeave={() => onHover(null, false)}>
       <div className={s.grid} data-grid="" data-few={few ? '' : undefined}>
         {rows.map((d, i) => {
           const src = pictureOf(d, ctx, few ? PICTURE_W.card : PICTURE_W.tile);

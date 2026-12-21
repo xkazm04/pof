@@ -53,6 +53,16 @@ a.card:hover .cue, a.card:focus-visible .cue { color: var(--accent); transform: 
 .steps b { font: 600 13px/1.4 var(--font-label); }
 .steps li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
 
+/* words and states only: one wide line per record */
+.cards[data-plain] { grid-template-columns: minmax(0, 1fr); }
+.cards[data-plain] .card { grid-template-rows: none; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 46px; grid-row: auto; align-items: center; min-height: 92px; margin-bottom: 10px; position: relative; }
+.cards[data-plain] .title { padding: 14px 20px; }
+.cards[data-plain] .title h2 { font-size: 20px; }
+.cards[data-plain] .title p { font-size: 15px; -webkit-line-clamp: 2; }
+.cards[data-plain] .cue { position: absolute; right: 18px; top: 50%; margin-top: -9px; }
+.cards[data-plain] .lines { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-self: stretch; align-content: center; border-top: 0; border-left: 1px solid var(--line); padding: 4px 10px; }
+.cards[data-plain] .lines > div { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 6px 10px; border: 0; }
+
 @media (max-width: 1050px) { .cards { grid-template-columns: repeat(min(2, var(--cols)), minmax(0, 1fr)); } }
 @media (max-width: 720px) { .cards { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { a.card:hover .cue, a.card:focus-visible .cue { transform: none; } }

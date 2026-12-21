@@ -91,7 +91,8 @@ export function Punchcard(p: PunchcardProps) {
     ...(p.margin ? [{ text: p.margin }] : []),
     // The collection's own note explains its reference rows: it is that figure's hint, not a second sentence.
     ...(idx.refs ? [{ text: `${fmt(idx.refs)} Diablo I reference${idx.refs === 1 ? '' : 's'} \u00B7 Do not ship`, hint: p.collection.note ?? 'Their values are read from Diablo I to balance against. They may not ship as they are.' }]
-      : p.collection.note ? [{ text: p.collection.note }] : []),
+      // The first clause; its particulars (which files, who mends it) are the hint.
+      : p.collection.note ? [{ text: p.collection.note.split(' (')[0], hint: p.collection.note }] : []),
   ];
   const total = derived.total;
   const start = derived.page * PAGE_SIZE;

@@ -10,7 +10,7 @@ import type { Facet } from '@/lib/floor/types';
 import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
 import type { Entry } from '../model/catalog';
 import { attributeText, lineWithout, type AttributeColumn } from '../model/columns';
-import { cap, label } from '../model/text';
+import { label, pad2, sentence } from '../model/text';
 import { Icon } from '../parts/Icon';
 import { StateWord } from '../parts/StateMark';
 import { Thumb } from '../parts/Thumb';
@@ -47,11 +47,14 @@ export const pictureOf = (d: Entry, ctx: Pick<RowCtx, 'imageUrl'>, w?: number): 
 
 export function describeEntry(d: Entry, ctx: Pick<RowCtx, 'library' | 'storyRoom'>): string {
   const r = d.row;
-  const order = typeof r.order === 'number' ? r.order : undefined;
-  const lead = r.kind === 'quest-beat' ? `Quest beat ${order ?? ''}`.trim() : ctx.storyRoom && r.kind ? `${label(String(r.kind))}${order ? ` ${order}` : ''}` : '';
+  const lead = ctx.storyRoom && r.kind ? label(String(r.kind)) : '';
   const body = ctx.library ? d.sub : str(r.description) || d.sub;
-  return [lead, cap(body)].filter(Boolean).join(' \u00B7 ');
+  return [lead, sentence(body)].filter(Boolean).join(' \u00B7 ');
 }
+
+/** A story record's place in its act or quest (none stated = none shown); any other row's place in the source. */
+const numberOf = (d: Entry, ctx: Pick<RowCtx, 'storyRoom'>): string =>
+  ctx.storyRoom && d.row.kind !== 'quest' ? (typeof d.row.order === 'number' ? pad2(d.row.order) : '\u2013') : ctx.storyRoom ? '' : pad2(d.index + 1);
 
 /** What a cell can add to its word: the row's own evidence, item by item. Where it comes from is under Sources. */
 export function cellDetail(f: Facet, d: Entry): string {
@@ -112,7 +115,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, sto
   const cells = (
     <>
       <span className={t.item}>
-        <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} index={d.index} />
+        <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} number={numberOf(d, ctx)} />
         <b className={t.ellipsis} data-hint={d.name} data-hint-clip="">{d.name}</b>
         <Reference d={d} />
       </span>

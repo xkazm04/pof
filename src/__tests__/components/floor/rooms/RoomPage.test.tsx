@@ -24,6 +24,9 @@ function withCollection(gameId: 'rtai' | 'pof', node: string, change: (c: FloorL
   return { ...fixtureSource, l1: async (g, room) => (g === gameId && room === node ? { ok: true, data: change(floorFixture(gameId).l1.find((c) => c.node === node) as FloorL1) } : fixtureSource.l1(g, room)) };
 }
 
+/** The same rows three times over: longer than one screen. */
+const longer = (c: FloorL1): FloorL1 => ({ ...c, rows: [0, 1, 2].flatMap((n) => c.rows.map((r) => ({ ...r, id: `${r.id}-${n}` }))) });
+
 describe('RoomPage: the Punchcard (RTAI characters)', () => {
   it('renders the rail, the mast with the strip, and a table of every measured column', async () => {
     const { container: c } = mount('rtai', 'characters');
@@ -84,21 +87,27 @@ describe('RoomPage: the Punchcard (RTAI characters)', () => {
   });
 
   it('says "N complete hidden · Show all" when the Incomplete default hides finished rows', async () => {
-    const { container: c } = mount('rtai', 'enemies');
+    // A long library hides what is finished; one that fits a screen keeps it and puts the gaps first.
+    const small = mount('rtai', 'enemies');
+    await ready(small.container);
+    expect(all(small.container, '[data-role="l1-table-row"]')).toHaveLength(8);
+    expect(small.container.querySelector<HTMLSelectElement>('select[aria-label="Sort entries"]')?.value).toBe('work');
+    small.unmount();
+    const { container: c } = mount('rtai', 'enemies', { source: withCollection('rtai', 'enemies', longer) });
     await ready(c);
-    expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(6);
+    expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(18);
     const more = all(c, '[data-role="l1-pager"] button').find((b) => /complete hidden/.test(b.textContent ?? ''));
-    expect(more?.textContent).toBe('2 complete hidden \u00B7 Show all');
+    expect(more?.textContent).toBe('6 complete hidden \u00B7 Show all');
     fireEvent.click(more as HTMLElement);
-    await waitFor(() => expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(8));
+    await waitFor(() => expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(24));
   });
 
   it('weapons: a library with a partial weapon opens on it, and Show all brings the rest', async () => {
-    const source = withCollection('rtai', 'weapons', (w) => ({ ...w, rows: w.rows.map((r, i) => (i === 3 ? { ...r, coverage: { ...r.coverage, art: 'partial' } } : r)) }));
+    const source = withCollection('rtai', 'weapons', (w) => longer({ ...w, rows: w.rows.map((r, i) => (i === 3 ? { ...r, coverage: { ...r.coverage, art: 'partial' } } : r)) }));
     const { container: c } = mount('rtai', 'weapons', { source });
     await ready(c);
-    expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(1);
-    expect(text(c, '[data-role="l1-pager"]')).toContain('6 complete, 1 unknown hidden \u00B7 Show all');
+    expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(3);
+    expect(text(c, '[data-role="l1-pager"]')).toContain('18 complete, 3 unknown hidden \u00B7 Show all');
   });
 });
 

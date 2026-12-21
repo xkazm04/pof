@@ -53,8 +53,11 @@ describe('the list in the address', () => {
 });
 
 describe('what a room opens as', () => {
-  it('acts for a story, cards for a handful, else a table or pictures; a lone presentation needs no switch', () => {
-    expect(defaultMode(indexRoom(coll('acts')))).toBe('acts');
+  it('acts as headings while there are one or two, cards for a handful, else a table or pictures; a lone presentation needs no switch', () => {
+    const acts = indexRoom(coll('acts'));
+    expect(acts.acts.length).toBeLessThan(3);
+    expect(defaultMode(acts)).toBe('entries');
+    expect(modesOf(acts)).toContain('acts');
     expect(defaultMode(indexRoom(coll('achievements')))).toBe('cards');
     expect(modesOf(indexRoom(coll('characters')))).toContain('patterns');
   });

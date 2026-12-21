@@ -78,7 +78,12 @@ export function compareField(key: string, desc: boolean): (x: Entry, y: Entry) =
   };
 }
 
-export const attributeText = (row: Row, key: string): string => (scalar(row[key]) ? cap(fieldText(row[key], key)) : '');
+export function attributeText(row: Row, key: string): string {
+  const v = row[key];
+  if (!scalar(v)) return '';
+  // One token is a data value (`turret_gun`, `QuestGiver`): it reads as words.
+  return typeof v === 'string' && /^[\w-]+$/.test(v) ? label(v) : cap(fieldText(v, key));
+}
 
 /* ------------------------------------------------------------------ presentation */
 
@@ -97,7 +102,8 @@ export function pictureFirst(idx: RoomIndex): boolean {
 export type Mode = 'entries' | 'patterns' | 'pictures' | 'cards' | 'acts';
 
 export function defaultMode(idx: RoomIndex): Mode {
-  if (idx.hasActs) return 'acts';
+  // One or two acts are headings over their records, not an overview.
+  if (idx.hasActs) return idx.acts.length > 2 ? 'acts' : 'entries';
   if (idx.entries.length <= CARDS_UP_TO) return 'cards';
   return pictureFirst(idx) ? 'pictures' : 'entries';
 }
@@ -106,6 +112,7 @@ export function defaultMode(idx: RoomIndex): Mode {
 export function modesOf(idx: RoomIndex): Mode[] {
   const first = defaultMode(idx);
   const out: Mode[] = [first];
+  if (idx.hasActs && first !== 'acts') out.push('acts');
   if (first !== 'entries') out.push('entries');
   if (first !== 'pictures' && picturesOf(idx) >= idx.entries.length * 0.5 && !idx.hasActs && first !== 'cards') out.push('pictures');
   if (first !== 'cards' && new Set(idx.entries.map((d) => d.sig)).size > 1) out.push('patterns');
