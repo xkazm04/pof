@@ -13,13 +13,15 @@ interface Load {
   lever: [number, number];
   limits: [number, number];
   spring: SpringParams;
+  /** Torque transmitted by a soft tie, in equivalent spring degrees. */
+  drive?: number;
   /** Optional outward direction for a load slung around the ribs. */
   outward?: [number,number];
 }
 
 const pony: Load = {
   parent: 'head', centre: [0.072,0.036,-0.151], lever: [-0.104,-0.045],
-  limits: [-16,31], spring: { frequency: 3.8, damping: 0.41 },
+  limits: [-16,31], spring: { frequency: 3.55, damping: 0.50 }, drive: 37,
 };
 
 const satchel: Load = {
@@ -50,7 +52,8 @@ function swing(worlds: WorldJoints[], load: Load): Curve {
   return { keys: force.map((f,t) => {
     // Smooth only the load. A stiff impulse at contact should still throw
     // the tail over the next few ticks. The tie imposes soft angular stops.
-    const target = 0.25*((force[t-1]??f)+2*f+(force[t+1]??f));
+    const smoothed = ((force[t-2]??f)+4*(force[t-1]??f)+6*f+4*(force[t+1]??f)+(force[t+2]??f))/16;
+    const target = load.drive ? load.drive*Math.tanh(smoothed/load.drive) : smoothed;
     state = springStep(state,[target],TICK_SECONDS,spring);
     const x = state.position[0], k = x<0 ? -limits[0] : limits[1];
     return { t, kind: 'through', value: [k*Math.tanh(x/k)] };
@@ -61,8 +64,14 @@ export function overlap(rows: number[][]) {
   const worlds = rows.map((row,t)=>worldJoints(poseAt(t,row),rig));
   const tail = swing(worlds,pony);
   const bag = swing(worlds,satchel);
-  return (tick: number) => ({
-    hair: tick<0 ? 0 : sampleCurve(tail,tick)[0],
-    bag: tick<0 ? 0 : sampleCurve(bag,tick)[0],
-  });
+  return (tick: number) => {
+    const hair = tick<0 ? 0 : sampleCurve(tail,tick)[0];
+    const earlier = tick<0 ? 0 : sampleCurve(tail,Math.max(0,tick-2))[0];
+    return {
+      hair,
+      // Let the loose ends follow the tie through a smaller, later arc.
+      hairTip: 13*Math.tanh((earlier-hair)*0.71/13),
+      bag: tick<0 ? 0 : sampleCurve(bag,tick)[0],
+    };
+  };
 }

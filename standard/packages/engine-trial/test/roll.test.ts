@@ -77,12 +77,17 @@ describe('the courier dodge', () => {
     const a = overlap(rows), b = overlap(rows);
     const samples = rows.map((_,t)=>a(t).hair);
     expect(a(-1).hair).toBe(0);
+    expect(a(-1).hairTip).toBe(0);
+    expect(Math.max(...rows.map((_,t)=>Math.abs(a(t).hairTip)))).toBeGreaterThan(3);
     expect(Math.max(...samples)).toBeGreaterThan(10);
     expect(Math.min(...samples)).toBeLessThan(-5);
     for (let t=LAST; t>=0; t-=0.5) {
       expect(a(t)).toEqual(b(t));
       expect(a(t).hair).toBeGreaterThanOrEqual(-16);
       expect(a(t).hair).toBeLessThanOrEqual(31);
+      expect(Math.abs(a(t).hairTip)).toBeLessThanOrEqual(13);
+      const change = a(t).hair-a(Math.max(t-2,0)).hair;
+      expect(change*a(t).hairTip).toBeLessThanOrEqual(0);
     }
   });
 

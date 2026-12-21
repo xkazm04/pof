@@ -40,13 +40,19 @@ export function sling(pattern: Pattern) {
     const p = add(jointPosition(w,'clavicle.l'),scale(quatRotate(q,normal),ramp(-0.74,0.09,lift)));
     return {p,q};
   });
+  // Keep the strap against the broad planes of the vest. The short
+  // span over each keeper and the turn over the deltoid stay proud.
+  const inset = [
+    0,1.9,3.4,2.4,2.2,3.8,4.8,3.8,1.5,0,0,0,0,0,0,0,3.0,
+    4.7,5.3,3.9,5.5,1.1,0.5,2.2,1.4,1.8,1.3,0.55,1.1,0.7,1.1,1.8,0.9,0,
+  ];
   const centre = (i: number) => scale(path[i].slice(0,3) as Vec3,0.001);
   const frames = path.map((_,i) => {
     const p = centre(i), direction = path[i].slice(3) as Vec3;
     const y = unit(sub(centre(Math.min(path.length-1,i+1)),centre(Math.max(0,i-1))));
     const x = unit(cross(y,direction)), z = cross(x,y);
     const at = (u: number,v: number,h: number) =>
-      add(p,scale(add(add(scale(x,u),scale(y,v)),scale(z,h)),0.001));
+      add(p,scale(add(add(scale(x,u),scale(y,v)),scale(z,h-inset[i])),0.001));
     const skin = (pt: Vec3) => blend(spineSkin(pt[1]),pt[0]>0 ? 'clavicle.l' : 'clavicle.r',
       Math.max(0.78*ramp(1.266,1.424,pt[1])*ramp(0.06,0.19,Math.abs(pt[0])),
         ramp(0.082,0.124,pt[0])*ramp(1.292,1.408,pt[1])));

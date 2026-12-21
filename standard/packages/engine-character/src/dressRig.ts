@@ -35,6 +35,7 @@ export const round = (x: number, power: number) => Math.sign(x) * Math.pow(Math.
 
 export interface DressState {
   hair?: number;
+  hairTip?: number;
   bag?: number;
   blink?: number;
   /** Iris travel in mm. Positive X is toward the actor's left. */

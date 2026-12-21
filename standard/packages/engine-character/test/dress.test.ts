@@ -134,6 +134,29 @@ describe('courier, assembled mesh', () => {
     expect(foldedTriangles(mesh,dress.skin(pose,{ bag:4,hair:25 }),skin)).toEqual([]);
   });
 
+  it('bends the loose ends of the ponytail while its root stays attached to the tie', () => {
+    const pose = restPose(rig);
+    const base = new Float64Array(mesh.positions.length), flex = base.slice();
+    for (const [hairTip,out] of [[0,base],[13,flex]] as const) {
+      const pal = dress.skin(pose,{hair:24,hairTip});
+      skinPositions(mesh.positions,mesh.joints,mesh.weights,pal,out);
+      expect(foldedTriangles(mesh,pal,skin)).toEqual([]);
+    }
+    function range(label:string) {
+      const delta:number[] = [];
+      mesh.labels.forEach((g,i)=>{
+        if (mesh.groups[g].name===label) delta.push(Math.hypot(
+          flex[i*3]-base[i*3],flex[i*3+1]-base[i*3+1],flex[i*3+2]-base[i*3+2],
+        ));
+      });
+      return [Math.min(...delta),Math.max(...delta)];
+    }
+    expect(range('tie')).toEqual([0,0]);
+    const [root,tip] = range('tail');
+    expect(root).toBe(0);
+    expect(tip).toBeGreaterThan(0.018);
+  });
+
   it('moves both irises together, furrows the brow and presses the lips during the blink', () => {
     const pose = restPose(rig);
     const palette = dress.skin(pose,{ blink:0.43, focus:[-3,2], furrow:1, pressLips:1 });

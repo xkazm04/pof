@@ -1,6 +1,6 @@
-import type { Vec3 } from '@pof-std/engine-motion';
-import { type Ink, type Pattern, type Skin } from './dressMesh.ts';
-import { add, cross, dot, mix, ramp, round, scale, sub, TAU, unit } from './dressRig.ts';
+import { DEFORMING_JOINTS, quatFromAxisAngle, quatMultiply, type Vec3 } from '@pof-std/engine-motion';
+import { blend, type Ink, type Pattern, type Skin } from './dressMesh.ts';
+import { add, cross, dot, inFrame, rad, mix, ramp, round, scale, sub, TAU, unit } from './dressRig.ts';
 import { gold, lagoon } from './dyes.ts';
 import { mm, profile, surface } from './face.ts';
 
@@ -191,7 +191,16 @@ function tie(pattern: Pattern) {
       return { p,c,w:'head',uv:[u,v] };
     },{loop:true});
   });
-  const w = () => bone;
+  const rope = pattern.rig.extra[bone-DEFORMING_JOINTS.length];
+  const pivot = sub(mm(67,50,-155),centre);
+  const tip = pattern.rig.helper('pony.tip',(joints,state)=>{
+    const anchor = rope.frame(joints,state);
+    return {
+      p: inFrame(anchor,pivot),
+      q: quatMultiply(anchor.q,quatFromAxisAngle(x,rad*(state.hairTip??0))),
+    };
+  });
+  const w = (v:number) => blend(bone,tip,ramp(0.36,0.78,v));
   pattern.part('tail', () => {
     lock(pattern,[
       [42,92,-111,23,19],[45,101,-134,34,32],[56,88,-156,36,32],
