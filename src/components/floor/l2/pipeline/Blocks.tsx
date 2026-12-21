@@ -1,0 +1,74 @@
+'use client';
+
+/** One block of a production record by its shape, and the runs they are laid out in. */
+import type { ReactNode } from 'react';
+import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
+import { StateFlag, StatStrip, plain } from '../parts';
+import { Compass, Gauge, IconSheet, Meters, Timeline } from './Charts';
+import { colour, runs } from './layout';
+import s from './pipeline.module.css';
+
+const Prose = ({ text }: { text: string }) => <>{plain(text).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</>;
+
+function body(b: Block): ReactNode {
+  switch (b.t) {
+    case 'prose': return <div className={s.prose} data-lead={b.lead || undefined} data-split={(b.wide && b.text.length > 700) || undefined}><Prose text={b.text} /></div>;
+    case 'figures': return <StatStrip items={b.items.map((x) => ({ label: x.label, value: typeof x.value === 'number' ? x.value.toLocaleString('en-US', { maximumFractionDigits: 4 }) : x.value, unit: x.unit }))} />;
+    case 'facts': return <dl className={s.facts}>{b.rows.map((x, i) => <div key={`${x.label}${i}`}><dt>{x.label}</dt><dd>{plain(x.text)}</dd></div>)}</dl>;
+    case 'table': return (
+      <table className={s.table}>
+        <thead><tr>{b.columns.map((x, i) => <th key={`${x}${i}`} scope="col">{x}</th>)}</tr></thead>
+        <tbody>{b.rows.map((r, i) => <tr key={i}>{r.map((x, j) => <td key={j} data-long={/\S{22}/.test(x) || undefined}>{plain(x)}</td>)}</tr>)}</tbody>
+      </table>
+    );
+    case 'list': {
+      const items = b.items.map((x, i) => <li key={`${i}${x}`}>{plain(x)}</li>), short = b.items.every((x) => x.length <= 44) || undefined;
+      return b.ordered ? <ol className={s.list}>{items}</ol> : <ul className={s.list} data-short={short}>{items}</ul>;
+    }
+    case 'checks': return <ul className={s.checks}>{b.items.map((x, i) => <li key={`${i}${x.text}`}><b>{plain(x.text)}</b><StateFlag state={x.state} label={x.word} />{x.said ? <p>{plain(x.said)}</p> : null}</li>)}</ul>;
+    case 'swatches': return <ul className={s.swatches} data-one={b.items.length === 1 || undefined}>{b.items.map((x) => <li key={x.name}><span className={s.chip} style={{ background: colour(x.rgb) }} aria-hidden="true" /><div><b>{x.name}</b>{x.text}</div></li>)}</ul>;
+    case 'picture': return (
+      <figure className={s.picture}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- served as is by the picture route */}
+        <img src={b.url} alt={b.title ?? 'Generated picture'} />
+        <figcaption>{b.caption}</figcaption>
+      </figure>
+    );
+    case 'cards': {
+      const cards = b.items.map((x, i) => (
+        <li key={`${i}${x.name}`} className={s.card}>
+          {b.ordered || x.tag || x.word ? <header>{b.ordered || x.tag ? <em>{b.ordered ? `${i + 1}` : ''}{b.ordered && x.tag ? ' \u00B7 ' : ''}{x.tag}</em> : null}{x.word ? <StateFlag state={x.state} label={x.word} /> : null}</header> : null}
+          <h4>{plain(x.name)}</h4>
+          {x.text ? <p>{plain(x.text)}</p> : null}
+          {x.facts?.length ? <dl>{x.facts.map((f, j) => <div key={`${f.label}${j}`}><dt>{f.label}</dt><dd>{plain(f.text)}</dd></div>)}</dl> : null}
+        </li>
+      ));
+      const row = b.items.length % 3 === 0 && b.items.length < 7 ? 3 : b.items.length === 5 ? 5 : undefined;
+      return b.ordered ? <ol className={s.cards} data-row={row}>{cards}</ol> : <ul className={s.cards} data-row={row}>{cards}</ul>;
+    }
+    case 'timeline': return <Timeline b={b} />;
+    case 'meters': return <Meters b={b} />;
+    case 'gauge': return <Gauge b={b} />;
+    case 'compass': return <Compass b={b} />;
+    case 'sheet': return <IconSheet b={b} />;
+  }
+}
+
+export function Blocks({ blocks }: { blocks: readonly Block[] }) {
+  return (
+    <div className={s.blocks}>
+      {runs(blocks).map((run, i) => (
+        <div key={i} className={s.run} data-n={Math.min(run.length, 3)}>
+          {run.map((b, j) => (
+            <section key={j} className={s.block} data-block={b.t}>
+              {b.title ? <h3>{b.title}</h3> : null}
+              {body(b)}
+              {'more' in b && b.more ? <p className={s.more}>and {b.more} more</p> : null}
+              {b.note ? <p className={s.note}>{plain(b.note)}</p> : null}
+            </section>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}

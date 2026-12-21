@@ -1,0 +1,48 @@
+/** The pipeline surface: the rail opens a step, the record comes back, a sent-back step says so, an empty record is composed. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import PipelinePage from '@/components/floor/l2/pipeline';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
+import { PipelineSchema, type PipelineItem } from '@/lib/floor/model/l2/pipeline';
+
+afterEach(cleanup);
+const item: PipelineItem = PipelineSchema.parse({
+  kind: 'pipeline', l1: { node: 'cutscenes', id: 'c1', name: 'The Fall' }, title: 'The Fall', state: 'partial', shelf: 'Cutscene', sources: [],
+  overview: [{ t: 'timeline', title: 'On one clock', wide: true, end: 90, tracks: [{ label: 'Beats', items: [{ from: 0, to: 8, label: '1', text: 'Black. A distant rumble.' }] }] }],
+  steps: [
+    { name: 'Beat Sheet', state: 'done', reason: 'Passed its automatic check.', purpose: 'what happens, shot by shot', blocks: [{ t: 'table', columns: ['Shot', 'Seconds'], rows: [['Push-in', '8']] }], verdict: { by: 'design', passed: false, score: 78, theme: 'Its own numbers contradict each other.' } },
+    { name: 'Lighting', state: 'missing', reason: 'Not started. This step decides the light of each moment.' },
+  ],
+});
+const show = (i: PipelineItem) => {
+  const part: Partial<DeskContext> = { gameId: 'pof', room: 'cutscenes', page: { gameId: 'pof', key: 'c1', item: i }, dir: null, open: vi.fn() };
+  const ctx = part as DeskContext;
+  const { container } = render(<PipelinePage ctx={ctx} item={i} />);
+  const rail = [...container.querySelectorAll<HTMLButtonElement>('[data-role="step-rail"] button')];
+  return { container, rail };
+};
+
+describe('PipelinePage', () => {
+  it('opens on the record, and a clock item says what happens there', () => {
+    const { container, rail } = show(item);
+    expect(rail.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+    expect(container.textContent).toContain('0 of 2 steps done');
+    fireEvent.click(container.querySelector('[aria-label^="Beats: 1"]') as Element);
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Beat 1, 0:00 to 0:08Black. A distant rumble.');
+  });
+  it('shows a step with its table, its purpose and the review that sent it back', () => {
+    const { container, rail } = show(item);
+    expect(rail[1].textContent).toContain('Sent back');
+    fireEvent.click(rail[1]);
+    expect([...container.querySelectorAll('td')].map((x) => x.textContent)).toEqual(['Push-in', '8']);
+    expect(container.textContent).toContain('Passed its automatic check, but the review sent it back.');
+    expect(container.textContent).toContain('what happens, shot by shot');
+    fireEvent.click(rail[2]);
+    expect(container.textContent).toContain('Decides the light of each moment.');
+  });
+  it('composes a record nobody has worked on from what its steps decide', () => {
+    const { container } = show(PipelineSchema.parse({ ...item, overview: [], state: 'missing', steps: [item.steps[1]] }));
+    expect(container.textContent).toContain('Nothing is written yet');
+    expect(container.textContent).toContain('Nobody has worked on it yet.');
+  });
+});
