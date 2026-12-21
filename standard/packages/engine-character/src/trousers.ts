@@ -3,7 +3,7 @@ import { buildBody } from './body.ts';
 import { refine } from './refine.ts';
 import { hingeSkin } from './bendSkin.ts';
 import { blend, type Pattern, type Skin } from './dressMesh.ts';
-import { add, mix, ramp, scale, slot, TAU, type Side } from './dressRig.ts';
+import { add, mix, ramp, scale, slot, TAU, type Side, type DressRig } from './dressRig.ts';
 import type { BodyMeasurements } from './measurements.ts';
 import { LABELS } from './topology.ts';
 
@@ -12,8 +12,18 @@ function knee(pattern: Pattern, side: Side) {
 }
 export type LegSkin = Record<Side, ReturnType<typeof knee>>;
 
+export const cuffSize = 32;
+
+/** The tilted inner hem of the boot. Both cuts use its exact positions
+ * and evaluate the same shin support at each point. */
+export function bootEdge(rig: DressRig, s: Side, i: number): Vec3 {
+  const x = rig.at(`foot.${s}`)[0];
+  const a = TAU*((i%cuffSize)/cuffSize-0.5);
+  return [x+0.057*Math.sin(a),0.349+0.016*Math.cos(a)+0.003*Math.sin(2*a),-0.017+0.060*Math.cos(a)];
+}
+
 /** Use the body's joined crotch, seat and knee panels as the fitted trouser surface.
- * At the two open ends the cloth goes under the boot tongue and waist wrap. */
+ * Stitch the trousers to the turned boot rims and the linen waist wrap. */
 export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut = 1.06): LegSkin {
   const mesh = buildBody(measurements, pattern.rig.rig);
   const legs = { l: knee(pattern, 'l'), r: knee(pattern, 'r') };
@@ -37,6 +47,8 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut =
     const fold = Math.cos(72*y+1.6*Math.sin(a)-Math.cos(3*a));
     const ease = 0.004 + puff*0.012 + fold*0.0025*ramp(0.22,0.03,Math.abs(d));
     const p = add(pos,scale(normal,ease));
+    // Give the first fold above the cuff room as it rises over the shin.
+    if (y>0.35 && y<0.42) p[1] += 0.010*ramp(-0.02,0.036,z)*ramp(0.42,0.37,y);
     const base: [number,number][] = [];
     for (let k = index*4; k < index*4+4; k++) if (mesh.weights[k]) base.push([mesh.joints[k],mesh.weights[k]]);
     // A small gusset keeps its own thigh when one hip flexes against a
@@ -64,9 +76,22 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut =
     for (let i = 0; i < mesh.indices.length; i += 3) {
       const corners = mesh.indices.subarray(i,i+3);
       if (corners.every(v => /^(pelvis|abdomen|thigh|knee|shin)/.test(LABELS[mesh.labels[v]]) &&
-        point(v)[1] > 0.235 && point(v)[1] < cut)) {
+        point(v)[1] > 0.32 && point(v)[1] < cut)) {
         for (const v of corners) pattern.indices.push(sew(v));
       }
+    }
+    for (const s of ['l','r'] as const) {
+      const centre = pattern.rig.at(`foot.${s}`)[0];
+      const edge = pattern.vertices.slice(first).filter(({p})=>p[1]<0.351 && p[0]*centre>0);
+      if (edge.length!==cuffSize) throw new RangeError('Unexpected trouser cuff');
+      // Keep the vertex nearest the rear midline at the start of the row.
+      const order = (p: Vec3) => (Math.atan2(p[0]-centre,p[2]+0.017)/TAU+1.5+0.5/cuffSize)%1;
+      edge.sort((a,b)=>order(a.p)-order(b.p));
+      edge.forEach((v,i)=>{
+        v.p = bootEdge(pattern.rig,s,i);
+        v.uv = [i/cuffSize,v.p[1]];
+        v.c = scale(v.c,0.70);
+      });
     }
     // The rear at full hip flexion and both knees need a finer contour.
     // Keep the original lattice through the shared inner-thigh gusset.

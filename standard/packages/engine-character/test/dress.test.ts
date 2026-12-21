@@ -6,7 +6,7 @@ import { DressRig } from '../src/dressRig.ts';
 import { Pattern } from '../src/dressMesh.ts';
 import { wristSamples } from '../src/hands.ts';
 import { boots } from '../src/boots.ts';
-import { trousers } from '../src/trousers.ts';
+import { cuffSize, trousers } from '../src/trousers.ts';
 import { poseWith } from './deformation.ts';
 
 const rig = rigFor(COURIER);
@@ -80,11 +80,11 @@ describe('courier, assembled mesh', () => {
     expect(mesh.groups.map(g=>g.name)).toContain('guard.r');
   });
 
-  it('matches positions and packed skin weights at the three cuff seams', () => {
+  it('matches positions and packed skin weights at the sleeve, bracer and boot cuffs', () => {
     const rings = new Map<string,Set<string>>();
     for (let i=0; i<mesh.labels.length; i++) {
       const name = mesh.groups[mesh.labels[i]].name;
-      if (!/^(cap|sleeve|arm|bracer|palm)\./.test(name)) continue;
+      if (name!=='trousers' && !/^(cap|sleeve|arm|bracer|palm|shaft)\./.test(name)) continue;
       if (!rings.has(name)) rings.set(name,new Set());
       rings.get(name)!.add([
         ...mesh.positions.subarray(3*i,3*i+3),
@@ -93,6 +93,8 @@ describe('courier, assembled mesh', () => {
       ].join(','));
     }
     for (const s of ['l','r']) {
+      const shaft = rings.get('shaft.'+s)!;
+      expect([...shaft].filter(v=>rings.get('trousers')!.has(v))).toHaveLength(cuffSize);
       const parts = [s==='l' ? 'cap' : 'sleeve','arm','bracer','palm'].map(key=>key+'.'+s);
       for (let i=0; i<3; i++) {
         const a = rings.get(parts[i])!, b = rings.get(parts[i+1])!;

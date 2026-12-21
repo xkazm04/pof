@@ -1,13 +1,13 @@
 import type { JointName, Vec3 } from '@pof-std/engine-motion';
 import { blend, type Ink, type Pattern, type Skin } from './dressMesh.ts';
 import { mix, ramp, round, scale, sides, sub, TAU, type Side } from './dressRig.ts';
-import type { LegSkin } from './trousers.ts';
+import { bootEdge, cuffSize, type LegSkin } from './trousers.ts';
 
 const heel: Ink = [47,32,39], sole: Ink = [73,46,46], welt: Ink = [185,112,68];
 const dark: Ink = [89,47,38], tan: Ink = [153,82,46], rim: Ink = [214,147,78];
 const brass: Ink = [246,181,70];
 
-const around = 32;
+const around = cuffSize;
 const angle = (u: number) => TAU*(u-0.5);
 
 function shoe(pattern: Pattern, side: Side, legs: LegSkin) {
@@ -119,16 +119,16 @@ function shoe(pattern: Pattern, side: Side, legs: LegSkin) {
     [0.349,0.072,0.075,-0.017,welt,0.016,0.003],
     [0.352,0.068,0.070,-0.017,rim,0.016,0.003],
     [0.351,0.061,0.063,-0.017,dark,0.016,0.003],
-    [0.344,0.056,0.059,-0.017,heel,0.016,0.003],
   ];
   const tube = (a: number, j: number): Vec3 => {
     const [h,rx,rz,z,,dip,wrinkle] = shaft[j];
     return [at[0]+rx*Math.sin(a), h+dip*Math.cos(a)+wrinkle*Math.sin(a*2), z+rz*Math.cos(a)];
   };
   pattern.part('shaft.'+side, () => {
-    pattern.grid(around,shaft.length-1, (u,v,_i,j) => {
-      const a = angle(u), p = tube(a,j);
-      return { p,c:scale(shaft[j][4],0.91+0.12*Math.cos(a)),w:bootSkin(p[1],p[2]),uv:[u,v] };
+    pattern.grid(around,shaft.length, (u,v,i,j) => {
+      const a = angle(u), edge = j===shaft.length;
+      const p = edge ? bootEdge(rig,side,i) : tube(a,j);
+      return { p,c:scale(edge ? heel : shaft[j][4],0.91+0.12*Math.cos(a)),w:bootSkin(p[1],p[2]),uv:[u,v] };
     }, { loop:true });
   });
 
