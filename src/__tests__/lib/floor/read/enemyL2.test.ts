@@ -8,7 +8,8 @@ import { EnemyAttackSchema, EnemyFigureSchema, EnemyAppearanceSchema } from '@/l
 import type { EnemyTables, Raw } from '@/lib/floor/read/l2/enemyTables';
 import { attacksOf, figuresOf } from '@/lib/floor/read/l2/enemyAttacks';
 import { appearancesOf } from '@/lib/floor/read/l2/enemyPlaces';
-import { plainDoc, plainNote, traitsOf } from '@/lib/floor/read/l2/enemyWords';
+import { enemyCoverage } from '@/lib/floor/read/l2/enemyChecks';
+import { plainDoc, traitsOf } from '@/lib/floor/read/l2/enemyWords';
 import { characterOf } from '@/lib/floor/read/l2/enemy';
 
 const cop: Raw = { id: 'patrol_cop', hp: 1, weapon: 'pistol', alt_weapon: 'whip', telegraph_s: 0.5, alt_telegraph_s: 0.3, speed_mps: 3, production_damage: 0, tier: 1 };
@@ -51,6 +52,38 @@ describe('what a hit costs the player', () => {
   });
 });
 
+describe('an attack that starts too far away', () => {
+  it('says so for a gun, and counts the body and the leap of a blow', () => {
+    const rivet = { combat: { rivet: { radius_m: 0.6 } }, new_foes: { riot_cop: { leap_max_m: 8 } } };
+    expect(attacksOf(tables(), { ...cop, attack_m: 25 })[0].short).toBe('Set to attack from 25 m, but it reaches only 20 m: from farther away it cannot hit.');
+    expect(attacksOf(tables(), { ...cop, attack_m: 14 })[0].short).toBeUndefined();
+    expect(attacksOf(tables({ combat: rivet.combat }), { ...riot, attack_m: 2.2 })[0].short).toBeUndefined();
+    expect(attacksOf(tables({ combat: rivet.combat }), { ...riot, attack_m: 3 })[0].short).toMatch(/cannot hit/);
+    expect(attacksOf(tables(rivet), { ...riot, attack_m: 8 })[0].short).toBeUndefined();
+  });
+});
+
+describe('how far an enemy is', () => {
+  const reg = (stages: Raw): Raw => ({ stages: [{ id: 'data' }, { id: 'dots' }, { id: 'sheets' }, { id: 'fatality', title: 'Fatality' }], kinds: [{ id: 'a', status: 'deployed', art: 'a_art', stages }] });
+  const pass = { state: 'pass' };
+  it('keeps a waived check apart from a pass, and never makes it the next step', () => {
+    const c = enemyCoverage(reg({ data: pass, dots: { state: 'waived', reason: 'n35 baseline: 1 of 3 judges named it' }, sheets: pass, fatality: pass }), 'a');
+    expect(c).toMatchObject({ state: 'partial', done: 3, total: 4, art: 'a_art', status: 'deployed' });
+    expect(c?.checks[1]).toMatchObject({ state: 'partial', reason: 'Accepted without a pass: 1 of 3 judges named it.' });
+    expect(c?.next).toBeUndefined();
+  });
+  it('tells nothing there from started and from not judged', () => {
+    const c = enemyCoverage(reg({ data: pass, dots: { state: 'fail', reason: 'not judged: no judges tonight' }, sheets: { state: 'fail', reason: 'draws one card (x/y.png), not a cast_cards row' }, fatality: { state: 'fail', reason: 'no kill drawn for it; it dies the robot deaths' } }), 'a');
+    expect(c?.checks.map((x) => [x.state, x.reason])).toEqual([['done', undefined], ['unknown', 'Nobody has judged it yet.'], ['partial', 'Started, but it has not passed yet.'], ['missing', 'No kill drawn for it.']]);
+    expect(c?.next?.id).toBe('dots');
+  });
+  it('is done only when every check passes, and undefined for an enemy the register does not list', () => {
+    expect(enemyCoverage(reg({ data: pass, dots: pass, sheets: pass, fatality: pass }), 'a')?.state).toBe('done');
+    expect(enemyCoverage(reg({}), 'b')).toBeUndefined();
+    expect(enemyCoverage(undefined, 'a')).toBeUndefined();
+  });
+});
+
 describe('figures against the others', () => {
   it('holds every enemy that has the figure, lowest first, and leaves out a figure the row lacks', () => {
     const figs = figuresOf(tables(), cop, 100);
@@ -85,8 +118,6 @@ describe('where the player meets it', () => {
 describe('words', () => {
   it('drops the leading name and sentences that only name code', () => {
     expect(plainDoc('n39 foes (--new-foes): tow robot. Winds the arm back. WinchBrain, new_foes.json.')).toBe('Tow robot. Winds the arm back.');
-    expect(plainNote('evidence/n39/x captured')).toBeUndefined();
-    expect(plainNote('n35 baseline: 1 of 3 judges named it')).toBe('1 of 3 judges named it');
   });
   it('marks a signature the squad does not run, and answers behind a switch', () => {
     const row = { ...cop, signature: { kind: 'peek', hide_s: 0.6 }, reacts: { push: { range_m: 14 } } };

@@ -22,6 +22,7 @@ export function AttackCard({ a, scale, playerHp }: { a: EnemyAttack; scale: numb
         <div><h3>{a.name}</h3><small>{a.role} {'\u00B7'} reaches {a.reachM} m</small></div>
         {a.damage ? <div className={s.hit}>{a.damage.value}<i>{a.damage.unit}{playerHp ? ` of ${playerHp}` : ''}</i></div> : <div className={s.hit}><i>No damage itself</i></div>}
       </header>
+      {a.short ? <p className={s.offNote}><span aria-hidden="true">!</span>{a.short}</p> : null}
       {a.off ? <p className={s.offNote}><span aria-hidden="true">{'\u25CB'}</span>{a.off}</p> : null}
       <div className={s.clock} data-off={a.off ? '' : undefined} role="img" aria-label={`Warning ${sec(a.tellS)}, strike ${strike}, then ${sec(a.cooldownS)} before the next attack`}>
         <span className={s.tell} style={w(a.tellS - lock)} />

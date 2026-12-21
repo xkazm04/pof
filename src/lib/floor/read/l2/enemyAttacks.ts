@@ -50,6 +50,18 @@ const OPENING: Readonly<Record<string, readonly [string, string]>> = {
   rake: ['rake_recover_s', 'Recovers'], haul_punch: ['punch_recover_s', 'Recovers'], swat: ['swat_recover_s', 'Recovers'],
 };
 
+/**
+ * A row that starts its attack from farther away than the attack can hit. A blow connects with the player's body, so
+ * the player's radius counts; a leap or a lunge carries it closer first.
+ */
+function outOfReach(t: EnemyTables, row: Raw, w: Raw, own: Raw | undefined): string | undefined {
+  const from = num(row.attack_m), reach = num(w.reach_m);
+  if (from === undefined || reach === undefined) return undefined;
+  const body = w.melee === true ? num(obj(t.sibling('combat')?.rivet)?.radius_m) ?? 0 : 0;
+  const carried = Math.max(num(w.lunge_m) ?? 0, num(own?.leap_max_m) ?? 0, num(own?.lunge_max_m) ?? 0);
+  return from > r2(reach + body + carried) ? `Set to attack from ${from} m, but it reaches only ${reach} m: from farther away it cannot hit.` : undefined;
+}
+
 function attack(t: EnemyTables, row: Raw, main: boolean): EnemyAttack | undefined {
   const id = str(main ? row.weapon : row.alt_weapon);
   const w = id ? obj(t.weapons[id]) : undefined;
@@ -81,6 +93,7 @@ function attack(t: EnemyTables, row: Raw, main: boolean): EnemyAttack | undefine
     cooldownS: num(w.cooldown_s) ?? 0,
     open: openS && open ? { s: openS, label: open[1] } : undefined,
     reachM: num(w.reach_m) ?? 0,
+    short: main ? outOfReach(t, row, w, own) : undefined,
     rounds: !melee ? rounds : undefined,
     damage: damage ? compact(damage) : undefined,
     notes: notes.length ? notes : undefined,
@@ -97,11 +110,12 @@ export function figuresOf(t: EnemyTables, row: Raw, playerHp: number | undefined
     const [a, b] = attacksOf(t, r);
     return a?.damage?.value ?? (b && !b.off ? b.damage?.value : undefined);
   };
+  const [main] = attacksOf(t, row);
   const defs: [string, string, string | undefined, string | undefined, (r: Raw) => number | undefined][] = [
-    ['hp', 'Health', 'hits', 'Counted in hits of the player\u2019s first gun: 1 dies to one nail.', (r) => num(r.hp)],
-    ['damage', 'Damage, one full attack', HP, `Player health lost when every part of the attack lands${playerHp ? `, out of ${playerHp}` : ''}.`, full],
+    ['hp', 'Health', 'hits', 'Counted in hits of the player\u2019s first gun.', (r) => num(r.hp)],
+    ['damage', 'Damage, one full attack', HP, `When all of it lands${playerHp ? `, out of the player\u2019s ${playerHp}` : ''}.`, full],
     ['speed', 'Walking speed', 'm/s', undefined, (r) => num(r.speed_mps)],
-    ['reach', 'Attacks from', 'm', 'The distance at which it starts its attack.', (r) => num(r.attack_m)],
+    ['reach', 'Starts its attack from', 'm', main?.short ?? 'How far it then reaches is on the attack.', (r) => num(r.attack_m)],
     ['tell', 'Warning before the attack', 's', 'Longer is easier to read.', (r) => num(r.telegraph_s)],
     ['turn', 'Turning speed', '\u00B0/s', 'Slow turners can be circled.', (r) => num(r.turn_deg_s)],
   ];

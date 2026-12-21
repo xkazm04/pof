@@ -29,6 +29,8 @@ export const EnemyAttackSchema = z.strictObject({
   /** The opening after a miss, when the tables give one. */
   open: z.strictObject({ s: z.number(), label: ShortText }).optional(),
   reachM: z.number(),
+  /** The table starts this attack from farther away than it can hit. */
+  short: Text.optional(),
   rounds: Count.optional(),
   damage: z.strictObject({ value: z.number(), unit: ShortText, note: Text.optional() }).optional(),
   notes: z.array(ShortText).optional(),
@@ -49,6 +51,11 @@ export const EnemySchema = Open({
   tier: z.number().optional(),
   /** `deployed`, `in_pipeline`, `retired`, when the game keeps a register. */
   status: RawState.optional(),
+  /** How far it is, from the register's checks (`read/l2/enemyChecks`). */
+  coverage: z.strictObject({
+    state: RawState, done: Count, total: Count,
+    next: z.strictObject({ id: Id, title: ShortText, state: RawState, reason: Text.optional() }).optional(),
+  }).optional(),
   media: z.array(MediaItemSchema).optional(),
   /** Why the picture is not of this enemy alone, or that there is none. */
   mediaNote: Text.optional(),

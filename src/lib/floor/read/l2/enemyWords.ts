@@ -26,13 +26,6 @@ export function plainDoc(doc: string | undefined): string | undefined {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : undefined;
 }
 
-/** A register note short enough and plain enough to print, else nothing (the raw note stays in the game's register). */
-export function plainNote(note: string | undefined): string | undefined {
-  const t = note?.replace(/^n\d+ \w+:\s*/i, '').trim();
-  if (!t || t.length > 180 || CODE.test(t) || /[/\\]/.test(t)) return undefined;
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
-
 const s = (v: unknown) => `${num(v) ?? '?'} s`;
 const m = (v: unknown) => `${num(v) ?? '?'} m`;
 const pct = (v: unknown) => `${Math.round((num(v) ?? 0) * 100)}%`;

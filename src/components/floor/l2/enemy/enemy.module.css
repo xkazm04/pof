@@ -76,7 +76,14 @@
 .ends span:last-child { text-align: right; }
 .versus { font: 600 13px/1.35 var(--font-label); color: var(--ink-2); }
 
-/* behaviour, places, checks */
+/* the note under a figure, and a fact that is no progress (so it never wears a state's mark) */
+.note { font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+.note[data-warn] { color: var(--partial-ink); font-weight: 600; }
+.where { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1.3 var(--font-label); color: var(--ink-2); }
+.where::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
+.place[data-in=in] .where::before { background: currentColor; }
+
+/* behaviour, places */
 .traits { display: grid; }
 .traits > div { padding: 9px 0; border-top: var(--rim); }
 .traits > div:first-child { border-top: 0; padding-top: 0; }
