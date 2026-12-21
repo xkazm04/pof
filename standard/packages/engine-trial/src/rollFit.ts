@@ -2,9 +2,9 @@ import {
   attachmentPosition, fitTrajectory, GRAVITY, jointPosition, jointRotation, quatRotate, worldJoints,
   type DifferenceLimit, type FitStep, type JointName, type Vec3, type WorldJoints,
 } from '@pof-std/engine-motion';
-import { armBase, COURIER, course, LAST, legBase, poseAt, rig, score, SIDES, type Side } from './rollScore.ts';
+import { armBase, COURIER, course, fastRotations, LAST, legBase, poseAt, rig, score, SIDES, type Side } from './rollScore.ts';
 import { floorFit } from './rollSurface.ts';
-import { point, separations } from './rollClearance.ts';
+import { point, separations, wardrobeClearance } from './rollClearance.ts';
 
 export interface Contact {
   part: string;
@@ -135,10 +135,10 @@ function fitDress(t: number, row: readonly number[], y: Record<string,number>, p
     if (part==='head') lower(gap,0.038,0.0016);
     else if (part==='tail') lower(gap,0.019,0.0011);
     else if (part==='neck') lower(gap,0.012,0.0018);
-    else if (part.startsWith('fingers')) lower(gap,0.0025,0.00055);
+    else if (part.startsWith('fingers')) lower(gap,0.0039,0.00060);
     else if (part==='leg' || part==='cap.l' || part==='other' || part==='front') lower(gap,0.012,0.002);
     else if (part==='seat.r' || part==='blade.l') lower(gap,0.018,0.0018);
-    else lower(gap,0.0005,0.0011);
+    else lower(gap,0.0008,0.0008);
   }
   for (const s of SIDES) {
     const k = legBase(s);
@@ -188,7 +188,10 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     limit(radial, -27, 21, 1.1);
   }
 
-  if (floor) fitDress(t,row,y,precision,fit);
+  if (floor) {
+    fitDress(t,row,y,precision,fit);
+    wardrobeClearance(world,t,(gap,scale)=>fit(gap,scale*Math.sqrt(precision)));
+  }
   else for (const [part, gap] of Object.entries(y)) {
     const cushion = /^(head|neck)/.test(part) ? 0.036 : /^(elbow|arm|forearm|knee|calf|thigh)/.test(part) ? 0.018 : 0;
     fit(Math.min(0, gap - cushion - (part.startsWith('fingers') ? 0.004 : 0)), (cushion ? 0.004 : 0.002) * precision);
@@ -240,8 +243,8 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     }
     if (delta <= 3) {
       const tolerance = delta === 0 ? 0.0038 * precision : 0.017 * delta * delta;
-      fit(base[0] - (right ? -0.228 : 0.302), tolerance);
-      fit(base[2] - (right ? 1.385 : 1.48), tolerance);
+      fit(base[0] - (right ? -0.228 : floor ? 0.341 : 0.302), tolerance);
+      fit(base[2] - (right ? 1.385 : floor ? 1.54 : 1.48), tolerance);
       if (!delta) {
         fit(base[1] - 0.033, 0.003 * precision);
         fit(finger[1] - 0.017, 0.004 * precision);
@@ -317,6 +320,16 @@ export function rehearse(iterations: number, log?: (step: FitStep) => void): num
   return seed;
 }
 
+function angularCost(a: readonly number[],b: readonly number[],precision: number) {
+  const start = fastRotations(a), end = fastRotations(b);
+  return start.map((p,i)=>{
+    const q = end[i];
+    const dot = Math.abs(p[0]*q[0]+p[1]*q[1]+p[2]*q[2]+p[3]*q[3]);
+    const angle = 360/Math.PI*Math.acos(Math.min(1,dot));
+    return Math.max(0,angle-11.72)/(0.085*precision);
+  });
+}
+
 /** Start from the coarse capsule solve and progressively engage the actual
  * worn surfaces. Keep the same authored through-keys as the soft guide. */
 export function dressFit(start: number[][], iterations: number, log?: (step: FitStep) => void): number[][] {
@@ -328,6 +341,7 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
       seed, acceleration, limits: motionLimits(precision), jerk: acceleration.map(x=>x*0.85),
       speed: acceleration.map(x=>x*12),
       errors: (t,row) => objective(t,row,action[t],precision,floor),
+      transition: (_,a,b)=>angularCost(a,b,precision),
     }, iterations, log);
   }
   return seed;

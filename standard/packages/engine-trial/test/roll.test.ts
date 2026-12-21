@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { centreOfMass } from '@pof-std/engine-motion';
-import { course, LAST, playback, poseAt, rig, score } from '../src/rollScore.ts';
+import { centreOfMass, JOINT_INDEX } from '@pof-std/engine-motion';
+import { course, fastRotations, LAST, playback, poseAt, rig, score } from '../src/rollScore.ts';
 import { floorFit, garment, ground } from '../src/rollSurface.ts';
 import { overlap } from '../src/rollOverlap.ts';
 import { blockoutMetrics } from '../src/rollPreview.ts';
@@ -20,6 +20,21 @@ describe('the courier dodge', () => {
       expect(com[2]).toBeCloseTo(course(t)[2], 6);
     }
     expect(poseAt(46, score(46))).toEqual(first);
+  });
+
+  it('uses the same rotation distances in the speed constraint and in the actual rig', () => {
+    const names = ['pelvis','upperarm.r','thigh.r','upperarm.l','thigh.l'] as const;
+    for (const t of [5,29,44,47,51,58,65,84]) {
+      const pair = [score(t-1),score(t)];
+      const [a,b] = pair.map(fastRotations);
+      const [u,v] = pair.map((row,i)=>poseAt(t+i-1,row).local);
+      names.forEach((name,j)=>{
+        const k = 4*JOINT_INDEX[name];
+        const guided = a[j].reduce((r,x,i)=>r+x*b[j][i],0);
+        const actual = u.slice(k,k+4).reduce((r,x,i)=>r+x*v[k+i],0);
+        expect(Math.abs(actual)).toBeCloseTo(Math.abs(guided),6);
+      });
+    }
   });
 
   it('keeps follow-through in time when scrubbing subframes or replaying backwards', () => {

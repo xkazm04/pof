@@ -92,3 +92,41 @@ export function separations(w: WorldJoints, visit: (a: Volume, b: Volume, gap: n
     }
   }
 }
+
+/** Clear the carried load and the tied hair. The rolling guard may ride on
+ * the jerkin, but the sleeve below it must swing outside the sling and bag. */
+export function wardrobeClearance(w: WorldJoints, t: number, penalise: (gap: number, tolerance:number)=>void) {
+  function gap(a: Vec3,b: Vec3,min: number,tolerance: number) {
+    const d = Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+    penalise(Math.min(0,d-min),tolerance);
+  }
+  if (t<=35 || t>=63) {
+    const near = point(w,'spine2',-0.166,-0.009,0.101);
+    const far = point(w,'spine2',-0.174,-0.055,0.122);
+    const ribs = point(w,'spine2',-0.127,0.050,0);
+    for (const distance of [0.125,0.161,0.195,0.235]) {
+      const centre = point(w,'upperarm.r',0,-distance,0);
+      const radius = distance>0.21 ? 0.050 : 0.063;
+      gap(centre,near,radius+0.039,0.003);
+      gap(centre,far,radius+0.037,0.003);
+      gap(centre,ribs,radius+(distance<0.14 ? 0.053 : 0.064),0.004);
+    }
+  }
+  if (t>=39 && t<=50) {
+    const high = point(w,'head',0.065,0.166,-0.154);
+    const low = point(w,'head',0.091,0.098,-0.170);
+    const hand = [
+      point(w,'forearm.l',0,-0.175,0),point(w,'forearm.l',0,-0.223,0),
+      jointPosition(w,'hand.l'),point(w,'hand.l',0,-0.060,0),
+    ];
+    for (const a of hand) {
+      gap(a,high,0.101,0.0028);
+      gap(a,low,0.081,0.0028);
+    }
+  }
+  if (t>=33 && t<=43) {
+    const bag = point(w,'spine2',-0.126,-0.060,0.177);
+    const leg = point(w,'thigh.r',0,-0.190,0.008);
+    gap(bag,leg,0.152,0.004);
+  }
+}

@@ -17,7 +17,7 @@ if (command === 'fit') {
   const log = ({iteration,error}: {iteration:number;error:number}) =>
     process.stdout.write(`iteration ${iteration}, error ${error.toFixed(3)}\n`);
   const seed = rehearse(12,log);
-  writeFileSync(file, JSON.stringify(dressFit(seed,10,log)));
+  writeFileSync(file, JSON.stringify(dressFit(seed,12,log)));
 } else if (command === 'watch') {
   const { watch } = await import('./rollCaptureNode.ts');
   await watch(JSON.parse(readFileSync(file,'utf8')),out);

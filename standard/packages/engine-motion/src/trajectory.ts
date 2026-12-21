@@ -19,6 +19,9 @@ export interface TrajectoryProblem {
   readonly seed: readonly (readonly number[])[];
   /** Rows in fixed order for this tick. Repeated evaluations must give the same result. */
   errors(tick: number, controls: readonly number[]): readonly number[];
+  /** Optional coupled errors for a pair of neighbouring poses. For example
+   * the geodesic distance between orientations depends on several channels. */
+  transition?(tick: number, before: readonly number[], now: readonly number[]): readonly number[];
   /** Allowed change in each channel over a tick, in each order of difference. */
   readonly speed?: readonly number[];
   readonly limits?: readonly DifferenceLimit[];
@@ -159,19 +162,29 @@ export function fitTrajectory(
   function loss(rows: number[][], matrix?: NormalMatrix): number {
     let total = differencing(problem, rows, matrix);
     rows.forEach((row, t) => {
-      const e = problem.errors(t, row);
-      for (const v of e) total += v * v;
-      if (!matrix) return;
-      const columns = row.map((v, k) => {
-        row[k] = v + h;
-        const ev = problem.errors(t, row);
-        row[k] = v;
-        if (ev.length !== e.length) throw new RangeError('The residual count changed within a tick');
-        const col = new Float64Array(e.length);
-        for (let r = 0; r < e.length; r++) col[r] = (ev[r] - e[r]) / h;
-        return col;
-      });
-      matrix.pose(d * t, e, columns);
+      function block(first: number, evaluate: ()=>readonly number[]) {
+        const e = evaluate();
+        for (const v of e) total += v * v;
+        if (!matrix) return;
+        const columns: Float64Array[] = [];
+        for (let j=first; j<=t; j++) {
+          const values = rows[j];
+          for (let k=0; k<d; k++) {
+            const v = values[k];
+            values[k] = v+h;
+            const ev = evaluate();
+            values[k] = v;
+            if (ev.length!==e.length) throw new RangeError('The residual count changed within a tick');
+            const col = new Float64Array(e.length);
+            for (let r=0; r<e.length; r++) col[r] = (ev[r]-e[r])/h;
+            columns.push(col);
+          }
+        }
+        matrix.pose(d*first,e,columns);
+      }
+      block(t,()=>problem.errors(t,row));
+      const transition = problem.transition;
+      if (t>0 && transition) block(t-1,()=>transition(t,rows[t-1],row));
     });
     return total;
   }

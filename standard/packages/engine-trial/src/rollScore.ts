@@ -134,7 +134,7 @@ export function poseAt(t: number, row: readonly number[]): Pose {
   const [height, pitch, bank, turn, curl, bend, twist, nod, tilt, gaze] = row;
   // Put the unwrapped revolution at the pelvis pivot. The object axis stays
   // parallel to the street, so its translation does not swing a metre in the air.
-  set('pelvis', mul(X(pitch), mul(Z(bank), Y(turn))));
+  set('pelvis', spin(pitch,bank,turn));
   rotate('spine1', 0.37 * curl, bend * 0.30, twist * 0.19);
   rotate('spine2', 0.36 * curl, bend * 0.38, twist * 0.37);
   rotate('chest', 0.27 * curl, bend * 0.32, twist * 0.44);
@@ -145,14 +145,14 @@ export function poseAt(t: number, row: readonly number[]): Pose {
     const sign = s === 'r' ? -1 : 1;
     const [flex, lateral, yaw, knee, ankle, roll, toe] = row.slice(legBase(s), legBase(s) + 7);
     // Knee azimuth comes before flexion so the knee can pass outside the ribs.
-    set(`thigh.${s}`, mul(Y(sign * yaw), mul(X(-flex), Z(sign * lateral))));
+    set(`thigh.${s}`, thighSwing(sign,flex,lateral,yaw));
     rotate(`shin.${s}`, knee);
     rotate(`foot.${s}`, ankle, roll);
     rotate(`toe.${s}`, toe);
     const [reach, lift, swing, flare, twistArm, elbow, pronation, wrist, radial] = row.slice(armBase(s));
     rotate(`clavicle.${s}`, reach, lift);
     const neutral = localRotation(rig, `upperarm.${s}`, [0, 0, 0]);
-    set(`upperarm.${s}`, mul(neutral, mul(X(-swing), mul(Z(sign * flare), Y(sign * twistArm / 2)))));
+    set(`upperarm.${s}`, mul(neutral, armSwing(sign,swing,flare,twistArm)));
     rotate(`upperarm.twist.${s}`, 0, 0, twistArm / 2);
     rotate(`forearm.${s}`, elbow);
     rotate(`forearm.twist.${s}`, 0, 0, -pronation);
@@ -183,4 +183,23 @@ export function playback(rows: number[][]) {
   const controls = (t: number) => Number.isInteger(t) && rows[t] ? rows[t] : sampleCurve(curve,t);
   const pose = (t: number) => poseAt(t,controls(t));
   return { controls, pose };
+}
+
+/** Rotations whose swing depends on more than one rapidly moving channel.
+ * A constant premultiplication (the arm's neutral rotation) cancels from
+ * the distance, so the pair constraint only needs the moving factors. */
+const spin = (pitch: number,bank: number,turn: number) => mul(X(pitch),mul(Z(bank),Y(turn)));
+const armSwing = (sign: number,swing: number,flare: number,twist: number) =>
+  mul(X(-swing),mul(Z(sign*flare),Y(sign*twist/2)));
+const thighSwing = (sign: number,flex: number,lateral: number,yaw: number) =>
+  mul(Y(sign*yaw),mul(X(-flex),Z(sign*lateral)));
+
+export function fastRotations(row: readonly number[]) {
+  const values = [spin(row[1],row[2],row[3])];
+  for (const s of SIDES) {
+    const sign = s==='r' ? -1 : 1;
+    const i = armBase(s), k = legBase(s);
+    values.push(armSwing(sign,row[i+2],row[i+3],row[i+4]),thighSwing(sign,row[k],row[k+1],row[k+2]));
+  }
+  return values;
 }

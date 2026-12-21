@@ -42,6 +42,20 @@ describe('offline contact fitting', () => {
     expect(path[2][0] - 2 * path[3][0] + path[4][0]).toBeCloseTo(0, 4);
   });
 
+  it('fits a coupled limit on the length of a step across two axes', () => {
+    const seed = [[0,0],[6,8]];
+    const path = fitTrajectory({
+      seed, acceleration: [Infinity,Infinity],
+      errors: (t,[x,y])=>[x-seed[t][0],y-seed[t][1]],
+      transition: (_, [a,b],[x,y])=>[(Math.hypot(x-a,y-b)-6)*100],
+    },12);
+    expect(path[0][0]).toBeCloseTo(1.2,2);
+    expect(path[0][1]).toBeCloseTo(1.6,2);
+    expect(path[1][0]).toBeCloseTo(4.8,2);
+    expect(path[1][1]).toBeCloseTo(6.4,2);
+    expect(seed).toEqual([[0,0],[6,8]]);
+  });
+
   it('refuses invalid channel shapes and unstable residual counts', () => {
     const basic = { seed: [[0]], acceleration: [1], errors: () => [1] };
     expect(() => fitTrajectory({ ...basic, acceleration: [] }, 1)).toThrow(/tolerance/);
