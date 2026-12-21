@@ -76,6 +76,19 @@ function spread(values: number[], weights: number[], floor: number): Curve {
   }) };
 }
 
+/** A slow interval between two faster swings must keep its direction.
+ * Limit the through slope with the same ease on each side of the key. */
+function evenSwing({keys}: Curve): Curve {
+  return { keys: keys.map((key,i)=>{
+    if (!i || i===keys.length-1) return key;
+    const a = key.value[0]-keys[i-1].value[0];
+    const b = keys[i+1].value[0]-key.value[0];
+    if (a*b<=0) return key;
+    const factor = Math.min(1,5*Math.min(Math.abs(a),Math.abs(b))/Math.abs(a+b));
+    return { ...key,ease:[factor,factor] as const };
+  }) };
+}
+
 export function overlap(rows: number[][]) {
   const worlds = rows.map((row,t)=>worldJoints(poseAt(t,row),rig));
   const hairArc = swing(worlds,pony).keys.map(k=>k.value[0]);
@@ -86,7 +99,7 @@ export function overlap(rows: number[][]) {
   // every fractional tick, even below the free suspension's stop.
   const free = swing(worlds,satchel);
   const loaded = worlds.map((world,t)=>bagDeflection(world,free.keys[t].value[0]));
-  const bag = spread(loaded,[1,2,3,4,3,2,1],satchel.limits[0]);
+  const bag = evenSwing(spread(loaded,[1,2,3,4,3,2,1],satchel.limits[0]));
   return (tick: number) => {
     const hair = tick<0 ? 0 : sampleCurve(tail,tick)[0];
     const earlier = tick<0 ? 0 : sampleCurve(tail,Math.max(0,tick-2))[0];

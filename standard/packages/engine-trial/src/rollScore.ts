@@ -225,14 +225,76 @@ export function poseAt(t: number, row: readonly number[]): Pose {
   return pose;
 }
 
+/** Hermite tangent offsets in degrees per tick for the three landings.
+ * The hands can be steady at both keys while the next half-frame rides
+ * the much larger velocity from the dive. Fit the wrist and fingertips
+ * to the chord between keys at 1/4, 1/2 and 3/4, then soften the leading
+ * wrist as the fingers take pressure. Apply the same idea at the boot.
+ * These are action data in the channel order used by poseAt. */
+function landingTangents(rows:number[][]) {
+  const delta = rows.map(r=>r.map(()=>0));
+  const add = (from:number,start:number,keys:number[][]) => {
+    keys.forEach((v,i)=>v.forEach((a,k)=>delta[from+i][start+k]+=a));
+  };
+  add(27,legBase('r'),[
+    [0.064, 0.008, 0.005, 0, 1.461, -0.002, 0],
+    [0.075, 0.006, 0.005, 0, -0.518, 0.001, 0],
+    [0.045, 0.003, 0.003, 0, -0.19, 0, 0],
+    [0.025, 0, 0, 0, -0.128, 0, 0],
+    [-0.227, 0.001, 0.001, 0, 0.19, 0, 0],
+    [-0.038, -0.002, -0.002, 0, 0.03, 0, 0],
+  ]);
+  add(39,armBase('r'),[
+    [-1.755, -3.983, -1.512, -4.651, 0, 0.627, -0.004, -0.719, 0.156],
+    [0.179, 0.495, -0.139, 0.388, 0, 0.118, 0.001, 0.943, 0.506],
+    [0.178, 0.06, -0.065, 0.326, 0, 0.225, -0.01, 0.808, 0.257],
+    [0.598, 0.555, 0.166, 0.954, 0, 0.17, 0.017, 0.008, -0.447],
+    [-0.713, -1.902, 5.399, 0.96, 0, -0.328, -0.025, -3.328, -2.465],
+  ]);
+  add(40,armBase('l'),[
+    [-1.112, -6.66, -3.037, -6.163, 0, 0.641, 0.004, 0.391, 0.425],
+    [0.634, 0.408, 0.582, 0.575, 0, 0.032, -0.002, 0.172, 0.758],
+    [0.211, 0.231, 0.184, 0.264, 0, 0.052, 0.008, 0.114, 0.276],
+    [0.051, 0.032, 0.246, -0.047, 0, 0.118, 0.016, -0.127, 0.377],
+    [0.674, 0.227, 0.384, -0.001, 0, 0.052, 0.001, -0.517, 0.439],
+    [-2.99, 0.652, 1.491, -0.128, 0, 0.041, 0.039, 0.216, -0.633],
+  ]);
+
+  // At these near-flat extrema, bound the through tangent on both
+  // sides by the shorter secant. Keep the angular velocity continuous.
+  function limit(channel:number,from:number,to:number) {
+    for (let i=from;i<=to;i++) {
+      const a = rows[i][channel]-rows[i-1][channel];
+      const b = rows[i+1][channel]-rows[i][channel];
+      const v = (a+b)/2;
+      const bound = 2.5*Math.min(Math.abs(a),Math.abs(b));
+      const safe = a*b<=0 ? 0 : Math.sign(v)*Math.min(Math.abs(v),bound);
+      delta[i][channel] += safe-v;
+    }
+  }
+  limit(legBase('r')+3,31,32);
+  limit(legBase('r')+6,29,31);
+  limit(legBase('l')+3,51,53);
+  limit(armBase('r')+4,40,43);
+  limit(armBase('r')+4,58,59);
+  limit(armBase('l')+4,60,61);
+  return delta;
+}
+
 /** Interpolate the fitted angles before posing. A half-speed showing or a
  * high-rate audit therefore samples the same continuous path as the film. */
 export function playback(rows: number[][]) {
   const curve: Curve = { keys: rows.map((value,t)=>({ t, value, kind:'through' })) };
   const lift = liftSpline(rows.map(row=>row[0]));
+  const delta = rows.length===LAST+1 ? landingTangents(rows) : undefined;
   const controls = (t: number) => {
     if (Number.isInteger(t) && rows[t]) return rows[t];
     const row = sampleCurve(curve,t);
+    const i = Math.floor(t), u = t-i;
+    if (delta && i>=0 && i+1<rows.length) {
+      // The two cubic Hermite velocity basis functions vanish at both keys.
+      for (let j=1;j<row.length;j++) row[j] += u*(1-u)*((1-u)*delta[i][j]-u*delta[i+1][j]);
+    }
     row[0] = lift.height(t);
     return row;
   };

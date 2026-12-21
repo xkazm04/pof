@@ -88,6 +88,37 @@ function range(data:number[]) {
   };
 }
 
+/** Treat the odd frames of the slow cut as full-fledged poses. Repeat
+ * at successively shorter intervals to catch small interpolation loops
+ * in near-stationary joint centres, orientations and accessory hinges. */
+export function betweenKeys(rows:number[][]) {
+  const action = playback(rows);
+  const lag = overlap(rows);
+  const rates = [2,4,8,16].map(n=>{
+    const poses = Array.from({length:LAST*n+1},(_,i)=>action.pose(i/n));
+    const {rotation,reversals} = articulation(poses);
+    const swings = poses.map((pose,i)=>{
+      const {hair,hairTip,bag} = lag(i/n);
+      return [hair,hairTip,bagDeflection(worldJoints(pose,rig),bag)];
+    });
+    const hinges = ['hair','hairTip','bag'].map((name,k)=>({
+      name, samples:range(swings.map(v=>v[k])).reversals,
+    }));
+    const count = reversals.count+hinges.reduce((s,h)=>s+h.samples.length,0);
+    const joints = reversals.measurements.filter(r=>
+      r.rotationReversals.length || r.positionReversals.length || r.worldRotationReversals.length);
+    return {
+      hz:60*n, samples:poses.length, count, joints, hinges,
+      stepDegrees:rotation.maxDegreesPerTick, joint:rotation.joint, tick:rotation.tick/n,
+    };
+  });
+  const count = rates.reduce((s,r)=>s+r.count,0);
+  return {
+    boundMax:0, count, rates, pass:count===0,
+    method:'Repeat the 60 Hz one-step reversal tests at each rate. Include all joints and all three hinges. Reversal indices count samples at that rate. Peak local step tick is in film frames.',
+  };
+}
+
 function form(poses:Pose[],rows:number[][]) {
   const worlds = poses.map(p=>worldJoints(p,rig));
   const sw = overlap(rows);

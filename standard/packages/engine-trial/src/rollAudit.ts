@@ -6,7 +6,7 @@ import { LAST, playback } from './rollScore.ts';
 import { stressAudit } from './rollStress.ts';
 import { loadAudit, supportAudit } from './rollSupportAudit.ts';
 import { deformationAudit } from './rollDeformation.ts';
-import { kinematics } from './rollKinematics.ts';
+import { betweenKeys, kinematics } from './rollKinematics.ts';
 import { outlineAudit } from './rollOutline.ts';
 
 export function audit(rows:number[][]) {
@@ -27,7 +27,7 @@ export function audit(rows:number[][]) {
     if (k%steps===0) outline.add(t,pose,p,h);
   }
   const {palms,patches,...contacts} = support.read();
-  const checks = {...contacts,loadedSupport:contactLoad.read(),...motion,...deformation.read(),bendStress:stressAudit(g),readability:outline.read()};
+  const checks = {...contacts,loadedSupport:contactLoad.read(),...motion,subframeReversals:betweenKeys(rows),...deformation.read(),bendStress:stressAudit(g),readability:outline.read()};
   const failed = Object.entries(checks).filter(([,v])=>!v.pass).map(([name])=>name);
   return {
     actor:'Trail courier', action:'Running right shoulder roll',

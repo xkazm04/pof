@@ -47,6 +47,23 @@ test('lets both accessory hinges settle after the belt lifts the satchel', () =>
   }
 });
 
+test('keeps the original full-speed poses and a single tangent through every loaded key', () => {
+  const source = Array.from({length:LAST+1},(_,t)=>score(t));
+  const rows = settleLift(source);
+  const action = playback(rows);
+  for (let t=0;t<=LAST;t++) expect(action.controls(t)).toEqual(rows[t]);
+  const h = 1/8;
+  for (const t of [27,28,30,31,32,39,40,41,42,43,44,45,51,52,53,58,59,60,61]) {
+    const derivative = (step:number) => {
+      const [a,b,c] = [1,2,3].map(i=>action.controls(t+i*step));
+      return a.map((v,k)=>(18*v-9*b[k]+2*c[k]-11*rows[t][k])/(6*step));
+    };
+    const left = derivative(-h);
+    const right = derivative(h);
+    expect(Math.max(...left.map((v,i)=>Math.abs(v-right[i])))).toBeLessThan(1e-8);
+  }
+});
+
 test('keeps gravity in flight and never pulls down between successive fits', () => {
   const guide = Array.from({length:LAST+1},(_,t)=>score(t));
   expect(kinematics(guide).momentum.pass).toBe(false);
