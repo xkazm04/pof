@@ -56,6 +56,51 @@ describe('offline contact fitting', () => {
     expect(seed).toEqual([[0,0],[6,8]]);
   });
 
+  it('fits a coupled marker jerk across the full four-frame matrix band', () => {
+    const seed = [[0,0],[0,0],[0,0],[0,1]];
+    const path = fitTrajectory({
+      seed, acceleration: [Infinity,Infinity],
+      errors: (t,[x,y])=>[x-seed[t][0],y-seed[t][1]],
+      markers: {
+        acceleration: Infinity, jerk: 1,
+        sample: (t,[x,y])=>[x+(t+1)*y],
+      },
+    },8);
+    // The marker third difference is j dot x. Minimise its square
+    // plus squared distance to the seed by projecting along j.
+    const j = [-1,-1,3,6,-3,-9,1,4];
+    const c = 4/(1+j.reduce((s,x)=>s+x*x,0));
+    path.flat().forEach((x,i)=>expect(x).toBeCloseTo(seed.flat()[i]-c*j[i],6));
+  });
+
+  it('accepts a view of the input controls as a marker path', () => {
+    const seed = [[0],[1],[6],[1],[0]];
+    const errors = (t: number,[x]: readonly number[])=>[x-seed[t][0]];
+    const direct = fitTrajectory({ seed,errors,acceleration:[0.6],jerk:[1.2] },8);
+    const mapped = fitTrajectory({
+      seed,errors,acceleration:[Infinity],
+      markers: { sample: (_,row)=>row, acceleration:0.6, jerk:1.2 },
+    },8);
+    mapped.forEach(([x],i)=>expect(x).toBeCloseTo(direct[i][0],6));
+  });
+
+  it('lets nonlinear marker positions follow a straight path', () => {
+    const seed = Array.from({length:7},(_,i)=>[1+i/3]);
+    const problem = {
+      seed, acceleration: [Infinity],
+      errors: (t: number, [x]: readonly number[])=>t===0 || t===6 ? [x-seed[t][0]] : [],
+      markers: {
+        acceleration: 1, jerk: 0.6,
+        sample: (_: number,[x]: readonly number[])=>[x*x],
+      },
+    };
+    const path = fitTrajectory(problem,16);
+    path.forEach(([x],i)=>expect(x*x).toBeCloseTo(1+8*i/6,4));
+    const markers = { ...problem.markers, sample: (t: number)=>t<3 ? [1] : [] };
+    expect(()=>fitTrajectory({ ...problem,markers },1)).toThrow(/marker count/);
+    expect(()=>fitTrajectory({ ...problem,markers: { ...markers,jerk: 0 } },1)).toThrow(/tolerance/);
+  });
+
   it('refuses invalid channel shapes and unstable residual counts', () => {
     const basic = { seed: [[0]], acceleration: [1], errors: () => [1] };
     expect(() => fitTrajectory({ ...basic, acceleration: [] }, 1)).toThrow(/tolerance/);

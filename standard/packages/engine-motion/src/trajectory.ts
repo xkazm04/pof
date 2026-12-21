@@ -22,6 +22,14 @@ export interface TrajectoryProblem {
   /** Optional coupled errors for a pair of neighbouring poses. For example
    * the geodesic distance between orientations depends on several channels. */
   transition?(tick: number, before: readonly number[], now: readonly number[]): readonly number[];
+  /** Optional paths in task space. Smooth the actual trail of a heel,
+   * for example, even when its motion spans many rotational controls.
+   * The sample must keep the same coordinates in the same order. */
+  readonly markers?: {
+    sample(tick: number, controls: readonly number[]): readonly number[];
+    readonly acceleration: number;
+    readonly jerk: number;
+  };
   /** Allowed change in each channel over a tick, in each order of difference. */
   readonly speed?: readonly number[];
   readonly limits?: readonly DifferenceLimit[];
@@ -141,6 +149,42 @@ function differencing(p: TrajectoryProblem, frames: number[][], matrix?: NormalM
   return sum;
 }
 
+/** Differentiate each marker once per pose. Reuse the derivatives across
+ * the three- and four-pose windows instead of rerunning forward kinematics. */
+function markerLoss(markers: NonNullable<TrajectoryProblem['markers']>,
+  rows: number[][], h: number, matrix?: NormalMatrix): number {
+  const d = rows[0].length;
+  const path = rows.map((row,t)=>[...markers.sample(t,row)]);
+  const size = path[0].length;
+  const check = (v: readonly number[]) => {
+    if (v.length!==size) throw new RangeError('The marker count changed within the trajectory');
+  };
+  path.forEach(check);
+  const derivatives = matrix && rows.map((row,t)=>row.map((v,k)=>{
+    row[k] = v+h;
+    const shifted = markers.sample(t,row);
+    check(shifted);
+    const col = Float64Array.from(shifted,(x,i)=>(x-path[t][i])/h);
+    row[k] = v;
+    return col;
+  }));
+  let total = 0;
+  function apply(coeff: number[], tolerance: number) {
+    const weights = coeff.map(x=>x/tolerance);
+    for (let t=0; t<=rows.length-weights.length; t++) {
+      const e = path[t].map((_,k)=>weights.reduce((s,w,j)=>s+w*path[t+j][k],0));
+      for (const x of e) total += x*x;
+      if (matrix && derivatives) {
+        const columns = weights.flatMap((w,j)=>derivatives[t+j].map(col=>col.map(x=>x*w)));
+        matrix.pose(d*t,e,columns);
+      }
+    }
+  }
+  apply([1,-2,1],markers.acceleration);
+  apply([-1,3,-3,1],markers.jerk);
+  return total;
+}
+
 /** Damped Gauss-Newton with backtracking. The finite difference is in the caller's control units. */
 export function fitTrajectory(
   problem: TrajectoryProblem, iterations: number, onStep?: (step: FitStep) => void,
@@ -157,10 +201,15 @@ export function fitTrajectory(
       throw new RangeError('Expected a valid channel, interval and tolerance for each difference limit');
     }
   }
+  const markers = problem.markers;
+  if (markers && (!(markers.acceleration>0) || !(markers.jerk>0))) {
+    throw new RangeError('Expected positive tolerances for the marker paths');
+  }
   let damping = 0.02;
   const h = 0.01;
   function loss(rows: number[][], matrix?: NormalMatrix): number {
     let total = differencing(problem, rows, matrix);
+    if (markers) total += markerLoss(markers,rows,h,matrix);
     rows.forEach((row, t) => {
       function block(first: number, evaluate: ()=>readonly number[]) {
         const e = evaluate();
@@ -189,7 +238,10 @@ export function fitTrajectory(
     return total;
   }
   for (let i = 0; i < iterations; i++) {
-    const matrix = new NormalMatrix(frames.length * d, (problem.jerk ? 3 : 2) * d + 1);
+    // The last marker in a four-tick window can depend on the last
+    // channel while the first one depends on the very first channel.
+    const width = markers ? 4*d : (problem.jerk ? 3 : 2)*d+1;
+    const matrix = new NormalMatrix(frames.length*d, width);
     const before = loss(frames, matrix);
     const delta = matrix.solve(damping);
     let after = before;

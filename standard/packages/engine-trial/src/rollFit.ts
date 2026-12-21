@@ -247,6 +247,14 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       fit(row[0]-source[0]+5.0*compress,0.83);
       fit(Math.min(0,row[13]-26-41*dip),3.7);
     }
+    if (between(t,30,50)) {
+      // Preserve the inside of the elbow and space behind the raised
+      // shoulder. Leave the cross-body strap room to follow the clavicle.
+      fit(Math.max(0,row[29]-134.5),0.29);
+      fit(Math.max(0,row[34]-29),0.28);
+      fit(Math.min(0,row[33]+9),0.39);
+      fit(Math.min(0,row[34]+8),0.36);
+    }
     if (between(t,26,38)) {
       // The guard side reaches down first. Let daylight show between
       // the wrists during the gather, even in a strict side silhouette.
@@ -300,6 +308,12 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       fit(dressed.toe[0]-0.18,tol);
       fit(dressed.toe[2]-2.59,tol);
       if (t===62) fit(Math.min(0,y['foot.l']-0.016),0.002*precision);
+    }
+    if (between(t,35,49)) {
+      // Let the free heel describe one arc through the launch.
+      const rise = [449,539,632,718,791,843,876,896,913,925,928,917,894,862,817];
+      const lift = jointPosition(world,'foot.l');
+      fit(lift[1]-rise[t-35]*0.001,0.017);
     }
     if (between(t,46,56)) {
       // Chase the rolling shoulder with the right heel. Keep the left
@@ -508,6 +522,9 @@ function rollLimits(scale: number) {
   ]) limits.push({
     channel:0,order:2,from,to,min:(low-1)*g,max:(high-1)*g,tolerance:tolerance*scale,
   });
+  for (const channel of [29,38]) {
+    limits.push({ channel,order:1,from:35,to:50,min:-11.62,max:11.62,tolerance:0.072*scale });
+  }
   // One weight shift per catch. In particular do not unbend a knee and
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
@@ -539,6 +556,16 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
     seed = fitTrajectory({
       seed, acceleration, limits: rollLimits(precision), jerk: acceleration.map(x=>x*0.85),
       speed: acceleration.map(x=>x*12),
+      markers: {
+        acceleration: 0.021, jerk: 0.0095,
+        sample(t,row) {
+          const w = worldJoints(poseAt(t,row),rig);
+          return SIDES.flatMap(s=>[
+            ...jointPosition(w,`foot.${s}`), ...jointPosition(w,`shin.${s}`),
+            ...jointPosition(w,`hand.${s}`), ...jointPosition(w,`forearm.${s}`),
+          ]);
+        },
+      },
       errors: (t,row) => objective(t,row,action[t],precision,floor),
       transition: (t,a,b)=>{
         const error = angularCost(a,b,precision);
