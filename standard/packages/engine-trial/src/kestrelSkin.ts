@@ -58,18 +58,32 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
   function index(name: string) {
     const i = ids.get(name);
     if (i===undefined) throw new Error('Unbound Kestrel joint '+name);
+    set[i] = 1;
     return i;
   }
 
-  function chain(side: string) {
+  // Resolve the target palette and both sides of the motion rig once.
+  const trunk = {
+    Pelvis:index('Pelvis'), Lumbar:index('Lumbar'), Spine:index('Spine'), Ribs:index('Ribs'),
+    Chest:index('Chest'), Neck:index('Neck'), Head:index('Head'), Girdle:index('Girdle'),
+  };
+  function chain(s: 'l' | 'r') {
+    const side = s==='l' ? '.L' : '.R';
+    const target = (name: string) => index(name+side);
     const bind = ({name,profile}: typeof kneeRings[number]) => ({ id:index(name+side), profile });
-    return { leg:kneeRings.map(bind), arm:elbowRings.map(bind) };
+    return {
+      thigh:`thigh.${s}`, shin:`shin.${s}`, foot:`foot.${s}`, upper:`upperarm.${s}`, armTwist:`upperarm.twist.${s}`,
+      fore:`forearm.${s}`, foreTwist:`forearm.twist.${s}`, hand:`hand.${s}`,
+      Thigh:target('Thigh'), Calf:target('Calf'), Boot:target('Boot'), Instep:target('Instep'),
+      Upper:target('Upper'), Fore:target('Fore'), Hand:target('Hand'), Radius:target('Radius'),
+      Wrist:target('Wrist'), Twist:target('Twist'), Scapula:target('Scapula'),
+      folds:folds.map(([name,k,d,c]) => ({ id:target(name),k,d,c })),
+      leg:kneeRings.map(bind), arm:elbowRings.map(bind),
+    } as const;
   }
-  const rings = { l:chain('.L'), r:chain('.R') };
+  const sides = [chain('l'),chain('r')];
 
-  function place(name: string, p: Vec3, q: Quat, scale = 1) {
-    const i = index(name);
-    set[i] = 1;
+  function place(i: number, p: Vec3, q: Quat, scale = 1) {
     const o = 12*i;
     affineCompose(world,o,q,p);
     // Compression along the front axis of the profile.
@@ -79,14 +93,13 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
 
   return function skin(pose: Pose) {
     forward({ root:{ position:[0,0,0], rotation:identity }, local:pose.local },rig,fk);
-    set.fill(0);
     const origin = shift(position('pelvis'),rotation('pelvis'),-0.001,0);
     const pelvis = rotation('pelvis'), chest = rotation('chest');
-    place('Pelvis',origin,pelvis);
-    place('Lumbar',origin,pelvis);
-    place('Spine',position('spine1'),rotation('spine1'));
-    place('Ribs',position('spine2'),rotation('spine2'));
-    place('Chest',position('chest'),chest);
+    place(trunk.Pelvis,origin,pelvis);
+    place(trunk.Lumbar,origin,pelvis);
+    place(trunk.Spine,position('spine1'),rotation('spine1'));
+    place(trunk.Ribs,position('spine2'),rotation('spine2'));
+    place(trunk.Chest,position('chest'),chest);
     // Carry the bend along the cervical chain. Part of the turn
     // starts below the collar and part reaches the skull base. Keep
     // both segment lengths while tucking over the shoulder.
@@ -95,53 +108,51 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
     const top = quatSlerp(neck,head,0.55);
     const hinge = plus(position('chest'),quatRotate(base,collar));
     const joint = plus(hinge,quatRotate(top,skull));
-    place('Neck',hinge,neck);
-    place('Head',joint,head);
+    place(trunk.Neck,hinge,neck);
+    place(trunk.Head,joint,head);
     let pressure = 0;
-    for (const s of ['l','r'] as const) {
-      const end = s==='l' ? '.L' : '.R';
-      const hip = position(`thigh.${s}`), thigh = rotation(`thigh.${s}`);
-      const knee = position(`shin.${s}`), calf = rotation(`shin.${s}`);
-      const foot = position(`foot.${s}`);
-      const thighFrame = place('Thigh'+end,hip,thigh);
-      place('Calf'+end,knee,calf);
-      place('Boot'+end,foot,rotation(`foot.${s}`));
-      place('Instep'+end,foot,mul(calf,quatSlerp(identity,local(pose,`foot.${s}`),0.5)));
+    for (const side of sides) {
+      const hip = position(side.thigh), thigh = rotation(side.thigh);
+      const knee = position(side.shin), calf = rotation(side.shin);
+      const foot = position(side.foot);
+      const thighFrame = place(side.Thigh,hip,thigh);
+      place(side.Calf,knee,calf);
+      place(side.Boot,foot,rotation(side.foot));
+      place(side.Instep,foot,mul(calf,quatSlerp(identity,local(pose,side.foot),0.5)));
 
-      const { swing,spread,twist } = socket(local(pose,`thigh.${s}`));
+      const { swing,spread,twist } = socket(local(pose,side.thigh));
       pressure += clamp((swing/deg-50)/72,0,1)**8;
       const flex = clamp((swing/deg-12)/110,0,1.3)**2;
-      for (const [name,k,d,c] of folds) {
+      for (const { id,k,d,c } of side.folds) {
         const q = mul(pitch(-swing*k),mul(bank(spread*k),yaw(twist*k)));
         const point = shift(hip,pelvis,-0.012*vertical*flex,d*anterior*flex);
-        place(name+end,point,mul(pelvis,q),1-c*flex);
+        place(id,point,mul(pelvis,q),1-c*flex);
       }
 
       // Split twist joints in Poof share their axes with the long
       // bones. The upper arm sleeve follows the complete humeral turn.
-      const upper = rotation(`upperarm.twist.${s}`), fore = rotation(`forearm.${s}`);
-      const elbow = position(`forearm.${s}`), wrist = position(`hand.${s}`);
-      const radius = rotation(`forearm.twist.${s}`), hand = rotation(`hand.${s}`);
-      const armFrame = place('Upper'+end,position(`upperarm.${s}`),upper);
-      place('Fore'+end,elbow,fore);
-      place('Hand'+end,wrist,hand);
-      place('Radius'+end,wrist,radius);
-      place('Wrist'+end,wrist,quatSlerp(radius,hand,0.5));
+      const upper = rotation(side.armTwist), fore = rotation(side.fore);
+      const elbow = position(side.fore), wrist = position(side.hand);
+      const radius = rotation(side.foreTwist), hand = rotation(side.hand);
+      const armFrame = place(side.Upper,position(side.upper),upper);
+      place(side.Fore,elbow,fore);
+      place(side.Hand,wrist,hand);
+      place(side.Radius,wrist,radius);
+      place(side.Wrist,wrist,quatSlerp(radius,hand,0.5));
       const split = shift(elbow,fore,-0.157*anterior,0);
-      place('Twist'+end,split,quatSlerp(fore,radius,0.49));
-      const socketId = ids.get('Scapula'+end)!;
-      const hub = plus(position('chest'),quatRotate(chest,bones[socketId].p));
+      place(side.Twist,split,quatSlerp(fore,radius,0.49));
+      const hub = plus(position('chest'),quatRotate(chest,bones[side.Scapula].p));
       // A hand passing overhead can carry flexion past 180 degrees.
       // Resolve the branch behind the back, outside shoulder extension,
       // before applying the fractional turn to the sleeve.
       const armSwing = socket(mul(quatConjugate(chest),upper)).swing;
       const reach = armSwing < -120*deg ? armSwing+2*Math.PI : armSwing;
-      place('Scapula'+end,hub,mul(chest,pitch(-0.896*reach)));
+      place(side.Scapula,hub,mul(chest,pitch(-0.896*reach)));
 
       for (const arm of [false,true]) {
-        const hinge = local(pose,arm ? `forearm.${s}` : `shin.${s}`);
+        const hinge = local(pose,arm ? side.fore : side.shin);
         const turn = bend(2*Math.atan2(Math.abs(hinge[0]),Math.abs(hinge[3])));
-        const chain = arm ? rings[s].arm : rings[s].leg;
+        const chain = arm ? side.arm : side.leg;
         const axis = arm ? armFrame : thighFrame;
         for (let i=0;i<chain.length;i++) {
           const { id,profile } = chain[i];
@@ -155,7 +166,6 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
           }
           // The hinge rotates only in the parent's YZ plane. Copy its
           // lateral axis and form the other columns from the profile.
-          set[id] = 1;
           const o = 12*id;
           for (let k=0;k<3;k++) {
             const y = world[axis+3+k], z = world[axis+6+k];
@@ -168,7 +178,7 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
       }
     }
     const push = pressure**(1.25/8);
-    place('Girdle',shift(origin,pelvis,(0.124+0.009*push)*vertical,-0.033*push*anterior),pelvis);
+    place(trunk.Girdle,shift(origin,pelvis,(0.124+0.009*push)*vertical,-0.033*push*anterior),pelvis);
 
     // Children of the head and the asymmetrical pouch keep their
     // authored attachment offsets, even when the roll is mirrored.

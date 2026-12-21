@@ -125,15 +125,15 @@ export function skinBounds(surface: Surface) {
   const n = cells.length;
   // Evaluate the last extremal vertices in the new pose as initial
   // bounds. They need no continuity assumption, even across a reset.
-  let lowIndex = 0, highIndex = 0;
-  function seed(p: Float32Array, v: number) {
+  let lowIndex = 0, highIndex = 0, contactIndex = 0;
+  function seed(p: Float32Array, v: number, axis = 1) {
     const x = bind[v*3], y = bind[v*3+1], z = bind[v*3+2];
     let h = 0;
     for (let k=4*v;k<4*v+4;k++) if (weights[k]) {
-      const m = 12*joints[k];
-      h += weights[k]/255*(p[m+1]*x+p[m+4]*y+p[m+7]*z+p[m+10]-y);
+      const m = 12*joints[k]+axis;
+      h += weights[k]/255*(p[m]*x+p[m+3]*y+p[m+6]*z+p[m+9]-bind[v*3+axis]);
     }
-    return Math.fround(y+h);
+    return Math.fround(bind[v*3+axis]+h);
   }
   const pad = 0.00001; // Skin positions are rounded to float32 at the output.
   return (g: Ground, origin: Vec3, palette: Float32Array, lips: boolean, brace?: 'l' | 'r') => {
@@ -146,7 +146,14 @@ export function skinBounds(surface: Surface) {
       cz += x*p[m+2]+y*p[m+5]+z*p[m+8]+count*p[m+11];
     }
     let lowest = seed(p,lowIndex), highest = seed(p,highIndex);
-    let gap = origin[1]+lowest, lip = gap;
+    let gap = origin[1]+lowest;
+    // On a slope the support need not be the lowest world vertex.
+    // Re-evaluate the preceding contact as another feasible bound.
+    if (g.features.length) {
+      const px = origin[0]+seed(p,contactIndex,0), pz = origin[2]+seed(p,contactIndex,2);
+      gap = Math.min(gap,origin[1]+seed(p,contactIndex)-g.height(px,pz));
+    }
+    let lip = gap;
     const global = ceiling(g,-Infinity,-Infinity,Infinity,Infinity,lips);
     let visited = 0, head = Infinity, hand = Infinity;
     // The bracing pass also needs points above the lowest contact.
@@ -221,7 +228,7 @@ export function skinBounds(surface: Surface) {
         }
         const px = origin[0]+Math.fround(x+sx), pz = origin[2]+Math.fround(z+sz);
         const distance = h-g.height(px,pz);
-        gap = Math.min(gap,distance);
+        if (distance<gap) { gap = distance; contactIndex = v; }
         if (ids) {
           if (region[v]===headId) head = Math.min(head,distance);
           if (region[v]===ids.palm || region[v]===ids.fingers) hand = Math.min(hand,distance);
