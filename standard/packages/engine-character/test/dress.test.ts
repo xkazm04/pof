@@ -4,6 +4,7 @@ import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
 import { bagDeflection, COURIER, buildCourier, checkSkinnedMesh, foldedTriangles } from '../src/index.ts';
 import { DressRig } from '../src/dressRig.ts';
 import { Pattern } from '../src/dressMesh.ts';
+import { wristSamples } from '../src/hands.ts';
 import { boots } from '../src/boots.ts';
 import { trousers } from '../src/trousers.ts';
 import { poseWith } from './deformation.ts';
@@ -79,6 +80,27 @@ describe('courier, assembled mesh', () => {
     expect(mesh.groups.map(g=>g.name)).toContain('guard.r');
   });
 
+  it('matches positions and packed skin weights at the three cuff seams', () => {
+    const rings = new Map<string,Set<string>>();
+    for (let i=0; i<mesh.labels.length; i++) {
+      const name = mesh.groups[mesh.labels[i]].name;
+      if (!/^(cap|sleeve|arm|bracer|palm)\./.test(name)) continue;
+      if (!rings.has(name)) rings.set(name,new Set());
+      rings.get(name)!.add([
+        ...mesh.positions.subarray(3*i,3*i+3),
+        ...mesh.joints.subarray(4*i,4*i+4),
+        ...mesh.weights.subarray(4*i,4*i+4),
+      ].join(','));
+    }
+    for (const s of ['l','r']) {
+      const parts = [s==='l' ? 'cap' : 'sleeve','arm','bracer','palm'].map(key=>key+'.'+s);
+      for (let i=0; i<3; i++) {
+        const a = rings.get(parts[i])!, b = rings.get(parts[i+1])!;
+        expect([...a].filter(v=>b.has(v)).length,parts[i]).toBe(wristSamples);
+      }
+    }
+  });
+
   it('lets the bag hang freely but lifts it as the belt comes up', () => {
     const rest = worldJoints(restPose(rig),rig);
     expect(bagDeflection(rest,0)).toBe(0);
@@ -110,7 +132,7 @@ describe('courier, assembled mesh', () => {
   });
 
   it('holds the waist, shoulder guard and bracer together in a forward reach and tuck', () => {
-    for (const [lift,elbow,pronate,hip] of [[60,45,20,60],[135,80,-80,114],[145,137,-65,124]]) {
+    for (const [lift,elbow,pronate,hip] of [[60,45,20,60],[135,80,-80,114],[145,137,-65,124],[98,150,82,110]]) {
       const pose = poseWith(rig, {
         'upperarm.r': [lift,16,-14], 'upperarm.twist.r': [0,0,-12],
         'forearm.r': [elbow,0,0], 'forearm.twist.r': [0,0,pronate],

@@ -1,11 +1,12 @@
 import type { JointName, Vec3 } from '@pof-std/engine-motion';
+import { wristEdge, wristSamples } from './hands.ts';
 import { hingeSkin } from './bendSkin.ts';
 import { bronze, cheek, chestnut, gold, hide, ink, lagoon, olive, oxblood, pool, saddle, shade, straw, tide } from './dyes.ts';
 import { compass } from './fastenings.ts';
 import { blend, type Ink, type Pattern, type Skin, type Stitch } from './dressMesh.ts';
 import { add, mix, ramp, scale, sides, sub, TAU, type Side } from './dressRig.ts';
 
-const N = 20;
+const N = wristSamples;
 type Row = [d: number, x: number, z: number, centre: number, dye: Ink];
 
 function arm(pattern: Pattern, side: Side) {
@@ -104,32 +105,61 @@ function arm(pattern: Pattern, side: Side) {
     return mix(rig.at(elbow,x,d,z),rig.at(shoulder,x,d-upper,z),ramp(-0.028,0.028,d));
   }
   const muscle: Row[] = [
-    [0.151,0.043,0.046,0,shade],
-    [0.131,0.045,0.050,0,olive],
-    [0.104,0.045,0.051,0.001,cheek],
-    [0.070,0.041,0.047,0.001,olive],
+    [0.127,0.045,0.048,0,shade],
+    [0.116,0.045,0.050,0,olive],
+    [0.098,0.045,0.052,0.002,cheek],
+    [0.070,0.041,0.047,0.004,olive],
     [0.045,0.037,0.041,-0.002,olive],
     [0.023,0.037,0.038,-0.004,olive],
     [0,0.039,0.038,-0.006,olive],
     [-0.021,0.039,0.039,-0.004,olive],
     [-0.042,0.041,0.040,-0.001,cheek],
-    [-0.062,0.043,0.042,0.002,olive],
-    [-0.080,0.043,0.045,0.003,olive],
-    [-0.108,0.042,0.045,0.003,shade],
+    [-0.060,0.043,0.043,0.002,olive],
+    [-0.075,0.043,0.045,0.003,olive],
+    [-0.086,0.043,0.045,0.002,shade],
   ];
+  // Interpolate the profile before evaluating the fold supports. This
+  // keeps extra rings on the outside contour as the arm closes.
+  function section(j: number): Row {
+    const k = Math.floor(j/3), t = j/3-k;
+    if (t===0) return muscle[k];
+    const b = muscle[k], c = muscle[k+1];
+    const a = muscle[k-1] ?? b, e = muscle[k+2] ?? c;
+    function curve(i: 0|1|2|3) {
+      const delta = c[i]-b[i];
+      const p = (c[i]-a[i])*0.5;
+      const q = (e[i]-b[i])*0.5;
+      return b[i]+t*(p+t*(3*delta-2*p-q+t*(p+q-2*delta)));
+    }
+    return [curve(0),curve(1),curve(2),curve(3),mix(b[4],c[4],t)];
+  }
+  const upperCuff = (a: number) => sleeve(a,cap.length-1);
+  const tilt = (a: number,d: number) => 0.012*ramp(-0.184,-0.07,d)*sign*Math.sin(a);
+  // Let the two turned edges meet the skin on exactly the same curve.
+  // Carry the cut of each cuff into the upper arm and forearm.
+  const length = (muscle.length-1)*3;
+  function surface(u: number, j: number): Stitch {
+    const [y,rx,rz,cz,dye] = section(j), a = u*TAU;
+    const cuff = upperCuff(a);
+    const fall = ramp(0.073,0.127,y);
+    const d = y + fall*(upper+rig.local(shoulder,cuff.p)[1]-0.127)
+      + ramp(-0.03,-0.086,y)*tilt(a,-0.086);
+    const tip = ramp(0.031,0,Math.abs(y))*ramp(-0.4,-1,Math.cos(a));
+    const x = rx*Math.sin(a), z = rz*Math.cos(a)+cz-0.003*tip;
+    const c = mix(scale(dye,0.97+0.05*Math.cos(a-0.4*sign)),[188,97,68],tip);
+    const uv: [number,number] = [u,j/length];
+    if (j===0) return { p:cuff.p, w:cuff.w, c, uv };
+    const w = blend(weights(d,z),cuff.w,fall);
+    return { p:armPoint(x,d,z),w,c,uv };
+  }
   pattern.part('arm.'+side, () => {
-    pattern.grid(N,muscle.length-1,(u,v,_i,j) => {
-      const [d,rx,rz,cz,dye] = muscle[j], a = u*TAU;
-      const x = rx*Math.sin(a), z = rz*Math.cos(a)+cz;
-      const c = scale(dye,0.97+0.05*Math.cos(a-0.4*sign));
-      return { p:armPoint(x,d,z),w:weights(d,z),c,uv:[u,v] };
-    },{ loop:true, flip:true });
+    pattern.grid(N,length,(u,_v,_i,j) => surface(u,j),{ loop:true, flip:true });
   });
 
   // One tapered bracer with rolled rims and two external straps. The inner
   // edge stops short of the elbow to leave room for a fully folded arm.
   const brace: Row[] = [
-    [-0.086,0.038,0.043,0.002,oxblood],
+    muscle[muscle.length-1],
     [-0.082,0.053,0.056,0.002,hide],
     [-0.086,0.054,0.057,0.002,straw],
     [-0.092,0.054,0.057,0.002,bronze],
@@ -151,13 +181,15 @@ function arm(pattern: Pattern, side: Side) {
     [-0.232,0.033,0.039,0,saddle],
     [-0.236,0.033,0.039,0,hide],
     [-0.240,0.032,0.038,0,gold],
-    [-0.241,0.026,0.035,0,oxblood],
+    [-0.241,0.028,0.036,0,oxblood],
   ];
   pattern.part('bracer.'+side, () => {
-    pattern.grid(16,brace.length-1,(u,v,_i,j) => {
+    pattern.grid(N,brace.length,(u,v,i,j) => {
+      if (j===brace.length) return { ...wristEdge(pattern,side,i), c:ink, uv:[u,1] };
+      if (j===0) return { ...surface(u,length), c:oxblood, uv:[u,0] };
       const [along,rx,rz,cz,dye] = brace[j], a = TAU*u;
       const x = Math.sin(a)*rx, z = Math.cos(a)*rz+cz;
-      const d = along + 0.012*ramp(-0.184,-0.07,along)*sign*Math.sin(a);
+      const d = along + tilt(a,along);
       const c = scale(dye,0.84+0.18*sign*Math.sin(a));
       return { p:armPoint(x,d,z),w:weights(d,z),c,uv:[u,v] };
     },{ loop:true,flip:true });

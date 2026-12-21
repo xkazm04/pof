@@ -8,6 +8,14 @@ const rose: Ink = [218,121,86];
 const nail: Ink = [238,170,125];
 const length = (a: Vec3,b: Vec3) => Math.hypot(...sub(a,b));
 const around = 12;
+export const wristSamples = 36;
+
+/** Inner edge shared by the leather lining and the heel of the hand. */
+export function wristEdge(pattern: Pattern, side: Side, i: number): Pick<Stitch,'p'|'w'> {
+  const phi = TAU*(i%wristSamples)/wristSamples;
+  const p = pattern.rig.at(`hand.${side}`,0.023*Math.sin(phi),0.022,0.034*Math.cos(phi));
+  return { p,w:`forearm.twist.${side}` };
+}
 
 /** Traverse the positive-X wall first, then come back on the negative-X wall.
  * An internal web is shared by adjacent fingers. There is no buried front
@@ -34,12 +42,13 @@ function hand(pattern: Pattern, side: Side) {
   const depth = [0.098,0.102,0.097,0.086,0.081];
   const palm: number[] = [];
 
-  const wristSkin = (d: number) => d<0 ? blend(radius,carpal,ramp(-0.027,0,d)) : blend(carpal,wrist,ramp(0,0.038,d));
+  const wristSkin = (d: number) => d<0 ? blend(radius,carpal,ramp(-0.022,0,d)) : blend(carpal,wrist,ramp(0,0.038,d));
   const acrossAt = (v: number, list: number[]) => {
     const j = Math.min(3,Math.floor(v/4)), f = v/4-j;
     return list[j]+f*(list[j+1]-list[j]);
   };
   const palmAt = (i: number,j: number): Stitch => {
+    if (j===0) return { ...wristEdge(pattern,side,i+1),c:shade,uv:[i/wristSamples,0] };
     const edge = i===17 || i===35;
     const k = edge ? (i===17 ? 16 : 0) : i<17 ? i : 34-i;
     const outer = (i<17 ? 1 : -1)*sign;
@@ -47,7 +56,7 @@ function hand(pattern: Pattern, side: Side) {
     const thumb = Math.exp(-(((k-2)/4)**2)), pinky = Math.exp(-(((k-14)/4)**2));
     const scallop = Math.sin(k*Math.PI/4)**2;
     const end = acrossAt(k,depth);
-    const d = [-0.036,-0.024,-0.012,0,0.017,0.032,0.049,0.50*end+0.018,end-0.017,end-0.006,end][j];
+    const d = [-0.022,-0.016,-0.009,0,0.017,0.032,0.049,0.50*end+0.018,end-0.017,end-0.006,end][j];
     const spread = ramp(0.001,0.073,d), last = ramp(end-0.026,end,d);
     const z0 = -face*0.031;
     const z = z0*(1-spread) + acrossAt(k,across)*spread +
