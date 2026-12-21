@@ -206,7 +206,7 @@ describe('LoreBoard (the Stripboard)', () => {
     const act1 = base().timeline.find((t) => t.act !== 'before')?.act ?? '';
     const l2Index: FloorSource['l2Index'] = async () => ({ ok: true, data: { acts: { [`act:${act1}`]: [{ kind: 'questmap', key: `act:${act1}` }] } } });
     const { container } = await mount({ ...fixtureSource, l2Index }, { selection: { kind: 'act', key: act1 } });
-    expect(container.querySelector('[data-l2]')?.textContent).toContain('Open the act');
+    expect(container.querySelector('[data-l2]')?.textContent).toContain('Open the story map');
     expect(container.textContent).not.toContain('Quest map');
   });
 
