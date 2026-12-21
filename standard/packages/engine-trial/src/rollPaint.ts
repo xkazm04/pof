@@ -79,6 +79,37 @@ function twill(u:number,v:number) {
   return [pigment+1.50*twine,pigment+.84*twine,pigment+.07*inset+.35*twine];
 }
 
+// The leather panel winds from one side of the centre back seam to
+// the other. Cut a shallow yoke and a pair of curved darts, then stamp
+// the same compass as the satchel below the crossing of its sling.
+function yoke(u:number,v:number) {
+  const x = Math.abs(u-Math.round(u))*960;
+  if (x>198) return undefined;
+  const y = 355.1*v-22.9;
+  const shoulder = y-192-.38*x;
+  const dart = x-(89+.22*y-14*Math.sin(y*.015));
+  const mask = clamp((193-x)/48)*clamp((y-3)/10);
+  const under = clamp(-shoulder*.19);
+  const dartDark = line(dart,2.4)-.69*line(dart+4.0,1.8);
+  const dartThread = line(dart+10,1.8)*line((y+1)%12-6,3.8);
+  const fold = line(shoulder,2.7)-.8*line(shoulder-4.1,2.0);
+  const edge = line(shoulder-10,1.7)*line((x+1)%14-7,4.2);
+  const hem = line(y-13,1.55)*line((x+3)%14-7,4.4);
+  const tone = 1+mask*(.10*clamp(shoulder*.32)-.13*clamp(dart*.24)*under
+    -.43*(fold+dartDark*under)+.10*line(y-10,3.6));
+  const z = Math.abs(y-88);
+  const stamp = x+z*.84;
+  const rays = .67*Math.max(x,z)+1.4*Math.min(x,z);
+  const gilt = (d:number,w:number)=>clamp((w+1.6-Math.abs(d))/3.2);
+  const inset = clamp((40-stamp)*.3);
+  const gleam = gilt(x-z*.94,3.2)*gilt(z-16,4.2);
+  const rose = gilt(stamp-52,2.4)+.48*gilt(stamp-45,1.5)
+    +gilt(rays-24,3.45)+.60*gleam+gilt(stamp,10);
+  const imprint = tone-.18*inset-.40*(gilt(stamp-55,2.15)+gilt(rays-27,2.45));
+  const thread = .69*mask*(edge+dartThread*under+hem)+1.16*rose;
+  return [imprint+1.02*thread,imprint+1.69*thread,imprint+.54*thread];
+}
+
 /** Non-UV parts are separate components built by oval, cord or compass.
  * Keep little metal attachments off the leather and out of its stitching. */
 function gridded(mesh: SkinnedMesh): Uint8Array {
@@ -245,6 +276,9 @@ export function dressColours(source: SkinnedMesh, color0: Uint8Array) {
         if (dye==='linen') v = 0.045+v*0.94;
         else v = (v-0.37)/0.67;
         break;
+      case 'guard':
+        if (dye==='jerkin') u = .222+.556*u;
+        break;
       case 'trousers':
         u = 0.09+0.82*u;
         v = (v-0.31)/0.67;
@@ -306,7 +340,7 @@ export function paintTextures(sheet: PaintPixels): [TextureCommand, TextureComma
     const sole = dye==='boots' && u<.54;
     const stain = sole ? tread((u-(u<.268 ? .133 : .403))*1000/2.08,(v-.5)*1000/3.16+81)
       : 1;
-    const seam = dye==='trousers' ? twill(u,v) : undefined;
+    const seam = dye==='trousers' ? twill(u,v) : dye==='jerkin' ? yoke(u,v) : undefined;
     for (let k=0;k<3;k++) {
       const chroma = data[i+k]/base[k]-value;
       const tint = Math.max(0.35,value+0.45*chroma);

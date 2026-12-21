@@ -55,6 +55,23 @@ describe('the courier dye sheet',()=>{
     expect(b[1]).toBeLessThan(Math.min(limits('shaft')[0],limits('vamp')[0]));
   });
 
+  it('reserves the back seam for the compass and leaves the shoulder guard clear',()=>{
+    const {mesh} = dressColours(original,actor.colors);
+    const guard:number[] = [], back:number[] = [];
+    for (let i=0;i<mesh.labels.length;i++) {
+      const u = mesh.uvs[2*i], v = mesh.uvs[2*i+1];
+      if (u>=1/3 || v>=1/3) continue;
+      const name = mesh.groups[mesh.labels[i]].name;
+      if (name==='guard.r') guard.push(u);
+      if (name==='jerkin') back.push(u);
+    }
+    const a = paintUV('jerkin',.21,.5)[0], b = paintUV('jerkin',.79,.5)[0];
+    expect(guard.length).toBeGreaterThan(50);
+    expect(guard.every(u=>u>a && u<b)).toBe(true);
+    expect(back.some(u=>u<a)).toBe(true);
+    expect(back.some(u=>u>b)).toBe(true);
+  });
+
   it('loads the checked-in source at its painted resolution',async ()=>{
     const source = await decodePng(readFileSync(new URL('../harness/courier-paint.png',import.meta.url)));
     expect([source.width,source.height]).toEqual([1254,1254]);
