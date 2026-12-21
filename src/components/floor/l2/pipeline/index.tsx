@@ -70,7 +70,7 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
           </Panel>
           <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
             {step ? <StepSide steps={steps} at={at} onPick={pick} /> : untouched ? <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p> : <Production steps={steps} />}
-            {!step && links.length ? <Section title="Linked to" count={links.length}><div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div></Section> : null}
+            {!step && links.length ? <Section title="Connected" count={links.length}><div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div></Section> : null}
           </Panel>
         </Sheet>
       </div>
