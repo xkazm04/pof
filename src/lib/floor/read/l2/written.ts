@@ -1,5 +1,5 @@
 /**
- * The texts of a character, weapon, ability or spell page made readable (pure; ROUND2 rule 4). What was changed is
+ * The texts of a character, weapon, ability or spell page made readable (pure). What was changed is
  * kept word for word in `asWritten`, which only Sources shows.
  */
 import type { JsonValue, MediaItem, Stage } from '@/lib/floor/types';

@@ -1,5 +1,5 @@
 /**
- * What the heading of every record says first (ROUND2 "state first"): the state, how many steps are done, and the
+ * What the heading of every record says first: the state, how many steps are done, and the
  * next open step with its reason. Pure; `RecordHead` draws it. Facts come from the record's own steps or stages, the
  * same list the page shows below, so the heading and the list cannot disagree.
  */

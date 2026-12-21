@@ -1,5 +1,5 @@
 /**
- * REUSE THESE on any record page (lane DESK, 2026-12-21; styles in `Record.module.css`):
+ * REUSE THESE on any record page (styles in `Record.module.css`):
  *  - `RecordHead`   the headline: kind stamp, meta words, name, one-line intro, chips under it, figures at the right,
  *                   and `status` on the line under the name (state, steps done, next step: `recordStatus.ts`);
  *  - `Production`   (own file) the production steps of any kind, with reasons and the reviewer's text folded;

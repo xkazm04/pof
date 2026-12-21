@@ -1,5 +1,5 @@
 /**
- * REUSE THIS for the production steps of any record (ROUND2: one title, one vocabulary). Every step with its state
+ * REUSE THIS for the production steps of any record (one title, one vocabulary). Every step with its state
  * (glyph and word), why it stands there, the reviewer's point, and the reviewer's own text folded under a name of its
  * own. Counted as the room counts: work from before today's steps is shown, not counted. Fits a side column and a
  * wide page. A record nobody has started lists what each step decides instead of a column of equal flags.

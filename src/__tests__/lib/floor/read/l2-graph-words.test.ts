@@ -1,6 +1,6 @@
 /**
  * The `graph` family over the code seeds and stored rows worded for the engine: every page builds and parses, and no
- * text on it is internal wording (ROUND2 rule 4). Ids are not text; originals travel in `asWritten` for Sources.
+ * text on it is internal wording. Ids are not text; originals travel in `asWritten` for Sources.
  */
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

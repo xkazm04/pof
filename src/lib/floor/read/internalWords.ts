@@ -1,6 +1,6 @@
 /**
  * Is this text written for a programmer? (pure). Text with a code name, a file path, a task id or a command is read
- * under Sources only (ROUND2 rule 4): the read models ask here before a text becomes part of a page.
+ * under Sources only: the read models ask here before a text becomes part of a page.
  *
  *  - `isInternalWording(text)`  true when any word of it is one;
  *  - `internalWords(text)`      which words made it so (for a sweep test that must say what it found);

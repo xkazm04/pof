@@ -1,5 +1,5 @@
 /**
- * The last pass over a graph record: no text on the page is written for the engine (ROUND2 rule 4, judged by
+ * The last pass over a graph record: no text on the page is written for the engine (judged by
  * `read/internalWords.ts`). A design variable or a tag becomes its words; a clause that still names a class, an asset
  * or a function is left out; what changed is kept word for word in `asWritten`, which Sources shows. Pure.
  */

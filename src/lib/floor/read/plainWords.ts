@@ -1,5 +1,5 @@
 /**
- * The game's stored words made readable (pure; ROUND2 rule 4): a name, a note or a quote that carries a code name, a
+ * The game's stored words made readable (pure): a name, a note or a quote that carries a code name, a
  * path or a command is shown without that part. What counts as such a word is decided in one place for the whole
  * Floor Plan (`internalWords`). Nothing is reworded and the stored text never changes; it stays whole under Sources.
  * `ids` are the ids of the game's records, by which `metro-cop` is known for a code name.
