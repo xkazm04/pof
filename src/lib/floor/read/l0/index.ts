@@ -28,7 +28,7 @@ export function llmCostArea(): FloorL0Area {
   return {
     id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'partial',
     metrics: [{ label: 'studio CLI spend to date', value: Math.round(s.totalCostUsd * 100) / 100, unit: 'USD' }],
-    note: 'global across all games and all studio work, NOT per game and NOT per walkthrough; per-walkthrough cost is tooling to develop',
+    note: 'Spent across all games and all studio work, not on this game alone; what one playthrough costs is not measured yet',
     source: 'GET /api/cli-spend',
   };
 }
@@ -56,7 +56,7 @@ export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
     if (!guests.length) return [a];
     const labels = new Set(a.metrics.map((m) => m.label));
     const extra = guests.flatMap((g) => g.metrics.filter((m) => !labels.has(m.label)));
-    const note = [a.note, ...guests.map((g) => `${g.label} is a view of ${a.label} (owner, 2026-12-21)`)].filter(Boolean).join('; ');
+    const note = [a.note, ...guests.map((g) => `${g.label} is shown inside ${a.label}`)].filter(Boolean).join('; ');
     return [{ ...a, metrics: [...a.metrics, ...extra], ...(note ? { note: note.slice(0, 4000) } : {}) }];
   });
 }
@@ -81,7 +81,7 @@ export function hallFigures(game: FloorGame, areaIds: ReadonlySet<string>): Floo
   const snap = game.snapshot;
   const pendingDecisions: FloorL0['hall']['pendingDecisions'] = snap
     ? { state: 'measured', value: snap.readiness.total - snap.readiness.settled, of: snap.readiness.total, unit: 'decisions not yet settled', source: 'decision snapshot (open, asked or proposed; settled = confirmed, locked or evidenced)' }
-    : { state: 'no-source', note: `${game.def.title} has no decision snapshot; show that, never a 0` };
+    : { state: 'no-source', note: `${game.def.title} has no decisions recorded yet` };
   // The same reading the Hall shows (work log runs + running lanes), so the two figures cannot disagree.
   const read = () => buildAgents(game, { demo: false, areaIds, lanes: lanesOf }).agents.measured;
   dependOn('agents', () => { const m = read(); return `${m.value} ${m.source}`; });

@@ -15,6 +15,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { apiError } from '@/lib/api-utils';
+import { fileStamp } from '@/lib/floor/read/deps';
+import { resized } from '@/lib/floor/read/mediaResize';
+import { MEDIA_WIDTHS } from '@/lib/floor/routes';
 import { resolveInArea } from './fileArea';
 
 export const STUDIO_FILE_TYPES: Readonly<Record<string, string>> = {
@@ -27,7 +30,10 @@ const ACTIVE = new Set(['.html', '.htm', '.js', '.mjs', '.svg']);
 export const STUDIO_FILE_MAX_BYTES = 128 * 1024 * 1024;
 export const SPIKE_CSP = 'sandbox allow-scripts';
 
-export async function serveStudioFile(gameId: string, rel: string | null): Promise<Response> {
+/** Stills that can be asked for smaller (`?w=`, one of the Floor Plan's `MEDIA_WIDTHS`), as a WebP copy. */
+const STILL = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+
+export async function serveStudioFile(gameId: string, rel: string | null, w: string | null = null): Promise<Response> {
   if (rel === null || rel === '') return apiError('give ?path=<path relative to the Studio file area>', 400);
   const ext = path.extname(rel).toLowerCase();
   const type = STUDIO_FILE_TYPES[ext];
@@ -48,6 +54,9 @@ export async function serveStudioFile(gameId: string, rel: string | null): Promi
     'Access-Control-Allow-Origin': '*',
   };
   if (ACTIVE.has(ext)) headers['Content-Security-Policy'] = SPIKE_CSP;
+  const width = STILL.has(ext) ? MEDIA_WIDTHS.find((x) => String(x) === w) : undefined;
+  const small = width ? await resized(where.data, fileStamp(where.data), width) : undefined;
+  if (small) return new Response(new Uint8Array(small), { status: 200, headers: { ...headers, 'Content-Type': 'image/webp', 'Content-Length': String(small.length) } });
   const body = Readable.toWeb(fs.createReadStream(where.data)) as ReadableStream<Uint8Array>;
   return new Response(body, { status: 200, headers });
 }

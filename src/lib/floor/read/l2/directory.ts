@@ -9,6 +9,7 @@ import type { FloorL2Index } from '@/lib/floor/types';
 import { rowId } from '../derive';
 import type { FloorGame } from '../game';
 import { buildL1 } from '../l1';
+import { recordName } from '../recordName';
 import { catalogLabel, catalogsOf } from '../l0/catalogAreas';
 import { derivedAreas } from '../l0';
 import { imagePath } from '../l0/snapshotAreas';
@@ -31,7 +32,7 @@ function cheapRows(game: FloorGame, node: string, catalogs: ReadonlySet<string>)
   if (inv) return inv.items.map((it, i) => ({ id: rowId.inventory(inv.id, i), name: it.name, image: imagePath(game, it.image) }));
   if (node === 'characters' && prod?.characters.length) return prod.characters.map((c) => ({ id: c.id, name: c.name, image: imagePath(game, c.image) }));
   const own = OWN_READER.has(node) && (!!game.snapshot || questDocs(game).length > 0);
-  if (!own && catalogs.has(node)) return catalogEntities(node).map((e) => ({ id: e.id, name: e.name }));
+  if (!own && catalogs.has(node)) return catalogEntities(node).map((e) => ({ id: e.id, name: recordName(node, e) }));
   return undefined;
 }
 
@@ -55,15 +56,15 @@ export function buildDirectory(game: FloorGame): FloorDirectory {
     const l1 = cheap ? undefined : buildL1(game, node);
     const room: Room = cheap ? { title: title.get(node), rows: cheap } : { title: l1?.title ?? title.get(node), rows: (l1?.rows ?? []).map((r) => ({ id: r.id, name: r.name, image: typeof r.image === 'string' ? r.image : undefined })) };
     if (room.title) out.rooms[node] = room.title;
-    out.rows[node] = rowsOf(index[node], room.rows, names.get(node));
+    out.rows[node] = rowsOf(index[node], room.rows, (id) => names.get(node)?.get(id) ?? game.snapshot?.dimensions[id]?.label);
   }
   return out;
 }
 
-/** The indexed rows, in the room's row order, then the ones the room does not list (named by their page). */
-function rowsOf(indexed: FloorL2Index[string], rows: readonly Named[], names: ReadonlyMap<string, string> | undefined): DirectoryRow[] {
+/** The indexed rows, in the room's row order, then the ones the room does not list (named by their page; a decision by its card's title). */
+function rowsOf(indexed: FloorL2Index[string], rows: readonly Named[], nameOf: (id: string) => string | undefined): DirectoryRow[] {
   const left = new Set(Object.keys(indexed));
-  const row = (id: string, name = names?.get(id), image?: string): DirectoryRow => (image ? [id, name ?? '', image] : name ? [id, name] : [id]);
+  const row = (id: string, name = nameOf(id), image?: string): DirectoryRow => (image ? [id, name ?? '', image] : name ? [id, name] : [id]);
   const out = rows.flatMap((r) => (left.delete(r.id) ? [row(r.id, r.name, r.image)] : []));
   for (const id of left) out.push(row(id));
   return out;

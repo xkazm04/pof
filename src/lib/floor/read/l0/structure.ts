@@ -62,7 +62,7 @@ export function applyStructure(derived: FloorL0Area[], stored: StoredStructure |
       id: o.id, ...place, metrics: [],
       state: claimsNumber ? 'no-source' : o.state,
       ...(claimsNumber
-        ? { note: `the structure says ${o.state}, but no source measures this area yet${o.note ? ` (${o.note})` : ''}` }
+        ? { note: `On the plan, but nothing measures it yet${o.note ? ` (${o.note})` : ''}` }
         : o.note ? { note: o.note } : {}),
       ...(o.source ? { source: o.source } : {}),
     });

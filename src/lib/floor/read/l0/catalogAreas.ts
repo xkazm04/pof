@@ -27,11 +27,11 @@ export const CATALOG_AREA: Readonly<Record<string, readonly [string, string, str
   'loot-tables': ['equipment', 'Loot tables'],
   currencies: ['equipment', 'Currencies'],
   vendors: ['equipment', 'Vendors'],
-  quests: ['story', 'Quests', 'quests carry no act field in this game'],
+  quests: ['story', 'Quests', 'Quests are not sorted into acts in this game'],
   codex: ['story', 'Codex / lore'],
   achievements: ['story', 'Achievements'],
   'zone-map': ['story', 'Zones'],
-  'dialog-trees': ['story', 'Dialogue', 'no voice coverage source for this game'],
+  'dialog-trees': ['story', 'Dialogue', 'Nothing measures voice coverage in this game yet'],
   factions: ['story', 'Factions'],
   'story-arcs': ['story', 'Story arcs'],
   bestiary: ['assets', 'Bestiary'],
@@ -45,7 +45,7 @@ export const CATALOG_AREA: Readonly<Record<string, readonly [string, string, str
   materials: ['assets', 'Materials'],
   spellbook: ['gameplay', 'Abilities / spellbook'],
   'status-effects': ['gameplay', 'Status effects'],
-  'input-schemes': ['gameplay', 'Movement / controls', 'input schemes, not a key-binding count'],
+  'input-schemes': ['gameplay', 'Movement / controls', 'Counts control schemes, not single key bindings'],
   'player-movement': ['gameplay', 'Player movement'],
   'combat-map': ['gameplay', 'Combat map'],
   'state-graph': ['gameplay', 'State graphs'],
@@ -123,13 +123,13 @@ export function catalogAreas(game: FloorGame): Area[] {
     id: 'economy', group: 'story', label: 'Economy / progression', state: 'partial',
     metrics: [{ label: 'faucet/sink flows', value: flows.length }, ...(curves ? [{ label: 'progression curves', value: curves.entityCount }] : [])],
     ...(curveHealth ? { health: curveHealth } : {}),
-    note: 'no stored health score: the simulator runs on demand (POST); flows are its input',
+    note: 'No score is stored: the economy is worked out each time it is asked for',
     source: 'GET /api/economy-simulator + catalog progression-curves',
   });
-  out.push({ id: 'ai-difficulty', group: 'gameplay', label: 'AI and difficulty', state: 'no-source', metrics: [], note: 'no difficulty or AI-test source exists yet (test tooling to develop)' });
-  out.push({ id: 'tech', group: 'core', label: 'Tech', state: 'no-source', metrics: [], note: 'no FPS or size measurement recorded for this game' });
+  out.push({ id: 'ai-difficulty', group: 'gameplay', label: 'AI and difficulty', state: 'no-source', metrics: [], note: 'Nothing records difficulty or tests the AI yet' });
+  out.push({ id: 'tech', group: 'core', label: 'Tech', state: 'no-source', metrics: [], note: 'No frame rate or size has been measured for this game yet' });
   if (!game.snapshot) {
-    out.push({ id: 'vision', group: 'core', label: 'Vision', state: 'no-source', metrics: [], note: `this game has no decision snapshot (no /api/games/${game.id}/status)` });
+    out.push({ id: 'vision', group: 'core', label: 'Vision', state: 'no-source', metrics: [], note: 'No decisions are recorded for this game yet' });
   }
   return out;
 }

@@ -11,11 +11,21 @@ const seg = (s: string): string => encodeURIComponent(s);
 export interface MediaSize { w?: number; v?: string }
 
 /** The widths a picture is served at (device pixels). Few rungs, so one variant serves many places. */
-export const MEDIA_WIDTHS = [96, 192, 384, 768] as const;
+export const MEDIA_WIDTHS = [96, 192, 384, 768, 1536] as const;
 
 /** The rung for a CSS width on a 2x screen, or undefined when only the full file is large enough. */
 export function mediaRung(w: number | undefined): number | undefined {
   return w === undefined ? undefined : MEDIA_WIDTHS.find((r) => r >= w * 2);
+}
+
+/**
+ * A picture URL that came with a model already (a Studio option, `/api/games/<id>/studio/file/...`), asked for at the
+ * width it is drawn at: `src={sizedPicture(o.image, 260)}`. Any other URL is returned as it is; for a game path use
+ * `source.mediaUrl(gameId, path, { w })`. Leave the size out for a loupe.
+ */
+export function sizedPicture(url: string, w: number): string {
+  const rung = mediaRung(w);
+  return rung && /^\/api\/games\/[^/]+\/studio\/file\/[^?]+\.(?:png|jpe?g|webp)$/i.test(url) ? `${url}?w=${rung}` : url;
 }
 
 export const floorRoutes = {

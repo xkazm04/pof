@@ -93,18 +93,18 @@ function decisionsOf(snap: StatusSnapshot, areaId: string): Area['decisions'] {
 
 /** Decision-only areas: id, group, label, the dimensions that decide it (first is the home), why it has no number. */
 const DECISION_AREAS: readonly { id: string; group: string; label: string; dims: readonly string[]; note: string }[] = [
-  { id: 'economy', group: 'story', label: 'Economy / progression', dims: ['systems.economy', 'play.progression'], note: 'decision dimensions only; no economy count is served' },
-  { id: 'combat', group: 'gameplay', label: 'Combat system', dims: ['systems.combat'], note: 'decision dimension systems.combat only; no count' },
-  { id: 'controls', group: 'gameplay', label: 'Movement / controls', dims: ['play.input', 'play.verbs', 'play.camera'], note: 'decision dimension play.input only; no key-binding count' },
-  { id: 'ai-difficulty', group: 'gameplay', label: 'AI and difficulty', dims: ['play.difficulty', 'systems.ai'], note: 'decision dimension play.difficulty only; no test source' },
-  { id: 'saving', group: 'gameplay', label: 'Saving', dims: ['systems.save'], note: 'decision dimension systems.save only' },
+  { id: 'economy', group: 'story', label: 'Economy / progression', dims: ['systems.economy', 'play.progression'], note: 'Decided on paper; nothing counts the economy yet' },
+  { id: 'combat', group: 'gameplay', label: 'Combat system', dims: ['systems.combat'], note: 'Decided on paper; nothing counts it yet' },
+  { id: 'controls', group: 'gameplay', label: 'Movement / controls', dims: ['play.input', 'play.verbs', 'play.camera'], note: 'Decided on paper; the key bindings are not counted yet' },
+  { id: 'ai-difficulty', group: 'gameplay', label: 'AI and difficulty', dims: ['play.difficulty', 'systems.ai'], note: 'Decided on paper; nothing tests it yet' },
+  { id: 'saving', group: 'gameplay', label: 'Saving', dims: ['systems.save'], note: 'Decided on paper only' },
 ];
 
 function decisionArea(snap: StatusSnapshot, d: (typeof DECISION_AREAS)[number]): Area | undefined {
   const states = d.dims.map((k) => snap.dimensions[k]?.state).filter((s): s is NonNullable<typeof s> => !!s);
   if (!states.length) return undefined;
   if (states.every((s) => s === 'na')) {
-    return { id: d.id, group: d.group, label: d.label, state: 'not-in-genre', metrics: [], note: `decided not applicable (${d.dims.join(', ')}: na)` };
+    return { id: d.id, group: d.group, label: d.label, state: 'not-in-genre', metrics: [], note: 'Decided: this game does not have it', source: `status dimensions ${d.dims.join(', ')} (not applicable)` };
   }
   const home = d.dims[0].split('.')[0];
   const decisions = decisionsOf(snap, home);
@@ -141,7 +141,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
         { label: 'authored quests', value: ledger.quests.length, breakdown: tally(ledger.quests, (q) => q.act ?? undefined) },
         ...(lines.length ? [{ label: 'dialogue lines', value: lines.length, breakdown: { recorded: voiced, 'not recorded': lines.length - voiced } }] : []),
       ],
-      note: lines.length ? 'Dialogue and voice are a view of Quests (owner, 2026-12-21)' : undefined,
+      note: lines.length ? 'Dialogue and voice are shown inside Quests' : undefined,
       source: `quest ledger (GET /api/games/${ledger.gameId}/quests) + voice_lines / voice_takes`,
     });
   }
@@ -204,7 +204,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const eco = d.id === 'economy' ? prod?.economy ?? [] : [];
     if (a && eco.length && a.state === 'decision-only') {
       const valued = eco.filter((e) => e.value !== undefined).length;
-      a.note = `decision dimensions; ${eco.length} items read from them (${valued} with a stated value), no economy count is measured`;
+      a.note = `${eco.length} items read from the decisions, ${valued} with a stated value; nothing counts the economy itself yet`;
     }
     if (a) out.push(a);
   }

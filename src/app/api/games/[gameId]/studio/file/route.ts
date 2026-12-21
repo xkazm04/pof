@@ -1,5 +1,5 @@
 /**
- * `GET /api/games/[gameId]/studio/file?path=<explorationId>/<roundId>/<file>` - one file from the game's Studio file
+ * `GET /api/games/[gameId]/studio/file?path=<explorationId>/<roundId>/<file>[&w=<width>]` - one file from the game's Studio file
  * area; html/js/svg with `Content-Security-Policy: sandbox allow-scripts`. Rules: `@/lib/decision-studio/fileServe`.
  * The path form `.../studio/file/<path...>` serves the same files and lets a spike's relative URLs resolve.
  */
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest, ctx: GameCtx) {
   try {
     const g = await studioGame(ctx);
     if (!g.ok) return g.res;
-    return await serveStudioFile(g.gameId, req.nextUrl.searchParams.get('path'));
+    return await serveStudioFile(g.gameId, req.nextUrl.searchParams.get('path'), req.nextUrl.searchParams.get('w'));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'studio file GET failed', 500);
   }

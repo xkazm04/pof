@@ -88,7 +88,7 @@ describe('setProduction: economy and achievements parts', () => {
     expect(eco.rows.find((r) => r.id === 'eco-lantern')).toMatchObject({ subtitle: 'sink \u00B7 coins', basis: 'derived', quote: 'spent at the lantern-maker' });
     const area = buildL0(game()).areas.find((a) => a.id === 'economy');
     expect(area?.state).toBe('decision-only');
-    expect(area?.note).toMatch(/2 items read from them \(1 with a stated value\)/);
+    expect(area?.note).toMatch(/2 items read from the decisions, 1 with a stated value/);
   });
 
   it('derives the Achievements area and room, an ungraded stage unknown, with L2 pages', () => {

@@ -3,7 +3,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serveMedia, type MediaAsk } from '@/lib/floor/read/media';
-import { floorRoutes } from '@/lib/floor/routes';
+import { floorRoutes, sizedPicture } from '@/lib/floor/routes';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-media-'));
 const deps = { gameRoot: root, pofDir: root };
@@ -40,5 +40,14 @@ describe('media: conditional requests, versions and widths', () => {
     const v = await ask('small.png', { v: 'x1' }); await v.arrayBuffer(); expect(v.headers.get('cache-control')).toContain('immutable');
     const plain = await ask('small.png'); await plain.arrayBuffer(); expect(plain.headers.get('cache-control')).toBe('private, max-age=300');
     expect(floorRoutes.media('g', 'a.png', { w: 40 })).toMatch(/&w=96$/); expect(floorRoutes.media('g', 'a.png', { w: 900 })).not.toContain('&w');
+  });
+});
+
+describe('sizes of Studio option pictures', () => {
+  it('asks for a rung only on a Studio still, and leaves every other URL alone', () => {
+    const png = '/api/games/rtai/studio/file/ex/1/a.png';
+    expect(sizedPicture(png, 384)).toBe(`${png}?w=768`);
+    for (const u of [png.replace('.png', '.gif'), '/floor/art/x.webp', `${png}?w=96`]) expect(sizedPicture(u, 384)).toBe(u);
+    expect(sizedPicture(png, 2000)).toBe(png);
   });
 });

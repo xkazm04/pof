@@ -106,7 +106,7 @@ describe('L0: the agent override', () => {
     expect(by.districts).toMatchObject({ group: 'world', label: 'Places', state: 'measured', lot: { x: 1, y: 0 } });
     expect(by.heat).toMatchObject({ state: 'proposed', metrics: [] });
     expect(by.photo.state).toBe('no-source');
-    expect(by.photo.note).toContain('no source measures');
+    expect(by.photo.note).toContain('nothing measures it');
     // data the override does not name: appended, unplaced, moved into a group the override has
     expect(by.weapons.lot).toBeUndefined();
     expect(['world', 'make']).toContain(by.weapons.group);

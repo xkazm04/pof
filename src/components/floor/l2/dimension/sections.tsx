@@ -1,6 +1,7 @@
 /** The decision page's lists: problems and checks, the Studio rounds it was picked from, and its history. */
 import { useState, type ReactNode } from 'react';
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
+import { sizedPicture } from '@/lib/floor/routes';
 import { Icon } from '../../media/Icon';
 import type { DeskContext } from '../L2Page';
 import { Section, StateLine, plain } from '../parts';
@@ -73,7 +74,7 @@ function Options({ r, ctx }: { r: Round; ctx: DeskContext }) {
       <ul className={s.options}>
         {[...r.options].sort((a, b) => Number(b.picked) - Number(a.picked)).map((o) => (
           <li key={o.label} data-picked={o.picked || undefined}>
-            {o.image && <Enlarge src={o.image} label={o.label} summary={o.summary} ctx={ctx} />}
+            {o.image && <Enlarge src={o.image} label={o.label} summary={o.summary} width={OPTION_W} ctx={ctx} />}
             <div>
               <b>{o.label}</b>
               {o.picked && <em>Picked</em>}
@@ -89,6 +90,8 @@ function Options({ r, ctx }: { r: Round; ctx: DeskContext }) {
   );
 }
 
+const OPTION_W = 384;
+const PICKED_W = 768;
 const CONCEPT = 'Pictures made to choose from, not taken from the game.';
 
 /** The picture of the option that won. */
@@ -97,16 +100,17 @@ export function PickedPicture({ item, ctx }: { item: DimensionItem; ctx: DeskCon
   if (!won?.image) return null;
   return (
     <figure className={s.concept}>
-      <Enlarge src={won.image} label={won.label} summary={won.summary} ctx={ctx} />
+      <Enlarge src={won.image} label={won.label} summary={won.summary} width={PICKED_W} ctx={ctx} />
       <figcaption>Option {won.label}, the one picked. Made to choose from, not taken from the game.</figcaption>
     </figure>
   );
 }
 
-function Enlarge({ src, label, summary, ctx }: { src: string; label: string; summary: string; ctx: DeskContext }) {
+/** `width`: the widest it is drawn, CSS px; the full picture is read only when it is enlarged. */
+function Enlarge({ src, label, summary, width, ctx }: { src: string; label: string; summary: string; width: number; ctx: DeskContext }) {
   return (
     <button type="button" className={s.picture} aria-label={`Enlarge option ${label}`} onClick={() => ctx.dialog(`Option ${label}`, <Picture src={src} alt={summary} />, 'loupe')}>
-      <Picture src={src} alt="" />
+      <Picture src={sizedPicture(src, width)} alt="" />
     </button>
   );
 }
