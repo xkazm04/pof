@@ -15,6 +15,7 @@ import { getSpendDashboard } from '@/lib/cli-spend-db';
 import { found, type FloorBuild } from '../serve';
 import { dependOn } from '../deps';
 import { perRead, type FloorGame } from '../game';
+import { createKeep } from '../keep';
 import { lanesOf } from '../sources';
 import { buildAgents } from '../hall/agents';
 import { catalogAreas, catalogsOf, LADDER_NAMES } from './catalogAreas';
@@ -60,9 +61,12 @@ export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
   });
 }
 
+/** Shared by the plan, the Hall and the directory: grading every catalog's steps is the plan's one expensive part. */
+const keepAreas = createKeep<FloorL0Area[]>();
+
 /** Derived areas: snapshot areas first, then catalog areas whose id the snapshot did not take, then LLM spend; merged views folded. */
 export function derivedAreas(game: FloorGame): FloorL0Area[] {
-  return [...perRead(game, 'derived-areas', () => deriveAreas(game))];
+  return [...perRead(game, 'derived-areas', () => keepAreas(game, () => deriveAreas(game)))];
 }
 
 function deriveAreas(game: FloorGame): FloorL0Area[] {

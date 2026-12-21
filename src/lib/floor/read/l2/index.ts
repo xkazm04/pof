@@ -11,6 +11,7 @@ import type { FloorL2, FloorL2Index, L2Kind } from '@/lib/floor/types';
 import { L2_KINDS } from '@/lib/floor/types';
 import type { FloorGame } from '../game';
 import { storyL2Pages } from '../l1/storyPages';
+import { createKeep } from '../keep';
 import { dependOnGameFiles } from '../sources';
 import { armsPages } from './arms';
 import { characterPages } from './character';
@@ -41,6 +42,10 @@ const FAMILIES: readonly L2Family[] = [
 ];
 
 const STORY_KINDS: ReadonlySet<L2Kind> = new Set(['economy', 'achievement']);
+
+/** The story pages come from two whole rooms (`../l1/storyPages`); one build serves the index, the directory and a page. */
+const keepStory = createKeep<ReturnType<typeof storyL2Pages>>();
+const storyOf = (game: FloorGame) => keepStory(game, () => storyL2Pages(game));
 
 export function isL2Kind(kind: string): kind is L2Kind {
   return (L2_KINDS as readonly string[]).includes(kind);
@@ -74,7 +79,7 @@ export function l2IndexWithNames(game: FloorGame): { index: FloorL2Index; names:
     if (!list.some((x) => x.kind === kind && x.key === key)) list.push({ kind, key });
   };
   for (const e of allL2Entries(game, ROW_FAMILIES)) if (e.from) { add(e.from.node, e.from.id, e.kind, e.key); call(e.from.node, e.from.id, e.name); }
-  const story = storyL2Pages(game);
+  const story = storyOf(game);
   for (const p of story.pages) if (p.item.kind === 'economy' || p.item.kind === 'achievement') call(p.item.l1.node, p.item.l1.id, p.item.title);
   for (const [node, rows] of Object.entries(story.index)) for (const [id, list] of Object.entries(rows)) for (const x of list) add(node, id, x.kind, x.key);
   return { index, names };
@@ -90,7 +95,7 @@ function withFacts(game: FloorGame, page: FloorL2): FloorL2 {
 export function buildL2Page(game: FloorGame, kind: string, key: string): FloorL2 | null {
   if (!isL2Kind(kind)) return null;
   if (STORY_KINDS.has(kind)) {
-    const page = storyL2Pages(game).pages.find((p) => p.item.kind === kind && p.key === key);
+    const page = storyOf(game).pages.find((p) => p.item.kind === kind && p.key === key);
     return page ? withFacts(game, page) : null;
   }
   const hit = FAMILIES.find((f) => f.kinds.includes(kind))?.page(l2Ctx(game), kind, key);
@@ -101,6 +106,6 @@ export function buildL2Page(game: FloorGame, kind: string, key: string): FloorL2
 export function l2Counts(game: FloorGame): Partial<Record<L2Kind, number>> {
   const out: Partial<Record<L2Kind, number>> = {};
   for (const e of allL2Entries(game)) out[e.kind] = (out[e.kind] ?? 0) + 1;
-  for (const p of storyL2Pages(game).pages) out[p.item.kind] = (out[p.item.kind] ?? 0) + 1;
+  for (const p of storyOf(game).pages) out[p.item.kind] = (out[p.item.kind] ?? 0) + 1;
   return out;
 }

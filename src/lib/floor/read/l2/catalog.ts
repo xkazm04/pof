@@ -10,6 +10,8 @@ import { seededEntities } from '@/lib/catalog/seed';
 import { getArtifact, type PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import { catalogsForGame } from '@/lib/games/registry';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import { getStatusDb } from '@/lib/game-status/statusDb';
+import { dbVersion } from '../deps';
 import type { FloorGame } from '../game';
 
 /** The catalog ids this game's manifest puts in production (empty for a game without catalogs). */
@@ -21,9 +23,16 @@ export function gameCatalogs(game: FloorGame): Set<string> {
   return new Set(catalogsForGame(game.id, registered).inManifest);
 }
 
+/** The entities read at one state of the database: the index and a page ask for the same catalogs many times over. */
+let entities: { version: string; byCatalog: Map<string, StoredCatalogEntity[]> } = { version: '', byCatalog: new Map() };
+
 export function catalogEntities(catalogId: string): StoredCatalogEntity[] {
   try {
-    return seededEntities(catalogId);
+    const version = dbVersion(getStatusDb());
+    if (version !== entities.version) entities = { version, byCatalog: new Map() };
+    const hit = entities.byCatalog.get(catalogId) ?? seededEntities(catalogId);
+    entities.byCatalog.set(catalogId, hit);
+    return [...hit];
   } catch {
     return [];
   }
