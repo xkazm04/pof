@@ -101,23 +101,29 @@ function page(game: FloorGame, id: string): L2Entry | null {
   const d = all.find((x) => x.dimension === id);
   if (!d) return null;
   const rooms = cardRooms(game, snap);
-  const ref = (x: HallDecision): DimensionRef => ({ id: x.dimension, label: x.label, state: x.state, settled: isSettled(x.state as DecisionState), rooms: shownBy(rooms, x.dimension) });
+  const ref = (x: HallDecision): DimensionRef => {
+    const words = x.answer ?? x.proposal;
+    return compact({ id: x.dimension, label: x.label, state: x.state, settled: isSettled(x.state as DecisionState), rooms: shownBy(rooms, x.dimension), text: words ? parseRuling(words).text : undefined });
+  };
   const refs = (ids: readonly string[]) => ids.flatMap((k) => all.filter((x) => x.dimension === k).map(ref));
   const areas = applyStructure(derivedAreas(game), storedStructure(game)).areas;
   const shows = shownBy(rooms, id).filter((r) => areas.some((a) => a.id === r));
   const reaches = (areasFor(id, new Set(areas.map((a) => a.id))) ?? []).filter((r) => !shows.includes(r));
   const items = (buildL1(game, 'economy')?.economy ?? []).filter((e) => e.kind !== 'decision' && e.decision === id);
+  const problems = problemsOf(game, id);
+  // A problem's id inside free text ("chose X on p-goal-vs-price") reads as its title.
+  const words = (t: string) => problems.reduce((s, p) => s.replaceAll(p.id, `\u201C${p.title}\u201D`), plainIds(t));
   const source = typeof d.source === 'string' ? d.source : undefined;
   const item = asItem(`${KIND}/${id}`, compact({
     kind: KIND, l1: { node: shows[0] ?? reaches[0] ?? 'vision', id, name: d.label }, title: d.label, dimension: id,
     area: d.area, areaLabel: d.areaLabel, question: d.question, who: typeof d.whoMeaning === 'string' ? d.whoMeaning : d.who,
-    state: d.state, settled: d.settled, ...rulingOf(d), reason: d.reason ? plainIds(d.reason) : undefined,
+    state: d.state, settled: d.settled, ...rulingOf(d), reason: d.reason ? words(d.reason) : undefined,
     decidedBy: d.answeredBy, decidedAt: d.answeredAt, updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined, origin: originWords(source),
     hallId: decisionId(game.id, id),
     checks: linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at: e.checked ?? e.at, ref: trunc(e.run_ref, 4000) })),
-    problems: problemsOf(game, id),
+    problems,
     rounds: roundsOf(game, id),
-    history: [...d.history].reverse().map((h) => compact({ at: h.at, who: h.who, kind: h.kind, what: plainIds(h.what ?? h.kind), to: typeof h.to === 'string' ? h.to : undefined })),
+    history: [...d.history].reverse().map((h) => compact({ at: h.at, who: h.who, kind: h.kind, what: words(h.what ?? h.kind), to: typeof h.to === 'string' ? parseRuling(h.to).text : undefined })),
     rooms: [...shows, ...reaches].map((r) => ({ id: r, label: areas.find((a) => a.id === r)?.label ?? r, shows: shows.includes(r) })),
     items: items.map((e) => compact({ key: e.key, name: e.name, kind: e.kind, value: e.value })),
     dependsOn: refs(d.dependsOn), unblocks: refs(d.unblocks), neighbours: all.filter((x) => x.area === d.area && x !== d).map(ref),

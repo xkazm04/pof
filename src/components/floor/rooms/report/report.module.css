@@ -1,27 +1,7 @@
-/* Info rooms (prototype room.css .reports .report-part .doc). Tokens only. */
-.content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 17px clamp(16px, 1.55vw, 32px) 15px; }
-.reports { display: grid; gap: 18px; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); align-items: start; overflow: auto; min-height: 0; padding: 1px 5px 14px 1px; }
-.single { grid-template-columns: minmax(0, 960px); justify-content: center; }
-.part { background: var(--paper); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-1); margin-bottom: 16px; overflow: hidden; }
-.part > h2 { margin: 0; font: 700 14px var(--font-label); letter-spacing: .075em; text-transform: uppercase; background: var(--wash); padding: 13px 18px; border-bottom: var(--edge); }
-.part ul { margin: 0; padding: 0; list-style: none; }
-.doc { padding: 12px 18px; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); line-height: 1.5; }
-.doc:last-child { border-bottom: none; }
-.doc summary, .doc header { display: flex; gap: 10px; align-items: center; justify-content: space-between; cursor: pointer; }
-.doc summary { list-style: none; }
-.doc summary > :first-child { flex: 1; }
-.doc summary b { color: var(--accent); }
-.doc summary::-webkit-details-marker { display: none; }
-.doc summary:hover { color: var(--accent); }
-.doc small, .doc header + div { color: var(--ink-3); }
-.doc small { font-size: 12px; }
-.doc p { margin: 8px 0; }
-article.doc { padding: 18px 22px; font-size: 15px; line-height: 1.6; }
-article.doc header { cursor: auto; margin-bottom: 6px; }
-.doc h3 { margin: 0; font: 700 19px var(--font-label); }
-article.doc small { display: block; margin-top: 8px; }
-.single article.doc { font-size: clamp(16px, 1.05vw, 19px); padding: 24px 32px; }
-.single .doc h3 { font-size: 22px; }
-.single .part > h2 { padding: 14px 32px; }
-.doc :focus-visible, .doc summary:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
-@media (max-width: 1050px), (max-height: 730px) { .reports { grid-template-columns: minmax(0, 1fr); } }
+/* Info rooms: the frame around the view the room calls for (`ReportView`). Tokens only. */
+.content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px clamp(16px, 1.55vw, 32px) 15px; }
+.lines { flex: 1; min-height: 0; overflow: auto; background: var(--paper); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-1); }
+.lines h2 { margin: 0; padding: 11px 18px; background: var(--wash); border-bottom: var(--edge); font: 700 14px/1.3 var(--font-label); }
+.lines dl, .lines ul { margin: 0; padding: 0; list-style: none; }
+.lines dl > div, .lines li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; }
+.lines dd { margin: 0; font-weight: 700; }

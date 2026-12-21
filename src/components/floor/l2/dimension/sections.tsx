@@ -2,7 +2,7 @@
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
 import type { DeskContext } from '../L2Page';
 import { Section, StateLine, plain } from '../parts';
-import { longDate, person } from './words';
+import { historyLines, longDate, person } from './words';
 import s from './dimension.module.css';
 
 export function ProblemList({ item }: { item: DimensionItem }) {
@@ -47,7 +47,7 @@ export function OptionRounds({ item, media }: { item: DimensionItem; media: Desk
       {rounds.map((r) => (
         <Section key={r.n} title={item.rounds.length > 1 ? `Options, round ${r.n}` : 'Options it was picked from'} count={r.options.length} dataRole="dimension-round">
           <ul className={s.options}>
-            {r.options.map((o) => (
+            {[...r.options].sort((a, b) => Number(b.picked) - Number(a.picked)).map((o) => (
               <li key={o.label} data-picked={o.picked || undefined}>
                 {o.image && (
                   <button type="button" className={s.picture} aria-label={`Enlarge option ${o.label}`} onClick={() => media.dialog(`Option ${o.label}`, <Picture src={o.image ?? ''} alt={o.summary} />, 'loupe')}>
@@ -78,12 +78,13 @@ function Picture({ src, alt }: { src: string; alt: string }) {
 }
 
 export function HistoryList({ item }: { item: DimensionItem }) {
+  const lines = historyLines(item);
   return (
-    <Section title="How it got here" count={item.history.length || undefined}>
-      {item.history.length ? (
+    <Section title="How it got here" count={lines.length || undefined}>
+      {lines.length ? (
         <ol className={s.history}>
-          {item.history.map((h, i) => (
-            <li key={`${h.at}${i}`}><small>{longDate(h.at)}{person(h.who) ? `, ${person(h.who)}` : ''}</small><p>{plain(h.what)}</p>{h.to && h.to.length > 24 && plain(h.to) !== item.ruling ? <q>{plain(h.to)}</q> : null}</li>
+          {lines.map((h, i) => (
+            <li key={`${h.at}${i}`}><small>{longDate(h.at)}{person(h.who) ? `, ${person(h.who)}` : ''}</small><p>{plain(h.what)}{h.times > 1 ? ` (${h.times} times)` : ''}</p>{h.to && h.to.length > 24 && h.to !== item.ruling && !h.what.includes(h.to) ? <q>{plain(h.to)}</q> : null}</li>
           ))}
         </ol>
       ) : <p className={s.empty}>No change is recorded.</p>}

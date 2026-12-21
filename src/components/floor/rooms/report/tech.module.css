@@ -1,0 +1,48 @@
+/* The tech room: indicators against their targets, the rest of the readings, the stack. Tokens only. */
+.tech { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 9fr); gap: 16px; }
+.tech[data-sparse] { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+.pane { min-height: 0; overflow: auto; background: var(--paper); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-1); }
+.pane h2 { position: sticky; top: 0; z-index: 2; margin: 0; display: flex; align-items: baseline; gap: 10px; padding: 11px 18px; background: var(--wash); border-bottom: var(--edge); font: 700 14px/1.3 var(--font-label); color: var(--ink); }
+.pane h2 span { font: 550 13px/1.3 var(--font-label); color: var(--ink-3); }
+
+.line { border-bottom: 1px solid var(--hairline); }
+.line summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 16px; grid-template-columns: 76px minmax(120px, 1.1fr) 96px minmax(188px, 1.2fr) 14px; min-height: 48px; padding: 6px 14px 6px 18px; }
+.line[data-plain] summary { grid-template-columns: 76px minmax(120px, 1.1fr) minmax(104px, 1.4fr) auto 14px; min-height: 38px; }
+.line summary::-webkit-details-marker { display: none; }
+.line summary:hover { background: var(--sky-2); }
+.line summary:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
+.line[open] summary > svg { transform: rotate(180deg); }
+.line summary > svg { color: var(--ink-3); }
+.line b { font: 650 15px/1.3 var(--font-label); }
+.line b + .date { display: block; text-align: left; }
+.value { font: 700 17px/1.2 var(--font-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.line[data-plain] .value { font-size: 15px; white-space: normal; display: flex; align-items: center; gap: 6px; }
+.value small { font: 550 13px var(--font-label); color: var(--ink-3); }
+.date { font-size: 12px; color: var(--ink-3); text-align: right; white-space: nowrap; }
+.line > p { margin: 0; padding: 2px 18px 12px; font-size: 13px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+
+.state { display: inline-flex; align-items: center; gap: 6px; font: 700 13px/1.2 var(--font-label); color: var(--signal-ok); }
+.state i { font-style: normal; width: 1em; text-align: center; }
+.state[data-miss] { color: var(--signal-bad-ink); }
+
+/* the track: the target is always the tick in the middle */
+.track { display: grid; gap: 4px; min-width: 0; }
+.bar { position: relative; height: 8px; border-radius: 4px; background: var(--wash); box-shadow: inset 0 0 0 1px var(--hairline); }
+.bar i { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--fill)); border-radius: 4px; background: var(--accent); }
+.bar[data-miss] i { background: var(--signal-bad); }
+.bar[data-capped] i { border-radius: 4px 0 0 4px; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%); }
+.bar::after { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--paper); }
+.words { white-space: nowrap; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 1.3; color: var(--ink-2); }
+.words span:last-child { color: var(--ink-3); white-space: nowrap; }
+
+.stack { margin: 0; padding: 12px 18px 14px; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--hairline); }
+.stack > div { padding: 6px 12px 7px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface-raised); }
+.stack dt { font-size: 12px; color: var(--ink-3); }
+.stack dd { margin: 0; font: 700 15px/1.3 var(--font-label); }
+.problems { margin: 0; padding: 4px 18px 8px; list-style: none; }
+.problems li { padding: 8px 0 8px 16px; font-size: 14px; line-height: 1.45; border-bottom: 1px solid var(--hairline); position: relative; }
+.problems li:last-child { border-bottom: 0; }
+.problems li::before { content: '!'; position: absolute; left: 2px; font-weight: 800; color: var(--signal-bad-ink); }
+.none { margin: 0; padding: 14px 18px; color: var(--ink-3); font-size: 14px; }
+
+@media (max-width: 1050px) { .tech { display: block; overflow: auto; } .pane { overflow: visible; margin-bottom: 14px; } }

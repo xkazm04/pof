@@ -18,6 +18,24 @@ export function standing(item: DimensionItem): string {
 const PEOPLE: Readonly<Record<string, string>> = { owner: 'You', you: 'You', ui: 'You', agent: 'The agent', cc: 'The agent', claude: 'The agent', codex: 'The agent' };
 export const person = (who: string | undefined): string | undefined => (who ? PEOPLE[who.toLowerCase()] ?? who : undefined);
 
+/** Who settles it, spoken to the owner. */
+export const whoWords = (who: string): string => {
+  const t = who.replace(/\bthe owner (\w+)s\b/gi, 'you $1').replace(/\bthe owner\b/gi, 'you');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+export interface HistoryLine { at: string; who: string; what: string; to?: string; times: number }
+/** Neighbouring lines that say the same thing become one, with how often it happened. */
+export function historyLines(item: DimensionItem): HistoryLine[] {
+  const out: HistoryLine[] = [];
+  for (const h of item.history) {
+    const last = out.at(-1);
+    if (last && last.what === h.what && last.to === h.to && last.who === h.who) { last.times += 1; continue; }
+    out.push({ at: h.at, who: h.who, what: h.what, to: h.to, times: 1 });
+  }
+  return out;
+}
+
 export const longDate = (t: string | undefined): string => {
   const d = hallDate(t);
   return d ? `${d} ${(t ?? '').slice(0, 4)}` : '';

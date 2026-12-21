@@ -13,6 +13,8 @@ const At = z.string().min(1).max(40);
 /** Another decision: its state, and the rooms that show it (the first one that fits is where its page opens). */
 export const DimensionRefSchema = z.strictObject({
   id: Id, label: ShortText, state: z.enum(DECISION_STATES), settled: z.boolean(), rooms: z.array(Id),
+  /** Its ruling or draft, without the bookkeeping; absent when nothing is written. */
+  text: Text.optional(),
 });
 export type DimensionRef = z.infer<typeof DimensionRefSchema>;
 

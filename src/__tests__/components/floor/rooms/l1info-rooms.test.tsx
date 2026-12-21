@@ -1,0 +1,100 @@
+/**
+ * The rooms that are not collections: decisions open their own page, bookkeeping and internal ids stay out of the
+ * copy, tech reads against its targets, spend says it is studio-wide, an empty room offers only what exists.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { EmptyRoom } from '@/components/floor/rooms/EmptyRoom';
+import { EconomyLedger } from '@/components/floor/rooms/economy/EconomyLedger';
+import { ReportView } from '@/components/floor/rooms/report/ReportView';
+import { techModel } from '@/components/floor/rooms/report/techModel';
+import { spendModel } from '@/components/floor/rooms/report/spendModel';
+import { floorFixture } from '@/lib/floor/fixtures';
+import type { FloorL1 } from '@/lib/floor/types';
+
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
+
+const room = (node: string): FloorL1 => {
+  const c = floorFixture('rtai').l1.find((x) => x.node === node);
+  if (!c) throw new Error(`no fixture room ${node}`);
+  return c;
+};
+const report = (c: FloorL1, info = 'all', q = '') => render(<ReportView collection={c} unmeasured={false} info={info} onInfo={vi.fn()} q={q} onQuery={vi.fn()} />).container;
+const at = () => new URLSearchParams(window.location.search).get('at');
+const base = { gameId: 'rtai', title: 'X', source: 's', real: true, kindHint: 'info', rows: [], facets: [] } as const;
+
+const card = (key: string, title: string, state: string) => ({ title, key, body: `${title} ruling`, question: `${title}?`, state, source: `GET /api/games/rtai/status dimensions["${key}"]` });
+const vision = (): FloorL1 => ({ ...base, node: 'vision', title: 'Vision', rows: [], facets: [], facts: [{ label: 'decisions shown', value: 4, source: 'status dimensions' }],
+  cards: [card('vision.pitch', 'Pitch', 'proposed'), card('vision.goal', 'Goal', 'confirmed'), card('ship.price', 'Price', 'confirmed'), card('rights.name', 'Name', 'proposed'), card('ship.team', 'Team', 'proposed')] });
+
+describe('info rooms', () => {
+  it('vision: every decision opens its page, with no bookkeeping or route in the copy', () => {
+    const c = report(vision());
+    const cards = [...c.querySelectorAll<HTMLElement>('[data-role="l1-decision"]')];
+    expect(cards.length).toBe(5);
+    expect(c.textContent).not.toMatch(/decisions shown|GET \/api|vision\.pitch/);
+    fireEvent.click(cards[0]);
+    expect(at()).toBe('vision/dimension:vision.pitch');
+  });
+
+  it('a state from the mast filters, and says so', () => {
+    const v = vision();
+    const c = report(v, 'confirmed');
+    expect(c.querySelectorAll('[data-role="l1-decision"]').length).toBe(2);
+  });
+
+  it('never shows the question as if it were the answer', () => {
+    const c = report({ ...base, node: 'saving', rows: [], facets: [], cards: [{ title: 'Save', key: 'systems.save', body: 'Slots or one run?', question: 'Slots or one run?', state: 'open', source: 's' }] });
+    expect(c.querySelector('[data-role="l1-decision"]')?.textContent).toContain('Nothing is written yet.');
+  });
+
+  it('tech: misses first, words for the distance, old readings named', () => {
+    const m = techModel({ ...base, node: 'tech', rows: [], facets: [],
+      facts: [
+        { label: 'Low', value: 90, unit: 'fps', at: '2026-12-18', source: 's' }, { label: 'Frame', value: 20, unit: 'ms', at: '2026-11-09', source: 's' },
+        { label: 'Gate', value: 'fail', kind: 'quality', source: 's' },
+      ],
+      cards: [
+        { title: 'Low', body: '90 fps against target 45 (higher is better)', state: 'meets', source: 's' },
+        { title: 'Frame', body: '20 ms against target 16 (lower is better)', state: 'misses', source: 's' },
+      ] });
+    expect(m.targets.map((t) => [t.label, t.verdict])).toEqual([['Frame', '25 % over the limit'], ['Low', '2.0 times the target']]);
+    expect(m.targets[0].behind).toBe(39);
+    expect(m.plain).toMatchObject([{ label: 'Gate', meets: false }]);
+  });
+
+  it('spend: parses the lines it knows, keeps the ones it does not, and says whose bill it is', () => {
+    const c: FloorL1 = { ...base, node: 'llm-cost', rows: [], facets: [], facts: [{ label: 'studio CLI spend to date', value: 10, source: 's' }],
+      lists: [{ title: 'Spend by task type', items: ['judge-content: 2 runs, 9.50 USD', 'odd line'], source: 's' }, { title: 'Spend by day', items: ['2026-12-19: 0.50 USD, 1 runs'], source: 's' }] };
+    expect(spendModel(c)).toMatchObject({ usd: 10, tasks: [{ usd: 9.5, runs: 2 }], days: [{ usd: 0.5, runs: 1 }], rest: ['odd line'] });
+    expect(report(c).textContent).toContain('This is the whole studio, not this game.');
+  });
+});
+
+describe('economy ledger', () => {
+  it('a decision row opens the decision, an item row opens the item', () => {
+    const onOpen = vi.fn();
+    const { container: c } = render(<EconomyLedger collection={room('economy')} onOpen={onOpen} q="" onQuery={vi.fn()} />);
+    const rows = [...c.querySelectorAll<HTMLElement>('[data-role="l1-dense-ledger-row"]')];
+    fireEvent.click(rows[0]);
+    expect(at()).toMatch(/^economy\/dimension:/);
+    expect(onOpen).not.toHaveBeenCalled();
+    fireEvent.click(rows[3]);
+    expect(onOpen).toHaveBeenCalledWith('eco-cash');
+  });
+});
+
+describe('empty room', () => {
+  const props = { group: null, eyebrow: '', title: 'Cutscenes', note: '', symbol: null, room: 'cutscenes', gameId: 'rtai' };
+  it('copies a request that names a real operation', () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const { container: c } = render(<EmptyRoom {...props} state="no-source" />);
+    fireEvent.click(c.querySelector('[data-role="copy-agent-request"]') as HTMLElement);
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/"rtai".*setProduction.*"cutscenes"/));
+  });
+  it('asks for nothing outside the genre', () => {
+    const { container: c } = render(<EmptyRoom {...props} state="not-in-genre" />);
+    expect(c.querySelector('[data-role="copy-agent-request"]')).toBeNull();
+  });
+});

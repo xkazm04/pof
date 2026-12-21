@@ -94,7 +94,8 @@ export function FilterSheet({ idx, title, active, onApply, onClose }: {
 export function SourcesSheet({ title, gameTitle, note, collection, idx, areaSource, onClose }: {
   title: string; gameTitle: string; note: string; collection: FloorL1 | null; idx: RoomIndex | null; areaSource?: string; onClose: () => void;
 }) {
-  const facts = collection?.facts ?? [];
+  // How many decisions sit in which state is the mast's to say, not a source.
+  const facts = (collection?.facts ?? []).filter((f) => !/^status dimensions/.test(f.source));
   const fs = idx?.fs ?? [];
   return (
     <Sheet title={`${title} \u00B7 ${gameTitle}`} onClose={onClose}>

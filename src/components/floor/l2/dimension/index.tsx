@@ -12,7 +12,7 @@ import { navigate } from '../../shell/route';
 import { Icon } from '../../media/Icon';
 import type { DeskContext } from '../L2Page';
 import { RecordHead, ScrollBox, Section, XLink, plain, type StatItem } from '../parts';
-import { BASIS_TITLE, longDate, person, rulingSize, standing } from './words';
+import { BASIS_TITLE, historyLines, longDate, person, rulingSize, standing, whoWords } from './words';
 import { DecisionMark, DecisionRow } from './DecisionMark';
 import { HistoryList, OptionRounds, ProblemList } from './sections';
 import s from './dimension.module.css';
@@ -22,6 +22,10 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
   const hall = () => navigate({ layer: 'hall', item: { kind: 'decision', id: item.hallId } });
   const waiting = !item.settled;
   const open = item.problems.filter((p) => p.open);
+  // With no options to show, the rest of its area reads under the ruling (with their rulings) and the foot strip goes.
+  const family = item.rounds.length === 0 && item.neighbours.length > 0;
+  // A short history folds into the middle column instead of holding a column of its own.
+  const brief = historyLines(item).length < 3;
   const date = longDate(item.settled ? item.decidedAt ?? item.updatedAt : item.updatedAt);
   const figures: StatItem[] = [
     { label: 'State', value: <DecisionMark state={item.state} /> },
@@ -31,33 +35,32 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
   return (
     <div className={s.page} data-testid="dimension-page" data-state={item.state}>
       <RecordHead stamp="Design decision" meta={[item.areaLabel]} title={item.title} intro={item.question} figures={figures} />
-      <div className={s.desk}>
+      <div className={s.desk} data-brief={brief || undefined}>
         <main className={s.main}>
           <ScrollBox label="More">
             <Ruling item={item} waiting={waiting} onHall={hall} />
             {item.rounds.length > 0 && <OptionRounds item={item} media={ctx} />}
+            {family && <Family item={item} go={go} />}
           </ScrollBox>
         </main>
         <div className={s.side}>
           <ScrollBox label="More">
             <ProblemList item={item} />
             <Reach item={item} ctx={ctx} go={go} />
+            {brief && <HistoryList item={item} />}
           </ScrollBox>
         </div>
-        <div className={s.side}>
-          <ScrollBox label="More">
-            <HistoryList item={item} />
-          </ScrollBox>
-        </div>
+        {!brief && <div className={s.side}><ScrollBox label="More"><HistoryList item={item} /></ScrollBox></div>}
       </div>
-      <Area item={item} go={go} />
+      {!family && <Area item={item} go={go} />}
     </div>
   );
 }
 
 function Ruling({ item, waiting, onHall }: { item: DimensionItem; waiting: boolean; onHall: () => void }) {
   const by = item.settled ? person(item.decidedBy) : undefined;
-  const from = [by ? `Settled by ${by === 'You' ? 'you' : by.replace(/^The /, 'the ')}` : '', item.pick ? `picked option ${item.pick.label} in round ${item.pick.round}` : '', item.origin ?? ''].filter(Boolean).join(' \u00b7 ');
+  // Who wrote the line down is what is stored; only the owner's own name means the owner decided.
+  const from = [by ? (by === 'You' ? 'Settled by you' : `Recorded by ${by.replace(/^The /, 'the ')}`) : '', item.pick ? `picked option ${item.pick.label} in round ${item.pick.round}` : '', item.origin ?? ''].filter(Boolean).join(' \u00b7 ');
   return (
     <section className={s.ruling} data-basis={item.basis} data-role="dimension-ruling">
       <h2>{BASIS_TITLE[item.basis]}</h2>
@@ -72,7 +75,7 @@ function Ruling({ item, waiting, onHall }: { item: DimensionItem; waiting: boole
         <button type="button" className={waiting ? s.primary : s.quiet} onClick={onHall} data-role="dimension-hall">
           {waiting ? 'Decide in the Hall' : 'Open in the Hall'}<Icon name="open" size={15} />
         </button>
-        {waiting && <span>{item.who}</span>}
+        {waiting && <span>{whoWords(item.who)}</span>}
       </div>
     </section>
   );
@@ -97,6 +100,17 @@ function Reach({ item, ctx, go }: { item: DimensionItem; ctx: DeskContext; go: (
         </Section>
       )}
     </>
+  );
+}
+
+/** The other decisions of the area with what they say: a ruling reads against its neighbours. */
+function Family({ item, go }: { item: DimensionItem; go: (r: DimensionRef) => void }) {
+  return (
+    <Section title={`The rest of ${item.areaLabel}`} count={item.neighbours.length} dataRole="dimension-family">
+      <ul className={s.family}>{item.neighbours.map((n) => (
+        <li key={n.id}><button type="button" onClick={() => go(n)}><b>{n.label}</b><span data-none={!n.text || undefined}>{n.text ? plain(n.text) : 'Nothing is written yet.'}</span><DecisionMark state={n.state} /></button></li>
+      ))}</ul>
+    </Section>
   );
 }
 
