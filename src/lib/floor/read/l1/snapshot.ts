@@ -5,6 +5,7 @@
  */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Facet, FloorL0Area, FloorL1, Row } from '@/lib/floor/types';
+import { meetsTarget } from '@/lib/floor/model/target';
 import { compact, itemCoverage, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { imagePath, missingImagesNote } from '../l0/snapshotAreas';
@@ -122,8 +123,7 @@ export function techInfo(game: FloorGame, snap: Snap, area: FloorL0Area | undefi
   const cards = m.filter((x) => typeof x.value === 'number' && typeof x.target === 'number' && x.better).map((x) => {
     const v = x.value as number;
     const t = x.target as number;
-    const meets = x.better === 'higher' ? v >= t : v <= t;
-    return { title: x.label, body: `${v} ${x.unit ?? ''} against target ${t} (${x.better} is better)`.replace(/\s+/g, ' ').trim(), state: meets ? 'meets' : 'misses', source: `production.metrics["${x.id}"]` };
+    return { title: x.label, body: `${v} ${x.unit ?? ''} against target ${t} (${x.better} is better)`.replace(/\s+/g, ' ').trim(), state: x.better && meetsTarget(v, t, x.better) ? 'meets' : 'misses', source: `production.metrics["${x.id}"]` };
   });
   const lists = [
     { title: 'Stack', items: m.filter((x) => x.kind === 'stack').map((x) => `${x.label} ${x.value}`), source: 'production.metrics kind stack' },
@@ -133,7 +133,7 @@ export function techInfo(game: FloorGame, snap: Snap, area: FloorL0Area | undefi
   return {
     gameId: game.id, node: 'tech', title: area?.label ?? 'Tech', real: true, kindHint: 'info',
     source: `GET /api/games/${game.id}/status production.metrics + dimensions tech.*`, rows: [], facets: [],
-    facts: m.map((x) => compact({ label: x.label, value: typeof x.value === 'number' ? x.value : trunc(String(x.value), 600), unit: x.unit, kind: x.kind, note: trunc(x.note, 4000), at: x.at?.slice(0, 40), source: `GET /api/games/${game.id}/status production.metrics["${x.id}"]` })),
+    facts: m.map((x) => compact({ label: x.label, value: typeof x.value === 'number' ? x.value : trunc(String(x.value), 600), unit: x.unit, kind: x.kind, note: trunc(x.note, 4000), at: x.at?.slice(0, 40), ...(typeof x.target === 'number' && x.better ? { target: x.target, better: x.better } : {}), source: `GET /api/games/${game.id}/status production.metrics["${x.id}"]` })),
     lists, cards: [...cards, ...decisionCards(game, snap, ['tech'])],
   };
 }

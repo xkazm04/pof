@@ -5,8 +5,8 @@ import RoomPage from '@/components/floor/rooms/RoomPage';
 import { fixtureSource } from '@/components/floor/data/floorSource';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorL1 } from '@/lib/floor/types';
-import { indexRoom } from '@/components/floor/rooms/model/catalog';
-import { defaultMode, lineWithout, modesOf } from '@/components/floor/rooms/model/columns';
+import { compileSearch, indexRoom } from '@/components/floor/rooms/model/catalog';
+import { attributeColumns, defaultMode, lineWithout, modesOf } from '@/components/floor/rooms/model/columns';
 import { sentence } from '@/components/floor/rooms/model/text';
 import { nextGap, tallies } from '@/components/floor/rooms/model/gap';
 import { dropList, listOwner, readList, readPlace, withoutPlace, withPlace, writeList } from '@/components/floor/rooms/model/listUrl';
@@ -139,5 +139,15 @@ describe('words a column already says', () => {
     expect(sentence('a fast jab')).toBe('A fast jab');
     expect(sentence('crowd_panic x2')).toBe('crowd_panic x2');
     expect(sentence('src/audio/synth.ts')).toBe('src/audio/synth.ts');
+  });
+});
+
+describe('a record shown by a readable name', () => {
+  it('is still found by its code, which is never a column', () => {
+    const rows = [{ id: 'x-1', name: 'Item armour', code: 'ACP (prefix)', side: 'prefix', coverage: { art: 'missing' as const } }, { id: 'x-2', name: 'Dexterity', code: 'DEX (suffix)', side: 'suffix', coverage: { art: 'missing' as const } }];
+    const idx = indexRoom({ gameId: 'pof', node: 'affixes', title: 'Affixes', source: 's', real: true, kindHint: 'table', rows, facets: [{ key: 'art', label: 'Art', source: 'real: s', measured: true }] });
+    const hits = idx.entries.filter((d) => compileSearch('ACP', idx.fs)(d) > 0);
+    expect(hits.map((d) => d.name)).toEqual(['Item armour']);
+    expect(attributeColumns(idx).map((c) => c.key)).toEqual(['side']);
   });
 });

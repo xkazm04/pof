@@ -16,6 +16,7 @@ import { groupBy, shortFacet } from './model/text';
 import { CoverageStrip, type StripHandle } from './mast/CoverageStrip';
 import { DecisionMarker, Figures, MastKpis, RoomMast } from './mast/RoomMast';
 import { EconomyLedger } from './economy/EconomyLedger';
+import { decisionsOf, leadFirst } from './report/decisionModel';
 import { ReportView } from './report/ReportView';
 import { Punchcard } from './punchcard/Punchcard';
 import { COLUMN_SPECS } from './punchcard/StoryCells';
@@ -119,11 +120,12 @@ export function RoomBody(p: RoomBodyProps) {
   let side;
   if (rich) side = <CoverageStrip ref={strip} index={idx} shortLabels={shortLabels} hint={p.hint} onLens={onLens} onLocate={onLocate} onGap={onGap} describe={describe} />;
   else if (ledger) side = <MastKpis items={economyKpis(ledgerItems(shown)).map((k, i) => ({ key: String(i), n: k.value, of: k.of, label: k.label }))} />;
-  else if (unmeasured) side = <DecisionMarker text={shown.cards?.[0]?.question ?? shown.title} />;
+  else if (unmeasured) side = <DecisionMarker text={leadFirst(shown.node, decisionsOf(shown))[0]?.question ?? 'Nothing measures this room yet.'} />;
   else if (shown.cards?.length) {
     const groups = groupBy(shown.cards, (c) => c.state).sort((x, y) => Number(y[0] === 'misses') - Number(x[0] === 'misses'));
     side = <MastKpis items={groups.map(([st, list]) => ({ key: st, n: String(list.length), label: <StatePill raw={st} /> }))} onPick={(st) => setInfo((v) => (v === st ? 'all' : st))} />;
-  } else {
+  } else if (shown.node !== 'llm-cost') {
+    // The spend room draws its own figures, formatted; the mast does not repeat them.
     side = <MastKpis items={(shown.facts ?? []).slice(0, 3).map((f, i) => ({ key: `f${i}`, n: f.value === undefined ? '?' : String(f.value), label: f.label }))} />;
   }
 

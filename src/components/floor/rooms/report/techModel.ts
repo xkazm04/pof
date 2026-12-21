@@ -1,8 +1,9 @@
 /**
- * The tech room's indicators from its collection: a metric with a target (the read model's target cards) joined with
- * its fact (value, date, note), the measured ones without a target, the stack, the open problems. Pure; a card whose
- * words do not parse keeps its sentence instead of a drawn track.
+ * The tech room's indicators from its collection's facts: a reading with a target and a direction, the measured ones
+ * without a target, the stack, the open problems. Pure; a target card with no such fact keeps its sentence instead of a
+ * drawn track.
  */
+import { meetsTarget } from '@/lib/floor/model/target';
 import type { FloorL1 } from '@/lib/floor/types';
 import { fmt } from '../model/text';
 
@@ -26,7 +27,6 @@ export interface Indicator {
 }
 export interface TechModel { targets: Indicator[]; plain: Indicator[]; stack: { label: string; value: string; note?: string }[]; problems: string[]; newest?: string }
 
-const CARD = /^(-?[\d.]+)\s*(.*?)\s*against target (-?[\d.]+) \((higher|lower) is better\)$/;
 const STALE_DAYS = 14;
 const DAY = 86_400_000;
 
@@ -47,17 +47,21 @@ export function techModel(c: FloorL1): TechModel {
     const d = Math.floor((Date.parse(newest) - Date.parse(at)) / DAY);
     return d >= STALE_DAYS ? d : undefined;
   };
-  const targets = (c.cards ?? []).filter((x) => !x.key).map((card, i): Indicator => {
-    const f = facts.find((x) => x.label === card.title);
-    const base = { id: `t${i}`, label: card.title, meets: card.state === 'meets', at: f?.at, behind: behind(f?.at), note: f?.note };
-    const m = CARD.exec(card.body);
-    if (!m) return { ...base, unit: '', shown: card.body, verdict: '' };
-    const value = Number(m[1]);
-    const target = Number(m[3]);
-    const better = m[4] === 'lower' ? 'lower' as const : 'higher' as const;
+  const aimed = facts.flatMap((f, i): Indicator[] => {
+    const { value, target, better } = f;
+    if (typeof value !== 'number' || target === undefined || !better) return [];
     const ratio = target > 0 ? value / target : 0;
-    return { ...base, value, unit: m[2], shown: fmt(value), target, better, fill: Math.min(1, ratio / 2), capped: ratio > 2, verdict: verdictOf(value, target, better) };
-  }).sort((a, b) => Number(a.meets) - Number(b.meets));
+    return [{
+      id: `t${i}`, label: f.label, meets: meetsTarget(value, target, better), at: f.at, behind: behind(f.at), note: f.note,
+      value, unit: f.unit ?? '', shown: fmt(value), target, better, fill: Math.min(1, ratio / 2), capped: ratio > 2, verdict: verdictOf(value, target, better),
+    }];
+  });
+  const drawn = new Set(aimed.map((t) => t.label));
+  const said = (c.cards ?? []).filter((x) => !x.key && !drawn.has(x.title)).map((x, i): Indicator => {
+    const f = facts.find((y) => y.label === x.title);
+    return { id: `c${i}`, label: x.title, meets: x.state === 'meets', at: f?.at, behind: behind(f?.at), note: f?.note, unit: '', shown: x.body, verdict: '' };
+  });
+  const targets = [...aimed, ...said].sort((a, b) => Number(a.meets) - Number(b.meets));
   const done = new Set(targets.map((t) => t.label));
   const plain = facts.filter((f) => f.kind !== 'stack' && !done.has(f.label)).map((f, i): Indicator => ({
     id: `p${i}`, label: f.label, unit: f.unit ?? '', shown: f.value === undefined ? 'Not stated' : typeof f.value === 'number' ? fmt(f.value) : f.value,

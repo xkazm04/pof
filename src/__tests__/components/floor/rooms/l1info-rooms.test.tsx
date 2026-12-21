@@ -9,6 +9,7 @@ import { EconomyLedger } from '@/components/floor/rooms/economy/EconomyLedger';
 import { ReportView } from '@/components/floor/rooms/report/ReportView';
 import { techModel } from '@/components/floor/rooms/report/techModel';
 import { spendModel } from '@/components/floor/rooms/report/spendModel';
+import { plainNote } from '@/components/floor/rooms/roomFacts';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorL1 } from '@/lib/floor/types';
 
@@ -51,14 +52,15 @@ describe('info rooms', () => {
   it('tech: misses first, words for the distance, old readings named', () => {
     const m = techModel({ ...base, node: 'tech', rows: [], facets: [],
       facts: [
-        { label: 'Low', value: 90, unit: 'fps', at: '2026-12-18', source: 's' }, { label: 'Frame', value: 20, unit: 'ms', at: '2026-11-09', source: 's' },
+        { label: 'Low', value: 90, unit: 'fps', at: '2026-12-18', target: 45, better: 'higher', source: 's' }, { label: 'Frame', value: 20, unit: 'ms', at: '2026-11-09', target: 16, better: 'lower', source: 's' },
         { label: 'Gate', value: 'fail', kind: 'quality', source: 's' },
       ],
       cards: [
         { title: 'Low', body: '90 fps against target 45 (higher is better)', state: 'meets', source: 's' },
         { title: 'Frame', body: '20 ms against target 16 (lower is better)', state: 'misses', source: 's' },
+        { title: 'Load', body: 'under two seconds', state: 'meets', source: 's' },
       ] });
-    expect(m.targets.map((t) => [t.label, t.verdict])).toEqual([['Frame', '25 % over the limit'], ['Low', '2.0 times the target']]);
+    expect(m.targets.map((t) => [t.label, t.verdict])).toEqual([['Frame', '25 % over the limit'], ['Low', '2.0 times the target'], ['Load', '']]);
     expect(m.targets[0].behind).toBe(39);
     expect(m.plain).toMatchObject([{ label: 'Gate', meets: false }]);
   });
@@ -68,6 +70,13 @@ describe('info rooms', () => {
       lists: [{ title: 'Spend by task type', items: ['judge-content: 2 runs, 9.50 USD', 'odd line'], source: 's' }, { title: 'Spend by day', items: ['2026-12-19: 0.50 USD, 1 runs'], source: 's' }] };
     expect(spendModel(c)).toMatchObject({ usd: 10, tasks: [{ usd: 9.5, runs: 2 }], days: [{ usd: 0.5, runs: 1 }], rest: ['odd line'] });
     expect(report(c).textContent).toContain('This is the whole studio, not this game.');
+  });
+});
+
+describe('the mast of a room without records', () => {
+  it('drops a source\u2019s bookkeeping and keeps a sentence written for people', () => {
+    for (const t of ['decision dimension systems.combat only; no count', 'decision dimensions only (confirmed); no count', 'no economy count is served', 'studio-wide CLI spend across all games']) expect(plainNote(t)).toBe('');
+    expect(plainNote('31% of facets written (183 of 598). More under Sources.')).toBe('31% of facets written (183 of 598).');
   });
 });
 

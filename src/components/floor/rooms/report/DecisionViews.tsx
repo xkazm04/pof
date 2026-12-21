@@ -12,8 +12,8 @@ import type { RoomPurpose } from './roomPurpose';
 import s from './decisions.module.css';
 
 export const openDecision = (room: string, key: string): void => navigate({ layer: 'item', room, kind: 'dimension', key });
-const UNWRITTEN = 'Nothing is written yet.';
-const Words = ({ d, className }: { d: RoomDecision; className?: string }) => <p className={`${className ?? ''} ${d.text ? '' : s.unwritten}`}>{d.text ?? UNWRITTEN}</p>;
+const unwritten = (d: RoomDecision) => (d.state === 'na' ? 'Decided: this game does without it.' : 'Nothing is written yet.');
+const Words = ({ d, className }: { d: RoomDecision; className?: string }) => <p className={`${className ?? ''} ${d.text ? '' : s.unwritten}`}>{d.text ?? unwritten(d)}</p>;
 
 export function DecisionGroup({ room, title, items }: { room: string; title: string; items: readonly RoomDecision[] }) {
   const settled = items.filter((d) => d.settled).length;

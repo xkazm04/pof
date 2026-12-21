@@ -82,7 +82,7 @@ function entryOf(row: Row, index: number, fs: readonly Facet[]): Entry {
   const nn = norm(row.name);
   const mid = norm([sub, ...Object.values(fields).flat(), more, ref ? 'diablo i reference' : ''].join(' '));
   const tail = norm([row.description, row.text, row.body, row.question, row.note, row.iconBrief, row.provenance].map(text).join(' '));
-  const code = norm(row.id);
+  const code = norm(typeof row.code === 'string' ? `${row.code} ${row.id}` : row.id);
   const tight = nn.replace(/ /g, '');
   return {
     index, id: row.id, name: row.name, sub, row, states,

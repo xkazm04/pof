@@ -3,6 +3,7 @@
  * eyebrow, the headline figures in the room's own words, the Source link's label, the margin note. Pure.
  */
 import type { FloorL1 } from '@/lib/floor/types';
+import { decisionsOf } from './report/decisionModel';
 import type { RoomSummary } from '../plan/summary';
 import type { RoomIndex } from './model/catalog';
 import { lineStats, ledgerItems, plannedFact, type LineStats } from './model/story';
@@ -13,6 +14,10 @@ export const UNMEASURED: ReadonlySet<string> = new Set(['no-source', 'not-in-gen
 
 /** The first sentence of a note (the margin keeps it short; the Sources sheet has the rest). */
 export const firstSentence = (t: string | undefined): string => (t ?? '').split(/(?<=\.) /)[0];
+
+/** A source's own bookkeeping ("decision dimension systems.combat only; no count") is never the room's copy. */
+const BOOKKEEPING = /\bdimensions?\b|\bno (?:\S+ )?(?:count|source)\b|\bserved\b|\bGET \/|\/api\/|\bcli\b/i;
+export const plainNote = (t: string | undefined): string => { const first = firstSentence(t); return BOOKKEEPING.test(first) ? '' : first; };
 
 export function eyebrowOf(c: FloorL1 | null, sum: RoomSummary | null, wing: string): string {
   if (c?.synthetic) return `Synthetic \u00B7 ${c.title}`;
@@ -69,6 +74,12 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
     if (idx.fs.length && idx.gaps === n && n > 1) return [fig(n, 'entries'), fig('All', 'incomplete')];
     return [fig(n, plural(n, 'entry', 'entries')), ...(idx.fs.length ? [fig(idx.gaps, 'incomplete')] : [])];
   }
+  if (shown.node === 'llm-cost') return 'The whole studio, not this game alone';
+  if (sum && UNMEASURED.has(sum.state)) {
+    // How many are settled stands beside the list itself.
+    const n = decisionsOf(shown).length;
+    if (n) return [fig(n, plural(n, 'decision', 'decisions'))];
+  }
   if (sum?.state === 'measured') return shown.cards?.length && !shown.facts?.some((f) => f.kind === 'stack') ? 'Design decisions' : 'Build evidence & decisions';
-  return firstSentence(shown.partial ?? sum?.note ?? sum?.honest.word ?? '');
+  return plainNote(shown.partial) || plainNote(sum?.note) || (sum?.honest.word ?? '');
 }

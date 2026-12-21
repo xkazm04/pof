@@ -19,7 +19,8 @@ import { getSpendDashboard } from '@/lib/cli-spend-db';
 import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import { compact, roll, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { F } from './snapshot';
+import { recordName } from '../recordName';
+import { decisionCards, F } from './snapshot';
 
 type L1 = FloorL1;
 type OwnerFacet = readonly [string, string, RegExp];
@@ -169,8 +170,9 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
     const prov = e.provenance as { kind?: string; sourceGame?: string; sourceFile?: string; sourceRow?: string | number } | undefined;
     const s = lifecycle.get(e.id);
     const origin = prov?.kind === 'ingest' ? 'diablo1-ingest' : s?.canonProfile && s.canonProfile !== 'pof' ? s.canonProfile : 'pof';
+    const name = recordName(catalogId, e);
     return compact({
-      id: e.id, name: e.name, subtitle: subtitleOf(catalogId, f, e), ...f,
+      id: e.id, name, ...(name === e.name ? {} : { code: e.name }), subtitle: subtitleOf(catalogId, f, e), ...f,
       description: trunc(obj(e.data).description ?? obj(e.data).desc, 200), tags: e.tags?.length ? e.tags.map((t) => String(t)) : undefined,
       origin, provenance: prov?.kind === 'ingest' ? trunc(`${prov.sourceGame}, ${prov.sourceFile} ${prov.sourceRow}; reference-only values`, 600) : undefined,
       lifecycle: s?.lifecycle, lastTest: s?.lastTestResult ? String(s.lastTestResult) : undefined, ueAssets: s?.ueAssets.length || undefined,
@@ -221,8 +223,12 @@ export function economyFlowsCollection(game: FloorGame, area: FloorL0Area | unde
 }
 
 /** Studio-wide CLI spend (partial: not this game's cost). */
+/** The decisions about models: who works on the game, the budget, AI in the shipped game. */
+const MODEL_DECISIONS = ['ship.agents', 'ship.budget', 'tech.playtimeAi'] as const;
+
 export function llmCostCollection(game: FloorGame): L1 {
   const s = getSpendDashboard();
+  const cards = game.snapshot ? decisionCards(game, game.snapshot, MODEL_DECISIONS) : [];
   const usd = (n: number) => Math.round(n * 100) / 100;
   return compact({
     gameId: game.id, node: 'llm-cost', title: 'LLM involvement', real: true, kindHint: 'info', source: 'GET /api/cli-spend',
@@ -237,5 +243,6 @@ export function llmCostCollection(game: FloorGame): L1 {
       { title: 'Spend by task type', items: s.byTaskType.map((t) => `${t.key}: ${t.runs} runs, ${usd(t.costUsd)} USD`), source: 'cli-spend byTaskType' },
       { title: 'Spend by day (latest 10)', items: s.daily.slice(-10).map((d) => `${d.day}: ${usd(d.costUsd)} USD, ${d.runs} runs`), source: 'cli-spend daily' },
     ].filter((l) => l.items.length),
+    ...(cards.length ? { cards } : {}),
   }) as L1;
 }

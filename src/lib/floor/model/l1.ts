@@ -55,6 +55,9 @@ export const FactSchema = z.strictObject({
   kind: ShortText.optional(),
   note: Text.optional(),
   at: z.string().max(40).optional(),
+  /** An indicator's target and its direction, both or neither; whether it is met is `model/target`'s `meetsTarget`, never stored. */
+  target: z.number().optional(),
+  better: z.enum(['higher', 'lower']).optional(),
   source: Text,
 });
 

@@ -25,7 +25,7 @@ import { useHint } from './parts/useHint';
 import { useRoomData } from './useRoomData';
 import { useRoomKeys } from './useRoomKeys';
 import type { StripHandle } from './mast/CoverageStrip';
-import { firstSentence } from './roomFacts';
+import { plainNote } from './roomFacts';
 import s from './room.module.css';
 
 export interface RoomPageProps {
@@ -112,8 +112,9 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
             />
           ) : (
             <EmptyRoom
+              room={room} gameId={gameId}
               group={group} eyebrow={sum ? `${wing} wing \u00B7 ${sum.honest.word}` : wing} title={sum?.label ?? data.collection?.title ?? room}
-              state={sum?.state ?? null} note={firstSentence(sum?.note) || sum?.sub || ''} symbol={symbol} onFind={onFind}
+              state={sum?.state ?? null} note={plainNote(sum?.note)} symbol={symbol} onFind={onFind}
             />
           ))}
         </div>
