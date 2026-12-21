@@ -47,7 +47,7 @@ function Fact({ text }: { text: string }) {
 export function Facts({ facts }: { facts: readonly GraphFact[] }) {
   return facts.length ? (
     <div className={s.facts}>
-      {facts.map((f) => <div key={f.label}><h4>{f.label}</h4><ul>{f.items.map((x, i) => <Fact key={i} text={x} />)}</ul></div>)}
+      {facts.map((f) => <div key={f.label}><h3>{f.label}</h3><ul>{f.items.map((x, i) => <Fact key={i} text={x} />)}</ul></div>)}
     </div>
   ) : null;
 }
@@ -108,7 +108,7 @@ export function EdgeReading({ doc, edge, onPick }: { doc: GraphDoc; edge: GraphE
         <p className={s.kindLine}>To</p>
         <button type="button" className={s.way} onClick={() => onPick({ node: edge.to })}><b>{nameOf(doc, edge.to)}</b><Icon name="open" size={15} /></button>
       </div>
-      {edge.condition && edge.condition !== edge.label ? <div className={s.facts}><div><h4>As the source writes it</h4><p className={s.raw}>{edge.condition}</p></div></div> : null}
+      {edge.condition && edge.condition !== edge.label ? <div className={s.facts}><div><h3>As the source writes it</h3><p className={s.raw}>{edge.condition}</p></div></div> : null}
       {edge.facts?.length ? <Facts facts={edge.facts} /> : null}
     </>
   );
@@ -117,7 +117,7 @@ export function EdgeReading({ doc, edge, onPick }: { doc: GraphDoc; edge: GraphE
 /** The whole graph as a list, in the order the source gives: the same information without the drawing. */
 export function AsText({ doc, className }: { doc: GraphDoc; className?: string }) {
   return (
-    <div className={className ?? s.asText} data-testid="graph-text" tabIndex={className ? undefined : 0}>
+    <div className={className ?? s.asText} data-testid="graph-text" tabIndex={className ? undefined : 0} role="region" aria-label={`The same as text: ${doc.nodes.length} ${doc.words.nodes}`}>
       <ol>
         {doc.nodes.map((n) => {
           const out = doc.edges.filter((e) => e.from === n.id);

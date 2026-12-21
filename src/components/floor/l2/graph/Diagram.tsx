@@ -59,18 +59,23 @@ function useStage(hold?: boolean) {
     const el = ref.current?.querySelector('[data-font]');
     if (typeof ResizeObserver === 'undefined' || !el) return;
     const pen = document.createElement('canvas').getContext('2d');
-    const { fontFamily: family, letterSpacing } = getComputedStyle(el);
-    const spacing = letterSpacing === 'normal' ? '0px' : letterSpacing;
-    const known = new Map<string, number>();
-    const fn: Measure = (t, px, weight) => {
-      const key = `${px}|${weight}|${t}`;
-      let w = known.get(key);
-      if (w === undefined && !pen) w = estimate(t, px, weight);
-      if (w === undefined && pen) { pen.font = `${weight} ${px}px ${family}`; pen.letterSpacing = spacing; w = pen.measureText(t).width * 1.015; known.set(key, w); }
-      return w ?? 0;
+    const read = () => {
+      const { fontFamily: family, letterSpacing } = getComputedStyle(el);
+      const spacing = letterSpacing === 'normal' ? '0px' : letterSpacing;
+      const known = new Map<string, number>();
+      const fn: Measure = (t, px, weight) => {
+        if (!pen) return estimate(t, px, weight);
+        const key = `${px}|${weight}|${t}`;
+        let w = known.get(key);
+        if (w === undefined) { pen.font = `${weight} ${px}px ${family}`; pen.letterSpacing = spacing; w = pen.measureText(t).width * 1.015; known.set(key, w); }
+        return w;
+      };
+      document.fonts.ready.then(() => { if (live) setMeasure({ fn }); });
     };
-    document.fonts.ready.then(() => { if (live) setMeasure({ fn }); });
-    return () => { live = false; };
+    // Its first call comes on observing, the next ones whenever the words take another width: another font.
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => { live = false; ro.disconnect(); };
   }, []);
   return { ref, size, measure: measure?.fn };
 }
@@ -129,7 +134,7 @@ export default function Diagram({ doc, pick, onPick, warn, now, been, bar, onCra
         aria-label={`Diagram: ${doc.nodes.length} ${doc.words.nodes}. Arrow keys move it, plus and minus zoom. The same is readable under As text.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       >
-        <span className={`${s.quiet} ${s.font}`} data-font="" aria-hidden="true" />
+        <span className={s.font} data-font="" aria-hidden="true">Hamburgefonstiv 0123</span>
         {scene ? <Sheet doc={doc} scene={scene} zoom={zoom} pick={pick} onPick={onPick} warn={warn} now={now} been={been} /> : null}
       </div>
     </div>
@@ -191,7 +196,7 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been }: Omit<Diagram
           const arrows = scene.dir === 'down' ? ['\u2193', '\u2191'] : ['\u2192', '\u2190'];
           const both = twoWay(l);
           return (
-            <div key={l.id} className={s.tag} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
+            <div key={l.id} className={s.tag} data-for={l.id} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
               {l.rows.filter((x) => x.edge.label).map((x) => (
                 <button key={x.edge.id} type="button" className={s.rule} data-kind={x.edge.kind} data-arrow={both || undefined} aria-pressed={edgeOn === x.edge.id} onClick={() => onPick(edgeOn === x.edge.id ? null : { edge: x.edge.id })}>
                   {both ? <i aria-hidden="true">{arrows[(x.toward === 'b') === ahead ? 0 : 1]}</i> : null}

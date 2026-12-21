@@ -129,14 +129,15 @@ describe('graph page parts', () => {
   it('says a step\u2019s verdict in words and offers the rest of a long finding', () => {
     const long = `The table is sound. It names every rule. ${'More detail follows here. '.repeat(30)}`.trim();
     const steps: GraphStep[] = [
-      { label: 'Rules', state: 'partial', verdict: 'fail', score: 82, stale: true, problem: long, for: 'What moves it.' },
-      { label: 'Icon', state: 'missing' }, { label: 'Test', state: 'done' },
+      { name: 'Rules', reason: 'No engine test has run it.', state: 'partial', verdict: 'fail', score: 82, stale: true, problem: long, for: 'What moves it.' },
+      { name: 'Icon', state: 'missing' }, { name: 'Test', state: 'done' },
     ];
     const { container, getByText } = render(<Dock steps={steps} />);
     expect(container.textContent).toContain('1 / 3');
     fireEvent.click(getByText('Rules'));
     expect(container.textContent).toContain('sent it back (82 of 100)');
     expect(container.textContent).toContain('earlier version');
+    expect(container.textContent).toContain('No engine test has run it.');
     expect(container.textContent).not.toContain(long);
     fireEvent.click(getByText('Read all of it'));
     expect(container.textContent).toContain(long);

@@ -81,7 +81,7 @@ function sizeLabel(l: DrawnLink, max: number, m: Measure): { w: number; h: numbe
     const inner = Math.max(widest(text, 13, 600, m) + 2, Math.min(max - pad, m(text, 13, 600) + 2));
     w = Math.max(w, inner + pad);
   }
-  for (const r of rows) h += lines(r.edge.label as string, w - (r.edge.kind === 'choice' ? 22 : 14) - arrow, 13, 600, m) * 17 + 4;
+  for (const r of rows) h += Math.max(26, lines(r.edge.label as string, w - (r.edge.kind === 'choice' ? 22 : 14) - arrow, 13, 600, m) * 17 + 4);
   return { w: Math.ceil(w), h };
 }
 

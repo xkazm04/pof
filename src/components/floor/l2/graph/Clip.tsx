@@ -44,7 +44,7 @@ export function ClipStage({ clip, itemKey, onOpen, titles }: { clip: GraphClip; 
     <div className={c.clip} data-testid="graph-clip">
       <ClipStrip clip={clip} />
       {clip.peers.length > 1 ? (
-        <section className={`${c.card} ${c.family}`}>
+        <section className={c.card}>
           <h2>Beside the other {human(clip.category).toLowerCase()} clips</h2>
           <p>All {clip.peers.length} on one time scale. This one is {rank === 1 ? 'the shortest' : rank === clip.peers.length ? 'the longest' : `number ${rank} from the shortest`}.</p>
           <div className={c.legend}>
@@ -52,7 +52,7 @@ export function ClipStage({ clip, itemKey, onOpen, titles }: { clip: GraphClip; 
             {clip.peers.some((p) => p.rootMotion) ? <span><i data-k="move" />Moves the character</span> : null}
             {clip.peers.some((p) => !p.rootMotion) ? <span><i data-k="still" />Plays in place</span> : null}
           </div>
-          <div className={c.peers}>
+          <div className={c.peers} data-few={clip.peers.length <= 10 || undefined}>
             {clip.peers.map((p) => (
               <button key={p.key} type="button" className={c.peer} disabled={p.key === itemKey} aria-current={p.key === itemKey || undefined} onClick={() => onOpen(p.key)}>
                 <span>{titles.get(p.key) ?? clipName(p.name)}</span>

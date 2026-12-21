@@ -7,7 +7,10 @@
 import type { GraphStep } from '@/lib/floor/model/l2/graph';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
-import { listVerdicts, type JudgeVerdict } from '@/lib/status/judge-verdicts-db';
+import { listVerdicts } from '@/lib/status/judge-verdicts-db';
+import { trunc } from '../../derive';
+import { stepReason } from '../../stepReason';
+import { newestByStep } from '../stepGrade';
 
 /** What each step answers, for a reader who sees it unwritten. Keyed by the pipeline's own step names. */
 const FOR: Readonly<Record<string, string>> = {
@@ -63,33 +66,23 @@ export function splitFindings(raw: string): { problem?: string; fix?: string } {
   return { ...(problem ? { problem } : {}), ...(fix ? { fix } : {}) };
 }
 
-/** What a stored failure reason says, without its marker word. */
-function reasonOf(raw: string | undefined): string | undefined {
-  const t = raw?.replace(/^(UNGRADED|TEMPLATE|SOURCED)\b[\s:\u2014-]*/, '').trim();
-  return t ? t.slice(0, 1200) : undefined;
-}
-
 export function recordSteps(catalogId: string, entityId: string): GraphStep[] {
   const pipeline = getCatalogPipeline(catalogId);
   if (!pipeline) return [];
   const rows = new Map(listArtifactVerdicts(catalogId, entityId).map((a) => [a.step, a]));
-  const judged = new Map<string, JudgeVerdict>();
-  for (const v of listVerdicts(catalogId)) {
-    if (v.entityId !== entityId) continue;
-    const have = judged.get(v.step);
-    if (!have || (v.judgedAt ?? '') > (have.judgedAt ?? '')) judged.set(v.step, v);
-  }
+  const judged = newestByStep(listVerdicts(catalogId).filter((v) => v.entityId === entityId));
   return pipeline.steps.map(({ label }) => {
     const a = rows.get(label);
     const purpose = FOR[label];
-    if (!a) return { label, state: 'missing', ...(purpose ? { for: purpose } : {}) };
+    if (!a) return { name: label, state: 'missing', ...(purpose ? { for: purpose } : {}) };
     const j = judged.get(label);
-    const reason = reasonOf(a.reason);
+    const raw = trunc(a.reason, 4000);
     return {
-      label,
+      name: label,
       state: a.status === 'pass' && j?.verdict !== 'fail' ? 'done' : 'partial',
       ...(purpose ? { for: purpose } : {}),
-      ...(a.status !== 'pass' && reason ? { reason } : {}),
+      reason: stepReason(label, a.status, a.reason),
+      ...(raw ? { raw } : {}),
       ...(j ? { verdict: j.verdict, score: j.score, ...splitFindings(j.findings) } : {}),
       ...(j?.contentHash && a.contentHash && j.contentHash !== a.contentHash ? { stale: true } : {}),
     };

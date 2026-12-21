@@ -69,7 +69,7 @@ function buildPage(game: FloorGame, node: string, e: StoredCatalogEntity): L2Ent
     siblings: near.map((x) => { const desc = descOf(x) ?? x.categoryPath[x.categoryPath.length - 1]; return { key: x.id, name: graphTitle(x), ...(desc ? { desc } : {}), written: written.get(x.id) ?? 0 }; }),
     sources: [
       `Design catalog \u201C${node}\u201D, row ${e.id} (${e.name})`,
-      ...steps.filter((s) => s.state !== 'missing').map((s) => `pipeline_artifacts ${node}/${e.id} "${s.label}"`),
+      ...steps.filter((s) => s.state !== 'missing').map((s) => `pipeline_artifacts ${node}/${e.id} "${s.name}"`),
     ],
   } satisfies GraphItem;
   return { kind: 'graph', key: e.id, from: { node, id: e.id }, item: asItem(`graph:${e.id}`, item) };

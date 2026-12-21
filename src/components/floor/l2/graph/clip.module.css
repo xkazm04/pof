@@ -1,7 +1,6 @@
 /* The clip of a state graph row: one film strip drawn to scale, and its family on the same scale. Tokens only. */
 .clip { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; padding: 18px var(--pad); background: var(--dots), var(--softer); overflow: auto; }
 .card { background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--radius-m); padding: 14px 18px 16px; box-shadow: var(--shadow-1); flex: none; }
-.family { flex: 1 0 auto; display: flex; flex-direction: column; max-height: 620px; }
 .card > h2 { font: 700 15px/1.35 var(--font-label); margin-bottom: 3px; }
 .card > p { font-size: 14px; line-height: 1.45; color: var(--ink-2); max-width: 120ch; }
 .strip { position: relative; margin: 14px 0 0; }
@@ -21,7 +20,8 @@
 .legend i[data-k=blend] { background: repeating-linear-gradient(-45deg, var(--accent-3) 0 3px, var(--sky) 3px 6px); }
 .legend i[data-k=move] { background: var(--accent); }
 .legend i[data-k=still] { background: var(--sky); }
-.peers { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 2px 34px; margin-top: 12px; flex: 1; }
+.peers { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(30px, auto); gap: 2px 34px; margin-top: 12px; }
+.peers[data-few] { grid-auto-rows: minmax(40px, auto); }
 .clip .peer { display: grid; grid-template-columns: 138px minmax(0, 1fr) 48px; align-items: center; gap: 10px; min-height: 29px; padding: 3px 6px; border-radius: 5px; font: 600 14px/1.25 var(--font-label); }
 .clip .peer:not(:disabled):hover { background: var(--tint); }
 .clip .peer:focus-visible { outline: 3px solid var(--pop); outline-offset: 0; }
@@ -40,4 +40,4 @@
 .lesson ul { list-style: none; margin: 0; padding: 0; }
 .lesson li b { font-weight: 680; }
 .lesson small { display: block; }
-@container desk (max-width: 980px) { .lesson { grid-template-columns: 1fr; gap: 8px; } .lesson > span { transform: rotate(90deg); } }
+@container desk (max-width: 980px) { .peers { grid-template-columns: 1fr; } .lesson { grid-template-columns: 1fr; gap: 8px; } .lesson > span { transform: rotate(90deg); } }

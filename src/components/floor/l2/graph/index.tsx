@@ -154,7 +154,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
           {item.lesson ? <LessonBar lesson={item.lesson} /> : null}
           {stage}
         </div>
-        <aside className={s.side} aria-label="Reading">
+        <section className={s.side} aria-label="Reading">
           {item.form === 'dialogue' && g ? (
             <div className={s.bar}><Tabs label="Reading" items={[{ key: 'play', name: 'Play it' }, { key: 'read', name: 'Details' }]} value={playing ? 'play' : 'read'} onChange={(v) => { setPlaying(v === 'play'); if (v === 'play') setPick(null); }} /></div>
           ) : null}
@@ -165,7 +165,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
               {side}
             </div>
           </ScrollBox>
-        </aside>
+        </section>
       </div>
       {untouched ? null : <Dock steps={item.steps} />}
     </div>

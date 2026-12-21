@@ -107,8 +107,10 @@ export type GraphLesson = z.infer<typeof GraphLessonSchema>;
 
 /** One production step of the record with what its judge said. `for`: what the step is for, when nothing is written. */
 export const GraphStepSchema = z.strictObject({
-  label: ShortText, state: RawState, for: Text.optional(), score: z.number().optional(), verdict: z.enum(['pass', 'fail']).optional(),
-  stale: z.boolean().optional(), problem: Text.optional(), fix: Text.optional(), reason: Text.optional(),
+  name: ShortText, state: RawState, for: Text.optional(), score: z.number().optional(), verdict: z.enum(['pass', 'fail']).optional(),
+  stale: z.boolean().optional(), problem: Text.optional(), fix: Text.optional(),
+  /** Why it stands where it does, in plain words, and the check's own words, which Sources lists. */
+  reason: Text.optional(), raw: Text.optional(),
 });
 export type GraphStep = z.infer<typeof GraphStepSchema>;
 

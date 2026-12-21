@@ -38,38 +38,39 @@ function verdictWords(x: GraphStep): string {
 export default function Dock({ steps }: { steps: readonly GraphStep[] }) {
   const [at, setAt] = useState<string | null>(null);
   const id = useId();
-  const open = steps.find((x) => x.label === at);
+  const open = steps.find((x) => x.name === at);
   const done = steps.filter((x) => x.state === 'done').length;
   return (
     <section className={s.dock} aria-label="Production steps" data-role="graph-steps">
-      {open ? (
-        <div className={s.stepBody} id={id}>
-          <section>
-            <h3>{open.label}</h3>
-            <StateFlag state={open.state} />
-            {open.for ? <p>{open.for}</p> : null}
-            <p>{verdictWords(open)}</p>
-          </section>
-          {open.problem ? <Finding key={`p${open.label}`} title={open.verdict === 'pass' ? 'Why it was accepted' : 'What the reviewer found'} text={open.problem} />
-            : open.reason ? <Finding key={`r${open.label}`} title="Why it is not proven" text={open.reason} /> : null}
-          {open.fix ? <Finding key={`f${open.label}`} title="What to do" text={open.fix} /> : null}
-        </div>
-      ) : null}
       <div className={s.dockBar}>
         <h2 title={`${done} of ${steps.length} steps done`}>Production<span aria-label={`${done} of ${steps.length} done`}>{done} / {steps.length}</span></h2>
         <ul className={s.stepRow}>
           {steps.map((x) => {
             const { look } = stateLook(x.state);
             return (
-              <li key={x.label}>
-                <button type="button" className={s.step} data-s={x.state} aria-expanded={at === x.label} aria-controls={at === x.label ? id : undefined} title={look.word} onClick={() => setAt(at === x.label ? null : x.label)}>
-                  <i aria-hidden="true">{look.glyph}</i>{x.label}<span className={s.quiet}>: {look.word}</span>
+              <li key={x.name}>
+                <button type="button" className={s.step} data-s={x.state} aria-expanded={at === x.name} aria-controls={at === x.name ? id : undefined} title={look.word} onClick={() => setAt(at === x.name ? null : x.name)}>
+                  <i aria-hidden="true">{look.glyph}</i>{x.name}<span className={s.quiet}>: {look.word}</span>
                 </button>
               </li>
             );
           })}
         </ul>
       </div>
+      {open ? (
+        <div className={s.stepBody} id={id} role="region" aria-label={open.name} tabIndex={0}>
+          <section>
+            <h3>{open.name}</h3>
+            <StateFlag state={open.state} />
+            {open.for ? <p>{open.for}</p> : null}
+            {open.reason && open.problem ? <p>{open.reason}</p> : null}
+            <p>{verdictWords(open)}</p>
+          </section>
+          {open.problem ? <Finding key={`p${open.name}`} title={open.verdict === 'pass' ? 'Why it was accepted' : 'What the reviewer found'} text={open.problem} />
+            : open.reason ? <Finding key={`r${open.name}`} title={open.state === 'done' ? 'How it was proven' : 'Why it is not proven'} text={open.reason} /> : null}
+          {open.fix ? <Finding key={`f${open.name}`} title="What to do" text={open.fix} /> : null}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -78,7 +79,7 @@ export default function Dock({ steps }: { steps: readonly GraphStep[] }) {
 export function ToWrite({ steps }: { steps: readonly GraphStep[] }) {
   return (
     <ul className={s.todo} data-role="graph-todo">
-      {steps.map((x) => <li key={x.label}><i aria-hidden="true">{stateLook(x.state).look.glyph}</i><b>{x.label}</b>{x.for ? <span>{x.for}</span> : null}</li>)}
+      {steps.map((x) => <li key={x.name}><i aria-hidden="true">{stateLook(x.state).look.glyph}</i><b>{x.name}</b>{x.for ? <span>{x.for}</span> : null}</li>)}
     </ul>
   );
 }
