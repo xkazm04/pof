@@ -13,10 +13,15 @@ import type { Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, Init
 import { createGlExecutor } from './gl/glExecutor.ts';
 import { createGpuExecutor } from './gpu/gpuExecutor.ts';
 
-/** Nothing to choose at construction: the presentation option is `ExecutorInit.presentSamples`. Kept for callers that pass one. */
-export type PoofOptions = Record<string, never>;
+export interface PoofOptions {
+  /** Optional flat backdrop in display sRGB, with each component in
+   * [0,1]. It replaces the visible sky only. Lighting stays on the
+   * frame, so the sky still illuminates geometry and reflections. */
+  skyClear?: readonly [number, number, number];
+}
 
-export function createPoofExecutor(_options: PoofOptions = {}): Executor {
+export function createPoofExecutor(options: PoofOptions = {}): Executor {
+  const { skyClear } = options;
   let backend: Executor | undefined;
 
   const live = (): Executor => {
@@ -30,6 +35,10 @@ export function createPoofExecutor(_options: PoofOptions = {}): Executor {
       if (o.api !== 'webgl2' && o.api !== 'webgpu') {
         return { ok: false, reason: 'api-unavailable', detail: `poof draws api 'webgl2' and 'webgpu', not '${o.api}'` };
       }
+      if (skyClear !== undefined && (!Array.isArray(skyClear) || skyClear.length !== 3 ||
+        ![0, 1, 2].every(i => Number.isFinite(skyClear[i]) && skyClear[i] >= 0 && skyClear[i] <= 1))) {
+        return { ok: false, reason: 'init-failed', detail: 'skyClear needs three display values between 0 and 1' };
+      }
       const samples = o.presentSamples ?? 1;
       if (samples !== 1 && samples !== 4) return { ok: false, reason: 'init-failed', detail: `presentSamples must be 1 or 4, not ${String(samples)}` };
       let world: RenderWorld;
@@ -38,7 +47,8 @@ export function createPoofExecutor(_options: PoofOptions = {}): Executor {
       } catch (e) {
         return { ok: false, reason: 'init-failed', detail: `capacity: ${e instanceof Error ? e.message : String(e)}` };
       }
-      const next = o.api === 'webgpu' ? createGpuExecutor(world, samples) : createGlExecutor(world, samples);
+      const clear: [number, number, number, number] | undefined = skyClear ? [skyClear[0], skyClear[1], skyClear[2], 1] : undefined;
+      const next = o.api === 'webgpu' ? createGpuExecutor(world, samples, clear) : createGlExecutor(world, samples, clear);
       const r = await next.init(o);
       if (r.ok) backend = next;
       return r;

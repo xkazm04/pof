@@ -153,7 +153,9 @@ function scoped<T>(dev: GPUDevice, filters: readonly GPUErrorFilter[], body: () 
 }
 
 /** `presentSamples`: 1, or 4 to draw `render` multisampled (`ExecutorInit.presentSamples`); captures and the shadow pass are single-sampled. */
-export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1): Executor {
+export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, skyClear?: [number, number, number, number]): Executor {
+  const black: [number, number, number, number] = [0, 0, 0, 1];
+  const background = (f: FrameRequest) => skyClear && drawsSky(f) ? skyClear : black;
   let device: GPUDevice | undefined;
   let lostMessage: string | undefined;
   /** Rejects once the device is lost; raced against every wait on the GPU so none can hang. */
@@ -492,7 +494,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
       // The lit frame block, with the map the frame drew (the placeholder, which nothing reads, for a frame without one).
       pass.setBindGroup(0, litGroupOf(dev, f.shadow !== undefined));
     }
-    if (drawsSky(f)) {
+    if (!skyClear && drawsSky(f)) {
       // The sky first: one triangle over the viewport that writes no depth, so every group draws over it.
       pass.setPipeline(pipelines!.sky(f.lighting!.look, drawPass));
       pass.draw(3);
@@ -793,8 +795,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
           const depth = presentDepth.view;
           const ms = presentDepth.colour;
           const attachment: GPURenderPassColorAttachment = ms
-            ? { view: ms.view, resolveTarget: out.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'discard' }
-            : { view: out.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' };
+            ? { view: ms.view, resolveTarget: out.createView(), clearValue: background(f), loadOp: 'clear', storeOp: 'discard' }
+            : { view: out.createView(), clearValue: background(f), loadOp: 'clear', storeOp: 'store' };
           draw(dev, encoder, () => encoder.beginRenderPass({
             label: 'poof present pass',
             colorAttachments: [attachment],
@@ -834,7 +836,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
         draw(dev, encoder, () => encoder.beginRenderPass({
           label: 'poof capture pass',
           colorAttachments: [
-            { view: t.colorView, clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' },
+            { view: t.colorView, clearValue: background(f), loadOp: 'clear', storeOp: 'store' },
             { view: t.idsView, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' },
           ],
           depthStencilAttachment: { view: t.depthView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },

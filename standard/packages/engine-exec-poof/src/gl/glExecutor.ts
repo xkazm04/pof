@@ -133,7 +133,9 @@ type GlShadowPlan = NonNullable<DrawPlan<GlMesh, PoofMaterial>['shadow']>;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** `presentSamples`: 1, or 4 to ask the context to multisample `render` (`ExecutorInit.presentSamples`); captures draw single-sampled into their own framebuffer. */
-export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1): Executor {
+export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, skyClear?: [number, number, number, number]): Executor {
+  const black: [number, number, number, number] = [0, 0, 0, 1];
+  const background = (f: FrameRequest) => skyClear && drawsSky(f) ? skyClear : black;
   /** The samples the context granted to the default framebuffer: what `render` draws with. */
   let grantedSamples = 1;
   let gl: WebGL2RenderingContext | undefined;
@@ -593,7 +595,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
       // The map the lit programs read (a blank texture they do not read when the frame has no shadow block).
       g.activeTexture(g.TEXTURE0 + SHADOW_UNIT);
       g.bindTexture(g.TEXTURE_2D, f.shadow ? shadowMap!.texture : blank!);
-      if (drawsSky(f)) drawSky(g, f, pass);
+      if (!skyClear && drawsSky(f)) drawSky(g, f, pass);
     }
     // A stored texture role is the one debug output the unlit programs hold; a lit program reads its output's code from the frame block.
     const role = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
@@ -892,7 +894,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
       if (c.height !== h) c.height = h;
       g.bindFramebuffer(g.FRAMEBUFFER, null);
       fixedState(g);
-      g.clearColor(0, 0, 0, 1);
+      g.clearColor(...background(f));
       g.clearDepth(1);
       g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
       let threw: string | undefined;
@@ -922,7 +924,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
       const t = captureTarget(g, w, h);
       g.bindFramebuffer(g.FRAMEBUFFER, t.fbo);
       fixedState(g);
-      g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 1]);
+      g.clearBufferfv(g.COLOR, 0, background(f));
       g.clearBufferuiv(g.COLOR, 1, [0, DEPTH_ONE_BITS, 0, 0]);
       g.clearBufferfv(g.DEPTH, 0, [1]);
       let c: Capture;

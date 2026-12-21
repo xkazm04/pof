@@ -279,6 +279,33 @@ describe('engine-exec-poof init without a GPU', () => {
 });
 
 describe('engine-exec-poof WebGL2 resources on a recording context', () => {
+  it('uses the flat sky on lit render and capture only, keeping debug and unlit black', async () => {
+    const clearColor = vi.fn(), clearBufferfv = vi.fn(), drawArrays = vi.fn();
+    const gl = fakeGl({ clearColor, clearBufferfv, drawArrays, getParameter: () => 4096 });
+    const setup = { api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => gl) } as const;
+    for (const n of [-0.01, NaN, 1.01]) {
+      const bad = createPoofExecutor({ skyClear: [1, n, 0] });
+      expect(await bad.init(setup)).toMatchObject({ ok: false, reason: 'init-failed' });
+    }
+    const ex = createPoofExecutor({ skyClear: [0.2, 0.3, 0.8] });
+    expect((await ex.init(setup)).ok).toBe(true);
+    const d = buildBoundary3Scene().diffuse;
+    expect((await ex.applyResources(d.resources)).ok).toBe(true);
+    expect(ex.applyWorld(d.world).ok).toBe(true);
+    const frame = d.views[0].frame;
+    expect(ex.render(frame)).toEqual({ drawn: true });
+    expect(clearColor).toHaveBeenLastCalledWith(0.2, 0.3, 0.8, 1);
+    await ex.capture(frame);
+    expect(clearBufferfv).toHaveBeenCalledWith(gl.COLOR, 0, [0.2, 0.3, 0.8, 1]);
+    expect(drawArrays).not.toHaveBeenCalled();
+    expect(ex.render({ ...frame, debugOutput: { kind: 'normal' } })).toEqual({ drawn: true });
+    expect(clearColor).toHaveBeenLastCalledWith(0, 0, 0, 1);
+    const { lighting: _lighting, ...plain } = frame;
+    await ex.capture(plain);
+    expect(clearBufferfv).toHaveBeenCalledWith(gl.COLOR, 0, [0, 0, 0, 1]);
+    ex.destroy();
+  });
+
   it('reports each compressed target whose extension is present', async () => {
     const all = recordingGl({ extensions: ['EXT_texture_compression_bptc', 'WEBGL_compressed_texture_astc', 'WEBGL_compressed_texture_etc'] });
     const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => all.gl) });
@@ -661,6 +688,7 @@ interface FakeGpu {
   passCalls: { name: string; args: unknown[] }[];
   /** The label of every render pass begun, in order. */
   passLabels: string[];
+  passClears: (GPUColor | undefined)[];
   /** The descriptors of the pipelines created at init (asynchronously), in order. */
   pipelines: GPURenderPipelineDescriptor[];
   /** The descriptors of the pipelines created during a frame (synchronously), in order. */
@@ -680,6 +708,7 @@ function fakeDevice(o: {
   const writes: FakeGpu['writes'] = [];
   const passCalls: FakeGpu['passCalls'] = [];
   const passLabels: string[] = [];
+  const passClears: (GPUColor | undefined)[] = [];
   const pipelines: GPURenderPipelineDescriptor[] = [];
   const framePipelines: GPURenderPipelineDescriptor[] = [];
   const samplers: GPUSamplerDescriptor[] = [];
@@ -709,6 +738,7 @@ function fakeDevice(o: {
     createCommandEncoder: () => anything({
       beginRenderPass: (d: GPURenderPassDescriptor) => {
         passLabels.push(d.label ?? '');
+        passClears.push([...d.colorAttachments][0]?.clearValue);
         return pass();
       },
     }),
@@ -736,7 +766,7 @@ function fakeDevice(o: {
       return o.pop ? o.pop(scopes.popped) : Promise.resolve(null);
     },
   });
-  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed, scopes, textures, writes, passCalls, passLabels, pipelines, framePipelines, samplers };
+  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed, scopes, textures, writes, passCalls, passLabels, passClears, pipelines, framePipelines, samplers };
 }
 
 const gpuWith = (requestAdapter: () => Promise<unknown>) => ({ gpu: { requestAdapter } });
@@ -751,6 +781,24 @@ const WEBGPU = { api: 'webgpu', width: 256, height: 256 } as const;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe('engine-exec-poof WebGPU without a GPU', () => {
+  it('clears lit present and capture to the chosen sky and omits the sky triangle', async () => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor({ skyClear: [0.1, 0.3, 1] });
+    expect((await ex.init({ ...WEBGPU, presentSamples: 4, canvas: gpuCanvas() })).ok).toBe(true);
+    const d = buildBoundary3Scene().diffuse;
+    expect((await ex.applyResources(d.resources)).ok).toBe(true);
+    expect(ex.applyWorld(d.world).ok).toBe(true);
+    const frame = d.views[0].frame;
+    expect(ex.render(frame)).toEqual({ drawn: true });
+    await ex.capture(frame);
+    expect(fake.passClears.slice(-2)).toEqual([[0.1, 0.3, 1, 1], [0.1, 0.3, 1, 1]]);
+    expect(fake.passCalls.find(x => x.name === 'draw')).toBeUndefined();
+    expect(ex.render({ ...frame, debugOutput: { kind: 'normal' } })).toEqual({ drawn: true });
+    expect(fake.passClears.at(-1)).toEqual([0, 0, 0, 1]);
+    ex.destroy();
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
