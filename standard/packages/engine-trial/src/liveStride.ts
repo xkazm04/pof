@@ -43,8 +43,9 @@ export function shoe(r: RigInstance, anchor: Target, angle: number): Target {
   };
 }
 
-export function foothold(r: RigInstance, g: Ground, x: number, z: number, heading: number): Target {
+export function foothold(r: RigInstance, g: Ground, x: number, z: number, heading: number, choose = false): Target {
   const k = r.measurements.footLength / 0.286;
+  if (choose) [x,z] = onTread(g,x,z,heading,k);
   const n = g.normal(x + Math.sin(heading)*0.07, z + Math.cos(heading)*0.07, 0.055*k);
   const rotation = quatMultiply(quatFromTo([0,1,0], n), yaw(heading));
   let floor = -Infinity;

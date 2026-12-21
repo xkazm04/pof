@@ -28,16 +28,17 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
       surface.deform(matrices,points);
       const { gap } = clearance(ground,origin,points,surface.region);
       const lip = lipClearance(ground,origin,points,gap);
-      let low = Infinity, high = -Infinity, x = 0, z = 0;
+      let low = Infinity, high = -Infinity, x = 0, y = 0, z = 0;
       for (let j=0;j<points.length;j+=3) {
         low = Math.min(low,points[j+1]);
         high = Math.max(high,points[j+1]);
         x += points[j];
+        y += points[j+1];
         z += points[j+2];
       }
       const n = points.length/3;
       error = Math.max(error,Math.abs(gap-result.gap),Math.abs(lip-result.lip),
-        Math.abs(low-result.lowest),Math.abs(high-result.highest),Math.abs(result.cx-x/n),Math.abs(result.cz-z/n));
+        Math.abs(low-result.lowest),Math.abs(high-result.highest),Math.abs(result.cx-x/n),Math.abs(result.cy-y/n),Math.abs(result.cz-z/n));
       visited += result.visited;
       total += n;
     }

@@ -84,7 +84,7 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const width = hand(lead) * 0.12 * k;
   const point = (tick: number, forward: number, turn: number) => {
     const [x,,z] = offset({ ...along(tick), yaw:aim },width,forward*k);
-    return foothold(r, world, x,z,aim+hand(lead)*turn);
+    return foothold(r, world, x,z,aim+hand(lead)*turn,true);
   };
   const [x,,z] = offset({ ...along(7+gather*0.65), yaw:aim },width,0);
   const takeoff = retain ? stride.feet[lead] : foothold(r,world,x,z,aim - 0.18*delta + hand(lead)*0.045);
@@ -202,7 +202,8 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     const flex = 38*DEG*ease(0.32,0.64,incoming-1+u/16);
     const walk = at(forward(jog,r),`foot.${other}`);
     const hold = contact ? blendTarget(walk,shoe(r,roll.entry.feet[other],flex),ease(0,4,u)) : walk;
-    const release = contact ? clamp((1.53-incoming)*14,0,4)/(1+0.12*roll.gather) : 0;
+    const fall = ease(0.055,0.135,roll.entry.feet[other].position[1]-takeoff.position[1]);
+    const release = contact ? clamp((1.53-incoming)*14,0,4-2*fall)/(1+0.12*roll.gather) : 0;
     const free = ease(release,release+6,u);
     // Lift through the last part of toe-off as well as stance. A
     // braking step needs more clearance on a fast cut than a slow one.
@@ -210,14 +211,14 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
       const height = mix(0.18,0.252,ease(2.6,4.35,roll.travelling.speed));
       hold.position[1] += height*ease(3,8,u);
     } else {
-      hold.position[1] += free * scaleOf(r)*0.15*ease(1.81,1.64,incoming);
+      hold.position[1] += free * scaleOf(r)*(0.15+0.13*fall)*ease(1.81,1.64,incoming);
     }
     const weight = roll.brake ? ease(11,3,u) : ease(12,release+1,u);
     plantLeg(pose,r,other,hold,contact ? -flex : roll.brake ? 0 : -38*DEG*ease(2,0,u),weight);
   }
 }
 
-function catchLegs(pose: Pose, r: RigInstance, roll: Roll) {
+function catchLegs(pose: Pose, r: RigInstance, roll: Roll, g: Ground) {
   const u = clock(roll);
   const { landing, lead } = roll;
   const a = DEG * (-12*ease(51,46,u) + 38*ease(52,59,u));
@@ -231,6 +232,14 @@ function catchLegs(pose: Pose, r: RigInstance, roll: Roll) {
     const other = lead === 'r' ? 'l' : 'r';
     const joint: JointName = `foot.${other}`;
     setLocal(pose,joint,quatMultiply(local(pose,joint),pitch(-0.41*up)));
+    const world = forward(pose,r);
+    const goal = at(world,joint);
+    const [x,,z] = goal.position;
+    const rise = clamp(g.envelope(x,z,0.6)-landing.position[1],0,0.15);
+    if (rise > 0) {
+      goal.position[1] += rise * ease(41,46,u)*ease(59,51,u);
+      projectLimb(pose,r,world,`leg.${other}`,goal);
+    }
   }
 }
 
@@ -263,7 +272,7 @@ export function rolling(
     const jog = u < 48 ? undefined : jogging(r,world,t,roll.recovery);
     if (u > resume && jog) roll.straight[u-resume-1] = jog;
     const p = !jog ? pose : blendPoses(pose,jog,ease(48,duration,u));
-    catchLegs(p,r,roll);
+    catchLegs(p,r,roll,g);
     return p;
   }
   return pose;

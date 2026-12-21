@@ -3,7 +3,7 @@ import { playback, score } from '../src/rollScore.ts';
 import { Ground } from '../src/liveGround.ts';
 import { rowan } from '../src/liveRowan.ts';
 import { player, record } from '../src/liveMotion.ts';
-import { REGIONS, type Input } from '../src/liveContract.ts';
+import { REGIONS, type Input, type Start } from '../src/liveContract.ts';
 import { clearance } from '../src/liveSkin.ts';
 
 const ground = new Ground([
@@ -101,4 +101,24 @@ it('releases a planted foot on entry and recovery without snapping a knee or a w
     }
   }
   expect(Math.sqrt(worst)).toBeLessThan(0.08);
+});
+
+it('keeps a continuous support history when a reversal leaves and re-enters the nearby terrain', () => {
+  const box = new Ground([{ type:'box', min:[-2,-5], max:[0,5], height:0.15 }]);
+  const character = rowan('B');
+  const speed = 3.5;
+  const start: Start = { body:'B', position:[3.52-20*speed/60,0,0], facing:[1,0], speed };
+  const make = () => player(character,box,action,start);
+  const a = make(), b = make();
+  let farthest = 0, last = 0;
+  for (let i=0;i<80;i++) {
+    const input: Input = { stick:[i<20 ? speed : -speed,0], roll:i===20, hit:null };
+    const x = a.tick(input), y = b.tick(input);
+    farthest = Math.max(farthest,x.root[0]);
+    last = x.root[0];
+    if (i%12===0) expect(record(x).palette).toEqual(record(y).palette);
+    expect(Number.isFinite(x.skin.origin[1])).toBe(true);
+  }
+  expect(farthest).toBeGreaterThan(3.6);
+  expect(last).toBeLessThan(0.5);
 });

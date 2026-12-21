@@ -30,6 +30,37 @@ export function record(frame: Animated): ActorFrame {
   return { palette: worldRows(frame.skin), collider: frame.collider, state: frame.state, lod: 'lod0' };
 }
 
+// Limit flight through the gather, then let the runner open the stride
+// again as the catch turns into the first jog step.
+function clearanceLimit(age: number) {
+  const approach = 0.062-0.037*ease(6,10,age);
+  return mix(mix(approach,0.008,ease(13,20,age)),0.062,ease(48,54,age));
+}
+
+interface Support {
+  desired: number;
+  floor: number;
+}
+
+// Minimise the sum of height deviations and squared vertical accelerations.
+// Each projected update enforces the exact lower bound of the skinned body.
+function balance(path: Support[], t: number) {
+  const r = 4;
+  const h: number[] = [];
+  for (let i=t-r;i<=t+r;i++) h.push(path[i].desired);
+  const penalty = 2.4;
+  for (let k=0;k<16;k++) for (let j=0;j<=2*r;j++) {
+    const i = k%2 ? 2*r-j : j;
+    let d = 0, w = 0;
+    if (i>=2) { d += 2*h[i-1]-h[i-2]; w++; }
+    if (i>0 && i<2*r) { d += 2*(h[i-1]+h[i+1]); w+=4; }
+    if (i+2<=2*r) { d += 2*h[i+1]-h[i+2]; w++; }
+    const a = path[t-r+i];
+    h[i] = Math.max(a.floor,(a.desired+penalty*d)/(1+penalty*w));
+  }
+  return h[r];
+}
+
 export function player(c: Character, world: Ground, action: ReturnType<typeof playback>, start: Start) {
   const { rig, surface } = c;
   const t: Travel = {
@@ -45,6 +76,36 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   let hit: { from: XZ; age: number } | undefined;
   const measure = skinBounds(surface);
 
+  type Frame = { pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
+  let watchEdge = false;
+  let path: Support[] = [];
+  let planned: (Frame | undefined)[] = [];
+
+  // Evaluate the known motion through the next four ticks. Save the
+  // matrices and support so each planned pose is skinned only once.
+  // A new hit or press invalidates the reuse for this tick.
+  function preview(roll: Roll) {
+    const t = roll.age;
+    for (let i=t;i<=t+4;i++) {
+      if (planned[i]) continue;
+      roll.age = i;
+      const pose = predict(), age = clock(roll);
+      const root = roll.along(i);
+      const g = world.near(root.x,root.z,3.6);
+      const matrices = orient(c.skin(pose,rollPhase(age)),pose.root.rotation);
+      const support = measure(g,pose.root.position,matrices,true);
+      planned[i] = { pose, matrices, support };
+      const floor = pose.root.position[1]+support.cy-support.gap;
+      const cushion = Math.min(0.007,support.gap-support.lip);
+      const cap = clearanceLimit(age);
+      path[i] = { floor:floor+0.003+cushion, desired:floor+clamp(support.gap,0.003,cap)+cushion };
+    }
+    roll.age = t;
+    const frame = planned[t];
+    planned[t] = undefined;
+    return frame;
+  }
+
   function tick(input: Input): Animated {
     const target = Math.hypot(...input.stick);
     const heading = target > 0.01 ? Math.atan2(...input.stick) : t.yaw;
@@ -57,6 +118,11 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     }
     if (queue && !roll) {
       roll = launch(rig,world,t,stride,queue.heading);
+      // Choose once for the entire roll. The path can enter and leave
+      // the broad phase several times during a tight reversal.
+      watchEdge = world.near(t.x,t.z,6).features.some(f => f.type === 'box');
+      path = [];
+      planned = [];
       predict = rollFilter(action,rig,world,roll,previous,last);
       queue = undefined;
       turnRate = 0;
@@ -87,12 +153,14 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     }
     const ground = world.near(t.x, t.z, 3.6);
     const blend = ease(0,10,age)*ease(60,49,age);
-    const pose = roll ? predict() : jogging(rig, ground, t, stride);
+    const ahead = roll && age<=52 && watchEdge ? preview(roll) : undefined;
+    const pose = ahead?.pose ?? (roll ? predict() : jogging(rig, ground, t, stride));
     if (roll && age > resume) {
       redirect(pose,roll.straight[age-resume-1],jogging(rig,ground,t,stride));
     }
     previous = last;
     last = { root: { rotation:pose.root.rotation, position: [...pose.root.position] }, local:pose.local.slice() };
+    const reuse = !hit && dipAge>=16 ? ahead : undefined;
     if (dipAge < 16) {
       // Let the impulse decay across the transition into the next gather.
       const dip = 0.2 * ease(0,6.6,++dipAge) * ease(16,6.6,dipAge);
@@ -102,13 +170,22 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       recoil(pose, hit.from, t.yaw, ++hit.age);
       if (hit.age >= 23) hit = undefined;
     }
-    const matrices = orient(c.skin(pose, roll ? rollPhase(age) : 0), pose.root.rotation);
+    const matrices = reuse?.matrices ?? orient(c.skin(pose, roll ? rollPhase(age) : 0), pose.root.rotation);
     const origin = pose.root.position;
-    const cap = mix(0.062,0.008,ease(13,20,age)*ease(53,45,age));
+    const cap = clearanceLimit(age);
     const over = ease(11,19,age)*ease(48,40,age);
-    const support = measure(ground,origin,matrices,over>0);
+    const support = reuse?.support ?? measure(ground,origin,matrices,over>0);
     const gap = mix(support.gap,support.lip,over);
-    origin[1] += clamp(gap, 0.002, cap)-gap;
+    let offset = clamp(gap, 0.002, cap)-gap;
+    if (ahead && roll && roll.age>=5) {
+      const height = balance(path,roll.age);
+      // Preserve the rising toe when decelerating out of a jog. Lead
+      // an upward correction before accepting a downward one.
+      const shift = Math.max(0.002-support.gap,height-support.cy-origin[1]);
+      const start = shift > offset ? ease(3,6,roll.age) : ease(5,9,roll.age);
+      offset = mix(offset,shift,start*ease(52,47,age));
+    }
+    origin[1] += offset;
     const { cx, cz, lowest, highest } = support;
     const center = plus(origin, [cx, (lowest+highest)*0.5, cz]);
     return {

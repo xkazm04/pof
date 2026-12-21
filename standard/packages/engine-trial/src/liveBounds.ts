@@ -87,11 +87,12 @@ export function skinBounds(surface: Surface) {
   const lo = new Float64Array(n), hi = new Float64Array(n);
   const pad = 0.00001; // Skin positions are rounded to float32 at the output.
   return (g: Ground, origin: Vec3, palette: Float32Array, lips: boolean) => {
-    let cx = 0, cz = 0;
+    let cx = 0, cy = 0, cz = 0;
     const p = palette;
     for (let o=0,m=0;o<sums.length;o+=4,m+=12) {
       const x = sums[o], y = sums[o+1], z = sums[o+2], count = sums[o+3];
       cx += x*p[m]+y*p[m+3]+z*p[m+6]+count*p[m+9];
+      cy += x*p[m+1]+y*p[m+4]+z*p[m+7]+count*p[m+10];
       cz += x*p[m+2]+y*p[m+5]+z*p[m+8]+count*p[m+11];
     }
     let lowest = Infinity, highest = -Infinity;
@@ -168,7 +169,7 @@ export function skinBounds(surface: Surface) {
     }
     return {
       lowest, highest, gap, lip:Math.min(gap,lip), visited,
-      cx:3*cx/bind.length, cz:3*cz/bind.length,
+      cx:3*cx/bind.length, cy:3*cy/bind.length, cz:3*cz/bind.length,
     };
   };
 }
