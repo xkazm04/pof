@@ -11,7 +11,7 @@ import { skinBounds } from './liveBounds.ts';
 import { orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
 import { forward } from './liveFK.ts';
-import { at, blendTarget, projectLimb, bank, clamp, ease, local, mix, pitch, plus, setLocal } from './liveLimb.ts';
+import { at, blendTarget, projectLimb, bank, clamp, ease, local, mix, pitch, plus, setLocal, yaw } from './liveLimb.ts';
 import { rollFilter } from './liveFilter.ts';
 import { angle, clock, duration, launch, redirect, resume, rollPhase, type Roll } from './liveRoll.ts';
 
@@ -39,6 +39,28 @@ function recoil(p: Pose, from: XZ, heading: number, age: number, phase: number, 
   }
   const neck = local(p,'neck');
   setLocal(p,'neck',quatSlerp(quatMultiply(neck,lean),quatMultiply(quatConjugate(lean),neck),brace));
+}
+
+// Follow a change of heading with the eyes before the chest. While
+// stopped, leave the hips and the settled boots alone. The arm sockets
+// follow the rib cage and the forearms lag behind its breathing cycle.
+function poise(pose: Pose, speed: number, turn: number, time: number) {
+  const quiet = ease(1.7,0.08,speed);
+  if (!turn && !quiet) return;
+  const phase = time*2*Math.PI/146;
+  const breath = quiet*(Math.sin(phase)+0.16*Math.sin(2*phase));
+  const sway = quiet*Math.sin(phase*0.49);
+  const twist = 0.042*sway;
+  const spine = quatMultiply(yaw(twist+0.38*turn),bank(0.017*sway-0.58*turn));
+  setLocal(pose,'spine2',quatMultiply(local(pose,'spine2'),quatMultiply(spine,pitch(-0.035*breath))));
+  const look = 1.95*turn+0.095*quiet*Math.sin(0.49*phase+0.62);
+  setLocal(pose,'neck',quatMultiply(local(pose,'neck'),quatMultiply(yaw(0.6*look),pitch(0.018*breath))));
+  setLocal(pose,'head',quatMultiply(local(pose,'head'),yaw(0.4*look)));
+  if (quiet) for (const side of ['l','r'] as const) {
+    const elbow = `forearm.${side}` as const;
+    const lag = -0.052*quiet*Math.sin(phase-0.71)+(side==='l' ? -1 : 1)*0.043*sway;
+    setLocal(pose,elbow,quatMultiply(local(pose,elbow),pitch(lag)));
+  }
 }
 
 export interface Animated {
@@ -118,6 +140,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   let predict: ReturnType<typeof rollFilter>;
   let queue: { heading: number } | undefined;
   let dipAge = 17, turnRate = 0;
+  let time = 0, glance = 0;
   let hit: { from: XZ; age: number } | undefined;
   const measure = skinBounds(surface);
 
@@ -249,6 +272,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     if (roll && age > resume) {
       redirect(pose,roll.straight[age-resume-1],jogging(rig,ground,t,stride));
     }
+    time++;
+    glance += 0.54*(turnRate-glance);
+    if (!roll || age > resume) poise(pose,t.speed,glance,time);
     previous = last;
     last = { root: { rotation:pose.root.rotation, position: [...pose.root.position] }, local:pose.local.slice() };
     const reuse = !hit && dipAge>=16 ? ahead : undefined;

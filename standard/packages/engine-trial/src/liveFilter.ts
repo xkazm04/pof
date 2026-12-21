@@ -6,7 +6,7 @@ import {
 import { type playback } from './rollScore.ts';
 import { type Ground } from './liveGround.ts';
 import { riser, shoe } from './liveStride.ts';
-import { at, ease, local as rotationOf, minus, mix, mix3, pitch, projectLimb, setLocal, type Target } from './liveLimb.ts';
+import { at, ease, local as rotationOf, minus, mix, mix3, pitch, projectLimb, setLocal, yaw, type Target } from './liveLimb.ts';
 import { clock, duration, plantLeg, plantTime, rolling, type Roll } from './liveRoll.ts';
 
 /** Average the neighbourhood on the same quaternion hemisphere. */
@@ -295,6 +295,13 @@ export function rollFilter(
       const target = shoe(rig,roll.landing,a);
       const locked = ease(44,47,age)*ease(57,53,age);
       plantLeg(pose,rig,roll.lead,target,-Math.max(0,a),locked);
+    }
+    // Spot the destination as the hips start to swivel. Leave the
+    // neck free for the shoulder tuck before hand contact.
+    if (u < 15) {
+      const spot = 0.13*roll.turn*gentle(0,7,u)*gentle(15,7,u);
+      setLocal(pose,'neck',quatMultiply(rotationOf(pose,'neck'),yaw(0.6*spot)));
+      setLocal(pose,'head',quatMultiply(rotationOf(pose,'head'),yaw(0.4*spot)));
     }
     return pose;
   };

@@ -268,3 +268,19 @@ it('lands on a rounded obstruction at the bearing point of the sole', () => {
     expect(Math.min(...gaps)).toBeCloseTo(0.002,5);
   }
 });
+
+it('brakes before a drop without planting below the tread after the hips have stopped', () => {
+  const box = new Ground([{ type:'box', min:[-4,-6],max:[0,6],height:0.15 }]);
+  const t = { x:-1.7,z:0,speed:3.1,yaw:1.9 };
+  const stride = startStride(rig,box,t);
+  for (let i=0;i<57;i++) {
+    if (i>=17) t.speed = Math.max(0,t.speed-0.18);
+    t.x += t.speed*Math.sin(t.yaw)/60;
+    t.z += t.speed*Math.cos(t.yaw)/60;
+    advanceStride(rig,box,t,stride);
+    const pose = jogging(rig,box,t,stride);
+    if (i>25) expect(pose.root.position[1]).toBeGreaterThan(0.06);
+  }
+  expect(t.speed).toBe(0);
+  expect(stride.feet.r.position[1]).toBeCloseTo(0.152,5);
+});

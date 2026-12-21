@@ -284,3 +284,34 @@ it('takes the load on the departing toe before a reversal from either stride', (
     }
   }
 });
+
+it('keeps the settled boots still while the head and shoulders move with the breath', () => {
+  const floor = new Ground([]);
+  for (const body of ['A','B'] as const) {
+    const character = rowan(body);
+    const { surface } = character;
+    const points = new Float32Array(surface.bind.length);
+    const initial = points.slice();
+    const me = player(character,floor,action,{ body,position:[0,0,0],facing:[1,0],speed:0 });
+    let head = 0, boot = 0, palm = 0;
+    for (let i=0;i<=90;i++) {
+      const { skin } = me.tick({ stick:[0,0],roll:false,hit:null });
+      if (i%10) continue;
+      surface.deform(skin.matrices,points);
+      for (let v=0;v<surface.region.length;v++) {
+        const o = 3*v;
+        for (let k=0;k<3;k++) points[o+k] += skin.origin[k];
+        if (!i) continue;
+        const name = REGIONS[surface.region[v]];
+        const d = Math.hypot(points[o]-initial[o],points[o+1]-initial[o+1],points[o+2]-initial[o+2]);
+        if (name==='head') head = Math.max(head,d);
+        else if (name.startsWith('toe') || name.startsWith('heel')) boot = Math.max(boot,d);
+        else if (name.startsWith('palm')) palm = Math.max(palm,d);
+      }
+      if (!i) initial.set(points);
+    }
+    expect(boot).toBeLessThan(0.0001);
+    expect(head).toBeGreaterThan(0.01);
+    expect(palm).toBeGreaterThan(0.02);
+  }
+});
