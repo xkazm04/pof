@@ -35,8 +35,8 @@ function PlanMarks() {
       </dl>
       <h3>Inside a room</h3>
       <dl className={k.marks} data-wide="">
-        <Mark mark={<span className={k.meter}><Meter r={{ steps: BAR_STEPS }} /></span>} name="Bar">solid is done, slanted lines are in progress, upright lines were turned down or missed a target, empty is to do</Mark>
-        <Mark mark={<Pips steps={KEY_STEPS} width={86} height={14} />} name="Steps">one box per production step: a tick is proven, a cross did not pass its check or review, a filled box is in progress, a dashed box was never checked</Mark>
+        <Mark mark={<span className={k.meter}><Meter r={{ steps: BAR_STEPS }} /></span>} name="Bar">solid is done, slanted lines are partial, upright lines were turned down or missed a target, empty is missing</Mark>
+        <Mark mark={<Pips steps={KEY_STEPS} width={86} height={14} />} name="Steps">one box per production step: a tick is proven, a cross did not pass its check or review, a filled box is partial, a dashed box was never checked</Mark>
         <Mark mark={<DemoTag />} name="Demo">invented agents, shown only when you turn them on</Mark>
       </dl>
     </section>
