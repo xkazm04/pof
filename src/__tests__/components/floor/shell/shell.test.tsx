@@ -129,6 +129,10 @@ describe('shell keys', () => {
     expect(resolveKey({ key: 'ArrowDown' }, find)?.action).toBe('find.next');
     expect(resolveKey({ key: '/' }, shellScopes({ layer: 'hall' }, false, false))?.action).toBe('hall.search');
     expect(resolveKey({ key: '/' }, shellScopes({ layer: 'plan' }, false, false))?.action).toBe('find.open');
+    // A story row is in its room, so [ ] still step rooms there; any other record is a Desk record.
+    const row = { layer: 'item', room: 'codex', kind: 'cast', key: 'rivet' } as const;
+    expect(resolveKey({ key: ']' }, shellScopes(row, false, true))?.action).toBe('room.next');
+    expect(shellScopes(row, false, false).scopes).toEqual(['map', 'room', 'item']);
   });
 
   it('every key the plan Key lists is bound on the map', () => {

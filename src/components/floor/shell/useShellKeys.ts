@@ -35,7 +35,8 @@ export interface ShellKeyActions {
 }
 
 export function shellScopes(at: FloorAt, findOpen: boolean, loreRoom: boolean): { scopes: KeyScope[]; surfaces: Partial<Record<KeyScope, KeySurface>> } {
-  const scopes: KeyScope[] = at.layer === 'plan' ? ['map'] : at.layer === 'room' ? ['map', 'room'] : at.layer === 'item' ? ['map', 'room', 'item'] : ['map', 'hall'];
+  // A row or record of the story is still in its room, never a Desk record: the board answers under `room`.
+  const scopes: KeyScope[] = at.layer === 'plan' ? ['map'] : at.layer === 'room' || (at.layer === 'item' && loreRoom) ? ['map', 'room'] : at.layer === 'item' ? ['map', 'room', 'item'] : ['map', 'hall'];
   if (findOpen) scopes.push('find');
   const surfaces: Partial<Record<KeyScope, KeySurface>> = {};
   if (at.layer === 'room' || at.layer === 'item') surfaces.room = loreRoom ? 'lore' : 'punchcard';
