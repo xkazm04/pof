@@ -44,7 +44,7 @@ function Drops({ x, onOpen }: { x: LootSheet; onOpen: (kind: string, key: string
     <Section title="What drops" count={`${x.drops.filter((d) => d.ref).length} items, from the ${x.sources ? 'worked design' : 'written list of drops'}`} dataRole="drops">
       <Bars label="Share of all drops" nameWidth="13rem" valueWidth="4rem"
         rows={x.drops.map((d) => ({ key: d.name, name: d.name, sub: d.sub ?? d.note, value: d.pct, shown: `${fmt(d.pct)}%`, on: !!d.ref, off: !d.ref, onClick: d.ref ? () => onOpen(d.ref?.kind ?? '', d.ref?.key ?? '') : undefined }))} />
-      <p className={c.small} style={{ marginTop: 10 }}>Share of everything this table hands out. The catalog row names no items, so this list stays the same whichever odds are shown. Select an item to open it.</p>
+      <p className={c.small} style={{ marginTop: 10 }}>Share of everything this table hands out. The catalog row names no items{x.sources ? ', so this list stays the same whichever odds are shown' : ''}. Select an item to open it.</p>
     </Section>
   );
 }
