@@ -38,18 +38,24 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
   const more = f.proposed ? ` \u00B7 ${f.proposed} proposed` : '', not = f.uncounted.map((x) => nameOptions(x)[1] ?? x);
   const sums = [
     ...(f.counted === f.areas ? [`${count} \u00B7 all counted${more}`] : [...(f.uncounted.length <= 3 ? [`${count} \u00B7 not counted: ${f.uncounted.join(', ')}${more}`, `${count} \u00B7 no count: ${not.join(', ')}`, `${f.areas}, no count: ${not.join(', ')}`] : []), `${count} \u00B7 ${f.counted ? `${f.counted} counted` : 'none counted yet'}${more}`]),
+    ...(f.counted && f.counted < f.areas ? [`${f.counted} of ${f.areas} counted`] : []),
     count,
   ];
-  let pic = Math.round(row ? Math.min(H, W * 0.36, 190) : Math.min(H * 0.42, W * 0.75, 180));
-  for (;;) {
+  const names = f.uncounted.length > 0 && f.uncounted.length <= 3;
+  const says = (x: string) => /count: |counted: /.test(x);
+  const first = Math.round(row ? Math.min(H, W * 0.36, 190) : Math.min(H * 0.42, W * 0.75, 180));
+  // Areas with no count are worth more than the picture and the size of the name: first name them (2), then at least say
+  // how many are counted (1), then settle for the number of areas (0).
+  for (const insist of f.uncounted.length ? (names ? [2, 1, 0] : [1, 0]) : [0]) for (let pic = first; ; pic = pic > 44 ? Math.max(40, Math.round(pic * 0.8)) : 0) {
     const max = row ? W - (pic ? pic + 18 : 0) : W, high = row ? H : H - (pic ? pic + 10 : 0);
-    let name = 0;
-    for (const px of [44, 40, 36, 32, 28, 24, 20]) if (m(label.toUpperCase(), { fam: 'display', px, w: 400, ls: 0.015 }) <= max - 2 && px * 1.05 + 22 <= high) { name = px; break; }
     const sum = sums.find((x) => m(x, TEXT) <= max - 1);
-    if (name && sum) {
+    const naming = names && sum && !says(sum) ? [`No count: ${f.uncounted.join(', ')}`, `No count: ${not.join(', ')}`].find((x) => m(x, SMALL) <= max - 1) ?? '' : '';
+    const line = insist === 2 && naming ? 18 : 0;
+    let name = 0;
+    for (const px of [44, 40, 36, 32, 28, 24, 20]) if (m(label.toUpperCase(), { fam: 'display', px, w: 400, ls: 0.015 }) <= max - 2 && px * 1.05 + 22 + line <= high) { name = px; break; }
+    if (name && sum && (insist === 0 || (insist === 1 ? sum !== count : naming || says(sum)))) {
       let left = high - name * 1.05 - 22;
       const take = (h: number, ok = true) => { if (!ok || left < h) return false; left -= h; return true; };
-      const naming = f.uncounted.length > 0 && f.uncounted.length <= 3 && !/count: |counted: /.test(sum) ? [`No count: ${f.uncounted.join(', ')}`, `No count: ${not.join(', ')}`].find((x) => m(x, SMALL) <= max - 1) ?? '' : '';
       const uncounted = take(18, !!naming) ? naming : '';
       const fits = (options: readonly string[]) => options.find((x) => m(x, SMALL) <= max - 26) ?? '';
       const needs = f.needs ? fits([`${f.needs} ${f.needs === 1 ? 'room needs' : 'rooms need'} you`, 'Needs you']) : '';
@@ -63,13 +69,14 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
       const heldText = f.held ? fits([`An agent holds a problem in ${f.held} ${f.held === 1 ? 'room' : 'rooms'}`, `Agent holds ${f.held}`]) : '';
       return { row, pic, name, sum, uncounted, needs: showNeeds ? needs : '', bar, barWords, census, held: take(20, !!heldText) ? heldText : '', width: Math.floor(Math.min(max, 280)) };
     }
-    if (pic <= 0) return { row, pic: 0, name: 20, sum: count, uncounted: '', needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(W) };
-    pic = pic > 44 ? Math.max(40, Math.round(pic * 0.8)) : 0;
+    if (pic <= 0) break;
   }
+  return { row, pic: 0, name: 20, sum: count, uncounted: '', needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(W) };
 }
 
 export const groupAria = (long: string, f: GroupFacts): string => [
   `${long} group, ${f.areas} ${f.areas === 1 ? 'area' : 'areas'}, ${f.counted} counted`,
+  ...(f.uncounted.length ? [`No count: ${f.uncounted.join(', ')}`] : []),
   f.census.map((c) => `${c.n} ${(AREA_STATE[c.state].short ?? AREA_STATE[c.state].word).toLowerCase()}`).join(', '),
   ...(f.steps.length ? [`${f.proven} of ${f.steps.length} steps done, ${f.blocked} not passed in ${f.blockedRooms} ${f.blockedRooms === 1 ? 'room' : 'rooms'}`] : []),
   ...(f.needs ? [`${f.needs} ${f.needs === 1 ? 'room needs' : 'rooms need'} you`] : []),
