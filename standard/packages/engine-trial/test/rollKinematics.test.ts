@@ -31,6 +31,22 @@ test('tracks the mass centre separately from a discontinuous rotation in a limb'
   expect(r.centreTraceMetres).toHaveLength(101);
 });
 
+test('lets both accessory hinges settle after the belt lifts the satchel', () => {
+  const rows = Array.from({length:LAST+1},(_,t)=>score(t));
+  const result = kinematics(rows).overlap;
+  expect(result.pass).toBe(true);
+  expect(result.reversals).toBe(0);
+  expect(result.bag.min).toBeLessThan(-23);
+  expect(result.bag.max).toBeGreaterThan(1);
+  expect(result.hair.peakTick).toBeGreaterThan(60);
+  for (const [i,load] of [result.hair,result.hairTip,result.bag].entries()) {
+    const a = result.traceDegrees.map(row=>row[i+1]);
+    const t = load.accelerationTick;
+    expect(load.peakAcceleration).toBeCloseTo(Math.abs(a[t-1]-2*a[t]+a[t+1]),8);
+    expect(load.peakAcceleration).toBeLessThan(4);
+  }
+});
+
 test('keeps gravity in flight and never pulls down between successive fits', () => {
   const guide = Array.from({length:LAST+1},(_,t)=>score(t));
   expect(kinematics(guide).momentum.pass).toBe(false);

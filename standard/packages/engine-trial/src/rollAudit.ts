@@ -15,13 +15,16 @@ export function audit(rows:number[][]) {
   const p = new Float64Array(g.mesh.positions.length);
   const contactLoad = loadAudit(action.loads);
   const support = supportAudit(g), deformation = deformationAudit(g), outline = outlineAudit(g);
-  for (let k=0;k<=LAST*16;k++) {
-    const t = k/16, pose = action.pose(t);
+  // The thumb can sweep past a shin between two film frames. Check
+  // the full suit at the same frequency as the floor contacts.
+  const steps = 16;
+  for (let k=0;k<=LAST*steps;k++) {
+    const t = k/steps, pose = action.pose(t);
     const h = ground(g.patches,g.place(pose,t,p));
     support.add(t,h,p);
     contactLoad.add(t,h.gap);
-    if (k%4===0) deformation.add(t,pose,p);
-    if (k%16===0) outline.add(t,pose,p,h);
+    deformation.add(t,pose,p);
+    if (k%steps===0) outline.add(t,pose,p,h);
   }
   const {palms,patches,...contacts} = support.read();
   const checks = {...contacts,loadedSupport:contactLoad.read(),...motion,...deformation.read(),bendStress:stressAudit(g),readability:outline.read()};
@@ -30,8 +33,8 @@ export function audit(rows:number[][]) {
     actor:'Trail courier', action:'Running right shoulder roll',
     pass:failed.length===0, failed,
     sampling:{
-      filmHz:60, jointDeltasHz:60, surfaceHz:240, surfaceSamples:4*LAST+1,
-      groundHz:960, groundSamples:16*LAST+1,
+      filmHz:60, jointDeltasHz:60, surfaceHz:60*steps, surfaceSamples:steps*LAST+1,
+      groundHz:60*steps, groundSamples:steps*LAST+1,
       firstTick:0, lastTick:LAST, rollFrom:25, rollTo:75,
       axes:'Y up, +Z travel, +X character left. Distances are in metres unless marked mm.',
       geometry:'Full posed garment with decoded skin1 positions. UV seam duplicates share positions and weights. Ground is y = 0.',

@@ -3,6 +3,7 @@ import {
   jointPosition, jointRotation, quatConjugate, quatRotate, sampleCurve, springStep, TICK_SECONDS, worldJoints,
   type Curve, type JointName, type SpringParams, type Vec3, type WorldJoints,
 } from '@pof-std/engine-motion';
+import { bagDeflection } from '@pof-std/engine-character';
 import { DEG, poseAt, rig } from './rollScore.ts';
 
 interface Load {
@@ -60,10 +61,32 @@ function swing(worlds: WorldJoints[], load: Load): Curve {
   }) };
 }
 
+/** The hair clump and the soft gusset both distribute torque over
+ * several ticks. The centre tap keeps the peak timed to the impulse. */
+function spread(values: number[], weights: number[], floor: number): Curve {
+  const centre = (weights.length-1)/2;
+  const total = weights.reduce((s,w)=>s+w,0);
+  return { keys: values.map((_,t)=>{
+    let sum = 0;
+    for (let i=0;i<weights.length;i++) {
+      const j = Math.max(0,Math.min(values.length-1,t+i-centre));
+      sum += weights[i]*values[j];
+    }
+    return { t,kind:'through',value:[Math.max(floor,sum/total)] };
+  }) };
+}
+
 export function overlap(rows: number[][]) {
   const worlds = rows.map((row,t)=>worldJoints(poseAt(t,row),rig));
-  const tail = swing(worlds,pony);
-  const bag = swing(worlds,satchel);
+  const hairArc = swing(worlds,pony).keys.map(k=>k.value[0]);
+  const tail = spread(hairArc,[1,4,6,4,1],pony.limits[0]);
+  // The belt catches the bottom edge as the hips fold. Let the bag
+  // regain its shape over a few ticks instead of snapping back to its
+  // free swing on release. The hinge still enforces the belt limit at
+  // every fractional tick, even below the free suspension's stop.
+  const free = swing(worlds,satchel);
+  const loaded = worlds.map((world,t)=>bagDeflection(world,free.keys[t].value[0]));
+  const bag = spread(loaded,[1,2,3,4,3,2,1],satchel.limits[0]);
   return (tick: number) => {
     const hair = tick<0 ? 0 : sampleCurve(tail,tick)[0];
     const earlier = tick<0 ? 0 : sampleCurve(tail,Math.max(0,tick-2))[0];

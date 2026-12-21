@@ -78,8 +78,14 @@ function articulation(poses:Pose[]) {
 }
 
 function range(data:number[]) {
-  const fastest = peak([0,...data.slice(1).map((v,i)=>Math.abs(v-data[i]))]);
-  return { min:Math.min(...data), max:Math.max(...data), peakStep:fastest.value, peakTick:fastest.tick };
+  const steps = data.slice(1).map((v,i)=>v-data[i]);
+  const fastest = peak([0,...steps.map(Math.abs)]);
+  const change = peak([0,...steps.slice(1).map((v,i)=>Math.abs(v-steps[i]))]);
+  const reversals = oneTickReversals(steps.map(v=>[v,0,0]));
+  return {
+    min:Math.min(...data), max:Math.max(...data), peakStep:fastest.value, peakTick:fastest.tick,
+    peakAcceleration:change.value, accelerationTick:change.tick, reversals,
+  };
 }
 
 function form(poses:Pose[],rows:number[][]) {
@@ -89,6 +95,7 @@ function form(poses:Pose[],rows:number[][]) {
   const hairTip = range(worlds.map((_,t)=>sw(t).hairTip));
   const bag = range(worlds.map((w,t)=>bagDeflection(w,sw(t).bag)));
   const maxStep = Math.max(hair.peakStep,hairTip.peakStep,bag.peakStep);
+  const reversals = hair.reversals.length+hairTip.reversals.length+bag.reversals.length;
   const span = (k:number)=>peak(rows.map(v=>v[k]));
   const knees = {right:span(13),left:span(20)};
   const hips = {right:span(10),left:span(17)};
@@ -112,7 +119,9 @@ function form(poses:Pose[],rows:number[][]) {
       leftAnkleToPelvisMm:distance(close,'foot.l','pelvis'),rightAnkleToPelvisMm:distance(close,'foot.r','pelvis'),
     },
     overlap: {
-      boundMaxStepDegrees:12,maxStep,hair,hairTip,bag,pass:maxStep<=12,
+      boundMaxStepDegrees:12,maxStep,boundReversals:0,reversals,hair,hairTip,bag,
+      pass:maxStep<=12 && reversals===0,
+      method:'Hinge degrees at 60 Hz including belt lift. Peak acceleration in degrees per tick squared. Count a step opposed to both neighbours as a reversal.',
       columns:['tick','hair','hairTip','bag'],
       traceDegrees:worlds.map((w,t)=>[t,sw(t).hair,sw(t).hairTip,bagDeflection(w,sw(t).bag)]),
     },
