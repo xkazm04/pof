@@ -55,7 +55,7 @@ function usesOf(game: FloorGame, own: string, all: readonly string[]): AssetUse[
   const file = (p: string) => p.split('/').pop() ?? p;
   const files = filesNaming(game.root, all.map(file))?.get(file(own));
   if (!files) return undefined;
-  const words = (p: string) => { const w = fileWords(p); return w.charAt(0).toUpperCase() + w.slice(1); };
+  const words = (p: string) => { const w = fileWords(p).replace(/\./g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); };
   // Two files of one name are told apart by their folder.
   const twice = (p: string) => files.filter((x) => words(x) === words(p)).length > 1;
   const folder = (p: string) => p.split('/').slice(0, -1).pop();

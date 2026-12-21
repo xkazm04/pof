@@ -11,7 +11,7 @@ describe('plainNote', () => {
     ['all 23 voiced TEMP (stock voices; decisions:169)', 'All 23 recorded with temporary voices (stock voices)'],
     ['weapons/art/fx 52 + colour 44', '52 files + colour 44'],
     ['plates and rings are vector code in src/ui', 'Plates and rings are vector code in the project'],
-    ['Synthesized, src/audio/score.ts; look.music asks drums, horns', 'Synthesized, the chosen music direction asks for drums, horns'],
+    ['Synthesized, src/audio/score.ts; look.music asks drums, horns', 'Synthesized; the chosen music direction asks for drums, horns'],
     ['p70/car 7 + p55/car 7', '7 car files at 70\u00b0 + 7 car files at 55\u00b0'],
     ['car / cruiser / pickup wrecks', 'Car / cruiser / pickup wrecks'],
     ['owner pick 2026-11-05', 'Owner pick 2026-11-05'],

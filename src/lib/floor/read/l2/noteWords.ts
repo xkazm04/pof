@@ -52,7 +52,7 @@ const STEPS: readonly (readonly [RegExp, string | ((...m: string[]) => string)])
   [/\bui\b/g, 'UI'],
 ];
 
-const tidy = (t: string): string => t.replace(/\(\s*[;,]?\s*\)/g, '').replace(/\s+([,;:.)])/g, '$1').replace(/([;,:])(?:\s*[;,:])+/g, '$1').replace(/\(\s+/g, '(').replace(/\s{2,}/g, ' ')
+const tidy = (t: string): string => t.replace(/\(\s*[;,]?\s*\)/g, '').replace(/\s+([,;:.)])/g, '$1').replace(/[;,:](?:\s*[;,:])+/g, (m) => (m.includes(';') ? ';' : m[0])).replace(/\(\s+/g, '(').replace(/\s{2,}/g, ' ')
   .replace(/^[\s,;:.+&]+|[\s,;:+&]+$/g, '');
 
 /** A production note in plain words; undefined when nothing but names was in it. */

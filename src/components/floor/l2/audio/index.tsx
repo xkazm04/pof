@@ -31,11 +31,14 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
   const src = (t: Take): string => t.url ?? ctx.media(t.path ?? '');
   const quiet = silence(item);
   const status = item.steps?.length ? stepsStatus(item.steps, item.state) : { state: item.state ?? 'unknown', ...(item.why ? { why: item.why } : {}) };
+  // Nothing for the side column: the listening desk takes the width.
+  const cues = item.cues ?? [];
+  const bare = cues.length < 2 && !cues.some((c) => c.stated !== undefined || c.plays?.length) && !item.steps?.length && !connections(ctx.dir, asRec(item), ctx.page.key).length;
   const only = !(item.script?.length || item.takes.length > 1 || item.recordings?.length || item.code?.length || item.design);
   return (
     <div className={s.page} data-role="audio-page">
       <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note ?? item.subtitle} figures={audioFigures(item)} status={status} />
-      <div className={s.work}>
+      <div className={s.work} data-bare={bare || undefined}>
         <div className={s.main} data-only={only || undefined}>
           {take ? (
             <div className={s.deck}>
@@ -61,7 +64,7 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
             </div>
           </ScrollBox>}
         </div>
-        <section className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} take={take} /></ScrollBox></section>
+        {bare ? null : <section className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} take={take} /></ScrollBox></section>}
       </div>
       <Rest ctx={ctx} item={item} />
     </div>

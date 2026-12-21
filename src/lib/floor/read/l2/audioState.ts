@@ -13,7 +13,7 @@ const RULES: readonly (readonly [RegExp, (m: RegExpMatchArray) => string])[] = [
   [/placeholder/i, () => 'A placeholder stands in for the final sound.'],
   [/\bone shared \S+ for all (\w+)/i, (m) => `One sound serves all ${m[1]}; none has its own yet.`],
   [/\breuse\b.*\bshared\b/i, () => 'Most of these moments have no sound of their own; they play shared files at another pitch.'],
-  [/\blook\.(\w+) asks(?: for)? ([^;.]+)/i, (m) => `The chosen ${m[1]} direction asks for ${m[2].trim().replace(/, ([^,]+)$/, ' and $1')}. What of that is made is not recorded.`],
+  [/\blook\.(\w+) asks\b/i, (m) => `What is made of the chosen ${m[1]} direction is not recorded.`],
   [/^one \S+ loop$/i, () => 'There is one loop so far.'],
 ];
 

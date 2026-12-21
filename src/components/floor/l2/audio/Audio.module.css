@@ -2,6 +2,7 @@
    --sign, --softer, --dots, --hatch, --rim, --pad come from the Desk root (`L2Page`). */
 .page { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--grain), var(--paper); overflow: auto; }
 .work { min-height: 260px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 24vw, 420px); margin: 0 var(--pad) 12px; border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); overflow: hidden; background: var(--paper); }
+.work[data-bare] { grid-template-columns: minmax(0, 1fr); }
 .main { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .body { padding: 14px 20px 26px; display: grid; gap: 20px; align-content: start; }
 
