@@ -62,6 +62,9 @@ const DECIDES: Readonly<Record<string, string>> = {
   'Applies Status': 'which lasting effect it leaves on a target',
 };
 
+/** Where a catalog's step settles something else than the shared text says. */
+const OWN: Readonly<Record<string, Readonly<Record<string, string>>>> = {};
+
 /** Field names of the checks that do not read as words by themselves. */
 const FIELD: Readonly<Record<string, string>> = {
   ilvl: 'item level', implicit: 'built-in bonus', statTarget: 'which stat it changes', baseDPS: 'base damage per second', critChancePct: 'critical chance', critMulti: 'critical multiplier',
@@ -100,9 +103,17 @@ const BY_STATUS: Readonly<Record<string, string>> = {
   pending: 'Written. Its automatic check has not passed yet.', fail: 'Failed its automatic check.',
 };
 
+/** What a step settles; the same label can settle different things in different catalogs. */
+export function stepPurpose(step: string, catalogId?: string): string | undefined {
+  return (catalogId ? OWN[catalogId]?.[step] : undefined) ?? DECIDES[step];
+}
+
 /** The reason a step stands where it does, in one or two plain sentences (`status` undefined: nobody has started it). */
-export function stepReason(step: string, status: string | undefined, raw: string | null | undefined): string {
-  if (!status) return DECIDES[step] ? `Not started. This step decides ${DECIDES[step]}.` : 'Not started.';
+export function stepReason(step: string, status: string | undefined, raw: string | null | undefined, catalogId?: string): string {
+  if (!status) {
+    const what = stepPurpose(step, catalogId);
+    return what ? `Not started. This step decides ${what}.` : 'Not started.';
+  }
   for (const [re, say] of RULES) {
     const m = raw?.match(re);
     if (m) return typeof say === 'string' ? say : say(m);

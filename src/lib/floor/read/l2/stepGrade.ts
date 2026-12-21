@@ -14,11 +14,11 @@ import { readVerdict } from './rules/words';
 export type StepArtifact = ReturnType<typeof listArtifactVerdicts>[number];
 
 /** One step: `a` undefined = nobody has started it; `own` false = made outside the pipeline's own steps. */
-export function gradedStep(name: string, a: StepArtifact | undefined, judged: JudgeVerdict | undefined, own: boolean): RuleStep {
+export function gradedStep(name: string, a: StepArtifact | undefined, judged: JudgeVerdict | undefined, own: boolean, catalogId?: string): RuleStep {
   const verdict = a && judged ? readVerdict(judged, a.contentHash) : undefined;
   const raw = trunc(a?.reason, 4000);
   return {
-    name, reason: stepReason(name, a?.status, a?.reason),
+    name, reason: stepReason(name, a?.status, a?.reason, catalogId),
     state: !a ? 'missing' : a.status === 'pass' && verdict?.passed !== false ? 'done' : 'partial',
     ...(verdict ? { verdict } : {}), ...(own ? {} : { extra: true }), ...(raw ? { raw } : {}),
   };
@@ -57,7 +57,7 @@ export function stepReader(catalogId: string): (entityId: string) => RecordSteps
   return (entityId) => {
     const mine = new Map((artifacts.get(entityId) ?? []).map((a) => [a.step, a]));
     const judged = newestByStep(verdicts.get(entityId) ?? []);
-    const step = (name: string) => gradedStep(name, mine.get(name), judged.get(name), labels.includes(name));
+    const step = (name: string) => gradedStep(name, mine.get(name), judged.get(name), labels.includes(name), catalogId);
     const all = [...labels, ...[...mine.keys()].filter((s) => !labels.includes(s))].map(step);
     return { all, at: (name) => all.find((x) => x.name === name) ?? step(name), measures: (name) => labels.includes(name) || mine.has(name) };
   };
