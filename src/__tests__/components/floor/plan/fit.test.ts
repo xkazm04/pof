@@ -8,6 +8,9 @@ import { SLAB, cellRect, fitView, overlaps, zoomAt } from '@/components/floor/pl
 import { signRect, signSpots } from '@/components/floor/plan/signs';
 import { nextStop, stops } from '@/components/floor/plan/nav';
 import { firstAttention } from '@/components/floor/plan/attention';
+import { covered, placeTip } from '@/components/floor/plan/tipPlace';
+import { HALL, hallSpec, waitingWords } from '@/components/floor/plan/hallFit';
+import { changesSince, firstNotes, readNotes, writeNotes } from '@/components/floor/plan/seen';
 import { groupFacts, groupSpec } from '@/components/floor/plan/groupFit';
 import { snapshotFor } from '@/components/floor/plan/snapshot';
 import { nameOptions, stepLine } from '@/components/floor/plan/words';
@@ -130,9 +133,90 @@ describe('the building on the stage', () => {
 });
 
 describe('what to look at first', () => {
-  it.each(games)('$g: names a recorded reason, a room that needs the owner before any other', ({ model }) => {
-    const a = firstAttention(model.sums, model.flags), needs = model.sums.some((s) => model.flags.get(s.id)?.needs);
-    if (needs) expect(a?.kind).toBe('needs');
-    if (a) { expect(model.sums.some((s) => s.id === a.id)).toBe(true); expect(a.why.length).toBeGreaterThan(3); }
+  it.each(games)('$g: a problem only the owner can move comes first, by name, and opens in the Hall', ({ model }) => {
+    const a = firstAttention(model.sums, model.asks);
+    if (model.asks.length) expect([a?.kind, a?.label, a?.problem]).toEqual(['needs', model.asks[0].name, model.asks[0].id]);
+    else expect(a?.problem).toBeUndefined();
+    if (a?.id) expect(model.sums.some((s) => s.id === a.id)).toBe(true);
+  });
+  it('a room that shows another game\u2019s catalog is never the one to look at', () => {
+    const { sums } = buildPlanModel(floorFixture('pof').l0), a = firstAttention(sums, []);
+    expect(a?.kind).toBe('blocked');
+    const lent = sums.map((s) => ({ ...s, shared: { entries: 3, of: 3, madeFor: ['Another Game'] } }));
+    expect(firstAttention(lent, [])).toBeNull();
+    expect(firstAttention(lent.map((s) => (s.id === a?.id ? { ...s, shared: { entries: 1, of: 3, madeFor: ['Another Game'] } } : s)), [])?.id).toBe(a?.id);
+  });
+});
+
+describe('arrow keys', () => {
+  const at = (id: string, x: number, y: number, w = 1, h = 1) => ({ id, x, y, w, h });
+  it('up from a small room reaches the large one right above it, not a small one further off', () => {
+    const list = [at('tech', 8, 3), at('bestiary', 5, 1, 3, 2), at('materials', 8, 0), at('vision', 7, 4)];
+    expect(nextStop(list, 'vision', 'ArrowUp')?.id).toBe('bestiary');
+  });
+  it.each(games)('$g: a room in line that way is always taken before one out of line', ({ model }) => {
+    const list = stops(model.plan, model.groups, false);
+    for (const a of list) for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+      const n = nextStop(list, a.id, key), up = key === 'ArrowUp' || key === 'ArrowLeft', row = key === 'ArrowLeft' || key === 'ArrowRight';
+      const inLine = (s: typeof a) => (row ? Math.min(a.y + a.h, s.y + s.h) - Math.max(a.y, s.y) : Math.min(a.x + a.w, s.x + s.w) - Math.max(a.x, s.x)) > 0.05;
+      const touches = list.filter((s) => s !== a && inLine(s) && Math.abs(row ? (up ? a.x - s.x - s.w : s.x - a.x - a.w) : (up ? a.y - s.y - s.h : s.y - a.y - a.h)) < 0.05);
+      if (touches.length) expect(touches.map((s) => s.id), `${a.id} ${key}`).toContain(n?.id);
+    }
+  });
+});
+
+describe('the tooltip', () => {
+  it.each(games)('$g: never stands on the Hall or its own room, and on one neighbour at most', ({ model: { plan } }) => {
+    for (const stage of [...STAGES, { width: 1366, height: 667 }]) {
+      const v = fitView(plan, signSpots(plan, SLAB, 0, (g) => g), stage, null), hall = cellRect(plan.hall, v);
+      for (const r of plan.rooms) {
+        const anchor = cellRect(r, v), rooms = plan.rooms.filter((x) => x !== r).map((x) => cellRect(x, v));
+        const tip = { width: 270, height: 150 }, p = placeTip(tip, { anchor, hall, rooms, stage }), box = { ...p, w: tip.width, h: tip.height };
+        expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= stage.width && box.y + box.h <= stage.height, r.id).toBe(true);
+        expect(overlaps(box, hall, -3), `${r.id} on the Hall`).toBe(false);
+        expect(overlaps(box, anchor, -3), `${r.id} on itself`).toBe(false);
+        expect(covered(box, rooms), `${r.id} at ${stage.width}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});
+
+describe('what the Hall says first', () => {
+  const { hall, asOf } = floorFixture('rtai').l0, base = { hall, asOf, demo: false, asks: [], held: 0, m };
+  const waiting = { count: 31, top: { kind: 'decision' as const, id: 'd1', name: 'Pick the drum tone of the river district' } };
+  it.each([[200, 160], [224, 180], [330, 260], [420, 330]])('%i by %i: the count and the first thing by name', (W, H) => {
+    const s = hallSpec({ ...base, W, H, waiting });
+    expect(s.top.num).toBe('31');
+    expect(s.top.first.join(' ')).toBe(waiting.top.name);
+    expect(s.rows.map((r) => r.id)).toEqual(['decisions', 'agents']);
+    if (!s.tight) expect(Math.max(s.top.numPx, s.top.label.length * s.top.px * 1.2 + s.top.first.length * (s.top.firstPx + 4)) + 2 * s.rowH + HALL.eye + 2 * HALL.gap + 2 * HALL.pad).toBeLessThanOrEqual(H);
+  });
+  it('a queue nobody has read is not counted, never 0; the recorded problems stand in for it', () => {
+    expect(waitingWords(undefined, []).n).toBeNull();
+    expect(hallSpec({ ...base, W: 224, H: 180, waiting: undefined }).top.num).toBe('');
+    expect(waitingWords(undefined, [{ id: 'g:problem:a', name: 'Choose the camera', title: 't' }])).toMatchObject({ n: 1, first: 'Choose the camera', item: { kind: 'operation', id: 'g:problem:a' } });
+    expect(waitingWords({ count: 0 }, [])).toMatchObject({ n: 0, first: 'Nothing needs you now' });
+  });
+});
+
+describe('what changed since the last visit', () => {
+  const { sums } = buildPlanModel(floorFixture('pof').l0), day = new Date('2026-12-20T12:00:00Z');
+  const room = sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && s.steps?.length);
+  if (!room) throw new Error('the fixture has no counted room');
+  const now = (v: Partial<typeof room>) => sums.map((s) => (s.id === room.id ? { ...s, ...v } : s));
+  it('the first visit marks nothing, and the notes survive storage', () => {
+    const notes = firstNotes(sums, day);
+    expect(changesSince(sums, readNotes(writeNotes(notes))).size).toBe(0);
+    expect(readNotes(writeNotes(notes))).toEqual(notes);
+  });
+  it('says how many entries were added and since when; another unit is never compared', () => {
+    const notes = firstNotes(sums, day);
+    expect([...changesSince(now({ value: (room.value ?? 0) + 3 }), notes)]).toEqual([[room.id, { more: 3, words: '3 more since 20 Dec' }]]);
+    expect(changesSince(now({ value: (room.value ?? 0) - 1 }), notes).get(room.id)).toEqual({ words: '1 fewer since 20 Dec' });
+    const other = { ...room.area, metrics: room.area.metrics.map((x) => ({ ...x, label: 'other things' })) };
+    expect(changesSince(now({ value: (room.value ?? 0) + 3, area: other }), notes).size).toBe(0);
+  });
+  it('a damaged note is dropped, not guessed', () => {
+    expect(readNotes('items\tabc\tentities\t1\t0\tmeasured\t2026-12-20\nnonsense').size).toBe(0);
   });
 });

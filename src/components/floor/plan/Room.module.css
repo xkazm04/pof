@@ -79,6 +79,7 @@
 .room[data-shape="big"] .card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: 12px; }
 .room[data-shape="big"] .text { align-self: center; }
 .room[data-shape="big"] .art { align-self: center; }
+.room[data-shape="big"][data-side] .art { margin-top: 14px; }
 .room[data-shape="big"] .fig { margin-top: 4px; }
 .room[data-shape="big"][data-solo] .card { padding-bottom: 14px; }
 .body { grid-column: 1 / -1; display: block; padding-bottom: 10px; }

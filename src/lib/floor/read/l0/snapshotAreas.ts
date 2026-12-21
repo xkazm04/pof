@@ -22,6 +22,9 @@ import { combatTables, questLedger, storedLore, voiceLines, voiceTakes } from '.
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
 import { dimensionsOf } from './roomDimensions';
+import { artState } from '../l2/artState';
+import { enemyTables } from '../l2/enemyTables';
+import { enemyCoverage } from '../l2/enemyChecks';
 
 type Area = FloorL0Area;
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
@@ -76,12 +79,15 @@ export function missingImagesNote(game: FloorGame, images: readonly unknown[]): 
 const metricValue = (v: unknown): number | string | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined;
 
+/** An item as the room and its page grade it: one called done whose picture has left the game folder is partial. */
+const itemState = (game: FloorGame, x: Inventory['items'][number]) => (x.state === 'done' && artState(game, x).state === 'partial' ? 'partial' : x.state);
+
 function inventoryArea(game: FloorGame, inv: Inventory): Area {
   return {
     id: inv.id, group: KIND_GROUP[inv.kind ?? ''] ?? 'assets', label: inv.label, state: 'measured',
-    metrics: [{ label: inv.label, value: inv.items.length, breakdown: tally(inv.items, (i) => i.state) }],
+    metrics: [{ label: inv.label, value: inv.items.length, breakdown: tally(inv.items, (i) => itemState(game, i)) }],
     // `na` items count in the breakdown but are not listed as work (the plan's items are done / partial / todo).
-    items: inv.items.flatMap((x) => (x.state === 'na' ? [] : [compact({ name: x.name, state: x.state, act: x.act, note: trunc(x.note, 4000), image: imagePath(game, x.image) })])),
+    items: inv.items.flatMap((x) => (x.state === 'na' ? [] : [compact({ name: x.name, state: itemState(game, x) as Exclude<typeof x.state, 'na'>, act: x.act, note: trunc(x.note, 4000), image: imagePath(game, x.image) })])),
     source: `status snapshot production.inventory[${inv.id}]`,
     ...(missingImagesNote(game, inv.items.map((x) => x.image)) ? { note: missingImagesNote(game, inv.items.map((x) => x.image)) } : {}),
   };
@@ -196,7 +202,10 @@ export function snapshotAreas(game: FloorGame): Area[] {
   const combat = combatTables(game);
   if (combat) {
     const enemies = combat.tables.enemies ?? [];
-    if (enemies.length) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'measured', metrics: [{ label: 'combat-lab enemies', value: enemies.length }, { label: 'with tuned numbers', value: enemies.length, of: enemies.length }], note: 'The numbers are tuned; art, animation, sound and AI are not measured per enemy', source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies` });
+    // Graded by the register's checks, as the room's rows and the enemy's page are; an enemy it does not list is unknown.
+    const reg = enemyTables(game)?.sibling('enemy_register');
+    const far = tally(enemies, (e) => { const st = enemyCoverage(reg, String(e.values.id ?? ''))?.state ?? 'unknown'; return st === 'missing' ? 'todo' : st; });
+    if (enemies.length) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'measured', metrics: [{ label: 'combat-lab enemies', unit: 'enemies', value: enemies.length, ...(far.unknown === enemies.length ? {} : { breakdown: far }) }], note: far.unknown === enemies.length ? 'Nothing checks how far each enemy is yet' : 'Each enemy goes through the same list of checks', source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies` });
     const powers = combat.tables.powers ?? [];
     const melee = combat.tables.melee ?? [];
     if (powers.length + melee.length) {

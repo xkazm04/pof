@@ -21,7 +21,12 @@ import { PlanPlate } from './PlanPlate';
 import { RoomTile } from './RoomTile';
 import { Site } from './Site';
 import { DemoTag } from './bars';
-import { firstAttention } from './attention';
+import { firstAttention, type Attention } from './attention';
+import { useSeen } from './seen';
+import type { TipSite } from './tipPlace';
+import { navigate } from '../shell/route';
+import { wholeShared } from '@/lib/floor/sharedNote';
+import type { HallKind } from '@/lib/floor/url';
 import { nextStop, stops } from './nav';
 import { snapshotFor, type Snapshot } from './snapshot';
 import { useGestures } from './useGestures';
@@ -79,13 +84,13 @@ const INTENT_MS = 70, TIP_MS = 520, PEEK_MS = 140;
 
 export default function PlanView(props: PlanViewProps) {
   const { gameId, l0, model, art, img, demo, lens, wingFocus, handle } = props;
-  const { plan, lots, groups, flags, info, sums } = model;
+  const { plan, lots, groups, flags, info, sums, asks, hall } = model;
   const stageRef = useRef<HTMLElement>(null), plateRef = useRef<HTMLDivElement>(null), worldRef = useRef<HTMLDivElement>(null), signRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [plate, setPlate] = useState<Rect | null>(null);
   const [plateOff, setPlateOff] = useState(false);
-  const [focusId, setFocusId] = useState<string>('fig:decisions');
-  const [tip, setTip] = useState<{ id: string; anchor: Rect } | null>(null);
+  const [focusId, setFocusId] = useState<string>('fig:waiting');
+  const [tip, setTip] = useState<{ id: string; site: TipSite } | null>(null);
   const [ping, setPing] = useState<string | null>(null);
   const [lit, setLit] = useState<string | null>(null);
   /** A wing sign under the pointer or the focus shows which rooms are its own. */
@@ -152,15 +157,20 @@ export default function PlanView(props: PlanViewProps) {
     if (demo) for (const a of l0.hall.workingAgents.demo?.agents ?? []) if (!m.has(a.area)) m.set(a.area, a);
     return m;
   }, [demo, l0]);
-  const first = useMemo(() => firstAttention(sums, flags), [sums, flags]);
+  const first = useMemo(() => firstAttention(sums, asks), [sums, asks]);
+  const { changes, look } = useSeen(gameId, sums, !props.fixture);
 
+  const stageOf = useRef(layout.stage);
+  useLayoutEffect(() => { stageOf.current = layout.stage; });
   const showTip = useCallback((id: string | null) => {
     window.clearTimeout(timers.current.tip); window.clearTimeout(timers.current.intent);
     if (!id) { setTip(null); return; }
     timers.current.intent = window.setTimeout(() => live.current.onIntent?.(id), INTENT_MS);
     timers.current.tip = window.setTimeout(() => {
       const r = plan.rooms.find((x) => x.id === id);
-      if (r && !moving.current) setTip({ id, anchor: cellRect(r, api.view()) });
+      if (!r || moving.current) return;
+      const v = api.view(), rooms = plan.rooms.filter((x) => x !== r).map((x) => cellRect(x, v));
+      setTip({ id, site: { anchor: cellRect(r, v), hall: cellRect(plan.hall, v), rooms, stage: stageOf.current } });
     }, TIP_MS);
   }, [plan, api]);
   useEffect(() => { const t = timers.current; return () => { window.clearTimeout(t.tip); window.clearTimeout(t.intent); window.clearTimeout(t.ping); window.clearTimeout(t.peek); }; }, []);
@@ -205,9 +215,9 @@ export default function PlanView(props: PlanViewProps) {
       return true;
     },
     toggleWing,
-    returnTo: ({ room, hall }) => {
+    returnTo: ({ room, hall: toHall }) => {
       const r = room ? plan.rooms.find((x) => x.id === room) : null;
-      const id = r ? (level === 'overview' ? `grp:${r.group}` : `room:${r.id}`) : hall ? 'fig:decisions' : null;
+      const id = r ? (level === 'overview' ? `grp:${r.group}` : `room:${r.id}`) : toHall ? 'fig:waiting' : null;
       if (!id) return;
       setFocusId(id);
       setPing(r?.id ?? 'hall');
@@ -229,12 +239,16 @@ export default function PlanView(props: PlanViewProps) {
   }, [api, wingRooms, focusEl]);
   const openRoom = useCallback((id: string) => {
     setFocusId(`room:${id}`);
+    look(id);
     hideTip();
     const r = plan.rooms.find((x) => x.id === id), st = stageRef.current?.getBoundingClientRect();
     if (!r || !st) return;
     const q = cellRect(r, api.view());
     live.current.onOpenRoom(id, levelRef.current === 'overview' ? null : new DOMRect(st.x + q.x, st.y + q.y, q.w, q.h));
-  }, [hideTip, plan, api]);
+  }, [hideTip, plan, api, look]);
+  const openItem = useCallback((item: { kind: HallKind; id: string }) => { hideTip(); navigate({ layer: 'hall', item: { kind: item.kind, id: item.id } }); }, [hideTip]);
+  const goFirst = useCallback((a: Attention) => { if (a.problem) openItem({ kind: 'operation', id: a.problem }); else if (a.id) openRoom(a.id); }, [openItem, openRoom]);
+  const pointAt = useCallback((a: Attention | null) => setLit(a?.id ?? null), []);
   const openHall = useCallback((fig: HallFig) => { hideTip(); live.current.onOpenHall(fig); }, [hideTip]);
   const onLot = useCallback((lot: Lot, rect: DOMRect) => live.current.onLot(lot, rect), []);
   const onFocusFig = useCallback((f: HallFig) => setFocusId(`fig:${f}`), []);
@@ -254,13 +268,13 @@ export default function PlanView(props: PlanViewProps) {
       <div className={p.ground} aria-hidden="true" />
       <div ref={worldRef} className={p.world} id="floor-map" data-role="l0-plan" data-level={level} data-lensing={lens ? true : undefined} data-winging={wing ? true : undefined}
         style={{ '--k': drawn.k } as CSSProperties} role="group" aria-roledescription="floor plan" aria-label={`Floor plan of ${l0.meta.title}. Arrow keys move between rooms, Enter opens one, plus and minus zoom, 0 fits.`}>
-        <Site plan={plan} lots={layout.lots} armed={props.armedLot} quiet={level === 'overview'} onLot={onLot} />
+        <Site plan={plan} lots={layout.lots} armed={props.armedLot} quiet={level === 'overview'} show={!!props.proposing} onLot={onLot} />
         {plan.rooms.map((r) => {
           const f = flags.get(r.id), a = agents.get(r.id), box = cur.rooms[r.id];
           if (!box) return null;
-          const lensOn = !!lens && (lens === 'blocked' ? r.s.blocked > 0 : lens === 'needs' ? !!f?.needs : lens === 'held' ? (f?.held ?? 0) > 0 : r.s.state === lens);
+          const lensOn = !!lens && (lens === 'blocked' ? r.s.blocked > 0 : lens === 'needs' ? !!f?.needs : lens === 'held' ? (f?.held ?? 0) > 0 : lens === 'shared' ? wholeShared(r.s.shared) : r.s.state === lens);
           return (
-            <RoomTile key={`${gameId}:${r.id}`} room={r} box={box} measure={measure} groupLabel={word(r.group)} art={art} img={img} flags={f} agent={a}
+            <RoomTile key={`${gameId}:${r.id}`} room={r} box={box} measure={measure} groupLabel={word(r.group)} art={art} img={img} flags={f} agent={a} change={changes.get(r.id)}
               lensOn={lensOn} wingOn={wing === r.group} lit={lit === r.id} tabbable={focusId === `room:${r.id}` && level !== 'overview'}
               ping={ping === r.id} onOpen={openRoom} onHover={showTip} onFocusRoom={onFocusRoom} />
           );
@@ -269,9 +283,9 @@ export default function PlanView(props: PlanViewProps) {
           <GroupTile key={`${gameId}:${G.group}`} G={G} info={info.get(G.group) ?? { id: G.group, label: G.group, long: G.group }} box={cur.groups[G.group] ?? NO_BOX} measure={measure} art={art}
             flags={flags} tabbable={focusId === `grp:${G.group}` && level === 'overview'} onOpen={openGroup} onFocusGroup={onFocusGroup} />
         ))}
-        <HallCell key={`${gameId}:hall`} cell={plan.hall} hall={l0.hall} asOf={l0.asOf} demo={demo} W={cur.hall.W} H={cur.hall.H} measure={measure} art={art}
-          focusFig={focusId === 'fig:agents' ? 'agents' : focusId === 'fig:decisions' || (level === 'overview') !== focusId.startsWith('grp:') ? 'decisions' : null} ping={ping === 'hall'}
-          onOpen={openHall} onFocusFig={onFocusFig} />
+        <HallCell key={`${gameId}:hall`} cell={plan.hall} hall={l0.hall} asOf={l0.asOf} demo={demo} waiting={props.waiting} asks={asks} held={hall.held.length} W={cur.hall.W} H={cur.hall.H} measure={measure} art={art}
+          focusFig={focusId.startsWith('fig:') ? (focusId.slice(4) as HallFig) : (level === 'overview') !== focusId.startsWith('grp:') ? 'waiting' : null} ping={ping === 'hall'}
+          onOpen={openHall} onOpenItem={openItem} onFocusFig={onFocusFig} />
       </div>
       <div ref={signRef} className={p.signs} data-level={level} data-lensing={lens ? true : undefined}>
         {layout.signs.map((w) => (
@@ -283,7 +297,7 @@ export default function PlanView(props: PlanViewProps) {
           </div>
         ))}
       </div>
-      <PlanPlate ref={plateRef} gameId={gameId} title={l0.meta.title} first={first} fixture={props.fixture} away={plateOff || level === 'detail'} onPoint={setLit} onGo={openRoom} />
+      <PlanPlate ref={plateRef} gameId={gameId} title={l0.meta.title} first={first} fixture={props.fixture} away={plateOff || level === 'detail'} onPoint={pointAt} onGo={goFirst} />
       {demo && (
         <div className={p.demoBanner} data-plate-ui>
           <DemoTag />
@@ -291,7 +305,7 @@ export default function PlanView(props: PlanViewProps) {
           <button type="button" onClick={props.onDemoOff}>Turn off</button>
         </div>
       )}
-      {tipRoom && tip && <PlanTip s={tipRoom} groupLabel={word(tipRoom.group)} flags={flags.get(tipRoom.id)} agent={agents.get(tipRoom.id)} level={level} art={art} anchor={tip.anchor} stage={layout.stage} />}
+      {tipRoom && tip && <PlanTip s={tipRoom} groupLabel={word(tipRoom.group)} flags={flags.get(tipRoom.id)} agent={agents.get(tipRoom.id)} level={level} art={art} site={tip.site} change={changes.get(tipRoom.id)} />}
       <div className={p.toast} data-on={props.toast ? true : undefined} role="status" aria-live="polite">{props.toast?.text}</div>
       <div className={p.sr} aria-live="polite">{level === 'overview' ? `Overview: the rooms fold into their ${groups.length} groups.` : level === 'detail' ? 'Detail: rooms show their content instead of the symbol.' : 'Plan: every room with its symbol.'}</div>
     </main>

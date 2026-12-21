@@ -49,13 +49,13 @@ export function SegBar({ p }: { p: Progress }) {
 }
 
 /** The parts of a room's bar, in one order everywhere: done, in progress, turned down, not checked yet, to do. */
-export function meterParts(r: Pick<RoomSummary, 'steps' | 'progress'>): { k: 'done' | 'progress' | 'blocked' | 'todo'; n: number }[] {
+export function meterParts(r: Pick<RoomSummary, 'steps' | 'progress'>): { k: 'done' | 'progress' | 'blocked' | 'todo' | 'unknown'; n: number }[] {
   if (r.steps?.length) {
     const t = tally(r.steps);
     return [{ k: 'done', n: t.proven }, { k: 'progress', n: t.progress }, { k: 'blocked', n: t.blocked }, { k: 'todo', n: t.waiting + t.todo }];
   }
   const p = r.progress;
-  return p ? [{ k: 'done', n: p.done }, { k: 'progress', n: p.partial }, { k: p.missed ? 'blocked' : 'todo', n: p.todo }] : [];
+  return p ? [{ k: 'done', n: p.done }, { k: 'progress', n: p.partial }, { k: p.missed ? 'blocked' : 'todo', n: p.todo }, { k: 'unknown', n: p.unknown ?? 0 }] : [];
 }
 
 /**

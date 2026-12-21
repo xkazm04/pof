@@ -10,9 +10,10 @@ import type { FloorL0 } from '@/lib/floor/types';
 export type HallFig = 'waiting' | 'decisions' | 'agents';
 export interface HallTop { num: string; numPx: number; label: string[]; px: number; first: string[]; firstPx: number }
 export interface HallRow { id: 'decisions' | 'agents'; num: string; label: string; small: string; demo: boolean }
-export interface HallSpec { aside: string; asideHeld: boolean; top: HallTop; rows: HallRow[]; rowH: number; rowPx: number; numW: number }
+export interface HallSpec { aside: string; asideHeld: boolean; top: HallTop; rows: HallRow[]; rowH: number; rowPx: number; numW: number; tight: boolean }
 
-export const HALL = { pad: 11, gap: 8, eye: 14 } as const;
+/** Below `tight` the first thing's name takes the whole width under its count, and the two rows share one line. */
+export const HALL = { pad: 11, gap: 8, eye: 14, tight: 176, inset: 8, head: 26 } as const;
 
 /** The queue when it is read; until then the recorded problems only the owner can move, under their own name. */
 export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[]): { n: number | null; label: string[]; first: string; item: HallWaiting['top'] } {
@@ -49,6 +50,12 @@ function fitTop(n: string, words: readonly string[], first: string, w: number, h
   return bare ?? { num: n, numPx: 28, label: [words[words.length - 1]], px: 12, first: [], firstPx: 12 };
 }
 
+function fitTight(n: string, words: readonly string[], first: string, w: number, h: number, m: Measure): HallTop {
+  const numPx = 24, inner = w - 2 * HALL.inset - 2, left = inner - (n ? m(n, { fam: 'display', px: numPx, w: 400, ls: 0.01 }) : 28) - 9, at = (x: string) => [14, 13, 12].find((px) => m(x, { fam: 'ui', px, w: 650 }) <= left - 1);
+  const label = words.find((x) => at(x)) ?? words[words.length - 1];
+  return { num: n, numPx, label: [label], px: at(label) ?? 12, first: wrap(first, { fam: 'ui', px: 12, w: 400 }, inner, Math.max(0, Math.floor((h - HALL.head - 6) / 15)), m) ?? [], firstPx: 12 };
+}
+
 export interface HallInput {
   W: number; H: number; hall: FloorL0['hall']; asOf: string; demo: boolean;
   waiting: HallWaiting | undefined; asks: readonly Problem[]; held: number; m: Measure;
@@ -57,27 +64,28 @@ export interface HallInput {
 export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m }: HallInput): HallSpec {
   const w = W - 2 * HALL.pad, body = H - 2 * HALL.pad - HALL.eye - HALL.gap, pd = hall.pendingDecisions, wa = hall.workingAgents;
   const agents = demo && wa.demo ? wa.demo.agents.length : null, n = agents ?? wa.value;
-  const rowH = Math.round(Math.max(20, Math.min(40, body * 0.155))), rowPx = rowH >= 34 ? 17 : rowH >= 28 ? 15 : rowH >= 23 ? 13 : 12;
+  const tight = H < HALL.tight;
+  const rowH = tight ? 20 : Math.round(Math.max(20, Math.min(40, body * 0.155))), rowPx = rowH >= 34 ? 17 : rowH >= 28 ? 15 : rowH >= 23 ? 13 : 12;
   const face: Face = { fam: 'ui', px: rowPx, w: 600 }, small: Face = { fam: 'ui', px: 12, w: 400 }, num: Face = { fam: 'display', px: rowPx + 5, w: 400, ls: 0.01 };
   const nums = [pd.state === 'measured' ? String(pd.value) : '?', String(n)], numW = Math.ceil(Math.max(18, ...nums.map((x) => m(x, num)))) + 2;
-  const max = w - numW - 8;
+  const max = tight ? w / 2 - numW - 8 : w - numW - 8;
   const row = (id: HallRow['id'], v: string, labels: readonly string[], smalls: readonly string[], tag: number): HallRow => {
     const pick = (list: readonly string[], used: number) => firstFit(list, small, max - used - 12, 1, m)?.[0] ?? '';
     // The longest label beside which its small words still stand; else the longest label alone.
-    for (const label of labels) { const lw = m(label, face) + tag, s = lw <= max ? pick(smalls, lw) : ''; if (s) return { id, num: v, label, small: s, demo: tag > 0 }; }
+    if (!tight) for (const label of labels) { const lw = m(label, face) + tag, s = lw <= max ? pick(smalls, lw) : ''; if (s) return { id, num: v, label, small: s, demo: tag > 0 }; }
     return { id, num: v, label: labels.find((l) => m(l, face) + tag <= max) ?? labels[labels.length - 1], small: '', demo: tag > 0 };
   };
   const rows = [
     pd.state === 'measured'
       ? row('decisions', nums[0], [pd.value === 1 ? 'pending decision' : 'pending decisions', 'decisions'], pd.of !== undefined ? [`of ${pd.of}`] : [], 0)
       : row('decisions', nums[0], ['No decision snapshot', 'No snapshot'], ['missing, not zero'], 0),
-    row('agents', nums[1], [n === 1 ? 'agent working' : 'agents working', n === 1 ? 'agent' : 'agents'], agents !== null ? ['invented, not live'] : wa.value === 0 ? ['all idle'] : [], agents !== null ? 52 : 0),
+    row('agents', nums[1], [n === 1 ? 'agent working' : 'agents working', n === 1 ? 'agent' : 'agents'], agents !== null ? ['invented, not live'] : wa.value === 0 ? ['all idle'] : [], agents !== null ? 46 : 0),
   ];
-  const words = waitingWords(waiting, asks), topH = body - 2 * rowH - HALL.gap;
+  const words = waitingWords(waiting, asks), topH = body - (tight ? 1 : 2) * rowH - HALL.gap;
   const eye = m('The hall', { fam: 'label', px: 12, w: 700, ls: 0.12, caps: true }), room = w - eye - 18, line: Face = { fam: 'ui', px: 12, w: 600 };
   const heldText = held ? firstFit([`An agent holds ${held}`, `\u2192 ${held} held`, `\u2192 ${held}`], line, room, 1, m)?.[0] ?? '' : '';
   return {
     aside: heldText || (readAt(asOf).find((t) => m(t, line) <= room) ?? ''), asideHeld: !!heldText,
-    top: fitTop(words.n === null ? '' : String(words.n), words.label, words.first, w, topH, m), rows, rowH, rowPx, numW,
+    top: (tight ? fitTight : fitTop)(words.n === null ? '' : String(words.n), words.label, words.first, w, topH, m), rows, rowH, rowPx, numW, tight,
   };
 }

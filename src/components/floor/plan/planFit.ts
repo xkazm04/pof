@@ -113,7 +113,7 @@ export function planSpec(s: RoomSummary, cell: { w: number; h: number }, W: numb
 /** Which quiet mark the room carries: a held problem says more than a shared catalog. */
 const sideKind = (s: RoomSummary, flags: RoomFlags | undefined): 'held' | 'shared' | null => (flags?.held ? 'held' : wholeShared(s.shared) ? 'shared' : null);
 /** The right end of the name's line, kept clear for the folded corner and the quiet mark. */
-const SIDE = 20;
+const SIDE = 20, MARK = 14;
 /** Is it said how much of the room is started? Nothing to say counts as said. */
 const startedSaid = (s: RoomSummary, fig: PlanSpec['fig'], notes: readonly Note[]) => {
   const left = startedLine(s, fig?.unit);
@@ -199,13 +199,14 @@ function big(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined,
   const inner = H - PLAN.top - (steps ? 10 : foot), full = W - 2 * PLAN.padX;
   // What the tile holds below its head, and the height that part asks for at least.
   const body = steps ? 40 : s.images.length ? 48 : s.perAct ? 56 : s.tech ? 46 : 0;
-  const kind = sideKind(s, flags), side: PlanSpec['side'] = kind ? { kind, at: s.state === 'partial' ? 'inner' : 'right' } : null;
-  const attempt = (bodyMin: number, artMax: number, said = false): PlanSpec | null => {
+  const kind = sideKind(s, flags), side: PlanSpec['side'] = kind ? { kind, at: 'left' } : null;
+  const attempt = (bodyMin: number, artMax: number, said = false, small = said): PlanSpec | null => {
     const headH = inner - bodyMin - (bodyMin ? 8 : 0);
-    const art = Math.min(headH, artMax), max = full - art - 12;
+    // The quiet mark stands over the symbol, so the name keeps its whole line.
+    const art = Math.min(headH - (side ? MARK : 0), artMax), max = full - art - 12;
     if (art < 44) return null;
-    for (const label of said ? nameOptions(s.label) : [s.label]) for (const size of [18, 17, 16, 15, 14, 13]) for (const px of said ? [H >= 210 ? 40 : 32, 24] : [H >= 210 ? 40 : 32]) {
-      const l = wrap(label, nameFace(size), max - (s.state === 'partial' ? FOLD : 0) - (side ? SIDE : 0), 2, m);
+    for (const label of small ? nameOptions(s.label) : [s.label]) for (const size of [18, 17, 16, 15, 14, 13]) for (const px of small ? [H >= 210 ? 40 : 32, 24] : [H >= 210 ? 40 : 32]) {
+      const l = wrap(label, nameFace(size), max - (s.state === 'partial' ? FOLD : 0), 2, m);
       if (!l) continue;
       const name = { lines: l, px: size, lh: nameLh(size) };
       const fig = fitFig(s, px, max, m, true);
@@ -214,7 +215,7 @@ function big(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined,
       const { notes } = fitNotes(wanted(s, flags, steps, fig?.unit), max, left, m);
       if (said && !startedSaid(s, fig, notes)) continue;
       const mark = !!flags?.needs && !notes.some((n) => n.kind === 'needs'), glyph = corner && !mark && !notes.some((n) => n.kind === 'state' || n.kind === 'partial');
-      const spare = inner - Math.max(art, headH - left + notesH(notes)) - 8;
+      const spare = inner - Math.max(art + (side ? MARK : 0), headH - left + notesH(notes)) - 8;
       return {
         shape: 'big', art: { w: art, h: art }, name, badge: null, fig, notes, bar: bar && !steps,
         glyph, mark, side,
@@ -223,8 +224,8 @@ function big(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined,
     }
     return null;
   };
-  return (body && s.started ? attempt(body, Math.min(W * 0.4, 170), true) ?? attempt(body, 60, true) : null)
-    ?? (body ? attempt(body, Math.min(W * 0.4, 170)) ?? attempt(body, 60) : null) ?? attempt(0, Math.min(W * 0.46, 220)) ?? attempt(0, 56)
+  return (body && s.started ? attempt(body, Math.min(W * 0.4, 170), true) ?? attempt(body, 60, true) ?? attempt(body, 48, true) : null)
+    ?? (body ? attempt(body, Math.min(W * 0.4, 170)) ?? attempt(body, 60) ?? attempt(body, 60, false, true) ?? attempt(body, 48, false, true) : null) ?? attempt(0, Math.min(W * 0.46, 220)) ?? attempt(0, 56)
     ?? wide(s, W, H, flags, m, bar, corner);
 }
 

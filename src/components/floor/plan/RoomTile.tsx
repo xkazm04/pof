@@ -15,7 +15,9 @@ import { detailSpec } from './detailFit';
 import { PlanContent } from './roomPlan';
 import { planSpec, shapeOf } from './planFit';
 import { variantFor, type ArtResolver } from './symbols';
-import { tally, type RoomSummary } from './summary';
+import { startedWords, tally, type RoomSummary } from './summary';
+import { sharedNote } from '@/lib/floor/sharedNote';
+import type { Change } from './seen';
 import type { Measure } from './text';
 import type { PlacedRoom } from './draft';
 import type { RoomBox } from './snapshot';
@@ -29,6 +31,8 @@ export interface RoomTileProps {
   art: ArtResolver;
   img: (path: string) => string;
   flags?: RoomFlags;
+  /** What moved here since the owner last opened the room. */
+  change?: Change;
   agent?: DemoAgent;
   lensOn: boolean;
   wingOn: boolean;
@@ -42,14 +46,17 @@ export interface RoomTileProps {
 }
 
 /** The room in one breath for a screen reader: name, wing, figure, state, then what needs attention. */
-export function ariaFor(s: RoomSummary, groupLabel: string, flags?: RoomFlags, agent?: DemoAgent): string {
+export function ariaFor(s: RoomSummary, groupLabel: string, flags?: RoomFlags, agent?: DemoAgent, change?: Change): string {
   const say = [`${s.label}, ${groupLabel} wing`];
   if (s.value !== undefined) say.push(`${s.valueText} ${s.unit}`.trim());
-  say.push(s.state === 'partial' ? `Partial: ${s.isNot}` : s.honest.word);
+  say.push(...startedWords(s));
+  say.push(s.state === 'partial' ? `Partial: ${s.isNot}` : s.honest.short ?? s.honest.word);
+  if (s.shared) say.push(sharedNote(s.shared));
+  if (change) say.push(change.words);
   if (s.state !== 'partial' && s.sub) say.push(s.sub);
   if (s.steps?.length) {
     const t = tally(s.steps);
-    if (t.blocked) say.push(`${t.blocked} ${t.blocked === 1 ? 'step' : 'steps'} blocked`);
+    if (t.blocked) say.push(`${t.blocked} ${t.blocked === 1 ? 'step' : 'steps'} not passed`);
     if (t.waiting) say.push(`${t.waiting} not checked yet`);
   }
   if (flags?.needs) say.push('A problem here needs you');
@@ -59,7 +66,7 @@ export function ariaFor(s: RoomSummary, groupLabel: string, flags?: RoomFlags, a
 }
 
 function RoomTileImpl(p: RoomTileProps) {
-  const { room, box, agent, img, measure, flags } = p, { s } = room;
+  const { room, box, agent, img, measure, flags, change } = p, { s } = room;
   const shape = shapeOf(room.w, room.h), detail = box.detail;
   const plan = useMemo(() => (detail ? null : planSpec(s, room, box.W, box.H, flags, measure)), [detail, s, room, box, flags, measure]);
   const deep = useMemo(() => (detail ? detailSpec(s, box.W, box.H, flags, measure) : null), [detail, s, box, flags, measure]);
@@ -67,8 +74,8 @@ function RoomTileImpl(p: RoomTileProps) {
   return (
     <button type="button" className={r.room} style={style} data-id={s.id} data-wing={s.group} data-role={shape === 'big' ? 'l0-room-large' : 'l0-room-tile'}
       data-state={s.state} data-shape={detail ? 'detail' : plan?.shape} data-solo={(plan?.shape === 'big' && !plan.body) || undefined}
-      data-bar={plan?.bar || undefined} data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-lit={p.lit || undefined} data-needs={flags?.needs || undefined}
-      data-busy={agent ? true : undefined} data-ping={p.ping || undefined} tabIndex={p.tabbable ? 0 : -1} aria-label={ariaFor(s, p.groupLabel, flags, agent)}
+      data-bar={plan?.bar || undefined} data-side={plan?.side?.at} data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-lit={p.lit || undefined} data-needs={flags?.needs || undefined}
+      data-busy={agent ? true : undefined} data-ping={p.ping || undefined} tabIndex={p.tabbable ? 0 : -1} aria-label={ariaFor(s, p.groupLabel, flags, agent, change)}
       onClick={() => p.onOpen(s.id)} onPointerEnter={() => p.onHover(s.id)} onPointerLeave={() => p.onHover(null)}
       onFocus={(e) => p.onFocusRoom(s.id, e.currentTarget.matches(':focus-visible'))} onBlur={() => p.onHover(null)}>
       <span className={`${r.card} ${detail ? d.card : ''}`} data-role="l0-room-card">
@@ -78,6 +85,7 @@ function RoomTileImpl(p: RoomTileProps) {
         {plan && <PlanContent s={s} spec={plan} W={box.W} img={img} />}
         {deep && <DetailContent s={s} wing={p.groupLabel} spec={deep} img={img} />}
       </span>
+      {change && !agent && <span className={r.news} data-dot={!change.more || undefined} aria-hidden="true">{change.more ? `+${change.more}` : ''}</span>}
       {agent && (
         <span className={r.agentTok} style={{ '--p': `${Math.min(92, 20 + agent.minutes * 2)}%` } as CSSProperties}>
           <span className={r.av}><ArtImg art={p.art} symbol="agent" /></span><DemoTag />

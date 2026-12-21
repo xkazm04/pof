@@ -8,8 +8,8 @@ import { roomOfDimension } from '@/lib/floor/read/l0/roomDimensions';
 import type { RoomSummary } from './summary';
 import type { RoomFlags } from './types';
 
-/** A recorded problem as the plan names it; `id` is its entry in the Hall. */
-export interface Problem { id: string; name: string; title: string }
+/** A recorded problem as the plan names it; `id` is its entry in the Hall, `room` the room that holds it. */
+export interface Problem { id: string; name: string; title: string; room?: string }
 export interface PlacedProblems {
   flags: Map<string, RoomFlags>;
   /** The problems no room holds. */
@@ -24,8 +24,9 @@ export function placeBlockers(l0: Pick<FloorL0, 'gameId' | 'blockers'>, sums: re
   for (const b of [...(l0.blockers ?? [])].sort((x, y) => x.rank - y.rank)) {
     const ask = !!b.action?.needsHuman;
     const p: Problem = { id: `${l0.gameId}:problem:${b.id}`, name: ask ? b.action?.what ?? b.title : b.title, title: b.title };
-    if (ask) out.asks.push(p);
     const room = roomOfDimension(b.dimension, (id) => !!byId.get(id)?.area.decisions) ?? (byId.has(b.area) ? b.area : null);
+    if (room) p.room = room;
+    if (ask) out.asks.push(p);
     if (!room) { (ask ? out.hall.asks : out.hall.held).push(p); continue; }
     const cur = out.flags.get(room) ?? { needs: false, asks: 0, held: 0 };
     if (ask) { cur.needs = true; cur.asks++; } else cur.held++;

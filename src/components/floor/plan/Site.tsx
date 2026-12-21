@@ -15,6 +15,8 @@ export interface SiteProps {
   lots: readonly Lot[];
   armed: string | null;
   quiet: boolean;
+  /** The "+" is open: every free lot shows. Otherwise only the one under the pointer does. */
+  show: boolean;
   onLot: (lot: Lot, rect: DOMRect) => void;
 }
 
@@ -23,7 +25,7 @@ const rect = (c: Cell, e: number, dy = 0) => ({
 });
 const MARGIN = 2;
 
-function SiteImpl({ plan, lots, armed, quiet, onLot }: SiteProps) {
+function SiteImpl({ plan, lots, armed, quiet, show, onLot }: SiteProps) {
   const cells: Cell[] = [...plan.rooms, plan.hall], b = plan.bounds();
   const x = b.x0 - MARGIN, y = b.y0 - MARGIN, w = b.x1 - b.x0 + 2 * MARGIN, h = b.y1 - b.y0 + 2 * MARGIN;
   const floor = SLAB - 0.045;
@@ -31,7 +33,7 @@ function SiteImpl({ plan, lots, armed, quiet, onLot }: SiteProps) {
     <>
       <div className={p.dots} aria-hidden="true" style={{ '--x': b.x0 - 12, '--y': b.y0 - 12, '--w': b.x1 - b.x0 + 24, '--h': b.y1 - b.y0 + 24 } as CSSProperties} />
       <svg className={p.site} data-quiet={quiet || undefined} aria-hidden="true" viewBox={`${x * CW} ${y} ${w * CW} ${h}`} preserveAspectRatio="none" style={{ '--x': x, '--y': y, '--w': w, '--h': h } as CSSProperties}>
-        <g className={p.lots}>
+        <g className={p.lots} data-show={show || undefined}>
           {lots.map((l) => {
             const id = `${l.x},${l.y}`, X = l.x * CW, i = 0.17, cx = X + CW / 2, cy = l.y + 0.5;
             return (

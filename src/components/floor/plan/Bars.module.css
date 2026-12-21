@@ -24,6 +24,7 @@
 /* the room bar */
 .meter { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--line) 40%, var(--paper)); }
 .meter i { flex: 0 1 0; min-width: 3px; }
+.meter i[data-k="unknown"] { background: radial-gradient(circle, var(--ink-3) 0 .8px, transparent 1.1px) 0 50% / 4px 4px repeat-x; }
 .meter i[data-k="done"] { background: var(--accent); }
 .meter i[data-k="progress"] { background: repeating-linear-gradient(-45deg, var(--accent-3) 0 2px, var(--hatch-acc-2) 2px 4px); }
 .meter i[data-k="blocked"] { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--signal-bad) 46%, var(--paper)) 0 2px, color-mix(in srgb, var(--signal-bad) 13%, var(--paper)) 2px 5px); }

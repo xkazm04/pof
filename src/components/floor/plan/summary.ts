@@ -217,7 +217,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const lab = m[0].label.toLowerCase();
     s.value = v; s.size = v;
     s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'pieces');
-    s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'] };
+    s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'], ...(bd(b, 'unknown') ? { unknown: bd(b, 'unknown') } : {}) };
     s.sub = `${bd(b, 'done')} of ${v} done`;
   } else if (a.state === 'partial') {
     const v = num(m[0]?.value);
