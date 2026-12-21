@@ -38,7 +38,9 @@ describe('keymap registry', () => {
 
   it('resolves in the top scope only: the Desk no longer leaks room and plan keys', () => {
     const desk: KeyContext = { scopes: ['map', 'room', 'item'] };
-    expect(action(']', desk)).toBeNull();
+    expect(action('[', desk)).toBe('item.prev');
+    expect(action(']', desk)).toBe('item.next');
+    expect(action('ArrowRight', desk)).toBeNull();
     expect(action('1', desk)).toBeNull();
     expect(action('d', desk)).toBeNull();
     expect(action('Escape', desk)).toBe('item.back');

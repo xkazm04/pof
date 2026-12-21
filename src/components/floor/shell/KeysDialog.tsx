@@ -13,7 +13,7 @@ import { AREA_STATE, AREA_STATES } from '@/lib/floor/states';
 
 const ROWS: readonly [string, string][] = [
   ['1 2 3', 'switch game'], ['/', 'find areas, entries and facts'], ['\u2190 \u2191 \u2192 \u2193', 'walk between rooms'], ['Enter', 'open the room in the page'],
-  ['Esc', 'step back: room, filter, zoom'], ['[ ]', 'previous / next room, inside a room'], ['+ \u2212 0', 'zoom in, out, fit'], ['D', 'demo agents on or off'],
+  ['Esc', 'step back: room, filter, zoom'], ['[ ]', 'previous / next room in a room, record on a record'], ['+ \u2212 0', 'zoom in, out, fit'], ['D', 'demo agents on or off'],
 ];
 
 export function KeysDialog({ onClose }: { onClose: () => void }) {

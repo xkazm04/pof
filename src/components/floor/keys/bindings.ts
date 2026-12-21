@@ -81,6 +81,9 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   /* item: the L2 Desk */
   { scope: 'item', keys: ['Escape'], action: 'item.back', label: 'Back one desk', source: 'detail.js:439-442' },
   { scope: 'item', keys: ['f'], action: 'item.browse', label: 'Browse records', source: 'detail.js:443' },
+  // Brackets only: plain arrows on the Desk belong to its sliders, clips, tabs, maps and graphs.
+  { scope: 'item', keys: ['['], action: 'item.prev', label: 'Previous record', source: 'v2: L2Page pager' },
+  { scope: 'item', keys: [']'], action: 'item.next', label: 'Next record', source: 'v2: L2Page pager' },
   { scope: 'item', surface: 'questmap', keys: ['+', '='], action: 'questmap.zoomIn', label: 'Zoom the map in', source: 'surface.js:289' },
   { scope: 'item', surface: 'questmap', keys: ['-'], action: 'questmap.zoomOut', label: 'Zoom the map out', source: 'surface.js:290' },
   { scope: 'item', surface: 'questmap', keys: ['0'], action: 'questmap.fit', label: 'Fit the map', source: 'surface.js:291' },
