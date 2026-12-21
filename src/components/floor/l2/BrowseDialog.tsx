@@ -12,18 +12,15 @@ import { Icon } from '../media/Icon';
 import type { Directory, DirEntry } from './directory';
 import DeskDialog from './DeskDialog';
 import { KIND_LABEL } from './labels';
+import { Face } from './parts';
 import s from './BrowseDialog.module.css';
 
 const norm = (t: string) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 const idOf = (e: DirEntry) => `${e.kind}:${e.key}`;
 const PAGE = 8;
 
-function Face({ e, className }: { e: DirEntry; className: string }) {
-  return e.image
-    // A record's own picture; next/image would re-encode it.
-    // eslint-disable-next-line @next/next/no-img-element
-    ? <img className={className} src={e.image} alt="" loading="lazy" decoding="async" />
-    : <span className={className}><Icon name={e.kind === 'questmap' ? 'book' : 'file'} /></span>;
+function Picture({ e, className }: { e: DirEntry; className: string }) {
+  return e.image ? <Face className={className} src={e.image} /> : <span className={className}><Icon name={e.kind === 'questmap' ? 'book' : 'file'} /></span>;
 }
 
 export default function BrowseDialog({ dir, kind, current, onClose, onPick }: {
@@ -86,7 +83,7 @@ export default function BrowseDialog({ dir, kind, current, onClose, onPick }: {
         <div className={s.list} id="desk-browse-list" role="listbox" aria-label="Records" ref={list}>
           {!dir ? <p className={s.note} role="status">Reading the records…</p> : hits.map((e, i) => (
             <button type="button" role="option" data-record="" id={`browse-${idOf(e)}`} tabIndex={-1} aria-selected={i === at} key={idOf(e)} onClick={() => onPick(e)} onPointerMove={() => { if (i !== at) setPicked(idOf(e)); }}>
-              <Face e={e} className={s.face} />
+              <Picture e={e} className={s.face} />
               <span><b>{e.name}</b><small>{only ? dir.rooms[e.room] ?? '' : `${KIND_LABEL[e.kind] ?? e.kind} \u00b7 ${dir.rooms[e.room] ?? ''}`}</small></span>
               {e.kind === kind && e.key === current ? <em>Open now</em> : null}
             </button>
@@ -98,7 +95,7 @@ export default function BrowseDialog({ dir, kind, current, onClose, onPick }: {
             </p>
           ) : null}
         </div>
-        {pictures ? <aside className={s.preview} aria-hidden="true">{chosen ? <><Face e={chosen} className={s.big} /><b>{chosen.name}</b></> : null}</aside> : null}
+        {pictures ? <aside className={s.preview} aria-hidden="true">{chosen ? <><Picture e={chosen} className={s.big} /><b>{chosen.name}</b></> : null}</aside> : null}
       </div>
       <footer className={s.foot}><span><kbd>{'\u2191'}</kbd> <kbd>{'\u2193'}</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> {q ? 'clear' : 'close'}</span></footer>
     </DeskDialog>

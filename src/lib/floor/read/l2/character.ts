@@ -124,7 +124,7 @@ function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | unde
     stage('ingame', 'In-game look', !ingame.length ? visual : visual === 'done' || visual === 'unknown' ? 'done' : 'partial', { media: ingame, bullets: checklist(c, 'visual'), note: ingame.length ? undefined : visual === 'unknown' ? 'No picture is attached and nothing measures this stage.' : visual === 'done' ? 'Its look is drawn in the game; no picture of it is attached here yet.' : 'No in-game picture is attached yet.', source: 'status snapshot facets.visual + registered in-game pictures' }),
     stage('animation', 'In-game animation', clips.length ? (anim === 'unknown' ? 'done' : anim) : anim, {
       media: clips, bullets: checklist(c, 'animation'),
-      note: clips.length ? undefined : anim === 'unknown' ? 'No clip is attached and nothing measures this stage.' : anim === 'missing' ? 'No animation has been made.' : anim === 'done' ? 'Its moves are done in the game; no clip of them is attached here yet.' : 'Some of its moves are done; no clip of them is attached here yet.',
+      note: clips.length ? undefined : anim === 'unknown' ? 'No clip is attached and nothing measures this stage.' : anim === 'missing' ? 'No animation has been made.' : anim === 'done' ? 'Its moves are done in the game; no clip of them is attached here yet.' : items('animation').includes('done') ? 'Some of its moves are done; no clip of them is attached here yet.' : 'Its moves are started, none is finished; no clip of them is attached here yet.',
       source: 'status snapshot facets.animation + registered clips (stage animation)',
     }),
     voiceStage(ctx, c, voices.get(c.id) ?? [], lines.get(c.id) ?? [], sound),

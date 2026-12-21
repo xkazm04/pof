@@ -22,7 +22,7 @@ export default function ItemPage({ ctx, item }: { ctx: DeskContext; item: ItemIt
   const wide = !!item.affixes?.families.length;
   const slots = (gear && !item.origin) || item.affixes ? <AffixSlots item={item} /> : null;
   return (
-    <RulesFrame ctx={ctx} item={item} noun="item" stamp={item.slot} meta={[item.rarity, item.type === 'Armor' ? 'Armour' : item.type]} intro={item.description} figures={figures} linksTitle="Where it turns up" openWide>
+    <RulesFrame ctx={ctx} item={item} noun="item" stamp={item.slot} meta={[item.rarity, item.type === 'Armor' ? 'Armour' : item.type]} intro={item.description} figures={figures} linksTitle="Connected" openWide>
       <div className={s.top}>
         <Tooltip t={item.tooltip} />
         <div className={c.stackWide}>

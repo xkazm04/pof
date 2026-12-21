@@ -72,6 +72,7 @@ export default function ProofSheet({ ctx, item }: { ctx: DeskContext; item: Arms
   const handles = useRef<Record<string, ClipHandle | null>>({});
   const freeze = useRef<{ stage: string; frame: number } | null>(null);
   const below = useRef<HTMLElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const bus = useMemo(() => createBus(), []);
   const columns = useMemo(() => item.pipeline.map((t) => `minmax(${t.key === 'stats' || pictures(t).some(isGif) ? 176 : 146}px, ${weightOf(t).toFixed(2)}fr)`).join(' '), [item]);
 
@@ -86,13 +87,18 @@ export default function ProofSheet({ ctx, item }: { ctx: DeskContext; item: Arms
     freeze.current = { stage, frame };
     setShots((x) => ({ ...x, [stage]: clip }));
   }
+  /** Only the sheet itself scrolls: `scrollIntoView` would also push the frame around it out of place under a short tab. */
+  function showBelow() {
+    const [box, el] = [sheet.current, below.current];
+    if (box && el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }
   const handleFor = (key: string) => (h: ClipHandle | null) => {
     handles.current[key] = h;
     if (h && freeze.current?.stage === key) { h.show(freeze.current.frame); freeze.current = null; }
   };
 
   return (
-    <div className={s.spread}>
+    <div className={s.spread} ref={sheet}>
       <Headline ctx={ctx} item={item} />
       <div className={s.roll}>
         <div className={[s.sheetRow, s.proofRow].join(' ')} data-short={(item.pipeline.find((t) => t.key === 'lore')?.bullets ?? []).reduce((n, b) => n + b.text.length + 40, 0) < 620 || undefined} style={{ gridTemplateColumns: columns }}>
@@ -101,7 +107,7 @@ export default function ProofSheet({ ctx, item }: { ctx: DeskContext; item: Arms
               key={t.key} ctx={ctx} item={item} t={t} i={i} bus={bus}
               shot={Math.min(shots[t.key] ?? 0, Math.max(0, pictures(t).length - 1))}
               setShot={(v) => setShots((x) => ({ ...x, [t.key]: v }))} handle={handleFor(t.key)}
-              onStats={() => { setTab('stats'); below.current?.scrollIntoView({ block: 'start' }); }}
+              onStats={() => { setTab('stats'); showBelow(); }}
             />
           ))}
         </div>

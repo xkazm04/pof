@@ -3,6 +3,7 @@
  * lore as `facet: excerpt` and a facet's checklist as `state · thing`; both become structure here, so a raw key is
  * never the first word a reader sees.
  */
+import { readable } from '@/lib/floor/read/internalWords';
 import type { Stage } from '@/lib/floor/types';
 import { isGif, pictures } from './media';
 
@@ -21,7 +22,8 @@ export function loreFacet(raw: string): { label?: string; text: string } {
   return { ...(label ? { label } : {}), text: text ? text.charAt(0).toUpperCase() + text.slice(1) : raw };
 }
 
-export interface Check { state: string; label: string; note: string }
+/** `note`: why an open point is open, in words. What a finished one rests on (files, sheets) is read under Sources. */
+export interface Check { state: string; label: string; note?: string }
 
 /** The checklist a facet stage carries (`done · Walk`), or nothing when its bullets are something else. */
 export function checklistOf(t: Stage): Check[] {
@@ -29,7 +31,8 @@ export function checklistOf(t: Stage): Check[] {
   for (const b of t.bullets ?? []) {
     const m = /^(done|partial|missing|proposed|todo|n\/a|unknown) \u00b7 (.+)$/.exec(b.text);
     if (!m) return [];
-    out.push({ state: m[1], label: m[2], note: b.source });
+    const note = m[1] === 'done' || m[1] === 'n/a' || /^status snapshot/.test(b.source) ? undefined : readable(b.source);
+    out.push({ state: m[1], label: m[2], ...(note ? { note } : {}) });
   }
   return out;
 }

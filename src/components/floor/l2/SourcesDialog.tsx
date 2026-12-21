@@ -58,7 +58,7 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
       {written.length ? (
         <>
           <Heading>As written, with the game{'\u2019'}s own code names</Heading>
-          <div className={s.rows}>{written.map((x, i) => <div key={i}><b>{str(x.of)}</b><p>{str(x.text)}</p></div>)}</div>
+          <div className={s.pairs}>{written.map((x, i) => <div key={i}><b>{str(x.of)}</b><p>{str(x.text)}</p></div>)}</div>
         </>
       ) : null}
       {stated.length ? <><Heading>Sources</Heading><ul className={s.list}>{stated.map((x) => <li key={x}>{x}</li>)}</ul></> : null}

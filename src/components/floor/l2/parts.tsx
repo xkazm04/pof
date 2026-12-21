@@ -104,14 +104,23 @@ export function Mini({ value, label, className }: { value: ReactNode; label: str
   return <div className={className}><small>{label}</small><b>{value}</b></div>;
 }
 
+/** Wider than this a picture is a row of poses, as in the room's rows (`rooms/parts/Thumb`). */
+const STRIP = 2.1;
+
+/** A record's picture small enough to stand beside its name: a row of poses shows its first one instead of a thin line. */
+export function Face({ src, className }: { src: string; className?: string }) {
+  const [strip, setStrip] = useState(false);
+  // A game picture served as-is (thumbnail of a record); next/image would re-encode it.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className={[className ?? '', strip ? r.pose : ''].join(' ')} src={src} alt="" loading="lazy" decoding="async" onLoad={(e) => setStrip(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * STRIP)} />;
+}
+
 /** A record link (`xlink`): picture or icon, name, subtitle, arrow. */
 export function XLink({ name, sub, image, icon = 'file', onClick }: { name: string; sub?: string; image?: string; icon?: 'file' | 'book'; onClick: () => void }) {
   return (
     <button type="button" className={s.xlink} onClick={onClick}>
       {image
-        // A game picture served as-is (thumbnail of a record); next/image would re-encode it.
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img className={s.face} src={image} alt="" loading="lazy" />
+        ? <Face className={s.face} src={image} />
         : <span className={s.face}><Icon name={icon} /></span>}
       <span><b>{name}</b>{sub ? <small>{sub}</small> : null}</span>
       <Icon name="open" size={15} />

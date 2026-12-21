@@ -65,6 +65,8 @@
 .disagree b { font: 700 13px/1.5 var(--font-label); color: var(--partial-ink); }
 .disagree ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
 
+img.pose { object-fit: cover; object-position: left center; }
+
 /* more below */
 .scrollBox { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .scroller { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }

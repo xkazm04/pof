@@ -103,9 +103,9 @@
 .evidence > div:first-child { border-top: 0; padding-top: 0; }
 .evidence > div > b { font: 650 15px/1.3 var(--font-label); }
 .evidence p { color: var(--ink-2); }
-.evidence ul { list-style: none; }
-.evidence li { display: flex; justify-content: space-between; gap: 14px; padding: 1px 0 5px; }
-.evidence li small { font-size: 12px; text-align: right; flex: none; max-width: 48%; }
+.evidence > div > ul { list-style: none; }
+.evidence > div > ul > li { display: flex; justify-content: space-between; gap: 14px; padding: 1px 0 5px; }
+.evidence > div > ul > li small { font-size: 12px; text-align: right; flex: none; max-width: 48%; }
 .victims { display: grid; gap: 15px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 18px; }
 .victims > div { display: flex; flex-direction: column; }
 .victims > div > div:first-child { height: 275px; background: var(--softer); }
