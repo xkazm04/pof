@@ -35,7 +35,7 @@ const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
 window.courier = {
   async init(rows, model) {
-    actor = model === 'body' ? bareActor() : courierActor();
+    actor = model === 'body' ? bareActor() : courierActor(rows);
     set = stage(actor);
     animation = rows;
     const init = await ex.init({ canvas, api: 'webgl2', width: 960, height: 540 });

@@ -6,6 +6,7 @@ import { face } from './face.ts';
 import { eyes } from './eyes.ts';
 import { neck } from './neck.ts';
 import { ears } from './ears.ts';
+import { hair } from './hair.ts';
 import { hands } from './hands.ts';
 import { Pattern } from './dressMesh.ts';
 import { DressRig } from './dressRig.ts';
@@ -33,5 +34,6 @@ export function buildCourier(rig: RigInstance) {
   eyes(pattern);
   ears(pattern);
   neck(pattern);
+  hair(pattern);
   return { mesh: pattern.finish(), dress };
 }

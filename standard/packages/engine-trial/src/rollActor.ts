@@ -1,6 +1,7 @@
 /** The trial actor shared by the GPU stage and the CPU evidence pass. */
 import { buildBody, buildCourier, LABELS, type DressState, type SkinnedMesh } from '@pof-std/engine-character';
 import { palette, type Pose } from '@pof-std/engine-motion';
+import { overlap } from './rollOverlap.ts';
 import { COURIER, rig } from './rollScore.ts';
 
 export interface RollActor {
@@ -16,9 +17,10 @@ export function blinkAt(tick: number): number {
   return smooth((tick-41)/5)*(1-smooth((tick-49)/6));
 }
 
-export function courierActor(): RollActor {
+export function courierActor(rows?: number[][]): RollActor {
+  const lag = rows && overlap(rows);
   const { mesh, dress } = buildCourier(rig);
-  return { mesh, colors: mesh.colors, skin: (pose,tick,state) => dress.skin(pose,{ blink:blinkAt(tick), ...state }) };
+  return { mesh, colors: mesh.colors, skin: (pose,tick,state) => dress.skin(pose,{ blink:blinkAt(tick), ...lag?.(tick), ...state }) };
 }
 
 export function bareActor(): RollActor {
