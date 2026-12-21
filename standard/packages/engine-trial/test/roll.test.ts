@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { centreOfMass } from '@pof-std/engine-motion';
-import { course, LAST, poseAt, rig, score } from '../src/rollScore.ts';
+import { course, LAST, playback, poseAt, rig, score } from '../src/rollScore.ts';
+import { floorFit, garment, ground } from '../src/rollSurface.ts';
 import { overlap } from '../src/rollOverlap.ts';
 import { blockoutMetrics } from '../src/rollPreview.ts';
 
@@ -33,6 +34,25 @@ describe('the courier dodge', () => {
       expect(a(t).hair).toBeGreaterThanOrEqual(-16);
       expect(a(t).hair).toBeLessThanOrEqual(31);
     }
+  });
+
+  it('checks the fast floor heights against every decoded vertex from the same dressed pose', () => {
+    const rows = Array.from({ length: LAST+1 }, (_,t)=>score(t));
+    const fast = floorFit(rows);
+    const { patches, place } = garment(rows);
+    const action = playback(rows);
+    for (const t of [9,32,40,44,47,50,53,56,60,64,78]) {
+      const pose = action.pose(t);
+      const full = ground(patches,place(pose,t)).gap;
+      const reduced = fast(pose,t);
+      for (const name in full) expect(reduced[name],name).toBeCloseTo(full[name],6);
+      expect(Object.keys(full)).toContain('seat.l');
+      expect(Object.keys(full)).toContain('blade.r');
+    }
+    const p0 = action.controls(49);
+    const a = action.controls(49-1e-5), b = action.controls(49+1e-5);
+    expect(p0).toEqual(rows[49]);
+    expect(p0.every((x,j)=>Math.abs(a[j]+b[j]-2*x)<1e-7)).toBe(true);
   });
 
   it('measures a missed plant and excludes the heel outside its lock interval', () => {

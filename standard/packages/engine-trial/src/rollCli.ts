@@ -5,13 +5,22 @@ import { installResolveHook } from './resolveHook.ts';
 
 installResolveHook();
 const [command, out] = process.argv.slice(2);
-if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study <directory>');
+if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study|dress|watch <directory>');
 mkdirSync(out, { recursive: true });
 const file = join(out, 'fit.json');
 if (command === 'fit') {
   const { rehearse } = await import('./rollFit.ts');
   const rows = rehearse(12, step => process.stdout.write(`iteration ${step.iteration}, error ${step.error.toFixed(3)}\n`));
   writeFileSync(file, JSON.stringify(rows));
+} else if (command === 'dress') {
+  const { dressFit, rehearse } = await import('./rollFit.ts');
+  const log = ({iteration,error}: {iteration:number;error:number}) =>
+    process.stdout.write(`iteration ${iteration}, error ${error.toFixed(3)}\n`);
+  const seed = rehearse(12,log);
+  writeFileSync(file, JSON.stringify(dressFit(seed,10,log)));
+} else if (command === 'watch') {
+  const { watch } = await import('./rollCaptureNode.ts');
+  await watch(JSON.parse(readFileSync(file,'utf8')),out);
 } else if (command === 'preview') {
   const { preview } = await import('./rollPreview.ts');
   await preview(JSON.parse(readFileSync(file, 'utf8')), out);

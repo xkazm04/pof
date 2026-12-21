@@ -6,7 +6,7 @@ import type { Model, Shot } from '../harness/rollStage.ts';
 import { launchBrowser } from './matrix.ts';
 import { follow } from './rollStage.ts';
 import { startTrialServer } from './server.ts';
-import { sheet } from './rollMediaNode.ts';
+import { film, sheet } from './rollMediaNode.ts';
 
 export type CaptureFrame = (shot: Shot) => Promise<RawImage>;
 
@@ -69,4 +69,22 @@ export async function proofs(rows: number[][], out: string): Promise<void> {
     const camera = follow('gameplay', 47);
     writeFileSync(join(out, 'body-game.png'), await encodePng(await take({ tick: 47, camera, width: 1280, height: 720 })));
   }, 'body');
+}
+
+/** A small, numbered working print for frame-by-frame movement review. */
+export async function watch(rows: number[][], out: string) {
+  await shoot(rows, async take => {
+    const grid = sheet(6,5,390,240);
+    const width = 780, height = 480;
+    async function* frames() {
+      for (let tick=0; tick<rows.length; tick++) {
+        const camera = follow('side',tick);
+        const frame = await take({ tick,camera,width,height,look:'realistic-v1' });
+        if (tick>=36 && tick<=65) grid.add(frame,tick-36,tick);
+        yield frame;
+      }
+    }
+    await film(join(out,'watch.mp4'),width,height,60,frames());
+    await grid.save(join(out,'watch.png'));
+  });
 }

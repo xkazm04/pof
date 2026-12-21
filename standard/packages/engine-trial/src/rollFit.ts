@@ -3,6 +3,7 @@ import {
   type DifferenceLimit, type FitStep, type JointName, type Vec3, type WorldJoints,
 } from '@pof-std/engine-motion';
 import { armBase, COURIER, course, LAST, legBase, poseAt, rig, score, SIDES, type Side } from './rollScore.ts';
+import { floorFit } from './rollSurface.ts';
 import { point, separations } from './rollClearance.ts';
 
 export interface Contact {
@@ -112,11 +113,53 @@ const acceleration = [
   ...legAcc, ...legAcc, ...armAcc, ...armAcc,
 ];
 
-function objective(t: number, row: readonly number[], source: readonly number[], precision: number): number[] {
+export const dressedContacts: Contact[] = [
+  { part: 'foot.r', from: 27, to: 38 },
+  { part: 'palm.r', from: 39, to: 43 },
+  { part: 'palm.l', from: 40, to: 45 },
+  { part: 'guard.r', from: 47, to: 47 },
+  { part: 'blade.r', from: 48, to: 49 },
+  { part: 'back.upper', from: 50, to: 51 },
+  { part: 'back.middle', from: 52, to: 53 },
+  { part: 'back.lower', from: 54, to: 54 },
+  { part: 'seat.l', from: 55, to: 59 },
+  { part: 'foot.r', from: 60, to: 75 },
+  { part: 'foot.l', from: 63, to: 66 },
+];
+
+function fitDress(t: number, row: readonly number[], y: Record<string,number>, precision: number,
+  fit: (err:number,tolerance:number)=>void) {
+  const lower = (gap: number, margin: number, tol: number) => fit(Math.min(0,gap-margin),tol*precision);
+  const ceiling = (value: number, upper: number, tol: number) => fit(Math.max(0,value-upper),tol*precision);
+  for (const [part,gap] of Object.entries(y)) {
+    if (part==='head') lower(gap,0.038,0.0016);
+    else if (part==='tail') lower(gap,0.019,0.0011);
+    else if (part==='neck') lower(gap,0.012,0.0018);
+    else if (part.startsWith('fingers')) lower(gap,0.0025,0.00055);
+    else if (part==='leg' || part==='cap.l' || part==='other' || part==='front') lower(gap,0.012,0.002);
+    else if (part==='seat.r' || part==='blade.l') lower(gap,0.018,0.0018);
+    else lower(gap,0.0005,0.0011);
+  }
+  for (const s of SIDES) {
+    const k = legBase(s);
+    ceiling(row[k+3],149.2,0.19);
+    ceiling(row[k+4],19.65,0.19);
+    ceiling(row[k+5],14.5,0.21);
+  }
+  ceiling(row[7],43.9,0.23);
+  for (const c of dressedContacts) {
+    if (between(t,c.from,c.to)) fit(y[c.part]-0.002,0.0017*precision);
+  }
+  if (between(t,47,49)) lower(y['blade.l']-y['blade.r'],0.10,0.005);
+  if (between(t,55,59)) lower(y['seat.r']-y['seat.l'],0.03,0.003);
+}
+
+function objective(t: number, row: readonly number[], source: readonly number[], precision: number,
+  floor?: ReturnType<typeof floorFit>): number[] {
   const pose = poseAt(t, row);
   const world = worldJoints(pose, rig);
   const balls = probes(world);
-  const y = heights(balls);
+  const y = floor ? floor(pose,t) : heights(balls);
   const e = row.map((v, i) => (v - source[i]) / poseTolerance[i]);
   const fit = (err: number, tolerance: number) => e.push(err / tolerance);
   const limit = (value: number, lo: number, hi: number, tolerance: number) =>
@@ -145,11 +188,12 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     limit(radial, -27, 21, 1.1);
   }
 
-  for (const [part, gap] of Object.entries(y)) {
+  if (floor) fitDress(t,row,y,precision,fit);
+  else for (const [part, gap] of Object.entries(y)) {
     const cushion = /^(head|neck)/.test(part) ? 0.036 : /^(elbow|arm|forearm|knee|calf|thigh)/.test(part) ? 0.018 : 0;
     fit(Math.min(0, gap - cushion - (part.startsWith('fingers') ? 0.004 : 0)), (cushion ? 0.004 : 0.002) * precision);
   }
-  for (const c of contacts) {
+  if (!floor) for (const c of contacts) {
     if (between(t, c.from, c.to)) fit(y[c.part] - 0.002, 0.0019 * precision);
   }
   for (const p of plants) {
@@ -227,8 +271,8 @@ function objective(t: number, row: readonly number[], source: readonly number[],
   if (between(t, 60, 76)) {
     fit(row[1] + row[4] - source[1] - source[4], 4);
   }
-  if (between(t, 47, 49)) fit(Math.min(0, y['blade.l'] - y['blade.r'] - 0.11), 0.008);
-  if (between(t, 56, 59)) fit(Math.min(0, y['seat.r'] - y['seat.l'] - 0.046), 0.003);
+  if (!floor && between(t, 47, 49)) fit(Math.min(0, y['blade.l'] - y['blade.r'] - 0.11), 0.008);
+  if (!floor && between(t, 56, 59)) fit(Math.min(0, y['seat.r'] - y['seat.l'] - 0.046), 0.003);
   if (between(t, 43, 48)) {
     // At push-off the right leg unfolds behind the dive before the heel chases the hip.
     fit(Math.max(0, row[13] - 33 - 3 * (t - 43)), 6);
@@ -268,6 +312,22 @@ export function rehearse(iterations: number, log?: (step: FitStep) => void): num
       seed, acceleration, limits: motionLimits(precision), jerk: acceleration.map(x => x * 0.85),
       speed: acceleration.map(x => x * 12),
       errors: (t, row) => objective(t, row, action[t], precision),
+    }, iterations, log);
+  }
+  return seed;
+}
+
+/** Start from the coarse capsule solve and progressively engage the actual
+ * worn surfaces. Keep the same authored through-keys as the soft guide. */
+export function dressFit(start: number[][], iterations: number, log?: (step: FitStep) => void): number[][] {
+  const action = start.map((_,t)=>score(t));
+  let seed = start;
+  for (const precision of [2.4,1,0.52]) {
+    const floor = floorFit(seed);
+    seed = fitTrajectory({
+      seed, acceleration, limits: motionLimits(precision), jerk: acceleration.map(x=>x*0.85),
+      speed: acceleration.map(x=>x*12),
+      errors: (t,row) => objective(t,row,action[t],precision,floor),
     }, iterations, log);
   }
   return seed;

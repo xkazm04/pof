@@ -175,3 +175,12 @@ export function poseAt(t: number, row: readonly number[]): Pose {
   pose.root.position = [x - centre[0], height / 100 - centre[1], z - centre[2]];
   return pose;
 }
+
+/** Interpolate the fitted angles before posing. A half-speed showing or a
+ * high-rate audit therefore samples the same continuous path as the film. */
+export function playback(rows: number[][]) {
+  const curve: Curve = { keys: rows.map((value,t)=>({ t, value, kind:'through' })) };
+  const controls = (t: number) => Number.isInteger(t) && rows[t] ? rows[t] : sampleCurve(curve,t);
+  const pose = (t: number) => poseAt(t,controls(t));
+  return { controls, pose };
+}
