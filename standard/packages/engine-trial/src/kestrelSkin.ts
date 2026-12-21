@@ -1,0 +1,163 @@
+import {
+  affineCompose, affineMultiply, jointPosition, jointRotation,
+  quatConjugate, quatMultiply, quatRotate, quatSlerp,
+  type JointName, type Pose, type Quat, type RigInstance, type Vec3,
+} from '@pof-std/engine-motion';
+import { flatMaterial, type MeshCommand, type TextureCommand } from '@pof-std/engine-render3d';
+import type { Body } from './liveContract.ts';
+import { forward, workspace } from './liveFK.ts';
+import { bank, clamp, local, pitch, plus, yaw } from './liveLimb.ts';
+import type { Character } from './liveRowan.ts';
+import { surface } from './liveSkin.ts';
+import type { Bone } from './kestrelImport.ts';
+import { kestrelRig } from './kestrelRig.ts';
+import { kneeRings, elbowRings } from './kestrelRings.ts';
+
+const mul = quatMultiply, identity: Quat = [0,0,0,1];
+const deg = Math.PI/180;
+const folds = [
+  ['Seat',0.08,0.002,0.025], ['Rise',0.35,0.007,0.255], ['Crease',0.69,0.043,0.337],
+] as const;
+const shift = (p: Vec3,q: Quat,y: number,z: number) => plus(p,quatRotate(q,[0,y,z]));
+
+// Read pitch, outward swing and twist in the order used to build the
+// hip folds. Only the corrective needs this decomposition. The main limb
+// always receives the projected joint's full orientation.
+function socket(q: Quat) {
+  const [x,y,z,w] = q;
+  const forward = -2*(y*z+w*x), down = 1-2*(x*x+z*z);
+  const inward = 2*(z*w-x*y);
+  return {
+    swing:Math.atan2(forward,down), spread:Math.asin(clamp(inward,-1,1)),
+    twist:Math.atan2(2*(x*z+w*y),1-2*(y*y+z*z)),
+  };
+}
+
+function finger(name: string) {
+  const match = /^(Index|Middle|Ring|Little|Thumb)\.([123])\.([LR])$/.exec(name);
+  if (!match) return;
+  const prefix = match[1]==='Little' ? 'pinky' : match[1].toLowerCase();
+  return (prefix+match[2]+'.'+match[3].toLowerCase()) as JointName;
+}
+
+export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
+  const tall = body==='B';
+  const anterior = tall ? 1.1 : 1, vertical = tall ? 1.08 : 1;
+  const ids = new Map(bones.map((b,i)=>[b.name,i]));
+  const fingers = bones.map(b=>finger(b.name));
+  const bind = new Float64Array(bones.flatMap(b=>b.inverse));
+  const world = new Float64Array(bind.length);
+  const set = new Uint8Array(bones.length);
+  const fk = workspace();
+  const position = (j: JointName) => jointPosition(fk,j);
+  const rotation = (j: JointName) => jointRotation(fk,j);
+
+  function place(name: string, p: Vec3, q: Quat, scale = 1) {
+    const i = ids.get(name);
+    if (i===undefined) throw new Error('Unbound Kestrel joint '+name);
+    set[i] = 1;
+    const o = 12*i;
+    affineCompose(world,o,q,p);
+    // Compression along the front axis of the profile.
+    for (let k=o+6;k<o+9;k++) world[k] *= scale;
+  }
+
+  return function skin(pose: Pose) {
+    forward({ root:{ position:[0,0,0], rotation:identity }, local:pose.local },rig,fk);
+    set.fill(0);
+    const origin = shift(position('pelvis'),rotation('pelvis'),-0.001,0);
+    const pelvis = rotation('pelvis'), chest = rotation('chest');
+    place('Pelvis',origin,pelvis);
+    place('Lumbar',origin,pelvis);
+    place('Spine',position('spine1'),rotation('spine1'));
+    place('Ribs',position('spine2'),rotation('spine2'));
+    place('Chest',position('chest'),chest);
+    place('Neck',position('neck'),rotation('neck'));
+    place('Head',position('head'),rotation('head'));
+    let pressure = 0;
+    for (const s of ['l','r'] as const) {
+      const end = s==='l' ? '.L' : '.R';
+      const hip = position(`thigh.${s}`), thigh = rotation(`thigh.${s}`);
+      const knee = position(`shin.${s}`), calf = rotation(`shin.${s}`);
+      const foot = position(`foot.${s}`);
+      place('Thigh'+end,hip,thigh);
+      place('Calf'+end,knee,calf);
+      place('Boot'+end,foot,rotation(`foot.${s}`));
+      place('Instep'+end,foot,mul(calf,quatSlerp(identity,local(pose,`foot.${s}`),0.5)));
+
+      const { swing,spread,twist } = socket(local(pose,`thigh.${s}`));
+      pressure += clamp((swing/deg-50)/72,0,1)**8;
+      const flex = clamp((swing/deg-12)/110,0,1.3)**2;
+      for (const [name,k,d,c] of folds) {
+        const q = mul(pitch(-swing*k),mul(bank(spread*k),yaw(twist*k)));
+        const point = shift(hip,pelvis,-0.012*vertical*flex,d*anterior*flex);
+        place(name+end,point,mul(pelvis,q),1-c*flex);
+      }
+
+      // Split twist joints in Poof share their axes with the long
+      // bones. The upper arm sleeve follows the complete humeral turn.
+      const upper = rotation(`upperarm.twist.${s}`), fore = rotation(`forearm.${s}`);
+      const elbow = position(`forearm.${s}`), wrist = position(`hand.${s}`);
+      const radius = rotation(`forearm.twist.${s}`), hand = rotation(`hand.${s}`);
+      place('Upper'+end,position(`upperarm.${s}`),upper);
+      place('Fore'+end,elbow,fore);
+      place('Hand'+end,wrist,hand);
+      place('Radius'+end,wrist,radius);
+      place('Wrist'+end,wrist,quatSlerp(radius,hand,0.5));
+      const split = shift(elbow,fore,-0.157*anterior,0);
+      place('Twist'+end,split,quatSlerp(fore,radius,0.49));
+      const socketId = ids.get('Scapula'+end)!;
+      const hub = plus(position('chest'),quatRotate(chest,bones[socketId].p));
+      const reach = socket(mul(quatConjugate(chest),upper)).swing;
+      place('Scapula'+end,hub,mul(chest,pitch(-0.896*reach)));
+
+      for (const arm of [false,true]) {
+        const hinge = local(pose,arm ? `forearm.${s}` : `shin.${s}`);
+        const angle = 2*Math.atan2(Math.abs(hinge[0]),Math.abs(hinge[3]));
+        const rings = arm ? elbowRings : kneeRings;
+        const axis = arm ? upper : thigh;
+        for (let i=0;i<rings.length;i++) {
+          const { name,profile } = rings[i];
+          const ring = profile(angle,tall);
+          let p = shift(arm ? elbow : knee,axis,ring.y,ring.z);
+          let scale = ring.scale;
+          if (!arm && i<2) {
+            const amount = i===0 ? 0.078 : 0.031;
+            p = shift(p,pelvis,-0.022*vertical*flex,anterior*amount*flex);
+            scale *= 1-3*amount*flex;
+          }
+          place(name+end,p,mul(axis,pitch(ring.rotation)),scale);
+        }
+      }
+    }
+    const push = pressure**(1.25/8);
+    place('Girdle',shift(origin,pelvis,(0.124+0.009*push)*vertical,-0.033*push*anterior),pelvis);
+
+    // Children of the head and the asymmetrical pouch keep their
+    // authored attachment offsets, even when the roll is mirrored.
+    const out = new Float32Array(world.length);
+    for (let i=0;i<bones.length;i++) {
+      const o = 12*i;
+      if (!set[i]) {
+        const { p,q,parent } = bones[i];
+        const digit = fingers[i];
+        const turn = digit ? mul(local(pose,digit),q) : q;
+        affineCompose(world,o,turn,p);
+        affineMultiply(world,o,world,12*parent,world,o);
+      }
+      affineMultiply(out,o,world,o,bind,o);
+    }
+    return out;
+  };
+}
+
+export function kestrel(body: Body, bones: Bone[], mesh: MeshCommand, region: Uint8Array, textures: TextureCommand[]): Character {
+  const rig = kestrelRig(body,bones);
+  const material = flatMaterial(10,[255,255,255,255]);
+  material.textures = [11,12,13,0,0];
+  material.normalSpace = 'tangent';
+  material.wrap = 'clamp';
+  material.family = 'fabric';
+  const data = surface({ mesh,region,materials:[material],textures });
+  return { rig,surface:data,skin:driveKestrel(rig,bones,body) };
+}
