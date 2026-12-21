@@ -9,6 +9,7 @@ import type { ScriptLine } from '@/lib/floor/model/l2/audio';
 import { readJsonFile } from '@/lib/floor/door';
 import { trunc } from '../derive';
 import type { FloorGame } from '../game';
+import { commentWords } from './noteWords';
 import { projectFiles } from './projectFiles';
 import { soundBase, soundStem } from './audioCues';
 
@@ -105,7 +106,7 @@ export function exportsOf(text: string): { name: string; note?: string }[] {
     if (!m) return [];
     const note: string[] = [];
     for (let k = i - 1; k >= 0 && /^\s*(\/\/|\*|\/\*\*?)/.test(lines[k]); k--) note.unshift(lines[k].replace(/^\s*(\/\/+|\/\*\*?|\*\/?)\s?/, '').replace(/\*\/\s*$/, '').trim());
-    const words = trunc(note.filter(Boolean).join(' '), 400);
+    const words = commentWords(trunc(note.filter(Boolean).join(' '), 400));
     return [{ name: m[1], ...(words ? { note: words } : {}) }];
   });
 }

@@ -26,28 +26,39 @@ export function takeFacts(t: Take): string {
 /** Files against what the production states, as a state and a sentence. */
 export function cueState(c: Cue): { state: string; text: string } {
   const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
-  if (!c.found) return c.plays?.length ? { state: 'done', text: 'No file of its own; it reuses other sounds' } : { state: 'missing', text: c.stated ? `0 of ${files(c.stated)}` : 'No file found' };
+  if (!c.found) return c.plays?.length ? { state: 'n/a', text: 'No file of its own; it reuses other sounds' } : { state: 'missing', text: c.stated ? `0 of ${files(c.stated)}` : 'No file found' };
   if (c.stated === undefined || c.found === c.stated) return { state: 'done', text: files(c.found) };
   return c.found < c.stated ? { state: 'partial', text: `${c.found} of ${files(c.stated)}` } : { state: 'done', text: `${files(c.found)}, ${c.stated} stated` };
-}
-
-/** A cue's own description, short: its first sentence, without the work-order tag some start with. */
-export function playWords(text: string): string {
-  const t = text.replace(/^[a-z]\d+[\w-]*:\s+/, '');
-  const end = /^.{12,}?[.;](?=\s)/.exec(t)?.[0].replace(/[.;]$/, '') ?? t;
-  return end.charAt(0).toUpperCase() + end.slice(1);
-}
-
-/** The note as a headline sentence, without the source files it names (those are listed under Sources). */
-export function introOf(note: string | undefined): string | undefined {
-  if (!note) return undefined;
-  const t = note.replace(/(?:,\s*)?[\w./-]+\.(?:ts|tsx|js|gd|cs|json)\b(?:\s*[:,])?/gi, '').replace(/\(\s*\)/g, '').replace(/^[\s,;:.+&]+/, '').trim();
-  return !t ? undefined : t === note.trim() ? t : t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 /** The files under one heading: what is shown, against the plan when some are missing. */
 export function groupWords(shown: number, cue: Cue | undefined): string {
   return cue?.stated !== undefined && cue.found < cue.stated ? cueState(cue).text : `${shown} ${shown === 1 ? 'file' : 'files'}`;
+}
+
+/** The headline numbers: borrowed files and stand-ins are counted apart, so no number says more than there is. */
+export function audioFigures(item: AudioItem): { label: string; value: string | number }[] {
+  const own = item.takes.filter((t) => !t.shared);
+  const borrowed = item.takes.length - own.length;
+  const total = own.reduce((n, t) => n + (t.durationS ?? 0), 0);
+  const lines = item.script?.length ?? 0;
+  const lineOf = (state: string) => item.script?.filter((l) => (l.voice ?? 'none') === state).length ?? 0;
+  return [
+    ...(lines ? [{ label: 'Lines written', value: lines }, { label: 'Final voice', value: `${lineOf('final')} / ${lines}` },
+      ...(lineOf('temporary') ? [{ label: 'Temporary voice', value: lineOf('temporary') }] : []), ...(lineOf('recorded') ? [{ label: 'Recorded, not approved', value: lineOf('recorded') }] : [])]
+      : own.length ? [{ label: own.length === 1 ? 'Sound file' : 'Sound files', value: own.length }] : []),
+    ...(borrowed ? [{ label: own.length ? 'Borrowed from other sounds' : 'Shared files it plays', value: borrowed }] : []),
+    ...(total ? [{ label: own.length === 1 ? 'Length' : 'Length in all', value: lengthWords(total) ?? '' }] : []),
+    ...(item.moments && item.moments > 1 ? [{ label: 'Moments that play it', value: item.moments }] : []),
+    ...(item.design?.figures.slice(0, 5) ?? []),
+  ];
+}
+
+/** Why there are more files here than the plan counts. */
+export function borrowedWords(item: AudioItem): string | undefined {
+  const n = item.takes.filter((t) => t.shared).length;
+  if (!n) return undefined;
+  return `${n === 1 ? 'One more file belongs' : `${n} more files belong`} to other sounds. They are here because this one plays them too.`.replace('They are here', n === 1 ? 'It is here' : 'They are here').replace('plays them', n === 1 ? 'plays it' : 'plays them');
 }
 
 /** What stands where the player would, when the record has no sound file: a title and why. */

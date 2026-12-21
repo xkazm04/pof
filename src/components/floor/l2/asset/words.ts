@@ -19,7 +19,7 @@ export function dayWords(iso: string | undefined): string | undefined {
   return `${Number(m[3])} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1]} ${m[1]}`;
 }
 
-/** Why a check reads as it does. A check nothing measures says so, and what the project files show instead. */
+/** Why a check reads as it does; the measured one is explained in the heading. A check nothing measures says so, and what the project files show instead. */
 export function checkReason(item: AssetItem, c: AssetItem['checks'][number]): string | undefined {
   if (c.measured) return undefined;
   if (/engine/i.test(c.label) && item.uses?.length) return `Nobody has confirmed it on screen. ${item.uses.length} project ${item.uses.length === 1 ? 'file names' : 'files name'} this picture.`;

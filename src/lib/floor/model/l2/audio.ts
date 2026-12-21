@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { Open, RecordCore } from '../l2Base';
 import { Count, Id, RawState, ShortText, Text } from '../shared';
+import { RuleStepSchema } from './rules';
 
 /** One sound file. Absent measures were not measured; none is ever a guess. */
 export const TakeSchema = z.strictObject({
@@ -21,7 +22,10 @@ export const TakeSchema = z.strictObject({
   peaks: z.array(z.number().min(0).max(100)).optional(),
   speaker: ShortText.optional(),
   text: Text.optional(),
+  /** A stand-in: the game's own record calls it temporary. */
   temp: z.boolean().optional(),
+  /** A file of another sound that this one borrows. */
+  shared: z.boolean().optional(),
   /** Where it comes from, in words ("Generated", "Recording of the game running"). */
   origin: ShortText.optional(),
 });
@@ -38,7 +42,7 @@ export const CueSchema = z.strictObject({
 });
 export type Cue = z.infer<typeof CueSchema>;
 
-export const ScriptLineSchema = z.strictObject({ id: Id, speaker: ShortText, text: Text, beat: ShortText.optional(), draft: z.boolean().optional(), take: Id.optional() });
+export const ScriptLineSchema = z.strictObject({ id: Id, speaker: ShortText, text: Text, beat: ShortText.optional(), draft: z.boolean().optional(), take: Id.optional(), voice: z.enum(['final', 'recorded', 'temporary', 'none']).optional() });
 export type ScriptLine = z.infer<typeof ScriptLineSchema>;
 
 /** The written design of a catalog sound: its parts, the mixes they play in, the moves between mixes. */
@@ -63,15 +67,19 @@ export const AudioSchema = Open({
   collection: z.strictObject({ id: Id, label: ShortText, count: Count }),
   act: z.strictObject({ id: Id, label: ShortText }).optional(),
   note: Text.optional(),
+  /** Why it is not done, in one plain sentence. */
+  why: Text.optional(),
   takes: z.array(TakeSchema),
   cues: z.array(CueSchema).optional(),
+  /** How many moments of the game play one of these sounds, when its sound tables say so. */
+  moments: Count.optional(),
   script: z.array(ScriptLineSchema).optional(),
   /** The game makes the sound in code: the source files the note names. */
   code: z.array(z.strictObject({ path: z.string().min(1).max(400), name: ShortText, lines: Count, makes: z.array(z.strictObject({ name: ShortText, note: Text.optional() })) })).optional(),
   /** Recordings Poof keeps for this game that no sound claims, offered only when the record has no file of its own. */
   recordings: z.array(TakeSchema).optional(),
   design: SoundDesignSchema.optional(),
-  steps: z.array(z.strictObject({ label: ShortText, state: RawState })).optional(),
+  steps: z.array(RuleStepSchema).optional(),
   siblings: z.array(z.strictObject({ key: Id, name: ShortText, state: RawState.optional() })),
 });
 export type AudioItem = z.infer<typeof AudioSchema>;

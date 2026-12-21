@@ -11,6 +11,7 @@ import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { catalogCollection } from '../l1/catalog';
 import { CATALOG_AREA, catalogsOf } from '../l0/catalogAreas';
+import { stepReader } from './stepGrade';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { asItem, type L2Entry } from './entry';
 import { some } from './media';
@@ -143,8 +144,8 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
   const l1 = catalogCollection(game, summary, undefined);
   const row = l1?.rows.find((r) => r.id === key);
   if (!l1 || !row) return null;
-  const steps = l1.facets.filter((f) => f.group === 'step').map((f) => ({ label: f.label, state: row.coverage[f.key] ?? 'unknown' }));
-  const data = new Map<string, Rec>(steps.map((s) => [s.label, obj(stepArtifact(catalogId, key, s.label)?.data) ?? {}]));
+  const steps = stepReader(catalogId)(key).all;
+  const data = new Map<string, Rec>(steps.map((s) => [s.name, obj(stepArtifact(catalogId, key, s.name)?.data) ?? {}]));
   const at = (step: string): Rec => data.get(step) ?? {};
   const music = musicDesign(at);
   const amb = ambientDesign(at);
@@ -156,12 +157,13 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
   for (const d of data.values()) for (const t of storedTakes(d)) if (!takes.some((x) => x.id === t.id)) takes.push(t);
   const label = CATALOG_AREA[catalogId]?.[1] ?? summary.label;
   const written = design.parts.length || design.brief || design.figures.length;
-  const states = steps.map((s) => s.state);
+  const own = steps.filter((s) => !s.extra);
+  const state = own.every((s) => s.state === 'done') ? 'done' : own.every((s) => s.state === 'missing') ? 'missing' : 'partial';
   return {
     kind: 'audio', key, from: { node: catalogId, id: key },
     item: asItem(`audio/${key}`, {
       kind: 'audio', l1: { node: catalogId, id: key, name: entity.name }, title: entity.name,
-      state: states.every((s) => s === 'done') ? 'done' : states.every((s) => s === 'missing') ? 'missing' : 'partial',
+      state,
       ...(trunc(row.subtitle, 600) ? { subtitle: trunc(row.subtitle, 600) } : {}),
       ...(trunc(row.description, 600) ? { note: trunc(row.description, 600) } : {}),
       collection: { id: catalogId, label, count: l1.rows.length },

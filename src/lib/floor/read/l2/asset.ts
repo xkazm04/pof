@@ -16,12 +16,16 @@ import { inventoryCollection } from '../l1/snapshot';
 import { namedImagePath } from '../l0/snapshotAreas';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
+import { artState, type ArtState } from './artState';
 import { framesOfGrid, sheetGrid } from './assetCells';
 import { resolveGameFile } from '../places';
 import { fileWords, isPicture, keptCopy, pictureFolder, pictureOf } from './assetPictures';
 import { relatedFiles } from './assetRelated';
+import { displayName, plainNote } from './noteWords';
 import { filesNaming } from './projectFiles';
 import { some } from './media';
+
+export { displayName };
 
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
 
@@ -30,13 +34,6 @@ const ELSEWHERE: ReadonlySet<string> = new Set(['music', 'sfx', 'ambience', 'voi
 const FOLDER_CAP = 96;
 
 export const assetGroups = (game: FloorGame): Inventory[] => (game.snapshot?.production?.inventory ?? []).filter((g) => !ELSEWHERE.has(g.kind ?? ''));
-
-/** An item named by an identifier (`castNet`) as words (`Cast net`); any other name as written. */
-export function displayName(name: string): string {
-  if (!/^[a-z]+(?:[A-Z][a-z0-9]*)*$/.test(name)) return name;
-  const w = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return w.charAt(0).toUpperCase() + w.slice(1);
-}
 
 /** The act an item belongs to, by the label its story gives it. */
 export function actOf(game: FloorGame, id: string | undefined): { id: string; label: string } | undefined {
@@ -124,35 +121,48 @@ function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][n
   return out;
 }
 
+/** Why the work is where it is: what the files show first, then what the production says. */
+function whyOf(art: ArtState, note: string | undefined): string | undefined {
+  if (art.why) return art.why;
+  if (art.state === 'partial') return plainNote(note) ? 'The production does not call it finished; its note says how far it is.' : 'The production calls it partly done and does not say what is still open.';
+  return art.state === 'missing' ? 'Nothing has been made for it yet.' : undefined;
+}
+
 function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   const { game } = ctx;
   const item = inv.items[index];
   const id = rowId.inventory(inv.id, index);
   const name = displayName(item.name);
+  const art = artState(game, item);
+  const note = plainNote(item.note);
   const l1 = inventoryCollection(game, inv, undefined);
   const row: Row | undefined = l1.rows[index];
   const { picture, named } = itemPicture(game, item, name);
   const siblings = inv.items.map((x, i): AssetSibling => {
     const label = displayName(x.name);
     const p = i === index ? picture : itemPicture(game, x, label).picture;
-    return { key: rowId.inventory(inv.id, i), name: label, state: x.state, ...(p ? { picture: p } : {}) };
+    return { key: rowId.inventory(inv.id, i), name: label, state: artState(game, x).state, ...(p ? { picture: p } : {}) };
   });
   const ownFiles = inv.items.map((x) => namedImagePath(game, x.image)).filter((p): p is string => !!p);
   const uses = named === undefined && picture ? usesOf(game, picture.path, ownFiles) : undefined;
   const sets = some(setsOf(ctx, inv.id, id, item, picture));
-  const checks = l1.facets.map((f: Facet) => ({ label: f.label, state: row?.coverage[f.key] ?? 'unknown', measured: f.measured !== false }));
+  const why = whyOf(art, item.note);
+  // The measured facet is how far the item is (`artState`, the same answer the room's row gives).
+  const checks = l1.facets.map((f: Facet) => (f.measured !== false
+    ? { label: f.label, state: art.state, measured: true, ...(why ? { why } : {}) }
+    : { label: f.label, state: row?.coverage[f.key] ?? 'unknown', measured: false }));
   return {
     kind: 'asset', key: id, from: { node: inv.id, id },
     item: asItem(`asset/${id}`, {
-      kind: 'asset', l1: { node: inv.id, id, name: item.name }, title: name, state: item.state,
+      kind: 'asset', l1: { node: inv.id, id, name: item.name }, title: name, state: art.state,
       collection: { id: inv.id, label: inv.label, count: inv.items.length },
       ...(item.act ? { act: actOf(game, item.act) } : {}),
-      ...(trunc(item.note, 4000) ? { note: trunc(item.note, 4000) } : {}),
+      ...(note ? { note: trunc(note, 4000) } : {}),
       ...(picture ? { picture } : {}), ...(named ? { named } : {}),
       ...(sets ? { sets } : {}),
       ...(item.act ? { links: [{ kind: 'questmap', key: rowId.act(item.act), desc: 'The act it belongs to' }] } : {}),
       siblings, ...(uses ? { uses } : {}), checks,
-      sources: [l1.source, ...(uses ? ['the game project, searched for the picture\u2019s file name'] : []), ...(picture?.kept ? ['Poof\u2019s own folder for this game (a kept copy)'] : [])],
+      sources: [l1.source, ...(item.note ? [`The production\u2019s note, word for word: ${trunc(item.note, 3000)}`] : []), ...(uses ? ['the game project, searched for the picture\u2019s file name'] : []), ...(picture?.kept ? ['Poof\u2019s own folder for this game (a kept copy)'] : [])],
     }),
   };
 }

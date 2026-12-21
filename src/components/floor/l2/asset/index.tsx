@@ -29,9 +29,10 @@ export default function AssetPage({ ctx, item }: { ctx: DeskContext; item: Asset
     ...(p ? [{ label: p.format ? `${p.format} file` : 'File size', value: fileSize(p.bytes) }] : []),
     ...(files > 1 ? [{ label: 'Related files', value: files }] : []),
   ];
+  const measured = item.checks.find((c) => c.measured);
   return (
     <div className={s.page} data-role="asset-page">
-      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note} figures={figures} />
+      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note} figures={figures} status={{ state: item.state ?? 'unknown', ...(measured?.why ? { why: measured.why } : {}) }} />
       <div className={s.work}>
         <Bench ctx={ctx} item={item} ground={ground} onGround={(g) => { lastGround = g; setGround(g); }} />
         <section className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} /></ScrollBox></section>
@@ -49,11 +50,11 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
     <div className={s.factsIn}>
       {item.named ? (
         <p className={s.kept} role="note">
-          <b>Not in the game folder now</b>
-          {kept ? `The picture this item names was moved or deleted in the game. Shown here is the copy Poof kept${item.picture?.at ? `, dated ${dayWords(item.picture.at)}` : ''}.` : 'The picture this item names was moved or deleted in the game, and Poof kept no copy.'}
+          <b>{kept ? 'You are looking at a kept copy' : 'No picture to show'}</b>
+          {kept ? `The game\u2019s own file was moved or deleted. Poof kept this copy of it${item.picture?.at ? `, dated ${dayWords(item.picture.at)}` : ''}.` : 'The picture this item names was moved or deleted in the game, and Poof kept no copy.'}
         </p>
       ) : null}
-      <Section title="State">
+      <Section title="How far it is">
         {item.checks.map((c) => <StateLine key={c.label} name={c.label} state={c.state}>{checkReason(item, c)}</StateLine>)}
       </Section>
       {item.uses ? (

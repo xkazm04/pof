@@ -10,10 +10,12 @@ import type { AudioItem, Take } from '@/lib/floor/model/l2/audio';
 import AudioPlayer, { type AudioHandle } from '../../media/AudioPlayer';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
-import { LinksRow, RecordHead, ScrollBox, Section, StateFlag, StateLine, asRec, type StatItem } from '../parts';
+import Production from '../Production';
+import { stepsStatus } from '../recordStatus';
+import { LinksRow, RecordHead, ScrollBox, Section, StateFlag, StateLine, asRec } from '../parts';
 import { CodeSounds, Design } from './Design';
 import { Script, TakeTiles } from './Takes';
-import { cueState, introOf, lengthWords, playWords, silence, takeFacts } from './words';
+import { audioFigures, borrowedWords, cueState, silence, takeFacts } from './words';
 import s from './Audio.module.css';
 
 export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: AudioItem }) {
@@ -27,19 +29,12 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
   const picked = take?.id;
   const play = (t: Take) => { if (t.id === picked) player.current?.toggle(); else setPressed({ record: ctx.page.key, id: t.id }); };
   const src = (t: Take): string => t.url ?? ctx.media(t.path ?? '');
-  const total = item.takes.reduce((n, t) => n + (t.durationS ?? 0), 0);
-  const spoken = item.script?.filter((l) => l.take).length ?? 0;
-  const figures: StatItem[] = [
-    ...(item.takes.length ? [{ label: item.takes.length === 1 ? 'Sound file' : 'Sound files', value: item.takes.length }] : []),
-    ...(total ? [{ label: item.takes.length === 1 ? 'Length' : 'Length in all', value: lengthWords(total) }] : []),
-    ...(item.script?.length ? [{ label: 'Lines recorded', value: `${spoken} / ${item.script.length}` }] : []),
-    ...(item.design?.figures.slice(0, 5) ?? []),
-  ];
   const quiet = silence(item);
+  const status = item.steps?.length ? stepsStatus(item.steps, item.state) : { state: item.state ?? 'unknown', ...(item.why ? { why: item.why } : {}) };
   const only = !(item.script?.length || item.takes.length > 1 || item.recordings?.length || item.code?.length || item.design);
   return (
     <div className={s.page} data-role="audio-page">
-      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={introOf(item.note) ?? item.subtitle} figures={figures} />
+      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note ?? item.subtitle} figures={audioFigures(item)} status={status} />
       <div className={s.work}>
         <div className={s.main} data-only={only || undefined}>
           {take ? (
@@ -75,27 +70,23 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
 
 function Facts({ ctx, item, take }: { ctx: DeskContext; item: AudioItem; take?: Take }) {
   const cues = item.cues ?? [];
+  const borrowed = borrowedWords(item);
   const links = connections(ctx.dir, asRec(item), ctx.page.key);
   // The cue of the file that is up, else every cue: "when does the game play this?".
   const here = cues.filter((c) => c.plays?.length && c.name === take?.group);
   const shown = here.length ? here : cues.filter((c) => c.plays?.length);
   return (
     <div className={s.factsIn}>
-      {item.state ? <Section title="State"><StateLine state={item.state} /></Section> : null}
       {cues.length > 1 || cues.some((c) => c.stated !== undefined) ? (
-        <Section title="Files against the plan" dataRole="audio-coverage">{cues.map((c) => { const st = cueState(c); return <StateLine key={c.id} name={c.name} state={st.state} label={st.text}>{undefined}</StateLine>; })}</Section>
+        <Section title="Files against the plan" dataRole="audio-coverage">{cues.map((c) => { const st = cueState(c); return <StateLine key={c.id} name={c.name} state={st.state} label={st.text}>{undefined}</StateLine>; })}{borrowed ? <p className={s.quiet}>{borrowed}</p> : null}</Section>
       ) : null}
       {shown.map((c) => (
         <Section key={c.id} title={`When it plays: ${c.name}`} count={(c.plays?.length ?? 0) + (c.morePlays ?? 0)} dataRole="audio-plays">
-          <ul className={s.plays}>{c.plays?.map((p) => <li key={p.name} title={p.text}><b>{p.name}</b>{p.text || p.sound ? <span>{[p.text ? playWords(p.text) : undefined, p.sound ? `Uses ${p.sound}` : undefined].filter(Boolean).join(' \u00b7 ')}</span> : null}</li>)}</ul>
+          <ul className={s.plays}>{c.plays?.map((p) => <li key={p.name}><b>{p.name}</b>{p.text || p.sound ? <span>{[p.text, p.sound ? `Uses ${p.sound}` : undefined].filter(Boolean).join(' \u00b7 ')}</span> : null}</li>)}</ul>
           {c.morePlays ? <p className={s.quiet}>{c.morePlays} more in the game{'\u2019'}s sound table.</p> : null}
         </Section>
       ))}
-      {item.steps?.length ? (
-        <Section title="Production steps" count={`${item.steps.filter((x) => x.state === 'done').length} / ${item.steps.length}`} dataRole="audio-steps">
-          <ol className={s.steps}>{item.steps.map((x) => <li key={x.label}>{x.label}<StateFlag state={x.state} /></li>)}</ol>
-        </Section>
-      ) : null}
+      {item.steps?.length ? <Production steps={item.steps} /> : null}
       {links.length ? <Section title="Connected"><LinksRow links={links} onOpen={ctx.open} /></Section> : null}
     </div>
   );

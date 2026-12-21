@@ -4,9 +4,10 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
 import AssetPage from '@/components/floor/l2/asset';
 import AudioPage from '@/components/floor/l2/audio';
+import { hiddenSides } from '@/components/floor/l2/asset/LineUp';
 import { cropStyle } from '@/components/floor/l2/asset/Stage';
 import { checkReason, fitScale, stepZoom } from '@/components/floor/l2/asset/words';
-import { cueState, dbWords, introOf, lengthWords, playWords, silence } from '@/components/floor/l2/audio/words';
+import { audioFigures, borrowedWords, cueState, dbWords, lengthWords, silence } from '@/components/floor/l2/audio/words';
 import { fixtureSource } from '@/components/floor/data/floorSource';
 import type { AssetItem, Picture } from '@/lib/floor/model/l2/asset';
 import type { AudioItem, Take } from '@/lib/floor/model/l2/audio';
@@ -76,7 +77,7 @@ describe('AssetPage', () => {
   it('says a kept copy is a copy, and says when there is no picture', () => {
     const kept = asset({ named: 'art/net.png', picture: pic('kept/net.png', { kept: true, at: '2026-12-20' }) });
     const a = render(<AssetPage ctx={desk(kept, 'props-1').ctx} item={kept} />);
-    expect(a.container.textContent).toContain('Not in the game folder now');
+    expect(a.container.textContent).toContain('You are looking at a kept copy');
     expect(a.container.textContent).toContain('20 Dec 2026');
     cleanup();
     const none = asset({ picture: undefined, state: 'todo' });
@@ -95,6 +96,15 @@ describe('AssetPage', () => {
     const it1 = asset({ uses: [{ name: 'Yard', kind: 'scene', path: 'yard.tscn' }] });
     expect(checkReason(it1, it1.checks[0])).toBeUndefined();
     expect(checkReason(it1, it1.checks[1])).toBe('Nobody has confirmed it on screen. 1 project file names this picture.');
+  });
+});
+
+describe('the line-up', () => {
+  it('counts what lies outside the view', () => {
+    const row = [0, 100, 200, 300, 400].map((left) => ({ left, width: 80 }));
+    expect(hiddenSides(row, 0, 250)).toEqual({ left: 0, right: 2 });
+    expect(hiddenSides(row, 150, 250)).toEqual({ left: 2, right: 1 });
+    expect(hiddenSides(row, 0, 600)).toEqual({ left: 0, right: 0 });
   });
 });
 
@@ -133,16 +143,30 @@ describe('AudioPage', () => {
     expect(role(container, 'audio-code')?.textContent).toContain('Ring low');
   });
 
+  it('counts temporary voices and borrowed files apart from finished ones', () => {
+    const line = (id: string, voice: 'final' | 'temporary' | 'none') => ({ id, speaker: 'Fen', text: id, voice, ...(voice === 'none' ? {} : { take: id }) });
+    const voices = audio({ state: 'partial', takes: [take('a', { temp: true }), take('b')], script: [line('a', 'temporary'), line('b', 'final'), line('c', 'none')] });
+    expect(audioFigures(voices).slice(0, 3)).toEqual([{ label: 'Lines written', value: 3 }, { label: 'Final voice', value: '1 / 3' }, { label: 'Temporary voice', value: 1 }]);
+    const shared = audio({ moments: 15, takes: [take('a'), take('b', { shared: true }), take('c', { shared: true })] });
+    expect(audioFigures(shared).map((f) => f.value)).toEqual([1, 2, '1.5 s', 15]);
+    expect(borrowedWords(shared)).toBe('2 more files belong to other sounds. They are here because this one plays them too.');
+    expect(borrowedWords(voices)).toBeUndefined();
+  });
+
+  it('says why a sound is partial', () => {
+    const item = audio({ state: 'partial', why: 'Placeholders of 20 seconds stand in for the final sounds.', takes: [take('a')] });
+    const { container } = render(<AudioPage ctx={desk(item, 'sfx-1').ctx} item={item} />);
+    expect(container.textContent).toContain('Placeholders of 20 seconds');
+  });
+
   it('words', () => {
     expect(lengthWords(0.384)).toBe('0.38 s');
     expect(lengthWords(23.5)).toBe('23.5 s');
     expect(lengthWords(270)).toBe('4:30');
     expect(dbWords(-15.6)).toBe('\u221215.6 dB');
-    expect(introOf('src/audio/impact.ts, iron.ts')).toBeUndefined();
-    expect(introOf('lines.json: text only, 6 drafts')).toBe('Text only, 6 drafts');
-    expect(playWords('n32-melee: a heavy round lands. Pitch 0.95.')).toBe('A heavy round lands');
     expect(cueState({ id: 'x', name: 'X', found: 0, stated: 2 }).state).toBe('missing');
-    expect(cueState({ id: 'x', name: 'X', found: 0, plays: [{ name: 'y' }] }).text).toContain('reuses');
+    // Reusing other sounds is neither done nor missing.
+    expect(cueState({ id: 'x', name: 'X', found: 0, plays: [{ name: 'y' }] })).toEqual({ state: 'n/a', text: 'No file of its own; it reuses other sounds' });
     expect(silence(audio({ state: 'todo' })).title).toBe('No sound yet');
   });
 });

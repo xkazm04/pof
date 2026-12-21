@@ -91,9 +91,6 @@ button.line > i { background: var(--accent); color: var(--on-accent); border-col
 .plays li:first-child { border-top: 0; }
 .plays b { display: block; font: 650 14px/1.35 var(--font-label); }
 .plays span { color: var(--ink-2); }
-.steps { list-style: none; }
-.steps li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: var(--rim); font-size: 14px; }
-.steps li:first-child { border-top: 0; }
 
 /* the collection */
 .rest { border-top: var(--rim); background: var(--surface-raised); }

@@ -14,6 +14,8 @@ import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
+import { artState } from '@/lib/floor/read/l2/artState';
+import { inventoryCollection } from '@/lib/floor/read/l1/snapshot';
 import { displayName, useKind } from '@/lib/floor/read/l2/asset';
 import { framesOfGrid, gridOf } from '@/lib/floor/read/l2/assetCells';
 import { headerFacts, sharedTail } from '@/lib/floor/read/l2/assetPictures';
@@ -95,7 +97,20 @@ describe('asset pages', () => {
     const todo = page('props-3');
     expect(todo.picture).toBeUndefined();
     expect(todo.named).toBeUndefined();
-    expect(todo.state).toBe('todo');
+    expect(todo.state).toBe('missing');
+  });
+
+  it('a picture the game no longer holds makes finished work partial, on the page and in the room', () => {
+    seed();
+    const g = game();
+    const inv = g.snapshot?.production?.inventory[0];
+    if (!inv) throw new Error('no inventory');
+    const lost = inv.items[1];
+    expect(artState(g, { ...lost, state: 'done' })).toMatchObject({ state: 'partial', gone: true });
+    expect(artState(g, { ...lost, state: 'todo' }).state).toBe('missing');
+    expect(artState(g, { state: 'done' })).toEqual({ state: 'done', gone: false });
+    const row = inventoryCollection(g, inv, undefined).rows[1];
+    expect(page('props-2').checks[0]).toMatchObject({ state: row.coverage[Object.keys(row.coverage)[0]] });
   });
 
   it('answers null for a key nobody has', () => {

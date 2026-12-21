@@ -68,7 +68,7 @@ describe('audio pages', () => {
     const it = page();
     expect(it.takes.map((t) => t.name)).toEqual(['Bell 01', 'Bell 02']);
     expect(it.takes[0]).toMatchObject({ durationS: 1, peakDb: -6, levelDb: -9 });
-    expect(it.cues).toEqual([{ id: 'bell', name: 'Bell', stated: 3, found: 2, plays: [{ name: 'Gate opens', text: 'the gate swings open' }] }]);
+    expect(it.cues).toEqual([{ id: 'bell', name: 'Bell', stated: 3, found: 2, plays: [{ name: 'Gate opens', text: 'The gate swings open' }] }]);
   });
 
   it('is honest about a sound nobody made', () => {
@@ -76,7 +76,7 @@ describe('audio pages', () => {
     const it = page();
     expect(it.takes).toEqual([]);
     expect(it.cues).toBeUndefined();
-    expect(it.state).toBe('todo');
+    expect(it.state).toBe('missing');
   });
 
   it('shows the code that makes a sound, and invents no file', () => {

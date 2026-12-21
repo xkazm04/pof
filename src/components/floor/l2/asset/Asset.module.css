@@ -28,7 +28,7 @@
 .swatch[data-ground=checker] { --cell: 7px; }
 .stage[data-ground=paper], .swatch[data-ground=paper] { background: var(--paper); }
 .stage[data-ground=dark], .swatch[data-ground=dark] { background: var(--screen); }
-.table { min-width: 100%; min-height: 100%; width: max-content; display: grid; place-items: center; padding: 34px 62px 40px 34px; }
+.table { min-width: 100%; min-height: 100%; width: max-content; display: grid; place-items: center; padding: 34px 78px 40px 34px; }
 .piece { position: relative; flex: none; }
 .piece img { display: block; width: 100%; height: 100%; max-width: none; user-select: none; }
 .piece img[data-crisp] { image-rendering: pixelated; }
@@ -46,7 +46,19 @@
 .stage[data-ground=dark] :is(.across, .down) { border-color: var(--on-accent); }
 .stage[data-ground=dark] .across::before, .stage[data-ground=dark] .down::before { border-color: var(--on-accent); }
 
+/* the height is written beside its line, never over the picture */
+.down { justify-content: flex-start; }
+.down span { margin-left: 3px; }
+
 /* all of the collection at one scale, on one line */
+.lineWrap { position: relative; min-height: 0; display: grid; }
+.lineMore { position: absolute; z-index: 1; top: 0; bottom: 0; width: 76px; display: grid; align-content: center; justify-items: center; gap: 4px; font: 700 13px/1.25 var(--font-label); color: var(--ink); }
+.lineMore i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 17px/1 var(--font-label); font-style: normal; }
+.lineMore span { padding: 1px 6px; border-radius: 3px; background: var(--paper); }
+.lineMore[data-side=left] { left: 0; background: linear-gradient(to right, var(--paper) 25%, transparent); }
+.lineMore[data-side=right] { right: 0; background: linear-gradient(to left, var(--paper) 25%, transparent); }
+.lineMore:hover i { background: var(--pop); }
+.lineMore:focus-visible { outline: 3px solid var(--pop); outline-offset: -3px; }
 .lineup { min-width: 100%; min-height: 100%; width: max-content; display: flex; align-items: flex-end; justify-content: center; gap: 26px; padding: 30px 30px 14px; }
 .lineup button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 7px; flex: none; border-radius: var(--radius-s); }
 .lineup img { display: block; max-width: none; }

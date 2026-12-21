@@ -25,7 +25,7 @@ export function cropStyle(cell: Picture['cell']): CSSProperties | undefined {
   };
 }
 
-const ROOM_X = 100;
+const ROOM_X = 116;
 const ROOM_Y = 78;
 
 /** The size of an element, kept up to date (0 x 0 until it is laid out). */

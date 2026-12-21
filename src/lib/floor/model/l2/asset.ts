@@ -58,6 +58,6 @@ export const AssetSchema = Open({
   /** Project files naming the picture; an empty list = searched, none; absent = not searched. */
   uses: z.array(AssetUseSchema).optional(),
   /** What the row's coverage measures, and what nothing measures. */
-  checks: z.array(z.strictObject({ label: ShortText, state: RawState, measured: z.boolean() })),
+  checks: z.array(z.strictObject({ label: ShortText, state: RawState, measured: z.boolean(), why: Text.optional() })),
 });
 export type AssetItem = z.infer<typeof AssetSchema>;

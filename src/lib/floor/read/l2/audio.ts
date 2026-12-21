@@ -11,7 +11,7 @@ import path from 'node:path';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { L2Kind } from '@/lib/floor/types';
 import type { Cue, ScriptLine, Take } from '@/lib/floor/model/l2/audio';
-import { compact, rowId, trunc } from '../derive';
+import { compact, itemCoverage, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { resolveGameFile } from '../places';
 import { voiceLines } from '../sources';
@@ -22,9 +22,12 @@ import { fileWords, keptFiles } from './assetPictures';
 import { catalogAudioPage, soundCatalogs } from './audioCatalog';
 import { cuesInNote, filesInNote, inCue, soundBase, soundStem, type NoteCue } from './audioCues';
 import { soundFacts } from './audioMeasure';
+import { soundWhy } from './audioState';
 import { codeSounds, cueTable, namedFile, readScript, soundFiles, type CueRow } from './audioSources';
 import { catalogEntities } from './catalog';
+import { countVoices, questVoices, voiceProgress, type LineVoice } from './questVoice';
 import { registeredMedia, some, type RegisteredMedia } from './media';
+import { cueWords, plainNote } from './noteWords';
 
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
 
@@ -32,6 +35,7 @@ const SOUND_KINDS: ReadonlySet<string> = new Set(['music', 'sfx', 'ambience', 'v
 export const audioGroups = (game: FloorGame): Inventory[] => (game.snapshot?.production?.inventory ?? []).filter((g) => SOUND_KINDS.has(g.kind ?? ''));
 
 const cap = (t: string): string => (t.charAt(0).toUpperCase() + t.slice(1)).replace(/\b(ui|fm|ai|hud|npc)\b/gi, (w) => w.toUpperCase());
+const stateOf = (s: string | undefined) => (s === 'na' ? 'n/a' : itemCoverage(s));
 const PLAYS = 6;
 const TAKES = 60;
 
@@ -50,14 +54,15 @@ function takeOf(game: FloorGame, all: readonly RegisteredMedia[], rel: string, e
 }
 
 /** The takes and the cue ledger a note's names lead to. */
-function fromNote(game: FloorGame, all: readonly RegisteredMedia[], cues: readonly NoteCue[]): { takes: Take[]; cues: Cue[] } {
-  if (!cues.length) return { takes: [], cues: [] };
+function fromNote(game: FloorGame, all: readonly RegisteredMedia[], cues: readonly NoteCue[]): { takes: Take[]; cues: Cue[]; moments: number } {
+  if (!cues.length) return { takes: [], cues: [], moments: 0 };
   const files = soundFiles(game);
   const table = cueTable(game);
   const takes: Take[] = [];
   const out: Cue[] = [];
+  const moments = new Set<string>();
   const plays = (rows: readonly CueRow[], reused: boolean) => (rows.length ? {
-    plays: rows.slice(0, PLAYS).map((r) => compact({ name: cap(fileWords(r.id)), text: r.text, sound: reused ? cap(fileWords(r.sound)) : undefined })),
+    plays: rows.slice(0, PLAYS).map((r) => compact({ name: cap(fileWords(r.id)), text: cueWords(r.text), sound: reused ? cap(fileWords(r.sound)) : undefined })),
     ...(rows.length > PLAYS ? { morePlays: rows.length - PLAYS } : {}),
   } : {});
   for (const c of cues) {
@@ -70,36 +75,45 @@ function fromNote(game: FloorGame, all: readonly RegisteredMedia[], cues: readon
     const played = table.filter((r) => bases.has(r.sound));
     // "ghost_* reuse shared files": no file has that name, but the cue table does, and says which sound it plays.
     const reused = mine.length ? [] : table.filter((r) => r.id.toLowerCase().startsWith(`${c.stem}_`));
+    for (const r of [...played, ...reused]) moments.add(r.id);
     if (!mine.length && !reused.length && c.stated === undefined && c.open) continue;
     out.push({ id: c.stem + (c.open ? '*' : ''), name: group, found: mine.length, ...(c.stated !== undefined ? { stated: c.stated } : {}), ...plays(played.length ? played : reused, !played.length) });
     for (const s of new Set(reused.map((r) => r.sound))) {
       const f = files.find((x) => soundBase(x) === s || soundStem(x) === s);
-      const t = f && !takes.some((x) => x.path === f) && takes.length < TAKES ? takeOf(game, all, f, { group: 'Shared sounds they reuse' }) : undefined;
+      const t = f && !takes.some((x) => x.path === f) && takes.length < TAKES ? takeOf(game, all, f, { group: 'Shared sounds they reuse', shared: true }) : undefined;
       if (t) takes.push(t);
     }
   }
-  return { takes, cues: out };
+  return { takes, cues: out, moments: moments.size };
 }
 
-/** The voiced lines of the quest a row names ("Quest 1 collect-call (23 lines)"), with the file of each. */
-function questLines(game: FloorGame, all: readonly RegisteredMedia[], text: string): { takes: Take[]; script: ScriptLine[] } {
-  const words = text.toLowerCase();
+interface Lines { takes: Take[]; script: ScriptLine[]; links: { kind: string; key: string; desc: string }[]; said?: string }
+
+/** The lines of the quest a row names ("Quest 1 collect-call (23 lines)"), with the voice and speaker every page gives them. */
+function questLines(game: FloorGame, all: readonly RegisteredMedia[], name: string): Lines {
+  const words = name.toLowerCase();
   const rows = voiceLines(game).filter((r) => r.questId.length > 3 && words.includes(r.questId.toLowerCase()));
+  const out: Lines = { takes: [], script: [], links: [] };
+  if (!rows.length) return out;
+  const voices = questVoices(game, all);
   const seen = new Set<string>();
-  const files = rows.length ? soundFiles(game) : [];
-  const takes: Take[] = [];
-  const script: ScriptLine[] = [];
+  const states: LineVoice[] = [];
+  const spoken = new Map<string, number>();
   for (const r of rows) {
     const text = trunc(r.text, 4000);
     if (!text || seen.has(r.lineId)) continue;
     seen.add(r.lineId);
-    const speaker = game.snapshot?.production?.characters.find((c) => c.id === r.speaker)?.name ?? cap(fileWords(r.speaker));
-    const f = files.find((x) => soundStem(x) === r.lineId.toLowerCase());
-    const t = f ? takeOf(game, all, f, { group: trunc(r.beatTitle, 200), speaker, text }) : undefined;
-    if (t) takes.push(t);
-    script.push(compact({ id: r.lineId, speaker, text, beat: trunc(r.beatTitle, 200), take: t?.id }) as ScriptLine);
+    const who = voices.speaker(r.questId, r.speaker);
+    const voice = voices.line(r.questId, r.lineId);
+    const t = voice.file ? takeOf(game, all, voice.file, { group: trunc(r.beatTitle, 200), speaker: who.name, text, ...(voice.state === 'temporary' ? { temp: true } : {}) }) : undefined;
+    if (t) out.takes.push(t);
+    states.push(voice);
+    if (who.character) spoken.set(who.character, (spoken.get(who.character) ?? 0) + 1);
+    out.script.push(compact({ id: r.lineId, speaker: who.name, text, beat: trunc(r.beatTitle, 200), take: t?.id, voice: voice.state }) as ScriptLine);
   }
-  return { takes, script };
+  out.links = [...spoken].map(([key, n]) => ({ kind: 'character', key, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }));
+  out.said = voiceProgress(countVoices(states)).text;
+  return out;
 }
 
 /** Recordings in Poof's folder for the game that no record claims (trial builds and experiments left out). */
@@ -118,7 +132,7 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   const own = [...(ctx.media.get(`${inv.id}\u0000${id}`)?.values() ?? [])].flat().filter((m) => m.media.type === 'audio')
     .map((m) => takeOf(game, all, m.path, { name: trunc(m.name, 600) })).filter((t): t is Take => t !== undefined);
   const named = fromNote(game, all, cuesInNote(note));
-  const voiced = inv.kind === 'voice' ? questLines(game, all, it.name) : { takes: [], script: [] };
+  const voiced: Lines = inv.kind === 'voice' ? questLines(game, all, it.name) : { takes: [], script: [], links: [] };
   const takes: Take[] = [];
   for (const t of [...own, ...voiced.takes, ...named.takes]) if (!takes.some((x) => x.id === t.id)) takes.push(t);
   const files = filesInNote(note);
@@ -132,19 +146,20 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   const cast = game.snapshot?.production?.characters ?? [];
   const links = [
     ...(it.act ? [{ kind: 'questmap', key: rowId.act(it.act), desc: 'The act it belongs to' }] : []),
-    ...cast.flatMap((c) => { const n = script.filter((l) => l.speaker === c.name).length; return n ? [{ kind: 'character', key: c.id, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }] : []; }),
+    ...(voiced.script.length ? voiced.links : cast.flatMap((c) => { const n = script.filter((l) => l.speaker === c.name).length; return n ? [{ kind: 'character', key: c.id, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }] : []; })),
   ];
+  const why = soundWhy(it.state, note, named.cues, voiced.said ?? (script.length ? voiceProgress(countVoices(script.map(() => ({ state: 'none' as const })))).text : undefined));
   const recordings = takes.length ? [] : looseRecordings(game, all);
   return {
     kind: 'audio', key: id, from: { node: inv.id, id },
     item: asItem(`audio/${id}`, {
-      kind: 'audio', l1: { node: inv.id, id, name: it.name }, title: it.name, state: it.state,
+      kind: 'audio', l1: { node: inv.id, id, name: it.name }, title: it.name, state: stateOf(it.state),
       collection: { id: inv.id, label: inv.label, count: inv.items.length },
-      ...(it.act ? { act: actOf(game, it.act) } : {}), ...(trunc(note, 4000) ? { note: trunc(note, 4000) } : {}),
-      takes, ...(some(named.cues) ? { cues: named.cues } : {}), ...(some(script) ? { script } : {}), ...(some(code) ? { code } : {}),
+      ...(it.act ? { act: actOf(game, it.act) } : {}), ...(plainNote(note) ? { note: trunc(plainNote(note), 4000) } : {}), ...(why ? { why } : {}),
+      takes, ...(some(named.cues) ? { cues: named.cues } : {}), ...(named.moments ? { moments: named.moments } : {}), ...(some(script) ? { script } : {}), ...(some(code) ? { code } : {}),
       ...(some(recordings) ? { recordings } : {}), ...(links.length ? { links } : {}),
-      siblings: inv.items.map((x, i) => ({ key: rowId.inventory(inv.id, i), name: x.name, state: x.state })),
-      sources: [`GET /api/games/${game.id}/status production.inventory[${inv.id}]`, ...(takes.length ? ['the sound files of the game folder'] : []),
+      siblings: inv.items.map((x, i) => ({ key: rowId.inventory(inv.id, i), name: x.name, state: stateOf(x.state) })),
+      sources: [`GET /api/games/${game.id}/status production.inventory[${inv.id}]`, ...(note ? [`The production\u2019s note, word for word: ${trunc(note, 3000)}`] : []), ...(takes.length ? ['the sound files of the game folder'] : []),
         ...(named.cues.some((c) => c.plays?.length) ? ['the game\u2019s sound tables'] : []), ...(script.length ? ['the written lines'] : []), ...(recordings.length ? ['Poof\u2019s own folder for this game'] : [])],
     }),
   };
