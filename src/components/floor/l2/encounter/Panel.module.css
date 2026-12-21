@@ -1,0 +1,20 @@
+/* The framed sheet of the encounter, enemy and pipeline pages: columns under band heads, as on the Proof Sheet.
+   Tokens only; --pop, --sign, --softer, --rim, --pad come from the Desk root. */
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; background: var(--grain), var(--paper); }
+.frame { flex: 1; min-height: 0; margin: 0 var(--pad) 16px; border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); background: var(--paper); overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr); }
+.panel { min-height: 0; display: grid; grid-template-rows: 40px minmax(0, 1fr); position: relative; }
+.panel:not(:first-child)::after { content: ""; position: absolute; inset: 40px auto 0 0; border-left: var(--rim); }
+.band { display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--accent); color: var(--on-accent); }
+.panel + .panel .band { border-left: 1px solid var(--hall-glass-edge); }
+.band h2 { margin: 0; font: 650 clamp(15px, 1.1vw, 19px)/1.15 var(--font-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.band > span { margin-left: auto; flex: none; font: 550 13px/1.2 var(--font-label); opacity: .86; white-space: nowrap; }
+.body { min-height: 0; }
+.scroll { height: 100%; min-height: 0; padding: 0 2px 4px 16px; }
+.pad { padding: 14px 12px 18px 0; display: flex; flex-direction: column; gap: 20px; }
+.plain { min-height: 0; height: 100%; }
+
+@container desk (max-width: 980px) {
+  .frame { flex: none; grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none; }
+  .panel + .panel .band { border-left: 0; }
+  .panel::after { display: none; }
+}
