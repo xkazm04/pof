@@ -50,6 +50,8 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
   const world = new Float64Array(bind.length);
   const set = new Uint8Array(bones.length);
   const fk = workspace();
+  const collar = bones[ids.get('Neck')!].p;
+  const skull = bones[ids.get('Head')!].p;
   const position = (j: JointName) => jointPosition(fk,j);
   const rotation = (j: JointName) => jointRotation(fk,j);
 
@@ -73,8 +75,16 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
     place('Spine',position('spine1'),rotation('spine1'));
     place('Ribs',position('spine2'),rotation('spine2'));
     place('Chest',position('chest'),chest);
-    place('Neck',position('neck'),rotation('neck'));
-    place('Head',position('head'),rotation('head'));
+    // Carry the bend along the cervical chain. Part of the turn
+    // starts below the collar and part reaches the skull base. Keep
+    // both segment lengths while tucking over the shoulder.
+    const neck = rotation('neck'), head = rotation('head');
+    const base = quatSlerp(chest,neck,0.65);
+    const top = quatSlerp(neck,head,0.55);
+    const hinge = plus(position('chest'),quatRotate(base,collar));
+    const joint = plus(hinge,quatRotate(top,skull));
+    place('Neck',hinge,neck);
+    place('Head',joint,head);
     let pressure = 0;
     for (const s of ['l','r'] as const) {
       const end = s==='l' ? '.L' : '.R';

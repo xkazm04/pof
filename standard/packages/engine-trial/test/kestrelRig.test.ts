@@ -67,3 +67,23 @@ it('uses the projected ankle and wrist positions in the skin and preserves the b
     }
   }
 });
+
+it('shares a shoulder tuck between the two neck segments without stretching either one', () => {
+  const bones = skeleton(), r = kestrelRig('A',bones);
+  const skin = driveKestrel(r,bones,'A');
+  const pose = poseAt(46,score(46));
+  const output = skin(pose);
+  const centre = (name: string) => {
+    const o = 12*bones.findIndex(b=>b.name===name);
+    return [...output.subarray(o+9,o+12)];
+  };
+  const distance = (a: string,b: string) => {
+    const p = centre(b);
+    return Math.hypot(...centre(a).map((v,i)=>v-p[i]));
+  };
+  expect(distance('Neck','Chest')).toBeCloseTo(Math.hypot(0.004,0.056),6);
+  expect(distance('Head','Neck')).toBeCloseTo(Math.hypot(0.025,0.114),6);
+  pose.root.position = [0,0,0];
+  const straight = jointPosition(worldJoints(pose,r),'head');
+  expect(Math.hypot(...centre('Head').map((v,i)=>v-straight[i]))).toBeGreaterThan(0.02);
+});

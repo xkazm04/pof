@@ -127,7 +127,8 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       roll = launch(rig,world,t,stride,queue.heading);
       // Choose once for the entire roll. The path can enter and leave
       // the broad phase several times during a tight reversal.
-      watchEdge = world.near(t.x,t.z,6).features.some(f => f.type === 'box');
+      const near = world.near(t.x,t.z,6).features;
+      watchEdge = near.some(f=>f.type==='box') || near.filter(f=>f.type==='ramp').length>1;
       entry = Math.max(0,previousGap-0.062);
       airborne = ease(0.015,0.055,previousGap);
       path = [];
