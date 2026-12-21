@@ -6,7 +6,7 @@
 .note { display: flex; align-items: center; gap: 6px; font-weight: 550; color: var(--ink-2); }
 .note svg { flex: none; color: var(--accent); }
 
-.scroll { flex: 1; overflow: auto; min-height: 0; scroll-padding-top: 42px; }
+.scroll { container: ledger / inline-size; flex: 1; overflow: auto; min-height: 0; scroll-padding-top: 42px; }
 .ledger { min-width: 1010px; }
 .line { display: grid; grid-template-columns: var(--template); align-items: center; width: 100%; position: relative; }
 .headings {
@@ -70,4 +70,13 @@
 .openCue { display: grid; place-items: center; color: var(--ink-3); transition: transform .15s var(--ease), color .15s; }
 .row:hover .openCue, .row:focus-visible .openCue { color: var(--accent); transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .row:hover .openCue, .row:focus-visible .openCue { transform: none; } }
+/* a narrow room: the number goes, the kind keeps its glyph (its word stands on the filter above), the words wrap */
+@container ledger (max-width: 1009px) {
+  .ledger, .sims { min-width: 0; }
+  .ledger .line { grid-template-columns: minmax(150px, 1.1fr) 58px 118px minmax(200px, 2.2fr) 36px; }
+  .sims .line { grid-template-columns: minmax(150px, 2fr) 58px minmax(84px, 1fr) repeat(4, minmax(76px, .8fr)) 36px; }
+  .line > .indexn, .headings > .hn { display: none; }
+  .line > .idCell { padding-left: 14px; }
+  .kindtag > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .foot { font-size: 12px; color: var(--ink-3); white-space: nowrap; }

@@ -10,7 +10,8 @@ import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
 import type { FloorGame } from '@/lib/floor/read/game';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Page } from '@/lib/floor/read/l2';
-import { dimensionFamily } from '@/lib/floor/read/l2/dimension';
+import { dimensionFamily, historyWords } from '@/lib/floor/read/l2/dimension';
+import { hasCode } from '@/lib/floor/model/l2/codeText';
 import { FloorL2Schema } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
@@ -110,6 +111,27 @@ describe('dimension pages', () => {
     expect(dimensionFamily.index(ctx(game(false)))).toEqual([]);
     expect(buildL2Page(game(false), 'dimension', 'vision.pitch')).toBeNull();
     expect(buildL2Page(game(), 'dimension', 'vision.nope')).toBeNull();
+  });
+});
+
+describe('no code name outside the owner\u2019s own words', () => {
+  it('rows and history of every decision read without paths, commands and data names', () => {
+    seed();
+    const o = { db, now: T0 };
+    must(writeDecision(G, { dimension: 'tech.repo', action: 'propose', proposal: 'Its own repo at C:\\games\\lantern, docs in docs/design.md.', source: 'docs/pitch.md:9' }, o));
+    must(openProblem(G, { id: 'p-path', kind: 'stale-doc', dimension: 'tech.repo', severity: 'attention', title: 'docs/old.md still names the old repo', cause: 'x', action: { who: 'agent', what: 'Edit docs/old.md', needsHuman: false, choices: [] } }, o));
+    const p = page('tech.repo');
+    expect(p.ruling).toBe('Its own repo at C:\\games\\lantern, docs in docs/design.md.');
+    for (const id of Object.keys(game().snapshot?.dimensions ?? {})) {
+      const x = page(id);
+      const said = [...x.neighbours, ...x.dependsOn, ...x.unblocks].map((n) => n.text ?? '').concat(x.history.flatMap((h) => [h.what, h.to ?? '']));
+      expect(said.filter(hasCode)).toEqual([]);
+    }
+  });
+  it('a history line drops the page\u2019s own name and a check\u2019s run', () => {
+    expect(historyWords('Proposed: Pitch', 'Pitch')).toBe('Proposed');
+    expect(historyWords('Evidence failed: bench 316353ca1 build/evidence/bench.json', 'Pitch')).toBe('A check failed');
+    expect(historyWords('Problem found: docs/x.md is old', 'Pitch')).toBe('A problem was found');
   });
 });
 

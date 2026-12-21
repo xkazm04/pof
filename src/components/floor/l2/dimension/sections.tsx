@@ -4,8 +4,10 @@ import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
 import { sizedPicture } from '@/lib/floor/routes';
 import { Icon } from '../../media/Icon';
 import type { DeskContext } from '../L2Page';
-import { Section, StateLine, plain } from '../parts';
+import { hasCode } from '@/lib/floor/model/l2/codeText';
+import { Section, plain } from '../parts';
 import { historyLines, longDate, person } from './words';
+import { Worded } from './Worded';
 import s from './dimension.module.css';
 
 export function ProblemList({ item }: { item: DimensionItem }) {
@@ -20,10 +22,11 @@ export function ProblemList({ item }: { item: DimensionItem }) {
         <Section title="Open problems" count={open.length}>
           {open.map((p) => (
             <article key={p.id} className={s.problem}>
-              <h4 aria-level={3}>{plain(p.title)}</h4>
-              {p.detail && <p>{plain(p.detail)}</p>}
-              {p.next && <p><b>Next: </b>{plain(p.next)}</p>}
+              <h4 aria-level={3}><Worded>{p.title}</Worded></h4>
+              {p.detail && !hasCode(p.detail) && <p>{plain(p.detail)}</p>}
+              {p.next && <p><b>Next: </b><Worded>{p.next}</Worded></p>}
               {p.choices.length > 0 && <ul>{p.choices.map((c) => <li key={c.label}><b>{c.label}</b>{c.then ? <span>{plain(c.then)}</span> : null}</li>)}</ul>}
+              {p.detail && hasCode(p.detail) && <details><summary>What the agent found, with file names</summary><p><Worded>{p.detail}</Worded></p></details>}
               <small>{p.needsYou ? 'Needs you' : 'The agent can fix it'}{`, open since ${longDate(p.openedAt)}`}</small>
             </article>
           ))}
@@ -31,12 +34,12 @@ export function ProblemList({ item }: { item: DimensionItem }) {
       )}
       {item.checks.length > 0 && (
         <Section title="Checks" count={item.checks.length}>
-          {item.checks.map((c, i) => <StateLine key={`${c.at}${i}`} state={c.passed ? 'done' : 'missing'} label={c.passed ? 'Passed' : 'Failed'}>{`${c.name} (${longDate(c.at)})`}</StateLine>)}
+          <ul className={s.checks}>{item.checks.map((c, i) => <li key={`${c.at}${i}`} data-failed={!c.passed || undefined}><b>{c.passed ? 'Passed' : 'Failed'}<small>{longDate(c.at)}</small></b><Worded>{c.name}</Worded></li>)}</ul>
         </Section>
       )}
       {fixed.length > 0 && (
         <Section title="Solved problems" count={fixed.length}>
-          <ul className={s.solved}>{fixed.map((p) => <li key={p.id}>{plain(p.title)}<small>{p.fixedAt ? `Solved ${longDate(p.fixedAt)}` : 'Solved'}</small></li>)}</ul>
+          <ul className={s.solved}>{fixed.map((p) => <li key={p.id}><Worded>{p.title}</Worded><small>{p.fixedAt ? `Solved ${longDate(p.fixedAt)}` : 'Solved'}</small></li>)}</ul>
         </Section>
       )}
     </>
@@ -109,10 +112,14 @@ export function PickedPicture({ item, ctx }: { item: DimensionItem; ctx: DeskCon
 /** `width`: the widest it is drawn, CSS px; the full picture is read only when it is enlarged. */
 function Enlarge({ src, label, summary, width, ctx }: { src: string; label: string; summary: string; width: number; ctx: DeskContext }) {
   return (
-    <button type="button" className={s.picture} aria-label={`Enlarge option ${label}`} onClick={() => ctx.dialog(`Option ${label}`, <Picture src={src} alt={summary} />, 'loupe')}>
+    <button type="button" className={s.picture} aria-label={`Enlarge option ${label}`} onClick={() => ctx.dialog(`Option ${label}`, <Large src={src} summary={summary} />, 'loupe')}>
       <Picture src={sizedPicture(src, width)} alt="" />
     </button>
   );
+}
+
+function Large({ src, summary }: { src: string; summary: string }) {
+  return <div className={s.large}><div><Picture src={src} alt={summary} /></div><p>{plain(summary)}<small>{CONCEPT}</small></p></div>;
 }
 
 function Picture({ src, alt }: { src: string; alt: string }) {

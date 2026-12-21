@@ -9,6 +9,7 @@
  */
 import { ProblemActionSchema, type StatusSnapshot } from '@pof-std/contracts';
 import { parseJsonWith } from '@/lib/floor/door';
+import { rowWords, withoutCode } from '@/lib/floor/model/l2/codeText';
 import { originWords, parseRuling, plainIds } from '@/lib/floor/model/l2/dimensionRuling';
 import type { DimensionItem, DimensionRef } from '@/lib/floor/model/l2/dimension';
 import { isSettled, type DecisionState } from '@/lib/floor/states';
@@ -83,6 +84,21 @@ function roundsOf(game: FloorGame, id: string): DimensionItem['rounds'] {
   }));
 }
 
+/** A line whose own words are all file names; the problem itself is listed beside the history. */
+const BARE: Readonly<Record<string, string>> = { Fixed: 'A problem was solved', 'Problem found': 'A problem was found' };
+
+/**
+ * One line of the decision's history: "Proposed: Pitch" on the pitch's own page is "Proposed"; a check's name and run
+ * stand with the checks; what only a tool reads stays out (the stored line is untouched).
+ */
+export function historyWords(what: string, label: string): string {
+  const check = /^Evidence (passed|failed)\b/.exec(what);
+  if (check) return `A check ${check[1]}`;
+  const said = what.endsWith(`: ${label}`) ? what.slice(0, -label.length - 2) : what;
+  const kind = said.split(':')[0];
+  return withoutCode(said) ?? BARE[kind] ?? kind;
+}
+
 /** The recorded answer or the agent's draft, taken apart; a draft beside an answer is named as such. */
 function rulingOf(d: HallDecision) {
   const parsed = d.answer ? parseRuling(d.answer) : d.proposal ? parseRuling(d.proposal) : undefined;
@@ -103,7 +119,7 @@ function page(game: FloorGame, id: string): L2Entry | null {
   const rooms = cardRooms(game, snap);
   const ref = (x: HallDecision): DimensionRef => {
     const words = x.answer ?? x.proposal;
-    return compact({ id: x.dimension, label: x.label, state: x.state, settled: isSettled(x.state as DecisionState), rooms: shownBy(rooms, x.dimension), text: words ? parseRuling(words).text : undefined });
+    return compact({ id: x.dimension, label: x.label, state: x.state, settled: isSettled(x.state as DecisionState), rooms: shownBy(rooms, x.dimension), text: words ? rowWords(parseRuling(words).text) : undefined });
   };
   const refs = (ids: readonly string[]) => ids.flatMap((k) => all.filter((x) => x.dimension === k).map(ref));
   const areas = applyStructure(derivedAreas(game), storedStructure(game)).areas;
@@ -114,20 +130,20 @@ function page(game: FloorGame, id: string): L2Entry | null {
   // A problem's id inside free text ("chose X on p-goal-vs-price") reads as its title.
   const words = (t: string) => problems.reduce((s, p) => s.replaceAll(p.id, `\u201C${p.title}\u201D`), plainIds(t));
   const source = typeof d.source === 'string' ? d.source : undefined;
+  const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at: e.checked ?? e.at, ref: trunc(e.run_ref, 4000) }));
   const item = asItem(`${KIND}/${id}`, compact({
     kind: KIND, l1: { node: shows[0] ?? reaches[0] ?? 'vision', id, name: d.label }, title: d.label, dimension: id,
     area: d.area, areaLabel: d.areaLabel, question: d.question, who: typeof d.whoMeaning === 'string' ? d.whoMeaning : d.who,
     state: d.state, settled: d.settled, ...rulingOf(d), reason: d.reason ? words(d.reason) : undefined,
     decidedBy: d.answeredBy, decidedAt: d.answeredAt, updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined, origin: originWords(source),
     hallId: decisionId(game.id, id),
-    checks: linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at: e.checked ?? e.at, ref: trunc(e.run_ref, 4000) })),
-    problems,
+    checks, problems,
     rounds: roundsOf(game, id),
-    history: [...d.history].reverse().map((h) => compact({ at: h.at, who: h.who, kind: h.kind, what: words(h.what ?? h.kind), to: typeof h.to === 'string' ? parseRuling(h.to).text : undefined })),
+    history: [...d.history].reverse().map((h) => compact({ at: h.at, who: h.who, kind: h.kind, what: historyWords(words(h.what ?? h.kind), d.label), to: typeof h.to === 'string' ? withoutCode(parseRuling(h.to).text) : undefined })),
     rooms: [...shows, ...reaches].map((r) => ({ id: r, label: areas.find((a) => a.id === r)?.label ?? r, shows: shows.includes(r) })),
     items: items.map((e) => compact({ key: e.key, name: e.name, kind: e.kind, value: e.value })),
     dependsOn: refs(d.dependsOn), unblocks: refs(d.unblocks), neighbours: all.filter((x) => x.area === d.area && x !== d).map(ref),
-    sources: [`Decision ${id} (${d.stateBasis})`, ...(source ? [source] : [])],
+    sources: [`Decision ${id} (${d.stateBasis})`, ...(source ? [source] : []), ...new Set(checks.flatMap((c) => (c.ref ? [`Check: ${c.ref}`] : [])))],
   }));
   return { kind: KIND, key: id, item };
 }

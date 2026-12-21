@@ -5,6 +5,7 @@
  */
 import { meetsTarget } from '@/lib/floor/model/target';
 import type { FloorL1 } from '@/lib/floor/types';
+import { withoutCode } from '@/lib/floor/model/l2/codeText';
 import { fmt } from '../model/text';
 
 export interface Indicator {
@@ -27,6 +28,7 @@ export interface Indicator {
 }
 export interface TechModel { targets: Indicator[]; plain: Indicator[]; stack: { label: string; value: string; note?: string }[]; problems: string[]; newest?: string }
 
+const FILES = 'Its note names files and commands. Read it under Sources.';
 const STALE_DAYS = 14;
 const DAY = 86_400_000;
 
@@ -40,7 +42,8 @@ function verdictOf(v: number, t: number, better: 'higher' | 'lower'): string {
 }
 
 export function techModel(c: FloorL1): TechModel {
-  const facts = c.facts ?? [];
+  // A note made of file names is read under Sources, which prints it whole.
+  const facts = (c.facts ?? []).map((f) => (f.note ? { ...f, note: withoutCode(f.note) ?? (f.kind === 'stack' ? undefined : FILES) } : f));
   const newest = facts.map((f) => f.at).filter((x): x is string => Boolean(x)).sort().at(-1);
   const behind = (at: string | undefined): number | undefined => {
     if (!at || !newest) return undefined;

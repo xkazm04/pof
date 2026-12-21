@@ -3,18 +3,19 @@
 /**
  * The Desk surface of a `dimension` record: one design decision. The question is the headline's intro, the ruling is
  * the largest thing on the page (an agent's draft is named a draft), then the options it was picked from; beside it
- * what is wrong and what was checked, how it got here, and what it reaches. The strip at the foot is its area.
+ * what is wrong and what was checked, how it got here, and what it reaches. The rest of its area closes the first column.
  */
 import { useState } from 'react';
 import type { DimensionItem, DimensionRef } from '@/lib/floor/model/l2/dimension';
-import { DECISION_STATE, ECONOMY_KIND } from '@/lib/floor/states';
+import { ECONOMY_KIND } from '@/lib/floor/states';
 import { navigate } from '../../shell/route';
 import { Icon } from '../../media/Icon';
 import type { DeskContext } from '../L2Page';
 import { RecordHead, ScrollBox, Section, XLink, plain, type StatItem } from '../parts';
-import { BASIS_TITLE, historyLines, longDate, person, rulingSize, standing, whoWords } from './words';
+import { BASIS_TITLE, headStatus, historyLines, longDate, person, rulingSize, whoWords } from './words';
 import { DecisionMark, DecisionRow } from './DecisionMark';
 import { HistoryList, OptionRounds, PickedPicture, ProblemList } from './sections';
+import { Worded } from './Worded';
 import s from './dimension.module.css';
 
 export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: DimensionItem }) {
@@ -22,25 +23,22 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
   const hall = () => navigate({ layer: 'hall', item: { kind: 'decision', id: item.hallId } });
   const waiting = !item.settled;
   const open = item.problems.filter((p) => p.open);
-  // With no options to show, the rest of its area reads under the ruling (with their rulings) and the foot strip goes.
-  const family = item.rounds.length === 0 && item.neighbours.length > 0;
   // A short history folds into the middle column instead of holding a column of its own.
   const brief = historyLines(item).length < 3;
   const date = longDate(item.settled ? item.decidedAt ?? item.updatedAt : item.updatedAt);
   const figures: StatItem[] = [
-    { label: 'State', value: <DecisionMark state={item.state} /> },
     ...(date ? [{ label: item.settled ? 'Settled' : 'Last changed', value: <span className={s.figure}>{date}</span> }] : []),
     ...(open.length ? [{ label: open.length === 1 ? 'Open problem' : 'Open problems', value: <span className={s.figure}>{open.length}</span> }] : []),
   ];
   return (
     <div className={s.page} data-testid="dimension-page" data-state={item.state}>
-      <RecordHead stamp="Design decision" meta={[item.areaLabel]} title={item.title} intro={item.question} figures={figures} />
+      <RecordHead stamp="Design decision" meta={[item.areaLabel]} title={item.title} intro={item.question} status={headStatus(item)} figures={figures} />
       <div className={s.desk} data-brief={brief || undefined}>
         <div className={s.main}>
           <ScrollBox name="The decision">
             <Ruling item={item} waiting={waiting} onHall={hall} />
             {item.rounds.length > 0 && <OptionRounds item={item} ctx={ctx} />}
-            {family && <Family item={item} go={go} />}
+            {item.neighbours.length > 0 && <Family item={item} go={go} />}
           </ScrollBox>
         </div>
         <div className={s.side}>
@@ -53,7 +51,6 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
         </div>
         {!brief && <div className={s.side}><ScrollBox name="History"><HistoryList item={item} /></ScrollBox></div>}
       </div>
-      {!family && <Area item={item} go={go} />}
     </div>
   );
 }
@@ -66,12 +63,12 @@ function Ruling({ item, waiting, onHall }: { item: DimensionItem; waiting: boole
     <section className={s.ruling} data-basis={item.basis} data-role="dimension-ruling">
       <h2>{BASIS_TITLE[item.basis]}</h2>
       {item.ruling
-        ? <blockquote data-size={rulingSize(item.ruling)}>{plain(item.ruling)}</blockquote>
+        ? <blockquote data-size={rulingSize(item.ruling)}><Worded>{item.ruling}</Worded></blockquote>
         : <p className={s.unanswered}>{item.question}</p>}
-      <p className={s.standing}>{standing(item)}{from ? <span>{from}</span> : null}</p>
-      {item.ownerNote && <div className={s.aside}><b>Your note</b><p>{plain(item.ownerNote)}</p></div>}
-      {item.reason && <div className={s.aside}><b>Why</b><p>{plain(item.reason)}</p></div>}
-      {item.newerDraft && <div className={s.aside}><b>A newer draft is waiting</b><p>{plain(item.newerDraft)}</p></div>}
+      {from && <p className={s.standing}>{from}</p>}
+      {item.ownerNote && <div className={s.aside}><b>Your note</b><p><Worded>{item.ownerNote}</Worded></p></div>}
+      {item.reason && <div className={s.aside}><b>Why</b><p><Worded>{item.reason}</Worded></p></div>}
+      {item.newerDraft && <div className={s.aside}><b>A newer draft is waiting</b><p><Worded>{item.newerDraft}</Worded></p></div>}
       <div className={s.acts}>
         <button type="button" className={waiting ? s.primary : s.quiet} onClick={onHall} data-role="dimension-hall">
           {waiting ? 'Decide in the Hall' : 'Open in the Hall'}<Icon name="open" size={15} />
@@ -109,21 +106,8 @@ function Family({ item, go }: { item: DimensionItem; go: (r: DimensionRef) => vo
   return (
     <Section title={`The rest of ${item.areaLabel}`} count={item.neighbours.length} dataRole="dimension-family">
       <ul className={s.family}>{item.neighbours.map((n) => (
-        <li key={n.id}><button type="button" onClick={() => go(n)}><b>{n.label}</b><span data-none={!n.text || undefined}>{n.text ? plain(n.text) : 'Nothing is written yet.'}</span><DecisionMark state={n.state} /></button></li>
+        <li key={n.id}><button type="button" onClick={() => go(n)}><b>{n.label}</b><span data-none={!n.text || undefined}>{n.text ? plain(n.text) : n.state === 'na' ? 'Decided: this game does without it.' : 'Nothing is written yet.'}</span><DecisionMark state={n.state} /></button></li>
       ))}</ul>
     </Section>
-  );
-}
-
-function Area({ item, go }: { item: DimensionItem; go: (r: DimensionRef) => void }) {
-  if (!item.neighbours.length) return null;
-  const settled = item.neighbours.filter((n) => n.settled).length;
-  return (
-    <nav className={s.area} aria-label={`Other decisions in ${item.areaLabel}`}>
-      <div><b>{item.areaLabel}</b><small>{settled} of {item.neighbours.length} others settled</small></div>
-      <ul>{item.neighbours.map((n) => (
-        <li key={n.id}><button type="button" onClick={() => go(n)} title={DECISION_STATE[n.state].word}><DecisionMark state={n.state} bare />{n.label}</button></li>
-      ))}</ul>
-    </nav>
   );
 }

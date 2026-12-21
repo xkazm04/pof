@@ -3,13 +3,19 @@
  * by the empty room and by the rooms that hold only decisions. `ask` is a request the owner hands to their agent; it
  * names a status operation that exists (`POST /api/games/<id>/status/write`), never an invented one. Pure.
  */
-export interface RoomPurpose { shows: readonly string[]; why: string; ask?: string }
+export interface RoomPurpose {
+  shows: readonly string[];
+  why: string;
+  ask?: string;
+  /** The empty room's headline where "nothing measures this" is the wrong word: decisions are written, not measured. */
+  empty?: string;
+}
 
 const items = (what: string, id: string) =>
   `list the ${what} (name, act, state done, partial or todo, one note each) and send them with setProduction as an inventory group whose id is "${id}". That call replaces the whole inventory, so read the stored groups first and send them along unchanged. Mark as done only what is really in the build.`;
 
 const ROOMS: Readonly<Record<string, RoomPurpose>> = {
-  vision: { shows: ['The pitch in one sentence', 'Who it is for and what it should feel like', 'Scope, goal and references', 'What selling and shipping it needs'], why: 'No design decision has been written down for this game.', ask: 'read the design documents and write one draft per decision with writeDecision (action "propose", with the source of each). Do not confirm any: the answers are mine.' },
+  vision: { shows: ['The pitch in one sentence', 'Who it is for and what it should feel like', 'Scope, goal and references', 'What selling and shipping it needs'], empty: 'No vision is written down yet', why: 'A game\u2019s vision is a set of decisions: its pitch, its players, its scope and its goal. None is written down for this game.', ask: 'read the design documents and write one draft per decision with writeDecision (action "propose", with the source of each). Do not confirm any: the answers are mine.' },
   tech: { shows: ['Frame rate, memory and build size against your targets', 'The engine and tools in use', 'Tests and checks from the last run'], why: 'No measurement of the build has been recorded.', ask: 'run the build\u2019s own benchmarks and tests and record each number with recordMetric (value, unit, target, which way is better, the date of the run).' },
   combat: { shows: ['Which moves hit, how hard and how often', 'Time to kill, per weapon and enemy', 'Findings from fight simulations'], why: 'No combat table or simulation is connected to this room.', ask: 'read the code and the design documents and write one draft for each decision named systems.combat, play.verbs and play.loop with writeDecision (action "propose", with its source). Do not confirm any: the answers are mine.' },
   controls: { shows: ['Every action and the button it sits on', 'Camera rules', 'Which accessibility options exist in the build'], why: 'No input map is connected to this room.', ask: 'read the code and the design documents and write one draft for each decision named play.input, play.verbs, play.camera and systems.accessibility with writeDecision (action "propose", with its source). Do not confirm any: the answers are mine.' },

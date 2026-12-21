@@ -6,7 +6,7 @@
  * full sheets (a few decisions) or rows (many). Bookkeeping ("decisions shown 25") and raw sources stay in the
  * Sources sheet. The mast's state figures filter through `info` (`all` or a raw state word).
  */
-import { useDeferredValue, useMemo, type Ref } from 'react';
+import { useDeferredValue, useMemo, useRef, type Ref } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
 import { DECISION_STATE } from '@/lib/floor/states';
 import { cap, fmt, norm } from '../model/text';
@@ -14,11 +14,12 @@ import { Icon } from '../parts/Icon';
 import { NoMatch } from '../punchcard/Paging';
 import { RoomSearch } from '../punchcard/PunchControls';
 import c from '../punchcard/controls.module.css';
-import { decisionGroups, decisionsOf, leadFirst, matches } from './decisionModel';
-import { DecisionGroup, DecisionSheets, NotMeasured, Tally, VisionView } from './DecisionViews';
+import { decisionsOf, leadFirst, matches } from './decisionModel';
+import { DecisionPane, DecisionSheets, NotMeasured, Tally, VisionView, type DecisionRows } from './DecisionViews';
 import { roomPurpose } from './roomPurpose';
 import { SpendView } from './SpendView';
 import { TechView } from './TechView';
+import { useInfoList } from './useInfoList';
 import v from './decisions.module.css';
 import s from './report.module.css';
 
@@ -37,6 +38,9 @@ export interface ReportViewProps {
 }
 
 export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, searchRef }: ReportViewProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const leave = useInfoList({ node: collection.node, root, q, onQuery, filterKey: 'state', filter: info === 'all' ? '' : info, onFilter: onInfo });
+  const rows: DecisionRows = { gameId: collection.gameId, room: collection.node, leave };
   const all = useMemo(() => leadFirst(collection.node, decisionsOf(collection)), [collection]);
   const query = norm(useDeferredValue(q));
   const list = all.filter((d) => matches(d, query, info));
@@ -49,23 +53,23 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   const later = <NotMeasured purpose={roomPurpose(collection.node, collection.title)} />;
 
   let body;
-  if (tech) body = <TechView collection={collection} decisions={list} query={query} info={info} />;
-  else if (spend) body = <SpendView collection={collection} decisions={list} query={query} />;
+  if (tech) body = <TechView collection={collection} rows={rows} all={all} decisions={list} query={query} info={info} />;
+  else if (spend) body = <SpendView collection={collection} rows={rows} all={all} decisions={list} query={query} />;
   else if (!all.length) body = <PlainRecord collection={collection} query={query} />;
   else if (!list.length) body = <div className={s.lines}><NoMatch onReset={reset} /></div>;
-  else if (collection.node === 'vision') body = <VisionView room={collection.node} list={list} />;
-  else if (few) body = <div className={v.few}><DecisionSheets room={collection.node} list={list} />{later}</div>;
-  else body = <div className={v.pane}>{decisionGroups(list).map((g) => <DecisionGroup key={g.area} room={collection.node} {...g} />)}</div>;
+  else if (collection.node === 'vision') body = <VisionView rows={rows} all={all} list={list} />;
+  else if (few) body = <div className={v.few}><DecisionSheets rows={rows} list={list} />{later}</div>;
+  else body = <DecisionPane rows={rows} all={all} list={list} />;
 
   return (
-    <div className={s.content} data-testid="room-report">
+    <div ref={root} className={s.content} data-testid="room-report">
       <div className={c.controls}>
         {!few && <RoomSearch value={q} placeholder={spend ? 'Search tasks and days' : tech ? 'Search indicators and decisions' : 'Search decisions'} onChange={onQuery} inputRef={searchRef} />}
         {info !== 'all' && <button type="button" className={c.ftag} onClick={() => onInfo('all')}>{word}<Icon name="close" /></button>}
         {all.length > 0 && !tech && !spend && <Tally gameId={collection.gameId} list={all} />}
       </div>
       {body}
-      {unmeasured && all.length > 0 && !tech && !few && later}
+      {unmeasured && all.length > 0 && !tech && !few && collection.node !== 'vision' && later}
     </div>
   );
 }

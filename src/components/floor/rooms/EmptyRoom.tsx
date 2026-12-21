@@ -44,7 +44,7 @@ export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, 
           <div className={s.hero}>{symbol && <ArtImg src={symbol.src} fallback={symbol.fallback} />}</div>
           <div className={s.eyebrow}>{eyebrow}</div>
           <h1 tabIndex={-1}>{title}</h1>
-          <h2>{(state && MEANING[state]) ?? 'No collection available'}</h2>
+          <h2>{(state === 'no-source' && purpose.empty) || (state && MEANING[state]) || 'No collection available'}</h2>
           <p>{outside ? 'A game of this kind does without it. There is nothing to do here.' : state === 'proposed' && note ? note : purpose.why}</p>
           {outside && <div className={s.lone}>{find}</div>}
         </div>

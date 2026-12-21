@@ -44,6 +44,55 @@ describe('info rooms', () => {
     expect(c.querySelectorAll('[data-role="l1-decision"]').length).toBe(2);
   });
 
+  it('counts an area over the whole room, whatever the filter hides', () => {
+    const c = report(vision(), 'confirmed');
+    expect([...c.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['Vision1 of 2 settled, 1 shown', 'Production and release1 of 2 settled, 1 shown']);
+  });
+
+  it('rows are links the arrow keys can count, in reading order', () => {
+    const c = report(vision());
+    const rows = [...c.querySelectorAll<HTMLElement>('[data-pick]')];
+    expect(rows.map((r) => r.dataset.pick)).toEqual(['0', '1', '2', '3', '4']);
+    expect(rows[0].tagName).toBe('A');
+    expect(rows[0].getAttribute('href')).toContain('at=vision/dimension:vision.pitch');
+    fireEvent.click(rows[0], { ctrlKey: true });
+    expect(at()).toBeNull();
+  });
+
+  it('reads its search and filter from the address, and writes them back', () => {
+    vi.useFakeTimers();
+    try {
+      window.history.replaceState(null, '', '/layout?at=vision&list=vision&q=price&f=state%3Aconfirmed');
+      const onQuery = vi.fn(), onInfo = vi.fn();
+      const v = vision();
+      const view = (q: string, info: string) => <ReportView collection={v} unmeasured={false} info={info} onInfo={onInfo} q={q} onQuery={onQuery} />;
+      const { rerender } = render(view('', 'all'));
+      expect([onQuery.mock.calls, onInfo.mock.calls]).toEqual([[['price']], [['confirmed']]]);
+      rerender(view('team', 'all'));
+      vi.advanceTimersByTime(2000);
+      const p = new URLSearchParams(window.location.search);
+      expect([p.get('list'), p.get('q'), p.getAll('f')]).toEqual(['vision', 'team', []]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('puts the reader back on the row a record was opened from', () => {
+    window.history.replaceState(null, '', '/layout?at=vision');
+    const v = vision();
+    const first = report(v);
+    fireEvent.click(first.querySelector('[data-key="ship.price"]') as HTMLElement);
+    const state: unknown = window.history.state;
+    cleanup();
+    window.history.replaceState(state, '', '/layout?at=vision');
+    report(v);
+    expect((document.activeElement as HTMLElement).dataset.key).toBe('ship.price');
+  });
+
+  it('keeps paths and commands out of the rows, and says the ruling holds them', () => {
+    const c = report({ ...base, node: 'saving', rows: [], facets: [], cards: [{ title: 'Save', key: 'systems.save', body: 'Its repo is C:\\games\\x with saves/a.json.', question: 'Where?', state: 'proposed', source: 's' }] });
+    expect(c.querySelector('[data-role="l1-decision"]')?.textContent).toMatch(/Written as commands and file names/);
+    expect(c.textContent).not.toContain('C:\\games');
+  });
+
   it('never shows the question as if it were the answer', () => {
     const c = report({ ...base, node: 'saving', rows: [], facets: [], cards: [{ title: 'Save', key: 'systems.save', body: 'Slots or one run?', question: 'Slots or one run?', state: 'open', source: 's' }] });
     expect(c.querySelector('[data-role="l1-decision"]')?.textContent).toContain('Nothing is written yet.');
@@ -101,6 +150,10 @@ describe('empty room', () => {
     const { container: c } = render(<EmptyRoom {...props} state="no-source" />);
     fireEvent.click(c.querySelector('[data-role="copy-agent-request"]') as HTMLElement);
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/"rtai".*setProduction.*"cutscenes"/));
+  });
+  it('never says a room of decisions is waiting to be measured', () => {
+    const { container: c } = render(<EmptyRoom {...props} room="vision" title="Vision" state="no-source" />);
+    expect(c.querySelector('h2')?.textContent).toBe('No vision is written down yet');
   });
   it('asks for nothing outside the genre', () => {
     const { container: c } = render(<EmptyRoom {...props} state="not-in-genre" />);

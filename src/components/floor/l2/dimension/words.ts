@@ -1,6 +1,8 @@
 /** Words the decision page prints. Pure. */
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
+import { DECISION_STATE } from '@/lib/floor/states';
 import { hallDate } from '../../hall/format';
+import type { HeadStatus } from '../recordStatus';
 
 export const BASIS_TITLE: Readonly<Record<DimensionItem['basis'], string>> = {
   answer: 'The ruling', draft: 'The agent\u2019s draft', none: 'No answer yet',
@@ -13,6 +15,18 @@ export function standing(item: DimensionItem): string {
   if (item.basis === 'draft') return 'A draft, not an answer. It counts once you confirm it.';
   if (item.basis === 'answer') return 'Answered, but open again.';
   return 'Nobody has answered this and nothing is drafted.';
+}
+
+/**
+ * The heading's state: settled is done, a draft or a question under way is partial, nothing written is missing. The
+ * sentence beside it carries the decision's own word, the one its row in the room shows.
+ */
+export function headStatus(item: DimensionItem): HeadStatus {
+  const state = item.state === 'na' ? 'n/a' : item.settled ? 'done' : item.basis === 'none' && item.state !== 'asked' ? 'missing' : 'partial';
+  const open = item.problems.filter((p) => p.open).length;
+  const word = DECISION_STATE[item.state].word;
+  const said = state === 'n/a' || state === 'missing' ? standing(item) : `${word}. ${standing(item).replace(/^Settled\. /, '')}`;
+  return { state, why: `${said}${open ? ` ${open === 1 ? 'One problem is' : `${open} problems are`} still open.` : ''}` };
 }
 
 const PEOPLE: Readonly<Record<string, string>> = { owner: 'You', you: 'You', ui: 'You', agent: 'The agent', cc: 'The agent', claude: 'The agent', codex: 'The agent' };
