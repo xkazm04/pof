@@ -30,6 +30,14 @@ const NAME_MIN = 210;
 
 type Item = { kind: 'row'; d: Entry } | { kind: 'act'; act: Entry; n: number; open: number } | { kind: 'pattern'; sig: string; list: Entry[] };
 
+/** The name's share of the width beside the line: by how long each is in this room (a line of dialogue is its name). */
+function nameShare(idx: RoomIndex): number {
+  const some = idx.storyEntries.slice(0, 200);
+  const mean = (of: (d: Entry) => string) => some.reduce((n, d) => n + Math.min(90, of(d).length), 0) / Math.max(1, some.length);
+  const r = mean((d) => d.name) / Math.max(1, mean((d) => (typeof d.row.description === 'string' ? d.row.description : d.sub)));
+  return Math.round(Math.min(2.4, Math.max(0.6, r)) * 10) / 10;
+}
+
 /** A page's rows with each act's heading before its first record. */
 function underActs(rows: readonly Entry[], idx: RoomIndex): Item[] {
   const out: Item[] = [];
@@ -126,16 +134,21 @@ export function PunchTable(p: PunchTableProps) {
   const pre = patterns ? [] : ctx.pre;
   const post = patterns ? [] : ctx.post;
   const steps = patterns ? 0 : idx.steps.length;
-  const facetW = ctx.cols.map((i, at) => Math.max(92, Math.round(ctx.shortLabels[i].length * 7.5) + 40) + (at === 0 && !patterns && ctx.chain ? 12 + ctx.chain * 12 : 0));
+  const facetW = ctx.cols.map((i, at) => Math.max(92, Math.round(ctx.shortLabels[i].length * 7.5) + 40) + (p.order.endsWith(`@${ctx.fs[i].key}`) ? 15 : 0) + (at === 0 && !patterns && ctx.chain ? 12 + ctx.chain * 12 : 0));
   const sparkW = steps ? 22 + steps * 8 : 0;
   const fixed = facetW.reduce((a, b) => a + b, 0) + pre.length * 120 + post.length * 190 + sparkW + CUE_W;
   const allAttrs = useMemo(() => attributeColumns(idx), [idx]);
   const attrRoom = win.width - fixed - NAME_MIN - ABOUT_MIN;
   const attrs = useMemo(() => (patterns ? [] : fitColumns(allAttrs, attrRoom)), [patterns, allAttrs, attrRoom]);
-  const lined = useMemo(() => !patterns && idx.entries.some((d) => lineWithout(describeEntry(d, ctx), d.row, attrs) !== ''), [patterns, idx, ctx, attrs]);
+  // A column that one row in ten fills is an empty column: those lines are in their name's hint instead.
+  const lined = useMemo(() => {
+    if (patterns) return false;
+    const some = idx.storyEntries.slice(0, 400);
+    return some.filter((d) => lineWithout(describeEntry(d, ctx), d.row, attrs) !== '').length > some.length / 10;
+  }, [patterns, idx, ctx, attrs]);
   const template = [
-    `minmax(${NAME_MIN}px,1fr)`,
-    ...(lined ? [`minmax(${ABOUT_MIN}px,1.5fr)`] : []),
+    `minmax(${NAME_MIN}px,${lined ? nameShare(idx) : 1}fr)`,
+    ...(lined ? [`minmax(${ABOUT_MIN}px,1fr)`] : []),
     // Without a line to read, the fields share the width, so a value stays near its name on a wide screen.
     ...attrs.map((a) => (lined ? `${a.width}px` : `minmax(${a.width}px,.42fr)`)),
     ...pre.map((c) => c.width),

@@ -30,8 +30,8 @@
 .words { display: grid; gap: 1px; min-width: 0; padding: 6px 9px 6px; }
 .words > b { font: 700 13px/1.35 var(--font-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .states { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.state { display: inline-flex; align-items: center; gap: 5px; }
-.state em { font-style: normal; font-size: 12px; color: var(--ink-3); }
+.marks { display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
+.marks em { margin-left: 5px; font-style: normal; font-size: 12px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cue { margin-left: auto; flex: none; color: var(--ink-3); transition: transform .15s var(--ease); }
 .tile:hover .cue, .tile:focus-visible .cue { color: var(--accent); }
 a.tile:hover .cue { transform: translateX(2px); }

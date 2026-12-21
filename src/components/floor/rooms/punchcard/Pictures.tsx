@@ -6,11 +6,11 @@
  * one tab stop and the same way back as the table (the arrows move in the grid).
  */
 import { useLayoutEffect, useRef, useState } from 'react';
-import { normalizeState } from '@/lib/floor/states';
+import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
 import type { Entry } from '../model/catalog';
 import type { Place } from '../model/listUrl';
 import { Icon } from '../parts/Icon';
-import { StateWord } from '../parts/StateMark';
+import { StateDot, StateWord } from '../parts/StateMark';
 import { describeEntry, PICTURE_W, pictureOf, RecordLink, type RowCtx } from './PunchRow';
 import s from './pictures.module.css';
 
@@ -60,11 +60,12 @@ export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: Pic
               <span className={s.words}>
                 <b data-hint={line ? `${d.name}\n${line}` : d.name}>{d.name}</b>
                 <span className={s.states}>
-                  {measured.map((j) => (
-                    <span key={ctx.fs[j].key} className={s.state} data-state={normalizeState(d.states[j])}>
-                      {measured.length > 1 && <em>{ctx.shortLabels[j]}</em>}<StateWord raw={d.states[j]} />
+                  {measured.length === 1 ? <StateWord raw={d.states[measured[0]]} /> : (
+                    <span className={s.marks} data-hint={measured.map((j) => `${ctx.shortLabels[j]}: ${COVERAGE_STATE[normalizeState(d.states[j])].word}`).join('\n')}>
+                      {measured.map((j) => <StateDot key={ctx.fs[j].key} state={normalizeState(d.states[j])} />)}
+                      <em>{`${measured.filter((j) => d.states[j] === 'done').length} of ${measured.filter((j) => d.states[j] !== 'n/a').length} done`}</em>
                     </span>
-                  ))}
+                  )}
                   <Icon name={href ? 'right' : 'expand'} size={14} className={s.cue} />
                 </span>
               </span>

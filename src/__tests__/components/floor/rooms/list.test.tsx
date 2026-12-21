@@ -6,7 +6,8 @@ import { fixtureSource } from '@/components/floor/data/floorSource';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorL1 } from '@/lib/floor/types';
 import { indexRoom } from '@/components/floor/rooms/model/catalog';
-import { defaultMode, modesOf } from '@/components/floor/rooms/model/columns';
+import { defaultMode, lineWithout, modesOf } from '@/components/floor/rooms/model/columns';
+import { sentence } from '@/components/floor/rooms/model/text';
 import { nextGap, tallies } from '@/components/floor/rooms/model/gap';
 import { dropList, listOwner, readList, readPlace, withoutPlace, withPlace, writeList } from '@/components/floor/rooms/model/listUrl';
 import { deriveView, initialView } from '@/components/floor/rooms/model/view';
@@ -126,5 +127,17 @@ describe('the list on the page', () => {
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); });
     expect(document.activeElement).toBe(rows[1]);
     expect(rows[1].tabIndex).toBe(0);
+  });
+});
+
+describe('words a column already says', () => {
+  const cols = [{ key: 'type', label: 'Type', width: 80, numeric: false }];
+  it('leaves the line without them, and an identifier as it is written', () => {
+    const row = { id: 'x', name: 'X', coverage: {}, type: 'Hub' };
+    expect(lineWithout('Hub / hub', row, cols)).toBe('');
+    expect(lineWithout('Hub \u00B7 a safe place', row, cols)).toBe('a safe place');
+    expect(sentence('a fast jab')).toBe('A fast jab');
+    expect(sentence('crowd_panic x2')).toBe('crowd_panic x2');
+    expect(sentence('src/audio/synth.ts')).toBe('src/audio/synth.ts');
   });
 });

@@ -56,7 +56,9 @@ export function lineWithout(sub: string, row: Row, cols: readonly AttributeColum
   if (!cols.length || !sub) return sub;
   const shown = new Set(cols.map((c) => String(row[c.key] ?? '').toLowerCase()));
   const parts = sub.split(' \u00B7 ');
-  const rest = parts.filter((p) => !shown.has(p.toLowerCase()) && !shown.has(p.toLowerCase().replace(/^tier /, '')));
+  // "Hub / hub" beside a Type column says Hub three times.
+  const said = (p: string) => p.toLowerCase().split(' / ').every((x) => shown.has(x) || shown.has(x.replace(/^tier /, '')));
+  const rest = parts.filter((p) => !said(p));
   return rest.join(' \u00B7 ');
 }
 

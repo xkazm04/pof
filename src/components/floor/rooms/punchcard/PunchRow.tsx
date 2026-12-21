@@ -96,6 +96,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, sto
   const beat = ctx.questRoom && r.kind === 'quest-beat';
   const steps = Array.isArray(r.steps) ? r.steps : null;
   const line = describeEntry(d, ctx);
+  const unshown = lined ? '' : lineWithout(line, r, attrs);
   const chain = steps ? (
     <span className={t.chain} aria-hidden="true">
       {steps.map((x, i) => {
@@ -116,7 +117,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, sto
     <>
       <span className={t.item}>
         <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} number={numberOf(d, ctx)} />
-        <b className={t.ellipsis} data-hint={d.name} data-hint-clip="">{d.name}</b>
+        <b className={t.ellipsis} data-hint={unshown ? `${d.name}\n${unshown}` : d.name} data-hint-clip={unshown ? undefined : ''}>{d.name}</b>
         <Reference d={d} />
       </span>
       {lined && <span className={`${t.about} ${t.ellipsis}`} data-hint={line} data-hint-clip="">{lineWithout(line, r, attrs)}</span>}
