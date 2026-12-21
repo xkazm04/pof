@@ -18,5 +18,7 @@ export interface ClipPlayerProps {
 export default function ClipPlayer({ src, label, kind }: ClipPlayerProps) {
   return kind === 'video'
     ? <video data-testid="floor-clip" src={src} aria-label={label} muted playsInline />
+    // A GIF reel must animate as a raw file; next/image would re-encode it. Media facts come from ingest.
+    // eslint-disable-next-line @next/next/no-img-element
     : <img data-testid="floor-clip" src={src} alt={label} />;
 }
