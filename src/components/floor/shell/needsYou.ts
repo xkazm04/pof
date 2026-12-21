@@ -9,15 +9,22 @@ import { useEffect, useState } from 'react';
 import type { FloorHall, FloorL0 } from '@/lib/floor/types';
 import { floorRoutes } from '@/lib/floor/routes';
 import { subscribeFloor } from '../data/floorSource';
-import { buildDocket, queueOf } from '../hall/docket';
+import { buildDocket, queueOf, type Entry } from '../hall/docket';
 import type { HallWaiting } from '../plan/types';
 import type { PickedPlan } from './sources';
 import { whenIdle } from './whenIdle';
 
+/** What the entry asks of the owner, before its name: a name alone ("Combat map") does not say what waits there. */
+export function askOf(e: Pick<Entry, 'kind' | 'bucket' | 'name'>): string {
+  const verb = e.kind === 'voice' ? 'Cast the voice'
+    : ({ 'Stale judge reviews': 'Old review', 'Checks to review': 'Failed check', 'New rounds': 'New round', 'Choose an option': 'Choose', 'Open question': 'Decide', 'Drafts to confirm': 'Confirm', 'Depends on a decision': 'Decide' } as Partial<Record<string, string>>)[e.bucket];
+  return verb ? `${verb}: ${e.name}` : e.name;
+}
+
 export function needsYou(hall: FloorHall, l0: FloorL0): HallWaiting {
   const q = queueOf(buildDocket(hall, l0), new Set());
   const e = q[0];
-  return { count: q.length, ...(e ? { top: { kind: e.urlKind, id: e.id, name: e.name } } : {}) };
+  return { count: q.length, ...(e ? { top: { kind: e.urlKind, id: e.id, name: askOf(e) } } : {}) };
 }
 const same = (a: HallWaiting | undefined, b: HallWaiting) => !!a && a.count === b.count && a.top?.kind === b.top?.kind && a.top?.id === b.top?.id && a.top?.name === b.top?.name;
 

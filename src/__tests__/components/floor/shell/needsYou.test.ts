@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
-import { needsYou, useNeedsYou } from '@/components/floor/shell/needsYou';
+import { askOf, needsYou, useNeedsYou } from '@/components/floor/shell/needsYou';
 import { buildDocket } from '@/components/floor/hall/docket';
 import type { PickedPlan } from '@/components/floor/shell/sources';
 
@@ -24,7 +24,7 @@ it('counts what waits for the owner, for every game that can be read', async () 
   const waiting = buildDocket(hall.data, l0.data).entries.filter((e) => e.waiting);
   const got = result.current.get('rtai');
   expect(got?.count).toBe(waiting.length);
-  expect(waiting.some((e) => e.id === got?.top?.id && e.name === got?.top?.name && e.urlKind === got?.top?.kind)).toBe(true);
+  expect(waiting.some((e) => e.id === got?.top?.id && askOf(e) === got?.top?.name && e.urlKind === got?.top?.kind)).toBe(true);
   expect(got).toEqual(needsYou(hall.data, l0.data));
   expect(result.current.has('pof')).toBe(false);
 });
@@ -35,4 +35,13 @@ it('waits for every plan first', async () => {
   renderHook(() => useNeedsYou(['rtai', 'pof'], plans));
   await new Promise((r) => setTimeout(r, 300));
   expect(hall).not.toHaveBeenCalled();
+});
+
+it('says what the first thing asks, not only its name', () => {
+  expect(askOf({ kind: 'op', bucket: 'Stale judge reviews', name: 'Combat map' })).toBe('Old review: Combat map');
+  expect(askOf({ kind: 'op', bucket: 'Checks to review', name: 'Performance budget' })).toBe('Failed check: Performance budget');
+  expect(askOf({ kind: 'decision', bucket: 'Drafts to confirm', name: 'Engine' })).toBe('Confirm: Engine');
+  expect(askOf({ kind: 'voice', bucket: 'Uncast', name: 'Dent' })).toBe('Cast the voice: Dent');
+  // A conflict's name is already a request.
+  expect(askOf({ kind: 'op', bucket: 'Conflicting answers', name: 'Choose which camera the genre means' })).toBe('Choose which camera the genre means');
 });
