@@ -3,7 +3,7 @@ import { blend, type Skin, type Ink, type Pattern } from './dressMesh.ts';
 import { add, clamp, mix, ramp, scale, sides, TAU, unit, type Side } from './dressRig.ts';
 import { mm, skinNormal, skinTone, surface, type Expression } from './face.ts';
 
-const lid: Ink = [155,78,59], lash: Ink = [48,27,34];
+const lid: Ink = [139,66,51], lash: Ink = [38,20,27];
 const dark: Ink = [49,27,27], white: Ink = [255,249,221];
 const radius = 27;
 
@@ -58,19 +58,22 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
     });
 
     const iris: [number,Ink][] = [
-      [0.8,[27,18,24]], [4.1,[25,17,26]], [4.65,[43,26,27]], [5.0,[135,73,28]],
-      [6.8,[202,131,45]],[8.6,[116,92,44]],[9.2,[53,49,32]],[9.8,[38,24,28]],
+      [0.8,[16,11,17]], [4.45,[19,10,18]], [4.88,[34,19,21]], [5.15,[125,58,25]],
+      [5.7,[218,137,45]],[7.2,[182,103,34]],[8.5,[116,77,43]],[8.9,[74,38,34]],[9.75,[36,18,24]],
     ];
-    const start = pattern.grid(28,iris.length-1,(u,_v,i,j) => {
+    const radial = 36;
+    const start = pattern.grid(radial,iris.length-1,(u,_v,i,j) => {
       const [r,tint] = iris[j];
       const x = pupilX+r*Math.sin(TAU*u), y = pupilY+r*Math.cos(TAU*u);
-      const fleck = j>2 && j<7 ? 0.106*Math.sin(13*TAU*i/28+0.25*j) : 0;
-      const c = scale(tint,1.04-0.64*ramp(-4,7,y)+fleck);
+      const streak = 0.128*Math.sin(13*TAU*u+0.27*j)+0.067*Math.cos(8*TAU*u+0.9);
+      const fleck = j>2 && j<7 ? streak : 0;
+      const c = scale(tint,1.07-0.71*ramp(-3,6,y)+fleck);
+      if (j>3 && j<7) c[1] += 13*ramp(-3,-6,y)*Math.cos(3*TAU*i/radial);
       return { p:sphere(x,y,0.42),w:irisSkin(x),c };
     },{loop:true});
     const centre = pattern.vertex({ p:sphere(pupilX,pupilY,0.42),w:irisSkin(pupilX),c:iris[0][1] });
-    for (let i=0; i<28; i++) pattern.indices.push(centre,start+i+1,start+i);
-    for (const [x,y,r] of [[-2.7,4.2,1.9],[3.3,-3.15,0.86]]) {
+    for (let i=0; i<radial; i++) pattern.indices.push(centre,start+i+1,start+i);
+    for (const [x,y,r] of [[-3.1,3.8,2.1],[-5.7,1.55,0.54],[3.9,-3.45,0.79]]) {
       const v = pattern.vertex({ p:sphere(pupilX+x,pupilY+y,0.85),w:irisSkin(pupilX+x),c:white });
       for (let i=0; i<10; i++) {
         const a = i*TAU/10;
@@ -93,12 +96,12 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
       0.56,0.64,0.72,0.80,0.88,0.96,1.04];
     pattern.grid(n,arcs.length-1,(u,_v,i,j) => {
       const o = along(u), x = sign*o.x;
-      const extent = 0.35+0.65*o.wide;
+      const extent = 0.29+0.71*o.wide+0.65*ramp(39,51,o.x)*ramp(56,50,o.x);
       const a = o.top+arcs[j]*(j<4 ? extent : 1);
       const depth = j===0 ? -0.10 : (j<4 ? 2.5 : 2.15);
       const y = o.y+(radius+depth)*Math.sin(a);
       const z = o.z+(radius+depth)*Math.cos(a)-radius;
-      const c: Ink = j<3 ? lash : j===3 ? lid : mix([222,135,90],[174,87,68],ramp(4,8,j));
+      const c: Ink = j<3 ? lash : j===3 ? lid : mix([219,124,80],[159,72,61],ramp(4,8,j));
       return { p:mm(x,y,z),c,w:controls[i] };
     });
   });
@@ -109,8 +112,8 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
       const r = radius+[0.6,0.8,1,1.2,1.34,1.45,1.35,-0.2][j];
       const y = o.y+r*Math.sin(a), z = o.z+r*Math.cos(a)-radius;
       const rim = mix([149,68,61],dark,ramp(0.35,0.9,(o.x-13)/42));
-      const dye: Ink[] = [skinTone(x,y),[218,137,90],[202,121,84],[212,125,94],
-        [232,146,101],[231,157,110],rim,rim];
+      const dye: Ink[] = [skinTone(x,y),[207,124,80],[190,100,75],[188,97,75],
+        [213,124,88],[222,136,104],rim,rim];
       const base = surface(x,y);
       const fade = ramp(4.0,0.9,j);
       const p = mm(x,y,z+(base-0.44-z)*fade);
@@ -125,11 +128,13 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
     pattern.grid(22,5,(u,_v,_i,j) => {
       const t = side==='l' ? u : 1-u;
       const x = sign*(10.5+51*t);
-      const arch = 18.5 + 6.8*Math.sin(2.3*t) - 6.5*ramp(0.66,1,t) + sign*(1.4-0.9*t);
-      const width = (0.13+0.85*ramp(-0.02,0.13,t))*(1-0.91*ramp(0.43,1,t));
+      const arch = 19.7+6.6*Math.sin(2.36*t)-7.7*ramp(0.65,1,t)+sign*(2.5-2.0*t);
+      const width = (0.13+0.85*ramp(-0.02,0.13,t))*(1-0.88*ramp(0.5,1,t));
       const y = arch+[-4.7,-4,-1,1.3,4.1,4.8][j]*width;
       const z = surface(x,y)+[-0.6,1.4,1.8,1.9,1.3,-0.6][j]*(0.2+0.8*ramp(0,0.06,t));
-      const c = mix([54,23,25],[105,51,32],0.17+0.68*ramp(0,5,j));
+      const c = mix([46,20,25],[102,43,32],0.13+0.73*ramp(0,5,j));
+      const comb = 0.98+0.069*Math.sin(49*t-0.64*j);
+      c[0] *= comb;
       return { p:mm(x,y,z),c,w:expressionAt(x,y) };
     });
   });

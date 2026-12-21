@@ -142,6 +142,39 @@ function fringe(pattern: Pattern) {
   }
 }
 
+// Smaller swept locks allow the temple and the hairline behind the ear
+// to break silhouette without adding a solid second mass over the brow.
+function flyaways(pattern: Pattern) {
+  for (const sign of [-1,1]) {
+    const sweep = (knots: Knot[],tone:number) =>
+      lock(pattern,knots.map(([x,y,z,b,d])=>[x*sign,y,z,b,d]),tone,6);
+    sweep([
+      [85,39,-39,8,7],[92,21,-24,14,7],[89,2,-23,14,7],
+      [86,-18,-28,13,6],[82,-36,-41,10,5],[74,-51,-53,6,3],[64,-56,-64,0.6,0.8],
+    ],0.91);
+    sweep([
+      [83,17,-23,3,3],[87,-6,-17,6.6,3],[85,-21,-17,4.8,2.4],
+      [83,-40,-27,3,2],[78,-53,-22,0.5,0.6],
+    ],1.06);
+    sweep([
+      [75,54,57,4,4],[93,50,31,6,4],[99,50,-6,7,4.2],
+      [94,55,-38,6,4],[81,65,-68,5,3],[64,78,-82,3,2],[43,86,-100,0.5,0.5],
+    ],1.07);
+    sweep([
+      [84,25,40,3,3],[94,11,45,4,3.8],[92,-8,44,3,2.5],
+      [88,-30,49,2.5,2],[86,sign>0 ? -45 : -51,55,0.7,0.55],
+    ],1.19);
+  }
+  lock(pattern,[
+    [17,75,92,4,3],[-1,63,115,5,4],[-28,53,112,5,3],[-50,40,101,4,2.6],
+    [-56,27,92,2.5,2],[-57,20,88,0.7,0.6],
+  ],1.10,6);
+  lock(pattern,[
+    [-19,96,63,2,2],[-32,119,53,6,4],[-40,129,23,5,4],
+    [-42,125,-11,5,3.5],[-29,117,-47,4,3],[-13,108,-61,0.7,0.6],
+  ],1.27,6);
+}
+
 function tie(pattern: Pattern) {
   const centre = mm(42,91,-106);
   const x: Vec3 = [1,0,0], y = unit([0,0.42,-0.91]), z = cross(x,y);
@@ -179,6 +212,7 @@ export function hair(pattern: Pattern) {
   pattern.part('hair', () => {
     roots(pattern);
     fringe(pattern);
+    flyaways(pattern);
   });
   tie(pattern);
 }
