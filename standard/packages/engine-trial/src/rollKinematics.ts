@@ -140,7 +140,10 @@ export function kinematics(rows:number[][]) {
   const heading = peak(speeds.map(v=>Math.atan2(Math.abs(v[0]),v[2])/DEG));
   const trace = centres.filter((_,i)=>!(i%4));
   const steps = minus(trace);
-  const loads = minus(steps).map(v=>1+v[1]*3600/GRAVITY);
+  const discreteLoads = minus(steps).map(v=>1+v[1]*3600/GRAVITY);
+  const loads = action.loads;
+  const minLoad = Math.min(...loads);
+  const maxLoad = peak(loads);
   const roll = trace.slice(25,76);
   const lowest = Math.min(...roll.map(p=>p[1]));
   const speedMiss = continuity(target);
@@ -171,7 +174,7 @@ export function kinematics(rows:number[][]) {
     continuity: {
       boundJumpMps:.00001,maxVelocityJumpMps:speedMiss.value,tick:speedMiss.tick,
       boundPathErrorMm:.01,maxMassCentreErrorMm:pathErrorMm,
-      method:'Through-key cubic heights and lateral travel, integrated smoothstep forward travel. One-sided derivatives at all 99 internal knots. FK mass centre compared at 240 Hz.',
+      method:'C2 cubic heights, through-key lateral travel, integrated smoothstep forward travel. One-sided derivatives at all 99 internal knots. FK mass centre compared at 240 Hz.',
       pass:speedMiss.value<=.00001 && pathErrorMm<=.01,
     },
     momentum: {
@@ -179,9 +182,11 @@ export function kinematics(rows:number[][]) {
       boundsJogMps:[3.4,3.6],boundUnplannedSpeedChanges:0,unplannedSpeedChanges:wrongWay,
       pushPeakMps2:Math.max(...accel),brakePeakMps2:Math.min(...accel),
       minHeightM:lowest,lowTick:roll.findIndex(v=>v[1]===lowest)+25,
-      minApparentLoad:Math.min(...loads),maxApparentLoad:Math.max(...loads),
-      method:'Forward push at 27 to 39, coasting to 46, gradual braking to 75. Count acceleration outside that pattern above 0.001 m/s². Apparent load is 1 plus vertical acceleration divided by gravity at 60 Hz.',
-      pass:Math.abs(approach-3.5)<=.1 && Math.abs(recovery-3.5)<=.1 && minSpeed>0 && wrongWay===0,
+      minApparentLoad:minLoad,maxApparentLoad:maxLoad.value,peakLoadTick:maxLoad.tick,
+      boundMinApparentLoad:-1e-8,loadsAtKnots:loads,
+      sampledMinLoad:Math.min(...discreteLoads),sampledMaxLoad:Math.max(...discreteLoads),
+      method:'Forward push at 27 to 39, coasting to 46, gradual braking to 75. Count acceleration outside that pattern above 0.001 m/s². Apparent vertical load in body weights is 1 plus spline acceleration divided by gravity. Linear between knots, with 1e-8 numerical tolerance. Also compare centred 60 Hz differences of the FK mass centre.',
+      pass:Math.abs(approach-3.5)<=.1 && Math.abs(recovery-3.5)<=.1 && minSpeed>0 && wrongWay===0 && minLoad>=-1e-8,
     },
     centreTraceMetres:trace,
     ...articulation(poses),...form(poses,rows),

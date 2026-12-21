@@ -3,6 +3,7 @@ import {
   type DifferenceLimit, type FitStep, type JointName, type Vec3, type WorldJoints,
 } from '@pof-std/engine-motion';
 import { armBase, COURIER, course, fastRotations, LAST, legBase, poseAt, rig, score, SIDES, type Side } from './rollScore.ts';
+import { settleLift } from './rollLift.ts';
 import { floorFit } from './rollSurface.ts';
 import { point, separations, wardrobeClearance } from './rollClearance.ts';
 
@@ -610,14 +611,17 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
       },
     }, iterations, log);
   }
-  return settleHolds(seed);
+  // Absorb the drop into the fingers over the first hand plant. Settle
+  // the longer, stationary toe holds against the final C2 height curve.
+  const catchPose = settleHolds(seed,'hands');
+  return settleHolds(settleLift(catchPose),'feet');
 }
 
 /** The primary solve is dominated by the weight-bearing limbs. Settle
  * the much smaller motions at the toes and digits during each hold.
  * Fit corrections in degrees and their resulting paths in millimetres.
  * Exclude the last palm sample, when the digits already start to peel. */
-export function settleHolds(rows: number[][]): number[][] {
+export function settleHolds(rows: number[][], region: 'all'|'hands'|'feet'='all'): number[][] {
   const result = rows.map(r=>r.slice());
   function settle(side: Side,arm:boolean,from:number,to:number) {
     if (to-from<2 || from<0 || to>=result.length) return;
@@ -647,8 +651,8 @@ export function settleHolds(rows: number[][]): number[][] {
     },8);
     corrections.forEach((row,i)=>row.forEach((v,k)=>result[i+from][k+start]+=v));
   }
-  for (const p of plants) settle(p.side,false,p.settle??p.start,p.end);
-  for (const p of dressedContacts) {
+  if (region!=='hands') for (const p of plants) settle(p.side,false,p.settle??p.start,p.end);
+  if (region!=='feet') for (const p of dressedContacts) {
     if (p.part.startsWith('palm.')) settle(p.part==='palm.r'?'r':'l',true,p.from,p.to-1);
   }
   return result;

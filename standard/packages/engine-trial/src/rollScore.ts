@@ -7,6 +7,7 @@ import {
   restPose, rigFor, sampleCurve, type Curve, type JointName, type Pose, type Quat, type Vec3,
 } from '@pof-std/engine-motion';
 
+import { liftSpline } from './rollLift.ts';
 import { COURIER } from '@pof-std/engine-character';
 export { COURIER };
 export const rig = rigFor(COURIER);
@@ -198,9 +199,15 @@ export function poseAt(t: number, row: readonly number[]): Pose {
  * high-rate audit therefore samples the same continuous path as the film. */
 export function playback(rows: number[][]) {
   const curve: Curve = { keys: rows.map((value,t)=>({ t, value, kind:'through' })) };
-  const controls = (t: number) => Number.isInteger(t) && rows[t] ? rows[t] : sampleCurve(curve,t);
+  const lift = liftSpline(rows.map(row=>row[0]));
+  const controls = (t: number) => {
+    if (Number.isInteger(t) && rows[t]) return rows[t];
+    const row = sampleCurve(curve,t);
+    row[0] = lift.height(t);
+    return row;
+  };
   const pose = (t: number) => poseAt(t,controls(t));
-  return { controls, pose };
+  return { controls, pose, loads:lift.loads };
 }
 
 /** Rotations whose swing depends on more than one rapidly moving channel.

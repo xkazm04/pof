@@ -1,7 +1,8 @@
 import { expect,test } from 'vitest';
-import { quatFromAxisAngle } from '@pof-std/engine-motion';
+import { GRAVITY, quatFromAxisAngle } from '@pof-std/engine-motion';
 import { angularStep, kinematics, oneTickReversals } from '../src/rollKinematics.ts';
-import { DEG, LAST, score } from '../src/rollScore.ts';
+import { liftSpline, settleLift } from '../src/rollLift.ts';
+import { DEG, LAST, playback, score } from '../src/rollScore.ts';
 
 test('measures shortest rotation in degrees across the quaternion seam', () => {
   const a = quatFromAxisAngle([1,0,0],178*DEG);
@@ -19,7 +20,7 @@ test('allows an ordinary turn and catches even very small one-tick backtracks', 
 test('tracks the mass centre separately from a discontinuous rotation in a limb', () => {
   const source = Array.from({length:LAST+1},(_,t)=>score(t));
   source[3][13] += 45;
-  const r = kinematics(source);
+  const r = kinematics(settleLift(source));
   expect(r.continuity.pass).toBe(true);
   expect(r.momentum.pass).toBe(true);
   expect(r.timing.pass).toBe(true);
@@ -27,4 +28,42 @@ test('tracks the mass centre separately from a discontinuous rotation in a limb'
   expect(r.rotation.pass).toBe(false);
   expect(r.rotation.joint).toBe('shin.r');
   expect(r.centreTraceMetres).toHaveLength(101);
+});
+
+test('keeps gravity in flight and never pulls down between successive fits', () => {
+  const guide = Array.from({length:LAST+1},(_,t)=>score(t));
+  expect(kinematics(guide).momentum.pass).toBe(false);
+  const rows = settleLift(guide);
+  const action = playback(rows);
+  const loads = action.loads;
+  const h = (t:number)=>action.controls(t)[0];
+  expect(Math.min(...loads)).toBeGreaterThan(-1e-8);
+  expect(Math.abs(loads[46])).toBeLessThan(1e-8);
+  for (const [from,to] of [[2,7],[20,26],[76,81],[96,100]]) {
+    for (let t=from;t<=to;t++) expect(Math.abs(loads[t])).toBeLessThan(1e-8);
+  }
+  for (let i=0;i<LAST;i++) {
+    // At any subframe, the second difference of a cubic inside this
+    // interval equals its instantaneous acceleration times dt squared.
+    const u = i%2 ? .25 : .625, t = i+u, dt = .125;
+    const sampled = 1+36*(h(t+dt)+h(t-dt)-2*h(t))/(dt*dt*GRAVITY);
+    expect(sampled).toBeCloseTo((1-u)*loads[i]+u*loads[i+1],8);
+    expect(rows[i].slice(1)).toEqual(guide[i].slice(1));
+    expect(h(i)).toBe(rows[i][0]);
+  }
+});
+
+test('matches derivatives even at a sudden change in load', () => {
+  const {height:h} = liftSpline([91,93.1,94.7,94,93.4,92.9,91.6]);
+  const d = .01;
+  for (let t=1;t<6;t++) {
+    const slope = (step:number)=>
+      (18*h(t+step)-9*h(t+2*step)+2*h(t+3*step)-11*h(t))/(6*step);
+    const accel = (step:number)=>
+      (2*h(t)-5*h(t+step)+4*h(t+2*step)-h(t+3*step))/(step*step);
+    expect(slope(-d)).toBeCloseTo(slope(d),8);
+    expect(accel(-d)).toBeCloseTo(accel(d),7);
+  }
+  expect(h(-1)).toBe(91);
+  expect(h(7)).toBe(91.6);
 });
