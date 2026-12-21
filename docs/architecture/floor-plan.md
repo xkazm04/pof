@@ -25,6 +25,17 @@ shows on the other tabs.
 - **A step's reason has one author.** `read/stepReason.ts` words why a production step stands where it does, for rooms and
   records alike. The check's original text stays with the record and is read under Sources only.
 - **A name has one author.** `read/recordName.ts` names a catalog row for the room, the record, Browse and Find.
+- **A state has one word everywhere**: Done, Partial, Missing, Unknown, Not applicable; the check mark means Done only. A
+  record's heading, its room row and the plan's tile must agree, and tests hold them to it. Decisions keep the Hall's own
+  words (Proposed, Confirmed) through `DECISION_STATE`.
+- **One lookup per fact.** `read/l2/questVoice.ts` counts voice lines (final, recorded, temporary), `read/l2/artState.ts` says how far an
+  inventory item is, `read/l2/enemyChecks.ts` reads the enemy register, `read/l2/rules/agree.ts` finds linked records that
+  disagree. Do not count the same thing again somewhere else.
+- **A stored pass can still be blocked.** `read/l2/stepBlocked.ts` finds steps whose own text says they were blocked or
+  not run; they read Partial with that reason. The stored verdict is not touched.
+- **Reader text holds no code names.** `read/internalWords.ts` finds them; the original text goes under Sources.
+- **Shared catalogs.** Catalog rows carry no game, so a game whose manifest names a catalog shows the common rows.
+  `lib/floor/sharedNote.ts` words that for the room, the plan's mark and the footer's chip.
 
 ### What the server keeps
 
@@ -51,14 +62,19 @@ One encoder, `src/lib/floor/url.ts`:
 |---|---|
 | (none) | the plan |
 | `<room>` | a room |
-| `<room>/<kind>:<key>` | a record |
+| `<room>/<kind>:<key>` | a record; `&step=<step>` beside it opens one production step |
 | `codex/<cast\|place\|thread\|faction\|event\|hole\|act>:<id>` | a selection on the lore board |
 | `codex/<cast\|place\|thread\|faction>:<id>/record` | that lore row's full record |
 | `hall`, `hall/<kind>:<id>` | the Hall, or one item in it |
 
 A room's list keeps its own state beside it (`rooms/model/listUrl.ts`): `list` names the room the rest belongs to, then
 `q`, `show`, `sort`, `page`, `as` (the view), `act`, `pattern` and `f` (column filters). Only what differs from the
-room's default is written. Scroll and focus live in `history.state.floorPlace`, so Back returns to the same row.
+room's default is written. Scroll and focus live in `history.state.floorPlace`, so Back returns to the same row. The
+decision, tech, spend and economy rooms write the same grammar through `rooms/report/useInfoList.ts`, and
+`shell/listMemory.ts` keeps each room's list until the page is reloaded.
+
+History: opening a room or a record pushes an entry; `[` and `]` replace it; Esc always goes one layer up (record, room,
+plan), whatever was visited before.
 
 ## L2: a record of any kind
 
@@ -85,7 +101,9 @@ Every row of every room opens a record. A kind is four files:
 
 Rules for a record page:
 
-- Build from the shared parts in `l2/parts.tsx` and `l2/ScrollBox.tsx`: heading, state line, sections, value strip, links.
+- Build from the shared parts in `l2/parts.tsx`, `l2/Production.tsx` and `l2/ScrollBox.tsx`: the heading with its state,
+  "x of y steps done" and "Next:", the production list, sections, value strip, and links titled "Connected".
+- The pager follows the list the room showed (its filter and order), not every record of the kind.
 - Figures come from the row and the written steps only. Where two sources disagree the page shows both and says so.
 - A value from a design is labelled as such, never presented as measured play.
 - The page does not scroll; regions do, with a visible cue and keyboard focus.
@@ -103,7 +121,7 @@ rest. There is no entrance animation: the first painted frame has every name and
 - Keys are declared in `floor/keys/bindings.ts` and resolved in one place (`useFloorKeys`). A surface registers handlers,
   never its own `keydown` listener. The surface mounted last is asked first, a part's own key comes before its page's, and
   an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
-- `[` and `]` step to the neighbour (room or record). A step replaces the history entry; opening a record pushes one.
+- `[` and `]` step to the neighbour: a room, a record, or on a full lore record the next one of its kind.
 - Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
   `type:`, `<state>:<column>`.
 
