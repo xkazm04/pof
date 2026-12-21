@@ -203,7 +203,7 @@ export function StatusLine({ x }: { x: HeadStatus }) {
   const count = countWords(x);
   return (
     <p className={r.status} data-role="record-status">
-      <StateFlag state={x.state} />
+      {x.mark ?? <StateFlag state={x.state} />}
       {count ? <b>{count}</b> : null}
       {x.next ? <span className={r.next}>Next: <b>{x.next.name}.</b>{x.next.why ? ` ${plain(x.next.why)}` : ''}</span> : x.why ? <span className={r.next}>{plain(x.why)}</span> : null}
     </p>

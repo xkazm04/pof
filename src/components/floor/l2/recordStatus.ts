@@ -3,6 +3,7 @@
  * next open step with its reason. Pure; `RecordHead` draws it. Facts come from the record's own steps or stages, the
  * same list the page shows below, so the heading and the list cannot disagree.
  */
+import type { ReactNode } from 'react';
 import type { RuleStep, RuleVerdict } from '@/lib/floor/model/l2/rules';
 import type { JsonValue, Stage } from '@/lib/floor/types';
 import { isGap, normalizeState, rollupCoverage } from '@/lib/floor/states';
@@ -11,6 +12,8 @@ import { checklistOf } from './facets';
 import { stageName } from './media';
 
 export interface HeadStatus {
+  /** Drawn instead of the state's own glyph and word, for a record whose state is not a production state (a decision). */
+  mark?: ReactNode;
   /** Any state word the normaliser knows (`done`, `partial`, `missing`, `unknown`, `n/a`). */
   state: string;
   /** Leave both out for a record nothing counts steps for. */
