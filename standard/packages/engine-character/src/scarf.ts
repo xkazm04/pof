@@ -26,7 +26,7 @@ export function scarf(pattern: Pattern, vest: (column: number,row: number) => St
     const gaze = quatRotate(quatConjugate(a),quatRotate(jointRotation(w,'head'),[0,0,1]));
     const pressure = ramp(0.42,0.735,-gaze[1]);
     return {
-      p: add(jointPosition(w,'neck'),quatRotate(a,[0,-0.016*pressure,0])),
+      p: add(jointPosition(w,'neck'),quatRotate(a,[0,-0.0175*pressure,0])),
       q: quatSlerp(a,b,0.49),
     };
   });

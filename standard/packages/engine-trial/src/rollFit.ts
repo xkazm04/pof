@@ -161,11 +161,11 @@ function fitDress(t: number, row: readonly number[], y: Record<string,number>, p
   for (const [part,gap] of Object.entries(y)) {
     if (part==='head') lower(gap,0.038,0.0016);
     else if (part==='tail') lower(gap,0.019,0.0011);
-    else if (part==='neck') lower(gap,0.012,0.0018);
+    else if (part==='neck') lower(gap,0.013,0.0014);
     else if (part.startsWith('fingers')) lower(gap,0.0039,0.00060);
     else if (part==='leg' || part==='cap.l' || part==='other' || part==='front') lower(gap,0.012,0.002);
     else if (part==='seat.r' || part==='blade.l') lower(gap,0.018,0.0018);
-    else lower(gap,0.0008,0.0008);
+    else lower(gap,0.0012,0.00067);
   }
   for (const s of SIDES) {
     const k = legBase(s);
@@ -180,7 +180,7 @@ function fitDress(t: number, row: readonly number[], y: Record<string,number>, p
       fit(y[c.part]-(release ? 0.006 : 0.002),0.0017*precision);
       // The soft seat and belt have very different radii. Keep pressure
       // on that last part of the arc as the heel comes round.
-      if (c.part==='seat.l' || c.part==='back.lower') ceiling(y[c.part],0.005,0.00072);
+      if (c.part==='seat.l' || c.part.startsWith('back.') || c.part==='blade.r') ceiling(y[c.part],0.0045,0.00054);
     }
   }
   if (between(t,47,49)) lower(y['blade.l']-y['blade.r'],0.10,0.005);
@@ -319,10 +319,15 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       // Chase the rolling shoulder with the right heel. Keep the left
       // knee folded until the recovery foot turns under the pelvis.
       const rise = Math.min(1,(t-45)/6);
-      fit(Math.min(0,row[13]-38-72*rise),2.8);
-      fit(Math.min(0,row[20]-84-49*rise),2.8);
-      fit(Math.min(0,row[10]-111+3*Math.abs(t-50)),3.6);
+      fit(Math.min(0,row[13]-47-79*rise),1.85);
+      fit(Math.min(0,row[20]-86-52*rise),2.05);
+      fit(Math.min(0,row[10]-113+3.1*Math.abs(t-50)),3.1);
       fit(Math.min(0,row[17]-119+3*Math.abs(t-52)),3.3);
+    }
+    // As the trailing leg folds, let the knee skirt the buckle.
+    if (between(t,57,62)) {
+      fit(Math.max(0,row[17]-119),0.32);
+      fit(Math.min(0,row[18]-(5-(t-59)*4)),0.85);
     }
     if (between(t,44,68)) {
       for (const [k,r] of [[0.172,0.061],[0.22,0.083],[0.28,0.087]]) {
@@ -464,7 +469,7 @@ function objective(t: number, row: readonly number[], source: readonly number[],
   if (!floor && between(t, 56, 59)) fit(Math.min(0, y['seat.r'] - y['seat.l'] - 0.046), 0.003);
   if (between(t, 43, dressed ? 45 : 48)) {
     // At push-off the right leg unfolds behind the dive before the heel chases the hip.
-    fit(Math.max(0, row[13] - 33 - 3 * (t - 43)), 6);
+    fit(Math.max(0, row[13] - 33 - 3 * (t - 43)), dressed ? 8 : 6);
   }
   if (between(t, 52, 57)) fit(Math.min(0, row[17] - 126), 1.65);
   if (dressed && between(t,69,87)) {
@@ -517,6 +522,7 @@ function rollLimits(scale: number) {
   const g = GRAVITY*100/3600;
   for (const [from,to,low,high,tolerance] of [
     [28,37,0.36,2.4,0.031], [38,42,0.67,3.2,0.040],
+    [43,45,0.11,2,0.024], [46,46,0,0,0.016],
     [47,51,0.86,3.9,0.038], [52,56,1.7,4.2,0.035], [57,60,1.4,3.5,0.024],
     [61,64,1.56,3.4,0.022], [65,67,0.82,2.8,0.020], [68,70,0.35,2.0,0.016], [71,75,0.17,2,0.013], [76,81,0,0,0.008],
   ]) limits.push({
@@ -529,7 +535,7 @@ function rollLimits(scale: number) {
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
     [13,26,36,1], [13,46,60,1], [20,44,61,1], [20,64,80,-1],
-    [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,37,44,-1], [29,58,66,1], [30,36,45,1], [35,53,64,-1],
+    [14,69,75,-1], [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,37,44,-1], [29,58,66,1], [30,36,45,1], [35,53,64,-1], [37,58,66,-1],
   ]) limits.push({
     channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.020*scale,
   });
@@ -570,7 +576,7 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
       transition: (t,a,b)=>{
         const error = angularCost(a,b,precision);
         if (between(t,47,59)) {
-          const tolerance = (t<48 ? 0.006 : 0.0038)*Math.sqrt(precision);
+          const tolerance = (t<48 ? 0.0045 : 0.0030)*Math.sqrt(precision);
           const slide = floor.drift(t,a,b);
           for (const distance of (t===47 ? slide.slice(2) : slide)) error.push(distance/tolerance);
         }

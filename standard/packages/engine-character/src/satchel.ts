@@ -23,7 +23,7 @@ export function satchel(pattern: Pattern) {
   const w = pattern.rig.accessory('satchel','spine2',centre,x,(state,w)=>bagDeflection(w,state.bag??0));
   // Bend the gusset around the ribs. The front has a slight bulge.
   const at = (u: number,v: number,h: number) =>
-    add(centre,scale(add(add(scale(x,u),scale(y,v+u*0.046)),scale(z,h-0.0024*u*u)),0.001));
+    add(centre,scale(add(add(scale(x,u),scale(y,v+u*0.046)),scale(z,h+4.4*ramp(43,12,h)-0.0024*u*u)),0.001));
   pattern.part('satchel', () => {
     const body: [number,number,number,number,Ink][] = [
       [-105,9,5,24,ink],[-104,56,19,24,oxblood],[-102,69,24,23,oxblood],
