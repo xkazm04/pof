@@ -8,7 +8,7 @@ import type { FloorL2, JsonValue, MediaItem, Stage } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
 import { Still, magnify } from './MediaView';
 import { basis, cap, compact } from './media';
-import { Fields, Fold, Heading, Note, StateFlag, human, plain } from './parts';
+import { Fields, Fold, Heading, Note, StateFlag, arr, human, obj, plain, str } from './parts';
 import { stepsOf } from './recordStatus';
 import s from './SourcesDialog.module.css';
 
@@ -30,7 +30,8 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
   const checks = stepsOf(it.steps as JsonValue | undefined).filter((x) => x.raw);
   const files = [...collect(it, new Map()).values()];
   const stated = Array.isArray(it.sources) ? it.sources.filter((x): x is string => typeof x === 'string') : [];
-  const rest = Object.entries(it).filter(([k, v]) => v !== undefined && !['kind', 'coverageL1'].includes(k));
+  const written = arr(it.asWritten as JsonValue | undefined).map(obj).filter((x) => x !== undefined);
+  const rest = Object.entries(it).filter(([k, v]) => v !== undefined && !['kind', 'coverageL1', 'asWritten'].includes(k));
   return (
     <div className={s.sources}>
       {stages.length ? (
@@ -52,6 +53,12 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
           <div className={s.rows}>
             {checks.map((x) => <div key={x.name}><b>{x.name}</b><StateFlag state={x.state} /><p>{x.raw}</p></div>)}
           </div>
+        </>
+      ) : null}
+      {written.length ? (
+        <>
+          <Heading>As written, with the game{'\u2019'}s own code names</Heading>
+          <div className={s.rows}>{written.map((x, i) => <div key={i}><b>{str(x.of)}</b><p>{str(x.text)}</p></div>)}</div>
         </>
       ) : null}
       {stated.length ? <><Heading>Sources</Heading><ul className={s.list}>{stated.map((x) => <li key={x}>{x}</li>)}</ul></> : null}

@@ -5,7 +5,7 @@ import { nearest } from '@/components/floor/l2/MissingRecord';
 import { checklistOf, doneOf, loreFacet, spokenLine, weightOf } from '@/components/floor/l2/facets';
 import { compact } from '@/components/floor/l2/media';
 import { StatStrip, sourceWords } from '@/components/floor/l2/parts';
-import { figure, numbers } from '@/components/floor/l2/stats';
+import { figure, numbers, partNumbers, ratingsOf } from '@/components/floor/l2/stats';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import type { Stage } from '@/lib/floor/types';
 
@@ -53,9 +53,22 @@ describe('what a stage says', () => {
     expect(sourceWords('some/raw_file.json')).toBeUndefined();
   });
   it('shows numbers with their unit and never an engine identifier', () => {
-    expect(numbers({ stats: { action: 'power_gearbox', id: 'gearbox', cooldown_s: 12 } })).toEqual([['cooldown_s', 12]]);
+    expect(numbers({ stats: { action: 'power_gearbox', id: 'gearbox', cooldown_s: 12 } })).toEqual([{ label: 'Cooldown', value: '12', unit: 's' }]);
     expect(figure('range_m', 40)).toEqual({ label: 'Range', value: '40', unit: 'm' });
-    expect(figure('duration_s', 6)).toEqual({ label: 'Duration', value: '6', unit: 's' });
+    expect(figure('duration_s', 6)).toEqual({ label: 'Lasts', value: '6', unit: 's' });
+  });
+  it('says a clock step in seconds, a cosine in degrees, a turning rate as one, and leaves out what it cannot name', () => {
+    expect(figure('charge_full_ticks', 54)).toMatchObject({ label: 'Full charge', value: '0.9', unit: 's' });
+    expect(figure('cone_dot', 0.5)).toMatchObject({ value: '120', unit: '\u00b0' });
+    expect(figure('spread_recover_dps', 24)).toEqual({ label: 'Spread settles', value: '24', unit: '\u00b0/s' });
+    expect(figure('splash_damage', 0)).toBeUndefined();
+    expect(figure('shot_cue', 'shot_gloria')).toBeUndefined();
+    expect(partNumbers({ stats: { damage: 1, 'duel.step_m': 0.4 } })).toEqual([{ title: 'In a duel', items: [{ label: 'Step toward the target', value: '0.4', unit: 'm' }] }]);
+  });
+  it('keeps 0 to 100 ratings apart from the numbers of a fight', () => {
+    const r = { sheet: { ratings: { HP: 100, ATK: 95 } } };
+    expect(numbers(r)).toEqual([]);
+    expect(ratingsOf(r)).toEqual([{ label: 'Health', value: '100' }, { label: 'Attack', value: '95' }]);
   });
 });
 

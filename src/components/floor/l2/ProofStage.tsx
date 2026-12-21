@@ -15,9 +15,9 @@ import { recordTitle } from './L2Page';
 import { Asset, MediaNotes, Player, Still, Voice } from './MediaView';
 import { checklistOf, doneOf } from './facets';
 import { basis, cap, compact, isGif, pictures, stageName } from './media';
-import { Note, ScrollBox, StateFlag, StateLine, asRec, plain } from './parts';
+import { ScrollBox, StateFlag, StateLine, asRec, plain } from './parts';
 import { Checklist, LoreBullets, StageText, gapReason } from './StageBits';
-import { figure, numbers } from './stats';
+import { numbers } from './stats';
 import { detailStats, reactionsBody, type FrameBus } from './ProofTabs';
 import s from './ProofSheet.module.css';
 import d from './L2Page.module.css';
@@ -41,7 +41,7 @@ function StageBody({ ctx, item, t, shot, setShot, handle, bus, onStats }: Omit<P
       if (!pairs.length) return <p className={s.none}>{t.note ? plain(t.note) : 'No values recorded.'}</p>;
       return (
         <ScrollBox label="More values">
-          <dl className={s.statSpine}>{pairs.map(([k, v]) => { const f = figure(k, v); return <div key={k}><dt>{f.label}</dt><dd>{f.value}{f.unit ? <i>{f.unit}</i> : null}</dd></div>; })}</dl>
+          <dl className={s.statSpine}>{pairs.map((f) => <div key={f.label} title={f.note}><dt>{f.label}</dt><dd>{f.value}{f.unit ? <i>{f.unit}</i> : null}</dd></div>)}</dl>
           <button type="button" className={d.textBtn} onClick={onStats}>All values <Icon name="open" /></button>
         </ScrollBox>
       );
@@ -94,7 +94,6 @@ export function inspectStage(ctx: DeskContext, item: Arms, t: Stage) {
         </section>
       ))}
       {t.key === 'impact' ? reactionsBody(asRec(item)) : null}
-      {t.source ? <Note>{`Source: ${t.source}`}</Note> : null}
     </>
   ));
 }

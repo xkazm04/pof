@@ -15,7 +15,7 @@
  * Small pieces every Desk page draws (prototype `detail.js` `state`, `note`, `heading`, `fields`, `fold`, `human`,
  * `metrics`; Q0 D06 / D25 / D20). States come from the one state module; a state is never colour alone.
  */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollBox } from './ScrollBox';
 import { COVERAGE_STATE, normalizeState, type StateLook } from '@/lib/floor/states';
 import type { JsonValue } from '@/lib/floor/types';
@@ -188,13 +188,33 @@ export function RecordHead({ stamp, meta, title, intro, status, figures = [], ch
           <h1 data-long={title.length > 18 || undefined} data-longest={title.length > 34 || undefined}>{title}</h1>
         </div>
         <div className={r.intro}>
-          {intro ? <p title={intro.length > 170 ? plain(intro) : undefined}>{plain(intro)}</p> : null}
+          {intro ? <Intro key={intro} text={plain(intro)} /> : null}
           {children}
         </div>
         {figures.length ? <div className={r.figures}>{figures.map((f) => <div key={f.label} title={f.note}><b>{f.value}</b><small>{f.label}</small></div>)}</div> : null}
       </div>
       {status ? <StatusLine x={status} /> : null}
     </header>
+  );
+}
+
+/** Two lines of the description; a longer one is read on in place. */
+function Intro({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = line.current;
+    if (!el || open || typeof ResizeObserver === 'undefined') return;
+    const seen = new ResizeObserver(() => setCut(el.scrollHeight > el.clientHeight + 2));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [open]);
+  return (
+    <>
+      <p ref={line} data-open={open || undefined}>{text}</p>
+      {cut || open ? <button type="button" className={r.readOn} aria-expanded={open} onClick={() => setOpen((x) => !x)}>{open ? 'Show less' : 'Read on'}</button> : null}
+    </>
   );
 }
 
@@ -221,6 +241,11 @@ export function StateLine({ state, label, name, children }: { state: string; lab
   );
 }
 
+/** The facts on which the game's own records differ: each value with where it stands, none of them chosen. */
+export function Disagree({ items }: { items: readonly string[] }) {
+  return items.length ? <div className={r.disagree} role="note" data-role="sources-disagree"><b>Sources disagree</b><ul>{items.map((x) => <li key={x}>{plain(x)}</li>)}</ul></div> : null;
+}
+
 /** A titled block of a record page. */
 export function Section({ title, count, action, children, dataRole }: { title: string; count?: number | string; action?: ReactNode; children: ReactNode; dataRole?: string }) {
   return (
@@ -242,7 +267,7 @@ export function LinksRow({ links, onOpen }: {
   return links.length ? (
     <div className={r.links}>
       {links.map((l) => (
-        <XLink key={`${l.entry.kind}:${l.entry.key}`} name={l.entry.name} sub={l.desc} image={l.entry.image} icon={l.entry.kind === 'questmap' ? 'book' : 'file'} onClick={() => onOpen(l.entry.kind, l.entry.key)} />
+        <XLink key={`${l.entry.kind}:${l.entry.key}`} name={l.entry.name} sub={l.desc} image={l.entry.image} icon={l.entry.kind === 'questmap' || l.entry.kind === 'cast' ? 'book' : 'file'} onClick={() => onOpen(l.entry.kind, l.entry.key)} />
       ))}
     </div>
   ) : null;

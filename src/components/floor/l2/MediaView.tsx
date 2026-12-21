@@ -11,7 +11,7 @@ import AudioPlayer from '../media/AudioPlayer';
 import ClipPlayer, { type ClipHandle } from '../media/ClipPlayer';
 import { basis, cap, clipFacts, compact, isGif } from './media';
 import type { DeskContext } from './L2Page';
-import { Fields, Heading, Note, plain } from './parts';
+import { Fields, Fold, Heading, Note, plain } from './parts';
 import s from './MediaView.module.css';
 import d from './L2Page.module.css';
 
@@ -22,16 +22,20 @@ export function Still({ ctx, m, frame, w, first }: { ctx: DeskContext; m: MediaI
     const n = f.strip.count;
     return (
       <span
-        className={s.stripFrame}
+        className={s.frameBox}
         role="img"
         aria-label={plain(m.label)}
-        style={{
-          backgroundImage: `url(${JSON.stringify(f.strip.src)})`,
-          backgroundSize: `100% ${n * 100}%`,
-          backgroundPosition: `0 ${n > 1 ? (Math.min(frame, n - 1) / (n - 1)) * 100 : 0}%`,
-          aspectRatio: m.w && m.h ? `${m.w} / ${m.h}` : undefined,
-        }}
-      />
+      >
+        <i
+          className={s.stripFrame}
+          style={{
+            backgroundImage: `url(${JSON.stringify(f.strip.src)})`,
+            backgroundSize: `100% ${n * 100}%`,
+            backgroundPosition: `0 ${n > 1 ? (Math.min(frame, n - 1) / (n - 1)) * 100 : 0}%`,
+            ['--ar' as string]: String(m.w && m.h ? m.w / m.h : 1),
+          }}
+        />
+      </span>
     );
   }
   // Game pictures are shown as the game holds them; next/image would re-encode them.
@@ -92,6 +96,19 @@ export function Voice({ ctx, m, bare }: { ctx: DeskContext; m: MediaItem; bare?:
   );
 }
 
+/** Size and frames in words; the file it came from and how it was cut, folded as its sources. */
+function FileFacts({ m }: { m: MediaItem }) {
+  const ms = Array.isArray(m.frames) ? m.frames : undefined;
+  const n = ms?.length ?? (typeof m.frames === 'number' ? m.frames : 0);
+  const facts = { ...(m.w ? { Size: `${m.w} \u00d7 ${m.h} pixels` } : {}), ...(n > 1 ? { Frames: n } : {}), ...(ms && n > 1 ? { 'One loop': `${(ms.reduce((a, b) => a + b, 0) / 1000).toFixed(2)} s` } : {}) };
+  return (
+    <>
+      <Fields value={facts} />
+      <Fold title="Sources of this file"><Fields value={{ from: m.from, ...(m.cells ? { cells: m.cells } : {}), ...(m.timing ? { timing: m.timing } : {}) }} /></Fold>
+    </>
+  );
+}
+
 /** The record of one file: where it came from, what it shows, how it was cut. */
 export function MediaNotes({ m }: { m: MediaItem }) {
   return (
@@ -99,7 +116,7 @@ export function MediaNotes({ m }: { m: MediaItem }) {
       <b>{basis(m)}</b>
       <Note>{m.label}</Note>
       <Note>{m.note}</Note>
-      <Fields value={{ from: m.from, ...(m.cells ? { cells: m.cells } : {}), ...(m.timing ? { timing: m.timing } : {}), ...(m.frames !== undefined ? { frames: m.frames } : {}), ...(m.w ? { dimensions: `${m.w} × ${m.h}` } : {}) }} />
+      <FileFacts m={m} />
     </>
   );
 }
@@ -120,7 +137,7 @@ function Loupe({ ctx, m }: { ctx: DeskContext; m: MediaItem }) {
           ))}
         </div>
         <Note>{m.note}</Note>
-        <Fields value={{ from: m.from, ...(m.cells ? { cells: m.cells } : {}), ...(m.timing ? { timing: m.timing } : {}), ...(m.frames !== undefined ? { frames: m.frames } : {}), ...(m.w ? { pixels: `${m.w} × ${m.h}` } : {}) }} />
+        <FileFacts m={m} />
       </div>
     </div>
   );

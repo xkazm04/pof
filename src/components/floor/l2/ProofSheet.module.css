@@ -54,14 +54,14 @@
 .artStack > div:first-child > :is(button, div):first-child { flex: 0 1 auto; width: 100%; min-height: 0; height: auto; aspect-ratio: var(--ar); border-radius: var(--radius-s); background: var(--softer); }
 .artStack > [data-kind] > div:last-child { flex: none; }
 .stage[data-step=ingame] .artStack > div:first-child > button { background: var(--dots), var(--softer); }
-.thumbLine { display: flex; gap: 5px; flex: 1 1 48px; min-height: 40px; max-height: 118px; padding: 1px; }
+.thumbLine { display: flex; gap: 5px; flex: 1 1 60px; min-height: 60px; max-height: 118px; padding: 1px; }
 .thumbLine button {
   flex: 1 1 0; max-width: 130px; min-width: 0; border: var(--rim); border-radius: var(--radius-s); background: var(--softer);
   height: 100%; overflow: hidden; font: 650 12px var(--font-label); text-align: center; display: grid; place-items: center; grid-template-rows: minmax(0, 1fr); padding: 2px;
 }
 .thumbLine button:hover { background: var(--sky); }
 .thumbLine button[aria-pressed=true] { border-color: var(--pop); outline: 1px solid var(--pop); }
-.thumbLine img, .thumbLine span[role=img] { width: 100%; height: 100%; object-fit: contain; display: block; }
+.thumbLine img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .legend { flex: none; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.32; }
 .legend b { font: 600 12px/1.35 var(--font-label); color: var(--ink-3); }
 .legend span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; color: var(--ink); }
@@ -130,7 +130,8 @@
 .frameStrip > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cells { display: flex; gap: 6px; overflow: auto; align-items: flex-start; }
 .cells button { transition: none; flex: 1; min-width: 78px; max-width: 145px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); overflow: hidden; }
-.cells button > span[role=img], .cells .noFrame { width: 100%; height: 84px; display: block; background-color: var(--ground); }
+.cells button > span[role=img], .cells .noFrame { width: 100%; height: 132px; background-color: var(--ground); }
+.cells .noFrame { display: block; }
 .cells button > span:last-child { display: flex; align-items: center; justify-content: space-between; font: 550 12px var(--font-label); padding: 3px 6px; }
 .cells button.here { background: var(--accent); color: var(--paper); border-color: var(--accent); }
 .cells button:hover { border-color: var(--pop); outline: 2px solid var(--pop); outline-offset: -2px; }

@@ -2,7 +2,7 @@
 
 /**
  * The tabs below the Proof Sheet (prototype `surface.js` `tabs`, `frameTable`; `detail.js` `combat`, `detailStats`,
- * `reactions`): Combat sheet, Connections, Character notes, Stats & mechanics, Reactions (with the unique-reactions
+ * `reactions`): Combat sheet, Connected, Stats & mechanics, Reactions (with the unique-reactions
  * count), Frame sheet (every frame of every clip, its own timing; a click freezes the stage on that pose), Evidence.
  */
 import { useSyncExternalStore, type ReactNode } from 'react';
@@ -14,9 +14,9 @@ import { connections } from './connections';
 import { checklistOf } from './facets';
 import { Player, Still, magnify } from './MediaView';
 import { basis, cap, clipFacts, compact, isGif, pictures, stageName } from './media';
-import { Chips, Fields, Fold, Heading, LinksRow, Note, StatStrip, StateFlag, arr, asRec, human, obj, plain, sourceWords, str } from './parts';
-import { figure, numbers, type Rec } from './stats';
-import { Checklist, LoreBullets, StageText, gapReason } from './StageBits';
+import { Chips, Disagree, Fields, Fold, Heading, LinksRow, Note, StatStrip, StateFlag, arr, asRec, human, obj, plain, sourceWords, str } from './parts';
+import { RATED, classOf, numbers, partNumbers, ratingsOf, type Rec } from './stats';
+import { StageText, gapReason } from './StageBits';
 import s from './ProofSheet.module.css';
 import d from './L2Page.module.css';
 
@@ -27,23 +27,26 @@ export interface FrameBus {
 }
 
 export function Metrics({ rec }: { rec: Rec }) {
-  const pairs = numbers(rec);
-  return <StatStrip items={pairs.map(([k, v]) => figure(k, v))} />;
+  const rated = ratingsOf(rec);
+  return (
+    <>
+      <StatStrip items={numbers(rec)} />
+      {rated.length ? <><Heading>{RATED}</Heading><StatStrip items={rated} /></> : null}
+      {partNumbers(rec).map((x) => <div key={x.title}><Heading>{x.title}</Heading><StatStrip items={x.items} /></div>)}
+    </>
+  );
 }
-
-/** Fields that name a record or a source rather than describe it: the Sources dialog has them. */
-const RAW = ['kind', 'stats', 'statsSource', 'l1', 'pipeline', 'reactions', 'sources', 'header', 'sheet', 'coverageL1', 'weaponId', 'abilityId', 'state', 'links'];
 
 export function detailStats(r: Rec): ReactNode {
   const st = obj(r.stats);
-  const nums = numbers(r).map((x) => x[0]);
+  const classes = classOf(r);
   return (
     <>
-      {!st || !Object.keys(st).length ? <Note>No numeric values supplied.</Note> : <Metrics rec={r} />}
-      <Note>{str(st?.doc) ?? str(st?.description) ?? null}</Note>
-      <Fields value={st} skip={[...nums, ...Object.keys(st ?? {}).filter((k) => typeof st?.[k] === 'string'), 'doc', 'description']} />
+      <Disagree items={arr(r.conflicts).flatMap((x) => str(x) ?? [])} />
+      {st && Object.keys(st).length ? <Metrics rec={r} /> : <Note>No numeric values supplied.</Note>}
       <Note>{sourceWords(str(r.statsSource)) ?? null}</Note>
-      <Fields value={r} skip={RAW} />
+      {classes.length ? <><Heading>Classification</Heading><StatStrip items={classes} /></> : null}
+      {str(r.about) && str(r.note) ? <Note>{`Production note: ${str(r.note)}`}</Note> : null}
     </>
   );
 }
@@ -88,7 +91,7 @@ function Unit({ t }: { t: Rec }) {
       ) : ab.every((a) => Object.keys(a).length === 1) ? <Chips items={ab.map((a) => human(str(a.id) ?? str(a.name) ?? ''))} /> : <Fields value={t.abilities} />}</> : null}
       {arr(t.mechanics).length ? <><Heading>Mechanics</Heading><Fields value={t.mechanics} /></> : null}
       {tells !== undefined && (!Array.isArray(tells) || tells.length) ? <><Heading>Telegraphs</Heading><Fields value={tells} /></> : null}
-      <Fields value={t} skip={['id', 'tier', 'body', 'stats', 'statsSource', 'kind', 'phases', 'abilities', 'mechanics', 'tells', 'source', 'register']} />
+      <Fields value={t} skip={['id', 'tier', 'body', 'stats', 'statsSource', 'statsNotes', 'ratings', 'ratingsSource', 'resistanceNotes', 'kind', 'phases', 'abilities', 'mechanics', 'tells', 'source', 'register']} />
       {t.register !== undefined ? <Fold title="Production register"><Fields value={t.register} /></Fold> : null}
     </>
   );
@@ -136,21 +139,6 @@ function FrameSheet({ ctx, item, bus, freezeOn }: { ctx: DeskContext; item: { pi
   );
 }
 
-/** Everything written about a character when its column could not hold it, beside the checklists the pictures displaced. */
-function CharacterNotes({ stages, links }: { stages: Stage[]; links: ReactNode }) {
-  const lists = stages.filter((t) => t.key !== 'lore' && t.media?.length && checklistOf(t).length);
-  const long = (stages[0].bullets?.length ?? 0) > 2;
-  if (!long && !lists.length) return <Evidence stages={stages} kind="character" />;
-  return (
-    <div className={long && lists.length ? s.twoCol : undefined}>
-      {long ? <div className={s.loreGrid}><LoreBullets t={stages[0]} /></div> : null}
-      {lists.length ? <div className={s.lists}>{lists.map((t) => <div key={t.key}><Heading>{stageName(t, 'character')}</Heading><Checklist checks={checklistOf(t)} /></div>)}
-        {!long && links ? <div className={s.wideList}><Heading>Connections</Heading>{links}</div> : null}
-      </div> : null}
-    </div>
-  );
-}
-
 /** Every stage with its state, the reason in words and the files it rests on. */
 function Evidence({ stages, kind }: { stages: Stage[]; kind: string }) {
   return (
@@ -179,42 +167,39 @@ export default function ProofTabs({ ctx, item: arms, tab, setTab, bus, freezeOn 
 }) {
   const item = Object.assign(asRec(arms), { pipeline: arms.pipeline });
   const header = obj(item.header);
-  const sheet = item.sheet !== undefined;
   const links = connections(ctx.dir, item, ctx.page.key);
   const linkLine = links.length ? <LinksRow links={links} onOpen={ctx.open} /> : null;
   const items: [string, string, ReactNode][] = [];
   if (header) {
-    if (sheet || item.sheetNote !== undefined) items.push(['combat', 'Combat sheet', combat(item)]);
-    if (!sheet) items.push(['notes', 'Character notes', <CharacterNotes key="n" stages={item.pipeline} links={linkLine} />]);
-    if (!sheet && linkLine) items.push(['connections', 'Connections', linkLine]);
+    if (item.sheet !== undefined || item.sheetNote !== undefined) items.push(['combat', 'Combat sheet', combat(item)]);
   } else {
     items.push(['stats', 'Stats & mechanics', detailStats(item)]);
     const impacts = item.pipeline.find((x) => x.key === 'impact')?.media ?? [];
     const n = obj(item.reactions)?.uniqueReactions;
-    items.push(['reactions', `Reactions${n !== undefined && n !== null ? ` · ${n}` : ''}`, (
+    const body = reactionsBody(item);
+    if (impacts.length || body) items.push(['reactions', `Reactions${n !== undefined && n !== null ? ` · ${n}` : ''}`, (
       <>
         <div className={s.victims}>{impacts.map((m) => <div key={m.path}><Player ctx={ctx} m={m} /><b>{plain(cap(compact(m.label)))}</b><small>{basis(m)}</small></div>)}</div>
-        {reactionsBody(item)}
+        {body}
       </>
     )]);
   }
   const clips = item.pipeline.flatMap((t) => t.media ?? []).filter(isGif);
-  if (clips.length) items.splice(header ? 1 : 0, 0, ['frames', `Frame sheet · ${clips.length}`, <FrameSheet key="f" ctx={ctx} item={item} bus={bus} freezeOn={freezeOn} />]);
-  const joined = item.kind === 'character' && !sheet ? null : linkLine;
-  if (joined) items.push(['connections', 'Connections', joined]);
+  if (clips.length) items.splice(header ? items.length : 0, 0, ['frames', `Frame sheet · ${clips.length}`, <FrameSheet key="f" ctx={ctx} item={item} bus={bus} freezeOn={freezeOn} />]);
   items.push(['evidence', 'Evidence', <Evidence key="e" stages={item.pipeline} kind={arms.kind} />]);
+  // The frames need the whole width; beside anything else the connected records stand in view.
+  const beside = items[0][0] !== 'frames' && linkLine;
+  if (linkLine && !beside) items.splice(1, 0, ['connected', `Connected · ${links.length}`, linkLine]);
   const n = Math.max(0, items.findIndex((x) => x[0] === tab));
-  const aside = n === 0 && joined;
+  const aside = n === 0 && beside;
   return (
     <>
       <nav className={s.tabs} aria-label="Details">
         {items.map(([k, label], i) => <button key={k + i} type="button" aria-pressed={i === n} onClick={() => setTab(k)}>{label}</button>)}
-        <div className={d.spacer} />
-        <button type="button" onClick={() => ctx.sources()}><Icon name="file" /> Sources</button>
       </nav>
       <div className={[s.info, aside ? s.andLinks : ''].join(' ')}>
         <div>{items[n]?.[2]}</div>
-        {aside ? <section aria-label="Connections"><Heading>Connections</Heading>{joined}</section> : null}
+        {aside ? <section aria-label="Connected"><Heading>Connected</Heading>{linkLine}</section> : null}
       </div>
     </>
   );

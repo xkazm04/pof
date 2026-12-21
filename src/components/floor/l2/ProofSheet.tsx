@@ -39,7 +39,7 @@ function Headline({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   const sheet = obj(r.sheet);
   const hp = obj(sheet?.stats)?.hp;
   const role = str(h?.role);
-  const intro = h ? (role && /^[A-Za-z]+$/.test(role) ? human(role) : role) : str(st.doc) ?? str(st.description) ?? str(arr(r.mechanics)[0]) ?? str(r.note);
+  const intro = h ? (role && /^[A-Za-z]+$/.test(role) ? human(role) : role) : str(r.about) ?? str(r.note);
   const meta = (h ? [h.faction, h.area, h.archetype] : [r.subtype, r.tier, r.rarity, r.element, r.spellKind, st.kind, st.damage_type])
     .map((x) => str(x)).filter((x): x is string => !!x).map((x) => human(x));
   const acts = arr(h?.acts).map((a) => str(a)).filter((a): a is string => !!a);
@@ -50,7 +50,7 @@ function Headline({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   const takes = files.filter((m) => m.type === 'audio').length;
   const abilities = arr(sheet?.abilities).length;
   const figures: StatItem[] = [];
-  if (h?.type === 'boss' && hp !== undefined && hp !== null) figures.push({ label: 'HP', value: String(hp) });
+  if (h?.type === 'boss' && hp !== undefined && hp !== null) figures.push({ label: 'Health', value: String(hp) });
   if (reactions !== undefined && reactions !== null) figures.push({ label: 'Drawn reactions', value: String(reactions) });
   if (clips) figures.push({ label: clips === 1 ? 'Clip' : 'Clips', value: clips });
   if (takes) figures.push({ label: takes === 1 ? 'Voice take' : 'Voice takes', value: takes });

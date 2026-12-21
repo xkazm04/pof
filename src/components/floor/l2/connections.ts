@@ -4,12 +4,16 @@
  * the target, so every link opens a page. Each carries the reason in words.
  */
 import type { JsonValue } from '@/lib/floor/types';
+import { LORE_SELECTION_KINDS } from '@/lib/floor/url';
 import { findEntry, type DirEntry, type Directory } from './directory';
 import { arr, obj, str } from './parts';
 
 export interface Link { entry: DirEntry; desc: string; node?: string }
 
 type Rec = Record<string, JsonValue>;
+
+export const LORE_ROOM = 'codex';
+export const isLoreKind = (kind: string | undefined): boolean => (LORE_SELECTION_KINDS as readonly string[]).includes(kind ?? '');
 
 export function connections(dir: Directory | null, item: Rec, key: string, node?: Rec): Link[] {
   const out: Link[] = [];
@@ -18,10 +22,15 @@ export function connections(dir: Directory | null, item: Rec, key: string, node?
     const e = findEntry(dir, kind, k);
     if (e && !out.some((x) => x.entry.kind === kind && x.entry.key === k)) out.push({ entry: e, desc, ...(n ? { node: n } : {}) });
   };
+  /** A record of the lore room: the directory lists rooms' rows only, so the link names itself. */
+  const lore = (l: Rec) => {
+    const [kind, k, name] = [str(l.kind), str(l.key), str(l.name)];
+    if (kind && k && name) out.push({ entry: { room: LORE_ROOM, rowId: k, kind, key: k, name }, desc: str(l.desc) ?? '' });
+  };
   const header = obj(item.header);
   const meta = obj(item.meta);
   // Links the read model derived itself (`RecordCore.links`).
-  for (const l of arr(item.links)) { const o = obj(l); if (str(o?.kind)) add(str(o?.kind) as string, str(o?.key), str(o?.desc) ?? ''); }
+  for (const l of arr(item.links)) { const o = obj(l); if (o && isLoreKind(str(o.kind))) lore(o); else if (str(o?.kind)) add(str(o?.kind) as string, str(o?.key), str(o?.desc) ?? ''); }
   switch (item.kind) {
     case 'character':
       for (const a of arr(header?.acts)) add('questmap', `act:${str(a)}`, 'Act');

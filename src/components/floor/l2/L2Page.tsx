@@ -23,6 +23,7 @@ import type { FloorL1, FloorL2 } from '@/lib/floor/types';
 import { useFloorKeys } from '../keys';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
+import { LORE_ROOM, isLoreKind } from './connections';
 import { findEntry, useDirectory, type Directory } from './directory';
 import { pagesOf } from './pager';
 import type { MediaFactsLookup } from './media';
@@ -130,7 +131,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   const close = useCallback(() => setDialog(null), []);
   const open = useCallback((k: string, key: string) => {
     const e = findEntry(dir, k, key);
-    onOpen(e?.room ?? room, k, key);
+    onOpen(e?.room ?? (isLoreKind(k) ? LORE_ROOM : room), k, key);
   }, [dir, onOpen, room]);
 
   const ctx = useMemo<DeskContext | null>(() => {

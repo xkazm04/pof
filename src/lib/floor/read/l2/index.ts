@@ -14,6 +14,7 @@ import { storyL2Pages } from '../l1/storyPages';
 import { createKeep } from '../keep';
 import { dependOnGameFiles } from '../sources';
 import { armsPages } from './arms';
+import { withRecords } from './related';
 import { characterPages } from './character';
 import { l2Ctx } from './entry';
 import { eager, type L2Family, type L2IndexEntry } from './family';
@@ -36,8 +37,8 @@ import { dimensionFamily } from './dimension';
 
 /** Every family but the story group's economy and achievement pages, which live with their rows (`../l1/storyPages`). */
 const FAMILIES: readonly L2Family[] = [
-  eager(['questmap'], questmapPages, questmapNames), eager(['character'], characterPages, characterNames), eager(['zone'], zonePages, zoneNames),
-  eager(['weapon', 'ability', 'spell'], armsPages, armsNames), eager(['graphics'], graphicsPages),
+  eager(['questmap'], questmapPages, questmapNames), eager(['character'], characterPages, characterNames, withRecords), eager(['zone'], zonePages, zoneNames),
+  eager(['weapon', 'ability', 'spell'], armsPages, armsNames, withRecords), eager(['graphics'], graphicsPages),
   assetFamily, audioFamily, enemyFamily, encounterFamily, graphFamily, itemFamily, tableFamily, pipelineFamily, questFamily, beatFamily, dimensionFamily,
 ];
 

@@ -27,7 +27,7 @@ export function LoreBullets({ t }: { t: Stage }) {
         return (
           <div key={i} className={s.facet} data-plain={!f.label || undefined}>
             {f.label ? <h4 aria-level={3}>{f.label}</h4> : null}
-            <p title={b.source}><MarkdownInline text={plain(f.text)} /></p>
+            <p><MarkdownInline text={plain(f.text)} /></p>
           </div>
         );
       })}
@@ -60,7 +60,7 @@ export function Lines({ t }: { t: Stage }) {
     <>
       {t.bullets?.map((b, i) => {
         const l = spokenLine(b.text);
-        return <blockquote key={i} className={s.line} title={b.source}>{l.cue ? <b>{l.cue}</b> : null}{'\u201C'}{plain(l.text)}{'\u201D'}</blockquote>;
+        return <blockquote key={i} className={s.line}>{l.cue ? <b>{l.cue}</b> : null}{'\u201C'}{plain(l.text)}{'\u201D'}</blockquote>;
       })}
     </>
   );

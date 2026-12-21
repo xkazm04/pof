@@ -21,7 +21,9 @@ import type { FloorGame } from '../game';
 import { asItem, titleOf, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
 import { openBecause, stepReader } from './stepGrade';
-import { mediaItems, mediaOf, snapshotImage, someKeys, stage } from './media';
+import { mediaItems, mediaOf, snapshotImage, some, someKeys, stage } from './media';
+import { plainNote } from './noteWords';
+import { writer } from './written';
 
 type Values = Record<string, string | number | boolean>;
 
@@ -61,6 +63,8 @@ function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<stri
   const id = rowId.inventory(g.id, i);
   const w = rows.get(weaponKey(it.name));
   const stats = w ? scalars(w) : undefined;
+  const words = writer();
+  const note = words.say('Note', it.note, (t) => (/^\w+_\w+/.test(t) ? undefined : plainNote(t)));
   const pic = snapshotImage(ctx.game, it.image, 'In-game picture (the snapshot item\'s image)', `status snapshot production.inventory[${g.id}].items[${i}].image`);
   const statsStage = stage('stats', 'Stats', w ? (w.enabled === false ? 'partial' : 'done') : 'unknown', {
     source: w ? `combat-lab weapons table (${tableFrom}) id ${String(w.id)}` : 'combat-lab weapons table',
@@ -71,11 +75,13 @@ function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<stri
   const extra = pic && !ingame.some((m) => m.from.replace(/\\/g, '/').endsWith(pic.path)) ? pic : undefined;
   const ingameStage = ingame.length || pic
     ? undefined
-    : stage('ingame', 'Look in game', itemCoverage(it.state), { note: trunc(`No picture is attached yet.${it.note ? ` ${it.note}` : ''}`, 4000), source: `status snapshot production.inventory[${g.id}].items[${i}].state = ${it.state}` });
+    : stage('ingame', 'Look in game', itemCoverage(it.state), { note: trunc(`No picture is attached yet.${note ? ` ${note}` : ''}`, 4000), source: `status snapshot production.inventory[${g.id}].items[${i}].state = ${it.state}` });
+  const about = words.about('What it is', str(w?.doc));
+  const pipeline = words.stages([statsStage, ...mediaStages(ctx, g.id, id, ingameStage ? { ingame: ingameStage } : {}, { ingame: [extra] })]);
   const item = asItem('arms', compact({
-    kind: 'weapon', l1: { node: g.id, id, name: it.name }, weaponId: w ? String(w.id) : undefined, note: it.note, state: it.state,
+    kind: 'weapon', l1: { node: g.id, id, name: it.name }, weaponId: w ? String(w.id) : undefined, about, note, state: it.state,
     stats, statsSource: w ? `combat-lab weapons table (${tableFrom})` : undefined,
-    pipeline: [statsStage, ...mediaStages(ctx, g.id, id, ingameStage ? { ingame: ingameStage } : {}, { ingame: [extra] })],
+    pipeline, asWritten: some(words.asWritten),
   }));
   return { kind: 'weapon', key: id, from: { node: g.id, id }, item };
 }
@@ -84,11 +90,13 @@ function ability(ctx: L2Ctx, prefix: 'power' | 'melee', v: Values, tableFrom: st
   const aid = String(v.id);
   const id = `${prefix}:${aid}`;
   const node = 'abilities';
+  const words = writer();
+  const about = words.about('What it is', str(v.doc));
+  const pipeline = words.stages([stage('stats', 'Stats', 'done', { source: `combat-lab ${prefix === 'power' ? 'powers' : 'melee'} table` }), ...mediaStages(ctx, node, id)]);
   const item = asItem('arms', compact({
     kind: 'ability', l1: { node, id, name: titleOf(aid) }, abilityId: aid, group: str(v.group),
     stats: scalars(v), statsSource: `combat-lab ${prefix === 'power' ? 'powers' : 'melee'} table (${tableFrom})`,
-    mechanics: str(v.doc) ? [trunc(v.doc, 600) ?? ''] : undefined,
-    pipeline: [stage('stats', 'Stats', 'done', { source: `combat-lab ${prefix === 'power' ? 'powers' : 'melee'} table` }), ...mediaStages(ctx, node, id)],
+    about: about ? about.charAt(0).toUpperCase() + about.slice(1) : undefined, pipeline, asWritten: some(words.asWritten),
   }));
   return { kind: 'ability', key: id, from: { node, id }, item };
 }
@@ -139,9 +147,11 @@ function catalogArms(catalogId: 'items' | 'spellbook'): L2Entry[] {
       out.push({ kind: 'weapon', key: e.id, from: { node: 'items', id: e.id }, item });
     } else {
       const bal = obj(obj(a('Balance')?.data)?.balance);
+      const words = writer();
+      const about = words.about('What it is', str(d.description));
       const item = asItem('arms', compact({
-        kind: 'spell', l1: { node: 'spellbook', id: e.id, name: e.name }, element: str(d.element), tier: str(d.tier), spellKind: str(d.category),
-        stats: someKeys(scalars({ damage: d.damage, manaCost: d.manaCost, cooldown: d.cooldown, description: d.description, ...(bal ? { hitDPS: bal.hitDPS, sustainedDPS: bal.sustainedDPS, tierTarget: bal.tierTarget } : {}) })),
+        kind: 'spell', l1: { node: 'spellbook', id: e.id, name: e.name }, element: str(d.element), tier: str(d.tier), spellKind: str(d.category), about, asWritten: some(words.asWritten),
+        stats: someKeys(scalars({ damage: d.damage, manaCost: d.manaCost, cooldown: d.cooldown, ...(bal ? { hitDPS: bal.hitDPS, sustainedDPS: bal.sustainedDPS, tierTarget: bal.tierTarget } : {}) })),
         statsSource: bal ? `seed spellbook + ${src('Balance')}` : 'seed spellbook (seed values)',
         pipeline: [
           statsStage('Balance'),

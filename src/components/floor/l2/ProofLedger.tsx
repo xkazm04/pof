@@ -13,9 +13,9 @@ import type { DeskContext } from './L2Page';
 import { connections } from './connections';
 import { checklistOf, doneOf, isGap } from './facets';
 import { stageName } from './media';
-import { Chips, Fields, LinksRow, Section, StatStrip, StateFlag, arr, asRec, human, obj, plain, sourceWords, str } from './parts';
+import { Chips, Disagree, Fields, LinksRow, Section, StatStrip, StateFlag, arr, asRec, human, obj, plain, sourceWords, str } from './parts';
 import { Checklist, Lines, LoreBullets, gapReason } from './StageBits';
-import { figure, numbers, statsOf, type Rec } from './stats';
+import { RATED, classOf, numbers, ratingsOf, type Rec } from './stats';
 import { inspectStage, type Arms } from './ProofStage';
 import Production from './Production';
 import { stepsOf } from './recordStatus';
@@ -27,24 +27,19 @@ function names(v: Rec[string] | undefined): string[] | null {
   return out.length && out.every((x): x is string => !!x) ? out.map((x) => (/[_]/.test(x) ? human(x) : x)) : null;
 }
 
-const PROSE = ['doc', 'description'];
-const FOR_CODE = /->|::|\.(?:h|cpp|py|tsv|json)\b|\b[AFU][A-Z]{2,}\w*[a-z]/;
-
 export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   const r = asRec(item);
   const sheet = obj(r.sheet);
   const lore = item.pipeline.find((t) => t.key === 'lore');
   const stages = item.pipeline;
   const pairs = numbers(r);
-  const shown = new Set(pairs.map(([k]) => k));
-  const more = Object.fromEntries(Object.entries(statsOf(r)).filter(([k, v]) => !shown.has(k) && !PROSE.includes(k) && v !== null && typeof v !== 'string'));
+  const rated = ratingsOf(r);
   const abilities = names(sheet?.abilities);
-  const resistances = Object.entries(obj(sheet?.resistances) ?? {});
-  // A remark about the code stays under Sources.
-  const resist = resistances.filter(([, v]) => !FOR_CODE.test(String(v)));
+  const resist = Object.entries(obj(sheet?.resistances) ?? {});
+  const conflicts = arr(r.conflicts).flatMap((x) => str(x) ?? []);
   const source = sourceWords(str(sheet?.statsSource) ?? str(sheet?.source) ?? str(r.statsSource));
   const links = connections(ctx.dir, r, ctx.page.key);
-  const facts: Rec = Object.fromEntries(([['Element', r.element], ['Type', r.spellKind ?? r.subtype], ['Tier', r.tier], ['Rarity', r.rarity], ['Archetype', obj(r.header)?.archetype]] as const).filter(([, v]) => !!str(v)).map(([k, v]) => [k, human(str(v) ?? '')]));
+  const facts = classOf(r);
 
   const steps = stepsOf(r.steps);
 
@@ -59,9 +54,8 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
   if (abilities) blocks.push(<Section key="ab" title="Abilities" count={abilities.length}><Chips items={abilities} /></Section>);
   else if (arr(sheet?.abilities).length) blocks.push(<Section key="ab" title="Abilities"><Fields value={sheet?.abilities} /></Section>);
   if (resist.length) blocks.push(<Section key="res" title="Resistances"><StatStrip items={resist.map(([k, v]) => ({ label: human(k).replace(/ res$/i, ''), value: plain(String(v)) }))} /></Section>);
-  if (Object.keys(facts).length) blocks.push(<Section key="facts" title="Classification"><StatStrip items={Object.entries(facts).map(([label, v]) => ({ label, value: String(v) }))} /></Section>);
-  if (Object.keys(more).length) blocks.push(<Section key="more" title="More values"><Fields value={more} /></Section>);
-  if (links.length) blocks.push(<Section key="links" title="Connections"><LinksRow links={links} onOpen={ctx.open} /></Section>);
+  if (facts.length) blocks.push(<Section key="facts" title="Classification"><StatStrip items={facts} /></Section>);
+  if (links.length) blocks.push(<Section key="links" title="Connected"><LinksRow links={links} onOpen={ctx.open} /></Section>);
 
   return (
     <>
@@ -79,15 +73,22 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
         </ol>
       </section>
       <div className={s.body}>
+        <Disagree items={conflicts} />
         {pairs.length ? (
           <Section title={item.kind === 'character' ? 'Combat values' : 'Values'} count={pairs.length} dataRole="l2-ledger-stats">
-            <StatStrip items={pairs.map(([k, v]) => figure(k, v))} />
+            <StatStrip items={pairs} />
             {source ? <p className={s.source}>{source}</p> : null}
+          </Section>
+        ) : null}
+        {rated.length ? (
+          <Section title={RATED} dataRole="l2-ledger-ratings">
+            <StatStrip items={rated} />
+            <p className={s.source}>How it compares with other creatures in the catalog. These are not the numbers of a fight{pairs.length ? '' : '; nobody has set those yet'}.</p>
           </Section>
         ) : null}
         {blocks.length ? <div className={s.columns}>{blocks}</div> : null}
         <Production steps={steps} />
-        {!pairs.length && !blocks.length && !steps.length ? <p className={s.source}>Nothing beyond its name is recorded for this record yet.</p> : null}
+        {!pairs.length && !rated.length && !blocks.length && !steps.length ? <p className={s.source}>Nothing beyond its name is recorded for this record yet.</p> : null}
       </div>
     </>
   );

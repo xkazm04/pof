@@ -109,7 +109,7 @@ describe('what only the engine reads', () => {
       latch: 'bLootDispensed on UARPGLootDropComponent', target: '/Script/jinx.JinxLocomotionComponent', rule: 'It drops once. bLootDispensed guards it.',
       drops: [{ item: 'Coin', component: 'UARPGLootDropComponent' }, { item: 'Potion', component: 'AARPGPickup::Spawn' }],
     });
-    expect(JSON.stringify(b).split('"').filter(isInternalWording)).toEqual([]);
+    expect(JSON.stringify(b).split('"').filter((x) => isInternalWording(x))).toEqual([]);
     expect(b.find((x) => x.t === 'table')).toMatchObject({ columns: ['Item'], rows: [['Coin'], ['Potion']] });
     expect(JSON.stringify(b)).toContain('It drops once.');
     expect(notes).toContain('bLootDispensed on UARPGLootDropComponent');
