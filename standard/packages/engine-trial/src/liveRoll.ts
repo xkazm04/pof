@@ -87,7 +87,16 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
     return foothold(r, world, x,z,aim+hand(lead)*turn,true);
   };
   const [x,,z] = offset({ ...along(7+gather*0.65), yaw:aim },width,0);
-  const takeoff = retain ? stride.feet[lead] : foothold(r,world,x,z,aim - 0.18*delta + hand(lead)*0.045);
+  const facing = aim - 0.18*delta + hand(lead)*0.045;
+  let takeoff = retain ? stride.feet[lead] : foothold(r,world,x,z,facing);
+  if (!retain && !brake && u>0.6) {
+    // At the end of swing, favour the incoming landing over dropping
+    // the boot past a riser it was about to touch. Pivot on that tread.
+    const [gx,gy,gz] = stride.goal[lead].position;
+    if (gy-takeoff.position[1]>0.1 && Math.hypot(gx-x,gz-z)<0.32*k) {
+      takeoff = foothold(r,world,gx,gz,facing,true);
+    }
+  }
   const landing = point(46+gather,0.425,0.11);
   const initial = jogging(r,world,start,stride);
   const last = forward(initial,r);

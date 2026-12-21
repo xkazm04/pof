@@ -3,6 +3,7 @@ import { type playback } from './rollScore.ts';
 import { type ActorFrame, type Input, type Start } from './liveContract.ts';
 import { type Ground, type XZ } from './liveGround.ts';
 import { type Character } from './liveRowan.ts';
+import { clearTread, type Crossing } from './liveCrossing.ts';
 import { skinBounds } from './liveBounds.ts';
 import { orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
@@ -41,6 +42,7 @@ interface Support {
   desired: number;
   floor: number;
   fixed?: boolean;
+  crossings?: Crossing[];
 }
 
 // Minimise the sum of height deviations and squared vertical accelerations.
@@ -50,15 +52,32 @@ function balance(path: Support[], t: number) {
   const h: number[] = [];
   for (let i=t-r;i<=t+r;i++) h.push(path[i].desired);
   const penalty = 7;
-  for (let k=0;k<32;k++) for (let j=0;j<=2*r;j++) {
-    const i = k%2 ? 2*r-j : j;
-    if (path[t-r+i].fixed) continue;
-    let d = 0, w = 0;
-    if (i>=2) { d += 2*h[i-1]-h[i-2]; w++; }
-    if (i>0 && i<2*r) { d += 2*(h[i-1]+h[i+1]); w+=4; }
-    if (i+2<=2*r) { d += 2*h[i+1]-h[i+2]; w++; }
-    const a = path[t-r+i];
-    h[i] = Math.max(a.floor,(a.desired+penalty*d)/(1+penalty*w));
+  for (let k=0;k<32;k++) {
+    for (let j=0;j<=2*r;j++) {
+      const i = k%2 ? 2*r-j : j;
+      if (path[t-r+i].fixed) continue;
+      let d = 0, w = 0;
+      if (i>=2) { d += 2*h[i-1]-h[i-2]; w++; }
+      if (i>0 && i<2*r) { d += 2*(h[i-1]+h[i+1]); w+=4; }
+      if (i+2<=2*r) { d += 2*h[i+1]-h[i+2]; w++; }
+      const a = path[t-r+i];
+      h[i] = Math.max(a.floor,(a.desired+penalty*d)/(1+penalty*w));
+    }
+    for (let b=1;b<=2*r;b++) {
+      const constraints = path[t-r+b].crossings;
+      if (!constraints) continue;
+      for (const { time,floor } of constraints) {
+        const s = 1-time;
+        const low = floor-s*h[b-1]-time*h[b];
+        if (low<=0) continue;
+        const x = path[t-r+b-1].fixed ? 0 : s;
+        const y = path[t-r+b].fixed ? 0 : time;
+        if (x+y===0) continue;
+        const delta = low/(x*x+y*y);
+        h[b-1] += x*delta;
+        h[b] += y*delta;
+      }
+    }
   }
   return h[r];
 }
@@ -106,6 +125,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
         path[j] = { desired:y, floor:y, fixed:true };
       }
       path[i+3] = { floor:floor+0.003+cushion, desired:floor+clamp(support.gap,0.003,cap)+cushion };
+      if (i>1) for (const feature of g.features) if (feature.type==='box') {
+        clearTread(surface,feature,planned[i-1]!,planned[i]!,path[i+2],path[i+3]);
+      }
     }
     roll.age = t;
     const frame = planned[t];

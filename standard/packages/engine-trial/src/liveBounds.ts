@@ -114,6 +114,7 @@ export function skinBounds(surface: Surface) {
     let gap = origin[1]+lowest, lip = gap;
     const global = ceiling(g,-Infinity,-Infinity,Infinity,Infinity,lips);
     let visited = 0;
+    const rim: number[] = [];
     for (let i=0;i<n;i++) {
       const floor = origin[1]+lo[i];
       let contact = floor-global <= gap;
@@ -163,12 +164,14 @@ export function skinBounds(surface: Surface) {
           if (f.type !== 'box') continue;
           const dx = Math.max(0,f.min[0]-px,px-f.max[0]);
           const dz = Math.max(0,f.min[1]-pz,pz-f.max[1]);
-          lip = Math.min(lip,h-f.height+lipCurvature*(dx*dx+dz*dz));
+          const d = dx*dx+dz*dz;
+          if (d>0 && d<0.09 && h<f.height+0.065) rim.push(v);
+          lip = Math.min(lip,h-f.height+lipCurvature*d);
         }
       }
     }
     return {
-      lowest, highest, gap, lip:Math.min(gap,lip), visited,
+      lowest, highest, gap, rim, lip:Math.min(gap,lip), visited,
       cx:3*cx/bind.length, cy:3*cy/bind.length, cz:3*cz/bind.length,
     };
   };
