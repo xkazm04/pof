@@ -151,6 +151,9 @@ function fitDress(t: number, row: readonly number[], y: Record<string,number>, p
     if (between(t,c.from,c.to)) {
       const release = c.part.startsWith('palm') && t===c.to;
       fit(y[c.part]-(release ? 0.006 : 0.002),0.0017*precision);
+      // The soft seat and belt have very different radii. Keep pressure
+      // on that last part of the arc as the heel comes round.
+      if (c.part==='seat.l' || c.part==='back.lower') ceiling(y[c.part],0.005,0.00072);
     }
   }
   if (between(t,47,49)) lower(y['blade.l']-y['blade.r'],0.10,0.005);
@@ -351,7 +354,7 @@ function rollLimits(scale: number) {
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
     [13,26,36,1], [13,46,60,1], [20,44,61,1], [20,64,80,-1],
-    [16,61,65,1], [28,37,44,-1], [30,36,44,1],
+    [16,61,65,1], [28,37,44,-1], [30,36,44,1], [35,53,64,-1],
   ]) limits.push({
     channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.038*scale,
   });

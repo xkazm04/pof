@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreOfMass, JOINT_INDEX } from '@pof-std/engine-motion';
+import { centreOfMass, JOINT_INDEX, jointPosition, worldJoints } from '@pof-std/engine-motion';
 import { course, fastRotations, LAST, playback, poseAt, rig, score } from '../src/rollScore.ts';
 import { floorFit, garment, ground } from '../src/rollSurface.ts';
 import { overlap } from '../src/rollOverlap.ts';
@@ -20,6 +20,22 @@ describe('the courier dodge', () => {
       expect(com[2]).toBeCloseTo(course(t)[2], 6);
     }
     expect(poseAt(46, score(46))).toEqual(first);
+  });
+
+  it('opens both hands before loading them and curls the fingers on release', () => {
+    for (const s of ['r','l'] as const) {
+      function span(t: number) {
+        const w = worldJoints(poseAt(t,score(t)),rig);
+        const a = jointPosition(w,`thumb3.${s}`), b = jointPosition(w,`index3.${s}`);
+        return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+      }
+      const touch = s==='r' ? 39 : 40;
+      expect(span(20)).toBeLessThan(0.065);
+      expect(span(touch-1)).toBeGreaterThan(0.11);
+      expect(span(touch+3)).toBeGreaterThan(0.10);
+      expect(span(54)).toBeLessThan(0.08);
+      expect(span(87)).toBeLessThan(0.065);
+    }
   });
 
   it('uses the same rotation distances in the speed constraint and in the actual rig', () => {

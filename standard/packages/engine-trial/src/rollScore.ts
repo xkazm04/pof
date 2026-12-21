@@ -125,7 +125,16 @@ export function score(t: number): number[] {
 
 export const legBase = (s: Side) => s === 'r' ? 10 : 17;
 export const armBase = (s: Side) => s === 'r' ? 24 : 33;
-const spread = track([[0, 0.19], [25, 0.19], [34, 0.68], [38, 1], [45, 1], [50, 0.5], [56, 0.29], [65, 0.74], [77, 0.23], [100, 0.19]]);
+// The right hand takes weight first. Fan the fingers ahead of contact,
+// then curl the index and thumb onto the floor as the wrist turns out.
+const spread = track([
+  [0,0.07,0],[22,0.07,0],[28,0.18,0],[32,0.48,0],[35,0.87,0],
+  [38,1,0],[39,1,0.14],[41,1,0.89],[43,1,1],[45,1,0.73],[48,0.68,0],
+  [54,0.22,0],[58,0.27,0],[65,0.74,0],[72,0.32,0],[80,0.07,0],[100,0.07,0],
+]);
+// Clamp the overshoot at full extension and after release. Zero tangent
+// at the limit gives a continuous speed where fingers meet the plane.
+const unloaded = (x: number) => x>0.08 ? x : Math.max(0,x)**2*(0.16-x)/0.08**2;
 const rest = restPose(rig);
 export function poseAt(t: number, row: readonly number[]): Pose {
   const local = rest.local.slice();
@@ -140,7 +149,6 @@ export function poseAt(t: number, row: readonly number[]): Pose {
   rotate('chest', 0.27 * curl, bend * 0.32, twist * 0.44);
   rotate('neck', nod * 0.68, tilt * 0.78, gaze * 0.6);
   rotate('head', nod * 0.32, tilt * 0.22, gaze * 0.4);
-  const open = Math.min(1, spread(t)[0]);
   for (const s of SIDES) {
     const sign = s === 'r' ? -1 : 1;
     const [flex, lateral, yaw, knee, ankle, roll, toe] = row.slice(legBase(s), legBase(s) + 7);
@@ -157,15 +165,18 @@ export function poseAt(t: number, row: readonly number[]): Pose {
     rotate(`forearm.${s}`, elbow);
     rotate(`forearm.twist.${s}`, 0, 0, -pronation);
     rotate(`hand.${s}`, -wrist, radial);
+    const [fan,load] = spread(s==='r' ? t : t-1);
+    const open = 1-unloaded(1-fan);
+    const pressure = unloaded(load);
     let i = 0;
     for (const f of ['index', 'middle', 'ring', 'pinky'] as const) {
       const curve = (1 - open) * (1 + i * 0.12);
-      rotate(`${f}1.${s}`, 32 * curve, [10, 1, 7, 17][i] * open);
-      rotate(`${f}2.${s}`, 47 * curve);
-      rotate(`${f}3.${s}`, 23 * curve);
+      rotate(`${f}1.${s}`, 36 * curve + [6, 2.5, 0.75, 0][i] * pressure, [10, 1, 7, 17][i] * open);
+      rotate(`${f}2.${s}`, 52 * curve);
+      rotate(`${f}3.${s}`, 26 * curve);
       i++;
     }
-    rotate(`thumb1.${s}`, 15 - 33 * open, 23 - 36 * open, 29 * (1 - open));
+    rotate(`thumb1.${s}`, 18 - 36 * open + 4 * pressure, 28 - 41 * open + 9 * pressure, 33 * (1 - open));
     rotate(`thumb2.${s}`, 23 * (1 - open));
     rotate(`thumb3.${s}`, 21 * (1 - open));
   }
