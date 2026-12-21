@@ -147,3 +147,21 @@ it('lets the uphill knee extend gradually as a downhill run reverses', () => {
     }
   }
 });
+
+it('settles over a higher tread on a cut as the jog preview advances beyond it', () => {
+  const box = new Ground([{ type:'box',min:[0,-6],max:[4,6],height:0.15 }]);
+  const t = { x:0.12,z:0,speed:3.55,yaw:Math.PI/2 };
+  for (const phase of [0.72,1.72]) {
+    const stride = startStride(rig,box,t,phase);
+    const roll = launch(rig,box,t,stride,t.yaw+Math.PI*0.75);
+    const predict = rollFilter(action,rig,box,roll);
+    const [x,,z] = roll.takeoff.position;
+    for (roll.age=1;roll.age<=13;roll.age++) {
+      const pose = predict();
+      if (roll.age<11) continue;
+      const [u,,v] = jointPosition(worldJoints(pose,rig),`foot.${roll.lead}`);
+      expect(Math.hypot(u-x,v-z)).toBeLessThan(0.01);
+      expect(roll.swingRise).toBeCloseTo(0.15,5);
+    }
+  }
+});

@@ -119,7 +119,9 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
     // is already descending into contact, take the existing step.
     brakeLoad:brake ? ease(1.57,2.36,Math.abs(delta))*ease(0.94,0.82,u) : 0,
     nearRiser:!!riser(world,x,z,1.4),
-    step:takeoff.position[1]-stride.goal[lead].position[1],
+    // Keep both height changes independent of the advancing jog preview.
+    swingRise:takeoff.position[1]-stride.feet[lead].position[1],
+    goalRise:takeoff.position[1]-stride.goal[lead].position[1],
     age:0, gather, incoming:footPhase(stride.phase,lead), turn:delta,
   };
 }
@@ -211,7 +213,7 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     target.position[1] += scaleOf(r)*arc*(0.065 + 0.063*ease(-0.15,0.09,rise));
     // A redirect onto higher ground needs a fresh swing arc so the
     // heel cannot scrape along the new tread on the way up.
-    target.position[1] += 0.042*arc*ease(0.06,0.135,roll.step);
+    target.position[1] += 0.042*arc*ease(0.06,0.135,roll.goalRise);
     // On a reversal keep the toe clear until the boot has come
     // around. Its far edge travels through a wider arc than the ankle.
     const swivel = ease(1.45,2.95,Math.abs(roll.turn));
@@ -221,7 +223,7 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     const toe = roll.brakeLoad*ease(0.78,0.67,incoming);
     target.position[1] += 0.064*toe*ease(0,4,roll.age)*ease(10,5,roll.age);
     if (roll.brake && roll.nearRiser) {
-      const drop = roll.entry.feet[lead].position[1]-takeoff.position[1];
+      const drop = -roll.swingRise;
       target.position[1] += 0.17*ease(0.055,0.135,drop)*ease(0,4,roll.age)*ease(1,0.32,w);
     }
     target.rotation = quatMultiply(target.rotation,pitch(-0.11*arc));

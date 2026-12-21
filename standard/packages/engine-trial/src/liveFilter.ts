@@ -202,15 +202,19 @@ export function rollFilter(
       projectLimb(pose,rig,fk,chain,target);
     }
     if (age < 18) {
-      const touch = plantTime(roll);
+      // Turning back onto a higher tread, align the shoe sooner but
+      // keep it above the lip until most of its lateral travel is over.
+      const up = roll.nearRiser ? roll.brakeLoad*ease(0.06,0.12,roll.swingRise) : 0;
+      const touch = plantTime(roll)-1.65*up;
       const a = 0.68*ease(roll.retain ? 3 : 8,14,age);
       // A foot retained from the jog is already farther behind the
       // hip. Release it sooner to keep a bend in the knee at speed.
       const fast = roll.retain ? ease(3.35,4.25,roll.travelling.speed) : 0;
       const release = ease(15-fast,12-2*fast,age);
-      const locked = ease(touch-1,touch+2,age)*release;
+      const locked = ease(touch-1-2*up,touch+2,age)*release;
       const target = shoe(rig,roll.takeoff,a);
       target.position[1] += 0.126*ease(11.5,17,age);
+      target.position[1] += 0.064*up*gentle(9.2,6,age);
       // A sharp turn can straighten the pushing knee over one tick.
       // Ease into reach earlier during the transfer of weight.
       plantLeg(pose,rig,roll.lead,target,-a,locked,roll.brake ? 0.25 : undefined);
