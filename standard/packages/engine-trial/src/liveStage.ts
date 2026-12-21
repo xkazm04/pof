@@ -20,23 +20,30 @@ export function courseCommands(features: readonly Feature[]): ResourceCommand[] 
     normals.push(...n);
     pos.push(...p);
   };
+  // Use a separate quantisation range for the curved rocks. Packing
+  // them with the whole course moves a ring by as much as 5 mm.
+  const rock: number[] = [], smooth: number[] = [], dome: number[] = [], map: number[] = [];
   const walls: number[] = [], sides: number[] = [], outward: number[] = [];
   const quad = (i: number, a: number[]) => a.push(i,i+1,i+2,i,i+2,i+3);
   quad(0, indices);
-  for (const [x,z] of [[-160,-160],[-160,460],[160,460],[160,-160]]) point([x,0,z], UP);
+  // Exact 5 mm and 10 mm units in pms1. Every metre line, tread
+  // and ramp endpoint lands on a representable coordinate.
+  for (const [x,z] of [[-160,-160],[-160,495.35],[167.675,495.35],[167.675,-160]]) point([x,0,z], UP);
   for (const p of features) {
     if (p.type === 'ellipsoid') {
       const [x,y,z] = p.center, [a,b,c] = p.radii;
-      const start = pos.length / 3;
-      const rays = 48, rings = 16;
+      const start = rock.length / 3;
+      const rays = 80, rings = 26;
       for (let j = 0; j <= rings; j++) for (let i = 0; i < rays; i++) {
         const t = j*Math.PI/(2*rings), s = i*2*Math.PI/rays;
         const u = Math.sin(t)*Math.cos(s), v = Math.cos(t), w = Math.sin(t)*Math.sin(s);
-        point([x+a*u,y+b*v,z+c*w], normalizeOr([u/a,v/b,w/c], UP));
+        rock.push(x+a*u,y+b*v,z+c*w);
+        smooth.push(...normalizeOr([u/a,v/b,w/c], UP));
+        map.push(x+a*u,z+c*w);
         const l = start + j*rays + i, r = start + j*rays + (i+1)%rays;
         if (j) {
-          indices.push(l-rays,r,l);
-          if (j>1) indices.push(l-rays,r-rays,r);
+          dome.push(l-rays,r,l);
+          if (j>1) dome.push(l-rays,r-rays,r);
         }
       }
       continue;
@@ -70,6 +77,7 @@ export function courseCommands(features: readonly Feature[]): ResourceCommand[] 
   }, 9);
   return [
     mesh(40,pos,indices,normals,uvs), mesh(41,walls,sides,outward), grid,
+    ...(rock.length ? [mesh(45,rock,dome,smooth,map)] : []),
     { ...flatMaterial(42, [255,255,255,255]), family:'ground', textures:[44,0,0,0,0] },
     { ...flatMaterial(43, [119,115,108,255]), family:'ground' },
   ];
@@ -88,31 +96,42 @@ export function frameRequest(
   const ray: Vec3 = [Math.sin(a)*Math.cos(b), -Math.sin(b), Math.cos(a)*Math.cos(b)];
   const target = plus(root, mode === 'side' ? side.lookAtOffset : gameplay.targetOffset);
   const eye = mode === 'side' ? plus(root, side.offset) : minus(target,times(ray,gameplay.distance));
-  const mapSize = 2048, radius = 16;
+  // Keep the side far plane between stations, and bias receivers in
+  // metres by a little over one texel to clear the 3x3 shadow filter.
+  const mapSize = 4096, radius = 16, texel = 2*radius/mapSize;
   const light = lookTo(plus(target, times([...sun], 30)), sun.map(v => -v), UP);
   return {
     frame, tick: frame, alpha: 0, viewport, resetHistory: true,
     view: lookTo(eye, minus(target,eye), UP),
-    projection: perspective(course.cameras[mode].fovYDeg*DEG, viewport.width/viewport.height, 0.1, 125),
+    projection: perspective(course.cameras[mode].fovYDeg*DEG, viewport.width/viewport.height, 0.1, 34),
     draw: { handles, lods },
     lighting: {
       look, lookHash: hash, sunDirection: sun, sunRadiance: times(sunColour, sunIntensity),
-      skyZenith: ambient, skyHorizon: ambient, ground: ambient, fogDensity: 0, fogHeightFalloff: 0, exposure: 1,
+      skyZenith: ambient, skyHorizon: ambient, ground: ambient, fogDensity: 0, fogHeightFalloff: 0, exposure: 0.21,
     },
     shadow: {
       viewProjection: multiply(ortho(-radius,radius,-radius,radius,0.1,60), light),
-      mapSize, texelWorld: radius*2/mapSize, depthBias: 0.00006, normalBias: 0.006, fadeStart: 0.95,
+      mapSize, texelWorld: texel, depthBias: 0.18*texel, normalBias: 1.4*texel, fadeStart: 0.95,
       draw: { handles, lods, parts: new Uint16Array(handles.length).fill(ROW_PART) },
     },
   };
 }
 
+export function skyClear(description: string): Vec3 {
+  const match = description.match(/^#([0-9a-f]{6})\b/i);
+  if (!match) throw new Error('Expected a six digit sky colour');
+  const rgb = Number.parseInt(match[1],16);
+  return [(rgb>>16)/255, ((rgb>>8)&255)/255, (rgb&255)/255];
+}
+
 export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast: Record<Body, Character>) {
-  const ex = createPoofExecutor();
+  const ex = createPoofExecutor({ skyClear: skyClear(course.look.sky) });
   const viewport = { width: canvas.width, height: canvas.height };
   const init = await ex.init({ canvas, api:'webgl2', presentSamples:4, ...viewport });
   if (!init.ok) throw new Error(init.detail);
-  const commands = courseCommands(course.stations.flatMap(s => s.primitives));
+  const features = course.stations.flatMap(s => s.primitives);
+  const rocks = features.some(f => f.type === 'ellipsoid');
+  const commands = courseCommands(features);
   for (const c of Object.values(cast)) {
     const { mesh, materials, textures } = c.surface.model;
     commands.push(mesh, ...textures, ...materials);
@@ -135,6 +154,7 @@ export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast:
       ...models.map(({model}, i) => ({ entity:i+1, mesh:model.mesh.id, material:model.materials[0].id, at:identity() })),
       { entity:101, mesh:40, material:42, at:identity() },
       { entity:102, mesh:41, material:43, at:identity() },
+      ...(rocks ? [{ entity:103, mesh:45, material:42, at:identity() }] : []),
     ]);
     world.revision = ++revision;
     live = Uint32Array.from(world.create.handles, () => pool.alloc());
