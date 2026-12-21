@@ -3,14 +3,29 @@ import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { drawText, encodePng, type RawImage } from '@pof-std/engine-cook';
 
+/** Convert just once before splitting a 120 Hz side capture. Encoding all
+ * samples at 60 gives half speed. The even samples also make a real-time
+ * film, so every corresponding frame comes from the same Poof readback. */
+function encodeTargets(path: string, fps: number, evenFrames?: string): string[] {
+  const convert = 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p';
+  const options = ['-an','-c:v','libx264','-preset','fast','-crf','13','-pix_fmt','yuv420p',
+    '-colorspace','bt709','-color_primaries','bt709','-color_trc','iec61966-2-1','-movflags','+faststart'];
+  if (!evenFrames) return ['-vf',convert,...options,path];
+  return [
+    '-filter_complex',`[0:v]${convert},split[slow][all];[all]select='not(mod(n,2))',setpts=N/(${fps}*TB)[even]`,
+    '-map','[slow]',...options,path,'-map','[even]',...options,evenFrames,
+  ];
+}
+
 /** The encoder reads one frame at a time. No raw image sequence on disk. */
 export async function film(
   path: string, width: number, height: number, fps: number, frames: Iterable<RawImage> | AsyncIterable<RawImage>,
+  evenFrames?: string,
 ): Promise<void> {
   const cmd = process.env.POF_FFMPEG ?? 'C:/ffmpeg/bin/ffmpeg';
   const ff = spawn(cmd, [
     '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps),
-    '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '15', '-preset', 'fast', '-movflags', '+faststart', path,
+    '-i', '-', ...encodeTargets(path,fps,evenFrames),
   ], { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
   let message = '';
   ff.stderr.on('data', chunk => { message += chunk; });
