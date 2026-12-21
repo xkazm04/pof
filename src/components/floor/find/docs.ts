@@ -109,8 +109,9 @@ export function* roomDocs(h: GameHead, c: FloorL1, l2: FloorL2Index, emit: Emit)
 export function* loreDocs(h: GameHead, lore: FloorLore, emit: Emit): Generator<void> {
   const codex = h.areas.get('codex');
   const where = codex?.label ?? 'Codex';
+  // A thread or a faction has a page only here: its full record (`<id>/record`). The rest select their row on the board.
   const add = (kind: string, id: string, name: string, type: string, sub: string, tail?: string) =>
-    emit({ kind: 'lore', g: h.gameId, gameTitle: h.title, id, name, sub, type, at: { layer: 'item', room: 'codex', kind, key: id }, where, ...(tail ? { note: tail } : {}), ...(codex ? { symbol: { key: symbolFor(codex), v: '' as const } } : {}) },
+    emit({ kind: 'lore', g: h.gameId, gameTitle: h.title, id, name, sub, type, at: { layer: 'item', room: 'codex', kind, key: kind === 'thread' || kind === 'faction' ? `${id}/record` : id }, where, ...(tail ? { note: tail } : {}), ...(codex ? { symbol: { key: symbolFor(codex), v: '' as const } } : {}) },
       { fields: [sub], tail, path: ['lore', 'codex', where, h.title, h.gameId] });
   for (const c of lore.characters) { add('cast', c.id, c.name, 'Lore', cap(c.kind.replace(/-/g, ' '))); yield; }
   for (const p of lore.places) { add('place', p.id, p.name, 'Place', cap(p.kind.replace(/-/g, ' '))); yield; }

@@ -11,7 +11,7 @@ import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
 /** What Enter does, in words. */
 export function openWord(d: FindDoc): string {
   if (d.at.layer === 'hall') return 'Open in the Hall';
-  if (d.kind === 'lore') return `Open in ${d.where}`;
+  if (d.kind === 'lore') return d.at.layer === 'item' && d.at.key.endsWith('/record') ? 'Open the record' : `Open in ${d.where}`;
   if (d.at.layer === 'item') return 'Open the record';
   return d.kind === 'area' ? 'Open the room' : `Open ${d.where}`;
 }

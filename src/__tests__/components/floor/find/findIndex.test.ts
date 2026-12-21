@@ -17,6 +17,8 @@ describe('Find: what is indexed', () => {
     expect([...new Set(rtai.docs.map((d) => d.kind))].sort()).toEqual(['area', 'hall', 'lore', 'row']);
     expect(rtai.docs.find((d) => d.kind === 'area' && d.id === 'characters')?.at).toEqual({ layer: 'room', room: 'characters' });
     expect(rtai.docs.find((d) => d.kind === 'hall')?.at.layer).toBe('hall');
+    for (const d of rtai.docs.filter((x) => x.type === 'Thread' || x.type === 'Faction')) expect(d.at).toMatchObject({ room: 'codex', key: `${d.id}/record` });
+    expect(rtai.docs.some((d) => d.type === 'Thread')).toBe(true);
     expect(rtai.docs.find((d) => d.kind === 'lore' && d.id === 'rivet')?.at).toEqual({ layer: 'item', room: 'codex', kind: 'cast', key: 'rivet' });
   });
 

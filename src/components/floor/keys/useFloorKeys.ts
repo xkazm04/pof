@@ -13,7 +13,8 @@ import { useEffect, useRef } from 'react';
 import { resolveKey, type KeyContext } from './registry';
 import { KEY_SCOPES, MODAL_SCOPES, type KeyBinding, type KeyScope } from './bindings';
 
-export type KeyHandlers = Partial<Record<string, (binding: KeyBinding) => void>>;
+/** A handler gets the binding and the press itself (its target, its repeat); most need neither. The press is already prevented. */
+export type KeyHandlers = Partial<Record<string, (binding: KeyBinding, event: KeyboardEvent) => void>>;
 interface Listener { ctx: Omit<KeyContext, 'inInput'>; handlers: KeyHandlers }
 
 const NOT_TYPED = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file']);
@@ -43,7 +44,7 @@ function onKey(e: KeyboardEvent): void {
     const run = l.handlers[b.action];
     if (!run) continue;
     e.preventDefault();
-    run(b);
+    run(b, e);
     return;
   }
 }

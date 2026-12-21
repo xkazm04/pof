@@ -88,6 +88,15 @@ describe('useFloorKeys', () => {
     expect(e.defaultPrevented).toBe(true);
   });
 
+  it('hands the press to the handler, after the binding', () => {
+    const back = vi.fn();
+    render(<Probe ctx={{ scopes: ['map', 'room'] }} handlers={{ 'room.back': back }} />);
+    const press = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    window.dispatchEvent(press);
+    expect(back).toHaveBeenCalledWith(expect.objectContaining({ action: 'room.back' }), press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
   it('ignores a key typed into a field unless the binding allows it, and unbound actions', () => {
     const next = vi.fn();
     const { container } = render(<Probe ctx={{ scopes: ['map', 'room'] }} handlers={{ 'room.next': next }} />);

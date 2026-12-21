@@ -3,16 +3,19 @@
 /**
  * `?`: every key that works in the open view, and what the marks on it mean. The keys come from the keymap registry,
  * less anything the view has not wired (`liveKeys`), so the list cannot drift from what a press does. On the plan the
- * marks are the honesty drawings, the bar and the step ladder; in a room or on a record they are the coverage states.
+ * marks are the honesty drawings, a room's bar and its step boxes; in a room or on a record they are the coverage states.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import k from '../keys/Keys.module.css';
 import { liveKeys, shortcutsFor, useFloorKeys } from '../keys';
-import { DemoTag, KEY_BAR, KEY_STEPS, SegBar, Skyline, Swatch } from '../plan/bars';
+import { DemoTag, KEY_STEPS, Meter, Pips, Swatch } from '../plan/bars';
 import { STATE_MEANS } from './Footer';
 import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES, type CoverageState } from '@/lib/floor/states';
 import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
+
+/** The bar of a room with a bit of everything, from the same steps the row of boxes shows. */
+const BAR_STEPS = KEY_STEPS.map((x, i) => ({ ...x, step: String(i) }));
 
 const Mark = ({ mark, name, children }: { mark: ReactNode; name: string; children: ReactNode }) => (
   <div><dt>{mark}</dt><dd><b>{name}</b>: {children}</dd></div>
@@ -22,15 +25,16 @@ function PlanMarks() {
   return (
     <section aria-label="What the marks mean">
       <h3>Rooms</h3>
-      <dl className={k.marks}>
+      <dl className={k.marks} data-wide="">
         {AREA_STATES.map((s) => <Mark key={s} mark={<Swatch state={s} className={k.sw} />} name={AREA_STATE[s].word}>{STATE_MEANS[s]}</Mark>)}
-        <Mark mark={<Swatch state="needs" className={k.sw} />} name="Needs you">a problem only you can move</Mark>
+        <Mark mark={<Swatch state="blocked" className={k.sw} />} name="Blocked steps">a check turned the work down</Mark>
+        <Mark mark={<Swatch state="needs" className={k.sw} />} name="Needs you">a problem only you can move; its room is outlined</Mark>
         <Mark mark={<Swatch state="held" className={k.sw} />} name="Agent holds">a recorded problem an agent is on</Mark>
       </dl>
       <h3>Inside a room</h3>
-      <dl className={k.marks}>
-        <Mark mark={<SegBar p={KEY_BAR} />} name="Bar">solid is done, hatched is in progress, empty is to do</Mark>
-        <Mark mark={<Skyline steps={KEY_STEPS} />} name="Steps">one column per production step, taller is further along; the dashed line is proven, hatched is blocked, hollow was never checked</Mark>
+      <dl className={k.marks} data-wide="">
+        <Mark mark={<span className={k.meter}><Meter r={{ steps: BAR_STEPS }} /></span>} name="Bar">solid is done, slanted lines are in progress, upright lines were turned down or missed a target, empty is to do</Mark>
+        <Mark mark={<Pips steps={KEY_STEPS} width={86} height={14} />} name="Steps">one box per production step: a tick is proven, a cross was turned down by a check, a filled box is in progress, a dashed box was never checked</Mark>
         <Mark mark={<DemoTag />} name="Demo">invented agents, shown only when you turn them on</Mark>
       </dl>
     </section>

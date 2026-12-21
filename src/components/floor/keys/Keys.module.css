@@ -22,7 +22,8 @@
 .marks { margin: 0; display: grid; gap: 9px; }
 .marks > div { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; align-items: center; }
 .marks dt { display: grid; place-items: center; }
-.marks dt svg { width: 54px; height: 12px; }
+.marks[data-wide] > div { grid-template-columns: 86px minmax(0, 1fr); }
+.meter { width: 86px; }
 .marks dd { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
 .marks b { color: var(--ink); font-weight: 650; }
 .sw { width: 28px; height: 21px; border-radius: 5px; }
