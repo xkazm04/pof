@@ -1,0 +1,53 @@
+import { expect, it } from 'vitest';
+import { jointPosition, worldJoints, type Vec3 } from '@pof-std/engine-motion';
+import { Ground } from '../src/liveGround.ts';
+import { advanceStride, footPhase, jogging, startStride } from '../src/liveStride.ts';
+import { minus } from '../src/liveLimb.ts';
+import { rig, SIDES } from '../src/rollScore.ts';
+
+const ground = new Ground([
+  { type:'ramp', min:[1,-1], max:[4,1], h0:0, h1:1.092, axis:'x' },
+  { type:'box', min:[4,-1], max:[7,1], height:1.092 },
+  { type:'box', min:[1,3], max:[3,5], height:0.15 },
+  { type:'ellipsoid', center:[2,0,8], radii:[0.45,0.14,0.35] },
+]);
+
+it('anticipates a step before the swing reaches the vertical edge', () => {
+  expect(ground.height(0.9,4)).toBe(0);
+  expect(ground.envelope(0.9,4)).toBeCloseTo(0.138);
+  expect(ground.envelope(1.1,4)).toBe(0.15);
+  expect(ground.envelope(0,4)).toBe(0);
+  expect(ground.envelope(2,8)).toBe(0.14);
+});
+
+it('keeps the metatarsal anchored through push-off and bends smoothly at speed', () => {
+  let slip = 0, acceleration = 0;
+  for (const z of [-4,0,4,8]) for (const speed of [2.5, 3.5, 4.5]) {
+    const t = { x: 0, z, speed, yaw: Math.PI/2 };
+    const stride = startStride(rig,ground,t);
+    const feet: Partial<Record<string, Vec3>> = {};
+    let before: Vec3 | undefined, previous: Vec3 | undefined;
+    while (t.x < 3.85) {
+      t.x += speed/60;
+      advanceStride(rig,ground,t,stride);
+      const pose = jogging(rig,ground,t,stride);
+      const w = worldJoints(pose,rig);
+      for (const s of SIDES) {
+        const u = footPhase(stride.phase,s);
+        if (u < 0.15 || u > 0.63) { delete feet[s]; continue; }
+        const ball = jointPosition(w,`toe.${s}`);
+        const start = feet[s] ??= ball;
+        slip = Math.max(slip, Math.hypot(...minus(ball,start)));
+      }
+      const knee = jointPosition(w,'shin.r');
+      if (before && previous) {
+        const change = minus(minus(knee,previous),minus(previous,before));
+        acceleration = Math.max(acceleration, Math.hypot(...change));
+      }
+      before = previous;
+      previous = knee;
+    }
+  }
+  expect(slip).toBeLessThan(0.002);
+  expect(acceleration).toBeLessThan(0.08);
+});

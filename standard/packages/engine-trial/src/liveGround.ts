@@ -68,6 +68,32 @@ export class Ground {
     return h;
   }
 
+  /** Height seen by a swinging limb. A parabolic approach to an edge
+   * gives it time to lift before its centre crosses the riser. On a
+   * convex rock test several nested horizontal cross sections. */
+  envelope(x: number, z: number, curvature = 1.2) {
+    let result = 0;
+    for (const p of this.features) {
+      if (p.type === 'ellipsoid') {
+        const [a,b,c] = p.radii;
+        const u = x-p.center[0], w = z-p.center[2];
+        const d = Math.hypot(u/a,w/c);
+        const r = d > 0 ? Math.hypot(u,w)/d : 0;
+        for (let j = 0; j <= 10; j++) {
+          const s = j/10;
+          const edge = Math.max(0,d-s)*r;
+          result = Math.max(result,p.center[1] + b*Math.sqrt(1-s*s) - curvature*edge*edge);
+        }
+      } else {
+        const u = Math.min(p.max[0], Math.max(x, p.min[0]));
+        const v = Math.min(p.max[1], Math.max(z, p.min[1]));
+        const d = (x-u)**2 + (z-v)**2;
+        result = Math.max(result, slabHeight(p,u,v) - curvature*d);
+      }
+    }
+    return result;
+  }
+
   /** Fit an attitude across a support patch. Clip cliffs so they cannot turn
    * the whole body vertical. Clearance always uses the exact height instead. */
   normal(x: number, z: number, radius: number, maxSlope = 0.48): Vec3 {

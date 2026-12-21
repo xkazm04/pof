@@ -1,10 +1,10 @@
 import {
-  JOINT_INDEX, quatFromTo, quatMultiply, quatRotate, worldJoints, type Pose,
+  JOINT_INDEX, quatFromTo, quatMultiply, quatRotate, sampleCurve, worldJoints, type Curve, type Pose,
   type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type Ground } from './liveGround.ts';
 import { DEG, poseAt, score, SIDES, type Side } from './rollScore.ts';
-import { blendTarget, clamp, ease, minus, mix, pitch, plus, projectLimb, yaw, type Target } from './liveLimb.ts';
+import { blendTarget, ease, local, minus, pitch, plus, projectLimb, yaw, type Target } from './liveLimb.ts';
 
 export interface Travel {
   x: number;
@@ -20,9 +20,9 @@ export interface Stride {
 
 export const hand = (s: Side) => s === 'l' ? 1 : -1;
 export const footPhase = (phase: number, s: Side) => (phase + (s === 'l' ? 1 : 0)) % 2;
-export const strideTime = (speed: number) => 0.31 * Math.pow(3.5 / Math.max(2.5, speed), 0.38);
+export const strideTime = (speed: number) => 0.303 * Math.pow(3.5 / Math.max(2.5, speed), 0.42);
 export const scaleOf = (r: RigInstance) => r.measurements.legLength / 0.93;
-export const stance = 0.72;
+export const stance = 0.64;
 
 export function offset(travel: Travel, x: number, z: number): Vec3 {
   const c = Math.cos(travel.yaw), s = Math.sin(travel.yaw);
@@ -55,8 +55,29 @@ export function foothold(r: RigInstance, g: Ground, x: number, z: number, headin
 
 function plant(r: RigInstance, g: Ground, t: Travel, s: Side, ahead: number) {
   const lead = t.speed * strideTime(t.speed);
-  const [x,,z] = offset(t, hand(s) * r.measurements.hipWidth * 0.45, (ahead + 0.25) * lead);
-  return foothold(r, g, x, z, t.yaw + hand(s)*0.053);
+  const [x,,z] = offset(t, hand(s) * r.measurements.hipWidth * 0.45, (ahead + 0.22) * lead);
+  const heading = t.yaw + hand(s)*0.053;
+  const k = r.measurements.footLength/0.286;
+  function quality(anchor: Target) {
+    let gap = 0;
+    for (const z of [-0.025,0.154,0.191]) {
+      const [x,y,w] = plus(anchor.position, quatRotate(anchor.rotation,[0,0,z*k]));
+      gap = Math.max(gap, (y - g.height(x,w)) * (z < 0 ? 0.4 : 1));
+    }
+    return gap;
+  }
+  // A heel hanging over the lip is usable. A toe hanging over it leaves
+  // nothing to push off against. Search the neighbouring strip of tread.
+  let best = foothold(r,g,x,z,heading);
+  let cost = quality(best);
+  if (cost > 0.025) {
+    for (const d of [-0.04,0.04,-0.08,0.08,-0.12,0.12,-0.16,0.16,-0.2,0.2]) {
+      const spot = foothold(r,g,x + Math.sin(heading)*d,z + Math.cos(heading)*d,heading);
+      const price = quality(spot) + 0.15*Math.abs(d);
+      if (price < cost) { cost = price; best = spot; }
+    }
+  }
+  return best;
 }
 
 export function startStride(r: RigInstance, g: Ground, t: Travel, phase = 0): Stride {
@@ -73,26 +94,52 @@ export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stri
   }
 }
 
+// Fraction of swing, extra lift in metres above the two ankle positions,
+// pitch beyond the rotation between take-off and strike, and toe flex.
+const swingArc: Curve = { keys: [
+  [0,0,0,38], [0.07,0.056,13,35], [0.17,0.145,34,19], [0.31,0.225,55,7],
+  [0.45,0.232,58,1], [0.66,0.17,34,0], [0.83,0.089,3,0], [0.93,0.028,-3,0], [1,0,0,0],
+].map(([t,...value]) => ({ t, value, kind:'through' })) };
+
 function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const u = footPhase(stride.phase, s);
   const run = ease(0, 2.5, t.speed);
   const anchor = stride.feet[s];
   const toe = 38 * DEG * run;
   if (u < stance) {
-    const a = toe*ease(0.39, stance, u) - 7*DEG*run*ease(0.14, 0, u);
+    const a = toe*ease(0.32, stance, u) - 7*DEG*run*ease(0.14, 0, u);
     return { ...shoe(r, anchor, a), bend: -Math.max(0, a) };
   }
   const next = plant(r, g, t, s, 2-u);
   const v = (u - stance) / (2 - stance);
   const target = blendTarget(shoe(r, anchor, toe), shoe(r, next, -7*DEG*run), ease(0, 1, v));
-  const sweep = ease(0, 0.32, v) * ease(0.94, 0.32, v);
-  const kick = run * (50 * sweep + 12 * Math.sin(Math.PI * v));
-  target.rotation = quatMultiply(target.rotation, pitch(kick * DEG));
-  target.position[1] += scaleOf(r) * run * (0.168 * sweep + 0.055 * Math.sin(Math.PI * v));
-  return { ...target, bend: -toe*ease(0.35, 0, v) };
+  const [lift, kick, flex] = sampleCurve(swingArc, v);
+  target.rotation = quatMultiply(target.rotation, pitch(kick * DEG * run));
+  const k = scaleOf(r);
+  target.position[1] += k * run * lift;
+  const [x,,z] = target.position;
+  const passing = ease(0, 0.22, v) * ease(1, 0.72, v);
+  const over = g.envelope(x,z) + k * (0.13 + 0.16 * ease(0.86, 0.52, v));
+  target.position[1] -= run * passing * smoothMin(0, target.position[1] - over, 0.035);
+  return { ...target, bend: -flex*DEG*run };
 }
 
 const relaxed = score(0);
+
+function smoothMin(a: number, b: number, width: number) {
+  const h = Math.max(0, width - Math.abs(a-b));
+  return Math.min(a,b) - h*h/(4*width);
+}
+
+/** A short moving support patch carries the pelvis over a lip. */
+export function trackHeight(g: Ground, t: Travel) {
+  let sum = 0;
+  for (let i=-6; i<=6; i++) {
+    const [x,,z] = offset(t,0,i*0.067);
+    sum += (7-Math.abs(i))*g.height(x,z);
+  }
+  return sum/49;
+}
 
 /** The arm drive and opposite pelvis twist share the continuous gait phase.
  * Each ankle tracks the same point during load, including the downhill step. */
@@ -111,20 +158,17 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
   const k = scaleOf(r);
   const right = boot(r, g, t, stride, 'r'), left = boot(r, g, t, stride, 'l');
   const foot = { r: right, l: left };
-  const x = t.x, z = t.z;
-  const floor = g.height(x,z);
+  const floor = trackHeight(g,t);
   const pelvis = offset(t, -0.013*swing*k, -0.039*k*run);
   pelvis[1] = floor + r.measurements.pelvisHeight - k * (0.015 + 0.039*run + 0.034*pulse);
-  const hip = r.measurements.pelvisHeight - r.measurements.legLength;
   const leg = r.measurements.legLength - r.restWorld[12*JOINT_INDEX['foot.r'] + 10];
+  const hips = quatMultiply(heading, local(pose,'pelvis'));
   for (const s of SIDES) {
-    const u = footPhase(stride.phase, s);
-    const load = u < stance ? 1 : Math.max(ease(stance+0.18, stance, u), ease(1.82, 2, u));
-    if (load <= 0) continue;
     const [fx, fy, fz] = foot[s].position;
-    const dist = Math.hypot(fx-pelvis[0], fz-pelvis[2]);
-    const high = fy + hip + Math.sqrt(Math.max(0, (leg-0.012)**2 - dist**2));
-    pelvis[1] = mix(pelvis[1], Math.min(pelvis[1], high), load);
+    const hip = quatRotate(hips, [hand(s)*r.measurements.hipWidth/2, r.measurements.legLength-r.measurements.pelvisHeight, 0]);
+    const dist = Math.hypot(fx-pelvis[0]-hip[0], fz-pelvis[2]-hip[2]);
+    const high = fy - hip[1] + Math.sqrt(Math.max(0.36*k*k, (leg-0.022*k)**2 - dist**2));
+    pelvis[1] = smoothMin(pelvis[1], high, 0.085*k);
   }
   pose.root = { rotation: heading, position: minus(pelvis, [0,r.measurements.pelvisHeight,0]) };
   const world = worldJoints(pose, r);
