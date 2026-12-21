@@ -44,7 +44,9 @@ export function scarf(pattern: Pattern, vest: (column: number,row: number) => St
       const top: Vec3 = [0.055*s,high,0.006+0.057*c];
       const up = unit([s*(high-b.p[1]),x-0.058,c*(high-b.p[1])]);
       const t = h + Math.sin(Math.PI*h)*(0.035*Math.sin(2*a+6*h)-0.115*s);
-      const lift = r + (7-6*front)*Math.sin(Math.PI*t)+2;
+      // The welt flattens where it lies between the shoulder blades.
+      const back = ramp(-0.15,-0.73,c)*(1-ramp(0.13,0.30,h));
+      const lift = r*(1-0.58*back) + (7-6*front)*Math.sin(Math.PI*t)+2;
       const point = mix(b.p,top,t);
       const normal = mix(up,[s,0,c],ramp(0.48,1,t)*0.3);
       const outer = add(point,scale(normal,lift/1000));

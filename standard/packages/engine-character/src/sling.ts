@@ -44,7 +44,7 @@ export function sling(pattern: Pattern) {
   // span over each keeper and the turn over the deltoid stay proud.
   const inset = [
     0,1.9,3.4,2.4,2.2,3.8,4.8,3.8,1.5,0,0,0,0,0,0,0,3.0,
-    4.7,5.3,3.9,5.5,1.1,0.5,2.2,1.4,1.8,1.3,0.55,1.1,0.7,1.1,1.8,0.9,0,
+    5.0,5.3,4.0,5.9,1.8,0.68,3.8,2.4,2.4,1.52,0.67,1.1,0.7,1.1,1.8,0.9,0,
   ];
   const centre = (i: number) => scale(path[i].slice(0,3) as Vec3,0.001);
   const frames = path.map((_,i) => {
@@ -66,9 +66,16 @@ export function sling(pattern: Pattern) {
       const arch = ramp(7,11,j)*ramp(19,15,j);
       const side = ramp(-19,15,x);
       const lift = arch*(2.8+6.6*side*side)
-        + 4.8*ramp(15,18,j)*ramp(22,19,j);
+        + 4.8*ramp(15,18,j)*ramp(22,19,j)
+        - 3.9*side*ramp(15,16,j)*ramp(18,17,j)
+        - 1.65*(1-side)*ramp(15,16,j)*ramp(17,16,j)
+        - 1.5*(1-side)*ramp(20,21,j)*ramp(24,22,j);
       const clear = ramp(10,13,j)*ramp(18,16,j)*ramp(0,-17,x);
-      const p = f.at(x*(1-0.18*arch)+3.5*clear,0,h-turn+lift+1.8*clear);
+      // Roll the inner edges over the shallow ridge of the spine.
+      const ridge = ramp(21,22,j)*ramp(24,22,j);
+      const channel = ramp(0,-3,h)*ridge*(1.85+1.5*side);
+      const dip = ridge*(0.6+2.7*(1-side)**2);
+      const p = f.at(x*(1-0.18*arch)+3.5*clear,0,h-turn+lift+1.8*clear+channel-dip);
       const ride = ramp(8,11,j)*ramp(18,15,j)*ramp(-18,10,x);
       const support = f.at(Math.max(-12,Math.min(12,x)),0,0);
       const carrierWeight = blend(f.skin(support),carrier,ride);
