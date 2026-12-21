@@ -74,7 +74,7 @@ export class Ground {
   /** Height seen by a swinging limb. A parabolic approach to an edge
    * gives it time to lift before its centre crosses the riser. On a
    * convex rock test several nested horizontal cross sections. */
-  envelope(x: number, z: number, curvature = 1.2) {
+  envelope(x: number, z: number, curvature = 1.2, rampCurvature?: number) {
     let result = 0;
     for (const p of this.features) {
       if (p.type === 'ellipsoid') {
@@ -87,6 +87,16 @@ export class Ground {
           const edge = Math.max(0,d-s)*r;
           result = Math.max(result,p.center[1] + b*Math.sqrt(1-s*s) - curvature*edge*edge);
         }
+      } else if (p.type === 'ramp' && rampCurvature) {
+        // Maximise height minus squared distance over the entire ramp.
+        // On a plane the maximum lies uphill by slope/(2*curvature).
+        // Clamp that point to the patch to round a crest continuously.
+        const axis = p.axis === 'x' ? 0 : 1;
+        const slope = (p.h1-p.h0)/(p.max[axis]-p.min[axis]);
+        const ahead = slope/(2*rampCurvature);
+        const u = Math.min(p.max[0],Math.max(p.min[0],x+(axis === 0 ? ahead : 0)));
+        const v = Math.min(p.max[1],Math.max(p.min[1],z+(axis === 1 ? ahead : 0)));
+        result = Math.max(result,slabHeight(p,u,v)-rampCurvature*((x-u)**2+(z-v)**2));
       } else {
         const u = Math.min(p.max[0], Math.max(x, p.min[0]));
         const v = Math.min(p.max[1], Math.max(z, p.min[1]));

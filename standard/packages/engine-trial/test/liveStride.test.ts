@@ -123,3 +123,21 @@ it('pivots through the ball of the foot without twisting the ankle through a rig
   expect(worst).toBeLessThan(1.32);
   expect(drop).toBeLessThan(0.205);
 });
+
+it('takes the continuous upper envelope of both ramp faces when a toe swings over a ridge', () => {
+  const ridge = new Ground([
+    { type:'ramp', min:[-2,-4], max:[2,0], h0:0, h1:1, axis:'z' },
+    { type:'ramp', min:[-2,0], max:[2,4], h0:1, h1:0, axis:'z' },
+  ]);
+  const curvature = 0.68;
+  const h = (z: number) => ridge.envelope(0,z,3.8,curvature);
+  const a = 0.25/(2*curvature);
+  for (const z of [-1,-0.5,-a,-0.12,0,0.07,a,0.4]) {
+    const crest = Math.abs(z) <= a;
+    const expected = crest ? 1-curvature*z*z : 1-0.25*Math.abs(z)+0.25**2/(4*curvature);
+    expect(h(z)).toBeCloseTo(expected,9);
+    expect(h(z)).toBeCloseTo(h(-z),9);
+    expect(h(z)).toBeGreaterThanOrEqual(ridge.height(0,z));
+  }
+  expect(h(-0.15)-2*h(0)+h(0.15)).toBeGreaterThan(-0.035);
+});

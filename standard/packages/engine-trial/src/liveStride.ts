@@ -199,7 +199,11 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   target.position[2] -= pull*dz;
   const [x,,z] = target.position;
   const passing = ease(0, 0.32, v) * ease(1, 0.63, v);
-  const over = g.envelope(x,z,3.8) + k * (0.122 + 0.15 * ease(0.86, 0.52, v));
+  const sole = r.restWorld[JOINT_INDEX['foot.l'] * 12 + 10];
+  const tip = quatRotate(target.rotation,[0,-sole*0.84,0.215*r.measurements.footLength/0.286]);
+  const ahead = g.envelope(x+tip[0],z+tip[2],3.5,0.68) - tip[1] + 0.032*k;
+  const centre = g.envelope(x,z,3.8,0.68) + k * (0.122 + 0.15 * ease(0.86, 0.52, v));
+  const over = -smoothMin(-centre,-ahead,0.054*k);
   target.position[1] -= run * passing * smoothMin(0, target.position[1] - over, 0.035);
   return { ...target, bend: -flex*DEG*run };
 }
