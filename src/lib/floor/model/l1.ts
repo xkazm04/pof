@@ -111,6 +111,8 @@ export const FloorL1Schema = z.strictObject({
   lists: z.array(z.strictObject({ title: ShortText, items: z.array(Text), source: Text })).optional(),
   cards: z.array(CardSchema).optional(),
   note: Text.optional(),
+  /** The rows are another game's (a shared catalog): the sentence that says so, shown at the top of the room. */
+  shared: Text.optional(),
   /** What this is NOT (studio-wide spend is not this game's cost). */
   partial: Text.optional(),
   derivedNote: Text.optional(),

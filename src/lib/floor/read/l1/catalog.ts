@@ -1,8 +1,7 @@
 /**
  * L1 collections of a catalog game (Pillars of Fortune), ported from `derivations/l1/stage-l1.mjs` (`pofCollection`,
  * the economy flows and `llmCost`). Rows are the catalog's entities (code seeds + persisted `catalog_entities`);
- * coverage per pipeline step comes from `pipeline_artifacts` (pass -> done, anything else -> partial, no artifact ->
- * missing) with the newest judge verdict able to condemn a pass (-> partial). The owner's facets roll those steps up;
+ * coverage per pipeline step comes from the same grading as the record page (`l2/stepGrade`). The owner's facets roll those steps up;
  * a facet no step of the catalog measures is `unknown` for every row.
  *
  * Pictures: a catalog game's icons live in the Poof repo, not in a game root, so the media route cannot serve them;
@@ -12,13 +11,12 @@ import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { listEntitySummaries, type CatalogSummary } from '@/lib/catalog/headless';
 import { seededEntities } from '@/lib/catalog/seed';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
-import { listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
-import { listVerdicts, type JudgeVerdict } from '@/lib/status/judge-verdicts-db';
 import { getAllFlows, DEFAULT_ITEMS } from '@/lib/economy/definitions';
 import { getSpendDashboard } from '@/lib/cli-spend-db';
 import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import { compact, roll, trunc } from '../derive';
-import { stepReason } from '../stepReason';
+import type { RuleStep } from '@/lib/floor/model/l2/rules';
+import { openBecause, stepReader } from '../l2/stepGrade';
 import type { FloorGame } from '../game';
 import { recordName } from '../recordName';
 import { decisionCards, F } from './snapshot';
@@ -28,7 +26,7 @@ type OwnerFacet = readonly [string, string, RegExp];
 
 const OWNER: Readonly<Record<string, readonly OwnerFacet[]>> = {
   asset: [
-    ['concept', 'Concept', /^(Concept Brief|Concept & Role|Family Brief)$/],
+    ['concept', 'Brief', /^(Concept Brief|Concept & Role|Family Brief)$/],
     ['art', 'Art / icon', /Icon 2D Art|Concept 2D Art|Heraldry Icon|Illustration|^Sprite$|Highlight 2D|Wireframe/],
     ['mesh', 'Mesh or sprite', /3D|^Mesh|Sprite Render|Mesh \/ Sprite|^Sprite$/],
     ['inEngine', 'In engine', /UE Packaging|Test Gate|Playable Gate/],
@@ -43,7 +41,7 @@ const OWNER: Readonly<Record<string, readonly OwnerFacet[]>> = {
     ['inEngine', 'In engine', /UE Packaging|Test Gate/],
   ],
   ability: [
-    ['concept', 'Concept', /^Concept Brief$/],
+    ['concept', 'Brief', /^Concept Brief$/],
     ['design', 'Designed (logic, targeting, balance)', /Effect Logic|Targeting|^Balance$|Combo|Synergy|Applies Status/],
     ['animations', 'Animation', /^Animation$/],
     ['vfx', 'VFX', /^VFX$/],
@@ -57,14 +55,14 @@ const OWNER: Readonly<Record<string, readonly OwnerFacet[]>> = {
     ['implemented', 'Implemented', /UE Packaging|Test Gate/],
   ],
   quest: [
-    ['concept', 'Concept', /^Concept Brief$/],
+    ['concept', 'Brief', /^Concept Brief$/],
     ['objectives', 'Objectives', /Objective Graph|Triggers/],
     ['dialogue', 'NPC and dialogue', /NPC & Dialog/],
     ['rewards', 'Rewards', /^Rewards$/],
     ['inEngine', 'In engine', /UE Packaging|Test Gate/],
   ],
   generic: [
-    ['concept', 'Concept', /^(Concept Brief|Concept & Role|Family Brief|Mesh \+ Skeleton)$/],
+    ['concept', 'Brief', /^(Concept Brief|Concept & Role|Family Brief|Mesh \+ Skeleton)$/],
     ['art', 'Art / icon', /Icon 2D Art|Heraldry Icon|Illustration|Wireframe|Input Glyphs/],
     ['inEngine', 'In engine', /UE Packaging|Test Gate|Playable Gate/],
   ],
@@ -83,6 +81,12 @@ const KINDHINT: Readonly<Record<string, FloorL1['kindHint']>> = {
   'crafting-recipes': 'table', currencies: 'table', vendors: 'table', factions: 'table',
 };
 const GROUP_KEY: Readonly<Record<string, string>> = { items: 'type', bestiary: 'tier', spellbook: 'kind', affixes: 'side', 'loot-tables': 'tier', 'zone-map': 'type', 'combat-map': 'kind', 'state-graph': 'kind' };
+
+/** Why a started step stands where it does, with what its review said. */
+const reasonOf = (x: RuleStep): string => {
+  if (x.verdict?.passed === false) return x.reason === openBecause(x) ? x.reason : `${openBecause(x)}${x.verdict.older ? ' That review read an older version.' : ''}`;
+  return x.verdict?.passed ? `${x.reason} Its review passed${x.verdict.score === undefined ? '' : ` with ${x.verdict.score}`}${x.verdict.older ? ', on an older version' : ''}.` : x.reason;
+};
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
@@ -123,12 +127,8 @@ function subtitleOf(catalogId: string, f: Record<string, unknown>, e: StoredCata
   return trunc(parts.filter((x) => x !== undefined && x !== '').join(' \u00B7 '), 4000) ?? trunc((e.tags ?? []).join(', '), 4000);
 }
 
-/** The newest verdict per entity+step (verdicts arrive in table order; the later wins). */
-function verdictIndex(vs: readonly JudgeVerdict[]): Map<string, JudgeVerdict> {
-  const out = new Map<string, JudgeVerdict>();
-  for (const v of [...vs].sort((a, b) => (a.judgedAt ?? '').localeCompare(b.judgedAt ?? ''))) out.set(`${v.entityId}\u0000${v.step}`, v);
-  return out;
-}
+/** Every step no other column covers: the design in between (numbers, rules, texts), so started work always shows. */
+const REST = ['design', 'Design'] as const;
 
 export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: FloorL0Area | undefined): L1 | null {
   const catalogId = cat.catalogId;
@@ -137,34 +137,38 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
   if (!pl || !entities.length) return null;
   const steps = pl.steps.map((s) => s.label);
   const kind = KIND_OF[catalogId] ?? 'generic';
-  const owner = OWNER[kind].map(([key, label, re]) => ({ key, label, steps: steps.filter((s) => re.test(s)) }))
-    .filter((o) => o.steps.length || KEEP_UNMEASURED.has(kind));
+  const named = OWNER[kind].map(([key, label, re]) => ({ key, label, steps: steps.filter((s) => re.test(s)) }));
+  const rest = steps.filter((s) => !named.some((o) => o.steps.includes(s)));
+  const own = named.map((o) => (o.key === REST[0] ? { ...o, steps: steps.filter((s) => o.steps.includes(s) || rest.includes(s)) } : o));
+  // After the brief (or the first column), in the order production runs; a quest's rest is how the player finds it again.
+  const quest = kind === 'quest';
+  if (rest.length && !own.some((o) => o.key === REST[0])) own.splice(quest ? own.length - 1 : 1, 0, { key: REST[0], label: quest ? 'Journal and marker' : REST[1], steps: rest });
+  const owner = own.filter((o) => o.steps.length || KEEP_UNMEASURED.has(kind));
   const facets: Facet[] = [
     ...owner.map((o) => F(o.key, o.label, o.steps.length
-      ? `derived: pipeline steps ${o.steps.map((s) => `"${s}"`).join(', ')} (pipeline_artifacts + judge_verdicts)`
-      : 'unknown: no pipeline step of this catalog measures it', { group: 'owner', derivedFrom: o.steps.map((s) => s.slice(0, 600)), measured: o.steps.length > 0 })),
-    ...steps.map((s) => F(`step:${s}`, s, `real: pipeline_artifacts (${catalogId}, step "${s}") + newest judge_verdicts row`, { group: 'step', measured: true })),
+      ? `derived: the production steps ${o.steps.map((s) => `"${s}"`).join(', ')}, and the newest review of each`
+      : 'unknown: no production step of this catalog measures it', { group: 'owner', derivedFrom: o.steps.map((s) => s.slice(0, 600)), measured: o.steps.length > 0 })),
+    ...steps.map((s) => F(`step:${s}`, s, `real: the production step "${s}" of each entry, and its newest review`, { group: 'step', measured: true })),
   ];
-  const arts = new Map(listArtifactVerdicts(catalogId).map((a) => [`${a.entityId}\u0000${a.step}`, a]));
-  const judged = verdictIndex(listVerdicts(catalogId));
+  const stepsOf = stepReader(catalogId);
   const lifecycle = new Map(listEntitySummaries(catalogId).map((s) => [s.id, s]));
   const rows: Row[] = entities.map((e) => {
     const coverage: Record<string, L1Coverage> = {};
     const detail: Record<string, string> = {};
-    for (const st of steps) {
-      const a = arts.get(`${e.id}\u0000${st}`);
-      const j = judged.get(`${e.id}\u0000${st}`);
-      if (!a) { coverage[`step:${st}`] = 'missing'; detail[`step:${st}`] = 'Not started.'; continue; }
-      let cov: L1Coverage = a.status === 'pass' ? 'done' : 'partial';
-      // In words: the reader sees this beside the step's state, never the ladder tier or the judge's id.
-      let d = stepReason(st, a.status, a.reason);
-      const older = j && j.contentHash !== a.contentHash ? ', on an older version' : '';
-      const review = j?.judge.includes('vlm') ? 'Picture review' : 'Review';
-      if (j?.verdict === 'fail') { cov = 'partial'; d = `${review} scored ${j.score}, not passed${older}.${a.status === 'pass' ? '' : ` ${d}`}`; } else if (j?.verdict === 'pass') d += ` ${review} passed${older}.`;
-      coverage[`step:${st}`] = cov;
-      detail[`step:${st}`] = trunc(d, 4000) ?? a.status;
+    const made = stepsOf(e.id);
+    for (const x of made.all) {
+      if (x.extra) continue;
+      coverage[`step:${x.name}`] = x.state;
+      detail[`step:${x.name}`] = trunc(x.state === 'missing' ? 'Not started.' : reasonOf(x), 4000) ?? '';
     }
     for (const o of owner) coverage[o.key] = o.steps.length ? roll(o.steps.map((st) => coverage[`step:${st}`])) : 'unknown';
+    // Work made under a step this pipeline does not have still counts as started, as it does on the record page.
+    const extra = made.all.filter((x) => x.extra);
+    const home = owner.find((o) => o.key === REST[0]) ?? owner.find((o) => o.steps.length);
+    if (extra.length && home && owner.every((o) => coverage[o.key] === 'missing' || coverage[o.key] === 'unknown')) {
+      coverage[home.key] = 'partial';
+      detail[home.key] = `Started outside this pipeline's steps: ${extra.map((x) => x.name).join(', ')}.`;
+    }
     const f = fieldsOf(catalogId, e);
     const prov = e.provenance as { kind?: string; sourceGame?: string; sourceFile?: string; sourceRow?: string | number } | undefined;
     const s = lifecycle.get(e.id);
@@ -191,10 +195,10 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
     real: true, kindHint: KINDHINT[catalogId] ?? (rows.length > 20 ? 'library' : 'table'), rows, facets,
     groups: Object.keys(g).length > 1 ? { by: gk, counts: g } : undefined,
     facts: [
-      { label: 'entities', value: rows.length, source: 'catalog entities' },
-      ...Object.entries(origins).map(([k, v]) => ({ label: `origin ${k}`, value: v, source: 'entity provenance / canonProfile' })),
-      { label: 'pipeline steps', value: steps.length, source: 'GET /api/catalog/pipelines' },
-      ...(ready ? [{ label: 'steps ready (R4+), catalog level', value: ready, source: 'L0 health (statusModel grading)' }] : []),
+      { label: 'entities', value: rows.length, source: 'the design catalog' },
+      ...Object.entries(origins).map(([k, v]) => ({ label: `made for ${k === 'diablo1-ingest' ? 'reference (Diablo I)' : k}`, value: v, source: 'each entry\'s own record of where it came from' })),
+      { label: 'pipeline steps', value: steps.length, source: 'the pipeline of this catalog' },
+      ...(ready ? [{ label: 'steps ready, whole catalog', value: ready, source: 'the same grading as the plan' }] : []),
     ],
     note: diablo ? `${diablo} rows are copied from Diablo I as a reference; their values are not made for this game and must not ship.` : undefined,
   }) as L1;
@@ -205,19 +209,19 @@ export function economyFlowsCollection(game: FloorGame, area: FloorL0Area | unde
   const flows = getAllFlows();
   return {
     gameId: game.id, node: 'economy', title: area?.label ?? 'Economy / progression', real: true, kindHint: 'info',
-    source: 'GET /api/economy-simulator (flows, items) + catalog progression-curves',
+    source: 'The economy simulator\'s money flows and items, and the progression curves in the design catalog.',
     rows: flows.map((f) => compact({
       id: f.id, name: f.name, subtitle: `${f.type} \u00B7 ${f.category}`, type: f.type, category: f.category, baseAmount: f.baseAmount,
       perHour: f.frequencyPerHour, levelScaling: f.levelScaling, minLevel: f.minLevel, coverage: {},
     }) as Row),
     facets: [],
     facts: [
-      { label: 'faucet/sink flows', value: flows.length, source: 'economy-simulator flows' },
-      ...(['faucet', 'sink', 'converter'] as const).map((t) => ({ label: `${t}s`, value: flows.filter((f) => f.type === t).length, source: 'economy-simulator flows[].type' })),
-      { label: 'economy items modelled', value: DEFAULT_ITEMS.length, source: 'economy-simulator items' },
-      ...(curves !== undefined ? [{ label: 'progression curves (catalog)', value: curves, source: 'catalog progression-curves' }] : []),
+      { label: 'faucet/sink flows', value: flows.length, source: 'the economy simulator' },
+      ...(['faucet', 'sink', 'converter'] as const).map((t) => ({ label: `${t}s`, value: flows.filter((f) => f.type === t).length, source: 'the economy simulator' })),
+      { label: 'economy items modelled', value: DEFAULT_ITEMS.length, source: 'the economy simulator' },
+      ...(curves !== undefined ? [{ label: 'progression curves (catalog)', value: curves, source: 'the design catalog' }] : []),
     ],
-    note: 'Simulator inputs, not measured play: no per-flow production coverage exists, so facets is empty.',
+    note: 'These are the simulator\'s inputs, not measured play. Nothing records how far each one is built.',
   };
 }
 
@@ -230,17 +234,17 @@ export function llmCostCollection(game: FloorGame): L1 {
   const cards = game.snapshot ? decisionCards(game, game.snapshot, MODEL_DECISIONS) : [];
   const usd = (n: number) => Math.round(n * 100) / 100;
   return compact({
-    gameId: game.id, node: 'llm-cost', title: 'LLM involvement', real: true, kindHint: 'info', source: 'GET /api/cli-spend',
+    gameId: game.id, node: 'llm-cost', title: 'LLM involvement', real: true, kindHint: 'info', source: 'Poof\'s own log of model runs.',
     partial: 'This is what the whole studio has spent on models, for every game together. Runs are not recorded per game, so this game\u2019s share is unknown.',
     rows: [], facets: [],
     facts: [
-      { label: 'studio spend so far', value: usd(s.totalCostUsd), unit: 'USD', source: 'cli-spend totalCostUsd' },
-      { label: 'model runs', value: s.totalRuns, source: 'cli-spend totalRuns' },
-      { label: 'tokens written', value: s.totalTokensOut, source: 'cli-spend totalTokensOut' },
+      { label: 'studio spend so far', value: usd(s.totalCostUsd), unit: 'USD', source: 'the log of model runs' },
+      { label: 'model runs', value: s.totalRuns, source: 'the log of model runs' },
+      { label: 'tokens written', value: s.totalTokensOut, source: 'the log of model runs' },
     ],
     lists: [
-      { title: 'Spend by task type', items: s.byTaskType.map((t) => `${t.key}: ${t.runs} runs, ${usd(t.costUsd)} USD`), source: 'cli-spend byTaskType' },
-      { title: 'Spend by day (latest 10)', items: s.daily.slice(-10).map((d) => `${d.day}: ${usd(d.costUsd)} USD, ${d.runs} runs`), source: 'cli-spend daily' },
+      { title: 'Spend by task type', items: s.byTaskType.map((t) => `${t.key}: ${t.runs} runs, ${usd(t.costUsd)} USD`), source: 'the log of model runs' },
+      { title: 'Spend by day (latest 10)', items: s.daily.slice(-10).map((d) => `${d.day}: ${usd(d.costUsd)} USD, ${d.runs} runs`), source: 'the log of model runs' },
     ].filter((l) => l.items.length),
     ...(cards.length ? { cards } : {}),
   }) as L1;

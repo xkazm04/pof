@@ -11,6 +11,8 @@ import type { FloorGame } from '../game';
 import { imagePath } from '../l0/snapshotAreas';
 import { goneNote, rowPicture } from './pictures';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
+import { noteWords, questDocs } from '../l2/quest';
+import { artState } from '../l2/artState';
 
 type Snap = StatusSnapshot;
 type Inventory = NonNullable<Snap['production']>['inventory'][number];
@@ -35,20 +37,28 @@ const OWNER_FACETS: Readonly<Record<string, readonly [string, string][]>> = {
 export function inventoryCollection(game: FloorGame, inv: Inventory, area: FloorL0Area | undefined): L1 {
   const owner = OWNER_FACETS[inv.kind ?? ''] ?? [['asset', 'Produced']];
   const facets = owner.map(([k, l], i) => (i === 0
-    ? F(k, l, `real: status snapshot production.inventory[${inv.id}].items[].state (done/partial/todo); the note says what it covers`, { measured: true })
-    : F(k, l, 'unknown: nothing in the status snapshot measures it per item', { measured: false })));
+    ? F(k, l, 'real: the state recorded for each item in the game\'s status record; its note says what it covers', { measured: true })
+    : F(k, l, 'unknown: the game\'s status record does not say this per item', { measured: false })));
+  const docs = questDocs(game);
   const rows: Row[] = inv.items.map((it, i) => compact({
-    id: rowId.inventory(inv.id, i), name: it.name, subtitle: trunc(it.note, 4000), act: it.act, state: it.state,
+    id: rowId.inventory(inv.id, i), name: it.name, ...noteOf(it.note, docs), act: it.act, state: it.state,
     ...rowPicture(game, it.image),
-    coverage: Object.fromEntries(facets.map((f, j) => [f.key, j === 0 ? (it.state === 'na' ? 'n/a' : itemCoverage(it.state)) : 'unknown'])),
+    coverage: Object.fromEntries(facets.map((f, j) => [f.key, j === 0 ? artState(game, it).state : 'unknown'])),
+    detail: artState(game, it).why ? { [facets[0].key]: artState(game, it).why } : undefined,
   }) as Row);
   const note = goneNote(game, inv.items.map((x) => x.image), rows);
   return {
-    gameId: game.id, node: inv.id, title: area?.label ?? inv.label, source: `GET /api/games/${game.id}/status production.inventory[${inv.id}]`,
+    gameId: game.id, node: inv.id, title: area?.label ?? inv.label, source: `The game's status record: its list "${inv.label}".`,
     real: true, kindHint: 'library', rows, facets,
-    facts: [{ label: inv.label, value: rows.length, source: 'status snapshot' }],
+    facts: [{ label: inv.label, value: rows.length, source: 'The game\'s status record' }],
     ...(note ? { note } : {}),
   };
+}
+
+/** A record's note for a reader; the note as written stays with the row for search and Sources. */
+function noteOf(note: string | undefined, docs: ReturnType<typeof questDocs>): { subtitle?: string; note?: string } {
+  const said = noteWords(note, docs);
+  return { subtitle: trunc(said, 4000), ...(note && said !== note ? { note: trunc(note, 4000) } : {}) };
 }
 
 export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0Area | undefined): L1 | null {
@@ -60,14 +70,14 @@ export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0A
   const hasVoice = voices.size > 0;
   const facets: Facet[] = [
     F('lore', 'Lore known', lore
-      ? 'derived: the lore room (setLore) character facets for the row (all written -> done, some -> partial, none written but measured -> missing); a character the lore does not list -> unknown'
-      : 'unknown: no lore is written for this game yet (setLore)', { measured: !!lore }),
-    F('art', 'Art', 'real: status snapshot production.characters[].facets.visual.items[] rolled up (all done -> done, all todo -> missing, else partial)', { measured: true }),
-    F('animations', 'Animations', 'real: facets.animation.items[] rolled up', { measured: true }),
-    F('audio', 'Audio', 'real: facets.sound.items[] rolled up', { measured: true }),
-    ...(hasVoice ? [F('voice', 'Voice cast', 'real: voice_voices for the character: a voice with status cast -> done, candidates only -> partial, none -> missing', { measured: true })] : []),
-    F('moveset', 'Moveset', 'unknown: no per-character moveset record is served (enemy kinds carry one in the Enemies collection)', { measured: false }),
-    F('ai', 'AI designed', 'unknown: no per-character AI record is served', { measured: false }),
+      ? 'derived: how many parts of this character the lore has written (all: done; some: partial; none: missing). A character the lore does not list is unknown'
+      : 'unknown: no lore is written for this game yet', { measured: !!lore }),
+    F('art', 'Art', 'real: the picture items of each character in the game\'s status record (all done: done; none begun: missing; else partial)', { measured: true }),
+    F('animations', 'Animations', 'real: the animation items of each character in the game\'s status record', { measured: true }),
+    F('audio', 'Audio', 'real: the sound items of each character in the game\'s status record', { measured: true }),
+    ...(hasVoice ? [F('voice', 'Voice cast', 'real: the voice store (a voice is cast: done; only candidates: partial; none: missing)', { measured: true })] : []),
+    F('moveset', 'Moveset', 'unknown: nobody records a moveset per character; enemy kinds have theirs in the Enemies room', { measured: false }),
+    F('ai', 'AI designed', 'unknown: nobody records behaviour per character', { measured: false }),
   ];
   const rows: Row[] = cs.map((c) => {
     const items = (k: string) => (c.facets as Record<string, { items?: { label: string; state: string; note?: string }[] } | undefined> | undefined)?.[k]?.items ?? [];
@@ -85,7 +95,7 @@ export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0A
     const detail = compact(Object.fromEntries(([['art', 'visual'], ['animations', 'animation'], ['audio', 'sound']] as const).map(([col, k]) => [col, trunc(items(k).map((i) => `${i.label}: ${i.state}`).join('; '), 4000)])));
     return compact({ id: c.id, name: c.name, subtitle: trunc(c.role, 4000), role: trunc(c.role, 4000), acts: c.acts, image: imagePath(game, c.image), coverage: cov, detail }) as Row;
   });
-  return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: `GET /api/games/${game.id}/status production.characters`, real: true, kindHint: 'library', rows, facets };
+  return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: 'The characters in the game\'s status record, with the lore and the voice store.', real: true, kindHint: 'library', rows, facets };
 }
 
 /** Acts and beats as nested story rows; quest rows (with their own coverage) join their act. */
@@ -94,26 +104,29 @@ export function actsCollection(game: FloorGame, snap: Snap, area: FloorL0Area | 
   if (!acts.length) return null;
   const rows: Row[] = [];
   const hasQuests = quests.length > 0;
+  const docs = questDocs(game);
   for (const a of acts) {
     const beats = a.beats ?? [];
     const byState: Record<string, number> = {};
     for (const b of beats) byState[b.state] = (byState[b.state] ?? 0) + 1;
     rows.push(compact({
-      id: rowId.act(a.id), kind: 'act', name: a.label, subtitle: trunc(a.summary, 4000), act: a.id, minutes: a.minutes, beats: beats.length, byState,
+      id: rowId.act(a.id), kind: 'act', name: a.label, subtitle: trunc(noteWords(a.summary), 4000), act: a.id, minutes: a.minutes, beats: beats.length, byState,
       coverage: { beats: roll(beats.map((b) => itemCoverage(b.state))), ...(hasQuests ? { quest: 'n/a' } : {}) },
     }) as Row);
     beats.forEach((b, i) => rows.push(compact({
-      id: rowId.beat(a.id, i), kind: 'beat', name: b.label, subtitle: trunc(b.note, 4000), act: a.id, order: i + 1, state: b.state,
+      id: rowId.beat(a.id, i), kind: 'beat', name: b.label, ...noteOf(b.note, docs), act: a.id, order: i + 1, state: b.state,
       coverage: { beats: itemCoverage(b.state), ...(hasQuests ? { quest: 'n/a' } : {}) },
     }) as Row));
   }
-  for (const q of quests) rows.push({ ...q, coverage: { beats: 'n/a', ...q.coverage } });
+  // An act beat and the quest beat its note names are one moment: the act beat's row stands for both.
+  const listed = new Set(rows.map((r) => r.id));
+  for (const q of quests) if (!(typeof q.actBeat === 'string' && listed.has(q.actBeat))) rows.push({ ...q, coverage: { beats: 'n/a', ...q.coverage } });
   return {
     gameId: game.id, node: 'acts', title: area?.label ?? 'Story acts and beats',
-    source: `GET /api/games/${game.id}/status production.acts${hasQuests ? ' + the quest ledger' : ''}`, real: true, kindHint: 'story', rows,
+    source: `The acts and beats in the game's status record${hasQuests ? ', and the game\'s quest packages' : ''}.`, real: true, kindHint: 'story', rows,
     facets: [
-      F('beats', 'Beat state', 'real: production.acts[].beats[].state (done/partial/todo -> done/partial/missing); an act row rolls up its beats', { measured: true }),
-      ...(hasQuests ? [F('quest', 'Quest acceptance', 'real: the quest ledger steps[].acceptance', { measured: true })] : []),
+      F('beats', 'Beat state', 'real: the state recorded for each beat; an act sums up its beats', { measured: true }),
+      ...(hasQuests ? [F('quest', 'Quest acceptance', 'real: the steps each quest has passed', { measured: true })] : []),
     ],
     groups: { by: 'act', order: acts.map((a) => ({ id: a.id, label: a.label })) },
   };
@@ -125,17 +138,17 @@ export function techInfo(game: FloorGame, snap: Snap, area: FloorL0Area | undefi
   const cards = m.filter((x) => typeof x.value === 'number' && typeof x.target === 'number' && x.better).map((x) => {
     const v = x.value as number;
     const t = x.target as number;
-    return { title: x.label, body: `${v} ${x.unit ?? ''} against target ${t} (${x.better} is better)`.replace(/\s+/g, ' ').trim(), state: x.better && meetsTarget(v, t, x.better) ? 'meets' : 'misses', source: `production.metrics["${x.id}"]` };
+    return { title: x.label, body: `${v} ${x.unit ?? ''} against target ${t} (${x.better} is better)`.replace(/\s+/g, ' ').trim(), state: x.better && meetsTarget(v, t, x.better) ? 'meets' : 'misses', source: 'The game\'s status record, its measurements' };
   });
   const lists = [
-    { title: 'Stack', items: m.filter((x) => x.kind === 'stack').map((x) => `${x.label} ${x.value}`), source: 'production.metrics kind stack' },
-    { title: 'Quality gates', items: m.filter((x) => x.kind === 'quality').map((x) => `${x.label}: ${x.value}`), source: 'production.metrics kind quality' },
-    { title: 'Open blockers (tech)', items: snap.blockers.filter((b) => b.area === 'tech').map((b) => trunc(b.title, 4000) ?? b.id), source: 'status blockers[area=tech]' },
+    { title: 'Stack', items: m.filter((x) => x.kind === 'stack').map((x) => `${x.label} ${x.value}`), source: 'The game\'s status record, its measurements' },
+    { title: 'Quality gates', items: m.filter((x) => x.kind === 'quality').map((x) => `${x.label}: ${x.value}`), source: 'The game\'s status record, its measurements' },
+    { title: 'Open blockers (tech)', items: snap.blockers.filter((b) => b.area === 'tech').map((b) => trunc(b.title, 4000) ?? b.id), source: 'The game\'s status record, its open problems' },
   ].filter((l) => l.items.length);
   return {
     gameId: game.id, node: 'tech', title: area?.label ?? 'Tech', real: true, kindHint: 'info',
-    source: `GET /api/games/${game.id}/status production.metrics + dimensions tech.*`, rows: [], facets: [],
-    facts: m.map((x) => compact({ label: x.label, value: typeof x.value === 'number' ? x.value : trunc(String(x.value), 600), unit: x.unit, kind: x.kind, note: trunc(x.note, 4000), at: x.at?.slice(0, 40), ...(typeof x.target === 'number' && x.better ? { target: x.target, better: x.better } : {}), source: `GET /api/games/${game.id}/status production.metrics["${x.id}"]` })),
+    source: 'The game\'s status record: its measurements and its tech decisions.', rows: [], facets: [],
+    facts: m.map((x) => compact({ label: x.label, value: typeof x.value === 'number' ? x.value : trunc(String(x.value), 600), unit: x.unit, kind: x.kind, note: trunc(x.note, 4000), at: x.at?.slice(0, 40), ...(typeof x.target === 'number' && x.better ? { target: x.target, better: x.better } : {}), source: `The game's status record, measurement "${x.label}"` })),
     lists, cards: [...cards, ...decisionCards(game, snap, ['tech'])],
   };
 }
@@ -146,7 +159,7 @@ export function decisionCards(game: FloorGame, snap: Snap, prefixes: readonly st
     .filter(([k]) => prefixes.some((p) => k === p || k.startsWith(`${p}.`)))
     .map(([k, v]) => compact({
       title: v.label, body: trunc(v.proposal ?? v.answer ?? v.question, 4000) ?? v.label, state: v.state, key: k,
-      question: trunc(v.question, 4000), source: `GET /api/games/${game.id}/status dimensions["${k}"]`,
+      question: trunc(v.question, 4000), source: `The game's decision record, "${v.label}"`,
     }));
 }
 
@@ -157,7 +170,7 @@ export function decisionInfo(game: FloorGame, snap: Snap, node: string, title: s
   const byState: Record<string, number> = {};
   for (const c of cards) byState[c.state] = (byState[c.state] ?? 0) + 1;
   return {
-    gameId: game.id, node, title, real: true, kindHint: 'info', source: `GET /api/games/${game.id}/status dimensions ${prefixes.join(', ')}`, rows: [], facets: [],
+    gameId: game.id, node, title, real: true, kindHint: 'info', source: 'The game\'s decision record.', rows: [], facets: [],
     facts: [{ label: 'decisions shown', value: cards.length, source: 'status dimensions' }, ...Object.entries(byState).map(([k, v]) => ({ label: `state ${k}`, value: v, source: 'status dimensions[].state' }))],
     cards, ...extra,
   };
@@ -176,7 +189,7 @@ export const DECISION_ROOMS: Readonly<Record<string, readonly string[]>> = {
 export function visionLists(snap: Snap): NonNullable<L1['lists']> {
   return [{
     title: 'Decision areas',
-    items: snap.areas.map((a) => `${a.label}: ${a.dimensions} dimensions, ${Object.entries(a.counts).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ')}`),
-    source: 'status areas',
+    items: snap.areas.map((a) => `${a.label}: ${a.dimensions} decisions, ${Object.entries(a.counts).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', ')}`),
+    source: 'The game\'s decision record',
   }];
 }
