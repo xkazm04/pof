@@ -4,6 +4,7 @@
  */
 import type { Lore } from '@pof-std/contracts';
 import { actLabel, sentence } from './words';
+import { plainNote } from './plain';
 
 export interface Cite { words: string; file: string; path: string }
 
@@ -45,7 +46,7 @@ export function excerptWords(source: string, excerpt: string, acts: ReadonlySet<
   return ids.every((x) => acts.has(x)) ? ids.map((x) => actLabel(x)[1]).join(', ') : excerpt;
 }
 
-/** A builder's note without the data dump some of them end in (the board draws those numbers). */
+/** A builder's note without the data dump some of them end in (the board draws those numbers) and without code words. */
 export function noteWords(note: string | undefined): string {
-  return sentence((note ?? '').replace(/[^.;]*\{\s*"[\s\S]*$/, '').replace(/^derived:\s*/i, '').replace(/\(s\)/g, 's').trim());
+  return sentence(plainNote((note ?? '').replace(/[^.;]*\{\s*"[\s\S]*$/, '').replace(/^derived:\s*/i, '').replace(/\(s\)/g, 's').trim()));
 }

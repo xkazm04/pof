@@ -6,7 +6,7 @@
  * Clicks on the board are delegated through `data-*` attributes; rows are memoised so a selection re-renders only
  * the rows whose marks change, and what the pointer is on lives outside React state (`hot.ts`).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { Lore } from '@pof-std/contracts';
 import type { FloorL2Index } from '@/lib/floor/types';
 import type { FloorSource } from '../data/floorSource';
@@ -22,7 +22,9 @@ import type { Proof, ReaderActions } from './proof';
 import { boardMarks, holeCount } from './marks';
 import { coord, tabOf } from './nav';
 import { citeIndex } from './cite';
-import { createHot, useHot, type HotStore } from './hot';
+import { holeTitle } from './holes';
+import { createHot, useHotCol, type HotStore } from './hot';
+import { recordSteps } from './steps';
 import { keepView, recallView } from './session';
 import { useFaces } from './load';
 import { useLoreKeys } from './useLoreKeys';
@@ -46,13 +48,14 @@ export interface StripboardProps {
 type Tab = { n: number; at: string };
 /** After a render: a selection to scroll into view, and where the focus goes. */
 interface After { reveal?: Sel | null; focus?: string | null; readerTop?: boolean; top?: number; row?: number }
+const holeSay = (b: Board, id: string) => { const g = b.lore.gaps.find((x) => x.id === id); return g ? holeTitle(b, g) : ''; };
 const holeButton = (id: string) => `[data-hole-id="${CSS.escape(id)}"]`;
 
 function Band({ b, kind, i }: { b: Board; kind: 'hot' | 'csel' | 'lit'; i: number }) {
   return <i className={cx(s, 'band', `band-${kind}`)} aria-hidden="true" style={{ '--x': b.x0[i], '--w': b.w[i] } as CSSProperties} />;
 }
 function HotBand({ b, hot }: { b: Board; hot: HotStore }) {
-  const i = useHot(hot).col;
+  const i = useHotCol(hot);
   return i >= 0 ? <Band b={b} kind="hot" i={i} /> : null;
 }
 
@@ -78,7 +81,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
   const [tab, setTab] = useState<Tab | null>(null);
   const [hole, setHole] = useState(0);
   const [measure, setMeasure] = useState({ headH: 92, wide: false });
-  const [sources, setSources] = useState<{ at: string | null } | null>(null);
+  const [sources, setSources] = useState<{ at: string | null; said?: string } | null>(null);
   const [live, setLive] = useState('');
   const after = useRef<After>({ reveal: local, top: start.top, ...(local?.t === 'row' && !local.rec && b.rows[local.n].key === start.row ? { row: local.n } : {}) });
 
@@ -119,8 +122,8 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     after.current = { reveal: opt.scroll ? next : null, focus: opt.focus, readerTop: true };
     setLive(!next ? 'Showing all holes' : next.t === 'row' ? `${b.rows[next.n]?.name} selected`
       : next.t === 'ev' ? `Event ${b.ev[next.i].order}, ${b.ev[next.i].label}, ${timelineWord(b.ev[next.i].state)}`
-        : next.t === 'hole' ? `Hole: ${lore.gaps.find((g) => g.id === next.id)?.title ?? next.id}` : `Part of the story: ${actLabel(next.act)[1]}`);
-  }, [b, lore, onSelect, show, qn, hot]);
+        : next.t === 'hole' ? `Hole: ${holeSay(b, next.id)}` : `Part of the story: ${actLabel(next.act)[1]}`);
+  }, [b, onSelect, show, qn, hot]);
 
   /* scroll and focus after a selection: the row into view, the reader to its focused facet, focus kept on a title */
   useLayoutEffect(() => {
@@ -183,6 +186,17 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     if (record) select({ t: 'row', n: record.n }, { scroll: true, focus: null });
   }, [controlled, onBack, record, select]);
 
+  /* stepping to the next record of the same kind replaces the address: Esc still leaves to the board in one step */
+  const steps = useMemo(() => { const to = record && recordAddress(record); return to ? recordSteps(lore, to.kind, to.key) : null; }, [record, lore]);
+  const stepRecord = useCallback((dir: 1 | -1) => {
+    const to = dir < 0 ? steps?.prev : steps?.next;
+    if (!to || !record) return;
+    const next = fromAddress(b, { kind: recordAddress(record).kind, key: to.key });
+    setLocal(next);
+    onSelect?.(toAddress(b, next));
+    setLive(to.name);
+  }, [b, steps, record, onSelect]);
+
   const activate = useCallback((el: HTMLElement) => {
     const { z, i, row } = coord(el);
     const r = row ? b.rows[Number(row.dataset.r)] : undefined;
@@ -224,7 +238,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     boardRef, inputRef, sliceRef, hot, selected: !!sel, focusCell, activate, next: nextMissing,
     open: record ? null : sel?.t === 'row' ? () => { const t = l2ForRow(ix, b.rows[sel.n]); if (t) open(t); else openRecord(sel.n); } : null,
     recordOpen: record ? () => { const t = l2ForRow(ix, record); if (t) open(t); } : null,
-    leaveRecord: record ? leaveRecord : null,
+    leaveRecord: record ? leaveRecord : null, stepRecord,
     clearSearch: q ? () => setQ('') : null,
     clearSelection: sel ? () => select(null, { focus: sel.t === 'hole' ? holeButton(sel.id) : null }) : null,
     clearFilters: filtered ? () => { setShow('all'); setFsort(null); setOrd('story'); setQ(''); } : null,
@@ -235,7 +249,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     go, open, record: openRecord,
     hole: (id) => { const off = sel?.t === 'hole' && sel.id === id; select(off ? null : { t: 'hole', id }, { scroll: !off, focus: off ? holeButton(id) : null }); },
     clear: () => select(null, { focus: sel?.t === 'hole' ? holeButton(sel.id) : null }),
-    source: (path) => setSources({ at: path }),
+    source: (path, said) => setSources({ at: path, said }),
     preview: (id) => setPreview(id),
   }), [go, open, openRecord, select, sel]);
   const proof = useMemo<Proof>(() => ({ b, ix, gameId, cites, acts, faces, a: actions }), [b, ix, gameId, cites, acts, faces, actions]);
@@ -264,14 +278,18 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     const n = Number(row.dataset.r), t = l2ForRow(ix, b.rows[n]);
     if (t) open(t); else openRecord(n);
   };
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const t = e.target instanceof Element ? e.target : null;
-    const c = t?.closest<HTMLElement>('[data-z]');
-    if (c?.dataset.z === 'e' || c?.dataset.z === 'h') { hot.set(Number(c.dataset.i)); return; }
-    const row = t?.closest<HTMLElement>('[data-r]');
-    if (c?.dataset.z === 'f' && row) { const n = Number(row.dataset.r); hot.set(-1, { n, k: b.rows[n].keys[Number(c.dataset.i)] }); return; }
-    const tl = t?.closest<HTMLElement>('[data-tl]');
-    hot.set(tl ? colAt(tl, e.clientX) : -1);
+  /* the read-out line says what the pointer or the keyboard is on */
+  const readAt = (target: EventTarget, x?: number) => {
+    const t = target instanceof Element ? target : null;
+    const c = t?.closest<HTMLElement>('[data-z]'), n = Number(t?.closest<HTMLElement>('[data-r]')?.dataset.r ?? -1);
+    if (c?.dataset.z === 'e' || c?.dataset.z === 'h') { hot.set(Number(c.dataset.i), n); return; }
+    if (c?.dataset.z === 'f' && n >= 0) { hot.facet(n, b.rows[n].keys[Number(c.dataset.i)]); return; }
+    const head = t?.closest<HTMLElement>('[data-col]')?.dataset.col?.split('|');
+    if (head) { hot.head(head[0] as Sec, head[1]); return; }
+    const part = t?.closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (part) { hot.act(part); return; }
+    const tl = x === undefined ? null : t?.closest<HTMLElement>('[data-tl]');
+    if (tl && x !== undefined) hot.set(colAt(tl, x), n); else hot.set(-1);
   };
 
   const headMarks = useMemo(() => ({
@@ -287,10 +305,11 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
         <div className={s['lx-main']}>
           <section className={s['lx-wrap']} aria-label="Lore stripboard">
             <LoreTools q={q} onQ={(x) => { setQ(x); setHole(0); }} onSubmit={keys.submitSearch} inputRef={inputRef} show={show} counts={counts} onShow={(x) => setShow(show === x && x !== 'all' ? 'all' : x)}
-              ord={ord} sorted={!!fsort} onOrd={(o) => { setOrd(o); setFsort(null); setHole(0); }} onNext={nextMissing} total={holeTotal} at={hole} />
+              ord={ord} sorted={!!fsort} onOrd={(o) => { setOrd(o); setFsort(null); setHole(0); }} onNext={nextMissing} cells={holeTotal - b.tally.tl.missing} events={b.tally.tl.missing} at={hole} />
             <div ref={boardRef} className={cx(s, 'lx-board', measure.wide && 'wide', marks.lensing && 'lensing')} role="grid" data-board=""
               aria-label="How much of the story is written: rows are characters, places, threads and factions; columns are what is known about each, then the story events in order"
-              style={{ '--lx-cols': b.cols } as CSSProperties} onClick={onClick} onDoubleClick={onDoubleClick} onPointerMove={onPointerMove} onPointerLeave={() => hot.set(-1)}
+              style={{ '--lx-cols': b.cols } as CSSProperties} onClick={onClick} onDoubleClick={onDoubleClick} onPointerMove={(e) => readAt(e.target, e.clientX)} onPointerLeave={() => hot.set(-1)}
+              onFocus={(e) => readAt(e.target)} onBlur={() => hot.set(-1)}
               onScroll={(e) => { view.current = { ...view.current, top: e.currentTarget.scrollTop }; }}>
               <div className={s['lx-inner']}>
                 <LoreHead b={b} m={headMarks} hot={hot} />
@@ -317,7 +336,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
       </div>
       {record && <LoreRecord p={proof} r={record} heroSrc={heroSrc} onBack={leaveRecord} sliceRef={sliceRef} />}
       <div className={s.sr} aria-live="polite">{live}</div>
-      <LoreSources lore={lore} cites={cites} at={sources?.at ?? null} open={!!sources} onClose={() => setSources(null)} />
+      <LoreSources lore={lore} cites={cites} at={sources?.at ?? null} said={sources?.said} open={!!sources} onClose={() => setSources(null)} />
     </section>
   );
 }

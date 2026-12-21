@@ -6,6 +6,7 @@
 import { memo, useState } from 'react';
 import type { Board, Tally } from './model';
 import { Icon } from './Icon';
+import { plural } from './words';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 
@@ -16,7 +17,7 @@ function Gauge({ label, sub, t, jump, onJump, onMissing }: GaugeProps) {
   return (
     <div className={s['lx-g']} data-gauge={jump}>
       <button type="button" className={s['lx-gt']} onClick={() => onJump(jump)}><b>{label}</b><span>{sub}</span></button>
-      <div className={s['lx-gb']} role="img" aria-label={`${label}: ${t.done} written, ${t.partial} started, ${t.missing} missing, ${t.unknown} unknown`}>
+      <div className={s['lx-gb']} role="img" aria-label={`${label}: ${t.done} of ${t.cells} cells written, ${t.partial} started, ${t.missing} missing, ${t.unknown} unknown`}>
         <span className={s['lx-gm']} style={{ flex: measured }}>
           <i className={s['g-done']} style={{ flex: t.done }} />
           <i className={s['g-partial']} style={{ flex: t.partial }} />
@@ -25,9 +26,10 @@ function Gauge({ label, sub, t, jump, onJump, onMissing }: GaugeProps) {
         {t.unknown > 0 && <span className={s['lx-gu']} style={{ flex: t.unknown }} data-unknown={t.unknown} />}
       </div>
       <div className={s['lx-gn']}>
+        <span className={s.unit}>Cells</span>
         <span><b>{t.done}</b> written</span>
         <span><b>{t.partial}</b> started</span>
-        <button type="button" title={`Show only rows with something missing, from ${label.toLowerCase()}`} onClick={() => onMissing(jump)}><b className={s.m}>{t.missing}</b> missing</button>
+        <button type="button" aria-label={`${plural(t.missing, 'cell')} missing: show only rows with a missing cell`} onClick={() => onMissing(jump)}><b className={s.m}>{t.missing}</b> missing</button>
         <span className={s.u}><b>{t.unknown}</b> unknown</span>
       </div>
     </div>
@@ -45,6 +47,7 @@ function TimelineGauge({ b, onJump }: { b: Board; onJump: (sec: string) => void 
         </span>
       </div>
       <div className={s['lx-gn']}>
+        <span className={s.unit}>Events</span>
         <span><b>{t.written}</b> written</span>
         <span><b>{t.outlined}</b> outlined</span>
         <span><b className={s.m}>{t.missing}</b> missing</span>
@@ -93,21 +96,29 @@ export const LoreLegend = memo(function LoreLegend() {
   const k = (...n: string[]) => cx(s, 'k', ...n);
   return (
     <div className={s['lx-legend']} aria-label="Key">
-      <b>Cells</b>
+      <div><b>Cells</b>
       <span><i className={k('f-done')} />written</span>
       <span><i className={k('f-partial')} />started</span>
       <span><i className={k('f-missing')} />missing</span>
       <span><i className={k('f-unknown')} />unknown</span>
       <span><i className={k('f-done', 'f-prop')} />only proposed</span>
-      <b>Events</b>
+      </div>
+      <div><b>Events</b>
       <span><i className={s['fg-open']}>◆</i>open question</span>
       <span><i className={s['fg-prop']}>+</i>only proposed</span>
-      <b>Names</b>
+      </div>
+      <div><b>Names</b>
       <span><i className={cx(s, 'lx-dm', 'dm-ok')}>✓</i>approved</span>
       <span><i className={cx(s, 'lx-dm', 'dm-design')}>◦</i>design only</span>
       <span><i className={cx(s, 'lx-dm', 'dm-draft')}>D</i>draft</span>
       <span><i className={cx(s, 'lx-dm', 'dm-prop')}>P</i>proposal</span>
       <span><em>italic</em>not in the game data</span>
+      </div>
+      <div><b>Lines</b>
+      <span><i className={k('s-written')} />in the event</span>
+      <span><i className={cx(s, 'k', 'ln', 'w')} />first to last event; no square, not in it</span>
+      <span><i className={cx(s, 'k', 'ln', 'o')} />after the writing stops</span>
+      </div>
     </div>
   );
 });

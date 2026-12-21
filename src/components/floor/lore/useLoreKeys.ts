@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Stripboard's keys, bound through the one keymap (`room` scope, `lore` surface): search, the walk over missing
+ * The Stripboard's keys, bound through the one keymap (`room` scope; the `lore` surface, and `lorerecord` while a full record is open): search, the walk over missing
  * cells, movement in the grid, opening, and the Esc ladder (sources, record, search text, selection, filters, back).
  */
 import type { RefObject } from 'react';
@@ -25,6 +25,8 @@ export interface LoreKeyOptions {
   recordOpen: (() => void) | null;
   /** Each rung of the Esc ladder that has something to do, else null. */
   leaveRecord: (() => void) | null;
+  /** `[` and `]` on a full record: the previous or next record of its kind. */
+  stepRecord: (dir: 1 | -1) => void;
   clearSearch: (() => void) | null;
   clearSelection: (() => void) | null;
   clearFilters: (() => void) | null;
@@ -56,6 +58,8 @@ export function useLoreKeys(o: LoreKeyOptions): { submitSearch: () => void } {
   if (o.leaveRecord) {
     const leave = o.leaveRecord;
     h['lore.back'] = leave;
+    h['lore.prevRecord'] = () => o.stepRecord(-1);
+    h['lore.nextRecord'] = () => o.stepRecord(1);
     if (o.recordOpen) h['lore.open'] = o.recordOpen;
     h['lore.activate'] = () => { const el = document.activeElement; if (el instanceof HTMLElement) el.click(); };
     h['lore.move'] = h['lore.page'] = h['lore.ends'] = (_b, e) => {
@@ -88,6 +92,6 @@ export function useLoreKeys(o: LoreKeyOptions): { submitSearch: () => void } {
     }
   }
   if (o.closeSources) h['dialog.close'] = o.closeSources;
-  useFloorKeys({ scopes: o.closeSources ? ['map', 'room', 'dialog'] : ['map', 'room'], surfaces: { room: 'lore' } }, h);
+  useFloorKeys({ scopes: o.closeSources ? ['map', 'room', 'dialog'] : ['map', 'room'], surfaces: { room: o.leaveRecord ? 'lorerecord' : 'lore' } }, h);
   return { submitSearch };
 }

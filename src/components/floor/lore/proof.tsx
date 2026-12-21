@@ -11,6 +11,8 @@ import { UI_TIMEOUTS } from '@/lib/constants';
 import type { Board, Cell, Row } from './model';
 import { THREAD_FLAG_WORD, facetLong, facetWord, holeGlyph, sentence, timelineWord } from './words';
 import { citeOf, excerptWords, noteWords, quoteWords, type CiteIndex } from './cite';
+import { plainQuote } from './plain';
+import { holeTitle } from './holes';
 import { shortName } from './LoreRow';
 import { cx, type L2Target } from './select';
 import type { Faces } from './load';
@@ -26,8 +28,8 @@ export interface ReaderActions {
   open: (t: L2Target) => void;
   /** A row's full record. */
   record: (n: number) => void;
-  /** The Sources sheet, at one citation. */
-  source: (path: string) => void;
+  /** The Sources sheet, at one citation, with the passage or the title as it is stored. */
+  source: (path: string | null, said?: string) => void;
   preview: (id: string | null) => void;
 }
 export interface Proof {
@@ -42,13 +44,14 @@ export interface Proof {
 
 export function Quote({ p, x, lab }: { p: Proof; x: { source?: string; excerpt?: string }; lab?: string }) {
   const c = x.source ? citeOf(p.cites, x.source) : null;
+  const status = x.excerpt && x.source?.startsWith('status:') ? plainQuote(excerptWords(x.source, x.excerpt, p.acts)) : null;
+  const quote = x.excerpt ? plainQuote(quoteWords(x.excerpt)) : null;
   return (
     <blockquote className={s['lx-q']}>
       {lab && <small>{lab}</small>}
-      {x.excerpt && (x.source?.startsWith('status:')
-        ? <p>{excerptWords(x.source, x.excerpt, p.acts)}</p>
-        : <p>“<MarkdownInline text={quoteWords(x.excerpt)} />”</p>)}
-      {c && <cite><button type="button" title={c.path} aria-label={`${c.words}. Show the source`} onClick={() => p.a.source(c.path)}>{c.words}</button></cite>}
+      {x.excerpt && (status ? <p>{status}</p> : quote ? <p>“<MarkdownInline text={quote} />”</p>
+        : <p className={s['lx-code']}>The passage is written for the project’s tools. Read it under Sources.</p>)}
+      {c && <cite><button type="button" aria-label={`${c.words}. Show the source`} onClick={() => p.a.source(c.path, x.excerpt)}>{c.words}</button></cite>}
     </blockquote>
   );
 }
@@ -94,7 +97,7 @@ export function Rel({ title, n, children }: { title: string; n: number; children
 }
 export function HolesAbout({ p, test }: { p: Proof; test: (rows: number[], evs: number[]) => boolean }) {
   const gs = p.b.lore.gaps.filter((x) => { const h = p.b.holeRows.get(x.id); return !!h && test(h.rows, h.evs); });
-  return <Rel title="Holes about it" n={gs.length}>{gs.map((x) => <Chip key={x.id} p={p} k={`hole:${x.id}`} label={`${holeGlyph(x.kind)} ${x.title}`} cls="hole" />)}</Rel>;
+  return <Rel title="Holes about it" n={gs.length}>{gs.map((x) => <Chip key={x.id} p={p} k={`hole:${x.id}`} label={`${holeGlyph(x.kind)} ${holeTitle(p.b, x)}`} cls="hole" />)}</Rel>;
 }
 
 const NOWHERE = 'No document has a place for it, so nobody can say whether it is missing.';

@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import { HOLE_KINDS, actLabel, holeAsk, holeGlyph, holeWord, plural } from './words';
 import { HOLE_GROUP, rankHoles, type RankedHole } from './rank';
+import { holeTitle } from './holes';
 import { cx } from './select';
 import type { Board } from './model';
 import type { ReaderActions } from './proof';
@@ -26,7 +27,7 @@ function Hole({ b, h, a, first, on, ask }: { b: Board; h: RankedHole; a: ReaderA
       <button type="button" className={cx(s, 'lx-hole', first && 'first')} data-hole-id={x.id} aria-current={on ? 'true' : undefined}
         onClick={() => a.hole(x.id)} onPointerEnter={() => a.preview(x.id)} onPointerLeave={() => a.preview(null)} onFocus={() => a.preview(x.id)} onBlur={() => a.preview(null)}>
         <span className={cx(s, 'lx-hg', `hk-${x.kind}`)} aria-hidden="true">{holeGlyph(x.kind)}</span>
-        <span className={s['lx-ht']}>{first && <em>Start here</em>}{x.title}</span>
+        <span className={s['lx-ht']}>{first && <em>Start here</em>}{holeTitle(b, x)}</span>
         <small>{ask && <b>{holeAsk(x.kind)}</b>}{ask ? ' · ' : ''}{where(b, h)}</small>
       </button>
     </li>

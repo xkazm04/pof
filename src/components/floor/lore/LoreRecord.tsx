@@ -6,16 +6,19 @@
  * links to them.
  */
 import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type Ref } from 'react';
+import type { LoreFacetState } from '@pof-std/contracts';
 import { FACET_COLS, SECS, type Board, type Row } from './model';
 import { ActBand, Strips } from './StoryHead';
 import { Letters, Rules } from './LoreGrid';
 import { LoreRow } from './LoreRow';
 import { createHot, type HotStore } from './hot';
 import { related } from './marks';
-import { facetLong, facetShort, holeAsk, holeGlyph, sentence } from './words';
+import { facetLong, facetShort, holeAsk, holeGlyph, nextCell, sentence } from './words';
 import { cx, l2ForRow } from './select';
-import { askForRow } from './ask';
+import { askForRow, askable } from './ask';
 import { quoteWords } from './cite';
+import { holeTitle } from './holes';
+import { plainQuote } from './plain';
 import { MarkdownInline } from '@/components/floor/md/Markdown';
 import { CopyAsk, Face, Facets, StWord, TlWord, type Proof } from './proof';
 import { rowKind } from './LoreReader';
@@ -35,7 +38,7 @@ function Letterhead({ b, sec, label, n }: { b: Board; sec: Row['sec']; label: st
   return (
     <div className={cx(g, 'lx-shead') + ' ' + s.shead} role="row">
       <div className={g['lx-sname']} role="rowheader" aria-colindex={1}><b>{label}</b>{n ? <span>{n}</span> : null}</div>
-      <div className={g['lx-fs']}>{b.keysOf[sec].map((k, i) => <span key={k} className={g['lx-fh']} role="columnheader" aria-colindex={i + 2} aria-label={facetLong(k)} title={facetLong(k)}>{facetShort(k)}</span>)}</div>
+      <div className={g['lx-fs']}>{b.keysOf[sec].map((k, i) => <span key={k} className={cx(g, 'lx-ch', 'lx-fh')} role="columnheader" aria-colindex={i + 2} aria-label={facetLong(k)} >{facetShort(k)}<span className={g['lx-tip']} aria-hidden="true"><b>{facetLong(k)}</b></span></span>)}</div>
       <div className={g['lx-stext']} aria-hidden="true"><Letters keys={b.keysOf[sec]} /></div>
     </div>
   );
@@ -85,7 +88,18 @@ function Slice({ p, r, hot, box }: { p: Proof; r: Row; hot: HotStore; box: Ref<H
   );
 }
 
-export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: { p: Proof; r: Row; heroSrc: string; onBack: () => void; sliceRef: Ref<HTMLDivElement> }) {
+/** The whole row as one state: written when every cell is, missing or unknown when nothing else is known, else started. */
+const standing = (r: Row): LoreFacetState => (r.states.every((x) => x === r.states[0]) ? r.states[0] ?? 'unknown' : 'partial');
+
+export interface LoreRecordProps {
+  p: Proof;
+  r: Row;
+  heroSrc: string;
+  onBack: () => void;
+  sliceRef: Ref<HTMLDivElement>;
+}
+
+export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: LoreRecordProps) {
   const { b } = p, root = useRef<HTMLElement>(null);
   const hot = useMemo(() => createHot(), []);
   const l2 = l2ForRow(p.ix, r);
@@ -111,6 +125,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: { p: Proof; r: R
             <div className={g['lx-eye']}><i />{rowKind(r)}</div>
             <h1 tabIndex={-1}>{r.name}</h1>
             <div className={s.stand}>
+              <span className={s.next}><StWord st={standing(r)} />{nextCell(r)}</span>
               {r.sec === 'threads' ? <><span>Planted <StWord st={r.f.setup.state ?? 'unknown'} /></span><span>Paid off <TlWord st={r.raw.payoffState} /></span></>
                 : r.sec === 'factions' ? <span>{r.raw.leader ? <>Led by <b>{b.byKey.get(`cast:${r.raw.leader}`)?.name ?? r.raw.leader}</b></> : 'No document names a leader'}{r.raw.proposal ? ' · only proposed so far' : ''}</span>
                   : (r.dm.w || r.docOnly) ? <span>{sentence([r.dm.w, r.docOnly ? 'not in the game data yet' : ''].filter(Boolean).join(', '))}</span> : null}
@@ -120,7 +135,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: { p: Proof; r: R
         <div className={s.figs}>{figures(b, r, holes.length)}</div>
         <div className={s.acts}>
           {l2 && <button type="button" className={rd['lx-l2']} data-l2={l2.join('|')} onClick={() => p.a.open(l2)}><Icon name="open" size={15} />{r.sec === 'cast' ? 'Character page' : 'Zone page'} <kbd>O</kbd></button>}
-          <CopyAsk text={askForRow(b, r, p.gameId)} label="Copy a request to finish it" />
+          {askable(b, r) && <CopyAsk text={askForRow(b, r, p.gameId)} label="Copy a request to finish it" />}
         </div>
       </header>
       <div className={s.main}>
@@ -137,7 +152,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: { p: Proof; r: R
                 <ul className={s.holes}>
                   {holes.map((x) => (
                     <li key={x.id}><button type="button" className={cx(rd, 'lx-hole')} onClick={(e) => { e.stopPropagation(); p.a.go(`hole:${x.id}`); }}>
-                      <span className={cx(rd, 'lx-hg', `hk-${x.kind}`)} aria-hidden="true">{holeGlyph(x.kind)}</span><span className={rd['lx-ht']}>{x.title}</span><small><b>{holeAsk(x.kind)}</b></small>
+                      <span className={cx(rd, 'lx-hg', `hk-${x.kind}`)} aria-hidden="true">{holeGlyph(x.kind)}</span><span className={rd['lx-ht']}>{holeTitle(b, x)}</span><small><b>{holeAsk(x.kind)}</b></small>
                     </button></li>
                   ))}
                 </ul>
@@ -148,11 +163,11 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: { p: Proof; r: R
                 <h2>{r.sec === 'threads' ? 'Where it pays off' : 'In the story'} <b className={s.soft}>{r.ev.length}</b></h2>
                 <ol className={s.events}>
                   {r.ev.map((i) => {
-                    const t = b.ev[i];
+                    const t = b.ev[i], quote = r.ev.length <= 8 && t.excerpt && !t.source.startsWith('status:') ? plainQuote(quoteWords(t.excerpt)) : null;
                     return (
                       <li key={t.id}><button type="button" onClick={(e) => { e.stopPropagation(); p.a.go(`event:${t.id}`); }}>
                         <i className={cx(g, 'k', `t-${t.state}`)} /><span className={s.no}>#{t.order}</span><span className={s.label}>{t.label}</span>
-                        {r.ev.length <= 8 && t.excerpt && !t.source.startsWith('status:') && <p><MarkdownInline text={quoteWords(t.excerpt)} /></p>}
+                        {quote && <p><MarkdownInline text={quote} /></p>}
                       </button></li>
                     );
                   })}

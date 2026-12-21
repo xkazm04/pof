@@ -52,13 +52,13 @@ export function LoreEmpty({ gameId, heroSrc }: { gameId: string; heroSrc: string
     <div className={s.empty} data-empty="">
       <div className={s.text}>
         <Symbol src={heroSrc} className={s.symbol} />
-        <div className={g['lx-eye']}><i />Story wing · nothing written yet</div>
+        <div className={g['lx-eye']}><i />Story wing · not read yet</div>
         <h1 tabIndex={-1}>Codex / lore</h1>
         <p className={s.lead}>Lore is everything your documents say about the story: its people, its places, its threads and its events in order. This room shows how much of it is written and where the holes are.</p>
-        <p>No agent has read this game’s documents yet, so there is nothing to count here. That is not the same as nothing written.</p>
+        <p>No agent has read this game’s documents yet, so nobody can say how much is written.</p>
         <div className={s.how}>
           <CopyAsk text={askForLore(gameId)} label="Copy the request for your agent" />
-          <p>Paste it to the agent that works on this game. It reads your story documents, quotes them, and fills this room (its write is called <code>setLore</code>).</p>
+          <p>Paste it to the agent that works on this game. It reads your story documents, quotes them, and fills this room.</p>
         </div>
       </div>
       <div className={s.ghost} aria-hidden="true">

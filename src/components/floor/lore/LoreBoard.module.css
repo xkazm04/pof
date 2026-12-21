@@ -64,6 +64,7 @@
 .g-missing { background: var(--lx-bad); }
 .lx-gn { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; line-height: 15px; color: var(--ink-2); }
 .lx-gn b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.lx-gn .unit { font: 700 12px/15px var(--font-label); color: var(--ink-3); }
 .lx-gn b.m { color: var(--lx-bad-ink); }
 .lx-gn .u, .lx-gn .u b { color: var(--ink-3); }
 .lx .lx-gn button { min-height: 24px; margin: -5px 0; }
@@ -129,9 +130,12 @@
   border-left: 1px solid color-mix(in srgb, var(--paper) 35%, var(--ink)); font: 400 13px/1 var(--font-display); letter-spacing: .05em; text-transform: uppercase;
   color: var(--paper); container-type: inline-size; white-space: nowrap; }
 .lx-act span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: 56px) { .lx-act span { font-size: 12px; letter-spacing: -.01em; margin: 0 -2px; } }
-.lx-act small { font: 600 12px/1 var(--font-ui); opacity: .72; display: none; }
-@container (min-width: 60px) { .lx-act small { display: inline; } }
+@container (max-width: 72px) { .lx-act span { font-size: 12px; letter-spacing: -.01em; margin: 0 -2px 0 -1px; } }
+.lx-act small { font: 600 12px/1 var(--font-ui); letter-spacing: -.01em; text-transform: none; opacity: .72; display: none; }
+.lx-act small i { display: none; font-style: normal; }
+@container (min-width: 48px) { .lx-act small:not([data-one]) { display: inline; } }
+@container (min-width: 88px) { .lx-act small[data-one] { display: inline; } }
+@container (min-width: 122px) { .lx-act small i { display: inline; } }
 /* full ink on the tinted ground: the count is text (4.5:1) */
 .lx-act:hover small, .lx-act.on small { opacity: 1; }
 .lx .lx-act:hover, .lx .lx-act.on { background: color-mix(in srgb, var(--highlight) 70%, var(--ink)); }
@@ -195,6 +199,11 @@
 .lx .lx-fh { width: var(--lx-cw); flex: none; text-align: center; font: 700 12px/24px var(--font-label); color: var(--ink-2); letter-spacing: -.02em; font-stretch: condensed; border-radius: 2px; }
 .lx button.lx-fh:hover { background: var(--lx-tint); color: var(--ink); }
 .lx .lx-fh.on { background: var(--ink); color: var(--paper); }
+/* a heading's full name, under it, for the pointer and the keyboard */
+.lx-ch { position: relative; }
+.lx-tip { position: absolute; z-index: 5; left: -6px; top: calc(100% + 3px); padding: 5px 8px; border-radius: var(--radius-s); background: var(--ink); color: var(--paper); font: 600 12px/1.2 var(--font-ui);
+  letter-spacing: 0; white-space: nowrap; pointer-events: none; visibility: hidden; }
+.lx-ch:hover .lx-tip, .lx-ch:has(:focus-visible) .lx-tip { visibility: visible; }
 .lx-stext { display: flex; align-items: center; min-width: 0; padding: 0 8px; overflow: hidden; }
 .lx-letters { display: flex; flex-wrap: wrap; gap: 0 12px; height: 24px; overflow: hidden; font-size: 12px; line-height: 24px; color: var(--ink-3); white-space: nowrap; }
 .lx-letters b { margin-right: 4px; font: 700 12px/1 var(--font-label); color: var(--ink-2); }
@@ -290,10 +299,14 @@
 .lx-terr { overflow: hidden; text-overflow: ellipsis; }
 
 /* key */
-.lx-legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; height: 28px; line-height: 27px; padding: 0 10px; border-top: 1px solid var(--line); background: var(--ground); font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
-.lx-legend > b { font: 700 12px/1 var(--font-label); letter-spacing: .07em; text-transform: var(--label-case); color: var(--ink); margin-left: 4px; }
+.lx-legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; max-height: 51px; padding: 1px 10px; border-top: 1px solid var(--line); background: var(--ground); font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+.lx-legend b { font: 700 12px/1 var(--font-label); letter-spacing: .07em; text-transform: var(--label-case); color: var(--ink); margin-left: 4px; }
 .lx-legend i { font-style: normal; font-weight: 700; }
-.lx-legend span { display: inline-flex; align-items: center; gap: 5px; height: 27px; }
+.lx-legend span { display: inline-flex; align-items: center; gap: 5px; height: 24px; }
+.lx-legend > div { display: flex; align-items: center; gap: 0 12px; }
+.k.ln { width: 20px; height: 2px; margin: 0; }
+.k.ln.w { background: var(--ink); }
+.k.ln.o { background: repeating-linear-gradient(90deg, var(--ink-3) 0 4px, transparent 4px 7px); }
 .lx-legend .k.f-done, .lx-legend .k.f-partial, .lx-legend .k.f-missing, .lx-legend .k.f-unknown { width: 11px; height: 11px; }
 
 /* state word shared with the reader */

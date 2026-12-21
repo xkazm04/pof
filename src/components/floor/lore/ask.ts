@@ -26,13 +26,16 @@ export function askForHole(b: Board, id: string, gameId: string): string {
   return [`Our game ${gameId} has an open hole in its story: ${x.title}.`, '', ...(x.evidence.length ? ['Where the documents say so:', ...cited(x.evidence), ''] : []), TODO[x.kind] ?? TODO.unwritten, CLOSE].join('\n');
 }
 
+/** There is something to ask for: a started or missing cell, or a hole about it. A cell no document has a place for is not one. */
+export const askable = (b: Board, r: Row): boolean => r.miss + r.part > 0 || [...b.holeRows.values()].some((h) => h.rows.includes(r.n));
+
 export function askForRow(b: Board, r: Row, gameId: string): string {
   const one = SECS.find((s) => s.id === r.sec)?.one ?? 'entry';
   const open = r.keys.filter((k) => r.f[k].state && r.f[k].state !== 'done');
   if (!open.length) return '';
   const word = { missing: 'missing', partial: 'started', unknown: 'not in any document', done: 'written' } as const;
   return [
-    `In our game ${gameId}, the ${one} "${r.name}" is not fully written:`,
+    `In our game ${gameId}, the ${one} "${'label' in r.raw ? r.raw.label : r.raw.name}" is not fully written:`,
     ...open.map((k) => `- ${facetLong(k)}: ${word[r.f[k].state ?? 'unknown']}${r.f[k].note ? ` (${r.f[k].note})` : ''}`), '',
     TODO.unwritten, CLOSE,
   ].join('\n');

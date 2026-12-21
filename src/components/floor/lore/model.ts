@@ -5,7 +5,8 @@
  * a mention of an id the document does not carry is dropped, never drawn.
  */
 import type { Lore, LoreCharacter, LoreEvent, LoreEvidence, LoreFaction, LoreFacetState, LorePlace, LoreThread, LoreTimelineState } from '@pof-std/contracts';
-import { DOC_RANK, familyOfKind, norm } from './words';
+import { DOC_RANK, familyOfKind, norm, placeFamily } from './words';
+import { plainName } from './plain';
 
 /** The grid column of the first story event: the name is column 1, then room for the longest facet list. */
 export const FACET_COLS = 8;
@@ -130,10 +131,10 @@ export function buildBoard(L: Lore): Board {
     const states = o.keys.map((k) => o.f[k].state).filter((s): s is LoreFacetState => !!s);
     const miss = states.filter((s) => s === 'missing').length;
     const part = states.filter((s) => s === 'partial').length;
-    const raw = o.raw as { faction?: string; label?: string };
+    const raw = o.raw as { faction?: string; label?: string; name?: string };
     const r: Row = {
       ...o, n: rows.length, states, miss, part, unk: states.filter((s) => s === 'unknown').length, score: miss * 2 + part,
-      ev: [...o.evSet].sort((a, b) => a - b), hay: ' ' + norm([o.name, o.id, o.kind, raw.faction ?? '', raw.label ?? ''].join(' ')),
+      ev: [...o.evSet].sort((a, b) => a - b), hay: ' ' + norm([o.name, o.id, o.kind, raw.faction ?? '', raw.label ?? raw.name ?? ''].join(' ')),
     };
     rows.push(r);
     byKey.set(r.key, r);
@@ -149,7 +150,7 @@ export function buildBoard(L: Lore): Board {
       const st = docs.get(fileOf(x.source));
       f[k] = { ...x, prop: written(x.state) && (st === 'proposal' || st === 'draft') ? st : '' };
     }
-    add({ sec: 'cast', id: c.id, key: 'cast:' + c.id, name: c.name, raw: c, kind: c.kind, fam: familyOfKind(c.kind), ord, f, keys: ck.filter((k) => f[k]),
+    add({ sec: 'cast', id: c.id, key: 'cast:' + c.id, name: plainName(c.name), raw: c, kind: c.kind, fam: familyOfKind(c.kind), ord, f, keys: ck.filter((k) => f[k]),
       evSet: evOf(c.mentions.events, (t) => t.characters.includes(c.id)), docOnly: !c.l1, dm: docMark(c.docs) });
   });
   L.places.forEach((p, ord) => {
@@ -158,8 +159,7 @@ export function buildBoard(L: Lore): Board {
       const x = (p.facets as Record<string, Cell & { state: LoreFacetState }>)[k];
       if (x) f[k] = { ...x, prop: p.proposal && written(x.state) ? 'proposal' : '' };
     }
-    const arena = p.l1?.node === 'boss-arenas' || /^boss-arenas/.test(p.relatedL1 ?? '') || /finale/.test(p.kind);
-    add({ sec: 'places', id: p.id, key: 'place:' + p.id, name: p.name, raw: p, kind: p.kind, fam: arena ? 'arenas' : 'city', ord, f, keys: pk.filter((k) => f[k]),
+    add({ sec: 'places', id: p.id, key: 'place:' + p.id, name: plainName(p.name), raw: p, kind: p.kind, fam: placeFamily(p), ord, f, keys: pk.filter((k) => f[k]),
       evSet: evOf(p.mentions.events, (t) => t.places.includes(p.id)), docOnly: !p.l1,
       dm: p.proposal ? { g: 'P', cls: 'prop', w: 'only proposed so far' } : NO_MARK });
   });
@@ -170,7 +170,7 @@ export function buildBoard(L: Lore): Board {
       setup: { state: t.setup.length ? 'done' : 'missing', quotes: t.setup }, payoff: { state: pay, tl: t.payoffState, quotes: t.payoff },
       canon: { flag: fl.has('protectedCanon') }, proposal: { flag: fl.has('proposal') }, open: { flag: fl.has('open') }, conflict: { flag: fl.has('conflict') },
     };
-    add({ sec: 'threads', id: t.id, key: 'thread:' + t.id, name: t.label, raw: t, kind: 'thread', fam: '', ord, f, keys: THREAD_KEYS,
+    add({ sec: 'threads', id: t.id, key: 'thread:' + t.id, name: plainName(t.label), raw: t, kind: 'thread', fam: '', ord, f, keys: THREAD_KEYS,
       evSet: evOf(t.payoffEvents, () => false), docOnly: false, dm: NO_MARK });
   });
   L.factions.forEach((x, ord) => {
@@ -179,7 +179,7 @@ export function buildBoard(L: Lore): Board {
       const c = (x.facets as Record<string, Cell & { state: LoreFacetState }>)[k];
       if (c) f[k] = { ...c, prop: x.proposal && written(c.state) ? 'proposal' : '' };
     }
-    add({ sec: 'factions', id: x.id, key: 'faction:' + x.id, name: x.name, raw: x, kind: 'faction', fam: '', ord, f, keys: fk.filter((k) => f[k]),
+    add({ sec: 'factions', id: x.id, key: 'faction:' + x.id, name: plainName(x.name), raw: x, kind: 'faction', fam: '', ord, f, keys: fk.filter((k) => f[k]),
       evSet: new Set<number>(), docOnly: false, dm: x.proposal ? { g: 'P', cls: 'prop', w: 'only proposed so far' } : NO_MARK });
   });
 

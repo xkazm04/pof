@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import LoreBoard from '@/components/floor/lore/LoreBoard';
 import { buildBoard, lifeline } from '@/components/floor/lore/model';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
+import { recordSteps } from '@/components/floor/lore/steps';
 import { forgetViews } from '@/components/floor/lore/session';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { Lore } from '@pof-std/contracts';
@@ -76,12 +77,12 @@ describe('LoreBoard (the Stripboard)', () => {
     const holes = container.querySelectorAll('[data-hole]');
     expect(holes.length).toBeGreaterThanOrEqual(2);
     await key('n');
-    expect(container.textContent).toContain(`1 / ${holes.length}`);
+    expect(container.textContent).toContain(`1 of ${holes.length}`);
     expect(document.activeElement).toBe(holes[0]);
     await key('n');
-    expect(container.textContent).toContain(`2 / ${holes.length}`);
+    expect(container.textContent).toContain(`2 of ${holes.length}`);
     await key('N', { shiftKey: true });
-    expect(container.textContent).toContain(`1 / ${holes.length}`);
+    expect(container.textContent).toContain(`1 of ${holes.length}`);
   });
 
   it('Esc clears the search, then the selection, then the filters, then calls onBack', async () => {
@@ -294,5 +295,35 @@ describe('LoreBoard (the Stripboard)', () => {
     expect(document.activeElement).toBe(slice?.querySelector('[data-z="n"]'));
     await key('ArrowRight');
     expect(document.activeElement?.getAttribute('data-z')).toBe('f');
+  });
+
+  it('names what each figure counts: cells, events, rows', async () => {
+    const { container } = await mount(withLore(inked()));
+    expect(container.querySelector('[data-gauge="cast"]')?.textContent).toContain('Cells');
+    expect(container.querySelector('[data-gauge="timeline"]')?.textContent).toContain('Events');
+    expect(container.querySelector('[data-show="all"]')?.textContent).toMatch(/\d+ rows/);
+    expect(container.querySelector('[data-next]')?.textContent).toMatch(/1 event/);
+    expect(container.querySelector('[data-act]')?.textContent).toMatch(/\d+\/\d+ written/);
+  });
+
+  it('the read-out names a column in full on hover and on focus', async () => {
+    const { container } = await mount();
+    const head = container.querySelector<HTMLElement>('[data-col="cast|backstory"]'), line = () => container.querySelector('[data-role="lore-readout"]')?.textContent;
+    fireEvent.pointerMove(head as Element);
+    expect(line()).toMatch(/Cast \u00B7 Backstory: \d+ written/);
+    fireEvent.pointerLeave(container.querySelector('[data-board]') as Element);
+    expect(line()).not.toContain('Backstory');
+    await act(() => { head?.querySelector('button')?.focus(); });
+    expect(line()).toContain('Backstory');
+  });
+
+  it('[ and ] step through the records of a kind, replacing the address', async () => {
+    const L = base(), onSelect = vi.fn();
+    const at = recordSteps(L, 'faction', L.factions[0].id);
+    await mount(fixtureSource, { selection: { kind: 'faction', key: `${L.factions[0].id}/record` }, onSelect, onBack: vi.fn() });
+    await key('[');
+    expect(onSelect).not.toHaveBeenCalled();
+    await key(']');
+    expect(onSelect).toHaveBeenCalledWith({ kind: 'faction', key: at?.next?.key });
   });
 });

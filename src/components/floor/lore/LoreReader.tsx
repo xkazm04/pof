@@ -9,9 +9,11 @@ import { KIND_LABEL } from '../l2/labels';
 import { SECS } from './model';
 import { ORDER_BASIS, actLabel, holeAsk, holeGlyph, holeWord, plural, sentence } from './words';
 import { cx, l2ForAct, l2ForEvent, l2ForRow, type L2Target, type Sel } from './select';
-import { askForHole, askForRow } from './ask';
+import { askForHole, askForRow, askable } from './ask';
 import { noteWords } from './cite';
+import { holeTitle } from './holes';
 import { CopyAsk, EventChips, Face, Facets, HolesAbout, Quote, Quotes, RowChips, TlWord, type Proof } from './proof';
+import { plainNote } from './plain';
 import { HoleList } from './HoleList';
 import { Icon } from './Icon';
 import g from './LoreBoard.module.css';
@@ -73,14 +75,14 @@ function ProofRow({ p, r, focusKey }: { p: Proof; r: Row; focusKey?: string }) {
         <Facets p={p} r={r} focus={focusKey} />
         <RowLinks p={p} r={r} />
         <HolesAbout p={p} test={(rows) => rows.includes(r.n)} />
-        <div className={s['lx-foot']}><CopyAsk text={askForRow(p.b, r, p.gameId)} /></div>
+        {askable(p.b, r) && <div className={s['lx-foot']}><CopyAsk text={askForRow(p.b, r, p.gameId)} /></div>}
       </div>
     </>
   );
 }
 
 function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
-  const { b } = p, t = b.ev[i], note = noteWords(t.note);
+  const { b } = p, t = b.ev[i], note = noteWords(t.note), order = plainNote(t.orderNote ?? '');
   return (
     <>
       <div className={s['lx-rhead']}>
@@ -99,7 +101,7 @@ function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
           <Quote p={p} x={t} />
           {(t.also ?? []).slice(0, 2).map((x, j) => <Quote key={j} p={p} x={x} lab="Also" />)}
           {note && <p className={s['lx-note']}>{note}</p>}
-          <p className={s['lx-note']}>Why it stands here: {ORDER_BASIS[t.orderBasis] ?? t.orderBasis}{t.orderNote ? ` (${t.orderNote})` : ''}.</p>
+          <p className={s['lx-note']}>Why it stands here: {ORDER_BASIS[t.orderBasis] ?? t.orderBasis}{order ? ` (${order})` : ''}.</p>
         </section>
         <RowChips p={p} title="Characters" prefix="cast" ids={t.characters} />
         <RowChips p={p} title="Places" prefix="place" ids={t.places} />
@@ -113,14 +115,14 @@ function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
 function ProofHole({ p, id, only }: { p: Proof; id: string; only: OnlyToggle }) {
   const { b } = p, x = b.lore.gaps.find((h) => h.id === id);
   if (!x) return null;
-  const hr = b.holeRows.get(id) ?? { rows: [], evs: [] }, ab = x.about ?? {}, note = noteWords(x.note);
+  const hr = b.holeRows.get(id) ?? { rows: [], evs: [] }, ab = x.about ?? {}, note = noteWords(x.note), say = holeTitle(b, x);
   const touches = [hr.evs.length ? plural(hr.evs.length, 'event') : '', hr.rows.length ? plural(hr.rows.length, 'row') : ''].filter(Boolean).join(', ');
   return (
     <>
       <div className={s['lx-rhead']}>
         <Back p={p} />
         <div className={s['lx-pk']}><span className={cx(s, 'lx-hg', `hk-${x.kind}`)} aria-hidden="true">{holeGlyph(x.kind)}</span>{holeWord(x.kind)}</div>
-        <h2 className={cx(s, 'lx-pt', 'long')} tabIndex={-1}>{x.title}</h2>
+        <h2 className={cx(s, 'lx-pt', 'long')} tabIndex={-1}>{say}</h2>
         <p>{sentence(holeAsk(x.kind))}. {touches ? `Lit on the board: ${touches}.` : 'It is about the project as a whole, not one row.'}</p>
         <div className={s['lx-acts']}><CopyAsk text={askForHole(b, id, p.gameId)} /><Only only={only} /></div>
       </div>
@@ -130,6 +132,7 @@ function ProofHole({ p, id, only }: { p: Proof; id: string; only: OnlyToggle }) 
           <Quotes p={p} xs={x.evidence} />
           {!x.evidence.length && <p className={s['lx-note']}>No document is quoted for it.</p>}
           {note && <p className={s['lx-note']}>{note}</p>}
+          {say !== x.title && <button type="button" className={s['lx-raw']} data-role="lore-as-recorded" onClick={() => p.a.source(null, x.title)}>Read the hole as it is recorded</button>}
         </section>
         <EventChips p={p} title="Story events" at={hr.evs} />
         <RowChips p={p} title="Characters" prefix="cast" ids={ab.characters ?? []} />
@@ -150,7 +153,7 @@ function ProofAct({ p, act }: { p: Proof; act: string }) {
         <Back p={p} />
         <div className={s['lx-pk']}>Part of the story · {r.n} {r.n === 1 ? 'event' : 'events'}</div>
         <h2 className={s['lx-pt']} tabIndex={-1}>{actLabel(act)[1]}</h2>
-        <p>{w ? `${w} of ${r.n} written` : 'None of it is written yet'}.</p>
+        <p>{w ? `${w} of ${r.n} events have a written scene` : 'No event here has a written scene yet'}.</p>
         <div className={s['lx-acts']}><L2Button t={l2ForAct(p.ix, act)} p={p} /></div>
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">

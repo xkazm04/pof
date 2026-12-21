@@ -48,6 +48,9 @@ const FAMILY_OF_KIND: Readonly<Record<string, string>> = {
   radio: 'allies', npc: 'allies', concept: 'allies', enemy: 'crowd', 'enemy-group': 'crowd', 'civilian-group': 'crowd',
 };
 export const familyOfKind = (kind: string): string => FAMILY_OF_KIND[kind] ?? 'allies';
+/** A place's family: a boss arena or the finale, or the city. */
+export const placeFamily = (p: { l1?: { node: string }; relatedL1?: string; kind: string }): string =>
+  (p.l1?.node === 'boss-arenas' || /^boss-arenas/.test(p.relatedL1 ?? '') || /finale/.test(p.kind) ? 'arenas' : 'city');
 export const FAMILY_ORDER = ['souls', 'foes', 'allies', 'crowd', 'city', 'arenas'] as const;
 export const FAMILY_NAME: Readonly<Record<string, string>> = {
   souls: 'Protagonist and ghosts', foes: 'Antagonist, bosses, mini-bosses', allies: 'Allies, givers, voices, concepts',
@@ -70,6 +73,15 @@ export const ORDER_BASIS: Readonly<Record<string, string>> = {
 export const THREAD_FLAG_WORD: Readonly<Record<string, string>> = {
   protectedCanon: 'Secret: no line may give it away before you allow it', proposal: 'Only proposed so far', open: 'Still an open question', conflict: 'Two documents disagree',
 };
+
+/** What a row still needs, in one sentence, from its own cells: a missing one first, then a started one, then one nobody covers. */
+export function nextCell(r: { keys: readonly string[]; f: Readonly<Record<string, { state?: LoreFacetState }>> }): string {
+  const find = (st: LoreFacetState) => r.keys.find((k) => r.f[k]?.state === st);
+  const miss = find('missing'), part = find('partial'), unk = find('unknown');
+  if (miss) return `Next: ${facetLong(miss)}, which a document says is missing`;
+  if (part) return `Next: ${facetLong(part)}, started but not finished`;
+  return unk ? `No document covers ${facetLong(unk)}` : 'Everything about it is written';
+}
 
 export const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 export const sentence = (t: string | undefined): string => {

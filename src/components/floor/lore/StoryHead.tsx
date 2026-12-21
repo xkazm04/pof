@@ -6,7 +6,7 @@
  */
 import { memo } from 'react';
 import { EVENT_COL, type Board } from './model';
-import { useHot, type HotStore } from './hot';
+import { useHotCol, type HotStore } from './hot';
 import { actLabel, timelineWord } from './words';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
@@ -21,8 +21,8 @@ export const ActBand = memo(function ActBand({ b, on }: { b: Board; on: string |
         return (
           <div key={r.act} role="columnheader" aria-colindex={EVENT_COL + r.from} aria-colspan={r.n} className={s['lx-hc']} style={{ gridColumn: `span ${r.n}` }}>
             <button type="button" className={cx(s, 'lx-act', on === r.act && 'on')} data-act={r.act} aria-pressed={on === r.act}
-              aria-label={`${long}: ${w} of ${r.n} events written`} title={`${long} \u00B7 ${w} of ${r.n} events written`}>
-              <span>{short}</span>{r.n > 1 && <small>{w}/{r.n}</small>}
+              aria-label={`${long}: ${w} of ${r.n} events written`}>
+              <span>{short}</span><small data-one={r.n < 2 || undefined}>{w}/{r.n}<i> written</i></small>
             </button>
           </div>
         );
@@ -58,7 +58,7 @@ const Strip = memo(function Strip({ b, i, hot, csel, lit, rel, found, tab }: Str
 });
 
 export function Strips({ b, m, hot }: { b: Board; m: StripMarks; hot: HotStore }) {
-  const col = useHot(hot).col;
+  const col = useHotCol(hot);
   return (
     <div className={s['lx-tl']}>
       {b.ev.map((t, i) => <Strip key={t.id} b={b} i={i} hot={col === i} csel={m.csel.has(i)} lit={m.lit.has(i)} rel={m.rel.has(i)} found={m.found.has(i)} tab={m.tab === i} />)}

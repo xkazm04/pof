@@ -17,7 +17,7 @@ const STATES: readonly [string, string, string][] = [
   ['unknown', 'Unknown', 'No document has a place for it. Never counted as missing.'],
 ];
 
-export function LoreSources({ lore, cites, at, open, onClose }: { lore: Lore; cites: CiteIndex; at: string | null; open: boolean; onClose: () => void }) {
+export function LoreSources({ lore, cites, at, said, open, onClose }: { lore: Lore; cites: CiteIndex; at: string | null; said?: string; open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -35,12 +35,13 @@ export function LoreSources({ lore, cites, at, open, onClose }: { lore: Lore; ci
         <>
           <header><h2>Where this comes from</h2><button type="button" aria-label="Close" onClick={onClose}><Icon name="close" size={20} /></button></header>
           <div className={s.sheetMain}>
-            {at && (
+            {(at || said) && (
               <div className={s.cited} data-role="lore-cited">
-                <small>This quote</small>
-                <b>{(file && cites.get(file)) ?? file}</b>
+                <small>{at ? 'This quote' : 'This hole, as the agent recorded it'}</small>
+                {at && <b>{(file && cites.get(file)) ?? file}</b>}
                 {from && <span>{sentence(from.role)}</span>}
-                <code>{at}</code>
+                {said && <q>{said}</q>}
+                {at && <code>{at}</code>}
               </div>
             )}
             <p>The board measures what the documents say, not what is built. A character can be fully animated and still have no written want.</p>
