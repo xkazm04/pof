@@ -6,7 +6,7 @@ import { type playback } from './rollScore.ts';
 import { type ActorFrame, type Input, type Start } from './liveContract.ts';
 import { type Ground, type XZ } from './liveGround.ts';
 import { type Character } from './liveRowan.ts';
-import { clearRock, clearTread, type Crossing } from './liveCrossing.ts';
+import { clearCrests, clearRock, clearTread, type Crossing } from './liveCrossing.ts';
 import { skinBounds } from './liveBounds.ts';
 import { orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
@@ -312,6 +312,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     let lift = 0;
     if (previousSkin && support.stones.length) for (const f of ground.features) {
       if (f.type==='ellipsoid') lift = Math.max(lift,clearRock(surface,f,previousSkin,skin,support.stones));
+    }
+    if (previousSkin && support.nearEdge.length) {
+      lift = Math.max(lift,clearCrests(surface,support.edges,previousSkin,skin,support.nearEdge));
     }
     // Allow for rounding at the grazing angle. A nearly vertical
     // tangent cannot justify a discontinuous jump of the whole body.

@@ -6,6 +6,7 @@
  */
 import type { Vec3 } from '@pof-std/engine-motion';
 import { lipCurvature, slabHeight, type Ground } from './liveGround.ts';
+import { crests } from './liveCrossing.ts';
 import { REGIONS } from './liveContract.ts';
 import type { Surface } from './liveSkin.ts';
 
@@ -153,6 +154,8 @@ export function skinBounds(surface: Surface) {
     const ids = brace && hands[brace];
     const rim: number[] = [];
     const stones: number[] = [];
+    const edges = crests(g.features,origin[0],origin[2]);
+    const nearEdge: number[] = [];
     const rocks = g.features.some(f=>f.type==='ellipsoid');
     for (let i=0;i<n;i++) {
       const { x,y,z,a,b,c,transforms,vertices,skip } = cells[i];
@@ -166,7 +169,7 @@ export function skinBounds(surface: Surface) {
       }
       const floor = origin[1]+bottom-pad;
       const band = ids && cells[i].probe ? 0.125 : 0;
-      let contact = floor-global <= gap+band;
+      let contact = floor-global <= gap+Math.max(band,edges.length ? 0.045 : 0);
       const extremes = bottom-pad <= lowest || top+pad >= highest;
       if (contact && global > 0) {
         let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
@@ -181,6 +184,11 @@ export function skinBounds(surface: Surface) {
         }
         const bound = ceiling(g,minX+origin[0]-pad,minZ+origin[2]-pad,maxX+origin[0]+pad,maxZ+origin[2]+pad,lips);
         contact = floor-bound <= gap+band;
+        if (!contact) for (const edge of edges) {
+          if (floor>edge.height+gap+0.045) continue;
+          if (minX+origin[0]<=edge.max[0]+0.19 && maxX+origin[0]>=edge.min[0]-0.19 &&
+              minZ+origin[2]<=edge.max[1]+0.19 && maxZ+origin[2]>=edge.min[1]-0.19) contact = true;
+        }
       }
       if (!contact && !extremes) {
         i += skip;
@@ -221,6 +229,12 @@ export function skinBounds(surface: Surface) {
         // Keep low points for the sweep against rounded obstacles.
         // Measure from the support plane before translating the pose.
         if (rocks && h-gap<global+0.08) stones.push(v);
+        for (const edge of edges) {
+          if (h-gap>edge.height+0.045) continue;
+          const dx = Math.max(edge.min[0]-px,px-edge.max[0]);
+          const dz = Math.max(edge.min[1]-pz,pz-edge.max[1]);
+          if (Math.abs(Math.max(dx,dz))<=0.19) { nearEdge.push(v); break; }
+        }
         if (lips) for (const f of g.features) {
           if (f.type !== 'box') continue;
           const dx = Math.max(0,f.min[0]-px,px-f.max[0]);
@@ -232,7 +246,7 @@ export function skinBounds(surface: Surface) {
       }
     }
     return {
-      lowest, highest, gap, head, hand, rim, stones, lip:Math.min(gap,lip), visited,
+      lowest, highest, gap, head, hand, rim, stones, edges, nearEdge, lip:Math.min(gap,lip), visited,
       cx:3*cx/bind.length, cy:3*cy/bind.length, cz:3*cz/bind.length,
     };
   };

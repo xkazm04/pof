@@ -1,5 +1,5 @@
 import type { Vec3 } from '@pof-std/engine-motion';
-import type { Rock, Slab } from './liveGround.ts';
+import type { Feature, Rock, Slab, XZ } from './liveGround.ts';
 import type { Skin, Surface } from './liveSkin.ts';
 
 export interface Crossing {
@@ -8,6 +8,32 @@ export interface Crossing {
 }
 
 type Tread = Extract<Slab,{type:'box'}>;
+
+/** A segment travelling between two clear points can only cut a
+ * planar slope at the edge of its footprint. Keep its upper edge
+ * as a zero-width tread. Adjacent slopes may share this crest. */
+export function crests(features: readonly Feature[], x: number, z: number) {
+  const edges: Tread[] = [];
+  for (const f of features) {
+    if (f.type==='ellipsoid') continue;
+    const [u,v] = f.min, [w,h] = f.max;
+    if (f.type==='box') {
+      if (Math.min(Math.abs(x-u),Math.abs(x-w),Math.abs(z-v),Math.abs(z-h))<1.6) edges.push(f);
+    } else {
+      const alongX = f.axis==='x';
+      const k = alongX ? 0 : 1;
+      const edge = (f.h0>f.h1 ? f.min : f.max)[k];
+      if (Math.abs((alongX ? x : z)-edge)>=1.6) continue;
+      const height = Math.max(f.h0,f.h1);
+      const min: XZ = alongX ? [edge,v] : [u,edge];
+      const max: XZ = alongX ? [edge,h] : [w,edge];
+      if (edges.some(t=>t.height===height && t.min[0]<=min[0] && t.max[0]>=max[0] &&
+          t.min[1]<=min[1] && t.max[1]>=max[1])) continue;
+      edges.push({ type:'box',min,max,height });
+    }
+  }
+  return edges;
+}
 
 /** Clip the whole path of one skin point to the closed footprint.
  * Inside that interval the minimum of the linear height is at one end. */
@@ -98,6 +124,23 @@ export function clearRock(surface: Surface, rock: Rock, a: Skin, b: Skin, vertic
     if (q[1]>rock.center[1]+rock.radii[1]+0.08) continue;
     point(surface,a.matrices,a.origin,a.origin[1],v,p);
     lift = Math.max(lift,rockLift(rock,p,q));
+  }
+  return lift;
+}
+
+/** Correct the outgoing pose for a remaining cut between actual displayed
+ * positions, including any heel on an unplanned jog or recoil. */
+export function clearCrests(surface: Surface, edges: Tread[], a: Skin, b: Skin, vertices: number[]) {
+  const p: Vec3 = [0,0,0], q: Vec3 = [0,0,0];
+  let lift = 0;
+  for (const v of vertices) {
+    point(surface,b.matrices,b.origin,b.origin[1],v,q);
+    point(surface,a.matrices,a.origin,a.origin[1],v,p);
+    for (const edge of edges) {
+      if (Math.min(p[1],q[1])>=edge.height) continue;
+      const hit = crossing(edge,p,q);
+      if (hit && hit.lift>0.001 && hit.time>0) lift = Math.max(lift,(hit.lift-0.001)/hit.time);
+    }
   }
   return lift;
 }

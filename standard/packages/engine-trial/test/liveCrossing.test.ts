@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import type { Vec3 } from '@pof-std/engine-motion';
-import { crossing, rockLift } from '../src/liveCrossing.ts';
+import { clearCrests, crests, crossing, rockLift } from '../src/liveCrossing.ts';
 import { Ground, type Rock, type Slab } from '../src/liveGround.ts';
+import { rowan } from '../src/liveRowan.ts';
 import { launch } from '../src/liveRoll.ts';
 import { startStride } from '../src/liveStride.ts';
 import { rig } from '../src/rollScore.ts';
@@ -58,4 +59,25 @@ it('clears the descending tangent of a rock between two valid heel positions', (
   expect(nearest).toBeLessThan(0.00001);
   expect(rockLift(rock,p,p)).toBe(0);
   expect(rockLift(rock,[2,0.2,240],[2,0.15,240])).toBe(0);
+});
+
+it('clears the crest between two valid positions of the same boot vertex', () => {
+  const g = new Ground([
+    { type:'ramp',axis:'z',min:[-3,-3],max:[3,0],h0:0,h1:0.804 },
+    { type:'ramp',axis:'z',min:[-3,0],max:[3,3],h0:0.804,h1:0 },
+  ]);
+  const edges = crests(g.features,0,0);
+  expect(edges).toHaveLength(1);
+  const { surface } = rowan('B');
+  const matrices = new Float32Array(surface.count*12);
+  for (let i=0;i<matrices.length;i+=12) matrices[i] = matrices[i+4] = matrices[i+8] = 1;
+  let v = 0;
+  for (let i=1;i<surface.region.length;i++) if (surface.bind[3*i+1]<surface.bind[3*v+1]) v = i;
+  const [x,y,z] = surface.bind.subarray(3*v,3*v+3);
+  const frame = (d: number) => ({ origin:[-x,g.height(0,d)+0.005-y,d-z] as Vec3, matrices });
+  const a = frame(-0.04), b = frame(0.06);
+  const lift = clearCrests(surface,edges,a,b,[v]);
+  expect(lift).toBeGreaterThan(0.01);
+  expect(0.6*a.origin[1]+0.4*(b.origin[1]+lift)+y).toBeCloseTo(0.805,6);
+  expect(clearCrests(surface,edges,a,frame(-0.08),[v])).toBe(0);
 });
