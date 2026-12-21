@@ -21,6 +21,7 @@
 .card[data-col] .text { align-items: center; }
 .name { font-family: var(--font-display); font-weight: 400; line-height: 1.05; text-transform: uppercase; letter-spacing: .015em; color: var(--ink); text-shadow: var(--misregister); }
 .sum { font-size: 13px; font-weight: 500; line-height: 18px; margin-top: 4px; color: var(--ink-2); }
+.none { font-size: 12px; font-weight: 600; line-height: 16px; margin-top: 2px; color: var(--ink-3); white-space: nowrap; }
 .you { display: inline-flex; align-items: center; gap: 5px; height: 20px; margin-top: 8px; padding: 0 8px 0 3px; border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--signal-attn-ink); background: var(--signal-attn); }
 .you i { font: 800 12px/1 var(--font-ui); width: 15px; height: 15px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--signal-attn-ink); color: var(--signal-attn); }
 .bar { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--ink-2); max-width: 100%; text-align: left; }

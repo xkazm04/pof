@@ -27,7 +27,7 @@ export function groupFacts(rooms: readonly { id: string; s: RoomSummary }[], fla
 
 export interface GroupSpec {
   row: boolean; pic: number; name: number;
-  sum: string; needs: string; held: string; census: boolean; bar: boolean; barWords: string; width: number;
+  sum: string; /** The areas with no count, on their own line when the summary could not name them. */ uncounted: string; needs: string; held: string; census: boolean; bar: boolean; barWords: string; width: number;
 }
 const TEXT: Face = { fam: 'ui', px: 13, w: 500 }, SMALL: Face = { fam: 'ui', px: 12, w: 600 };
 
@@ -49,6 +49,8 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
     if (name && sum) {
       let left = high - name * 1.05 - 22;
       const take = (h: number, ok = true) => { if (!ok || left < h) return false; left -= h; return true; };
+      const naming = f.uncounted.length > 0 && f.uncounted.length <= 3 && !/count: |counted: /.test(sum) ? [`No count: ${f.uncounted.join(', ')}`, `No count: ${not.join(', ')}`].find((x) => m(x, SMALL) <= max - 1) ?? '' : '';
+      const uncounted = take(18, !!naming) ? naming : '';
       const fits = (options: readonly string[]) => options.find((x) => m(x, SMALL) <= max - 26) ?? '';
       const needs = f.needs ? fits([`${f.needs} ${f.needs === 1 ? 'room needs' : 'rooms need'} you`, 'Needs you']) : '';
       const showNeeds = !!needs && take(28);
@@ -59,9 +61,9 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
       const bar = take(32, !!barWords);
       const census = take(28, f.census.reduce((x, c) => x + 44 + m(String(c.n), SMALL) + 6, -6) <= max && (f.census.length > 1 || !bar));
       const heldText = f.held ? fits([`An agent holds a problem in ${f.held} ${f.held === 1 ? 'room' : 'rooms'}`, `Agent holds ${f.held}`]) : '';
-      return { row, pic, name, sum, needs: showNeeds ? needs : '', bar, barWords, census, held: take(20, !!heldText) ? heldText : '', width: Math.floor(Math.min(max, 280)) };
+      return { row, pic, name, sum, uncounted, needs: showNeeds ? needs : '', bar, barWords, census, held: take(20, !!heldText) ? heldText : '', width: Math.floor(Math.min(max, 280)) };
     }
-    if (pic <= 0) return { row, pic: 0, name: 20, sum: count, needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(W) };
+    if (pic <= 0) return { row, pic: 0, name: 20, sum: count, uncounted: '', needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(W) };
     pic = pic > 44 ? Math.max(40, Math.round(pic * 0.8)) : 0;
   }
 }

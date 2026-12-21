@@ -33,14 +33,14 @@ function fitTop(n: string, words: readonly string[], first: string, w: number, h
   const num = (px: number): Face => ({ fam: 'display', px, w: 400, ls: 0.01 });
   // The largest number that still leaves the first thing its name; a bigger number never costs a word.
   let bare: HallTop | null = null;
-  for (const numPx of [120, 96, 76, 60, 48, 40, 34, 28]) {
+  for (const numPx of [...(h > 300 ? [210, 170] : []), 120, 96, 76, 60, 48, 40, 34, 28]) {
     const max = w - 26 - (n ? m(n, num(numPx)) : 28) - 12;
     if (numPx > h - 14 || max < 60) continue;
-    for (const px of h > 170 ? [22, 20, 17, 15, 14] : h > 96 ? [17, 15, 14, 13] : [14, 13]) for (const label of words) {
+    for (const px of h > 300 ? [36, 30, 24, 20] : h > 170 ? [22, 20, 17, 15, 14] : h > 96 ? [17, 15, 14, 13] : [14, 13]) for (const label of words) {
       const l = wrap(label, { fam: 'ui', px, w: 650 }, max, 1, m);
       if (!l) continue;
       const left = h - 10 - px * 1.2;
-      for (const firstPx of h > 170 ? [15, 14, 13, 12] : [13, 12]) {
+      for (const firstPx of h > 300 ? [24, 20, 17, 15] : h > 170 ? [15, 14, 13, 12] : [13, 12]) {
         const f = first ? wrap(first, { fam: 'ui', px: firstPx, w: 400 }, max, Math.min(4, Math.floor(left / (firstPx + 4))), m) : [];
         if (f) return { num: n, numPx, label: l, px, first: f, firstPx };
       }
