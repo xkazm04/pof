@@ -27,6 +27,13 @@ it('puts the ball of the foot on the step and leaves room below for a descending
     expect((edge-top.position[0])*sign).toBeGreaterThan(0.02);
     expect(top.position[1]).toBeCloseTo(0.152,6);
     expect(top.rotation).toEqual([0,0,0,1]);
+    // A heel can still catch the top while the toe of a boot facing
+    // downhill is almost its whole length beyond the supporting edge.
+    const facing = sign*Math.PI/2;
+    const lip = pushOff(rig,ground,edge+sign*0.034,4,facing);
+    const ball = quatRotate(lip.rotation,[0,0,0.15*rig.measurements.footLength/0.286]);
+    expect(lip.position[1]).toBeCloseTo(0.152,6);
+    expect((edge-lip.position[0]-ball[0])*sign).toBeGreaterThan(0.02);
     const below = pushOff(rig,ground,edge+sign*0.07,4,sign*Math.PI/2);
     expect((below.position[0]-edge)*sign).toBeGreaterThan(0.15);
     expect(below.position[1]).toBeCloseTo(0.002,6);

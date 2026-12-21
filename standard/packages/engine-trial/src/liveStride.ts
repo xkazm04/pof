@@ -88,7 +88,7 @@ export function pushOff(r: RigInstance, g: Ground, x: number, z: number, heading
     const near = riser(g,x,z,0.12*k);
     return near ? foothold(r,g,x,z,heading,true) : spot;
   }
-  const distance = clamp(face.d+0.026*k,0,0.105*k);
+  const distance = clamp(face.d+0.026*k,0,0.23*k);
   if (distance===0) return foothold(r,g,x,z,heading,true);
   const travel = -face.sign*distance;
   return {
