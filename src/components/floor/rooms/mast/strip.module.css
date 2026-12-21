@@ -92,6 +92,8 @@ button.gap:hover svg { transform: translateX(2px); }
   .ribbon { height: 11px; }
 }
 @media (max-width: 1300px) {
+  /* the record to do next needs the width; the count beside it says by itself that it is a gap */
+  .gap > span { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
   .label { display: none; }
   .doneHead { margin-left: auto; }
 }

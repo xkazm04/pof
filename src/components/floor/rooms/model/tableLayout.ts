@@ -64,13 +64,14 @@ export function layoutTable(n: TableNeeds): TableLayout {
   const nameMin = compact ? NAME_NARROW : NAME_MIN;
   const spark = n.steps > 0 && nameMin + sum(facetW) + sparkW + rest <= n.width;
   const fixed = sum(facetW) + (spark ? sparkW : 0) + rest;
-  const spare = n.width - fixed - nameMin;
+  const sentence = n.name > NAME_MAX;
+  const nameW = Math.max(nameMin, Math.ceil(n.name));
+  // A name in full comes before a field.
+  const spare = n.width - fixed - (sentence ? nameMin : nameW);
   // The fields leave room for the line; without that room there is no line, and the fields may take it.
   const withLine = fitColumns(n.attrs, spare - ABOUT_MIN);
   const lined = n.lined && spare - sum(withLine.map((a) => a.width)) >= ABOUT_MIN;
   const attrs = lined ? withLine : fitColumns(n.attrs, spare);
-  const sentence = n.name > NAME_MAX;
-  const nameW = Math.max(nameMin, Math.ceil(n.name));
   const template = [
     sentence ? `minmax(${nameMin}px,${lined ? n.share * 3 : 3}fr)` : `minmax(${nameMin}px,${nameW}px)`,
     ...(lined ? [`minmax(${ABOUT_MIN}px,3fr)`] : []),

@@ -18,6 +18,7 @@ import { compact, roll, trunc } from '../derive';
 import type { RuleStep } from '@/lib/floor/model/l2/rules';
 import { openBecause, stepReader } from '../l2/stepGrade';
 import type { FloorGame } from '../game';
+import { readable } from '../internalWords';
 import { recordName } from '../recordName';
 import { decisionCards, F } from './snapshot';
 
@@ -111,8 +112,8 @@ function fieldsOf(catalogId: string, e: StoredCatalogEntity): Record<string, str
     case 'affixes': pick({ side: d.isPrefix === true ? 'prefix' : d.isPrefix === false ? 'suffix' : d.side, group: d.group, minRarity: d.minRarity }); break;
     case 'loot-tables': pick({ enemy: d.archetypeName, dropChance: d.dropChance, tier: cp[1] }); break;
     case 'zone-map': pick({ type: d.type, levelRange: d.levelRange, designStatus: d.status }); break;
-    case 'combat-map': pick({ kind: d.kind ?? (d.weaponCategory ? 'combo' : undefined), weapon: d.weaponCategory, theme: d.theme }); break;
-    case 'state-graph': pick({ kind: d.category, frames: d.totalFrames, rootMotion: d.hasRootMotion }); break;
+    case 'combat-map': pick({ kind: spaced(d.kind) ?? (d.weaponCategory ? 'combo' : undefined), weapon: d.weaponCategory, theme: d.theme }); break;
+    case 'state-graph': pick({ kind: spaced(d.category), frames: d.totalFrames, rootMotion: d.hasRootMotion }); break;
     case 'characters': pick({ role: spaced(d.role), archetype: spaced(d.archetype), level: obj(d.attributes).characterLevel }); break;
     case 'materials': pick({ surface: d.surfaceType }); break;
     default: break;
@@ -179,7 +180,7 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
     const name = recordName(catalogId, e);
     return compact({
       id: e.id, name, ...(name === e.name ? {} : { code: e.name }), subtitle: subtitleOf(catalogId, f, e), ...f,
-      description: trunc(obj(e.data).description ?? obj(e.data).desc, 200), tags: e.tags?.length ? e.tags.map((t) => String(t)) : undefined,
+      description: trunc(readable(trunc(obj(e.data).description ?? obj(e.data).desc, 4000)), 200), tags: e.tags?.length ? e.tags.map((t) => String(t)) : undefined,
       origin, provenance: prov?.kind === 'ingest' ? trunc(`${prov.sourceGame}, ${prov.sourceFile} ${prov.sourceRow}; reference-only values`, 600) : undefined,
       lifecycle: s?.lifecycle, lastTest: s?.lastTestResult ? String(s.lastTestResult) : undefined, ueAssets: s?.ueAssets.length || undefined,
       coverage, detail,
@@ -194,7 +195,7 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
   const diablo = origins['diablo1-ingest'];
   return compact({
     gameId: game.id, node: catalogId, title: area?.label ?? cat.label,
-    source: `GET /api/catalog/entities?catalogId=${catalogId} (seeds + catalog_entities) · steps from GET /api/catalog/pipelines · coverage from pipeline_artifacts + judge_verdicts`,
+    source: 'The design catalog of this room, the results of its production steps, and the newest review of each result.',
     real: true, kindHint: KINDHINT[catalogId] ?? (rows.length > 20 ? 'library' : 'table'), rows, facets,
     groups: Object.keys(g).length > 1 ? { by: gk, counts: g } : undefined,
     facts: [
