@@ -12,7 +12,7 @@ import type { Character } from './liveRowan.ts';
 import { surface } from './liveSkin.ts';
 import type { Bone } from './kestrelImport.ts';
 import { kestrelRig } from './kestrelRig.ts';
-import { kneeRings, elbowRings } from './kestrelRings.ts';
+import { bend, kneeRings, elbowRings } from './kestrelRings.ts';
 
 const mul = quatMultiply, identity: Quat = [0,0,0,1];
 const deg = Math.PI/180;
@@ -55,14 +55,26 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
   const position = (j: JointName) => jointPosition(fk,j);
   const rotation = (j: JointName) => jointRotation(fk,j);
 
-  function place(name: string, p: Vec3, q: Quat, scale = 1) {
+  function index(name: string) {
     const i = ids.get(name);
     if (i===undefined) throw new Error('Unbound Kestrel joint '+name);
+    return i;
+  }
+
+  function chain(side: string) {
+    const bind = ({name,profile}: typeof kneeRings[number]) => ({ id:index(name+side), profile });
+    return { leg:kneeRings.map(bind), arm:elbowRings.map(bind) };
+  }
+  const rings = { l:chain('.L'), r:chain('.R') };
+
+  function place(name: string, p: Vec3, q: Quat, scale = 1) {
+    const i = index(name);
     set[i] = 1;
     const o = 12*i;
     affineCompose(world,o,q,p);
     // Compression along the front axis of the profile.
     for (let k=o+6;k<o+9;k++) world[k] *= scale;
+    return o;
   }
 
   return function skin(pose: Pose) {
@@ -91,7 +103,7 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
       const hip = position(`thigh.${s}`), thigh = rotation(`thigh.${s}`);
       const knee = position(`shin.${s}`), calf = rotation(`shin.${s}`);
       const foot = position(`foot.${s}`);
-      place('Thigh'+end,hip,thigh);
+      const thighFrame = place('Thigh'+end,hip,thigh);
       place('Calf'+end,knee,calf);
       place('Boot'+end,foot,rotation(`foot.${s}`));
       place('Instep'+end,foot,mul(calf,quatSlerp(identity,local(pose,`foot.${s}`),0.5)));
@@ -110,7 +122,7 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
       const upper = rotation(`upperarm.twist.${s}`), fore = rotation(`forearm.${s}`);
       const elbow = position(`forearm.${s}`), wrist = position(`hand.${s}`);
       const radius = rotation(`forearm.twist.${s}`), hand = rotation(`hand.${s}`);
-      place('Upper'+end,position(`upperarm.${s}`),upper);
+      const armFrame = place('Upper'+end,position(`upperarm.${s}`),upper);
       place('Fore'+end,elbow,fore);
       place('Hand'+end,wrist,hand);
       place('Radius'+end,wrist,radius);
@@ -124,20 +136,30 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
 
       for (const arm of [false,true]) {
         const hinge = local(pose,arm ? `forearm.${s}` : `shin.${s}`);
-        const angle = 2*Math.atan2(Math.abs(hinge[0]),Math.abs(hinge[3]));
-        const rings = arm ? elbowRings : kneeRings;
-        const axis = arm ? upper : thigh;
-        for (let i=0;i<rings.length;i++) {
-          const { name,profile } = rings[i];
-          const ring = profile(angle,tall);
-          let p = shift(arm ? elbow : knee,axis,ring.y,ring.z);
+        const turn = bend(2*Math.atan2(Math.abs(hinge[0]),Math.abs(hinge[3])));
+        const chain = arm ? rings[s].arm : rings[s].leg;
+        const axis = arm ? armFrame : thighFrame;
+        for (let i=0;i<chain.length;i++) {
+          const { id,profile } = chain[i];
+          const ring = profile(turn,tall);
+          let p = arm ? elbow : knee;
           let scale = ring.scale;
           if (!arm && i<2) {
             const amount = i===0 ? 0.078 : 0.031;
             p = shift(p,pelvis,-0.022*vertical*flex,anterior*amount*flex);
             scale *= 1-3*amount*flex;
           }
-          place(name+end,p,mul(axis,pitch(ring.rotation)),scale);
+          // The hinge rotates only in the parent's YZ plane. Copy its
+          // lateral axis and form the other columns from the profile.
+          set[id] = 1;
+          const o = 12*id;
+          for (let k=0;k<3;k++) {
+            const y = world[axis+3+k], z = world[axis+6+k];
+            world[o+k] = world[axis+k];
+            world[o+3+k] = ring.c*y+ring.s*z;
+            world[o+6+k] = scale*(ring.c*z-ring.s*y);
+            world[o+9+k] = p[k]+ring.y*y+ring.z*z;
+          }
         }
       }
     }

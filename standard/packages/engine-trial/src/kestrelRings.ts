@@ -14,54 +14,68 @@ const elbow = [
 ];
 const deg = Math.PI/180;
 
-function geometry(row: number[], a: number, arm: boolean) {
-  const d = row[0]/1000, outer = row[1]/1000, inner = row[2]/1000;
-  const r = arm ? 0.043 : 0.063;
-  const k = Math.abs(d)/r, half = a/2;
-  const sin = Math.sin(half), cos = Math.cos(half);
-  const t = Math.max(0,1-k/1.76)**1.53;
-  const q = half*t;
-  const l = Math.abs(d)*(1-0.29*sin*sin*t);
-  let zo = outer*Math.cos(q)+l*Math.sin(q);
-  let yo = -outer*Math.sin(q)+l*Math.cos(q);
-  let yi = Math.abs(d)+r*sin*Math.max(0,1-k/3.6)**1.45;
-  const limit = yi*cos/Math.max(0.001,sin)-0.006*Math.min(1,k);
-  let zi = -Math.min(inner*(1-(1-cos)*t),limit);
-  if (d===0) {
-    zi = -inner*cos;
-    yi = inner*sin;
-  } else if (d<0) {
-    const c = Math.cos(a), s = Math.sin(a);
-    [zo,yo] = [zo*c-yo*s,-zo*s-yo*c];
-    [zi,yi] = [zi*c-yi*s,-zi*s-yi*c];
-    if (!arm && d< -0.206) {
-      const squeeze = (d> -0.28 ? 0.021 : 0.022)*Math.max(0,Math.min(1,(a/deg-133)/13))**1.39;
-      zi += squeeze*c;
-      yi -= squeeze*s;
-    }
-  }
-  const sign = arm ? -1 : 1;
+// Share the full and half angle terms across every ring on a hinge.
+export function bend(angle: number) {
   return {
-    z:sign*(zo+zi)/2, y:(yo+yi)/2, rotation:sign*Math.atan2(yi-yo,zo-zi),
-    radius:Math.hypot(zo-zi,yo-yi)/2,
+    angle, sin:Math.sin(angle/2), cos:Math.cos(angle/2),
+    c:Math.cos(angle), s:Math.sin(angle),
   };
 }
+type Bend = ReturnType<typeof bend>;
 
 function joint(arm: boolean) {
-  return (arm ? elbow : knee).map((row,i)=>{
-    const neutral = geometry(row,(arm ? 13 : 4)*deg,arm).radius;
+  return (arm ? elbow : knee).map(([mm,front,back],i)=>{
+    const d = mm/1000, outer = front/1000, inner = back/1000;
+    const r = arm ? 0.043 : 0.063, sign = arm ? -1 : 1;
+    const k = Math.abs(d)/r;
+    const t = Math.max(0,1-k/1.76)**1.53;
+    const rise = r*Math.max(0,1-k/3.6)**1.45;
+    const seam = 0.006*Math.min(1,k);
+
+    function geometry({ angle,sin,cos,c,s }: Bend) {
+      const q = angle/2*t;
+      const l = Math.abs(d)*(1-0.29*sin*sin*t);
+      const cq = Math.cos(q), sq = Math.sin(q);
+      let zo = outer*cq+l*sq;
+      let yo = -outer*sq+l*cq;
+      let yi = Math.abs(d)+rise*sin;
+      const limit = yi*cos/Math.max(0.001,sin)-seam;
+      let zi = -Math.min(inner*(1-(1-cos)*t),limit);
+      if (d===0) {
+        zi = -inner*cos;
+        yi = inner*sin;
+      } else if (d<0) {
+        [zo,yo] = [zo*c-yo*s,-zo*s-yo*c];
+        [zi,yi] = [zi*c-yi*s,-zi*s-yi*c];
+        if (!arm && d< -0.206) {
+          const squeeze = (d> -0.28 ? 0.021 : 0.022)*Math.max(0,Math.min(1,(angle/deg-133)/13))**1.39;
+          zi += squeeze*c;
+          yi -= squeeze*s;
+        }
+      }
+      // The line from the inner seam to the outer gives the ring's
+      // forward axis directly. Scale by its width relative to the neutral pose.
+      const dz = zo-zi, dy = yi-yo, width = Math.sqrt(dz*dz+dy*dy);
+      return {
+        z:sign*(zo+zi)/2, y:(yo+yi)/2, c:dz/width, s:sign*dy/width,
+        scale:width,
+      };
+    }
+
+    const neutral = geometry(bend((arm ? 13 : 4)*deg)).scale;
     const name = (arm ? 'Elbow.' : 'Knee.')+String(arm ? i+1 : i).padStart(2,'0');
-    function profile(angle: number, tall: boolean) {
-      const { z,y,rotation,radius } = geometry(row,angle,arm);
-      const scale = radius/neutral;
-      if (!tall) return { z,y,rotation,scale };
-      if (arm) return { z:1.1*z,y:1.1*y,rotation,scale };
-      // Apply the 12% longitudinal stretch in the parent's frame.
-      // The half below the knee is parented to the rotating shin.
-      const a = row[0]<0 ? angle : 0;
-      const c = Math.cos(a), s = Math.sin(a);
-      const extra = 0.02*(c*y+s*z);
-      return { z:1.1*z+extra*s,y:1.1*y+extra*c,rotation,scale };
+    function profile(b: Bend, tall: boolean) {
+      const p = geometry(b);
+      p.scale /= neutral;
+      if (tall) {
+        // Apply the 12% longitudinal stretch in the parent's frame.
+        // The half below the knee is parented to the rotating shin.
+        const c = d<0 ? b.c : 1, s = d<0 ? b.s : 0;
+        const extra = arm ? 0 : 0.02*(c*p.y+s*p.z);
+        p.z = 1.1*p.z+extra*s;
+        p.y = 1.1*p.y+extra*c;
+      }
+      return p;
     }
     return { name,profile };
   });

@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
 import {
-  JOINT_INDEX, affineMultiply, jointPosition, worldJoints,
+  JOINT_INDEX, affineCompose, affineMultiply, jointPosition, jointRotation, quatMultiply, quatRotate, worldJoints,
   type Vec3,
 } from '@pof-std/engine-motion';
-import { kneeRings, elbowRings } from '../src/kestrelRings.ts';
+import { bend, kneeRings, elbowRings } from '../src/kestrelRings.ts';
+import { local, pitch, plus } from '../src/liveLimb.ts';
 import { kestrelRig } from '../src/kestrelRig.ts';
 import { driveKestrel } from '../src/kestrelSkin.ts';
 import { poseAt, score } from '../src/rollScore.ts';
@@ -13,12 +14,13 @@ it('turns the apex through half the hinge angle and keeps the cross section cont
   for (const tall of [false,true]) for (const arm of [false,true]) {
     const rings = arm ? elbowRings : kneeRings;
     for (const { profile,name } of rings) {
-      expect(profile((arm?13:4)*Math.PI/180,tall).scale).toBeCloseTo(1,9);
-      let last = profile(0,tall), distance = 0, min = 1;
+      expect(profile(bend((arm?13:4)*Math.PI/180),tall).scale).toBeCloseTo(1,9);
+      let last = profile(bend(0),tall), distance = 0, min = 1;
       for (let i=1;i<=156;i++) {
         const a = i*Math.PI/180;
-        const p = profile(a,tall);
-        if (name==='Knee.08' || name==='Elbow.06') expect(p.rotation).toBeCloseTo(a*(arm?-0.5:0.5),9);
+        const p = profile(bend(a),tall);
+        expect(p.c*p.c+p.s*p.s).toBeCloseTo(1,12);
+        if (name==='Knee.08' || name==='Elbow.06') expect(Math.atan2(p.s,p.c)).toBeCloseTo(a*(arm?-0.5:0.5),9);
         min = Math.min(min,p.scale);
         distance = Math.max(distance,Math.hypot(p.y-last.y,p.z-last.z));
         last = p;
@@ -86,4 +88,33 @@ it('shares a shoulder tuck between the two neck segments without stretching eith
   pose.root.position = [0,0,0];
   const straight = jointPosition(worldJoints(pose,r),'head');
   expect(Math.hypot(...centre('Head').map((v,i)=>v-straight[i]))).toBeGreaterThan(0.02);
+});
+
+it('places rotated and compressed elbow and knee sections in the joint frame', () => {
+  const bones = skeleton(), r = kestrelRig('A',bones);
+  const skin = driveKestrel(r,bones,'A');
+  const matrix = new Float64Array(12);
+  for (const t of [5,36,64]) {
+    const pose = poseAt(t,score(t));
+    pose.root.position = [0,0,0];
+    const fk = worldJoints(pose,r), output = skin(pose);
+    for (const arm of [true,false]) {
+      const parent = jointRotation(fk,arm ? 'upperarm.twist.l' : 'thigh.l');
+      const name = arm ? 'forearm.l' : 'shin.l';
+      const p = jointPosition(fk,name);
+      const q = local(pose,name);
+      const angle = bend(2*Math.atan2(Math.abs(q[0]),Math.abs(q[3])));
+      // The top two knee sections have additional hip compression.
+      for (const ring of (arm ? elbowRings : kneeRings.slice(2))) {
+        const { y,z,c,s,scale } = ring.profile(angle,false);
+        const center = plus(p,quatRotate(parent,[0,y,z]));
+        affineCompose(matrix,0,quatMultiply(parent,pitch(Math.atan2(s,c))),center);
+        const o = 12*bones.findIndex(b=>b.name===ring.name+'.L');
+        for (let k=0;k<12;k++) {
+          const value = matrix[k]*(k>=6 && k<9 ? scale : 1);
+          expect(output[o+k]).toBeCloseTo(value,6);
+        }
+      }
+    }
+  }
 });
