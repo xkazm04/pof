@@ -26,6 +26,8 @@ export interface FloorGame {
   now: Date;
   /** This id first, then every built-in id bound to the same folder. */
   dataIds: string[];
+  /** Tests: the root, database or snapshot was given, so nothing built from it is kept across requests. */
+  injected?: boolean;
 }
 
 export interface FloorGameOpts {
@@ -57,7 +59,17 @@ export function floorGame(gameId: string, opts: FloorGameOpts = {}): Result<Floo
       if (r && norm(r) === norm(root)) dataIds.push(other);
     }
   }
-  return { ok: true, data: { id: gameId, def: game.data, root, snapshot, db, now, dataIds } };
+  return { ok: true, data: { id: gameId, def: game.data, root, snapshot, db, now, dataIds, ...(opts.db || opts.root !== undefined || opts.snapshot ? { injected: true } : {}) } };
+}
+
+const reads = new WeakMap<FloorGame, Map<string, unknown>>();
+
+/** One value per read (`FloorGame` is one request): a source several builders ask for is read once for all of them. */
+export function perRead<T>(game: FloorGame, key: string, read: () => T): T {
+  let seen = reads.get(game);
+  if (!seen) reads.set(game, (seen = new Map()));
+  if (!seen.has(key)) seen.set(key, read());
+  return seen.get(key) as T;
 }
 
 /** `?, ?, ?` for an `IN (...)` over `ids`. */

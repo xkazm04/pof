@@ -9,33 +9,83 @@
  *  - voice lines, takes and voices (`voice_lines`, `voice_takes`, `voice_voices`);
  *  - the agent-written lore and survey documents (`gs_lore`, `gs_survey`), parsed through their contracts.
  */
+import path from 'node:path';
 import { LoreSchema, SurveySchema, type Lore, type Survey } from '@pof-std/contracts';
 import { builtInGame } from '@/lib/games/registry';
 import { gameRootFor } from '@/lib/games/gameRoot';
+import { isBuiltInGameId } from '@/lib/games/registry';
+import type { GameCombatLab } from '@/lib/games/types';
 import { readLanesBoard } from '@/lib/games/runners/readRunners';
-import { readCombatLab } from '@/lib/games/combatLab/readCombatLab';
+import { readCombatLab, type SourceDir } from '@/lib/games/combatLab/readCombatLab';
 import { resolveSources } from '@/lib/games/combatLab/combatSources';
 import type { CombatTable, CombatTableKey } from '@/lib/games/combatLab/combatTypes';
 import { contractsLedger } from '@/lib/catalog/pipelines/contracts/contractsSync';
 import { floorDocRow } from '@/lib/game-status/floorWrites';
 import { parseJsonWith } from '@/lib/floor/door';
-import { hasTable, marks, type FloorGame } from './game';
+import fs from 'node:fs';
+import { QUESTS_REL } from '@/lib/catalog/pipelines/contracts/contractsSnapshot';
+import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { fileStamp, dependOn, dependOnFile } from './deps';
+import { hasTable, marks, perRead, type FloorGame } from './game';
 
 export type CombatRows = CombatTable['rows'];
 
-/** The combat lab's tables for the game, keyed by table, or undefined when no data id declares a combat lab. */
-export function combatTables(game: FloorGame): { gameId: string; tables: Partial<Record<CombatTableKey, CombatRows>> } | undefined {
+/** The lane board as the read models need it: lanes, folders and states, without asking git for commits (a process per lane). */
+export const lanesOf = (id: Parameters<typeof readLanesBoard>[0]) => readLanesBoard(id, { git: () => '' });
+
+/** The folders the lab reads for one id, or undefined when it declares no lab (or its asked source is gone). */
+function labSources(id: string): { cfg: GameCombatLab; set: NonNullable<ReturnType<typeof resolveSources>> } | undefined {
+  const cfg = builtInGame(id)?.combatLab;
+  if (!cfg || !isBuiltInGameId(id)) return undefined;
+  const set = resolveSources(cfg, gameRootFor(id), lanesOf(id), 'auto');
+  return set ? { cfg, set } : undefined;
+}
+
+const labStamp = (cfg: GameCombatLab, dirs: readonly SourceDir[]): string => dirs.filter((d) => !d.telemetryDirs)
+  .map((d) => `${d.id}=${Object.values(cfg.tables).map((rel) => (rel ? fileStamp(path.join(d.root, rel)) : '')).join(',')}`).join(';');
+
+/** Report the combat lab's tables (which folders hold them, and each file) as something this read depends on. */
+export function dependOnCombatLab(game: FloorGame): void {
+  for (const id of game.dataIds) {
+    if (!builtInGame(id)?.combatLab) continue;
+    dependOn(`combat-lab:${id}`, () => { const s = labSources(id); return s ? labStamp(s.cfg, s.set.selected) : '-'; });
+  }
+}
+
+/**
+ * The game's own files a record builder may open by itself (not through `door` / `places`): the lab's tables, every
+ * table beside them (the city grid's district and places) and the list of quest packages.
+ */
+export function dependOnGameFiles(game: FloorGame): void {
+  dependOnCombatLab(game);
   for (const id of game.dataIds) {
     const cfg = builtInGame(id)?.combatLab;
-    if (!cfg) continue;
-    const set = resolveSources(cfg, gameRootFor(id), readLanesBoard(id), 'auto');
-    if (!set) continue;
-    const read = readCombatLab(id, cfg, set.selected, set.pickable, 'auto', game.now);
-    const tables: Partial<Record<CombatTableKey, CombatRows>> = {};
-    for (const t of read.tables) if (t.state === 'ok') tables[t.key] = t.rows;
-    return { gameId: id, tables };
+    const root = cfg ? gameRootFor(id) : null;
+    if (!cfg || !root) continue;
+    const dirs = [...new Set(Object.values(cfg.tables).flatMap((rel) => (rel ? [path.dirname(path.join(root, rel))] : [])))];
+    dependOn(`tables:${id}`, () => dirs.map((d) => {
+      let names: string[] = [];
+      try { names = fs.readdirSync(d).filter((n) => n.endsWith('.json')).sort(); } catch { /* no folder: nothing listed */ }
+      return names.map((n) => `${n}=${fileStamp(path.join(d, n))}`).join(',');
+    }).join(';'));
   }
-  return undefined;
+  if (game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) dependOnFile(path.join(resolveGamesRoot(), QUESTS_REL));
+}
+
+/** The combat lab's tables for the game, keyed by table, or undefined when no data id declares a combat lab. */
+export function combatTables(game: FloorGame): { gameId: string; tables: Partial<Record<CombatTableKey, CombatRows>> } | undefined {
+  dependOnCombatLab(game);
+  return perRead(game, 'combat-lab', () => {
+    for (const id of game.dataIds) {
+      const lab = labSources(id);
+      if (!lab) continue;
+      const read = readCombatLab(id, { ...lab.cfg, telemetryDirs: [] }, lab.set.selected.filter((d) => !d.telemetryDirs), lab.set.pickable, 'auto', game.now);
+      const tables: Partial<Record<CombatTableKey, CombatRows>> = {};
+      for (const t of read.tables) if (t.state === 'ok') tables[t.key] = t.rows;
+      return { gameId: id, tables };
+    }
+    return undefined;
+  });
 }
 
 /** Game ids that own a quest ledger today (`GET /api/games/[gameId]/quests` answers for these only). */
@@ -43,14 +93,22 @@ export const QUEST_LEDGER_IDS: readonly string[] = ['gtai'];
 
 export type LedgerQuest = ReturnType<typeof contractsLedger>[number];
 
+/** The ledger's whole content as text, derived from the quest folders now (its own derivation instant held still). */
+function ledgerStamp(): string {
+  try { return JSON.stringify(contractsLedger(undefined, new Date(0))); } catch (e) { return e instanceof Error ? e.message : 'unreadable'; }
+}
+
 export function questLedger(game: FloorGame): { gameId: string; quests: LedgerQuest[] } | undefined {
   const id = game.dataIds.find((d) => QUEST_LEDGER_IDS.includes(d));
   if (!id) return undefined;
-  try {
-    return { gameId: id, quests: contractsLedger() };
-  } catch {
-    return undefined;
-  }
+  dependOn('quest-ledger', ledgerStamp);
+  return perRead(game, 'quest-ledger', () => {
+    try {
+      return { gameId: id, quests: contractsLedger() };
+    } catch {
+      return undefined;
+    }
+  });
 }
 
 export interface VoiceLineRow {

@@ -11,6 +11,7 @@ import type { FloorL2, FloorL2Index, L2Kind } from '@/lib/floor/types';
 import { L2_KINDS } from '@/lib/floor/types';
 import type { FloorGame } from '../game';
 import { storyL2Pages } from '../l1/storyPages';
+import { dependOnGameFiles } from '../sources';
 import { armsPages } from './arms';
 import { characterPages } from './character';
 import { l2Ctx } from './entry';
@@ -18,6 +19,7 @@ import { eager, type L2Family, type L2IndexEntry } from './family';
 import { graphicsPages } from './graphics';
 import { mediaFactsFor } from './media';
 import { questmapPages } from './questmap';
+import { armsNames, characterNames, questmapNames, zoneNames } from './names';
 import { zonePages } from './zone';
 import { assetFamily } from './asset';
 import { audioFamily } from './audio';
@@ -33,8 +35,8 @@ import { dimensionFamily } from './dimension';
 
 /** Every family but the story group's economy and achievement pages, which live with their rows (`../l1/storyPages`). */
 const FAMILIES: readonly L2Family[] = [
-  eager(['questmap'], questmapPages), eager(['character'], characterPages), eager(['zone'], zonePages),
-  eager(['weapon', 'ability', 'spell'], armsPages), eager(['graphics'], graphicsPages),
+  eager(['questmap'], questmapPages, questmapNames), eager(['character'], characterPages, characterNames), eager(['zone'], zonePages, zoneNames),
+  eager(['weapon', 'ability', 'spell'], armsPages, armsNames), eager(['graphics'], graphicsPages),
   assetFamily, audioFamily, enemyFamily, encounterFamily, graphFamily, itemFamily, tableFamily, pipelineFamily, questFamily, beatFamily, dimensionFamily,
 ];
 
@@ -45,22 +47,37 @@ export function isL2Kind(kind: string): kind is L2Kind {
 }
 
 /** Every page of the game's families, by name (no page is built that a family can name without building). */
-export function allL2Entries(game: FloorGame): L2IndexEntry[] {
+export function allL2Entries(game: FloorGame, families: readonly L2Family[] = FAMILIES): L2IndexEntry[] {
   const ctx = l2Ctx(game);
-  return FAMILIES.flatMap((f) => f.index(ctx));
+  return families.flatMap((f) => f.index(ctx));
 }
 
-export function buildL2Index(game: FloorGame): FloorL2Index {
+/** The families an L1 row can open: the game-level graphics page opens from no row, so the index never asks for it. */
+const ROW_FAMILIES = FAMILIES.filter((f) => !f.kinds.includes('graphics'));
+
+export const buildL2Index = (game: FloorGame): FloorL2Index => l2IndexWithNames(game).index;
+
+/** The index, and the names the families gave their pages (`names.get(node)?.get(rowId)`), for the directory. */
+export function l2IndexWithNames(game: FloorGame): { index: FloorL2Index; names: Map<string, Map<string, string>> } {
+  dependOnGameFiles(game);
   const index: FloorL2Index = {};
+  const names = new Map<string, Map<string, string>>();
+  const call = (node: string, id: string, name: string | undefined) => {
+    if (!name) return;
+    const n = names.get(node) ?? new Map<string, string>();
+    names.set(node, n);
+    if (!n.has(id)) n.set(id, name);
+  };
   const add = (node: string, id: string, kind: L2Kind, key: string) => {
     const n = (index[node] ??= {});
     const list = (n[id] ??= []);
     if (!list.some((x) => x.kind === kind && x.key === key)) list.push({ kind, key });
   };
-  for (const e of allL2Entries(game)) if (e.from) add(e.from.node, e.from.id, e.kind, e.key);
+  for (const e of allL2Entries(game, ROW_FAMILIES)) if (e.from) { add(e.from.node, e.from.id, e.kind, e.key); call(e.from.node, e.from.id, e.name); }
   const story = storyL2Pages(game);
+  for (const p of story.pages) if (p.item.kind === 'economy' || p.item.kind === 'achievement') call(p.item.l1.node, p.item.l1.id, p.item.title);
   for (const [node, rows] of Object.entries(story.index)) for (const [id, list] of Object.entries(rows)) for (const x of list) add(node, id, x.kind, x.key);
-  return index;
+  return { index, names };
 }
 
 /** A page with the ingest facts of its GIFs and audio (`mediaFacts`, keyed by media path) when any has them. */

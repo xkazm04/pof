@@ -16,6 +16,7 @@ import { gameRootFor } from '@/lib/games/gameRoot';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { isInside, lexicalInside } from '@/lib/decision-studio/fileArea';
 import type { Result } from '@/types/result';
+import { dependOnFile } from './deps';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -47,6 +48,7 @@ export function gameFileRoots(gameId: string, deps: PlacesDeps = {}): { place: R
   const root = deps.gameRoot === undefined ? gameRootFor(gameId) : deps.gameRoot;
   if (root) out.push({ place: 'game-root', root });
   const pof = deps.pofDir ?? pofGameDir(gameId);
+  dependOnFile(pof);
   if (fs.existsSync(pof)) out.push({ place: 'pof', root: pof });
   return out;
 }
@@ -62,6 +64,7 @@ export function resolveGameFile(gameId: string, rel: string, deps: PlacesDeps = 
   for (const { place, root } of roots) {
     const lex = lexicalInside(root, rel);
     if (!lex.ok) return { ok: false, error: { error: lex.error.replace('file area', 'game folder'), status: 400 } };
+    dependOnFile(lex.data);
     let real: string;
     let realRoot: string;
     try {

@@ -5,12 +5,14 @@
  */
 import type { NextRequest } from 'next/server';
 import { FloorLoreSchema } from '@/lib/floor/types';
+import { createFloorMemo } from '@/lib/floor/read/memo';
 import { found, serveFloor } from '@/lib/floor/read/serve';
 import { storedLore } from '@/lib/floor/read/sources';
 
 type Ctx = { params: Promise<{ gameId: string }> };
+const memo = createFloorMemo();
 
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
   const { gameId } = await ctx.params;
-  return serveFloor(gameId, 'lore', FloorLoreSchema, (game) => found(storedLore(game)?.lore ?? null), { nullable: true, game: { snapshot: null } });
+  return serveFloor(gameId, 'lore', FloorLoreSchema, (game) => found(storedLore(game)?.lore ?? null), { nullable: true, game: { snapshot: null }, memo, req });
 }

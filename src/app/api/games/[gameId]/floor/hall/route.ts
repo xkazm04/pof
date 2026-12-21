@@ -12,7 +12,7 @@ import { planAreaIds } from '@/lib/floor/read/l0';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
   const { gameId } = await ctx.params;
-  return serveFloor(gameId, 'Hall', FloorHallSchema, (game) => found(buildHall(game, { areaIds: planAreaIds(game) })));
+  return serveFloor(gameId, 'Hall', FloorHallSchema, (game) => found(buildHall(game, { areaIds: planAreaIds(game) })), { req });
 }

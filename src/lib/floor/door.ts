@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import type { z } from 'zod';
 import type { Result } from '@/types/result';
+import { dependOnFile } from './read/deps';
 
 /** Parse JSON text to `unknown`. */
 export function jsonOf(text: string | null | undefined): Result<unknown, string> {
@@ -19,6 +20,7 @@ export function jsonOf(text: string | null | undefined): Result<unknown, string>
 
 /** Read a JSON file to `unknown` (a missing file is an error naming it). */
 export function readJsonFile(abs: string): Result<unknown, string> {
+  dependOnFile(abs);
   let text: string;
   try {
     text = fs.readFileSync(abs, 'utf8');

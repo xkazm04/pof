@@ -13,7 +13,9 @@ import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
 import { getSpendDashboard } from '@/lib/cli-spend-db';
 import { found, type FloorBuild } from '../serve';
-import type { FloorGame } from '../game';
+import { dependOn } from '../deps';
+import { perRead, type FloorGame } from '../game';
+import { lanesOf } from '../sources';
 import { buildAgents } from '../hall/agents';
 import { catalogAreas, catalogsOf, LADDER_NAMES } from './catalogAreas';
 import { snapshotAreas } from './snapshotAreas';
@@ -60,6 +62,10 @@ export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
 
 /** Derived areas: snapshot areas first, then catalog areas whose id the snapshot did not take, then LLM spend; merged views folded. */
 export function derivedAreas(game: FloorGame): FloorL0Area[] {
+  return [...perRead(game, 'derived-areas', () => deriveAreas(game))];
+}
+
+function deriveAreas(game: FloorGame): FloorL0Area[] {
   const snap = snapshotAreas(game);
   const ids = new Set(snap.map((a) => a.id));
   const out = foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]);
@@ -73,7 +79,9 @@ export function hallFigures(game: FloorGame, areaIds: ReadonlySet<string>): Floo
     ? { state: 'measured', value: snap.readiness.total - snap.readiness.settled, of: snap.readiness.total, unit: 'decisions not yet settled', source: 'decision snapshot (open, asked or proposed; settled = confirmed, locked or evidenced)' }
     : { state: 'no-source', note: `${game.def.title} has no decision snapshot; show that, never a 0` };
   // The same reading the Hall shows (work log runs + running lanes), so the two figures cannot disagree.
-  const measured = buildAgents(game, { demo: false, areaIds }).agents.measured;
+  const read = () => buildAgents(game, { demo: false, areaIds, lanes: lanesOf }).agents.measured;
+  dependOn('agents', () => { const m = read(); return `${m.value} ${m.source}`; });
+  const measured = read();
   const workingAgents: FloorL0['hall']['workingAgents'] = { state: 'measured', value: measured.value, source: measured.source };
   if (process.env.NODE_ENV !== 'production' && isFixtureGameId(game.id)) {
     const demo = floorFixture(game.id).l0.hall.workingAgents.demo;

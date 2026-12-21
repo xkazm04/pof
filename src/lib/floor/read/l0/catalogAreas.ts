@@ -62,6 +62,9 @@ export const LADDER_NAMES: Readonly<Record<string, string>> = {
   waiting: 'gate declared, never run', blocked: 'condemned by a checker or judge',
 };
 
+/** The label the plan gives a catalog's area (and the room its title). */
+export const catalogLabel = (c: CatalogSummary): string => CATALOG_AREA[c.catalogId]?.[1] ?? c.label;
+
 /** The catalogs this game owns: `manifest: 'all'` = every registered catalog; otherwise the manifest's catalog ids. */
 export function catalogsOf(game: FloorGame): CatalogSummary[] {
   const m = game.def.manifest;

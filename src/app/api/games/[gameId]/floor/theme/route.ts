@@ -6,14 +6,14 @@
 import type { NextRequest } from 'next/server';
 import { PofThemeSchema } from '@pof-std/contracts';
 import { failed, found, serveFloor } from '@/lib/floor/read/serve';
-import { readGameTheme } from '@/lib/floor/read/theme';
+import { artHeaders, readGameTheme } from '@/lib/floor/read/theme';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
   const { gameId } = await ctx.params;
   return serveFloor(gameId, 'theme', PofThemeSchema, (game) => {
     const theme = readGameTheme(game.root);
     return theme.ok ? found(theme.data) : failed(theme.error, 500);
-  }, { nullable: true, game: { snapshot: null } });
+  }, { nullable: true, game: { snapshot: null }, req, headers: () => artHeaders(gameId) });
 }

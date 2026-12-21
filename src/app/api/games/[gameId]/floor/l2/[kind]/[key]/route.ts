@@ -10,7 +10,7 @@ import { found, serveFloor } from '@/lib/floor/read/serve';
 
 type Ctx = { params: Promise<{ gameId: string; kind: string; key: string }> };
 
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(req: NextRequest, ctx: Ctx) {
   const { gameId, kind, key } = await ctx.params;
-  return serveFloor(gameId, `L2 page ${kind}/${key}`, FloorL2Schema, (game) => found(buildL2Page(game, kind, key)));
+  return serveFloor(gameId, `L2 page ${kind}/${key}`, FloorL2Schema, (game) => found(buildL2Page(game, kind, key)), { req });
 }
