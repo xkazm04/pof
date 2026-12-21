@@ -1,8 +1,10 @@
 import { expect,test } from 'vitest';
+import { jointPosition, worldJoints, type JointName } from '@pof-std/engine-motion';
+import { settleHolds } from '../src/rollFit.ts';
 import { grip, supportAudit } from '../src/rollSupportAudit.ts';
 import { deformationAudit } from '../src/rollDeformation.ts';
 import { garment, ground } from '../src/rollSurface.ts';
-import { LAST, playback, score } from '../src/rollScore.ts';
+import { LAST, playback, rig, score } from '../src/rollScore.ts';
 
 test('sole grip measures the worst chord during one hold, independent of toe rocker or replant', () => {
   const gripTest = grip(Uint32Array.of(0,1));
@@ -49,4 +51,25 @@ test('the surface audit rejects an airborne score and still reports the actual g
   expect(d.foldedTriangles.trianglesPerPose).toBe(actor.mesh.indices.length/3);
   expect(d.clothing.testedPairs).toBeGreaterThan(500);
   expect(d.clothing.constructionJoints).not.toContain('thigh.r/satchel');
+});
+
+test('the finishing pass reduces toe and digit chatter without changing other poses', () => {
+  const rows = Array.from({length:LAST+1},(_,t)=>score(t));
+  const initial = rows.map(r=>r.slice());
+  const settled = settleHolds(rows);
+  expect(rows).toEqual(initial);
+  for (const t of [2,23,46,54,60,81,99]) expect(settled[t]).toEqual(initial[t]);
+  function roughness(data:number[][],j:JointName,from:number,to:number) {
+    const motion = playback(data);
+    const points = Array.from({length:to-from+1},(_,i)=>
+      jointPosition(worldJoints(motion.pose(i+from),rig),j));
+    let sum = 0;
+    for (let t=1;t+1<points.length;t++) for (let k=0;k<3;k++) {
+      sum += (points[t-1][k]-2*points[t][k]+points[t+1][k])**2;
+    }
+    return sum;
+  }
+  for (const [j,from,to] of [['toe.r',27,38],['middle3.r',39,42],['toe.l',82,95]] as const) {
+    expect(roughness(settled,j,from,to)).toBeLessThan(roughness(rows,j,from,to));
+  }
 });

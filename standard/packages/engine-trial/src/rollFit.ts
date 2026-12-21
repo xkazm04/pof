@@ -1,5 +1,5 @@
 import {
-  attachmentPosition, fitTrajectory, GRAVITY, jointPosition, jointRotation, quatRotate, worldJoints,
+  attachmentPosition, fitTrajectory, GRAVITY, JOINT_NAMES, jointPosition, jointRotation, quatRotate, worldJoints,
   type DifferenceLimit, type FitStep, type JointName, type Vec3, type WorldJoints,
 } from '@pof-std/engine-motion';
 import { armBase, COURIER, course, fastRotations, LAST, legBase, poseAt, rig, score, SIDES, type Side } from './rollScore.ts';
@@ -584,5 +584,46 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
       },
     }, iterations, log);
   }
-  return seed;
+  return settleHolds(seed);
+}
+
+/** The primary solve is dominated by the weight-bearing limbs. Settle
+ * the much smaller motions at the toes and digits during each hold.
+ * Fit corrections in degrees and their resulting paths in millimetres.
+ * Exclude the last palm sample, when the digits already start to peel. */
+export function settleHolds(rows: number[][]): number[][] {
+  const result = rows.map(r=>r.slice());
+  function settle(side: Side,arm:boolean,from:number,to:number) {
+    if (to-from<2 || from<0 || to>=result.length) return;
+    const start = arm ? armBase(side) : legBase(side);
+    const names:JointName[] = arm
+      ? JOINT_NAMES.filter(n=>n.endsWith('.'+side) && /^(hand|thumb|index|middle|ring|pinky)/.test(n))
+      : [`toe.${side}`];
+    const seed = Array.from({length:to-from+1},()=>Array<number>(arm?9:7).fill(0));
+    function sample(i:number,delta:readonly number[]) {
+      const t = i+from, r = result[t].slice();
+      delta.forEach((v,k)=>r[k+start]+=v);
+      const w = worldJoints(poseAt(t,r),rig);
+      return names.flatMap(n=>jointPosition(w,n).map(x=>x*1000));
+    }
+    const base = seed.map((r,t)=>sample(t,r));
+    // Preserve the strong elbow drive and the roll of the forearm.
+    const give = arm ? [1,1,.6,1,.4,.06,.02,.7,.7] : seed[0].map(()=>1);
+    const corrections = fitTrajectory({
+      seed, speed:seed[0].map(()=>.13), acceleration:seed[0].map(()=>.19),
+      markers:{sample,acceleration:.21,jerk:.21*1.55},
+      errors(i,delta) {
+        return [
+          ...delta.map((v,k)=>v/(.085*give[k])),
+          ...sample(i,delta).map((v,k)=>(v-base[i][k])/.67),
+        ];
+      },
+    },8);
+    corrections.forEach((row,i)=>row.forEach((v,k)=>result[i+from][k+start]+=v));
+  }
+  for (const p of plants) settle(p.side,false,p.settle??p.start,p.end);
+  for (const p of dressedContacts) {
+    if (p.part.startsWith('palm.')) settle(p.part==='palm.r'?'r':'l',true,p.from,p.to-1);
+  }
+  return result;
 }
