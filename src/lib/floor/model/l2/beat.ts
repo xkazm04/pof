@@ -6,10 +6,14 @@
  * The scene, line and cast shapes are shared with the `quest` page (`quest.ts`), so a beat reads the same in both.
  */
 import { z } from 'zod';
-import { Count, Id, MediaItemSchema, RawState, ShortText, Text } from '../shared';
+import { Count, Id, RawState, ShortText, Text } from '../shared';
 import { Open, RecordCore } from '../l2Base';
 
-/** One written line. `takes`: recordings in the voice store; `clip`: a sound file the game or its agent registered. */
+/** What a written line has for a voice: an approved take, a recording nobody approved, a stand-in the game calls
+ *  temporary, or nothing. */
+export const LINE_VOICES = ['final', 'recorded', 'temporary', 'none'] as const;
+
+/** One written line. `takes`: recordings in the voice store; `sound`: the file that plays it, with its waveform. */
 export const StoryLineSchema = z.strictObject({
   id: Id,
   speaker: ShortText,
@@ -18,8 +22,8 @@ export const StoryLineSchema = z.strictObject({
   bark: z.boolean().optional(),
   when: z.array(ShortText).optional(),
   takes: Count,
-  approved: Count,
-  clip: MediaItemSchema.optional(),
+  voice: z.enum(LINE_VOICES),
+  sound: z.strictObject({ path: z.string().min(1).max(400), durationS: z.number().min(0).optional(), peaks: z.array(z.number().min(0).max(100)).optional() }).optional(),
 });
 export type StoryLine = z.infer<typeof StoryLineSchema>;
 

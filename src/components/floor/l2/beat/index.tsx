@@ -5,7 +5,7 @@
  * and what is said, and where it stands. A beat whose source holds only a title and a note says so.
  */
 import type { DeskContext } from '../L2Page';
-import { LinksRow, RecordHead, ScrollBox, Section, StateFlag, StateLine } from '../parts';
+import { LinksRow, RecordHead, ScrollBox, Section, StateFlag } from '../parts';
 import { connections } from '../connections';
 import { asRec } from '../parts';
 import { CastList, SceneBody, StoryRail, Twins } from '../quest/story';
@@ -17,7 +17,8 @@ const kindWord = { questmap: 'act', quest: 'quest' } as const;
 export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatItem }) {
   const p = item.parent;
   const places = connections(ctx.dir, asRec(item), ctx.page.key).filter((l) => l.entry.kind === 'zone');
-  const measured = item.state !== 'unknown';
+  const marked = p.kind === 'questmap' || item.twins.length > 0;
+  const status = { state: item.state, why: marked ? 'As marked in the act plan.' : 'No beat of the act plan names it, so nothing says how far it is.' };
   const people = item.cast.length ? <Section title={item.scene ? 'Who speaks' : 'Named in it'} count={item.cast.length}><CastList ctx={ctx} cast={item.cast} /></Section> : null;
   const where = places.length ? <Section title="Places"><LinksRow links={places} onOpen={ctx.open} /></Section> : null;
   const about = p.summary ? <Section title={`About the ${kindWord[p.kind]}`}><p>{p.summary}</p></Section> : null;
@@ -31,7 +32,7 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
       <button type="button" className={s.nextTo} onClick={() => ctx.open('beat', x.key)}><b>{x.title}</b><StateFlag state={x.state} />{x.note ? <span>{x.note}</span> : null}</button>
     </Section>
   ) : null);
-  const head = <RecordHead stamp={`Beat ${item.position} of ${item.steps.length}`} meta={[p.title]} title={item.title} />;
+  const head = <RecordHead stamp={`Beat ${item.position} of ${item.steps.length}`} meta={[p.title]} title={item.title} status={status} />;
   if (!item.scene) {
     return (
       <div className={s.page} data-role="l2-beat">
@@ -40,10 +41,7 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
           {rail}
           <ScrollBox label="More of this beat">
             <div className={s.thinMain}>
-              <div>
-                <StateLine state={item.state} label={measured ? undefined : 'Not measured'} />
-                {item.evidence ? <p className={s.verdict}>{item.evidence}</p> : null}
-              </div>
+              {item.evidence ? <p className={s.verdict}>{item.evidence}</p> : null}
               <p className={s.gaps}>{item.gaps.join(' ')}</p>
               {people || where || about ? <div className={s.pair}>{people}{where}{about}</div> : null}
               {item.steps.length > 1 ? <div className={s.pair}>{beside('Before it', item.steps[at - 1])}{beside('After it', item.steps[at + 1])}</div> : null}
@@ -61,10 +59,8 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
         <ScrollBox label="More of this beat"><div className={s.main}><SceneBody ctx={ctx} scene={item.scene} /></div></ScrollBox>
         <ScrollBox label="More about this beat">
           <div className={s.side}>
-            <Section title="Where it stands">
-              <StateLine state={item.state} label={measured ? undefined : 'Not measured'}>{measured ? (item.evidence ?? `As marked in the ${kindWord[p.kind]} plan.`) : 'No test or progress record names this beat.'}</StateLine>
-              {item.gaps.length && measured ? <p className={s.gaps}>{item.gaps.join(' ')}</p> : null}
-            </Section>
+            {item.evidence ? <Section title="What the plan notes"><p>{item.evidence}</p></Section> : null}
+            {item.gaps.length ? <p className={s.gaps}>{item.gaps.join(' ')}</p> : null}
             {item.twins.length ? <Section title={p.kind === 'quest' ? 'In the act plan' : 'Played in the quest'}><Twins ctx={ctx} twins={item.twins} /></Section> : null}
             {people}{where}{about}
           </div>

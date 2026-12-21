@@ -19,7 +19,9 @@ export const QuestSchema = Open({
   cast: z.array(StoryCastSchema),
   /** Production steps in order, each with what its check said. */
   production: z.array(z.strictObject({ key: Id, label: ShortText, state: RawState, detail: Text.optional() })),
-  voice: z.strictObject({ lines: Count, recorded: Count, approved: Count, temp: Count }),
+  voice: z.strictObject({ lines: Count, final: Count, recorded: Count, temporary: Count, none: Count }),
+  /** Two records that say different things about whether the quest was played, both in words. */
+  conflict: Text.optional(),
   reward: z.strictObject({ cash: z.number().optional(), unlocks: z.array(z.strictObject({ type: ShortText, name: ShortText })) }).optional(),
   challenge: z.strictObject({ minutes: z.number(), enemies: Count, waves: Count, heatPeak: z.number(), fails: z.array(ShortText) }).optional(),
   systems: z.array(z.strictObject({ name: ShortText, isNew: z.boolean(), summary: Text })),

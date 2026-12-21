@@ -8,7 +8,7 @@
 import type { Scene, StoryCast, StoryLine, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
 import AudioPlayer from '../../media/AudioPlayer';
 import type { DeskContext } from '../L2Page';
-import { ScrollBox, Section, StateFlag, StateLine, XLink, human, plain } from '../parts';
+import { ScrollBox, Section, StateFlag, XLink, human, plain } from '../parts';
 import s from './story.module.css';
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -31,7 +31,7 @@ export function StoryRail({ heading, name, note, steps, current, onHeading, onSt
                 ref={x.key === current ? (el) => el?.scrollIntoView?.({ block: 'nearest' }) : undefined}>
                 <i aria-hidden="true">{i + 1}</i>
                 <b>{x.title}</b>
-                <small><StateFlag state={x.state} label={x.state === 'unknown' ? 'Not measured' : undefined} />{x.lines ? <span>{count(x.lines, 'line')}</span> : null}</small>
+                <small><StateFlag state={x.state} />{x.lines ? <span>{count(x.lines, 'line')}</span> : null}</small>
               </button>
             </li>
           ))}
@@ -42,10 +42,10 @@ export function StoryRail({ heading, name, note, steps, current, onHeading, onSt
 }
 
 function voiceWords(l: StoryLine): string {
-  if (l.approved) return 'Voice approved';
-  if (l.takes) return `${count(l.takes, 'take')} recorded, none approved`;
-  if (l.clip) return l.clip.temp ? 'Stand-in voice, not the final one' : 'In the game';
-  return 'Not recorded yet';
+  if (l.voice === 'final') return 'Final voice';
+  if (l.voice === 'temporary') return 'Temporary voice';
+  if (l.voice === 'none') return 'Not recorded yet';
+  return l.takes ? `${count(l.takes, 'take')} recorded, none approved` : 'Recorded, not approved';
 }
 
 export function Line({ ctx, l }: { ctx: DeskContext; l: StoryLine }) {
@@ -53,8 +53,8 @@ export function Line({ ctx, l }: { ctx: DeskContext; l: StoryLine }) {
     <li className={s.line} data-bark={l.bark || undefined} data-role="l2-story-line">
       <b>{l.speaker}</b>
       <p>{l.text}</p>
-      <small>{l.when?.length ? <span>{`Only when: ${l.when.join(', ')}`}</span> : null}{l.clip ? null : <span>{voiceWords(l)}</span>}</small>
-      {l.clip ? <div><AudioPlayer src={ctx.media(l.clip.path)} label={voiceWords(l)} durationS={ctx.facts?.(l.clip.path)?.durationS} peaks={ctx.facts?.(l.clip.path)?.peaks} /></div> : null}
+      <small>{l.when?.length ? <span>{`Only when: ${l.when.join(', ')}`}</span> : null}{l.sound ? null : <span>{voiceWords(l)}</span>}</small>
+      {l.sound ? <div><AudioPlayer src={ctx.media(l.sound.path)} label={voiceWords(l)} durationS={l.sound.durationS} peaks={l.sound.peaks} /></div> : null}
     </li>
   );
 }
@@ -74,7 +74,7 @@ export function SceneBody({ ctx, scene, bare }: { ctx: DeskContext; scene: Scene
   return (
     <>
       {bare ? <div>{what}</div> : <Section title="What happens">{what}</Section>}
-      {lines ? (bare ? lines : <Section title="Dialogue" count={count(scene.lines.length, 'line')}>{lines}</Section>) : bare ? null : <Section title="Dialogue"><StateLine state="na" label="None">No line is written for this beat.</StateLine></Section>}
+      {lines ? (bare ? lines : <Section title="Dialogue" count={count(scene.lines.length, 'line')}>{lines}</Section>) : bare ? null : <Section title="Dialogue"><p className={s.gaps}>No line is written for this beat.</p></Section>}
       {scene.checkpoint ? <div className={s.save}><b>{scene.checkpoint.at === 'end' ? 'Saves here' : 'Saves as it starts'}</b><span>{scene.checkpoint.why}</span></div> : null}
     </>
   );

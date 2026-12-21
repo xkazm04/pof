@@ -118,7 +118,7 @@ describe('dialogue, codex and missing rooms', () => {
     db.prepare('INSERT INTO voice_voices VALUES (?, ?, ?)').run(G, 'ines', 'cast');
     const d = FloorL1Schema.parse(buildL1(game(), 'dialogue'));
     expect(d.rows).toHaveLength(2);
-    expect(d.rows[0]).toMatchObject({ id: 'ines-hello', quest: 'q1', beat: 'Wake', speaker: 'ines', coverage: { written: 'done', voiced: 'done', speakerCast: 'done' } });
+    expect(d.rows[0]).toMatchObject({ id: 'ines-hello', quest: 'q1', beat: 'Wake', speaker: 'ines', detail: { voiced: 'Recorded, not approved yet.' }, coverage: { written: 'done', voiced: 'partial', speakerCast: 'done' } });
     expect(d.rows[1].coverage).toEqual({ written: 'missing', voiced: 'missing', speakerCast: 'missing' });
     expect(buildL0(game()).areas.some((a) => a.id === 'dialogue')).toBe(false);
   });

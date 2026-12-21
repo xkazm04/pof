@@ -2,11 +2,18 @@
  * The story read models of lane MAPS: `quest` and `beat` pages and what the act maps take from the quest packages.
  * The quest is the repository's own `games/gtai/quests/collect-call`; the acts are written through the real door.
  */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FloorL2Schema, type FloorL2 } from '@/lib/floor/types';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import type { FloorGame } from '@/lib/floor/read/game';
+import { questRows } from '@/lib/floor/read/l1/story';
+import { questDocs } from '@/lib/floor/read/l2/questDocs';
+import { countVoices, questVoices, voiceProgress, type VoiceState } from '@/lib/floor/read/l2/questVoice';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
@@ -50,10 +57,10 @@ describe('quest pages', () => {
     const q = page('quest', 'collect-call');
     expect(q.beats.length).toBe(6);
     expect(q.beats.flatMap((b) => b.scene.lines).length).toBe(23);
-    expect(q.voice).toMatchObject({ lines: 23, recorded: 0, approved: 0 });
+    expect(q.voice).toEqual({ lines: 23, final: 0, recorded: 0, temporary: 0, none: 23 });
     expect(q.reward?.cash).toBe(1500);
-    expect(q.production.length).toBe(5);
-    expect(q.next?.label).toBe('Played in the game');
+    expect(q.production.map((s) => s.key)).toEqual(['council', 'plan', 'guards', 'package', 'voices', 'inGame']);
+    expect(q.next).toEqual({ label: 'Voices', detail: '23 lines, none recorded yet.' });
     expect(q.act).toEqual({ id: 'act1', title: 'Act 1', key: 'act:act1' });
   });
 
@@ -67,6 +74,63 @@ describe('quest pages', () => {
     const cast = new Map(page('quest', 'collect-call').cast.map((c) => [c.name, c.character]));
     expect(cast.get('Brass Halloran')).toBe('brass');
     expect(cast.get('Juno Stitch')).toBeUndefined();
+  });
+});
+
+describe('the voice of a quest line', () => {
+  /** A project folder holding one line's sound file, and the voice row that calls the quest's voices temporary or not. */
+  const withFile = (note: string, take?: string): FloorGame => {
+    const root = mkdtempSync(path.join(tmpdir(), 'floor-voice-'));
+    roots.push(root);
+    mkdirSync(path.join(root, 'voice'));
+    writeFileSync(path.join(root, 'voice/rivet-my-hands.ogg'), 'x');
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    execFileSync('git', ['-C', root, 'add', '.'], { stdio: 'ignore' });
+    const o = { db, now: T0 };
+    const cur = buildSnapshot(G, T0, { db })?.production;
+    setProduction(G, { acts: cur?.acts ?? [], characters: cur?.characters ?? [], inventory: [{ id: 'voice-lines', room: 'sound', kind: 'voice', label: 'Voice lines', items: [{ name: 'Quest 1 collect-call (23 lines)', state: 'partial', note }] }] }, o);
+    db.exec('CREATE TABLE voice_takes (gameId TEXT, lineId TEXT, verdict TEXT)');
+    if (take) db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?)').run(G, 'rivet-my-hands', take);
+    return { ...game(), root };
+  };
+  const roots: string[] = [];
+  afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
+
+  it('is temporary when the game\'s own record says so, recorded when nobody does, final only when approved', () => {
+    expect(questVoices(withFile('all 23 voiced TEMP (stock voices)')).line('collect-call', 'rivet-my-hands')).toEqual({ state: 'temporary', takes: 0, approved: 0, file: 'voice/rivet-my-hands.ogg' });
+    db.exec('DROP TABLE voice_takes');
+    expect(questVoices(withFile('all 23 voiced')).line('collect-call', 'rivet-my-hands').state).toBe('recorded');
+    db.exec('DROP TABLE voice_takes');
+    expect(questVoices(withFile('all 23 voiced TEMP', 'approved')).line('collect-call', 'rivet-my-hands').state).toBe('final');
+    expect(questVoices(game()).line('collect-call', 'rivet-line-stopped').state).toBe('none');
+  });
+
+  it('names a speaker by the quest\'s own cast, and by the bare id only when nobody knows it', () => {
+    const v = questVoices(game());
+    const q = questDocs(game())[0];
+    const brass = q.characters.find((c) => c.name === 'Brass Halloran');
+    expect(v.speaker('collect-call', brass?.id ?? '')).toEqual({ name: 'Brass Halloran', character: 'brass' });
+    for (const c of q.characters) expect(v.speaker('collect-call', c.id).name).toBe(c.name);
+    expect(v.speaker('collect-call', 'night_clerk')).toEqual({ name: 'Night clerk' });
+  });
+
+  it('says how far a set of lines is in one sentence', () => {
+    const of = (...s: VoiceState[]) => voiceProgress(countVoices(s.map((state) => ({ state }))));
+    expect(of('temporary', 'temporary')).toEqual({ state: 'partial', text: '2 lines: 2 temporary, 0 final.' });
+    expect(of('final')).toEqual({ state: 'done', text: '1 line, all with a final voice.' });
+    expect(of('none', 'none').state).toBe('missing');
+    expect(of().state).toBe('n/a');
+  });
+});
+
+describe('the rooms\' quest rows', () => {
+  it('take a beat\'s state from the act beat that names it, and the steps from the page', () => {
+    const rows = questRows(game());
+    const page1 = page('quest', 'collect-call');
+    expect((rows[0].steps as { status: string }[]).map((s) => s.status)).toEqual(page1.production.map((s) => s.state));
+    expect(rows[1]).toMatchObject({ actBeat: 'beat:act1:1', coverage: { quest: 'partial' } });
+    expect(rows[2].actBeat).toBeUndefined();
+    expect(rows[2].coverage.quest).toBe('unknown');
   });
 });
 

@@ -1,0 +1,92 @@
+/**
+ * Server-only: the one place that says who speaks a quest's line, whether it has a voice, and which sound file plays
+ * it. The quest and beat pages, the audio page of the quest's lines and the rooms' voice columns all ask here, so
+ * they cannot disagree.
+ *
+ * What counts, most to least: an approved take in the voice store is `final`; a take nobody approved, or a sound file
+ * of the game nobody calls temporary, is `recorded`; a sound file the game's own record calls temporary (the file's
+ * registration, or the voice row that names the quest: "all 23 voiced TEMP") is `temporary`; otherwise `none`.
+ * A file belongs to a line when it is named after the line.
+ */
+import type { StoryLine } from '@/lib/floor/model/l2/beat';
+import { compact } from '../derive';
+import type { FloorGame } from '../game';
+import { resolveGameFile } from '../places';
+import { voiceTakes } from '../sources';
+import { soundStem } from './audioCues';
+import { soundFacts } from './audioMeasure';
+import { soundFiles } from './audioSources';
+import { registeredMedia, type RegisteredMedia } from './media';
+import { characterRow, questDocs } from './questDocs';
+
+export type VoiceState = 'final' | 'recorded' | 'temporary' | 'none';
+
+export interface LineVoice {
+  state: VoiceState;
+  takes: number;
+  approved: number;
+  /** The sound file that plays the line (media route path). */
+  file?: string;
+}
+
+export interface QuestSpeaker { name: string; /** The Characters row, when there is one. */ character?: string }
+
+export interface QuestVoices {
+  line(questId: string, lineId: string): LineVoice;
+  /** A line's speaker by the quest's own cast, then the Characters room; the bare id in words when neither knows it. */
+  speaker(questId: string, speakerId: string): QuestSpeaker;
+}
+
+const words = (id: string): string => { const t = id.replace(/[_-]+/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = registeredMedia(game)): QuestVoices {
+  const takes = voiceTakes(game);
+  const docs = new Map(questDocs(game).map((q) => [q.id, q]));
+  const files = new Map(soundFiles(game).map((f) => [soundStem(f), f]));
+  const filed = new Map<string, RegisteredMedia>();
+  for (const m of all) if (m.media.type === 'audio' && /\/audio\/voice\//.test(m.media.from ?? '')) filed.set(soundStem(m.media.from), m);
+  const voiceRows = (game.snapshot?.production?.inventory ?? []).filter((g) => g.kind === 'voice').flatMap((g) => g.items);
+  const tempQuest = (questId: string): boolean =>
+    voiceRows.some((it) => it.name.toLowerCase().includes(questId.toLowerCase()) && /\btemp(orary)?\b/i.test(it.note ?? ''));
+  return {
+    line: (questId, lineId) => {
+      const t = takes.get(lineId);
+      const stem = lineId.toLowerCase();
+      const m = filed.get(stem);
+      const file = files.get(stem) ?? m?.path;
+      const state: VoiceState = t?.ok ? 'final' : t?.n ? 'recorded' : !file ? 'none' : m?.media.temp || tempQuest(questId) ? 'temporary' : 'recorded';
+      return compact({ state, takes: t?.n ?? 0, approved: t?.ok ?? 0, file }) as LineVoice;
+    },
+    speaker: (questId, speakerId) => {
+      const c = docs.get(questId)?.characters.find((x) => x.id === speakerId);
+      const row = characterRow(game, c ?? { id: speakerId, name: speakerId });
+      return compact({ name: c?.name ?? row?.name ?? words(speakerId), character: row?.id }) as QuestSpeaker;
+    },
+  };
+}
+
+/** What plays a line, with its measured length and waveform when the file can be read. */
+export function lineSound(game: FloorGame, file: string | undefined): StoryLine['sound'] {
+  if (!file) return undefined;
+  const at = resolveGameFile(game.id, file, { gameRoot: game.root });
+  const known = at.ok ? soundFacts(at.data.abs) : undefined;
+  return { path: file, ...(known ? { durationS: known.durationS, peaks: known.peaks } : {}) };
+}
+
+export interface VoiceCount { lines: number; final: number; recorded: number; temporary: number; none: number }
+
+export function countVoices(list: readonly { state: VoiceState }[]): VoiceCount {
+  const n = (s: VoiceState) => list.filter((x) => x.state === s).length;
+  return { lines: list.length, final: n('final'), recorded: n('recorded'), temporary: n('temporary'), none: n('none') };
+}
+
+/** How far a set of lines is with its voices: the state and the sentence beside it. */
+export function voiceProgress(c: VoiceCount): { state: 'done' | 'partial' | 'missing' | 'n/a'; text: string } {
+  if (!c.lines) return { state: 'n/a', text: 'No line is written.' };
+  const all = `${c.lines} ${c.lines === 1 ? 'line' : 'lines'}`;
+  if (c.final === c.lines) return { state: 'done', text: `${all}, all with a final voice.` };
+  if (c.none === c.lines) return { state: 'missing', text: `${all}, none recorded yet.` };
+  const parts = [c.temporary ? `${c.temporary} temporary` : '', c.recorded ? `${c.recorded} recorded and not approved` : '', c.none ? `${c.none} not recorded` : '', `${c.final} final`].filter(Boolean);
+  return { state: 'partial', text: `${all}: ${parts.join(', ')}.` };
+}
+
