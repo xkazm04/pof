@@ -2,15 +2,40 @@
 
 /**
  * Where the Floor Plan v2 reads its models (port seam, Director). Every surface reads through `FloorSource`, never
- * through `fetch` or the fixtures directly. `fixtureSource` serves the approved prototype's data (tests, dev, and
- * until the server routes exist); `apiSource` reads `floorRoutes`. The app picks one in `useFloorSource`.
+ * through `fetch` or the fixtures directly. `apiSource` reads `floorRoutes` through the session cache (`./floorCache`:
+ * one request per model however many surfaces ask, instant back and forward, a check with the server behind it);
+ * `fixtureSource` serves the approved prototype's data (tests, and development when the server cannot answer), loaded
+ * on first use so no fixture reaches a page that does not need it.
+ *
+ * For surfaces:
+ *  - `source.peek?.l1(gameId, room)` answers what is already held, synchronously, so a surface can paint on its first
+ *    render; `undefined` = nothing held (show the loading state and `await source.l1(...)`).
+ *  - `invalidateFloor(gameId)` after ANY write of the page (a Hall answer, a pick, a move): the next read of every
+ *    model waits for the server. The shell then hands surfaces a new `source` object, so an effect that depends on
+ *    `source` reads again by itself.
+ *  - `source.mediaUrl(gameId, path, { w })`: `w` = the width it is drawn at in CSS px; a small picture is then served
+ *    as a small WebP instead of the full file. Leave it out for a loupe, a GIF or audio.
+ *  - Hover and focus prefetch: `./prefetch`.
  */
-import { tryApiFetch } from '@/lib/api-utils';
 import type { Result } from '@/types/result';
-import { floorRoutes } from '@/lib/floor/routes';
+import type { ApiResponse } from '@/types/api';
+import { floorRoutes, type MediaSize } from '@/lib/floor/routes';
 import type { FloorHall, FloorL0, FloorL1, FloorL2, FloorL2Index, FloorLore } from '@/lib/floor/types';
+import type { FloorDirectory } from '@/lib/floor/model/directory';
 import type { PofTheme } from '@pof-std/contracts';
-import { fixtureTheme, floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
+import { createFloorCache, type Fetched, type ReadOpts } from './floorCache';
+
+/** What a source already holds, without waiting (`undefined` = not held). */
+export interface FloorPeek {
+  l0(gameId: string): FloorL0 | undefined;
+  l1(gameId: string, room: string): FloorL1 | null | undefined;
+  l2Index(gameId: string): FloorL2Index | undefined;
+  l2(gameId: string, kind: string, key: string): FloorL2 | null | undefined;
+  lore(gameId: string): FloorLore | null | undefined;
+  hall(gameId: string): FloorHall | undefined;
+  theme(gameId: string): PofTheme | null | undefined;
+  directory(gameId: string): FloorDirectory | undefined;
+}
 
 export interface FloorSource {
   l0(gameId: string): Promise<Result<FloorL0, string>>;
@@ -21,30 +46,99 @@ export interface FloorSource {
   hall(gameId: string): Promise<Result<FloorHall, string>>;
   theme(gameId: string): Promise<Result<PofTheme | null, string>>;
   /** URL of a media file the page can put in `src` (fixtures resolve to the prototype's staged copies). */
-  mediaUrl(gameId: string, path: string): string;
+  mediaUrl(gameId: string, path: string, size?: MediaSize): string;
+  /** Every record with its name and picture, and the room titles, in one read (a source without it is asked room by room). */
+  directory?(gameId: string): Promise<Result<FloorDirectory, string>>;
+  peek?: FloorPeek;
 }
 
-const ok = <T,>(value: T): Promise<Result<T, string>> => Promise.resolve({ ok: true, data: value } as Result<T, string>);
-const fail = <T,>(error: string): Promise<Result<T, string>> => Promise.resolve({ ok: false, error } as Result<T, string>);
+/* ------------------------------------------------------------------ the server */
 
-export const fixtureSource: FloorSource = {
-  l0: (g) => (isFixtureGameId(g) ? ok(floorFixture(g).l0) : fail(`no fixture for ${g}`)),
-  l1: (g, room) => (isFixtureGameId(g) ? ok(floorFixture(g).l1.find((c) => c.node === room) ?? null) : fail(`no fixture for ${g}`)),
-  l2Index: (g) => (isFixtureGameId(g) ? ok(floorFixture(g).l2.index) : fail(`no fixture for ${g}`)),
-  l2: (g, kind, key) => (isFixtureGameId(g) ? ok(floorFixture(g).l2.pages.find((p) => p.item.kind === kind && p.key === key) ?? null) : fail(`no fixture for ${g}`)),
-  lore: (g) => (isFixtureGameId(g) ? ok(floorFixture(g).lore ?? null) : fail(`no fixture for ${g}`)),
-  hall: (g) => (isFixtureGameId(g) ? ok(floorFixture(g).hall) : fail(`no fixture for ${g}`)),
-  theme: (g) => (isFixtureGameId(g) ? ok(fixtureTheme(g)) : ok(null)),
-  mediaUrl: (g, path) => floorRoutes.media(g, path),
-};
+/** `<art dir>` -> the version of its files, per game, as the theme answer named it (`X-Floor-Art`). */
+const artVersions = new Map<string, { dir: string; v: string }>();
+
+function noteArt(url: string, res: Response): void {
+  const art = res.headers?.get('x-floor-art');
+  if (!art) return;
+  const at = art.lastIndexOf(' ');
+  artVersions.set(url, { dir: decodeURIComponent(art.slice(0, at)), v: art.slice(at + 1) });
+}
+
+/** One conditional GET of a read route. With a tag the browser cache steps aside and a 304 reaches us as such. */
+async function getModel(url: string, tag: string | undefined): Promise<Fetched> {
+  try {
+    const res = await fetch(url, tag ? { headers: { 'If-None-Match': tag } } : undefined);
+    noteArt(url, res);
+    if (res.status === 304) return { status: 'same' };
+    let body: ApiResponse<unknown> | null = null;
+    try { body = (await res.json()) as ApiResponse<unknown>; } catch { /* reported with the status below */ }
+    if (!body?.success) return { status: 'error', error: (body && 'error' in body && body.error) || `Request failed (HTTP ${res.status})` };
+    const etag = res.headers?.get('etag') ?? undefined;
+    return { status: 'ok', data: body.data, ...(etag ? { tag: etag } : {}) };
+  } catch (e) {
+    return { status: 'error', error: e instanceof Error ? e.message : 'Network error' };
+  }
+}
+
+const cache = createFloorCache(getModel);
+/** The one place an answer's type is stated: the route parsed it against the same read-model schema before it left. */
+const read = <T,>(gameId: string, url: string, opts?: ReadOpts) => cache.read(gameId, url, opts) as Promise<Result<T, string>>;
+const held = <T,>(url: string) => cache.peek(url)?.data as T | undefined;
+
+/** After a write: nothing held for the game (every game when omitted) is shown as current until the server answers. */
+export const invalidateFloor = (gameId?: string): void => cache.invalidate(gameId);
+/** The server may have moved on: ask again for these models of the game; listeners hear about the ones that changed. */
+export const refreshFloor = (gameId: string, urls: readonly string[]): void => { for (const url of urls) void cache.read(gameId, url, { refresh: true }); };
+/** Called with the url of a model that changed on the server, or with nothing after an invalidation. */
+export const subscribeFloor = (gameId: string, cb: (url?: string) => void): (() => void) => cache.subscribe(gameId, cb);
+
+const directoryOf = (g: string) => read<FloorDirectory>(g, floorRoutes.directory(g));
 
 export const apiSource: FloorSource = {
-  l0: (g) => tryApiFetch<FloorL0>(floorRoutes.l0(g)),
-  l1: (g, room) => tryApiFetch<FloorL1 | null>(floorRoutes.l1(g, room)),
-  l2Index: (g) => tryApiFetch<FloorL2Index>(floorRoutes.l2Index(g)),
-  l2: (g, kind, key) => tryApiFetch<FloorL2 | null>(floorRoutes.l2(g, kind, key)),
-  lore: (g) => tryApiFetch<FloorLore | null>(floorRoutes.lore(g)),
-  hall: (g) => tryApiFetch<FloorHall>(floorRoutes.hall(g)),
-  theme: (g) => tryApiFetch<PofTheme | null>(floorRoutes.theme(g)),
+  l0: (g) => read(g, floorRoutes.l0(g)),
+  l1: (g, room) => read(g, floorRoutes.l1(g, room)),
+  // The index travels with the directory: rooms and the Desk share one request.
+  l2Index: async (g) => { const d = await directoryOf(g); return d.ok ? { ok: true, data: d.data.index } : d; },
+  l2: (g, kind, key) => read(g, floorRoutes.l2(g, kind, key)),
+  lore: (g) => read(g, floorRoutes.lore(g)),
+  hall: (g) => read(g, floorRoutes.hall(g), { verify: true }),
+  theme: (g) => read(g, floorRoutes.theme(g)),
+  directory: directoryOf,
+  mediaUrl: (g, path, size) => {
+    const art = artVersions.get(floorRoutes.theme(g));
+    return floorRoutes.media(g, path, { ...size, ...(art && path.startsWith(`${art.dir}/`) ? { v: art.v } : {}) });
+  },
+  peek: {
+    l0: (g) => held(floorRoutes.l0(g)),
+    l1: (g, room) => held(floorRoutes.l1(g, room)),
+    l2Index: (g) => held<FloorDirectory>(floorRoutes.directory(g))?.index,
+    l2: (g, kind, key) => held(floorRoutes.l2(g, kind, key)),
+    lore: (g) => held(floorRoutes.lore(g)),
+    hall: (g) => held(floorRoutes.hall(g)),
+    theme: (g) => held(floorRoutes.theme(g)),
+    directory: (g) => held(floorRoutes.directory(g)),
+  },
+};
+
+/* ------------------------------------------------------------------ the fixtures */
+
+type Fixtures = typeof import('@/lib/floor/fixtures');
+type Fixture = ReturnType<Fixtures['floorFixture']>;
+let fixtures: Promise<Fixtures> | null = null;
+const loadFixtures = () => (fixtures ??= import('@/lib/floor/fixtures'));
+
+async function fromFixture<T>(gameId: string, pick: (f: Fixture) => T): Promise<Result<T, string>> {
+  const fx = await loadFixtures();
+  return fx.isFixtureGameId(gameId) ? { ok: true, data: pick(fx.floorFixture(gameId)) } : { ok: false, error: `no fixture for ${gameId}` };
+}
+
+export const fixtureSource: FloorSource = {
+  l0: (g) => fromFixture(g, (f) => f.l0),
+  l1: (g, room) => fromFixture(g, (f) => f.l1.find((c) => c.node === room) ?? null),
+  l2Index: (g) => fromFixture(g, (f) => f.l2.index),
+  l2: (g, kind, key) => fromFixture(g, (f) => f.l2.pages.find((p) => p.item.kind === kind && p.key === key) ?? null),
+  lore: (g) => fromFixture(g, (f) => f.lore ?? null),
+  hall: (g) => fromFixture(g, (f) => f.hall),
+  theme: async (g) => { const fx = await loadFixtures(); return { ok: true, data: fx.isFixtureGameId(g) ? fx.fixtureTheme(g) : null }; },
   mediaUrl: (g, path) => floorRoutes.media(g, path),
 };

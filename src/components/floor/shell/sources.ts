@@ -4,62 +4,136 @@
  * Picks where a game's Floor Plan is read from (brief WP-U1 item 1): `apiSource` when the server answers `/floor` for
  * the game; otherwise, in development only, `fixtureSource` (the prototype's staged data, labelled on the page). In
  * production a game the server cannot answer for shows its error, never fixtures (decision 6: fixtures are dev/test).
+ *
+ * What is read when: the open game's plan, its theme and the models of the place the address names, all at once and
+ * from the moment this module loads (`warm`), so nothing waits in line behind the games list; the other games' plans
+ * (the switcher's counts) one by one, after the open game is on the page. Everything goes through the session cache
+ * (`../data/floorCache`), so reading again is free.
+ *
+ * `useFloorData` hands out a new `source` object when something the page shows changed (a write of the page, or a
+ * change on the server heard through `../data/live`), so every effect that depends on `source` reads again by itself.
  */
 import { useEffect, useState } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
-import { apiSource, fixtureSource, type FloorSource } from '../data/floorSource';
-import { isFixtureGameId } from '@/lib/floor/fixtures';
+import { apiSource, fixtureSource, refreshFloor, subscribeFloor, type FloorSource } from '../data/floorSource';
+import { watchGame } from '../data/live';
+import { modelsOf, placeInAddress, prefetchPlace, showsLore } from '../data/prefetch';
+import { floorRoutes } from '@/lib/floor/routes';
 import type { FloorL0 } from '@/lib/floor/types';
 
-export type Picked =
-  | { ok: true; gameId: string; source: FloorSource; mode: 'api' | 'fixture'; l0: FloorL0; theme: PofTheme | null; themeError?: string }
+/** A game's plan and where it was read from (what the switcher and Find need). */
+export type PickedPlan =
+  | { ok: true; gameId: string; source: FloorSource; mode: 'api' | 'fixture'; l0: FloorL0 }
   | { ok: false; gameId: string; error: string };
+/** The open game: its plan and its theme. */
+export type Picked =
+  | (Extract<PickedPlan, { ok: true }> & { theme: PofTheme | null; themeError?: string })
+  | Extract<PickedPlan, { ok: false }>;
 
 const DEV = process.env.NODE_ENV !== 'production';
-const cache = new Map<string, Promise<Picked>>();
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-async function pick(gameId: string): Promise<Picked> {
-  const api = await apiSource.l0(gameId);
-  let source: FloorSource, mode: 'api' | 'fixture', l0: FloorL0;
-  if (api.ok) { source = apiSource; mode = 'api'; l0 = api.data; }
-  else if (DEV && isFixtureGameId(gameId)) {
-    const fx = await fixtureSource.l0(gameId);
-    if (!fx.ok) return { ok: false, gameId, error: fx.error };
-    source = fixtureSource; mode = 'fixture'; l0 = fx.data;
-  } else return { ok: false, gameId, error: api.error };
-  const th = await source.theme(gameId);
-  return { ok: true, gameId, source, mode, l0, theme: th.ok ? th.data : null, ...(th.ok ? {} : { themeError: th.error }) };
+/** The source and plan of a game. */
+export async function pickSource(gameId: string): Promise<PickedPlan> {
+  try {
+    const api = await apiSource.l0(gameId);
+    if (api.ok) return { ok: true, gameId, source: apiSource, mode: 'api', l0: api.data };
+    const fx = DEV ? await fixtureSource.l0(gameId) : api;
+    return fx.ok ? { ok: true, gameId, source: fixtureSource, mode: 'fixture', l0: fx.data } : { ok: false, gameId, error: api.error };
+  } catch (e) {
+    return { ok: false, gameId, error: messageOf(e) };
+  }
 }
 
-/** The source and plan of a game; `fresh` re-reads it (the open game), otherwise the session's first read is reused. */
-export function pickSource(gameId: string, fresh = false): Promise<Picked> {
-  const hit = cache.get(gameId);
-  if (hit && !fresh) return hit;
-  const p = pick(gameId).catch((e: unknown): Picked => ({ ok: false, gameId, error: e instanceof Error ? e.message : String(e) }));
-  cache.set(gameId, p);
-  return p;
+async function pickOpen(gameId: string): Promise<Picked> {
+  // Asked beside the plan, not after it; a fixture game reads its own theme below.
+  const asked = apiSource.theme(gameId);
+  const p = await pickSource(gameId);
+  if (!p.ok) return p;
+  const th = await (p.mode === 'api' ? asked : p.source.theme(gameId));
+  return { ...p, theme: th.ok ? th.data : null, ...(th.ok ? {} : { themeError: th.error }) };
 }
 
-/** The open game's plan: re-read when the game changes; `null` while loading. */
+/** What the session already holds of the game, for a first frame without a loading state. */
+function heldOpen(gameId: string): Picked | null {
+  const l0 = apiSource.peek?.l0(gameId), theme = apiSource.peek?.theme(gameId);
+  return l0 && theme !== undefined ? { ok: true, gameId, source: apiSource, mode: 'api', l0, theme } : null;
+}
+
+/** The open game's first read; the switcher's reads of the other games wait for it. */
+let opening: Promise<unknown> = Promise.resolve();
+
+/** Reads the address's game before React has mounted anything. */
+function warm(): void {
+  if (typeof window === 'undefined' || !/^\/(layout\/?)?$/.test(window.location.pathname)) return;
+  const q = new URLSearchParams(window.location.search);
+  const view = q.get('v'), gameId = q.get('g');
+  if (!gameId || (view && view !== 'cockpit' && view !== 'game')) return;
+  opening = Promise.all([apiSource.l0(gameId), apiSource.theme(gameId)]);
+  prefetchPlace(apiSource, gameId, placeInAddress(window.location.search));
+}
+warm();
+
+/** The open game's plan: re-read when the game changes or something on the page did; `null` while first loading. */
 export function useFloorData(gameId: string): Picked | null {
   const [got, setGot] = useState<Picked | null>(null);
   useEffect(() => {
     let live = true;
-    void pickSource(gameId, true).then((p) => { if (live) setGot(p); });
-    return () => { live = false; };
+    let asked = 0;
+    const read = (renew: boolean) => {
+      const n = ++asked;
+      const p = pickOpen(gameId);
+      opening = p;
+      void p.then((next) => {
+        if (!live || n !== asked) return;
+        setGot((was) => {
+          const same = was?.gameId === gameId ? was : null;
+          // A refresh that failed keeps the plan on the page (with the instant it was read); the next signal asks again.
+          if (!next.ok) return same?.ok ? same : next;
+          if (same?.ok && !renew && same.l0 === next.l0 && same.theme === next.theme && same.mode === next.mode) return same;
+          const source = same?.ok && !renew && same.mode === next.mode ? same.source : { ...next.source };
+          return { ...next, source };
+        });
+      });
+    };
+    read(false);
+    prefetchPlace(apiSource, gameId, placeInAddress(window.location.search));
+    let soon: ReturnType<typeof setTimeout> | null = null;
+    let renew = false;
+    const unsubscribe = subscribeFloor(gameId, (url) => {
+      // The lore board starts over on a new source, so while it is open only its own model (or a write) renews it.
+      renew ||= url === undefined || url === floorRoutes.lore(gameId) || !showsLore(placeInAddress(window.location.search));
+      soon ??= setTimeout(() => { const r = renew; soon = null; renew = false; read(r); }, 0);
+    });
+    const unwatch = watchGame(gameId, () => refreshFloor(gameId, modelsOf(gameId, placeInAddress(window.location.search))));
+    return () => { live = false; unsubscribe(); unwatch(); if (soon) clearTimeout(soon); };
   }, [gameId]);
-  return got && got.gameId === gameId ? got : null;
+  if (got?.gameId === gameId) return got;
+  // Switching to a game the session holds shows it in the same frame (never on the first render: the server's was empty).
+  return got ? heldOpen(gameId) : null;
 }
 
-/** The plans of several games (the switcher's area counts), read once per session. */
-export function useFloorSummaries(ids: readonly string[]): ReadonlyMap<string, Picked> {
-  const [map, setMap] = useState<ReadonlyMap<string, Picked>>(new Map());
+const idle = () => new Promise<void>((go) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => go(), { timeout: 1500 }); else setTimeout(go, 200);
+});
+
+/** The plans of several games (the switcher's area counts), read once per session, after the open game's. */
+export function useFloorSummaries(ids: readonly string[]): ReadonlyMap<string, PickedPlan> {
+  const [map, setMap] = useState<ReadonlyMap<string, PickedPlan>>(new Map());
   const key = ids.join('|');
   useEffect(() => {
     let live = true;
-    for (const id of key.split('|').filter(Boolean)) {
-      void pickSource(id).then((p) => { if (live) setMap((m) => (m.get(id) === p ? m : new Map(m).set(id, p))); });
-    }
+    void (async () => {
+      // A tick, so the open game's own effect has asked first.
+      await new Promise((go) => { setTimeout(go, 0); });
+      await opening.catch(() => {});
+      for (const id of key.split('|').filter(Boolean)) {
+        if (!live) return;
+        if (apiSource.peek?.l0(id) === undefined) await idle();
+        const p = await pickSource(id);
+        if (live) setMap((m) => new Map(m).set(id, p));
+      }
+    })();
     return () => { live = false; };
   }, [key]);
   return map;

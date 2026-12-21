@@ -3,9 +3,11 @@
 /**
  * Reads everything a room page shows through `FloorSource` (never `fetch`): the plan (for the wing and the rail), the
  * room's collection, a merged guest's collection (Quests reads its Dialogue lines and the TEMP voice notes), which rows
- * open an L2, and the game's theme for its symbol art. One request per (game, room); a stale answer is dropped.
+ * open an L2, and the game's theme for its symbol art. One request per (game, room); a stale answer is dropped. What the
+ * session already holds is the first frame (back, forward and a prefetched room open without a loading state); when the
+ * source is renewed the room stays on the page until the new collection is here.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
 import type { FloorL0, FloorL1, FloorL2Index } from '@/lib/floor/types';
 import type { FloorSource } from '../data/floorSource';
@@ -58,6 +60,30 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
   };
 }
 
+/** The same models again (the cache answers with the same objects): nothing to draw. */
+function sameLoad(a: RoomLoad, b: RoomLoad): boolean {
+  if (a.status !== 'ready' || b.status !== 'ready') return false;
+  const x = a.data, y = b.data;
+  return x.room === y.room && x.l0 === y.l0 && x.collection === y.collection && x.guest === y.guest && x.voice === y.voice && x.index === y.index && x.theme === y.theme;
+}
+
+/** The room from what the source already holds, or null when any part of it must still be read. */
+function heldRoom(source: FloorSource, gameId: string, asked: string, theme: PofTheme | null | undefined): RoomLoad | null {
+  const peek = source.peek;
+  const l0 = peek?.l0(gameId), index = peek?.l2Index(gameId);
+  if (!peek || !l0 || !index) return null;
+  const on = (r: string) => l0.areas.some((a) => a.id === r);
+  const room = hostRoom(asked, on);
+  const guest = guestOf(room);
+  const guestId = guest && on(room) ? guest : null;
+  const collection = peek.l1(gameId, room);
+  const g = guestId ? peek.l1(gameId, guestId) : null;
+  const voice = guestId && on(VOICE_ROOM) ? peek.l1(gameId, VOICE_ROOM) : null;
+  const th = theme === undefined ? peek.theme(gameId) : theme;
+  if (collection === undefined || g === undefined || voice === undefined || th === undefined) return null;
+  return { status: 'ready', data: { room, openedAsGuest: room !== asked, l0, collection, guest: g, voice, index, theme: th } };
+}
+
 /**
  * `theme`: the theme the shell has switched on (its art set), `null` when the owner switched the game theme off;
  * `undefined` = read the game's own theme from the source.
@@ -65,13 +91,15 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
 export function useRoomData(source: FloorSource, gameId: string, room: string, theme: PofTheme | null | undefined): RoomLoad {
   const key = `${gameId}/${room}/${theme === undefined ? 'src' : theme ? theme.art?.set ?? 'game' : 'none'}`;
   const [state, setState] = useState<{ key: string; load: RoomLoad }>({ key: '', load: { status: 'loading' } });
+  const read = state.key === key;
+  const held = useMemo(() => (read ? null : heldRoom(source, gameId, room, theme)), [read, source, gameId, room, theme]);
   useEffect(() => {
     let live = true;
     load(source, gameId, room, theme).then(
-      (r) => { if (live) setState({ key, load: r }); },
+      (r) => { if (live) setState((was) => (was.key === key && sameLoad(was.load, r) ? was : { key, load: r })); },
       (e: unknown) => { if (live) setState({ key, load: { status: 'error', error: e instanceof Error ? e.message : String(e) } }); },
     );
     return () => { live = false; };
   }, [source, gameId, room, theme, key]);
-  return state.key === key ? state.load : { status: 'loading' };
+  return read ? state.load : held ?? { status: 'loading' };
 }

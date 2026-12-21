@@ -1,0 +1,46 @@
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { floorFixture } from '@/lib/floor/fixtures';
+
+/** A server whose answers can be changed, counting what it is asked. */
+const asked: string[] = [];
+let rev = 0;
+const plan = (id: string) => floorFixture(id === 'pof' ? 'pof' : 'rtai').l0;
+function serve(url: string, init?: { headers?: Record<string, string> }): Promise<Response> {
+  asked.push(url);
+  const id = /games\/([^/]+)\//.exec(url)?.[1] ?? '';
+  const tag = `W/"${rev}"`;
+  if (init?.headers?.['If-None-Match'] === tag) return Promise.resolve(new Response(null, { status: 304 }));
+  const data = url.endsWith('/floor') ? { ...plan(id), asOf: `2026-01-01T00:00:0${rev}.000Z` } : null;
+  return Promise.resolve(new Response(JSON.stringify({ success: true, data }), { status: 200, headers: { etag: tag } }));
+}
+beforeEach(() => { asked.length = 0; rev = 0; vi.resetModules(); vi.stubGlobal('fetch', vi.fn(serve)); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const count = (tail: string) => asked.filter((u) => u.endsWith(tail)).length;
+
+describe('the open game and the switcher', () => {
+  it('reads plan and theme once each however many ask, and the other games\u2019 plans without their themes', async () => {
+    const m = await import('@/components/floor/shell/sources');
+    const a = renderHook(() => ({ open: m.useFloorData('rtai'), again: m.useFloorData('rtai'), all: m.useFloorSummaries(['pof', 'rtai']) }));
+    await waitFor(() => expect(a.result.current.all.size).toBe(2));
+    expect(a.result.current.open?.ok).toBe(true);
+    expect([count('rtai/floor'), count('rtai/floor/theme'), count('pof/floor'), count('pof/floor/theme')]).toEqual([1, 1, 1, 0]);
+    expect(asked.indexOf('/api/games/rtai/floor/theme')).toBeLessThan(asked.indexOf('/api/games/pof/floor'));
+  });
+
+  it('hands out a new source after a write, with the new plan; and keeps the plan when the server is gone', async () => {
+    const m = await import('@/components/floor/shell/sources');
+    const d = await import('@/components/floor/data/floorSource');
+    const h = renderHook(() => m.useFloorData('rtai'));
+    await waitFor(() => expect(h.result.current?.ok).toBe(true));
+    const first = h.result.current; rev = 1;
+    act(() => d.invalidateFloor('rtai'));
+    await waitFor(() => expect(h.result.current?.ok && h.result.current.l0.asOf).toBe('2026-01-01T00:00:01.000Z'));
+    expect(first?.ok && h.result.current?.ok && first.source !== h.result.current.source).toBe(true);
+    const kept = h.result.current;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    act(() => d.invalidateFloor('rtai'));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(h.result.current?.ok && kept?.ok && h.result.current.l0 === kept.l0).toBe(true);
+  });
+});

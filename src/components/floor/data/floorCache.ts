@@ -1,0 +1,116 @@
+'use client';
+
+/**
+ * The session cache behind `apiSource` (one per page load, in memory only): in-flight dedupe, stale-while-revalidate
+ * and explicit invalidation. No React here; `./floorSource` gives it the routes, `./live` the refresh signals.
+ *
+ * What a read answers:
+ *  - nothing cached, or invalidated: the network's answer (every caller of one key shares one request);
+ *  - cached and checked within `FRESH_MS`: the cached value, no request (a double effect or two surfaces cost one read);
+ *  - cached and older: the cached value at once, and one conditional request behind it (`If-None-Match`; the server
+ *    answers 304 when the model did not change). When it did change the listeners of that game are told;
+ *  - `verify`: never the cached value unless the server confirms it (the Hall: what waits for the owner is never guessed).
+ *
+ * Writes: `invalidate(gameId)` marks everything held for the game stale and voids the requests already in flight, so
+ * an answer read before the write can never be served after it. The old value stays readable through `peek` (marked
+ * `stale`) so a surface can keep its picture until the new one lands. A failed read is never cached.
+ *
+ * Listeners hear the url that changed when a surface may be showing the old value (it was handed out while the check
+ * ran, or the read was a `refresh`), never when the reader waited for the answer itself: a model that differs on every
+ * read (the Hall's ages) would otherwise re-read itself for ever.
+ */
+import type { Result } from '@/types/result';
+
+/** A value checked this recently is not checked again (covers React's double effects and sibling surfaces). */
+export const FRESH_MS = 2000;
+/** Most entries held; the least recently used ones go first. */
+export const MAX_ENTRIES = 240;
+
+/** What the transport answers: a new value with its tag, "unchanged since `tag`", or why it failed. */
+export type Fetched = { status: 'ok'; data: unknown; tag?: string } | { status: 'same' } | { status: 'error'; error: string };
+export type Fetcher = (url: string, tag: string | undefined) => Promise<Fetched>;
+
+interface Flight { gen: number; tell: boolean; promise: Promise<Result<unknown, string>> }
+interface Entry { gameId: string; url: string; held?: { data: unknown }; tag?: string; checkedAt: number; stale: boolean; gen: number; flight?: Flight }
+
+export interface ReadOpts {
+  /** Wait for the server's word even when a value is held. */
+  verify?: boolean;
+  /** The server may have moved on (a status event, the tab came back): wait for its word and tell the listeners. */
+  refresh?: boolean;
+}
+
+export interface FloorCache {
+  read(gameId: string, url: string, opts?: ReadOpts): Promise<Result<unknown, string>>;
+  /** What is held now, without a request; `stale` = invalidated and not re-read yet. */
+  peek(url: string): { data: unknown; stale: boolean } | undefined;
+  /** A write happened: nothing held for the game (every game when omitted) is served again unchecked. */
+  invalidate(gameId?: string): void;
+  /** Called with the url of a value that changed, or with nothing after an `invalidate`. */
+  subscribe(gameId: string, cb: (url?: string) => void): () => void;
+}
+
+export function createFloorCache(fetcher: Fetcher, now: () => number = Date.now, max = MAX_ENTRIES): FloorCache {
+  const entries = new Map<string, Entry>();
+  const listeners = new Map<string, Set<(url?: string) => void>>();
+  const tell = (gameId: string, url?: string) => { for (const cb of [...(listeners.get(gameId) ?? [])]) cb(url); };
+
+  /** The entry, moved to the young end; the oldest idle ones leave past `max`. */
+  function entryOf(gameId: string, url: string): Entry {
+    const hit = entries.get(url);
+    const e = hit ?? { gameId, url, checkedAt: 0, stale: false, gen: 0 };
+    if (hit) entries.delete(url);
+    entries.set(url, e);
+    if (entries.size > max) for (const [k, x] of entries) { if (entries.size <= max) break; if (!x.flight && x !== e) entries.delete(k); }
+    return e;
+  }
+
+  function load(e: Entry, telling: boolean): Promise<Result<unknown, string>> {
+    if (e.flight && e.flight.gen === e.gen) { e.flight.tell ||= telling; return e.flight.promise; }
+    const flight: Flight = { gen: e.gen, tell: telling, promise: Promise.resolve({ ok: false, error: '' }) };
+    flight.promise = (async (): Promise<Result<unknown, string>> => {
+      let got: Fetched;
+      try { got = await fetcher(e.url, e.held ? e.tag : undefined); } catch (x) { got = { status: 'error', error: x instanceof Error ? x.message : String(x) }; }
+      if (e.flight === flight) e.flight = undefined;
+      // Invalidated while it was on the way: this answer may predate the write. Read again for whoever waits.
+      if (e.gen !== flight.gen) return load(e, flight.tell);
+      if (got.status === 'error') return { ok: false, error: got.error };
+      if (got.status === 'same') {
+        if (!e.held) return { ok: false, error: 'the server said "unchanged" for a value this page does not hold' };
+        e.checkedAt = now(); e.stale = false;
+        return { ok: true, data: e.held.data };
+      }
+      const changed = e.held !== undefined && !(got.tag !== undefined && got.tag === e.tag);
+      if (!changed && e.held) got = { ...got, data: e.held.data };
+      e.held = { data: got.data }; e.tag = got.tag; e.checkedAt = now(); e.stale = false;
+      if (changed && flight.tell) tell(e.gameId, e.url);
+      return { ok: true, data: got.data };
+    })();
+    e.flight = flight;
+    return flight.promise;
+  }
+
+  return {
+    read(gameId, url, opts = {}) {
+      const e = entryOf(gameId, url);
+      if (!e.held || e.stale || opts.verify || opts.refresh) return load(e, !!opts.refresh);
+      if (now() - e.checkedAt > FRESH_MS) void load(e, true);
+      return Promise.resolve({ ok: true, data: e.held.data });
+    },
+    peek(url) {
+      const e = entries.get(url);
+      return e?.held ? { data: e.held.data, stale: e.stale } : undefined;
+    },
+    invalidate(gameId) {
+      const games = new Set<string>();
+      for (const e of entries.values()) if (gameId === undefined || e.gameId === gameId) { e.gen++; e.stale = true; games.add(e.gameId); }
+      for (const g of games) tell(g);
+    },
+    subscribe(gameId, cb) {
+      const set = listeners.get(gameId) ?? new Set();
+      listeners.set(gameId, set);
+      set.add(cb);
+      return () => { set.delete(cb); };
+    },
+  };
+}
