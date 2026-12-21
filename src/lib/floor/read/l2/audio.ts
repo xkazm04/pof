@@ -44,8 +44,8 @@ function takeOf(game: FloorGame, all: readonly RegisteredMedia[], rel: string, e
   const at = resolveGameFile(game.id, rel, { gameRoot: game.root });
   if (!at.ok) return undefined;
   const m = filed(all, rel)?.media;
-  const known = m?.type === 'audio' && m.peaks?.length && m.durationMs !== undefined
-    ? { durationS: Math.round(m.durationMs / 10) / 100, peaks: m.peaks.map((p) => Math.round(Math.min(1, Math.max(0, p)) * 100)) } : soundFacts(at.data.abs);
+  const known = soundFacts(at.data.abs) ?? (m?.type === 'audio' && m.peaks?.length && m.durationMs !== undefined
+    ? { durationS: Math.round(m.durationMs / 10) / 100, peaks: m.peaks.map((p) => Math.round(Math.min(1, Math.max(0, p)) * 100)) } : undefined);
   return compact({ id: rel, name: cap(fileWords(rel)), path: rel, bytes: at.data.size, ...known, ...(m?.temp ? { temp: true } : {}), ...(m?.text ? { text: trunc(m.text, 4000) } : {}), ...extra }) as Take;
 }
 

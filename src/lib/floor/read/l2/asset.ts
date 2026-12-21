@@ -16,6 +16,8 @@ import { inventoryCollection } from '../l1/snapshot';
 import { namedImagePath } from '../l0/snapshotAreas';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
+import { framesOfGrid, sheetGrid } from './assetCells';
+import { resolveGameFile } from '../places';
 import { fileWords, isPicture, keptCopy, pictureFolder, pictureOf } from './assetPictures';
 import { relatedFiles } from './assetRelated';
 import { filesNaming } from './projectFiles';
@@ -71,12 +73,26 @@ function itemPicture(game: FloorGame, item: Inventory['items'][number], label: s
 }
 
 const HOW = {
+  frames: 'The file holds separate drawings on an even grid, with gaps between them.',
   numbered: 'Files with the same name and a running number.',
   versions: 'The same name with an ending, or in a folder beside it.',
   named: 'Files whose names use the words of the item or its note.',
   registered: 'Media filed for this item.',
   folder: 'Everything in the folder of this picture. Not all of it belongs to this item.',
 } as const;
+
+/** The drawings inside a sheet, as pictures of their own. */
+function framesOf(game: FloorGame, p: Picture): Picture[] | undefined {
+  const at = p.alpha && p.w && p.h ? resolveGameFile(game.id, p.path, { gameRoot: game.root }) : undefined;
+  const grid = at?.ok && p.w && p.h ? sheetGrid(at.data.abs, p.w, p.h) : undefined;
+  if (!grid || !p.w || !p.h) return undefined;
+  const { w, h } = p;
+  const frames = framesOfGrid(grid);
+  return frames.map((show, index) => ({
+    ...p, w: Math.round((show[2] - show[0]) * w), h: Math.round((show[3] - show[1]) * h), name: `Drawing ${index + 1} of ${frames.length}`,
+    cell: { index, show, ...(grid.ink ? { ink: grid.ink[index] } : {}) },
+  }));
+}
 
 function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][number], picture: Picture | undefined): PictureSet[] {
   const { game } = ctx;
@@ -85,6 +101,8 @@ function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][n
     const pictures = files.slice(0, cap).map((f) => pictureOf(game, f, elsewhere(f))).filter((p): p is Picture => p !== undefined);
     if (pictures.length) out.push({ key, label, how: HOW[key], pictures, ...(files.length > cap ? { total: files.length } : {}) });
   };
+  const cells = picture ? framesOf(game, picture) : undefined;
+  if (cells) out.push({ key: 'frames', label: 'Drawings in this file', how: HOW.frames, pictures: cells });
   // The same name in a neighbour folder says which folder (`p55`, `colour`), or two files read as one.
   const dir = (p: string) => p.split('/').slice(0, -1).pop() ?? '';
   const elsewhere = (f: string) => (picture && !picture.kept && dir(f) !== dir(picture.path) ? `${fileWords(f)} \u00b7 ${dir(f)}` : undefined);

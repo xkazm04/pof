@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { Open, RecordCore } from '../l2Base';
 import { Count, Id, RawState, ShortText, Text } from '../shared';
 
+const ShareBox = z.tuple([z.number(), z.number(), z.number(), z.number()]);
+
 /** One picture file, with the facts its header states. */
 export const PictureSchema = z.strictObject({
   path: z.string().min(1).max(400),
@@ -18,12 +20,15 @@ export const PictureSchema = z.strictObject({
   kept: z.boolean().optional(),
   /** `YYYY-MM-DD` of a kept copy. */
   at: z.string().max(40).optional(),
+  /** One drawing of a sheet: the part of the file to show and, inside it, where its own ink lies (both as shares of the
+   *  file: left, top, right, bottom; the part may reach past the file's edge). */
+  cell: z.strictObject({ index: Count, show: ShareBox, ink: ShareBox.optional() }).optional(),
 });
 export type Picture = z.infer<typeof PictureSchema>;
 
 /** Files that belong with the picture, and the rule that found them. */
 export const PictureSetSchema = z.strictObject({
-  key: z.enum(['numbered', 'versions', 'named', 'registered', 'folder']),
+  key: z.enum(['frames', 'numbered', 'versions', 'named', 'registered', 'folder']),
   label: ShortText,
   how: Text,
   pictures: z.array(PictureSchema).min(1),
