@@ -11,6 +11,8 @@ const NAME_NARROW = 160;
 /** A name longer than this is a sentence (a line of dialogue): it shares the width with the line instead. */
 const NAME_MAX = 380;
 const ABOUT_MIN = 150;
+/** A line reads to about here; wider, it only pushes the states away from the name. */
+const ABOUT_MAX = 640;
 export const CUE_W = 34;
 
 export interface FacetNeed {
@@ -28,6 +30,8 @@ export interface TableNeeds {
   /** The widest name of the page, px. */
   name: number;
   lined: boolean;
+  /** The longest line of the page, px. */
+  line: number;
   /** The name's share beside the line, for names that are sentences. */
   share: number;
   attrs: readonly AttributeColumn[];
@@ -74,7 +78,7 @@ export function layoutTable(n: TableNeeds): TableLayout {
   const attrs = lined ? withLine : fitColumns(n.attrs, spare);
   const template = [
     sentence ? `minmax(${nameMin}px,${lined ? n.share * 3 : 3}fr)` : `minmax(${nameMin}px,${nameW}px)`,
-    ...(lined ? [`minmax(${ABOUT_MIN}px,3fr)`] : []),
+    ...(lined ? [sentence ? `minmax(${ABOUT_MIN}px,3fr)` : `minmax(${ABOUT_MIN}px,${Math.max(ABOUT_MIN, Math.min(ABOUT_MAX, Math.ceil(n.line)))}px)`] : []),
     ...attrs.map((a) => (lined ? `${a.width}px` : `minmax(${a.width}px,${Math.round(a.width * 1.4)}px)`)),
     ...n.pre,
     ...facetW.map((w) => `minmax(${w}px,1fr)`),

@@ -149,7 +149,7 @@ export function PunchTable(p: PunchTableProps) {
   /** The states each column shows, for its width and for the head's key. */
   const occurring = useMemo(() => ctx.cols.map((i) => new Set(idx.storyEntries.map((d) => normalizeState(d.states[i])))), [ctx.cols, idx]);
   const { template, minWidth, attrs, lined, compact, spark } = useMemo(() => layoutTable({
-    width: win.width, name: patterns ? 1000 : nameNeed(rows), lined: worded, share: nameShare(idx), attrs: patterns ? [] : allAttrs,
+    width: win.width, name: patterns ? 1000 : nameNeed(rows), lined: worded, line: rows.reduce((w, d) => Math.max(w, lineWithout(describeEntry(d, ctx), d.row, allAttrs).length * 6.9 + 28), 0), share: nameShare(idx), attrs: patterns ? [] : allAttrs,
     pre: pre.map((c) => c.width), post: post.map((c) => c.width), steps,
     facets: ctx.cols.map((i, at) => ({
       label: ctx.shortLabels[i], word: Math.max(...[...occurring[at]].map((x) => COVERAGE_STATE[x].word.length)),

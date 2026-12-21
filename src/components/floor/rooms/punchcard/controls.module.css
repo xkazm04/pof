@@ -30,6 +30,7 @@
 .local:focus-within { box-shadow: 0 0 0 3px var(--focus-halo); border-color: var(--accent-2); }
 .local svg { flex: none; }
 .local input { outline: 0; min-width: 0; width: 100%; flex: 1; background: none; color: var(--ink); border: 0; padding: 0; font: 14px/1.45 var(--font-ui); }
+.local input:focus-visible { outline: none; }
 .local input::placeholder { color: var(--ink-3); }
 .local input::-webkit-search-cancel-button { display: none; }
 .clearq { display: flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }

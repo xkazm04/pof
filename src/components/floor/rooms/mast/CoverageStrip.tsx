@@ -137,13 +137,13 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
         <div className={s.graph} style={cssVars({ '--units': count })} data-cells={count <= CELLS_UP_TO ? '' : undefined}>
           {shown.map((i) => (
             <div key={index.fs[i].key} className={s.track} data-role="l1-strip-track">
-              <button type="button" onClick={() => onLens(i)} data-hint={`Filter ${index.fs[i].label}\n${fmt(stand[i].done)} done \u00B7 ${fmt(stand[i].partial)} partial \u00B7 ${fmt(stand[i].missing)} missing${stand[i].unknown ? ` \u00B7 ${fmt(stand[i].unknown)} unknown` : ''}`}>{shortLabels[i]}</button>
+              {/* Both ends of a track are the pointer's way to the column's filter; the keyboard has it in the table's head and under Filters, so the search stands a few Tab stops nearer. */}
+              <button type="button" tabIndex={-1} onClick={() => onLens(i)} data-hint={`Filter ${index.fs[i].label}\n${fmt(stand[i].done)} done \u00B7 ${fmt(stand[i].partial)} partial \u00B7 ${fmt(stand[i].missing)} missing${stand[i].unknown ? ` \u00B7 ${fmt(stand[i].unknown)} unknown` : ''}`}>{shortLabels[i]}</button>
               <div className={s.ribbon}>
                 {tracks[i].runs.map((r) => (
                   <i key={r.from} data-state={r.state} style={{ left: pct((r.from * 100) / count), width: pct(((r.to - r.from) * 100) / count) }} />
                 ))}
               </div>
-              {/* The same door as the name on the left, for the pointer: one stop on the keyboard is enough. */}
               <button type="button" tabIndex={-1} onClick={() => onLens(i)} aria-label={`Filter ${index.fs[i].label}: ${stand[i].done} of ${known(i)} done${stand[i].unknown ? `, ${stand[i].unknown} unknown` : ''}`}>
                 <b>{fmt(stand[i].done)}</b>{`/${fmt(known(i))}`}
               </button>

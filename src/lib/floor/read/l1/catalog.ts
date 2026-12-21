@@ -216,7 +216,7 @@ export function economyFlowsCollection(game: FloorGame, area: FloorL0Area | unde
     source: 'The economy simulator\'s money flows and items, and the progression curves in the design catalog.',
     rows: flows.map((f) => compact({
       id: f.id, name: f.name, subtitle: `${f.type} \u00B7 ${f.category}`, type: f.type, category: f.category, baseAmount: f.baseAmount,
-      perHour: f.frequencyPerHour, levelScaling: f.levelScaling, minLevel: f.minLevel, coverage: {},
+      perHour: f.frequencyPerHour, levelScaling: f.levelScaling, minLevel: f.minLevel, percentOfBalance: f.percentOfBalance, coverage: {},
     }) as Row),
     facets: [],
     facts: [

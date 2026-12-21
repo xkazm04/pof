@@ -18,7 +18,7 @@
 .headings > span { display: flex; align-items: center; height: 100%; min-width: 0; padding: 0 8px; white-space: nowrap; }
 .headings .headName:first-child { padding-left: 54px; }
 .headAttr[data-numeric] { justify-content: flex-end; }
-.headFacet { gap: 0; justify-content: space-between; border-left: 1px solid var(--hairline); }
+.headFacet { gap: 0 8px; justify-content: flex-start; border-left: 1px solid var(--hairline); }
 .headBare, .xhead { border-left: 1px solid var(--hairline); color: var(--ink-3); font-weight: 600; }
 /* the head's key: what a mark without its word means */
 .headKey { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; padding-left: 12px; }

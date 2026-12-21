@@ -43,5 +43,8 @@ export function nextMove(idx: RoomIndex, d: Entry, shortLabels: readonly string[
     // An enemy's checks are sentences ("Moves in a way of its own"), not things to start.
     return step.label.split(' ').length > 4 || /^(?:Its|The|A|An) /.test(step.label) ? { d, text: `\u201C${step.label}\u201D is ${state === 'partial' ? 'partly met' : 'not met yet'}` } : say(state, step.label);
   }
+  // What was made and is lost again is not to be finished: its own reason says it ("The picture made for it is no longer...").
+  const why = d.states[facet] === 'partial' ? d.row.detail?.[idx.fs[facet].key] : undefined;
+  if (why && /\bno longer\b/.test(why)) return { d, text: 'bring its picture file back' };
   return isRowGap(d.states[facet]) ? say(d.states[facet], shortLabels[facet]) : null;
 }

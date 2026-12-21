@@ -6,7 +6,7 @@
  * story's acts) over a one-line footer. Every presentation opens a record the same way: a plain click opens its page
  * and remembers the row, a modified click opens the same address in a new tab.
  */
-import { useCallback, useMemo, type Ref } from 'react';
+import { useCallback, useMemo, type RefObject } from 'react';
 import type { Facet, FloorL1 } from '@/lib/floor/types';
 import type { Entry, RoomIndex } from '../model/catalog';
 import { attributeColumns, modesOf, sortKind, sortWords } from '../model/columns';
@@ -35,7 +35,7 @@ export interface PunchcardProps {
   /** The room's margin note (partial rooms, fixture-only rooms) and the merged-lines search wording. */
   margin: string;
   placeholder: string;
-  searchRef?: Ref<HTMLInputElement>;
+  searchRef?: RefObject<HTMLInputElement | null>;
   linkOf: (d: Entry) => { kind: string; key: string } | null;
   onOpenL2: (kind: string, key: string) => void;
   onLens: (i: number) => void;
@@ -67,6 +67,9 @@ export function Punchcard(p: PunchcardProps) {
     leave(d.id, top);
     onOpenL2(l.kind, l.key);
   }, [linkOf, onOpenL2, leave, toggleSel]);
+  /** The button that cleared the list is gone with it: the reader goes on in the search field. */
+  const { searchRef } = p;
+  const toSearch = () => searchRef?.current?.focus();
   const act = idx.acts.find((d) => d.row.act === view.act);
   const name = useCallback((d: Entry) => patternName(idx, d, (i) => ctx.shortLabels[i]), [idx, ctx]);
   const modes = useMemo(() => modesOf(idx), [idx]);
@@ -121,8 +124,8 @@ export function Punchcard(p: PunchcardProps) {
   if (total === 0) {
     const narrowing = [...filters.map((f) => f.words), ...(view.pattern ? ['Same pattern'] : []), ...(view.show === 'all' ? [] : [SHOW_WORD[view.show]])];
     body = (
-      <NoMatch q={view.q} onClearSearch={() => punch.setQuery('')} filters={narrowing}
-        onClearFilters={punch.clearFilters} onReset={punch.reset} />
+      <NoMatch q={view.q} onClearSearch={() => { punch.setQuery(''); toSearch(); }} filters={narrowing}
+        onClearFilters={() => { punch.clearFilters(); toSearch(); }} onReset={() => { punch.reset(); toSearch(); }} />
     );
   }
   else if (overview) body = <ActsOverview idx={idx} acts={rows} ctx={ctx} onOpen={open} onAct={punch.chooseAct} onBeat={punch.locate} />;
