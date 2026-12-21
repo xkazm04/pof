@@ -31,6 +31,7 @@ import QuestMap from './QuestMap';
 import MapPage from './MapPage';
 import { AchievementPage, EconomyPage } from './StoryPages';
 import GraphicsWall from './GraphicsWall';
+import { surfaceOf } from './surfaces';
 import s from './L2Page.module.css';
 
 export interface L2PageProps {
@@ -149,7 +150,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       case 'economy': body = <EconomyPage ctx={ctx} item={page.item} />; break;
       case 'achievement': body = <AchievementPage ctx={ctx} item={page.item} />; break;
       case 'graphics': body = <GraphicsWall ctx={ctx} item={page.item} />; break;
-      default: body = <ProofSheet ctx={ctx} item={page.item} key={page.key} />;
+      case 'character': case 'weapon': case 'ability': case 'spell': body = <ProofSheet ctx={ctx} item={page.item} key={page.key} />; break;
+      default: body = surfaceOf(ctx, page.item, page.key);
     }
   }
 

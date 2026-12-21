@@ -20,6 +20,8 @@ export function connections(dir: Directory | null, item: Rec, key: string, node?
   };
   const header = obj(item.header);
   const meta = obj(item.meta);
+  // Links the read model derived itself (`RecordCore.links`).
+  for (const l of arr(item.links)) { const o = obj(l); if (str(o?.kind)) add(str(o?.kind) as string, str(o?.key), str(o?.desc) ?? ''); }
   switch (item.kind) {
     case 'character':
       for (const a of arr(header?.acts)) add('questmap', `act:${str(a)}`, 'Act');

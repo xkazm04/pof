@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: process.env.POF_TURBOPACK_ROOT || __dirname },
   outputFileTracingRoot: process.env.POF_TURBOPACK_ROOT || __dirname,
   serverExternalPackages: ['better-sqlite3'],
+  // The dev badge sits on the Floor Plan's footer (bottom left); build errors still open their overlay.
+  devIndicators: false,
   experimental: {
     // Tree-shake large/barrel packages so each route only bundles the exports it
     // actually uses. lucide-react ships hundreds of icon modules and framer-motion

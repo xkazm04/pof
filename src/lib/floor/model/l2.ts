@@ -1,31 +1,27 @@
 /**
  * `FloorL2`: one record's page, the Desk (prototype `data/SCHEMA-L2.md`). A union on `kind`:
  * questmap, character, zone (zones and boss arenas, with their survey captures), weapon, ability, spell, economy,
- * achievement and graphics (game level, key `_game`). The typed core is what the surfaces read; per-game detail
+ * achievement and graphics (game level, key `_game`), plus the kinds of `model/l2/<kind>.ts` (one file per kind). The typed core is what the surfaces read; per-game detail
  * (boss sheets, zone meta, reaction tables) stays an open JSON object until a surface needs more.
  */
 import { z } from 'zod';
 import { SurveyItemSchema } from '@pof-std/contracts';
 import { EDGE_TYPES, ECONOMY_KINDS } from '@/lib/floor/states';
-import { CitedSchema, Count, Id, JsonObjectSchema, JsonValueSchema, L1RefSchema, MediaItemSchema, RawState, ShortText, Text } from './shared';
+import { Count, Id, JsonObjectSchema, JsonValueSchema, L1RefSchema, MediaItemSchema, RawState, ShortText, Text } from './shared';
+import { Open, StageSchema } from './l2Base';
+import { AssetSchema } from './l2/asset';
+import { AudioSchema } from './l2/audio';
+import { EnemySchema } from './l2/enemy';
+import { EncounterSchema } from './l2/encounter';
+import { GraphSchema } from './l2/graph';
+import { ItemSchema } from './l2/item';
+import { TableSchema } from './l2/table';
+import { PipelineSchema } from './l2/pipeline';
+import { QuestSchema } from './l2/quest';
+import { BeatSchema } from './l2/beat';
+import { DimensionSchema } from './l2/dimension';
 
-/** A pipeline stage: keeps its place even when the only thing to show is a gap. */
-export const StageSchema = z.strictObject({
-  key: Id,
-  label: ShortText,
-  state: RawState,
-  media: z.array(MediaItemSchema).optional(),
-  bullets: z.array(CitedSchema).optional(),
-  text: Text.optional(),
-  note: Text.optional(),
-  source: Text.optional(),
-  /** `group`: the evidence covers a group (a shared concept sheet), not this record alone. */
-  scope: ShortText.optional(),
-  stateNote: Text.optional(),
-});
-export type Stage = z.infer<typeof StageSchema>;
-
-const Open = <T extends z.ZodRawShape>(shape: T) => z.object(shape).catchall(JsonValueSchema);
+export { StageSchema, type Stage } from './l2Base';
 
 export const QuestNodeSchema = Open({
   id: Id,
@@ -136,11 +132,13 @@ const GraphicsSchema = Open({
   alternatives: JsonObjectSchema,
 });
 
-export const L2_KINDS = ['questmap', 'character', 'zone', 'weapon', 'ability', 'spell', 'economy', 'achievement', 'graphics'] as const;
+export const L2_KINDS = ['questmap', 'character', 'zone', 'weapon', 'ability', 'spell', 'economy', 'achievement', 'graphics',
+  'asset', 'audio', 'enemy', 'encounter', 'graph', 'item', 'table', 'pipeline', 'quest', 'beat', 'dimension'] as const;
 export type L2Kind = (typeof L2_KINDS)[number];
 
 export const FloorL2ItemSchema = z.discriminatedUnion('kind', [
   QuestmapSchema, CharacterSchema, ZoneSchema, WeaponSchema, AbilitySchema, SpellSchema, EconomySchema, AchievementSchema, GraphicsSchema,
+  AssetSchema, AudioSchema, EnemySchema, EncounterSchema, GraphSchema, ItemSchema, TableSchema, PipelineSchema, QuestSchema, BeatSchema, DimensionSchema,
 ]);
 export type FloorL2Item = z.infer<typeof FloorL2ItemSchema>;
 

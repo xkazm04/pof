@@ -13,24 +13,30 @@ import type { FloorGame } from '../game';
 import { storyL2Pages } from '../l1/storyPages';
 import { armsPages } from './arms';
 import { characterPages } from './character';
-import { l2Ctx, type L2Ctx, type L2Entry } from './entry';
+import { l2Ctx } from './entry';
+import { eager, type L2Family, type L2IndexEntry } from './family';
 import { graphicsPages } from './graphics';
 import { mediaFactsFor } from './media';
 import { questmapPages } from './questmap';
 import { zonePages } from './zone';
+import { assetFamily } from './asset';
+import { audioFamily } from './audio';
+import { enemyFamily } from './enemy';
+import { encounterFamily } from './encounter';
+import { graphFamily } from './graph';
+import { itemFamily } from './item';
+import { tableFamily } from './table';
+import { pipelineFamily } from './pipeline';
+import { questFamily } from './quest';
+import { beatFamily } from './beat';
+import { dimensionFamily } from './dimension';
 
-type Family = (ctx: L2Ctx) => L2Entry[];
-
-/** The builder that answers each kind (economy and achievement live with the story group). */
-const FAMILY: Readonly<Partial<Record<L2Kind, Family>>> = {
-  questmap: questmapPages,
-  character: characterPages,
-  zone: zonePages,
-  weapon: armsPages,
-  ability: armsPages,
-  spell: armsPages,
-  graphics: graphicsPages,
-};
+/** Every family but the story group's economy and achievement pages, which live with their rows (`../l1/storyPages`). */
+const FAMILIES: readonly L2Family[] = [
+  eager(['questmap'], questmapPages), eager(['character'], characterPages), eager(['zone'], zonePages),
+  eager(['weapon', 'ability', 'spell'], armsPages), eager(['graphics'], graphicsPages),
+  assetFamily, audioFamily, enemyFamily, encounterFamily, graphFamily, itemFamily, tableFamily, pipelineFamily, questFamily, beatFamily, dimensionFamily,
+];
 
 const STORY_KINDS: ReadonlySet<L2Kind> = new Set(['economy', 'achievement']);
 
@@ -38,11 +44,10 @@ export function isL2Kind(kind: string): kind is L2Kind {
   return (L2_KINDS as readonly string[]).includes(kind);
 }
 
-/** Every page of the game's families, each family built once. */
-export function allL2Entries(game: FloorGame): L2Entry[] {
+/** Every page of the game's families, by name (no page is built that a family can name without building). */
+export function allL2Entries(game: FloorGame): L2IndexEntry[] {
   const ctx = l2Ctx(game);
-  const families = [...new Set(Object.values(FAMILY))];
-  return families.flatMap((f) => f(ctx));
+  return FAMILIES.flatMap((f) => f.index(ctx));
 }
 
 export function buildL2Index(game: FloorGame): FloorL2Index {
@@ -71,9 +76,7 @@ export function buildL2Page(game: FloorGame, kind: string, key: string): FloorL2
     const page = storyL2Pages(game).pages.find((p) => p.item.kind === kind && p.key === key);
     return page ? withFacts(game, page) : null;
   }
-  const family = FAMILY[kind];
-  if (!family) return null;
-  const hit = family(l2Ctx(game)).find((e) => e.kind === kind && e.key === key);
+  const hit = FAMILIES.find((f) => f.kinds.includes(kind))?.page(l2Ctx(game), kind, key);
   return hit ? withFacts(game, { gameId: game.id, key: hit.key, item: hit.item }) : null;
 }
 

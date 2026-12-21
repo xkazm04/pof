@@ -2,4 +2,5 @@
 export const KIND_LABEL: Readonly<Record<string, string>> = {
   questmap: 'Quest map', zone: 'Zone', character: 'Character', weapon: 'Weapon', ability: 'Ability', spell: 'Spell',
   graphics: 'Graphics', economy: 'Economy item', achievement: 'Achievement',
+  asset: 'Asset', audio: 'Audio', enemy: 'Enemy', encounter: 'Encounter', graph: 'Graph', item: 'Item', table: 'Rules', pipeline: 'Record', quest: 'Quest', beat: 'Beat', dimension: 'Design decision',
 };
