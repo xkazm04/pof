@@ -180,8 +180,11 @@ export function rollFilter(
     let sum = 0;
     const weights: number[] = [];
     const entering = ease(20,10,age);
-    const catchWeight = ease(31,39,age)*ease(57,49,age);
-    const sigma = mix(1.38+0.25*catchWeight, 2.15 + 0.03*Math.abs(roll.turn), entering);
+    // Catch the feet under the hips while the hands swing around.
+    // Smooth this arc after the back takes over from the palms.
+    const gatherArm = gentle(29,36,age)*gentle(50,42,age);
+    const catchWeight = gentle(28.5,39.5,age)*gentle(58,48,age);
+    const sigma = mix(1.38+1.02*catchWeight, 2.15 + 0.03*Math.abs(roll.turn), entering);
     const enter = ease(10,3,u);
     for (let i=enter>0 ? -1 : u-radius; i<=end; i++) {
       const w = Math.abs(i-u)>radius ? 0 : Math.exp(-0.5*((i-u)/sigma)**2);
@@ -211,7 +214,7 @@ export function rollFilter(
         for (let k=0;k<3;k++) goal[k] += weights[i]*p[k];
       }
       const target = at(fk,end);
-      target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.97*entering : 0.84 - 0.74*catchWeight);
+      target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.97*entering + 0.88*gatherArm : 0.84 - 0.74*catchWeight);
       if (chain.startsWith('arm') && age>7 && age<35) {
         const first = chain.endsWith(roll.lead);
         const touch = (first ? 16 : 18)+roll.gather;

@@ -301,3 +301,25 @@ it('keeps the downhill pivot on the original tread as the preview plans another 
     }
   }
 });
+
+it('draws the wrists and ankles through the catch without a sudden swing on a steep descent', () => {
+  const slope = new Ground([{ type:'ramp',axis:'x',min:[-6,-6],max:[6,6],h0:0,h1:4.368 }]);
+  const t = { x:1,z:0,speed:4.3,yaw:Math.PI/2 };
+  for (const phase of [0.42,1.42]) {
+    const roll = launch(rig,slope,t,startStride(rig,slope,t,phase),-Math.PI/2);
+    const predict = rollFilter(action,rig,slope,roll);
+    const frames = [];
+    for (roll.age=1;roll.age<=52+roll.gather;roll.age++) {
+      const pose = predict();
+      if (clock(roll)>=35) frames.push(worldJoints(pose,rig));
+    }
+    for (const joint of ['hand.l','hand.r','foot.l','foot.r','shin.l','shin.r'] as const) {
+      const path = frames.map(f=>jointPosition(f,joint));
+      const limit = joint.startsWith('hand') ? 0.021 : 0.044;
+      for (let i=2;i<path.length;i++) {
+        const d = path[i].map((p,k)=>p-2*path[i-1][k]+path[i-2][k]);
+        expect(Math.hypot(...d)).toBeLessThan(limit);
+      }
+    }
+  }
+});
