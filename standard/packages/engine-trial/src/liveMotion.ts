@@ -280,7 +280,11 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     const over = ease(11,19,age)*ease(48,40,age);
     const support = reuse?.support ?? measure(ground,origin,matrices,over>0);
     const gap = mix(support.gap,support.lip,over);
-    let offset = clamp(gap, 0.002, cap)-gap;
+    // Ease into the flight limit as the outgoing boot lifts away.
+    // Leave the entire contact band unaffected.
+    const width = 0.042;
+    const round = roll ? 0 : Math.max(0,width-Math.abs(cap-gap));
+    let offset = clamp(gap, 0.002, cap)-gap-round*round/(4*width);
     if (ahead && roll) {
       const height = balance(path,roll.age+3);
       // The preview models an uninterrupted turn. Apply its clearance

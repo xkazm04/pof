@@ -195,3 +195,51 @@ it('carries the pelvis continuously across either riser even when the heading is
     expect(Math.abs(height(0.01)-height(-0.01))).toBeLessThan(0.007);
   }
 });
+
+it('steps out of an idle stance without kicking a boot sideways after half a turn', () => {
+  const floor = new Ground([]);
+  for (const sign of [-1,1]) {
+    const t = { x:0, z:0, yaw:0, speed:0 };
+    const stride = startStride(rig,floor,t);
+    const sample = () => worldJoints(jogging(rig,floor,t,stride),rig);
+    let a = sample(), b = sample();
+    const support = sign>0 ? 'foot.r' : 'foot.l';
+    const initial = jointPosition(a,support);
+    let peak = 0;
+    for (let i=-29;i<32;i++) {
+      const rate = i<0 ? 0 : sign*Math.max(0,Math.min(0.163,0.032*(i+1),0.032*(24-i)));
+      t.yaw += rate;
+      t.speed = Math.min(2.5,t.speed+(i<0 ? 0 : 0.18));
+      t.x += Math.sin(t.yaw)*t.speed/60;
+      t.z += Math.cos(t.yaw)*t.speed/60;
+      advanceStride(rig,floor,t,stride,i<0 ? 0 : sign*Math.PI-t.yaw,rate);
+      const c = sample();
+      if (i<7) expect(Math.hypot(...minus(jointPosition(c,support),initial))).toBeLessThan(0.001);
+      for (const key of ['foot.l','foot.r','shin.l','shin.r'] as const) {
+        const [p,q,r] = [a,b,c].map(frame=>jointPosition(frame,key));
+        peak = Math.max(peak,Math.hypot(...minus(minus(r,q),minus(q,p))));
+      }
+      a = b;
+      b = c;
+    }
+    expect(peak).toBeLessThan(0.065);
+  }
+});
+
+it('settles a braking boot onto one tread when the predicted landing changes height', () => {
+  const box = new Ground([{ type:'box', min:[0,-4], max:[3,4], height:0.15 }]);
+  for (const yaw of [0.8,1.2,1.5]) for (const phase of [0.53,0.68,0.81]) {
+    const t = { x:-0.32,z:0,speed:2.6,yaw };
+    const stride = startStride(rig,box,t,phase);
+    for (let i=0;i<34;i++) {
+      t.speed = Math.max(0,t.speed-0.18);
+      t.x += Math.sin(yaw)*t.speed/60;
+      t.z += Math.cos(yaw)*t.speed/60;
+      advanceStride(rig,box,t,stride);
+      for (const s of SIDES) if (footPhase(stride.phase,s)<0.048) {
+        const y = stride.feet[s].position[1]-0.002;
+        expect(Math.min(Math.abs(y),Math.abs(y-0.15))).toBeLessThan(0.02);
+      }
+    }
+  }
+});

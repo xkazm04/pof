@@ -17,6 +17,10 @@ export interface Travel {
 
 export interface Stride {
   phase: number;
+  rest: number;
+  support?: Side;
+  landing?: Target;
+  plantedYaw: Record<Side, number>;
   feet: Record<Side, Target>;
   goal: Record<Side, Target>;
 }
@@ -149,7 +153,10 @@ function plant(r: RigInstance, g: Ground, t: Travel, s: Side, ahead: number) {
 export function startStride(r: RigInstance, g: Ground, t: Travel, phase = 0): Stride {
   const init = (s: Side) => plant(r, g, t, s, -footPhase(phase, s));
   const goal = (s: Side) => plant(r,g,t,s,2-footPhase(phase,s));
-  return { phase, feet: { l: init('l'), r: init('r') }, goal:{ l:goal('l'),r:goal('r') } };
+  return {
+    phase, rest:t.speed===0 ? 4 : 0, plantedYaw:{ l:t.yaw,r:t.yaw },
+    feet: { l: init('l'), r: init('r') }, goal:{ l:goal('l'),r:goal('r') },
+  };
 }
 
 function twist(q: Quat, facing: number) {
@@ -160,12 +167,29 @@ function twist(q: Quat, facing: number) {
 
 export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stride, turn = 0, rate = 0) {
   const delta = (1+1.85*Math.abs(rate)) / (60 * strideTime(t.speed));
+  // A standing runner can push off either foot. Step into the
+  // turn while the outside boot stays planted through the transfer.
+  if (stride.rest>=4) {
+    if (t.speed===0) return;
+    stride.landing = undefined;
+    stride.phase = turn+rate>0 ? 1.65 : 0.65;
+    stride.support = turn+rate>0 ? 'r' : 'l';
+  }
+  stride.rest = t.speed===0 ? stride.rest+delta : 0;
   stride.phase = (stride.phase + delta) % 2;
   for (const side of SIDES) {
     const u = footPhase(stride.phase, side);
-    if (u < delta) stride.feet[side] = stride.goal[side];
+    if (stride.support===side) {
+      if (u>1 || u<0.24) continue;
+      stride.support = undefined;
+    }
+    if (u < delta) {
+      stride.landing = undefined;
+      stride.feet[side] = stride.goal[side];
+      stride.plantedYaw[side] = t.yaw;
+    }
     if (u < stance) continue;
-    const blend = 0.62*ease(1.94,1.1,u);
+    const blend = (0.32+0.30*ease(2.1,3.2,t.speed))*ease(1.94,1.1,u);
     // Aim into the bend, reducing the prediction horizon as the foot
     // approaches contact. Bound the lead when a new turn starts.
     const ahead = (2-u+0.22)/delta;
@@ -174,6 +198,20 @@ export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stri
     if (blend>0) {
       const next = plant(r,g,{ ...t,yaw:facing },side,2-u);
       stride.goal[side] = blendTarget(stride.goal[side],next,blend);
+    }
+    // The blend between two treads is in mid-air. Pick one physical
+    // landing and converge to it through the last part of the swing.
+    if (u>=1.53) {
+      if (u-delta<1.53) {
+        const { position:[x,y,z],rotation } = stride.goal[side];
+        const heading = -twist(rotation,0);
+        const physical = foothold(r,g,x,z,heading,true);
+        if (Math.abs(physical.position[1]-y)>0.012) stride.landing = physical;
+      }
+      if (stride.landing) {
+        const weight = ease(1.53,1.94,u);
+        stride.goal[side] = blendTarget(stride.goal[side],stride.landing,weight);
+      }
     }
     // A boot can still turn to face the bend on the way down, even
     // when the landing point has already been chosen.
@@ -197,9 +235,13 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const u = footPhase(stride.phase, s);
   const run = ease(0, 2.5, t.speed);
   let anchor = stride.feet[s];
+  if (stride.support===s) return { ...shoe(r,anchor,0),bend:0 };
   if (u > 0.33) {
     // Roll onto the ball, then pivot in the local tangent plane.
-    const delta = twist(anchor.rotation,t.yaw+hand(s)*0.053);
+    // Resolve the angle on the branch that contained the planted
+    // boot. A reversal can take the pelvis just past half a turn.
+    const facing = stride.plantedYaw[s];
+    const delta = t.yaw-facing+twist(anchor.rotation,facing+hand(s)*0.053);
     const turn = delta*ease(0.04,0.48,Math.abs(delta))*ease(0.33,1.16,u);
     const pivot: Vec3 = [0,0,0.174*r.measurements.footLength/0.286];
     const rotation = quatMultiply(anchor.rotation,yaw(turn));
@@ -221,7 +263,7 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   // Once both anchors are home there is no more swing in the idle stance.
   const path = minus(next.position,anchor.position);
   const settle = 0.115*ease(0.005,0.085,Math.hypot(path[0],path[2]))*Math.sin(Math.PI*v);
-  target.position[1] += k * (run*lift + (1-run)*settle);
+  target.position[1] += k * (run*lift + (1-run)*settle*(stride.support ? ease(0,0.94,t.speed) : 1));
   // On a bend the straight chord between contacts leaves the moving hip
   // to the outside. Bring the free ankle back under the runner.
   const [hx,,hz] = offset(t,hand(s)*r.measurements.hipWidth*0.5,-0.035*k);
@@ -238,7 +280,8 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const ahead = g.envelope(x+tip[0],z+tip[2],3.5,0.68) - tip[1] + 0.032*k;
   const centre = g.envelope(x,z,3.8,0.68) + k * (0.122 + 0.15 * ease(0.86, 0.52, v));
   const over = -smoothMin(-centre,-ahead,0.054*k);
-  target.position[1] -= run * passing * smoothMin(0, target.position[1] - over, 0.035);
+  const swing = run+(1-run)*ease(0.06,0.28,Math.hypot(path[0],path[2]));
+  target.position[1] -= swing * passing * smoothMin(0, target.position[1] - over, 0.035);
   // Descending from a ledge, carry the heel past the corner before
   // dropping to the next tread. Both endpoints of the tick can clear
   // while the chord of the moving boot still cuts through the lip.
@@ -336,6 +379,13 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
     // A boot set back from the lip must start upward sooner. Compare
     // its actual reach with the unmodified stride at this phase.
     const u = footPhase(stride.phase,s);
+    const turn = twist(stride.feet[s].rotation,t.yaw+hand(s)*0.053);
+    // Pivoting across the flank of a rock needs an earlier release.
+    if (u>0.32 && u<0.92 && Math.abs(turn)>0.33) {
+      const normal = quatRotate(stride.feet[s].rotation,[0,1,0]);
+      const grade = ease(0.94,0.89,normal[1]);
+      ankle[1] += 0.024*grade*ease(0.33,1.18,Math.abs(turn))*ease(0.32,0.64,u)*ease(0.92,0.64,u)*run;
+    }
     if (u > 0.29 && u < 1.18 && t.speed > 2.65) {
       const prev = stride.feet[s].position;
       const front = offset(t,0,0.36);
@@ -350,7 +400,6 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
     const span = Math.hypot(dx,dz);
     // Push off early if a sharp change of direction is taking the
     // supporting leg outside its reach. Lead with the vertical motion.
-    const turn = twist(stride.feet[s].rotation,t.yaw+hand(s)*0.053);
     const release = ease(0.20,0.51,u)*ease(1.0,0.82,u)*ease(0.06,0.47,Math.abs(turn));
     const pull = release*(span-smoothMin(span,0.51*k,0.155*k));
     const extra = pull*pull/(pull+0.023*k);
