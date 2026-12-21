@@ -9,6 +9,7 @@ import type { Scene, StoryCast, StoryLine, StoryStep, Twin } from '@/lib/floor/m
 import AudioPlayer from '../../media/AudioPlayer';
 import type { DeskContext } from '../L2Page';
 import { ScrollBox, Section, StateFlag, XLink, human, plain } from '../parts';
+import { scrollWithin } from './scrollWithin';
 import s from './story.module.css';
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -28,7 +29,7 @@ export function StoryRail({ heading, name, note, steps, current, onHeading, onSt
           {steps.map((x, i) => (
             <li key={x.key}>
               <button type="button" className={s.step} aria-current={x.key === current ? 'true' : undefined} onClick={() => onStep(x.key)}
-                ref={x.key === current ? (el) => el?.scrollIntoView?.({ block: 'nearest' }) : undefined}>
+                ref={x.key === current ? (el) => scrollWithin(el, 'nearest') : undefined}>
                 <i aria-hidden="true">{i + 1}</i>
                 <b>{x.title}</b>
                 <small><StateFlag state={x.state} />{x.lines ? <span>{count(x.lines, 'line')}</span> : null}</small>

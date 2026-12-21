@@ -10,6 +10,7 @@ import { Fold, RecordHead, ScrollBox, Section, StateFlag, human } from '../parts
 import Production from '../Production';
 import { stepsStatus, type ProductionStep } from '../recordStatus';
 import { CastList, SceneBody, StoryRail } from './story';
+import { scrollWithin } from './scrollWithin';
 import s from './story.module.css';
 import d from '../L2Page.module.css';
 import type { QuestItem } from '@/lib/floor/model/l2/quest';
@@ -19,7 +20,7 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
 export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: QuestItem }) {
   const [at, setAt] = useState(item.beats[0]?.step.key);
   const parts = useRef(new Map<string, HTMLElement>());
-  const go = (key: string) => { setAt(key); parts.current.get(key)?.scrollIntoView?.({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); };
+  const go = (key: string) => { setAt(key); scrollWithin(parts.current.get(key), 'start', reduced() ? 'auto' : 'smooth'); };
   const act = item.act;
   const c = item.challenge;
   const steps = item.production.map((x): ProductionStep => ({ name: x.label, state: x.state, reason: x.detail }));
