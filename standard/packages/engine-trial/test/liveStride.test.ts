@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { jointPosition, jointRotation, quatRotate, worldJoints, type Vec3 } from '@pof-std/engine-motion';
 import { Ground } from '../src/liveGround.ts';
-import { advanceStride, footPhase, jogging, startStride, trackHeight } from '../src/liveStride.ts';
+import { advanceStride, footPhase, jogging, pushOff, startStride, trackHeight } from '../src/liveStride.ts';
 import { minus } from '../src/liveLimb.ts';
 import { rig, SIDES } from '../src/rollScore.ts';
 
@@ -18,6 +18,19 @@ it('anticipates a step before the swing reaches the vertical edge', () => {
   expect(ground.envelope(1.1,4)).toBe(0.15);
   expect(ground.envelope(0,4)).toBe(0);
   expect(ground.envelope(2,8)).toBe(0.14);
+});
+
+it('puts the ball of the foot on the step and leaves room below for a descending heel', () => {
+  for (const sign of [-1,1]) {
+    const edge = 2+sign;
+    const top = pushOff(rig,ground,edge+sign*0.04,4,0);
+    expect((edge-top.position[0])*sign).toBeGreaterThan(0.02);
+    expect(top.position[1]).toBeCloseTo(0.152,6);
+    expect(top.rotation).toEqual([0,0,0,1]);
+    const below = pushOff(rig,ground,edge+sign*0.07,4,sign*Math.PI/2);
+    expect((below.position[0]-edge)*sign).toBeGreaterThan(0.15);
+    expect(below.position[1]).toBeCloseTo(0.002,6);
+  }
 });
 
 it('keeps the metatarsal anchored through push-off and bends smoothly at speed', () => {

@@ -76,6 +76,27 @@ function riser(g: Ground, x: number, z: number, radius: number) {
   }
 }
 
+/** Let the ball of the foot press the upper tread. An isolated lug at
+ * the edge can support the sole at rest and slip off as the heel turns. */
+export function pushOff(r: RigInstance, g: Ground, x: number, z: number, heading: number): Target {
+  const spot = foothold(r,g,x,z,heading);
+  const k = r.measurements.footLength/0.286;
+  const ball = 0.15*k;
+  const face = riser(g,x+Math.sin(heading)*ball,z+Math.cos(heading)*ball,0.3*k);
+  if (!face) return spot;
+  if (spot.position[1]<face.base+0.03) {
+    const near = riser(g,x,z,0.12*k);
+    return near ? foothold(r,g,x,z,heading,true) : spot;
+  }
+  const distance = clamp(face.d+0.026*k,0,0.105*k);
+  if (distance===0) return foothold(r,g,x,z,heading,true);
+  const travel = -face.sign*distance;
+  return {
+    position:[x+(face.axis ? 0 : travel),face.height+0.002,z+(face.axis ? travel : 0)],
+    rotation:yaw(heading),
+  };
+}
+
 /** Choose a tread that can hold the boot. A landing below a riser needs
  * room behind the heel as it descends. Measure along the face normal so
  * that even a path almost parallel to the step can move out of trouble. */

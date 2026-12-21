@@ -10,7 +10,7 @@ import {
   setLocal, times, yaw, type Target,
 } from './liveLimb.ts';
 import {
-  advanceStride, footPhase, foothold, hand, jogging, offset, scaleOf, shoe,
+  advanceStride, footPhase, foothold, hand, jogging, offset, pushOff, scaleOf, shoe,
   startStride, trackHeight, type Stride, type Travel,
 } from './liveStride.ts';
 
@@ -88,12 +88,15 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   };
   const [x,,z] = offset({ ...along(7+gather*0.65), yaw:aim },width,0);
   const facing = aim - 0.18*delta + hand(lead)*0.045;
-  let takeoff = retain ? stride.feet[lead] : foothold(r,world,x,z,facing);
+  let takeoff = retain ? stride.feet[lead] : pushOff(r,world,x,z,facing);
   if (!retain && !brake && u>0.6) {
     // At the end of swing, favour the incoming landing over dropping
     // the boot past a riser it was about to touch. Pivot on that tread.
     const [gx,gy,gz] = stride.goal[lead].position;
-    if (gy-takeoff.position[1]>0.1 && Math.hypot(gx-x,gz-z)<0.32*k) {
+    const close = Math.hypot(gx-x,gz-z)<0.32*k;
+    if (close && u>0.84 && takeoff.position[1]-gy>0.1) {
+      takeoff = stride.goal[lead];
+    } else if (close && gy-takeoff.position[1]>0.1) {
       takeoff = foothold(r,world,gx,gz,facing,true);
     }
   }
@@ -112,6 +115,7 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   return {
     along, lead, retain, brake, entry, travelling, recovery, takeoff, landing, initial, last, next,
     live:strideCopy(recovery), straight:[] as Pose[],
+    step:takeoff.position[1]-stride.goal[lead].position[1],
     age:0, gather, incoming:footPhase(stride.phase,lead), turn:delta,
   };
 }
@@ -201,6 +205,9 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     const arc = Math.sin(Math.PI*w);
     const rise = takeoff.position[1] - base.position[1] + 0.09;
     target.position[1] += scaleOf(r)*arc*(0.065 + 0.063*ease(-0.15,0.09,rise));
+    // A redirect onto higher ground needs a fresh swing arc so the
+    // heel cannot scrape along the new tread on the way up.
+    target.position[1] += 0.042*arc*ease(0.06,0.135,roll.step);
     // On a reversal keep the toe clear until the boot has come
     // around. Its far edge travels through a wider arc than the ankle.
     const swivel = ease(1.45,2.95,Math.abs(roll.turn));
