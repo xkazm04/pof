@@ -204,8 +204,14 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     const hold = contact ? blendTarget(walk,shoe(r,roll.entry.feet[other],flex),ease(0,4,u)) : walk;
     const release = contact ? clamp((1.53-incoming)*14,0,4)/(1+0.12*roll.gather) : 0;
     const free = ease(release,release+6,u);
-    if (contact) hold.position[1] += free * scaleOf(r)*0.15;
-    if (roll.brake) hold.position[1] += 0.19*ease(3,8,u);
+    // Lift through the last part of toe-off as well as stance. A
+    // braking step needs more clearance on a fast cut than a slow one.
+    if (roll.brake) {
+      const height = mix(0.18,0.252,ease(2.6,4.35,roll.travelling.speed));
+      hold.position[1] += height*ease(3,8,u);
+    } else {
+      hold.position[1] += free * scaleOf(r)*0.15*ease(1.81,1.64,incoming);
+    }
     const weight = roll.brake ? ease(11,3,u) : ease(12,release+1,u);
     plantLeg(pose,r,other,hold,contact ? -flex : roll.brake ? 0 : -38*DEG*ease(2,0,u),weight);
   }
