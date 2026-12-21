@@ -66,6 +66,8 @@ export function sling(pattern: Pattern) {
       const arch = ramp(7,11,j)*ramp(19,15,j);
       const side = ramp(-19,15,x);
       const lift = arch*(2.8+6.6*side*side)
+        + 1.15*side*ramp(10,12,j)*ramp(15,13,j)
+        + 0.87*side*ramp(17,19,j)*ramp(20,19,j)
         + 4.8*ramp(15,18,j)*ramp(22,19,j)
         - 3.9*side*ramp(15,16,j)*ramp(18,17,j)
         - 1.65*(1-side)*ramp(15,16,j)*ramp(17,16,j)

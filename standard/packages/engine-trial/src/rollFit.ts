@@ -617,7 +617,7 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
           error.push(Math.max(0,delta-11.65)/(.092*precision));
         }
         if (between(t,47,59)) {
-          const tolerance = (t<48 ? 0.0045 : 0.0030)*Math.sqrt(precision);
+          const tolerance = (t<48 ? 0.0040 : t<52 ? 0.0028 : t<58 ? 0.00128 : 0.0024)*Math.sqrt(precision);
           const slide = floor.drift(t,a,b);
           for (const distance of (t===47 ? slide.slice(2) : slide)) error.push(distance/tolerance);
         }
@@ -653,18 +653,34 @@ function finishTransfers(rows:number[][]) {
     [0,0,0,0,.4],[0,0,0,0,1.3,-.25],[0,0,0,0,2.7,-.7],[.18,0,0,0,4.14,-1.7],
     [.49,0,0,0,4.93,-2.36],[.60,0,0,0,4.75,-2.46],[.05,0,0,.33,3.2,-2.13],[.04,0,0,0,.07,-.12],
   ]);
+  // Turn the thumb away from the rising shin as the elbow opens.
+  offset(46,armBase('r')+4,[.10,.34,.72,1,.86,.54,.19,.04].map(v=>[1.13*v]));
+  // Keep the outside shoulder clear while the folded leg passes it.
+  for (const [j,w] of [.18,.52,.9,1,.63,.24,.14,.28,.32,.13,.06].entries()) {
+    rows[j+52][armBase('l')+3] += 1.3*w;
+    rows[j+52][legBase('l')+1] -= w;
+  }
+  // Relax the hip as the knee clears the buckle.
+  offset(58,legBase('l'),[.08,.44,1,.65,.16].map(x=>[-0.74*x]));
   // Shift weight from the seat into the right heel. The small height
   // adjustment is in cubic spline control points (centimetres). Taking
   // the [1,4,1] average retains the same acceleration outside the catch.
-  const sink = [0,-.04,-.185,-.37,-.52,-.20,-.03,0];
-  sink.forEach((v,i)=>{
-    rows[55+i][0] += (4*v+(sink[i-1]??0)+(sink[i+1]??0))/6;
-  });
+  function compress(from:number,sink:number[]) {
+    sink.forEach((v,i)=>{
+      rows[from+i][0] += (4*v+(sink[i-1]??0)+(sink[i+1]??0))/6;
+    });
+  }
+  compress(55,[0,-.04,-.185,-.37,-.52,-.20,-.03,0]);
   const right = legBase('r'), left = legBase('l');
   offset(55,right,[
     [-.69,-.08,-.13,-.11],[-2.65,-.28,-.45,-.66],[-5.46,-.73,-1.16,-1.67],
     [-7.46,-1.31,-1.82,-2.36],[-6.72,-1.65,-1.96,-2.32],[-1.03,-.57,-.68,-.45],[0,-.04,-.11],
   ]);
+
+  // Spread the first impact from the guard to the shoulder blade.
+  // A small change of bank keeps the upper back from sliding sideways.
+  compress(48,[0,-.17,-.18,-.043,0]);
+  offset(46,1,[.02,.068,.096,-.10,-.12,-.064,-.024].map(v=>[v,-1.72*v]));
 
   // Bring the heel down as the load starts. Let the toe follow the
   // ground until the push is complete, including between film frames.

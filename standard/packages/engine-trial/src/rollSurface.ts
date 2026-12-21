@@ -91,11 +91,13 @@ export function floorFit(seed: number[][]) {
   const { mesh:m, patches, palette, place } = garment(seed);
   const out = new Float64Array(m.positions.length);
   const track: number[] = [];
+  const transfer: number[][] = [];
   const near = seed.map((row,t) => {
     const p = place(poseAt(t,row),t,out);
     const { gap,lowest } = ground(patches,p);
     const part = Object.keys(gap).reduce((a,b)=>gap[a]<gap[b] ? a : b);
     track.push(lowest[part]);
+    transfer.push([lowest['blade.r'],lowest['guard.r'],lowest['seat.l']]);
     return patches.map(({name,indices}) => {
       const bound = gap[name] + Math.max(0.004,Math.min(0.034,0.12-gap[name]));
       return { name, indices: indices.filter(i=>p[i*3+1]<=bound) };
@@ -166,6 +168,18 @@ export function floorFit(seed: number[][]) {
       const first = mark(p,before,v), last = mark(q,after,v);
       result.push(last[0]-first[0],last[2]-first[2]);
     }
+    // Share pressure between the guard and the scapula as the lowest
+    // vertex changes from one to the other. Keep the hem on the floor
+    // while the weight moves from the rear of the belt to the seat.
+    const extra = (v:number, weight:number) => {
+      const first = mark(p,before,v), last = mark(q,after,v);
+      result.push((last[0]-first[0])*weight,(last[2]-first[2])*weight);
+    };
+    if (t===48 || t===49) {
+      extra(transfer[48][0],0.68);
+      extra(transfer[48][1],0.38);
+    }
+    if (t>=55 && t<=57) extra(transfer[55][2],1.15);
     return result;
   }
   return Object.assign(floor,{drift});

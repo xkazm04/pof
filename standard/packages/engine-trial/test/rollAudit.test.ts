@@ -47,6 +47,7 @@ test('the surface audit rejects an airborne score and still reports the actual g
   expect(r.ground.pass).toBe(false);
   expect(r.plantedFeet.pass).toBe(false);
   expect(r.nearGroundSlip.pass).toBe(false);
+  expect(r.rollingSlip.pass).toBe(false);
   expect(r.clearance.pass).toBe(true);
   expect(r.fingers.pass).toBe(true);
   const d = skin.read();
@@ -69,6 +70,26 @@ test('tracks a toe drag before a declared heel catch separately from the lock', 
   expect(plantedFeet.measured.find(c=>c.from===60)!.slip.distanceMm).toBe(0);
   expect(nearGroundSlip.maxMm).toBeCloseTo(30);
   expect(nearGroundSlip.pass).toBe(false);
+});
+
+test('allows the contact to move across the back but catches a sliding hem', () => {
+  const g = garment(Array.from({length:LAST+1},(_,t)=>score(t)));
+  const audit = supportAudit(g);
+  const p = new Float64Array(g.mesh.positions.length).fill(1);
+  const names = ['guard.r','blade.r','back.upper','back.middle','back.lower','seat.l'];
+  const vertices = names.map(name=>g.patches.find(r=>r.name===name)!.indices[0]);
+  for (let t=0;t<=LAST;t++) {
+    for (const [j,v] of vertices.entries()) {
+      const dt = t-(47+j);
+      p.set([0,dt===0 || dt===1 ? .005 : .05,.10*j+(j===5 ? .021 : .003)*dt],v*3);
+    }
+    audit.add(t,ground(g.patches,p),p);
+  }
+  const {rollingSlip} = audit.read();
+  expect(rollingSlip.pass).toBe(false);
+  expect(rollingSlip.measured.find(r=>r.part==='back.upper')!.distanceMm).toBeCloseTo(3);
+  expect(rollingSlip.maxMm).toBeCloseTo(21);
+  expect(rollingSlip.measured.find(r=>r.part==='seat.l')!.vertex).toBe(vertices[5]);
 });
 
 test('checks the actual support under load between release and catch, allowing free flight', () => {

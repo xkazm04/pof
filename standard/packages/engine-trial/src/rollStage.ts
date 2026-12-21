@@ -33,7 +33,7 @@ export function follow(angle: Angle, t: number): Camera {
   switch (angle) {
     case 'side': return { azimuth: -90, elevation: 4.5, centre: [0, 0.846-0.165*dip, z+0.12], span: 2.12 };
     case 'front': return { azimuth: 0, elevation: 9, centre: [0, 0.81-0.232*dip, z], span: 2.25, distance: 4.25 };
-    case 'gameplay': return { azimuth: -61, elevation: 39, centre: [0, 0.77-0.085*dip, z+0.19], span: 2.44, distance: 6 };
+    case 'gameplay': return { azimuth: -64, elevation: 39, centre: [0, 0.77-0.085*dip, z+0.19], span: 2.20, distance: 6 };
   }
 }
 

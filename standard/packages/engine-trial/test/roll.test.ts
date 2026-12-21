@@ -121,7 +121,7 @@ describe('the courier dodge', () => {
   it('carries contact points across each frame pair and samples the actual satchel', () => {
     const rows = Array.from({length:LAST+1},(_,t)=>score(t));
     const fast = floorFit(rows);
-    const {mesh,place} = garment(rows);
+    const {mesh,place,patches} = garment(rows);
     const group = mesh.groups.findIndex(g=>g.name==='satchel');
     const bag = Array.from(mesh.labels.keys()).filter(i=>mesh.labels[i]===group);
     const bottom = (p: Float64Array) => {
@@ -129,7 +129,9 @@ describe('the courier dodge', () => {
       for (let i=1; i<p.length; i+=3) if (p[i]<p[3*v+1]) v = (i-1)/3;
       return v;
     };
-    for (const t of [47,49,53,56,59,64]) {
+    const impact = ground(patches,place(poseAt(48,rows[48]),48)).lowest;
+    const hip = ground(patches,place(poseAt(55,rows[55]),55)).lowest;
+    for (const t of [47,48,49,50,53,55,56,57,58,59,64]) {
       const current = poseAt(t,rows[t]);
       const a = place(poseAt(t-1,rows[t-1]),t-1);
       const b = place(current,t);
@@ -138,7 +140,15 @@ describe('the courier dodge', () => {
       }
       const deltas = fast.drift(t,rows[t-1],rows[t]);
       const reference = [bottom(a),bottom(b)].flatMap(i=>[0,2].map(j=>b[i*3+j]-a[i*3+j]));
-      expect(deltas).toHaveLength(4);
+      const carry = (i:number,w:number) => {
+        for (const j of [0,2]) reference.push(w*(b[i*3+j]-a[i*3+j]));
+      };
+      if (t===48 || t===49) {
+        carry(impact['blade.r'],.68);
+        carry(impact['guard.r'],.38);
+      }
+      if (t>=55 && t<=57) carry(hip['seat.l'],1.15);
+      expect(deltas).toHaveLength(reference.length);
       reference.forEach((v,i)=>expect(deltas[i]).toBeCloseTo(v,6));
     }
   });
