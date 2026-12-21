@@ -83,6 +83,14 @@ describe('item page', () => {
     const bars = within(screen.getByRole('list', { name: 'Price of every greaves' })).getAllByRole('listitem');
     expect(bars[0].textContent).toContain('Leggings');
   });
+  it('counts older work as started, as the room does, and says it is not counted', () => {
+    const older = { name: 'Attributes', state: 'partial' as const, reason: 'The design is written.', extra: true };
+    const { container } = render(<ItemPage ctx={ctx('i')} item={{ ...item, state: 'partial', steps: [step, older] }} />);
+    const status = container.querySelector('[data-role="record-status"]')?.textContent ?? '';
+    expect(status).toContain('Partial');
+    expect(status).toContain('0 of 1 steps done, 1 older one not counted');
+    expect(status).toContain('Next: Economy.');
+  });
   it('lists what is still to decide in words, not as unknowns', () => {
     const { container } = render(<ItemPage ctx={ctx('i')} item={item} />);
     expect(container.textContent).toContain('Decides its price.');

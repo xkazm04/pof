@@ -12,6 +12,8 @@ import { Rail, StepList } from './Rail';
 import s from './Rules.module.css';
 
 interface RulesRecord {
+  /** Set by the reader, the way the room's row is graded: work from before today's steps still counts as started. */
+  state?: string;
   title: string; steps: readonly RuleStep[]; icon?: { url: string }; siblings?: readonly Sibling[]; siblingsLabel?: string; conflicts?: readonly string[];
 }
 
@@ -29,7 +31,7 @@ export function RulesFrame({ ctx, item, stamp, meta, intro, figures, linksTitle,
   const wide = openWide && item.steps.filter((x) => x.state !== 'missing').length <= 1 && (links.length > 0 || !!item.siblings?.length);
   return (
     <>
-      <RecordHead stamp={stamp} meta={meta} title={item.title} intro={intro} status={item.steps.length ? stepsStatus(item.steps) : undefined} figures={figures} />
+      <RecordHead stamp={stamp} meta={meta} title={item.title} intro={intro} status={item.steps.length ? stepsStatus(item.steps, item.state) : undefined} figures={figures} />
       <div className={s.page}>
         <div className={s.main}>
           <ScrollBox name={item.title}>
