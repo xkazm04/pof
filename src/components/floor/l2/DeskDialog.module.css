@@ -1,5 +1,6 @@
 /* The Desk dialog (prototype common.css dialog + detail.css #viewer). Tokens only. */
 .dialog {
+  margin: auto; /* the app's reset clears the browser's own centring */
   width: min(740px, 96vw); max-width: none; max-height: 90vh; overflow: hidden; padding: 0;
   border: var(--edge); background: var(--paper); color: var(--ink); border-radius: var(--radius-l); box-shadow: var(--shadow-3);
   font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; overscroll-behavior: none;
@@ -11,7 +12,7 @@
   display: flex; align-items: center; gap: 20px; justify-content: space-between; padding: 15px 20px;
   border-bottom: var(--edge); background: var(--grain); flex: none;
 }
-.title h2 { margin: 0; font: 700 clamp(17px, 1.3vw, 23px)/1.2 var(--font-label); }
+.title h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 clamp(17px, 1.3vw, 23px)/1.2 var(--font-label); }
 .close {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 31px; padding: 4px 9px;
   border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink);
@@ -20,7 +21,8 @@
 .close:hover { background: var(--tint); border-color: var(--accent); }
 .close:focus-visible { outline: 3px solid var(--pop, var(--accent-2)); outline-offset: -3px; }
 .body { padding: 22px; overflow: auto; min-height: 0; }
-.browse .body { display: flex; flex-direction: column; gap: 12px; }
+.browse { width: min(940px, 96vw); height: min(720px, 88vh); }
+.browse .body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 0; overflow: hidden; }
 .loupe { width: min(1480px, 96vw); height: 88vh; }
 .loupe .body { flex: 1; padding: 0; }
 @media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }

@@ -1,0 +1,14 @@
+/* The Sources dialog. Tokens only. */
+.sources { font-size: 14px; }
+.rows > div { display: grid; grid-template-columns: 130px 92px minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); }
+.rows b { font: 650 14px/1.35 var(--font-label); }
+.rows p { color: var(--ink-2); overflow-wrap: anywhere; }
+.rows small { display: block; margin-top: 3px; font-size: 12px; color: var(--ink-3); }
+.list { padding-left: 18px; }
+.list li { padding: 3px 0; overflow-wrap: anywhere; }
+.files { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px 18px; margin-bottom: 18px; }
+.files > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.thumb { width: 64px; height: 60px; display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-s); background: var(--thumb-bg); font: 600 12px var(--font-label); color: var(--ink-3); }
+.files b, .files small { display: block; }
+.files small { font-size: 12px; color: var(--ink-3); margin: 2px 0; }
+.files code { font: 500 12px/1.4 ui-monospace, Consolas, monospace; color: var(--ink-2); overflow-wrap: anywhere; }

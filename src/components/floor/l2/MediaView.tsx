@@ -9,14 +9,14 @@ import { useState, type Ref } from 'react';
 import type { MediaItem } from '@/lib/floor/types';
 import AudioPlayer from '../media/AudioPlayer';
 import ClipPlayer, { type ClipHandle } from '../media/ClipPlayer';
-import { basis, clipFacts, isGif } from './media';
+import { basis, cap, clipFacts, compact, isGif } from './media';
 import type { DeskContext } from './L2Page';
 import { Fields, Heading, Note, plain } from './parts';
 import s from './MediaView.module.css';
 import d from './L2Page.module.css';
 
 /** A picture (or, for a clip, its frame strip at `frame` when ingest cut one). */
-export function Still({ ctx, m, frame }: { ctx: DeskContext; m: MediaItem; frame?: number }) {
+export function Still({ ctx, m, frame, w, first }: { ctx: DeskContext; m: MediaItem; frame?: number; /** On the first screen: read before anything below it. */ first?: boolean; /** The width it is drawn at, CSS px (none = the full file). */ w?: number }) {
   const f = isGif(m) ? clipFacts(m, ctx.facts) : {};
   if (f.strip && frame !== undefined) {
     const n = f.strip.count;
@@ -36,15 +36,15 @@ export function Still({ ctx, m, frame }: { ctx: DeskContext; m: MediaItem; frame
   }
   // Game pictures are shown as the game holds them; next/image would re-encode them.
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={s.img} draggable={false} src={ctx.media(m.path)} alt={plain(m.label)} loading="lazy" />;
+  return <img className={s.img} draggable={false} src={ctx.media(m.path, w && !isGif(m) ? { w } : undefined)} alt={plain(m.label)} width={m.w} height={m.h} loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : undefined} decoding="async" />;
 }
 
 /** An inspectable picture; the credit says where it came from. */
-export function Asset({ ctx, m, credit = true, className, group }: { ctx: DeskContext; m: MediaItem; credit?: boolean; className?: string; group?: boolean }) {
+export function Asset({ ctx, m, credit = true, className, group, w, first }: { ctx: DeskContext; m: MediaItem; credit?: boolean; className?: string; group?: boolean; w?: number; first?: boolean }) {
   return (
     <div className={[s.asset, className ?? ''].join(' ')}>
       <button type="button" className={s.zoom} onClick={() => magnify(ctx, m)} aria-label={`Inspect ${plain(m.label)}`}>
-        <Still ctx={ctx} m={m} />
+        <Still ctx={ctx} m={m} w={w} first={first} />
       </button>
       {credit ? <span className={s.credit}>{basis(m, { group })}</span> : null}
     </div>
@@ -75,18 +75,18 @@ export function Player({ ctx, m, compact, dataRole, handle, onFrame, autoPlay }:
   );
 }
 
-/** A voice line: the shared audio player, its tag in words and the transcript. */
-export function Voice({ ctx, m }: { ctx: DeskContext; m: MediaItem }) {
+/** A voice line: the shared audio player, its tag in words and the transcript (`bare`: the caller shows the text). */
+export function Voice({ ctx, m, bare }: { ctx: DeskContext; m: MediaItem; bare?: boolean }) {
   const f = ctx.facts?.(m.path);
   return (
     <AudioPlayer
       src={ctx.media(m.path)}
-      label={plain(m.label)}
+      label={plain(cap(compact(m.label)))}
       tag={basis(m)}
-      transcript={m.text}
+      transcript={bare ? undefined : m.text}
       peaks={f?.peaks}
       durationS={f?.durationS}
-      onInfo={() => ctx.dialog('Recording', <MediaNotes m={m} />)}
+      onInfo={() => ctx.dialog(`Recording \u00b7 ${plain(cap(compact(m.label)))}`, <MediaNotes m={m} />)}
       dataRole="l2-voice-line"
     />
   );
@@ -128,5 +128,5 @@ function Loupe({ ctx, m }: { ctx: DeskContext; m: MediaItem }) {
 
 /** Opens a picture or clip large, with its record beside it. */
 export function magnify(ctx: DeskContext, m: MediaItem) {
-  ctx.dialog(plain(m.label), <Loupe ctx={ctx} m={m} />, 'loupe');
+  ctx.dialog(plain(cap(compact(m.label))), <Loupe ctx={ctx} m={m} />, 'loupe');
 }

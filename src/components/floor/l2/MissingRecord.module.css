@@ -1,0 +1,6 @@
+/* The Desk without a record. Tokens only. */
+.missing { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 24px; background: var(--dots); }
+.card { width: min(620px, 100%); padding: 28px 32px 30px; background: var(--paper); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); }
+.card h2 { font: 700 24px/1.2 var(--font-label); margin-bottom: 8px; }
+.card p { color: var(--ink-2); margin-bottom: 18px; line-height: 1.5; }
+.card .why { font-size: 13px; padding: 8px 11px; background: var(--softer); border-left: 3px solid var(--signal-bad); }

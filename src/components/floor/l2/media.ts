@@ -43,6 +43,10 @@ export function basis(m: MediaItem, opts: { short?: boolean; group?: boolean } =
 /** A media label shortened for a caption (the prototype's `compact`). */
 export function compact(label: string): string {
   return label
+    // Notes to the maker in brackets (file names, dates, table names) are evidence, not a caption: Sources has them.
+    .replace(/ ?\((?=[^)]*(?:_\w|\bL1\b|snapshot|\d{4}-\d\d-\d\d|\bround|\.png|\bcell \d))[^)]*\)/g, '')
+    .replace(/^(.*look target) \w+_\w+$/, '$1').replace(/^In-game (?:card \/ sprite|picture)$/, 'In-game picture').replace(/^In-game line [\w-]+$/, 'In-game line')
+    .replace(/^Cast voice "(?:R[\d\u00b7.]+ )?([^"]+)"$/, '$1')
     .replace(/^Impact on /, '').replace(/ \([\w_]+\.png\)/, '').replace(/ \((casting round |p70 play view).*/, '')
     .replace(/^Hit reactions across /, 'Roster · ').replace(/ \(one drawn.*/, '').replace(/^Cast voice /, '')
     .replace(/^In-game line /, '').replace(/^Rivet holding it, /, '').replace(/^Weapon concept sheet .*/, 'Shared weapon sheet');

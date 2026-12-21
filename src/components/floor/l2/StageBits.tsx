@@ -1,26 +1,75 @@
 /** Stage contents shared by the Proof Sheet, its tabs and its dialogs (prototype `detail.js` `unavailable`, `lore`). */
 import type { Stage } from '@/lib/floor/types';
 import { MarkdownInline } from '@/components/floor/md/Markdown';
-import { Note, StateFlag, plain } from './parts';
+import { checklistOf, loreFacet, spokenLine, type Check } from './facets';
+import { Note, StateFlag, plain, stateLook } from './parts';
 import d from './L2Page.module.css';
+import s from './StageBits.module.css';
+
+const FALLBACK: Readonly<Record<string, string>> = {
+  missing: 'Not made yet.', unknown: 'Nothing measures this stage.', 'n/a': 'Does not apply to this record.',
+  partial: 'Started. Nothing to show yet.', done: 'Recorded as done, with no picture, clip or recording attached.',
+};
+export const gapReason = (t: Stage): string => plain(t.note ?? t.text ?? FALLBACK[t.state] ?? 'Nothing recorded.');
 
 /** A stage with nothing to show: its state and why. */
 export function Unavailable({ t }: { t: Stage }) {
-  const fallback: Record<string, string> = {
-    missing: 'No output for this stage.', unknown: 'No source measures this stage.', 'n/a': 'This stage does not apply.',
-    partial: 'Partial evidence only.', done: 'Recorded as done. No media attached.',
-  };
-  return <div className={d.noStage} data-nostage=""><StateFlag state={t.state} /><Note>{t.note ?? t.text ?? fallback[t.state] ?? null}</Note></div>;
+  return <div className={d.noStage} data-nostage=""><StateFlag state={t.state} /><Note>{gapReason(t)}</Note></div>;
 }
 
+/** Written lore as short labelled entries (a raw facet key is never the text). */
 export function LoreBullets({ t }: { t: Stage }) {
   if (!t.bullets?.length && !t.text && !t.note) return <Unavailable t={t} />;
   return (
     <>
-      {t.bullets?.map((b, i) => <p key={i} className={d.bullet} title={b.source}><MarkdownInline text={plain(b.text)} /></p>)}
-      <Note>{t.text}</Note>
-      <Note>{t.note}</Note>
+      {t.bullets?.map((b, i) => {
+        const f = loreFacet(b.text);
+        return (
+          <div key={i} className={s.facet} data-plain={!f.label || undefined}>
+            {f.label ? <h4>{f.label}</h4> : null}
+            <p title={b.source}><MarkdownInline text={plain(f.text)} /></p>
+          </div>
+        );
+      })}
+      {t.text ? <Note>{t.text}</Note> : null}
+      {t.note ? <p className={s.aside}>{plain(t.note)}</p> : null}
     </>
   );
 }
 
+/** A facet's checklist: what is done, started and missing, each with its state glyph and word for screen readers. */
+export function Checklist({ checks, notes }: { checks: readonly Check[]; notes?: boolean }) {
+  return (
+    <ul className={s.checks}>
+      {checks.map((c, i) => {
+        const { key, look } = stateLook(c.state);
+        return (
+          <li key={i} data-s={key} title={look.word}>
+            <i aria-hidden="true">{look.glyph}</i>
+            <span>{plain(c.label)}<span className={s.word}>, {look.word}</span>{notes && c.note && !/^none\.?$/i.test(c.note) ? <small>{plain(c.note)}</small> : null}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Written lines nobody has recorded yet. */
+export function Lines({ t }: { t: Stage }) {
+  return (
+    <>
+      {t.bullets?.map((b, i) => {
+        const l = spokenLine(b.text);
+        return <blockquote key={i} className={s.line} title={b.source}>{l.cue ? <b>{l.cue}</b> : null}{'\u201C'}{plain(l.text)}{'\u201D'}</blockquote>;
+      })}
+    </>
+  );
+}
+
+/** The text of a stage without media: its checklist, its written lines, or its reason. */
+export function StageText({ t, notes }: { t: Stage; notes?: boolean }) {
+  const checks = checklistOf(t);
+  if (checks.length) return <>{t.note ? <p className={s.aside}>{plain(t.note)}</p> : null}<Checklist checks={checks} notes={notes} /></>;
+  if (t.bullets?.length) return <>{t.note ? <p className={s.aside}>{plain(t.note)}</p> : null}<Lines t={t} /></>;
+  return <p className={s.reason}>{gapReason(t)}</p>;
+}

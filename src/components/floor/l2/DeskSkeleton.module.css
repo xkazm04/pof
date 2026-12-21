@@ -1,0 +1,19 @@
+/* The record skeleton: same frame as the page it stands for. Tokens only. */
+.page { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.title { width: 260px; height: clamp(38px, 3.9vw, 80px); border-radius: var(--radius-s); background: var(--hairline); }
+.sheet { flex: 0 1 66%; min-height: 0; margin-inline: var(--pad); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: var(--edge); border-radius: var(--radius-m); overflow: hidden; }
+.plain { flex-basis: 78%; }
+.col { padding: 0 16px; border-left: var(--rim); }
+.col:first-child { border-left: 0; }
+.col i { display: block; height: 44px; margin: 0 -16px 18px; background: var(--hairline); }
+.col span, .lines span { display: block; height: 13px; margin-bottom: 12px; border-radius: var(--radius-s); background: var(--hairline); }
+.col span:nth-of-type(1) { height: 42%; }
+.col span:nth-of-type(3) { width: 64%; }
+.plain .col span:nth-of-type(1) { height: 60%; }
+.lines { padding: 20px var(--pad); }
+.lines span { width: 46%; }
+.lines span:last-child { width: 30%; }
+.sheet, .lines, .title { opacity: 0; animation: skeleton-in .25s ease-out .14s forwards, skeleton-breathe 1.3s ease-in-out .4s infinite alternate; }
+@keyframes skeleton-in { to { opacity: 1; } }
+@keyframes skeleton-breathe { from { opacity: 1; } to { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .page :is(.sheet, .lines, .title) { animation: none; opacity: 1; } }

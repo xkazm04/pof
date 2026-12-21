@@ -11,11 +11,12 @@ import { Icon } from '../media/Icon';
 import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
 import { connections } from './connections';
-import { MediaNotes, Player, Still, magnify } from './MediaView';
-import { basis, cap, clipFacts, compact, isGif, pictures } from './media';
-import { Fields, Fold, Heading, Note, XLink, arr, asRec, human, obj, plain, str } from './parts';
-import { numbers, type Rec } from './stats';
-import { LoreBullets } from './StageBits';
+import { checklistOf } from './facets';
+import { Player, Still, magnify } from './MediaView';
+import { basis, cap, clipFacts, compact, isGif, pictures, stageName } from './media';
+import { Chips, Fields, Fold, Heading, LinksRow, Note, StatStrip, StateFlag, arr, asRec, human, obj, plain, sourceWords, str } from './parts';
+import { figure, numbers, type Rec } from './stats';
+import { Checklist, LoreBullets, StageText, gapReason } from './StageBits';
 import s from './ProofSheet.module.css';
 import d from './L2Page.module.css';
 
@@ -27,14 +28,11 @@ export interface FrameBus {
 
 export function Metrics({ rec }: { rec: Rec }) {
   const pairs = numbers(rec);
-  const seed = str(obj(rec.sheet)?.statsSource)?.includes('0-100');
-  return (
-    <>
-      {seed ? <Note>Seed card · 0–100 display scale</Note> : null}
-      <div className={d.metrics}>{pairs.map(([k, v]) => <div key={k}><small>{human(k)}</small><b>{k === 'arena' ? human(String(v)) : String(v)}</b></div>)}</div>
-    </>
-  );
+  return <StatStrip lead items={pairs.map(([k, v]) => figure(k, v))} />;
 }
+
+/** Fields that name a record or a source rather than describe it: the Sources dialog has them. */
+const RAW = ['kind', 'stats', 'statsSource', 'l1', 'pipeline', 'reactions', 'sources', 'header', 'sheet', 'coverageL1', 'weaponId', 'abilityId', 'state', 'links'];
 
 export function detailStats(r: Rec): ReactNode {
   const st = obj(r.stats);
@@ -43,9 +41,9 @@ export function detailStats(r: Rec): ReactNode {
     <>
       {!st || !Object.keys(st).length ? <Note>No numeric values supplied.</Note> : <Metrics rec={r} />}
       <Note>{str(st?.doc) ?? str(st?.description) ?? null}</Note>
-      <Fields value={st} skip={[...nums, 'doc', 'description']} />
-      <Note>{str(r.statsSource) ?? null}</Note>
-      <Fields value={r} skip={['kind', 'stats', 'statsSource', 'l1', 'pipeline', 'reactions', 'sources', 'header', 'sheet', 'coverageL1']} />
+      <Fields value={st} skip={[...nums, ...Object.keys(st ?? {}).filter((k) => typeof st?.[k] === 'string'), 'doc', 'description']} />
+      <Note>{sourceWords(str(r.statsSource)) ?? null}</Note>
+      <Fields value={r} skip={RAW} />
     </>
   );
 }
@@ -75,7 +73,7 @@ function Unit({ t }: { t: Rec }) {
     <>
       {str(t.id) ? <Heading>{`${human(str(t.id) ?? '')} · ${str(t.body) ?? ''} · Tier ${str(t.tier) ?? ''}`}</Heading> : null}
       <Metrics rec={{ sheet: t }} />
-      <Note>{str(t.statsSource) ?? null}</Note>
+      <Note>{sourceWords(str(t.statsSource)) ?? null}</Note>
       {phases.length ? <><Heading>Phases</Heading><div className={s.phases}>{phases.map((p, i) => <div key={i}><b>{human(str(p.id) ?? '')} · &lt;{Math.round(Number(p.hp_below) * 100)}% HP</b><Note>{str(p.doc) ?? null}</Note></div>)}</div></> : null}
       {ab.length ? <><Heading>{`Abilities · ${ab.length}`}</Heading>{timed ? (
         <div className={s.attackTable}>
@@ -87,7 +85,7 @@ function Unit({ t }: { t: Rec }) {
             </details>
           ))}
         </div>
-      ) : <Fields value={t.abilities} />}</> : null}
+      ) : ab.every((a) => Object.keys(a).length === 1) ? <Chips items={ab.map((a) => human(str(a.id) ?? str(a.name) ?? ''))} /> : <Fields value={t.abilities} />}</> : null}
       {arr(t.mechanics).length ? <><Heading>Mechanics</Heading><Fields value={t.mechanics} /></> : null}
       {tells !== undefined && (!Array.isArray(tells) || tells.length) ? <><Heading>Telegraphs</Heading><Fields value={tells} /></> : null}
       <Fields value={t} skip={['id', 'tier', 'body', 'stats', 'statsSource', 'kind', 'phases', 'abilities', 'mechanics', 'tells', 'source', 'register']} />
@@ -100,7 +98,7 @@ function combat(r: Rec): ReactNode {
   const sh = obj(r.sheet);
   if (!sh) return <Note>{str(r.sheetNote) ?? null}</Note>;
   const units = arr(sh.units).map(obj).filter((u): u is Rec => !!u);
-  return <>{units.length ? units.map((u, i) => <Unit key={i} t={u} />) : <Unit t={sh} />}<Note>{str(sh.source) ?? null}</Note><Note>{str(r.sheetNote) ?? null}</Note></>;
+  return <>{units.length ? units.map((u, i) => <Unit key={i} t={u} />) : <Unit t={sh} />}<Note>{sourceWords(str(sh.source)) ?? null}</Note><Note>{str(r.sheetNote) ?? null}</Note></>;
 }
 
 function Cell({ bus, path, i, children, onClick }: { bus: FrameBus; path: string; i: number; children: ReactNode; onClick: () => void }) {
@@ -138,6 +136,43 @@ function FrameSheet({ ctx, item, bus, freezeOn }: { ctx: DeskContext; item: { pi
   );
 }
 
+/** Everything written about a character when its column could not hold it, beside the checklists the pictures displaced. */
+function CharacterNotes({ stages, links }: { stages: Stage[]; links: ReactNode }) {
+  const lists = stages.filter((t) => t.key !== 'lore' && t.media?.length && checklistOf(t).length);
+  const long = (stages[0].bullets?.length ?? 0) > 2;
+  if (!long && !lists.length) return <Evidence stages={stages} kind="character" />;
+  return (
+    <div className={long && lists.length ? s.twoCol : undefined}>
+      {long ? <div className={s.loreGrid}><LoreBullets t={stages[0]} /></div> : null}
+      {lists.length ? <div className={s.lists}>{lists.map((t) => <div key={t.key}><Heading>{stageName(t, 'character')}</Heading><Checklist checks={checklistOf(t)} /></div>)}
+        {!long && links ? <div className={s.wideList}><Heading>Connections</Heading>{links}</div> : null}
+      </div> : null}
+    </div>
+  );
+}
+
+/** Every stage with its state, the reason in words and the files it rests on. */
+function Evidence({ stages, kind }: { stages: Stage[]; kind: string }) {
+  return (
+    <div className={s.evidence}>
+      {stages.map((t) => {
+        const ms = pictures(t);
+        const checks = checklistOf(t);
+        return (
+          <div key={t.key}>
+            <b>{stageName(t, kind)}</b>
+            <StateFlag state={t.state} />
+            <div>
+              {checks.length ? <StageText t={t} notes /> : <p>{t.key === 'lore' && t.bullets?.length ? plain(t.note ?? 'Written, quoted with its sources.') : t.key === 'stats' && t.state === 'done' ? 'Values recorded.' : ms.length ? plain(t.note ?? 'Shown above.') : gapReason(t)}</p>}
+            </div>
+            <ul>{ms.map((m) => <li key={m.path}>{plain(cap(compact(m.label)))}<small>{basis(m)}</small></li>)}</ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function ProofTabs({ ctx, item: arms, tab, setTab, bus, freezeOn }: {
   ctx: DeskContext; item: { kind: string; pipeline: Stage[] }; tab: string | null; setTab: (t: string) => void; bus: FrameBus;
   freezeOn: (stage: string, clip: number, frame: number) => void;
@@ -146,14 +181,12 @@ export default function ProofTabs({ ctx, item: arms, tab, setTab, bus, freezeOn 
   const header = obj(item.header);
   const sheet = item.sheet !== undefined;
   const links = connections(ctx.dir, item, ctx.page.key);
-  const linkLine = links.length ? (
-    <div className={d.btnLine}>{links.map((l) => <XLink key={`${l.entry.kind}:${l.entry.key}`} name={l.entry.name} sub={l.desc} image={l.entry.image} icon={l.entry.kind === 'questmap' ? 'book' : 'file'} onClick={() => ctx.open(l.entry.kind, l.entry.key)} />)}</div>
-  ) : null;
+  const linkLine = links.length ? <LinksRow links={links} onOpen={ctx.open} /> : null;
   const items: [string, string, ReactNode][] = [];
   if (header) {
     if (sheet || item.sheetNote !== undefined) items.push(['combat', 'Combat sheet', combat(item)]);
+    if (!sheet) items.push(['notes', 'Character notes', <CharacterNotes key="n" stages={item.pipeline} links={linkLine} />]);
     if (!sheet && linkLine) items.push(['connections', 'Connections', linkLine]);
-    if (!sheet) items.push(['notes', 'Character notes', <div key="n" className={s.twoCol}><div><LoreBullets t={item.pipeline[0]} /></div><div><Fields value={header} skip={['name', 'role', 'typeBasis', 'factionSource']} /></div></div>]);
   } else {
     items.push(['stats', 'Stats & mechanics', detailStats(item)]);
     const impacts = item.pipeline.find((x) => x.key === 'impact')?.media ?? [];
@@ -169,20 +202,15 @@ export default function ProofTabs({ ctx, item: arms, tab, setTab, bus, freezeOn 
   if (clips.length) items.splice(header ? 1 : 0, 0, ['frames', `Frame sheet · ${clips.length}`, <FrameSheet key="f" ctx={ctx} item={item} bus={bus} freezeOn={freezeOn} />]);
   const joined = item.kind === 'character' && !sheet ? null : linkLine;
   if (joined) items.push(['connections', 'Connections', joined]);
-  items.push(['evidence', 'Evidence', item.pipeline.map((t, i) => (
-    <Fold key={t.key} title={`${t.label} · ${human(t.state)}`} open={i === 0}>
-      <Note>{t.note ?? t.source ?? null}</Note>
-      {(t.media ?? []).map((m) => <MediaNotes key={m.path} m={m} />)}
-    </Fold>
-  ))]);
+  items.push(['evidence', 'Evidence', <Evidence key="e" stages={item.pipeline} kind={arms.kind} />]);
   const n = Math.max(0, items.findIndex((x) => x[0] === tab));
   const aside = n === 0 && joined;
   return (
     <>
-      <nav className={s.tabs}>
+      <nav className={s.tabs} aria-label="Details">
         {items.map(([k, label], i) => <button key={k + i} type="button" aria-pressed={i === n} onClick={() => setTab(k)}>{label}</button>)}
         <div className={d.spacer} />
-        <button type="button" onClick={() => ctx.sources()}><Icon name="file" /> Record</button>
+        <button type="button" onClick={() => ctx.sources()}><Icon name="file" /> Sources</button>
       </nav>
       <div className={[s.info, aside ? s.andLinks : ''].join(' ')}>
         <div>{items[n]?.[2]}</div>

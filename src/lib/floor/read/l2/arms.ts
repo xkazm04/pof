@@ -19,7 +19,8 @@ import type { CombatTable, CombatTableKey } from '@/lib/games/combatLab/combatTy
 import { compact, itemCoverage, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { asItem, titleOf, type L2Ctx, type L2Entry } from './entry';
-import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, stepState, str } from './catalog';
+import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
+import { stepGrader } from './stepGrade';
 import { mediaItems, mediaOf, snapshotImage, someKeys, stage } from './media';
 
 type Values = Record<string, string | number | boolean>;
@@ -49,7 +50,8 @@ function mediaStages(ctx: L2Ctx, node: string, id: string, overrides: Partial<Re
     if (overrides[key]) return overrides[key] as Stage;
     const media = [...mediaItems(ctx.game, mediaOf(ctx.media, node, id, key)), ...(extra[key] ?? [])].filter((m) => m !== undefined);
     return stage(key, label, media.length ? 'done' : 'unknown', {
-      media, note: media.length ? (key === 'concept' ? 'Concept art is not the in-game look.' : undefined) : `Nothing is registered for this stage (importAssets media, stage ${key}); unknown, not missing.`,
+      media, note: media.length ? (key === 'concept' ? 'Concept art is not the in-game look.' : undefined) : 'Nothing is attached here, and whether it was made is not recorded.',
+      source: media.length ? 'registered files (importAssets media)' : `registered files (importAssets media, stage ${key}): none`,
     });
   });
 }
@@ -62,16 +64,18 @@ function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<stri
   const pic = snapshotImage(ctx.game, it.image, 'In-game picture (the snapshot item\'s image)', `status snapshot production.inventory[${g.id}].items[${i}].image`);
   const statsStage = stage('stats', 'Stats', w ? (w.enabled === false ? 'partial' : 'done') : 'unknown', {
     source: w ? `combat-lab weapons table (${tableFrom}) id ${String(w.id)}` : 'combat-lab weapons table',
-    note: w ? (w.enabled === false ? 'The row exists but is disabled in the game.' : undefined) : 'No combat-lab row carries this weapon\'s id; unknown, not missing.',
+    note: w ? (w.enabled === false ? 'This weapon is switched off in the game.' : undefined) : 'The game\u2019s combat tables have no row for this weapon.',
   });
   const ingame = mediaItems(ctx.game, mediaOf(ctx.media, g.id, id, 'ingame'));
+  // A registered copy of the snapshot's own file is the same picture: it is shown once.
+  const extra = pic && !ingame.some((m) => m.from.replace(/\\/g, '/').endsWith(pic.path)) ? pic : undefined;
   const ingameStage = ingame.length || pic
     ? undefined
-    : stage('ingame', 'Look in game', itemCoverage(it.state), { note: trunc(`No picture registered; the snapshot item state is "${it.state}"${it.note ? ` (${it.note})` : ''}.`, 4000) });
+    : stage('ingame', 'Look in game', itemCoverage(it.state), { note: trunc(`No picture is attached yet.${it.note ? ` ${it.note}` : ''}`, 4000), source: `status snapshot production.inventory[${g.id}].items[${i}].state = ${it.state}` });
   const item = asItem('arms', compact({
     kind: 'weapon', l1: { node: g.id, id, name: it.name }, weaponId: w ? String(w.id) : undefined, note: it.note, state: it.state,
     stats, statsSource: w ? `combat-lab weapons table (${tableFrom})` : undefined,
-    pipeline: [statsStage, ...mediaStages(ctx, g.id, id, ingameStage ? { ingame: ingameStage } : {}, { ingame: [pic] })],
+    pipeline: [statsStage, ...mediaStages(ctx, g.id, id, ingameStage ? { ingame: ingameStage } : {}, { ingame: [extra] })],
   }));
   return { kind: 'weapon', key: id, from: { node: g.id, id }, item };
 }
@@ -91,11 +95,17 @@ function ability(ctx: L2Ctx, prefix: 'power' | 'melee', v: Values, tableFrom: st
 
 function catalogArms(catalogId: 'items' | 'spellbook'): L2Entry[] {
   const out: L2Entry[] = [];
+  const grade = stepGrader(catalogId);
   for (const e of catalogEntities(catalogId)) {
     const d = obj(e.data) ?? {};
     if (catalogId === 'items' && str(d.type) !== 'Weapon') continue;
     const src = (step: string) => `pipeline_artifacts ${catalogId}/${e.id} "${step}"`;
     const a = (step: string) => stepArtifact(catalogId, e.id, step);
+    const icon = (label: string) => {
+      const g = grade(e.id, 'Icon 2D Art', a('Icon 2D Art'));
+      const yes = 'The icon was produced; no picture of it is attached to the game.';
+      return stage('ingame', label, g.state, { source: src('Icon 2D Art'), note: g.state === 'missing' ? 'No icon has been made.' : g.review ? `${yes} ${g.review}` : yes });
+    };
     const seedStats = Object.fromEntries(arr(d.stats).map((x) => obj(x)).filter((x): x is Record<string, unknown> => !!x && typeof x.label === 'string').map((x) => [String(x.label), x.value]));
     if (catalogId === 'items') {
       const attr = a('Attributes'); const anim = a('Animations'); const vfx = a('VFX');
@@ -103,12 +113,12 @@ function catalogArms(catalogId: 'items' | 'spellbook'): L2Entry[] {
         kind: 'weapon', l1: { node: 'items', id: e.id, name: e.name }, subtype: str(d.subtype), rarity: str(d.rarity),
         stats: someKeys(scalars(obj(obj(attr?.data)?.stats) ?? seedStats)), statsSource: attr ? src('Attributes') : `seed items/${e.id} stats (seed values)`,
         pipeline: [
-          stage('stats', 'Stats', attr ? 'done' : 'partial', { note: attr ? undefined : 'Seed values only; the Attributes step has not run.' }),
-          stage('concept', 'Art concept', 'missing', { note: 'The items pipeline has no concept-art step output for this item.' }),
-          stage('ingame', 'Look in game', stepState(a('Icon 2D Art')), { source: src('Icon 2D Art') }),
-          stage('equipped', 'Look equipped / 3D', a('3D Mesh') ? 'partial' : 'missing', { source: src('3D Mesh'), note: 'A mesh render is not the weapon in a hand.' }),
-          stage('attack', 'Attack animation (GIF)', anim ? 'partial' : 'missing', { note: anim ? `Animations step ${anim.status}: a clip table, no frames to show.` : 'No animation output.' }),
-          stage('impact', 'Impact reactions (GIFs)', vfx ? 'partial' : 'missing', { note: vfx ? `VFX step ${vfx.status}: a spec, no frames to show.` : 'No impact output.' }),
+          stage('stats', 'Stats', attr ? 'done' : 'partial', { note: attr ? undefined : 'Starting values only; the design step has not run.' }),
+          stage('concept', 'Art concept', 'missing', { note: 'No concept art has been made.' }),
+          icon('Look in game'),
+          stage('equipped', 'Look equipped / 3D', a('3D Mesh') ? 'partial' : 'missing', { source: src('3D Mesh'), note: a('3D Mesh') ? 'The 3D model step has run; nothing shows it held in a hand.' : 'No 3D model has been made.' }),
+          stage('attack', 'Attack animation (GIF)', anim ? 'partial' : 'missing', { note: anim ? 'The clips are listed; there are no frames to show.' : 'No animation has been made.', source: `${src('Animations')} ${anim?.status ?? 'none'}` }),
+          stage('impact', 'Impact reactions (GIFs)', vfx ? 'partial' : 'missing', { note: vfx ? 'The effect is specified; there are no frames to show.' : 'No impact effect has been made.', source: `${src('VFX')} ${vfx?.status ?? 'none'}` }),
         ],
       }));
       out.push({ kind: 'weapon', key: e.id, from: { node: 'items', id: e.id }, item });
@@ -119,12 +129,12 @@ function catalogArms(catalogId: 'items' | 'spellbook'): L2Entry[] {
         stats: someKeys(scalars({ damage: d.damage, manaCost: d.manaCost, cooldown: d.cooldown, description: d.description, ...(bal ? { hitDPS: bal.hitDPS, sustainedDPS: bal.sustainedDPS, tierTarget: bal.tierTarget } : {}) })),
         statsSource: bal ? `seed spellbook + ${src('Balance')}` : 'seed spellbook (seed values)',
         pipeline: [
-          stage('stats', 'Stats', bal ? 'done' : 'partial'),
-          stage('concept', 'Art concept', 'missing', { note: 'The spellbook pipeline has no concept-art step.' }),
-          stage('ingame', 'Icon', stepState(a('Icon 2D Art')), { source: src('Icon 2D Art') }),
-          stage('equipped', 'Look equipped', 'n/a'),
-          stage('attack', 'Cast animation (GIF)', an ? 'partial' : 'missing', { note: an ? `Animation step ${an.status}: a spec, no frames to show.` : 'No animation output.' }),
-          stage('impact', 'Impact (GIFs)', fx ? 'partial' : 'missing', { note: fx ? `VFX step ${fx.status}: a spec, no frames to show.` : 'No VFX output.' }),
+          stage('stats', 'Stats', bal ? 'done' : 'partial', { note: bal ? undefined : 'Starting values only; the balance step has not run.', source: bal ? src('Balance') : 'seed spellbook' }),
+          stage('concept', 'Art concept', 'missing', { note: 'Spells have no concept art step, so none was made.' }),
+          icon('Icon'),
+          stage('equipped', 'Look equipped', 'n/a', { note: 'A spell is not held or worn.' }),
+          stage('attack', 'Cast animation (GIF)', an ? 'partial' : 'missing', { note: an ? 'The cast is specified; there are no frames to show.' : 'No cast animation has been made.', source: `${src('Animation')} ${an?.status ?? 'none'}` }),
+          stage('impact', 'Impact (GIFs)', fx ? 'partial' : 'missing', { note: fx ? 'The effect is specified; there are no frames to show.' : 'No impact effect has been made.', source: `${src('VFX')} ${fx?.status ?? 'none'}` }),
         ],
       }));
       out.push({ kind: 'spell', key: e.id, from: { node: 'spellbook', id: e.id }, item });

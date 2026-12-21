@@ -3,7 +3,7 @@
  * a fixed reading order, then the rest; long or nested values stay in the full field list.
  */
 import type { JsonValue } from '@/lib/floor/types';
-import { arr, obj } from './parts';
+import { arr, human, obj, type StatItem } from './parts';
 
 const MAIN = [
   'damage', 'swing_damage', 'hp', 'health', 'Damage', 'HP', 'damage_type', 'range_m', 'reach_m', 'manaCost', 'cooldown', 'move_mps', 'speed', 'speed_mps',
@@ -26,8 +26,18 @@ export function numbers(d: Rec, n = 99): [string, string | number | boolean][] {
   for (const k of keys) {
     const v = o[k];
     if (v === undefined || v === null || typeof v === 'object' || String(v).length >= 24 || k === 'doc' || k === 'description') continue;
+    // An engine identifier (`power_gearbox`, the row's own id) is not a value to read; Sources keeps it.
+    if (typeof v === 'string' && (k === 'id' || /^[a-z0-9]+(_[a-z0-9]+)+$/.test(v))) continue;
     out.push([k, v]);
     if (out.length >= n) break;
   }
   return out;
+}
+
+/** A stat as a tile: its label without the unit, the value rounded to what a reader uses, the unit apart. */
+export function figure(k: string, v: string | number | boolean): StatItem {
+  const [label, unit] = human(k).split(' \u00b7 ');
+  const seconds = !unit && /_s$/.test(k);
+  const value = typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? String(Math.round(v * 100) / 100) : v.charAt(0).toUpperCase() + v.slice(1);
+  return { label: seconds ? human(k.replace(/_s$/, '')) : label, value, ...(unit ? { unit } : seconds ? { unit: 's' } : {}) };
 }

@@ -52,6 +52,8 @@
 .crumbline button span { max-width: 18vw; overflow: hidden; text-overflow: ellipsis; }
 .pager { display: flex; align-items: center; flex: none; height: 30px; border: var(--rim); border-radius: var(--radius-s); background: var(--paper); }
 .desk .pager button { display: grid; place-items: center; padding: 0 6px; height: 100%; font: 650 13px var(--font-label); color: var(--ink-2); }
+.pager button { grid-auto-flow: column; gap: 5px; }
+.pager kbd { font: 650 12px/1 var(--font-label); color: var(--ink-3); padding: 2px 4px; border: 1px solid var(--line); border-radius: calc(var(--radius-s) / 2); }
 .desk .pager button:hover { background: var(--tint); color: var(--ink); }
 .warning { background: var(--warm); color: var(--signal-bad-ink); padding: 4px 8px; font-size: 13px; border-left: 3px solid var(--signal-bad); }
 

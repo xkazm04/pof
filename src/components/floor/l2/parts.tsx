@@ -139,8 +139,10 @@ export interface StatItem { label: string; value: ReactNode; unit?: string; note
 /** Figures in one row of tiles. `lead`: the first figure is the record's headline number. */
 export function StatStrip({ items, lead }: { items: readonly StatItem[]; lead?: boolean }) {
   if (!items.length) return null;
+  // Past eleven the strip breaks into even rows instead of leaving one value alone on the last line.
+  const even = items.length > 11 ? `calc(${(100 / Math.ceil(items.length / Math.ceil(items.length / 11))).toFixed(3)}% - 1px)` : undefined;
   return (
-    <dl className={r.stats} data-lead={lead || undefined}>
+    <dl className={r.stats} data-lead={lead || undefined} style={even ? { ['--even' as string]: even } : undefined}>
       {items.map((x) => (
         <div key={x.label} title={x.note}>
           <dt>{x.label}</dt>

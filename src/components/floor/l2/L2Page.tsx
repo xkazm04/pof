@@ -9,14 +9,17 @@
  *
  * One history model: every move to another record goes through `onOpen` (the shell pushes the URL), and Esc / the
  * back button call `onBack` (the shell returns to the room). The Desk keeps no back stack of its own (Q0 S08).
+ * `[` and `]` step to the previous and next record of the room; both neighbours are read ahead, so a step is instant.
  *
  * Media facts (frame strips, frame times and audio peaks measured at ingest, by media path) come with the record:
  * the read model's `FloorL2.mediaFacts`. The optional `mediaFacts` prop (added by the L2 package, 2026-12-21) replaces
  * them when a caller has its own; with neither, the players show only what the media item carries.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FloorSource } from '../data/floorSource';
-import type { FloorL2, JsonValue } from '@/lib/floor/types';
+import { prefetchRecord } from '../data/prefetch';
+import type { MediaSize } from '@/lib/floor/routes';
+import type { FloorL2 } from '@/lib/floor/types';
 import { useFloorKeys } from '../keys';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
@@ -24,7 +27,9 @@ import { findEntry, peersOf, useDirectory, type Directory } from './directory';
 import type { MediaFactsLookup } from './media';
 import DeskDialog from './DeskDialog';
 import BrowseDialog from './BrowseDialog';
-import { Fields, Fold, Heading, Note } from './parts';
+import DeskSkeleton from './DeskSkeleton';
+import MissingRecord from './MissingRecord';
+import SourcesBody from './SourcesDialog';
 import { KIND_LABEL } from './labels';
 import ProofSheet from './ProofSheet';
 import QuestMap from './QuestMap';
@@ -54,7 +59,8 @@ export interface DeskContext {
   page: FloorL2;
   dir: Directory | null;
   facts?: MediaFactsLookup;
-  media: (path: string) => string;
+  /** URL of a media file; `size` = the width it is drawn at, so a thumbnail is not served as the full file. */
+  media: (path: string, size?: MediaSize) => string;
   /** Open another record (its own room when the directory knows it). */
   open: (kind: string, key: string) => void;
   dialog: (title: string, body: ReactNode, variant?: 'loupe' | 'browse') => void;
@@ -82,15 +88,20 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   const [loaded, setLoaded] = useState<{ want: string; page: FloorL2 | null; error?: string } | null>(null);
   const [roomTitle, setRoomTitle] = useState<{ room: string; title: string } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const desk = useRef<HTMLElement>(null);
   const dir = useDirectory(source, gameId);
 
   useEffect(() => {
     let live = true;
     source.l2(gameId, kind, itemKey).then((r) => {
-      if (live) setLoaded(r.ok ? { want, page: r.data } : { want, page: null, error: r.error });
+      if (!live) return;
+      setLoaded(r.ok ? { want, page: r.data } : { want, page: null, error: r.error });
+      // The control that opened this record may be gone with the last page: keep the keyboard on the Desk.
+      if (!document.activeElement || document.activeElement === document.body) desk.current?.focus({ preventScroll: true });
     });
     return () => { live = false; };
-  }, [source, gameId, kind, itemKey, want]);
+  }, [source, gameId, kind, itemKey, want, attempt]);
 
   useEffect(() => {
     let live = true;
@@ -98,7 +109,9 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     return () => { live = false; };
   }, [source, gameId, room]);
 
-  const state = loaded?.want === want ? loaded : null;
+  // What the session already holds is drawn in the first frame; the read behind it only corrects it.
+  const heldPage = loaded?.want === want ? undefined : source.peek?.l2(gameId, kind, itemKey);
+  const state = loaded?.want === want ? loaded : heldPage ? { want, page: heldPage, error: undefined } : null;
   const page = state?.page ?? null;
   const backTitle = roomTitle?.room === room ? roomTitle.title : dir?.rooms[room] ?? room;
 
@@ -115,17 +128,29 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     onOpen(e?.room ?? room, k, key);
   }, [dir, onOpen, room]);
 
-  const ctx = useMemo<DeskContext | null>(() => page && ({
-    source, gameId, room, page, dir, facts,
-    media: (p: string) => source.mediaUrl(gameId, p),
-    open,
-    close,
-    dialog: (title, body, variant) => setDialog({ title, body, variant }),
-    sources: () => setDialog({ title: `Sources · ${recordTitle(page)}`, body: <SourcesBody page={page} gameId={gameId} /> }),
-  }), [page, source, gameId, room, dir, facts, open, close]);
+  const ctx = useMemo<DeskContext | null>(() => {
+    if (!page) return null;
+    const c: DeskContext = {
+      source, gameId, room, page, dir, facts,
+      media: (p, size) => source.mediaUrl(gameId, p, size),
+      open,
+      close,
+      dialog: (title, body, variant) => setDialog({ title, body, variant }),
+      sources: () => setDialog({ title: `Sources · ${recordTitle(page)}`, body: <SourcesBody ctx={c} page={page} /> }),
+    };
+    return c;
+  }, [page, source, gameId, room, dir, facts, open, close]);
 
-  const peers = peersOf(dir, room, kind, itemKey);
+  const peers = useMemo(() => peersOf(dir, room, kind, itemKey), [dir, room, kind, itemKey]);
   const at = peers.findIndex((p) => p.key === itemKey);
+  const before = peers.length > 1 ? peers[(at - 1 + peers.length) % peers.length] : undefined;
+  const after = peers.length > 1 ? peers[(at + 1) % peers.length] : undefined;
+  // Read the neighbours ahead once this record is on the page.
+  const ready = !!page;
+  useEffect(() => {
+    if (!ready) return;
+    for (const p of [after, before]) if (p) prefetchRecord(source, gameId, p.room, p.kind, p.key);
+  }, [ready, source, gameId, before, after]);
   const step = (d: number) => {
     if (peers.length < 2) return;
     const p = peers[(at + d + peers.length) % peers.length];
@@ -133,16 +158,25 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   };
 
   useFloorKeys(
-    { scopes: dialog ? ['map', 'room', 'item', 'dialog'] : ['map', 'room', 'item'], surfaces: kind === 'questmap' ? { item: 'questmap' } : {} },
-    { 'item.back': onBack, 'item.browse': () => setDialog({ browse: true }), 'dialog.close': close },
+    { scopes: dialog ? ['map', 'room', 'item', 'browse' in dialog ? 'find' : 'dialog'] : ['map', 'room', 'item'], surfaces: kind === 'questmap' ? { item: 'questmap' } : {} },
+    { 'item.back': onBack, 'item.browse': () => setDialog({ browse: true }), 'item.prev': () => step(-1), 'item.next': () => step(1), 'dialog.close': close },
   );
 
   const isArena = kind === 'zone' && /arena/i.test(page?.item.kind === 'zone' ? page.item.l1.node : room);
   const kindLabel = isArena ? 'Arena' : KIND_LABEL[kind] ?? kind;
 
+  // The server answers a record it does not know with an error too; the directory tells the two apart.
+  const failed = state?.error !== undefined;
+  const gone = failed && !!dir && dir.entries.length > 0 && !findEntry(dir, kind, itemKey);
+
   let body: ReactNode;
-  if (!state) body = <p className={s.loading} role="status">Opening the record…</p>;
-  else if (!page || !ctx) body = <p className={s.loading} role="status">{state.error ? `The record could not be read: ${state.error}` : 'No record of this kind and key in the game\u2019s data.'}</p>;
+  if (!state || (failed && !dir)) body = <DeskSkeleton kind={kind} entry={findEntry(dir, kind, itemKey)} />;
+  else if (!page || !ctx) {
+    body = (
+      <MissingRecord dir={dir} kind={kind} itemKey={itemKey} backTitle={backTitle} error={gone ? undefined : state.error} onBack={onBack} onOpen={open}
+        onBrowse={() => setDialog({ browse: true })} onRetry={() => { setLoaded(null); setAttempt((n) => n + 1); }} />
+    );
+  }
   else {
     switch (page.item.kind) {
       case 'questmap': body = <QuestMap ctx={ctx} item={page.item} key={page.key} />; break;
@@ -156,7 +190,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   }
 
   return (
-    <section className={s.desk} data-testid="floor-l2" data-kind={kind} data-key={itemKey} aria-label="Record detail" tabIndex={-1}>
+    <section ref={desk} className={s.desk} data-testid="floor-l2" data-kind={kind} data-key={itemKey} aria-label="Record detail" tabIndex={-1}>
       <nav className={s.crumbline} aria-label="Record navigation">
         <button type="button" className={s.plain} onClick={onBack} data-back=""><Icon name="back" size={17} /><span>{backTitle}</span></button>
         <i />
@@ -165,9 +199,9 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
         <div className={s.spacer} />
         {peers.length > 1 ? (
           <div className={s.pager}>
-            <button type="button" onClick={() => step(-1)} aria-label="Previous record"><Icon name="left" /></button>
-            <button type="button" onClick={() => setDialog({ browse: true })} aria-label="Browse records">{two(at + 1)} / {two(peers.length)}</button>
-            <button type="button" onClick={() => step(1)} aria-label="Next record"><Icon name="right" /></button>
+            <button type="button" onClick={() => step(-1)} aria-label="Previous record" aria-keyshortcuts="[" title={before ? `Previous: ${before.name}` : undefined}><kbd>[</kbd><Icon name="left" /></button>
+            <button type="button" onClick={() => setDialog({ browse: true })} aria-label={`Record ${at + 1} of ${peers.length}, browse records`}>{two(at + 1)} / {two(peers.length)}</button>
+            <button type="button" onClick={() => step(1)} aria-label="Next record" aria-keyshortcuts="]" title={after ? `Next: ${after.name}` : undefined}><Icon name="right" /><kbd>]</kbd></button>
           </div>
         ) : null}
         <button type="button" className={s.plain} onClick={() => ctx?.sources()} title="Sources and record details" aria-label="Sources and record details" disabled={!ctx}>
@@ -176,26 +210,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       </nav>
       {body}
       {dialog && 'browse' in dialog
-        ? <BrowseDialog dir={dir} gameId={gameId} kind={kind} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} />
+        ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} />
         : dialog ? <DeskDialog title={dialog.title} variant={dialog.variant} onClose={close}>{dialog.body}</DeskDialog> : null}
     </section>
-  );
-}
-
-function SourcesBody({ page, gameId }: { page: FloorL2; gameId: string }) {
-  const it = page.item as Record<string, unknown>;
-  const entries = it.kind === 'graphics'
-    ? Object.entries({ current: (it.current as Record<string, unknown> | undefined)?.source, artStyle: it.artStyle, settings: it.settings, alternatives: it.alternatives })
-    : Object.entries(it).filter(([k]) => !['kind', 'coverageL1'].includes(k));
-  return (
-    <>
-      <Heading>Production record</Heading>
-      <Note>{`${gameId} / ${recordTitle(page)}`}</Note>
-      {entries.filter(([, v]) => v !== undefined).map(([k, v]) => (
-        <Fold key={k} title={k.charAt(0).toUpperCase() + k.slice(1).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()} open={k === 'sources' || k === 'header'}>
-          <Fields value={v as JsonValue} />
-        </Fold>
-      ))}
-    </>
   );
 }
