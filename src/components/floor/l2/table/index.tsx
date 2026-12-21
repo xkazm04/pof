@@ -23,11 +23,12 @@ function headOf(item: TableItem): Head {
       const weights = x.tiers.reduce((a, t) => a + (t.weight ?? 0), 0);
       const max = Math.max(...x.tiers.map((t) => t.max ?? 0));
       const u = x.unit === '%' ? '%' : '';
+      const curse = item.title.endsWith('(curse)');
       const sign = x.unit === '\u00d7' ? '\u00d7' : x.lowers ? '\u2212' : '+';
       return {
-        stamp: x.side === 'prefix' ? 'Prefix' : 'Suffix', meta: ['Affix', item.title.endsWith('(curse)') ? 'works against the player' : undefined],
-        intro: x.flag ? 'An effect that is either on or off, so its tiers have no numbers to roll.' : `${x.side === 'prefix' ? 'Goes before' : 'Goes after'} the item\u2019s name and changes ${x.stat.toLowerCase()}. Higher tiers open on higher-level items.`,
-        figures: [{ label: x.tiers.length === 1 ? 'Tier' : 'Tiers', value: x.tiers.length }, ...(max > 0 ? [{ label: 'Best roll', value: `${sign}${fmt(max)}${u}` }] : []), ...(weights ? [{ label: 'Total weight', value: fmt(weights) }] : [])], links: 'Connected to',
+        stamp: x.side === 'prefix' ? 'Prefix' : 'Suffix', meta: ['Affix', curse ? 'works against the player' : undefined],
+        intro: x.flag ? 'An effect that is either on or off, so its tiers have no numbers to roll.' : `${x.side === 'prefix' ? 'Goes before' : 'Goes after'} the item\u2019s name and ${x.lowers ? 'lowers' : curse ? 'raises' : 'changes'} ${x.stat.toLowerCase()}. Higher tiers open on higher-level items.`,
+        figures: [{ label: x.tiers.length === 1 ? 'Tier' : 'Tiers', value: x.tiers.length }, ...(max > 0 ? [{ label: curse ? 'Worst roll' : 'Best roll', value: `${sign}${fmt(max)}${u}` }] : []), ...(weights ? [{ label: 'Total weight', value: fmt(weights) }] : [])], links: 'Connected to',
       };
     }
     case 'loot': return {
@@ -50,7 +51,7 @@ export default function TablePage({ ctx, item }: { ctx: DeskContext; item: Table
   const x = item.sheet;
   const shown = x.type === 'loot' ? x.drops : x.type === 'vendor' ? x.stock : x.type === 'faction' ? x.members : x.type === 'recipe' ? [...(x.output ? [x.output] : []), ...x.inputs.flatMap((i) => i.options ?? [])] : undefined;
   return (
-    <RulesFrame ctx={ctx} item={item} stamp={h.stamp} meta={h.meta} intro={h.intro} figures={h.figures} linksTitle={h.links} shown={shown}>
+    <RulesFrame ctx={ctx} item={item} stamp={h.stamp} meta={h.meta} intro={h.intro} figures={h.figures} linksTitle={h.links} shown={shown} openWide>
       {x.type === 'affix' ? <Affix x={x} /> : x.type === 'loot' ? <Loot x={x} me={ctx.page.key} onOpen={ctx.open} /> : x.type === 'recipe' ? <Recipe x={x} onOpen={ctx.open} />
         : x.type === 'currency' ? <Currency x={x} /> : x.type === 'vendor' ? <Vendor x={x} onOpen={ctx.open} /> : x.type === 'faction' ? <Faction x={x} onOpen={ctx.open} /> : <Status x={x} />}
     </RulesFrame>

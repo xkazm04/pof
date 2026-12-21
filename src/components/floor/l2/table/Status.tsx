@@ -64,7 +64,8 @@ export default function Status({ x }: { x: StatusSheet }) {
           ) : null}
         </div>
       ) : null}
-      {x.checks ? <Section title="What its test will prove" count={`${x.checks.length} checks, none run yet`}><ol className={s.checks}>{x.checks.map((k) => <li key={k}>{k}</li>)}</ol></Section> : null}
+      {x.checks ? <Section title="What its test will prove" count={`${x.checks.length} checks, none run yet`}><ol className={s.checks}>{x.checks.map((k) => <li key={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</li>)}</ol>
+        <p className={c.small} style={{ marginTop: 8 }}>In the words of the engine test plan.</p></Section> : null}
     </>
   );
 }

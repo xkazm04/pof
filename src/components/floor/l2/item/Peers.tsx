@@ -12,7 +12,7 @@ import c from '../table/common/Rules.module.css';
 import s from './Item.module.css';
 
 const rankWords = (p: PeerStat): string =>
-  p.min === p.max ? `All ${p.of} the same` : p.rank === 1 ? `${p.tied ? 'Joint highest' : 'Highest'} of ${p.of}` : p.value === p.min ? `${p.tied ? 'Joint lowest' : 'Lowest'} of ${p.of}` : `${ordinal(p.rank)} highest of ${p.of}`;
+  p.min === p.max ? (p.of === 2 ? 'Both the same' : `All ${p.of} the same`) : p.rank === 1 ? `${p.tied ? 'Joint highest' : 'Highest'} of ${p.of}` : p.value === p.min ? `${p.tied ? 'Joint lowest' : 'Lowest'} of ${p.of}` : `${ordinal(p.rank)} highest of ${p.of}`;
 
 function Strip({ p, me }: { p: PeerStat; me: string }) {
   const at = (v: number) => `${p.max > p.min ? ((v - p.min) / (p.max - p.min)) * 100 : 50}%`;
@@ -45,7 +45,7 @@ export function Peers({ item, me, onOpen }: { item: ItemItem; me: string; onOpen
           <li key={w.label}><div className={s.stat}><span>{w.label}</span><b>{w.value}</b><span /><span>{w.same > 1 ? `Same as ${w.same - 1} of ${w.of - 1} others` : w.of > 1 ? 'The only one' : 'No other states it'}</span></div></li>
         ))}
       </ul>
-      {cur ? (
+      {cur && cur.min === cur.max ? <p className={c.small}>Every {plural} here states the same {cur.label.toLowerCase()}, {fmt(cur.min)}.</p> : cur ? (
         <>
           <p className={c.small} style={{ marginBottom: 8 }}><b>{cur.label}</b>, highest first. Range {fmt(cur.min)} to {fmt(cur.max)}; the dashed line is the middle value, {fmt(cur.median)}.</p>
           <Bars label={`${cur.label} of every ${plural}`} mark={cur.min >= 0 ? cur.median : undefined} nameWidth="11.5rem"

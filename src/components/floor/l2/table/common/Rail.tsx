@@ -26,10 +26,17 @@ export function Review({ v }: { v: RuleVerdict }) {
 const decides = (x: RuleStep): string => x.reason.replace(/^Not started\. This step decides /, 'Decides ');
 
 /** The open steps of a record nobody has worked on, wide, for the main region. */
+/** The step's own reason, joined with a review that sent it back: "but" only where the reason was good news. */
+function reasonOf(x: RuleStep): string {
+  if (!x.verdict || x.verdict.passed) return x.reason;
+  return /^(?:Passed|A picture was generated and chosen)/.test(x.reason) ? x.reason.replace(/\.$/, ', but the review sent it back.') : `${x.reason} The review sent it back.`;
+}
+
 export function StillToWrite({ steps }: { steps: readonly RuleStep[] }) {
+  const open = steps.filter((x) => x.state === 'missing');
   return (
-    <Section title="Still to write" count={`${steps.length} steps, none started`} dataRole="open">
-      <ul className={s.openWide}>{steps.map((x) => <li key={x.name}><b>{x.name}</b>{decides(x)}</li>)}</ul>
+    <Section title="Still to write" count={open.length === steps.length ? `${steps.length} steps, none started` : `${open.length} ${open.length === 1 ? 'step' : 'steps'}`} dataRole="open">
+      <ul className={s.openWide}>{open.map((x) => <li key={x.name}><b>{x.name}</b>{decides(x)}</li>)}</ul>
     </Section>
   );
 }
@@ -50,7 +57,7 @@ export function StepList({ steps, icon, openElsewhere }: { steps: readonly RuleS
           {made.map((x) => (
             <li key={x.name}>
               <div className={s.stepHead}><b>{x.name}</b><StateFlag state={x.state} /></div>
-              <p>{x.verdict && !x.verdict.passed ? x.reason.replace(/\.$/, ', but the review sent it back.').replace(/^(The design is written\.) (.*), but the review sent it back\.$/, '$1 $2. The review sent it back.') : x.reason}</p>
+              <p>{reasonOf(x)}</p>
               {icon && /icon/i.test(x.name) ? (
                 // eslint-disable-next-line @next/next/no-img-element -- served as is by the icon route
                 <div className={s.iconRow}><img src={icon.url} alt="" /><span>Generated picture. It is not from the running game.</span></div>

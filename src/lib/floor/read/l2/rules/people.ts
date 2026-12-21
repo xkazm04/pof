@@ -16,7 +16,7 @@ export function factionSheet(ctx: RecordCtx): FactionSheet {
       const k = text(t.tier);
       return compact({
         tier: k ?? 'Tier', from: num(t.minPoints) ?? 0, to: num(t.maxPoints) ?? 0, trade: t.tradeAllowed === true, discountPct: num(t.discountPct) ?? 0, decayPerDay: num(t.decayPerDay) ?? 0,
-        label: text(t.label, 1000), reward: firstSentence(prose(ctx, rewards.get(k)?.reward)), greeting: text(hooks.get(k)?.en, 600), mood: text(hooks.get(k)?.disposition),
+        label: text(t.label, 1000), reward: firstSentence(prose(ctx, rewards.get(k)?.reward)), greeting: text(hooks.get(k)?.en, 600)?.replace(/\{(\w+)\}/g, '[your $1]'), mood: text(hooks.get(k)?.disposition),
       });
     }),
     moves: list(ctx.step('Action \u2192 Reputation')?.actionDeltas).flatMap((a) => {

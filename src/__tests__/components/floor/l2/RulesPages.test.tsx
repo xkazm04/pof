@@ -36,6 +36,16 @@ describe('affix sheet', () => {
   });
 });
 
+describe('a curse', () => {
+  it('signs both ends of a range and calls the far end the worst roll', () => {
+    const curse = TableSchema.parse({ ...affix, title: 'Armour (curse)', sheet: { ...affix.sheet, lowers: true, unit: '%', tiers: [{ name: 'Rusted', opensAt: 1, min: 25, max: 50, weight: 1 }] } });
+    const { container } = render(<TablePage ctx={ctx('a')} item={curse} />);
+    expect(container.textContent).toContain('\u221225% to \u221250%');
+    expect(container.textContent).toContain('Worst roll');
+    expect(container.textContent).not.toContain('Best roll');
+  });
+});
+
 describe('loot sheet', () => {
   const loot = TableSchema.parse({
     kind: 'table', l1: { node: 'loot-tables', id: 'lt' }, title: 'Grunt loot', steps: [step],

@@ -19,12 +19,12 @@ export function RulesFrame({ ctx, item, stamp, meta, intro, figures, linksTitle,
   linksTitle: string; children: ReactNode;
   /** Records the page already links in its main region; the side column leaves them out. */
   shown?: readonly { ref?: { kind: string; key: string } }[];
-  /** Lay out the open steps of an untouched record in the main region (a short page) instead of the side column. */
+  /** Lay out the open steps of a barely started record in the main region (a short page) instead of the side column. */
   openWide?: boolean;
 }) {
   const rec: Record<string, JsonValue> = asRec(item);
   const links = connections(ctx.dir, rec, ctx.page.key).filter((l) => !shown.some((x) => x.ref?.kind === l.entry.kind && x.ref.key === l.entry.key));
-  const wide = openWide && item.steps.every((x) => x.state === 'missing');
+  const wide = openWide && item.steps.filter((x) => x.state !== 'missing').length <= 1;
   return (
     <>
       <RecordHead stamp={stamp} meta={meta} title={item.title} intro={intro} figures={figures} />

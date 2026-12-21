@@ -44,7 +44,7 @@ export default function Affix({ x }: { x: AffixSheet }) {
           {total > 0 && open.length > 1 ? ' The odds are among the open tiers of this affix, from their weights.' : ''}
         </p>
         <ol className={s.ladder}>
-          <li aria-hidden="true"><span>Tier</span><span>Opens at</span><span>{x.flag ? 'Effect' : `${x.stat}, from 0 to ${fmt(top)}${u}`}</span><span>Odds at level {level}</span></li>
+          <li aria-hidden="true"><span>Tier</span><span>Opens at</span><span>{x.flag ? 'Effect' : `${x.stat}, from 0 to ${x.lowers ? val(top) : `${fmt(top)}${u}`}`}</span><span>Odds at level {level}</span></li>
           {x.tiers.map((t, i) => {
             const on = t.opensAt <= level;
             const p = on && total > 0 && t.weight !== undefined ? (t.weight / total) * 100 : undefined;
@@ -56,7 +56,7 @@ export default function Affix({ x }: { x: AffixSheet }) {
                 {t.min !== undefined && t.max !== undefined ? (
                   <span className={s.range}>
                     <i style={{ left: `${a}%`, width: `${Math.max(0, b - a)}%` }} />
-                    <span data-end={b > 62 ? '' : undefined} style={{ left: b > 62 ? `${b}%` : `${a}%` }}>{t.min === t.max ? val(t.min) : `${val(t.min)} to ${fmt(t.max)}${u}`}</span>
+                    <span data-end={b > 62 ? '' : undefined} style={{ left: b > 62 ? `${b}%` : `${a}%` }}>{t.min === t.max ? val(t.min) : `${val(t.min)} to ${x.lowers ? val(t.max) : `${fmt(t.max)}${u}`}`}</span>
                   </span>
                 ) : <span>{x.stat}</span>}
                 <span className={s.odds}>{p !== undefined ? <><i style={{ width: `${p}%` }} /><b>{fmt(p, 1)}%</b></> : <small>{on ? 'No weight' : 'Closed'}</small>}</span>
