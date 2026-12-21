@@ -51,9 +51,12 @@ function rib(j: number, index: number): Stitch {
   const ease = extra+flute;
   // Scoop the covered front neckline below the flexed jaw.
   const recess = 0.021*ramp(14.5,20,j)*ramp(0.36,0.87,c);
+  // Cut in below the deltoid. The inner fold of the short sleeve and
+  // the edge of the sling need room as the arm passes the ribs.
+  const inset = 0.011*ramp(0.61,0.985,Math.abs(s))*ramp(1.165,1.27,height)*ramp(1.41,1.322,height);
   const y = height-recess-tilt*c + 0.005*ramp(7,10,j)*Math.sin(2*angle)*ramp(20,13,j);
   const p: Vec3 = [
-    (rx+ease)*round(s,0.915), y, (c>=0 ? front+ease : back+ease)*round(c,0.90)+recess*ramp(17,20,j)*0.63,
+    (rx+ease-inset)*round(s,0.915), y, (c>=0 ? front+ease : back+ease)*round(c,0.90)+recess*ramp(17,20,j)*0.63,
   ];
   const clavicle: JointName = index > 0 ? 'clavicle.l' : 'clavicle.r';
   const mobile = ramp(1.266,1.424,y) * ramp(0.06,0.19,Math.abs(p[0]));

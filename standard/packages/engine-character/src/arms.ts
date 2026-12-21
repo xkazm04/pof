@@ -67,7 +67,9 @@ function arm(pattern: Pattern, side: Side) {
     const bunch = ramp(-0.02,-0.15,y)*Math.sin(2*a+18*y)*0.004;
     const edge = pad ? -0.014*sign*Math.sin(a)*ramp(0.002,-0.094,y)*ramp(-0.146,-0.115,y) : 0;
     const d = y+bunch + 0.008*sign*Math.sin(a)*ramp(0.0,-0.19,y) + edge;
-    const p = rig.at(shoulder,rx*Math.sin(a),d,z+rz*Math.cos(a));
+    // Flatten just the inner fold at the armhole, clear of the brass rim.
+    const inset = 0.010*ramp(-0.027,-0.109,y)*ramp(-0.206,-0.15,y)*ramp(0.47,0.98,-sign*Math.sin(a));
+    const p = rig.at(shoulder,(rx-inset)*Math.sin(a),d,z+rz*Math.cos(a));
     const w = blend(shoulder,twist,ramp(0.079,0.25,-d));
     const c = scale(dye,0.89+0.12*sign*Math.sin(a)+0.05*Math.cos(5*a+11*y));
     return { p,w,c,uv:[a/TAU,(d+0.22)/0.31] };

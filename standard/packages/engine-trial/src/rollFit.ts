@@ -195,6 +195,9 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     limit(lift, -10, 30, 1);
     limit(swing, -55, 152, 1.2);
     limit(flare, -28, 85, 1.1);
+    // Keep an armhole open past the ribs, with another two degrees for
+    // the bag strap on the right. Only the dressed pass needs this.
+    if (dressed) fit(Math.min(0,flare-(s==='r' ? 18 : 16)),0.62);
     limit(twistArm, -73, 79, 1.2);
     limit(elbow, 8, 146, 1.2);
     limit(pronation, -78, 82, 1.4);
