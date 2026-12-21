@@ -34,7 +34,7 @@ export interface RoomPageProps {
   room: string;
   onOpen: (room: string, kind: string, key: string) => void;
   onBack: () => void;
-  onRoom?: (room: string) => void;
+  onRoom?: (room: string, opts?: { replace?: boolean }) => void;
   onHall?: () => void;
   onFind?: () => void;
   theme?: PofTheme | null;
@@ -69,7 +69,7 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
   const symbol = sum ? art(sum.symbol, variantFor(sum.state)) : null;
   const step = (dir: 1 | -1) => {
     const n = neighbour(siblings, shown, dir);
-    return n && onRoom ? () => onRoom(n.id) : undefined;
+    return n && onRoom ? () => onRoom(n.id, { replace: true }) : undefined;
   };
   const lines = view?.room === shown ? view.v : data?.guest && (data.openedAsGuest || guestNamed === data.guest.node) ? 'lines' : 'records';
   const mediaUrl = useCallback((path: string, w?: number) => source.mediaUrl(gameId, path, w ? { w } : undefined), [source, gameId]);
