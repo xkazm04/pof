@@ -11,6 +11,7 @@ import { connections } from '../connections';
 import { Page, Panel, Sheet } from '../encounter/Panel';
 import { LinksRow, RecordHead, Section, StateFlag, asRec, plain } from '../parts';
 import { Review } from '../table/common/Rail';
+import { decides, stepLine } from '../stepLine';
 import { Blocks } from './Blocks';
 import { glance } from './layout';
 import s from './pipeline.module.css';
@@ -18,7 +19,6 @@ import s from './pipeline.module.css';
 const sentBack = (x: PipelineStep) => !!x.verdict && !x.verdict.passed && x.state !== 'missing';
 const word = (x: PipelineStep) => (sentBack(x) ? 'Sent back' : undefined);
 const flagState = (x: PipelineStep) => (sentBack(x) ? 'partial' : x.state === 'missing' ? 'todo' : x.state);
-const decides = (x: PipelineStep) => x.reason.replace(/^Not started\. (?:This step decides (.))?/, (_, c?: string) => (c ? `Decides ${c}` : ''));
 
 function StepRail({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: number; onPick: (i: number) => void }) {
   return (
@@ -60,7 +60,7 @@ function StepSide({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: n
   const x = steps[at], next = steps[at + 1];
   return (
     <>
-      <div><StateFlag state={flagState(x)} label={word(x)} /><p className={s.reason}>{sentBack(x) && x.state === 'done' ? `${plain(x.reason).replace(/\.$/, '')}, but the review sent it back.` : plain(x.reason)}</p></div>
+      <div><StateFlag state={flagState(x)} label={word(x)} /><p className={s.reason}>{plain(stepLine(x))}</p></div>
       {x.purpose && x.state !== 'missing' ? <p className={s.reason}><b>What it is about:</b> {x.purpose}.</p> : null}
       {x.verdict ? <Review v={x.verdict} /> : x.state !== 'missing' ? <p className={s.reason}>No reviewer has looked at this step.</p> : null}
       {x.left ? <p className={s.reason}>{x.left === 1 ? 'One part of this step is a note' : `${x.left} parts of this step are notes`} for the engine or the tools, and not shown here.</p> : null}

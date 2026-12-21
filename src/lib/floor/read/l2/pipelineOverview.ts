@@ -71,12 +71,12 @@ function material(ctx: RecordCtx): Overview {
   return {
     figures: [...some(text(surface?.class) && { label: 'Surface', value: label(text(surface?.class) ?? '') }), ...some(used !== undefined && { label: 'Instructions', value: used })],
     blocks: [
+      ...some(pictureOf(ctx, 'Maps', 'A sample of the texture')),
       ...some(rgb && ({ t: 'swatches', title: 'Tint', items: [{ name: 'The colour laid over the stone texture', rgb }], note: 'A flat sample. In the game it multiplies the texture, so the wall reads darker and rougher.' } satisfies Block)),
       ...some(meters.length > 0 && ({ t: 'meters', title: 'Its settings, each on its working range', items: meters } satisfies Block)),
       ...some(used !== undefined && limit !== undefined && ({ t: 'meters', title: 'What it costs to draw', items: [{ label: 'Shader instructions', value: used, min: 0, max: Math.round(limit * 1.1), limit }], note: say(cost?.note, 220) } satisfies Block)),
-      ...some(pictureOf(ctx, 'Maps', 'A sample of the texture')),
       ...some(Object.keys(maps).length > 0 && ({ t: 'list', title: 'Textures it needs', items: Object.keys(maps).map(label) } satisfies Block)),
-      ...some(surface && ({ t: 'facts', title: 'When something touches it', rows: [['Footsteps', surface.footstepCue]].flatMap(([l, v]) => { const t = /^NOT PRODUCED/.test(String(v)) ? 'No footstep sound has been made for it yet.' : say(v, 260); return t ? [{ label: String(l), text: t }] : []; }) } satisfies Block)),
+      ...some(surface && ({ t: 'facts', title: 'When something touches it', rows: [['Footsteps', surface.footstepCue]].flatMap(([l, v]) => { const t = /NOT PRODUCED/.test(String(v)) ? 'No footstep sound has been made for it yet.' : say(v, 260); return t ? [{ label: String(l), text: t }] : []; }) } satisfies Block)),
     ].filter((b) => b.t !== 'facts' || b.rows.length > 0),
   };
 }
