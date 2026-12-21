@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { worldJoints, palette, restPose, rigFor, quatFromAxisAngle } from '@pof-std/engine-motion';
+import { JOINT_INDEX, quatMultiply, worldJoints, palette, restPose, rigFor, quatFromAxisAngle } from '@pof-std/engine-motion';
 import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
 import { bagDeflection, COURIER, buildCourier, checkSkinnedMesh, foldedTriangles } from '../src/index.ts';
 import { DressRig } from '../src/dressRig.ts';
@@ -38,6 +38,21 @@ describe('courier, fitted legs', () => {
         'foot.r': [ankle,0,0], 'toe.r': [toe,0,0],
       });
       expect(foldedTriangles(legs,dress.skin(pose),skin)).toEqual([]);
+    }
+  });
+
+  it('shares the gusset without flipping at a deep asymmetric hip bend', () => {
+    for (const other of [-10,60,130]) for (const yaw of [0,16,30]) {
+      const pose = poseWith(rig,{ 'shin.r':[110,0,0], 'shin.l':[150,0,0] });
+      // As in the roll, open the knee laterally and then raise and turn
+      // the thigh. Axial twist after the lift points the knee inwards.
+      const bend = (pitch: number,flare: number,turn: number) => quatMultiply(
+        quatFromAxisAngle([0,1,0],turn*Math.PI/180),
+        quatMultiply(quatFromAxisAngle([1,0,0],-pitch*Math.PI/180),quatFromAxisAngle([0,0,1],flare*Math.PI/180)),
+      );
+      pose.local.set(bend(other,-6,-9),4*JOINT_INDEX['thigh.r']);
+      pose.local.set(bend(135,7,yaw),4*JOINT_INDEX['thigh.l']);
+      expect(foldedTriangles(legs,dress.skin(pose),skin),`other ${other}, yaw ${yaw}`).toEqual([]);
     }
   });
 
