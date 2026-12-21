@@ -54,9 +54,11 @@
 .lab [role="dialog"] { z-index: 60 !important; border-radius: var(--radius-l) !important; box-shadow: var(--shadow-3); backdrop-filter: none !important; }
 /* nothing running, or not known yet, is a mark and not a sentence; the words are in its panel and still read out */
 .lab > span > button:is([data-state="idle"], [data-state="unknown"]) [role="status"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* the bridge's diagnosis is the app's own dark panel (its texts and status colours are made for that ground) */
+.bridge [role="dialog"] { background: var(--background); color: var(--text); padding: 8px; max-height: calc(100vh - 90px); overflow: auto; }
 .more > span > button:first-child { font-size: 0 !important; width: 36px; padding: 0 !important; }
 
-@media (max-width: 1719px) { .bridge [role="status"] > span:last-child { display: none; } .bridge [role="status"]::after { content: 'UE'; } }
+@media (max-width: 1719px) { .bridge > span > button [role="status"] > span:last-child { display: none; } .bridge > span > button [role="status"]::after { content: 'UE'; } }
 @media (max-width: 1599px) { .find { min-width: 0; } .find .kbd { display: none; } }
 @media (max-width: 1319px) { .top { gap: 8px; padding: 0 10px; } .find { min-width: 36px; width: 36px; padding: 0; justify-content: center; } .find span, .find .kbd { display: none; } .quiet { padding: 0 7px; } .maybe { display: none; } .toggle { padding: 0 8px; } }
 @media (prefers-reduced-motion: reduce) { .sw, .sw i { transition: none; } }

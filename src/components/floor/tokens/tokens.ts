@@ -90,7 +90,7 @@ export const LAYER2_ROLES: readonly (readonly [string, string])[] = [
   ['wing-stripe', 'calc(3px + 1px * (1 - var(--depth)))'],
   ['hall-bg', 'radial-gradient(130% 90% at 18% 0%,\n      color-mix(in srgb, var(--accent-3) calc(70% * var(--depth)), var(--accent)) 0%,\n      color-mix(in srgb, var(--accent-2) calc(80% * var(--depth)), var(--accent)) 45%,\n      color-mix(in srgb, var(--accent) calc(100% - 25% * var(--depth)), var(--ink)) 100%)'],
   ['hall-ink', 'var(--on-accent)'],
-  ['hall-ink-2', 'color-mix(in srgb, var(--on-accent) 80%, var(--accent))'],
+  ['hall-ink-2', 'color-mix(in srgb, var(--on-accent) 97%, var(--accent))'],
   ['hall-glass', 'color-mix(in srgb, var(--on-accent) 8%, transparent)'],
   ['hall-glass-edge', 'color-mix(in srgb, var(--on-accent) calc(16% + 30% * (1 - var(--depth))), transparent)'],
   ['st-partial-hatch', 'color-mix(in srgb, var(--signal-partial) 30%, transparent)'],
@@ -123,13 +123,15 @@ export const LAYER2_ROLES: readonly (readonly [string, string])[] = [
 ];
 
 /**
- * Values moved off the prototype so a signal mark reaches 3:1 on every ground it is drawn on (measured by
+ * Values moved off the prototype so a signal mark reaches 3:1, and text 4.5:1, on every ground it is drawn on (measured by
  * `scripts/floor/contrast-audit.mjs`); each names the prototype's value.
  */
 export const CONTRAST_CHANGES: Readonly<Record<string, string>> = {
   'signal-partial': '#b98222',
   'highlight': '#e06c0a',
   'st-decided-edge': 'color-mix(in srgb, var(--accent-2) 65%, var(--paper))',
+  // small text on the Hall's glass over the lighter end of its gradient
+  'hall-ink-2': 'color-mix(in srgb, var(--on-accent) 80%, var(--accent))',
 };
 
 /** The five wings (groups) and the Hall: each sets `--wing`, from which `--wing-ink` and `--wing-pale` derive. */

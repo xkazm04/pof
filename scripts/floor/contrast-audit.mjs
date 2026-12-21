@@ -19,11 +19,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const PAPERS = ['paper', 'ground', 'ground-2', 'surface', 'surface-raised', 'sky', 'sky-2', 'wash', 'tint', 'warm', 'thumb-bg'];
 const LIGHT = ['paper', 'ground', 'surface', 'sky-2', 'wash'];
 
-/** [text or signal, backgrounds, floor]. A pair is listed only when a surface draws it. */
+/** [text or signal, backgrounds, floor]. A pair is listed only when a surface draws it. `a/b` = the translucent a laid on b. */
 export const PAIRS = [
   ['ink', PAPERS, 4.5], ['ink-2', PAPERS, 4.5], ['ink-3', PAPERS, 4.5],
   ['accent', LIGHT, 4.5], ['accent-2', LIGHT, 4.5],
-  ['on-accent', ['accent', 'accent-2'], 4.5], ['hall-ink-2', ['accent'], 4.5],
+  ['on-accent', ['accent', 'accent-2'], 4.5], ['hall-ink-2', ['accent', 'accent-2', 'hall-glass/accent-2'], 4.5],
   ['action-ink', ['action', 'action-hover'], 4.5], ['screen-label', ['screen'], 4.5],
   ['signal-bad-ink', LIGHT, 4.5], ['signal-ok', LIGHT, 4.5], ['partial-ink', LIGHT, 4.5], ['partial-ink', ['warm'], 4.5],
   ['signal-attn-ink', ['signal-attn'], 4.5], ['signal-demo-ink', ['signal-demo'], 4.5],
@@ -80,6 +80,10 @@ export function auditTheme(tokens, over = {}) {
   const env = { ...tokens.UNIVERSAL_TOKENS, ...over, ...Object.fromEntries(tokens.LAYER2_ROLES) };
   const derived = Object.fromEntries(tokens.WING_DERIVED);
   const value = (name) => {
+    if (name.includes('/')) {
+      const [over, under] = name.split('/').map(value);
+      return [0, 1, 2].map((k) => over[k] * over[3] + under[k] * (1 - over[3])).concat(1);
+    }
     const [n, wing] = name.split(':');
     return colour(expand(wing ? derived[n] : `var(--${n})`, wing ? { ...env, wing: `var(--wing-${wing})` } : env));
   };

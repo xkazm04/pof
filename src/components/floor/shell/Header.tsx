@@ -20,6 +20,8 @@ export interface GameTab {
   /** "Crime action · Godot · 28 areas", or why there is no plan. */
   line: string;
   maturity?: string;
+  /** Its plan is not read and nothing is remembered: the lines stay hidden, so they do not pop in one by one. */
+  pending?: boolean;
   hint: string;
 }
 
@@ -74,7 +76,7 @@ const Logo = () => (
 export function Header(p: HeaderProps) {
   const ref = useRef<HTMLElement>(null);
   const host = useFloorHost();
-  useHeaderFit(ref, `${p.gameId}|${p.games.map((g) => `${g.title}${g.line}`).join('|')}`);
+  useHeaderFit(ref, p.games.some((g) => g.pending), `${p.gameId}|${p.games.map((g) => `${g.title}${g.line}`).join('|')}`);
   return (
     <header ref={ref} className={h.top} data-role="app-header">
       <div className={h.brand} data-part="brand">
@@ -96,7 +98,7 @@ export function Header(p: HeaderProps) {
             {host.bridge && <span className={`${h.lab} ${h.bridge}`} {...PANEL_KEYS}>{host.bridge}</span>}
           </>
         )}
-        <button type="button" className={h.find} aria-label="Find areas, entries and facts" aria-haspopup="dialog" title={`Find across rooms and games (${p.at.layer === 'hall' ? 'Ctrl+K' : '/ or Ctrl+K'})`} onClick={p.onFind}>
+        <button type="button" className={h.find} aria-label="Find anything" aria-haspopup="dialog" title={`Find across rooms and games (${p.at.layer === 'hall' ? 'Ctrl+K' : '/ or Ctrl+K'})`} onClick={p.onFind}>
           <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4.5 4.5" /></svg>
           <span>Find</span><kbd className={h.kbd}>Ctrl K</kbd>
         </button>

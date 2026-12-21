@@ -1,22 +1,5 @@
-/* The Key ("Reading the plan") and the Propose panel (prototype style.css ".keys", ".menu"). Tokens only. */
-.keys {
-  position: fixed; right: 12px; bottom: 54px; z-index: 80; width: 392px; max-height: calc(100vh - 130px); overflow: auto; padding: 12px 16px 14px; background: var(--surface); border: var(--edge);
-  border-radius: var(--radius-l); box-shadow: var(--shadow-3); display: grid; gap: 6px; animation: popIn .16s var(--ease); font: 400 14px/1.4 var(--font-ui); color: var(--ink);
-}
+/* The Propose panel (prototype style.css ".menu"). Tokens only. */
 @keyframes popIn { from { opacity: 0; transform: translateY(4px); } }
-.head { display: flex; justify-content: space-between; align-items: center; font: 700 14px var(--font-label); color: var(--ink); }
-.close { width: 28px; height: 28px; border: 0; background: none; border-radius: 7px; color: var(--ink-3); cursor: pointer; font: inherit; }
-.close:hover { background: var(--sky-2); }
-.sub { margin: 8px 0 2px; font: 700 12px/14px var(--font-label); letter-spacing: .09em; text-transform: var(--label-case); color: var(--ink-3); }
-.read { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13px; line-height: 17px; color: var(--ink-2); }
-.read b { color: var(--ink); }
-.read .sw { width: 26px; height: 20px; border-radius: 5px; justify-self: center; }
-.read svg { width: 54px; height: 10px; }
-.read > span:first-child:not(.sw) { justify-self: center; }
-.row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13px; color: var(--ink-2); }
-.row span:first-child { display: flex; gap: 3px; }
-.kbd { font: 600 12px/1 var(--font-ui); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 2px 5px; min-width: 18px; text-align: center; display: inline-block; }
-
 .menu { position: fixed; z-index: 85; width: 330px; background: var(--surface); border: var(--edge); border-radius: var(--radius-l); box-shadow: var(--shadow-3); padding: 8px;
   font: 400 14px/1.4 var(--font-ui); color: var(--ink); animation: popIn .16s var(--ease); }
 .menu h2 { margin: 4px 6px 4px; font: 700 12px/1.2 var(--font-label); letter-spacing: .12em; text-transform: var(--label-case); color: var(--ink-3); }
@@ -28,4 +11,4 @@
 .quiet:hover { border-color: var(--accent); color: var(--accent); }
 .solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .solid:disabled { opacity: .5; cursor: default; }
-@media (prefers-reduced-motion: reduce) { .keys, .menu { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .menu { animation: none; } }

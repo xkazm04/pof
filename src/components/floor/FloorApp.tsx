@@ -229,16 +229,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     switchGame: (n) => { const g = games[n - 1]; if (g) switchGame(g.id); },
     demo: toggleDemo,
     zoom: (dir) => zoomBy(dir),
-    move: (key) => {
-      const el = document.activeElement;
-      const tab = el instanceof HTMLElement ? el.closest<HTMLElement>('[role="tab"][data-game]') : null;
-      if (tab && (key === 'ArrowLeft' || key === 'ArrowRight')) {
-        const i = games.findIndex((g) => g.id === gameId), next = games[(i + (key === 'ArrowRight' ? 1 : -1) + games.length) % games.length];
-        if (next) switchGame(next.id);
-        return;
-      }
-      plan.current?.move(key);
-    },
+    move: (key) => plan.current?.move(key),
     open: () => { if (!plan.current?.openFocused()) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('button')?.click(); },
     roomStep,
     roomBack: () => {
@@ -281,6 +272,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const toWing = useCallback((g: string) => plan.current?.toggleWing(g), []);
   const goLevel = useCallback((l: Level) => plan.current?.goLevel(l), []);
   const zoomBy = useCallback((d: 'in' | 'out' | 'fit') => { if (d === 'fit') plan.current?.fit(); else if (d === 'in') plan.current?.zoomIn(); else plan.current?.zoomOut(); }, []);
+  const findMedia = useCallback((g: string, p: string, w?: number) => (ok ? ok.source.mediaUrl(g, p, w ? { w } : undefined) : p), [ok]);
   const toDecisions = useCallback(() => openHall('decisions'), [openHall]);
   const onHallItem = useCallback((item: { kind: HallKind; id: string } | null) => navigate(item ? { layer: 'hall', item } : { layer: 'hall' }, 'replace'), []);
 
@@ -345,7 +337,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
           onCopied={() => { setPropose(null); say('Copied. Paste it to the agent that works on this game.'); }} />
       )}
       {findOpen && (
-        <FindDialog handle={find} gameId={gameId} room={crumbRoom?.label} games={games.map((g) => ({ id: g.id, title: g.title }))} art={art} media={(g, p) => (ok ? ok.source.mediaUrl(g, p) : p)}
+        <FindDialog handle={find} gameId={gameId} room={crumbRoom?.label} games={games.map((g) => ({ id: g.id, title: g.title }))} art={art} media={findMedia}
           onOpen={onFound} onClose={() => setFindOpen(false)} />
       )}
     </div>

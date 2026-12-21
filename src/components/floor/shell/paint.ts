@@ -9,6 +9,7 @@
 import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem, type PofTheme } from '@pof-std/contracts';
 
 const KEY = 'poof.floor.paint.';
+const LINE = 'poof.floor.line.';
 const OFF = 'poof.floor.theme-off';
 const KNOWN: ReadonlySet<string> = new Set(FLOOR_THEME_TOKEN_NAMES);
 
@@ -21,6 +22,10 @@ export function rememberPaint(gameId: string, theme: PofTheme | null): void {
   const css = theme ? Object.entries(theme.tokens).filter(([n, v]) => KNOWN.has(n) && themeValueProblem(v) === null).map(([n, v]) => `--${n}:${v}`).join(';') : null;
   if (read(KEY + gameId) !== css) write(KEY + gameId, css);
 }
+
+/** The switcher's line of a game as it last read ("Web · 22 areas"), so the header keeps its shape while plans load. */
+export const rememberedLine = (gameId: string): string | null => (typeof window === 'undefined' ? null : read(LINE + gameId));
+export const rememberLine = (gameId: string, line: string): void => { if (read(LINE + gameId) !== line) write(LINE + gameId, line); };
 
 /** Whether the owner left the game theme switched off. */
 export const themeSwitchedOff = (): boolean => typeof window !== 'undefined' && read(OFF) === '1';

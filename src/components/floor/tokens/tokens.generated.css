@@ -78,7 +78,7 @@
       color-mix(in srgb, var(--accent-2) calc(80% * var(--depth)), var(--accent)) 45%,
       color-mix(in srgb, var(--accent) calc(100% - 25% * var(--depth)), var(--ink)) 100%);
   --hall-ink: var(--on-accent);
-  --hall-ink-2: color-mix(in srgb, var(--on-accent) 80%, var(--accent));
+  --hall-ink-2: color-mix(in srgb, var(--on-accent) 97%, var(--accent));
   --hall-glass: color-mix(in srgb, var(--on-accent) 8%, transparent);
   --hall-glass-edge: color-mix(in srgb, var(--on-accent) calc(16% + 30% * (1 - var(--depth))), transparent);
   --st-partial-hatch: color-mix(in srgb, var(--signal-partial) 30%, transparent);

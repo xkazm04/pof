@@ -4,11 +4,12 @@
  * The switcher's games: the cockpit's games (built-ins in code, then the registered ones the server lists), each with
  * its genre, engine, area count and maturity read from its own plan. A game with no plan says so instead of a count.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { GAMES } from '@/lib/games/registry';
 import { BUILT_IN_GAME_IDS, type GameEngine } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
 import { useFloorSummaries } from './sources';
+import { rememberLine, rememberedLine } from './paint';
 import type { GameTab } from './Header';
 
 const ENGINE: Readonly<Record<GameEngine['kind'], string>> = { ue5: 'UE5', godot: 'Godot', web: 'Web', story: 'Story', undecided: 'No engine yet' };
@@ -27,10 +28,14 @@ export function useGameTabs(): GameTab[] {
     ...registered.map((g) => ({ id: g.id, title: g.title, engine: g.engine.kind })),
   ], [registered]);
   const plans = useFloorSummaries(base.map((g) => g.id));
-  return base.map((g) => {
+  const tabs = base.map((g): GameTab => {
     const p = plans.get(g.id);
     const engine = ENGINE[g.engine];
-    if (!p) return { id: g.id, title: g.title, line: `${engine} \u00B7 reading\u2026`, hint: g.title };
+    if (!p) {
+      // Until its plan is read a game shows what it said last time, or its engine alone.
+      const last = rememberedLine(g.id);
+      return { id: g.id, title: g.title, line: last ?? engine, ...(last ? {} : { pending: true }), hint: g.title };
+    }
     if (!p.ok) return { id: g.id, title: g.title, line: `${engine} \u00B7 no plan yet`, hint: `${g.title}: no Floor Plan read model (${p.error})` };
     const m = p.l0.meta, areas = p.l0.areas.filter((a) => a.state !== 'proposed').length;
     const genre = genreWord(m.genre);
@@ -40,4 +45,9 @@ export function useGameTabs(): GameTab[] {
       ...(maturity ? { maturity } : {}), hint: `${m.title}: ${m.genre ?? ''}${m.maturity ? `, ${m.maturity}` : ''}`,
     };
   });
+  const said = tabs.filter((t) => plans.get(t.id)?.ok).map((t) => `${t.id}\u0000${t.line}`).join('\u0001');
+  useEffect(() => {
+    for (const x of said.split('\u0001').filter(Boolean)) { const [id, line] = x.split('\u0000'); rememberLine(id, line); }
+  }, [said]);
+  return tabs;
 }

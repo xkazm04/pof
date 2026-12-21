@@ -12,6 +12,7 @@ import { Related } from './parts';
 import { Prose } from './Prose';
 import { Deps } from './DecisionMatter';
 import { cap, count, hallDate } from './format';
+import { liveKeys, shortcutsFor } from '../keys';
 import { at, atArr, atStr } from './json';
 import css from './Dialog.module.css';
 import ui from './ui.module.css';
@@ -144,17 +145,13 @@ export function EditDialog({ title, initial, saveLabel, onSave, onClose }: { tit
   );
 }
 
-const KEYS: [string, string][] = [
-  ['J / K', 'Next or previous queue item'], ['/', 'Search across the Hall'], ['1 – 9', 'Choose an option or play a voice'],
-  ['P', 'Pick the voice you are listening to'], ['Enter', 'Confirm the selected option'], ['Ctrl Enter', 'Confirm from the note field'],
-  ['N', 'Write a note'], ['H', 'Record, sources and replies'], ['C', 'Compare alternatives'], ['Space', 'Play or pause the voice or the clips'],
-  ['Ctrl K', 'Find anything'], ['Esc', 'Close a layer, then return to the plan'],
-];
-
+/** The Hall's keys as the keymap binds them, less any the open matter has not wired. */
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  const [view] = useState(liveKeys); // read once, before this dialog takes the keys
+  const rows = shortcutsFor(view, { has: view.has }).flatMap((g) => g.rows);
   return (
     <HallDialog title="Keyboard shortcuts" onClose={onClose}>
-      {KEYS.map(([k, t]) => <div key={k} className={css.shortcut}><kbd>{k}</kbd>{t}</div>)}
+      {rows.map((r) => <div key={r.label} className={css.shortcut}><kbd>{r.keys.join(' / ')}</kbd>{r.label}</div>)}
     </HallDialog>
   );
 }

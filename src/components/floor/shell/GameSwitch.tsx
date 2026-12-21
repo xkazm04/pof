@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The game switcher: one tab per game while they fit (all with their line, then only the open game's, then titles
+ * The game switcher: one button per game while they fit (all with their line, then only the open game's, then titles
  * only), and one button with a list when they do not, so any number of games works at any width. Which of the four
  * shows is measured by the header (`useHeaderFit`), never guessed from the screen width.
  */
@@ -19,11 +19,11 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
   const cur = games.find((x) => x.id === gameId);
   return (
     <>
-      <nav className={g.games} role="tablist" aria-label="Choose a game">
+      <nav className={g.games} aria-label="Choose a game">
         {games.map((x, i) => {
           const sel = x.id === gameId, key = keyOf(i);
           return (
-            <button key={x.id} type="button" className={g.tab} role="tab" data-role="app-game-switch" data-game={x.id} aria-selected={sel} tabIndex={sel ? 0 : -1}
+            <button key={x.id} type="button" className={g.tab} data-role="app-game-switch" data-game={x.id} aria-current={sel ? 'page' : undefined}
               title={`${x.hint}${key ? ` (key ${key})` : ''}`} onClick={() => onGame(x.id)}>
               <span className={g.text}><b>{x.title}</b><span className={g.line}>{x.line}</span></span>
               {key && <kbd className={g.kbd}>{key}</kbd>}

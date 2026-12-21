@@ -11,13 +11,13 @@
 .line { font-size: 12px; line-height: 14px; color: var(--ink-3); white-space: nowrap; }
 .kbd { align-self: center; font: 600 12px/1 var(--font-ui); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line);
   border-bottom-width: 2px; border-radius: 5px; padding: 2px 5px; min-width: 18px; text-align: center; display: inline-block; }
-.tab[aria-selected="true"] {
+.tab[aria-current] {
   background: var(--accent); color: var(--on-accent);
   background-image: linear-gradient(170deg, color-mix(in srgb, var(--accent-2) calc(100% * var(--depth)), var(--accent)), var(--accent));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--on-accent) calc(25% * var(--depth)), transparent), var(--shadow-1);
 }
-.tab[aria-selected="true"] .text b, .tab[aria-selected="true"] .line { color: var(--on-accent); }
-.tab[aria-selected="true"] .kbd { background: color-mix(in srgb, var(--on-accent) 16%, transparent); border-color: color-mix(in srgb, var(--on-accent) 35%, transparent); color: var(--on-accent); }
+.tab[aria-current] .text b, .tab[aria-current] .line { color: var(--on-accent); }
+.tab[aria-current] .kbd { background: color-mix(in srgb, var(--on-accent) 16%, transparent); border-color: color-mix(in srgb, var(--on-accent) 35%, transparent); color: var(--on-accent); }
 
 .menu { position: relative; display: none; flex: none; }
 .open { display: inline-flex; align-items: center; gap: 8px; height: 38px; max-width: 220px; padding: 0 10px 0 12px; border-radius: var(--radius-m); border: 1px solid var(--accent); cursor: pointer;
@@ -33,7 +33,7 @@
 .item[aria-current="true"] { background: var(--sky-2); box-shadow: inset 3px 0 0 var(--accent); }
 
 /* full: every line; open: only the open game's line; titles: no line; menu: one button */
-[data-games="open"] .tab:not([aria-selected="true"]) .line, [data-games="titles"] .line, [data-games="titles"] .tab .kbd { display: none; }
+[data-games="open"] .tab:not([aria-current]) .line, [data-games="titles"] .line, [data-games="titles"] .tab .kbd { display: none; }
 [data-games="titles"] .tab { padding-right: 11px; }
 [data-games="menu"] .games { display: none; }
 [data-games="menu"] .menu { display: block; }

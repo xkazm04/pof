@@ -42,6 +42,13 @@ describe('header', () => {
     expect(screen.queryByTestId('lab-view-studio')).toBeNull();
   });
 
+  it('every game is one Tab stop, and the open one is marked as the current page', () => {
+    render(<Header {...props} />);
+    const list = [...document.querySelectorAll<HTMLButtonElement>('[data-role="app-game-switch"]')];
+    expect(list.map((b) => b.tabIndex)).toEqual(games.map(() => 0));
+    expect(list.filter((b) => b.getAttribute('aria-current') === 'page').map((b) => b.dataset.game)).toEqual(['g0']);
+  });
+
   it('the game menu lists every game; a plain key stays inside it and Escape closes it', () => {
     const page = vi.fn();
     window.addEventListener('keydown', page);
