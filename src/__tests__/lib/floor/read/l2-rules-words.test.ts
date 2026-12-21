@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanFindings, keySentence, readVerdict, themeOf } from '@/lib/floor/read/l2/rules/words';
 import { gradedStep, openBecause } from '@/lib/floor/read/l2/stepGrade';
+import { chainReason, stepPurpose } from '@/lib/floor/read/stepPurpose';
 import { stepReason } from '@/lib/floor/read/stepReason';
 import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';
 
@@ -12,6 +13,7 @@ const verdict = (o: Partial<JudgeVerdict>): JudgeVerdict => ({
 describe('stepReason', () => {
   it('says what an unstarted step decides, never "missing"', () => {
     expect(stepReason('Economy', undefined, undefined)).toBe('Not started. This step decides its price and how much power that buys.');
+    expect(stepReason('Nobody knows this step', undefined, undefined, 'items')).toBe('Not started.');
   });
   it('names the real cause behind a deferred or pending step', () => {
     expect(stepReason('x', 'deferred', 'UARPGCurrencySubsystem not found in UE Source \u2014 generate/commit C++ then re-check')).toMatch(/engine code it names does not exist yet/);
@@ -64,5 +66,17 @@ describe('gradedStep', () => {
   });
   it('a step nobody made is missing, whatever was judged', () => {
     expect(gradedStep('Economy', undefined, verdict({}), true)).toMatchObject({ state: 'missing', reason: expect.stringMatching(/^Not started/) });
+  });
+});
+
+describe('stepPurpose', () => {
+  it('says what a step settles for its own catalog', () => {
+    expect(stepPurpose('Icon 2D Art', 'items')).toMatch(/bag and the shop/);
+    for (const c of ['status-effects', 'loot-tables', 'zone-map', undefined]) expect(stepPurpose('Icon 2D Art', c)).not.toMatch(/bag|shop/);
+    expect(stepPurpose('Concept Brief', 'factions')).not.toMatch(/player wants/);
+  });
+  it('does not tell a chain of strikes about rooms and cover', () => {
+    expect(chainReason('Encounter Layout')).not.toMatch(/room|cover/);
+    expect(chainReason('Balance')).toBeUndefined();
   });
 });

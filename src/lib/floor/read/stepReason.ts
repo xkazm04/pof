@@ -4,66 +4,7 @@
  * words are written for the tool that wrote them ("UNGRADED: content invariant ..."); they stay on the step as `raw`
  * and are read under Sources. A reason nobody has worded here falls back to the step's status, never to the raw text.
  */
-
-/** What each step settles, for a step nobody has started ("Not started. This step decides ..."). */
-const DECIDES: Readonly<Record<string, string>> = {
-  'Concept Brief': 'what it is for and why a player wants it',
-  'Base Type & Rarity': 'the base it rolls on, its rarity, item level and built-in bonus',
-  Affixes: 'which bonuses it can roll and how many',
-  'Damage / Implicit': 'its combat numbers',
-  Economy: 'its price and how much power that buys',
-  Material: 'what its surface is made of',
-  'Icon 2D Art': 'its picture in the bag and the shop',
-  '3D Mesh': 'its model in the world',
-  'Tooltip / Compare': 'the exact words the player reads',
-  'Test Gate': 'how the running game proves it works',
-  'UE Packaging': 'where it lives in the engine project',
-  'Affix Definition': 'which stat it changes and by which rule',
-  'Tiers & Item Level': 'the value range of each tier and when it opens',
-  'Spawn Rules': 'which items it can appear on and how often',
-  'Drop Generation': 'how often a kill drops something, and how many',
-  'Rarity Odds': 'how rare each drop is',
-  'Magic Find & Smart Loot': 'how luck and dry streaks bend the odds',
-  'Currency & Unique Pools': 'which currency and unique items can drop',
-  'Item Base Links': 'which items can drop',
-  'Balance / Drop Sim': 'what an hour of play yields',
-  'Inputs & Output': 'what goes in and what comes out',
-  'Station & Skill': 'where it is made and the skill it needs',
-  'Cost & Yield': 'what it costs against what it is worth',
-  'Discovery / Unlock': 'how the player learns it',
-  'Craft FX / Audio': 'how making it looks and sounds',
-  'Recipe UI': 'how the recipe reads on screen',
-  Localization: 'its text in every language',
-  'Effect Logic': 'its strength, length, ticking and stacking',
-  Balance: 'whether its numbers hold up',
-  // Characters and creatures.
-  'Concept & Role': 'who it is and what it is there to do',
-  'Lore / Codex': 'the story the player reads about it',
-  'Stat Block': 'its health, damage, armor and speed',
-  Resistances: 'which kinds of damage it shrugs off',
-  'Monster Rarity': 'its stronger variants and what they add',
-  Abilities: 'what it can do in a fight',
-  'AI Behavior': 'what it notices, chases and attacks',
-  'Encounter Balance': 'how hard it is to fight, alone and in a group',
-  'Concept 2D Art': 'how it looks on paper',
-  '3D & Rig': 'its model and the skeleton that moves it',
-  'Sprite Render': 'its frames as flat pictures',
-  'Material / Outfit': 'its clothes and surfaces',
-  'Locomotion Anim': 'how it walks, runs and turns',
-  'Combat Anim': 'how it attacks and takes a hit',
-  VO: 'who speaks',
-  'Behavior (NPC)': 'what it does when nobody fights it',
-  'Icon 2D Art (portrait)': 'its portrait',
-  // Abilities and spells.
-  Targeting: 'what it can hit, how far and how wide',
-  'Combo / Synergy': 'what it works well with',
-  Animation: 'the movement of casting it',
-  VFX: 'the effects and when they fire',
-  'Applies Status': 'which lasting effect it leaves on a target',
-};
-
-/** Where a catalog's step settles something else than the shared text says. */
-const OWN: Readonly<Record<string, Readonly<Record<string, string>>>> = {};
+import { stepPurpose } from './stepPurpose';
 
 /** Field names of the checks that do not read as words by themselves. */
 const FIELD: Readonly<Record<string, string>> = {
@@ -102,11 +43,6 @@ const BY_STATUS: Readonly<Record<string, string>> = {
   pass: 'Passed its automatic check.', deferred: 'Written. It waits for a check in the engine.',
   pending: 'Written. Its automatic check has not passed yet.', fail: 'Failed its automatic check.',
 };
-
-/** What a step settles; the same label can settle different things in different catalogs. */
-export function stepPurpose(step: string, catalogId?: string): string | undefined {
-  return (catalogId ? OWN[catalogId]?.[step] : undefined) ?? DECIDES[step];
-}
 
 /** The reason a step stands where it does, in one or two plain sentences (`status` undefined: nobody has started it). */
 export function stepReason(step: string, status: string | undefined, raw: string | null | undefined, catalogId?: string): string {
