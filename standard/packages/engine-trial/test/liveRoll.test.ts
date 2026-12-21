@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { jointPosition, worldJoints, type Vec3 } from '@pof-std/engine-motion';
 import { playback, rig, score } from '../src/rollScore.ts';
 import { Ground } from '../src/liveGround.ts';
-import { startStride } from '../src/liveStride.ts';
+import { advanceStride, jogging, startStride } from '../src/liveStride.ts';
 import { clock, launch, mirror, path } from '../src/liveRoll.ts';
 import { rollFilter } from '../src/liveFilter.ts';
 
@@ -55,4 +55,32 @@ it('pivots about the chosen support at takeoff after the turn and pose filtering
     }
   }
   expect(leads.size).toBe(2);
+});
+
+it('keeps feet, knees, hands and head continuous across arbitrary entry phases', () => {
+  let peak = 0;
+  const joints = ['toe.r','toe.l','shin.r','shin.l','hand.r','hand.l','head'] as const;
+  for (const aim of [-Math.PI, Math.PI, 1.7, -1.7, 0]) {
+    for (const phase of [0.07,0.43,0.69,0.84,1.37,1.55,1.93]) {
+      const t = { x:0, z:0, yaw:0, speed:4.2 };
+      const stride = startStride(rig,ground,t,phase);
+      const previous = jogging(rig,ground,t,stride);
+      t.z += t.speed/60;
+      advanceStride(rig,ground,t,stride);
+      const last = jogging(rig,ground,t,stride);
+      const roll = launch(rig,ground,t,stride,aim);
+      const predict = rollFilter(action,rig,ground,roll,previous,last);
+      let a = worldJoints(previous,rig), b = worldJoints(last,rig);
+      for (roll.age=1; roll.age<=14; roll.age++) {
+        const c = worldJoints(predict(),rig);
+        for (const joint of joints) {
+          const [p,q,r] = [a,b,c].map(frame => jointPosition(frame,joint));
+          peak = Math.max(peak,Math.hypot(...q.map((v,k) => p[k]-2*v+r[k])));
+        }
+        a = b;
+        b = c;
+      }
+    }
+  }
+  expect(peak).toBeLessThan(0.075);
 });

@@ -29,38 +29,88 @@ function sample(rig: RigInstance, pose: Pose) {
 }
 type Sample = ReturnType<typeof sample>;
 
+// Match the last two live poses at the edge of a press. Each row gives
+// the solution for one tick over a short horizon. Minimise squared pose
+// error plus a penalty on squared second differences. Factor once for
+// all joints and actors, independent of the body and the action.
+function entrance(horizon: number, penalty: number) {
+  const size = horizon+2;
+  const system = Array.from({ length:horizon }, (_,i) => {
+    const row = new Float64Array(size);
+    row[i+2] = 1;
+    return row;
+  });
+  const stencil = [1,-2,1];
+  for (let i=0;i<horizon;i++) for (let a=0;a<3;a++) for (let b=0;b<3;b++) {
+    if (i+a >= 2) system[i+a-2][i+b] += penalty*stencil[a]*stencil[b];
+  }
+  const weights = system.map((row,i) => {
+    const rhs = new Float64Array(size);
+    rhs[0] = -row[0];
+    rhs[1] = -row[1];
+    rhs[i+2] = 1;
+    return rhs;
+  });
+  for (let i=0;i<horizon;i++) {
+    const pivot = system[i][i+2];
+    for (let j=0;j<size;j++) {
+      system[i][j] /= pivot;
+      weights[i][j] /= pivot;
+    }
+    for (let m=0;m<horizon;m++) {
+      if (m === i) continue;
+      const factor = system[m][i+2];
+      for (let j=0;j<size;j++) {
+        system[m][j] -= system[i][j]*factor;
+        weights[m][j] -= weights[i][j]*factor;
+      }
+    }
+  }
+  return weights;
+}
+
+const horizon = 11;
+const startWeights = entrance(horizon,11);
+
 /** Centre a short filter on the current tick. The look-ahead consists
  * solely of the roll's own pose plan for its chosen path. Impulses and
  * button responses are applied live after this operation. */
-export function rollFilter(action: ReturnType<typeof playback>, rig: RigInstance, world: Ground, roll: Roll) {
+export function rollFilter(
+  action: ReturnType<typeof playback>, rig: RigInstance, world: Ground,
+  roll: Roll, previous?: Pose, last?: Pose,
+) {
   const cache: Sample[] = [];
+  const before = sample(rig,previous ?? last ?? roll.initial);
+  cache[0] = sample(rig,last ?? roll.initial);
   const radius = 5;
   let planned = 0;
   return function predict() {
     const u = roll.age;
     const age = clock(roll);
-    while (planned < Math.min(u+radius,duration+roll.gather)) {
+    while (planned < Math.min(Math.max(horizon,u+radius),duration+roll.gather)) {
       roll.age = ++planned;
       cache[planned] = sample(rig,rolling(action,rig,world,roll.along(planned),roll));
     }
     roll.age = u;
     const { pose: current } = cache[u];
-    const amount = ease(0,7,u) * ease(duration,duration-5,age);
+    const amount = ease(duration,duration-5,age);
     if (!amount) return { root:current.root, local:current.local.slice() };
     const window: Sample[] = [];
     let sum = 0;
     const weights: number[] = [];
     const entering = ease(20,10,age);
-    const sigma = mix(1.05, 1.45 + 0.11*Math.abs(roll.turn), entering);
-    for (let i = Math.max(1,u-radius); i <= planned; i++) {
-      const w = Math.exp(-0.5*((i-u)/sigma)**2);
+    const sigma = mix(1.05, 2.15 + 0.03*Math.abs(roll.turn), entering);
+    const enter = ease(10,3,u);
+    for (let i=enter>0 ? -1 : u-radius; i<=planned; i++) {
+      const w = Math.abs(i-u)>radius ? 0 : Math.exp(-0.5*((i-u)/sigma)**2);
       sum += w;
       weights.push(w);
-      window.push(cache[i]);
+      window.push(i === -1 ? before : cache[i]);
     }
-    let position: Vec3 = [0,0,0];
+    const position: Vec3 = [0,0,0];
     for (let i = 0; i < weights.length; i++) {
-      weights[i] = weights[i]/sum*amount + (window[i] === cache[u] ? 1-amount : 0);
+      const w = weights[i]/sum*amount + (window[i] === cache[u] ? 1-amount : 0);
+      weights[i] = enter > 0 ? mix(w,startWeights[u-1][i] ?? 0,enter) : w;
       for (let k = 0; k < 3; k++) position[k] += weights[i]*window[i].pose.root.position[k];
     }
     const rotation = mean(window.map(s=>s.pose.root.rotation),weights,0,current.root.rotation);
@@ -79,7 +129,7 @@ export function rollFilter(action: ReturnType<typeof playback>, rig: RigInstance
         for (let k=0;k<3;k++) goal[k] += weights[i]*p[k];
       }
       const target = at(fk,end);
-      target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.8*entering : 0.84);
+      target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.97*entering : 0.84);
       projectLimb(pose,rig,fk,chain,target);
     }
     if (age < 18) {

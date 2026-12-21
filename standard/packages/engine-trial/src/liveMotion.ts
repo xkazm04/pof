@@ -37,6 +37,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   };
   let stride = startStride(rig, world, t);
   let roll: Roll | undefined;
+  let previous: Pose | undefined, last: Pose | undefined;
   let predict: ReturnType<typeof rollFilter>;
   let queue: { heading: number; age: number } | undefined;
   let hit: { from: XZ; age: number } | undefined;
@@ -52,7 +53,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     if (input.roll) queue = { heading, age: 0 };
     if (queue && !roll) {
       roll = launch(rig,world,t,stride,queue.heading);
-      predict = rollFilter(action,rig,world,roll);
+      predict = rollFilter(action,rig,world,roll,previous,last);
       queue = undefined;
     }
     if (input.hit) hit = { from: input.hit.from, age: 0 };
@@ -69,6 +70,8 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     const age = roll ? clock(roll) : 0;
     const blend = ease(0,10,age)*ease(60,49,age);
     const pose = roll ? predict() : jogging(rig, ground, t, stride);
+    previous = last;
+    last = { root: { rotation:pose.root.rotation, position: [...pose.root.position] }, local:pose.local.slice() };
     if (queue) {
       // Gather the upper body while the supporting foot finishes the catch.
       const dip = 0.22 * ease(0,5,++queue.age) * ease(16,6,queue.age);

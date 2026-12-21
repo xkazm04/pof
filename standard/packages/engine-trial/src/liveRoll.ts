@@ -74,7 +74,10 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const current: Side = stride.phase < 1 ? 'r' : 'l';
   const u = stride.phase % 1;
   const retain = u < 0.125 && Math.abs(delta) < 0.41 && start.speed > 1;
-  const lead: Side = retain ? current : current === 'l' ? 'r' : 'l';
+  // In late swing, finish the step before a sharp change of direction.
+  // This gives the runner something to push against during the turn.
+  const brake = u > 0.62 && Math.abs(delta) > 0.86;
+  const lead: Side = retain || brake ? current : current === 'l' ? 'r' : 'l';
   const k = scaleOf(r);
   const width = hand(lead) * 0.12 * k;
   const point = (tick: number, forward: number, turn: number) => {
@@ -86,12 +89,17 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const landing = point(46+gather,0.425,0.11);
   const initial = jogging(r,world,start,stride);
   const last = worldJoints(initial,r);
+  const ahead = offset(start,0,start.speed/60);
+  const aheadT = { ...start, x:ahead[0], z:ahead[2] };
+  const walk = strideCopy(stride);
+  advanceStride(r,world,aheadT,walk);
+  const next = worldJoints(jogging(r,world,aheadT,walk),r);
   const travelling = { ...start };
   const entry = strideCopy(stride);
   const recovery = startStride(r,world,along(48+gather),lead === 'r' ? 0.085 : 1.085);
   recovery.feet[lead] = landing;
   return {
-    along, lead, retain, entry, travelling, recovery, takeoff, landing, last,
+    along, lead, retain, brake, entry, travelling, recovery, takeoff, landing, initial, last, next,
     age:0, gather, incoming:footPhase(stride.phase,lead), turn:delta,
   };
 }
@@ -130,27 +138,32 @@ export function plantTime(roll: Roll) {
   return roll.retain ? 0 : clamp((2-roll.incoming)*9 + Math.abs(roll.turn)*0.43,6.9,8.7);
 }
 
-function entryLegs(pose: Pose, r: RigInstance, roll: Roll) {
+function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
   const u = clock(roll);
   const { lead, takeoff, retain, incoming, last } = roll;
   const lift = 39*DEG*ease(retain ? 3 : 8,14,u);
-  const touch = plantTime(roll);
-  const w = retain ? 1 : ease(0,touch,u);
-  const start = at(last,`foot.${lead}`);
+  const touch = plantTime(roll) + roll.gather*0.78;
+  const w = retain ? 1 : ease(0,touch,roll.age);
+  const base = at(last,`foot.${lead}`);
+  const ahead = at(roll.next,`foot.${lead}`);
+  // Carry the current swing velocity into the new landing arc.
+  const start = blendTarget(base,ahead,retain ? 0 : roll.age/(1+2*roll.age/touch));
   const target = blendTarget(start,shoe(r,takeoff,lift),w);
   if (!retain) target.position[1] += 0.058*scaleOf(r)*Math.sin(Math.PI*w);
   target.position[1] += 0.126*ease(11.5,17,u);
-  plantLeg(pose,r,lead,target,-lift,ease(0,4,u)*ease(19,12,u));
+  plantLeg(pose,r,lead,target,-lift,ease(19,12,u));
   if (!retain && u < 13) {
     const other = lead === 'r' ? 'l' : 'r';
-    const contact = incoming < 1.64;
+    const contact = !roll.brake && incoming < 1.64;
     const flex = 38*DEG*ease(0.32,0.64,incoming-1+u/16);
-    const hold = contact ? shoe(r,roll.entry.feet[other],flex) : at(last,`foot.${other}`);
+    const walk = at(worldJoints(jog,r),`foot.${other}`);
+    const hold = contact ? blendTarget(walk,shoe(r,roll.entry.feet[other],flex),ease(0,4,u)) : walk;
     const release = contact ? clamp((1.53-incoming)*14,0,4)/(1+0.12*roll.gather) : 0;
     const free = ease(release,release+6,u);
-    hold.position[1] += free * scaleOf(r)*0.15;
-    const weight = ease(12,release+1,u);
-    plantLeg(pose,r,other,hold,-flex*Number(contact),weight);
+    if (contact) hold.position[1] += free * scaleOf(r)*0.15;
+    if (roll.brake) hold.position[1] += 0.19*ease(3,8,u);
+    const weight = roll.brake ? ease(11,3,u) : ease(12,release+1,u);
+    plantLeg(pose,r,other,hold,contact ? -flex : roll.brake ? 0 : -38*DEG*ease(2,0,u),weight);
   }
 }
 
@@ -182,7 +195,7 @@ export function rolling(
     const original = minus(jog.root.position,[start.x,0,start.z]);
     const placed = plus([t.x,0,t.z],quatRotate(yaw(t.yaw-start.yaw),original));
     p.root.position = plus(times(placed,1-blend),times(pose.root.position,blend));
-    entryLegs(p,r,roll);
+    entryLegs(p,r,roll,jog);
     return p;
   }
   if (u > 37) {
