@@ -110,6 +110,30 @@ it('clears both lips of a step when running along it or cutting across it', () =
   expect(peak).toBeLessThan(0.08);
 });
 
+it('carries the descending heel over the edge between consecutive poses', () => {
+  const box = new Ground([{ type:'box', min:[0,-10], max:[4,10], height:0.15 }]);
+  for (const [x,speed,side] of [[2.69,4.4,'r'],[1.46,4.4,'l'],[2.58,4.1,'r']] as const) {
+    const t = { x,z:0,speed,yaw:-Math.PI/2 };
+    const stride = startStride(rig,box,t);
+    let last: Vec3 | undefined, gap = -Infinity;
+    for (let i=0;i<42;i++) {
+      t.x -= speed/60;
+      advanceStride(rig,box,t,stride);
+      const w = worldJoints(jogging(rig,box,t,stride),rig);
+      const p = jointPosition(w,`foot.${side}`);
+      const offset = quatRotate(jointRotation(w,`foot.${side}`),[0,-0.08,-0.06]);
+      const heel: Vec3 = [p[0]+offset[0],p[1]+offset[1],p[2]+offset[2]];
+      if (last && last[0]>0 && heel[0]<=0) {
+        const u = last[0]/(last[0]-heel[0]);
+        gap = last[1]+u*(heel[1]-last[1])-0.15;
+        break;
+      }
+      last = heel;
+    }
+    expect(gap).toBeGreaterThan(0.002);
+  }
+});
+
 it('pivots through the ball of the foot without twisting the ankle through a right angle', () => {
   const floor = new Ground([]);
   let worst = 0, drop = 0;

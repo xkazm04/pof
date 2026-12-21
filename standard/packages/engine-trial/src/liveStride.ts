@@ -239,6 +239,14 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const centre = g.envelope(x,z,3.8,0.68) + k * (0.122 + 0.15 * ease(0.86, 0.52, v));
   const over = -smoothMin(-centre,-ahead,0.054*k);
   target.position[1] -= run * passing * smoothMin(0, target.position[1] - over, 0.035);
+  // Descending from a ledge, carry the heel past the corner before
+  // dropping to the next tread. Both endpoints of the tick can clear
+  // while the chord of the moving boot still cuts through the lip.
+  if (v>0.58 && path[1]<-0.055) {
+    const face = riser(g,next.position[0],next.position[2],0.45*k);
+    const near = face ? ease(0.45*k,0.31*k,Math.abs(face.d)) : 0;
+    target.position[1] += 0.032*run*k*near*ease(0.055,0.15,-path[1])*ease(0.58,0.825,v)*ease(0.99,0.825,v);
+  }
   return { ...target, bend: -flex*DEG*run };
 }
 
