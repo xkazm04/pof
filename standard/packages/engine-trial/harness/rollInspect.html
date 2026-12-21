@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rowan · 3D inspection · Poof</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme:dark; --paper:#f3ecdc; --muted:#b7c8c9; --gold:#f2bf75; --mint:#82ddd1; --dim:#203037; --mono:Consolas,ui-monospace,monospace }
+* { box-sizing:border-box }
+body { margin:0; color:var(--paper); background:#0f181c; font:14px/1.35 "Segoe UI",system-ui,sans-serif }
+main { margin:auto; width:min(94vw,1600px, max(940px,calc(177svh - 405px))); padding:15px 0 }
+header,nav,.row,.keys,.steps,h1,footer { display:flex; flex-wrap:wrap; align-items:center; gap:5px }
+header,footer,.row { justify-content:space-between; gap:12px }
+header { margin-bottom:14px }
+h1 { margin:0; gap:12px; font:normal 30px Georgia,serif }
+h1 span { color:var(--gold); font:700 11px/1.35 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.15em }
+h1 small { font:400 16px "Segoe UI",system-ui,sans-serif; color:var(--muted) }
+a,button,input { font:inherit; cursor:pointer; color:inherit }
+button,a { display:inline-grid; place-items:center; padding:7px 14px; border:none; border-radius:4px; background:var(--dim); min-height:36px }
+a { text-decoration:none; color:var(--mint) }
+button:hover,a:hover { color:var(--gold); background:#33434a }
+button[aria-pressed=true] { color:var(--gold); box-shadow:inset 0 -2px var(--gold) }
+:focus-visible { outline:2px solid var(--mint); outline-offset:3px }
+section { aspect-ratio:16/9; width:100%; overflow:hidden; position:relative; border-radius:4px; background:#1b282e }
+canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none }
+canvas:active { cursor:grabbing }
+#message { position:absolute; inset:0; display:grid; place-content:center; text-align:center;
+  color:var(--mint); background:#1b282e; padding:12px }
+#message:empty { display:none }
+.row { padding:13px 0 }
+#play { color:#102125; font-weight:650; background:var(--mint); min-width:90px }
+#play:hover { background:#acf1e7 }
+output { color:var(--muted); font:16px var(--mono); min-width:145px; margin-left:12px }
+input { width:100%; accent-color:var(--mint); margin:0; height:18px }
+footer { margin-top:10px; padding-top:12px; border-top:1px solid #364348; color:var(--muted); font-size:13px }
+footer span { color:var(--gold) }
+@media (max-width:1130px), (max-height:850px) {
+  button,a { padding:6px 9px } h1 { font-size:25px } h1 small { font-size:14px }
+  output { margin-left:3px; font-size:13px; min-width:110px } header { gap:8px }
+}
+@media (max-width:800px) {
+  h1 span { display:none } .row { gap:8px } h1 { width:100% }
+  header { position:relative } #films { position:absolute; right:0; top:-3px }
+  button,a { font-size:13px; padding:6px 8px } nav,.keys { width:100% }
+  .steps,.keys,header nav { justify-content:space-between; width:100% }
+  .keys { display:grid; grid-template-columns:repeat(3,1fr) }
+  #rates { justify-content:flex-start } #rates button { flex:1 }
+  #play { min-width:63px } footer { gap:7px }
+}
+@media (max-width:375px) {
+  h1 small { font-size:12px }
+  button,a { padding:5px; font-size:12px }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><span>Poof<br>Engine</span>Rowan<small>3D inspection</small></h1>
+  <nav aria-label="Camera">
+    <button data-camera="gameplay">Gameplay</button>
+    <button data-camera="side">Side</button>
+    <button data-camera="front">Front</button>
+    <button data-camera="back">Back</button>
+    <button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+    <button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+    <button id="reset">Reset</button>
+  </nav>
+  <a id="films" href="review.html">Compare films ↗</a>
+</header>
+<section>
+  <canvas width="1920" height="1080" aria-label="Live Poof view of Rowan. Drag to rotate or use the camera buttons."></canvas>
+  <div id="message" role="status">Preparing the courier and the daylight stage…</div>
+</section>
+<div class="row">
+  <div class="steps">
+    <button id="back" aria-label="Previous frame" title="Previous frame">◀</button>
+    <button id="play">Play roll</button>
+    <button id="next" aria-label="Next frame" title="Next frame">▶</button>
+    <output id="frame" aria-live="off"></output>
+  </div>
+  <div class="keys" role="group" aria-label="Pose">
+    <button id="stand">Stand</button>
+    <button data-key="Hands">Hands</button>
+    <button data-key="Shoulder">Shoulder</button>
+    <button data-key="Tuck">Tuck</button>
+    <button data-key="Catch">Catch</button>
+    <button data-key="Recover">Recover</button>
+  </div>
+  <div class="steps" id="rates" role="group" aria-label="Playback speed">
+    <button data-rate="0.25">¼×</button><button data-rate="0.5">½×</button>
+    <button data-rate="1" aria-pressed="true">1×</button>
+  </div>
+</div>
+<input id="seek" type="range" min="0" max="100" step="1" value="0" aria-label="Frame">
+<footer>
+  <div>Drag to rotate &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Shift-drag to pan &nbsp;·&nbsp; Double-click to reset</div>
+  <div>Space to play or pause &nbsp;·&nbsp; ← → to step</div>
+  <span>Poof WebGL2</span>
+</footer>
+</main>
+<script type="application/json" id="source">__INSPECT_DATA__</script>
+<script type="module">__ORBIT__</script>
+</body>
+</html>

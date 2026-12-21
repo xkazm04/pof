@@ -55,8 +55,14 @@ export function actorMesh(actor: RollActor, paint = false): MeshCommand {
   return skin1From(command, [...mesh.joints], [...mesh.weights]);
 }
 
-export function stage(actor: RollActor, sheet?: PaintPixels) {
-  const lit = sheet ? { ...actor,colors:shadeColours(actor.mesh,actor.colors,diffuse(actor.mesh,occlusion(actor.mesh))) } : actor;
+/** Compute bind-pose occlusion once when packing an offline viewer. */
+export function litColours(actor: RollActor) {
+  return shadeColours(actor.mesh,actor.colors,diffuse(actor.mesh,occlusion(actor.mesh)));
+}
+
+export function stage(actor: RollActor, sheet?: PaintPixels, baked?: Uint8Array) {
+  if (baked && baked.length!==actor.colors.length) throw new RangeError('Colour count does not match the garment');
+  const lit = sheet ? { ...actor,colors:baked ?? litColours(actor) } : actor;
   const body = actorMesh(lit,!!sheet);
   const floor = court();
   const commands: ResourceCommand[] = [

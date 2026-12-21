@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rowan · Running shoulder roll · Poof</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme:dark; --paper:#f3ecdc; --muted:#a9b5b4; --rule:#364348;
+  --gold:#f2bf75; --mint:#82ddd1; --dim:#182328; --mono:Consolas,ui-monospace,monospace }
+* { box-sizing:border-box }
+body { margin:0; background:#0f181c; color:var(--paper); font:15px/1.35 "Segoe UI",system-ui,sans-serif }
+main { width:min(94vw,1640px,max(980px,calc(266svh - 849px))); margin:auto; padding:16px 0 }
+header,nav,.row,footer,.rates,.readings,.name,.brand { display:flex; align-items:center }
+header,footer,.row { justify-content:space-between; gap:16px }
+header { margin-bottom:16px }
+.name { gap:16px }
+.brand { color:var(--gold); gap:9px; text-transform:uppercase; font-weight:700; letter-spacing:.16em; font-size:11px }
+h1 { margin:0; font:normal 30px/1.04 Georgia,serif; color:var(--paper) }
+h1 span { color:var(--muted); font:400 17px/1.1 "Segoe UI",system-ui,sans-serif; margin-left:12px }
+nav { gap:22px; font-size:14px }
+a,button,input { color:inherit; font:inherit; cursor:pointer }
+button { border:0; background:none; padding:0 }
+a { text-decoration:none; padding:.25em 0; border-bottom:1px solid #536566 }
+a:hover,button:hover { color:var(--gold); border-color:currentColor }
+:focus-visible { outline:2px solid var(--mint); outline-offset:3px }
+#cameras { display:grid; grid-template-columns:calc(66.6667% - 0.6px) 1fr;
+  grid-template-areas:"hero ." "hero ."; gap:8px; align-items:center; background:#0f181c }
+.angle { position:relative; overflow:hidden; width:100%; aspect-ratio:16/9; border-radius:4px; background:#1b282e }
+.angle[aria-pressed=true] { grid-area:hero }
+.angle[aria-pressed=false]:hover { outline:2px solid var(--gold); outline-offset:-2px }
+video { display:block; width:100%; height:100%; object-fit:cover; pointer-events:none }
+.angle span { display:flex; align-items:center; gap:8px; position:absolute; left:12px; top:12px;
+  color:#fff9ee; font-weight:600; font-size:13px; padding:4px 10px 5px 8px; background:#152327d9; border-radius:3px }
+.angle b { font:12px var(--mono); color:var(--gold) }
+.row { padding:14px 0; min-height:66px; flex-wrap:wrap }
+.transport { display:flex; align-items:center; gap:5px }
+.transport button,.rates button { height:36px; border-radius:4px; background:var(--dim); min-width:38px; display:grid; place-items:center }
+#play { color:#102125; font-weight:650; background:var(--mint); width:88px }
+#play:hover { background:#acf1e7 }
+.output { margin-left:12px; font:16px var(--mono); white-space:nowrap; font-variant-numeric:tabular-nums }
+.output span { color:var(--muted); font-size:13px }
+.readings { gap:24px; color:var(--muted); font-size:13px }
+.readings strong { display:block; color:var(--paper); font:16px/1.3 var(--mono); padding-top:2px; min-width:62px }
+.readings strong#patch { min-width:162px; font:600 15px/1.4 "Segoe UI",system-ui,sans-serif }
+.rates { gap:3px }
+.rates button { font:14px var(--mono); min-width:54px }
+.rates [aria-pressed=true] { color:var(--gold); box-shadow:inset 0 -2px var(--gold); background:#263236 }
+.track { position:relative; height:62px; background:var(--dim); border-radius:4px; margin:0 6px }
+.track svg { position:absolute; inset:0; height:100%; width:100% }
+.track input { appearance:none; -webkit-appearance:none; position:absolute; top:0; left:-6px;
+  width:calc(100% + 12px); height:100%; margin:0; background:transparent; cursor:ew-resize }
+.track input::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:60px; background:transparent }
+.track input::-moz-range-thumb { width:12px; height:60px; background:transparent; border:none }
+#needle { pointer-events:none; position:absolute; height:100%; width:2px; top:0; background:var(--gold); transform:translateX(-1px) }
+#needle:before { content:""; position:absolute; width:10px; height:10px; transform:rotate(45deg); background:var(--gold); left:-4px; top:-2px }
+#beats { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; margin:9px 0 16px }
+#beats button { font-size:14px; padding:7px 4px; background:var(--dim) }
+#beats span { color:var(--muted); margin-right:8px; font:12px var(--mono) }
+#beats [aria-current=true],#beats [aria-current=true] span { color:var(--gold); background:#283337 }
+footer { border-top:1px solid var(--rule); padding:12px 0 0; color:var(--muted); font-size:13px; flex-wrap:wrap }
+footer nav { gap:15px; font-size:13px }
+#summary,#inspect { color:var(--mint) }
+#inspect { font-weight:600 }
+#message { color:var(--gold) }
+@media (max-height:745px) {
+  main { padding:9px 0 } header { margin-bottom:9px }
+  .row { padding:9px 0; min-height:58px } .track { height:47px }
+  #beats { margin-bottom:9px } footer { padding-top:7px }
+}
+@media (max-width:1070px) {
+  .name { gap:11px } .readings { gap:14px } .row { gap:8px }
+  nav { gap:14px } .rates button { min-width:46px } .readings strong#patch { min-width:135px }
+  #beats span { display:block; margin:0 } h1 span { font-size:14px }
+}
+@media (max-width:970px) {
+  header,.row { flex-wrap:wrap } header { gap:12px }
+  .readings { order:3; width:100%; justify-content:space-between } #beats button { font-size:12px }
+  .angle span { left:7px; top:6px; font-size:12px }
+}
+@media (max-width:670px) {
+  #cameras { grid-template-columns:1fr 1fr; grid-template-areas:"hero hero" ". ." }
+  h1 { font-size:24px } h1 span { display:block; margin:4px 0 }
+  .brand { display:none } header nav { font-size:13px; width:100%; justify-content:space-between; flex-wrap:wrap; gap:5px }
+  header { position:relative; gap:6px } #inspect { position:absolute; right:0; top:4px }
+  .output { margin-left:4px; font-size:14px } .output span { display:none }
+  .rates button,.transport button { min-width:30px; font-size:13px; height:33px }
+  #play { width:51px } .readings { gap:6px; font-size:11px }
+  .readings strong,.readings strong#patch { min-width:0; font-size:12px }
+  #beats { grid-template-columns:repeat(4,1fr); grid-auto-flow:row }
+  .track { height:48px } footer nav { flex-wrap:wrap; gap:12px }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="name">
+    <div class="brand">
+      <svg width="33" height="38" viewBox="0 0 36 42" aria-hidden="true">
+        <path d="M18 1 34 21 18 41 2 21Z" stroke="currentColor" fill="none" stroke-width="1.5"/>
+        <path d="M18 7 21 18 30 21 21 24 18 35 15 24 6 21 15 18Z" fill="currentColor"/>
+        <circle cx="18" cy="21" r="2.8" fill="#125053"/>
+      </svg>Poof<br>Engine
+    </div>
+    <h1>Rowan<span>Running shoulder roll</span></h1>
+  </div>
+  <nav aria-label="Stills">
+    <a href="inspect.html" id="inspect">Inspect in 3D ↗</a>
+    <a href="turnaround.png">Turnaround</a>
+    <a href="closeups.png">Close-ups</a>
+    <a href="roll-sheet.png">Frame sheet</a>
+    <a href="silhouette.png">Silhouettes</a>
+  </nav>
+</header>
+<section id="cameras" aria-label="Choose a camera. Select the large view to play or pause.">
+  <button class="angle" aria-pressed="true" aria-keyshortcuts="1">
+    <video src="roll-gameplay.mp4" preload="auto" muted loop playsinline></video><span><b>1</b>Gameplay</span>
+  </button>
+  <button class="angle" aria-pressed="false" aria-keyshortcuts="2">
+    <video src="roll-side.mp4" preload="auto" muted loop playsinline></video><span><b>2</b>Side</span>
+  </button>
+  <button class="angle" aria-pressed="false" aria-keyshortcuts="3">
+    <video src="roll-front.mp4" preload="auto" muted loop playsinline></video><span><b>3</b>Front</span>
+  </button>
+</section>
+<div class="row">
+  <div class="transport">
+    <button id="back" aria-label="Previous frame" title="Previous frame" aria-keyshortcuts="ArrowLeft">
+      <svg width="17" height="15" viewBox="0 0 17 15" fill="currentColor"><path d="M1 1h2v13H1zm14 0L5 7.5 15 14Z"/></svg>
+    </button>
+    <button id="play" aria-keyshortcuts="Space">Play</button>
+    <button id="next" aria-label="Next frame" title="Next frame" aria-keyshortcuts="ArrowRight">
+      <svg width="17" height="15" viewBox="0 0 17 15" fill="currentColor"><path d="M16 1h-2v13h2zM2 1l10 6.5L2 14Z"/></svg>
+    </button>
+    <div class="output">F<output id="frame" aria-live="off">000</output> <span>/ 100</span></div>
+  </div>
+  <div class="readings">
+    <div>Declared contact<strong id="patch"></strong></div>
+    <div>Time<strong id="time"></strong></div>
+    <div>Travel<strong id="travel"></strong></div>
+    <div title="Height of the centre of mass">Centre height<strong id="height"></strong></div>
+  </div>
+  <div class="rates" role="group" aria-label="Playback speed">
+    <button data-rate="0.25" aria-pressed="false">¼×</button>
+    <button data-rate="0.5" aria-pressed="false">½×</button>
+    <button data-rate="1" aria-pressed="true">1×</button>
+  </div>
+</div>
+<div class="track" title="Height of the centre of mass">
+  <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true">
+    <path id="fill" fill="#203d40"/>
+    <path id="ticks" fill="none" stroke="#455556" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <path id="guides" fill="none" stroke="#607275" stroke-dasharray="2,4" vector-effect="non-scaling-stroke"/>
+    <path id="curve" fill="none" stroke="#82ddd1" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  </svg>
+  <i id="needle"></i>
+  <input id="seek" type="range" min="0" max="100" step="1" value="0" aria-label="Frame on the centre of mass curve">
+</div>
+<div id="beats" role="group" aria-label="Jump to frame"></div>
+<div id="message" role="alert"></div>
+<footer>
+  <div>Space to play or pause &nbsp;·&nbsp; ← → to step &nbsp;·&nbsp; 1–3 to change view</div>
+  <nav aria-label="Files">
+    <a id="open" href="roll-gameplay.mp4">Open film</a>
+    <a href="roll-halfspeed.mp4">Half-speed side</a>
+    <a href="metrics.json" id="summary">Measurements</a>
+    <a href="REPORT.md">Report</a>
+  </nav>
+</footer>
+</main>
+<script type="application/json" id="source">__ROLL_DATA__</script>
+<script type="module">__PLAYER__</script>
+</body>
+</html>

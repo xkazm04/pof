@@ -17,6 +17,10 @@ describe('the daylight motion stage', () => {
     expect(positions.every((v, i) => Math.abs(v - actor.mesh.positions[i]) < 0.00002)).toBe(true);
   });
 
+  it('rejects a light bake for the wrong number of vertices', () => {
+    expect(()=>stage(actor,undefined,new Uint8Array(4))).toThrow(/garment/);
+  });
+
   it('builds valid lit frames with the actor as a caster for all three shots', () => {
     const { handle } = stage(actor);
     for (const angle of ['side', 'gameplay', 'front'] as const) {
