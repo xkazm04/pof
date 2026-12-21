@@ -192,7 +192,7 @@ export function LayoutLab() {
         <div role="status" aria-live="polite" className="sr-only" data-testid="lab-view-announcer">{SCREEN_NAME[screen]} view</div>
         {/* The Cockpit comes and goes at once: its header is part of it, so a cross-fade would leave the page headless. */}
         {screen === 'cockpit' ? (
-          <div id="lab-view" tabIndex={-1} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', outline: 'none' }}>
+          <div id="lab-view" tabIndex={-1} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <FloorHostContext.Provider value={floorHost}><GameCockpit t={theme} /></FloorHostContext.Provider>
           </div>
         ) : <AnimatePresence mode="wait" initial={false}>

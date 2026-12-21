@@ -69,7 +69,7 @@ describe('Punchcard at 10x scale', () => {
     // The strip still draws the whole room, binned to the screen.
     const ribbon = c.querySelector('[data-role="l1-strip-track"] div');
     expect(ribbon?.children.length).toBeLessThanOrEqual(480);
-  }, 30000);
+  });
 
   it('the dev-flag source serves only the synthetic game, with a plan that parses and labels itself synthetic', async () => {
     const src = makeScaleSource();
@@ -81,5 +81,5 @@ describe('Punchcard at 10x scale', () => {
     expect(c.querySelector('[data-role="l1-mast"]')?.textContent).toContain('Synthetic');
     expect(c.querySelector('[data-role="l1-rail"]')?.textContent).not.toContain('Graphics');
     expect(c.querySelectorAll('[data-role="l1-table-row"]').length).toBeLessThanOrEqual(PAGE_SIZE);
-  }, 30000);
+  });
 });
