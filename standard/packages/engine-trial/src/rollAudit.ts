@@ -4,7 +4,7 @@
 import { garment, ground } from './rollSurface.ts';
 import { LAST, playback } from './rollScore.ts';
 import { stressAudit } from './rollStress.ts';
-import { supportAudit } from './rollSupportAudit.ts';
+import { loadAudit, supportAudit } from './rollSupportAudit.ts';
 import { deformationAudit } from './rollDeformation.ts';
 import { kinematics } from './rollKinematics.ts';
 import { outlineAudit } from './rollOutline.ts';
@@ -13,16 +13,18 @@ export function audit(rows:number[][]) {
   const {centreTraceMetres,tuck,...motion} = kinematics(rows);
   const g = garment(rows), action = playback(rows);
   const p = new Float64Array(g.mesh.positions.length);
+  const contactLoad = loadAudit(action.loads);
   const support = supportAudit(g), deformation = deformationAudit(g), outline = outlineAudit(g);
   for (let k=0;k<=LAST*16;k++) {
     const t = k/16, pose = action.pose(t);
     const h = ground(g.patches,g.place(pose,t,p));
     support.add(t,h,p);
+    contactLoad.add(t,h.gap);
     if (k%4===0) deformation.add(t,pose,p);
     if (k%16===0) outline.add(t,pose,p,h);
   }
   const {palms,patches,...contacts} = support.read();
-  const checks = {...contacts,...motion,...deformation.read(),bendStress:stressAudit(g),readability:outline.read()};
+  const checks = {...contacts,loadedSupport:contactLoad.read(),...motion,...deformation.read(),bendStress:stressAudit(g),readability:outline.read()};
   const failed = Object.entries(checks).filter(([,v])=>!v.pass).map(([name])=>name);
   return {
     actor:'Trail courier', action:'Running right shoulder roll',

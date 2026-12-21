@@ -197,7 +197,7 @@ export function kinematics(rows:number[][]) {
   const wrongWay = accel.filter((a,i)=>{
     const t = (i+1)/4;
     if (t>=27 && t<=39) return a<-.001;
-    if (t>=46 && t<=75) return a>.001;
+    if (t>=47 && t<=75) return a>.001;
     return Math.abs(a)>.001;
   }).length;
   return {
@@ -225,7 +225,7 @@ export function kinematics(rows:number[][]) {
       minApparentLoad:minLoad,maxApparentLoad:maxLoad.value,peakLoadTick:maxLoad.tick,
       boundMinApparentLoad:-1e-8,loadsAtKnots:loads,
       sampledMinLoad:Math.min(...discreteLoads),sampledMaxLoad:Math.max(...discreteLoads),
-      method:'Forward push at 27 to 39, coasting to 46, gradual braking to 75. Count acceleration outside that pattern above 0.001 m/s². Apparent vertical load in body weights is 1 plus spline acceleration divided by gravity. Linear between knots, with 1e-8 numerical tolerance. Also compare centred 60 Hz differences of the FK mass centre.',
+      method:'Forward push at 27 to 39, coasting to 47, gradual braking to 75. Count acceleration outside that pattern above 0.001 m/s². Apparent vertical load in body weights is 1 plus spline acceleration divided by gravity. Linear between knots, with 1e-8 numerical tolerance. Also compare centred 60 Hz differences of the FK mass centre.',
       pass:Math.abs(approach-3.5)<=.1 && Math.abs(recovery-3.5)<=.1 && minSpeed>0 && wrongWay===0 && minLoad>=-1e-8,
     },
     traction:traction(loads),

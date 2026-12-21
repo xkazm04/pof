@@ -3,7 +3,7 @@ import { GRAVITY } from '@pof-std/engine-motion';
 // The solver works in centimetres and 60 Hz ticks.
 const g = GRAVITY * 100 / 3600;
 const flight = (t:number) =>
-  (t>=2 && t<=7) || (t>=20 && t<=26) || t===46 || (t>=76 && t<=81) || t>=96;
+  (t>=2 && t<=7) || (t>=20 && t<=26) || (t>=45 && t<=47) || (t>=76 && t<=81) || t>=96;
 
 /** Fit cubic B-spline control heights to the through keys. The second
  * derivative at knot i is the second difference of the control polygon.

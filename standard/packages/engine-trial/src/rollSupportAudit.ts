@@ -71,6 +71,48 @@ function record(segment:Contact) {
   };
 }
 
+/** Contact windows check declared holds. Independently test the
+ * converse against the moving surface, including every hand-off.
+ * The height spline's acceleration is linear between adjacent knots. */
+export function loadAudit(loads:readonly number[]) {
+  const support = new Set(dressedContacts.map(c=>c.part));
+  support.add('fingers.l');
+  support.add('fingers.r');
+  let loaded = 0, unsupported = 0, peak = -Infinity, tick = 0;
+  let part = '', peakLoadWithoutSupport = 0;
+  return {
+    add(t:number,gap:Record<string,number>) {
+      const i = Math.min(loads.length-2,Math.floor(t)), b = t-i;
+      const load = (1-b)*loads[i]+b*loads[i+1];
+      if (load<=1e-8) return;
+      loaded++;
+      let distance = Infinity, here = '';
+      for (const name of support) {
+        if (gap[name]<distance) {
+          distance = gap[name];
+          here = name;
+        }
+      }
+      if (distance>peak) {
+        peak = distance;
+        tick = t;
+        part = here;
+      }
+      if (distance>0.010) {
+        unsupported++;
+        peakLoadWithoutSupport = Math.max(peakLoadWithoutSupport,load);
+      }
+    },
+    read() {
+      return {
+        boundMaxGapMm:10,maxGapMm:mm(peak),tick,part,loaded,unsupported,peakLoadWithoutSupport,
+        pass:loaded>0 && unsupported===0,
+        method:'Whenever apparent load exceeds 1e-8 body weights, find the nearest legal support patch, regardless of declared timing. Additional 10 mm check at the ground sampling rate.',
+      };
+    },
+  };
+}
+
 // A catch starts at first approach within a centimetre of the plane.
 // Scan the full action to find separate landings of the same foot.
 interface Interval { from:number; to:number }

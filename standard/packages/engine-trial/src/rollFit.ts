@@ -629,14 +629,15 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
   // the longer, stationary toe holds against the final C2 height curve.
   const catchPose = settleHolds(seed,'hands');
   const held = settleHolds(settleLift(catchPose),'feet');
-  clearReleases(held);
-  return cushionStride(held);
+  const stride = cushionStride(held);
+  finishTransfers(stride);
+  return stride;
 }
 
 /** Draw in the right shoulder before the hand travels back. Lift the
  * free boot over the ground as the heel comes in beneath the hip.
  * Offsets in degrees in the same channel order as the through keys. */
-function clearReleases(rows:number[][]) {
+function finishTransfers(rows:number[][]) {
   function offset(start:number,channel:number,values:number[][]) {
     values.forEach((v,i)=>v.forEach((angle,j)=>rows[start+i][channel+j]+=angle));
   }
@@ -645,8 +646,43 @@ function clearReleases(rows:number[][]) {
     [-.65,-.69,.06,-.17],[-.23,-.27],
   ]);
   offset(56,legBase('l'),[
-    [0,0,0,0,.4],[0,0,0,0,1.3,-.25],[0,0,0,0,2.7,-.7],[.3,0,0,0,4.14,-1.7],
-    [.87,0,0,0,4.93,-2.36],[.74,0,0,0,4.75,-2.46],[.05,0,0,.33,3.2,-2.13],[.04,0,0,0,.07,-.12],
+    [0,0,0,0,.4],[0,0,0,0,1.3,-.25],[0,0,0,0,2.7,-.7],[.18,0,0,0,4.14,-1.7],
+    [.49,0,0,0,4.93,-2.36],[.60,0,0,0,4.75,-2.46],[.05,0,0,.33,3.2,-2.13],[.04,0,0,0,.07,-.12],
+  ]);
+  // Shift weight from the seat into the right heel. The small height
+  // adjustment is in cubic spline control points (centimetres). Taking
+  // the [1,4,1] average retains the same acceleration outside the catch.
+  const sink = [0,-.04,-.185,-.37,-.52,-.20,-.03,0];
+  sink.forEach((v,i)=>{
+    rows[55+i][0] += (4*v+(sink[i-1]??0)+(sink[i+1]??0))/6;
+  });
+  const right = legBase('r'), left = legBase('l');
+  offset(55,right,[
+    [-.69,-.08,-.13,-.11],[-2.65,-.28,-.45,-.66],[-5.46,-.73,-1.16,-1.67],
+    [-7.46,-1.31,-1.82,-2.36],[-6.72,-1.65,-1.96,-2.32],[-1.03,-.57,-.68,-.45],[0,-.04,-.11],
+  ]);
+
+  // Bring the heel down as the load starts. Let the toe follow the
+  // ground until the push is complete, including between film frames.
+  offset(4,left,[
+    [-.60,0,0,-1.05,.2],[-1.89,0,0,-3.15,.88],[-3.27,0,0,-5,1.9],[-3.78,0,0,-5.43,2.52],
+  ]);
+  offset(24,right,[-.43,-1,-1.54].map(a=>[a,0,0,a*1.63,a*.17]));
+  offset(79,left,[[-.28,0,0,-.46,-.04],[-1.16,0,0,-1.92,-.22],[-2.07,0,0,-3.4155,-.3726]]);
+  offset(2,right,[
+    [.35,0,0,-.29,-3.78,0,2.1],[.30,0,0,-.41,-3.05,0,1.71],
+    [.13,0,0,-.15,-1.23,0,.68],[.03,0,0,-.06,-.32,0,.17],
+  ]);
+  offset(34,right+4,[
+    [.03,0,-.04],[.08,0,-.13],[.10,0,-.20],[-.04,0,-.09],
+    [-.08,0,.37],[-.11,0,.28],[-.05,0,.11],
+  ]);
+  offset(76,right,[
+    [.28,0,0,-.25,-2.14,0,.58],[.24,0,0,-.22,-1.95,0,.54],[.13,0,0,-.09,-.66,0,.19],
+  ]);
+  offset(96,left,[
+    [.09,0,0,-.70,-3.22,0,1.96],[.04,0,0,-.52,-3.61,0,2.1],
+    [0,0,0,-.18,-1.72,0,.98],[0,0,0,0,-.43,0,.18],
   ]);
 }
 

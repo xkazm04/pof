@@ -1,7 +1,7 @@
 import { expect,test } from 'vitest';
 import { JOINT_INDEX, jointPosition, worldJoints, type JointName } from '@pof-std/engine-motion';
 import { settleHolds } from '../src/rollFit.ts';
-import { grip, supportAudit } from '../src/rollSupportAudit.ts';
+import { grip, loadAudit, supportAudit } from '../src/rollSupportAudit.ts';
 import { deformationAudit } from '../src/rollDeformation.ts';
 import { stressCases } from '../src/rollStress.ts';
 import { garment, ground } from '../src/rollSurface.ts';
@@ -69,6 +69,20 @@ test('tracks a toe drag before a declared heel catch separately from the lock', 
   expect(plantedFeet.measured.find(c=>c.from===60)!.slip.distanceMm).toBe(0);
   expect(nearGroundSlip.maxMm).toBeCloseTo(30);
   expect(nearGroundSlip.pass).toBe(false);
+});
+
+test('checks the actual support under load between release and catch, allowing free flight', () => {
+  const track = loadAudit([1,0,0,3]);
+  track.add(0,{'palm.l':.005,head:.001});
+  track.add(.5,{'fingers.l':.009});
+  track.add(1.5,{'palm.l':.035,'guard.r':.029});
+  expect(track.read().pass).toBe(true);
+  track.add(2.5,{'guard.r':.013,head:.004});
+  const result = track.read();
+  expect(result.maxGapMm).toBe(13);
+  expect(result.unsupported).toBe(1);
+  expect(result.peakLoadWithoutSupport).toBe(1.5);
+  expect(result.pass).toBe(false);
 });
 
 test('the finishing pass reduces toe and digit chatter without changing other poses', () => {

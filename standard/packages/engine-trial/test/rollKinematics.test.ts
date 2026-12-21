@@ -39,7 +39,7 @@ test('keeps gravity in flight and never pulls down between successive fits', () 
   const loads = action.loads;
   const h = (t:number)=>action.controls(t)[0];
   expect(Math.min(...loads)).toBeGreaterThan(-1e-8);
-  expect(Math.abs(loads[46])).toBeLessThan(1e-8);
+  for (const t of [45,46,47]) expect(Math.abs(loads[t])).toBeLessThan(1e-8);
   for (const [from,to] of [[2,7],[20,26],[76,81],[96,100]]) {
     for (let t=from;t<=to;t++) expect(Math.abs(loads[t])).toBeLessThan(1e-8);
   }
@@ -70,7 +70,7 @@ test('matches derivatives even at a sudden change in load', () => {
 });
 
 test('changes horizontal speed only under load and differentiates the actual course', () => {
-  for (const [a,b] of [[2,8],[19,27],[43,46],[76,82],[96,100]]) {
+  for (const [a,b] of [[2,8],[19,27],[43,47],[76,82],[96,100]]) {
     for (let t=a;t<=b;t+=.25) expect(horizontalAcceleration(t)).toEqual([0,0,0]);
   }
   for (let i=0;i<LAST;i++) {

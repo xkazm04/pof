@@ -45,7 +45,7 @@ function horizontal(t:number,pulse:typeof impulse,startX:number,startZ:number,un
     + .020*pulse(t,39,43) - .317*pulse(t,50,60) + .194*pulse(t,60,67)
     + .069*pulse(t,65,75) - .239*pulse(t,83,96);
   const push = .537*pulse(t,27,34) + .106*pulse(t,33,39) + .102*pulse(t,37,39);
-  const brake = .338*pulse(t,46,66) + .298*pulse(t,57,66) + .109*pulse(t,59,75);
+  const brake = .338*pulse(t,47,65) + .298*pulse(t,57,66) + .109*pulse(t,59,75);
   const z = startZ + push - brake;
   return [x/units,0,z/units];
 }
