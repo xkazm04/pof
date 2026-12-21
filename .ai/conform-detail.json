@@ -28594,6 +28594,22 @@
           "evidence": "src/components/modules/content/level-design/LevelFlowEditor/index.tsx:120 The backdrop is an SVG pattern. There are no sprite batches or texture pages to group by."
         }
       ]
+    },
+    "a40f685e-6d5d-4fce-86a0-22e1d37f95d2/agent-instruction-files": {
+      "context": "database-layer",
+      "subject": "agent-instruction-files",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-21",
+      "evaluatedTs": "2026-12-21T22:01:41.711Z",
+      "worker": "44cd42ac-9524-4dcd-a9d9-3577c5f770de",
+      "techniques": [
+        {
+          "technique": "line-earning",
+          "verdict": "deviation",
+          "evidence": ".claude/CLAUDE.md:70 Fails the 'unreachable' half of the admission test. It is a per-file and tree description plus config values that db.ts:13, db.ts:70 and next.config.ts:14 state directly. The same line omits the test-isolation override at db.ts:12, which has no mention in CLAUDE.md or .claude/rules."
+        }
+      ]
     }
   }
 }

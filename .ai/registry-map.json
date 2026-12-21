@@ -13902,8 +13902,12 @@
           "revision": 31,
           "changedAt": "2026-09-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "state": "deviation",
+          "priorNotApplicable": 4,
+          "evidence": ".claude/CLAUDE.md:70 The always-loaded file's only line about this context restates facts an agent can grep in the context's own code (the default path, WAL, serverExternalPackages, the *-db.ts naming) and leaves out the unreachable one, the POF_DB_PATH override that keeps tests off the real DB, so every session pays for the line and it changes no behaviour.",
+          "evaluatedAt": "2026-12-21",
+          "evaluatedAgainst": "sha256-b2:b8c8de663e610a6c",
+          "evaluatedRevision": 33
         },
         {
           "subject": "agent-cli-transport",
