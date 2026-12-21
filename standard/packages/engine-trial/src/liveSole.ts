@@ -1,7 +1,10 @@
 import type { RigInstance, Vec3 } from '@pof-std/engine-motion';
 import { clamp, mix } from './liveLimb.ts';
 
-export type Footwear = RigInstance & { outsole?: (angle: number) => Vec3 };
+export type Footwear = RigInstance & {
+  outsole?: (angle: number) => Vec3;
+  solePoints?: readonly Vec3[];
+};
 
 /** A rigid boot rolls along the lower hull of its sole. Project the
  * actual vertices into the plane of ankle flexion. At any pitch the

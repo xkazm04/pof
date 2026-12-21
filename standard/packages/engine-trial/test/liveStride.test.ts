@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { jointPosition, jointRotation, quatRotate, worldJoints, type Vec3 } from '@pof-std/engine-motion';
 import { Ground } from '../src/liveGround.ts';
-import { advanceStride, footPhase, jogging, pushOff, startStride, trackHeight } from '../src/liveStride.ts';
-import { minus } from '../src/liveLimb.ts';
+import { advanceStride, footPhase, jogging, pushOff, shoe, startStride, strideTime, trackHeight } from '../src/liveStride.ts';
+import { outsole } from '../src/liveSole.ts';
+import { minus, plus } from '../src/liveLimb.ts';
 import { rig, SIDES } from '../src/rollScore.ts';
 
 const ground = new Ground([
@@ -241,5 +242,29 @@ it('settles a braking boot onto one tread when the predicted landing changes hei
         expect(Math.min(Math.abs(y),Math.abs(y-0.15))).toBeLessThan(0.02);
       }
     }
+  }
+});
+
+it('lands on a rounded obstruction at the bearing point of the sole', () => {
+  const solePoints: Vec3[] = [[0,-0.076,0],[-0.014,-0.076,0.14],[0.021,-0.076,0.14]];
+  const r = { ...rig,solePoints,outsole:outsole(solePoints) };
+  for (const side of SIDES) {
+    const t = { x:0,z:0,speed:2.7,yaw:0 };
+    const f = side==='l' ? 1 : -1;
+    const x = f*rig.measurements.hipWidth*0.45;
+    const z = 0.65*t.speed*strideTime(t.speed);
+    const rock = new Ground([{ type:'ellipsoid',center:[x+0.07,0,z+0.04],radii:[0.18,0.12,0.23] }]);
+    const stride = startStride(r,rock,t,side==='l' ? 0.57 : 1.57);
+    while (footPhase(stride.phase,side)>1) {
+      t.z += t.speed/60;
+      advanceStride(r,rock,t,stride);
+    }
+    const ankle = shoe(r,stride.feet[side],0);
+    expect(ankle.position[1]).toBeGreaterThan(0.13);
+    const gaps = solePoints.map(([a,b,c]) => {
+      const [x,y,z] = plus(ankle.position,quatRotate(ankle.rotation,[-f*a,b,c]));
+      return y-rock.height(x,z);
+    });
+    expect(Math.min(...gaps)).toBeCloseTo(0.002,5);
   }
 });

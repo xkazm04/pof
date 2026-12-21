@@ -227,12 +227,16 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       // turn first would swing a free leg across the next take-off.
       const error = queue && turnRate === 0 ? 0 : angle(heading-t.yaw);
       const accel = 0.032;
-      const speed = Math.min(0.163,Math.sqrt(2*accel*Math.abs(error)+0.25*accel*accel)-0.5*accel);
+      // Finish with a partial tick. Solving for a continuous stop
+      // can overshoot and reverse the turn repeatedly at small angles.
+      const ticks = Math.max(1,Math.ceil(Math.sqrt(2*Math.abs(error)/accel+0.25)-0.5));
+      const speed = Math.min(0.163,Math.abs(error)/ticks+0.5*accel*(ticks-1));
       turnRate += clamp(Math.sign(error)*speed-turnRate,-accel,accel);
       t.yaw += turnRate;
       // Shorten the stride on a tight bend. Otherwise the supporting
       // leg reaches full extension before the trailing heel can lift.
-      t.speed += clamp(target*(1-0.95*Math.abs(turnRate))-t.speed,-0.18,0.18);
+      const bendSpeed = Math.max(Math.min(target,2.4),target*(1-2.05*Math.abs(turnRate)));
+      t.speed += clamp(bendSpeed-t.speed,-0.18,0.18);
       t.x += Math.sin(t.yaw)*t.speed/60;
       t.z += Math.cos(t.yaw)*t.speed/60;
       advanceStride(rig, world, t, stride, error-turnRate,turnRate);
@@ -274,11 +278,13 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     // can both be high, especially going uphill. Avoid pulling the hips
     // down for a single tick when the nearest boot switches.
     const u = stride.phase%1;
-    const flight = 0.075*ease(0.58,0.79,u)*ease(1,0.82,u);
+    const flight = 0.075*ease(0.53,0.79,u)*ease(1,0.82,u);
     const outgoing = !roll ? flight : flight*ease(resume,59,age);
-    const cap = clearanceLimit(age,roll ? entry : 0,roll?.brakeLoad) + outgoing;
+    let cap = clearanceLimit(age,roll ? entry : 0,roll?.brakeLoad) + outgoing;
     const over = ease(11,19,age)*ease(48,40,age);
-    const support = reuse?.support ?? measure(ground,origin,matrices,over>0);
+    const step = !roll && u>0.26 && u<0.98 && ground.features.some(f=>f.type==='box');
+    const support = reuse?.support ?? measure(ground,origin,matrices,step || over>0);
+    if (step) cap += ease(0.26,0.5,u)*ease(0.98,0.76,u)*(support.gap-support.lip);
     const gap = mix(support.gap,support.lip,over);
     // Ease into the flight limit as the outgoing boot lifts away.
     // Leave the entire contact band unaffected.

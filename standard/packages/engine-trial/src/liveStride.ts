@@ -165,7 +165,59 @@ function twist(q: Quat, facing: number) {
   return Math.atan2(Math.sin(d),Math.cos(d));
 }
 
-export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stride, turn = 0, rate = 0) {
+// Near a tread edge the reachable landing can change by a whole
+// boot length. Limit the correction increasingly as the foot descends.
+function retarget(g: Ground, t: Travel, goal: Target, next: Target, blend: number, u: number) {
+  const rise = Math.abs(next.position[1]-goal.position[1]);
+  const slow = rise>0.055 && (riser(g,t.x,t.z,2) || g.near(t.x,t.z,2).features.some(f=>f.type==='ellipsoid'))
+    ? ease(0.055,0.14,rise)*ease(1.05,1.32,u) : 0;
+  const amount = blend*(1-0.64*slow);
+  const distance = Math.hypot(...minus(goal.position,next.position));
+  const limit = 0.112+0.15*ease(1.5,1.1,u)+1.55*ease(1.13,0.87,u);
+  const bounded = smoothMin(distance*amount,limit,0.07);
+  return blendTarget(goal,next,distance>1e-6 ? bounded/distance : amount);
+}
+
+// Pick one tread for the last part of the swing. A turn that would
+// leave the hip above the step needs a support on top of it as well.
+function landingOnStep(
+  r: Footwear, g: Ground, t: Travel, side: Side, goal: Target, turn: number, toLoad: number,
+) {
+  const [x,,z] = goal.position;
+  const face = riser(g,x,z,0.47);
+  if (!face) return;
+  const heading = t.yaw+hand(side)*0.053+clamp(turn,-1.12,1.12);
+  const target = foothold(r,g,x,z,heading,true);
+  if (Math.abs(turn)<=0.21 || target.position[1]>=face.base+0.03) return target;
+  const { axis,sign,d } = face;
+  const yaw = t.yaw+clamp(turn*0.76,-0.75,0.75);
+  const hip = offset({ ...t,yaw },hand(side)*r.measurements.hipWidth*0.45,toLoad*t.speed/60);
+  const level = d+sign*(axis ? hip[2]-z : hip[0]-x);
+  if (level>=-0.01) return target;
+  const shift = -sign*(d+0.1);
+  return foothold(r,g,x+(axis ? 0 : shift),z+(axis ? shift : 0),heading,true);
+}
+
+// Recompute the normal after a late change of direction. On a rock
+// the corner of the rectangular planning footprint can miss the boot.
+// Check the actual sole in its landing attitude on those last ticks.
+function settleOnSurface(r: Footwear, g: Ground, current: Target, side: Side, u: number) {
+  const [x,,z] = current.position;
+  const goal = foothold(r,g,x,z,-twist(current.rotation,0));
+  const patch = g.near(x,z,0.31);
+  if (r.solePoints && r.outsole && patch.features.some(f=>f.type==='ellipsoid')) {
+    const height = r.outsole(0)[1];
+    let floor = -Infinity;
+    for (const [px,py,pz] of r.solePoints) {
+      const v = quatRotate(goal.rotation,[-hand(side)*px,py+height,pz]);
+      floor = Math.max(floor,patch.height(x+v[0],z+v[2])-v[1]);
+    }
+    goal.position[1] = floor+0.002;
+  }
+  return blendTarget(current,goal,ease(1.68,1.96,u));
+}
+
+export function advanceStride(r: Footwear, g: Ground, t: Travel, stride: Stride, turn = 0, rate = 0) {
   const delta = (1+1.85*Math.abs(rate)) / (60 * strideTime(t.speed));
   // A standing runner can push off either foot. Step into the
   // turn while the outside boot stays planted through the transfer.
@@ -197,30 +249,33 @@ export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stri
     const facing = t.yaw + Math.max(-turnLimit,Math.min(turnLimit,turn*0.8));
     if (blend>0) {
       const next = plant(r,g,{ ...t,yaw:facing },side,2-u);
-      stride.goal[side] = blendTarget(stride.goal[side],next,blend);
+      // Keep a useful stance when stopping. A tiny shuffle cannot
+      // clear the ground and only destabilizes the loaded boot.
+      const foot = stride.feet[side];
+      if (t.speed===0 && stride.goal[side]===foot && Math.hypot(...minus(next.position,foot.position))<0.042) continue;
+      stride.goal[side] = retarget(g,t,stride.goal[side],next,blend,u);
     }
-    // The blend between two treads is in mid-air. Pick one physical
-    // landing and converge to it through the last part of the swing.
-    if (u>=1.53) {
-      if (u-delta<1.53) {
-        const { position:[x,y,z],rotation } = stride.goal[side];
-        const heading = -twist(rotation,0);
-        const physical = foothold(r,g,x,z,heading,true);
-        if (Math.abs(physical.position[1]-y)>0.012) stride.landing = physical;
+    const descend = 1.46;
+    if (u>=descend) {
+      if (u-delta<descend) {
+        stride.landing = landingOnStep(r,g,t,side,stride.goal[side],turn,(2.28-u)/delta);
       }
       if (stride.landing) {
-        const weight = ease(1.53,1.94,u);
+        const a = ease(descend,1.94,u-delta);
+        const b = ease(descend,1.94,u);
+        const weight = b>=1 ? 1 : (b-a)/(1-a);
         stride.goal[side] = blendTarget(stride.goal[side],stride.landing,weight);
+        continue;
       }
     }
-    // A boot can still turn to face the bend on the way down, even
-    // when the landing point has already been chosen.
+    // A boot can still turn to face the bend on the way down.
     if (Math.abs(rate)>0.001) {
       const q = stride.goal[side].rotation;
       const aim = t.yaw + hand(side)*0.053 + clamp(turn,-0.53,0.53);
       const change = clamp(0.44*twist(q,aim),-0.145,0.145)*ease(1.15,1.55,u)*ease(2.08,1.7,u);
       stride.goal[side].rotation = quatMultiply(q,yaw(change));
     }
+    if (u>1.68 && !riser(g,t.x,t.z,2)) stride.goal[side] = settleOnSurface(r,g,stride.goal[side],side,u);
   }
 }
 
@@ -280,7 +335,7 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const ahead = g.envelope(x+tip[0],z+tip[2],3.5,0.68) - tip[1] + 0.032*k;
   const centre = g.envelope(x,z,3.8,0.68) + k * (0.122 + 0.15 * ease(0.86, 0.52, v));
   const over = -smoothMin(-centre,-ahead,0.054*k);
-  const swing = run+(1-run)*ease(0.06,0.28,Math.hypot(path[0],path[2]));
+  const swing = run+(1-run)*(stride.support ? ease(0,1.5,t.speed) : ease(0.06,0.28,Math.hypot(path[0],path[2])));
   target.position[1] -= swing * passing * smoothMin(0, target.position[1] - over, 0.035);
   // Descending from a ledge, carry the heel past the corner before
   // dropping to the next tread. Both endpoints of the tick can clear
@@ -383,16 +438,28 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
     // Pivoting across the flank of a rock needs an earlier release.
     if (u>0.32 && u<0.92 && Math.abs(turn)>0.33) {
       const normal = quatRotate(stride.feet[s].rotation,[0,1,0]);
-      const grade = ease(0.94,0.89,normal[1]);
+      const grade = ease(0.989,0.942,normal[1]);
       ankle[1] += 0.024*grade*ease(0.33,1.18,Math.abs(turn))*ease(0.32,0.64,u)*ease(0.92,0.64,u)*run;
     }
-    if (u > 0.29 && u < 1.18 && t.speed > 2.65) {
+    if (u>0.27 && u<1.04 && Math.abs(turn)>0.08) {
+      const prev = stride.feet[s];
+      const ball = plus(prev.position,quatRotate(prev.rotation,[0,0,0.162*k]));
+      const face = riser(g,ball[0],ball[2],0.21*k);
+      if (face && prev.position[1]<face.base+0.08) {
+        const d = face.d+face.sign*(face.axis ? t.z-ball[2] : t.x-ball[0]);
+        const clear = ease(0.21,0.115,face.d/k)*Math.max(ease(0.24,-0.16,d),ease(0.16,0.09,face.d/k));
+        ankle[1] += 0.143*clear*ease(0.08,0.99,Math.abs(turn))*ease(0.27,0.61,u)*ease(1.04,0.72,u)*run;
+      }
+    }
+    let late = 0;
+    if (u > 0.12 && u < 1.18 && t.speed > 2.65) {
       const prev = stride.feet[s].position;
       const front = offset(t,0,0.36);
       const rise = g.envelope(front[0],front[2],0.7)-prev[1];
       const leap = ease(0.06,0.15,rise)*ease(0.29,0.83,u)*ease(1.18,0.75,u);
       const back = (t.x-prev[0])*Math.sin(t.yaw)+(t.z-prev[2])*Math.cos(t.yaw);
       const lag = back-(u-0.22)*strideTime(t.speed)*t.speed;
+      late = ease(0.06,0.2,lag)*ease(2.65,3.2,t.speed)*ease(0.12,0.51,u);
       ankle[1] += leap*0.118*ease(2.65,3.8,t.speed)*ease(0,0.09,lag);
     }
     const hip = quatRotate(hips, [hand(s)*r.measurements.hipWidth/2, r.measurements.legLength-r.measurements.pelvisHeight, 0]);
@@ -400,10 +467,10 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
     const span = Math.hypot(dx,dz);
     // Push off early if a sharp change of direction is taking the
     // supporting leg outside its reach. Lead with the vertical motion.
-    const release = ease(0.20,0.51,u)*ease(1.0,0.82,u)*ease(0.06,0.47,Math.abs(turn));
+    const release = ease(0.08,0.50,u)*ease(1.0,0.82,u)*Math.max(late,ease(0.06,0.68,Math.abs(turn)));
     const pull = release*(span-smoothMin(span,0.51*k,0.155*k));
     const extra = pull*pull/(pull+0.023*k);
-    ankle[1] += 0.43*pull;
+    ankle[1] += 0.43*pull+0.003*ease(0,0.038*k,pull);
     const dist = span-extra;
     const fraction = extra/Math.max(0.001,span);
     ankle[0] -= dx*fraction;

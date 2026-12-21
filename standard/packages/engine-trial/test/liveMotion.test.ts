@@ -214,3 +214,21 @@ it('deflects the raised heels away from the blow while keeping the palms and cro
     expect(drift).toBeLessThan(0.01);
   }
 });
+
+it('settles on the requested heading without alternating across it on later ticks', () => {
+  const c = rowan('A');
+  const g = new Ground([]);
+  for (const turn of [0.01,-1.23,1.57,2.77,-3.14]) {
+    const jog = player(c,g,action,{ body:'A',position:[0,0,0],facing:[0,1],speed:3.5 });
+    const input: Input = { stick:[3.5*Math.sin(turn),3.5*Math.cos(turn)],roll:false,hit:null };
+    let last = jog.tick(input).root;
+    for (let i=1;i<45;i++) {
+      const now = jog.tick(input).root;
+      if (i>=30) {
+        expect((now[0]-last[0])*60).toBeCloseTo(input.stick[0],8);
+        expect((now[2]-last[2])*60).toBeCloseTo(input.stick[1],8);
+      }
+      last = now;
+    }
+  }
+});

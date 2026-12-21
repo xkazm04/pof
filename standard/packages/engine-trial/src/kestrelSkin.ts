@@ -198,6 +198,6 @@ export function kestrel(body: Body, bones: Bone[], mesh: MeshCommand, region: Ui
     const p = data.bind.subarray(3*i,3*i+3);
     sole.push(affineTransformPoint(boot.inverse,0,[p[0],p[1],p[2]]));
   }
-  const rig = { ...kestrelRig(body,bones),outsole:outsole(sole) };
+  const rig = { ...kestrelRig(body,bones),outsole:outsole(sole),solePoints:sole };
   return { rig,surface:data,skin:driveKestrel(rig,bones,body) };
 }
