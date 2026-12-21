@@ -5,7 +5,8 @@
  * Scopes, innermost first: `dialog` > `find` > `hall` > `item` (the L2 Desk) > `room` (L1) > `map` (L0). A key
  * resolves in the TOP scope only (no fall-through: that is what leaked `[ ]`, `1-3`, `D` and `/` under the Desk);
  * `global` bindings apply under any non-modal top scope that does not bind the same key itself. A `surface` narrows a
- * binding to one surface of its scope (the lore Stripboard inside `room`, the quest map inside `item`, the match
+ * binding to one surface of its scope (the lore Stripboard inside `room`, a map (`questmap`: story maps and
+ * zone maps) or a state diagram (`diagram`) inside `item`, the match
  * compare inside `dialog`) and wins over the scope-wide binding of the same key.
  */
 
@@ -14,7 +15,7 @@ export type KeyScope = (typeof KEY_SCOPES)[number];
 /** Modal scopes: nothing below them, not even a global key, receives a key. */
 export const MODAL_SCOPES: readonly KeyScope[] = ['dialog', 'find'];
 
-export const KEY_SURFACES = ['punchcard', 'lore', 'questmap', 'match', 'keys'] as const;
+export const KEY_SURFACES = ['punchcard', 'lore', 'questmap', 'diagram', 'match', 'keys'] as const;
 export type KeySurface = (typeof KEY_SURFACES)[number];
 
 export interface KeyBinding {
@@ -34,6 +35,7 @@ export interface KeyBinding {
   source: string;
 }
 
+const ARROWS = [['ArrowUp', 'up'], ['ArrowDown', 'down'], ['ArrowLeft', 'left'], ['ArrowRight', 'right']] as const;
 const DIGITS_1_9 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 export const FLOOR_BINDINGS: readonly KeyBinding[] = [
@@ -87,9 +89,18 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   // Brackets only: plain arrows on the Desk belong to its sliders, clips, tabs, maps and graphs.
   { scope: 'item', keys: ['['], action: 'item.prev', label: 'Previous record', line: 'Previous or next record', source: 'v2: L2Page pager' },
   { scope: 'item', keys: [']'], action: 'item.next', label: 'Next record', line: 'Previous or next record', source: 'v2: L2Page pager' },
-  { scope: 'item', surface: 'questmap', keys: ['+', '='], action: 'questmap.zoomIn', label: 'Zoom the map in', source: 'surface.js:289' },
-  { scope: 'item', surface: 'questmap', keys: ['-'], action: 'questmap.zoomOut', label: 'Zoom the map out', source: 'surface.js:290' },
-  { scope: 'item', surface: 'questmap', keys: ['0'], action: 'questmap.fit', label: 'Fit the map', source: 'surface.js:291' },
+  ...(['questmap', 'diagram'] as const).flatMap((surface): KeyBinding[] => [
+    { scope: 'item', surface, keys: ['+', '='], action: `${surface}.zoomIn`, label: 'Zoom in', source: 'surface.js:289' },
+    { scope: 'item', surface, keys: ['-'], action: `${surface}.zoomOut`, label: 'Zoom out', source: 'surface.js:290' },
+    { scope: 'item', surface, keys: ['0'], action: `${surface}.fit`, label: 'Fit it to the page', source: 'surface.js:291' },
+  ]),
+  ...ARROWS.flatMap(([key, way]): KeyBinding[] => [
+    { scope: 'item', surface: 'questmap', keys: [key], action: `questmap.${way}`, label: `Move the map ${way}`, line: 'Move the map', source: 'v2: MapPieceStage' },
+    { scope: 'item', surface: 'questmap', keys: [`Shift+${key}`], action: `questmap.${way}Far`, label: `Move the map ${way}, a larger step`, line: 'Move it in larger steps', source: 'v2: MapPieceStage' },
+    { scope: 'item', surface: 'diagram', keys: [key], action: `diagram.${way}`, label: `The nearest box ${way === 'up' ? 'above' : way === 'down' ? 'below' : `on the ${way}`}`, line: 'Go to the nearest box', source: 'v2: Diagram' },
+  ]),
+  { scope: 'item', surface: 'diagram', keys: ['Enter'], action: 'diagram.select', label: 'Select it, to read it in full', yields: true, source: 'v2: Diagram' },
+  { scope: 'item', surface: 'diagram', keys: ['Escape'], action: 'diagram.clear', label: 'Clear the selection, then back to the room', source: 'v2: Diagram' },
 
   /* hall: the Match Cut */
   { scope: 'hall', keys: ['Escape'], action: 'hall.back', label: 'Step back: clear the search, leave the note, then back to the plan', inInputs: true, source: 'hall.js:549-551' },

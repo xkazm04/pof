@@ -146,7 +146,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
       </div>
       <div className={f.cols} data-bare={!items.length || undefined}>
         <div className={f.results}>
-          {found && found.read.length > 0 && <p className={f.read}>Nothing spelled {found.read.map((r) => `\u201C${r.from}\u201D`).join(', ')}. Showing {found.read.map((r) => <b key={r.from}>{r.to}</b>)}.</p>}
+          {found && found.read.length > 0 && <p className={f.read}>Nothing spelled {found.read.map((r) => `\u201C${r.from}\u201D`).join(', ')}. Showing {found.read.map((r, i) => <span key={r.from}>{i ? ', ' : ''}<b>{r.to}</b></span>)}.</p>}
           <div ref={list} id="floor-find-list" className={f.list} role="listbox" aria-label="Results">
             {sections.map((s, si) => (
               <div key={s.key} role="group" aria-labelledby={s.label ? `floor-find-g${si}` : undefined} aria-label={s.label ? undefined : 'More'} className={f.group}>

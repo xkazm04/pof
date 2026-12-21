@@ -85,7 +85,7 @@ export class GameIndex {
   };
 
   /** Adds one typed word's points to every record that holds it; the records still in the running afterwards. */
-  private pass(w: string, k: number, loose: boolean, read: Map<string, string>): number[] {
+  private pass(w: string, k: number, loose: boolean, read: Map<string, string>, short: boolean): number[] {
     const { words, held, best, met, total } = this;
     const touched: number[] = [];
     const take = (id: number, points: readonly number[]) => {
@@ -109,14 +109,16 @@ export class GameIndex {
       found = true;
     }
     if (loose || !found) {
-      const far = slack(w.length);
-      let nearest = far + 1, near = '';
+      const three = short && w.length === 3, far = three ? 1 : slack(w.length);
+      let nearest = far + 2, near = '';
       const close: [number, number][] = [];
       for (let id = 0; far && id < words.length; id++) {
         const s = words[id];
         if (s.length < w.length - far || bitCount(mask & ~masks[id]) > far) continue;
-        const by = distance(w, s, far, w.length > 3);
-        if (by > far) continue;
+        const edits = distance(w, s, far, w.length > 3);
+        if (edits > far) continue;
+        // Of so few letters a dropped or swapped one ("irn") is the likelier slip than a wrong one ("urn").
+        const by = three && mask & ~masks[id] ? edits + 0.5 : edits;
         close.push([id, by]);
         if (by < nearest || (by === nearest && Math.abs(s.length - w.length) < Math.abs(near.length - w.length))) { nearest = by; near = s; }
       }
@@ -127,13 +129,13 @@ export class GameIndex {
     return touched;
   }
 
-  private run(words: readonly string[], loose: boolean, read: Map<string, string>): ArrayLike<number> {
+  private run(words: readonly string[], loose: boolean, read: Map<string, string>, short = false): ArrayLike<number> {
     const n = this.docs.length;
     if (this.total.length < n) { this.total = new Float32Array(n * 2); this.best = new Int16Array(n * 2); this.met = new Uint8Array(n * 2); }
     this.total.fill(0); this.met.fill(0);
     if (!words.length) { const all = new Int32Array(n); for (let i = 0; i < n; i++) all[i] = i; return all; }
     let alive: number[] = [];
-    for (let k = 0; k < words.length && (k === 0 || alive.length); k++) alive = this.pass(words[k], k, loose, read);
+    for (let k = 0; k < words.length && (k === 0 || alive.length); k++) alive = this.pass(words[k], k, loose, read, short);
     return alive;
   }
 
@@ -159,6 +161,8 @@ export class GameIndex {
     const read = new Map<string, string>();
     let found = this.run(q.words, false, read);
     if (!found.length && q.words.length > 1) { read.clear(); found = this.run(q.words, true, read); }
+    // Nothing at all: a word of three letters may then be one letter off.
+    if (!found.length && q.words.some((w) => w.length === 3)) { read.clear(); found = this.run(q.words, false, read, true); }
     const keep = this.tests(q.filters);
     const phrase = q.words.join(' '), home = this.gameId === here.gameId;
     const { docs, names, total } = this;

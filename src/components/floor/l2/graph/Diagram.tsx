@@ -2,12 +2,14 @@
 
 /**
  * The drawn graph: nodes and rules are real buttons over the lines, so the diagram is read and used with the keyboard
- * as well as the mouse (Tab walks it in reading order, arrow keys and dragging move it, + - 0 zoom). Clicking a node
- * or a rule chooses it; the page shows it in the reading column.
+ * as well as the mouse. It is one Tab stop: the arrow keys go to the nearest node that way, Enter chooses it, Esc clears
+ * the choice before it leaves the page, + - 0 zoom and dragging moves it. A chosen node or rule is shown in the reading
+ * column, which is also where the keyboard opens a rule.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { GraphDoc } from '@/lib/floor/model/l2/graph';
-import { useFloorKeys } from '../../keys';
+import { focusNear, useFloorKeys } from '../../keys';
+import { nearest, type Way } from './move';
 import { buildScene, estimate, fitZoom, stepZoom, twoWay, type Measure, type Scene } from './scene';
 import type { DrawnLink } from './links';
 import type { Tip } from './layout';
@@ -90,10 +92,39 @@ export default function Diagram({ doc, pick, onPick, warn, now, been, bar, onCra
   const scene = useMemo(() => (measure ? buildScene(doc, { w: size.w - 4, h: size.h - 4 }, measure) : null), [doc, size, measure]);
   const [own, setOwn] = useState<number | null>(null);
   const zoom = own ?? fitZoom(scene?.fit ?? 1);
-  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'questmap' } }, {
-    'questmap.zoomIn': () => setOwn(stepZoom(zoom, 1)),
-    'questmap.zoomOut': () => setOwn(stepZoom(zoom, -1)),
-    'questmap.fit': () => setOwn(null),
+
+  // The one node Tab lands on: the last one visited, unless another was chosen since; else where the graph starts.
+  const nodeOn = pick && 'node' in pick ? pick.node : undefined;
+  const [last, setLast] = useState<{ id?: string; pick?: string }>({});
+  const boxes = scene?.drawing.nodes;
+  const stop = [nodeOn !== last.pick ? nodeOn : undefined, last.id, now, doc.entry, ...doc.nodes.map((n) => n.id)].find((id) => id !== undefined && boxes?.[id]);
+  const visit = useCallback((id: string) => setLast({ id, pick: nodeOn }), [nodeOn]);
+  const go = (id: string | undefined) => { if (id !== undefined) ref.current?.querySelector<HTMLElement>(`[data-node="${CSS.escape(id)}"]`)?.focus(); };
+  const arrow = (way: Way) => {
+    if (!boxes || !focusNear(ref.current)) return undefined;
+    return () => {
+      const on = document.activeElement;
+      if (!(on instanceof HTMLElement) || !ref.current?.contains(on) || on === ref.current) { go(stop); return; }
+      const id = on.dataset.node, tag = on.closest<HTMLElement>('[data-for]')?.dataset.for;
+      const from = id !== undefined ? boxes[id] : tag !== undefined ? scene?.drawing.links[tag]?.label : undefined;
+      go(from ? nearest(from, boxes, way, id) ?? undefined : stop);
+    };
+  };
+  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'diagram' } }, {
+    'diagram.zoomIn': () => setOwn(stepZoom(zoom, 1)),
+    'diagram.zoomOut': () => setOwn(stepZoom(zoom, -1)),
+    'diagram.fit': () => setOwn(null),
+    get 'diagram.up'() { return arrow('up'); },
+    get 'diagram.down'() { return arrow('down'); },
+    get 'diagram.left'() { return arrow('left'); },
+    get 'diagram.right'() { return arrow('right'); },
+    get 'diagram.select'() { return stop !== undefined && ref.current?.contains(document.activeElement) ? () => { go(stop); onPick({ node: stop }); } : undefined; },
+    get 'diagram.clear'() {
+      if (!pick) return undefined;
+      const back = 'node' in pick ? pick.node : doc.edges.find((e) => e.id === pick.edge)?.from;
+      // What was read closes with its buttons: focus goes to the node it was about, never to nothing.
+      return () => { onPick(null); if (!ref.current?.contains(document.activeElement)) go(back); };
+    },
   });
 
   // Dragging the paper moves it; a press on a node or a rule stays a click.
@@ -130,19 +161,19 @@ export default function Diagram({ doc, pick, onPick, warn, now, been, bar, onCra
     </div>
     <div className={s.stage}>
       <div
-        ref={ref} className={s.viewport} tabIndex={0} role="region" data-testid="graph-viewport" data-zoom={zoom} data-dir={scene?.dir}
-        aria-label={`Diagram: ${doc.nodes.length} ${doc.words.nodes}. Arrow keys move it, plus and minus zoom. The same is readable under As text.`}
+        ref={ref} className={s.viewport} tabIndex={-1} role="region" data-testid="graph-viewport" data-zoom={zoom} data-dir={scene?.dir}
+        aria-label={`Diagram: ${doc.nodes.length} ${doc.words.nodes}, ${doc.edges.length} ${doc.words.edges}. Arrow keys go from one to the next, Enter reads it in full, plus and minus zoom. The same is readable under As text.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       >
         <span className={s.font} data-font="" aria-hidden="true">Hamburgefonstiv 0123</span>
-        {scene ? <Sheet doc={doc} scene={scene} zoom={zoom} pick={pick} onPick={onPick} warn={warn} now={now} been={been} /> : null}
+        {scene ? <Sheet doc={doc} scene={scene} zoom={zoom} pick={pick} onPick={onPick} warn={warn} now={now} been={been} stop={stop} onVisit={visit} /> : null}
       </div>
     </div>
     </>
   );
 }
 
-function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been }: Omit<DiagramProps, 'bar'> & { scene: Scene; zoom: number }) {
+function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been, stop, onVisit }: Omit<DiagramProps, 'bar'> & { scene: Scene; zoom: number; stop?: string; onVisit: (id: string) => void }) {
   const { drawing, links, text } = scene;
   const nodeOn = pick && 'node' in pick ? pick.node : undefined;
   const edgeOn = pick && 'edge' in pick ? pick.edge : undefined;
@@ -178,7 +209,7 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been }: Omit<Diagram
             <button
               key={n.id} type="button" className={s.node} style={{ left: r.x, top: r.y, width: r.w, height: r.h }} data-node={n.id} data-role={n.role}
               data-here={n.here || undefined} data-player={n.player || undefined} data-now={now === n.id || undefined} data-warn={warn?.has(n.id) || undefined}
-              aria-pressed={nodeOn === n.id} onClick={() => onPick(nodeOn === n.id ? null : { node: n.id })}
+              tabIndex={n.id === stop ? 0 : -1} onFocus={() => onVisit(n.id)} aria-pressed={nodeOn === n.id} onClick={() => onPick(nodeOn === n.id ? null : { node: n.id })}
             >
               {t.kick ? <span className={s.kick}>{t.kick}</span> : null}
               {t.any ? <span className={s.kick} data-any="">{t.any}</span> : null}
@@ -198,7 +229,7 @@ function Sheet({ doc, scene, zoom, pick, onPick, warn, now, been }: Omit<Diagram
           return (
             <div key={l.id} className={s.tag} data-for={l.id} style={{ left: r.x, top: r.y, width: r.w, height: r.h }}>
               {l.rows.filter((x) => x.edge.label).map((x) => (
-                <button key={x.edge.id} type="button" className={s.rule} data-kind={x.edge.kind} data-arrow={both || undefined} aria-pressed={edgeOn === x.edge.id} onClick={() => onPick(edgeOn === x.edge.id ? null : { edge: x.edge.id })}>
+                <button key={x.edge.id} type="button" tabIndex={-1} className={s.rule} data-kind={x.edge.kind} data-arrow={both || undefined} aria-pressed={edgeOn === x.edge.id} onClick={() => onPick(edgeOn === x.edge.id ? null : { edge: x.edge.id })}>
                   {both ? <i aria-hidden="true">{arrows[(x.toward === 'b') === ahead ? 0 : 1]}</i> : null}
                   <span>{x.edge.label}</span>
                 </button>

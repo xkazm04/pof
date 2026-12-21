@@ -61,11 +61,14 @@ function Ways({ doc, edges, to, onPick }: { doc: GraphDoc; edges: readonly Graph
   return (
     <div className={s.ways}>
       {edges.map((e) => (
-        <button key={e.id} type="button" className={s.way} onClick={() => onPick({ node: to ? e.to : e.from })}>
-          <b>{nameOf(doc, to ? e.to : e.from)}</b>
-          {e.label ? <span>{e.label}{e.kind === 'influence' ? ' (changes the odds, not a path)' : ''}</span> : null}
-          <Icon name={to ? 'open' : 'back'} size={15} />
-        </button>
+        <div key={e.id} className={s.wayRow}>
+          <button type="button" className={s.way} onClick={() => onPick({ node: to ? e.to : e.from })}>
+            <b>{nameOf(doc, to ? e.to : e.from)}</b>
+            {e.label ? <span>{e.label}{e.kind === 'influence' ? ' (changes the odds, not a path)' : ''}</span> : null}
+            <Icon name={to ? 'open' : 'back'} size={15} />
+          </button>
+          {(e.condition && e.condition !== e.label) || e.facts?.length ? <button type="button" className={s.rulePage} title={`Read this ${doc.words.edge} in full`} aria-label={`Read this ${doc.words.edge} in full: ${e.label ?? nameOf(doc, to ? e.to : e.from)}`} onClick={() => onPick({ edge: e.id })}><Icon name="file" size={15} /></button> : null}
+        </div>
       ))}
     </div>
   );

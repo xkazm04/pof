@@ -2,12 +2,12 @@
 
 /**
  * The map stage: a `Scene` under one view (centre + pixels per unit). Drag pans and coasts, the wheel zooms at the
- * pointer, double click steps in, + - 0 work from the keyboard, and a marker or place reached with Tab is brought into
+ * pointer, double click steps in, + - 0 and the arrow keys (Shift: further) work from the keyboard, and a marker or place reached with Tab is brought into
  * view. The scale bar follows the zoom; the locator shows which part of the whole is on screen and moves there when
  * clicked. Names and markers keep their size; only geometry scales. Reduced motion: no coasting, no glide.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
-import { useFloorKeys } from '../keys';
+import { focusNear, useFloorKeys } from '../keys';
 import type { DeskContext } from './L2Page';
 import { metres, scaleLength, type Pt } from './mapGeometry';
 import { clampView, fitView, homeView, showsAll, zoomAt, type Bounds, type Scene, type Shot, type View } from './MapPieceScene';
@@ -16,6 +16,8 @@ import s from './MapPieceStage.module.css';
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOCATOR = 132;
+/** How much of the view one arrow key moves, and with Shift. */
+const STEP = 0.15, FAR = 0.45;
 /** Before the stage is measured (and where nothing measures it): a usual stage. */
 const START = { w: 900, h: 540 };
 
@@ -33,7 +35,9 @@ function useView(scene: Scene) {
   const frame = useRef(0);
   const drag = useRef<Drag | null>(null);
   const suppress = useRef(false);
-  const stop = useCallback(() => cancelAnimationFrame(frame.current), []);
+  /** Where a glide is heading: the next arrow press goes on from there, so quick presses add up. */
+  const goal = useRef<View | null>(null);
+  const stop = useCallback(() => { cancelAnimationFrame(frame.current); goal.current = null; }, []);
   const set = useCallback((v: View) => { const l = live.current; const c = clampView(v, l.scene, l.size); l.view = c; setMoved(c); }, []);
 
   /** Ease to a view (a jump with reduced motion). */
@@ -41,14 +45,17 @@ function useView(scene: Scene) {
     stop();
     const l = live.current, a = l.view, b = clampView(to, l.scene, l.size);
     if (reduced()) { set(b); return; }
+    goal.current = b;
     const t0 = performance.now();
     const step = (t: number) => {
       const p = Math.min(1, (t - t0) / 240), e = 1 - (1 - p) ** 3;
       set({ x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, k: a.k * (b.k / a.k) ** e });
       if (p < 1) frame.current = requestAnimationFrame(step);
+      else goal.current = null;
     };
     frame.current = requestAnimationFrame(step);
   }, [set, stop]);
+  const pan = (dx: number, dy: number) => { const l = live.current, v = goal.current ?? l.view; glide({ ...v, x: v.x + (dx * l.size.w) / v.k, y: v.y + (dy * l.size.h) / v.k }); };
 
   useEffect(() => {
     const node = el.current;
@@ -58,14 +65,14 @@ function useView(scene: Scene) {
     // The wheel zooms the map instead of scrolling: React's wheel listener is passive, so this one is added by hand.
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      cancelAnimationFrame(frame.current);
+      stop();
       const r = node.getBoundingClientRect(), l = live.current;
       set(zoomAt(l.view, Math.exp(-e.deltaY * (e.deltaMode ? 0.04 : 0.0016)), e.clientX - r.left, e.clientY - r.top, l.scene, l.size));
     };
     node.addEventListener('wheel', wheel, { passive: false });
     const frames = frame;
     return () => { ro?.disconnect(); node.removeEventListener('wheel', wheel); cancelAnimationFrame(frames.current); };
-  }, [set]);
+  }, [set, stop]);
 
   const handlers = {
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
@@ -114,7 +121,7 @@ function useView(scene: Scene) {
     },
   };
   const zoom = (f: number) => { const l = live.current; glide(zoomAt(l.view, f, l.size.w / 2, l.size.h / 2, l.scene, l.size)); };
-  return { el, size, view, dragging, handlers, glide, zoom, fit: () => glide(homeView(scene, size)), whole: () => glide(fitView(scene.all, size)) };
+  return { el, size, view, dragging, handlers, glide, zoom, pan, fit: () => glide(homeView(scene, size)), whole: () => glide(fitView(scene.all, size)) };
 }
 
 /** Focus that came from the keyboard; a press on a place must not move the map away under the pointer. */
@@ -131,9 +138,13 @@ export interface StageProps {
 }
 
 export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks }: StageProps) {
-  const { el, size, view, dragging, handlers, glide, zoom, fit, whole } = useView(scene);
+  const { el, size, view, dragging, handlers, glide, zoom, pan, fit, whole } = useView(scene);
+  const arrow = (dx: number, dy: number) => (focusNear(el.current) ? () => pan(dx, dy) : undefined);
   useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'questmap' } }, {
     'questmap.zoomIn': () => zoom(1.5), 'questmap.zoomOut': () => zoom(1 / 1.5), 'questmap.fit': fit,
+    // While focus is on the map or nowhere: elsewhere (the notes beside it) the arrows keep scrolling.
+    get 'questmap.up'() { return arrow(0, -STEP); }, get 'questmap.down'() { return arrow(0, STEP); }, get 'questmap.left'() { return arrow(-STEP, 0); }, get 'questmap.right'() { return arrow(STEP, 0); },
+    get 'questmap.upFar'() { return arrow(0, -FAR); }, get 'questmap.downFar'() { return arrow(0, FAR); }, get 'questmap.leftFar'() { return arrow(-FAR, 0); }, get 'questmap.rightFar'() { return arrow(FAR, 0); },
   });
   const [seen, setSeen] = useState<Readonly<Record<string, boolean>>>({});
   const waiting = showShots && scene.shots.some((x) => seen[x.file] === undefined), broken = scene.shots.some((x) => seen[x.file] === false);
@@ -167,7 +178,7 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
   const lw = aw >= ah ? LOCATOR : (LOCATOR * aw) / ah, lh = (lw * ah) / aw;
 
   return (
-    <div ref={el} className={s.stage} data-role="l2-map-stage" data-drag={dragging || undefined} role="group" aria-label={`Map of ${name}. Drag to move, scroll or press plus and minus to zoom, zero to fit.`} {...handlers}>
+    <div ref={el} className={s.stage} data-role="l2-map-stage" data-drag={dragging || undefined} role="group" tabIndex={0} aria-label={`Map of ${name}. Drag or use the arrow keys to move, scroll or press plus and minus to zoom, zero to fit.`} {...handlers}>
       <svg className={s.layer} aria-hidden="true">
         <g transform={world}>
           {scene.disc && scene.play ? <ellipse className={s.ground} cx={(scene.play[0] + scene.play[2]) / 2} cy={(scene.play[1] + scene.play[3]) / 2} rx={(scene.play[2] - scene.play[0]) / 2} ry={(scene.play[3] - scene.play[1]) / 2} />

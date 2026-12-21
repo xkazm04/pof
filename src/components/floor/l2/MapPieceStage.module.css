@@ -2,6 +2,9 @@
    Tokens only; --pop, --sign, --softer, --dots, --hatch, --rim, --wash come from the Desk root (`L2Page`). */
 .stage { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--dots), var(--softer); cursor: grab; touch-action: none; user-select: none; outline-offset: -3px; }
 .stage[data-drag] { cursor: grabbing; }
+/* The picture would cover the stage's own outline. */
+.stage:focus-visible { outline: none; }
+.stage:focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 7; border: 3px solid var(--pop); pointer-events: none; }
 .stage[data-drag] :is(.place, .node, .mark) { pointer-events: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .shot { position: absolute; max-width: none; display: block; pointer-events: none; }

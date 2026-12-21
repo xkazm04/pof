@@ -1,3 +1,4 @@
+import { GameIndex } from '@/components/floor/find/engine';
 import { describe, expect, it } from 'vitest';
 import { floorFixture } from '@/lib/floor/fixtures';
 import { indexGame } from '@/components/floor/find/findIndex';
@@ -96,6 +97,21 @@ describe('Find: filters', () => {
 
   it('every tip has an answer', () => {
     for (const t of tips(rtai, 'Characters', [{ id: 'pof', title: 'PoF' }])) expect(findAll([rtai, pof], t.query, here).total, t.query).toBeGreaterThan(0);
+  });
+});
+
+describe('Find: three letters', () => {
+  const ix = (...names: string[]) => { const g = new GameIndex('x'); names.forEach((name, i) => g.add({ kind: 'row', g: 'x', gameTitle: 'X', id: `r${i}`, name, sub: '', type: 'Item', at: { layer: 'room', room: 'items' }, where: 'Items' }, { path: [] })); return g; };
+  const names = (g: GameIndex, q: string) => findAll([g], q, { gameId: 'x' }).groups.flatMap((r) => r.docs.map((d) => d.name));
+  it('one letter off counts only when nothing else matches, and a dropped letter before a wrong one', () => {
+    const g = ix('Iron Sword', 'Urn', 'Long Bow');
+    expect(names(g, 'irn')).toEqual(['Iron Sword']);
+    expect(findAll([g], 'irn', { gameId: 'x' }).read).toEqual([{ from: 'irn', to: 'iron' }]);
+    expect(names(g, 'irn swrod')).toEqual(['Iron Sword']);
+    expect(names(g, 'urn')).toEqual(['Urn']);
+    expect(names(g, 'bwo')).toEqual(['Long Bow']);
+    expect(names(ix('Iron Sword', 'Irncast Mail'), 'irn')).toEqual(['Irncast Mail']);
+    expect(names(g, 'zq')).toEqual([]);
   });
 });
 

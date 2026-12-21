@@ -7,7 +7,9 @@
  *
  * Several surfaces register at once (the shell, the room, an open sheet). The one mounted last is asked first, so a
  * surface answers before the shell behind it; and while any of them holds a modal scope (`find`, `dialog`), only
- * those that hold it are asked, so Escape on an open sheet never also leaves the room.
+ * those that hold it are asked, so Escape on an open sheet never also leaves the room. A key a part of the page binds
+ * for itself (its `surface`) comes before the page's own, whichever mounted first: Escape clears a diagram's selection
+ * before it leaves the record.
  */
 import { useEffect, useRef } from 'react';
 import { resolveKey, type KeyContext } from './registry';
@@ -37,16 +39,23 @@ function onKey(e: KeyboardEvent): void {
   const all = [...live].reverse().map((r) => r.current);
   const modal = [...MODAL_SCOPES].find((m) => all.some((l) => topOf(l) === m));
   const inInput = inTextField(e.target);
-  for (const l of all) {
-    if (modal && topOf(l) !== modal) continue;
+  const asked = all.filter((l) => !modal || topOf(l) === modal).flatMap((l) => {
     const b = resolveKey(e, { scopes: l.ctx.scopes, surfaces: l.ctx.surfaces, inInput });
-    if (!b || (b.yields && ownsKey(e.target))) continue;
+    return b && !(b.yields && ownsKey(e.target)) ? [{ b, l }] : [];
+  });
+  for (const { b, l } of [...asked.filter((x) => x.b.surface), ...asked.filter((x) => !x.b.surface)]) {
     const run = l.handlers[b.action];
     if (!run) continue;
     e.preventDefault();
     run(b, e);
     return;
   }
+}
+
+/** Focus is on this part of the page, inside it, or on nothing in particular (the page or a layer around it). */
+export function focusNear(part: Element | null): boolean {
+  const el = document.activeElement;
+  return part !== null && (!el || el.contains(part) || part.contains(el));
 }
 
 export interface LiveKeys extends Pick<KeyContext, 'scopes' | 'surfaces'> { has: (action: string) => boolean }

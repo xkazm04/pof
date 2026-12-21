@@ -8,6 +8,7 @@ import { spread, type Drawing, type Rect } from '@/components/floor/l2/graph/lay
 import Player, { standing, type Trail } from '@/components/floor/l2/graph/Player';
 import Dock, { openingOf } from '@/components/floor/l2/graph/Dock';
 import Diagram, { type Pick } from '@/components/floor/l2/graph/Diagram';
+import { nearest, type Way } from '@/components/floor/l2/graph/move';
 import { rulerOf } from '@/components/floor/l2/graph/Clip';
 
 afterEach(cleanup);
@@ -124,6 +125,37 @@ describe('graph page parts', () => {
     fireEvent.click(getByText('Close enough'));
     expect(picks).toEqual([{ node: 'attack' }, { edge: 'chase>attackClose enough' }]);
     expect(container.textContent).toContain('From any state: Health is zero');
+  });
+
+  it('is one Tab stop: arrows walk it, Enter chooses, Esc clears the choice first', () => {
+    Element.prototype.scrollIntoView ??= () => {}; // jsdom has none
+    const Page = () => { const [pick, setPick] = useState<Pick>(null); return <><Diagram doc={MACHINE} pick={pick} onPick={setPick} bar={null} /><output>{JSON.stringify(pick)}</output></>; };
+    const { container } = render(<Page />);
+    const stops = () => [...container.querySelectorAll<HTMLElement>('[data-testid="graph-viewport"], [data-testid="graph-viewport"] button')].filter((x) => x.tabIndex === 0).map((x) => x.dataset.node);
+    const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
+    const on = () => (document.activeElement as HTMLElement).dataset.node;
+    expect(stops()).toEqual(['idle']);
+    press('ArrowDown');
+    expect(on()).toBe('idle');
+    const seen = new Set<string | undefined>();
+    for (const key of ['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) { press(key); seen.add(on()); }
+    expect(seen.size).toBeGreaterThan(1);
+    expect(container.querySelector('output')?.textContent).toBe('null'); // walking chooses nothing
+    expect(stops()).toEqual([on()]);
+    fireEvent.click(document.activeElement as Element);
+    expect(container.querySelector('output')?.textContent).toBe(JSON.stringify({ node: on() }));
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    expect(container.querySelector('output')?.textContent).toBe('null');
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true); // nothing chosen: the page may leave
+  });
+
+  it('arrows reach every box from the start', () => {
+    for (const g of [MACHINE, ...[3, 7, 11, 19, 23].map((x, i) => made(x, 6 + i * 3))]) for (const stage of [{ w: 1060, h: 590 }, { w: 500, h: 1400 }, { w: 1800, h: 500 }]) {
+      const { nodes } = buildScene(g, stage).drawing;
+      const seen = new Set([g.entry]), queue = [g.entry];
+      while (queue.length) { const id = queue.shift() as string; for (const way of ['up', 'down', 'left', 'right'] as Way[]) { const to = nearest(nodes[id], nodes, way, id); if (to && !seen.has(to)) { seen.add(to); queue.push(to); } } }
+      expect(seen.size).toBe(g.nodes.length);
+    }
   });
 
   it('says a step\u2019s verdict in words and offers the rest of a long finding', () => {

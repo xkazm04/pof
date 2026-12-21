@@ -122,6 +122,18 @@ describe('useFloorKeys', () => {
     expect([leave.mock.calls.length, close.mock.calls.length]).toEqual([0, 1]);
   });
 
+  it('a part of the page answers before the page, whichever mounted first, and hands on what it does not need', () => {
+    const back = vi.fn(), clear = vi.fn();
+    let picked = true;
+    render(<><Probe ctx={{ scopes: ['map', 'room', 'item'], surfaces: { item: 'diagram' } }} handlers={{ get 'diagram.clear'() { return picked ? clear : undefined; } }} /><Probe ctx={{ scopes: ['map', 'room', 'item'] }} handlers={{ 'item.back': back }} /></>);
+    const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    esc();
+    expect([clear.mock.calls.length, back.mock.calls.length]).toEqual([1, 0]);
+    picked = false;
+    esc();
+    expect([clear.mock.calls.length, back.mock.calls.length]).toEqual([1, 1]);
+  });
+
   it('a focused button keeps Enter in Find, and a native slider keeps its arrows', () => {
     const go = vi.fn(), next = vi.fn();
     const { container } = render(<><Probe ctx={{ scopes: ['map', 'find'] }} handlers={{ 'find.go': go, 'find.next': next }} /><button type="button">Close</button><input type="range" /></>);
@@ -155,6 +167,22 @@ describe('the shortcuts dialog', () => {
       const caps = shortcutsFor({ scopes: [scope] }).flatMap((g) => g.rows).flatMap((r) => r.keys).join(' ');
       for (const b of FLOOR_BINDINGS.filter((x) => x.scope === scope && !x.surface)) for (const key of b.keys) if (key !== '=' && !/^[2-8]$/.test(key)) expect(caps, `${scope} ${key}`).toContain(keycap(key));
     }
+  });
+
+  it('gives a map or a diagram on a record a group of its own, with only the keys it has', () => {
+    const groups = (handlers: KeyHandlers, item: 'questmap' | 'diagram') => {
+      render(<Probe ctx={{ scopes: ['map', 'room', 'item'], surfaces: { item } }} handlers={{ 'item.back': () => {}, ...handlers }} />);
+      const view = liveKeys();
+      const out = shortcutsFor(view, { has: view.has }).map((g) => [g.title, ...g.rows.map((r) => `${r.label}: ${r.keys.join(' ')}`)]);
+      cleanup();
+      return out;
+    };
+    const no = () => {};
+    const [zone, record] = groups({ 'questmap.zoomIn': no, 'questmap.up': no, 'questmap.down': no, 'questmap.left': no, 'questmap.right': no, 'questmap.leftFar': no }, 'questmap');
+    expect(zone).toEqual(['On a map or diagram', 'Zoom in: +', 'Move the map: \u2191 \u2193 \u2190 \u2192', 'Move it in larger steps: Shift \u2190']);
+    expect(record).toEqual(['On a record', 'Back to the room: Esc']);
+    expect(groups({ 'diagram.fit': no }, 'diagram')[0]).toEqual(['On a map or diagram', 'Fit it to the page: 0']);
+    expect(groups({}, 'questmap').map((g) => g[0])).toEqual(['On a record']);
   });
 
   it('leaves out what the open view has not wired', () => {

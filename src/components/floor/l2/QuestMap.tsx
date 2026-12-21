@@ -66,7 +66,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   const fallback = (item.nodes.find((n) => (board ? stateLook(n.state).key !== 'done' : !g.unlinked.includes(n.id))) ?? item.nodes[0])?.id ?? null;
   const node = chosen && g.at(chosen) ? chosen : fallback;
 
-  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'questmap' } }, {
+  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'questmap' } }, board ? {} : {
     'questmap.zoomIn': () => setZoom((z) => Math.min(3, z + 0.35)),
     'questmap.zoomOut': () => setZoom((z) => Math.max(1, z - 0.35)),
     'questmap.fit': () => setZoom(1),

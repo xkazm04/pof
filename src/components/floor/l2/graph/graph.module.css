@@ -107,6 +107,9 @@
 .ways { display: grid; gap: 5px; }
 .page .way { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; align-items: center; width: 100%; padding: 7px 10px; border: var(--rim); border-radius: var(--radius-s); background: var(--surface-raised); font-size: 14px; line-height: 1.35; }
 .page .way:hover { border-color: var(--accent); background: var(--tint); }
+.wayRow { display: flex; gap: 6px; align-items: stretch; }
+.page .wayRow .rulePage { flex: none; width: 34px; display: grid; place-items: center; border: var(--rim); border-radius: var(--radius-s); background: var(--surface-raised); color: var(--ink-2); }
+.page .wayRow .rulePage:hover { border-color: var(--accent); background: var(--tint); color: var(--ink); }
 .way b { font: 650 14px/1.35 var(--font-label); }
 .way span { grid-column: 1; color: var(--ink-2); font-size: 13px; }
 .way svg { grid-row: 1 / span 2; grid-column: 2; }
