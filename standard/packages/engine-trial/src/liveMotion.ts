@@ -95,7 +95,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     last = { root: { rotation:pose.root.rotation, position: [...pose.root.position] }, local:pose.local.slice() };
     if (dipAge < 16) {
       // Let the impulse decay across the transition into the next gather.
-      const dip = 0.22 * ease(0,5,++dipAge) * ease(16,6,dipAge);
+      const dip = 0.2 * ease(0,6.6,++dipAge) * ease(16,6.6,dipAge);
       setLocal(pose,'chest',quatMultiply(local(pose,'chest'),pitch(dip)));
     }
     if (hit) {
