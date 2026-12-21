@@ -137,7 +137,7 @@ function Side({ ctx, item, setLit }: { ctx: DeskContext; item: Zone; setLit: (i:
           {lore && lore.length > 300 ? <><div className={s.clamp}><Markdown text={lore} dataRole="l2-map-notes" /></div><button type="button" className={[d.textBtn, s.more].join(' ')} onClick={() => setMore(!more)}>{more ? 'Show less' : 'Read all'}</button></> : lore ? <Markdown text={lore} dataRole="l2-map-notes" /> : status?.why ? null : <p data-role="l2-map-notes" className={s.quiet}>No notes are written for this place.</p>}
           {text(meta.look) ? <Note>{text(meta.look)}</Note> : null}
       </section> : null}
-      {rest.length ? <Section title="Linked to it"><LinksRow links={rest} onOpen={ctx.open} /></Section> : null}
+      {rest.length ? <Section title="Connected"><LinksRow links={rest} onOpen={ctx.open} /></Section> : null}
       {next.length ? <Section title="Next to it" count={next.length}><LinksRow links={next} onOpen={ctx.open} /></Section> : null}
       {sectors.length ? (
         <Section title={other ? `Sectors of ${other.name}` : 'Sectors'} count={sectors.length}>

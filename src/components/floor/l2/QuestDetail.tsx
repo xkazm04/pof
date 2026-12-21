@@ -78,7 +78,7 @@ function Connected({ ctx, item, n, lines }: { ctx: DeskContext; item: QuestMapIt
   const list = [...groups].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
   if (!list.length) return n.giver ? <Note>{`Given by ${String(n.giver)}.`}</Note> : null;
   return (
-    <><Heading>Connected records</Heading><div className={s.bulGroups}>
+    <><Heading>Connected</Heading><div className={s.bulGroups}>
       {list.map(([t, items]) => (
         <div key={t} className={s.bulGroup}>
           <h4 aria-level={3}>{t} <span>{items.length}</span></h4>
