@@ -89,7 +89,9 @@ export function useFloorData(gameId: string): Picked | null {
         setGot((was) => {
           const same = was?.gameId === gameId ? was : null;
           // A refresh that failed keeps the plan on the page (with the instant it was read); the next signal asks again.
-          if (!next.ok) return same?.ok ? same : next;
+          // In development that includes a refresh answered by the staged fixtures: they never replace a live plan.
+          if (same?.ok && (!next.ok || (same.mode === 'api' && next.mode === 'fixture'))) return same;
+          if (!next.ok) return next;
           if (same?.ok && !renew && same.l0 === next.l0 && same.theme === next.theme && same.mode === next.mode) return same;
           const source = same?.ok && !renew && same.mode === next.mode ? same.source : { ...next.source };
           return { ...next, source };

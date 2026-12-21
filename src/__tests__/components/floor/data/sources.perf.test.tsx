@@ -49,7 +49,8 @@ describe('the open game and the switcher', () => {
     const kept = h.result.current;
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
     act(() => d.invalidateFloor('rtai'));
-    await act(() => new Promise((r) => setTimeout(r, 20)));
+    // Long enough for the development fallback (the staged fixtures) to answer: it must not replace a live plan.
+    await act(() => import('@/lib/floor/fixtures').then(() => new Promise((r) => setTimeout(r, 200))));
     expect(h.result.current?.ok && kept?.ok && h.result.current.l0 === kept.l0).toBe(true);
   });
 });
