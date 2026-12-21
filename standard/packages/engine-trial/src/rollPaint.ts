@@ -25,6 +25,7 @@ export function dyeOf(name: string): Dye | undefined {
     case 'scarf': return 'kerchief';
     case 'hair': case 'tail': return 'hair';
     case 'buckle': return 'brass';
+    case 'palm': case 'thumb': case 'index': case 'middle': case 'ring': case 'pinky':
     case 'face': case 'neck': case 'arm': return 'skin';
   }
   return undefined;
