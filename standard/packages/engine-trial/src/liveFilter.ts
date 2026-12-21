@@ -34,7 +34,7 @@ type Sample = ReturnType<typeof sample>;
 // the solution for one tick over a short horizon. Minimise squared pose
 // error plus a penalty on squared second differences. Factor once for
 // all joints and actors, independent of the body and the action.
-function entrance(horizon: number, penalty: number) {
+function entrance(horizon: number, penalty: number, carry = 1) {
   const size = horizon+2;
   const system = Array.from({ length:horizon }, (_,i) => {
     const row = new Float64Array(size);
@@ -43,7 +43,7 @@ function entrance(horizon: number, penalty: number) {
   });
   const stencil = [1,-2,1];
   for (let i=0;i<horizon;i++) for (let a=0;a<3;a++) for (let b=0;b<3;b++) {
-    if (i+a >= 2) system[i+a-2][i+b] += penalty*stencil[a]*stencil[b];
+    if (i+a >= 2) system[i+a-2][i+b] += penalty*(i<2 ? carry : 1)*stencil[a]*stencil[b];
   }
   const weights = system.map((row,i) => {
     const rhs = new Float64Array(size);
@@ -121,6 +121,7 @@ function brace(
 
 const horizon = 11;
 const startWeights = entrance(horizon,11);
+const fallingWeights = entrance(horizon,11,1.32);
 
 /** Centre a short filter on the current tick. The look-ahead consists
  * solely of the roll's own pose plan for its chosen path. Impulses and
@@ -133,13 +134,16 @@ export function rollFilter(
   const anchors: Partial<Record<Chain,ReturnType<typeof contact>>> = {};
   const before = sample(rig,previous ?? last ?? roll.initial);
   cache[0] = sample(rig,last ?? roll.initial);
+  // Carry the downhill stride through the first two samples.
+  const entranceWeights = roll.descent ? fallingWeights : startWeights;
   const radius = 5;
-  // Crossing a rounded summit can leave the boot resting on it after
+  // A descent can leave the boot resting on higher ground after
   // the hands have descended. Measure the drop to the incoming support.
   const [x,y,z] = roll.takeoff.position;
   const rock = world.near(x,z,0.28).features.some(f=>f.type==='ellipsoid');
   const next = roll.along(18+roll.gather);
-  const rise = rock ? ease(0.04,0.12,y-world.height(next.x,next.z)) : 0;
+  const fall = y-world.height(next.x,next.z);
+  const rise = rock ? ease(0.04,0.12,fall) : roll.brake ? 0.6*roll.descent*ease(0.05,0.14,fall) : 0;
   // When the hip will cross a step before the palms land, bend
   // the knee so the toe pushing off below cannot catch the lip.
   const ledge = roll.retain && roll.nearRiser ? riser(world,x,z,0.5) : undefined;
@@ -179,7 +183,7 @@ export function rollFilter(
     const position: Vec3 = [0,0,0];
     for (let i = 0; i < weights.length; i++) {
       const w = weights[i]/sum*amount + (window[i] === cache[u] ? 1-amount : 0);
-      weights[i] = enter > 0 ? mix(w,startWeights[u-1][i] ?? 0,enter) : w;
+      weights[i] = enter > 0 ? mix(w,entranceWeights[u-1][i] ?? 0,enter) : w;
       for (let k = 0; k < 3; k++) position[k] += weights[i]*window[i].pose.root.position[k];
     }
     const rotation = mean(window.map(s=>s.pose.root.rotation),weights,0,current.root.rotation);
@@ -215,9 +219,10 @@ export function rollFilter(
       projectLimb(pose,rig,fk,chain,target);
     }
     if (age < 18) {
-      // Turning back onto a higher tread, align the shoe sooner but
+      // Turning onto a higher tread or up a slope, align the shoe sooner but
       // keep it above the lip until most of its lateral travel is over.
-      const up = roll.nearRiser ? roll.brakeLoad*ease(0.06,0.12,roll.swingRise) : 0;
+      const up = roll.nearRiser ? roll.brakeLoad*ease(0.06,0.12,roll.swingRise) :
+        roll.brake ? ease(0.085,0.16,roll.swingRise)*ease(2.35,1.8,Math.abs(roll.turn)) : 0;
       const touch = plantTime(roll)-1.65*up;
       const a = 0.68*ease(roll.retain ? 3 : 8,14,age);
       // A foot retained from the jog is already farther behind the

@@ -72,13 +72,22 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const delta = angle(heading - start.yaw);
   const aim = start.yaw + delta;
   const along = path({ ...start }, aim);
-  const gather = Math.round(6*ease(0.8,Math.PI,Math.abs(delta)));
+  // Allow a short transfer of weight even on a quarter turn.
+  const magnitude = Math.abs(delta);
+  const gather = Math.round(Math.max(2*ease(0.35,1.02,magnitude),6*ease(0.8,Math.PI,magnitude)));
   const current: Side = stride.phase < 1 ? 'r' : 'l';
   const u = stride.phase % 1;
-  const retain = u < 0.125 && Math.abs(delta) < 0.41 && start.speed > 1;
+  const retain = u < 0.125 && magnitude < 0.41 && start.speed > 1;
   // In late swing, finish the step before a sharp change of direction.
   // This gives the runner something to push against during the turn.
-  const brake = u > 0.62 && Math.abs(delta) > 0.86;
+  const n = world.normal(start.x,start.z,0.12);
+  const hardTurn = u>0.54 && magnitude>0.86;
+  const grade = n[0]*Math.sin(start.yaw)+n[2]*Math.cos(start.yaw);
+  const descent = hardTurn ? ease(2.33,1.95,magnitude)*ease(0.13,0.26,grade) : 0;
+  // On a descent the departing toe stays low longer. Let it
+  // finish the push before asking this leg to change direction.
+  const brake = hardTurn && u>0.62+0.043*descent;
+  const load = Math.max(ease(1.57,2.36,magnitude),0.78*ease(0.15,0.28,Math.abs(grade))*ease(1.03,1.52,magnitude));
   const lead: Side = retain || brake ? current : current === 'l' ? 'r' : 'l';
   const k = scaleOf(r);
   const width = hand(lead) * 0.12 * k;
@@ -135,12 +144,12 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
     live:strideCopy(recovery), straight:[] as Pose[],
     // Load the brake foot more deeply on wide turns. If the heel
     // is already descending into contact, take the existing step.
-    brakeLoad:brake ? ease(1.57,2.36,Math.abs(delta))*ease(0.94,0.82,u) : 0,
+    brakeLoad:brake ? load*ease(0.94,0.82,u) : 0,
     nearRiser:!!riser(world,x,z,1.4),
     // Keep both height changes independent of the advancing jog preview.
     swingRise:takeoff.position[1]-stride.feet[lead].position[1],
     goalRise:takeoff.position[1]-stride.goal[lead].position[1],
-    age:0, gather, incoming:footPhase(stride.phase,lead), turn:delta,
+    age:0, gather, descent, incoming:footPhase(stride.phase,lead), turn:delta,
   };
 }
 

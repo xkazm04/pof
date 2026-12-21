@@ -200,3 +200,25 @@ it('draws the pushing toe above the step before the hands take the load', () => 
     }
   }
 });
+
+it('clears the uphill tread as the braking toe turns across a steep grade', () => {
+  const slope = new Ground([{ type:'ramp',axis:'x',min:[0,-5],max:[3,5],h0:0,h1:1.092 }]);
+  const t = { x:1.6,z:0,speed:3.64,yaw:Math.PI/2 };
+  for (const phase of [0.64,0.7,1.64,1.7]) {
+    const roll = launch(rig,slope,t,startStride(rig,slope,t,phase),0);
+    const predict = rollFilter(action,rig,slope,roll);
+    const toe: Vec3[] = [];
+    for (roll.age=1;roll.age<=13;roll.age++) {
+      const pose = predict();
+      if (roll.age>=9) toe.push(jointPosition(worldJoints(pose,rig),`toe.${roll.lead}`));
+    }
+    const [x,y,z] = toe[0];
+    expect(y-slope.height(x,z)).toBeGreaterThan(0.05);
+    for (const [u,,v] of toe) expect(Math.hypot(u-x,v-z)).toBeLessThan(0.02);
+  }
+  // With the grade reversed, let the old toe finish pushing off.
+  const down = { ...t,yaw:-Math.PI/2 };
+  const make = (phase: number) => launch(rig,slope,down,startStride(rig,slope,down,phase),0);
+  expect(make(0.64).brake).toBe(false);
+  expect(make(0.7).brake).toBe(true);
+});
