@@ -332,7 +332,11 @@ export function rollFilter(
       if (waiting && u<12 && chain===`leg.${trail}`) {
         target.position[1] += 0.057*ease(0,4,u)*ease(12,5,u);
       }
-      projectLimb(pose,rig,fk,chain,target);
+      // In a downhill dive the hand can briefly go beyond reach.
+      // Ease into extension while airborne, restoring the firmer
+      // contact limit before the palms take the load.
+      const softness = arm ? 0.07+0.16*ease(0,4,age)*ease(14,9,age) : undefined;
+      projectLimb(pose,rig,fk,chain,target,undefined,softness);
     }
     // Continue the upward arc of a fast knee through the change of
     // direction. Counter-rotate below it to preserve boot pitch.
