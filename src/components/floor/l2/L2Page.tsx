@@ -7,8 +7,8 @@
  * the record to its surface: the Proof Sheet (character, weapon, ability, spell), the quest map, the map page (zone,
  * arena), the economy and achievement pages, or Graphics.
  *
- * One history model: every move to another record goes through `onOpen` (the shell pushes the URL), and Esc / the
- * back button call `onBack` (the shell returns to the room). The Desk keeps no back stack of its own (Q0 S08).
+ * One history model: every move to another record goes through `onOpen` (the shell pushes the URL; a step replaces
+ * it), Esc calls `onBack` (one step back) and the button that names the room calls `onRoom`. The Desk keeps no back stack of its own (Q0 S08).
  * `[` and `]` step to the previous and next record of the room; both neighbours are read ahead, so a step is instant.
  *
  * Media facts (frame strips, frame times and audio peaks measured at ingest, by media path) come with the record:
@@ -46,7 +46,10 @@ export interface L2PageProps {
   kind: string;
   itemKey: string;
   onBack: () => void;
-  onOpen: (room: string, kind: string, key: string) => void;
+  /** The room this record opened from: the button that names it always goes there (without it, `onBack`). */
+  onRoom?: () => void;
+  /** `replace`: a step to a neighbour, which does not add a stop to Back. */
+  onOpen: (room: string, kind: string, key: string, opts?: { replace?: boolean }) => void;
   mediaFacts?: MediaFactsLookup;
 }
 
@@ -83,7 +86,7 @@ function isReference(page: FloorL2): boolean {
 
 type Dialog = { title: string; body: ReactNode; variant?: 'loupe' | 'browse' } | { browse: true };
 
-export default function L2Page({ source, gameId, room, kind, itemKey, onBack, onOpen, mediaFacts }: L2PageProps) {
+export default function L2Page({ source, gameId, room, kind, itemKey, onBack, onRoom, onOpen, mediaFacts }: L2PageProps) {
   const want = `${gameId}|${kind}|${itemKey}`;
   const [loaded, setLoaded] = useState<{ want: string; page: FloorL2 | null; error?: string } | null>(null);
   const [roomTitle, setRoomTitle] = useState<{ room: string; title: string } | null>(null);
@@ -151,10 +154,12 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     if (!ready) return;
     for (const p of [after, before]) if (p) prefetchRecord(source, gameId, p.room, p.kind, p.key);
   }, [ready, source, gameId, before, after]);
+  const toRoom = onRoom ?? onBack;
   const step = (d: number) => {
     if (peers.length < 2) return;
     const p = peers[(at + d + peers.length) % peers.length];
-    onOpen(p.room, p.kind, p.key);
+    // Stepping turns a page of the same visit: Back still leads to the room, not through every record passed.
+    onOpen(p.room, p.kind, p.key, { replace: true });
   };
 
   useFloorKeys(
@@ -173,7 +178,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   if (!state || (failed && !dir)) body = <DeskSkeleton kind={kind} entry={findEntry(dir, kind, itemKey)} />;
   else if (!page || !ctx) {
     body = (
-      <MissingRecord dir={dir} kind={kind} itemKey={itemKey} backTitle={backTitle} error={gone ? undefined : state.error} onBack={onBack} onOpen={open}
+      <MissingRecord dir={dir} kind={kind} itemKey={itemKey} backTitle={backTitle} error={gone ? undefined : state.error} onBack={toRoom} onOpen={open}
         onBrowse={() => setDialog({ browse: true })} onRetry={() => { setLoaded(null); setAttempt((n) => n + 1); }} />
     );
   }
@@ -192,7 +197,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   return (
     <section ref={desk} className={s.desk} data-testid="floor-l2" data-kind={kind} data-key={itemKey} aria-label="Record detail" tabIndex={-1}>
       <nav className={s.crumbline} aria-label="Record navigation">
-        <button type="button" className={s.plain} onClick={onBack} data-back=""><Icon name="back" size={17} /><span>{backTitle}</span></button>
+        <button type="button" className={s.plain} onClick={toRoom} data-back=""><Icon name="back" size={17} /><span>{backTitle}</span></button>
         <i />
         <button type="button" className={s.plain} onClick={() => setDialog({ browse: true })}><Icon name="grid" size={15} /> {kindLabel} <Icon name="more" size={14} /></button>
         {page && isReference(page) ? <strong className={s.warning}>Diablo I reference · Do not ship</strong> : null}

@@ -49,7 +49,9 @@ export function compact(label: string): string {
     .replace(/^Cast voice "(?:R[\d\u00b7.]+ )?([^"]+)"$/, '$1')
     .replace(/^Impact on /, '').replace(/ \([\w_]+\.png\)/, '').replace(/ \((casting round |p70 play view).*/, '')
     .replace(/^Hit reactions across /, 'Roster · ').replace(/ \(one drawn.*/, '').replace(/^Cast voice /, '')
-    .replace(/^In-game line /, '').replace(/^Rivet holding it, /, '').replace(/^Weapon concept sheet .*/, 'Shared weapon sheet');
+    .replace(/^In-game line /, '').replace(/^Rivet holding it, /, '').replace(/^Weapon concept sheet .*/, 'Shared weapon sheet')
+    // An id used as a name (`patrol_cop strike`) reads as words.
+    .replace(/^[a-z]+(?:_[a-z]+)+\b/, (id) => id.replace(/_/g, ' '));
 }
 
 export const cap = (t: string): string => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);

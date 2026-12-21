@@ -60,13 +60,13 @@ describe('L2Page: the Proof Sheet', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('01 / 02');
     fireEvent.click(container.querySelector('[aria-label="Next record"]') as HTMLElement);
-    expect(onOpen).toHaveBeenCalledWith('characters', 'character', 'dent');
+    expect(onOpen).toHaveBeenCalledWith('characters', 'character', 'dent', { replace: true });
   });
 
   it('F opens Browse records, Esc closes it before leaving the page', async () => {
     const { container, onBack } = await mount('rtai', 'characters', 'character', 'rivet');
     key('f');
-    expect(container.querySelector('dialog')?.getAttribute('aria-label')).toBe('Browse rtai');
+    expect(container.querySelector('dialog')?.getAttribute('aria-label')).toBe('Browse records');
     key('Escape');
     expect(container.querySelector('dialog')).toBeNull();
     expect(onBack).not.toHaveBeenCalled();
@@ -74,7 +74,7 @@ describe('L2Page: the Proof Sheet', () => {
 
   it('says so when the record does not exist', async () => {
     const { container } = await mount('rtai', 'characters', 'character', 'nobody');
-    expect(container.textContent).toContain('No record of this kind and key');
+    expect(container.textContent).toContain('No character at this address');
   });
 });
 
@@ -103,8 +103,8 @@ describe('L2Page: maps, quest maps, story pages, graphics', () => {
     const linked = q.nodes.length - (q.unlinked?.length ?? 0);
     expect(roles(container, 'l2-quest-station').length).toBe(linked);
     expect(container.textContent).toContain(`${q.unlinked?.length} nodes`);
-    for (const label of ['Plot', 'Built', 'Cast', 'Locality', 'Trigger', 'Tested']) expect(container.textContent).toContain(label);
-    expect(container.textContent).toContain('Unknown means nothing measures it, not that it is missing.');
+    for (const label of ['Plot', 'Built', 'Cast', 'Place', 'Trigger', 'Tested']) expect(container.textContent).toContain(label);
+    expect(container.textContent).toContain('That is not the same as missing.');
   });
 
   it('an economy decision reads Question, Decision, Items in it, Settled', async () => {

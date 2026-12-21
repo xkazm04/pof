@@ -47,6 +47,7 @@ describe('what a stage says', () => {
   it('captions carry no file names, dates or table words; sources read as words', () => {
     expect(compact('Boss look target boss_torque (Look Table rounds 4-5, 2026-11-05)')).toBe('Boss look target');
     expect(compact('In-game card / sprite (the L1 picture, from the game file)')).toBe('In-game picture');
+    expect(compact('patrol_cop strike: 4 frames')).toBe('patrol cop strike: 4 frames');
     expect(compact('Dent: attack act (wind-up, cut, follow, hit)')).toBe('Dent: attack act (wind-up, cut, follow, hit)');
     expect(sourceWords('pipeline_artifacts items/item-1 "Attributes"')).toBe('Values written by the \u201CAttributes\u201D production step.');
     expect(sourceWords('some/raw_file.json')).toBeUndefined();
@@ -62,12 +63,23 @@ describe('the Desk frame', () => {
   it('[ and ] step to the previous and next record, not while a dialog is open', async () => {
     const { onOpen } = await mount('rtai', 'characters', 'character', 'rivet');
     press(']');
-    expect(onOpen).toHaveBeenLastCalledWith('characters', 'character', 'dent');
+    expect(onOpen).toHaveBeenLastCalledWith('characters', 'character', 'dent', { replace: true });
     press('[');
     expect(onOpen).toHaveBeenCalledTimes(2);
     press('f');
     press(']');
     expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('the button that names the room goes to the room; Esc walks one step back', async () => {
+    const onRoom = vi.fn();
+    const onBack = vi.fn();
+    const { container } = render(<div data-floor-theme="universal"><L2Page source={fixtureSource} gameId="rtai" room="characters" kind="character" itemKey="rivet" onBack={onBack} onRoom={onRoom} onOpen={vi.fn()} /></div>);
+    await settle();
+    fireEvent.click(container.querySelector('[data-back]') as HTMLElement);
+    expect([onRoom.mock.calls.length, onBack.mock.calls.length]).toEqual([1, 0]);
+    press('Escape');
+    expect([onRoom.mock.calls.length, onBack.mock.calls.length]).toEqual([1, 1]);
   });
 
   it('holds the frame while a record is read, with its name when the room knows it', async () => {

@@ -94,7 +94,7 @@ export default function ProofSheet({ ctx, item }: { ctx: DeskContext; item: Arms
     <div className={s.spread}>
       <Headline ctx={ctx} item={item} />
       <div className={s.roll}>
-        <div className={[s.sheetRow, s.proofRow].join(' ')} data-short={(item.pipeline.find((t) => t.key === 'lore')?.bullets?.length ?? 0) < 4 || undefined} style={{ gridTemplateColumns: columns }}>
+        <div className={[s.sheetRow, s.proofRow].join(' ')} data-short={(item.pipeline.find((t) => t.key === 'lore')?.bullets ?? []).reduce((n, b) => n + b.text.length + 40, 0) < 620 || undefined} style={{ gridTemplateColumns: columns }}>
           {item.pipeline.map((t, i) => (
             <ProofStage
               key={t.key} ctx={ctx} item={item} t={t} i={i} bus={bus}
