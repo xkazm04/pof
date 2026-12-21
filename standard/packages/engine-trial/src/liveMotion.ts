@@ -174,7 +174,8 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       const { support } = frame;
       const floor = pose.root.position[1]+support.cy-support.gap;
       const cushion = Math.min(0.007,support.gap-support.lip);
-      const cap = clearanceLimit(age,entry,roll.brakeLoad);
+      const weight = 0.056*roll.pivotLoad*ease(0,2.1,age)*ease(5.7+1.15*ease(1.41,1.18,roll.incoming),3.8,age);
+      const cap = clearanceLimit(age,entry,roll.brakeLoad)-weight;
       if (i===1) for (let j=0;j<4;j++) {
         const y = heights[j+heights.length-4] ?? heights[0] ?? floor;
         path[j] = { desired:y, floor:y, fixed:true };
@@ -255,6 +256,11 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       // Let the impulse decay across the transition into the next gather.
       const dip = 0.2 * ease(0,6.6,++dipAge) * ease(16,6.6,dipAge);
       setLocal(pose,'chest',quatMultiply(local(pose,'chest'),pitch(dip)));
+      const lag = pitch(-0.78*dip);
+      setLocal(pose,'neck',quatMultiply(pitch(0.35*dip),local(pose,'neck')));
+      for (const joint of ['clavicle.l','clavicle.r'] as const) {
+        setLocal(pose,joint,quatMultiply(lag,local(pose,joint)));
+      }
     }
     if (hit) {
       // Absorb the blow with the shoulder and elbow while the hand
@@ -304,7 +310,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
         const a = Math.abs(path[i-1].desired+path[i+1].desired-2*path[i].desired);
         rough = Math.max(rough,a*(1-0.18*Math.abs(i-roll.age-3)));
       }
-      const start = shift > offset ? 1 : Math.max(airborne,ease(5,10,roll.age),ease(0.032,0.074,rough));
+      const start = shift > offset ? 1 : Math.max(roll.pivotLoad,airborne,ease(5,10,roll.age),ease(0.032,0.074,rough));
       offset = mix(offset,shift,start*ease(52,47,age));
     }
     origin[1] += offset;

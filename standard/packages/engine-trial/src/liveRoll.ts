@@ -145,6 +145,12 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
     // Load the brake foot more deeply on wide turns. If the heel
     // is already descending into contact, take the existing step.
     brakeLoad:brake ? load*ease(0.94,0.82,u) : 0,
+    // On a steep descent the downhill boot must take weight before
+    // both legs can turn back up the slope. A late press leaves
+    // less time to load this contact before the toe peels away.
+    pivotLoad:brake ? 0 : ease(1.95,2.67,magnitude)*ease(0.105,0.225,grade)*
+      ease(0.065,0.19,Math.max(takeoff.position[1]-stride.goal[lead].position[1],
+        stride.feet[lead].position[1]-takeoff.position[1]))*ease(1.6,2.5,start.speed),
     nearRiser:!!riser(world,x,z,1.4),
     // Keep both height changes independent of the advancing jog preview.
     swingRise:takeoff.position[1]-stride.feet[lead].position[1],

@@ -232,3 +232,32 @@ it('settles on the requested heading without alternating across it on later tick
     }
   }
 });
+
+it('starts the next tuck with the head while the hands follow their existing swing', () => {
+  for (const body of ['A','B'] as const) {
+    const character = rowan(body);
+    const { surface } = character;
+    const floor = new Ground([]);
+    const make = () => player(character,floor,action,{ body,position:[0,0,0],facing:[1,0],speed:4.15 });
+    const once = make(), twice = make();
+    for (let i=0;i<=65;i++) {
+      const input: Input = { stick:[i<21 ? 4.15 : -4.15,0],roll:i===21,hit:null };
+      const a = once.tick(input).skin;
+      const b = twice.tick(i===63 ? { ...input,roll:true } : input).skin;
+      if (i!==65) continue;
+      const p = new Float32Array(surface.bind.length), q = p.slice();
+      surface.deform(a.matrices,p);
+      surface.deform(b.matrices,q);
+      let head = 0, hand = 0;
+      for (let v=0;v<surface.region.length;v++) {
+        const name = REGIONS[surface.region[v]];
+        if (name!=='head' && !name.startsWith('fingers')) continue;
+        const delta = Math.hypot(...a.origin.map((x,k) => x-b.origin[k]+p[3*v+k]-q[3*v+k]));
+        if (name==='head') head = Math.max(head,delta);
+        else hand = Math.max(hand,delta);
+      }
+      expect(head).toBeGreaterThan(0.035);
+      expect(hand).toBeLessThan(0.025);
+    }
+  }
+});

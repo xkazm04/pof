@@ -282,3 +282,22 @@ it('releases the first wrist while the other supports the turn over a ridge', ()
     expect(distance(1-phase)).toBeLessThan(0.002);
   }
 });
+
+it('keeps the downhill pivot on the original tread as the preview plans another footfall', () => {
+  const slope = new Ground([{ type:'ramp',axis:'x',min:[0,-6],max:[6,6],h0:0,h1:1.608 }]);
+  const t = { x:1.75,z:0,speed:4.21,yaw:-Math.PI/2 };
+  for (const phase of [0.5,0.61,1.5,1.61]) {
+    const roll = launch(rig,slope,t,startStride(rig,slope,t,phase),Math.PI/2);
+    const predict = rollFilter(action,rig,slope,roll);
+    const joint = roll.lead==='l' ? 'toe.r' : 'toe.l';
+    const start = jointPosition(worldJoints(roll.initial,rig),joint);
+    let p = start, q = start;
+    for (roll.age=1;roll.age<=13;roll.age++) {
+      const toe = jointPosition(worldJoints(predict(),rig),joint);
+      if (roll.age<=4) expect(Math.hypot(toe[0]-start[0],toe[2]-start[2])).toBeLessThan(0.018);
+      expect(Math.hypot(...toe.map((x,k)=>x-2*q[k]+p[k]))).toBeLessThan(0.03);
+      p = q;
+      q = toe;
+    }
+  }
+});
