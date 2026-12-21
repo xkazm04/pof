@@ -15,9 +15,13 @@ import { ledgerItems, type LedgerItem } from '../model/story';
 import { cap, fmt, groupBy, norm, pad2 } from '../model/text';
 import { cssVars } from '../parts/cssVars';
 import { Icon } from '../parts/Icon';
-import { StateDot, StateKey, StateWord } from '../parts/StateMark';
+import { StateDot, StateKey, StatePill, StateWord } from '../parts/StateMark';
 import { NoMatch, Paper } from '../punchcard/Paging';
 import { RoomSearch } from '../punchcard/PunchControls';
+import { decisionsOf, leadFirst } from '../report/decisionModel';
+import { DecisionSheets, NotMeasured, Tally } from '../report/DecisionViews';
+import { roomPurpose } from '../report/roomPurpose';
+import few from '../report/decisions.module.css';
 import c from '../punchcard/controls.module.css';
 import pg from '../punchcard/paging.module.css';
 import s from './ledger.module.css';
@@ -49,13 +53,23 @@ export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: Eco
   const query = norm(useDeferredValue(q));
   const list = all.filter((x) => (!kind || x.item.kind === kind) && (!query || (hay.get(x) ?? '').includes(query)));
   const chips = groupBy(all, (x) => x.item.kind).map(([k, arr]) => ({ k, n: arr.length, word: arr.length > 1 ? KIND_PLURAL[k] : ECONOMY_KIND[k].word }));
-  const states: CoverageState[] = [...new Set(all.map((x) => normalizeState(x.item.state)))];
+  const states: CoverageState[] = [...new Set(all.filter((x) => x.item.kind !== 'decision').map((x) => normalizeState(x.item.state)))];
   // The simulator's inputs carry their own columns; every flow is unmeasured, so a state column would say one word.
   const flows = all.length > 0 && all.every((x) => typeof x.row?.baseAmount === 'number');
   // One page per decision: a decision row opens the decision, an item row opens the item.
   const open = (x: LedgerItem) => (x.item.kind === 'decision' && x.item.decision
     ? navigate({ layer: 'item', room: 'economy', kind: 'dimension', key: x.item.decision }) : onOpen(x.item.key));
   const note = flows ? 'What the economy simulator assumes. Nobody has measured these in play.' : (collection.derivedNote ?? collection.note ?? '').split(/(?<=\.) /)[0];
+  // Decisions and nothing else is not a ledger yet: they read in full, beside what the room still lacks.
+  const decisions = leadFirst('economy', decisionsOf(collection));
+  if (all.length > 0 && decisions.length === all.length) {
+    return (
+      <div className={s.content}>
+        <div className={c.controls}><Tally gameId={collection.gameId} list={decisions} /></div>
+        <div className={few.few}><DecisionSheets room="economy" list={decisions} /><NotMeasured purpose={roomPurpose('economy', collection.title)} /></div>
+      </div>
+    );
+  }
   return (
     <div className={s.content}>
       <div className={c.controls}>
@@ -104,7 +118,7 @@ function LedgerRow({ x, n, zebra, onOpen }: { x: LedgerItem; n: number; zebra: b
       <span className={s.indexn}>{pad2(n)}</span>
       <span className={s.idCell}><b>{it.name}</b><small>{it.kind === 'decision' ? it.question : cap(x.sub)}</small></span>
       <span className={s.cell}><KindTag kind={it.kind} /></span>
-      <span className={s.cell}><StateWord raw={it.state} /></span>
+      <span className={s.cell}>{it.kind === 'decision' ? <StatePill raw={it.state} /> : <StateWord raw={it.state} />}</span>
       <span className={s.cell}>
         {it.kind === 'decision' ? <span className={s.dec}>{it.value ? parseRuling(it.value).text : 'Nothing is written yet.'}</span> : (
           <span className={s.stated}>

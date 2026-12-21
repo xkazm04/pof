@@ -28,7 +28,7 @@ export function decisionsOf(c: FloorL1): RoomDecision[] {
 }
 
 /** The decision a room is named for reads first; the others keep the status order. */
-const LEAD: Readonly<Record<string, string>> = { combat: 'systems.combat', controls: 'play.input' };
+const LEAD: Readonly<Record<string, string>> = { combat: 'systems.combat', controls: 'play.input', economy: 'systems.economy' };
 export const leadFirst = (room: string, list: readonly RoomDecision[]): RoomDecision[] =>
   [...list].sort((a, b) => Number(b.key === LEAD[room]) - Number(a.key === LEAD[room]));
 
