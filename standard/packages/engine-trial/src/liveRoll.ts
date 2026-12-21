@@ -97,7 +97,7 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   };
   const [x,,z] = offset({ ...along(7+gather*0.65), yaw:aim },width,0);
   const facing = aim - 0.18*delta + hand(lead)*0.045;
-  let takeoff = retain ? stride.feet[lead] : pushOff(r,world,x,z,facing);
+  let takeoff = retain ? stride.feet[lead] : pushOff(r,world,x,z,facing,!brake && magnitude>2.42 ? along(16) : undefined);
   if (!retain && !brake && u>0.6) {
     // At the end of swing, favour the incoming landing over dropping
     // the boot past a riser it was about to touch. Pivot on that tread.

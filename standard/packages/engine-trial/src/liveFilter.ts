@@ -268,7 +268,9 @@ export function rollFilter(
     if (age < 18) {
       // Turning onto a higher tread or up a slope, align the shoe sooner but
       // keep it above the lip until most of its lateral travel is over.
-      const up = roll.nearRiser ? roll.brakeLoad*ease(0.06,0.12,roll.swingRise) :
+      const ascent = roll.brake ? roll.brakeLoad*ease(0.06,0.12,roll.swingRise) :
+        0.53*ease(1.09,1.66,Math.abs(roll.turn))*ease(0.06,0.12,roll.goalRise);
+      const up = roll.nearRiser ? ascent :
         roll.brake ? ease(0.085,0.16,roll.swingRise)*ease(2.35,1.8,Math.abs(roll.turn)) : 0;
       const crest = roll.downhillLoad*ease(0.06,0.16,roll.swingRise);
       const touch = plantTime(roll)-1.65*up-0.64*crest;
@@ -277,7 +279,7 @@ export function rollFilter(
       // hip. Release it sooner to keep a bend in the knee at speed.
       const fast = roll.retain ? ease(3.35,4.25,roll.travelling.speed) : 0;
       const release = ease(15-fast,12-2*fast,age);
-      const locked = ease(touch-1-2*up,touch+2,age)*release;
+      const locked = ease(touch-1-2*up,touch+2-(roll.brake ? 0 : 0.5*up),age)*release;
       const target = shoe(rig,roll.takeoff,a);
       target.position[1] += 0.126*ease(11.5,17,age);
       target.position[1] += 0.064*up*gentle(9.2,6,age)+0.047*crest*ease(9.6,5.5,age);

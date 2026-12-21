@@ -83,13 +83,19 @@ export function riser(g: Ground, x: number, z: number, radius: number) {
 
 /** Let the ball of the foot press the upper tread. An isolated lug at
  * the edge can support the sole at rest and slip off as the heel turns. */
-export function pushOff(r: RigInstance, g: Ground, x: number, z: number, heading: number): Target {
+export function pushOff(r: RigInstance, g: Ground, x: number, z: number, heading: number, advance?: Travel): Target {
   const spot = foothold(r,g,x,z,heading);
   const k = r.measurements.footLength/0.286;
   const ball = 0.15*k;
-  const face = riser(g,x+Math.sin(heading)*ball,z+Math.cos(heading)*ball,0.3*k);
+  const bx = x+Math.sin(heading)*ball, bz = z+Math.cos(heading)*ball;
+  const face = riser(g,bx,bz,0.3*k);
   if (!face) return spot;
-  if (spot.position[1]<face.base+0.03) {
+  // A pivot that will bring the hips back over the high tread can
+  // drag the toe along the corner as the pushing leg straightens.
+  // If the ball is within reach of the tread, use it for the push.
+  const back = advance && face.d<0.118*k && face.d>0 &&
+    face.sign*(face.axis ? advance.z-bz : advance.x-bx)+face.d<0;
+  if (!back && spot.position[1]<face.base+0.03) {
     const near = riser(g,x,z,0.12*k);
     return near ? foothold(r,g,x,z,heading,true) : spot;
   }

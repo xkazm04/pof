@@ -284,3 +284,16 @@ it('brakes before a drop without planting below the tread after the hips have st
   expect(t.speed).toBe(0);
   expect(stride.feet.r.position[1]).toBeCloseTo(0.152,5);
 });
+
+it('places the pushing toe on the upper tread when the hips are returning across the lip', () => {
+  for (const sign of [-1,1]) {
+    const edge = 2+sign;
+    const yaw = -sign*Math.PI/2;
+    const plant = (d: number) => pushOff(rig,ground,edge+sign*0.25,4,yaw,{ x:edge+sign*d,z:4,yaw,speed:3.75 });
+    expect(plant(0.2).position[1]).toBeCloseTo(0.002,6);
+    const target = plant(-0.2);
+    const ball = plus(target.position,quatRotate(target.rotation,[0,0,0.15]));
+    expect((ball[0]-edge)*sign).toBeLessThan(-0.02);
+    expect(ball[1]).toBeCloseTo(0.152,6);
+  }
+});
