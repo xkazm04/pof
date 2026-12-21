@@ -34,7 +34,7 @@ export default function AssetPage({ ctx, item }: { ctx: DeskContext; item: Asset
       <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note} figures={figures} />
       <div className={s.work}>
         <Bench ctx={ctx} item={item} ground={ground} onGround={(g) => { lastGround = g; setGround(g); }} />
-        <aside className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} /></ScrollBox></aside>
+        <section className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} /></ScrollBox></section>
       </div>
       <Film ctx={ctx} item={item} ground={ground} />
     </div>
@@ -81,7 +81,7 @@ function Film({ ctx, item, ground }: { ctx: DeskContext; item: AssetItem; ground
   if (item.siblings.length < 2) return <span hidden />;
   return (
     <section className={s.film} aria-label={`${item.collection.label}, the whole collection`} data-role="asset-film">
-      <header><h3>{item.collection.label}</h3><span>{item.siblings.length}</span></header>
+      <header><h2>{item.collection.label}</h2><span>{item.siblings.length}</span></header>
       <ol ref={list}>
         {item.siblings.map((x) => (
           <li key={x.key}>

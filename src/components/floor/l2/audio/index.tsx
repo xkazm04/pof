@@ -73,7 +73,7 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
             </div>
           </ScrollBox>}
         </div>
-        <aside className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} take={take} /></ScrollBox></aside>
+        <section className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} take={take} /></ScrollBox></section>
       </div>
       <Rest ctx={ctx} item={item} />
     </div>
@@ -113,7 +113,7 @@ function Rest({ ctx, item }: { ctx: DeskContext; item: AudioItem }) {
   if (item.siblings.length < 2) return <span hidden />;
   return (
     <section className={s.rest} aria-label={`${item.collection.label}, the whole collection`} data-role="audio-rest">
-      <header><h3>{item.collection.label}</h3><span>{item.siblings.length}</span></header>
+      <header><h2>{item.collection.label}</h2><span>{item.siblings.length}</span></header>
       <ol>
         {item.siblings.map((x) => (
           <li key={x.key}><button type="button" aria-current={x.key === ctx.page.key || undefined} onClick={() => ctx.open('audio', x.key)}>{x.name}<StateFlag state={x.state} /></button></li>

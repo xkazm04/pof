@@ -24,7 +24,7 @@ export function TakeTiles({ item, current, onPlay }: { item: AudioItem; current?
         const cue = item.cues?.find((c) => c.name === g.name);
         return (
           <section key={g.name} className={s.cue} data-role="audio-cue">
-            <header><h3>{g.name}</h3><span>{groupWords(g.takes.length, cue)}</span></header>
+            <header><h2>{g.name}</h2><span>{groupWords(g.takes.length, cue)}</span></header>
             <ul className={s.tiles}>
               {g.takes.map((t) => (
                 <li key={t.id}>
@@ -55,7 +55,7 @@ export function Script({ lines, takes, current, onPlay }: { lines: readonly Scri
     <>
       {beats.map((b, i) => (
         <section key={i} className={s.beat} data-role="audio-beat">
-          {b.name ? <h3>{b.name}</h3> : null}
+          {b.name ? <h2>{b.name}</h2> : null}
           <ol className={s.lines}>
             {b.lines.map((l) => {
               const t = takes.find((x) => x.id === l.take);

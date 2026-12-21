@@ -97,7 +97,7 @@
 /* the collection */
 .film { border-top: var(--rim); background: var(--surface-raised); min-height: 0; }
 .film > header { display: flex; align-items: baseline; gap: 9px; padding: 8px var(--pad) 0; }
-.film h3 { font: 700 13px/1.35 var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
+.film h2 { font: 700 13px/1.35 var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
 .film header span { font: 600 13px var(--font-label); color: var(--ink-3); }
 .film ol { list-style: none; display: flex; gap: 7px; padding: 7px var(--pad) 10px; overflow-x: auto; scroll-padding-inline: var(--pad); }
 .film li { flex: none; }

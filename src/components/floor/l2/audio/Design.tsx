@@ -64,7 +64,7 @@ export function CodeSounds({ code }: { code: NonNullable<AudioItem['code']> }) {
       <div className={s.code}>
         {code.map((c) => (
           <article key={c.path}>
-            <h4>{c.name}<small>{c.lines} lines of code</small></h4>
+            <h3>{c.name}<small>{c.lines} lines of code</small></h3>
             <dl>{c.makes.map((m) => <div key={m.name}><dt>{human(m.name)}</dt>{m.note ? <dd>{m.note}</dd> : null}</div>)}</dl>
           </article>
         ))}
