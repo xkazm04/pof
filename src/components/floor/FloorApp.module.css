@@ -18,6 +18,7 @@
 .root .layer:focus-visible { outline: none; }
 .layer > * { flex: 1 1 auto; min-height: 0; }
 .layer[data-reveal] { animation: reveal .26s var(--ease-out); }
+.root[data-first] .layer { animation: none; }
 @keyframes layerIn { from { opacity: 0; } }
 @keyframes reveal { from { clip-path: inset(var(--ct) var(--cr) var(--cb) var(--cl) round 12px); } to { clip-path: inset(0 round 0); } }
 .footless { grid-row: 3; background: var(--surface); border-top: var(--edge); }

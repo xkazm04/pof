@@ -118,6 +118,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   // Coming back to the plan from a room or the Hall: focus and ping what was open (Esc and Back alike).
   const lastAt = useRef<FloorAt>(at);
+  const [firstAt] = useState(at); // the place the page opened on is there at once; only moving between places fades
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const was = lastAt.current;
@@ -284,7 +285,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const surfaceProps = ok ? { source: ok.source, gameId } : null;
   const hallItem = at.layer === 'hall' ? at.item : undefined;
   return (
-    <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
+    <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-first={at === firstAt || undefined} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
       <BarDefs />
       <Header at={at} gameId={gameId} games={games} proposeOpen={!!propose}
         crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
