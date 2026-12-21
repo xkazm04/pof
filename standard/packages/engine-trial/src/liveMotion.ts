@@ -226,14 +226,14 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       if (roll) dipAge = 0;
     }
     if (queue && !roll) {
-      roll = launch(rig,world,t,stride,queue.heading);
+      roll = launch(rig,world,t,stride,queue.heading,turnRate);
       entry = Math.max(0,previousGap-0.062);
       airborne = ease(0.015,0.055,previousGap);
       path = [];
       planned = [];
       load = [];
       probed = 0;
-      obstacle = world.near(t.x,t.z,6).features.some(f=>f.type!=='ramp');
+      obstacle = world.near(t.x,t.z,6).features.length>0;
       predict = rollFilter(action,rig,world,roll,previous,last);
       queue = undefined;
       turnRate = 0;

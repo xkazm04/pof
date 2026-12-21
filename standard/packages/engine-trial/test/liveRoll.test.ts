@@ -369,3 +369,34 @@ it('swings the trailing hand beside the hip on either turn with extra room on th
   }
   expect(near).toBeGreaterThan(20);
 });
+
+it('unwinds the loaded ankle when rolling further into an accelerating pivot from rest', () => {
+  for (const ticks of [12,13,16,17]) for (const sign of [-1,1]) {
+    const t = { x:0,z:0,speed:0,yaw:0 };
+    const stride = startStride(rig,ground,t);
+    let spin = 0;
+    for (let i=0;i<ticks;i++) {
+      spin = sign*Math.min(0.163,0.032*(i+1));
+      t.speed += 0.18;
+      t.yaw += spin;
+      t.x += Math.sin(t.yaw)*t.speed/60;
+      t.z += Math.cos(t.yaw)*t.speed/60;
+      advanceStride(rig,ground,t,stride,sign*Math.PI-t.yaw,spin);
+    }
+    const roll = launch(rig,ground,t,stride,t.yaw+sign*2.9,spin);
+    const predict = rollFilter(action,rig,ground,roll);
+    const foot = sign>0 ? 'foot.r' : 'foot.l';
+    const frames: number[][] = [];
+    for (roll.age=1;roll.age<=20;roll.age++) {
+      const pose = worldJoints(predict(),rig);
+      const toe = quatRotate(jointRotation(pose,foot),[0,-0.06,0.22]);
+      frames.push(jointPosition(pose,foot).map((v,k)=>v+toe[k]));
+    }
+    let peak = 0;
+    for (let i=2;i<frames.length;i++) {
+      const d = frames[i].map((v,k)=>v-2*frames[i-1][k]+frames[i-2][k]);
+      peak = Math.max(peak,Math.hypot(...d));
+    }
+    expect(peak).toBeLessThan(0.05);
+  }
+});

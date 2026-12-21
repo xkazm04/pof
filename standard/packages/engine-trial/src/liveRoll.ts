@@ -68,7 +68,7 @@ function strideCopy(stride: Stride): Stride {
   return { ...stride, plantedYaw: { ...stride.plantedYaw }, feet: { ...stride.feet }, goal: { ...stride.goal } };
 }
 
-export function launch(r: RigInstance, world: Ground, start: Travel, stride: Stride, heading: number) {
+export function launch(r: RigInstance, world: Ground, start: Travel, stride: Stride, heading: number, spin = 0) {
   const delta = angle(heading - start.yaw);
   const aim = start.yaw + delta;
   const along = path({ ...start }, aim);
@@ -89,6 +89,8 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const brake = hardTurn && u>0.62+0.043*descent;
   const load = Math.max(ease(1.57,2.36,magnitude),0.78*ease(0.15,0.28,Math.abs(grade))*ease(1.03,1.52,magnitude));
   const lead: Side = retain || brake ? current : current === 'l' ? 'r' : 'l';
+  const bend = start.yaw-stride.plantedYaw[current];
+  const unwind = bend*ease(0.38,1.4,Math.abs(bend));
   const k = scaleOf(r);
   const width = hand(lead) * 0.12 * k;
   const point = (tick: number, forward: number, turn: number) => {
@@ -157,7 +159,7 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
     downhillLoad:brake ? 0 : downhill*ease(1.6,2.5,start.speed),
     nearRiser:!!riser(world,x,z,1.4),
     swingRise, goalRise,
-    age:0, gather, descent, incoming:footPhase(stride.phase,lead), turn:delta,
+    age:0, gather, descent, unwind, spin, incoming:footPhase(stride.phase,lead), turn:delta,
   };
 }
 
@@ -242,7 +244,15 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog?: Pose) {
   const ahead = at(roll.next,`foot.${lead}`);
   // Carry the current swing velocity into the new landing arc.
   const start = blendTarget(base,ahead,retain ? 0 : roll.age/(1+2*roll.age/touch));
-  const target = blendTarget(start,shoe(r,takeoff,lift),w);
+  const sole = shoe(r,takeoff,lift);
+  const target = blendTarget(start,sole,w);
+  // A turn out of a pivot can sweep more than half a turn. Interpolate
+  // the remaining ankle bend in the turning frame of the body.
+  if (roll.brake && roll.unwind) {
+    const sweep = 0.82*roll.turn;
+    const finish = quatMultiply(yaw(-sweep),sole.rotation);
+    target.rotation = quatMultiply(yaw(sweep*w),quatSlerp(start.rotation,finish,w));
+  }
   if (!retain) {
     const arc = Math.sin(Math.PI*w);
     target.position[1] += 0.076*still*ease(0.06,-0.05,roll.swingRise)*ease(0,3.8,u)*ease(10,4.7,u);
@@ -273,6 +283,11 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog?: Pose) {
     const flex = 38*DEG*ease(0.32,0.64,incoming-1+u/16);
     const walk = at(forward(jog,r),`foot.${other}`);
     const hold = contact ? blendTarget(walk,shoe(r,roll.entry.feet[other],flex),ease(0,4,u)) : walk;
+    // When the runner is already turning, let the pushing boot
+    // unwind on the ball before the hips pass a half turn.
+    if (contact && roll.unwind) {
+      hold.rotation = quatMultiply(yaw(roll.unwind*ease(1.5,8,roll.age)),hold.rotation);
+    }
     const fall = ease(0.055,0.135,roll.entry.feet[other].position[1]-takeoff.position[1]);
     const release = contact ? clamp((1.53-incoming)*14,0,4-2*fall)/(1+0.12*roll.gather) : 0;
     const free = ease(release,release+6,u);
@@ -326,6 +341,9 @@ export function rolling(
 ) {
   const u = clock(roll);
   const g = world.near(t.x,t.z,4);
+  if (roll.spin && roll.age<11.5) {
+    t = { ...t, yaw:t.yaw+roll.spin*roll.age*(1-roll.age/11.5)**2 };
+  }
   const pose = tumble(action,r,g,t,roll);
   if (u < 19) {
     const start = roll.travelling;

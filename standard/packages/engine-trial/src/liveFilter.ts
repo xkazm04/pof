@@ -124,6 +124,8 @@ function brace(
 
 const horizon = 11;
 const wrist = entrance(horizon,26);
+const pivotWeights = entrance(horizon,17,1.9);
+const turningWrist = entrance(horizon,38,1.36);
 const startWeights = entrance(horizon,11);
 const fallingWeights = entrance(horizon,11,1.32);
 
@@ -150,7 +152,8 @@ export function rollFilter(
   }
   const left = clearance('l'), right = clearance('r');
   // Carry the downhill stride through the first two samples.
-  const entranceWeights = roll.descent ? fallingWeights : startWeights;
+  const spinning = Math.abs(roll.spin)>0.043;
+  const entranceWeights = spinning ? pivotWeights : roll.descent ? fallingWeights : startWeights;
   const radius = 5;
   // A descent can leave the boot resting on higher ground after
   // the hands have descended. Measure the drop to the incoming support.
@@ -174,6 +177,10 @@ export function rollFilter(
   // next heel strike. Keep the loaded boot on the original tread.
   const trail = roll.lead==='l' ? 'r' : 'l';
   const pivotFoot = roll.entry.feet[trail];
+  const swing = ease(2.68,1.89,roll.travelling.speed);
+  const pivot = !roll.brake && !roll.retain ? ease(0.4,1.1,Math.abs(roll.unwind)) : 0;
+  const soleLock = roll.entry.support===trail ? swing : swing*pivot*ease(1.68,1.43,roll.incoming);
+  const waiting = !roll.brake && roll.incoming>1.67 && roll.entry.rest>0.17;
   const lifted = `shin.${roll.lead}` as const;
   const climbing = jointPosition(cache[0].world,lifted)[1]-jointPosition(before.world,lifted)[1];
   const carry = roll.brake || roll.retain ? 0 : ease(0.048,0.087,climbing)*ease(1.05,2,Math.abs(roll.turn));
@@ -222,7 +229,7 @@ export function rollFilter(
       const w = weights[i]/sum*amount + (window[i] === cache[u] ? 1-amount : 0);
       if (handWeight) {
         const h = handWeight[i]/total;
-        handWeight[i] = enter>0 ? mix(h,wrist[u-1][i]??0,enter) : h;
+        handWeight[i] = enter>0 ? mix(h,(spinning ? turningWrist : wrist)[u-1][i]??0,enter) : h;
       }
       weights[i] = enter > 0 ? mix(w,entranceWeights[u-1][i] ?? 0,enter) : w;
       for (let k = 0; k < 3; k++) position[k] += weights[i]*window[i].pose.root.position[k];
@@ -298,6 +305,18 @@ export function rollFilter(
         target.rotation = quatSlerp(target.rotation,base.rotation,hold);
         target.position[1] += 0.059*reachUp*ease(0,3.8,u)*ease(7,4.2,u);
       }
+      // When braking to rest or pushing off the first step, the
+      // rear foot can still be flat. Keep it over its toe until it lifts.
+      if (soleLock && u<12 && chain===`leg.${trail}`) {
+        const heel = at(cache[0].world,end);
+        const hold = soleLock*ease(0,3,u)*gentle(12,3,u);
+        target.position[0] = mix(target.position[0],heel.position[0],hold);
+        target.position[2] = mix(target.position[2],heel.position[2],hold);
+        target.rotation = quatSlerp(target.rotation,heel.rotation,hold);
+      }
+      if (waiting && u<12 && chain===`leg.${trail}`) {
+        target.position[1] += 0.057*ease(0,4,u)*ease(12,5,u);
+      }
       projectLimb(pose,rig,fk,chain,target);
     }
     // Continue the upward arc of a fast knee through the change of
@@ -316,7 +335,9 @@ export function rollFilter(
       const up = roll.nearRiser ? ascent :
         roll.brake ? ease(0.085,0.16,roll.swingRise)*ease(2.35,1.8,Math.abs(roll.turn)) : 0;
       const crest = roll.downhillLoad*ease(0.06,0.16,roll.swingRise);
-      const touch = plantTime(roll)-1.65*up-0.64*crest;
+      const curve = roll.brake ? 0 : ease(0.03,0.11,Math.abs(roll.spin))*ease(1.65,1.79,roll.incoming);
+      const plant = roll.nearRiser ? 0 : swing*pivot*ease(1.58,1.31,roll.incoming);
+      const touch = plantTime(roll)-1.65*up-0.64*crest-1.22*curve-0.6*plant;
       const a = 0.68*ease(roll.retain ? 3 : 8,14,age);
       // A foot retained from the jog is already farther behind the
       // hip. Release it sooner to keep a bend in the knee at speed.
@@ -339,7 +360,7 @@ export function rollFilter(
       setLocal(pose,knee,quatMultiply(rotationOf(pose,knee),pitch(fold)));
       setLocal(pose,boot,quatMultiply(pitch(-fold),rotationOf(pose,boot)));
     }
-    const peel = Math.max(rise, still*ease(0.06,0.12,-roll.swingRise));
+    const peel = Math.max(rise, ease(2.42,1.55,roll.travelling.speed)*ease(0.06,0.12,-roll.swingRise));
     if (peel && age>12 && age<24) {
       const leg = forward(pose,rig);
       const target = at(leg,`foot.${roll.lead}`);

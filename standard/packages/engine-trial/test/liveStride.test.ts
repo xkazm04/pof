@@ -297,3 +297,28 @@ it('places the pushing toe on the upper tread when the hips are returning across
     expect(ball[1]).toBeCloseTo(0.152,6);
   }
 });
+
+it('changes tread if steering or braking makes the planned heel strike unreachable', () => {
+  const step = new Ground([{ type:'box', min:[0,-8], max:[4,8], height:0.15 }]);
+  const t = { x:3.26,z:0,speed:4.5,yaw:3*Math.PI/4 };
+  const stride = startStride(rig,step,t,1.406);
+  function walk(rate: number, turn: number) {
+    t.yaw += rate;
+    t.x += Math.sin(t.yaw)*t.speed/60;
+    t.z += Math.cos(t.yaw)*t.speed/60;
+    advanceStride(rig,step,t,stride,turn,rate);
+  }
+  walk(0,0);
+  expect(stride.landing?.position[1]).toBeCloseTo(0.002,6);
+  t.speed -= 0.18;
+  walk(0.032,Math.PI/2-0.032);
+  expect(stride.landing?.position[1]).toBeCloseTo(0.152,6);
+
+  const stop = { x:3.45,z:0,speed:2.42,yaw:Math.PI/2 };
+  const braking = startStride(rig,step,stop,1.459);
+  stop.speed -= 0.18;
+  stop.x += stop.speed/60;
+  advanceStride(rig,step,stop,braking);
+  expect(braking.landing?.position[1]).toBeCloseTo(0.152,6);
+  expect(braking.landing?.position[0]).toBeCloseTo(3.70,2);
+});

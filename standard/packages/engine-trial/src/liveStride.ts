@@ -199,6 +199,13 @@ function landingOnStep(
   if (!face) return;
   // A braking runner can already be at a stop before this heel lands.
   // Place the last step within reach of the non-travelling hip.
+  if (gain < -0.07 && Math.abs(turn)<0.1 && t.speed>=1.6 && t.speed<2.8) {
+    // At the present rate of braking, the next contact can be
+    // the final one. Aim for the resting hip on either tread.
+    const ticks = Math.min(toLoad,-t.speed/gain);
+    const reach = ticks*(t.speed+0.5*gain*(ticks+1))/60;
+    return plant(r,g,t,side,reach/(t.speed*strideTime(t.speed))-0.22);
+  }
   if (t.speed<1.6) return plant(r,g,t,side,0.65);
   const heading = t.yaw+hand(side)*0.053+clamp(turn,-1.12,1.12);
   const target = foothold(r,g,x,z,heading,true);
@@ -278,6 +285,12 @@ export function advanceStride(r: Footwear, g: Ground, t: Travel, stride: Stride,
     if (u>=descend) {
       if (u-delta<descend) {
         stride.landing = landingOnStep(r,g,t,side,stride.goal[side],turn,(2.28-u)/delta,gain);
+      }
+      // A sharp bend can start after choosing a lower tread. If
+      // the foot is still high, reconsider a landing out of reach.
+      if (stride.landing && u-delta>=descend && u<1.565 && Math.abs(turn)>0.42) {
+        const late = landingOnStep(r,g,t,side,stride.landing,turn,(2.28-u)/delta,gain);
+        if (late && late.position[1]>stride.landing.position[1]+0.08) stride.landing = late;
       }
       if (stride.landing) {
         const a = ease(descend,1.94,u-delta);
