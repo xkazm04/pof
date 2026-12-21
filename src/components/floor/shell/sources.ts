@@ -17,8 +17,7 @@ import { useEffect, useState } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
 import { apiSource, fixtureSource, refreshFloor, subscribeFloor, type FloorSource } from '../data/floorSource';
 import { watchGame } from '../data/live';
-import { modelsOf, placeInAddress, prefetchPlace, showsLore } from '../data/prefetch';
-import { floorRoutes } from '@/lib/floor/routes';
+import { modelsOf, placeInAddress, prefetchPlace } from '../data/prefetch';
 import type { FloorL0 } from '@/lib/floor/types';
 
 /** A game's plan and where it was read from (what the switcher and Find need). */
@@ -101,12 +100,7 @@ export function useFloorData(gameId: string): Picked | null {
     read(false);
     prefetchPlace(apiSource, gameId, placeInAddress(window.location.search));
     let soon: ReturnType<typeof setTimeout> | null = null;
-    let renew = false;
-    const unsubscribe = subscribeFloor(gameId, (url) => {
-      // The lore board starts over on a new source, so while it is open only its own model (or a write) renews it.
-      renew ||= url === undefined || url === floorRoutes.lore(gameId) || !showsLore(placeInAddress(window.location.search));
-      soon ??= setTimeout(() => { const r = renew; soon = null; renew = false; read(r); }, 0);
-    });
+    const unsubscribe = subscribeFloor(gameId, () => { soon ??= setTimeout(() => { soon = null; read(true); }, 0); });
     const unwatch = watchGame(gameId, () => refreshFloor(gameId, modelsOf(gameId, placeInAddress(window.location.search))));
     return () => { live = false; unsubscribe(); unwatch(); if (soon) clearTimeout(soon); };
   }, [gameId]);

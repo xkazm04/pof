@@ -20,6 +20,7 @@
 .g { font-weight: 700; color: var(--ink-2); min-width: 10px; text-align: center; }
 .chip[aria-pressed="true"] .g { color: var(--on-accent); }
 .key { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-3); }
+.meter { width: 52px; flex: none; }
 .key svg { width: 46px; height: 8px; display: block; }
 .pos { font: 700 12px/1 var(--font-label); letter-spacing: .08em; text-transform: var(--label-case); color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
 .pos i { width: 9px; height: 9px; border-radius: 2px; background: var(--wing); }
@@ -32,14 +33,18 @@
 .foot[data-fit~="tight"] .h { display: none; }
 .foot[data-fit~="tight"] .scroll { gap: 8px; }
 .foot[data-fit~="nowings"] .wings { display: none; }
-.foot[data-fit~="nokey"] .key, .foot[data-fit~="nokey"] .zread { display: none; }
+.foot[data-fit~="short"] .zread, .foot[data-fit~="short"] .dl { display: none; }
+.foot[data-fit~="short"] .toggle { gap: 6px; padding: 0 8px 0 6px; }
+.foot[data-fit~="nokey"] .key { display: none; }
 .foot[data-fit~="tightest"] .chip { padding: 0 5px 0 4px; gap: 4px; }
-.foot[data-fit~="tightest"] .zseg svg, .foot[data-fit~="tightest"] .kl, .foot[data-fit~="tightest"] .dl { display: none; }
+.foot[data-fit~="tightest"] .zseg svg, .foot[data-fit~="tightest"] .kl { display: none; }
 .foot[data-fit~="tightest"] .group { gap: 0; }
 /* the last step: the levels as their drawings (the title names each) */
 .foot[data-fit~="icons"] .zseg svg { display: inline; }
 .foot[data-fit~="icons"] .zw { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.dlS { display: none; } .foot[data-fit~="tightest"] .dlS { display: inline; }
+/* and at the very end the glyphs: the drawing and the word are still there */
+.foot[data-fit~="bare"] .g { display: none; }
+.dlS { display: none; } .foot[data-fit~="short"] .dlS { display: inline; }
 .pos small { font: 600 12px/1 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
 
 .toggle { height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 11px 0 8px; border-radius: var(--radius-m); cursor: pointer;

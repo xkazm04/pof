@@ -49,6 +49,14 @@ describe('header', () => {
     expect(list.filter((b) => b.getAttribute('aria-current') === 'page').map((b) => b.dataset.game)).toEqual(['g0']);
   });
 
+  it('a game says how many things need the owner, and says nothing until that is counted or when it is none', () => {
+    render(<Header {...props} games={games.map((g, i) => (i === 1 ? { ...g, needs: 1 } : i === 2 ? { ...g, needs: 67 } : i === 3 ? { ...g, needs: 0 } : g))} />);
+    const tab = (id: string) => document.querySelector(`[data-role="app-game-switch"][data-game="${id}"]`);
+    expect(tab('g1')?.textContent).toContain('1 thing needs you');
+    expect(tab('g2')?.textContent).toContain('67 things need you');
+    for (const id of ['g0', 'g3']) expect(tab(id)?.querySelector('[data-role="app-game-needs"]')).toBeNull();
+  });
+
   it('the game menu lists every game; a plain key stays inside it and Escape closes it', () => {
     const page = vi.fn();
     window.addEventListener('keydown', page);
@@ -77,10 +85,24 @@ describe('header', () => {
     Object.defineProperty(el, 'clientWidth', { value: 1440 });
     const free: Record<string, number> = { full: 0, open: 150, titles: 300, menu: 700 };
     Object.defineProperty(brand, 'clientWidth', { get: () => free[el.dataset.games ?? 'full'] });
-    expect(crumbShare(1440)).toBe(288);
+    expect(crumbShare(1440)).toBe(245);
     expect(fitGames(el)).toBe('titles');
     free.titles = 200;
     expect(fitGames(el)).toBe('menu');
+  });
+
+  it('the levels between give way before the switcher, so the record keeps its whole name', () => {
+    const el = document.createElement('header');
+    el.innerHTML = '<div data-part="brand"><nav data-part="crumbs"><span aria-current="page">Gatekeeper Greeting</span></nav></div>';
+    const brand = el.querySelector('[data-part="brand"]') as HTMLElement, name = el.querySelector('span') as HTMLElement;
+    Object.defineProperty(el, 'clientWidth', { value: 1440 });
+    Object.defineProperty(brand, 'clientWidth', { value: 300 });
+    let room: Record<string, number> = { 'full all': 60, 'full nowing': 90, 'full noroom': 150 };
+    Object.defineProperty(name, 'scrollWidth', { get: () => 140 });
+    Object.defineProperty(name, 'clientWidth', { get: () => room[`${el.dataset.games} ${el.dataset.crumbs}`] ?? 0 });
+    expect([fitGames(el), el.dataset.crumbs]).toEqual(['full', 'noroom']);
+    room = { 'full noroom': 100, 'open all': 110, 'open nowing': 160 };
+    expect([fitGames(el), el.dataset.crumbs]).toEqual(['open', 'nowing']);
   });
 });
 

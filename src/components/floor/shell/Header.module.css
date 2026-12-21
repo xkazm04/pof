@@ -19,7 +19,11 @@
 .wing i { width: 8px; height: 8px; border-radius: 2px; background: var(--wing); }
 .cw { display: contents; }
 @container (max-width: 430px) { .cw { display: none; } .wordmark { display: none; } }
-@container (max-width: 540px) { .crumbs[data-deep] .cw { display: none; } }
+/* the open place's name stays whole: the wing goes first, then the room becomes a mark (`useHeaderFit` measures it) */
+[data-crumbs="nowing"] .cw, [data-crumbs="noroom"] .cw { display: none; }
+[data-crumbs="noroom"] .roomName { display: none; }
+[data-crumbs="noroom"] .link:not(.root) { min-width: 28px; }
+[data-crumbs="noroom"] .link:not(.root)::after { content: '\2026'; }
 
 .tools { flex: none; display: flex; align-items: center; gap: 6px; }
 .group { display: flex; align-items: center; gap: 2px; }

@@ -10,6 +10,7 @@ import { BUILT_IN_GAME_IDS, type GameEngine } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
 import { useFloorSummaries } from './sources';
 import { rememberLine, rememberedLine } from './paint';
+import { useNeedsYou } from './needsYou';
 import type { GameTab } from './Header';
 
 const ENGINE: Readonly<Record<GameEngine['kind'], string>> = { ue5: 'UE5', godot: 'Godot', web: 'Web', story: 'Story', undecided: 'No engine yet' };
@@ -27,7 +28,9 @@ export function useGameTabs(): GameTab[] {
     ...BUILT_IN_GAME_IDS.map((id) => ({ id, title: GAMES[id].title, engine: GAMES[id].engine.kind })),
     ...registered.map((g) => ({ id: g.id, title: g.title, engine: g.engine.kind })),
   ], [registered]);
-  const plans = useFloorSummaries(base.map((g) => g.id));
+  const ids = base.map((g) => g.id);
+  const plans = useFloorSummaries(ids);
+  const needs = useNeedsYou(ids, plans);
   const tabs = base.map((g): GameTab => {
     const p = plans.get(g.id);
     const engine = ENGINE[g.engine];
@@ -42,7 +45,7 @@ export function useGameTabs(): GameTab[] {
     const maturity = m.maturity ? cap(m.maturity.split(/[;:]/)[0].replace(/\s*\(.*?\)/g, '').trim()) : undefined;
     return {
       id: g.id, title: m.title || g.title, line: [genre, engine, `${areas} areas`].filter(Boolean).join(' \u00B7 '),
-      ...(maturity ? { maturity } : {}), hint: `${m.title}: ${m.genre ?? ''}${m.maturity ? `, ${m.maturity}` : ''}`,
+      ...(maturity ? { maturity } : {}), ...(needs.has(g.id) ? { needs: needs.get(g.id) } : {}), hint: `${m.title}: ${m.genre ?? ''}${m.maturity ? `, ${m.maturity}` : ''}`,
     };
   });
   const said = tabs.filter((t) => plans.get(t.id)?.ok).map((t) => `${t.id}\u0000${t.line}`).join('\u0001');

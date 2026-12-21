@@ -12,6 +12,7 @@ import type { FloorL0 } from '@/lib/floor/types';
 import { LORE_SELECTION_KINDS, type FloorAt } from '@/lib/floor/url';
 import { prefetchRoom } from '../data/prefetch';
 import type { FloorSource } from '../data/floorSource';
+import { whenIdle } from './whenIdle';
 
 export const LORE_ROOM = 'codex';
 /** The page's own reads (plan, theme, pictures, the other games' counts) go first. */
@@ -33,12 +34,9 @@ export function useLoreRoom(source: FloorSource | null, l0: FloorL0 | null, game
   const ahead = !!source && !!area && !here;
   useEffect(() => {
     if (!ahead || !source) return;
-    let idle = 0;
-    const settle = setTimeout(() => {
-      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(() => prefetchRoom(source, gameId, LORE_ROOM));
-      else prefetchRoom(source, gameId, LORE_ROOM);
-    }, LORE_SETTLE_MS);
-    return () => { clearTimeout(settle); if (idle) cancelIdleCallback(idle); };
+    let cancel = () => {};
+    const settle = setTimeout(() => { cancel = whenIdle(() => prefetchRoom(source, gameId, LORE_ROOM)); }, LORE_SETTLE_MS);
+    return () => { clearTimeout(settle); cancel(); };
   }, [ahead, source, gameId]);
 
   if (!here) return false;

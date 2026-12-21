@@ -20,6 +20,8 @@ export interface GameTab {
   /** "Crime action · Godot · 28 areas", or why there is no plan. */
   line: string;
   maturity?: string;
+  /** Things waiting for the owner, as the Hall lists them; absent until they are counted. */
+  needs?: number;
   /** Its plan is not read and nothing is remembered: the lines stay hidden, so they do not pop in one by one. */
   pending?: boolean;
   hint: string;
@@ -60,7 +62,7 @@ function Crumbs({ at, crumb, onPlan, onRoom }: Pick<HeaderProps, 'at' | 'crumb' 
     if (crumb.wing) parts.push(<span key="w" className={h.cw}><Sep /><span className={h.wing} data-wing={crumb.wing.id}><i />{crumb.wing.label}</span></span>);
     const label = crumb.room?.label ?? at.room;
     if (at.layer === 'item' && !crumb.selection) {
-      parts.push(<Sep key="s2" />, <button key="r" type="button" className={h.link} title={`Back to ${label}`} onClick={() => onRoom(at.room)}>{label}</button>);
+      parts.push(<Sep key="s2" />, <button key="r" type="button" className={h.link} title={`Back to ${label}`} aria-label={label} onClick={() => onRoom(at.room)}><span className={h.roomName}>{label}</span></button>);
       if (crumb.item) parts.push(<Sep key="s3" />, <span key="i" className={h.here} aria-current="page" title={crumb.item}>{crumb.item}</span>);
     } else parts.push(<Sep key="s2" />, <span key="r" className={h.here} aria-current="page">{label}</span>);
   }
@@ -76,13 +78,14 @@ const Logo = () => (
 export function Header(p: HeaderProps) {
   const ref = useRef<HTMLElement>(null);
   const host = useFloorHost();
-  useHeaderFit(ref, p.games.some((g) => g.pending), `${p.gameId}|${p.games.map((g) => `${g.title}${g.line}`).join('|')}`);
+  const c = p.crumb;
+  useHeaderFit(ref, p.games.some((g) => g.pending), [p.gameId, ...p.games.map((g) => `${g.title}${g.line}${g.needs ?? ''}`), p.at.layer, c.wing?.label, c.room?.label, c.item, c.selection].join('|'));
   return (
     <header ref={ref} className={h.top} data-role="app-header">
       <div className={h.brand} data-part="brand">
         <Logo />
         <span className={h.wordmark}>poof</span>
-        <nav className={h.crumbs} data-deep={p.at.layer === 'item' || undefined} aria-label="Breadcrumb"><Crumbs at={p.at} crumb={p.crumb} onPlan={p.onPlan} onRoom={p.onRoom} /></nav>
+        <nav className={h.crumbs} data-part="crumbs" aria-label="Breadcrumb"><Crumbs at={p.at} crumb={p.crumb} onPlan={p.onPlan} onRoom={p.onRoom} /></nav>
       </div>
       <GameSwitch games={p.games} gameId={p.gameId} onGame={p.onGame} />
       <div className={h.tools} data-part="tools">

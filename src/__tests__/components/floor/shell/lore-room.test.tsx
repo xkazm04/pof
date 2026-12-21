@@ -32,7 +32,7 @@ it('on the plan it waits until the page has settled, then reads once', async () 
   const { result } = renderHook(() => useLoreRoom(s, withHealth(false), 'rtai', PLAN));
   await act(async () => { await vi.advanceTimersByTimeAsync(LORE_SETTLE_MS - 50); });
   expect(lore).not.toHaveBeenCalled();
-  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
   expect(lore).toHaveBeenCalledTimes(1);
   expect(result.current).toBe(false);
 });

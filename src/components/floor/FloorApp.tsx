@@ -33,7 +33,7 @@ import { prefetchRoom } from './data/prefetch';
 import { useShellKeys } from './shell/useShellKeys';
 import { BarDefs } from './plan/bars';
 import { buildPlanModel } from './plan/model';
-import { census } from './plan/summary';
+import { census, notPassed } from './plan/summary';
 import { artResolver } from './plan/symbols';
 import PlanSurface, { type PlanHandle } from './plan/PlanView';
 import type { HallFig } from './plan/HallCell';
@@ -236,11 +236,12 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const crumbRoom = at.layer === 'room' || at.layer === 'item' ? sums?.find((s) => s.id === at.room) : undefined;
   const wingInfo = crumbRoom ? model?.info.get(crumbRoom.group) : undefined;
   const wings = useMemo(() => (model ? model.order.map((g) => ({ id: g, label: model.info.get(g)?.label ?? g, long: model.info.get(g)?.long ?? g, count: model.sums.filter((s) => s.group === g && s.state !== 'proposed').length })) : []), [model]);
+  const failed = useMemo(() => notPassed(sums ?? []), [sums]);
   const attention = useMemo(() => ({
-    blocked: sums?.filter((s) => s.blocked > 0).length ?? 0,
+    blocked: failed.rooms, steps: failed.steps,
     needs: [...(model?.flags.values() ?? [])].filter((f) => f.needs).length,
     held: [...(model?.flags.values() ?? [])].filter((f) => f.held > 0).length,
-  }), [sums, model]);
+  }), [failed, model]);
 
   // Esc walks one step back; a button that names the room goes to that room.
   const recordNav = useMemo(() => ({ onBack: back, onRoom: () => { if (at.layer === 'item') upToRoom(at.room); } }), [back, upToRoom, at]);

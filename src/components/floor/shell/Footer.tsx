@@ -5,15 +5,16 @@
  * counts (drawing, glyph, word; pressing one shows only those rooms), agent holds, the bar key, the demo-agents
  * toggle, the zoom control as an Overview / Plan / Detail segmented switch, and the Key. In a room: the way back, the
  * wing with the room's place in it, and the previous / next room. When the chips do not fit, the headings go first, then
- * the wings (the plan's own signs carry the same names and counts), then the bar key: measured on resize, never per frame.
+ * the wings (the plan's own signs carry the same names and counts), then the long words, then the bar key: measured on resize, never per frame.
  */
 import { memo, useLayoutEffect, useRef } from 'react';
 import f from './Footer.module.css';
-import { KEY_BAR, SegBar, Swatch } from '../plan/bars';
+import { KEY_BAR, Meter, SegBar, Swatch } from '../plan/bars';
 import { ArtImg } from '../plan/pictures';
 import { LEVELS, LEVEL, type Level } from '../plan/geometry';
 import { AREA_STATE, AREA_STATES, type AreaState } from '@/lib/floor/states';
 import { useZoom, type ZoomStore } from './zoomStore';
+import type { StepRung } from '../plan/summary';
 import type { ArtResolver } from '../plan/symbols';
 import type { Lens } from '../plan/types';
 
@@ -41,7 +42,8 @@ export type FooterProps = {
     mode: 'plan';
     wings: readonly WingCount[];
     census: Readonly<Record<AreaState, number>>;
-    attention: { blocked: number; needs: number; held: number };
+    /** Rooms, not steps or problems; `blocked` = rooms with a step that did not pass, `steps` = those steps. */
+    attention: { blocked: number; steps: number; needs: number; held: number };
     lens: Lens;
     wingFocus: string | null;
     demo: boolean;
@@ -65,6 +67,15 @@ export type FooterProps = {
     onRoom: (id: string) => void;
   }
 );
+
+/** One step of each kind, drawn by the bar the rooms on the plan use. */
+const PLAN_BAR: readonly StepRung[] = [
+  { step: 'done', level: 'R5', state: 'reached' }, { step: 'in progress', level: 'R2', state: 'reached' },
+  { step: 'not passed', level: 'R1', state: 'blocked' }, { step: 'to do', level: 'R0', state: 'waiting' },
+];
+function PlanKey() {
+  return <span className={f.key}><span className={f.meter}><Meter r={{ steps: [...PLAN_BAR] }} /></span>done {'\u00B7'} in progress {'\u00B7'} not passed {'\u00B7'} to do</span>;
+}
 
 function KeyBar() {
   return <span className={f.key}><SegBar p={KEY_BAR} />done {'\u00B7'} in progress {'\u00B7'} to do</span>;
@@ -92,6 +103,9 @@ function ZoomControl({ store, onLevel, onZoom }: { store: ZoomStore; onLevel: (l
   );
 }
 
+/** What a chip counts, said in full while it fits. */
+const RoomsWord = ({ full, short }: { full: string; short: string }) => <><span className={f.dl}>{full}</span><span className={f.dlS}>{short}</span></>;
+
 export const Footer = memo(function Footer(p: FooterProps) {
   const ref = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -100,7 +114,7 @@ export const Footer = memo(function Footer(p: FooterProps) {
     const el = ref.current, sc = scroll.current;
     if (!el || !sc || p.mode !== 'plan') { if (el) el.dataset.fit = ''; return; }
     const fit = () => {
-      const steps = ['tight', 'nowings', 'nokey', 'tightest', 'icons'];
+      const steps = ['tight', 'nowings', 'short', 'nokey', 'tightest', 'icons', 'bare'];
       el.dataset.fit = '';
       for (let i = 0; i < steps.length && sc.scrollWidth > sc.clientWidth + 1; i++) el.dataset.fit = steps.slice(0, i + 1).join(' ');
     };
@@ -158,14 +172,14 @@ export const Footer = memo(function Footer(p: FooterProps) {
         </div>
         {(at.blocked > 0 || at.needs > 0 || at.held > 0) && (
           <div className={f.group} role="group" aria-label="Attention">
-            {at.blocked > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'blocked'} title="Rooms with steps a checker or judge condemned" onClick={() => p.onLens(p.lens === 'blocked' ? null : 'blocked')}><Swatch state="blocked" className={f.sw} />Blocked steps<b>{at.blocked}</b></button>}
-            {at.needs > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'needs'} title="Rooms with a problem only you can move" onClick={() => p.onLens(p.lens === 'needs' ? null : 'needs')}><Swatch state="needs" className={f.sw} /><span className={f.g} aria-hidden="true">!</span>Needs you<b>{at.needs}</b></button>}
-            {at.held > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'held'} title="Rooms with a recorded problem an agent owns" onClick={() => p.onLens(p.lens === 'held' ? null : 'held')}><Swatch state="held" className={f.sw} />Agent holds<b>{at.held}</b></button>}
+            {at.blocked > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'blocked'} title={`${at.steps} ${at.steps === 1 ? 'step' : 'steps'} in ${at.blocked} ${at.blocked === 1 ? 'room' : 'rooms'} did not pass a check or review`} onClick={() => p.onLens(p.lens === 'blocked' ? null : 'blocked')}><Swatch state="blocked" className={f.sw} /><RoomsWord full="Rooms with steps not passed" short="Rooms not passed" /><b>{at.blocked}</b></button>}
+            {at.needs > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'needs'} title="Rooms with a problem only you can move" onClick={() => p.onLens(p.lens === 'needs' ? null : 'needs')}><Swatch state="needs" className={f.sw} /><span className={f.g} aria-hidden="true">!</span><RoomsWord full="Rooms that need you" short="Need you" /><b>{at.needs}</b></button>}
+            {at.held > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'held'} title="Rooms with a recorded problem an agent owns" onClick={() => p.onLens(p.lens === 'held' ? null : 'held')}><Swatch state="held" className={f.sw} /><RoomsWord full="Rooms an agent holds" short="Held rooms" /><b>{at.held}</b></button>}
           </div>
         )}
       </div>
       <div className={f.end}>
-        <KeyBar />
+        <PlanKey />
         {p.demoAvailable && (
           <button type="button" className={f.toggle} aria-pressed={p.demo} title="Show invented agents at work, labelled demo (D)" onClick={p.onDemo}>
             <span className={f.tsw} aria-hidden="true"><i /></span><span className={f.dl}>Demo agents</span><span className={f.dlS}>Demo</span>

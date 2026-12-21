@@ -14,6 +14,13 @@ const BOUND: ReadonlySet<string> = new Set(FLOOR_BINDINGS.filter((b) => b.action
 /** The number key of the nth game, only when the keymap really binds it. */
 const keyOf = (i: number): string | null => (BOUND.has(`game.switch.${i + 1}`) ? String(i + 1) : null);
 
+/** "67" on the tab, "67 things need you" to a screen reader and on hover; nothing at all for none or not counted yet. */
+const Needs = ({ n }: { n?: number }) => (n ? (
+  <span className={g.needs} data-role="app-game-needs" title={`${n} ${n === 1 ? 'thing needs' : 'things need'} you`}>
+    <span aria-hidden="true">{n}</span><span className={g.said}>{`, ${n} ${n === 1 ? 'thing needs' : 'things need'} you`}</span>
+  </span>
+) : null);
+
 export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[]; gameId: string; onGame: (id: string) => void }) {
   const { open, close, toggle, panelRef, wrapperProps } = useMenuPopover();
   const cur = games.find((x) => x.id === gameId);
@@ -26,14 +33,15 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
             <button key={x.id} type="button" className={g.tab} data-role="app-game-switch" data-game={x.id} aria-current={sel ? 'page' : undefined}
               title={`${x.hint}${key ? ` (key ${key})` : ''}`} onClick={() => onGame(x.id)}>
               <span className={g.text}><b>{x.title}</b><span className={g.line}>{x.line}</span></span>
+              <Needs n={x.needs} />
               {key && <kbd className={g.kbd}>{key}</kbd>}
             </button>
           );
         })}
       </nav>
       <span className={g.menu} {...wrapperProps}>
-        <button type="button" className={g.open} aria-haspopup="dialog" aria-expanded={open} aria-label={`Game: ${cur?.title ?? gameId}. Choose another`} data-role="app-game-menu" onClick={toggle}>
-          <span>{cur?.title ?? gameId}</span>
+        <button type="button" className={g.open} aria-haspopup="dialog" aria-expanded={open} aria-label={`Game: ${cur?.title ?? gameId}${cur?.needs ? `, ${cur.needs} ${cur.needs === 1 ? 'thing needs' : 'things need'} you` : ''}. Choose another`} data-role="app-game-menu" onClick={toggle}>
+          <span>{cur?.title ?? gameId}</span><Needs n={cur?.needs} />
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         {open && (
@@ -41,6 +49,7 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
             {games.map((x, i) => (
               <button key={x.id} type="button" className={g.item} aria-current={x.id === gameId || undefined} data-role="app-game-item" onClick={() => { close(); onGame(x.id); }}>
                 <span className={g.text}><b>{x.title}</b><span className={g.line}>{[x.line, x.maturity].filter(Boolean).join(' \u00B7 ')}</span></span>
+                <Needs n={x.needs} />
                 {keyOf(i) && <kbd className={g.kbd}>{keyOf(i)}</kbd>}
               </button>
             ))}

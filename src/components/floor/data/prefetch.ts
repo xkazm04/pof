@@ -56,9 +56,6 @@ export function modelsOf(gameId: string, at: FloorAt): string[] {
   return [...plan, ...room, ...(at.layer === 'item' ? [floorRoutes.l2(gameId, at.kind, at.key)] : [])];
 }
 
-/** Whether the place shows the lore document (its board starts over on a new source, so it is handed one only for it). */
-export const showsLore = (at: FloorAt): boolean => (at.layer === 'room' || at.layer === 'item') && at.room === LORE_ROOM;
-
 /** The place the browser's address names now. */
 export function placeInAddress(search: string): FloorAt {
   const at = decodeAt(new URLSearchParams(search).get('at'));
