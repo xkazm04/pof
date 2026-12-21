@@ -23,7 +23,7 @@ export function StoryRail({ heading, name, note, steps, current, onHeading, onSt
         {onHeading ? <button type="button" onClick={onHeading}>{name}</button> : null}
         <p>{note}</p>
       </header>
-      <ScrollBox label="More beats">
+      <ScrollBox name="Beats">
         <ol className={s.steps}>
           {steps.map((x, i) => (
             <li key={x.key}>
@@ -88,7 +88,7 @@ export function CastList({ ctx, cast }: { ctx: DeskContext; cast: readonly Story
           <>
             {/* A game picture served as-is (thumbnail of a record); next/image would re-encode it. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {c.image ? <img src={ctx.media(c.image)} alt="" loading="lazy" /> : <span className={s.face} aria-hidden="true">{c.name.slice(0, 1)}</span>}
+            {c.image ? <img src={ctx.media(c.image)} data-strip={c.strip || undefined} alt="" loading="lazy" /> : <span className={s.face} aria-hidden="true">{c.name.slice(0, 1)}</span>}
             <b>{c.name}</b>
             <small>{[c.role ? human(c.role) : '', c.lines ? count(c.lines, 'line') : '', c.voice === 'done' ? 'voice cast' : c.voice === 'missing' ? 'no voice cast yet' : ''].filter(Boolean).join(' \u00B7 ')}</small>
           </>

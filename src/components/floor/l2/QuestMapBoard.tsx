@@ -43,7 +43,7 @@ export default function QuestMapBoard({ ctx, item, node, only, stats, onPick }: 
   const cols = boardCols(item.nodes.length);
   const large = cols <= 3;
   return (
-    <div className={s.room}><ScrollBox label="More beats">
+    <div className={s.room}><ScrollBox name="Beats">
       <div className={s.board} data-large={large || undefined}>
         <p>{'In the order the game\u2019s record lists them. Nothing states that one beat unlocks another.'}</p>
         <ol className={s.cards} style={{ ['--n' as string]: cols, ['--rows' as string]: Math.ceil(item.nodes.length / cols) }}>

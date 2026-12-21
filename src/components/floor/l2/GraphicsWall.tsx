@@ -76,7 +76,7 @@ export default function GraphicsWall({ ctx, item }: { ctx: DeskContext; item: Gr
         {sets.length ? <button type="button" className={[d.textBtn, s.about].join(' ')} onClick={() => ctx.dialog('About the look', <About item={item} />)}>About the look</button> : null}
       </header>
       {!z ? (
-        <div className={s.none}><div><h2>No picture of the game yet</h2><p>Frames from the running game, looks to compare and explored directions appear here as soon as they are handed in.</p>{themeWords(item) ? <p>{themeWords(item)}</p> : null}</div></div>
+        <div className={s.none}><div><h2>No pictures of this game yet</h2><p>Frames from the running game, looks to compare and explored directions appear here as soon as they are handed in.</p>{themeWords(item) ? <p>{themeWords(item)}</p> : null}</div></div>
       ) : (
         <div className={[s.main, z.kind === 'bench' ? s.fill : ''].join(' ')}>
           {z.note || pin ? (

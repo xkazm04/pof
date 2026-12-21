@@ -8,6 +8,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FloorL2IndexSchema, FloorL2Schema, type FloorL2, type Stage } from '@/lib/floor/types';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
+import { buildDirectory } from '@/lib/floor/read/l2/directory';
 import type { FloorGame } from '@/lib/floor/read/game';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
@@ -136,10 +137,12 @@ describe('L2 read models', () => {
     expect(stageOf(w, 'attack').state).toBe('unknown');
   });
 
-  it('answers null for an unknown kind or key, and has no graphics page without a theme or media', () => {
+  it('answers null for an unknown kind or key, and an empty graphics page for a game without a theme or media', () => {
     seed();
     expect(buildL2Page(game(), 'nope', 'x')).toBeNull();
     expect(buildL2Page(game(), 'zone', 'districts-9')).toBeNull();
-    expect(buildL2Page(game(), 'graphics', '_game')).toBeNull();
+    const page = buildL2Page(game(), 'graphics', '_game');
+    expect(page?.item).toMatchObject({ kind: 'graphics', current: { items: [] }, alternatives: { items: [] } });
+    expect(buildDirectory(game()).graphics).toBeUndefined();
   });
 });

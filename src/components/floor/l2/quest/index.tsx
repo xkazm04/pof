@@ -33,7 +33,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
       </RecordHead>
       <div className={s.columns}>
         <StoryRail heading="Beats" name={item.title} note={marked ? 'In play order. Each state is what the act plan marks.' : 'In play order. No act plan marks how far each one is.'} steps={item.beats.map((b) => b.step)} current={at} onStep={go} />
-        <ScrollBox label="More of the script">
+        <ScrollBox name="The script">
           <div className={s.main}>
             {item.beats.map((b, i) => (
               <article key={b.step.key} className={s.beat} ref={(el) => { if (el) parts.current.set(b.step.key, el); }}>
@@ -47,7 +47,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
             ))}
           </div>
         </ScrollBox>
-        <ScrollBox label="More about this quest">
+        <ScrollBox name="Production and cast">
           <div className={s.side}>
             {item.blockers.map((b) => <div key={b.title} className={s.next}><h3>What stops it</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
             {item.conflict ? <div className={s.next}><h3>Sources disagree</h3><p>{item.conflict}</p></div> : null}

@@ -7,7 +7,7 @@
 import type { StoryCast, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
 import { compact, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { imagePath } from '../l0/snapshotAreas';
+import { faceOf } from './face';
 import { asItem, titleOf, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { actBeats, castOf, citedBeat, noteWords, questDocs, questSource, questSteps, sceneOf, storyStore, type ActBeat } from './quest';
@@ -22,7 +22,7 @@ export function namedIn(game: FloorGame, text: string): StoryCast[] {
     const re = new RegExp(`(?<![\\w-])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g');
     if (!re.test(left)) continue;
     left = left.replace(re, ' ');
-    if (!out.has(c.id)) out.set(c.id, compact({ id: c.id, name: c.name, role: trunc(c.role, 600), character: c.id, image: imagePath(game, c.image) }) as StoryCast);
+    if (!out.has(c.id)) out.set(c.id, compact({ id: c.id, name: c.name, role: trunc(c.role, 600), character: c.id, ...faceOf(game, c.image) }) as StoryCast);
   }
   return [...out.values()];
 }

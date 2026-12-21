@@ -9,6 +9,9 @@
 import type { FloorL1, FloorL2, FloorL2Index, JsonObject } from '@/lib/floor/types';
 import type { FloorGame } from '../game';
 import { buildL1 } from './index';
+import { getAllFlows } from '@/lib/economy/definitions';
+import { noteWords } from '../l2/recordNote';
+import { stepReader } from '../l2/stepGrade';
 import { economyItems } from './story';
 
 /** A row or card as a JSON record (drops undefined, which `JsonValue` has no room for). */
@@ -19,13 +22,20 @@ function record(v: object): JsonObject {
 /** A page per economy row. A decision of the room has one page, its `dimension` page (`../l2/dimension`). */
 export function economyPages(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
   if (!c) return [];
-  return (c.economy ?? economyItems(c)).filter((it) => it.kind !== 'decision').map((it) => ({
-    gameId: game.id, key: it.key,
-    item: {
-      kind: 'economy', l1: { node: 'economy', id: it.rowId, name: it.name }, title: it.name, item: it.kind,
-      record: record(c.rows.find((r) => r.id === it.rowId) ?? it), sources: [it.source],
-    },
-  }));
+  const flows = new Map(getAllFlows().map((f) => [f.id, f]));
+  return (c.economy ?? economyItems(c)).filter((it) => it.kind !== 'decision').map((it) => {
+    const row = c.rows.find((r) => r.id === it.rowId);
+    // A flow that takes a share of the purse states no fixed amount: its base of 0 is not a price of 0.
+    const share = row?.baseAmount !== undefined ? flows.get(it.key)?.percentOfBalance : undefined;
+    const said = (v: unknown) => (typeof v === 'string' ? noteWords(v) : undefined);
+    return {
+      gameId: game.id, key: it.key,
+      item: {
+        kind: 'economy' as const, l1: { node: 'economy', id: it.rowId, name: it.name }, title: it.name, item: it.kind,
+        record: record({ ...(row ?? it), state: it.state, percentOfBalance: share, why: said(row?.stateNote), valueWhy: said(row?.valueNote) }), sources: [it.source],
+      },
+    };
+  });
 }
 
 /** Old addresses of a decision (`economy:decision:<id>`): answered by lookup only, never listed, so the Desk can lead
@@ -39,9 +49,11 @@ function movedDecisions(game: FloorGame, c: FloorL1 | null | undefined): FloorL2
 
 export function achievementPages(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
   if (!c) return [];
+  // A design catalog's achievements are made in production steps, graded as their row is.
+  const steps = c.facets.some((f) => f.group === 'step') ? stepReader('achievements') : undefined;
   return c.rows.map((r) => ({
     gameId: game.id, key: r.id,
-    item: { kind: 'achievement', l1: { node: 'achievements', id: r.id, name: r.name }, title: r.name, record: record(r), sources: [c.source] },
+    item: { kind: 'achievement', l1: { node: 'achievements', id: r.id, name: r.name }, title: r.name, record: record(steps ? { ...r, steps: steps(r.id).all } : r), sources: [c.source] },
   }));
 }
 

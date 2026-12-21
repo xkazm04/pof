@@ -112,10 +112,10 @@ describe('L2Page: maps, quest maps, story pages, graphics', () => {
     expect(decodeURIComponent(window.location.search)).toContain('at=economy/dimension:play.loop');
   });
 
-  it('an achievement draws one stage per owner facet; unknown difficulty is said, not counted missing', async () => {
+  it('an achievement lists each part its room measures; unknown difficulty is said, not counted missing', async () => {
     const { container } = await mount('rtai', 'achievements', 'achievement', 'ACH_CLOCKED_OUT');
-    const heads = [...container.querySelectorAll('[role="heading"]')].map((h) => h.textContent);
-    expect(heads).toEqual(['01Icon designed', '02Conditions', '03Difficulty', '04Implemented']);
+    const parts = [...container.querySelectorAll('[data-role="l2-production"] li > b')].map((h) => h.textContent);
+    expect(parts).toEqual(['Icon designed', 'Conditions', 'Difficulty', 'Implemented']);
     expect(container.textContent).toContain('No difficulty is recorded');
     expect(container.textContent).toContain('No picture file');
   });

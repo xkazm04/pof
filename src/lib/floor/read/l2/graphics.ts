@@ -5,7 +5,8 @@
  * Sources: the game's own theme (`pof.theme.json` in the game root, `pof.theme/1`: its label, token overrides and
  * symbol art set) and the registered media of the game-level record (`importAssets` media with
  * `for: { node: 'graphics', id: 'game', stage: '<section>[.<id>]' }`, sections `current`, `artStyle`, `settings`,
- * `alternatives`). With neither, the game has no graphics page (nothing to show is not a page of gaps).
+ * `alternatives`). A game with neither still answers: the
+ * page says there is no picture yet and what would appear, and the rooms offer no door to it (`directory.ts`).
  */
 import path from 'node:path';
 import { PofThemeSchema, type PofTheme } from '@pof-std/contracts';
@@ -55,8 +56,6 @@ const groups = (list: { group?: string; item: MediaItem }[]) => {
 export function graphicsPages(ctx: L2Ctx): L2Entry[] {
   const theme = readTheme(ctx.game);
   const sec = bySection(ctx.game, registeredMedia(ctx.game));
-  const any = SECTIONS.some((s) => sec[s].length);
-  if (!theme && !any) return [];
   const item = asItem('graphics', {
     kind: 'graphics',
     l1Note: 'Game-level entry ("_game"): no L1 row holds a game\'s whole look.',
@@ -70,7 +69,7 @@ export function graphicsPages(ctx: L2Ctx): L2Entry[] {
       themeTokens: theme ? Object.keys(theme.tokens).length : undefined,
       artSet: theme?.art ? { set: theme.art.set, keys: theme.art.keys.length, dir: theme.art.dir } : undefined,
       media: sec.artStyle.length ? sec.artStyle.map((x) => x.item) : undefined,
-      note: theme ? undefined : 'The game has no pof.theme.json: it uses the universal theme.',
+      note: theme ? undefined : 'This game brings no look of its own for Poof, so Poof shows it in the standard one.',
       source: theme ? 'pof.theme.json in the game root (pof.theme/1)' : 'none',
     }),
     settings: compact({

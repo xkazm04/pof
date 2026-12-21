@@ -23,19 +23,24 @@ import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { mediaItems, mediaOf, snapshotImage, some } from './media';
 import { readLore, readSurvey } from './sources';
+import { readable } from '../internalWords';
+import { groundOf } from './ground';
+import { displayName } from './noteWords';
 import { noteWords } from './recordNote';
+import { stepReader } from './stepGrade';
+import { artState } from './artState';
 import { cityOf, zoneStats, zonesOfRow, type City } from './cityGrid';
 
 type Count = { value?: number; unit?: string; note?: string; source?: string };
 const none = (note: string): Count => ({ note });
 
 function surveySize(items: readonly SurveyItem[]): { value: [number, number]; unit: string; note: string; source: string } | undefined {
-  if (!items.length) return undefined;
-  const x0 = Math.min(...items.map((i) => i.boundsM[0])); const y0 = Math.min(...items.map((i) => i.boundsM[1]));
-  const x1 = Math.max(...items.map((i) => i.boundsM[2])); const y1 = Math.max(...items.map((i) => i.boundsM[3]));
+  // Captures that do not fill the box around them measure no size of the place; the page counts the ground they show.
+  const box = groundOf(items.map((i) => i.boundsM))?.box;
+  if (!box) return undefined;
   const r = (n: number) => Math.round(n * 10) / 10;
   return {
-    value: [r(x1 - x0), r(y1 - y0)], unit: 'm',
+    value: [r(box[0]), r(box[1])], unit: 'm',
     note: `width x depth of the ${items.length === 1 ? 'survey capture' : `${items.length} survey captures together`} (world metres)`,
     source: 'gs_survey (pof.survey/1) items[].boundsM',
   };
@@ -66,7 +71,7 @@ function cityPart(city: City, text: string): { map: Record<string, unknown>; siz
       : { note: `the ${at.zones.join(' + ')} zone covers ${parts}; no source in the game defines the chunk size in metres` },
     zoneStats: more.length ? Object.fromEntries(at.zones.map((x) => [x, zoneStats(city, x)])) : zoneStats(city, z),
     zone: z,
-    places: city.places.filter((p) => at.zones.includes(p.zone)).map((p) => compact({ id: p.id, rule: p.rule, doc: trunc(p.doc, 420) })),
+    places: city.places.filter((p) => at.zones.includes(p.zone)).map((p) => compact({ id: p.id, name: placeTitle(p.id), rule: p.rule, doc: trunc(placeDoc(p.doc), 420), written: p.doc })),
   };
 }
 
@@ -82,7 +87,7 @@ function cityView(city: City, groups: readonly InventoryGroup[], survey: readonl
     g.items.forEach((it, i) => {
       if (!zonesOfRow(city, `${it.name} ${it.note ?? ''}`)) return;
       const key = rowId.inventory(g.id, i);
-      for (const s of survey) if (s.l1 === key && !whole(s.boundsM)) pieces.push({ key, name: it.name, boundsM: [s.boundsM[0], s.boundsM[1], s.boundsM[2], s.boundsM[3]] });
+      for (const s of survey) if (s.l1 === key && !whole(s.boundsM)) pieces.push({ key, name: placeName(it.name), boundsM: [s.boundsM[0], s.boundsM[1], s.boundsM[2], s.boundsM[3]] });
     });
   }
   const base = survey.find((s) => whole(s.boundsM) && groups.some((g) => g.items.some((it, i) => rowId.inventory(g.id, i) === s.l1 && !!zonesOfRow(city, `${it.name} ${it.note ?? ''}`))));
@@ -98,6 +103,18 @@ function onePerPicture(media: readonly MediaItem[], image: MediaItem | undefined
   return image ? [...rest, map ? { ...image, kind: 'map' } : image] : rest;
 }
 
+/** A place's name in words: `turf_a` in it is "turf A", as the city map writes it. */
+export function placeName(name: string): string {
+  return displayName(name).replace(/\b([a-z]+)_([a-z0-9]+)\b/g, (_, a: string, b: string) => `${a} ${b.length === 1 ? b.toUpperCase() : b}`);
+}
+
+const placeTitle = (id: string): string => { const t = placeName(id).replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+/** What the places table says of a place, without the work order it opens with and the asides that name code or a batch. */
+export function placeDoc(doc: string | undefined): string | undefined {
+  return readable((doc ?? '').replace(/^w\d+ [A-Z]+-\d+: ?/, '').replace(/\s*\([^()]*\bit\d+\b[^()]*\)/g, '').replace(/^[a-z]/, (c) => c.toUpperCase()));
+}
+
 /** A place's note in words; nothing when it only repeats the place's name. */
 function placeNote(name: string, note: string | undefined): string | undefined {
   const said = noteWords(note);
@@ -108,6 +125,7 @@ function placeNote(name: string, note: string | undefined): string | undefined {
 function snapshotZone(ctx: L2Ctx, g: InventoryGroup, i: number, lore: Lore | undefined, survey: SurveyItem[], city: City | undefined, view: CityView | undefined): L2Entry {
   const it = g.items[i];
   const id = rowId.inventory(g.id, i);
+  const art = artState(ctx.game, it);
   const captures = survey.filter((s) => s.l1 === id);
   const place = lore?.places.find((p) => p.l1 && p.l1.node === g.id && p.l1.id === id);
   const media = onePerPicture(
@@ -130,19 +148,20 @@ function snapshotZone(ctx: L2Ctx, g: InventoryGroup, i: number, lore: Lore | und
   const links = (place?.mentions.characters ?? []).filter((c) => cast.has(c)).map((c) => ({ kind: 'character', key: c, desc: 'In its story' }));
   const onGrid = city ? cityPart(city, `${it.name} ${it.note ?? ''}`) : undefined;
   const item = asItem('zone', compact({
-    kind: 'zone', l1: { node: g.id, id, name: it.name },
+    kind: 'zone', l1: { node: g.id, id, name: placeName(it.name) },
     meta: compact({
       type: g.label, act: it.act, lore: placeNote(it.name, it.note), recordNote: it.note, loreSource: it.note ? `status snapshot production.inventory[${g.id}].items[${i}].note` : undefined, place: place?.id,
       zone: onGrid?.zone, places: onGrid?.places.length ? onGrid.places : undefined,
     }),
-    size: onGrid?.size ?? surveySize(captures) ?? { note: 'no source measures its size (no survey capture is written for this row)' },
+    size: onGrid?.size ?? surveySize(captures) ?? { note: captures.length ? 'its survey captures lie apart; no source measures the place as a whole' : 'no source measures its size (no survey capture is written for this row)' },
     counts,
     zoneStats: onGrid?.zoneStats,
     city: onGrid && view ? view : undefined,
     links: some(links),
     map: onGrid?.map ?? { kind: 'none', note: captures.length ? 'No source lays the area out on a grid; the survey captures are its measured map pieces.' : 'No layout, block or capture of this area is written yet.' },
     media: some(media),
-    state: it.state,
+    // The state the room's row gives: a finished place whose picture left the game folder is partial.
+    state: art.state, stateWhy: art.why,
     absent: it.state === 'todo' && !media.length && !captures.length ? 'planned: nothing is built or captured yet' : undefined,
     survey: some(captures),
   }));
@@ -168,6 +187,7 @@ function catalogZones(): L2Entry[] {
   const world = nodes.length > 1 && nodes.every((n) => n.x !== undefined && n.y !== undefined)
     ? { kind: 'graph', nodes, edges, note: 'Each zone sits at its seed (cx, cy); edges are the seeds\' connections (undirected, as listed).', source: 'catalog zone-map seeds: cx, cy, connections' }
     : undefined;
+  const steps = stepReader('zone-map');
   return seeds.map((e) => {
     const d = dataOf(e);
     const src = (step: string) => `pipeline_artifacts zone-map/${e.id} "${step}"`;
@@ -185,7 +205,10 @@ function catalogZones(): L2Entry[] {
       kind: 'zone', l1: { node: 'zone-map', id: e.id, name: e.name },
       meta: compact({ type: str(d.type), group: str(d.group), levelRange: str(d.levelRange), designStatus: str(d.status), lore: trunc(brief, 600), loreSource: brief ? src('Concept Brief') : undefined, source: 'catalog zone-map seed' }),
       links: some(edges.flatMap((x) => { const to = x.from === e.id ? x.to : x.to === e.id ? x.from : undefined; const n = nodes.find((y) => y.id === to); return n ? [{ kind: 'zone', key: n.id, desc: ['Next to it', n.type].filter(Boolean).join(', ') }] : []; })),
-      inconsistency: other ? `The notes written for this zone describe ${other.name}, another zone of this game.` : undefined,
+      steps: steps(e.id).all,
+      // The layout and density steps follow the brief, so their figures belong to the zone it describes.
+      describes: other ? { key: other.id, name: other.name } : undefined,
+      inconsistency: other ? `The notes, the layout and the figures filed under this zone describe ${other.name}, another zone of this game. Nothing describes ${own} itself yet.` : undefined,
       size: diameter !== undefined ? { value: diameter, unit: 'm (clearing diameter)', source: src('Macro Layout & POIs') } : { note: 'no layout step produced: no size in any source' },
       counts: {
         quests: none('no source maps quests to zones'),

@@ -5,6 +5,10 @@ import L2Page from '@/components/floor/l2/L2Page';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { areasOf, clampView, fitView, homeView, sceneOf, showsAll, spread, worldScene, zoomAt } from '@/components/floor/l2/MapPieceScene';
 import type { FloorL2 } from '@/lib/floor/types';
+import { faceKind } from '@/lib/floor/read/l2/face';
+import { groundOf } from '@/lib/floor/read/l2/ground';
+import { placeDoc, placeName } from '@/lib/floor/read/l2/zone';
+import { setsOf } from '@/components/floor/l2/GraphicsWallSets';
 import { noteWords } from '@/lib/floor/read/l2/recordNote';
 
 afterEach(cleanup);
@@ -78,5 +82,40 @@ describe('pages', () => {
     const c = await mount({ kind: 'zone', l1: { node: 'districts', id: 'districts-14', name: 'Later' }, title: 'Later', state: 'todo', size: none, counts: { enemies: none }, map: { kind: 'none' }, meta: {}, media: [] } as never, 'districts', 'districts-14');
     expect(c.querySelector('[data-role="l2-map-blank"]')?.textContent).toContain('Not mapped or filmed yet');
     expect(c.querySelector('[data-role="l2-map-census"]')?.textContent).toBe('Not counted: Enemies');
+  });
+});
+
+describe('what a place page counts and calls things', () => {
+  it('measures the ground its captures show, never the box around captures that lie apart', () => {
+    expect(groundOf([])).toBeUndefined();
+    expect(groundOf([[0, 0, 10, 10], [0, 10, 10, 30]])).toEqual({ captures: 2, m2: 300, box: [10, 30] });
+    expect(groundOf([[0, 0, 10, 10], [100, 100, 110, 110], [5, 0, 15, 10]])).toEqual({ captures: 3, m2: 250 });
+  });
+  it('names a place and its description without the table\u2019s own codes', () => {
+    expect(placeName('Mixed + turf_a zones')).toBe('Mixed + turf A zones');
+    expect(placeDoc('w07 VC-13: the docks alley (the it471 office roof) nearest the quay. Uses turf_point.')).toBe('The docks alley nearest the quay.');
+    expect(noteWords('look.art pick: Storm')).toBe('Chosen look: Storm');
+  });
+  it('tells a face from a row and a sheet of poses', () => {
+    expect(faceKind([267, 320], 'rivet.png')).toBe('face');
+    expect(faceKind([1024, 1024], 'rivet_portrait.png')).toBe('face');
+    expect(faceKind([950, 192], 'dent_card.png')).toBe('strip');
+    expect(faceKind([830, 768], 'mulroney_walk.png')).toBe('sheet');
+  });
+  it('says whose figures a zone shows when its notes describe another zone', async () => {
+    const c = await mount({ kind: 'zone', l1: { node: 'zone-map', id: 'z1', name: 'Haven' }, size: { value: 44, unit: 'm (clearing diameter)' }, counts: { enemies: { value: 38 } }, map: { kind: 'none' }, meta: {}, describes: { key: 'z2', name: 'Ash Wood' }, inconsistency: 'These notes describe Ash Wood.' } as never, 'zone-map', 'z1');
+    expect(c.textContent).toContain('Ash Wood\u2019s clearing');
+    expect(c.textContent).toContain('Planned for Ash Wood:');
+    expect([...c.querySelectorAll('button')].some((b) => b.textContent === 'Open Ash Wood')).toBe(true);
+  });
+  it('keeps menus and posters out of the game now', () => {
+    const pic = (label: string, from: string) => ({ type: 'image', path: from, kind: 'ingame', basis: 'real', label, from, bytes: 1 });
+    const sets = setsOf({ kind: 'graphics', current: { items: [pic('Yard', 'a/yard.png'), pic('Pause', 'ux/pause.png'), pic('README poster: the city', 'docs/poster-city.jpg')] } } as never);
+    expect(sets.map((x) => [x.name, x.count])).toEqual([['The game now', 1], ['Menus', 1], ['Posters', 1]]);
+  });
+  it('gives a flow that takes a share its share, not a price of 0', async () => {
+    const c = await mount({ kind: 'economy', l1: { node: 'economy', id: 'toll', name: 'Toll' }, title: 'Toll', item: 'sink', record: { id: 'toll', type: 'sink', baseAmount: 0, perHour: 1.5, levelScaling: 0, minLevel: 1, percentOfBalance: 0.05 }, sources: [] } as never, 'economy', 'toll');
+    expect(c.textContent).toContain('5%of the gold the player holds');
+    expect(c.textContent).toContain('no fixed amount');
   });
 });

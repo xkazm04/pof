@@ -12,7 +12,7 @@
  *    is comes from its production steps (`steps`, graded as its row in the Quests room is).
  */
 import { compact, rowId, trunc } from '../derive';
-import { isInternalWording } from '../internalWords';
+import { isInternalWording, readable } from '../internalWords';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { namedIn } from './beat';
@@ -105,7 +105,7 @@ function catalogQuests(): L2Entry[] {
     const unlinked = nodes.map((n) => n.id).filter((n) => !linked.has(n));
     const xref = obj(data?.crossReferences) ?? {};
     const questLinks = Object.entries(xref).filter(([k]) => k.startsWith('quests::'))
-      .map(([k, v]) => compact({ to: k.slice(8), note: trunc(v, 600), source: `${src} crossReferences["${k}"]` }));
+      .map(([k, v]) => compact({ to: k.slice(8), note: trunc(readable(str(v)), 600), source: `${src} crossReferences["${k}"]` }));
     const d = obj(e.data) ?? {};
     const item = asItem(`questmap ${e.id}`, { ...compact({
       kind: 'questmap', l1: { node: 'quests', id: e.id, name: e.name }, title: e.name, summary: trunc(d.description, 4000),

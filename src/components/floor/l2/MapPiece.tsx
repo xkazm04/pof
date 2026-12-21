@@ -38,6 +38,7 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
   const [showShots, setShowShots] = useState(true);
   const map = item.map as R;
   const name = String((item.l1 as R).name ?? '');
+  const other = (item.describes as R | undefined)?.name;
   const own = scene.shots.filter((x) => !x.base);
   const legend = [...new Set(scene.marks.map((m) => (m.kind === 'van' ? 'sedan' : m.kind)))];
   const day = sv?.capturedAt ? String(sv.capturedAt).slice(0, 10) : '';
@@ -45,7 +46,8 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
   const chip = own.length && sv ? <span title={SURVEY_WORDS.says}><b>{SURVEY_WORDS.label}</b>{` from above, no combat${day ? `, ${day}` : ''}`}</span>
     : scene.shots.length ? <span><b>City survey</b> from above. This place has no capture of its own yet.</span>
       : scene.kind === 'world' ? <span><b>World map</b>. Pick a zone to open it.</span>
-        : <span title={SURVEY_WORDS.noneWhy}><b>Drawn from data</b>. {SURVEY_WORDS.none}.</span>;
+        : typeof other === 'string' ? <span><b>{`${other}\u2019s layout`}</b>, drawn from data. It is filed under this zone.</span>
+          : <span title={SURVEY_WORDS.noneWhy}><b>Drawn from data</b>. {SURVEY_WORDS.none}.</span>;
   return (
     <div className={s.mapPanel} data-role="l2-map-piece">
       <MapPieceStage

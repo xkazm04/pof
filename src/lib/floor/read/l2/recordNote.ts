@@ -17,9 +17,9 @@ const parted = (t: string): string => t.replace(HUMP, (w) => { const [first, ...
 
 function part(raw: string, ids: readonly string[]): string | undefined {
   if (/^\s*(?:decisions\b.*|none)\s*$/i.test(raw)) return undefined;
-  let t = raw;
+  let t = raw.replace(/^look\.\w+ pick: ?/, 'Chosen look: ');
   for (const id of ids) t = t.replace(new RegExp(`(^|[^\\w-])${id}(?![\\w-])`, 'g'), '$1');
-  t = t.replace(/ ?\(([^()]*)\)/g, (b, x: string) => (inside(x) || /^(?:decisions\b|(?:story|look)\.\w)/.test(x) ? '' : b))
+  t = t.replace(/ ?\(([^()]*)\)/g, (b, x: string) => (inside(x) || /^(?:decisions\b|status \w|(?:story|look)\.\w)/.test(x) ? '' : b))
     .replace(/(?: in)? ?\b(?:story|look)\.\w+/g, '').replace(/ in project\/\w*/g, '');
   const bare = t.replace(FILE, '');
   const cited = bare !== t;

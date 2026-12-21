@@ -39,7 +39,7 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
         {head}
         <div className={[s.columns, s.thin].join(' ')}>
           {rail}
-          <ScrollBox label="More of this beat">
+          <ScrollBox name="The scene">
             <div className={s.thinMain}>
               {item.evidence ? <p className={s.verdict}>{item.evidence}</p> : null}
               <p className={s.gaps}>{item.gaps.join(' ')}</p>
@@ -56,8 +56,8 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
       {head}
       <div className={s.columns}>
         {rail}
-        <ScrollBox label="More of this beat"><div className={s.main}><SceneBody ctx={ctx} scene={item.scene} /></div></ScrollBox>
-        <ScrollBox label="More about this beat">
+        <ScrollBox name="The scene"><div className={s.main}><SceneBody ctx={ctx} scene={item.scene} /></div></ScrollBox>
+        <ScrollBox name="Production and cast">
           <div className={s.side}>
             {item.evidence ? <Section title="What the plan notes"><p>{item.evidence}</p></Section> : null}
             {item.gaps.length ? <p className={s.gaps}>{item.gaps.join(' ')}</p> : null}

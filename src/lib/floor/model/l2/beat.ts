@@ -30,6 +30,8 @@ export type StoryLine = z.infer<typeof StoryLineSchema>;
 /** Someone in the scene. `character`: the row of the Characters room this is, when the names agree. */
 export const StoryCastSchema = z.strictObject({
   id: Id, name: ShortText, role: ShortText.optional(), character: Id.optional(), image: z.string().min(1).max(400).optional(),
+  /** The picture is a row of poses: the face is its first one. */
+  strip: z.boolean().optional(),
   lines: Count.optional(), voice: RawState.optional(), note: Text.optional(),
 });
 export type StoryCast = z.infer<typeof StoryCastSchema>;

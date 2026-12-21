@@ -72,7 +72,7 @@ export function questsCollection(game: FloorGame, title: string): L1 | null {
   const hasLines = rows.some((r) => r.coverage.voice !== undefined);
   return {
     gameId: game.id, node: 'quests', title, real: true, kindHint: 'story',
-    source: `the quest ledger (GET /api/games/${ledger.gameId}/quests: games/<id>/quests/<quest>/quest.json + step acceptance)${hasLines ? ' + voice_lines / voice_takes' : ''}`,
+    source: `The game\u2019s quest files${hasLines ? ', what each quest\u2019s checks said, and the recorded voice takes' : ' and what each quest\u2019s checks said'}.`,
     rows,
     facets: [
       F('quest', 'Quest acceptance', 'real: the quest\'s production steps (the ledger\'s checks and its voices); a quest beat takes the state of the act beat that names it, unknown when none does', { measured: true }),
@@ -91,10 +91,11 @@ export function economyItems(c: L1): NonNullable<L1['economy']> {
   }));
   const rows = c.rows.map((r) => {
     const flow = typeof r.type === 'string' ? KIND[r.type] : undefined;
-    const value = typeof r.value === 'string' ? r.value : r.baseAmount !== undefined ? `${String(r.baseAmount)} base \u00B7 ${String(r.perHour)}/h` : undefined;
+    const value = typeof r.value === 'string' ? r.value : typeof r.percentOfBalance === 'number' ? `${+(r.percentOfBalance * 100).toFixed(1)}% of the gold held \u00B7 ${String(r.perHour)}/h` : r.baseAmount !== undefined ? `${String(r.baseAmount)} gold base \u00B7 ${String(r.perHour)}/h` : undefined;
     return compact({
       key: r.id, rowId: r.id, kind: (typeof r.ecoKind === 'string' && ['currency', 'source', 'sink', 'converter', 'flow'].includes(r.ecoKind) ? r.ecoKind : flow ?? 'flow') as 'flow',
-      name: r.name, state: r.state ?? 'unknown', value, decision: typeof r.decision === 'string' ? r.decision : undefined,
+      // An item that only a plan names is not in the game: missing, with the plan as its reason on its page.
+      name: r.name, state: r.state === 'proposed' ? 'missing' : r.state ?? 'unknown', value, decision: typeof r.decision === 'string' ? r.decision : undefined,
       source: typeof r.source === 'string' ? r.source : c.source,
     });
   });

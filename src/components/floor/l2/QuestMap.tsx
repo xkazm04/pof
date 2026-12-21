@@ -136,7 +136,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
       {board ? (
         <div className={b.split}>
           <QuestMapBoard ctx={ctx} item={item} node={node} only={only} stats={stats} onPick={pick} />
-          {at ? <div className={b.panel}><ScrollBox key={at.id} label="More about this beat"><BeatPanel ctx={ctx} item={item} n={at} lines={stats(at)} /></ScrollBox></div> : null}
+          {at ? <div className={b.panel}><ScrollBox key={at.id} name="This beat"><BeatPanel ctx={ctx} item={item} n={at} lines={stats(at)} /></ScrollBox></div> : null}
         </div>
       ) : (
         <div className={[s.route, lay.cols <= 5 ? s.beside : ''].join(' ')}>

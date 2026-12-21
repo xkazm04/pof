@@ -25,7 +25,11 @@ const media = (v: R): MediaItem[] => {
 
 /** A capture's label without work-order codes, zoom figures and camera names. */
 export const captionOf = (label: string): string =>
-  cap(plain(label).replace(/ ?\((?:n\d+|w\d+)[^)]*\)/gi, '').replace(/ ?\(concept\)/gi, '').replace(/ at \d+ px\/m/g, '').replace(/, combo view/g, '').replace(/\bCodex /g, 'generated ').replace(/^README /, ''));
+  cap(plain(label).replace(/ ?\((?:n\d+|w\d+)[^)]*\)/gi, '').replace(/ ?\(concept\)/gi, '').replace(/ at \d+ px\/m/g, '').replace(/, combo view/g, '').replace(/\bCodex /g, 'generated ').replace(/^README /, '').replace(/^poster: /i, ''));
+
+/** A picture made to present the game, by its own label or file name. */
+const isPoster = (m: MediaItem) => /\bposter\b/i.test(m.label) || /(?:^|\/)poster[-_]/i.test(m.from);
+const isMenu = (m: MediaItem) => !isPoster(m) && (/\b(?:title screen|main menu|pause|results|options)\b/i.test(m.label) || /front-?end/i.test(m.from));
 
 /** "D1 Riso Refined: Codex gameplay mock (concept)" and "D1 at game size": one name, and what each picture shows. */
 function idea(x: R): Idea {
@@ -52,13 +56,16 @@ export function setsOf(item: Graphics): GraphicsSet[] {
     const ideas = entries.map(idea).filter((i) => i.shots.length);
     if (ideas.length) out.push({ name, note, kind: sameFrame(ideas) && /shader/.test(ideas[0].shots[0].m.label) ? 'bench' : 'ideas', ideas, count: ideas.length });
   };
-  const now = list(c.items).flatMap(media).map((m) => ({ m, caption: captionOf(m.label) }));
-  if (now.length) out.push({ name: 'The game now', kind: 'wall', ideas: [{ id: 'now', name: 'The game now', shots: now }], count: now.length });
+  const all = list(c.items).flatMap(media).map((m) => ({ m, caption: captionOf(m.label) }));
+  const wall = (name: string, shots: Shot[], note?: string) => { if (shots.length) out.push({ name, note, kind: 'wall', ideas: [{ id: name, name, shots }], count: shots.length }); };
+  wall('The game now', all.filter((x) => !isPoster(x.m) && !isMenu(x.m)));
+  wall('Menus', all.filter((x) => isMenu(x.m)));
   add('Print looks', [...list(rec(b.engineComparison).items), ...list(b.items)], 'The same scene of the running game through each print look. Drag across the picture.');
   const alt = list(a.items), is = (re: RegExp) => alt.filter((x) => re.test(text(x.id) ?? ''));
   const concept = 'Concept art made to choose a look. None of it is the game.';
   add('Directions', [...list(a.directionsV2), ...is(/^D\d/)], concept);
   add('Variants', [...list(a.variants), ...is(/^variant/i)], concept);
   add('Other studies', alt.filter((x) => !/^(D\d|variant)/i.test(text(x.id) ?? '')));
+  wall('Posters', all.filter((x) => isPoster(x.m)), 'Made to present the game. They are not frames of play.');
   return out;
 }

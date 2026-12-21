@@ -9,7 +9,8 @@ import type { QuestBeat, QuestPackage } from '@/lib/games/gtai-quest/types';
 import type { Scene, StoryCast, StoryLine, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
 import { compact, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { imagePath } from '../l0/snapshotAreas';
+import { normalizeState, rollupCoverage } from '@/lib/floor/states';
+import { faceOf } from './face';
 import { questLedger, voiceCoverage, voicesByCharacter } from '../sources';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
@@ -77,7 +78,7 @@ export function castOf(game: FloorGame, q: QuestPackage, store: StoryStore, line
   return q.characters.filter((c) => !lineIds || said.has(c.id)).map((c) => {
     const row = characterRow(game, c);
     return compact({
-      id: c.id, name: c.name, role: c.role, character: row?.id, image: row ? imagePath(game, row.image) : undefined,
+      id: c.id, name: c.name, role: c.role, character: row?.id, ...(row ? faceOf(game, row.image) : {}),
       lines: said.get(c.id), voice: said.has(c.id) ? voiceCoverage({ ...store.cast.get(row?.id ?? c.id), ...store.cast.get(c.id) }) : undefined, note: trunc(c.designNote, 600),
     }) as StoryCast;
   });
@@ -130,7 +131,7 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
     .map((g) => compact({ title: `The ${g.guard} check stops this quest`, detail: trunc(g.findings.filter((f) => f.severity === 'error').map((f) => f.message).join(' '), 600) }));
   const zones = [...new Set(beats.map((b) => b.step.place).filter(Boolean))];
   const item = asItem(`quest ${id}`, compact({
-    kind: 'quest', l1: { node: 'quests', id: rowId.quest(id), name: q.title }, title: q.title, state: q.status,
+    kind: 'quest', l1: { node: 'quests', id: rowId.quest(id), name: q.title }, title: q.title, state: rollupCoverage(production.map((x) => normalizeState(x.state))),
     act: { id: q.act, title: act?.label ?? q.act.replace(/^act-?(\d+)$/, 'Act $1'), ...(act ? { key: rowId.act(act.id) } : {}) },
     logline: trunc(q.logline, 4000), goal: trunc(q.goal, 4000), why: trunc(q.whyNotFiller, 4000), approval: trunc(q.provenance.ownerNotes, 4000),
     beats, cast: castOf(game, q, store), production, places: zones,

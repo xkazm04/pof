@@ -8,6 +8,8 @@
  */
 import { useMemo, useState } from 'react';
 import type { FloorL2Item, JsonValue, MediaItem } from '@/lib/floor/types';
+import { groundOf } from '@/lib/floor/read/l2/ground';
+import { normalizeState } from '@/lib/floor/states';
 import { Markdown } from '@/components/floor/md/Markdown';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
@@ -19,7 +21,9 @@ import MapPiece from './MapPiece';
 import { sceneOf, shotsOf, worldScene } from './MapPieceScene';
 import { measures, num, sizeText, type MeasureRow } from './mapGeometry';
 import { basis, isConcept, pictures } from './media';
-import { Fold, LinksRow, Note, Section, StateFlag, asRec, human, plain } from './parts';
+import { Fold, LinksRow, Note, Section, StatusLine, asRec, human, plain } from './parts';
+import Production from './Production';
+import { stepsOf, stepsStatus, type HeadStatus } from './recordStatus';
 import s from './MapPage.module.css';
 import d from './L2Page.module.css';
 
@@ -36,8 +40,6 @@ const caption = (m: MediaItem) => {
   const said = plain(m.label).replace(/^[a-z\d]+(?:_[a-z\d]+)+ \(([^)]*)\)$/, (_, about: string) => about.replace(/,? concept only/, '')).replace(/ ?\((?:the|docs)[^)]*\)/, '');
   return /^In-game (picture|capture)$/.test(said) ? '' : said ? `${said[0].toUpperCase()}${said.slice(1)}.` : '';
 };
-/** A place's description without the work-order code some of them open with ("w07 VC-13: "). */
-const placeWords = (doc: string | undefined) => { const t = (doc ?? '').replace(/^w\d+ [A-Z]+-\d+: ?/, ''); return t ? t[0].toUpperCase() + t.slice(1) : undefined; };
 
 function word(m: MediaItem, all: MediaItem[]): string {
   if (isConcept(m)) return 'Concept';
@@ -51,10 +53,11 @@ const noun = (key: string, unit?: string) => { const u = unit && unit.toLowerCas
 
 /** What is counted here, and in one line what nobody counts (a missing count is not zero). */
 function Census({ ctx, item }: { ctx: DeskContext; item: Zone }) {
-  const all = Object.entries(item.counts);
+  const all = Object.entries(item.counts), other = describes(item);
   const known = all.filter(([, o]) => o.value), none = all.filter(([, o]) => o.value === 0), open = all.filter(([, o]) => o.value === undefined);
   return (
     <div className={s.surveyCensus} data-role="l2-map-census">
+      {other && known.length ? <span className={s.quiet}>{`Planned for ${other.name}:`}</span> : null}
       {known.map(([k, o]) => <span key={k} className={s.counted} title={o.note}><b>{String(o.value)}</b><span>{o.value === 1 ? noun(k, o.unit).replace(/s$/, '') : noun(k, o.unit)}</span></span>)}
       {none.length ? <span className={s.quiet}>{`None recorded: ${none.map(([k, o]) => noun(k, o.unit)).join(', ')}`}</span> : null}
       {open.length ? (
@@ -82,49 +85,62 @@ function Rows({ rows }: { rows: readonly MeasureRow[] }) {
   );
 }
 
-/** The measured extent of the place itself: its survey captures together, in metres. */
-function captured(item: Zone): [number, number] | null {
-  const b = shotsOf(item.survey).map((x) => x.boundsM);
-  return b.length ? [Math.max(...b.map((x) => x[2])) - Math.min(...b.map((x) => x[0])), Math.max(...b.map((x) => x[3])) - Math.min(...b.map((x) => x[1]))] : null;
+/** Another zone this record's notes and figures describe: every figure drawn from them is said to be that zone's. */
+const describes = (item: Zone) => { const o = rec((item as R).describes); return text(o.name) ? { key: String(o.key), name: String(o.name) } : null; };
+
+const area = (m2: number) => (m2 >= 1e6 ? `${num(m2 / 1e6)} km\u00B2` : `${num(Math.round(m2))} m\u00B2`);
+const captured = (item: Zone) => groundOf(shotsOf(item.survey).map((x) => x.boundsM));
+
+/** Where the place stands: its production steps, or the state its record gives with the record's own reason. */
+function standing(item: Zone): HeadStatus | null {
+  const steps = stepsOf((item as R).steps);
+  if (steps.length) return stepsStatus(steps);
+  const why = text((item as R).stateWhy) ?? text(item.meta.lore);
+  if (!item.state) return null;
+  const open = normalizeState(item.state) === 'partial' || normalizeState(item.state) === 'missing';
+  return { state: item.state, ...(open ? { why: why ?? (normalizeState(item.state) === 'partial' ? 'Started. What is still open is not recorded.' : undefined) } : {}) };
 }
 
 function headline(item: Zone): { label: string; value: string; more?: string } | null {
-  const own = captured(item);
+  const own = captured(item), other = describes(item);
   const part = item.map.kind === 'grid' && list((item.map as R).highlight).length > 0;
-  const area = (w: number, h: number) => (w * h >= 1e6 ? `${num((w * h) / 1e6)} km\u00B2` : `${num(Math.round(w * h))} m\u00B2`);
-  if (part && own) return { label: 'Surveyed ground', value: `${num(own[0])} \u00D7 ${num(own[1])} m`, more: area(...own) };
+  if (own && (part || (own.captures > 1 && !own.box))) {
+    return own.box ? { label: 'Surveyed ground', value: `${num(own.box[0])} \u00D7 ${num(own.box[1])} m`, more: area(own.m2) }
+      : { label: 'Surveyed ground', value: `${own.captures} captures`, more: `${area(own.m2)} together` };
+  }
   if (part) return { label: 'Its zone', value: sizeText(asRec(item)) };
   if (item.size.value === undefined) return null;
   const v = item.size.value;
-  if (Array.isArray(v) && item.size.unit === 'm') return { label: 'Size', value: `${num(Number(v[0]))} \u00D7 ${num(Number(v[1]))} m`, more: area(Number(v[0]), Number(v[1])) };
-  return /diameter/.test(item.size.unit ?? '') ? { label: 'Clearing', value: `${String(v)} m across` } : { label: 'Size', value: sizeText(asRec(item)) };
+  if (Array.isArray(v) && item.size.unit === 'm') return { label: 'Size', value: `${num(Number(v[0]))} \u00D7 ${num(Number(v[1]))} m`, more: area(Number(v[0]) * Number(v[1])) };
+  return /diameter/.test(item.size.unit ?? '') ? { label: other ? `${other.name}\u2019s clearing` : 'Clearing', value: `${String(v)} m across` } : { label: 'Size', value: sizeText(asRec(item)) };
 }
 
 function Side({ ctx, item, setLit }: { ctx: DeskContext; item: Zone; setLit: (i: number | null) => void }) {
   const [more, setMore] = useState(false);
-  const meta = item.meta, map = item.map as R, dev = rec((item as R).development);
-  const lore = text(meta.lore);
+  const meta = item.meta, map = item.map as R;
+  const status = standing(item), other = describes(item);
+  // A note the status line already says is not said twice.
+  const lore = status?.why === text(meta.lore) ? undefined : text(meta.lore);
+  const steps = stepsOf((item as R).steps);
   const links = connections(ctx.dir, asRec(item), ctx.page.key);
   const next = links.filter((l) => l.entry.kind === 'zone'), rest = links.filter((l) => l.entry.kind !== 'zone');
   const sectors = list(map.sectors).map(rec);
   const places = list(meta.places).map(rec).filter((p) => p.doc);
-  const parts = list((item as R).parts ?? dev.parts).map(rec);
   const hi = list(map.highlight).map(String);
   const m = measures(asRec(item));
-  const done = parts.filter((p) => p.state === 'done').length;
-  const sources = ([['Notes', text(meta.loreSource) ?? text(meta.source)], ['Note as written', text(meta.recordNote)], ['Size', item.size.source], ['Size note', item.size.note], ['Layout', text(map.source)], ['Origin', text(map.origin)], ['Layout note', text(map.note)], ['Development', text(dev.source) ?? text((item as R).partsSource)],
-    ...shotsOf(item.survey).map((v) => ['Survey capture', [v.file, v.scene, v.capturedAt, v.commit && `commit ${v.commit}`].filter(Boolean).join(' \u00B7 ')])] as [string, string | undefined][]).filter((x) => x[1]);
+  const sources = ([['Notes', text(meta.loreSource) ?? text(meta.source)], ['Note as written', text(meta.recordNote)], ['Size', item.size.source], ['Size note', item.size.note], ['Layout', text(map.source)], ['Origin', text(map.origin)], ['Layout note', text(map.note)],
+    ...places.map((p) => ['Place as written', text(p.written)]), ...shotsOf(item.survey).map((v) => ['Survey capture', [v.file, v.scene, v.capturedAt, v.commit && `commit ${v.commit}`].filter(Boolean).join(' \u00B7 ')])] as [string, string | undefined][]).filter((x) => x[1]);
   return (
     <section className={s.side} aria-label="About this place">
-      <section className={[s.about, more ? s.open : ''].join(' ')}>
-          {text((item as R).inconsistency) ? <p className={d.warning}>{text((item as R).inconsistency)}</p> : null}
-          {lore && lore.length > 300 ? <><div className={s.clamp}><Markdown text={lore} dataRole="l2-map-notes" /></div><button type="button" className={[d.textBtn, s.more].join(' ')} onClick={() => setMore(!more)}>{more ? 'Show less' : 'Read all'}</button></> : lore ? <Markdown text={lore} dataRole="l2-map-notes" /> : <p data-role="l2-map-notes" className={s.quiet}>No notes are written for this place.</p>}
+      {lore || !status?.why || text((item as R).inconsistency) || text(meta.look) ? <section className={[s.about, more ? s.open : ''].join(' ')}>
+          {text((item as R).inconsistency) ? <p className={d.warning}>{text((item as R).inconsistency)}{other ? <> <button type="button" className={d.textBtn} onClick={() => ctx.open('zone', other.key)}>{`Open ${other.name}`}</button></> : null}</p> : null}
+          {lore && lore.length > 300 ? <><div className={s.clamp}><Markdown text={lore} dataRole="l2-map-notes" /></div><button type="button" className={[d.textBtn, s.more].join(' ')} onClick={() => setMore(!more)}>{more ? 'Show less' : 'Read all'}</button></> : lore ? <Markdown text={lore} dataRole="l2-map-notes" /> : status?.why ? null : <p data-role="l2-map-notes" className={s.quiet}>No notes are written for this place.</p>}
           {text(meta.look) ? <Note>{text(meta.look)}</Note> : null}
-      </section>
+      </section> : null}
       {rest.length ? <Section title="Linked to it"><LinksRow links={rest} onOpen={ctx.open} /></Section> : null}
       {next.length ? <Section title="Next to it" count={next.length}><LinksRow links={next} onOpen={ctx.open} /></Section> : null}
       {sectors.length ? (
-        <Section title="Sectors" count={sectors.length}>
+        <Section title={other ? `Sectors of ${other.name}` : 'Sectors'} count={sectors.length}>
           <div className={s.places}>
             {sectors.map((a, i) => (
               <button key={i} type="button" className={s.place} onPointerEnter={() => setLit(i)} onPointerLeave={() => setLit(null)} onFocus={() => setLit(i)} onBlur={() => setLit(null)}>
@@ -136,23 +152,12 @@ function Side({ ctx, item, setLit }: { ctx: DeskContext; item: Zone; setLit: (i:
           </div>
         </Section>
       ) : null}
-      {places.length ? <Section title="Places in this zone" count={places.length}><div className={s.places}>{places.map((p, i) => <div key={i} className={s.place}><b>{human(text(p.id) ?? '')}</b><Markdown text={placeWords(text(p.doc))} compact /></div>)}</div></Section> : null}
-      {parts.length ? (
-        <Section title={(item as R).partsNote ? 'Production steps' : 'Story beats'} count={`${done} of ${parts.length} done`}>
-          <div className={s.devList}>
-            {parts.map((p, i) => {
-              const id = text(p.id) ?? '';
-              const beat = findEntry(ctx.dir, 'beat', id);
-              const inner = <><span>{text(p.label) ?? id}{text(p.note) ? <small>{plain(String(p.note))}</small> : null}</span><StateFlag state={text(p.state)} /></>;
-              return beat ? <button key={i} type="button" onClick={() => ctx.open('beat', beat.key)}>{inner}</button> : <div key={i}>{inner}</div>;
-            })}
-          </div>
-        </Section>
-      ) : text(dev.note) ? <Section title="Development"><Markdown text={text(dev.note)} compact /></Section> : null}
+      {places.length ? <Section title="Places in this zone" count={places.length}><div className={s.places}>{places.map((p, i) => <div key={i} className={s.place}><b>{text(p.name) ?? human(text(p.id) ?? '')}</b><Markdown text={text(p.doc)} compact /></div>)}</div></Section> : null}
+      <Production steps={steps} />
       <Section title="Size &amp; measures">
         {map.kind === 'grid' ? (
           <>
-            {hi.length && captured(item) ? <Rows rows={[{ label: 'Surveyed', value: headline(item)?.value ?? '', mean: `${shotsOf(item.survey).length === 1 ? 'One capture' : `${shotsOf(item.survey).length} captures`} of this place, in metres.` }]} /> : null}
+            {hi.length ? <Rows rows={shotsOf(item.survey).map((v, i, l) => ({ label: l.length > 1 ? `Capture ${i + 1}` : 'Surveyed', value: `${num(v.widthM)} \u00D7 ${num(v.heightM)} m`, ...(i === l.length - 1 ? { mean: `${l.length === 1 ? 'One capture' : 'Separate captures'} of this place, in metres.` } : {}) }))} /> : null}
             {[...new Set(m.rows.map((r) => r.zone))].map((z, i) => <Fold key={z ?? i} title={hi.length ? `The whole ${z} zone` : `${z} zone`} open={!hi.length && !i}><Rows rows={m.rows.filter((r) => r.zone === z)} /></Fold>)}
           </>
         ) : m.rows.length ? <Rows rows={m.rows} />
@@ -169,7 +174,7 @@ function Blank({ item }: { item: Zone }) {
     <div className={s.blank} data-role="l2-map-blank">
       <div>
         <h2>Not mapped or filmed yet</h2>
-        <p>{item.state === 'done' ? 'The game\u2019s record marks this place done, but holds no survey capture, plan or picture that shows it.' : 'Nothing shows this place yet.'}</p>
+        <p>{text((item as R).stateWhy) ? 'The picture that showed this place is gone from the game folder, and Poof has no other.' : item.state === 'done' ? 'The game\u2019s record marks this place done, but holds no survey capture, plan or picture that shows it.' : 'Nothing shows this place yet.'}</p>
         <p className={s.quiet}>A survey capture from above, a plan, or a picture from the running game appears here as soon as one is handed in.</p>
       </div>
     </div>
@@ -184,7 +189,7 @@ export default function MapPage({ ctx, item }: { ctx: DeskContext; item: Zone })
   const [show, setShow] = useState<number | 'map' | 'world'>(own ? 'map' : 0);
   const [lit, setLit] = useState<number | null>(null);
   const cur = typeof show === 'number' ? med[show] : null;
-  const size = headline(item);
+  const size = headline(item), status = standing(item);
   const act = text(item.meta.act) ? findEntry(ctx.dir, 'questmap', `act:${String(item.meta.act)}`)?.name ?? human(String(item.meta.act)) : undefined;
   const range = text(item.meta.levelRange) ? `Level ${text(item.meta.levelRange)}` : act;
   const boss = text(item.meta.boss) ? findEntry(ctx.dir, 'character', String(item.meta.boss))?.name ?? human(String(item.meta.boss)) : undefined;
@@ -195,8 +200,9 @@ export default function MapPage({ ctx, item }: { ctx: DeskContext; item: Zone })
     <div className={s.layout}>
       <header className={s.title}>
         <div>
-          <div className={s.eyeline}><StateFlag state={item.state ?? text(rec((item as R).development).state)} /> {[type && item.meta.group ? human(type) : '', range].filter(Boolean).join(' \u00B7 ')}</div>
+          <div className={s.eyeline}>{[type && item.meta.group ? human(type) : '', range].filter(Boolean).join(' \u00B7 ')}</div>
           <h1>{recordTitle(ctx.page)}</h1>
+          {status ? <StatusLine x={status} /> : null}
         </div>
         {size ? <div className={s.size}><small>{size.label}</small><b>{size.value}</b>{size.more ? <small className={s.area}>{size.more}</small> : null}</div> : null}
       </header>
