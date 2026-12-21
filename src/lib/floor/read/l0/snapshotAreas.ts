@@ -21,6 +21,7 @@ import type { FloorGame } from '../game';
 import { combatTables, questLedger, storedLore, voiceLines, voiceTakes } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
+import { dimensionsOf } from './roomDimensions';
 
 type Area = FloorL0Area;
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
@@ -86,10 +87,14 @@ function inventoryArea(game: FloorGame, inv: Inventory): Area {
   };
 }
 
-function decisionsOf(snap: StatusSnapshot, areaId: string): Area['decisions'] {
-  const a = snap.areas.find((x) => x.id === areaId);
-  return a ? { area: a.label, status: a.status, counts: a.counts, dimensions: a.dimensions } : undefined;
+/** The decisions a room lists, by state. The room shows one card for each of them, so the plan and the room agree. */
+function decisionsOf(snap: StatusSnapshot, room: string, label: string): Area['decisions'] {
+  const states = dimensionsOf(room, Object.keys(snap.dimensions)).map((k) => snap.dimensions[k].state);
+  if (!states.length) return undefined;
+  const counts = tally(states, (s) => s), settled = states.filter((s) => SETTLED.has(s)).length;
+  return { area: label, status: settled === states.length ? 'done' : settled ? 'partial' : 'open', counts, dimensions: states.length };
 }
+const SETTLED: ReadonlySet<string> = new Set(['confirmed', 'locked', 'evidenced', 'na']);
 
 /** Decision-only areas: id, group, label, the dimensions that decide it (first is the home), why it has no number. */
 const DECISION_AREAS: readonly { id: string; group: string; label: string; dims: readonly string[]; note: string }[] = [
@@ -106,8 +111,7 @@ function decisionArea(snap: StatusSnapshot, d: (typeof DECISION_AREAS)[number]):
   if (states.every((s) => s === 'na')) {
     return { id: d.id, group: d.group, label: d.label, state: 'not-in-genre', metrics: [], note: 'Decided: this game does not have it', source: `status dimensions ${d.dims.join(', ')} (not applicable)` };
   }
-  const home = d.dims[0].split('.')[0];
-  const decisions = decisionsOf(snap, home);
+  const decisions = decisionsOf(snap, d.id, d.label);
   return { id: d.id, group: d.group, label: d.label, state: 'decision-only', metrics: [], ...(decisions ? { decisions } : {}), note: d.note, source: `status dimensions ${d.dims.join(', ')}` };
 }
 
@@ -152,16 +156,18 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const cells = c.characters.facets.cells + c.places.facets.cells + c.factions.facets.cells;
     const done = c.characters.facets.all.done + c.places.facets.all.done + c.factions.facets.all.done;
     const started = c.characters.facets.all.partial + c.places.facets.all.partial + c.factions.facets.all.partial;
+    const missing = c.characters.facets.all.missing + c.places.facets.all.missing + c.factions.facets.all.missing;
     const entries = c.characters.total + c.places.total + c.factions.total + c.threads.total;
     const pct = cells ? Math.round((100 * done) / cells) : 0;
     out.push({
       id: 'codex', group: 'story', label: 'Codex / lore', state: 'measured',
       // The prototype's lore-l0: measured from the lore document (what it says, not what is built); the written share
-      // is written facets over all facet cells, and an unwritten facet is "not written", never "missing".
+      // is written facets over all facet cells. Not written = the document says it is absent; a facet nobody has read
+      // for is not known, and never counts as absent.
       note: `${pct}% of facets written (${done} of ${cells}, ${started} started); ${c.gaps.total} named holes. Measured from the lore document: what it says, not what is built`,
       metrics: [
         { label: 'lore entries', value: entries, breakdown: { characters: c.characters.total, places: c.places.total, factions: c.factions.total, threads: c.threads.total } },
-        { label: 'facets written', value: cells ? Math.round((100 * done) / cells) : 0, unit: '%', of: cells, breakdown: { written: done, started, 'not written': cells - done - started } },
+        { label: 'facets written', value: cells ? Math.round((100 * done) / cells) : 0, unit: '%', of: cells, breakdown: { written: done, started, 'not written': missing, 'not known': Math.max(0, cells - done - started - missing) } },
         { label: 'holes', value: c.gaps.total },
       ],
       source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
@@ -190,7 +196,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
   const combat = combatTables(game);
   if (combat) {
     const enemies = combat.tables.enemies ?? [];
-    if (enemies.length) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'measured', metrics: [{ label: 'combat-lab enemies', value: enemies.length }], source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies` });
+    if (enemies.length) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'measured', metrics: [{ label: 'combat-lab enemies', value: enemies.length }, { label: 'with tuned numbers', value: enemies.length, of: enemies.length }], note: 'The numbers are tuned; art, animation, sound and AI are not measured per enemy', source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies` });
     const powers = combat.tables.powers ?? [];
     const melee = combat.tables.melee ?? [];
     if (powers.length + melee.length) {
@@ -221,7 +227,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
     });
   }
 
-  const vision = decisionsOf(snap, 'vision');
+  const vision = decisionsOf(snap, 'vision', 'Vision');
   out.push({
     id: 'vision', group: 'core', label: 'Vision', state: 'measured', metrics: [],
     ...(vision ? { decisions: vision } : {}),

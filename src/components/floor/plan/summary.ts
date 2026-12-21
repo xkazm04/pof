@@ -4,7 +4,7 @@
  *
  * Not ported (Q0 S10, hard-coded content): the per-game `PROPOSED` areas (proposed areas are read-model areas with
  * state `proposed`), `UNIT` and `ISNOT` (units come from the metric's `unit`, else its label; "what it is not" from the
- * area's note), and `AREA_TO_NODE` (a blocker reaches a room by area id or by the room's decision area, `attachBlockers`).
+ * area's note), and `AREA_TO_NODE` (where a recorded problem shows is `blockers.ts`).
  */
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { AREA_STATE, isAreaMeasured, type AreaState, type StateLook } from '@/lib/floor/states';
@@ -12,7 +12,8 @@ import { symbolFor } from './symbols';
 
 export type Rung = 'R0' | 'R1' | 'R2' | 'R3' | 'R4' | 'R5';
 export interface StepRung { step: string; level: string; state: 'reached' | 'blocked' | 'waiting' }
-export interface Progress { done: number; partial: number; todo: number; words: readonly [string, string, string]; missed?: boolean }
+/** `unknown`: parts nobody has looked at yet; never counted as to do. */
+export interface Progress { done: number; partial: number; todo: number; words: readonly [string, string, string]; missed?: boolean; unknown?: number }
 export interface RoomImage { path: string; name: string; state?: 'done' | 'partial' | 'todo'; role?: string }
 
 export interface RoomSummary {
@@ -34,6 +35,8 @@ export interface RoomSummary {
   blocked: number;
   waiting: number;
   readyPct?: number;
+  /** Entries with any production step written, of all entries (a pipeline room; the steps are the pipeline's, not each entry's). */
+  started?: { n: number; of: number };
   images: RoomImage[];
   size: number;
   note: string;
@@ -57,6 +60,13 @@ export function stepLook(x: Pick<StepRung, 'level' | 'state'>): StepLook {
   if (x.state === 'blocked') return 'blocked';
   if (x.state === 'waiting') return 'waiting';
   return x.level === 'R4' || x.level === 'R5' ? 'proven' : x.level === 'R0' ? 'todo' : 'progress';
+}
+/** How much of a pipeline room exists at all ("1 of 32 started"); nothing to say for a single entry under way. */
+export function startedWords(s: Pick<RoomSummary, 'started'>): string[] {
+  if (!s.started) return [];
+  const { n, of } = s.started;
+  if (of === 1) return n ? [] : ['not started'];
+  return n === of ? [`all ${of} started`] : n === 0 ? ['none started'] : [`${n} of ${of} started`];
 }
 export function tally(steps: readonly Pick<StepRung, 'level' | 'state'>[]): StepTally {
   const t: StepTally = { proven: 0, progress: 0, blocked: 0, waiting: 0, todo: 0, of: steps.length };
@@ -88,7 +98,7 @@ function noun(label: string | undefined, n: number): string {
 export function decisionWords(d: FloorL0Area['decisions']): string {
   if (!d) return 'design not started';
   const c = (k: string) => d.counts[k] ?? 0;
-  const settled = c('confirmed') + c('locked') + c('evidenced');
+  const settled = c('confirmed') + c('locked') + c('evidenced') + c('na');
   if (c('blocked')) return 'design blocked';
   if (c('open') || c('asked')) return 'design still open';
   if (settled >= d.dimensions) return 'design confirmed';
@@ -144,7 +154,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     s.value = v; s.unit = m[0].label.toLowerCase(); s.size = bd(m[0].breakdown, 'characters') || v;
     // The area's own note says it ("31% of facets written (183 of 598, 166 started)"); its first sentence, never a count.
     s.sub = (a.note ?? '').split(';')[0].trim() || `${num(facets.value) ?? 0}% of facets written`;
-    s.progress = { done: bd(f, 'written'), partial: bd(f, 'started'), todo: bd(f, 'not written'), words: ['written', 'started', 'not written'] };
+    s.progress = { done: bd(f, 'written'), partial: bd(f, 'started'), todo: bd(f, 'not written'), words: ['written', 'started', 'not written'], ...(bd(f, 'not known') ? { unknown: bd(f, 'not known') } : {}) };
   } else if (targets.length && a.state === 'measured') {
     let met = 0;
     let missed = 0;
@@ -163,9 +173,9 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     s.tech = { met, missed };
   } else if (a.decisions && !m.length && a.state === 'measured') {
     const c = (k: string) => a.decisions?.counts[k] ?? 0;
-    const conf = c('confirmed') + c('locked') + c('evidenced');
-    s.value = conf; s.unit = `of ${a.decisions.dimensions} confirmed`; s.size = a.decisions.dimensions; s.sub = `${a.decisions.area.toLowerCase()} decisions`;
-    s.progress = { done: conf, partial: c('proposed'), todo: c('open') + c('asked') + c('blocked'), words: ['confirmed', 'proposed', 'open'] };
+    const settled = c('confirmed') + c('locked') + c('evidenced') + c('na'), n = a.decisions.dimensions;
+    s.value = n; s.unit = n === 1 ? 'decision' : 'decisions'; s.size = n; s.sub = `${settled} of ${n} settled`;
+    s.progress = { done: settled, partial: c('proposed'), todo: c('open') + c('asked') + c('blocked'), words: ['settled', 'proposed', 'open'] };
   } else if (a.health) {
     const h = a.health;
     const r = (k: string) => h.rungs[k] ?? 0;
@@ -178,6 +188,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const second = num(m[1]?.value);
     if (a.state === 'partial' && second !== undefined) s.unit = `flows \u00B7 ${second} curve`;
     if (fv === 1) s.early = true;
+    if (first?.breakdown?.started !== undefined && fv) s.started = { n: first.breakdown.started, of: fv };
   } else if (a.perAct) {
     const beats = m.find((x) => x.label === 'beats');
     const acts = m.find((x) => x.label === 'acts');
@@ -217,6 +228,8 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     if (lv !== undefined && second !== undefined && m[1].label === 'proven') {
       s.value = lv; s.unit = 'voiced lines'; s.size = lv; s.sub = lead.note ?? '';
       s.progress = { done: second, partial: 0, todo: lv - second, words: ['proven', '', 'not proven'] };
+    } else if (lv !== undefined && second !== undefined && m[1].of !== undefined) {
+      s.value = lv; s.unit = noun(lead.label, lv); s.size = lv; s.sub = `${second} of ${m[1].of} ${m[1].label.toLowerCase()}`;
     } else if (lv !== undefined && second !== undefined && !lead.breakdown && !m[1].breakdown) {
       s.value = lv + second; s.unit = 'moves'; s.size = s.value;
       s.sub = `${lv} ${lead.label} \u00B7 ${second} ${m[1].label}`;
@@ -237,18 +250,10 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   return s;
 }
 
-/** Rooms a recorded problem points at: by area id, else by the room's decision area. Needs-you when a human must act. */
-export function attachBlockers(l0: FloorL0, sums: readonly RoomSummary[]): Map<string, { needs: boolean; held: number }> {
-  const out = new Map<string, { needs: boolean; held: number }>();
-  for (const b of l0.blockers ?? []) {
-    const key = b.area.toLowerCase();
-    const room = sums.find((s) => s.id === key) ?? sums.find((s) => s.area.decisions?.area.toLowerCase() === key);
-    if (!room) continue;
-    const cur = out.get(room.id) ?? { needs: false, held: 0 };
-    if (b.action?.needsHuman) cur.needs = true; else cur.held++;
-    out.set(room.id, cur);
-  }
-  return out;
+/** Production steps a review or a check did not pass, over the whole plan: in how many rooms, and how many steps. */
+export function notPassed(sums: readonly RoomSummary[]): { rooms: number; steps: number } {
+  const n = sums.map((s) => tally(s.steps ?? []).blocked);
+  return { rooms: n.filter((x) => x > 0).length, steps: n.reduce((a, b) => a + b, 0) };
 }
 
 export function census(sums: readonly RoomSummary[]): Record<AreaState, number> {

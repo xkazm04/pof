@@ -1,0 +1,35 @@
+/**
+ * Where a recorded problem shows on the plan. The decision it is about finds its room first (the room lists that decision),
+ * then the area of the same name; a problem no room holds shows on the Hall. Every problem has exactly one place, so the
+ * plan never says fewer than the game has.
+ */
+import type { FloorL0 } from '@/lib/floor/types';
+import { roomOfDimension } from '@/lib/floor/read/l0/roomDimensions';
+import type { RoomSummary } from './summary';
+import type { RoomFlags } from './types';
+
+/** A recorded problem as the plan names it; `id` is its entry in the Hall. */
+export interface Problem { id: string; name: string; title: string }
+export interface PlacedProblems {
+  flags: Map<string, RoomFlags>;
+  /** The problems no room holds. */
+  hall: { asks: Problem[]; held: Problem[] };
+  /** Every problem only the owner can move, most urgent first, wherever it shows. */
+  asks: Problem[];
+}
+
+export function placeBlockers(l0: Pick<FloorL0, 'gameId' | 'blockers'>, sums: readonly RoomSummary[]): PlacedProblems {
+  const out: PlacedProblems = { flags: new Map(), hall: { asks: [], held: [] }, asks: [] };
+  const byId = new Map(sums.map((s) => [s.id, s]));
+  for (const b of [...(l0.blockers ?? [])].sort((x, y) => x.rank - y.rank)) {
+    const ask = !!b.action?.needsHuman;
+    const p: Problem = { id: `${l0.gameId}:problem:${b.id}`, name: ask ? b.action?.what ?? b.title : b.title, title: b.title };
+    if (ask) out.asks.push(p);
+    const room = roomOfDimension(b.dimension, (id) => !!byId.get(id)?.area.decisions) ?? (byId.has(b.area) ? b.area : null);
+    if (!room) { (ask ? out.hall.asks : out.hall.held).push(p); continue; }
+    const cur = out.flags.get(room) ?? { needs: false, asks: 0, held: 0 };
+    if (ask) { cur.needs = true; cur.asks++; } else cur.held++;
+    out.flags.set(room, cur);
+  }
+  return out;
+}

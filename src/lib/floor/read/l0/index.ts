@@ -99,7 +99,8 @@ function maturityOf(game: FloorGame): string | undefined {
   const snap = game.snapshot;
   if (snap) {
     const r = snap.readiness;
-    return `${snap.meta.phase ?? 'in production'}; decisions ${r.settled}/${r.total} settled (${r.pct}%)`.slice(0, 4000);
+    // `readiness.pct` weighs proof as well as settlement, so it is never printed beside this fraction.
+    return `${snap.meta.phase ?? 'in production'}; ${r.settled} of ${r.total} decisions settled${r.total ? ` (${Math.round((100 * r.settled) / r.total)}%)` : ''}`.slice(0, 4000);
   }
   const cats = catalogsOf(game);
   if (!cats.length) return undefined;

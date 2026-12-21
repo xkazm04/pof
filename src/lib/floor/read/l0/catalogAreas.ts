@@ -13,6 +13,7 @@ import { listVerdicts } from '@/lib/status/judge-verdicts-db';
 import { buildSwimlane } from '@/lib/status/statusModel';
 import { readinessOf, LADDER } from '@/lib/status/readiness';
 import { stepsFor } from '@/lib/status/statusReads';
+import { seededEntities } from '@/lib/catalog/seed';
 import { getAllFlows } from '@/lib/economy/definitions';
 import type { FloorL0Area } from '@/lib/floor/types';
 import type { FloorGame } from '../game';
@@ -96,6 +97,14 @@ export function laneHealth(catalogId: string, label: string): Area['health'] {
   };
 }
 
+/** Entries with at least one production step written, among the entries the room lists (its rows are the same entities). */
+export function startedEntries(catalogId: string): { started: number; 'not started': number } {
+  const steps = new Set(stepsFor(catalogId).map((s) => s.label)), ids = seededEntities(catalogId).map((e) => e.id);
+  const touched = new Set(listArtifactVerdicts(catalogId).filter((a) => steps.has(a.step)).map((a) => a.entityId));
+  const started = ids.filter((id) => touched.has(id)).length;
+  return { started, 'not started': ids.length - started };
+}
+
 /** The areas a catalog game derives (in the stager's order), plus its non-catalog areas. */
 export function catalogAreas(game: FloorGame): Area[] {
   const cats = catalogsOf(game);
@@ -110,7 +119,7 @@ export function catalogAreas(game: FloorGame): Area[] {
     const health = laneHealth(id, c.label);
     out.push({
       id, group, label, state: 'measured',
-      metrics: [{ label: 'entities', value: c.entityCount }],
+      metrics: [{ label: 'entities', value: c.entityCount, ...(health ? { breakdown: startedEntries(id) } : {}) }],
       ...(health ? { health } : {}),
       source: `catalog ${id} (GET /api/catalog/pipelines; health from pipeline_artifacts + judge verdicts)`,
       ...(note ? { note } : {}),
