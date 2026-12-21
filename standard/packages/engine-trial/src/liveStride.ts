@@ -519,7 +519,10 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
       const back = (t.x-prev[0])*Math.sin(t.yaw)+(t.z-prev[2])*Math.cos(t.yaw);
       const lag = back-(u-0.22)*strideTime(t.speed)*t.speed;
       late = ease(0.06,0.2,lag)*ease(2.65,3.2,t.speed)*ease(0.12,0.51,u);
-      ankle[1] += leap*0.118*ease(2.65,3.8,t.speed)*ease(0,0.09,lag);
+      // On a pivot this foot is already lifting away from the riser.
+      // Its lag along the new heading disappears as the turn finishes.
+      const forward = 1-0.64*ease(0.52,1.58,Math.abs(turn));
+      ankle[1] += leap*forward*0.118*ease(2.65,3.8,t.speed)*ease(0,0.124,lag);
     }
     const hip = quatRotate(hips, [hand(s)*r.measurements.hipWidth/2, r.measurements.legLength-r.measurements.pelvisHeight, 0]);
     const dx = ankle[0]-pelvis[0]-hip[0], dz = ankle[2]-pelvis[2]-hip[2];

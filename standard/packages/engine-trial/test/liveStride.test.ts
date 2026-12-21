@@ -332,3 +332,27 @@ it('changes tread if steering or braking makes the planned heel strike unreachab
   expect(braking.landing?.position[1]).toBeCloseTo(0.152,6);
   expect(braking.landing?.position[0]).toBeCloseTo(3.70,2);
 });
+
+it('lets the ankle rise once when accelerating out of a pivot up a step', () => {
+  const box = new Ground([{ type:'box', min:[0,-10], max:[4,10], height:0.15 }]);
+  let peak = 0;
+  for (const x of [-0.28,-0.18,-0.13]) for (const phase of [1.5,1.6,1.7]) {
+    const t = { x,z:0,speed:4.2,yaw:Math.PI };
+    const stride = startStride(rig,box,t,phase);
+    const p: Vec3[] = [];
+    for (let i=0;i<24;i++) {
+      const rate = -Math.min(0.16,0.032*(i+1),Math.max(0,0.032*(19-i)));
+      t.yaw += rate;
+      t.speed = Math.min(4.2,Math.max(2.8,4.2-0.18*(i+1),2.8+0.18*(i-11)));
+      t.x += Math.sin(t.yaw)*t.speed/60;
+      t.z += Math.cos(t.yaw)*t.speed/60;
+      advanceStride(rig,box,t,stride,Math.PI-2.4-t.yaw,rate);
+      const w = worldJoints(jogging(rig,box,t,stride),rig);
+      p.push(jointPosition(w,'foot.r'));
+      if (i<2) continue;
+      const change = minus(minus(p[i],p[i-1]),minus(p[i-1],p[i-2]));
+      peak = Math.max(peak,Math.hypot(...change));
+    }
+  }
+  expect(peak).toBeLessThan(0.06);
+});
