@@ -6,7 +6,7 @@
  */
 import { memo } from 'react';
 import { actLabel, facetLong, facetWord, timelineWord } from './words';
-import { lifeline, type Board, type Row } from './model';
+import { EVENT_COL, FACET_COLS, lifeline, type Board, type Row } from './model';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 
@@ -34,16 +34,15 @@ function FacetCell({ r, k, i, tab }: { r: Row; k: string; i: number; tab: boolea
 
 export function Timeline({ b, r, tabAt = -1 }: { b: Board; r: Row; tabAt?: number }) {
   const life = lifeline(b, r);
-  const col0 = r.keys.length + 2;
   return (
     <div className={s['lx-tl']} data-tl="">
       {life.solid && <span className={cx(s, 'lx-life', 'w')} data-role="lore-lifeline" data-life="solid" style={{ left: pct(life.solid[0]), width: pct(life.solid[1]) }} />}
       {life.dashed && <span className={cx(s, 'lx-life', 'o')} data-role="lore-lifeline" data-life="dashed" style={{ left: pct(life.dashed[0]), width: pct(life.dashed[1]) }} />}
-      {r.sec === 'threads' && <span className={s['lx-tlab']} style={{ width: pct(r.ev.length ? b.x0[r.ev[0]] : 100) }}><span className={s['lx-tlt']}>{r.name}</span></span>}
+      {r.sec === 'threads' && <span className={s['lx-tlab']} aria-hidden="true" style={{ width: pct(r.ev.length ? b.x0[r.ev[0]] : 100) }}><span className={s['lx-tlt']}>{r.name}</span></span>}
       {r.ev.map((i) => {
         const t = b.ev[i];
         return (
-          <i key={i} role="gridcell" tabIndex={tabAt === i ? 0 : -1} aria-colindex={col0 + i} data-z="e" data-i={i}
+          <i key={i} role="gridcell" tabIndex={tabAt === i ? 0 : -1} aria-colindex={EVENT_COL + i} data-z="e" data-i={i}
             className={cx(s, 'lx-c', 'lx-stitch', `s-${t.state}`, r.sec === 'threads' && 'pay')} style={{ left: pct(b.x0[i]), width: pct(b.w[i]) }}
             aria-label={`${r.sec === 'threads' ? 'Pays off in ' : ''}#${t.order} ${actLabel(t.act)[1]}: ${t.label}, ${timelineWord(t.state)}`} />
         );
@@ -57,7 +56,7 @@ function FactionLine({ b, r }: { b: Board; r: Extract<Row, { sec: 'factions' }> 
   const nameOf = (id: string) => b.byKey.get(`cast:${id}`)?.name ?? id;
   const placeOf = (id: string) => b.byKey.get(`place:${id}`)?.name ?? id;
   return (
-    <div className={s['lx-fline']}>
+    <div className={s['lx-fline']} role="gridcell" aria-colindex={FACET_COLS + 2} aria-colspan={b.ev.length}>
       <span>{x.leader ? <>Led by <b>{nameOf(x.leader)}</b></> : <em>No named leader</em>}</span>
       <span><b>{x.members.length}</b> member{x.members.length === 1 ? '' : 's'}</span>
       <span className={s['lx-terr']}>{x.territory.length ? `Territory: ${x.territory.map(placeOf).join(', ')}` : <em>No territory listed</em>}</span>

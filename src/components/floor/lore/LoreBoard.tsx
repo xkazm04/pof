@@ -43,7 +43,7 @@ export default function LoreBoard(props: LoreBoardProps) {
   const read = useLore(source, gameId);
   const ix = useL2Index(source, gameId);
   const heroSrc = props.artUrl?.('codex') ?? '/floor/art/codex.webp';
-  if (read.status === 'ready' && read.lore) return <Stripboard key={`${gameId}:${read.rev}`} {...props} lore={read.lore} ix={ix} heroSrc={heroSrc} />;
+  if (read.status === 'ready' && read.lore) return <Stripboard key={gameId} {...props} lore={read.lore} ix={ix} heroSrc={heroSrc} />;
   const loading = read.status === 'loading';
   return (
     <section data-testid="floor-lore" data-room={props.room} data-wing="story" className={s.lx} aria-label="Codex / lore" aria-busy={loading || undefined}>

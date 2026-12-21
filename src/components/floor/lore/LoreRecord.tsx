@@ -5,8 +5,8 @@
  * read against the same story line, then its holes and events. Characters and zones keep their own pages; this one
  * links to them.
  */
-import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from 'react';
-import { SECS, type Board, type Row } from './model';
+import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type Ref } from 'react';
+import { FACET_COLS, SECS, type Board, type Row } from './model';
 import { ActBand, Strips } from './StoryHead';
 import { Letters, Rules } from './LoreGrid';
 import { LoreRow } from './LoreRow';
@@ -33,10 +33,10 @@ const HEAD_ONE: Readonly<Record<Row['sec'], string>> = { cast: 'This character',
 /** A slice section's heading: its name, the facet letters over their cells, and what the letters stand for. */
 function Letterhead({ b, sec, label, n }: { b: Board; sec: Row['sec']; label: string; n?: number }) {
   return (
-    <div className={cx(g, 'lx-shead') + ' ' + s.shead}>
-      <div className={g['lx-sname']}><b>{label}</b>{n ? <span>{n}</span> : null}</div>
-      <div className={g['lx-fs']}>{b.keysOf[sec].map((k) => <span key={k} className={g['lx-fh']} title={facetLong(k)}>{facetShort(k)}</span>)}</div>
-      <div className={g['lx-stext']}><Letters keys={b.keysOf[sec]} /></div>
+    <div className={cx(g, 'lx-shead') + ' ' + s.shead} role="row">
+      <div className={g['lx-sname']} role="rowheader" aria-colindex={1}><b>{label}</b>{n ? <span>{n}</span> : null}</div>
+      <div className={g['lx-fs']}>{b.keysOf[sec].map((k, i) => <span key={k} className={g['lx-fh']} role="columnheader" aria-colindex={i + 2} aria-label={facetLong(k)} title={facetLong(k)}>{facetShort(k)}</span>)}</div>
+      <div className={g['lx-stext']} aria-hidden="true"><Letters keys={b.keysOf[sec]} /></div>
     </div>
   );
 }
@@ -57,7 +57,7 @@ function figures(b: Board, r: Row, holes: number) {
 }
 
 /** The board's own rows for everything this row names, by section, on the same story line. */
-function Slice({ p, r, hot }: { p: Proof; r: Row; hot: HotStore }) {
+function Slice({ p, r, hot, box }: { p: Proof; r: Row; hot: HotStore; box: Ref<HTMLDivElement> }) {
   const { b } = p;
   const groups = useMemo(() => {
     const rows = [...new Set(related(b, r))].map((k) => b.byKey.get(k)).filter((x): x is Row => !!x && x.n !== r.n);
@@ -65,25 +65,27 @@ function Slice({ p, r, hot }: { p: Proof; r: Row; hot: HotStore }) {
   }, [b, r]);
   const own = useMemo(() => ({ csel: NONE, lit: NONE, rel: new Set(r.ev), found: NONE, tab: -1 }), [r]);
   return (
-    <div className={s.slice} style={{ '--lx-cols': b.cols } as CSSProperties} role="grid" aria-label={`${r.name} and everything it names, against the story`}>
-      <div className={cx(g, 'lx-hrow', 'lx-hacts')}><div className={g['lx-hl']}><b className={s.on}>On the story line</b></div><ActBand b={b} on={null} /></div>
-      <div className={cx(g, 'lx-hrow', 'lx-hstrips')} role="row"><div className={cx(g, 'lx-hl', 'lx-hkey')}><div><b className={g['lx-tlword']}>Story order →</b></div></div><Strips b={b} m={own} hot={hot} /></div>
-      <div className={g['lx-sec']}>
-        {r.sec !== 'factions' && <><Rules b={b} /><Letterhead b={b} sec={r.sec} label={HEAD_ONE[r.sec]} /><LoreRow b={b} r={r} mark="sel" tab="n" /></>}
+    <div className={s.slice}>
+      <div ref={box} style={{ '--lx-cols': b.cols } as CSSProperties} role="grid" aria-label={`${r.name} and everything it names, against the story`}>
+        <div className={cx(g, 'lx-hrow', 'lx-hacts')} role="row"><div className={g['lx-hl']} role="rowheader" aria-colindex={1} aria-colspan={FACET_COLS + 1}><b className={s.on}>On the story line</b></div><ActBand b={b} on={null} /></div>
+        <div className={cx(g, 'lx-hrow', 'lx-hstrips')} role="row"><div className={cx(g, 'lx-hl', 'lx-hkey')} role="rowheader" aria-colindex={1} aria-colspan={FACET_COLS + 1}><div><b className={g['lx-tlword']}>Story order →</b></div></div><Strips b={b} m={own} hot={hot} /></div>
+        {r.sec !== 'factions' && (
+          <div className={g['lx-sec']} role="rowgroup" aria-label={HEAD_ONE[r.sec]}><Rules b={b} /><Letterhead b={b} sec={r.sec} label={HEAD_ONE[r.sec]} /><LoreRow b={b} r={r} mark="sel" tab="n" /></div>
+        )}
+        {groups.map(({ sec, rows }) => (
+          <div key={sec.id} className={g['lx-sec']} role="rowgroup" aria-label={HEAD[sec.id]}>
+            {sec.id !== 'factions' && <Rules b={b} />}
+            <Letterhead b={b} sec={sec.id} label={HEAD[sec.id]} n={rows.length} />
+            {rows.map((x) => <LoreRow key={x.n} b={b} r={x} mark="" tab={r.sec === 'factions' && x === groups[0].rows[0] ? 'n' : ''} />)}
+          </div>
+        ))}
       </div>
-      {groups.map(({ sec, rows }) => (
-        <div key={sec.id} className={g['lx-sec']}>
-          {sec.id !== 'factions' && <Rules b={b} />}
-          <Letterhead b={b} sec={sec.id} label={HEAD[sec.id]} n={rows.length} />
-          {rows.map((x) => <LoreRow key={x.n} b={b} r={x} mark="" tab="n" />)}
-        </div>
-      ))}
       {!groups.length && <p className={s.none}>No document ties it to a character, a place or a thread.</p>}
     </div>
   );
 }
 
-export function LoreRecord({ p, r, heroSrc, onBack }: { p: Proof; r: Row; heroSrc: string; onBack: () => void }) {
+export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: { p: Proof; r: Row; heroSrc: string; onBack: () => void; sliceRef: Ref<HTMLDivElement> }) {
   const { b } = p, root = useRef<HTMLElement>(null);
   const hot = useMemo(() => createHot(), []);
   const l2 = l2ForRow(p.ix, r);
@@ -127,7 +129,7 @@ export function LoreRecord({ p, r, heroSrc, onBack }: { p: Proof; r: Row; heroSr
           <Facets p={p} r={r} />
         </section>
         <div className={s.right} onClick={onClick}>
-          <Slice p={p} r={r} hot={hot} />
+          <Slice p={p} r={r} hot={hot} box={sliceRef} />
           <div className={s.under}>
             {holes.length > 0 && (
               <section className={s.wide}>

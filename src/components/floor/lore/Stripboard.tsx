@@ -45,7 +45,7 @@ export interface StripboardProps {
 
 type Tab = { n: number; at: string };
 /** After a render: a selection to scroll into view, and where the focus goes. */
-interface After { reveal?: Sel | null; focus?: string | null; readerTop?: boolean; top?: number }
+interface After { reveal?: Sel | null; focus?: string | null; readerTop?: boolean; top?: number; row?: number }
 const holeButton = (id: string) => `[data-hole-id="${CSS.escape(id)}"]`;
 
 function Band({ b, kind, i }: { b: Board; kind: 'hot' | 'csel' | 'lit'; i: number }) {
@@ -65,6 +65,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
   const boardRef = useRef<HTMLDivElement>(null);
   const readerRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const sliceRef = useRef<HTMLDivElement>(null);
   const [start] = useState(() => recallView(gameId));
   const [q, setQ] = useState(start.q);
   const [show, setShowRaw] = useState<Show>(start.show);
@@ -79,7 +80,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
   const [measure, setMeasure] = useState({ headH: 92, wide: false });
   const [sources, setSources] = useState<{ at: string | null } | null>(null);
   const [live, setLive] = useState('');
-  const after = useRef<After>({ reveal: local, top: start.top });
+  const after = useRef<After>({ reveal: local, top: start.top, ...(local?.t === 'row' && !local.rec && b.rows[local.n].key === start.row ? { row: local.n } : {}) });
 
   const controlled = onSelect !== undefined;
   const sel: Sel | null = controlled && !sameAddress(toAddress(b, local), selection ?? null) ? fromAddress(b, selection) : local;
@@ -98,7 +99,8 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     return { all: b.rows.length, holes: n('holes'), missing: n('missing'), unknown: n('unknown') };
   }, [b]);
   const holeTotal = useMemo(() => holeCount(b, inView), [b, inView]);
-  const tabAt = useMemo<Tab>(() => (tab && (tab.n < 0 || inView.some((r) => r.n === tab.n)) ? tab : inView.length ? { n: inView[0].n, at: 'n' } : { n: -1, at: 'h:0' }), [tab, inView]);
+  const selRow = sel?.t === 'row' ? sel.n : -1;
+  const tabAt = useMemo<Tab>(() => (tab && (tab.n < 0 || inView.some((r) => r.n === tab.n)) ? tab : inView.some((r) => r.n === selRow) ? { n: selRow, at: 'n' } : inView.length ? { n: inView[0].n, at: 'n' } : { n: -1, at: 'h:0' }), [tab, inView, selRow]);
   const rowTab = useMemo(() => (tabAt.n >= 0 ? tabAt : null), [tabAt]);
   const faces = useFaces(source, gameId, lore, sel?.t === 'row');
 
@@ -106,7 +108,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
 
   /* how the board was left: kept for this session, read again when the room mounts next */
   const view = useRef(start);
-  useEffect(() => { view.current = { ...view.current, q, show, ord, fsort, holesBy }; });
+  useEffect(() => { view.current = { ...view.current, q, show, ord, fsort, holesBy, row: selRow >= 0 ? b.rows[selRow].key : '' }; });
   useEffect(() => () => keepView(gameId, view.current), [gameId]);
 
   const select = useCallback((next: Sel | null, opt: { scroll?: boolean; focus?: string | null } = {}) => {
@@ -131,6 +133,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
       const el = Number.isFinite(n) ? box.querySelector<HTMLElement>(`[data-r="${n}"]`) : null;
       el?.scrollIntoView?.({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
     }
+    if (a.row !== undefined) box?.querySelector<HTMLElement>(`[data-r="${a.row}"] [data-z="n"]`)?.focus({ preventScroll: true });
     if (rd && a.readerTop) {
       const sc = rd.querySelector<HTMLElement>('[data-reader-scroll]'), f = rd.querySelector<HTMLElement>('[data-focus]');
       if (sc) sc.scrollTop = f ? f.getBoundingClientRect().top - sc.getBoundingClientRect().top - 2 : 0;
@@ -218,7 +221,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
 
   const filtered = show !== 'all' || !!fsort || ord !== 'story' || !!q;
   const keys = useLoreKeys({
-    boardRef, inputRef, hot, selected: !!sel, focusCell, activate, next: nextMissing,
+    boardRef, inputRef, sliceRef, hot, selected: !!sel, focusCell, activate, next: nextMissing,
     open: record ? null : sel?.t === 'row' ? () => { const t = l2ForRow(ix, b.rows[sel.n]); if (t) open(t); else openRecord(sel.n); } : null,
     recordOpen: record ? () => { const t = l2ForRow(ix, record); if (t) open(t); } : null,
     leaveRecord: record ? leaveRecord : null,
@@ -285,7 +288,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
           <section className={s['lx-wrap']} aria-label="Lore stripboard">
             <LoreTools q={q} onQ={(x) => { setQ(x); setHole(0); }} onSubmit={keys.submitSearch} inputRef={inputRef} show={show} counts={counts} onShow={(x) => setShow(show === x && x !== 'all' ? 'all' : x)}
               ord={ord} sorted={!!fsort} onOrd={(o) => { setOrd(o); setFsort(null); setHole(0); }} onNext={nextMissing} total={holeTotal} at={hole} />
-            <div ref={boardRef} className={cx(s, 'lx-board', measure.wide && 'wide', marks.lensing && 'lensing')} role="grid" data-board="" aria-rowcount={inView.length + 1}
+            <div ref={boardRef} className={cx(s, 'lx-board', measure.wide && 'wide', marks.lensing && 'lensing')} role="grid" data-board=""
               aria-label="How much of the story is written: rows are characters, places, threads and factions; columns are what is known about each, then the story events in order"
               style={{ '--lx-cols': b.cols } as CSSProperties} onClick={onClick} onDoubleClick={onDoubleClick} onPointerMove={onPointerMove} onPointerLeave={() => hot.set(-1)}
               onScroll={(e) => { view.current = { ...view.current, top: e.currentTarget.scrollTop }; }}>
@@ -297,11 +300,11 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
                   {[...marks.lit].map((i) => <Band key={`l${i}`} b={b} kind="lit" i={i} />)}
                   <LoreBody b={b} show={show} qn={qn} order={order} only={only} marks={marks.rows} tab={rowTab} />
                   {!inView.length && qn && (
-                    <div className={s['lx-nomatch']} data-role="lore-no-match">
+                    <div role="row"><div className={s['lx-nomatch']} role="gridcell" data-role="lore-no-match">
                       <b>No character, place, thread or faction is called “{q.trim()}”{show !== 'all' ? ' in this filter' : ''}.</b>
                       <span>{marks.found.size ? `${plural(marks.found.size, 'event')} above ${marks.found.size === 1 ? 'has' : 'have'} the word in ${marks.found.size === 1 ? 'its' : 'their'} title.` : 'No story event has the word in its title.'}</span>
                       <button type="button" onClick={() => { setQ(''); setShow('all'); inputRef.current?.focus(); }}>Show everything</button>
-                    </div>
+                    </div></div>
                   )}
                 </div>
               </div>
@@ -312,7 +315,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
             holesBy={holesBy} onHolesBy={setHolesBy} readerRef={readerRef} />
         </div>
       </div>
-      {record && <LoreRecord p={proof} r={record} heroSrc={heroSrc} onBack={leaveRecord} />}
+      {record && <LoreRecord p={proof} r={record} heroSrc={heroSrc} onBack={leaveRecord} sliceRef={sliceRef} />}
       <div className={s.sr} aria-live="polite">{live}</div>
       <LoreSources lore={lore} cites={cites} at={sources?.at ?? null} open={!!sources} onClose={() => setSources(null)} />
     </section>

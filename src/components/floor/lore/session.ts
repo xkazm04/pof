@@ -11,8 +11,10 @@ export interface BoardView {
   fsort: { sec: Sec; key: string } | null;
   top: number;
   holesBy: 'order' | 'kind';
+  /** The row that was selected when the room was left ('' none): the focus goes back to it. */
+  row: string;
 }
-export const FRESH: BoardView = { q: '', show: 'all', ord: 'story', fsort: null, top: 0, holesBy: 'order' };
+export const FRESH: BoardView = { q: '', show: 'all', ord: 'story', fsort: null, top: 0, holesBy: 'order', row: '' };
 
 const views = new Map<string, BoardView>();
 export const recallView = (gameId: string): BoardView => views.get(gameId) ?? FRESH;

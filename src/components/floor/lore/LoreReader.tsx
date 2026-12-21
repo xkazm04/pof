@@ -187,5 +187,5 @@ export function LoreReader({ p, sel, only, holesBy, onHolesBy, readerRef }: Lore
   else if (sel?.t === 'hole') body = <ProofHole p={p} id={sel.id} only={only} />;
   else if (sel?.t === 'act') body = <ProofAct p={p} act={sel.act} />;
   else body = <HoleList b={b} a={p.a} by={holesBy} onBy={onHolesBy} sel={null} />;
-  return <aside ref={readerRef} className={s['lx-reader']} aria-label="Holes and proof" data-role="lore-hole-reader">{body}</aside>;
+  return <section ref={readerRef} className={s['lx-reader']} aria-label="Holes and proof" data-role="lore-hole-reader">{body}</section>;
 }

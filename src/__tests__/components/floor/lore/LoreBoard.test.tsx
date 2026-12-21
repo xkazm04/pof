@@ -191,6 +191,16 @@ describe('LoreBoard (the Stripboard)', () => {
     expect(rows(again.container).length).toBe(n);
   });
 
+  it('coming back to a selected row puts the focus on it; a first visit to the same address does not take it', async () => {
+    const at = { selection: { kind: 'cast', key: 'krump' } as const, onSelect: vi.fn() };
+    const first = await mount(fixtureSource, at);
+    expect(document.activeElement).toBe(document.body);
+    expect(first.container.querySelector('[data-board] [tabindex="0"]')?.closest('[data-r]')?.getAttribute('data-key')).toBe('cast:krump');
+    first.unmount();
+    const again = await mount(fixtureSource, at);
+    expect(document.activeElement).toBe(again.container.querySelector('[data-key="cast:krump"] [data-z="n"]'));
+  });
+
   it('left and right stop only where the row sits in an event; blank events draw no element', async () => {
     const { container } = await mount();
     const b = buildBoard(base());
@@ -224,5 +234,57 @@ describe('LoreBoard (the Stripboard)', () => {
     fireEvent.click(getByText('Show everything'));
     expect(container.querySelector('[data-role="lore-no-match"]')).toBeNull();
     expect(rows(container).length).toBe(buildBoard(base()).rows.length);
+  });
+
+  it('paints on its first render from what the session holds, with no loading state', () => {
+    const lore = base();
+    const peek = { l0: () => undefined, l1: () => undefined, l2Index: () => undefined, l2: () => undefined, lore: () => lore, hall: () => undefined, theme: () => undefined, directory: () => undefined };
+    const { container } = render(<LoreBoard source={{ ...fixtureSource, lore: () => new Promise(() => {}), peek }} gameId="rtai" room="codex" onOpen={vi.fn()} />);
+    expect(rows(container).length).toBe(buildBoard(lore).rows.length);
+    expect(container.textContent).not.toContain('Reading the lore');
+  });
+
+  it('a new source reads again behind the same board: no loading, filters kept, the change drawn, a failed check ignored', async () => {
+    const changed = base();
+    changed.characters[0].name = 'Rivet the Second';
+    let answer: (r: { ok: true; data: Lore }) => void = () => {};
+    const slow: FloorSource = { ...fixtureSource, lore: () => new Promise((res) => { answer = res; }) };
+    const { container, rerender } = await mount();
+    const board = container.querySelector('[data-board]');
+    fireEvent.click(container.querySelector('[data-show="holes"]') as Element);
+    const show = (source: FloorSource) => rerender(<LoreBoard source={source} gameId="rtai" room="codex" onOpen={vi.fn()} />);
+    const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    show(slow);
+    expect(container.querySelector('[data-board]')).toBe(board);
+    await act(async () => { answer({ ok: true, data: changed }); await Promise.resolve(); });
+    expect(container.querySelector('[data-board]')).toBe(board);
+    expect(container.querySelector('[data-show="holes"]')?.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(container.querySelector('[data-show="all"]') as Element);
+    expect(container.querySelector('[data-key="cast:rivet"]')?.textContent).toContain('Rivet the Second');
+    show({ ...fixtureSource, lore: () => Promise.resolve({ ok: false, error: 'offline' }) });
+    await settle();
+    expect(container.querySelector('[data-board]')).toBe(board);
+    expect(container.textContent).not.toContain('offline');
+  });
+
+  it('every row of the grid holds cells only: no bare button is a child of a row or of the grid', async () => {
+    const CELL = ['gridcell', 'rowheader', 'columnheader'];
+    const check = (grid: Element) => grid.querySelectorAll('button').forEach((x) => {
+      const cell = x.closest('[role="gridcell"],[role="rowheader"],[role="columnheader"]');
+      expect(CELL).toContain(cell?.getAttribute('role'));
+      expect(cell?.closest('[role="row"]')?.closest('[role="grid"]')).toBe(grid);
+    });
+    const { container } = await mount();
+    check(container.querySelector('[role="grid"]') as Element);
+    expect(container.querySelector('aside')).toBeNull();
+    fireEvent.doubleClick(container.querySelector('[data-key="cast:krump"] [data-z="n"]') as Element);
+    const slice = container.querySelector('[data-role="lore-record"] [role="grid"]');
+    check(slice as Element);
+    // the arrows walk the slice from its one tab stop
+    expect(slice?.querySelectorAll('[tabindex="0"]').length).toBe(1);
+    await key('ArrowDown');
+    expect(document.activeElement).toBe(slice?.querySelector('[data-z="n"]'));
+    await key('ArrowRight');
+    expect(document.activeElement?.getAttribute('data-z')).toBe('f');
   });
 });

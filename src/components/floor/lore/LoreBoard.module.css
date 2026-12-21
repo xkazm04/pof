@@ -102,6 +102,8 @@
 .lx-inner { position: relative; min-width: 640px; }
 .lx-row, .lx-shead { display: grid; grid-template-columns: var(--lx-nw) var(--lx-fw) minmax(0, 1fr); }
 .lx-hrow { display: grid; grid-template-columns: var(--lx-left) minmax(0, 1fr); }
+/* a heading cell around its button (the grid's rows hold cells, never bare buttons) */
+.lx-hc { min-width: 0; min-height: 0; display: grid; }
 .lx-tl { display: grid; grid-template-columns: var(--lx-cols); min-width: 0; }
 .lx-fs { display: flex; align-items: center; gap: 0; padding: 0 5px; border-right: 1px solid var(--lx-rule); }
 .lx-body { position: relative; }
@@ -130,6 +132,8 @@
 @container (max-width: 56px) { .lx-act span { font-size: 12px; letter-spacing: -.01em; margin: 0 -2px; } }
 .lx-act small { font: 600 12px/1 var(--font-ui); opacity: .72; display: none; }
 @container (min-width: 60px) { .lx-act small { display: inline; } }
+/* full ink on the tinted ground: the count is text (4.5:1) */
+.lx-act:hover small, .lx-act.on small { opacity: 1; }
 .lx .lx-act:hover, .lx .lx-act.on { background: color-mix(in srgb, var(--highlight) 70%, var(--ink)); }
 .lx-tlword { white-space: nowrap; font: 700 12px/1 var(--font-label); letter-spacing: .05em; text-transform: var(--label-case); color: var(--ink-3); }
 .lx-inkword { display: flex; align-items: center; gap: 5px; white-space: nowrap; color: var(--highlight-edge); font: 600 12px/1 var(--font-label); }

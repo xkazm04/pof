@@ -7,6 +7,10 @@
 import type { Lore, LoreCharacter, LoreEvent, LoreEvidence, LoreFaction, LoreFacetState, LorePlace, LoreThread, LoreTimelineState } from '@pof-std/contracts';
 import { DOC_RANK, familyOfKind, norm } from './words';
 
+/** The grid column of the first story event: the name is column 1, then room for the longest facet list. */
+export const FACET_COLS = 8;
+export const EVENT_COL = FACET_COLS + 2;
+
 export type Sec = 'cast' | 'places' | 'threads' | 'factions';
 export const SECS: readonly { id: Sec; label: string; one: string }[] = [
   { id: 'cast', label: 'Cast', one: 'character' },

@@ -19,6 +19,8 @@ export interface LoreKeyOptions {
   next: (dir: 1 | -1) => void;
   /** O on the board, or null when nothing is selected. */
   open: (() => void) | null;
+  /** A full record's slice of the board. */
+  sliceRef: RefObject<HTMLDivElement | null>;
   /** O in a full record. */
   recordOpen: (() => void) | null;
   /** Each rung of the Esc ladder that has something to do, else null. */
@@ -28,13 +30,6 @@ export interface LoreKeyOptions {
   clearFilters: (() => void) | null;
   back: (() => void) | null;
   closeSources: (() => void) | null;
-}
-
-/* The registry hands over the binding, not the press; the arrow / page / end key is the event being dispatched.
-   Seam for the keymap owner: `useFloorKeys` could pass the KeyboardEvent to the handler. */
-function pressed(fallback: string): string {
-  const e = typeof window !== 'undefined' ? window.event : undefined;
-  return e instanceof KeyboardEvent ? e.key : fallback;
 }
 
 export function useLoreKeys(o: LoreKeyOptions): { submitSearch: () => void } {
@@ -62,7 +57,14 @@ export function useLoreKeys(o: LoreKeyOptions): { submitSearch: () => void } {
     const leave = o.leaveRecord;
     h['lore.back'] = leave;
     if (o.recordOpen) h['lore.open'] = o.recordOpen;
-    h['lore.activate'] = () => { const el = document.activeElement; if (el instanceof HTMLElement) el.closest<HTMLElement>('button')?.click(); };
+    h['lore.activate'] = () => { const el = document.activeElement; if (el instanceof HTMLElement) el.click(); };
+    h['lore.move'] = h['lore.page'] = h['lore.ends'] = (_b, e) => {
+      const box = o.sliceRef.current, cur = cellOf(document.activeElement);
+      if (!box) return;
+      const next = cur && box.contains(cur) ? moveFrom(box, cur, e.key) : box.querySelector<HTMLElement>('[tabindex="0"][data-z]');
+      next?.focus();
+      if (next?.dataset.z === 'e' || next?.dataset.z === 'h') next.scrollIntoView?.({ block: 'nearest' });
+    };
   } else {
     h['lore.search'] = () => { o.inputRef.current?.focus(); o.inputRef.current?.select(); };
     h['lore.nextHole'] = () => o.next(1);
@@ -74,9 +76,9 @@ export function useLoreKeys(o: LoreKeyOptions): { submitSearch: () => void } {
       if (c && o.boardRef.current?.contains(c)) o.activate(c);
       else if (el instanceof HTMLElement && o.boardRef.current?.closest('[data-lore-root]')?.contains(el)) el.click();
     };
-    h['lore.move'] = (bd) => move(pressed(bd.keys[0]));
-    h['lore.page'] = (bd) => move(pressed(bd.keys[0]));
-    h['lore.ends'] = (bd) => move(pressed(bd.keys[0]));
+    h['lore.move'] = (_b, e) => move(e.key);
+    h['lore.page'] = (_b, e) => move(e.key);
+    h['lore.ends'] = (_b, e) => move(e.key);
     if (o.open) h['lore.open'] = o.open;
     if (o.clearSearch || o.clearSelection || o.clearFilters || o.back) {
       h['lore.back'] = () => {
