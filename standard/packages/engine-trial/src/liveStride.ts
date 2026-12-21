@@ -21,6 +21,8 @@ export interface Stride {
   rest: number;
   support?: Side;
   landing?: Target;
+  /** Phase at the start of a revised approach to the upper tread. */
+  adjusted?: number;
   plantedYaw: Record<Side, number>;
   feet: Record<Side, Target>;
   goal: Record<Side, Target>;
@@ -184,7 +186,8 @@ function retarget(g: Ground, t: Travel, goal: Target, next: Target, blend: numbe
   const limit = 0.112+0.15*ease(1.5,1.1,u)+1.55*ease(1.13,0.87,u);
   // A change of speed can move the best landing across a rock in
   // one tick. Leave room for the knee to follow the new ankle path.
-  const bound = stone ? limit*(1-0.58*ease(1.05,1.32,u)) : limit;
+  const bound = stone ? limit*(1-0.58*ease(1.05,1.32,u)) :
+    rise>0.066 && u>1 ? Math.min(limit,0.154) : limit;
   const bounded = smoothMin(distance*amount,bound,Math.min(0.07,bound*0.68));
   return blendTarget(goal,next,distance>1e-6 ? bounded/distance : amount);
 }
@@ -217,7 +220,9 @@ function landingOnStep(
   const speed = t.speed+Math.min(1.05,0.5*toLoad*Math.max(0,gain));
   const hip = offset({ ...t,yaw },hand(side)*r.measurements.hipWidth*0.45,toLoad*speed/60);
   const level = d+sign*(axis ? hip[2]-z : hip[0]-x);
-  if (level>=-0.01) return target;
+  // A turn shortens the forward stride. Keep up to a boot length
+  // of extra room on the high side as the direction changes.
+  if (level>=-0.01+0.23*ease(0.12,0.62,Math.abs(turn))) return target;
   const shift = -sign*(d+0.1);
   return foothold(r,g,x+(axis ? 0 : shift),z+(axis ? shift : 0),heading,true);
 }
@@ -284,18 +289,27 @@ export function advanceStride(r: Footwear, g: Ground, t: Travel, stride: Stride,
     const descend = 1.46;
     if (u>=descend) {
       if (u-delta<descend) {
+        stride.adjusted = undefined;
         stride.landing = landingOnStep(r,g,t,side,stride.goal[side],turn,(2.28-u)/delta,gain);
       }
       // A sharp bend can start after choosing a lower tread. If
       // the foot is still high, reconsider a landing out of reach.
-      if (stride.landing && u-delta>=descend && u<1.6 && Math.abs(turn)>0.42 &&
-          g.height(t.x,t.z)>stride.landing.position[1]+0.08) {
+      if (stride.landing && u-delta>=descend && u<1.665 && Math.abs(turn)>0.42) {
+        const [px,,pz] = offset(t,0,t.speed*0.12);
+        const high = Math.max(g.envelope(t.x,t.z,1.8),g.envelope(px,pz,1.8));
         const late = landingOnStep(r,g,t,side,stride.landing,turn,(2.28-u)/delta,gain);
-        if (late && late.position[1]>stride.landing.position[1]+0.08) stride.landing = late;
+        if (late && Math.min(high,late.position[1])>stride.landing.position[1]+0.08) {
+          stride.landing = late;
+          // Ease over the remaining swing. Starting midway through
+          // the old curve would move the foot sideways in one tick.
+          stride.adjusted = Math.max(descend,u-1.69*delta);
+        }
       }
       if (stride.landing) {
-        const a = ease(descend,1.94,u-delta);
-        const b = ease(descend,1.94,u);
+        const from = stride.adjusted ?? descend;
+        const until = stride.adjusted ? 1.98 : 1.94;
+        const a = ease(from,until,u-delta);
+        const b = ease(from,until,u);
         const weight = b>=1 ? 1 : (b-a)/(1-a);
         stride.goal[side] = blendTarget(stride.goal[side],stride.landing,weight);
         continue;
@@ -493,7 +507,7 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
       if (face && prev.position[1]<face.base+0.08) {
         const d = face.d+face.sign*(face.axis ? t.z-ball[2] : t.x-ball[0]);
         const clear = ease(0.21,0.115,face.d/k)*Math.max(ease(0.24,-0.16,d),ease(0.16,0.09,face.d/k));
-        ankle[1] += 0.143*clear*ease(0.08,0.99,Math.abs(turn))*ease(0.27,0.61,u)*ease(1.04,0.72,u)*run;
+        ankle[1] += 0.16*clear*ease(0.06,0.69,Math.abs(turn))*ease(0.27,0.61,u)*ease(1.04,0.72,u)*run;
       }
     }
     let late = 0;

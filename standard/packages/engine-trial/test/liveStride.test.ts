@@ -308,11 +308,21 @@ it('changes tread if steering or braking makes the planned heel strike unreachab
     t.z += Math.cos(t.yaw)*t.speed/60;
     advanceStride(rig,step,t,stride,turn,rate);
   }
-  walk(0,0);
+  // Three ticks into the committed descent, turn back over the lip.
+  for (let i=0;i<3;i++) walk(0,0);
   expect(stride.landing?.position[1]).toBeCloseTo(0.002,6);
+  let ankle = stride.goal.r.position[0];
   t.speed -= 0.18;
   walk(0.032,Math.PI/2-0.032);
   expect(stride.landing?.position[1]).toBeCloseTo(0.152,6);
+  for (let i=0;i<6;i++) {
+    const next = stride.goal.r.position[0];
+    expect(Math.abs(next-ankle)).toBeLessThan(0.09);
+    ankle = next;
+    walk(0.055,0.8);
+  }
+  expect(stride.feet.r.position[0]).toBeLessThan(4);
+  expect(stride.feet.r.position[1]).toBeCloseTo(0.152,6);
 
   const stop = { x:3.45,z:0,speed:2.42,yaw:Math.PI/2 };
   const braking = startStride(rig,step,stop,1.459);

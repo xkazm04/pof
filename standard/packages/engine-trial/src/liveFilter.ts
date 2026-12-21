@@ -184,6 +184,11 @@ export function rollFilter(
   const pivot = !roll.brake && !roll.retain ? ease(0.4,1.1,Math.abs(roll.unwind)) : 0;
   const soleLock = roll.entry.support===trail ? swing : swing*pivot*ease(1.68,1.43,roll.incoming);
   const waiting = !roll.brake && roll.incoming>1.67 && roll.entry.rest>0.17;
+  const [lx,ly,lz] = roll.landing.position;
+  const edge = riser(world,lx,lz,0.5);
+  const approach = roll.along(44+roll.gather);
+  const climb = edge && ly>edge.base+0.07 ? ease(0.43,0.11,-edge.d)*
+    ease(-0.02,0.22,edge.d+edge.sign*(edge.axis ? approach.z-lz : approach.x-lx)) : 0;
   const lifted = `shin.${roll.lead}` as const;
   const climbing = jointPosition(cache[0].world,lifted)[1]-jointPosition(before.world,lifted)[1];
   const carry = roll.brake || roll.retain ? 0 : ease(0.048,0.087,climbing)*ease(1.05,2,Math.abs(roll.turn));
@@ -375,6 +380,14 @@ export function rollFilter(
       const target = shoe(rig,roll.landing,a);
       const locked = ease(44,47,age)*ease(57,53,age);
       plantLeg(pose,rig,roll.lead,target,-Math.max(0,a),locked);
+    }
+    // When the heel lands on a higher tread, the other toe can
+    // catch the lip as the runner draws it under the rising hips.
+    if (climb && age>41 && age<56) {
+      const leg = forward(pose,rig);
+      const target = at(leg,`foot.${trail}`);
+      target.position[1] += 0.079*climb*ease(41,47,age)*ease(56,50,age);
+      projectLimb(pose,rig,leg,`leg.${trail}`,target);
     }
     // Spot the destination as the hips start to swivel. Leave the
     // neck free for the shoulder tuck before hand contact.
