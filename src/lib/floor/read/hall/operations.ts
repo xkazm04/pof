@@ -1,0 +1,173 @@
+/**
+ * The Hall's operations (port of `stage-hall.mjs`, operations section): everything the owner may act on that is not a
+ * design decision, each with what it needs (`approve | choose | answer | review | acknowledge | none`) and whose move
+ * it is. Sources: `gs_problems` (a problem whose action needs a human is an `ask`), `gs_inbox`, `studio_requests`,
+ * `gs_work`, `gs_thoughts` + parts, `gs_evidence` (failing gates: the latest line per decision that did not pass) and,
+ * for the game that owns every catalog pipeline (`GameDef.manifest === 'all'`), the judge's latest verdicts per
+ * catalog step (`judge_verdicts`).
+ */
+import { ProblemActionSchema } from '@pof-std/contracts';
+import { wireDimension } from '@/lib/game-status/snapshot';
+import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
+import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
+import { compact, trunc } from '@/lib/floor/read/derive';
+import { hasTable, type FloorGame } from '@/lib/floor/read/game';
+import type { HallOperation } from '@/lib/floor/types';
+import { decisionId } from './decisions';
+
+const action = (json: string | null) => {
+  const raw = jsonOf(json);
+  if (!raw.ok) return undefined;
+  const r = parseWith(ProblemActionSchema, raw.data);
+  return r.ok ? r.data : undefined;
+};
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
+const op = (o: Record<string, unknown>): HallOperation => compact(o) as HallOperation;
+const OPEN_THOUGHT = (s: string) => !['cancelled', 'done', 'merged', 'failed'].includes(s);
+
+export function buildOperations(game: FloorGame): { operations: HallOperation[]; used: Set<string> } {
+  const used = new Set<string>();
+  const ops: HallOperation[] = [];
+  const { db, id: g } = game;
+  const blockerRank = new Map((game.snapshot?.blockers ?? []).map((b) => [b.id, b.rank]));
+
+  if (hasTable(db, 'gs_problems')) {
+    for (const p of db.prepare('SELECT * FROM gs_problems WHERE game_id = ? ORDER BY opened_at, id').all(g) as ProblemRow[]) {
+      const a = action(p.action_json);
+      const open = p.status === 'open';
+      const dim = wireDimension(p.dimension);
+      ops.push(op({
+        id: `${g}:problem:${p.id}`, kind: a?.needsHuman ? 'ask' : 'problem', subKind: p.kind,
+        title: trunc(p.title, 4000), detail: trunc(p.detail, 4000), cause: trunc(p.cause, 4000),
+        needs: open ? (a?.needsHuman ? (a.choices.length ? 'choose' : 'answer') : 'none') : 'none',
+        lane: a?.needsHuman ? 'you' : 'agent',
+        action: a ? compact({ who: a.who, what: a.what, choices: a.choices.map((c) => compact({ label: c.label, then: c.then })) }) : undefined,
+        open, status: p.status, severity: p.severity,
+        urgency: blockerRank.has(p.id) ? { rank: blockerRank.get(p.id) as number, basis: 'hall lane rank (status snapshot ranking rule)' } : undefined,
+        at: p.opened_at, settledAt: p.fixed_at ?? undefined,
+        links: compact({ decision: decisionId(g, dim), area: dim.split('.')[0] }),
+        src: ['db:gs_problems', ...(blockerRank.has(p.id) ? ['api:status'] : [])],
+      }));
+      used.add('db:gs_problems');
+    }
+  }
+  if (hasTable(db, 'gs_inbox')) {
+    for (const q of db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(g) as InboxRow[]) {
+      const pl = looseObject(q.payload_json) ?? {};
+      const pending = q.state === 'pending';
+      const failedLive = q.state === 'failed' && q.settled_note !== 'superseded';
+      const dim = q.dimension ? wireDimension(q.dimension) : undefined;
+      ops.push(op({
+        id: `${g}:inbox:${q.id}`, kind: 'inbox', subKind: q.kind,
+        title: trunc(str(pl.applied) ?? str(pl.value) ?? str(pl.choice) ?? q.kind, 4000), detail: trunc(str(pl.then), 4000),
+        needs: failedLive ? 'acknowledge' : 'none', lane: pending ? 'agent' : undefined,
+        waitingOn: pending ? 'the agent has not applied it yet' : undefined,
+        open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,
+        at: q.created_at, settledAt: q.settled_at ?? undefined,
+        links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, area: dim?.split('.')[0] }),
+        note: q.state === 'failed' && !failedLive ? 'superseded by a later identical answer; nothing to do' : undefined,
+        src: ['db:gs_inbox'],
+      }));
+      used.add('db:gs_inbox');
+    }
+  }
+  if (hasTable(db, 'studio_requests')) {
+    const dims = new Map<string, string>();
+    if (hasTable(db, 'studio_explorations')) {
+      for (const e of db.prepare('SELECT id, dimension FROM studio_explorations WHERE game_id = ?').all(g) as { id: string; dimension: string }[]) dims.set(e.id, e.dimension);
+    }
+    for (const q of db.prepare('SELECT * FROM studio_requests WHERE game_id = ? ORDER BY created_at, id').all(g) as { id: string; exploration_id: string; direction: string; kind: string | null; state: string; created_at: string; settled_at: string | null; note: string | null }[]) {
+      const open = q.state === 'pending';
+      const dim = dims.get(q.exploration_id);
+      ops.push(op({
+        id: `${g}:request:${q.id}`, kind: q.kind === 'handoff' ? 'handoff' : 'agent-request',
+        title: trunc(q.direction, 140) ?? 'Request', detail: trunc(q.direction, 4000), agentReply: trunc(q.note, 4000),
+        needs: 'none', lane: open ? 'agent' : undefined, open, status: q.state, at: q.created_at, settledAt: q.settled_at ?? undefined,
+        links: compact({ decision: dim ? decisionId(g, dim) : undefined, exploration: q.exploration_id || undefined, area: dim?.split('.')[0] }),
+        src: ['db:studio'],
+      }));
+      used.add('db:studio');
+    }
+  }
+  if (hasTable(db, 'gs_work')) {
+    for (const w of db.prepare('SELECT * FROM gs_work WHERE game_id = ? ORDER BY started_at, id').all(g) as WorkRow[]) {
+      ops.push(op({
+        id: `${g}:work:${w.id}`, kind: 'work-run', title: trunc(w.title, 4000), detail: trunc(w.note, 4000),
+        needs: w.state === 'review' ? 'review' : 'none', by: w.by, open: ['running', 'planned', 'review'].includes(w.state),
+        status: w.state, at: w.started_at, settledAt: w.ended_at ?? undefined,
+        links: compact({ room: w.room ?? undefined, thought: w.thought_id ? `${g}:thought:${w.thought_id}` : undefined }),
+        src: ['db:gs_work'],
+      }));
+      used.add('db:gs_work');
+    }
+  }
+  if (hasTable(db, 'gs_thoughts')) {
+    const partsQ = hasTable(db, 'gs_thought_parts') ? db.prepare('SELECT * FROM gs_thought_parts WHERE game_id = ? AND thought_id = ? ORDER BY idx') : null;
+    for (const t of db.prepare('SELECT * FROM gs_thoughts WHERE game_id = ? ORDER BY created_at, id').all(g) as ThoughtRow[]) {
+      const parts = partsQ ? partsQ.all(g, t.id) as ThoughtPartRow[] : [];
+      const open = OPEN_THOUGHT(t.state);
+      const recipe = looseObject(t.recipe_json);
+      ops.push(op({
+        id: `${g}:thought:${t.id}`, kind: 'thought-recipe', title: trunc(t.title, 4000), detail: trunc(t.text, 4000),
+        needs: open && parts.some((x) => x.state === 'review') ? 'approve' : 'none', open, status: t.state,
+        recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
+        parts: parts.map((x) => compact({ id: x.part_id, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state })),
+        at: t.created_at, settledAt: t.ended_at ?? undefined,
+        links: compact({ room: t.room, work: t.work_run_id ? `${g}:work:${t.work_run_id}` : undefined }),
+        src: ['db:gs_thoughts'],
+      }));
+      used.add('db:gs_thoughts');
+    }
+  }
+  if (hasTable(db, 'gs_evidence')) {
+    const ev = db.prepare('SELECT rowid AS rid, * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(g) as (EvidenceRow & { rid: number })[];
+    const latest = new Map<string, number>();
+    for (const e of ev) latest.set(wireDimension(e.dimension), e.rid);
+    for (const e of ev) {
+      if (e.passed) continue;
+      const dim = wireDimension(e.dimension);
+      const isLatest = latest.get(dim) === e.rid;
+      ops.push(op({
+        id: `${g}:gate:evidence-${e.rid}`, kind: 'failing-gate', subKind: 'evidence', title: trunc(e.name, 4000),
+        needs: isLatest ? 'review' : 'none', open: isLatest, status: isLatest ? 'failing' : 'superseded',
+        at: e.at, checkedAt: e.checked ?? undefined,
+        links: compact({ decision: decisionId(g, dim), area: dim.split('.')[0] }),
+        src: ['db:gs_evidence'],
+      }));
+      used.add('db:gs_evidence');
+    }
+  }
+  if (game.def.manifest === 'all' && hasTable(db, 'judge_verdicts')) ops.push(...judgeGates(game, used));
+  return { operations: ops, used };
+}
+
+interface Verdict { catalog_id: string; entity_id: string; step: string; judge: string; verdict: string; score: number; findings: string; model: string; judged_at: string }
+
+/** One operation per catalog whose latest judge verdicts condemn at least one step; staleness measured from now. */
+function judgeGates(game: FloorGame, used: Set<string>): HallOperation[] {
+  const rows = game.db.prepare(`SELECT j.* FROM judge_verdicts j JOIN (SELECT catalog_id, entity_id, step, max(judged_at) m FROM judge_verdicts GROUP BY 1, 2, 3) x
+    ON x.catalog_id = j.catalog_id AND x.entity_id = j.entity_id AND x.step = j.step AND x.m = j.judged_at ORDER BY j.catalog_id`).all() as Verdict[];
+  const byCat = new Map<string, Verdict[]>();
+  for (const v of rows) byCat.set(v.catalog_id, [...(byCat.get(v.catalog_id) ?? []), v]);
+  const out: HallOperation[] = [];
+  for (const [cat, vs] of byCat) {
+    const fails = vs.filter((v) => v.verdict === 'fail').sort((a, b) => a.score - b.score);
+    if (!fails.length) continue;
+    used.add('db:judge_verdicts');
+    const last = fails.map((v) => v.judged_at).sort().at(-1) as string;
+    const lastAt = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(last) ? last.replace(' ', 'T') : `${last.replace(' ', 'T')}Z`);
+    const ageDays = Number.isNaN(lastAt.getTime()) ? undefined : Math.max(0, Math.round((game.now.getTime() - lastAt.getTime()) / 86_400_000));
+    const worst = fails[0];
+    out.push(op({
+      id: `${game.id}:gate:judge-${cat}`, kind: 'failing-gate', subKind: 'judge',
+      title: `${cat}: ${fails.length} of ${vs.length} judged steps fail the gate`,
+      detail: trunc(`Worst: ${worst.entity_id} / ${worst.step} scored ${worst.score} (${worst.judge}${worst.model ? `, ${worst.model}` : ''}): ${worst.findings}`, 4000),
+      failing: fails.slice(0, 200).map((v) => ({ entity: v.entity_id, step: v.step, score: v.score, judgedAt: v.judged_at })),
+      passing: vs.length - fails.length,
+      needs: 'review', open: true, status: 'failing', stale: ageDays !== undefined && ageDays > 30, ageDays, at: last,
+      links: { catalog: cat },
+      src: ['db:judge_verdicts'],
+    }));
+  }
+  return out;
+}

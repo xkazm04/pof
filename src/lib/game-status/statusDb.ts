@@ -8,7 +8,11 @@
  * `gs_history` is append-only, and the database enforces it: two triggers abort any UPDATE or DELETE on it, so a
  * code path that tried would fail its whole transaction instead of rewriting the record.
  *
+ * Floor Plan v2 (2026-12-21): `gs_floor_structure`, `gs_lore` and `gs_survey` hold one agent-written document per
+ * game (`floorWrites.ts`: `setStructure`, `setLore`, `setSurvey`); `gs_assets.media_json` holds a media file's facts.
+ *
  * Upgrades run here, idempotently, on every fresh handle (each is a no-op once applied):
+ *  - `gs_assets.media_json` is added when missing (a media file's facts, registered through `importAssets`);
  *  - `gs_meta.launch_label` / `gs_meta.milestones_json` and `gs_work.thought_id` are added when `PRAGMA table_info`
  *    lacks them (`gs_thoughts` / `gs_thought_parts` are the thoughts' tables, `docs/architecture/dispatch.md`);
  *  - the eight-area rename (2026-12-17, `DIMENSION_RENAMES` / `RETIRED_DIMENSIONS`): decision rows move to the new
@@ -179,9 +183,28 @@ export function ensureStatusTables(db: Database.Database): void {
       updated_at TEXT NOT NULL,
       PRIMARY KEY (game_id, thought_id, idx)
     );
+    CREATE TABLE IF NOT EXISTS gs_floor_structure (
+      game_id TEXT PRIMARY KEY,
+      body_json TEXT NOT NULL,
+      by TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS gs_lore (
+      game_id TEXT PRIMARY KEY,
+      body_json TEXT NOT NULL,
+      by TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS gs_survey (
+      game_id TEXT PRIMARY KEY,
+      body_json TEXT NOT NULL,
+      by TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
   addMissingMetaColumns(db);
   addMissingWorkColumns(db);
+  addMissingAssetColumns(db);
   migrateDimensionIds(db);
 }
 
@@ -195,6 +218,12 @@ function addMissingMetaColumns(db: Database.Database): void {
 function addMissingWorkColumns(db: Database.Database): void {
   const cols = new Set((db.prepare('PRAGMA table_info(gs_work)').all() as { name: string }[]).map((c) => c.name));
   if (!cols.has('thought_id')) db.exec('ALTER TABLE gs_work ADD COLUMN thought_id TEXT');
+}
+
+/** `gs_assets.media_json` (Floor Plan v2, 2026-12-21): a media file's facts (`AssetMediaSchema`), measured at ingest. */
+function addMissingAssetColumns(db: Database.Database): void {
+  const cols = new Set((db.prepare('PRAGMA table_info(gs_assets)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('media_json')) db.exec('ALTER TABLE gs_assets ADD COLUMN media_json TEXT');
 }
 
 /** Old id -> current id, for every rename and every retired decision (a retired id goes to its home). */
@@ -260,7 +289,7 @@ export interface EvidenceRow {
 }
 export interface AssetRow {
   game_id: string; id: string; name: string; category: string | null; stage: string | null; licence: string | null;
-  source: string | null; tool: string | null; model: string | null; path: string | null;
+  source: string | null; tool: string | null; model: string | null; path: string | null; media_json: string | null;
 }
 export interface HistoryRow {
   id: number; game_id: string; at: string; who: string; kind: string; dimension: string | null;
@@ -284,6 +313,8 @@ export interface ThoughtPartRow {
   game_id: string; thought_id: string; idx: number; part_id: string; title: string; gate: string; state: string;
   items_json: string; note: string | null; updated_at: string;
 }
+/** One JSON document per game: `gs_floor_structure` (`setStructure`), `gs_lore` (`setLore`), `gs_survey` (`setSurvey`). */
+export interface FloorDocRow { game_id: string; body_json: string; by: string; updated_at: string }
 export interface ViewRow {
   game_id: string; target: string; room_json: string | null; hall_json: string | null; by: string; updated_at: string;
 }

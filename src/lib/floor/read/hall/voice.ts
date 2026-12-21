@@ -1,0 +1,122 @@
+/**
+ * The Hall's voice casting (port of `stage-hall.mjs`, voice section) over `voice_voices`, `voice_cast_rounds`,
+ * `voice_cast_candidates`, `voice_lines` and `voice_takes`, for every id in `game.dataIds` (a registered game and the
+ * built-in bound to the same folder share one voice store under the built-in's id).
+ *
+ * One entry per character that has a casting round or a written line. State: `picked` when a candidate won a round
+ * (verdict `cast`); `temp` when the character's lines have recorded takes but no voice is cast (a stock voice stands
+ * in); else `open`. A TEMP cast that only the game repo records (no take in Poof) is not visible here and reads `open`.
+ *
+ * Audio: a candidate's preview is served by the existing voice audio route (`/voice/audio?voiceId=&as=game`), because
+ * the files live in Poof's voice store, not under the game root; `path` carries that route URL. Peaks come only from a
+ * registered media asset (`gs_assets.media_json.peaks`) naming the voice id; never computed here or in the browser.
+ */
+import { jsonOf, looseObject } from '@/lib/floor/door';
+import { compact, trunc } from '@/lib/floor/read/derive';
+import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
+import type { HallVoice } from '@/lib/floor/types';
+
+interface VoiceRow { id: string; gameId: string; characterId: string; name: string; designPrompt: string | null; previews: string; status: string }
+interface RoundRow { id: string; gameId: string; characterId: string; roundNo: number; status: string; brief: string; sampleText: string; ownerNote: string | null; createdAt: number; closedAt: number | null }
+interface CandRow { voiceId: string; roundId: string; label: string; verdict: string; note: string | null; parentVoiceId: string | null }
+interface LineRow { gameId: string; speaker: string; lineId: string; questId: string; text: string; beatTitle: string | null; lineClass: string }
+
+const VERDICTS = new Set(['cast', 'iterate', 'decline']);
+const iso = (ms: number | null) => (ms === null ? undefined : new Date(ms).toISOString());
+const titleCase = (id: string) => id.replace(/[-_]+/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+
+function previewSeconds(json: string): number | undefined {
+  const raw = jsonOf(json);
+  const list = raw.ok ? raw.data : undefined;
+  if (!Array.isArray(list) || !list.length) return undefined;
+  const first = list[0] as { durationMs?: unknown };
+  return typeof first.durationMs === 'number' ? Math.round(first.durationMs / 100) / 10 : undefined;
+}
+
+/** Registered audio peaks per voice id: an asset whose media facts are audio and whose id/path names the voice id. */
+function peaksByVoice(game: FloorGame, voiceIds: ReadonlySet<string>): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  if (!voiceIds.size || !hasTable(game.db, 'gs_assets')) return out;
+  const cols = new Set((game.db.prepare('PRAGMA table_info(gs_assets)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('media_json')) return out;
+  const rows = game.db.prepare('SELECT id, path, media_json FROM gs_assets WHERE game_id = ? AND media_json IS NOT NULL').all(game.id) as { id: string; path: string | null; media_json: string }[];
+  for (const r of rows) {
+    const m = looseObject(r.media_json);
+    if (m?.type !== 'audio' || !Array.isArray(m.peaks)) continue;
+    const forId = (m.for as { id?: unknown } | undefined)?.id;
+    const hay = `${r.id} ${r.path ?? ''} ${typeof forId === 'string' ? forId : ''}`;
+    for (const v of voiceIds) if (hay.includes(v) && !out.has(v)) out.set(v, m.peaks.filter((x): x is number => typeof x === 'number'));
+  }
+  return out;
+}
+
+export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<string> } {
+  const used = new Set<string>();
+  const { db } = game;
+  if (!hasTable(db, 'voice_cast_rounds') || !hasTable(db, 'voice_voices')) return { voice: [], used };
+  const ids = game.dataIds;
+  const rounds = db.prepare(`SELECT * FROM voice_cast_rounds WHERE gameId IN (${marks(ids)}) ORDER BY characterId, roundNo`).all(...ids) as RoundRow[];
+  const voices = db.prepare(`SELECT * FROM voice_voices WHERE gameId IN (${marks(ids)})`).all(...ids) as VoiceRow[];
+  const rids = rounds.map((r) => r.id);
+  const cands = rids.length && hasTable(db, 'voice_cast_candidates')
+    ? db.prepare(`SELECT * FROM voice_cast_candidates WHERE roundId IN (${marks(rids)})`).all(...rids) as CandRow[] : [];
+  const lines = hasTable(db, 'voice_lines')
+    ? db.prepare(`SELECT * FROM voice_lines WHERE gameId IN (${marks(ids)}) ORDER BY questOrder, lineOrder`).all(...ids) as LineRow[] : [];
+  const takes = new Map<string, number>();
+  if (hasTable(db, 'voice_takes')) {
+    for (const t of db.prepare(`SELECT lineId, count(*) n FROM voice_takes WHERE gameId IN (${marks(ids)}) GROUP BY lineId`).all(...ids) as { lineId: string; n: number }[]) takes.set(t.lineId, t.n);
+  }
+  const chars = new Set([...rounds.map((r) => r.characterId), ...lines.map((l) => l.speaker)]);
+  if (!chars.size) return { voice: [], used };
+  used.add('db:voice');
+  const peaks = peaksByVoice(game, new Set(cands.map((c) => c.voiceId)));
+  if (peaks.size) used.add('db:gs_assets');
+  const roster = new Map((game.snapshot?.production?.characters ?? []).map((c) => [c.id, c]));
+  const voiceById = new Map(voices.map((v) => [v.id, v]));
+
+  const voice = [...chars].sort().map((cid): HallVoice => {
+    const myRounds = rounds.filter((r) => r.characterId === cid).map((r) => ({
+      n: r.roundNo,
+      status: r.status,
+      ...compact({ id: r.id, brief: trunc(r.brief, 4000), sampleText: trunc(r.sampleText, 4000), ownerNote: trunc(r.ownerNote, 4000), createdAt: iso(r.createdAt), closedAt: iso(r.closedAt) }),
+      candidates: cands.filter((c) => c.roundId === r.id).map((c) => {
+        const v = voiceById.get(c.voiceId);
+        const url = `/api/games/${encodeURIComponent(r.gameId)}/voice/audio?voiceId=${encodeURIComponent(c.voiceId)}&as=game`;
+        const seconds = v ? previewSeconds(v.previews) : undefined;
+        const p = peaks.get(c.voiceId);
+        return compact({
+          voiceId: c.voiceId,
+          label: c.label,
+          verdict: VERDICTS.has(c.verdict) ? c.verdict : undefined,
+          note: trunc(c.note, 4000),
+          description: trunc(v?.designPrompt, 4000),
+          name: trunc(v?.name, 600),
+          parentVoiceId: c.parentVoiceId ?? undefined,
+          audio: v ? compact({ path: url, url, route: 'voice-audio', seconds, peaks: p }) : undefined,
+        });
+      }),
+    }));
+    const castCand = myRounds.flatMap((r) => r.candidates).find((c) => c.verdict === 'cast');
+    const myLines = lines.filter((l) => l.speaker === cid);
+    const recorded = myLines.filter((l) => (takes.get(l.lineId) ?? 0) > 0);
+    const state: HallVoice['state'] = castCand ? 'picked' : recorded.length ? 'temp' : 'open';
+    const c = roster.get(cid);
+    const name = c?.name ?? titleCase(cid);
+    return compact({
+      id: `${game.id}:voice:${cid}`,
+      characterId: cid,
+      name,
+      role: trunc(c?.role, 4000),
+      question: `Which voice is ${name}?`,
+      questionBasis: 'Poof stores casting rounds, not a question text',
+      state,
+      cast: castCand ? compact({ voiceId: castCand.voiceId, label: castCand.label }) : undefined,
+      lines: myLines.map((l) => compact({ lineId: l.lineId, quest: l.questId, beat: trunc(l.beatTitle, 600), class: l.lineClass, text: trunc(l.text, 4000), takes: takes.get(l.lineId) ?? 0 })),
+      l1: c ? { node: 'characters', id: c.id } : undefined,
+      rounds: myRounds,
+      src: ['db:voice'],
+    }) as HallVoice;
+  });
+  for (const v of voice) v.rounds ??= [];
+  return { voice, used };
+}

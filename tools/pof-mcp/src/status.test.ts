@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE, AREA_IDS, VIEW_BLOCK_TYPES, PLAN_ROOM_IDS, WORK_STATES,
-  ART_KINDS, SOUND_KINDS, METRIC_KINDS, THOUGHT_ENDED,
+  ART_KINDS, SOUND_KINDS, METRIC_KINDS, THOUGHT_ENDED, FLOOR_AREA_STATES, FLOOR_AREA_SIZES, ASSET_MEDIA_TYPES,
   VIEW_ROOM_MAX, VIEW_HALL_MAX, summarizeSnapshot, phraseInboxItem,
 } from './tools/status.js';
 import { TOOLS, groupOf } from './tools/index.js';
@@ -112,6 +112,11 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   assert.ok(status.includes(`export const VIEW_ROOM_MAX = ${VIEW_ROOM_MAX};`) && status.includes(`export const VIEW_HALL_MAX = ${VIEW_HALL_MAX};`), 'view limits drifted from status.ts');
   const dispatch = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'dispatch.ts'), 'utf8');
   assert.deepEqual([...THOUGHT_ENDED], [...(dispatch.match(/THOUGHT_ENDED[^=]*= new Set\(\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]), 'THOUGHT_ENDED drifted from dispatch.ts');
+  const floor = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'floor.ts'), 'utf8');
+  assert.deepEqual([...FLOOR_AREA_STATES], appArray(floor, 'AREA_STATES'), 'FLOOR_AREA_STATES drifted from floor.ts');
+  assert.deepEqual([...FLOOR_AREA_SIZES], appArray(floor, 'AREA_SIZES'), 'FLOOR_AREA_SIZES drifted from floor.ts');
+  const media = fs.readFileSync(path.join(REPO, 'src', 'lib', 'game-status', 'assetMedia.ts'), 'utf8');
+  assert.deepEqual([...ASSET_MEDIA_TYPES], appArray(media, 'ASSET_MEDIA_TYPES'), 'ASSET_MEDIA_TYPES drifted from assetMedia.ts');
   const types = fs.readFileSync(path.join(REPO, 'src', 'lib', 'games', 'types.ts'), 'utf8');
   assert.ok(types.includes(`export const GAME_ID_PATTERN = ${GAME_ID_PATTERN.toString()};`), 'GAME_ID_PATTERN drifted from src/lib/games/types.ts');
 });
@@ -195,6 +200,30 @@ test('the thought ops pass through with their fields, which the write schema dec
   ]);
   const props = (tool('poof_status_write').inputSchema as { properties: Record<string, unknown> }).properties;
   for (const k of ['thoughtId', 'partIndex', 'items', 'recipe']) assert.ok(props[k], `${k} missing from the write schema`);
+});
+
+test('the Floor Plan ops: setStructure passes through, setLore and setSurvey send their document as the body', async () => {
+  const { pof, calls } = mock(() => ({ changed: true, historyId: 3 }));
+  const groups = [{ id: 'story', label: 'Story', order: 0 }];
+  const areas = [{ id: 'quests', group: 'story', label: 'Quests', state: 'measured', lot: { x: 1, y: 0 } }];
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setStructure', groups, areas, reason: 'quests became their own room' }, pof);
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setStructure', clear: true, reason: 'back to derived' }, pof);
+  const lore = { asOf: '2026-12-21T10:00:00.000Z', characters: [], gaps: [] };
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setLore', lore, by: 'Claude Code' }, pof);
+  const survey = { items: [{ l1: 'zones-1', file: 'survey/yard.webp' }] };
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setSurvey', survey, lore: { stray: true } }, pof);
+  assert.deepEqual(calls.map((c) => c.body), [
+    { op: 'setStructure', groups, areas, reason: 'quests became their own room' },
+    { op: 'setStructure', clear: true, reason: 'back to derived' },
+    { op: 'setLore', ...lore, by: 'Claude Code' },
+    { op: 'setSurvey', ...survey },
+  ]);
+  await assert.rejects(tool('poof_status_write').handler({ gameId: 'demo', op: 'setLore' }, pof), /"lore" must be the pof.lore\/1 document/);
+  await assert.rejects(tool('poof_status_write').handler({ gameId: 'demo', op: 'setSurvey', survey: [] }, pof), /"survey"/);
+  assert.equal(calls.length, 4, 'a malformed document op never reaches the app');
+  const props = (tool('poof_status_write').inputSchema as { properties: Record<string, { items?: { properties?: Record<string, unknown> } }> }).properties;
+  for (const k of ['groups', 'areas', 'lore', 'survey']) assert.ok(props[k], `${k} missing from the write schema`);
+  assert.ok(props.assets.items?.properties?.media, 'importAssets media facts missing from the write schema');
 });
 
 test('a route refusal comes back word for word', async () => {
@@ -348,7 +377,9 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   // derive/ask rules (~245 tokens, most of them the two new one-line examples). Kept at 2000 on 2026-12-19: the block
   // catalogue went to one line so the rooms, production and daily-run sections fit.
   // Kept at 2000 on 2026-12-19 for ## Thoughts (~130 tokens), paid for by tightening the intro, (b), (d), (i) and (j).
-  assert.ok(words <= 2000, `the guide is ${words} words`);
+  // 2350 on 2026-12-21 for the Floor Plan v2 ops (setStructure, setLore, setSurvey: when to call each) and importAssets'
+  // media facts (~330 tokens, most of them the three one-line payload shapes).
+  assert.ok(words <= 2350, `the guide is ${words} words`);
   for (const t of ['parts?', 'wasOn', 'estimate?', 'unlocks', 'Never restate what Poof derives', 'Ask, never invent']) {
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   }
@@ -358,4 +389,9 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   assert.ok(STATUS_GUIDE.includes('## Thoughts'), 'the thoughts section is missing');
   for (const t of ['submitPart', 'thoughtProgress', 'setRecipe', 'subagents', 'Fit the recipe', 'variants']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const t of ['poof_game_register', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack']) assert.ok(STATUS_GUIDE.includes(t), `the guide never names ${t}`);
+  assert.ok(STATUS_GUIDE.includes('## Floor Plan structure, lore and maps'), 'the Floor Plan section is missing');
+  for (const t of ['setStructure', 'setLore', 'setSurvey', 'clear: true, reason', 'pof.lore/1', '~/.pof/games/<gameId>/', 'peaks', 'for?: { node, id, stage? }', 'nearest free lot']) {
+    assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  }
+  for (const st of FLOOR_AREA_STATES) assert.ok(STATUS_GUIDE.includes(st), `the guide never names the ${st} area state`);
 });

@@ -1,0 +1,67 @@
+/**
+ * Pure helpers every Floor Plan read model shares (ported from the prototype's derivations, `derivations/l1/stage-l1.mjs`):
+ * rolling item states into one coverage value, the absent-value rule (drop empty keys), trimming text to a schema's
+ * limit, and the L1 row ids the derivations mint (so L1 rows, L2 pages and the L2 index agree on one address).
+ */
+import type { L1Coverage } from '@/lib/floor/types';
+
+/** Snapshot item states (`done | partial | todo`) as coverage. */
+export function itemCoverage(state: string | undefined): L1Coverage {
+  return state === 'done' ? 'done' : state === 'partial' ? 'partial' : state === 'todo' ? 'missing' : 'unknown';
+}
+
+/**
+ * Roll several states into one: none -> unknown; all done -> done; all missing -> missing; else partial. `unknown`
+ * and `n/a` entries are left out first (unknown is not missing), so a row with only unknowns stays unknown.
+ */
+export function roll(states: readonly (string | undefined | null)[]): L1Coverage {
+  const s = states.map((x) => (x === 'todo' ? 'missing' : x)).filter((x): x is string => !!x && x !== 'unknown' && x !== 'n/a');
+  if (!s.length) return 'unknown';
+  if (s.every((x) => x === 'done')) return 'done';
+  if (s.every((x) => x === 'missing')) return 'missing';
+  return 'partial';
+}
+
+/** Drop keys whose value is undefined, null, '' or a non-finite number (absent values are omitted keys). */
+export function compact<T extends Record<string, unknown>>(o: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (v === undefined || v === null || v === '') continue;
+    if (typeof v === 'number' && !Number.isFinite(v)) continue;
+    out[k] = v;
+  }
+  return out as T;
+}
+
+/** Trim to `n` characters with an ellipsis; undefined stays undefined. */
+export function trunc(s: unknown, n = 600): string | undefined {
+  if (s === undefined || s === null) return undefined;
+  const t = String(s).trim();
+  if (!t) return undefined;
+  return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
+}
+
+/** Count by a key. */
+export function tally<T>(items: readonly T[], key: (t: T) => string | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const it of items) {
+    const k = key(it);
+    if (k !== undefined) out[k] = (out[k] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** A lowercase id from free text (`Factory yard (prologue)` -> `factory-yard-prologue`). */
+export function slugId(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'area';
+}
+
+/** The L1 row ids the derivations mint (prototype `stage-l1.mjs`): one address for L1, L2 and the index. */
+export const rowId = {
+  /** An inventory item: `<groupId>-<1-based index>`. */
+  inventory: (groupId: string, index0: number) => `${groupId}-${index0 + 1}`,
+  act: (actId: string) => `act:${actId}`,
+  beat: (actId: string, index0: number) => `beat:${actId}:${index0 + 1}`,
+  quest: (questId: string) => `quest:${questId}`,
+  questBeat: (questId: string, beatId: string) => `qbeat:${questId}:${beatId}`,
+} as const;

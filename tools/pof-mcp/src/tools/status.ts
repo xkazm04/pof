@@ -23,7 +23,14 @@ import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } fr
 // ── Mirrors (guarded by status.test.ts) ────────────────────────────────────────────────────────────────
 
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'setStructure', 'setLore', 'setSurvey'] as const;
+/** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
+export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
+/** Mirrors `AREA_STATES` in `@pof-std/contracts` `floor.ts` (an area's honesty on the Floor Plan). */
+export const FLOOR_AREA_STATES = ['measured', 'partial', 'decision-only', 'no-source', 'not-in-genre', 'proposed'] as const;
+/** Mirrors `AREA_SIZES` and `ASSET_MEDIA_TYPES` (`floor.ts`, `src/lib/game-status/assetMedia.ts`). */
+export const FLOOR_AREA_SIZES = ['S', 'M', 'L'] as const;
+export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video'] as const;
 /** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
 /** Mirrors `GAME_ID_PATTERN` (the `pof.game/1` slug rule). */
@@ -273,7 +280,8 @@ Attach machine-written check results (test reports, build logs, evidence JSON) t
 \`checked\` is when the check ran. When the evidence is older than the code or claim it covers, say so in \`name\` and open a problem.
 
 ## (f) Import assets
-If the game keeps a provenance or manifest log of its assets, import it with \`{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }] }\`. One record per file, its \`id\` the file's repo-relative path (no \`..\`, at most 256 characters), so a re-import changes nothing.
+If the game keeps a provenance or manifest log of its assets, import it with \`{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, media? }] }\`. One record per file, its \`id\` the file's repo-relative path (no \`..\`, at most 256 characters), so a re-import changes nothing.
+A picture, clip or recording a record page shows is registered with \`media\`, its facts measured at ingest (never left to the page): \`{ type: image|gif|audio|video, basis: real|derived, from, for?: { node, id, stage? }, kind?, frames?, durationMs?, poster?, peaks?, w?, h?, bytes?, timing?, text?, temp?, concept? }\`. \`for\` names the room (\`node\`), its row (\`id\`) and the stage it is evidence of (\`concept\`, \`ingame\`, \`animation\`, \`voice\`); \`peaks\` (0..1) are the waveform of a recording. Files you derive (GIF cuts, downscales) go in Poof's per-game folder \`~/.pof/games/<gameId>/media/\`, with the path relative to \`~/.pof/games/<gameId>/\` as the id.
 
 ## (g) Mark what does not apply
 For a decision that does not fit this game, write \`{ op: "writeDecision", dimension, action: "na", reason }\`, the reason in one line.
@@ -329,6 +337,11 @@ The owner sends thoughts from the Floor Plan; Poof runs each in its own worktree
 2. While you work, \`{ op: "thoughtProgress", thoughtId, note }\` is the heartbeat.
 3. Part 0 "Fit the recipe": adapt Poof's default recipe to this game, store it with \`{ op: "setRecipe", thoughtId, recipe }\`, then submit it as the \`recipe\` text item.
 4. Finish with \`{ op: "submitPart", thoughtId, partIndex, items, title? }\`, one item per produced id. Then stop: the owner reviews, or Poof starts the next part. A part sent back carries the owner's note: redo it with that.
+
+## Floor Plan structure, lore and maps
+Poof derives each game's areas (rooms) from its data. Override them with \`{ op: "setStructure", groups: [{ id, label, order }], areas: [{ id, group, label, state, symbol?, lot?, size?, source?, note? }], reason }\` after onboarding, or when the game gains or drops an area: one write carries the whole structure. \`state\` is the area's honesty: ${FLOOR_AREA_STATES.join(', ')}; an unmeasured area gets no number. Leave \`lot\` out and a new area takes the nearest free lot; nothing else moves unless you move it. \`reason\` says why, in a sentence. \`{ op: "setStructure", clear: true, reason }\` returns to the derived default.
+After reading the game's story documents with the lore recipe, write the result whole: \`{ op: "setLore", lore: <pof.lore/1 document> }\` (characters, places, timeline, factions, threads, gaps, counts; \`unknown\` is never \`missing\`, every written facet cites its source).
+After capturing top-down maps of zones and arenas, copy the images into the game folder or \`~/.pof/games/<gameId>/\`, then \`{ op: "setSurvey", survey: { items: [{ l1, file, widthM, heightM, pxPerM, boundsM, scene, capturedAt, commit?, name?, note? }] } }\`; each write replaces the list.
 
 ## Rules
 - Errors from a write come back word for word. Fix the call; do not retry it unchanged. A locked decision refuses every action but \`evidence\` (409).
@@ -389,7 +402,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   },
   value: { description: 'writeDecision confirm/change/lock: the answer. recordMetric: the measured number, or a version string.', anyOf: [{ type: 'string' }, { type: 'number' }] },
   proposal: { type: 'string', description: 'writeDecision propose (or ask): the drafted answer.' },
-  reason: { type: 'string', description: 'writeDecision: why (required for na and block).' },
+  reason: { type: 'string', description: 'writeDecision: why (required for na and block). setStructure: why the structure overrides (or clears) the derived one (required).' },
   source: { type: 'string', description: 'writeDecision: where the answer came from, a repo-relative path plus line or key, or "chat". Kept when omitted.' },
   by: { type: 'string', description: 'Who decided: "Claude Code" (the default), "you" (the owner) or a person\'s name.' },
   evidence: { ...obj({ name: STR, passed: BOOL, runRef: STR, checked: STR }, ['name', 'passed']), description: 'writeDecision evidence: the proof.' },
@@ -407,9 +420,28 @@ const WRITE_FIELDS: Record<string, unknown> = {
   checked: { type: 'string', description: 'addEvidence: when the check ran (ISO instant).' },
   assets: {
     type: 'array',
-    description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no "..").',
-    items: obj({ id: STR, name: STR, category: STR, stage: STR, licence: STR, source: STR, tool: STR, model: STR, path: STR }, ['id', 'name']),
+    description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). '
+      + '`media`: a media file\'s facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.',
+    items: obj({
+      id: STR, name: STR, category: STR, stage: STR, licence: STR, source: STR, tool: STR, model: STR, path: STR,
+      media: obj({ type: { type: 'string', enum: [...ASSET_MEDIA_TYPES] }, basis: { type: 'string', enum: ['real', 'derived'] }, from: STR, for: obj({ node: STR, id: STR, stage: STR }, ['node', 'id']) }, ['type', 'basis', 'from']),
+    }, ['id', 'name']),
   },
+  groups: {
+    type: 'array', maxItems: 12,
+    description: 'setStructure: the plan\'s groups (wings), { id, label, order }.',
+    items: obj({ id: STR, label: STR, order: { type: 'integer', minimum: 0, maximum: 99 } }, ['id', 'label', 'order']),
+  },
+  areas: {
+    type: 'array', maxItems: 96,
+    description: `setStructure: every area of the plan, { id, group, label, state (${FLOOR_AREA_STATES.join(', ')}), symbol?, lot?: { x, y } (the Hall is 0,0; omit for the nearest free lot), size?: ${FLOOR_AREA_SIZES.join('|')}, source?, note? }.`,
+    items: obj({
+      id: STR, group: STR, label: STR, state: { type: 'string', enum: [...FLOOR_AREA_STATES] }, symbol: STR,
+      lot: obj({ x: { type: 'integer' }, y: { type: 'integer' } }, ['x', 'y']), size: { type: 'string', enum: [...FLOOR_AREA_SIZES] }, source: STR, note: STR,
+    }, ['id', 'group', 'label', 'state']),
+  },
+  lore: { type: 'object', description: 'setLore: the whole pof.lore/1 document (asOf, facetKeys, counts, characters, places, timeline, factions, threads, gaps, sources); sent as the body.' },
+  survey: { type: 'object', description: 'setSurvey: the whole pof.survey/1 document, { items: [{ l1, file, widthM, heightM, pxPerM, boundsM: [x0, y0, x1, y1], scene, capturedAt, commit?, name?, note? }] }; sent as the body.' },
   pitch: STR,
   genre: STR,
   engine: STR,
@@ -432,7 +464,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
     anyOf: [VIEW_BLOCKS(VIEW_ROOM_MAX), { type: 'string', enum: [...PLAN_ROOM_IDS] }],
   },
   hall: { ...VIEW_BLOCKS(VIEW_HALL_MAX), description: `setView: the hall when the room or decision is open, 1..${VIEW_HALL_MAX} blocks.` },
-  clear: { type: 'boolean', description: 'setView: true deletes the target\'s view (give it alone).' },
+  clear: { type: 'boolean', description: 'setView: true deletes the target\'s view (give it alone). setStructure: true (with reason) returns to the derived structure.' },
   acts: {
     type: 'array', maxItems: 12, description: 'setProduction: the acts in play order (replaces the stored acts).',
     items: { type: 'object', properties: { id: { type: 'string', description: 'lowercase id: "prologue", "act1"' }, label: STR, minutes: { type: 'number' }, summary: STR, beats: { type: 'array', items: { type: 'object' } } }, required: ['id', 'label'] },
@@ -508,13 +540,23 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; '
       + 'setProduction { acts?, characters?, inventory?, metrics? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
-      + 'for a thought run: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit). '
+      + 'for a thought run: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit); '
+      + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures). '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
       const op = oneOf(args, 'op', STATUS_WRITE_OPS);
       const body: Rec = { op };
+      const docField = (FLOOR_DOC_FIELDS as Record<string, string>)[op];
+      if (docField !== undefined) {
+        // A whole document op: the document is the body (its keys would collide with other ops' fields in the schema).
+        const doc = args[docField];
+        if (!isObj(doc)) throw new Error(`"${docField}" must be the ${op === 'setLore' ? 'pof.lore/1' : 'pof.survey/1'} document (an object)`);
+        Object.assign(body, doc);
+        if (typeof args.by === 'string') body.by = args.by;
+        return pof.post(statusPaths.write(gameId), body);
+      }
       for (const [k, v] of Object.entries(args)) {
         if (k === 'gameId' || k === 'op' || v === undefined || v === null) continue;
         body[k] = v;

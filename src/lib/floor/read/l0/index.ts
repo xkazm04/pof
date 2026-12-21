@@ -1,0 +1,107 @@
+/**
+ * `FloorL0`: one game's plan (`GET /api/games/[gameId]/floor`). The derived default structure (catalog areas for a
+ * catalog game, snapshot areas for a game with a status), the agent's `setStructure` override on top
+ * (`./structure.ts`), and the Hall's two figures:
+ *
+ *  - pending decisions: measured from the decision snapshot (decisions not confirmed, locked or evidenced, over the
+ *    ones that apply); `no-source` when the game has no snapshot, never 0;
+ *  - working agents: the Hall's measured reading (`../hall/agents`: work-log runs + running lanes). The demo agents
+ *    are dev only (`NODE_ENV !== 'production'`), taken from the approved fixture, labelled `illustrative` and kept
+ *    to areas the plan draws.
+ */
+import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
+import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
+import { getSpendDashboard } from '@/lib/cli-spend-db';
+import { found, type FloorBuild } from '../serve';
+import type { FloorGame } from '../game';
+import { buildAgents } from '../hall/agents';
+import { catalogAreas, catalogsOf, LADDER_NAMES } from './catalogAreas';
+import { snapshotAreas } from './snapshotAreas';
+import { applyStructure, storedStructure } from './structure';
+
+/** Studio-wide CLI spend: real, but not this game's cost (partial says what it is not). */
+export function llmCostArea(): FloorL0Area {
+  const s = getSpendDashboard();
+  return {
+    id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'partial',
+    metrics: [{ label: 'studio CLI spend to date', value: Math.round(s.totalCostUsd * 100) / 100, unit: 'USD' }],
+    note: 'global across all games and all studio work, NOT per game and NOT per walkthrough; per-walkthrough cost is tooling to develop',
+    source: 'GET /api/cli-spend',
+  };
+}
+
+/** The area ids the plan draws (derived + override): the Hall links decisions to these. */
+export function planAreaIds(game: FloorGame): Set<string> {
+  return new Set(applyStructure(derivedAreas(game), storedStructure(game)).areas.map((a) => a.id));
+}
+
+/** Derived areas: snapshot areas first, then catalog areas whose id the snapshot did not take, then LLM spend. */
+export function derivedAreas(game: FloorGame): FloorL0Area[] {
+  const snap = snapshotAreas(game);
+  const ids = new Set(snap.map((a) => a.id));
+  const out = [...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))];
+  if (out.length) out.push(llmCostArea());
+  return out;
+}
+
+export function hallFigures(game: FloorGame, areaIds: ReadonlySet<string>): FloorL0['hall'] {
+  const snap = game.snapshot;
+  const pendingDecisions: FloorL0['hall']['pendingDecisions'] = snap
+    ? { state: 'measured', value: snap.readiness.total - snap.readiness.settled, of: snap.readiness.total, unit: 'decisions not yet settled', source: 'decision snapshot (open, asked or proposed; settled = confirmed, locked or evidenced)' }
+    : { state: 'no-source', note: `${game.def.title} has no decision snapshot; show that, never a 0` };
+  // The same reading the Hall shows (work log runs + running lanes), so the two figures cannot disagree.
+  const measured = buildAgents(game, { demo: false, areaIds }).agents.measured;
+  const workingAgents: FloorL0['hall']['workingAgents'] = { state: 'measured', value: measured.value, source: measured.source };
+  if (process.env.NODE_ENV !== 'production' && isFixtureGameId(game.id)) {
+    const demo = floorFixture(game.id).l0.hall.workingAgents.demo;
+    const agents = demo?.agents.filter((a) => areaIds.has(a.area)) ?? [];
+    if (demo && agents.length) workingAgents.demo = { illustrative: true, note: demo.note, agents };
+  }
+  return { pendingDecisions, workingAgents };
+}
+
+function maturityOf(game: FloorGame): string | undefined {
+  const snap = game.snapshot;
+  if (snap) {
+    const r = snap.readiness;
+    return `${snap.meta.phase ?? 'in production'}; decisions ${r.settled}/${r.total} settled (${r.pct}%)`.slice(0, 4000);
+  }
+  const cats = catalogsOf(game);
+  if (!cats.length) return undefined;
+  const steps = cats.reduce((n, c) => n + c.steps.length, 0);
+  return `production pipelines: ${cats.length} catalogs, ${steps} graded steps; no decision snapshot`;
+}
+
+export function buildL0(game: FloorGame): FloorL0 {
+  const snap = game.snapshot;
+  const { groups, areas, structure } = applyStructure(derivedAreas(game), storedStructure(game));
+  const hasCatalogs = catalogsOf(game).length > 0;
+  const meta = {
+    title: game.def.title,
+    ...(snap?.meta.genre ? { genre: snap.meta.genre.slice(0, 600) } : {}),
+    ...(snap?.meta.engine ? { engine: snap.meta.engine.slice(0, 600) } : game.def.engine.kind !== 'undecided' ? { engine: game.def.engine.kind } : {}),
+    ...(maturityOf(game) ? { maturity: maturityOf(game) } : {}),
+    ...(snap?.meta.pitch ? { pitch: snap.meta.pitch.slice(0, 4000) } : {}),
+  };
+  return {
+    gameId: game.id,
+    asOf: game.now.toISOString(),
+    meta,
+    groups,
+    areas,
+    hall: hallFigures(game, new Set(areas.map((a) => a.id))),
+    structure,
+    ...(snap ? {
+      readiness: snap.readiness,
+      // `FloorL0Schema` requires an action; a problem stored without one says so instead of inventing a move.
+      blockers: snap.blockers.map((b, i) => ({
+        ...b, rank: b.rank ?? i + 1,
+        action: b.action ?? { who: b.owner ?? 'unassigned', what: 'No action is recorded for this problem.', needsHuman: false, choices: [] },
+      })),
+      decisionAreas: snap.areas.map((a) => ({ id: a.id, label: a.label, dimensions: a.dimensions, counts: a.counts, status: a.status })),
+    } : {}),
+    ...(hasCatalogs ? { ladder: LADDER_NAMES } : {}),
+  };
+}
+
+export const l0Build: FloorBuild<FloorL0> = (game) => found(buildL0(game));

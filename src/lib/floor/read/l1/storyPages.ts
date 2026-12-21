@@ -1,0 +1,54 @@
+/**
+ * The story group's L2 pages (economy entries and achievements), built from the same derivation as their L1 rows so a
+ * row and its page cannot disagree (`app/story.js`, "Derived L2 entries"). The L2 read model (`../l2`) merges these
+ * into its index and page lookup.
+ *
+ *  - economy: one page per economy item (a decision card or an economy row), `l1 = { node: 'economy', id: rowId }`;
+ *  - achievement: one page per row of the Achievements room.
+ */
+import type { FloorL1, FloorL2, FloorL2Index, JsonObject } from '@/lib/floor/types';
+import type { FloorGame } from '../game';
+import { buildL1 } from './index';
+import { economyItems } from './story';
+
+/** A row or card as a JSON record (drops undefined, which `JsonValue` has no room for). */
+function record(v: object): JsonObject {
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as JsonObject;
+}
+
+export function economyPages(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
+  if (!c) return [];
+  const items = c.economy ?? economyItems(c);
+  return items.map((it) => {
+    const card = it.kind === 'decision' ? c.cards?.[Number(it.rowId.slice(1))] : undefined;
+    const row = it.kind === 'decision' ? undefined : c.rows.find((r) => r.id === it.rowId);
+    return {
+      gameId: game.id, key: it.key,
+      item: {
+        kind: 'economy', l1: { node: 'economy', id: it.rowId, name: it.name }, title: it.name, item: it.kind,
+        record: record(card ?? row ?? it), sources: [it.source],
+      },
+    };
+  });
+}
+
+export function achievementPages(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
+  if (!c) return [];
+  return c.rows.map((r) => ({
+    gameId: game.id, key: r.id,
+    item: { kind: 'achievement', l1: { node: 'achievements', id: r.id, name: r.name }, title: r.name, record: record(r), sources: [c.source] },
+  }));
+}
+
+export function storyL2Pages(game: FloorGame): { index: FloorL2Index; pages: FloorL2[] } {
+  const pages = [...economyPages(game, buildL1(game, 'economy')), ...achievementPages(game, buildL1(game, 'achievements'))];
+  const index: FloorL2Index = {};
+  for (const p of pages) {
+    const l1 = 'l1' in p.item ? p.item.l1 : undefined;
+    if (!l1 || typeof l1 !== 'object' || Array.isArray(l1) || !('node' in l1)) continue;
+    const node = String(l1.node);
+    const id = String(l1.id);
+    ((index[node] ??= {})[id] ??= []).push({ kind: p.item.kind, key: p.key });
+  }
+  return { index, pages };
+}

@@ -24,6 +24,7 @@ import {
 import { z } from 'zod';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
+import { AssetMediaSchema } from './assetMedia';
 import {
   ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type InboxRow, type ProblemRow,
 } from './statusDb';
@@ -359,11 +360,22 @@ export function addEvidence(gameId: string, input: { dimension: string; name: st
 
 export interface AssetInput {
   id: string; name: string; category?: string; stage?: string; licence?: string; source?: string; tool?: string; model?: string; path?: string;
+  /** A media file's facts (`AssetMediaSchema`, `./assetMedia.ts`); absent = not a registered media file. */
+  media?: unknown;
 }
 const ASSET_FIELDS = ['category', 'stage', 'licence', 'source', 'tool', 'model', 'path'] as const;
 export const IMPORT_ASSETS_MAX = 5000;
 
-/** Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). */
+function mediaJson(v: unknown, field: string): string | null {
+  if (v === undefined) return null;
+  const r = runParse(AssetMediaSchema, v);
+  return r.ok ? JSON.stringify(r.value) : refuse(issuesText(field, r.issues));
+}
+
+/**
+ * Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). An asset
+ * may carry `media` (a media file's facts, `AssetMediaSchema`): validated here, stored as `media_json`.
+ */
 export function importAssets(gameId: string, assets: AssetInput[], opts: WriteOpts & { by?: string } = {}): WriteResult<{ added: number; updated: number; unchanged: number }> {
   return run(gameId, opts, (db, at) => {
     if (!Array.isArray(assets) || assets.length === 0) refuse('assets must be a non-empty array');
@@ -376,18 +388,20 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: WriteOp
       seen.add(id);
       const row = { game_id: gameId, id, name: text(a.name, `assets.${i}.name`, true) } as AssetRow;
       for (const f of ASSET_FIELDS) row[f] = text(a[f], `assets.${i}.${f}`) ?? null;
+      row.media_json = mediaJson(a.media, `assets.${i}.media`);
       return row;
     });
     const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
-    const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path)
-      VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path)
+    const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path, media_json)
+      VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path, @media_json)
       ON CONFLICT(game_id, id) DO UPDATE SET name = excluded.name, category = excluded.category, stage = excluded.stage,
-        licence = excluded.licence, source = excluded.source, tool = excluded.tool, model = excluded.model, path = excluded.path`);
+        licence = excluded.licence, source = excluded.source, tool = excluded.tool, model = excluded.model, path = excluded.path,
+        media_json = excluded.media_json`);
     let added = 0; let updated = 0; let unchanged = 0;
     for (const r of rows) {
       const old = get.get(gameId, r.id) as AssetRow | undefined;
       if (!old) { added++; upsert.run(r); continue; }
-      const same = old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]);
+      const same = old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]) && (old.media_json ?? null) === r.media_json;
       if (same) { unchanged++; continue; }
       updated++; upsert.run(r);
     }

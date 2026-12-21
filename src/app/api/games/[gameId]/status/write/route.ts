@@ -15,6 +15,9 @@
  *  - `submitPart`     `{ thoughtId, partIndex, items, title?, by? }` (a thought's current part; `@/lib/dispatch/thoughtStore`)
  *  - `thoughtProgress` `{ thoughtId, note, by? }` (a heartbeat while a part runs)
  *  - `setRecipe`      `{ thoughtId, recipe, by? }` (the recipe fitted to the game, part 0 of a fit)
+ *  - `setStructure`   `pof.floor-structure/1` `{ groups, areas, reason, by? }` or `{ clear: true, reason, by? }` (the Floor Plan's areas)
+ *  - `setLore`        `pof.lore/1` `{ asOf, facetKeys, counts, characters, places, timeline, ..., by? }` (the Codex / lore room)
+ *  - `setSurvey`      `pof.survey/1` `{ items: [{ l1, file, boundsM, ... }], by? }` (zone and arena map captures)
  * A refused or failed write answers an error envelope (400 / 404 / 409 / 500) and changes nothing.
  */
 import type { NextRequest } from 'next/server';
@@ -28,11 +31,12 @@ import {
 } from '@/lib/game-status/writes';
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
+import { setLore, setStructure, setSurvey } from '@/lib/game-status/floorWrites';
 import type { SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'setStructure', 'setLore', 'setSurvey'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -50,6 +54,9 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   submitPart: (g, b) => submitPart(g, b as unknown as SubmitPartBody),
   thoughtProgress: (g, b) => thoughtProgress(g, b as unknown as ThoughtProgressBody),
   setRecipe: (g, b) => setRecipe(g, b as unknown as SetRecipeBody),
+  setStructure: (g, b) => setStructure(g, b),
+  setLore: (g, b) => setLore(g, b),
+  setSurvey: (g, b) => setSurvey(g, b),
 };
 
 export async function POST(req: NextRequest, ctx: Ctx) {
