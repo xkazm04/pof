@@ -6,6 +6,7 @@ import {
   type FrameRequest, type MeshCommand, type ResourceCommand,
 } from '@pof-std/engine-render3d';
 import type { Vec3 } from '@pof-std/engine-motion';
+import { court, plaster } from './rollGround.ts';
 import { diffuse, occlusion, shadeColours } from './rollAmbient.ts';
 import { dressColours, paintTextures, type PaintPixels } from './rollPaint.ts';
 import { type RollActor } from './rollActor.ts';
@@ -51,19 +52,19 @@ export function actorMesh(actor: RollActor, paint = false): MeshCommand {
 export function stage(actor: RollActor, sheet?: PaintPixels) {
   const lit = sheet ? { ...actor,colors:shadeColours(actor.mesh,actor.colors,diffuse(actor.mesh,occlusion(actor.mesh))) } : actor;
   const body = actorMesh(lit,!!sheet);
-  const floor = pms1Mesh(2, [-24,0,-24, -24,0,24, 24,0,24, 24,0,-24],
-    [{ indices: [0,1,2, 0,2,3] }], [0,0, 0,24, 24,24, 24,0], [0,1,0]);
+  const floor = court();
   const commands: ResourceCommand[] = [
     body, floor, ...(sheet ? paintTextures(sheet) : [flatTexture(3, [255, 202, 0, 255], false)]),
     { ...flatMaterial(4, [255,255,255,255]), vertexColor: 'tint', family: 'painted', textures: [sheet ? 6 : 0, 0, 3, 0, 0] },
-    { ...flatMaterial(5, [182,169,145,255]), family: 'ground' },
+    flatTexture(8,[255,239,0,255],false), plaster(),
+    { ...flatMaterial(5, [255,255,255,255]), family: 'ground',wrap:'clamp',textures:[7,0,8,0,0] },
   ];
   const { world, handles } = worldOf([
     { entity: 1, mesh: 1, material: 4, at: identity() },
     { entity: 2, mesh: 2, material: 5, at: identity() },
   ]);
-  world.create.boundsRadii.set([2.5, 35]);
-  return { commands, world, handle: handles[0], count: skinJointCount(body) };
+  world.create.boundsRadii.set([2.5, 92]);
+  return { body, commands, world, handle: handles[0], count: skinJointCount(body) };
 }
 
 export function daylight(
@@ -81,7 +82,7 @@ export function daylight(
   const mapSize = 2048, radius = 2.2;
   return {
     frame: tick, tick, alpha: 0, viewport, resetHistory: true,
-    view: lookTo(eye, ray, UP), projection: ortho(-w, w, -h, h, 0.1, 50),
+    view: lookTo(eye, ray, UP), projection: ortho(-w, w, -h, h, 0.1, 118),
     lighting: {
       look, lookHash: lookHash(LOOKS[look]), sunDirection: sun,
       sunRadiance: [1.32,1.15,0.96], skyZenith: [0.41,0.53,0.71],

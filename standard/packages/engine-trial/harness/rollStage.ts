@@ -1,10 +1,11 @@
 import { createPoofExecutor } from '@pof-std/engine-exec-poof';
-import { emptyBatch, translateScale, type ExecutorInfo } from '@pof-std/engine-render3d';
+import { jointsOf, weightsOf, positionsOf, skinPositions, emptyBatch, translateScale, type ExecutorInfo } from '@pof-std/engine-render3d';
 import type { LookId } from '@pof-std/engine-materials';
 import type { DressState } from '@pof-std/engine-character';
 import { restPose } from '@pof-std/engine-motion';
 import { bareActor, courierActor, type RollActor } from '../src/rollActor.ts';
 import { course, playback, rig } from '../src/rollScore.ts';
+import { floorLight } from '../src/rollGround.ts';
 import { daylight, stage, type Camera } from '../src/rollStage.ts';
 
 export interface Shot {
@@ -42,6 +43,7 @@ let actor: RollActor;
 let set: ReturnType<typeof stage>;
 let animation: ReturnType<typeof playback>;
 let frame = 0;
+let mesh: { positions:Float32Array; posed:Float64Array; joints:Uint8Array; weights:Uint8Array };
 const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
 window.courier = {
@@ -49,6 +51,9 @@ window.courier = {
     actor = model === 'body' ? bareActor() : courierActor(rows);
     set = stage(actor,model==='courier' ? await loadPaint() : undefined);
     animation = playback(rows);
+    const positions = positionsOf(set.body);
+    mesh = { positions,posed:new Float64Array(positions.length),
+      joints:jointsOf(set.body)!,weights:weightsOf(set.body)! };
     const init = await ex.init({ canvas, api: 'webgl2', width: 960, height: 540 });
     if (!init.ok) throw new Error(init.detail);
     const resources = await ex.applyResources({ seq: 1, commands: set.commands });
@@ -64,9 +69,14 @@ window.courier = {
     batch.transform = { handles: Uint32Array.of(set.handle), transforms: translateScale(...pose.root.position, 1) };
     const placement = ex.applyWorld(batch);
     if (!placement.ok) throw new Error(JSON.stringify(placement));
+    const matrices = actor.skin(pose,tick,state).slice(0,set.count*12);
+    skinPositions(mesh.positions,mesh.joints,mesh.weights,matrices,mesh.posed);
+    const floor = floorLight(set.body.lods[0].indices,mesh.posed,pose.root.position,tick<0 ? 0 : course(tick)[2]);
+    const resources = await ex.applyResources({ seq:frame+1,commands:[floor] });
+    if (!resources.ok) throw new Error(JSON.stringify(resources));
     const result = ex.applyPoses!({
       seq: frame, handles: batch.transform.handles, jointCounts: Uint16Array.of(set.count),
-      matrices: actor.skin(pose, tick, state).slice(0, set.count * 12), boundsRadii: Float32Array.of(2.5),
+      matrices, boundsRadii: Float32Array.of(2.5),
     });
     if (!result.ok) throw new Error(JSON.stringify(result));
     const f = daylight(camera, { width, height }, frame, set.handle, look, tick < 0 ? 0 : course(tick)[2]);
