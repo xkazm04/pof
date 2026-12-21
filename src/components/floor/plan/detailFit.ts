@@ -8,7 +8,6 @@ import { LADDER, decisionWords, fmt, stepLook, tally, type RoomSummary, type Ste
 import { CHIP, NEEDS, NOTE_FACE, actLabels, nameFace, nameLh, targetRows, type Note } from './planFit';
 import { figureUnits, nameOptions, startedLine, stepLine, type StepWord } from './words';
 import type { RoomFlags } from './types';
-import { SHARED_WORD, sharedNote } from '@/lib/floor/sharedNote';
 
 export type Tone = 'p' | 'b' | 'w' | '';
 export interface FitRow { lines: string[]; mid?: string; v: string; tone: Tone; pip?: StepLook }
@@ -215,7 +214,6 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
   else if (!on) note('state', [s.honest.short ?? s.honest.word], 1, 18, 5);
   else if (s.steps?.length) note('sub', startedLine(s, fig?.unit), 1, 0, 5);
   else note('sub', [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], 2, 0, 5);
-  if (s.shared) note('sub', [sharedNote(s.shared), SHARED_WORD], 2, 0, 5);
   let steps: DetailSpec['steps'] = null;
   if (s.steps?.length && left > 40) {
     steps = { words: stepLine(tally(s.steps), w, BOLD, 14, m), width: Math.min(w, s.steps.length * 38) };

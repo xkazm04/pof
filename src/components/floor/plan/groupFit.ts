@@ -37,7 +37,7 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
   const count = `${f.areas} ${f.areas === 1 ? 'area' : 'areas'}`;
   const more = f.proposed ? ` \u00B7 ${f.proposed} proposed` : '', not = f.uncounted.map((x) => nameOptions(x)[1] ?? x);
   const sums = [
-    ...(f.counted === f.areas ? [`${count} \u00B7 all counted${more}`] : [...(f.uncounted.length <= 3 ? [`${count} \u00B7 not counted: ${f.uncounted.join(', ')}${more}`, `${count}, not ${not.join(', ')}`] : []), `${count} \u00B7 ${f.counted ? `${f.counted} counted` : 'none counted yet'}${more}`]),
+    ...(f.counted === f.areas ? [`${count} \u00B7 all counted${more}`] : [...(f.uncounted.length <= 3 ? [`${count} \u00B7 not counted: ${f.uncounted.join(', ')}${more}`, `${count} \u00B7 no count: ${not.join(', ')}`, `${f.areas}, no count: ${not.join(', ')}`] : []), `${count} \u00B7 ${f.counted ? `${f.counted} counted` : 'none counted yet'}${more}`]),
     count,
   ];
   let pic = Math.round(row ? Math.min(H, W * 0.36, 190) : Math.min(H * 0.42, W * 0.75, 180));

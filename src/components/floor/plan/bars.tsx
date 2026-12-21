@@ -1,10 +1,9 @@
 /**
- * The plan's small drawings: the room bar, the step marks, the honesty swatch and the demo tag, and the key's sample
- * bar (`SegBar`). One definition each, shared by rooms, the footer and the key (Q0 D11, D29).
+ * The plan's small drawings: the room bar, the step marks, the honesty swatch and the demo tag. One definition each, shared by rooms, the footer and the key (Q0 D11, D29).
  */
 import type { CSSProperties } from 'react';
 import s from './Bars.module.css';
-import { stepLook, tally, type Progress, type RoomSummary, type StepRung } from './summary';
+import { stepLook, tally, type RoomSummary, type StepRung } from './summary';
 
 export const HATCH_RED = 'floor-hatch-red';
 export const HATCH_BLUE = 'floor-hatch-blue';
@@ -21,29 +20,6 @@ export function BarDefs() {
           <rect className={s.hbAcc} width="4" height="4" /><rect className={s.hbAcc2} width="2" height="4" />
         </pattern>
       </defs>
-    </svg>
-  );
-}
-
-/** Solid done, hatched in progress, empty to do (hatched red when the "to do" part is a miss). */
-export function SegBar({ p }: { p: Progress }) {
-  const t = p.done + p.partial + p.todo;
-  if (!t) return null;
-  const W = 94;
-  let x = 3;
-  const parts: { k: string; fill?: string; cls?: string; w: number; x: number }[] = [];
-  for (const [k, n, look] of [['done', p.done, { cls: s.done }], ['partial', p.partial, { fill: `url(#${HATCH_BLUE})` }], ['todo', p.todo, p.missed ? { fill: `url(#${HATCH_RED})` } : null]] as const) {
-    if (!n) continue;
-    const w = (W * n) / t;
-    if (look) parts.push({ k, w, x, ...look });
-    x += w;
-  }
-  const label = `${p.done} ${p.words[0]}${p.partial ? `, ${p.partial} ${p.words[1]}` : ''}${p.todo ? `, ${p.todo} ${p.words[2]}` : ''}`;
-  return (
-    <svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={label}>
-      <rect className={s.track} x="3" y="3" width="94" height="4.4" rx="1" />
-      {parts.map((q) => <rect key={q.k} className={q.cls} fill={q.fill} x={q.x.toFixed(2)} y="3" width={q.w.toFixed(2)} height="4.4" />)}
-      <rect className={s.edge} x="3" y="3" width="94" height="4.4" rx="1" strokeWidth="1" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -89,7 +65,6 @@ export function Pips({ steps, width, height }: { steps: readonly Pick<StepRung, 
   );
 }
 
-export const KEY_BAR: Progress = { done: 3, partial: 2, todo: 2, words: ['done', 'in progress', 'to do'] };
 export const KEY_STEPS: Pick<StepRung, 'level' | 'state'>[] = [
   { level: 'R2', state: 'reached' }, { level: 'R4', state: 'reached' }, { level: 'R2', state: 'blocked' },
   { level: 'R1', state: 'waiting' }, { level: 'R3', state: 'reached' }, { level: 'R5', state: 'reached' },

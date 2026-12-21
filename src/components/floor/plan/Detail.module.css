@@ -1,7 +1,7 @@
 /* A room's content at the Detail zoom: no symbol, the content takes the space (detailFit.ts fits it). Tokens only. */
 .card { padding: 9px 12px 0; }
 /* the wing's word: at this zoom its sign is often off the stage */
-.wing { flex: none; font: 700 12px/14px var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); white-space: nowrap; color: color-mix(in srgb, var(--wing) 62%, var(--ink)); }
+.wing { flex: none; display: flex; align-items: center; justify-content: space-between; height: 14px; font: 700 12px/14px var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); white-space: nowrap; color: color-mix(in srgb, var(--wing) 62%, var(--ink)); }
 .card > * { animation: lvlIn .32s var(--ease-out) backwards; }
 @keyframes lvlIn { from { opacity: 0; } }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex: none; }

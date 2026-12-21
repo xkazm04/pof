@@ -3,7 +3,8 @@ import r from './Room.module.css';
 import d from './Detail.module.css';
 import { Meter, Pips } from './bars';
 import { GameImg } from './pictures';
-import { ActBars, Lines, NoteView } from './roomPlan';
+import { ActBars, Lines, NoteView, SideMark } from './roomPlan';
+import { wholeShared } from '@/lib/floor/sharedNote';
 import { DETAIL, readable, type DetailSpec, type Section } from './detailFit';
 import type { RoomSummary } from './summary';
 
@@ -61,7 +62,7 @@ export function DetailContent({ s, spec, wing, img }: { s: RoomSummary; wing: st
   const beside = spec.sections.length === 2 && spec.sections[0].w !== spec.sections[1].w;
   return (
     <>
-      <span className={d.wing}>{wing}</span>
+      <span className={d.wing}>{wing}{wholeShared(s.shared) && <SideMark kind="shared" at="line" />}</span>
       <span className={d.head}>
         <span className={r.name} data-role="l0-room-name" style={{ fontSize: spec.name.px, lineHeight: `${spec.name.lh}px` }}><Lines t={spec.name.lines} /></span>
         {spec.fig && <span className={r.fig} style={{ height: DETAIL.num + 2 }}><b style={{ fontSize: DETAIL.num }}>{spec.fig.num}</b>{spec.fig.unit && <em>{spec.fig.unit}</em>}</span>}

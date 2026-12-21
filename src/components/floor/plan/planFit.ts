@@ -173,8 +173,10 @@ function wide(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined
       if (!l) continue;
       const name = { lines: l, px: size, lh: nameLh(size) }, fig = fitFig(s, px, max, m, false);
       const left = inner - l.length * name.lh - (fig ? px + 5 : 0);
-      if (left < 0) continue;
-      const { notes } = fitNotes(wanted(s, flags, false, fig?.unit), max, left, m);
+      // A breath above the bar: words never sit on it.
+      const air = withBar ? 3 : 0;
+      if (left < air) continue;
+      const { notes } = fitNotes(wanted(s, flags, false, fig?.unit), max, left - air, m);
       if (said && !startedSaid(s, fig, notes)) continue;
       const mark = !!flags?.needs && !notes.some((n) => n.kind === 'needs'), glyph = corner && !mark && !notes.some((n) => n.kind === 'state' || n.kind === 'partial');
       return { shape: 'wide', art: { w: art, h: art }, name, badge: null, fig, notes, body: null, bar: withBar, glyph, mark, side };

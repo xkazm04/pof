@@ -76,7 +76,7 @@ describe('a tile holds what it shows', () => {
     for (const G of model.groups) for (const [w, h] of [[180, 90], [300, 160], [240, 420]]) {
       const f = groupFacts(G.rooms, model.flags), c = groupSpec(model.info.get(G.group)?.label ?? '', f, w, h, m);
       expect(c.name).toBeGreaterThanOrEqual(20);
-      expect(c.sum).toMatch(new RegExp(`^${f.areas} area`));
+      expect(c.sum).toMatch(new RegExp(`^${f.areas}\\b`));
     }
   });
 });

@@ -2,7 +2,6 @@
 .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .hbRed { fill: var(--signal-bad); } .hbRed2 { fill: var(--hatch-bad-2); }
 .hbAcc { fill: color-mix(in srgb, var(--accent-3) 30%, var(--paper)); } .hbAcc2 { fill: var(--accent-3); }
-.track { fill: var(--sky); } .done { fill: var(--accent); } .edge { fill: none; stroke: color-mix(in srgb, var(--line-2) 90%, var(--accent-3)); }
 
 .sw { display: inline-block; flex: none; position: relative; }
 .sw[data-s="measured"] { background: var(--paper); border: 1px solid var(--line-2); box-shadow: inset 0 2px 0 var(--accent-2); }

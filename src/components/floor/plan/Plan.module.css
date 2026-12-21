@@ -48,11 +48,9 @@
 .hCard[data-tight] .hl small { grid-column: 1 / -1; }
 .hCard[data-tight] .hRows { flex-direction: row; justify-content: space-between; }
 .hCard[data-tight] .hRow { width: auto; gap: 5px; }
-.hCard[data-tight] .hRow + .hRow { box-shadow: none; }
 .hTop[data-some] .hn { color: var(--signal-attn); }
 .hRows { position: relative; flex: none; display: flex; flex-direction: column; }
 .hRow { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--hall-ink); font-family: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
-.hRow + .hRow { box-shadow: 0 -1px 0 var(--hall-glass-edge); }
 .hRow:hover { background: var(--hall-glass); }
 .hRow b { font-weight: 600; }
 .hRow small { margin-left: auto; font-size: 12px; color: var(--hall-ink-2); }
