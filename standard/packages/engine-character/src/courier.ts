@@ -34,8 +34,8 @@ export function buildCourier(rig: RigInstance) {
   boots(pattern, legs);
   arms(pattern);
   hands(pattern);
-  face(pattern);
-  eyes(pattern);
+  const expressionAt = face(pattern);
+  eyes(pattern,expressionAt);
   ears(pattern);
   neck(pattern);
   hair(pattern);

@@ -1,6 +1,6 @@
-import type { Vec3 } from '@pof-std/engine-motion';
-import { type Ink, type Pattern } from './dressMesh.ts';
-import { mix, ramp, scale, TAU, unit } from './dressRig.ts';
+import { jointPosition, jointRotation, quatRotate, type Vec3 } from '@pof-std/engine-motion';
+import { blend, type Ink, type Pattern, type Skin } from './dressMesh.ts';
+import { add, mix, ramp, scale, TAU, unit } from './dressRig.ts';
 
 /** Face sculpt in millimetres. Y zero passes through the eye pivots. The jaw
  * retreats to the nape, the temples narrow above the cheekbones. */
@@ -101,7 +101,35 @@ export function skinTone(x: number,y: number): Ink {
   return c;
 }
 
+export type Expression = (x: number,y: number) => Skin;
+
+function expression(pattern: Pattern): Expression {
+  const shift = (name: string,key: 'furrow'|'pressLips',delta: Vec3) =>
+    pattern.rig.helper(name,(w,state)=>{
+      const q = jointRotation(w,'head');
+      const p = add(jointPosition(w,'head'),quatRotate(q,scale(delta,state[key]??0)));
+      return { p,q };
+    });
+  const tense = shift('brow','furrow',[0,-0.0058,0.0007]);
+  const corners = shift('corners','pressLips',[0,-0.0038,-0.0006]);
+  const close = shift('lips','pressLips',[0,0.0013,0.0006]);
+  // Use one field across features and their surrounding skin. The
+  // coloured lip border and brows stay embedded in the moving face.
+  return (x,y) => {
+    const a = Math.abs(x), d = y-smile(x);
+    if (y>7 && y<44) {
+      const inner = ramp(53,16,a)*ramp(7,15,y)*ramp(44,23,y);
+      return blend('head',tense,inner);
+    }
+    if (a>51 || Math.abs(d)>24) return 'head';
+    const pull = ramp(3,27,a)*ramp(51,29,a)*ramp(24,7,Math.abs(d));
+    const press = ramp(26,12,a)*ramp(-17,-5,d)*ramp(2,-4,d);
+    return blend(blend('head',corners,pull),close,press);
+  };
+}
+
 export function face(pattern: Pattern) {
+  const expressionAt = expression(pattern);
   const half = [0];
   const arc = (n: number,end: number) => {
     const v = half.at(-1)!;
@@ -124,7 +152,7 @@ export function face(pattern: Pattern) {
       const z = Math.abs(theta)<90 ? surface(x,y) : ear+(ear-back)*Math.cos(a);
       const lit = 0.79+0.21*ramp(-0.2,0.8,Math.cos(a));
       const c = mix(skinTone(x,y),base,ramp(52,88,Math.abs(theta)));
-      return { p:mm(x,y,z), w:'head', c:scale(c,lit), uv:[i/n,(y+122)/245] };
+      return { p:mm(x,y,z), w:Math.abs(theta)<90 ? expressionAt(x,y) : 'head', c:scale(c,lit), uv:[i/n,(y+122)/245] };
     }, { loop:true });
     const chin = pattern.vertex({ p:mm(0,-122.6,78),w:'head',c:base });
     const crown = pattern.vertex({ p:mm(0,123.4,-12),w:'head',c:base });
@@ -133,11 +161,12 @@ export function face(pattern: Pattern) {
       pattern.indices.push(chin,first+i+1,first+i,crown,top+i,top+i+1);
     }
   });
-  mouth(pattern);
+  mouth(pattern,expressionAt);
   freckles(pattern);
+  return expressionAt;
 }
 
-function mouth(pattern: Pattern) {
+function mouth(pattern: Pattern,expressionAt: Expression) {
   // Cupid's bow, the shadow under the upper lip and the highlight on the lower.
   pattern.part('mouth', () => {
     pattern.grid(36,9,(u,v,_i,j) => {
@@ -153,7 +182,7 @@ function mouth(pattern: Pattern) {
       ];
       const offset = [-0.5,0.8,1.3,1.2,0.8,1.1,1.3,1.3,0.8,-0.6][j];
       const z = surface(x,y)+offset*(0.45+0.6*weight);
-      return { p:mm(x,y,z),c:colors[j],w:'head',uv:[u,v] };
+      return { p:mm(x,y,z),c:colors[j],w:expressionAt(x,y),uv:[u,v] };
     });
   });
 }

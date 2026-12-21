@@ -37,6 +37,11 @@ export interface DressState {
   hair?: number;
   bag?: number;
   blink?: number;
+  /** Iris travel in mm. Positive X is toward the actor's left. */
+  focus?: [number,number];
+  /** Expression weights in [0,1]. */
+  furrow?: number;
+  pressLips?: number;
 }
 
 export type Frame = { p: Vec3; q: Quat };

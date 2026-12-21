@@ -1,6 +1,7 @@
-import { type Ink, type Pattern } from './dressMesh.ts';
-import { mix, ramp, scale, sides, TAU, unit, type Side } from './dressRig.ts';
-import { mm, skinNormal, skinTone, surface } from './face.ts';
+import { jointPosition, jointRotation, quatFromAxisAngle, quatMultiply, quatRotate } from '@pof-std/engine-motion';
+import { blend, type Skin, type Ink, type Pattern } from './dressMesh.ts';
+import { add, clamp, mix, ramp, scale, sides, TAU, unit, type Side } from './dressRig.ts';
+import { mm, skinNormal, skinTone, surface, type Expression } from './face.ts';
 
 const lid: Ink = [155,78,59], lash: Ink = [48,27,34];
 const dark: Ink = [49,27,27], white: Ink = [255,249,221];
@@ -16,16 +17,37 @@ function orbit(u: number) {
   return { x,y,z,wide,top,low };
 }
 
-function eye(pattern: Pattern, side: Side) {
+function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
   const sign = side==='l' ? 1 : -1;
   const along = (u: number) => orbit(side==='l' ? u : 1-u);
   const n = 20;
-  const pupilX = 32.5*sign, pupilY = 0.45;
+  const pupilX = 34.0*sign, pupilY = 0.82;
   // A convex almond under the lashes. The iris, limbal ring and glints
   // follow the curvature of this surface.
   const sphere = (x: number,y: number,height: number) => {
     const o = orbit((Math.abs(x)-13)/42);
     return mm(x,y,o.z+height+Math.sqrt(radius**2-(y-o.y)**2)-radius);
+  };
+  // The cornea is flatter toward the temple. Slide four local axes along
+  // its horizontal profile and turn the iris around each one vertically.
+  // Glints travel with the pupil, behind the same moving upper lid.
+  const pivots = [22,29,36,43].map(x => {
+    const {rig} = pattern;
+    return rig.helper('look.'+side+'.'+x,(w,state)=>{
+      const [dx,dy] = state.focus ?? [0,0];
+      const o = orbit((x+sign*dx-13)/42);
+      const q = jointRotation(w,'head');
+      const p = rig.local('head',mm(sign*o.x,o.y,o.z-radius));
+      return {
+        p:add(jointPosition(w,'head'),quatRotate(q,p)),
+        q:quatMultiply(q,quatFromAxisAngle([1,0,0],-dy/radius)),
+      };
+    });
+  });
+  const irisSkin = (x: number): Skin => {
+    const u = (Math.abs(x)-22)/7;
+    const i = Math.max(0,Math.min(2,Math.floor(u)));
+    return blend(pivots[i],pivots[i+1],clamp(u-i));
   };
   pattern.part('eye.'+side, () => {
     pattern.grid(n,6,(u,v) => {
@@ -44,16 +66,16 @@ function eye(pattern: Pattern, side: Side) {
       const x = pupilX+r*Math.sin(TAU*u), y = pupilY+r*Math.cos(TAU*u);
       const fleck = j>2 && j<7 ? 0.106*Math.sin(13*TAU*i/28+0.25*j) : 0;
       const c = scale(tint,1.04-0.64*ramp(-4,7,y)+fleck);
-      return { p:sphere(x,y,0.42),w:'head',c };
+      return { p:sphere(x,y,0.42),w:irisSkin(x),c };
     },{loop:true});
-    const centre = pattern.vertex({ p:sphere(pupilX,pupilY,0.42),w:'head',c:iris[0][1] });
+    const centre = pattern.vertex({ p:sphere(pupilX,pupilY,0.42),w:irisSkin(pupilX),c:iris[0][1] });
     for (let i=0; i<28; i++) pattern.indices.push(centre,start+i+1,start+i);
     for (const [x,y,r] of [[-2.7,4.2,1.9],[3.3,-3.15,0.86]]) {
-      const v = pattern.vertex({ p:sphere(pupilX+x,pupilY+y,0.85),w:'head',c:white });
+      const v = pattern.vertex({ p:sphere(pupilX+x,pupilY+y,0.85),w:irisSkin(pupilX+x),c:white });
       for (let i=0; i<10; i++) {
         const a = i*TAU/10;
         const p = sphere(pupilX+x+r*Math.cos(a),pupilY+y+r*Math.sin(a),0.85);
-        pattern.vertex({ p,c:white,w:'head' });
+        pattern.vertex({ p,c:white,w:irisSkin(pupilX+x+r*Math.cos(a)) });
         pattern.indices.push(v,v+1+i,v+1+(i+1)%10);
       }
     }
@@ -108,11 +130,11 @@ function eye(pattern: Pattern, side: Side) {
       const y = arch+[-4.7,-4,-1,1.3,4.1,4.8][j]*width;
       const z = surface(x,y)+[-0.6,1.4,1.8,1.9,1.3,-0.6][j]*(0.2+0.8*ramp(0,0.06,t));
       const c = mix([54,23,25],[105,51,32],0.17+0.68*ramp(0,5,j));
-      return { p:mm(x,y,z),c,w:'head' };
+      return { p:mm(x,y,z),c,w:expressionAt(x,y) };
     });
   });
 }
 
-export function eyes(pattern: Pattern) {
-  for (const side of sides) eye(pattern,side);
+export function eyes(pattern: Pattern, expressionAt: Expression) {
+  for (const side of sides) eye(pattern,side,expressionAt);
 }

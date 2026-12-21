@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { centreOfMass, JOINT_INDEX, jointPosition, worldJoints } from '@pof-std/engine-motion';
 import { course, fastRotations, LAST, playback, poseAt, rig, score } from '../src/rollScore.ts';
 import { floorFit, garment, ground } from '../src/rollSurface.ts';
+import { expressionAt } from '../src/rollActor.ts';
 import { overlap } from '../src/rollOverlap.ts';
 import { blockoutMetrics } from '../src/rollPreview.ts';
 
@@ -20,6 +21,14 @@ describe('the courier dodge', () => {
       expect(com[2]).toBeCloseTo(course(t)[2], 6);
     }
     expect(poseAt(46, score(46))).toEqual(first);
+  });
+
+  it('finds the floor before gathering and opens the eyes ahead of the catch', () => {
+    expect(expressionAt(24).focus![1]).toBeLessThan(-2);
+    expect(expressionAt(47).blink).toBe(1);
+    expect(expressionAt(56).blink).toBeLessThan(0.2);
+    expect(expressionAt(60).focus![1]).toBeGreaterThan(2);
+    expect(expressionAt(83).pressLips).toBeCloseTo(0);
   });
 
   it('opens both hands before loading them and curls the fingers on release', () => {

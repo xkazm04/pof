@@ -110,6 +110,31 @@ describe('courier, assembled mesh', () => {
     expect(foldedTriangles(mesh,dress.skin(pose,{ bag:4,hair:25 }),skin)).toEqual([]);
   });
 
+  it('moves both irises together, furrows the brow and presses the lips during the blink', () => {
+    const pose = restPose(rig);
+    const palette = dress.skin(pose,{ blink:0.43, focus:[-3,2], furrow:1, pressLips:1 });
+    const moved = new Float64Array(mesh.positions.length);
+    skinPositions(mesh.positions,mesh.joints,mesh.weights,palette,moved);
+    function range(label: string,axis: number) {
+      const shifts: number[] = [];
+      mesh.labels.forEach((g,i) => {
+        if (mesh.groups[g].name===label) shifts.push(moved[3*i+axis]-mesh.positions[3*i+axis]);
+      });
+      return [Math.min(...shifts),Math.max(...shifts)];
+    }
+    for (const s of ['l','r']) {
+      const [left,right] = range('eye.'+s,0);
+      expect(left).toBeCloseTo(-0.003,5);
+      expect(right).toBeCloseTo(0,5);
+      expect(range('eye.'+s,1)[1]).toBeGreaterThan(0.001);
+      expect(range('brow.'+s,1)[0]).toBeLessThan(-0.005);
+    }
+    const [low,high] = range('mouth',1);
+    expect(low).toBeLessThan(-0.003);
+    expect(high).toBeGreaterThan(0.001);
+    expect(foldedTriangles(mesh,palette,skin)).toEqual([]);
+  });
+
   it('rolls the eyelid over the eye with the head tilted', () => {
     const pose = poseWith(rig, { neck: [29,30,9], head: [14,8,7] });
     for (const blink of [0,0.25,0.5,0.75,1]) {
