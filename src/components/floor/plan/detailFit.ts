@@ -71,6 +71,11 @@ function rowsSection(title: string, aside: string, raw: readonly RawRow[], w: nu
     const one = fitRows(raw, w, space, m);
     if (one.length === raw.length || w < 390) return [one];
     const left = fitRows(raw, cw, space, m), right = fitRows(raw.slice(left.length), cw, space, m);
+    if (left.length + right.length === raw.length) {
+      // Everything fits: two even columns read better than a full one and a remainder.
+      const half = Math.ceil(raw.length / 2), l = fitRows(raw.slice(0, half), cw, space, m), r = fitRows(raw.slice(half), cw, space, m);
+      if (l.length + r.length === raw.length) return [l, r];
+    }
     return left.length + right.length > one.length ? [left, right] : [one];
   };
   const count = (c: FitRow[][]) => c.reduce((n, x) => n + x.length, 0);
