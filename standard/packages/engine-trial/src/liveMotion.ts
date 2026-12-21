@@ -3,7 +3,7 @@ import { type playback } from './rollScore.ts';
 import { type ActorFrame, type Input, type Start } from './liveContract.ts';
 import { type Ground, type XZ } from './liveGround.ts';
 import { type Character } from './liveRowan.ts';
-import { clearance, orient, worldRows, type Skin } from './liveSkin.ts';
+import { clearance, lipClearance, orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
 import { bank, clamp, ease, local, mix, pitch, plus, setLocal } from './liveLimb.ts';
 import { rollFilter } from './liveFilter.ts';
@@ -60,7 +60,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     if (roll) {
       Object.assign(t,roll.along(++roll.age));
     } else {
-      t.speed += clamp(target - t.speed, -0.29, 0.25);
+      t.speed += clamp(target - t.speed, -0.18, 0.18);
       t.yaw += clamp(angle(heading-t.yaw), -0.18, 0.18);
       t.x += Math.sin(t.yaw)*t.speed/60;
       t.z += Math.cos(t.yaw)*t.speed/60;
@@ -86,8 +86,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     const origin = pose.root.position;
     const support = clearance(ground, origin, points, surface.region);
     const cap = mix(0.062,0.008,ease(13,20,age)*ease(53,45,age));
-    const desired = clamp(support.gap, 0.002, cap);
-    origin[1] += desired - support.gap;
+    const over = ease(11,19,age)*ease(48,40,age);
+    const gap = over ? mix(support.gap,lipClearance(ground,origin,points,support.gap),over) : support.gap;
+    origin[1] += clamp(gap, 0.002, cap)-gap;
     let cx = 0, cz = 0, low = Infinity, high = -Infinity;
     for (let i = 0; i < points.length; i += 3) {
       cx += points[i];

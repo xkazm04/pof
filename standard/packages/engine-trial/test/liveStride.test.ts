@@ -51,3 +51,21 @@ it('keeps the metatarsal anchored through push-off and bends smoothly at speed',
   expect(slip).toBeLessThan(0.002);
   expect(acceleration).toBeLessThan(0.08);
 });
+
+it('lifts the trailing foot to its rest position even after the stick reaches zero', () => {
+  const t = { x:0, z:-4, yaw:Math.PI/2, speed:3.1 };
+  const stride = startStride(rig,ground,t,0.21);
+  const position = () => jointPosition(worldJoints(jogging(rig,ground,t,stride),rig),'toe.l');
+  let prior = position(), slip = 0, travel = 0;
+  t.speed = 0;
+  for (let i=0;i<60;i++) {
+    advanceStride(rig,ground,t,stride);
+    const now = position();
+    const d = Math.hypot(now[0]-prior[0],now[2]-prior[2]);
+    travel += d;
+    if (Math.max(prior[1],now[1]) < 0.04) slip += d;
+    prior = now;
+  }
+  expect(travel).toBeGreaterThan(0.25);
+  expect(slip).toBeLessThan(0.02);
+});

@@ -114,9 +114,16 @@ function tumble(action: ReturnType<typeof playback>, r: RigInstance, g: Ground, 
   const pose = action.pose(phase);
   if (roll.lead === 'l') mirror(pose);
   const tilt = ease(3, 15, u) * ease(57, 45, u);
-  const h = (x: number,z: number) => g.envelope(t.x+x,t.z+z,0.64);
-  const normal: Vec3 = [(h(-0.3,0)-h(0.3,0))/0.6,1,(h(0,-0.3)-h(0,0.3))/0.6];
-  const slope = quatFromTo([0,1,0], [normal[0]*tilt, mix(1,normal[1],tilt), normal[2]*tilt]);
+  // Fit across the length of the tucked body. As the back crosses a
+  // crest its support moves continuously from one face to the other.
+  let dx = 0, dz = 0, weight = 0;
+  for (let i=1;i<=7;i++) {
+    const d = 0.083*i, k = d*(8-i);
+    dx += k*(g.envelope(t.x-d,t.z,0.64)-g.envelope(t.x+d,t.z,0.64));
+    dz += k*(g.envelope(t.x,t.z-d,0.64)-g.envelope(t.x,t.z+d,0.64));
+    weight += 2*d*k;
+  }
+  const slope = quatFromTo([0,1,0], [dx*tilt/weight, 1, dz*tilt/weight]);
   pose.root = { position: [0,0,0], rotation: quatMultiply(slope, yaw(t.yaw)) };
   const centre: Vec3 = [t.x, trackHeight(g,t) + action.controls(phase)[0] * scaleOf(r) / 100, t.z];
   pose.root.position = minus(centre, centreOfMass(pose,r));
@@ -149,7 +156,12 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
   // Carry the current swing velocity into the new landing arc.
   const start = blendTarget(base,ahead,retain ? 0 : roll.age/(1+2*roll.age/touch));
   const target = blendTarget(start,shoe(r,takeoff,lift),w);
-  if (!retain) target.position[1] += 0.058*scaleOf(r)*Math.sin(Math.PI*w);
+  if (!retain) {
+    const arc = Math.sin(Math.PI*w);
+    const rise = takeoff.position[1] - base.position[1] + 0.09;
+    target.position[1] += scaleOf(r)*arc*(0.065 + 0.063*ease(-0.15,0.09,rise));
+    target.rotation = quatMultiply(target.rotation,pitch(-0.11*arc));
+  }
   target.position[1] += 0.126*ease(11.5,17,u);
   plantLeg(pose,r,lead,target,-lift,ease(19,12,u));
   if (!retain && u < 13) {
@@ -172,9 +184,16 @@ function catchLegs(pose: Pose, r: RigInstance, roll: Roll) {
   const { landing, lead } = roll;
   const a = DEG * (-12*ease(51,46,u) + 38*ease(52,59,u));
   const target = shoe(r,landing,a);
-  target.position[1] += ease(46,39,u)*0.27*scaleOf(r);
+  target.position[1] += ease(44.5,36,u)*0.64*scaleOf(r);
   const flex = -Math.max(0,a);
-  plantLeg(pose,r,lead,target,flex,ease(37,46,u)*ease(60,56,u));
+  plantLeg(pose,r,lead,target,flex,ease(35,44.5,u)*ease(60,56,u));
+  // Leave enough room to swing the trailing leg under the rising hip.
+  const up = ease(41,49,u)*ease(60,54,u);
+  if (up > 0) {
+    const other = lead === 'r' ? 'l' : 'r';
+    const joint: JointName = `foot.${other}`;
+    setLocal(pose,joint,quatMultiply(local(pose,joint),pitch(-0.41*up)));
+  }
 }
 
 export function rolling(
@@ -198,7 +217,7 @@ export function rolling(
     entryLegs(p,r,roll,jog);
     return p;
   }
-  if (u > 37) {
+  if (u > 35) {
     if (roll.age > 48+roll.gather) advanceStride(r,world,t,roll.recovery);
     const p = u < 48 ? pose : blendPoses(pose,jogging(r,world,t,roll.recovery),ease(48,duration,u));
     catchLegs(p,r,roll);

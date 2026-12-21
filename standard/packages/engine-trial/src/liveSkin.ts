@@ -107,3 +107,25 @@ export function clearance(ground: Ground, origin: Vec3, points: Float32Array, re
   }
   return { gap, vertex, head };
 }
+
+/** Start lifting the rolling surface before it crosses a riser. Continue
+ * the top outwards with a parabolic falloff, tangent at the lip. The
+ * exact ground still bounds every vertex and the feet plan actual steps. */
+export function lipClearance(ground: Ground, origin: Vec3, points: Float32Array, gap: number) {
+  let nearest = gap;
+  for (const p of ground.features) {
+    if (p.type !== 'box') continue;
+    const minX = p.min[0]-origin[0], maxX = p.max[0]-origin[0];
+    const minZ = p.min[1]-origin[2], maxZ = p.max[1]-origin[2];
+    const level = p.height-origin[1];
+    for (let i=0;i<points.length;i+=3) {
+      const h = points[i+1]-level;
+      if (h >= nearest) continue;
+      const x = points[i], z = points[i+2];
+      const dx = Math.max(0,minX-x,x-maxX);
+      const dz = Math.max(0,minZ-z,z-maxZ);
+      nearest = Math.min(nearest,h+1.24*(dx*dx+dz*dz));
+    }
+  }
+  return nearest;
+}

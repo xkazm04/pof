@@ -116,7 +116,11 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const [lift, kick, flex] = sampleCurve(swingArc, v);
   target.rotation = quatMultiply(target.rotation, pitch(kick * DEG * run));
   const k = scaleOf(r);
-  target.position[1] += k * run * lift;
+  // A braking step must still clear the ground as speed tends to zero.
+  // Once both anchors are home there is no more swing in the idle stance.
+  const path = minus(next.position,anchor.position);
+  const settle = 0.110*ease(0,0.22,Math.hypot(path[0],path[2]))*Math.sin(Math.PI*v);
+  target.position[1] += k * (run*lift + (1-run)*settle);
   const [x,,z] = target.position;
   const passing = ease(0, 0.22, v) * ease(1, 0.72, v);
   const over = g.envelope(x,z) + k * (0.13 + 0.16 * ease(0.86, 0.52, v));

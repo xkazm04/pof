@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { quatFromAxisAngle } from '@pof-std/engine-motion';
 import { IDENTITY_PALETTE, pms1Mesh, skin1From } from '@pof-std/engine-render3d';
 import { Ground } from '../src/liveGround.ts';
-import { clearance, orient, surface, worldRows, type Model } from '../src/liveSkin.ts';
+import { clearance, lipClearance, orient, surface, worldRows, type Model } from '../src/liveSkin.ts';
 
 const ground = new Ground([
   { type: 'ramp', axis: 'x', min: [0, -2], max: [4, 2], h0: 0, h1: 1 },
@@ -75,4 +75,18 @@ it('refuses to report missing or unused vertices and bad skin weights', () => {
   const bad = triangle();
   bad.mesh.vertices[28] = 0;
   expect(() => surface(bad)).toThrow(/weights/);
+});
+
+it('anticipates the lip from either side without lowering the hard support', () => {
+  const box = new Ground([{ type:'box', min:[0,-2], max:[1,2], height:0.15 }]);
+  const v = Float32Array.of(0,0,0);
+  for (const x of [-0.5,-0.2,0,0.2]) {
+    const gap = 0.1-box.height(x,0);
+    const a = lipClearance(box,[x,0.1,0],v,gap);
+    const b = lipClearance(box,[1-x,0.1,0],v,gap);
+    expect(a).toBeCloseTo(b,6);
+    expect(a).toBeLessThanOrEqual(gap);
+    if (x >= 0 || x === -0.5) expect(a).toBeCloseTo(gap,6);
+    else expect(a).toBeLessThan(0.01);
+  }
 });

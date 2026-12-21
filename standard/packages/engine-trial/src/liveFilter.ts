@@ -99,7 +99,8 @@ export function rollFilter(
     let sum = 0;
     const weights: number[] = [];
     const entering = ease(20,10,age);
-    const sigma = mix(1.05, 2.15 + 0.03*Math.abs(roll.turn), entering);
+    const catchWeight = ease(31,39,age)*ease(57,49,age);
+    const sigma = mix(1.38+0.25*catchWeight, 2.15 + 0.03*Math.abs(roll.turn), entering);
     const enter = ease(10,3,u);
     for (let i=enter>0 ? -1 : u-radius; i<=planned; i++) {
       const w = Math.abs(i-u)>radius ? 0 : Math.exp(-0.5*((i-u)/sigma)**2);
@@ -129,7 +130,7 @@ export function rollFilter(
         for (let k=0;k<3;k++) goal[k] += weights[i]*p[k];
       }
       const target = at(fk,end);
-      target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.97*entering : 0.84);
+      target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.97*entering : 0.84 - 0.74*catchWeight);
       projectLimb(pose,rig,fk,chain,target);
     }
     if (age < 18) {
@@ -139,6 +140,12 @@ export function rollFilter(
       const target = shoe(rig,roll.takeoff,a);
       target.position[1] += 0.126*ease(11.5,17,age);
       plantLeg(pose,rig,roll.lead,target,-a,locked);
+    }
+    if (age >= 42 && age < 57) {
+      const a = Math.PI/180 * (-12*ease(51,46,age) + 38*ease(52,59,age));
+      const target = shoe(rig,roll.landing,a);
+      const locked = ease(44,47,age)*ease(57,53,age);
+      plantLeg(pose,rig,roll.lead,target,-Math.max(0,a),locked);
     }
     return pose;
   };
