@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { floorFixture, FIXTURE_GAME_IDS } from '@/lib/floor/fixtures';
 import { buildPlanModel } from '@/components/floor/plan/model';
 import { DETAIL, detailSpec } from '@/components/floor/plan/detailFit';
-import { PLAN, nameFace, planSpec } from '@/components/floor/plan/planFit';
+import { PLAN, hasBar, nameFace, planSpec } from '@/components/floor/plan/planFit';
 import { approxMeasure as m, firstFit, wholeSentences, wrap } from '@/components/floor/plan/text';
 import { SLAB, cellRect, fitView, overlaps, zoomAt } from '@/components/floor/plan/geometry';
 import { signRect, signSpots } from '@/components/floor/plan/signs';
@@ -51,6 +51,8 @@ describe('a tile holds what it shows', () => {
         // A counted room always shows its count.
         if (r.s.value !== undefined) expect(spec.fig?.num ?? spec.badge, `${r.id} at ${k}`).toBe(r.s.valueText);
         if (r.s.money) expect(spec.badge).toBeNull();
+        // At the size a 1366 px wide window gives (about 71 px of tile height) and above, a counted room keeps its bar.
+        if (hasBar(r.s) && spec.shape === 'wide' && H >= 64) expect(spec.bar, `${r.id} at ${k} has no bar`).toBe(true);
         for (const l of spec.name.lines) expect(m(l, nameFace(spec.name.px))).toBeLessThanOrEqual(W);
         const text = spec.name.lines.length * spec.name.lh + (spec.fig ? spec.fig.px + 2 : 0) + spec.notes.reduce((h, n) => h + noteH(n), 0);
         const top = spec.shape === 'sq' ? 7 + spec.art.h : 10;

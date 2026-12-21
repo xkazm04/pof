@@ -166,15 +166,13 @@ function wide(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined
   const fold = (s.state === 'partial' ? FOLD : 0) + (side ? SIDE : 0), whole = Math.min(H - PLAN.top - (bar ? PLAN.bar : PLAN.foot) + 2, W * 0.36, 150);
   const arts: number[] = [];
   for (let a = whole; a >= 40; a = a > 40 && a < 52 ? 40 : a - 12) arts.push(a);
-  const attempt = (names: readonly string[], px: number, withBar: boolean, art: number, said = false): PlanSpec | null => {
+  const attempt = (names: readonly string[], px: number, withBar: boolean, art: number, air: number, said = false): PlanSpec | null => {
     const inner = H - PLAN.top - (withBar ? PLAN.bar : PLAN.foot), max = W - (art ? art + PLAN.padX + 8 + 9 : 2 * PLAN.padX + 2);
     for (const label of names) for (const [size, lines] of [[H >= 110 ? 16 : 15, 1], [15, 2], [14, 1], [14, 2], [13, 1], [13, 2], [12, 1], [12, 2]] as const) {
       const l = wrap(label, nameFace(size), max - fold, lines, m);
       if (!l) continue;
       const name = { lines: l, px: size, lh: nameLh(size) }, fig = fitFig(s, px, max, m, false);
       const left = inner - l.length * name.lh - (fig ? px + 5 : 0);
-      // A breath above the bar: words never sit on it.
-      const air = withBar ? 3 : 0;
       if (left < air) continue;
       const { notes } = fitNotes(wanted(s, flags, false, fig?.unit), max, left - air, m);
       if (said && !startedSaid(s, fig, notes)) continue;
@@ -186,13 +184,14 @@ function wide(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined
   // Give way in this order: the symbol's size, the figure's size, how much is started, a word of the name, the symbol,
   // and last the bar. The figure always stays.
   const names = nameOptions(s.label), big = H < 96 ? 21 : 25;
-  for (const px of [big, 17]) for (const art of arts) { const a = attempt(names, px, bar, art, true); if (a) return a; }
-  for (const withBar of bar ? [true, false] : [false]) {
-    for (const px of [big, 17]) for (const art of arts) { const a = attempt(names.slice(0, 1), px, withBar, art); if (a) return a; }
-    for (const px of [big, 17]) for (const art of arts) { const a = attempt(names, px, withBar, art); if (a) return a; }
-    for (const px of [big, 17]) { const a = attempt(names, px, withBar, 0); if (a) return a; }
+  // A breath above the bar where there is one to spare; the bar itself is worth more than the breath.
+  for (const air of bar ? [3, 0] : [0]) for (const px of [big, 17]) for (const art of arts) { const a = attempt(names, px, bar, art, air, true); if (a) return a; }
+  for (const [withBar, air] of bar ? [[true, 3], [true, 0], [false, 0]] as const : [[false, 0]] as const) {
+    for (const px of [big, 17]) for (const art of arts) { const a = attempt(names.slice(0, 1), px, withBar, art, air); if (a) return a; }
+    for (const px of [big, 17]) for (const art of arts) { const a = attempt(names, px, withBar, art, air); if (a) return a; }
+    for (const px of [big, 17]) { const a = attempt(names, px, withBar, 0, air); if (a) return a; }
   }
-  const last = attempt(names, 12, false, 0);
+  const last = attempt(names, 12, false, 0, 0);
   return last ?? { shape: 'wide', art: { w: 0, h: 0 }, name: { lines: [], px: 12, lh: 15 }, badge: null, fig: fitFig(s, 12, W - 2 * PLAN.padX, m, false), notes: [], glyph: false, mark: false, side: null, bar: false, body: null };
 }
 
