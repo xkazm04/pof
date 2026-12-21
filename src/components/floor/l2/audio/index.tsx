@@ -66,7 +66,7 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
             </div>
           </ScrollBox>}
         </div>
-        {bare ? null : <section className={s.facts} aria-label="What is known about it"><ScrollBox name="What is known about it"><Facts ctx={ctx} item={item} take={take} /></ScrollBox></section>}
+        {bare ? null : <section className={s.facts} aria-label="Facts"><ScrollBox name="What is known about it"><Facts ctx={ctx} item={item} take={take} /></ScrollBox></section>}
       </div>
     </div>
   );

@@ -35,7 +35,7 @@ export default function AssetPage({ ctx, item }: { ctx: DeskContext; item: Asset
       <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note} figures={figures} status={{ state: item.state ?? 'unknown', ...(measured?.why ? { why: measured.why } : {}) }} />
       <div className={s.work}>
         <Bench ctx={ctx} item={item} ground={ground} onGround={(g) => { lastGround = g; setGround(g); }} />
-        <section className={s.facts} aria-label="What is known about it"><ScrollBox name="What is known about it"><Facts ctx={ctx} item={item} /></ScrollBox></section>
+        <section className={s.facts} aria-label="Facts"><ScrollBox name="What is known about it"><Facts ctx={ctx} item={item} /></ScrollBox></section>
       </div>
     </div>
   );
