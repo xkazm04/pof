@@ -127,6 +127,13 @@ export const dressedContacts: Contact[] = [
   { part: 'foot.l', from: 63, to: 66 },
 ];
 
+// Recovery guides sampled at 60 Hz. Pitch is measured down from level
+// from tick 55. From 57 the guard height and trailing wrist limit are
+// in metres, relative to the floor and to the forward path respectively.
+const chinDown = [5,6,8,10,11,12,13,15,16,16,15,14,13,12,10,8,7,6,5];
+const guardHeight = [0.74,0.75,0.73,0.70,0.68,0.67,0.66,0.66,0.67,0.69,0.72,0.75,0.78,0.82,0.87,0.92,0.97];
+const trailLimit = [0.21,0.18,0.14,0.12,0.11,0.10,0.08,0.04,-0.01,-0.07,-0.13,-0.19,-0.24,-0.28,-0.30,-0.31,-0.32];
+
 function fitDress(t: number, row: readonly number[], y: Record<string,number>, precision: number,
   fit: (err:number,tolerance:number)=>void) {
   const lower = (gap: number, margin: number, tol: number) => fit(Math.min(0,gap-margin),tol*precision);
@@ -196,6 +203,30 @@ function objective(t: number, row: readonly number[], source: readonly number[],
   }
 
   if (dressed) {
+    // The trunk takes the stride while the eyes hold the horizon. Let
+    // the chin lead the exit, ahead of the chest and the next step.
+    const nod = row[1]+row[4]+row[7]-(t>50 ? 360 : 0);
+    if (t<=25 || t>=74) {
+      const step = t<=25 ? t-5 : t-79;
+      fit(nod-5+1.6*Math.cos(Math.PI*step/9),1.9);
+      fit(row[1]+row[4]-(t>50 ? 360 : 0)-14,3.8);
+      const forward = quatRotate(jointRotation(world,'head'),[0,0,1]);
+      fit(forward[0],0.081);
+    }
+    if (between(t,55,73)) {
+      fit(nod-chinDown[t-55],2.3);
+      const forward = quatRotate(jointRotation(world,'head'),[0,0,1]);
+      fit(forward[0],0.063);
+    }
+    if (between(t,57,73)) {
+      // Draw the left hand back as the right comes up into a guard.
+      const k = t-57;
+      const right = jointPosition(world,'hand.r'), left = jointPosition(world,'hand.l');
+      fit(right[1]-guardHeight[k],0.048);
+      fit(Math.min(0,right[2]-course(t)[2]-0.29),0.052);
+      fit(row[29]-82,9);
+      fit(Math.max(0,left[2]-course(t)[2]-trailLimit[k]),0.049);
+    }
     if (between(t,61,68)) {
       const slack = Math.max(0,62-t,t-66);
       const tol = 0.0014*precision + 0.0025*slack**3;
