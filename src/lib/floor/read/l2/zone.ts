@@ -8,18 +8,22 @@
  *    registered files for the row and the snapshot picture. A row whose own words name a zone (or a place) of the
  *    game's district table sits on the city grid (`./cityGrid`): `map` is `grid` with the whole grid inline, the zones
  *    it sits in highlighted, and its size is the whole zone's (the part has no separate size; the survey captures keep
- *    their own measures). A row that names the district itself gets the whole grid. Any other row: `map` is `none` and
+ *    their own measures). A row that names the district itself gets the whole grid. A row on the grid also carries
+ *    `city`: the survey capture of the whole city and every captured place on it, so its own capture is shown in
+ *    place. Any other row: `map` is `none` and
  *    says so; the captures are the map pieces.
  *  - catalog games (catalog `zone-map`): the seed's type, level range and connections (the world graph), the layout
  *    step's sectors and clearing size, the density step's enemy count. A zone drawn as sectors carries the world graph
  *    too (`map.world`, `worldRef`), so the page can say where it sits; only when every seed has its coordinates.
  */
 import type { InventoryGroup, Lore, SurveyItem } from '@pof-std/contracts';
+import type { MediaItem } from '@/lib/floor/types';
 import { compact, rowId, trunc } from '../derive';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { mediaItems, mediaOf, snapshotImage, some } from './media';
 import { readLore, readSurvey } from './sources';
+import { noteWords } from './quest';
 import { cityOf, zoneStats, zonesOfRow, type City } from './cityGrid';
 
 type Count = { value?: number; unit?: string; note?: string; source?: string };
@@ -62,19 +66,47 @@ function cityPart(city: City, text: string): { map: Record<string, unknown>; siz
       : { note: `the ${at.zones.join(' + ')} zone covers ${parts}; no source in the game defines the chunk size in metres` },
     zoneStats: more.length ? Object.fromEntries(at.zones.map((x) => [x, zoneStats(city, x)])) : zoneStats(city, z),
     zone: z,
-    places: city.places.filter((p) => at.zones.includes(p.zone)).map((p) => compact({ id: p.id, rule: p.rule, doc: trunc(p.doc, 160) })),
+    places: city.places.filter((p) => at.zones.includes(p.zone)).map((p) => compact({ id: p.id, rule: p.rule, doc: trunc(p.doc, 420) })),
   };
 }
 
-function snapshotZone(ctx: L2Ctx, g: InventoryGroup, i: number, lore: Lore | undefined, survey: SurveyItem[], city: City | undefined): L2Entry {
+/** The survey seen from the whole city: the capture that covers all of it, and every row's capture that lies on it. */
+interface CityView { base?: SurveyItem; pieces: { key: string; name: string; boundsM: [number, number, number, number] }[] }
+
+function cityView(city: City, groups: readonly InventoryGroup[], survey: readonly SurveyItem[]): CityView {
+  const size = city.grid.sizeM;
+  if (!size) return { pieces: [] };
+  const whole = (b: readonly number[]) => b[0] <= 0 && b[1] <= 0 && b[2] >= size[0] && b[3] >= size[1];
+  const pieces: CityView['pieces'] = [];
+  for (const g of groups) {
+    g.items.forEach((it, i) => {
+      if (!zonesOfRow(city, `${it.name} ${it.note ?? ''}`)) return;
+      const key = rowId.inventory(g.id, i);
+      for (const s of survey) if (s.l1 === key && !whole(s.boundsM)) pieces.push({ key, name: it.name, boundsM: [s.boundsM[0], s.boundsM[1], s.boundsM[2], s.boundsM[3]] });
+    });
+  }
+  const base = survey.find((s) => whole(s.boundsM) && groups.some((g) => g.items.some((it, i) => rowId.inventory(g.id, i) === s.l1 && !!zonesOfRow(city, `${it.name} ${it.note ?? ''}`))));
+  return { ...(base ? { base } : {}), pieces };
+}
+
+/** One entry per picture: small copies registered from the snapshot's own picture give way to it (it is the full
+ *  size), and it takes over that a copy is the zone map. */
+function onePerPicture(media: readonly MediaItem[], image: MediaItem | undefined): MediaItem[] {
+  const twin = (m: MediaItem) => !!image && (m.from === image.path || m.from.endsWith(`/${image.path}`));
+  const map = media.some((m) => twin(m) && m.kind === 'map');
+  const rest = media.filter((m, i) => !twin(m) && media.findIndex((x) => x.from === m.from) === i);
+  return image ? [...rest, map ? { ...image, kind: 'map' } : image] : rest;
+}
+
+function snapshotZone(ctx: L2Ctx, g: InventoryGroup, i: number, lore: Lore | undefined, survey: SurveyItem[], city: City | undefined, view: CityView | undefined): L2Entry {
   const it = g.items[i];
   const id = rowId.inventory(g.id, i);
   const captures = survey.filter((s) => s.l1 === id);
   const place = lore?.places.find((p) => p.l1 && p.l1.node === g.id && p.l1.id === id);
-  const media = [
-    ...mediaItems(ctx.game, [...mediaOf(ctx.media, g.id, id), ...mediaOf(ctx.media, g.id, id, 'ingame'), ...mediaOf(ctx.media, g.id, id, 'concept')]),
-    snapshotImage(ctx.game, it.image, 'In-game picture (the snapshot item\'s image)', `status snapshot production.inventory[${g.id}].items[${i}].image`),
-  ].filter((m) => m !== undefined);
+  const media = onePerPicture(
+    mediaItems(ctx.game, [...mediaOf(ctx.media, g.id, id), ...mediaOf(ctx.media, g.id, id, 'ingame'), ...mediaOf(ctx.media, g.id, id, 'concept')]),
+    snapshotImage(ctx.game, it.image, 'In-game picture', `status snapshot production.inventory[${g.id}].items[${i}].image`),
+  );
   const counts: Record<string, Count> = {
     quests: none('no source places quests per zone row'),
     npcs: none('no source counts characters per zone row'),
@@ -86,16 +118,21 @@ function snapshotZone(ctx: L2Ctx, g: InventoryGroup, i: number, lore: Lore | und
     counts.characters = { value: place.mentions.characters.length, unit: 'characters', note: trunc(place.mentions.characters.join(', '), 4000), source: 'gs_lore places[].mentions.characters' };
   }
   if (captures.length) counts.captures = { value: captures.length, unit: 'survey captures', source: 'gs_survey items[].l1' };
+  // Who the lore document's page of this place names: a link to each one the game has a row for.
+  const cast = new Set((ctx.game.snapshot?.production?.characters ?? []).map((c) => c.id));
+  const links = (place?.mentions.characters ?? []).filter((c) => cast.has(c)).map((c) => ({ kind: 'character', key: c, desc: 'In its story' }));
   const onGrid = city ? cityPart(city, `${it.name} ${it.note ?? ''}`) : undefined;
   const item = asItem('zone', compact({
     kind: 'zone', l1: { node: g.id, id, name: it.name },
     meta: compact({
-      type: g.label, act: it.act, lore: it.note, loreSource: it.note ? `status snapshot production.inventory[${g.id}].items[${i}].note` : undefined, place: place?.id,
+      type: g.label, act: it.act, lore: noteWords(it.note), recordNote: it.note, loreSource: it.note ? `status snapshot production.inventory[${g.id}].items[${i}].note` : undefined, place: place?.id,
       zone: onGrid?.zone, places: onGrid?.places.length ? onGrid.places : undefined,
     }),
     size: onGrid?.size ?? surveySize(captures) ?? { note: 'no source measures its size (no survey capture is written for this row)' },
     counts,
     zoneStats: onGrid?.zoneStats,
+    city: onGrid && view ? view : undefined,
+    links: some(links),
     map: onGrid?.map ?? { kind: 'none', note: captures.length ? 'No source lays the area out on a grid; the survey captures are its measured map pieces.' : 'No layout, block or capture of this area is written yet.' },
     media: some(media),
     state: it.state,
@@ -133,10 +170,15 @@ function catalogZones(): L2Entry[] {
     const diameter = typeof layout?.clearingDiameterM === 'number' ? layout.clearingDiameterM : undefined;
     const sectors = arr(layout?.sectors).map((x) => obj(x)).filter((x): x is Record<string, unknown> => !!x)
       .map((x) => compact({ id: str(x.name) ?? 'sector', label: str(x.label), terrain: trunc(x.terrain, 160), role: trunc(x.role, 160) }));
+    // Notes that open on another zone's name, their own nowhere in the opening, were written for that zone: said, not hidden.
+    const own = str(d.displayName) ?? e.name;
+    const other = brief ? nodes.find((n) => n.id !== e.id && brief.startsWith(n.name) && !brief.slice(0, 240).includes(own.replace(/ \(.*\)$/, ''))) : undefined;
     const enemies = typeof density?.totalEnemies === 'number' ? density.totalEnemies : undefined;
     const item = asItem('zone', compact({
       kind: 'zone', l1: { node: 'zone-map', id: e.id, name: e.name },
       meta: compact({ type: str(d.type), group: str(d.group), levelRange: str(d.levelRange), designStatus: str(d.status), lore: trunc(brief, 600), loreSource: brief ? src('Concept Brief') : undefined, source: 'catalog zone-map seed' }),
+      links: some(edges.flatMap((x) => { const to = x.from === e.id ? x.to : x.to === e.id ? x.from : undefined; const n = nodes.find((y) => y.id === to); return n ? [{ kind: 'zone', key: n.id, desc: ['Next to it', n.type].filter(Boolean).join(', ') }] : []; })),
+      inconsistency: other ? `The notes written for this zone describe ${other.name}, another zone of this game.` : undefined,
       size: diameter !== undefined ? { value: diameter, unit: 'm (clearing diameter)', source: src('Macro Layout & POIs') } : { note: 'no layout step produced: no size in any source' },
       counts: {
         quests: none('no source maps quests to zones'),
@@ -159,7 +201,8 @@ export function zonePages(ctx: L2Ctx): L2Entry[] {
     const lore = readLore(ctx.game);
     const survey = readSurvey(ctx.game);
     const city = cityOf(ctx.game);
-    for (const g of groups) g.items.forEach((_, i) => out.push(snapshotZone(ctx, g, i, lore, survey, city)));
+    const view = city ? cityView(city, groups, survey) : undefined;
+    for (const g of groups) g.items.forEach((_, i) => out.push(snapshotZone(ctx, g, i, lore, survey, city, view)));
   }
   if (gameCatalogs(ctx.game).has('zone-map')) out.push(...catalogZones());
   return out;

@@ -1,0 +1,55 @@
+/* The map stage (`MapPieceStage`): one pan and zoom surface for the city, a plan, a capture or the world graph.
+   Tokens only; --pop, --sign, --softer, --dots, --hatch, --rim, --wash come from the Desk root (`L2Page`). */
+.stage { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--dots), var(--softer); cursor: grab; touch-action: none; user-select: none; outline-offset: -3px; }
+.stage[data-drag] { cursor: grabbing; }
+.stage[data-drag] :is(.place, .node, .mark) { pointer-events: none; }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.shot { position: absolute; max-width: none; display: block; pointer-events: none; }
+.shot[data-own] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--pop); }
+
+/* city zones: a tint each, their name says which; with a survey under them only the outline and a veil */
+.area { stroke: none; fill: color-mix(in srgb, var(--ground) 80%, var(--ink-3)); }
+.a1 { fill: color-mix(in srgb, var(--wing-assets) 32%, var(--paper)); }
+.a2 { fill: color-mix(in srgb, var(--wing-story) 30%, var(--paper)); }
+.a3 { fill: color-mix(in srgb, var(--wing-equipment) 32%, var(--paper)); }
+.a4 { fill: color-mix(in srgb, var(--wing-gameplay) 32%, var(--paper)); }
+.veil { fill: var(--paper); fill-opacity: .42; }
+.edge { fill: none; stroke: var(--ink); stroke-width: 1.5px; stroke-opacity: .55; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.edge[data-on] { stroke: var(--pop); stroke-opacity: 1; stroke-width: 3px; stroke-dasharray: none; }
+.grid { fill: none; stroke: var(--line); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.ground { fill: var(--paper); stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.play { fill: none; stroke: var(--ink); stroke-width: 2px; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.gap { stroke: var(--sign); stroke-width: 2px; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.road { stroke: var(--line-2); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.road[data-here] { stroke: var(--pop); stroke-width: 3px; }
+
+.tag { position: absolute; transform: translate(-50%, -50%); padding: 3px 8px; font: 650 12px/1.25 var(--font-label); color: var(--ink-2); background: var(--paper); border: var(--rim); border-radius: var(--radius-s); white-space: nowrap; pointer-events: none; }
+.tag[data-on] { color: var(--ink); border-color: var(--pop); }
+.stage .place { position: absolute; border: 2px solid var(--paper); outline: 1px solid var(--ink); cursor: pointer; }
+.stage .place:is(:hover, :focus-visible) { outline: 3px solid var(--pop); outline-offset: 0; z-index: 3; }
+.stage .place[data-under] { pointer-events: none; }
+.place span { position: absolute; left: 50%; top: calc(100% + 5px); transform: translateX(-50%); padding: 3px 7px; font: 650 12px/1.25 var(--font-label); color: var(--ink); background: var(--paper); border: var(--rim); border-radius: var(--radius-s); white-space: nowrap; }
+.place[data-dense] span { display: none; }
+.place[data-dense]:is(:hover, :focus-visible) span { display: block; }
+
+.node { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 92px; max-width: 154px; padding: 7px 11px; text-align: center; background: var(--paper); border: var(--edge-w) solid var(--line-2); border-radius: var(--radius-s); box-shadow: var(--shadow-1); }
+.node b { font: 650 14px/1.25 var(--font-label); }
+.node small { font-size: 12px; line-height: 1.3; }
+.stage .node:is(:hover, :focus-visible) { border-color: var(--accent); background: var(--tint); z-index: 2; }
+.stage .node[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--pop); }
+.node[aria-current] small { color: inherit; }
+
+/* furniture */
+.chip { position: absolute; left: 12px; top: 12px; z-index: 6; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 180px); padding: 5px 10px; background: var(--paper); border: var(--rim); border-radius: var(--radius-s); font: 500 13px/1.35 var(--font-ui); color: var(--ink-2); }
+.chip b { color: var(--ink); font-weight: 650; }
+.zoom { position: absolute; right: 12px; top: 12px; z-index: 6; display: flex; background: var(--paper); border: var(--rim); border-radius: var(--radius-s); overflow: hidden; }
+.stage .zoom button { min-width: 32px; min-height: 30px; padding: 0 9px; font: 650 13px/1 var(--font-label); display: grid; place-items: center; }
+.zoom button + button { border-left: var(--rim); }
+.stage .zoom button:hover { background: var(--tint); }
+.scale { position: absolute; left: 14px; bottom: 12px; z-index: 6; padding: 6px 9px 7px; background: var(--paper); border: var(--rim); border-radius: var(--radius-s); display: grid; gap: 4px; }
+.scale i { height: 7px; width: var(--len); border: 1.5px solid var(--ink); background: linear-gradient(to right, var(--ink) 25%, var(--paper) 25% 50%, var(--ink) 50% 75%, var(--paper) 75%); }
+.scale span { font: 650 12px/1 var(--font-label); }
+.stage .locator { position: absolute; right: 12px; bottom: 12px; z-index: 6; padding: 0; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-s); overflow: hidden; cursor: crosshair; box-shadow: var(--shadow-1); }
+.locator img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.locator svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.here { fill: color-mix(in srgb, var(--pop) 28%, transparent); stroke: var(--pop); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }

@@ -3,7 +3,6 @@
  * `data/maps.js`). Pure: every number on a map page comes from the record or its survey capture; the words here only
  * explain what each measure means. Text and controls stay in CSS pixels; geometry is percent of the piece.
  */
-import type { SurveyItem } from '@pof-std/contracts';
 import type { JsonValue } from '@/lib/floor/types';
 
 type R = Record<string, JsonValue>;
@@ -24,7 +23,6 @@ export const MEASURE_WORDS = {
   devArea: 'The dev arena area this fight runs in today.',
   diameter: 'Across the clearing.',
   sectors: 'Named parts of the clearing, each with an anchor point.',
-  origin: 'All positions are metres from this origin.',
 } as const;
 
 export const ZONE_STAT_WORDS: Readonly<Record<string, string>> = {
@@ -87,11 +85,6 @@ export function marks(map: R): Mark[] {
   }));
 }
 
-/** The survey capture to draw under a plan: the first well-formed one (relative file, positive size). */
-export function surveyOf(survey: readonly SurveyItem[] | undefined): SurveyItem | null {
-  return survey?.find((x) => x.file && !/^[a-z]+:|^\/|\.\./i.test(x.file) && x.widthM > 0 && x.heightM > 0) ?? null;
-}
-
 /** A point in words: "30 m left of centre", or "20 m across, 17 m down". */
 export function where(p: Pt, arena: boolean): string {
   if (arena) {
@@ -103,7 +96,7 @@ export function where(p: Pt, arena: boolean): string {
   return `${num(p[0])} m across, ${num(p[1])} m down`;
 }
 
-export interface MeasureRow { label: string; value: string; mean?: string; bars?: { k: string; v: number; text: string }[] }
+export interface MeasureRow { label: string; /** The city zone it measures, when the page covers several. */ zone?: string; value: string; mean?: string; bars?: { k: string; v: number; text: string }[] }
 
 /** The size figure, its sub line, and the labelled measures of a zone or arena. */
 export function measures(d: R): { figure: string; sub: string; rows: MeasureRow[] } {
@@ -144,7 +137,6 @@ export function measures(d: R): { figure: string; sub: string; rows: MeasureRow[
       if (of('body').length) row('Bodies', of('body').length, MEASURE_WORDS.bodies);
       if (ph) row('Payphone', where(ph.at, false) + (ph.at[1] > P.h ? ' (past the yard edge)' : ''), MEASURE_WORDS.payphone);
     }
-    if (typeof map.origin === 'string') row('Origin', map.origin, MEASURE_WORDS.origin);
   } else if (map.kind === 'grid') {
     figure = sizeText(d);
     const hi = Array.isArray(map.highlight) ? map.highlight.map((z) => zoneName(String(z))) : [];
@@ -154,20 +146,19 @@ export function measures(d: R): { figure: string; sub: string; rows: MeasureRow[
     for (const [z, tv] of Object.entries(stat)) {
       const t = tv as R;
       if (!t || typeof t !== 'object') continue;
-      const pre = hi.length > 1 ? `${z} · ` : '';
-      if (t.chunks !== undefined) row(`${pre}Chunks`, String(t.chunks), ZONE_STAT_WORDS.chunks);
-      if (t.areaKm2 !== undefined) row(`${pre}Area`, `${String(t.areaKm2)} km²`, ZONE_STAT_WORDS.areaKm2);
-      if (t.densityMin !== undefined) row(`${pre}Density floor`, String(t.densityMin), ZONE_STAT_WORDS.densityMin);
-      if (t.waterTiles) row(`${pre}Water chunks`, String(t.waterTiles), ZONE_STAT_WORDS.waterTiles);
+      const from = rows.length;
+      if (t.chunks !== undefined) row('Chunks', String(t.chunks), ZONE_STAT_WORDS.chunks);
+      if (t.areaKm2 !== undefined) row('Area', `${String(t.areaKm2)} km²`, ZONE_STAT_WORDS.areaKm2);
+      if (t.densityMin !== undefined) row('Density floor', String(t.densityMin), ZONE_STAT_WORDS.densityMin);
+      if (t.waterTiles) row('Water chunks', String(t.waterTiles), ZONE_STAT_WORDS.waterTiles);
       for (const [k, max, pct] of [['pedDensity', 255, false], ['shares', 1, true]] as const) {
         const o = (t[k] ?? {}) as R;
-        if (Object.keys(o).length) rows.push({ label: `${pre}${k === 'shares' ? 'Block shares' : 'Pedestrians'}`, value: '', mean: ZONE_STAT_WORDS[k], bars: Object.entries(o).map(([bk, bv]) => ({ k: bk, v: Math.min(1, Number(bv) / max), text: pct ? `${Math.round(Number(bv) * 100)} %` : String(bv) })) });
+        if (Object.keys(o).length) rows.push({ label: k === 'shares' ? 'Block shares' : 'Pedestrians', value: '', mean: ZONE_STAT_WORDS[k], bars: Object.entries(o).map(([bk, bv]) => ({ k: bk, v: Math.min(1, Number(bv) / max), text: pct ? `${Math.round(Number(bv) * 100)} %` : String(bv) })) });
       }
+      for (const r of rows.slice(from)) r.zone = zoneName(z);
     }
   } else if (map.kind === 'graph') {
     figure = 'Unknown'; sub = String(size.note ?? '');
-    const meta = (d.meta ?? {}) as R;
-    if (meta.levelRange !== undefined) row('Level range', String(meta.levelRange), 'the world seeds');
   } else {
     figure = size.value === undefined ? 'Unknown' : sizeText(d); sub = String(size.note ?? map.note ?? '');
   }
