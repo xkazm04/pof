@@ -379,7 +379,10 @@ function upper(run: number, swing: number) {
   row.splice(0, 10, 98, 3+4*run, 2.5*swing, 6*swing, 3+4*run, -2*swing, -12*swing, -5-6*run, 0, 4*swing);
   for (const s of SIDES) {
     const f = swing * hand(s);
-    row.splice(s === 'r' ? 24 : 33, 9, 5*f, 1, -6+37*f, 10, -8-6*f, 22+63*run+15*f, 15, 3, 0);
+    // Open the returning arm beside the hip. The pouch is always on
+    // the right, whichever shoulder leads the next roll.
+    const flare = 10+(s==='r' ? 17 : 8)*(1-f)/2;
+    row.splice(s === 'r' ? 24 : 33, 9, 5*f, 1, -6+37*f, flare, -8-6*f, 22+63*run+15*f, 15, 3, 0);
   }
   return poseAt(0, row).local;
 }

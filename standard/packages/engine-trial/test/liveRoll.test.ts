@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { jointPosition, jointRotation, quatRotate, worldJoints, type Vec3 } from '@pof-std/engine-motion';
+import { jointPosition, jointRotation, quatConjugate, quatRotate, worldJoints, type Vec3 } from '@pof-std/engine-motion';
 import { playback, rig, score } from '../src/rollScore.ts';
 import { Ground } from '../src/liveGround.ts';
 import { advanceStride, jogging, startStride } from '../src/liveStride.ts';
@@ -342,4 +342,30 @@ it('carries the open hand around a reversal before planting the palm', () => {
       }
     }
   }
+});
+
+it('swings the trailing hand beside the hip on either turn with extra room on the pouch side', () => {
+  let near = 0;
+  const t = { x:0,z:0,speed:4.15,yaw:0 };
+  for (const phase of [0.8,0.93,1.8,1.93]) for (const aim of [Math.PI,-Math.PI,0.75*Math.PI,-0.75*Math.PI]) {
+    const stride = startStride(rig,ground,t,phase);
+    const roll = launch(rig,ground,t,stride,aim);
+    const predict = rollFilter(action,rig,ground,roll);
+    const joint = phase<1 ? 'hand.l' : 'hand.r';
+    for (roll.age=0;roll.age<=6;roll.age++) {
+      const pose = roll.age===0 ? roll.initial : predict();
+      const f = worldJoints(pose,rig);
+      const hip = jointPosition(f,'pelvis');
+      const inv = quatConjugate(jointRotation(f,'pelvis'));
+      const hand = jointPosition(f,joint);
+      const d = quatRotate(jointRotation(f,joint),[0,-0.1,0]);
+      const offset: Vec3 = [hand[0]+d[0]-hip[0],hand[1]+d[1]-hip[1],hand[2]+d[2]-hip[2]];
+      const [x,,z] = quatRotate(inv,offset);
+      if (Math.abs(z)<0.1) {
+        near++;
+        expect(joint==='hand.l' ? x : -x).toBeGreaterThan(joint==='hand.l' ? 0.19 : 0.24);
+      }
+    }
+  }
+  expect(near).toBeGreaterThan(20);
 });

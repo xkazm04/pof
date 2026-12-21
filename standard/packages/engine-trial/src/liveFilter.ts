@@ -1,6 +1,6 @@
 import { forward } from './liveFK.ts';
 import {
-  CHAINS, JOINT_NAMES, jointPosition, jointRotation, quatFromTo, quatMultiply, quatRotate, quatSlerp,
+  CHAINS, JOINT_NAMES, jointPosition, jointRotation, quatConjugate, quatFromTo, quatMultiply, quatRotate, quatSlerp,
   type Chain, type Pose, type Quat, type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type playback } from './rollScore.ts';
@@ -138,6 +138,17 @@ export function rollFilter(
   const anchors: Partial<Record<Chain,ReturnType<typeof contact>>> = {};
   const before = sample(rig,previous ?? last ?? roll.initial);
   cache[0] = sample(rig,last ?? roll.initial);
+  // A trailing hand would take a shortcut through the hip in a fast
+  // turn. Carry it around the belt in the incoming pelvis frame.
+  const belt = at(cache[0].world,'pelvis');
+  const turn = ease(0.52,2.25,Math.abs(roll.turn));
+  function clearance(side: 'l' | 'r') {
+    const hand = jointPosition(cache[0].world,`hand.${side}`);
+    const back = quatRotate(quatConjugate(belt.rotation),minus(hand,belt.position))[2];
+    const width = 0.54*rig.measurements.hipWidth*turn*ease(0.13,-0.09,back);
+    return quatRotate(belt.rotation,[side==='l' ? width : -width,0,0]);
+  }
+  const left = clearance('l'), right = clearance('r');
   // Carry the downhill stride through the first two samples.
   const entranceWeights = roll.descent ? fallingWeights : startWeights;
   const radius = 5;
@@ -244,6 +255,12 @@ export function rollFilter(
         for (let k=0;k<3;k++) goal[k] += w*p[k];
       }
       target.position = mix3(target.position,goal,arm ? 0.97*entering + 0.88*gatherArm : 0.84 - 0.74*catchWeight);
+      if (arm && turn && u<14) {
+        const outward = chain==='arm.l' ? left : right;
+        const a = u/4;
+        const arc = a**3*Math.exp(3*(1-a))*ease(14,9,u);
+        for (let k=0;k<3;k++) target.position[k] += arc*outward[k];
+      }
       if (arm && age>7 && age<35) {
         const first = chain.endsWith(roll.lead);
         const touch = (first ? 16 : 18)+roll.gather;
