@@ -1,154 +1,93 @@
 'use client';
 
 /**
- * Graphics (prototype `surface.js` `wall`, `detail.js` `groups`, `styleInfo`, `pairs`, `wipe`): the current set
- * beside the art direction; explored directions, variants and studies as concepts with their verdicts; pin A, pick
- * B to compare side by side, and on same-frame studies (same shape, stills) wipe or onion-skin one over the other.
+ * Graphics: how the whole game looks. The game now as a wall of frames, one frame through its print looks laid over
+ * each other, and the explored ideas as concepts, each with its own pictures side by side. Any two pictures compare.
  */
 import { useState } from 'react';
-import type { FloorL2Item, JsonValue, MediaItem } from '@/lib/floor/types';
-import { MediaItemSchema } from '@/lib/floor/types';
-import { Icon } from '../media/Icon';
+import type { JsonValue } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
-import { Asset, Player, Still } from './MediaView';
-import { basis, cap, isGif } from './media';
-import { Fields, Fold, Heading, Note, plain } from './parts';
+import { Asset, Player } from './MediaView';
+import { isConcept, isGif } from './media';
+import { Fields, Fold, Note, Section } from './parts';
+import { Bench, Compare } from './GraphicsWallCompare';
+import { rec, setsOf, text, type Graphics, type Idea, type Shot } from './GraphicsWallSets';
 import s from './GraphicsWall.module.css';
 import d from './L2Page.module.css';
 
-type Graphics = Extract<FloorL2Item, { kind: 'graphics' }>;
-type R = Record<string, JsonValue>;
-interface Shot { m: MediaItem; title: string; category?: string; verdict?: string; score?: string; ladder?: string; source?: string; i: number }
-interface Group { name: string; note?: string; items: Shot[] }
+const words = (v: JsonValue | undefined) => (Array.isArray(v) ? v.map(String) : []);
 
-const rec = (v: JsonValue | undefined): R => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-const list = (v: JsonValue | undefined): R[] => (Array.isArray(v) ? v.map(rec) : []);
-const t = (v: JsonValue | undefined): string | undefined => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : undefined);
-/** A wall entry's media item: the item's own media fields (the wall adds a `category` beside them). */
-const media = (v: R): MediaItem | null => {
-  const { category: _category, ...rest } = v;
-  void _category;
-  const p = MediaItemSchema.safeParse(rest);
-  return p.success ? p.data : null;
-};
-
-function groups(item: Graphics): Group[] {
-  const c = rec(item.current), a = rec(item.alternatives), b = rec(item.settings);
-  const shots = (xs: (Omit<Shot, 'm'> & { m: MediaItem | null })[]): Shot[] => xs.flatMap((x) => (x.m ? [{ ...x, m: x.m }] : []));
-  const out: Group[] = [{ name: 'Current', note: t(c.note) ?? t(c.source), items: shots(list(c.items).map((x, i) => ({ m: media(x), title: t(x.label) ?? '', category: t(x.category), i }))) }];
-  const set = (name: string, entries: R[], note?: string) => {
-    const items = shots(entries.flatMap((x) => (Array.isArray(x.media) ? list(x.media) : [x]).map((m, i) => ({ m: media(m), title: t(x.name) ?? t(x.id) ?? t(m.label) ?? '', category: t(x.id), verdict: t(x.verdict), score: t(x.score), ladder: t(x.ladder), source: t(x.source), i }))));
-    if (items.length) out.push({ name, note, items });
-  };
-  set('Print shaders', list(rec(b.engineComparison).items), t(rec(b.engineComparison).note));
-  set('Directions', list(a.directionsV2), t(a.note));
-  set('Variants', list(a.variants), t(a.note));
-  set('Animation studies', list(a.items), t(a.note));
-  set('Devices', list(b.items), t(b.note));
-  return out;
+/** The theme this page is drawn in, in one sentence. */
+function themeWords(item: Graphics): string | undefined {
+  const a = rec(item.artStyle), art = rec(a.artSet);
+  if (!text(a.label)) return undefined;
+  const n = typeof art.keys === 'number' ? art.keys : 0;
+  return `These pages wear the game\u2019s own theme, \u201C${text(a.label)}\u201D${n ? `, with ${n} drawn symbols for its areas` : ''}.`;
 }
 
-function StyleInfo({ item }: { item: Graphics }) {
-  const a = rec(item.artStyle), b = rec(item.alternatives), c = rec(item.settings);
+function About({ item }: { item: Graphics }) {
+  const a = rec(item.artStyle), c = rec(item.settings), rules = words(a.locks);
   return (
     <>
-      <Heading>Art style</Heading>
-      <Note>{t(a.statement) ?? null}</Note>
-      <Fields value={a} skip={['statement', 'locks', 'sources', 'source', 'locksSource']} />
-      {a.locks !== undefined ? <Fold title="Owner locks"><Fields value={a.locks} /></Fold> : null}
-      <Heading>Graphics settings</Heading>
-      <Note>{t(c.playerSettingsNote) ?? t(c.note) ?? null}</Note>
-      {c.playerSettings !== undefined ? <Fold title="Player display options"><Fields value={c.playerSettings} /></Fold> : null}
-      {c.lookProfiles !== undefined ? <Fold title="Developer look profiles"><Fields value={c.lookProfiles} /></Fold> : null}
-      <Heading>Alternatives</Heading>
-      <Note>{t(b.note) ?? null}</Note>
-      {b.targetRound !== undefined ? <Fold title={`Target round · ${list(rec(b.targetRound).items).length} decisions`}><Fields value={b.targetRound} /></Fold> : null}
-      <Fold title="Style sources"><Fields value={a.sources ?? a.source ?? 'Not recorded'} /></Fold>
+      <Note>{text(a.statement) ?? null}</Note>
+      <Note>{themeWords(item) ?? null}</Note>
+      {rules.length ? <Section title="Rules the owner set" count={rules.length}><ul className={s.rules}>{rules.map((x) => <li key={x}>{x}</li>)}</ul></Section> : null}
+      {c.playerSettings !== undefined ? <Fold title="Display options for players"><Note>{text(c.playerSettingsNote) ?? null}</Note><Fields value={c.playerSettings} /></Fold> : null}
+      {c.lookProfiles !== undefined ? <Fold title="Look profiles for developers"><Fields value={c.lookProfiles} /></Fold> : null}
+      <Fold title="Sources"><Fields value={a.sources ?? a.source ?? 'Not recorded'} /><Fields value={a.locksSource ?? null} /></Fold>
     </>
   );
 }
 
-function Compare({ ctx, a, b }: { ctx: DeskContext; a: MediaItem; b: MediaItem }) {
-  const same = !!(a.w && a.h && b.w && b.h) && a.w * b.h === b.w * a.h && !isGif(a) && !isGif(b);
-  const [mode, setMode] = useState<'pair' | 'wipe' | 'onion'>('pair');
-  const [split, setSplit] = useState(50);
-  return (
-    <div className={s.dual}>
-      {mode === 'pair' ? (
-        <div className={s.paired}>
-          {[a, b].map((m, i) => <div key={m.path}><div className={s.pairName}>{i ? 'B' : 'A'} · {plain(m.label)}</div><Player ctx={ctx} m={m} /></div>)}
-        </div>
-      ) : (
-        <div className={s.slider}>
-          <div className={s.wipeNotes}><b>A · {plain(a.label)}</b><b>B · {plain(b.label)}</b></div>
-          <div className={s.wipe}>
-            <div className={mode === 'onion' ? s.onion : undefined} style={{ aspectRatio: `${a.w} / ${a.h}`, ['--split' as string]: `${split}%`, ['--mix' as string]: String(split / 100) }}>
-              <Still ctx={ctx} m={b} /><Still ctx={ctx} m={a} />
-              {mode === 'wipe' ? <i /> : null}
-              <input type="range" min={0} max={100} value={split} aria-label={mode === 'wipe' ? 'Wipe between frames' : 'Blend between frames'} onChange={(e) => setSplit(Number(e.currentTarget.value))} />
-            </div>
-          </div>
-        </div>
-      )}
-      {same ? (
-        <div className={d.btnLine}>
-          {(['pair', 'wipe', 'onion'] as const).map((k) => <button key={k} type="button" className={d.action} aria-pressed={mode === k} onClick={() => setMode(k)}>{k === 'pair' ? 'Side by side' : k === 'wipe' ? 'Wipe between frames' : 'Onion skin'}</button>)}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export default function GraphicsWall({ ctx, item }: { ctx: DeskContext; item: Graphics }) {
-  const sets = groups(item);
+  const sets = setsOf(item);
   const [idx, setIdx] = useState(0);
-  const [cat, setCat] = useState('');
-  const [pin, setPin] = useState<MediaItem | null>(null);
+  const [pin, setPin] = useState<Shot | null>(null);
   const z = sets[idx] ?? sets[0];
-  const categories = [...new Set(z.items.map((x) => x.category).filter((x): x is string => !!x))];
-  const choose = (m: MediaItem) => {
-    if (pin && pin.path !== m.path) { ctx.dialog(`Compare · ${basis(pin)} / ${basis(m)}`, <Compare ctx={ctx} a={pin} b={m} />, 'loupe'); return; }
-    setPin(pin?.path === m.path ? null : m);
+  const choose = (x: Shot) => {
+    if (pin && pin.m.path !== x.m.path) ctx.dialog(`Compare \u201C${pin.caption}\u201D and \u201C${x.caption}\u201D`, <Compare ctx={ctx} a={pin} b={x} />, 'loupe');
+    else setPin(pin ? null : x);
   };
+  const print = (shot: Shot, i: number, w: number, of?: string) => {
+    // In a comparison a picture is named with its idea: two ideas can hold a picture of the same name.
+    const x: Shot = of ? { ...shot, caption: `${of}: ${shot.caption}` } : shot;
+    const held = pin?.m.path === x.m.path;
+    return (
+      <article key={`${x.m.path}|${i}`} className={[s.print, held ? s.held : ''].join(' ')}>
+        {isGif(x.m) ? <Player ctx={ctx} m={x.m} /> : <Asset ctx={ctx} m={x.m} credit={false} w={w} first={i < 4} />}
+        <div className={s.caption}>
+          <b>{shot.caption}</b>
+          <button type="button" className={d.action} aria-pressed={held} aria-label={held ? `Stop comparing ${x.caption}` : pin ? `Compare ${pin.caption} with ${x.caption}` : `Compare ${x.caption} with another picture`} onClick={() => choose(x)}>{held ? 'Stop' : pin ? 'With this' : 'Compare'}</button>
+        </div>
+      </article>
+    );
+  };
+  const ideaRow = (x: Idea) => (
+    <section key={x.id || x.name} className={s.idea}>
+      <header><h2>{x.name}</h2>{x.shots.every((y) => isConcept(y.m)) ? <small>Concept</small> : null}{x.verdict ? <p>{x.verdict}</p> : null}{x.score || x.ladder ? <small>{[x.score ? `Score ${x.score}` : '', x.ladder].filter(Boolean).join(' \u00B7 ')}</small> : null}</header>
+      <div className={s.ideaShots}>{x.shots.map((y, i) => print(y, i, 700, x.name))}</div>
+    </section>
+  );
   return (
     <div className={s.layout}>
       <header className={s.title}>
         <h1>Graphics</h1>
-        <nav className={s.tabs}>
-          {sets.map((x, i) => <button key={x.name} type="button" aria-pressed={i === idx} onClick={() => { setIdx(i); setCat(''); }}>{x.name} <span>{x.items.length}</span></button>)}
-          <button type="button" onClick={() => ctx.dialog('Style & settings', <StyleInfo item={item} />)}>Style &amp; settings</button>
-        </nav>
+        {sets.length ? <nav className={s.tabs} aria-label="Sets of pictures">{sets.map((x, i) => <button key={x.name} type="button" aria-pressed={i === idx} onClick={() => setIdx(i)}>{x.name} <span>{x.count}</span></button>)}</nav> : null}
+        {sets.length ? <button type="button" className={[d.textBtn, s.about].join(' ')} onClick={() => ctx.dialog('About the look', <About item={item} />)}>About the look</button> : null}
       </header>
-      <div className={s.cols}>
-        <section className={s.main}>
-          <div className={s.batch}>
-            {idx === 0 ? (
-              <div className={d.btnLine}>{['', ...categories].map((c) => <button key={c || 'all'} type="button" className={d.action} aria-pressed={cat === c} onClick={() => setCat(c)}>{c ? cap(c) : 'All'}</button>)}</div>
-            ) : <small>{plain(z.note ?? '')}</small>}
-          </div>
-          <div className={[s.grid, idx === 0 ? s.current : ''].join(' ')}>
-            {z.items.filter((x) => !cat || x.category === cat).map((x) => {
-              const held = pin?.path === x.m.path;
-              return (
-                <article key={`${x.m.path}|${x.i}`} className={[s.print, held ? s.held : ''].join(' ')}>
-                  {isGif(x.m) ? <Player ctx={ctx} m={x.m} /> : <Asset ctx={ctx} m={x.m} credit={false} />}
-                  <div className={s.caption}>
-                    <span><small>{idx === 0 && x.category ? `${cap(x.category)} · ` : ''}{basis(x.m)}</small><b>{plain(idx === 0 ? x.m.label : x.title + (x.i ? ` · ${x.i + 1}` : ''))}</b></span>
-                    <button type="button" className={d.action} aria-pressed={held} title="Select two images to compare" onClick={() => choose(x.m)}>{held ? 'Clear A' : pin ? 'Compare' : 'A / B'}</button>
-                  </div>
-                  {x.verdict ? <Fold title={`Verdict${x.score !== undefined ? ` · Score ${x.score}` : ''}`}><Note>{x.verdict}</Note><Note>{x.ladder ?? null}</Note><Note>{x.source ?? null}</Note></Fold> : null}
-                </article>
-              );
-            })}
-          </div>
-        </section>
-        <aside className={s.brief}>
-          {pin ? <div className={s.pinned}><b>A · {plain(pin.label)}</b><Note>Pick another frame to compare.</Note><button type="button" className={d.action} onClick={() => setPin(null)}>Clear A</button></div> : null}
-          <div className={s.empty}><Icon name="info" /> No settings comparison captured</div>
-          <Note>{t(rec(item.current).note) ?? null}</Note>
-          <StyleInfo item={item} />
-        </aside>
-      </div>
+      {!z ? (
+        <div className={s.none}><div><h2>No picture of the game yet</h2><p>Frames from the running game, looks to compare and explored directions appear here as soon as they are handed in.</p>{themeWords(item) ? <p>{themeWords(item)}</p> : null}</div></div>
+      ) : (
+        <div className={[s.main, z.kind === 'bench' ? s.fill : ''].join(' ')}>
+          {z.note || pin ? (
+            <div className={s.batch}>
+              {z.note ? <p>{z.note}</p> : null}
+              {pin ? <p className={s.pinned} role="status"><span>Comparing <b>{pin.caption}</b>: pick another picture.</span><button type="button" className={d.action} onClick={() => setPin(null)}>Stop</button></p> : null}
+            </div>
+          ) : null}
+          {z.kind === 'bench' ? <Bench ctx={ctx} looks={z.ideas} /> : z.kind === 'ideas' ? z.ideas.map(ideaRow) : <div className={s.grid}>{z.ideas[0].shots.map((x, i) => print(x, i, i ? 460 : 960))}</div>}
+        </div>
+      )}
     </div>
   );
 }

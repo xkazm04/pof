@@ -120,12 +120,12 @@ describe('L2Page: maps, quest maps, story pages, graphics', () => {
     expect(container.textContent).toContain('No picture file');
   });
 
-  it('graphics: the current set, A/B pin, then compare', async () => {
+  it('graphics: the game now, pick one picture, then compare another with it', async () => {
     const { container } = await mount('rtai', 'hud', 'graphics', '_game');
-    const pins = [...container.querySelectorAll('button')].filter((b) => b.textContent === 'A / B');
+    const pins = [...container.querySelectorAll('button')].filter((b) => b.textContent === 'Compare');
     expect(pins.length).toBeGreaterThan(1);
     fireEvent.click(pins[0]);
-    const compare = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Compare') as HTMLElement;
+    const compare = [...container.querySelectorAll('button')].find((b) => b.textContent === 'With this') as HTMLElement;
     fireEvent.click(compare);
     expect(container.querySelector('dialog')?.getAttribute('aria-label')).toMatch(/^Compare/);
   });
