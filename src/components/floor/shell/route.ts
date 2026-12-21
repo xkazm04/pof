@@ -4,10 +4,13 @@
  * The Floor Plan's ONE history model (Q0 risk 2): the address's `at` is the truth for which layer shows, read through
  * `@/lib/floor/url` (never parsed here). Opening a deeper layer PUSHES one entry; Esc and the browser's Back both walk
  * back one layer: Back pops the entry; Esc pops it when this session pushed it, else REPLACES it with the parent layer
- * (a deep link arrival has nothing of ours to pop). Every other parameter of the cockpit address is kept.
+ * (a deep link arrival has nothing of ours to pop). Going sideways to another room by a click pushes too, so Back returns to
+ * the room before; `[` and `]` replace, being one place however many steps they take. Every other parameter of the cockpit address is kept.
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import { decodeAt, encodeAt, type FloorAt } from '@/lib/floor/url';
+import { withoutPlace } from '../rooms/model/listUrl';
+import { keepList, withList } from './listMemory';
 
 export const NAV_EVENT = 'pof:floor-nav';
 const DEPTH = 'floorDepth';
@@ -49,9 +52,20 @@ const depth = (): number => {
   return 0;
 };
 
+const roomOf = (at: FloorAt): string | null => (at.layer === 'room' || at.layer === 'item' ? at.room : null);
+
 export function navigate(at: FloorAt, mode: 'push' | 'replace' = 'push'): void {
-  const href = hrefWithAt(at), from = readAt();
-  const prev: unknown = window.history.state;
+  const from = readAt(), was = decodeAt(from || null), room = roomOf(at), left = was.ok ? roomOf(was.data) : null;
+  let href = hrefWithAt(at);
+  let prev: unknown = window.history.state;
+  if (left !== room) {
+    // Another room: the one left behind keeps its list for later, the one entered gets back its own.
+    if (left) keepList(window.location.search, left);
+    const url = new URL(window.location.href);
+    url.search = withList(url.search, room);
+    href = hrefWithAt(at, url.href);
+    prev = withoutPlace(prev);
+  }
   const base = prev && typeof prev === 'object' ? { ...(prev as Record<string, unknown>) } : {};
   if (mode === 'push') window.history.pushState({ ...base, [DEPTH]: depth() + 1, [FROM]: from }, '', href);
   else window.history.replaceState({ ...base, [DEPTH]: depth() }, '', href);

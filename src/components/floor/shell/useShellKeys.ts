@@ -4,7 +4,7 @@
  * The shell's keys, through the keymap registry (never a listener of its own): the scope stack for the place on
  * screen, and the handlers the shell owns. Esc on a record, the lore board or the Hall belongs to that surface (it clears
  * its own search, rail or note first, then calls back into the one history model); the shell owns the plan, Find,
- * the global keys, the shell actions a room shares (game switch, demo, previous / next room), and Esc on the
+ * the global keys, the shell actions a room shares (game switch, previous / next room), and Esc on the
  * Punchcard room, which binds none of its own.
  *
  * The FloorApp mounts before any surface, so its listener runs first: Find, when open, takes its keys before a surface
@@ -57,7 +57,7 @@ export function useShellKeys(at: FloorAt, findOpen: boolean, loreRoom: boolean, 
     } satisfies KeyHandlers);
   }
   if (top === 'map' || top === 'room') for (const n of GAME_KEYS) h[`game.switch.${n}`] = () => a.switchGame(n);
-  if (top === 'room') Object.assign(h, { 'room.back': a.roomBack, 'demo.toggle': a.demo, 'room.prev': () => a.roomStep(-1), 'room.next': () => a.roomStep(1) } satisfies KeyHandlers);
+  if (top === 'room') Object.assign(h, { 'room.back': a.roomBack, 'room.prev': () => a.roomStep(-1), 'room.next': () => a.roomStep(1) } satisfies KeyHandlers);
   if (top === 'find') {
     Object.assign(h, {
       'find.close': a.findClose, 'find.go': a.findGo, 'find.prev': () => a.findMove(-1), 'find.next': () => a.findMove(1),

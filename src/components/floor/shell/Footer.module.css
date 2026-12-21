@@ -21,7 +21,11 @@
 .chip[aria-pressed="true"] .g { color: var(--on-accent); }
 .key { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-3); }
 .meter { width: 52px; flex: none; }
-.key svg { width: 46px; height: 8px; display: block; }
+.mark { display: inline-flex; align-items: center; gap: 4px; }
+.mark i { font: 700 14px/1 var(--font-ui); font-style: normal; }
+.mark[data-state="done"] i { color: var(--signal-ok); }
+.mark[data-state="partial"] i { color: var(--partial-ink); }
+.mark[data-state="missing"] i { color: var(--signal-bad-ink); }
 .pos { font: 700 12px/1 var(--font-label); letter-spacing: .08em; text-transform: var(--label-case); color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
 .pos i { width: 9px; height: 9px; border-radius: 2px; background: var(--wing); }
 .nav { border-color: var(--line); height: 30px; gap: 7px; color: var(--ink); max-width: 300px; }

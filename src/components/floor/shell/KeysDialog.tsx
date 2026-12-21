@@ -51,7 +51,7 @@ function CoverageMarks() {
     <section aria-label="What the marks mean">
       <h3>What the marks mean</h3>
       <dl className={k.marks}>
-        {COVERAGE_STATES.map((s) => <Mark key={s} mark={<i className={k.glyph} data-state={s}>{COVERAGE_STATE[s].glyph}</i>} name={COVERAGE_STATE[s].word}>{COVER_MEANS[s]}</Mark>)}
+        {COVERAGE_STATES.map((s) => <Mark key={s} mark={<i className={k.glyph} data-state={s}>{COVERAGE_STATE[s].glyph}</i>} name={s === 'n/a' ? 'Not applicable (N/A)' : COVERAGE_STATE[s].word}>{COVER_MEANS[s]}</Mark>)}
       </dl>
     </section>
   );

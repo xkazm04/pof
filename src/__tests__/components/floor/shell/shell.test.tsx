@@ -30,6 +30,55 @@ describe('one history model', () => {
   });
 });
 
+describe('from room to room', () => {
+  const q = () => new URLSearchParams(window.location.search);
+  const settle = () => new Promise((r) => { window.addEventListener('popstate', r, { once: true }); });
+  const room = (id: string) => ({ layer: 'room' as const, room: id });
+  /** What the room itself writes when its list is narrowed. */
+  const narrow = (list: string) => window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}&${list}`);
+  beforeEach(() => window.history.replaceState(null, '', '/layout?g=memo'));
+
+  it('a click sideways is a place: Back is the room before, and Floor Plan is still the plan', async () => {
+    navigate(room('props')); navigate(room('weapons')); navigate(room('vehicles'));
+    const popped = settle();
+    window.history.back();
+    await popped;
+    expect(q().get('at')).toBe('weapons');
+    navigateUp({ layer: 'plan' });
+    expect(q().get('at')).toBeNull();
+  });
+
+  it('a room gets its own list back, however it is entered, and never another room\u2019s', () => {
+    navigate(room('props'));
+    narrow('list=props&q=barrel&f=art:missing&f=audio:done');
+    navigate(room('weapons'), 'replace');
+    expect([q().get('list'), q().get('q'), q().getAll('f')]).toEqual([null, null, []]);
+    narrow('list=weapons&show=gaps');
+    navigate(room('props'), 'replace');
+    expect([q().get('list'), q().get('q'), q().getAll('f'), q().get('show')]).toEqual(['props', 'barrel', ['art:missing', 'audio:done'], null]);
+    navigate({ layer: 'plan' });
+    expect(window.location.search).toBe('?g=memo');
+    navigate(room('weapons'));
+    expect([q().get('list'), q().get('show')]).toEqual(['weapons', 'gaps']);
+  });
+
+  it('a cleared list stays cleared, a record keeps its room\u2019s list, and another game shares nothing', () => {
+    navigate(room('props'));
+    narrow('list=props&q=barrel');
+    navigate({ layer: 'item', room: 'props', kind: 'asset', key: 'a' });
+    expect(q().get('q')).toBe('barrel');
+    navigate(room('props'), 'replace');
+    window.history.replaceState(window.history.state, '', '/layout?g=memo&at=props');
+    navigate(room('weapons'), 'replace'); navigate(room('props'), 'replace');
+    expect(q().get('q')).toBeNull();
+    narrow('list=props&q=crate');
+    navigate({ layer: 'plan' });
+    window.history.replaceState(null, '', '/layout?g=other');
+    navigate(room('props'));
+    expect(q().get('q')).toBeNull();
+  });
+});
+
 describe('ways back from a record', () => {
   const at = () => new URLSearchParams(window.location.search).get('at');
   const settle = () => new Promise((r) => { window.addEventListener('popstate', r, { once: true }); });

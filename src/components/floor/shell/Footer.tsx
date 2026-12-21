@@ -9,10 +9,10 @@
  */
 import { memo, useLayoutEffect, useRef } from 'react';
 import f from './Footer.module.css';
-import { KEY_BAR, Meter, SegBar, Swatch } from '../plan/bars';
+import { Meter, Swatch } from '../plan/bars';
 import { ArtImg } from '../plan/pictures';
 import { LEVELS, LEVEL, type Level } from '../plan/geometry';
-import { AREA_STATE, AREA_STATES, type AreaState } from '@/lib/floor/states';
+import { AREA_STATE, AREA_STATES, COVERAGE_STATE, type AreaState } from '@/lib/floor/states';
 import { useZoom, type ZoomStore } from './zoomStore';
 import type { StepRung } from '../plan/summary';
 import type { ArtResolver } from '../plan/symbols';
@@ -77,8 +77,10 @@ function PlanKey() {
   return <span className={f.key}><span className={f.meter}><Meter r={{ steps: [...PLAN_BAR] }} /></span>done {'\u00B7'} in progress {'\u00B7'} not passed {'\u00B7'} to do</span>;
 }
 
-function KeyBar() {
-  return <span className={f.key}><SegBar p={KEY_BAR} />done {'\u00B7'} in progress {'\u00B7'} to do</span>;
+/** A room marks each cell with one of these, in these words. */
+const ROOM_KEY = ['done', 'partial', 'missing'] as const;
+function RoomKey() {
+  return <span className={f.key} data-role="app-room-key">{ROOM_KEY.map((s) => <span key={s} className={f.mark} data-state={s}><i aria-hidden="true">{COVERAGE_STATE[s].glyph}</i>{COVERAGE_STATE[s].word}</span>)}</span>;
 }
 
 /** Reads the plan's zoom itself: zooming re-renders these buttons and nothing else. */
@@ -146,7 +148,7 @@ export const Footer = memo(function Footer(p: FooterProps) {
           {p.prev && p.prev.id !== p.next?.id && nav(p.prev, -1)}
           {p.next && nav(p.next, 1)}
         </div>
-        <div className={f.end}><KeyBar />{keyBtn}</div>
+        <div className={f.end}><RoomKey />{keyBtn}</div>
       </footer>
     );
   }

@@ -142,8 +142,9 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     setKeysOpen(false); setPropose(null);
     navigate(fig === 'agents' ? { layer: 'hall', item: { kind: 'section', id: 'agents' } } : { layer: 'hall' });
   }, []);
-  const toPlan = useStable(() => (at.layer === 'item' ? navigate({ layer: 'plan' }, 'replace') : navigateBack(parentOf(at))));
-  const back = useStable(() => navigateBack(parentOf(at)));
+  // "Floor Plan" leads to the plan, also from a room that was entered from another room; a record goes one step back.
+  const toPlan = useCallback(() => navigateUp({ layer: 'plan' }), []);
+  const back = useStable(() => (at.layer === 'item' ? navigateBack(parentOf(at)) : navigateUp({ layer: 'plan' })));
   const upToRoom = useCallback((room: string) => navigateUp({ layer: 'room', room }), []);
   /** Opening pushes one entry; `replace` = stepping between records, which is one place however many steps it takes. */
   const onOpen = useCallback((room: string, kind?: string, key?: string, opts?: { replace?: boolean }) => {
@@ -153,7 +154,8 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   }, []);
 
   const artUrl = useCallback((key: string) => art(key).src, [art]);
-  const onRoom = useCallback((room: string) => { setReveal(null); navigate({ layer: 'room', room }, 'replace'); }, []);
+  /** A click sideways (side list, mini plan, footer) is a place to come Back to; a step with `[ ]` is not. */
+  const onRoom = useCallback((room: string, opts?: { replace?: boolean }) => { setReveal(null); navigate({ layer: 'room', room }, opts?.replace ? 'replace' : 'push'); }, []);
   // A lore selection lives in the address (`at=codex/<kind>:<key>`); selecting replaces, never grows history.
   const onLoreSelect = useStable((sel: LoreSelection | null) => {
     if (at.layer !== 'room' && at.layer !== 'item') return;
