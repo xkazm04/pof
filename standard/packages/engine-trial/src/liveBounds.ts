@@ -226,7 +226,7 @@ export function skinBounds(surface: Surface) {
           const dx = Math.max(0,f.min[0]-px,px-f.max[0]);
           const dz = Math.max(0,f.min[1]-pz,pz-f.max[1]);
           const d = dx*dx+dz*dz;
-          if (d>0 && d<0.09 && h<f.height+0.065) rim.push(v);
+          if (d>0 && d<0.09 && h-gap<f.height+0.065) rim.push(v);
           lip = Math.min(lip,h-f.height+lipCurvature*d);
         }
       }

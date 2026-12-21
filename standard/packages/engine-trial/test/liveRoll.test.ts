@@ -183,3 +183,20 @@ it('finishes the incoming uphill footfall only once the ankle commits to the hig
     }
   }
 });
+
+it('draws the pushing toe above the step before the hands take the load', () => {
+  const box = new Ground([{ type:'box',min:[0,-6],max:[4,6],height:0.15 }]);
+  const t = { x:-0.3,z:0,speed:2.86,yaw:Math.PI/2 };
+  for (const phase of [0.04,1.04]) {
+    const roll = launch(rig,box,t,startStride(rig,box,t,phase),t.yaw);
+    expect(roll.takeoff.position[1]).toBeLessThan(0.01);
+    const predict = rollFilter(action,rig,box,roll);
+    for (roll.age=1;roll.age<=16;roll.age++) {
+      const pose = predict();
+      if (roll.age<16) continue;
+      const [x,y] = jointPosition(worldJoints(pose,rig),`toe.${roll.lead}`);
+      expect(x).toBeLessThan(0);
+      expect(y).toBeGreaterThan(0.2);
+    }
+  }
+});

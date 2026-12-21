@@ -15,7 +15,7 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
     { type:'ellipsoid', center:[2,0,0], radii:[0.4,0.14,0.36] },
   ]);
   const action = playback(Array.from({ length:101 }, (_,i) => score(i)));
-  let error = 0, visited = 0, total = 0, braced = 0, tucked = 0;
+  let error = 0, visited = 0, total = 0, braced = 0, tucked = 0, swept = 0;
   for (const body of ['A','B'] as const) {
     const actor = rowan(body);
     const { surface } = actor;
@@ -28,6 +28,15 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
       const { origin, matrices } = skin;
       poses.push([ground,origin,matrices,true]);
       const result = fast(ground,origin,matrices,true);
+      if (result.rim.length) {
+        // A preview can be high before ground fitting. The same vertices
+        // must be checked along their paths after the fit.
+        const first = skinBounds(surface)(ground,origin,matrices,true);
+        const [x,y,z] = origin;
+        const high = skinBounds(surface)(ground,[x,y+0.35,z],matrices,true);
+        expect(high.rim).toEqual(first.rim);
+        swept += high.rim.length;
+      }
       surface.deform(matrices,points);
       const { gap, head } = clearance(ground,origin,points,surface.region);
       const lip = lipClearance(ground,origin,points,gap);
@@ -76,6 +85,7 @@ it('matches brute force on every pose, including crests, toe-off and rolling ove
       expect([again.lowest,again.highest,again.gap,again.lip]).toEqual([first.lowest,first.highest,first.gap,first.lip]);
     }
   }
+  expect(swept).toBeGreaterThan(0);
   expect(braced).toBeGreaterThan(0);
   expect(tucked).toBeGreaterThan(0);
   expect(error).toBeLessThan(0.000001);

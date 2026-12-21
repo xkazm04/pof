@@ -5,8 +5,8 @@ import {
 } from '@pof-std/engine-motion';
 import { type playback } from './rollScore.ts';
 import { type Ground } from './liveGround.ts';
-import { shoe } from './liveStride.ts';
-import { at, ease, minus, mix, mix3, projectLimb, type Target } from './liveLimb.ts';
+import { riser, shoe } from './liveStride.ts';
+import { at, ease, local as rotationOf, minus, mix, mix3, pitch, projectLimb, setLocal, type Target } from './liveLimb.ts';
 import { clock, duration, plantLeg, plantTime, rolling, type Roll } from './liveRoll.ts';
 
 /** Average the neighbourhood on the same quaternion hemisphere. */
@@ -136,6 +136,15 @@ export function rollFilter(
   const rock = world.near(x,z,0.28).features.some(f=>f.type==='ellipsoid');
   const next = roll.along(18+roll.gather);
   const rise = rock ? ease(0.04,0.12,y-world.height(next.x,next.z)) : 0;
+  // When the hip will cross a step before the palms land, bend
+  // the knee so the toe pushing off below cannot catch the lip.
+  const ledge = roll.retain && roll.nearRiser ? riser(world,x,z,0.5) : undefined;
+  let tuck = 0;
+  if (ledge && ledge.d>0) {
+    const hip = roll.along(14);
+    const across = -ledge.sign*(ledge.axis ? hip.z-z : hip.x-x)-ledge.d;
+    tuck = 0.245*ease(0.46,0.39,ledge.d)*ease(0.315,0.42,across);
+  }
   let planned = 0;
   return function predict() {
     const u = roll.age;
@@ -218,6 +227,15 @@ export function rollFilter(
       // A sharp turn can straighten the pushing knee over one tick.
       // Ease into reach earlier during the transfer of weight.
       plantLeg(pose,rig,roll.lead,target,-a,locked,roll.brake ? 0.25 : undefined);
+    }
+    // Counter-rotate the boot to preserve its world pitch.
+    if (tuck && age>6 && age<24) {
+      const knee = `shin.${roll.lead}` as const;
+      const boot = `foot.${roll.lead}` as const;
+      const sprint = ease(3.35,4.35,roll.travelling.speed);
+      const fold = tuck*gentle(8,16,age+1.25*sprint)*ease(24,18,age);
+      setLocal(pose,knee,quatMultiply(rotationOf(pose,knee),pitch(fold)));
+      setLocal(pose,boot,quatMultiply(pitch(-fold),rotationOf(pose,boot)));
     }
     if (rise && age>12 && age<24) {
       const leg = forward(pose,rig);
