@@ -1,5 +1,5 @@
 import {
-  centreOfMass, GRAVITY, JOINT_NAMES, jointPosition, quatConjugate, quatMultiply,
+  centreOfMass, GRAVITY, JOINT_NAMES, jointPosition, jointRotation, quatConjugate, quatMultiply,
   worldJoints, type JointName, type Pose, type Quat, type Vec3,
 } from '@pof-std/engine-motion';
 import { bagDeflection } from '@pof-std/engine-character';
@@ -43,23 +43,36 @@ function articulation(poses:Pose[]) {
   const results = JOINT_NAMES.map((name,i)=>{
     const step = poses.slice(1).map((b,t)=>angularStep(local(poses[t],i),local(b,i)));
     const positions = worlds.map(w=>jointPosition(w,name));
+    const global = worlds.map(w=>jointRotation(w,name));
+    const turns = global.slice(1).map((b,t)=>angularStep(global[t],b));
     const max = peak([0,...step.map(mag)]);
+    const combined = peak([0,...turns.map(mag)]);
     return {
       name, peakDegrees:max.value, tick:max.tick, rotationReversals:oneTickReversals(step),
       positionReversals:oneTickReversals(minus(positions)),
+      worldRotationReversals:oneTickReversals(turns),
+      worldPeakDegrees:combined.value, worldPeakTick:combined.tick,
     };
   });
-  const reversals = results.reduce((s,j)=>s+j.rotationReversals.length+j.positionReversals.length,0);
+  const reversals = results.reduce((s,j)=>s+j.rotationReversals.length+j.positionReversals.length+j.worldRotationReversals.length,0);
+  const spin = results.reduce((a,b)=>a.worldPeakDegrees>b.worldPeakDegrees?a:b);
+  const cumulative = worlds.map(w=>jointRotation(w,spin.name));
+  const spinTrace = cumulative.slice(1).map((b,t)=>mag(angularStep(cumulative[t],b)));
   const worst = results.reduce((a,b)=>a.peakDegrees>b.peakDegrees?a:b);
   return {
     rotation: {
       boundDegreesPerTick:12, maxDegreesPerTick:worst.peakDegrees, joint:worst.name, tick:worst.tick,
       pass:worst.peakDegrees<=12,
+      combined:{
+        joint:spin.name,tick:spin.worldPeakTick,degrees:spin.worldPeakDegrees,
+        stepsFromTick1:spinTrace,
+        method:'World orientation includes the sum of parent motions. The 12 degree check applies to each local joint. See the trace for the fastest combined turn.',
+      },
       method:'Geodesic angle between consecutive parent-relative quaternions at 60 Hz. Pelvis includes the full roll.',
     },
     reversals: {
       boundMax:0, count:reversals, pass:reversals===0, measurements:results,
-      method:'One rotation step or world displacement points against both adjacent steps. No magnitude cutoff.',
+      method:'One local rotation step, combined world rotation step or world displacement points against both adjacent steps. No magnitude cutoff.',
     },
   };
 }

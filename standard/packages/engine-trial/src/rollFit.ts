@@ -628,7 +628,24 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
   // Absorb the drop into the fingers over the first hand plant. Settle
   // the longer, stationary toe holds against the final C2 height curve.
   const catchPose = settleHolds(seed,'hands');
-  return settleHolds(settleLift(catchPose),'feet');
+  const held = settleHolds(settleLift(catchPose),'feet');
+  return cushionStride(held);
+}
+
+/** Ease the femur into the first landing. Split the knee correction
+ * across hip and ankle so their net pitch at the sole stays fixed.
+ * Relax the last toe bend before push-off. Offsets are degrees. */
+export function cushionStride(rows:number[][]) {
+  const result = rows.map(r=>r.slice());
+  const leg = legBase('l');
+  for (const [i,v] of [.08,.26,.37,.43,-.35,-.23,-.04].entries()) {
+    const row = result[i+5];
+    row[leg] += v;
+    row[leg+3] += v*1.94;
+    row[leg+4] += v*.94;
+  }
+  for (const [i,v] of [.03,-.085,-.19,.20,.24].entries()) result[i+90][leg+6] += v;
+  return result;
 }
 
 /** The primary solve is dominated by the weight-bearing limbs. Settle

@@ -1,6 +1,7 @@
 import { expect,test } from 'vitest';
 import { GRAVITY, quatFromAxisAngle } from '@pof-std/engine-motion';
 import { angularStep, kinematics, oneTickReversals } from '../src/rollKinematics.ts';
+import { cushionStride } from '../src/rollFit.ts';
 import { liftSpline, settleLift } from '../src/rollLift.ts';
 import { course, DEG, horizontalAcceleration, LAST, playback, score } from '../src/rollScore.ts';
 
@@ -82,4 +83,17 @@ test('changes horizontal speed only under load and differentiates the actual cou
       expect(horizontalAcceleration(t)[j]).toBeCloseTo(expected,6);
     }
   }
+});
+
+test('shares the landing correction while retaining sole pitch and all other holds', () => {
+  const guide = Array.from({length:LAST+1},(_,t)=>score(t));
+  const result = cushionStride(guide);
+  const pitch = (r:number[])=>-r[17]+r[20]-r[21];
+  for (const [t,row] of result.entries()) {
+    expect(pitch(row)).toBeCloseTo(pitch(guide[t]),10);
+    if (t<5 || (t>11 && t<90) || t>94) expect(row).toEqual(guide[t]);
+    expect(row[0]).toBe(guide[t][0]);
+  }
+  expect(result[8][17]).toBeGreaterThan(guide[8][17]);
+  expect(result[9][17]).toBeLessThan(guide[9][17]);
 });
