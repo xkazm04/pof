@@ -259,3 +259,26 @@ it('lets the landing foot take weight before a reversal at heel strike', () => {
     }
   }
 });
+
+it('releases the first wrist while the other supports the turn over a ridge', () => {
+  const course = new Ground([
+    { type:'ramp',axis:'z',min:[-10,-3],max:[10,0],h0:0,h1:0.804 },
+    { type:'ramp',axis:'z',min:[-10,0],max:[10,3],h0:0.804,h1:0 },
+  ]);
+  for (const phase of [0,1]) {
+    const t = { x:0,z:-1.3,speed:0,yaw:phase ? -2.1 : 2.1 };
+    const roll = launch(rig,course,t,startStride(rig,course,t,phase),phase ? 0.18 : -0.18);
+    const predict = rollFilter(action,rig,course,roll);
+    const path: Vec3[][] = [];
+    for (roll.age=1;roll.age<=roll.gather+24;roll.age++) {
+      const joints = worldJoints(predict(),rig);
+      if (clock(roll)>=19) path.push([jointPosition(joints,'hand.l'),jointPosition(joints,'hand.r')]);
+    }
+    const distance = (i: number) => {
+      const [x,,z] = path[0][i], [u,,v] = path.at(-1)![i];
+      return Math.hypot(u-x,v-z);
+    };
+    expect(distance(phase)).toBeGreaterThan(0.06);
+    expect(distance(1-phase)).toBeLessThan(0.002);
+  }
+});

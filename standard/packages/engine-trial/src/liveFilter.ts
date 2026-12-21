@@ -96,17 +96,20 @@ function brace(
   anchor: ReturnType<typeof contact>, age: number, target: Target, shoulder: Vec3, length: number,
 ) {
   const { first, x,z, normal, aligned, lift } = anchor;
-  const w = first ? gentle(8,19.5,age)*gentle(29,20.8,age) : gentle(8.5,19.5,age)*gentle(35,25.25,age);
+  const w = first ? gentle(8,19.5,age)*ease(26.1,20.78,age) : gentle(8.5,19.5,age)*gentle(35,25.25,age);
   // As the wrist approaches the shoulder, yield the anchor early.
   // A short lever can turn a small wrist correction into a wide
   // elbow sweep at the end of the plant.
-  const unlock = first ? 0 : 0.6*ease(24,29,age)*ease(0.63,0.28,Math.hypot(...minus(target.position,shoulder))/length);
-  const dx = (x-target.position[0])*w*(1-unlock), dz = (z-target.position[2])*w*(1-unlock);
-  const climb = -(dx*normal[0]+dz*normal[2])/normal[1];
-  target.position[0] += dx;
+  const dx = x-target.position[0], dz = z-target.position[2];
+  const level = -(dx*normal[0]+dz*normal[2])/normal[1];
+  const reach = Math.hypot(x-shoulder[0],target.position[1]+level-shoulder[1],z-shoulder[2])/length;
+  const unlock = first ? 0 : 0.30*ease(25,29.5,age)*ease(0.55,0.38,reach);
+  const hold = w*(1-unlock);
+  const climb = level*hold;
+  target.position[0] += dx*hold;
   const land = first ? 18 : 19;
   target.position[1] += climb+lift*gentle(9,land-4,age)*gentle(land,land-4,age);
-  target.position[2] += dz;
+  target.position[2] += dz*hold;
   // Peel one hand away and keep pressure on the other until the
   // shoulder can take the load.
   if (first) target.position[1] += 0.035*ease(18,23,age)*ease(28,23,age)*ease(0.055,0.01,climb);
