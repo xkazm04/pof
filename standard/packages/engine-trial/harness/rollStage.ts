@@ -5,6 +5,7 @@ import type { DressState } from '@pof-std/engine-character';
 import { restPose } from '@pof-std/engine-motion';
 import { bareActor, courierActor, type RollActor } from '../src/rollActor.ts';
 import { course, playback, rig } from '../src/rollScore.ts';
+import { detector, exposures } from '../src/rollSamples.ts';
 import { floorLight } from '../src/rollGround.ts';
 import { daylight, stage, type Camera } from '../src/rollStage.ts';
 
@@ -14,6 +15,8 @@ export interface Shot {
   width: number;
   height: number;
   look?: LookId;
+  samples?: number;
+  radius?: number;
   state?: DressState;
 }
 
@@ -63,7 +66,7 @@ window.courier = {
     return init.info;
   },
 
-  async take({ tick, camera, width, height, state, look = 'stylised-v1' }) {
+  async take({ tick, camera, width, height, state, samples = 1, radius, look = 'stylised-v1' }) {
     const pose = tick < 0 ? restPose(rig) : animation.pose(tick);
     const batch = emptyBatch(++frame + 1);
     batch.transform = { handles: Uint32Array.of(set.handle), transforms: translateScale(...pose.root.position, 1) };
@@ -79,10 +82,16 @@ window.courier = {
       matrices, boundsRadii: Float32Array.of(2.5),
     });
     if (!result.ok) throw new Error(JSON.stringify(result));
-    const f = daylight(camera, { width, height }, frame, set.handle, look, tick < 0 ? 0 : course(tick)[2]);
-    const { color, entityIds } = await ex.capture(f);
-    if (!entityIds.includes(1)) throw new Error(`No actor pixels at ${tick}`);
-    return color.toBase64();
+    const light = exposures(samples,radius);
+    const sum = samples>1 ? detector(width,height) : undefined;
+    for (const sample of light) {
+      const f = daylight(camera, { width, height }, frame, set.handle, look, tick < 0 ? 0 : course(tick)[2], sample);
+      const { color, entityIds } = await ex.capture(f);
+      if (!entityIds.includes(1)) throw new Error(`No actor pixels at ${tick}`);
+      if (!sum) return color.toBase64();
+      sum.add(color);
+    }
+    return sum!.read().toBase64();
   },
   close() { ex.destroy(); },
 };

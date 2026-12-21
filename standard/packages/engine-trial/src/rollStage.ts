@@ -6,6 +6,7 @@ import {
   type FrameRequest, type MeshCommand, type ResourceCommand,
 } from '@pof-std/engine-render3d';
 import type { Vec3 } from '@pof-std/engine-motion';
+import { central, type Sample } from './rollSamples.ts';
 import { court, plaster } from './rollGround.ts';
 import { diffuse, occlusion, shadeColours } from './rollAmbient.ts';
 import { dressColours, paintTextures, type PaintPixels } from './rollPaint.ts';
@@ -74,27 +75,32 @@ export function stage(actor: RollActor, sheet?: PaintPixels) {
 
 export function daylight(
   camera: Camera, viewport: { width: number; height: number }, tick: number, handle: number,
-  look: LookId, targetZ: number,
+  look: LookId, targetZ: number, sample: Sample = central,
 ): FrameRequest {
   const { centre, azimuth, elevation, span } = camera;
   const a = azimuth * DEG, b = elevation * DEG;
   const h = span / 2, w = h * viewport.width / viewport.height;
   const ray = [-Math.sin(a) * Math.cos(b), -Math.sin(b), -Math.cos(a) * Math.cos(b)];
   const eye = centre.map((v, k) => v - (camera.distance ?? 18) * ray[k]);
-  const sun = normalizeOr([-0.51, 0.96, 0.58], UP);
+  const { sun, dx, dy } = sample;
+  const projection = camera.distance
+    ? perspective(2*Math.atan(h/camera.distance),w/h,0.1,118)
+    : ortho(-w, w, -h, h, 0.1, 118);
+  for (let j=0;j<16;j+=4) {
+    projection[j] += projection[j+3]*2*dx/viewport.width;
+    projection[j+1] += projection[j+3]*2*dy/viewport.height;
+  }
   const sunEye = [4 * sun[0], 0.8 + 4 * sun[1], targetZ + 4 * sun[2]];
   const sunView = lookTo(sunEye, sun.map(v => -v), UP);
   const mapSize = 4096, radius = 1.94;
   return {
     frame: tick, tick, alpha: 0, viewport, resetHistory: true,
-    view: lookTo(eye, ray, UP), projection: camera.distance
-      ? perspective(2*Math.atan(h/camera.distance),w/h,0.1,118)
-      : ortho(-w, w, -h, h, 0.1, 118),
+    view: lookTo(eye, ray, UP), projection,
     lighting: {
       look, lookHash: lookHash(LOOKS[look]), sunDirection: sun,
-      sunRadiance: [1.32,1.15,0.96], skyZenith: [0.41,0.53,0.71],
-      skyHorizon: [0.57,0.63,0.74], ground: [0.36,0.26,0.21],
-      fogDensity: 0.002, fogHeightFalloff: 0.08, exposure: 1.06,
+      sunRadiance: [1.46,1.26,1.06], skyZenith: [0.33,0.44,0.66],
+      skyHorizon: [0.45,0.56,0.74], ground: [0.33,0.235,0.196],
+      fogDensity: 0.002, fogHeightFalloff: 0.08, exposure: 1.0,
     },
     shadow: {
       viewProjection: multiply(ortho(-radius, radius, -radius, radius, 0.1, 9), sunView),
