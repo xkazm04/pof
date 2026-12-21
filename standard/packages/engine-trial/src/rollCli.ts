@@ -5,7 +5,7 @@ import { installResolveHook } from './resolveHook.ts';
 
 installResolveHook();
 const [command, out] = process.argv.slice(2);
-if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study|dress|watch|guide <directory>');
+if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study|dress|watch|guide|audit <directory> [destination]');
 mkdirSync(out, { recursive: true });
 const file = join(out, 'fit.json');
 if (command === 'guide') {
@@ -22,6 +22,15 @@ if (command === 'guide') {
     process.stdout.write(`iteration ${iteration}, error ${error.toFixed(3)}\n`);
   const seed = rehearse(12,log);
   writeFileSync(file, JSON.stringify(dressFit(seed,12,log)));
+} else if (command === 'audit') {
+  const { audit } = await import('./rollAudit.ts');
+  const destination = process.argv[4] ?? out;
+  mkdirSync(destination,{recursive:true});
+  const result = audit(JSON.parse(readFileSync(file,'utf8')));
+  writeFileSync(join(destination,'metrics.json'),JSON.stringify(result,(_,v)=>
+    typeof v==='number' ? Number(v.toPrecision(9)) : v,2)+'\n');
+  process.stdout.write(JSON.stringify({pass:result.pass,failed:result.failed,tuck:result.tuck})+'\n');
+  if (!result.pass) process.exitCode = 1;
 } else if (command === 'watch') {
   const { watch } = await import('./rollCaptureNode.ts');
   await watch(JSON.parse(readFileSync(file,'utf8')),out);
