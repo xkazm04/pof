@@ -167,7 +167,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
     });
   } else {
-    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: 'no lore written yet (an agent writes it with setLore)' });
+    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: 'No agent has read this game\u2019s story documents yet' });
   }
   const achievements = achievementsArea(prod?.achievements);
   if (achievements) out.push(achievements);

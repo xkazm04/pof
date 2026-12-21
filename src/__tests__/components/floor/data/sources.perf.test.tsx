@@ -28,6 +28,15 @@ describe('the open game and the switcher', () => {
     expect(asked.indexOf('/api/games/rtai/floor/theme')).toBeLessThan(asked.indexOf('/api/games/pof/floor'));
   });
 
+  it('serves lore to the shell and the board from one read, and to a remount at once', async () => {
+    const d = await import('@/components/floor/data/floorSource');
+    const [shell, board] = await Promise.all([d.apiSource.lore('rtai'), d.apiSource.lore('rtai')]);
+    expect([shell, board, count('/floor/lore')]).toEqual([{ ok: true, data: null }, { ok: true, data: null }, 1]);
+    // The shell hands out copies of the source; what is held does not depend on which copy asks.
+    expect({ ...d.apiSource }.peek?.lore('rtai')).toBeNull();
+    expect(d.apiSource.peek?.lore('gtai')).toBeUndefined();
+  });
+
   it('hands out a new source after a write, with the new plan; and keeps the plan when the server is gone', async () => {
     const m = await import('@/components/floor/shell/sources');
     const d = await import('@/components/floor/data/floorSource');
