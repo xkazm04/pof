@@ -12,6 +12,7 @@ import { FloorL2Schema, type FloorL2 } from '@/lib/floor/types';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import type { FloorGame } from '@/lib/floor/read/game';
 import { questRows } from '@/lib/floor/read/l1/story';
+import { internalWords } from '@/lib/floor/read/internalWords';
 import { conditionWords } from '@/lib/floor/read/l2/questmap';
 import { questDocs } from '@/lib/floor/read/l2/questDocs';
 import { countVoices, questVoices, voiceProgress, type VoiceState } from '@/lib/floor/read/l2/questVoice';
@@ -177,5 +178,32 @@ describe('act maps', () => {
     expect(Array.isArray(m.nodes[0].lines)).toBe(true);
     expect(m.nodes[1].lines).toBeUndefined();
     expect(m.links).toEqual([{ kind: 'quest', key: 'collect-call', desc: 'Quest in this act' }, { kind: 'zone', key: 'districts-1', desc: 'Place in this act' }]);
+  });
+});
+
+describe('no code names on a story page', () => {
+  /** Fields a page reads by, or shows under Sources only. */
+  const BEHIND = new Set(['id', 'key', 'path', 'l1', 'kind', 'source', 'sources', 'loreSource', 'recordNote', 'written', 'speaker', 'character', 'image', 'map', 'rule']);
+  const said = (v: unknown, key = ''): [string, string][] => (typeof v === 'string' ? [[key, v]]
+    : Array.isArray(v) ? v.flatMap((x) => said(x, key))
+      : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (BEHIND.has(k) ? [] : said(x, k))) : []);
+  it('whatever the plan writes into its notes', () => {
+    const o = { db, now: T0 };
+    const r = setProduction(G, {
+      acts: [{ id: 'act1', label: 'Act 1', beats: [
+        { label: 'Fight', state: 'partial', note: 'wave dale_patrol: 6 patrol cops; docs/bosses/krump.md; only cash carries (CampaignState)' },
+        { label: 'Tests', state: 'done', note: 'quest-collect-call.json all 6 beats reached; n18-districts' },
+      ] }],
+      characters: [], inventory: [{ id: 'districts', room: 'art', kind: 'environments', label: 'Districts', items: [{ name: 'Mixed + turf_a zones', state: 'partial', note: 'turf_point.json; dock_9 stands (d5/roofs, v32)' }] }],
+    }, o);
+    if (!r.ok) throw new Error(r.error);
+    const kinds = new Map(Object.values(buildL2Index(game())).flatMap((x) => Object.values(x).flat()).map((e) => [`${e.kind} ${e.key}`, e]));
+    // An act map keeps each beat's note as written for its Sources and draws `summary`.
+    const drawn = (e: { kind: string }, k: string) => !(e.kind === 'questmap' && k === 'note');
+    const pages = [...kinds.values()].filter((e) => ['quest', 'beat', 'questmap', 'zone'].includes(e.kind));
+    expect(new Set(pages.map((e) => e.kind)).size).toBe(4);
+    const bad = pages.flatMap((e) => said(buildL2Page(game(), e.kind, e.key)?.item).filter(([k]) => drawn(e, k)).flatMap(([k, t]) => internalWords(t).map((w) => `${e.kind} ${e.key} ${k}: ${w}`)));
+    expect(bad).toEqual([]);
+    expect(page('beat', 'beat:act1:1').evidence).toBe('6 patrol cops; only cash carries');
   });
 });

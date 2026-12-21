@@ -63,12 +63,12 @@ function cityPart(city: City, text: string): { map: Record<string, unknown>; siz
   const [z, ...more] = at.zones;
   const chunks = at.zones.map((x) => g.chunksPerZone[x] ?? 0);
   const km2 = g.cellM ? +((chunks.reduce((a, b) => a + b, 0) * g.cellM * g.cellM) / 1e6).toFixed(2) : undefined;
-  const parts = at.zones.map((x, k) => `${k ? '+ ' : ''}${x}: ${chunks[k]} chunks`).join(' ');
+  const parts = at.zones.map((x, k) => `${k ? '+ ' : ''}${placeName(x)}: ${chunks[k]} chunks`).join(' ');
   return {
     map: { kind: 'grid', ref: g.id, highlight: at.zones, grid: { ...g }, note: `the ${g.id} city grid; this part sits in the highlighted zone${more.length ? 's' : ''} (its exact block is not in the grid)`, source: src },
     size: km2 !== undefined
-      ? { value: km2, unit: 'km2', note: `the whole ${at.zones.join(' + ')} zone${more.length ? 's' : ''} (${parts}, ${g.cellM} x ${g.cellM} m each); this part has no separate size`, source: src }
-      : { note: `the ${at.zones.join(' + ')} zone covers ${parts}; no source in the game defines the chunk size in metres` },
+      ? { value: km2, unit: 'km2', note: `the whole ${at.zones.map(placeName).join(' + ')} zone${more.length ? 's' : ''} (${parts}, ${g.cellM} x ${g.cellM} m each); this part has no separate size`, source: src }
+      : { note: `the ${at.zones.map(placeName).join(' + ')} zone covers ${parts}; no source in the game defines the chunk size in metres` },
     zoneStats: more.length ? Object.fromEntries(at.zones.map((x) => [x, zoneStats(city, x)])) : zoneStats(city, z),
     zone: z,
     places: city.places.filter((p) => at.zones.includes(p.zone)).map((p) => compact({ id: p.id, name: placeTitle(p.id), rule: p.rule, doc: trunc(placeDoc(p.doc), 420), written: p.doc })),
