@@ -9,7 +9,8 @@ import { Section, StateFlag, plain, stateLook } from './parts';
 import { countWords, stepWhy, stepsStatus, type ProductionStep } from './recordStatus';
 import s from './Production.module.css';
 
-function Said({ x }: { x: ProductionStep }) {
+/** What the reviewer said of one step: the point, then the full text folded. Also for a page that shows one step alone. */
+export function Said({ x }: { x: ProductionStep }) {
   const v = x.verdict;
   if (!v || !(v.theme || v.quote || v.full || v.older)) return null;
   const quoted = v.quote && v.quote !== v.full ? v.quote : undefined;

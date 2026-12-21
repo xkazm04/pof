@@ -56,13 +56,6 @@
 .page .inline:hover { border-bottom-color: currentColor; }
 
 /* steps */
-.review { margin-top: 7px; padding: 8px 11px 9px; background: var(--softer); border-left: 3px solid var(--signal-partial); border-radius: 0 var(--radius-s) var(--radius-s) 0; font-size: 13px; line-height: 1.45; }
-.review[data-pass] { border-left-color: var(--signal-ok); }
-.review > b { display: block; font: 680 13px/1.4 var(--font-label); }
-.review q { color: var(--ink-2); quotes: "\201C" "\201D"; }
-.review details { margin-top: 5px; }
-.review summary { cursor: pointer; color: var(--sign); font: 650 12px/1.6 var(--font-label); }
-.review details p { margin-top: 5px; font-size: 13px; }
 .iconRow { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 11px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
 .iconRow img { width: 64px; height: 64px; object-fit: cover; border: var(--rim); border-radius: var(--radius-s); }
 

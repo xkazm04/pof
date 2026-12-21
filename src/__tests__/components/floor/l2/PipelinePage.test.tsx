@@ -35,7 +35,7 @@ describe('PipelinePage', () => {
     expect(rail[1].textContent).toContain('Partial');
     fireEvent.click(rail[1]);
     expect([...container.querySelectorAll('td')].map((x) => x.textContent)).toEqual(['Push-in', '8']);
-    expect(container.textContent).toContain('Passed its automatic check, but the review sent it back.');
+    expect(container.textContent).toContain('Passed its automatic check, but the design review sent it back, 78\u00a0of\u00a0100.');
     expect(container.textContent).toContain('what happens, shot by shot');
     fireEvent.click(rail[2]);
     expect(container.textContent).toContain('Decides the light of each moment.');

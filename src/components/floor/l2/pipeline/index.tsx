@@ -11,10 +11,8 @@ import { connections } from '../connections';
 import { useFloorKeys } from '../../keys';
 import { Page, Panel, Sheet } from '../encounter/Panel';
 import { LinksRow, RecordHead, Section, StateFlag, asRec, plain } from '../parts';
-import { Review } from '../table/common/Rail';
-import Production from '../Production';
-import { stepsStatus } from '../recordStatus';
-import { decides, stepLine } from '../stepLine';
+import Production, { Said } from '../Production';
+import { stepWhy, stepsStatus } from '../recordStatus';
 import { Blocks } from './Blocks';
 import { useStep } from './useStep';
 import s from './pipeline.module.css';
@@ -34,9 +32,9 @@ function StepSide({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: n
   const x = steps[at], next = steps[at + 1];
   return (
     <>
-      <div><StateFlag state={x.state} /><p className={s.reason}>{plain(stepLine(x))}</p></div>
+      <div><StateFlag state={x.state} /><p className={s.reason}>{plain(stepWhy(x) ?? '')}</p></div>
       {x.purpose && x.state !== 'missing' ? <p className={s.reason}><b>What it is about:</b> {x.purpose}.</p> : null}
-      {x.verdict ? <Review v={x.verdict} /> : x.state !== 'missing' ? <p className={s.reason}>No reviewer has looked at this step.</p> : null}
+      {x.verdict ? <Said x={x} /> : x.state !== 'missing' ? <p className={s.reason}>No reviewer has looked at this step.</p> : null}
       {x.left ? <p className={s.reason}>{x.left === 1 ? 'One part of this step is a note' : `${x.left} parts of this step are notes`} for the engine or the tools: read them under Sources.</p> : null}
       <div className={s.walk}>
         <button type="button" onClick={() => onPick(at - 1)}><small>Before</small>{at === 0 ? 'Overview' : steps[at - 1].name}</button>
@@ -62,11 +60,11 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
           <Panel key={at} title={step?.name ?? 'The record'} meta={step ? `step ${at + 1} of ${steps.length}` : undefined} more="More of it">
             {item.caveat && !step ? <p className={s.caveat} role="note">{item.caveat}</p> : null}
             {main?.length ? <Blocks blocks={main} />
-              : step ? <div className={s.empty}><h3>{step.state === 'missing' ? 'Not started' : 'Nothing to read here'}</h3><p>{step.state === 'missing' ? plain(decides(step)) : step.left ? 'What it wrote is for the engine and the tools. It is listed under Sources.' : 'This step left no text and no picture, only its result, which stands on the right.'}</p></div>
+              : step ? <div className={s.empty}><h3>{step.state === 'missing' ? 'Not started' : 'Nothing to read here'}</h3><p>{step.state === 'missing' ? plain(stepWhy(step) ?? '') : step.left ? 'What it wrote is for the engine and the tools. It is listed under Sources.' : 'This step left no text and no picture, only its result, which stands on the right.'}</p></div>
                 : (
                   <>
                     <div className={s.empty}><h3>Nothing is written yet</h3><p>These steps make it, in this order. Each one opens from the rail above.</p></div>
-                    <Blocks blocks={[{ t: 'cards', ordered: true, wide: true, items: steps.map((x) => ({ name: x.name, text: decides(x) })) }]} />
+                    <Blocks blocks={[{ t: 'cards', ordered: true, wide: true, items: steps.map((x) => ({ name: x.name, text: stepWhy(x) })) }]} />
                   </>
                 )}
           </Panel>
