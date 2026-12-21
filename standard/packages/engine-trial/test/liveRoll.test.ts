@@ -165,3 +165,21 @@ it('settles over a higher tread on a cut as the jog preview advances beyond it',
     }
   }
 });
+
+it('finishes the incoming uphill footfall only once the ankle commits to the high side', () => {
+  const box = new Ground([{ type:'box',min:[0,-6],max:[4,6],height:0.15 }]);
+  for (const sign of [-1,1]) for (const phase of [0.1,0.4,0.6]) {
+    const t = { x:2+sign*2.1,z:0,speed:2.84,yaw:-sign*1.12 };
+    const stride = startStride(rig,box,t,phase+(sign>0 ? 1 : 0));
+    const roll = launch(rig,box,t,stride,t.yaw-sign*3*Math.PI/4);
+    const [x,y] = roll.takeoff.position;
+    const inset = 2-sign*(x-2);
+    if (phase<0.2) {
+      expect(y).toBeLessThan(0.01);
+      expect(inset).toBeLessThan(-0.1);
+    } else {
+      expect(y).toBeCloseTo(0.152,3);
+      expect(inset).toBeGreaterThan(0.06);
+    }
+  }
+});

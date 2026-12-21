@@ -108,6 +108,24 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const walk = strideCopy(stride);
   advanceStride(r,world,aheadT,walk);
   const next = forward(jogging(r,world,aheadT,walk),r);
+  if (!retain && !brake && stride.goal[lead].position[1]-takeoff.position[1]>0.09) {
+    // When the swinging boot has crossed the face already, finish
+    // its approach on the high side before changing direction.
+    const [px,,pz] = takeoff.position;
+    const face = riser(world,px,pz,0.24);
+    if (face) {
+      const { axis, sign, d } = face;
+      const ankle = at(next,`foot.${lead}`).position;
+      const outside = d+sign*(axis ? ankle[2]-pz : ankle[0]-px);
+      const base = at(last,`foot.${lead}`).position;
+      const speed = sign*(axis ? ankle[2]-base[2] : ankle[0]-base[0]);
+      const outward = sign*(axis ? Math.cos(facing) : Math.sin(facing));
+      if (outside+1.6*speed<0.03 && d+0.15*Math.max(0,outward)<0.215*k) {
+        const inset = -sign*(d+0.07*k);
+        takeoff = pushOff(r,world,px+(axis ? 0 : inset),pz+(axis ? inset : 0),facing);
+      }
+    }
+  }
   const travelling = { ...start };
   const entry = strideCopy(stride);
   const recovery = startStride(r,world,along(48+gather),lead === 'r' ? 0.085 : 1.085);
