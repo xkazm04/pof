@@ -90,7 +90,7 @@ export default function EncounterPage({ ctx, item }: { ctx: DeskContext; item: E
       <Page dataRole="l2-encounter">
         <RecordHead stamp="Weapon chain" meta={[c.weapon]} title={item.title} intro={item.subtitle} status={status} figures={[{ label: 'Damage per second', value: c.damagePerS }, { label: 'Seconds', value: c.seconds }, { label: c.strikes.length === 1 ? 'Strike' : 'Strikes', value: c.strikes.length }]} />
         <Sheet columns="minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.1fr)">
-          <Panel title="The strikes" meta="in order" more="More"><Chain c={c} /></Panel>
+          <Panel title="The strikes" meta="in order" more="More strikes"><Chain c={c} /></Panel>
           <Compare key={ctx.page.key} c={c} id={item.l1.id} name={item.title} />
           <Panel title={`${c.weapon} chains`} meta="strongest first" more="More chains"><SameWeapon c={c} id={item.l1.id} onOpen={ctx.open} /><Section title="By weapon" count="the middle chain of each"><Weapons c={c} /></Section></Panel>
           <Panel title="Behind it" more="More steps"><Behind ctx={ctx} item={item} /></Panel>

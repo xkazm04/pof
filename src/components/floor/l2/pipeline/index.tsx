@@ -57,7 +57,7 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
       <div className={s.body}>
         <StepRail steps={steps} at={at} onPick={pick} />
         <Sheet columns="minmax(0, 1fr) clamp(320px, 25%, 440px)">
-          <Panel key={at} title={step?.name ?? 'The record'} meta={step ? `step ${at + 1} of ${steps.length}` : undefined} more="More of it">
+          <Panel key={at} title={step?.name ?? 'The record'} meta={step ? `step ${at + 1} of ${steps.length}` : undefined} more={step ? `More: ${step.name}` : 'More of the record'}>
             {item.caveat && !step ? <p className={s.caveat} role="note">{item.caveat}</p> : null}
             {main?.length ? <Blocks blocks={main} />
               : step ? <div className={s.empty}><h3>{step.state === 'missing' ? 'Not started' : 'Nothing to read here'}</h3><p>{step.state === 'missing' ? plain(stepWhy(step) ?? '') : step.left ? 'What it wrote is for the engine and the tools. It is listed under Sources.' : 'This step left no text and no picture, only its result, which stands on the right.'}</p></div>
@@ -68,7 +68,7 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
                   </>
                 )}
           </Panel>
-          <Panel key={`side${at}`} title="Where it stands" more="More">
+          <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
             {step ? <StepSide steps={steps} at={at} onPick={pick} /> : untouched ? <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p> : <Production steps={steps} />}
             {!step && links.length ? <Section title="Linked to" count={links.length}><div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div></Section> : null}
           </Panel>

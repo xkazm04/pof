@@ -100,7 +100,7 @@ export default function EnemyPage({ ctx, item }: { ctx: DeskContext; item: Enemy
         <Panel title="Against the others" meta={others > 0 ? `${others} other enemies` : undefined} more="More figures">
           <Figures key={ctx.page.key} id={item.l1.id} name={item.title} figures={item.figures} short={item.attacks.some((a) => a.short)} />
         </Panel>
-        <Panel title="Where and how it fights" more="More below">
+        <Panel title="Where and how it fights" more="More on its fights">
           {rest ? <p className={s.full}>{plain(rest)}</p> : null}
           <Section title="Where the player meets it">
             {item.appearances?.length

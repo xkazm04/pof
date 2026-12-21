@@ -5,7 +5,7 @@
 import { trunc } from '../derive';
 import { isInternalWording, readable } from '../internalWords';
 
-const KEY_WORDS: Readonly<Record<string, string>> = { tcIn: 'From second', tcOut: 'To second', tc: 'At second' };
+const KEY_WORDS: Readonly<Record<string, string>> = { tcIn: 'From second', tcOut: 'To second', tc: 'At second', skipped: 'Already in the project', created: 'Made by this step' };
 /** A data key as words: `lightAttackReferenceDamage` -> "Light attack reference damage". */
 export function label(k: string): string {
   if (KEY_WORDS[k]) return KEY_WORDS[k];

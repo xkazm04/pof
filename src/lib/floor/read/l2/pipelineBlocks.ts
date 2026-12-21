@@ -70,12 +70,16 @@ function flat(say: Say, v: unknown, n = 300): string | undefined {
 
 const MAX_ROWS = 14;
 
+const blank = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
+
 function ofObjects(say: Say, title: string, rows: readonly Json[], total = rows.length): Block | undefined {
   const found = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !NOISE.test(k) && rows.some((r) => r[k] !== null && r[k] !== undefined));
-  const all = rows.slice(0, MAX_ROWS).map((r) => found.map((k) => flat(say, r[k], 220) ?? ''));
-  // A column of code names only is a note for the engine, and so is a row that has nothing else.
-  const at = found.map((_, i) => i).filter((i) => all.some((c) => c[i])), keys = at.map((i) => found[i]);
-  const cells = all.map((c) => at.map((i) => c[i])).filter((c) => c.some(Boolean));
+  const shown = rows.slice(0, MAX_ROWS), all = shown.map((r) => found.map((k) => flat(say, r[k], 220) ?? ''));
+  // What was written and is not told is a code name: a column of mostly those is a note for the engine, and so is a row that lost its name.
+  const lost = (i: number, j: number) => !all[i][j] && !blank(shown[i][found[j]]);
+  const at = found.map((_, j) => j).filter((j) => { const told = all.filter((c) => c[j]).length; return told > 0 && told > shown.filter((_, i) => lost(i, j)).length; });
+  const keys = at.map((j) => found[j]), named = Math.max(0, keys.findIndex((k) => NAMES.includes(k)));
+  const cells = all.flatMap((c, i) => (at.length && !lost(i, at[named]) && at.some((j) => c[j]) ? [at.map((j) => c[j])] : []));
   if (!cells.length) return undefined;
   const width = keys.map((_, i) => Math.max(...cells.map((c) => c[i].length)));
   const more = total > MAX_ROWS ? { more: total - MAX_ROWS } : {};
@@ -97,7 +101,7 @@ function ofValue(say: Say, key: string, v: unknown, depth: number): Block[] {
     if (colour) return [{ t: 'swatches', items: [{ name: title, rgb: colour }] }];
     const objs = v.map(obj).filter((x): x is Json => !!x);
     if (objs.length && objs.length === v.length) { const b = ofObjects(say, title, objs); return b ? [b] : []; }
-    const xs = v.map((x) => flat(say, x, 420)).filter((x): x is string => !!x);
+    const xs = [...new Set(v.map((x) => flat(say, x, 420)).filter((x): x is string => !!x))];
     if (!xs.length) return [];
     const long = Math.max(...xs.map((x) => x.length)) > 120;
     return [{ t: 'list', title, items: xs.slice(0, MAX_ROWS), wide: long && xs.length > 4, ...(xs.length > MAX_ROWS ? { more: xs.length - MAX_ROWS } : {}) }];
