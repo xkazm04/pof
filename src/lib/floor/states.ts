@@ -125,15 +125,16 @@ export const LORE_GAP_KIND: Readonly<Record<string, StateLook>> = {
 
 export const DECISION_STATES = ['open', 'asked', 'proposed', 'confirmed', 'locked', 'evidenced', 'blocked', 'na'] as const;
 export type DecisionState = (typeof DECISION_STATES)[number];
+/** The words are the Hall's own (`DECISION_STATE_LABELS` of the contracts), so a mark and the legend that explains it agree. */
 export const DECISION_STATE: Readonly<Record<DecisionState, StateLook>> = {
   open: { glyph: '\u25CB', word: 'Not started', role: 'ink-3' },
   asked: { glyph: '?', word: 'Asked now', role: 'signal-attn-ink' },
   proposed: { glyph: '\u25C7', word: 'Proposed', role: 'st-decided-ink' },
   confirmed: { glyph: '\u2713', word: 'Confirmed', role: 'signal-ok' },
   locked: { glyph: '\u25A0', word: 'Locked', role: 'signal-ok' },
-  evidenced: { glyph: '\u2713', word: 'Evidenced', role: 'signal-ok' },
+  evidenced: { glyph: '\u2713', word: 'Proven', role: 'signal-ok' },
   blocked: { glyph: '\u00D7', word: 'Blocked', role: 'signal-bad-ink' },
-  na: { glyph: '\u2013', word: 'Does not apply', role: 'ink-3' },
+  na: { glyph: '\u2013', word: 'Not needed', role: 'ink-3' },
 };
 const SETTLED: ReadonlySet<DecisionState> = new Set(['confirmed', 'locked', 'evidenced', 'na']);
 /** Settled decisions leave the queue; the rest are pending (SCHEMA-HALL). */

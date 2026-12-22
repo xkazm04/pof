@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DECISION_LADDER, OFF_LADDER, decisionStateWords, isStaleCheck, pickerOf, pickerWords, wordingChangedAt } from '@/lib/floor/provenance';
-import { DECISION_STATES } from '@/lib/floor/states';
+import { DECISION_STATE, DECISION_STATES } from '@/lib/floor/states';
 
 describe('pickerOf / pickerWords', () => {
   it('reads the stored deciders', () => {
@@ -61,6 +61,10 @@ describe('isStaleCheck', () => {
 describe('the decision ladder', () => {
   it('places every state exactly once, on or off the ladder', () => {
     expect([...DECISION_LADDER, ...OFF_LADDER].sort()).toEqual([...DECISION_STATES].sort());
+  });
+
+  it('a heading, a row and the legend beside them call a state the same', () => {
+    expect(DECISION_STATES.map((x) => DECISION_STATE[x].word)).toEqual(DECISION_STATES.map((x) => decisionStateWords(x).label));
   });
   it('uses the Hall words', () => {
     expect(decisionStateWords('evidenced').label).toBe('Proven');
