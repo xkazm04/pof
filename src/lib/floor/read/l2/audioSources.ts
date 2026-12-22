@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ScriptLine } from '@/lib/floor/model/l2/audio';
 import { readJsonFile } from '@/lib/floor/door';
+import { dependOnFile } from '../deps';
 import { trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { commentWords } from './noteWords';
@@ -118,8 +119,10 @@ export function codeSounds(game: FloorGame, names: readonly string[]): CodeSound
     if (!/\.(ts|tsx|js|gd|cs)$/i.test(n)) continue;
     const rel = namedFile(game, n, out[out.length - 1]?.path);
     if (!rel || !game.root || out.some((x) => x.path === rel)) continue;
+    const abs = path.join(game.root, rel);
+    dependOnFile(abs);
     try {
-      const text = fs.readFileSync(path.join(game.root, rel), 'utf8');
+      const text = fs.readFileSync(abs, 'utf8');
       const bare = soundStem(rel);
       out.push({ path: rel, name: bare.charAt(0).toUpperCase() + bare.slice(1).replace(/[_-]+/g, ' '), lines: text.split('\n').length, makes: exportsOf(text) });
     } catch { /* the note names a file the project no longer holds: nothing to show */ }

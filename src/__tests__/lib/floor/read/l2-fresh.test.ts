@@ -10,6 +10,8 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tracked, unchanged } from '@/lib/floor/read/deps';
 import { keptFiles } from '@/lib/floor/read/l2/assetPictures';
+import { storedTakes } from '@/lib/floor/read/l2/audioCatalog';
+import { codeSounds } from '@/lib/floor/read/l2/audioSources';
 import { findConstant } from '@/lib/floor/read/l2/cityGrid';
 import { graphicsPages } from '@/lib/floor/read/l2/graphics';
 import { buildStory } from '@/lib/floor/read/l2/graph/story';
@@ -107,5 +109,21 @@ describe('the look on the graphics page', () => {
       write('pof.theme.json', '{}');
       expect(unchanged(first.deps)).toBe(false);
     } finally { db.close(); }
+  });
+});
+
+describe('the files a sound page reads by itself', () => {
+  it('are reported: the code that makes a sound, and a take in the sound store', () => {
+    write('src/boom.ts', '/** A dull thud. */\nexport function boom() {}');
+    git('init', '-q'); git('add', '.');
+    const code = tracked(() => codeSounds({ root: base } as FloorGame, ['src/boom.ts']));
+    expect(code.value[0]?.makes).toEqual([{ name: 'boom', note: 'A dull thud.' }]);
+    write('src/boom.ts', '/** A sharp crack, then a long echo. */\nexport function boom() {}');
+    expect(unchanged(code.deps)).toBe(false);
+
+    const take = tracked(() => storedTakes({ relPath: 'late.wav' }, base));
+    expect(take.value).toEqual([]);
+    write('late.wav');
+    expect(unchanged(take.deps)).toBe(false);
   });
 });

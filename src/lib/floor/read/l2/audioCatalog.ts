@@ -7,6 +7,7 @@
 import path from 'node:path';
 import { resolveAudioDir } from '@/lib/audio-asset-db';
 import type { SoundDesign, Take } from '@/lib/floor/model/l2/audio';
+import { dependOnFile } from '../deps';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { catalogCollection } from '../l1/catalog';
@@ -40,6 +41,7 @@ export function storedTakes(data: unknown, dir: string = resolveAudioDir()): Tak
     const rel = str(o.relPath);
     if (rel && !rel.includes('..') && !path.isAbsolute(rel) && !out.some((t) => t.id === rel)) {
       const abs = path.join(dir, rel);
+      dependOnFile(abs);
       let bytes: number | undefined;
       try { bytes = fs.statSync(abs).size; } catch { bytes = undefined; }
       if (bytes !== undefined) {
