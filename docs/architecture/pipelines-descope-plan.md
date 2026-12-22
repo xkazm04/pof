@@ -1,6 +1,6 @@
 # Decommission plan: the legacy shell and the catalog pipelines
 
-**Status: A0-A2 built 2026-12-19; A3a (legacy UI) deleted 2026-12-22; A3b next; Track B in progress; Track C waits for the owner.**
+**Status: A0-A2 built 2026-12-19; A3a (legacy UI) and A3b (its backends) deleted 2026-12-22; Track B in progress; Track C waits for the owner.**
 **2026-12-21 (Floor Plan v2 cutover):** the new Floor Plan (`src/components/floor/`) is the cockpit's Overview for every
 game at `/` and `/layout?v=cockpit&g=<id>`; the old Floor Plan (`layout-lab/game/floorplan/**`), `/decide`
 (`src/app/decide`, `components/decide/**`) and the built-in Blueprint cockpit (`game/blueprint/**`,
@@ -70,6 +70,15 @@ the commit itself. `--dead` lists today's unreachable files and keeps running af
 - **A3b Delete the legacy backends** (one island) - routes whose only callers died in A3a (30 measured after A3a, 2026-12-22: `node scripts/deletion-boundary.mjs --dead` lists them under routes-without-caller), their
   newly unreachable libs and db files (`audio-scene-db`, `evaluator-results-db` expected), the `/harness` and `/3d` pages. Tables
   are exported to JSON under `~/.pof/archive/` before any drop.
+
+  **Done 2026-12-22.** Deleted 30 routes (the 28 caller-less ones plus `blender-mcp/object` and `blender-mcp/screenshot`,
+  whose only caller died with them), the `/harness` page and `components/harness/**`, and the 72 libs, types and db
+  modules that only they used. Kept although the boundary tool listed them: `/api/audio-gen` (the gap-loop and
+  personal-loop skills call it) and `/api/regression-tracker` (pof-mcp `design.ts` calls it). Kept `/3d`: the inline
+  3D preview (B2) is not built yet and the owner kept 3D preview as a human surface; it retires with B2. Tables
+  `pattern_library`, `anti_patterns`, `search_index` (fts5) and `search_meta` were exported to
+  `~/.pof/archive/a3b-2026-12-22/` and dropped. `audio_scenes` stays (read by `gdd-synthesizer`); `checklist_metadata`
+  and `milestone_deadlines` stay (created by `db.ts`, no reader). Undo: revert the A3b commit and re-import the JSON.
 
 ## Track B - now (Floor Plan)
 

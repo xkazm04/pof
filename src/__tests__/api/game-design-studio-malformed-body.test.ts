@@ -37,7 +37,6 @@ import { POST as combatPOST } from '@/app/api/combat-simulator/route';
 import { POST as economyPOST } from '@/app/api/economy-simulator/route';
 import { POST as goalSeekPOST } from '@/app/api/economy-simulator/goal-seek/route';
 import { POST as sweepPOST } from '@/app/api/economy-simulator/sweep/route';
-import { POST as localizationPOST } from '@/app/api/localization-pipeline/route';
 
 type Handler = (req: NextRequest) => Promise<Response>;
 
@@ -55,7 +54,6 @@ const ROUTES: { path: string; method: 'POST' | 'PATCH'; handler: Handler }[] = [
   { path: 'economy-simulator', method: 'POST', handler: economyPOST },
   { path: 'economy-simulator/goal-seek', method: 'POST', handler: goalSeekPOST },
   { path: 'economy-simulator/sweep', method: 'POST', handler: sweepPOST },
-  { path: 'localization-pipeline', method: 'POST', handler: localizationPOST },
 ];
 
 const req = (path: string, method: string, body: string) =>

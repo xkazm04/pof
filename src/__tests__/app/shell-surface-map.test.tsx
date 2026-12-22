@@ -93,13 +93,10 @@ describe('every route that exists is reachable — or unlisted for a stated reas
     }
   });
 
-  it('states a reason for every route it does NOT offer (and keeps /harness among them)', () => {
+  it('states a reason for every route it does NOT offer ', () => {
     for (const s of SHELL_SURFACES) {
       if (!s.navigable) expect(s.unlistedReason, `${s.route} unlisted with no reason`).toBeTruthy();
     }
-    const harness = SHELL_SURFACES.find((s) => s.route === '/harness');
-    expect(harness?.navigable).toBe(false);
-    expect(harness?.unlistedReason).toContain('operator');
   });
 });
 

@@ -130,21 +130,6 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
       stateClaim: 'Nothing was written or deleted: the story map only reads graphs already imported.',
     },
   },
-  {
-    route: '/harness',
-    name: 'Harness',
-    detail: 'operator run controls, gate drain, visual gallery and run history',
-    isLab: false,
-    navigable: false,
-    unlistedReason: 'operator controls are deliberately not advertised in the lab shell (standing operator taste)',
-    crash: {
-      headline: 'The harness console crashed',
-      body:
-        'Something in the harness console threw while rendering — the run controls, the drain worker, the gallery, the guide, or the history.',
-      stateClaim:
-        'A harness run or drain worker already started is server-side and is unaffected; this crash only ended the page watching it.',
-    },
-  },
 ];
 
 /**

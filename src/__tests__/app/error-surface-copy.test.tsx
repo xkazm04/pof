@@ -58,11 +58,6 @@ describe('app/error.tsx names the surface it is actually on', () => {
     expect(renderAt('/status/fixtures').container.querySelector('h1')?.textContent).toBe('The pipeline status map crashed');
   });
 
-  it('names the harness console on /harness', () => {
-    const { container, text } = renderAt('/harness');
-    expect(container.querySelector('h1')?.textContent).toBe('The harness console crashed');
-    expect(text).not.toContain(ARTIFACT_CLAIM);
-  });
 
   it('PRESERVED: the lab surfaces keep the lab copy and the artifact reassurance', () => {
     for (const path of ['/', '/layout']) {

@@ -22,7 +22,6 @@ vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const { POST: bridge } = await import('@/app/api/blender-mcp/route');
 const { POST: execute } = await import('@/app/api/blender-mcp/execute/route');
 const { POST: generate } = await import('@/app/api/blender-mcp/generate/route');
 const { POST: importJob } = await import('@/app/api/blender-mcp/generate/import/route');
@@ -46,17 +45,6 @@ beforeEach(() => {
   for (const fn of Object.values(svc)) fn.mockClear();
 });
 
-describe('POST /api/blender-mcp — malformed body', () => {
-  it.each(MALFORMED)('answers 400 for body %s and touches no bridge method', async (body) => {
-    const res = await bridge(rawReq('/api/blender-mcp', body));
-    expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.success).toBe(false);
-    expect(svc.connect).not.toHaveBeenCalled();
-    expect(svc.disconnect).not.toHaveBeenCalled();
-    expect(svc.probe).not.toHaveBeenCalled();
-  });
-});
 
 describe('POST /api/blender-mcp/execute — malformed body', () => {
   it.each(MALFORMED)('answers 400 for body %s and runs nothing', async (body) => {

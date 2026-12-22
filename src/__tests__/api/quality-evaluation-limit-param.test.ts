@@ -13,13 +13,11 @@ vi.mock('@/lib/db', async () => {
 });
 
 import { GET as getResults } from '@/app/api/evaluator/results/route';
-import { GET as getDeltas } from '@/app/api/evaluator/deltas/route';
 import { GET as getHistory } from '@/app/api/experiment/history/route';
 import { GET as getRuns } from '@/app/api/harness/runs/route';
 
 const ROUTES: [string, (req: NextRequest) => Promise<Response> | Response][] = [
   ['evaluator/results', getResults],
-  ['evaluator/deltas', getDeltas],
   ['experiment/history', getHistory],
   ['harness/runs', getRuns],
 ];

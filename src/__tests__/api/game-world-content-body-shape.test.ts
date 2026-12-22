@@ -44,52 +44,6 @@ describe('/api/audio/import-result body shape', () => {
   });
 });
 
-describe('/api/spatial-audio-generate body shape', () => {
-  it.each(['{"action":', 'null', '[]'])('POST refuses malformed or non-object JSON %s', async (raw) => {
-    const { POST } = await import('@/app/api/spatial-audio-generate/route');
-    await expect400(await POST(req('/api/spatial-audio-generate', 'POST', raw)));
-  });
-});
-
-describe('/api/audio-codegen body shape', () => {
-  it.each(['{"sceneId":', 'null'])('POST refuses malformed or non-object JSON %s', async (raw) => {
-    const { POST } = await import('@/app/api/audio-codegen/route');
-    await expect400(await POST(req('/api/audio-codegen', 'POST', raw)));
-  });
-});
-
-describe('/api/level-design body shape', () => {
-  it.each(['{"name":', 'null', '[]'])('POST refuses malformed or non-object JSON %s', async (raw) => {
-    const { POST } = await import('@/app/api/level-design/route');
-    await expect400(await POST(req('/api/level-design', 'POST', raw)));
-  });
-  it('POST refuses a non-string name', async () => {
-    const { POST } = await import('@/app/api/level-design/route');
-    await expect400(await POST(req('/api/level-design', 'POST', JSON.stringify({ name: 42 }))));
-  });
-  it.each(['{"id":1,', 'null'])('PUT refuses malformed or non-object JSON %s', async (raw) => {
-    const { PUT } = await import('@/app/api/level-design/route');
-    await expect400(await PUT(req('/api/level-design', 'PUT', raw)));
-  });
-  it.each(['rooms', 'connections', 'difficultyArc', 'syncReport'])('PUT refuses a non-array %s and names it', async (field) => {
-    const { PUT } = await import('@/app/api/level-design/route');
-    const res = await PUT(req('/api/level-design', 'PUT', JSON.stringify({ id: 1, [field]: { not: 'an array' } })));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain(field);
-  });
-});
-
-describe('/api/procgen/zone-pins request shape', () => {
-  it.each(['', '?id=', '?id=%20'])('DELETE without an id (%s) is a 400, not a reported delete of pin 0', async (qs) => {
-    const { DELETE } = await import('@/app/api/procgen/zone-pins/route');
-    await expect400(await DELETE(new NextRequest(`http://localhost/api/procgen/zone-pins${qs}`, { method: 'DELETE' })));
-  });
-  it.each(['{"seed":', 'null'])('POST refuses malformed or non-object JSON %s', async (raw) => {
-    const { POST } = await import('@/app/api/procgen/zone-pins/route');
-    await expect400(await POST(req('/api/procgen/zone-pins', 'POST', raw)));
-  });
-});
-
 describe('/api/animations/mixamo-result body shape', () => {
   it.each(['{"importedCount":', 'null'])('POST refuses malformed or non-object JSON %s', async (raw) => {
     const { POST } = await import('@/app/api/animations/mixamo-result/route');
@@ -104,16 +58,5 @@ describe('/api/animations/mixamo-result body shape', () => {
     const res = await POST(req('/api/animations/mixamo-result', 'POST', JSON.stringify({ importedCount, importDir: 'x' })));
     expect(res.status).toBe(201);
     expect((await res.json()).data.importedCount).toBe(stored);
-  });
-});
-
-describe('/api/pattern-library body shape', () => {
-  it.each(['{"action":', 'null'])('POST refuses malformed or non-object JSON %s', async (raw) => {
-    const { POST } = await import('@/app/api/pattern-library/route');
-    await expect400(await POST(req('/api/pattern-library', 'POST', raw)));
-  });
-  it('POST update refuses an array patch', async () => {
-    const { POST } = await import('@/app/api/pattern-library/route');
-    await expect400(await POST(req('/api/pattern-library', 'POST', JSON.stringify({ action: 'update', id: 'p1', patch: ['title'] }))));
   });
 });

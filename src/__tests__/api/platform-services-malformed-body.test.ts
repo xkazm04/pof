@@ -40,17 +40,12 @@ vi.mock('@/lib/packaging/preflight-runner', () => ({
 }));
 
 import { POST as checklistCompletePOST } from '@/app/api/checklist/complete/route';
-import { PUT as checklistMetadataPUT } from '@/app/api/checklist-metadata/route';
-import { POST as notifyGatePOST } from '@/app/api/notify/gate/route';
 import { POST as cliSpendPOST } from '@/app/api/cli-spend/route';
 import { POST as taskRegistryPOST } from '@/app/api/cli-task-registry/route';
 import { POST as executePOST } from '@/app/api/packaging/execute/route';
 import { POST as historyPOST } from '@/app/api/packaging/history/route';
 import { POST as preflightPOST } from '@/app/api/packaging/preflight/route';
-import { POST as profilesPOST } from '@/app/api/packaging/profiles/route';
-import { POST as schedulePOST } from '@/app/api/packaging/schedule/route';
 import { POST as smokePOST } from '@/app/api/packaging/smoke-test/route';
-import { POST as marketplacePOST } from '@/app/api/marketplace/route';
 import { POST as scanImportPOST, PATCH as scanImportPATCH } from '@/app/api/module-scan/import/route';
 import { POST as tunePOST } from '@/app/api/preview/tune/route';
 import { POST as scenarioPOST } from '@/app/api/scenario/route';
@@ -59,17 +54,12 @@ type Handler = (req: NextRequest) => Promise<Response>;
 
 const ROUTES: { path: string; method: 'POST' | 'PUT' | 'PATCH'; handler: Handler }[] = [
   { path: 'checklist/complete', method: 'POST', handler: checklistCompletePOST },
-  { path: 'checklist-metadata', method: 'PUT', handler: checklistMetadataPUT },
-  { path: 'notify/gate', method: 'POST', handler: notifyGatePOST },
   { path: 'cli-spend', method: 'POST', handler: cliSpendPOST },
   { path: 'cli-task-registry', method: 'POST', handler: taskRegistryPOST },
   { path: 'packaging/execute', method: 'POST', handler: executePOST },
   { path: 'packaging/history', method: 'POST', handler: historyPOST },
   { path: 'packaging/preflight', method: 'POST', handler: preflightPOST },
-  { path: 'packaging/profiles', method: 'POST', handler: profilesPOST },
-  { path: 'packaging/schedule', method: 'POST', handler: schedulePOST },
   { path: 'packaging/smoke-test', method: 'POST', handler: smokePOST },
-  { path: 'marketplace', method: 'POST', handler: marketplacePOST },
   { path: 'module-scan/import', method: 'POST', handler: scanImportPOST },
   { path: 'module-scan/import', method: 'PATCH', handler: scanImportPATCH },
   { path: 'preview/tune', method: 'POST', handler: tunePOST },

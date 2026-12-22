@@ -23,7 +23,6 @@ const svc = {
 
 vi.mock('@/lib/blender-mcp/service', () => ({ getService: () => svc }));
 
-const { POST: bridge } = await import('@/app/api/blender-mcp/route');
 const { POST: execute } = await import('@/app/api/blender-mcp/execute/route');
 const { POST: generate } = await import('@/app/api/blender-mcp/generate/route');
 const { POST: importJob } = await import('@/app/api/blender-mcp/generate/import/route');
@@ -72,44 +71,6 @@ describe('POST /api/blender-mcp/execute — operator guard', () => {
   });
 });
 
-describe('POST /api/blender-mcp — connect is guarded and loopback-only', () => {
-  it('refuses a foreign-Origin connect with 403', async () => {
-    const res = await bridge(req('/api/blender-mcp', { action: 'connect', host: 'localhost', port: 9876 }, FOREIGN));
-    expect(res.status).toBe(403);
-    expect(svc.connect).not.toHaveBeenCalled();
-  });
-
-  it('refuses a foreign-Origin disconnect with 403', async () => {
-    const res = await bridge(req('/api/blender-mcp', { action: 'disconnect' }, FOREIGN));
-    expect(res.status).toBe(403);
-    expect(svc.disconnect).not.toHaveBeenCalled();
-  });
-
-  it.each(['10.0.0.5', '169.254.169.254', 'example.com', 42])('rejects non-loopback host %s with 400', async (host) => {
-    const res = await bridge(req('/api/blender-mcp', { action: 'connect', host, port: 9876 }, SAME));
-    expect(res.status).toBe(400);
-    expect(svc.connect).not.toHaveBeenCalled();
-  });
-
-  it.each([0, 70000, 1.5, '9876'])('rejects invalid port %s with 400', async (port) => {
-    const res = await bridge(req('/api/blender-mcp', { action: 'connect', host: '127.0.0.1', port }, SAME));
-    expect(res.status).toBe(400);
-    expect(svc.connect).not.toHaveBeenCalled();
-  });
-
-  it('connects same-origin to a loopback host, and to the defaults when none is given', async () => {
-    expect((await bridge(req('/api/blender-mcp', { action: 'connect', host: 'localhost', port: 9876 }, SAME))).status).toBe(200);
-    expect(svc.connect).toHaveBeenLastCalledWith('localhost', 9876);
-    expect((await bridge(req('/api/blender-mcp', { action: 'connect' }, SAME))).status).toBe(200);
-    expect(svc.connect).toHaveBeenLastCalledWith(undefined, undefined);
-  });
-
-  it('leaves status open to any caller', async () => {
-    const res = await bridge(req('/api/blender-mcp', { action: 'status' }, FOREIGN));
-    expect(res.status).toBe(200);
-    expect(svc.probe).toHaveBeenCalledTimes(1);
-  });
-});
 
 // generate starts a PAID provider job, import writes into the live scene, and download
 // pulls a remote asset to disk and imports it: all three are guarded like execute.

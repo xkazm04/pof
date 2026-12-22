@@ -59,7 +59,6 @@ vi.mock('@/lib/packaging/scheduled-build-runner', () => ({
 import { POST as executePOST } from '@/app/api/packaging/execute/route';
 import { POST as preflightPOST } from '@/app/api/packaging/preflight/route';
 import { POST as smokePOST } from '@/app/api/packaging/smoke-test/route';
-import { POST as schedulePOST } from '@/app/api/packaging/schedule/route';
 import { DELETE as cookCancelDELETE } from '@/app/api/packaging/cook-jobs/route';
 
 type Handler = (req: NextRequest) => Promise<Response>;
@@ -68,7 +67,6 @@ const ROUTES: { path: string; handler: Handler; body: unknown }[] = [
   { path: 'packaging/execute', handler: executePOST, body: { profileId: 'p1', projectPath: 'C:/p', projectName: 'PoF', ueVersion: '5.8' } },
   { path: 'packaging/preflight', handler: preflightPOST, body: { projectPath: 'C:/p', projectName: 'PoF', ueVersion: '5.8' } },
   { path: 'packaging/smoke-test', handler: smokePOST, body: { buildId: 7 } },
-  { path: 'packaging/schedule', handler: schedulePOST, body: { action: 'run-now' } },
 ];
 
 const req = (path: string, body: unknown, headers: Record<string, string> = {}) =>

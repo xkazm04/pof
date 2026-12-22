@@ -29,9 +29,7 @@ vi.mock('@/lib/vision/router', () => ({ recognize: async () => { calls.reached +
 
 import { POST as postResults } from '@/app/api/evaluator/results/route';
 import { POST as postRegression } from '@/app/api/regression-tracker/route';
-import { POST as postProfiling } from '@/app/api/performance-profiling/route';
 import { POST as postExperiment } from '@/app/api/experiment/run/route';
-import { POST as postAttribution } from '@/app/api/evaluator/git-attribution/route';
 import { POST as postVisual } from '@/app/api/verify/visual/route';
 import { POST as postAnimation } from '@/app/api/verify/animation/route';
 
@@ -82,26 +80,6 @@ describe('regression-tracker POST', () => {
   }
 });
 
-describe('performance-profiling POST', () => {
-  const sample = { action: 'generate-sample', scenarioType: 'menu', enemyCount: 5, targetFPS: 60 };
-
-  for (const [field, bad] of [['scenarioType', 'nope'], ['scenarioType', 7], ['enemyCount', 'many'], ['enemyCount', -1], ['targetFPS', 0], ['targetFPS', 'fast']] as const) {
-    it(`generate-sample refuses ${field}=${JSON.stringify(bad)}`, async () => {
-      await refuses(await postProfiling(req({ ...sample, [field]: bad })), field);
-    });
-  }
-
-  it('generate-sample keeps its defaults and a valid request', async () => {
-    expect((await postProfiling(req({ action: 'generate-sample' }))).status).toBe(200);
-    expect((await postProfiling(req(sample))).status).toBe(200);
-  });
-
-  it('import-csv refuses non-text content and name', async () => {
-    await refuses(await postProfiling(req({ action: 'import-csv', csvContent: 42, sessionName: 'n' })), 'csvContent');
-    await refuses(await postProfiling(req({ action: 'import-csv', csvContent: 'a,b', sessionName: 7 })), 'sessionName');
-  });
-});
-
 describe('experiment/run POST', () => {
   for (const [field, bad] of [['resX', 'wide'], ['resY', -1], ['settleMs', 0], ['settleMs', 'soon'], ['capture', 'yes'], ['allowRunningEditor', 1], ['python', 7]] as const) {
     it(`refuses ${field}=${JSON.stringify(bad)}`, async () => {
@@ -112,22 +90,6 @@ describe('experiment/run POST', () => {
   it('still starts a valid experiment', async () => {
     const res = await postExperiment(req({ python: 'print(1)', capture: true, resX: 1280, resY: 720, settleMs: 1000 }));
     expect(res.status).toBe(202);
-    expect(calls.reached).toBe(1);
-  });
-});
-
-describe('evaluator/git-attribution POST', () => {
-  it('refuses a files value that is not an array instead of answering an empty attribution', async () => {
-    await refuses(await postAttribution(req({ projectPath: 'C:/p', files: 'a.ts' })), 'files');
-  });
-
-  it('refuses a since that is neither a string nor null, which would widen to all history', async () => {
-    await refuses(await postAttribution(req({ projectPath: 'C:/p', files: ['a.ts'], since: 7 })), 'since');
-  });
-
-  it('still attributes a valid request with a null since', async () => {
-    const res = await postAttribution(req({ projectPath: 'C:/p', files: ['a.ts'], since: null }));
-    expect(res.status).toBe(200);
     expect(calls.reached).toBe(1);
   });
 });

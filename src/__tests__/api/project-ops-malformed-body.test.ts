@@ -18,8 +18,6 @@ import { POST as recentPOST } from '@/app/api/recent-projects/route';
 import { POST as analyticsPOST } from '@/app/api/session-analytics/route';
 import { POST as sessionLogPOST } from '@/app/api/session-log/route';
 import { POST as telemetryPOST } from '@/app/api/telemetry/route';
-import { POST as errorMemoryPOST } from '@/app/api/error-memory/route';
-import { PUT as milestonePUT } from '@/app/api/milestone-deadlines/route';
 import { POST as dagPOST } from '@/app/api/workflow-dag/route';
 
 const handlers = [
@@ -29,8 +27,6 @@ const handlers = [
   ['session-analytics POST', analyticsPOST],
   ['session-log POST', sessionLogPOST],
   ['telemetry POST', telemetryPOST],
-  ['error-memory POST', errorMemoryPOST],
-  ['milestone-deadlines PUT', milestonePUT],
   ['workflow-dag POST', dagPOST],
 ] as const;
 
