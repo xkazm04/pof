@@ -22,12 +22,12 @@ const STAGES = ['animation', 'attack', 'ingame', 'impact', 'concept', ''] as con
 
 type Character = NonNullable<NonNullable<L2Ctx['game']['snapshot']>['production']>['characters'][number];
 
-/** The character record that covers this enemy: every word of the enemy's id is in the record's name and role. */
+/** The character record that covers this enemy: every word of the enemy's id is a word of the record's name and role (its plural too). */
 export function characterOf(characters: readonly Character[], id: string): Character | undefined {
   const words = id.toLowerCase().split('_');
   return characters.find((c) => {
     const text = `${c.name} ${c.role ?? ''}`.toLowerCase();
-    return words.every((w) => new RegExp(`\\b${w.replace(/[^a-z0-9]/g, '')}`).test(text));
+    return words.every((w) => new RegExp(`\\b${w.replace(/[^a-z0-9]/g, '')}(?:s|es)?\\b`).test(text));
   });
 }
 

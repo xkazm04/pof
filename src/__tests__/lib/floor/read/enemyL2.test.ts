@@ -142,7 +142,7 @@ describe('words', () => {
     expect(t.map((x) => [x.name, x.off])).toEqual([['Signature move', true], ['When the player reloads', true]]);
   });
   it('finds the character record that covers an enemy by its words, plural included', () => {
-    const chars = [{ id: 'a', name: 'Sgt. Tug', role: 'patrol sergeant' }, { id: 'b', name: 'Metro / patrol cop', role: '' }, { id: 'c', name: 'Dock 9 contractors', role: 'grunts' }];
+    const chars = [{ id: 'z', name: 'Copperhead', role: 'patrol leader' }, { id: 'a', name: 'Sgt. Tug', role: 'patrol sergeant' }, { id: 'b', name: 'Metro / patrol cop', role: '' }, { id: 'c', name: 'Dock 9 contractors', role: 'grunts' }];
     const find = (id: string) => characterOf(chars.map((c) => ({ ...c, acts: [], facets: {} })) as Parameters<typeof characterOf>[0], id)?.id;
     expect(find('patrol_cop')).toBe('b');
     expect(find('contractor')).toBe('c');
