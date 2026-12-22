@@ -81,6 +81,42 @@ test('a connection dropped before the answer says the outcome is unknown, never 
   });
 });
 
+const html = (res: http.ServerResponse, status: number) => { res.writeHead(status, { 'Content-Type': 'text/html' }); res.end('<!DOCTYPE html><p>nope'); };
+
+test('another app on the port is named as such, with the address asked and the variable to set', async () => {
+  for (const answer of [(r: http.ServerResponse) => html(r, 404), (r: http.ServerResponse) => json(r, 404, { detail: 'Not Found' })]) {
+    await withServer((_q, res) => answer(res), async (origin) => {
+      const e = await failure(createPofClient(origin).get('/api/x?a=1'));
+      assert.equal(e.status, 404);
+      for (const part of [origin, '/api/x', 'POF_APP_ORIGIN', 'another app']) assert.ok(e.message.includes(part), `${part} missing from: ${e.message}`);
+    });
+  }
+});
+
+test('an error page from the app itself points at its own log', async () => {
+  await withServer((_q, res) => html(res, 500), async (origin) => {
+    const e = await failure(createPofClient(origin).get('/api/x'));
+    assert.match(e.message, /HTTP 500/);
+    assert.match(e.message, /terminal/);
+    assert.doesNotMatch(e.message, /another app/);
+  });
+});
+
+test('a refused operator token says where the token goes, and never prints it', async () => {
+  const refuse: http.RequestListener = (_q, res) => json(res, 401, { success: false, error: 'Unauthorized: a valid operator token is required for this endpoint' });
+  await withServer(refuse, async (origin) => {
+    const none = await failure(createPofClient(origin, {}).post('/api/x', {}));
+    assert.match(none.message, /POF_OPERATOR_TOKEN is not set/);
+    const wrong = await failure(createPofClient(origin, { POF_OPERATOR_TOKEN: 's3cret' }).post('/api/x', {}));
+    assert.match(wrong.message, /POF_OPERATOR_TOKEN is set but/);
+    assert.doesNotMatch(wrong.message, /s3cret/);
+  });
+  // The editor bridge has a 401 of its own, which this token has nothing to do with.
+  await withServer((_q, res) => json(res, 401, { success: false, error: 'the bridge refused the auth token' }), async (origin) => {
+    assert.equal((await failure(createPofClient(origin, {}).get('/api/pof-bridge/status'))).message, 'the bridge refused the auth token');
+  });
+});
+
 test('the default deadline is longer than any ordinary route needs', () => {
   assert.equal(DEFAULT_CALL_MS, 300_000);
 });

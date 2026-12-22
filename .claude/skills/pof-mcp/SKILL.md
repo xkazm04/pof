@@ -127,6 +127,9 @@ a live-editor tool fails, and read its `editorState` (idle / pie / compiling).
 | Symptom | Cause | Do |
 |---|---|---|
 | `PoF backend not reachable at ...` | app not running / wrong port | start the app (`npm run dev`) or set `POF_APP_ORIGIN` to its port |
+| `... which is not a Poof answer` | another app on that port | set `POF_APP_ORIGIN` to Poof's address (usually `:3001`), reconnect |
+| `... did not answer ... within` / `closed the connection` | long work, or Poof restarted; the work may have happened | read the state (`pof_get_acceptance`, `pof_ue_build_status`) before calling again |
+| `... was not run: ...` | an argument is unknown, missing or of the wrong type | the message lists what is accepted; fix the call |
 | 409 from a drain or settle | another drain holds the scope | wait or narrow the scope; never retry in a loop |
 | `pof_ue_manifest` / `_compile` throw, `pof_ue_status` says `connected:false` | editor or bridge plugin down | open the editor with the PoF bridge; disk-only tools still work |
 | `Unknown catalog: ...` | typo | the error lists the known catalog ids |

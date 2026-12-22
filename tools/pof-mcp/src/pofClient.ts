@@ -106,6 +106,26 @@ function transportError(e: unknown, origin: string, path: string, timeoutMs: num
   return new PofApiError(`PoF backend not reachable at ${origin} — start the server (npm run dev) or set POF_APP_ORIGIN. (${why})`);
 }
 
+/** An answer no Poof route gives: whose it probably is, and what to change. */
+function strangerError(status: number, origin: string, path: string): PofApiError {
+  const asked = `${origin} answered HTTP ${status} for ${path.split('?')[0]}`;
+  if (status >= 500) {
+    return new PofApiError(`${asked} with an error page and no reason. If Poof runs there, its terminal shows what broke (often a compile error).`, status);
+  }
+  return new PofApiError(
+    `${asked}, which is not a Poof answer: another app is on that port, or the running Poof is older than this tool. ` +
+      'Check the address where Poof runs and set it as POF_APP_ORIGIN in this MCP server\'s env.',
+    status,
+  );
+}
+
+/** The operator guard's 401, with where the token goes. */
+function withTokenHint(message: string, status: number, env: Record<string, string | undefined>): string {
+  if (status !== 401 || !message.includes('operator token')) return message;
+  const state = env.POF_OPERATOR_TOKEN ? 'is set but is not the one Poof runs with' : 'is not set';
+  return `${message}. POF_OPERATOR_TOKEN ${state} in this MCP server's env: ask the owner to set it there and reconnect.`;
+}
+
 export function createPofClient(
   origin: string = originFromEnv(),
   env: Record<string, string | undefined> = process.env,
@@ -123,17 +143,17 @@ export function createPofClient(
     try {
       json = JSON.parse(res.text);
     } catch {
-      throw new PofApiError(`PoF returned a non-JSON response (HTTP ${res.status}) for ${path}`, res.status);
+      throw strangerError(res.status, origin, path);
     }
 
     // Unwrap the { success, data/error } envelope used by every PoF route.
     if (json && typeof json === 'object' && 'success' in json) {
-      const env = json as { success: boolean; data?: unknown; error?: string };
-      if (env.success) return env.data as T;
-      throw new PofApiError(env.error || `PoF request failed (HTTP ${res.status})`, res.status);
+      const envelope = json as { success: boolean; data?: unknown; error?: string };
+      if (envelope.success) return envelope.data as T;
+      throw new PofApiError(withTokenHint(envelope.error || `PoF request failed (HTTP ${res.status})`, res.status, env), res.status);
     }
 
-    if (res.status < 200 || res.status > 299) throw new PofApiError(`PoF request failed (HTTP ${res.status}) for ${path}`, res.status);
+    if (res.status < 200 || res.status > 299) throw strangerError(res.status, origin, path);
     return json as T;
   }
 
