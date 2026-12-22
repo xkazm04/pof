@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import L2Page from '@/components/floor/l2/L2Page';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
+import { floorFixture } from '@/lib/floor/fixtures';
 
 afterEach(cleanup);
 beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); });
@@ -27,5 +28,62 @@ describe('a dialog belongs to the record it was opened on', () => {
     rerender(desk('rivet'));
     await settle();
     expect(container.querySelector('dialog')).toBeNull();
+  });
+});
+
+describe('a list that could not be read is not an empty one', () => {
+  const offline = { ok: false as const, error: 'offline' };
+  /** A source whose directory (and rooms) answer until `down` is set, as after a server restart. */
+  const flaky = () => {
+    const net = { down: false, asked: 0 };
+    const source: FloorSource = {
+      ...fixtureSource, directory: undefined,
+      l2Index: (g) => { net.asked++; return net.down ? Promise.resolve(offline) : fixtureSource.l2Index(g); },
+      l1: (g, room) => (net.down ? Promise.resolve(offline) : fixtureSource.l1(g, room)),
+    };
+    return { net, source };
+  };
+  it('a refresh that fails keeps the pager and the list on the page', async () => {
+    const { net, source } = flaky();
+    const { container, rerender } = render(desk('rivet', source));
+    await settle();
+    expect(container.textContent).toContain('01 / 02');
+    net.down = true;
+    rerender(desk('rivet', { ...source }));
+    await settle();
+    expect(net.asked).toBe(2);
+    expect(container.textContent).toContain('01 / 02');
+  });
+  it('Browse says the list could not be read, and reads it again when asked', async () => {
+    const { net, source } = flaky();
+    net.down = true;
+    const { container } = render(desk('rivet', source));
+    await settle();
+    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent?.includes('Browse')) as HTMLElement);
+    const box = () => container.querySelector('dialog') as HTMLElement;
+    expect(box().textContent).toContain('The list of records could not be read');
+    expect(box().textContent).not.toContain('matches');
+    net.down = false;
+    fireEvent.click([...box().querySelectorAll('button')].find((b) => b.textContent === 'Try again') as HTMLElement);
+    await settle();
+    expect(box().textContent).toContain('Dent');
+    expect(box().textContent).not.toContain('could not be read');
+  });
+  it('a story page keeps its room through a failed refresh, and says so when it never had it', async () => {
+    const page = floorFixture('rtai').l2.pages.find((p) => p.item.kind === 'achievement');
+    if (!page) throw new Error('fixture');
+    const at = (source: FloorSource) => <div data-floor-theme="universal"><L2Page source={source} gameId="rtai" room="achievements" kind="achievement" itemKey={page.key} onBack={vi.fn()} onOpen={vi.fn()} /></div>;
+    const { net, source } = flaky();
+    const { container, rerender } = render(at(source));
+    await settle();
+    expect(container.textContent).toContain('The rest of the set');
+    net.down = true;
+    rerender(at({ ...source }));
+    await settle();
+    expect(container.textContent).toContain('The rest of the set');
+    cleanup();
+    const cold = render(at(source));
+    await settle();
+    expect(cold.container.textContent).toContain('Its room could not be read');
   });
 });

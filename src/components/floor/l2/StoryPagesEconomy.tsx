@@ -14,7 +14,7 @@ import type { DeskContext } from './L2Page';
 import { findEntry } from './directory';
 import { Fold, LinksRow, RecordHead, Section, StateFlag, plain } from './parts';
 import type { HeadStatus } from './recordStatus';
-import { text, upper, useRoom, type Rec } from './StoryPagesShared';
+import { ROOM_UNREAD, text, upper, useRoom, type Rec } from './StoryPagesShared';
 import s from './StoryPages.module.css';
 import d from './L2Page.module.css';
 
@@ -67,7 +67,7 @@ function Flows({ ctx, room, mine }: { ctx: DeskContext; room: FloorL1; /** The s
 }
 
 export function EconomyPage({ ctx, item }: { ctx: DeskContext; item: Economy }) {
-  const room = useRoom(ctx, item.l1.node);
+  const { room, failed } = useRoom(ctx, item.l1.node);
   const r = item.record as Rec;
   const decision = text(r.decision);
   const moved = item.item === 'decision' ? decision ?? ctx.page.key.replace(/^decision:/, '') : undefined;
@@ -120,6 +120,7 @@ export function EconomyPage({ ctx, item }: { ctx: DeskContext; item: Economy }) 
           {sim && room ? <Section title="Beside the other flows"><Flows ctx={ctx} room={room} mine={part} /><p className={s.quiet}>Gold in an hour: the base amount times how often it happens, before any growth with level.</p></Section> : null}
           {rungs.length ? <Section title="What it is made of" count={rungs.length}><ol className={s.rungs}>{rungs.map((x) => <li key={x}>{upper(x)}</li>)}</ol></Section> : null}
           {quote ? <Section title="As the design says it"><blockquote className={s.quote}><p>{'\u201C'}{quote}{'\u201D'}</p></blockquote></Section> : null}
+          {failed ? <p className={s.quiet} role="status">{ROOM_UNREAD}</p> : null}
           {!purse && !sim && !quote && room ? <p className={s.quiet}>No source says where it comes from or what it buys.</p> : null}
         </div>
         <div>

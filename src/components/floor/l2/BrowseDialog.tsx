@@ -23,8 +23,8 @@ function Picture({ e, className }: { e: DirEntry; className: string }) {
   return e.image ? <Face className={className} src={e.image} /> : <span className={className}><Icon name={e.kind === 'questmap' ? 'book' : 'file'} /></span>;
 }
 
-export default function BrowseDialog({ dir, kind, current, onClose, onPick }: {
-  dir: Directory | null; kind: string; /** The open record's key: selected when the list opens. */ current?: string; onClose: () => void; onPick: (e: DirEntry) => void;
+export default function BrowseDialog({ dir, kind, current, onClose, onPick, onRetry }: {
+  dir: Directory | null; kind: string; /** The open record's key: selected when the list opens. */ current?: string; onClose: () => void; onPick: (e: DirEntry) => void; /** Reads the list again after it failed. */ onRetry: () => void;
 }) {
   const [q, setQ] = useState('');
   const [type, setType] = useState(kind);
@@ -73,10 +73,10 @@ export default function BrowseDialog({ dir, kind, current, onClose, onPick }: {
         <Icon name="search" />
         <input data-first="" type="search" autoFocus value={q} onChange={(e) => { setQ(e.currentTarget.value); setPicked(null); }} placeholder="Find a record by name, type or room"
           aria-label="Find record" role="combobox" aria-expanded="true" aria-controls="desk-browse-list" aria-activedescendant={chosen ? `browse-${idOf(chosen)}` : undefined} />
-        <small role="status">{dir ? `${hits.length} of ${only ? kinds.find(([k]) => k === only)?.[1] : pool.length}` : ''}</small>
+        <small role="status">{dir && !dir.failed ? `${hits.length} of ${only ? kinds.find(([k]) => k === only)?.[1] : pool.length}` : ''}</small>
       </label>
       <div className={s.kinds} role="group" aria-label="Type">
-        <button type="button" aria-pressed={!only} onClick={() => setType('')}>All <span>{pool.length}</span></button>
+        {dir?.failed ? null : <button type="button" aria-pressed={!only} onClick={() => setType('')}>All <span>{pool.length}</span></button>}
         {kinds.map(([k, n]) => <button key={k} type="button" aria-pressed={only === k} onClick={() => setType(k)}>{KIND_LABEL[k] ?? k} <span>{n}</span></button>)}
       </div>
       <div className={s.split} data-pictures={pictures || undefined}>
@@ -88,7 +88,9 @@ export default function BrowseDialog({ dir, kind, current, onClose, onPick }: {
               {e.kind === kind && e.key === current ? <em>Open now</em> : null}
             </button>
           ))}
-          {dir && !hits.length ? (
+          {dir?.failed ? (
+            <p className={s.note} role="alert">The list of records could not be read ({dir.failed}).<button type="button" onClick={onRetry}>Try again</button></p>
+          ) : dir && !hits.length ? (
             <p className={s.note}>
               No {only ? (KIND_LABEL[only] ?? only).toLowerCase() : 'record'} matches{q ? ` \u201C${q}\u201D` : ''}.
               {elsewhere ? <button type="button" onClick={() => setType('')}>Show {elsewhere} in other types</button> : null}

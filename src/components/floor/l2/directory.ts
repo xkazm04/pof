@@ -26,6 +26,8 @@ export interface Directory {
   entries: DirEntry[];
   /** Room titles by room id. */
   rooms: Record<string, string>;
+  /** Why the list could not be read; its `entries` are then empty, which does not mean the game has no records. */
+  failed?: string;
 }
 
 export const dirKey = (kind: string, key: string): string => `${kind}\u0000${key}`;
@@ -69,10 +71,13 @@ function fromAnswer(source: FloorSource, gameId: string, d: FloorDirectory): Dir
   return dir;
 }
 
+const unread = (gameId: string, failed: string): Directory => ({ gameId, index: {}, entries: [], rooms: {}, failed });
+
 /** Room by room, for a source with no directory of its own. */
 async function harvest(source: FloorSource, gameId: string): Promise<Directory> {
   const ix = await source.l2Index(gameId);
-  const index: FloorL2Index = ix.ok ? ix.data : {};
+  if (!ix.ok) return unread(gameId, ix.error);
+  const index: FloorL2Index = ix.data;
   const answer: FloorDirectory = { index, rooms: {}, rows: {} };
   await Promise.all(Object.keys(index).map(async (room) => {
     const l1 = await source.l1(gameId, room);
@@ -90,20 +95,28 @@ async function harvest(source: FloorSource, gameId: string): Promise<Directory> 
 async function read(source: FloorSource, gameId: string): Promise<Directory> {
   if (!source.directory) return harvest(source, gameId);
   const d = await source.directory(gameId);
-  return d.ok ? fromAnswer(source, gameId, d.data) : { gameId, index: {}, entries: [], rooms: {} };
+  return d.ok ? fromAnswer(source, gameId, d.data) : unread(gameId, d.error);
 }
 
-/** The directory, or null while it first loads; the one on the page stays until a newer one is here. */
-export function useDirectory(source: FloorSource, gameId: string): Directory | null {
+/**
+ * The directory, or null while it first loads; the one on the page stays until a newer one is here, also when a refresh
+ * fails. `failed` is set only when there is none to keep; a new `attempt` reads it again.
+ */
+export function useDirectory(source: FloorSource, gameId: string, attempt = 0): Directory | null {
   const [dir, setDir] = useState<Directory | null>(null);
   useEffect(() => {
     let live = true;
+    const keep = (d: Directory) => setDir((was) => {
+      if (was?.gameId === gameId && !was.failed) return was;
+      const held = source.peek?.directory(gameId);
+      return held ? fromAnswer(source, gameId, held) : d;
+    });
     read(source, gameId).then(
-      (d) => { if (live) setDir(d); },
-      () => { if (live) setDir((was) => (was?.gameId === gameId ? was : { gameId, index: {}, entries: [], rooms: {} })); },
+      (d) => { if (live) { if (d.failed) keep(d); else setDir(d); } },
+      (e: unknown) => { if (live) keep(unread(gameId, e instanceof Error ? e.message : String(e))); },
     );
     return () => { live = false; };
-  }, [source, gameId]);
+  }, [source, gameId, attempt]);
   const mine = dir?.gameId === gameId;
   const held = useMemo(() => {
     const d = mine ? undefined : source.peek?.directory(gameId);

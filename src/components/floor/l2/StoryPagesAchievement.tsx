@@ -9,14 +9,14 @@ import type { DeskContext } from './L2Page';
 import { Fold, LinksRow, RecordHead, Section, human, plain, type StatItem } from './parts';
 import Production from './Production';
 import { stepsOf, stepsStatus, type ProductionStep } from './recordStatus';
-import { text, upper, useRoom, type Rec } from './StoryPagesShared';
+import { ROOM_UNREAD, text, upper, useRoom, type Rec } from './StoryPagesShared';
 import s from './StoryPages.module.css';
 import d from './L2Page.module.css';
 
 type Achievement = Extract<FloorL2Item, { kind: 'achievement' }>;
 
 export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achievement }) {
-  const room = useRoom(ctx, item.l1.node);
+  const { room, failed } = useRoom(ctx, item.l1.node);
   const r = item.record as Rec;
   const cov = (r.coverage ?? {}) as Record<string, string>;
   const parts = (room?.facets ?? []).filter((f) => f.group !== 'step');
@@ -64,6 +64,7 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
           <Production steps={steps} />
         </div>
         <div>
+          {failed ? <p className={s.quiet} role="status">{ROOM_UNREAD}</p> : null}
           {others.length ? <Section title="The rest of the set" count={others.length}><LinksRow links={others.map((x) => ({ entry: { kind: 'achievement', key: x.id, name: x.name, ...(typeof x.image === 'string' ? { image: ctx.media(x.image, { w: 96 }) } : {}) }, desc: String(x.description ?? x.subtitle ?? '') }))} onOpen={ctx.open} /></Section> : null}
           <Fold title="Sources">
             <dl className={d.props}>

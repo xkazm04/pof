@@ -94,7 +94,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   const [opened, setOpened] = useState<{ want: string; dialog: Dialog } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const desk = useRef<HTMLElement>(null);
-  const dir = useDirectory(source, gameId);
+  const [listAttempt, setListAttempt] = useState(0);
+  const dir = useDirectory(source, gameId, listAttempt);
 
   useEffect(() => {
     let live = true;
@@ -219,7 +220,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       </nav>
       {body}
       {dialog && 'browse' in dialog
-        ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} />
+        ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} onRetry={() => setListAttempt((n) => n + 1)} />
         : dialog ? <DeskDialog title={dialog.title} variant={dialog.variant} onClose={close}>{dialog.body}</DeskDialog> : null}
     </section>
   );
