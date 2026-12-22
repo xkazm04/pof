@@ -3,14 +3,29 @@
  * combat designer are pinned: which table decides what a hit costs, a planted burst, an answer that is switched off,
  * a boss whose place another boss takes, and armour that is only stated when the row has some.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EnemyAttackSchema, EnemyFigureSchema, EnemyAppearanceSchema } from '@/lib/floor/model/l2/enemy';
-import type { EnemyTables, Raw } from '@/lib/floor/read/l2/enemyTables';
+import { enemyTables, type EnemyTables, type Raw } from '@/lib/floor/read/l2/enemyTables';
 import { attacksOf, figuresOf } from '@/lib/floor/read/l2/enemyAttacks';
 import { appearancesOf } from '@/lib/floor/read/l2/enemyPlaces';
 import { enemyCoverage } from '@/lib/floor/read/l2/enemyChecks';
 import { plainDoc, traitsOf } from '@/lib/floor/read/l2/enemyWords';
 import { characterOf } from '@/lib/floor/read/l2/enemy';
+import type { FloorGame } from '@/lib/floor/read/game';
+import type { readLanesBoard } from '@/lib/games/runners/readRunners';
+
+const board = vi.hoisted(() => ({ asked: [] as (string | undefined)[] }));
+vi.mock('@/lib/games/runners/readRunners', async (orig) => {
+  const real = await orig<{ readLanesBoard: typeof readLanesBoard }>();
+  return { ...real, readLanesBoard: (...[id, deps]: Parameters<typeof readLanesBoard>) => { board.asked.push(deps?.git?.('.', ['log'])); return real.readLanesBoard(id, { ...deps, git: () => '' }); } };
+});
+
+describe('the enemy tables', () => {
+  it('are found without starting git for the history of every lane', () => {
+    enemyTables({ dataIds: ['gtai'] } as FloorGame);
+    expect(board.asked).toEqual(['']);
+  });
+});
 
 const cop: Raw = { id: 'patrol_cop', hp: 1, weapon: 'pistol', alt_weapon: 'whip', telegraph_s: 0.5, alt_telegraph_s: 0.3, speed_mps: 3, production_damage: 0, tier: 1 };
 const gunner: Raw = { id: 'robot_gunner', hp: 4, weapon: 'cannon', telegraph_s: 0.9, speed_mps: 2, tier: 3, signature: { kind: 'plant', burst_rounds: 5, burst_gap_s: 0.12, burst_damage_scale: 1.5 } };
