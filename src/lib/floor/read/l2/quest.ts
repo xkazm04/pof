@@ -124,8 +124,9 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
   const row = questLedger(game)?.quests.find((x) => x.questId === id);
   const beats = questSteps(game, q, docs, acts, store);
   const act = game.snapshot?.production?.acts.find((a) => a.id.replace(/-/g, '') === q.act.replace(/-/g, ''));
-  const lines = beats.flatMap((b) => b.scene.lines);
-  const production = questProduction(row, countVoices(q.lines.map((l) => store.voices.line(q.id, l.id))));
+  // The quest's own lines, not the beats': a line may stand in no beat or in two.
+  const voice = countVoices(q.lines.map((l) => store.voices.line(q.id, l.id)));
+  const production = questProduction(row, voice);
   const open = production.find((s) => s.state !== 'done' && s.state !== 'n/a');
   const blockers = (row?.verdict?.guards ?? []).filter((g) => row?.verdict?.blockedBy.includes(g.guard))
     .map((g) => compact({ title: `The ${g.guard} check stops this quest`, detail: trunc(g.findings.filter((f) => f.severity === 'error').map((f) => f.message).join(' '), 600) }));
@@ -135,7 +136,7 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
     act: { id: q.act, title: act?.label ?? q.act.replace(/^act-?(\d+)$/, 'Act $1'), ...(act ? { key: rowId.act(act.id) } : {}) },
     logline: trunc(q.logline, 4000), goal: trunc(q.goal, 4000), why: trunc(q.whyNotFiller, 4000), approval: trunc(q.provenance.ownerNotes, 4000),
     beats, cast: castOf(game, q, store), production, places: zones,
-    voice: countVoices(lines.map((l) => ({ state: l.voice }))), conflict: playedConflict(beats, production),
+    voice, conflict: playedConflict(beats, production),
     reward: { cash: q.reward.cash, unlocks: q.reward.unlocks.map((u) => { const [type, ...rest] = u.split(':'); return { type: rest.length ? type : 'unlock', name: (rest.join(':') || u).replace(/-/g, ' ') }; }) },
     challenge: { minutes: q.difficulty.minutes, enemies: q.difficulty.enemyCount, waves: q.difficulty.enemyWaves, heatPeak: q.difficulty.heatPeak, fails: q.difficulty.failStates.map(String) },
     systems: q.mechanics.map((m) => ({ name: m.name, isNew: m.status === 'new', summary: m.summary })),

@@ -2,7 +2,7 @@
  * A record has one state and one set of figures: its page, its row in the room and the tile must say the same. Every
  * case here is a fact two readers once worked out for themselves.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -144,5 +144,24 @@ describe('the lines of a character', () => {
     const voice = (page(g, 'character', 'mertz')?.pipeline as { key: string; bullets?: { text: string }[]; note?: string }[]).find((s) => s.key === 'voice');
     expect(voice?.bullets?.map((b) => b.text)).toEqual(['Sign here.']);
     expect(voice?.note).toContain('Gravel');
+  });
+});
+
+describe('a quest line that stands in no beat, and one that stands in two', () => {
+  it('counts once for the quest, and for every beat that has it', () => {
+    const dir = path.join(base, 'pof/games/gtai/quests/collect-call');
+    mkdirSync(dir, { recursive: true });
+    const quest = JSON.parse(readFileSync(path.resolve('games/gtai/quests/collect-call/quest.json'), 'utf8')) as { beats: { id: string; lineIds: string[] }[]; lines: { id: string }[] };
+    const [first, second] = quest.beats;
+    const [alone, ...shared] = first.lineIds;
+    expect(shared).toHaveLength(2);
+    first.lineIds = first.lineIds.filter((x) => x !== alone);
+    second.lineIds = [...second.lineIds, ...shared];
+    writeFileSync(path.join(dir, 'quest.json'), JSON.stringify(quest));
+    vi.stubEnv('POF_GAMES_ROOT', path.join(base, 'pof'));
+    const g = game({});
+    expect(row(g, 'quests', 'quest:collect-call')?.lines).toBe(quest.lines.length);
+    expect((page(g, 'quest', 'collect-call')?.voice as { lines: number }).lines).toBe(quest.lines.length);
+    for (const b of [first, second]) expect(row(g, 'quests', `qbeat:collect-call:${b.id}`)?.detail?.voice, b.id).toMatch(new RegExp(`^${b.lineIds.length} line`));
   });
 });

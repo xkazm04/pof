@@ -35,13 +35,13 @@ export function questRows(game: FloorGame): Row[] {
   const written = docs.some((d) => d.lines.length);
   return ledger.quests.flatMap((q) => {
     const doc = docs.find((d) => d.id === q.questId);
-    const beatOf = new Map((doc?.beats ?? []).flatMap((b) => b.lineIds.map((id) => [id, b.id])));
-    const said = (doc?.lines ?? []).map((l) => ({ beat: beatOf.get(l.id), state: voices.line(q.questId, l.id).state }));
+    const beatsOf = (line: string) => (doc?.beats ?? []).filter((b) => b.lineIds.includes(line)).map((b) => b.id);
+    const said = (doc?.lines ?? []).map((l) => ({ beats: beatsOf(l.id), state: voices.line(q.questId, l.id).state }));
     return rowsOfQuest(q, said, written, (beat) => twinsOf(docs, acts, q.questId, beat)[0]);
   });
 }
 
-function rowsOfQuest(q: LedgerQuest, said: readonly { beat: string | undefined; state: VoiceState }[], hasLines: boolean, twin: (beat: string) => Twin | undefined): Row[] {
+function rowsOfQuest(q: LedgerQuest, said: readonly { beats: readonly string[]; state: VoiceState }[], hasLines: boolean, twin: (beat: string) => Twin | undefined): Row[] {
   const plan = q.snapshot.plan;
   const count = countVoices(said);
   const voice = voiceProgress(count);
@@ -55,7 +55,7 @@ function rowsOfQuest(q: LedgerQuest, said: readonly { beat: string | undefined; 
   }) as Row;
   const beats = plan.beats.map((b, i) => {
     const t = twin(b.id);
-    const v = voiceProgress(countVoices(said.filter((l) => l.beat === b.id)));
+    const v = voiceProgress(countVoices(said.filter((l) => l.beats.includes(b.id))));
     return compact({
       id: rowId.questBeat(q.questId, b.id), kind: 'quest-beat', quest: q.questId, name: b.title, subtitle: trunc(b.summary, 4000),
       act: q.act || undefined, order: i + 1, actBeat: t?.key, coverage: { quest: cov(t?.state), ...(hasLines ? { voice: cov(v.state) } : {}) },
