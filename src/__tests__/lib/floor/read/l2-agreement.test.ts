@@ -133,3 +133,16 @@ describe('a picture named by its asset id', () => {
     expect(media.map((m) => m.path)).toEqual(['art/own.png']);
   });
 });
+
+describe('the lines of a character', () => {
+  it('are the ones its quest gives it by name, whatever id the quest uses', () => {
+    createVoiceDb(db);
+    db.prepare("INSERT INTO voice_lines (gameId, questId, lineId, speaker, text, textHash, questOrder, lineOrder, syncedAt) VALUES (?, 'collect-call', 'mertz-hello', 'quartermaster-mertz', 'Sign here.', 'h', 0, 0, 0)").run(G);
+    db.prepare("INSERT INTO voice_voices (id, gameId, characterId, name, source, status, createdAt, updatedAt) VALUES ('v1', ?, 'quartermaster-mertz', 'Gravel', 'designed', 'cast', 0, 0)").run(G);
+    const g = game({ characters: [{ id: 'mertz', name: 'Quartermaster Duane Mertz', role: 'Merchant', acts: [], facets: {} }] });
+    expect(buildL1(g, 'dialogue')?.rows[0]).toMatchObject({ speaker: 'mertz', coverage: { speakerCast: 'done' } });
+    const voice = (page(g, 'character', 'mertz')?.pipeline as { key: string; bullets?: { text: string }[]; note?: string }[]).find((s) => s.key === 'voice');
+    expect(voice?.bullets?.map((b) => b.text)).toEqual(['Sign here.']);
+    expect(voice?.note).toContain('Gravel');
+  });
+});

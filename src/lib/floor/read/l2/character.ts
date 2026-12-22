@@ -18,6 +18,7 @@ import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
 import { openBecause, stepReader, type RecordSteps } from './stepGrade';
 import { mediaItems, mediaOf, snapshotImage, some, someKeys, stage } from './media';
+import { speakersOf } from './questVoice';
 import { readLines, readLore, readVoices, type LineRow, type VoiceRow } from './sources';
 import { valuesAndNotes, writer, type Writer } from './written';
 
@@ -102,7 +103,7 @@ function voiceStage(ctx: L2Ctx, c: ProductionCharacter, voices: VoiceRow[], line
   });
 }
 
-function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | undefined, voices: Map<string, VoiceRow[]>, lines: Map<string, LineRow[]>): L2Entry {
+function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | undefined, voices: VoiceRow[], lines: LineRow[]): L2Entry {
   const node = 'characters';
   const items = (k: 'visual' | 'animation' | 'sound') => (c.facets[k]?.items ?? []).map((i) => i.state);
   const visual = roll(items('visual'));
@@ -128,7 +129,7 @@ function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | unde
       note: clips.length ? undefined : anim === 'n/a' ? NOT_NEEDED : anim === 'unknown' ? 'No clip is attached and nothing measures this stage.' : anim === 'missing' ? 'No animation has been made.' : anim === 'done' ? 'Its moves are done in the game; no clip of them is attached here yet.' : items('animation').includes('done') ? 'Some of its moves are done; no clip of them is attached here yet.' : 'Its moves are started, none is finished; no clip of them is attached here yet.',
       source: 'status snapshot facets.animation + registered clips (stage animation)',
     }),
-    voiceStage(ctx, c, voices.get(c.id) ?? [], lines.get(c.id) ?? [], sound),
+    voiceStage(ctx, c, voices, lines, sound),
   ]);
   // Where its story names it, and its own record in the lore document.
   const cities = (lore?.places ?? []).filter((p) => p.l1 && known && p.mentions.characters.includes(known.id));
@@ -231,8 +232,9 @@ export function characterPages(ctx: L2Ctx): L2Entry[] {
   if (chars.length) {
     const lore = readLore(ctx.game);
     const voices = readVoices(ctx.game);
-    const lines = readLines(ctx.game);
-    for (const c of chars) out.push(snapshotCharacter(ctx, c, lore, voices, lines));
+    const who = speakersOf(ctx.game);
+    const lines = readLines(ctx.game, who);
+    for (const c of chars) out.push(snapshotCharacter(ctx, c, lore, who.idsOf(c.id).flatMap((id) => voices.get(id) ?? []), lines.get(c.id) ?? []));
   }
   const cats = gameCatalogs(ctx.game);
   const ids = new Set([...cats].flatMap((c) => catalogEntities(c).map((e) => e.id)));

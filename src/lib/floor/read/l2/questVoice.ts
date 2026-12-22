@@ -39,9 +39,27 @@ export interface QuestVoices {
 
 const words = (id: string): string => { const t = id.replace(/[_-]+/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 
+export interface Speakers {
+  speaker(questId: string, speakerId: string): QuestSpeaker;
+  /** Every id a quest or the Characters room uses for this character. */
+  idsOf(character: string): string[];
+}
+
+/** Who speaks: the one place where a quest's own id for a character meets the Characters room. */
+export function speakersOf(game: FloorGame, docs = questDocs(game)): Speakers {
+  const cast = new Map(docs.map((q) => [q.id, q.characters]));
+  return {
+    speaker: (questId, speakerId) => {
+      const c = cast.get(questId)?.find((x) => x.id === speakerId);
+      const row = characterRow(game, c ?? { id: speakerId, name: speakerId });
+      return compact({ name: c?.name ?? row?.name ?? words(speakerId), character: row?.id }) as QuestSpeaker;
+    },
+    idsOf: (character) => [...new Set([character, ...docs.flatMap((q) => q.characters).filter((c) => characterRow(game, c)?.id === character).map((c) => c.id)])],
+  };
+}
+
 export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = registeredMedia(game)): QuestVoices {
   const takes = voiceTakes(game);
-  const docs = new Map(questDocs(game).map((q) => [q.id, q]));
   const files = new Map(soundFiles(game).map((f) => [soundStem(f), f]));
   const filed = new Map<string, RegisteredMedia>();
   for (const m of all) if (m.media.type === 'audio' && /\/audio\/voice\//.test(m.media.from ?? '')) filed.set(soundStem(m.media.from), m);
@@ -57,11 +75,7 @@ export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = r
       const state: VoiceState = t?.ok ? 'final' : t?.n ? 'recorded' : !file ? 'none' : m?.media.temp || tempQuest(questId) ? 'temporary' : 'recorded';
       return compact({ state, takes: t?.n ?? 0, approved: t?.ok ?? 0, file }) as LineVoice;
     },
-    speaker: (questId, speakerId) => {
-      const c = docs.get(questId)?.characters.find((x) => x.id === speakerId);
-      const row = characterRow(game, c ?? { id: speakerId, name: speakerId });
-      return compact({ name: c?.name ?? row?.name ?? words(speakerId), character: row?.id }) as QuestSpeaker;
-    },
+    speaker: speakersOf(game).speaker,
   };
 }
 

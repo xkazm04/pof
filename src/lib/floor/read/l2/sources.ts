@@ -6,6 +6,8 @@
 import { LoreSchema, SurveySchema, type Lore, type SurveyItem } from '@pof-std/contracts';
 import { parseJsonWith } from '@/lib/floor/door';
 import { hasTable, marks, type FloorGame } from '../game';
+import { voiceLines } from '../sources';
+import type { Speakers } from './questVoice';
 
 interface DocRow { body_json: string }
 
@@ -40,12 +42,12 @@ export function readVoices(game: FloorGame): Map<string, VoiceRow[]> {
   return out;
 }
 
-/** Written lines per speaker (`voice_lines`, present ones, in play order). */
-export function readLines(game: FloorGame): Map<string, LineRow[]> {
+/** Written lines per character (`voice_lines`, present ones, in play order); a speaker with no row in the room keeps the quest's id. */
+export function readLines(game: FloorGame, who: Speakers): Map<string, LineRow[]> {
   const out = new Map<string, LineRow[]>();
-  if (!hasTable(game.db, 'voice_lines')) return out;
-  const rows = game.db.prepare(`SELECT questId, lineId, speaker, text, beatTitle FROM voice_lines
-    WHERE gameId IN (${marks(game.dataIds)}) AND present = 1 ORDER BY questOrder, lineOrder`).all(...game.dataIds) as LineRow[];
-  for (const r of rows) out.set(r.speaker, [...(out.get(r.speaker) ?? []), r]);
+  for (const l of voiceLines(game)) {
+    const id = who.speaker(l.questId, l.speaker).character ?? l.speaker;
+    if (l.text) out.set(id, [...(out.get(id) ?? []), { ...l, text: l.text }]);
+  }
   return out;
 }
