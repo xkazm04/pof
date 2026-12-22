@@ -5,6 +5,7 @@ import { fixtureSource } from '@/components/floor/data/floorSource';
 import { liveKeys, shortcutsFor } from '@/components/floor/keys';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
 import ProofTabs from '@/components/floor/l2/ProofTabs';
+import { human } from '@/components/floor/l2/parts';
 import { magnify } from '@/components/floor/l2/MediaView';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import { Bench } from '@/components/floor/l2/asset/Bench';
@@ -74,10 +75,17 @@ describe('the combat sheet of a unit', () => {
     expect(bare.text).toContain('Rage');
     expect(bare.cells).toEqual(['20', '0.6s', '\u2013', '\u2013', '\u2013']);
   });
+  it('names a fight in the words of the enemy and arena pages', () => {
+    const { text } = sheet({ id: 'brute', tells: { slam: 'raises both arms' }, abilities: [{ id: 'slam', damage: 20, tell_s: 0.6 }] });
+    expect(text).toContain('MoveDamageWarningCan hitRangeCooldown');
+    expect(text).toContain('Warnings');
+    expect(text).not.toMatch(/Tell|Telegraph/);
+    expect([human('tell_s'), human('hp')]).toEqual(['Warning \u00b7 s', 'Health']);
+  });
   it('keeps every value that is stated', () => {
     const full = sheet({ id: 'brute', body: 'heavy', tier: 3, phases: [{ id: 'rage', hp_below: 0.5 }], abilities: [{ id: 'slam', damage: 20, tell_s: 0.6, active_s: 0.2, range_m: 3, cooldown_s: 0 }] });
     expect(full.heading).toBe('Brute · heavy · Tier 3');
-    expect(full.text).toContain('Rage · <50% HP');
+    expect(full.text).toContain('Rage · below 50% health');
     expect(full.cells).toEqual(['20', '0.6s', '0.2s', '3m', '0s']);
   });
 });

@@ -60,10 +60,10 @@ export function Heading({ children }: { children: ReactNode }) {
 }
 
 const LABELS: Readonly<Record<string, string>> = {
-  size: 'Size', hp: 'HP', npcs: 'NPCs', rof_hz: 'Rate · Hz', move_mps: 'Move · m/s', speed_mps: 'Speed · m/s', damage_type: 'Damage type',
+  size: 'Size', hp: 'Health', npcs: 'NPCs', rof_hz: 'Rate · Hz', move_mps: 'Move · m/s', speed_mps: 'Speed · m/s', damage_type: 'Damage type',
   range_m: 'Range · m', reach_m: 'Reach · m', radius_m: 'Radius · m', splash_radius_m: 'Splash · m', reload_s: 'Reload · s', dot_dps: 'DoT · DPS',
   spread_deg: 'Spread · °', knockback_mps: 'Knockback · m/s', manaCost: 'Mana cost', swing_damage: 'Swing damage', cooldown_s: 'Cooldown · s',
-  active_s: 'Active · s', tell_s: 'Tell · s', mp: 'MP', zoneStats: 'Zone statistics',
+  active_s: 'Time it can hit · s', tell_s: 'Warning · s', mp: 'MP', zoneStats: 'Zone statistics',
 };
 
 /** A data key as words: `damage_type` -> "Damage type", `levelRange` -> "Level range". */

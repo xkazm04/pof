@@ -80,10 +80,10 @@ function Unit({ t }: { t: Rec }) {
       {str(t.id) ? <Heading>{[human(str(t.id) ?? ''), str(t.body), str(t.tier) ? `Tier ${str(t.tier)}` : undefined].filter(Boolean).join(' · ')}</Heading> : null}
       <Metrics rec={{ sheet: t }} />
       <Note>{sourceWords(str(t.statsSource)) ?? null}</Note>
-      {phases.length ? <><Heading>Phases</Heading><div className={s.phases}>{phases.map((p, i) => <div key={i}><b>{human(str(p.id) ?? '')}{typeof p.hp_below === 'number' ? ` · <${Math.round(p.hp_below * 100)}% HP` : ''}</b><Note>{str(p.doc) ?? null}</Note></div>)}</div></> : null}
+      {phases.length ? <><Heading>Phases</Heading><div className={s.phases}>{phases.map((p, i) => <div key={i}><b>{human(str(p.id) ?? '')}{typeof p.hp_below === 'number' ? ` · below ${Math.round(p.hp_below * 100)}% health` : ''}</b><Note>{str(p.doc) ?? null}</Note></div>)}</div></> : null}
       {ab.length ? <><Heading>{`Abilities · ${ab.length}`}</Heading>{timed ? (
         <div className={s.attackTable}>
-          <div><b>Move</b><span>Damage</span><span>Tell</span><span>Active</span><span>Range</span><span>Cooldown</span></div>
+          <div><b>Move</b><span>Damage</span><span>Warning</span><span>Can hit</span><span>Range</span><span>Cooldown</span></div>
           {ab.map((x, i) => (
             <details key={i}>
               <summary><b>{human(str(x.id) ?? '')}</b><span>{stated(x.damage)}</span><span>{stated(x.tell_s, 's')}</span><span>{stated(x.active_s, 's')}</span><span>{stated(x.range_m, 'm')}</span><span>{stated(x.cooldown_s, 's')}</span></summary>
@@ -93,7 +93,7 @@ function Unit({ t }: { t: Rec }) {
         </div>
       ) : ab.every((a) => Object.keys(a).length === 1) ? <Chips items={ab.map((a) => human(str(a.id) ?? str(a.name) ?? ''))} /> : <Fields value={t.abilities} />}</> : null}
       {arr(t.mechanics).length ? <><Heading>Mechanics</Heading><Fields value={t.mechanics} /></> : null}
-      {tells !== undefined && (!Array.isArray(tells) || tells.length) ? <><Heading>Telegraphs</Heading><Fields value={tells} /></> : null}
+      {tells !== undefined && (!Array.isArray(tells) || tells.length) ? <><Heading>Warnings</Heading><Fields value={tells} /></> : null}
       <Fields value={t} skip={['id', 'tier', 'body', 'stats', 'statsSource', 'statsNotes', 'ratings', 'ratingsSource', 'resistanceNotes', 'kind', 'phases', 'abilities', 'mechanics', 'tells', 'source', 'register']} />
       {t.register !== undefined ? <Fold title="Production register"><Fields value={t.register} /></Fold> : null}
     </>
