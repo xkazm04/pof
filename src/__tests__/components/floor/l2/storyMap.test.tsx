@@ -87,3 +87,14 @@ describe('the tabs of the story maps', () => {
     expect(tabs.some((t) => t.hasAttribute('aria-pressed'))).toBe(false);
   });
 });
+
+describe('the zoom of a route map', () => {
+  it('switches off a button that can go no further', async () => {
+    const c = await mount(story([beat('a'), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] }));
+    const zoom = (n: string) => c.querySelector(`[aria-label="Zoom ${n}"]`) as HTMLButtonElement;
+    expect(zoom('out').disabled).toBe(true);
+    for (let i = 0; i < 8; i++) fireEvent.click(zoom('in'));
+    expect(zoom('in').disabled).toBe(true);
+    expect(zoom('out').disabled).toBe(false);
+  });
+});

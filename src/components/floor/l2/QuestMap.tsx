@@ -134,9 +134,9 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
             <>
               <button type="button" className={d.action} aria-pressed={trace} onClick={() => setTrace((x) => !x)}>Trace path</button>
               <div className={d.pager}>
-                <button type="button" onClick={() => setZoom((z) => Math.max(1, z - 0.35))} aria-label="Zoom out">−</button>
+                <button type="button" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.35))} aria-label="Zoom out">−</button>
                 <button type="button" onClick={() => setZoom(1)}>Fit</button>
-                <button type="button" onClick={() => setZoom((z) => Math.min(3, z + 0.35))} aria-label="Zoom in">+</button>
+                <button type="button" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.35))} aria-label="Zoom in">+</button>
               </div>
             </>
           )}
