@@ -69,7 +69,7 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
         {others ? (
           <div className={s.others}>
             <p>What the collection already has, side by side at one scale</p>
-            <LineUp siblings={item.siblings} current={ctx.page.key} ground="paper" zoom="fit" onScale={setScale} media={(p) => ctx.media(p)} onOpen={(k) => ctx.open('asset', k)} />
+            <LineUp siblings={item.siblings} current={ctx.page.key} ground="paper" zoom="fit" onScale={setScale} media={ctx.media} onOpen={(k) => ctx.open('asset', k)} />
           </div>
         ) : null}
       </div>
@@ -105,7 +105,7 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
         {mode === 'flip' || playing ? <div className={s.caption} title="The files carry no timing; the speed is only for looking.">Poof{'\u2019'}s speed, not the game{'\u2019'}s</div> : null}
         {mode === 'one' && picked && !playing ? <div className={s.caption}><b>{picked.name}</b></div> : null}
       </div>
-      {mode === 'lineup' ? <LineUp siblings={item.siblings} current={ctx.page.key} ground={ground} zoom={zoom} onScale={setScale} media={(p) => ctx.media(p)} onOpen={(k) => ctx.open('asset', k)} />
+      {mode === 'lineup' ? <LineUp siblings={item.siblings} current={ctx.page.key} ground={ground} zoom={zoom} onScale={setScale} media={ctx.media} onOpen={(k) => ctx.open('asset', k)} />
         : mode === 'flip' && numbered ? (
           <div className={s.stage} data-ground={ground} data-role="asset-flip">
             <div className={s.flip}>

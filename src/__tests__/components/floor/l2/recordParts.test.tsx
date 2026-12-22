@@ -7,6 +7,7 @@ import type { DeskContext } from '@/components/floor/l2/L2Page';
 import ProofTabs from '@/components/floor/l2/ProofTabs';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import { Bench } from '@/components/floor/l2/asset/Bench';
+import { LineUp } from '@/components/floor/l2/asset/LineUp';
 import EnemyPage from '@/components/floor/l2/enemy';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
@@ -117,5 +118,25 @@ describe('the damage an enemy takes', () => {
   it('names no angle of armour that is not stated', () => {
     expect(draw({ front: 0.4, types: [] }).text).toContain('takes 40% of the damage.From');
     expect(draw({ front: 0.4, arcDeg: 120, types: [] }).text).toContain('takes 40% of the damage, across 120\u00b0.');
+  });
+});
+
+describe('the line-up of a collection', () => {
+  const box = (h: number) => {
+    motion(false);
+    vi.stubGlobal('ResizeObserver', class { constructor(readonly f: () => void) {} observe() { this.f(); } disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(620);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(h);
+  };
+  const line = (zoom: number) => {
+    const media = vi.fn((p: string, size?: { w?: number }) => `/m/${p}${size?.w ? `?w=${size.w}` : ''}`);
+    const { container } = render(<LineUp siblings={[{ key: 'a', name: 'A', picture: { path: 'a.png', name: 'a', bytes: 1, w: 2000, h: 1000 } }]} current="a" ground="paper" zoom={zoom} onScale={vi.fn()} media={media} onOpen={vi.fn()} />);
+    const src = container.querySelector('img')?.getAttribute('src');
+    cleanup();
+    return src;
+  };
+  it('reads a picture at the size it is drawn, and the full file from true pixels up', () => {
+    box(420);
+    expect([line(0.1), line(1), line(2)]).toEqual(['/m/a.png?w=200', '/m/a.png', '/m/a.png']);
   });
 });

@@ -20,7 +20,7 @@ export function hiddenSides(items: readonly { left: number; width: number }[], f
 }
 
 export function LineUp({ siblings, current, ground, zoom, onScale, media, onOpen }: {
-  siblings: readonly AssetSibling[]; current: string; ground: Ground; zoom: Zoom; onScale: (n: number) => void; media: (path: string) => string; onOpen: (key: string) => void;
+  siblings: readonly AssetSibling[]; current: string; ground: Ground; zoom: Zoom; onScale: (n: number) => void; media: (path: string, size?: { w: number }) => string; onOpen: (key: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const here = useRef<HTMLButtonElement>(null);
@@ -54,9 +54,9 @@ export function LineUp({ siblings, current, ground, zoom, onScale, media, onOpen
       <div className={s.lineup}>
         {shown.map((x) => x.picture ? (
           <button key={x.key} type="button" ref={x.key === current ? here : undefined} aria-current={x.key === current || undefined} onClick={() => onOpen(x.key)}>
-            {/* Shown at the same scale as its neighbours, from the game file. */}
+            {/* Shown at the same scale as its neighbours: the game's own file from true pixels up, a smaller copy below that. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={media(x.picture.path)} alt="" draggable={false} loading="lazy" width={Math.max(1, Math.round((x.picture.w ?? 1) * scale))} height={Math.max(1, Math.round((x.picture.h ?? 1) * scale))} />
+            <img src={media(x.picture.path, scale < 1 ? { w: Math.max(1, Math.round((x.picture.w ?? 1) * scale)) } : undefined)} alt="" draggable={false} loading="lazy" width={Math.max(1, Math.round((x.picture.w ?? 1) * scale))} height={Math.max(1, Math.round((x.picture.h ?? 1) * scale))} />
             <span>{x.name}</span>
           </button>
         ) : null)}
