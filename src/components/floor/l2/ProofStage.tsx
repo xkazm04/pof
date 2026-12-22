@@ -14,7 +14,7 @@ import type { DeskContext } from './L2Page';
 import { recordTitle } from './L2Page';
 import { Asset, MediaNotes, Player, Still, Voice } from './MediaView';
 import { checklistOf, doneOf } from './facets';
-import { basis, cap, compact, isGif, pictures, stageName } from './media';
+import { basis, cap, compact, isCasting, isGif, pictures, stageName } from './media';
 import { ScrollBox, StateFlag, StateLine, asRec, plain } from './parts';
 import { Checklist, LoreBullets, StageText, gapReason } from './StageBits';
 import { numbers } from './stats';
@@ -53,7 +53,7 @@ function StageBody({ ctx, item, t, shot, setShot, handle, bus, onStats }: Omit<P
     <div className={s.thumbLine} role="group" aria-label="Other shots">
       {ms.map((a, j) => (
         <button key={a.path} type="button" aria-pressed={j === shot} onClick={() => setShot(j)} title={caption(a)} aria-label={caption(a)}>
-          {a.type === 'audio' ? (a.temp ? 'TEMP' : 'Cast') : <Still ctx={ctx} m={a} frame={0} w={120} first />}
+          {a.type === 'audio' ? (a.temp ? 'TEMP' : isCasting(a) ? 'Cast' : 'Line') : <Still ctx={ctx} m={a} frame={0} w={120} first />}
         </button>
       ))}
     </div>

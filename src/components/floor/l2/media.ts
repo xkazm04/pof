@@ -23,6 +23,9 @@ export const isConcept = (m: MediaItem): boolean => !!m.concept || m.kind === 'c
 /** A clip cut from a recording of the running game, rather than assembled from its sprite cells. */
 const fromCapture = (m: MediaItem): boolean => /(^~\/\.pof\/games\/|\/explore\/|capture)/i.test(m.from);
 
+/** A voice read for casting, not a line of the game: kept among the previews, or named a cast voice. */
+export const isCasting = (m: MediaItem): boolean => m.type === 'audio' && (/\/previews\//.test(m.from) || /^cast voice|casting/i.test(m.label));
+
 /** The provenance label of a picture, clip or recording. `group`: the stage's evidence covers a group sheet. */
 export function basis(m: MediaItem, opts: { short?: boolean; group?: boolean } = {}): string {
   const { short } = opts;
@@ -30,7 +33,7 @@ export function basis(m: MediaItem, opts: { short?: boolean; group?: boolean } =
     const base = fromCapture(m) ? (short ? 'Capture cut' : 'Cut from the game\u2019s capture') : (short ? 'Sprite cells' : 'Built from the game\u2019s sprite cells');
     return base + (m.timing && /illustrative/i.test(m.timing) ? ' · illustrative timing' : '');
   }
-  if (m.type === 'audio') return m.temp ? 'TEMP · In-game line' : 'Casting preview';
+  if (m.type === 'audio') return m.temp ? 'TEMP · In-game line' : isCasting(m) ? 'Casting preview' : 'Recorded line';
   if (isConcept(m)) return opts.group || /shared (by|with)/i.test(m.label) ? 'Group concept' : 'Concept art';
   if (m.basis === 'derived') return 'Derived · sheet cell';
   if (m.kind === 'map' || m.from.includes('zone_map')) return 'Zone map';

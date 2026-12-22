@@ -2,8 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lengthWords } from '@/components/floor/l2/audio/words';
 import { longDate } from '@/components/floor/l2/dimension/words';
+import { basis } from '@/components/floor/l2/media';
 import { clockText } from '@/components/floor/l2/pipeline/layout';
 import { clock } from '@/components/floor/media/format';
+import type { MediaItem } from '@/lib/floor/types';
 
 describe('a length in minutes', () => {
   it('never shows sixty seconds, and is the time the player shows for the same file', () => {
@@ -25,5 +27,14 @@ describe('the date of a decision', () => {
     vi.stubEnv('TZ', 'America/New_York');
     expect(longDate('2026-01-01T02:00:00Z')).toBe('31 Dec 2025');
     expect([longDate(undefined), longDate('soon')]).toEqual(['', '']);
+  });
+});
+
+describe('what a recording is', () => {
+  const audio = (over: Partial<MediaItem>): MediaItem => ({ type: 'audio', label: 'In-game line rivet-line-stopped', path: 'a.ogg', from: 'gtai/project/assets/audio/voice/rivet-line-stopped.ogg', bytes: 1000, ...over }) as MediaItem;
+  it('tells a casting preview, a stand-in and a line of the game apart', () => {
+    expect(basis(audio({ label: 'Cast voice "R2 Glitch" (casting round 2 preview)', from: '~/.pof/voice/gtai/previews/rivet/x.mp3' }))).toBe('Casting preview');
+    expect(basis(audio({ temp: true }))).toBe('TEMP · In-game line');
+    expect(basis(audio({}))).toBe('Recorded line');
   });
 });
