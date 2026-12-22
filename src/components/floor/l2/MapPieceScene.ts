@@ -5,7 +5,7 @@
  */
 import type { SurveyItem } from '@pof-std/contracts';
 import type { JsonValue } from '@/lib/floor/types';
-import { marks, planner, zoneName, type Mark, type Pt } from './mapGeometry';
+import { marks, planner, sized, zoneName, type Mark, type Pt } from './mapGeometry';
 
 type R = Record<string, JsonValue>;
 /** x0, y0, x1, y1. */
@@ -36,6 +36,8 @@ export interface Scene {
   edges: { a: Pt; b: Pt; here: boolean }[];
   /** Said under the map when a position is not a measured one. */
   note?: string;
+  /** Sectors no source places and whose name is no compass point: named under the map, never left out silently. */
+  unplaced?: string[];
 }
 
 const rec = (v: JsonValue | undefined): R => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -105,13 +107,15 @@ function plan(map: R, own: SurveyItem[]): Scene {
     const c = COMPASS[m.id.toLowerCase()];
     return c ? [{ ...m, pos: [P.w / 2 + c[0] * P.w * 0.31, P.h / 2 + c[1] * P.h * 0.31] as Pt }] : [];
   });
+  const unplaced = marks(map).filter((m) => !ms.some((x) => x.i === m.i)).map((m) => m.label ?? m.id);
   const boss = ms.find((m) => m.kind === 'boss'), start = ms.find((m) => m.kind === 'spawn');
   const play: Bounds = [0, 0, P.w, P.h];
   const all = hull([play, ...shots.map((x) => x.box)]);
   return {
     kind: 'plan', unit: 'm', all, home: all, areas: [], shots, pieces: [], marks: ms, play, disc: P.disc, nodes: [], edges: [],
     ...(P.arena && boss && start ? { gap: { a: boss.pos, b: start.pos, dist: Math.hypot(boss.at[0] - start.at[0], boss.at[1] - start.at[1]) } } : {}),
-    ...(loose ? { note: 'Sectors stand at the compass point in their name. No source gives their exact place.' } : {}),
+    ...(unplaced.length ? { unplaced } : {}),
+    ...(loose && ms.length ? { note: 'Sectors stand at the compass point in their name. No source gives their exact place.' } : {}),
   };
 }
 
@@ -157,7 +161,8 @@ export function sceneOf(item: R, survey: readonly SurveyItem[] | undefined): Sce
   const map = rec(item.map);
   const own = shotsOf(survey);
   if (map.kind === 'grid') { const c = city(item, map, own); if (c) return c; }
-  if (map.kind === 'points' || map.kind === 'rects' || map.kind === 'sectors') return plan(map, own);
+  // A plan without a size cannot be drawn: what was captured is shown, or that nothing is.
+  if ((map.kind === 'points' || map.kind === 'rects' || map.kind === 'sectors') && sized(planner(map))) return plan(map, own);
   if (map.kind === 'graph') return worldScene(map, list(map.highlight).map(String));
   if (!own.length) return null;
   const shots = own.map((v): Shot => ({ file: v.file, box: [...v.boundsM] as Bounds, pxPerM: v.pxPerM }));

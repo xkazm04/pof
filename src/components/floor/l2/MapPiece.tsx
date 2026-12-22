@@ -76,6 +76,7 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
       />
       <footer>
         {scene.note ? <span>{scene.note}</span> : null}
+        {scene.unplaced ? <span>{`Not on the map: ${scene.unplaced.join(', ')}. No source says where ${scene.unplaced.length === 1 ? 'it is' : 'they are'}.`}</span> : null}
         {legend.length && !scene.disc ? <span className={s.keys}>{legend.map((k) => <span key={k} className={s.key}><i className={[s.sw, s[`sw-${k}`] ?? ''].join(' ')} aria-hidden="true" />{MARKER_WORDS[k] ?? human(k)}</span>)}</span> : null}
         {scene.kind === 'city' && !scene.note ? <span>{scene.pieces.length ? 'Framed places have their own page.' : scene.areas.length ? 'Dashed lines divide the city\u2019s zones.' : ''}</span> : null}
         {scene.kind === 'capture' ? <span>{`${metres(scene.all[2] - scene.all[0])} \u00D7 ${metres(scene.all[3] - scene.all[1])} on the ground`}</span> : null}

@@ -71,6 +71,9 @@ export function planner(map: R) {
   return { w, h, disc, arena, at };
 }
 
+/** The plan states how large it is. */
+export const sized = (p: { w: number; h: number }): boolean => p.w > 0 && p.h > 0;
+
 /** Every marker of a plan: sector anchors, or rects (shells and cover) then points. */
 export function marks(map: R): Mark[] {
   const disc = map.kind === 'sectors';
@@ -108,10 +111,11 @@ export function measures(d: R): { figure: string; sub: string; rows: MeasureRow[
     const P = planner(map);
     if (P.disc) {
       figure = `${num(P.w)} m`; sub = `across · about ${num(Math.round((Math.PI * P.w * P.w) / 4))} m² of clearing`;
-      row('Diameter', metres(P.w), MEASURE_WORDS.diameter); row('Sectors', Array.isArray(map.sectors) ? map.sectors.length : 0, MEASURE_WORDS.sectors);
+      if (sized(P)) row('Diameter', metres(P.w), MEASURE_WORDS.diameter);
+      row('Sectors', Array.isArray(map.sectors) ? map.sectors.length : 0, MEASURE_WORDS.sectors);
     } else {
       figure = `${num(P.w)} × ${num(P.h)} m`; sub = `${num(P.w * P.h)} m² of floor`;
-      row('Width × depth', `${metres(P.w)} × ${metres(P.h)}`, MEASURE_WORDS.size);
+      if (sized(P)) row('Width × depth', `${metres(P.w)} × ${metres(P.h)}`, MEASURE_WORDS.size);
     }
     const ms = marks(map), of = (k: string) => ms.filter((m) => m.kind === k);
     const start = of('spawn')[0];

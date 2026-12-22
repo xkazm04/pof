@@ -31,3 +31,15 @@ describe('the sectors of a place', () => {
     expect(c.querySelector('[aria-label="Sector anchor: Shrine"]')?.className).not.toMatch(/lit/);
   });
 });
+
+describe('a sector no source places', () => {
+  it('is said beside the map, never left out silently', async () => {
+    const c = await mount(place({ map: { kind: 'sectors', diameterM: 44, sectors: [{ id: 'NW', label: 'Deadfall' }, { id: 'hollow', label: 'The Hollow' }] } }));
+    expect(c.querySelector('[data-role="l2-map-piece"]')?.textContent).toContain('Not on the map: The Hollow');
+  });
+  it('a plan without a size is no map', async () => {
+    const c = await mount(place({ map: { kind: 'sectors', sectors: [{ id: 'NW', label: 'Deadfall' }] } }));
+    expect(c.querySelector('[data-role="l2-map-blank"]')).not.toBeNull();
+    expect(c.textContent).not.toContain('NaN');
+  });
+});
