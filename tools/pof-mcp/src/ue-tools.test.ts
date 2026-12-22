@@ -247,6 +247,18 @@ test('pof_ue_verify_semantic says an item needs its module: the same id exists i
   assert.match(route, /getExpectationsFor\(/, 'the route still reads the module of an item');
 });
 
+test('a scan that found no source file says so: a wrong moduleName looks the same as a project without C++', async () => {
+  const none = { projectType: 'ue5', classes: [], sourceFileCount: 0, truncated: false };
+  const args = { projectPath: 'C:/Game', moduleName: 'Gmae' };
+  const { pof } = recorder({ '/api/filesystem/scan-project': none, '/api/filesystem/scan-assets': { assets: [], dependencies: [] }, '/api/asset-code-oracle': { violations: [] } });
+  const scan = await tool('pof_ue_scan_project').handler(args, pof) as { note?: string };
+  assert.match(scan.note ?? '', /Source\/Gmae.*moduleName/);
+  const audit = await tool('pof_asset_code_oracle').handler(args, pof) as { scanned: { note?: string } };
+  assert.match(audit.scanned.note ?? '', /Source\/Gmae.*moduleName/);
+  const { pof: full } = recorder({ '/api/filesystem/scan-project': { ...none, sourceFileCount: 12 } });
+  assert.equal('note' in (await tool('pof_ue_scan_project').handler(args, full) as object), false);
+});
+
 // ── pof_asset_code_oracle: from the project on disk ──────────────────────────
 
 test('the asset-code oracle scans the project itself, so no scan has to pass through the agent', async () => {

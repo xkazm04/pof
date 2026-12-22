@@ -53,6 +53,14 @@ export const BUILD_WAIT_POLL_MS = 2000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+interface ProjectScan { projectType?: string; classes?: unknown[]; sourceFileCount?: number; truncated?: boolean }
+
+/** The scan answers a folder that does not exist like one with no C++ in it: 0 classes, as a success. */
+function noSourceNote(scan: ProjectScan, moduleName: string): { note?: string } {
+  if (scan.projectType !== 'ue5' || scan.sourceFileCount !== 0) return {};
+  return { note: `No source file was found under Source/${moduleName}. Check moduleName: it is the folder's name. If it is right, the project has no C++.` };
+}
+
 function statusOf(payload: unknown): string | null {
   if (payload && typeof payload === 'object' && 'status' in payload) {
     const s = (payload as { status: unknown }).status;
@@ -252,8 +260,11 @@ export const UE_TOOLS: ToolDef[] = [
     annotations: readOnly('UE scan project'),
     description: "Scan the UE project's Source/ on disk: C++ classes, plugins, build deps, file count. Works WITHOUT a live editor. Class count is a growth metric.",
     inputSchema: obj({ projectPath: STR, moduleName: { type: 'string', description: 'The folder under Source/ to scan, usually the project name.' } }, ['projectPath', 'moduleName']),
-    handler: (args, pof) =>
-      pof.post('/api/filesystem/scan-project', { projectPath: reqStr(args, 'projectPath'), moduleName: reqStr(args, 'moduleName') }),
+    handler: async (args, pof) => {
+      const moduleName = reqStr(args, 'moduleName');
+      const scan = await pof.post<ProjectScan>('/api/filesystem/scan-project', { projectPath: reqStr(args, 'projectPath'), moduleName });
+      return { ...noSourceNote(scan, moduleName), ...scan };
+    },
   },
   {
     name: 'pof_ue_scan_assets',
@@ -384,8 +395,9 @@ export const UE_TOOLS: ToolDef[] = [
         if (!Array.isArray(args.classes) || !Array.isArray(args.assets)) throw new Error('Give "projectPath" and "moduleName", or the "classes" and "assets" arrays of a scan.');
         return pof.post('/api/asset-code-oracle', { classes: args.classes, assets: args.assets, dependencies: args.dependencies ?? [] });
       }
+      const moduleName = reqStr(args, 'moduleName');
       const [code, content] = await Promise.all([
-        pof.post<{ classes?: unknown[]; truncated?: boolean }>('/api/filesystem/scan-project', { projectPath, moduleName: reqStr(args, 'moduleName') }),
+        pof.post<ProjectScan>('/api/filesystem/scan-project', { projectPath, moduleName }),
         pof.post<{ assets?: unknown[]; dependencies?: unknown[]; truncated?: boolean }>('/api/filesystem/scan-assets', { projectPath }),
       ]);
       const { classes = [] } = code;
@@ -394,6 +406,7 @@ export const UE_TOOLS: ToolDef[] = [
       return {
         scanned: {
           classes: classes.length, assets: assets.length, dependencies: dependencies.length,
+          ...noSourceNote(code, moduleName),
           ...(partial.length ? { partial: `The scan of ${partial.join(' and ')} stopped at its file cap: a reference reported missing may be in the part not read.` } : {}),
         },
         ...(await pof.post<Record<string, unknown>>('/api/asset-code-oracle', { classes, assets, dependencies })),
