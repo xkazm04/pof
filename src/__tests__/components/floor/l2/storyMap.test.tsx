@@ -61,3 +61,11 @@ describe('the voice lines of a beat', () => {
     expect(c.textContent).toContain('The voice lines could not be read just now');
   });
 });
+
+describe('the progress of an act', () => {
+  it('counts every beat once, those that do not apply too', async () => {
+    const c = await mount(story([beat('a'), beat('b', { state: 'n/a' }), beat('c', { state: 'todo' })]));
+    const chips = [...c.querySelectorAll('[aria-label="Progress of this act"] button')].map((b) => Number.parseInt(b.textContent?.replace(/^\D+/, '') ?? '', 10));
+    expect(chips.reduce((a, b) => a + b, 0)).toBe(3);
+  });
+});

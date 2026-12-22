@@ -20,16 +20,17 @@ import d from './L2Page.module.css';
 /** The Characters pages of the people a beat holds. */
 const people = (ctx: DeskContext, n: QNode) => arr(asRec(n).characters).flatMap((id) => findEntry(ctx.dir, 'character', String(id)) ?? []);
 
-export const BOARD_STATES = ['done', 'partial', 'missing', 'unknown'] as const;
+/** Every state a beat can have, so the counts add up to the beats. */
+const BOARD_STATES = ['done', 'partial', 'missing', 'unknown', 'proposed', 'n/a'] as const;
 
 /** Columns that fill the board: a short act gets bigger cards, a long one more of them. */
 export const boardCols = (n: number): number => (n <= 4 ? 2 : n <= 9 ? 3 : 4);
 
 export function Progress({ nodes, only, onOnly }: { nodes: readonly QNode[]; only: string | null; onOnly: (state: string | null) => void }) {
-  const n = (k: string) => nodes.filter((x) => stateLook(x.state).key === k).length;
+  const n = (k: string) => nodes.filter((x) => stateLook(x.state).key === stateLook(k).key).length;
   return (
     <div className={s.progress} role="group" aria-label="Progress of this act">
-      <div className={s.bar} aria-hidden="true">{BOARD_STATES.map((k) => (n(k) ? <i key={k} data-s={k} style={{ flex: n(k) }} /> : null))}</div>
+      <div className={s.bar} aria-hidden="true">{BOARD_STATES.map((k) => (n(k) ? <i key={k} data-s={stateLook(k).key} style={{ flex: n(k) }} /> : null))}</div>
       {BOARD_STATES.filter(n).map((k) => (
         <button key={k} type="button" className={s.chip} aria-pressed={only === k} onClick={() => onOnly(only === k ? null : k)} title={only === k ? 'Show all beats' : `Point at the ${stateLook(k).look.word.toLowerCase()} beats`}>
           <StateFlag state={k} label={`${n(k)} ${stateLook(k).look.word.toLowerCase()}`} />
@@ -55,7 +56,7 @@ export default function QuestMapBoard({ ctx, item, node, only, stats, onPick }: 
             const faces = large ? people(ctx, n).filter((e) => e.image).slice(0, 5) : [];
             return (
               <li key={n.id}>
-                <button type="button" className={s.card} data-role="l2-quest-station" aria-pressed={n.id === node} data-off={(only && stateLook(n.state).key !== only) || undefined} onClick={() => onPick(n.id)}>
+                <button type="button" className={s.card} data-role="l2-quest-station" aria-pressed={n.id === node} data-off={(only && stateLook(n.state).key !== stateLook(only).key) || undefined} onClick={() => onPick(n.id)}>
                   <span><i>{i + 1}</i>{st ? <em>{`${st.n} lines`}</em> : null}<StateFlag state={n.state} /></span>
                   <b>{n.title}</b>
                   {what ? <small>{plain(what)}</small> : null}
