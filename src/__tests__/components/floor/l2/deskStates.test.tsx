@@ -139,3 +139,36 @@ describe('a dialog and the pointer', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('a record whose page breaks while it is drawn', () => {
+  /** Rivet's record arrives without its stages, which its page cannot draw. */
+  const broken = () => {
+    const net = { broken: true };
+    const source: FloorSource = { ...fixtureSource, peek: undefined, l2: async (g, k, key) => {
+      const r = await fixtureSource.l2(g, k, key);
+      return net.broken && key === 'rivet' && r.ok && r.data ? { ...r, data: { ...r.data, item: { ...r.data.item, pipeline: null } as unknown as typeof r.data.item } } : r;
+    } };
+    return { net, source };
+  };
+  const button = (c: HTMLElement, text: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLElement;
+  it('says so on the Desk; the way back, the pager and the next record still work', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { net, source } = broken();
+    const { container, rerender } = render(desk('rivet', source));
+    await settle();
+    expect(container.textContent).toContain('This record could not be drawn');
+    expect(container.querySelector('[data-back]')).not.toBeNull();
+    expect(container.textContent).toContain('01 / 02');
+    rerender(desk('dent', source));
+    await settle();
+    expect(container.textContent).not.toContain('could not be drawn');
+    expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain('Dent');
+    rerender(desk('rivet', source));
+    await settle();
+    net.broken = false;
+    fireEvent.click(button(container, 'Try again'));
+    await settle();
+    expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain('Rivet');
+    vi.restoreAllMocks();
+  });
+});

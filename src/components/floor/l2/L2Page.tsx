@@ -32,6 +32,7 @@ import BrowseDialog from './BrowseDialog';
 import DeskSkeleton from './DeskSkeleton';
 import MissingRecord from './MissingRecord';
 import SourcesBody from './SourcesDialog';
+import { SurfaceBoundary } from './SurfaceBoundary';
 import ProofSheet from './ProofSheet';
 import QuestMap from './QuestMap';
 import MapPage from './MapPage';
@@ -163,6 +164,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     for (const p of [after, before]) if (p) prefetchRecord(source, gameId, p.room, p.kind, p.key);
   }, [ready, source, gameId, before, after]);
   const toRoom = onRoom ?? onBack;
+  const retry = () => { setLoaded(null); setAttempt((n) => n + 1); };
   const step = (d: number) => {
     if (peers.length < 2) return;
     const p = peers[(at + d + peers.length) % peers.length];
@@ -184,7 +186,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   else if (!page || !ctx) {
     body = (
       <MissingRecord dir={dir} kind={kind} itemKey={itemKey} backTitle={backTitle} error={gone ? undefined : state.error} onBack={toRoom} onOpen={open}
-        onBrowse={() => setDialog({ browse: true })} onRetry={() => { setLoaded(null); setAttempt((n) => n + 1); }} />
+        onBrowse={() => setDialog({ browse: true })} onRetry={retry} />
     );
   }
   else {
@@ -197,6 +199,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       case 'character': case 'weapon': case 'ability': case 'spell': body = <ProofSheet ctx={ctx} item={page.item} key={page.key} />; break;
       default: body = surfaceOf(ctx, page.item, page.key);
     }
+    body = <SurfaceBoundary of={page} name={recordTitle(page)} backTitle={backTitle} onBack={toRoom} onRetry={retry}>{body}</SurfaceBoundary>;
   }
 
   return (
@@ -223,7 +226,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       {body}
       {dialog && 'browse' in dialog
         ? <BrowseDialog dir={dir} kind={kind} current={itemKey} onClose={close} onPick={(e) => { close(); onOpen(e.room, e.kind, e.key); }} onRetry={() => setListAttempt((n) => n + 1)} />
-        : dialog ? <DeskDialog title={dialog.title} variant={dialog.variant} onClose={close}>{dialog.body}</DeskDialog> : null}
+        : dialog ? <DeskDialog title={dialog.title} variant={dialog.variant} onClose={close}><SurfaceBoundary of={dialog} name={dialog.title} backTitle="the record" onBack={close}>{dialog.body}</SurfaceBoundary></DeskDialog> : null}
     </section>
   );
 }
