@@ -9,7 +9,7 @@ type R = Record<string, JsonValue>;
 export type Pt = [number, number];
 
 /** What each measure means (prototype `maps.js`), shown beside the value. */
-export const MEASURE_WORDS = {
+const MEASURE_WORDS = {
   size: 'Left to right by top to bottom on the plan.',
   bossStart: 'Where the boss stands when the fight begins.',
   start: 'Where the player starts.',
@@ -25,7 +25,7 @@ export const MEASURE_WORDS = {
   sectors: 'Named parts of the clearing, each with an anchor point.',
 } as const;
 
-export const ZONE_STAT_WORDS: Readonly<Record<string, string>> = {
+const ZONE_STAT_WORDS: Readonly<Record<string, string>> = {
   chunks: 'City chunks painted with this zone.',
   areaKm2: 'Chunks × chunk area.',
   densityMin: 'The lowest building density the zone allows (0 to 1).',
@@ -101,20 +101,17 @@ export function where(p: Pt, arena: boolean): string {
 
 export interface MeasureRow { label: string; /** The city zone it measures, when the page covers several. */ zone?: string; value: string; mean?: string; bars?: { k: string; v: number; text: string }[] }
 
-/** The size figure, its sub line, and the labelled measures of a zone or arena. */
-export function measures(d: R): { figure: string; sub: string; rows: MeasureRow[] } {
+/** The labelled measures of a zone or arena. */
+export function measures(d: R): MeasureRow[] {
   const map = (d.map ?? {}) as R, size = (d.size ?? {}) as R;
   const rows: MeasureRow[] = [];
   const row = (label: string, value: string | number, mean?: string) => rows.push({ label, value: String(value), ...(mean ? { mean } : {}) });
-  let figure = '', sub = '';
   if (map.kind === 'points' || map.kind === 'rects' || map.kind === 'sectors') {
     const P = planner(map);
     if (P.disc) {
-      figure = `${num(P.w)} m`; sub = `across · about ${num(Math.round((Math.PI * P.w * P.w) / 4))} m² of clearing`;
       if (sized(P)) row('Diameter', metres(P.w), MEASURE_WORDS.diameter);
       row('Sectors', Array.isArray(map.sectors) ? map.sectors.length : 0, MEASURE_WORDS.sectors);
     } else {
-      figure = `${num(P.w)} × ${num(P.h)} m`; sub = `${num(P.w * P.h)} m² of floor`;
       if (sized(P)) row('Width × depth', `${metres(P.w)} × ${metres(P.h)}`, MEASURE_WORDS.size);
     }
     const ms = marks(map), of = (k: string) => ms.filter((m) => m.kind === k);
@@ -142,9 +139,7 @@ export function measures(d: R): { figure: string; sub: string; rows: MeasureRow[
       if (ph) row('Payphone', where(ph.at, false) + (ph.at[1] > P.h ? ' (past the yard edge)' : ''), MEASURE_WORDS.payphone);
     }
   } else if (map.kind === 'grid') {
-    figure = sizeText(d);
     const hi = Array.isArray(map.highlight) ? map.highlight.map((z) => zoneName(String(z))) : [];
-    sub = hi.length > 1 ? `the ${hi.join(' and ')} zones` : hi.length ? `the whole ${hi[0]} zone; the part has no separate size` : '';
     const zs = (d.zoneStats ?? {}) as R;
     const stat = Object.keys(zs).length && typeof zs.chunks === 'number' ? { [hi[0] ?? 'zone']: zs } : (zs as Record<string, JsonValue>);
     for (const [z, tv] of Object.entries(stat)) {
@@ -161,12 +156,8 @@ export function measures(d: R): { figure: string; sub: string; rows: MeasureRow[
       }
       for (const r of rows.slice(from)) r.zone = zoneName(z);
     }
-  } else if (map.kind === 'graph') {
-    figure = 'Unknown'; sub = String(size.note ?? '');
-  } else {
-    figure = size.value === undefined ? 'Unknown' : sizeText(d); sub = String(size.note ?? map.note ?? '');
   }
-  return { figure, sub, rows };
+  return rows;
 }
 
 /** The record's size in words: "80 × 30 m", "0.79 km²", or "Unknown". */

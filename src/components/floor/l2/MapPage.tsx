@@ -128,7 +128,7 @@ function Side({ ctx, item, pinned, point, pin }: { ctx: DeskContext; item: Zone;
   const sectors = list(map.sectors).map(rec);
   const places = list(meta.places).map(rec).filter((p) => p.doc);
   const hi = list(map.highlight).map(String);
-  const m = measures(asRec(item));
+  const rows = measures(asRec(item));
   const sources = ([['Notes', text(meta.loreSource) ?? text(meta.source)], ['Note as written', text(meta.recordNote)], ['Size', item.size.source], ['Size note', item.size.note], ['Layout', text(map.source)], ['Origin', text(map.origin)], ['Layout note', text(map.note)],
     ...places.map((p) => ['Place as written', text(p.written)]), ...shotsOf(item.survey).map((v) => ['Survey capture', [v.file, v.scene, v.capturedAt, v.commit && `commit ${v.commit}`].filter(Boolean).join(' \u00B7 ')])] as [string, string | undefined][]).filter((x) => x[1]);
   return (
@@ -159,9 +159,9 @@ function Side({ ctx, item, pinned, point, pin }: { ctx: DeskContext; item: Zone;
         {map.kind === 'grid' ? (
           <>
             {hi.length ? <Rows rows={shotsOf(item.survey).map((v, i, l) => ({ label: l.length > 1 ? `Capture ${i + 1}` : 'Surveyed', value: `${num(v.widthM)} \u00D7 ${num(v.heightM)} m`, ...(i === l.length - 1 ? { mean: `${l.length === 1 ? 'One capture' : 'Separate captures'} of this place, in metres.` } : {}) }))} /> : null}
-            {[...new Set(m.rows.map((r) => r.zone))].map((z, i) => <Fold key={z ?? i} title={hi.length ? `The whole ${z} zone` : `${z} zone`} open={!hi.length && !i}><Rows rows={m.rows.filter((r) => r.zone === z)} /></Fold>)}
+            {[...new Set(rows.map((r) => r.zone))].map((z, i) => <Fold key={z ?? i} title={hi.length ? `The whole ${z} zone` : `${z} zone`} open={!hi.length && !i}><Rows rows={rows.filter((r) => r.zone === z)} /></Fold>)}
           </>
-        ) : m.rows.length ? <Rows rows={m.rows} />
+        ) : rows.length ? <Rows rows={rows} />
           : <p className={s.quiet}>{captured(item) ? 'Measured from its survey capture, in metres.' : 'No source measures it.'}</p>}
       </Section>
       {sources.length ? <Fold title="Sources"><dl className={[s.mrows, s.src].join(' ')}>{sources.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{plain(String(v))}</dd></div>)}</dl></Fold> : null}
