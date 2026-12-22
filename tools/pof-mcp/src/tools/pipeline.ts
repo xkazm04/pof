@@ -29,11 +29,19 @@ async function inCatalog<T>(call: Promise<T>): Promise<T> {
 
 /**
  * Called when a read found nothing. The artifact routes answer an empty list for any name, so a misspelt catalog or
- * entity reads as one with no work in it; this refuses the name, and lets a real empty answer through.
+ * entity reads as one with no work in it; this refuses the name, and lets a real empty answer through. The store also
+ * takes ids the entity list does not have, so a name is unknown only when nothing is stored under it either.
  */
 async function refuseUnknownScope(pof: PofClient, catalogId: string, entityId?: string): Promise<void> {
-  const entities = await inCatalog(pof.get<Array<{ id: string }>>(`/api/catalog/entities${qs({ catalogId })}`));
-  if (!entityId || entities.some((e) => e.id === entityId)) return;
+  const stored = async () => (await pof.get<unknown[]>(`/api/pipeline-artifacts${qs({ catalogId, entityId })}`)).length > 0;
+  let entities: Array<{ id: string }>;
+  try {
+    entities = await inCatalog(pof.get<Array<{ id: string }>>(`/api/catalog/entities${qs({ catalogId })}`));
+  } catch (e) {
+    if (e instanceof PofApiError && e.status === 404 && await stored()) return;
+    throw e;
+  }
+  if (!entityId || entities.some((e) => e.id === entityId) || await stored()) return;
   const some = entities.slice(0, 5).map((e) => e.id).join(', ');
   throw new Error(`Catalog ${catalogId} has no entity "${entityId}", and nothing is stored under that id. It has ${entities.length} (${some}${entities.length > 5 ? ', …' : ''}): pof_list_entities lists them.`);
 }

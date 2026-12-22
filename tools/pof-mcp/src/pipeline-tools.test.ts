@@ -183,6 +183,26 @@ for (const name of ['pof_get_acceptance', 'pof_drain_queue', 'pof_settle_preview
   });
 }
 
+test('work stored under a name the entity list does not have is not called unknown', async () => {
+  // The artifact store takes any id, so a row can outlive its entity, or belong to a catalog with no list at all.
+  const settled = { ...SETTLE_REPLY, plan: { passes: [], totals: { lifts: 0, drops: 0 } } };
+  const pof = {
+    get: async (p: string) => {
+      if (p.startsWith('/api/catalog/entities')) {
+        if (!p.includes('catalogId=items')) throw new PofApiError('Unknown catalog: loot-filter', 404);
+        return [{ id: 'item-1' }];
+      }
+      if (p.startsWith('/api/pipeline-artifacts/settle')) return settled;
+      return p.startsWith('/api/pipeline-artifacts/drain') ? [] : [{ entityId: 'item-old', step: 'Icon', status: 'pass' }];
+    },
+  } as unknown as PofClient;
+  for (const name of ['pof_drain_queue', 'pof_settle_preview']) {
+    for (const args of [{ catalogId: 'items', entityId: 'item-old' }, { catalogId: 'loot-filter' }]) {
+      assert.ok(await tool(name).handler(args, pof), `${name} ${JSON.stringify(args)}`);
+    }
+  }
+});
+
 test('an answer with rows costs no second request', async () => {
   const { pof, calls } = recorder(STORED);
   await tool('pof_get_acceptance').handler({ catalogId: 'items' }, pof);
