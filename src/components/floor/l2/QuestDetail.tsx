@@ -7,7 +7,7 @@
  * `nodeInfo`, `questInfo`, `seek`, `edgeRow`).
  */
 import { useState, useSyncExternalStore } from 'react';
-import type { FloorL1, JsonValue, Row } from '@/lib/floor/types';
+import type { FloorL1, JsonValue, L2Kind, Row } from '@/lib/floor/types';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
 import { connections } from './connections';
@@ -56,15 +56,22 @@ export function lineStats(n: QNode, d: QuestMapItem, maps: ReadonlyMap<string, Q
   };
 }
 
-const GROUPS: Readonly<Record<string, string>> = { character: 'Cast', zone: 'Places', weapon: 'Items', ability: 'Items', spell: 'Items', economy: 'Economy', questmap: 'Story', achievement: 'Achievements' };
-const ORDER = ['Cast', 'Places', 'Items', 'Systems', 'Economy', 'Story', 'Achievements', 'Other'];
+/** Every kind of record has its group: a new kind does not compile until it is given one. */
+const GROUPS: Readonly<Record<L2Kind, string>> = {
+  character: 'Cast', enemy: 'Cast', zone: 'Places', encounter: 'Places', weapon: 'Items', ability: 'Items', spell: 'Items', item: 'Items',
+  economy: 'Economy', table: 'Economy', questmap: 'Story', quest: 'Story', beat: 'Story', achievement: 'Achievements', asset: 'Pictures and sound', audio: 'Pictures and sound',
+  graphics: 'Pictures and sound', graph: 'Systems', pipeline: 'Systems', dimension: 'Systems',
+};
+/** The group a connected record of `kind` is listed under. */
+export const groupOf = (kind: string): string => GROUPS[kind as L2Kind] ?? 'Other';
+const ORDER = ['Cast', 'Places', 'Items', 'Systems', 'Economy', 'Story', 'Achievements', 'Pictures and sound', 'Other'];
 
 function Connected({ ctx, item, n, lines }: { ctx: DeskContext; item: QuestMapItem; n: QNode; lines: LineStats | null }) {
   const groups = new Map<string, { k: string; name: string; desc: string; go?: () => void }[]>();
   const add = (type: string, x: { k: string; name: string; desc: string; go?: () => void }) => groups.set(type, [...(groups.get(type) ?? []), x]);
   for (const l of connections(ctx.dir, asRec(item), ctx.page.key, asRec(n))) {
     const said = l.entry.kind === 'character' ? lines?.speakers.get(l.entry.key) : undefined;
-    add(GROUPS[l.entry.kind] ?? 'Other', { k: `${l.entry.kind}:${l.entry.key}`, name: l.entry.name, desc: l.desc + (said ? ` · ${said} line${said > 1 ? 's' : ''}` : ''), go: () => ctx.open(l.entry.kind, l.entry.key) });
+    add(groupOf(l.entry.kind), { k: `${l.entry.kind}:${l.entry.key}`, name: l.entry.name, desc: l.desc + (said ? ` · ${said} line${said > 1 ? 's' : ''}` : ''), go: () => ctx.open(l.entry.kind, l.entry.key) });
   }
   const reward = asRec(item).reward;
   const unlocks = n.id === item.l1.id && reward && typeof reward === 'object' && !Array.isArray(reward) && Array.isArray(reward.unlocks) ? reward.unlocks.map(String) : [];
