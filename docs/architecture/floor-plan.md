@@ -45,7 +45,13 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
   words (Proposed, Confirmed) through `DECISION_STATE`.
 - **One lookup per fact.** `read/l2/questVoice.ts` counts voice lines (final, recorded, temporary), `read/l2/artState.ts` says how far an
   inventory item is, `read/l2/enemyChecks.ts` reads the enemy register, `read/l2/rules/agree.ts` finds linked records that
-  disagree. Do not count the same thing again somewhere else.
+  disagree. `speakersOf` (`questVoice.ts`) matches a quest's own cast to the Characters room, `pointsAt` (`rules/record.ts`)
+  reads a stored address, `rollSteps` adds up a record's steps, and `sources.ts` holds the one reader of each stored
+  document and of the combat tables. Do not count the same thing again somewhere else.
+- **The room and the page are compared, not trusted.** `l2-conformance.test.ts` gives every catalog mixed step results and
+  compares each row with its page: name, state and every step. `l2-agreement.test.ts` holds the cases an empty store cannot
+  show (a picture that is gone, a line in two beats, a speaker under another id). A new kind of page joins the first by itself.
+- **A store that fails is not an empty one.** `read/storeRead.ts` lets the page build and puts one warning in the log.
 - **A stored pass can still be blocked.** `read/l2/stepBlocked.ts` finds steps whose own text says they were blocked or
   not run; they read Partial with that reason. The stored verdict is not touched.
 - **Reader text holds no code names.** `read/internalWords.ts` finds them; the original text goes under Sources.
