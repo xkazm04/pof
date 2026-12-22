@@ -1,0 +1,57 @@
+/**
+ * A record has one state and one set of figures: its page, its row in the room and the tile must say the same. Every
+ * case here is a fact two readers once worked out for themselves.
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StatusSnapshot } from '@pof-std/contracts';
+import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
+import { buildL1 } from '@/lib/floor/read/l1';
+import type { FloorGame } from '@/lib/floor/read/game';
+import type { L2Kind } from '@/lib/floor/types';
+import { buildSnapshot } from '@/lib/game-status/snapshot';
+import { setProduction } from '@/lib/game-status/productionWrites';
+import { setMeta } from '@/lib/game-status/writes';
+import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
+
+const G = 'gtai';
+const T0 = new Date('2026-12-21T10:00:00.000Z');
+type Production = NonNullable<StatusSnapshot['production']>;
+let db: Database.Database;
+/** `<base>/game` is the game folder, `<base>/lane` a work folder of it that the runner root names. */
+let base: string;
+
+beforeEach(() => {
+  base = mkdtempSync(path.join(tmpdir(), 'floor-agree-'));
+  for (const d of ['game/project/data/tables', 'lane/project/data/tables', 'gtai-eve']) mkdirSync(path.join(base, d), { recursive: true });
+  writeFileSync(path.join(base, 'gtai-eve/night.json'), JSON.stringify({ common: 'x', lanes: [{ id: 'gunplay', cwd: path.join(base, 'lane'), brief: 'x', model: 'm', effort: 'high', iterMin: 45 }] }));
+  vi.stubEnv('POF_GAME_ROOT_GTAI', path.join(base, 'game'));
+  vi.stubEnv('POF_GAME_RUNNER_ROOTS_GTAI', path.join(base, 'gtai-eve'));
+  vi.stubEnv('APPDATA', path.join(base, 'no-appdata'));
+  db = new Database(':memory:');
+  setMeta(G, { pitch: 'Robots', engine: 'godot' }, { db, now: T0 });
+});
+afterEach(() => { db.close(); vi.unstubAllEnvs(); rmSync(base, { recursive: true, force: true }); });
+
+function game(p: { characters?: unknown[]; inventory?: unknown[]; acts?: unknown[] }): FloorGame {
+  const r = setProduction(G, { acts: [], characters: [], inventory: [], ...p } as unknown as Production, { db, now: T0 });
+  if (!r.ok) throw new Error(r.error);
+  return {
+    id: G, def: { id: G, title: 'GTAI', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: path.join(base, 'game'), snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G],
+  };
+}
+const page = (g: FloorGame, kind: L2Kind, key: string) => buildL2Page(g, kind, key)?.item as unknown as Record<string, unknown> | undefined;
+const row = (g: FloorGame, node: string, id: string) => buildL1(g, node)?.rows.find((r) => r.id === id);
+
+describe('the combat tables', () => {
+  it('are one set for the room, the list of pages and the page, whichever work folder holds them', () => {
+    writeFileSync(path.join(base, 'lane/project/data/tables/powers.json'), JSON.stringify({ powers: [{ id: 'overclock', duration_s: 4, cooldown_s: 20, madness_cost: 10 }] }));
+    const g = game({});
+    expect(row(g, 'abilities', 'power:overclock')).toBeDefined();
+    expect(buildL2Index(g).abilities?.['power:overclock']).toEqual([{ kind: 'ability', key: 'power:overclock' }]);
+    expect(page(g, 'ability', 'power:overclock')?.stats).toMatchObject({ duration_s: 4, cooldown_s: 20 });
+  });
+});

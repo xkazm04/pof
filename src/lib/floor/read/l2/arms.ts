@@ -12,12 +12,10 @@
  */
 import type { InventoryGroup } from '@pof-std/contracts';
 import type { Stage } from '@/lib/floor/types';
-import { gameRootFor } from '@/lib/games/gameRoot';
 import { builtInGame } from '@/lib/games/registry';
-import { readCombatLab } from '@/lib/games/combatLab/readCombatLab';
-import type { CombatTable, CombatTableKey } from '@/lib/games/combatLab/combatTypes';
+import type { CombatTableKey } from '@/lib/games/combatLab/combatTypes';
 import { compact, itemCoverage, rowId, trunc } from '../derive';
-import type { FloorGame } from '../game';
+import { combatTables } from '../sources';
 import { asItem, titleOf, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
 import { openBecause, stepReader } from './stepGrade';
@@ -26,20 +24,6 @@ import { plainNote } from './noteWords';
 import { writer } from './written';
 
 type Values = Record<string, string | number | boolean>;
-
-/** The combat-lab tables of the game, read from the game root of the first id in `dataIds` that declares a lab. */
-export function combatTables(game: FloorGame): { tables: Partial<Record<CombatTableKey, CombatTable>>; from?: string } {
-  for (const id of game.dataIds) {
-    const cfg = builtInGame(id)?.combatLab;
-    const root = cfg ? gameRootFor(id) : null;
-    if (!cfg || !root) continue;
-    const read = readCombatLab(id, cfg, [{ id: 'main', label: 'game root (main)', root }], [], 'main', game.now);
-    const tables: Partial<Record<CombatTableKey, CombatTable>> = {};
-    for (const t of read.tables) if (t.state === 'ok') tables[t.key] = t;
-    return { tables, from: id };
-  }
-  return { tables: {} };
-}
 
 const weaponKey = (name: string) => name.toLowerCase().replace(/\(.*\)/, '').trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
@@ -173,14 +157,15 @@ export function armsPages(ctx: L2Ctx): L2Entry[] {
   const out: L2Entry[] = [];
   const groups = (ctx.game.snapshot?.production?.inventory ?? []).filter((g) => g.kind === 'weapons');
   const needLab = groups.length > 0 || ctx.game.dataIds.some((id) => builtInGame(id)?.combatLab);
-  const lab = needLab ? combatTables(ctx.game) : { tables: {} as Partial<Record<CombatTableKey, CombatTable>> };
-  const rowsOf = (k: CombatTableKey) => (lab.tables[k]?.rows ?? []).map((r) => r.values).filter((v) => v.id !== undefined);
+  // The room, the tile and the list of pages read the same set (`sources.combatTables`).
+  const lab = needLab ? combatTables(ctx.game) : undefined;
+  const rowsOf = (k: CombatTableKey) => (lab?.tables[k] ?? []).map((r) => r.values).filter((v) => v.id !== undefined);
   const weapons = new Map(rowsOf('weapons').map((v) => [String(v.id), v]));
-  for (const g of groups) g.items.forEach((_, i) => out.push(snapshotWeapon(ctx, g, i, weapons, lab.from)));
+  for (const g of groups) g.items.forEach((_, i) => out.push(snapshotWeapon(ctx, g, i, weapons, lab?.gameId)));
   // Abilities belong to a game with a status (its L1 room); a lab without one has no Floor Plan room to open from.
-  if (lab.from && ctx.game.snapshot) {
-    for (const v of rowsOf('powers')) out.push(ability(ctx, 'power', v, lab.from));
-    for (const v of rowsOf('melee')) out.push(ability(ctx, 'melee', v, lab.from));
+  if (lab && ctx.game.snapshot) {
+    for (const v of rowsOf('powers')) out.push(ability(ctx, 'power', v, lab.gameId));
+    for (const v of rowsOf('melee')) out.push(ability(ctx, 'melee', v, lab.gameId));
   }
   const cats = gameCatalogs(ctx.game);
   if (cats.has('items')) out.push(...catalogArms('items'));
