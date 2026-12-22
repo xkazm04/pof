@@ -149,3 +149,15 @@ describe('a stop on the route map', () => {
     expect(container.querySelector('[data-role="l2-quest-station"]')?.getAttribute('aria-label')).toContain('3 lines, 1 with a final voice');
   });
 });
+
+describe('the goal of a beat', () => {
+  it('reads the same beside a map with links as beside a board, without the raw verb or a raw id', async () => {
+    const goal = { objective: { verb: 'drive_to', target: 'the pier' } };
+    const board = await mount(story([beat('a', goal)]));
+    expect(board.textContent).toContain('Drive to: the pier');
+    cleanup();
+    const c = await mount(story([beat('a', { ...goal, giver: 'old_tom' }), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] }));
+    expect(c.textContent).toContain('Drive to: the pier');
+    expect(c.textContent).toContain('Given by Old tom.');
+  });
+});

@@ -12,8 +12,9 @@ import { count } from '../hall/format';
 import { connections } from './connections';
 import { findEntry } from './directory';
 import Production from './Production';
+import { goalWords } from './QuestDetail';
 import { stepsOf } from './recordStatus';
-import { LinksRow, ScrollBox, Section, StateFlag, StateLine, arr, asRec, human, obj, plain, stateLook, str } from './parts';
+import { LinksRow, ScrollBox, Section, StateFlag, StateLine, arr, asRec, obj, plain, stateLook, str } from './parts';
 import type { QNode, QuestMapItem } from './questGraph';
 import s from './QuestMapBoard.module.css';
 import d from './L2Page.module.css';
@@ -119,7 +120,7 @@ export function BeatPanel({ ctx, item, n, lines }: { ctx: DeskContext; item: Que
         <Section title={r.scene ? 'What happens' : 'What is written'}>
           {r.scene ? <p>{plain(say(r.scene))}</p> : null}
           <dl className={s.facts}>
-            {objective ? <div><dt>Goal</dt><dd>{[human(say(objective.verb)), say(objective.target)].filter(Boolean).join(': ')}</dd></div> : null}
+            {objective ? <div><dt>Goal</dt><dd>{goalWords(objective)}</dd></div> : null}
             {r.zone ? <div><dt>Where</dt><dd>{say(r.zone)}</dd></div> : null}
             {lines ? <div><dt>Dialogue</dt><dd>{`${count(lines.n, 'line')}, ${lines.voiced} with a final voice`}</dd></div> : null}
           </dl>

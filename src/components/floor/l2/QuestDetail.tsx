@@ -56,6 +56,9 @@ export function lineStats(n: QNode, d: QuestMapItem, maps: ReadonlyMap<string, Q
   };
 }
 
+/** The goal of a beat in words, the same in every view of it: "Drive to: the pier". */
+export const goalWords = (o: R): string => [human(String(o.verb ?? '')), String(o.target ?? '')].filter(Boolean).join(': ');
+
 /** Every kind of record has its group: a new kind does not compile until it is given one. */
 const GROUPS: Readonly<Record<L2Kind, string>> = {
   character: 'Cast', enemy: 'Cast', zone: 'Places', encounter: 'Places', weapon: 'Items', ability: 'Items', spell: 'Items', item: 'Items',
@@ -83,7 +86,7 @@ function Connected({ ctx, item, n, lines }: { ctx: DeskContext; item: QuestMapIt
     add(word === 'weapon' ? 'Items' : word === 'safehouse' ? 'Places' : 'Systems', { k: `u:${u}`, name: human(u.split(':').pop() ?? u), desc: hit ? 'Reward unlock' : 'Reward unlock, no page of its own', go: hit ? () => ctx.open(hit.kind, hit.key) : undefined });
   }
   const list = [...groups].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
-  if (!list.length) return n.giver ? <Note>{`Given by ${String(n.giver)}.`}</Note> : null;
+  if (!list.length) return n.giver ? <Note>{`Given by ${human(String(n.giver))}.`}</Note> : null;
   return (
     <><Heading>Connected</Heading><div className={s.bulGroups}>
       {list.map(([t, items]) => (
@@ -165,7 +168,7 @@ export default function QuestDetail({ ctx, item, g, n, maps, dialogue, room, onP
         </div>
         <h2>{name.name}</h2>
         {name.rest ? <Note>{name.rest.charAt(0).toUpperCase() + name.rest.slice(1)}</Note> : null}
-        {objective ? <Note>{[objective.verb, objective.target].filter(Boolean).map(String).join(' · ')}</Note> : null}
+        {objective ? <Note>{goalWords(objective)}</Note> : null}
         <Note>{n.summary ?? (!prev.length && !next.length ? item.unlinkedNote : null) ?? null}</Note>
       </section>
       {g.design ? <section><Note>{'This is the quest\u2019s design. Nothing records which of its beats are built in the game.'}</Note></section> : <section className={s.qChecks}><Checklist items={items} onPick={onPick} /></section>}
