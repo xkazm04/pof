@@ -3,8 +3,8 @@
 /**
  * The Desk's one dialog shell (prototype `#viewer`, Q0 C79 / D20): a native modal dialog (focus kept inside, the page
  * behind inert), a title bar with a close button, and a scrolling body. Escape closes it through the keymap's
- * `dialog` scope (the Desk pushes that scope while a dialog is open) and through the dialog's own cancel. A click on
- * the backdrop closes it too. Closing puts focus back on what opened it, or on the page when that is gone.
+ * `dialog` scope (the Desk pushes that scope while a dialog is open) and through the dialog's own cancel. A click that
+ * starts on the backdrop closes it too; a text selection that only ends there does not. Closing puts focus back on what opened it, or on the page when that is gone.
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../media/Icon';
@@ -20,6 +20,7 @@ export interface DeskDialogProps {
 
 export default function DeskDialog({ title, variant, onClose, children }: DeskDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedOutside = useRef(false);
   // Read while rendering the first time: an autofocus field inside takes the focus before any effect runs.
   const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement));
   useLayoutEffect(() => {
@@ -43,7 +44,8 @@ export default function DeskDialog({ title, variant, onClose, children }: DeskDi
       className={[s.dialog, variant ? s[variant] : ''].join(' ')}
       aria-label={title}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onMouseDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
+      onClick={(e) => { if (pressedOutside.current && e.target === e.currentTarget) onClose(); }}
     >
       <header className={s.title}>
         <h2>{title}</h2>

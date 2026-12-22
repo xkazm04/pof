@@ -1,6 +1,7 @@
 /** The Desk around a record: what stays open, what is announced and what is said when a list cannot be read. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import DeskDialog from '@/components/floor/l2/DeskDialog';
 import L2Page from '@/components/floor/l2/L2Page';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { floorFixture } from '@/lib/floor/fixtures';
@@ -119,5 +120,22 @@ describe('what a screen reader hears', () => {
     await settle();
     expect(container.querySelector('[data-role="l2-now"]')).toBe(said);
     expect(said?.textContent).toBe('Dent, 2 of 2');
+  });
+});
+
+describe('a dialog and the pointer', () => {
+  it('stays open when a text selection ends outside it, and closes on a press on the backdrop', () => {
+    const onClose = vi.fn();
+    const { container } = render(<DeskDialog title="Sources" onClose={onClose}><code>art/cast/rivet.png</code></DeskDialog>);
+    const box = container.querySelector('dialog') as HTMLElement;
+    // A drag from the text to the backdrop: the browser sends the click to what holds both, the dialog.
+    fireEvent.mouseDown(container.querySelector('code') as HTMLElement);
+    fireEvent.mouseUp(box);
+    fireEvent.click(box);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.mouseDown(box);
+    fireEvent.mouseUp(box);
+    fireEvent.click(box);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
