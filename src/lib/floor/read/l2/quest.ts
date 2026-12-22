@@ -16,7 +16,7 @@ import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { noteWords } from './recordNote';
 import { characterRow, questDocs, questSource, type Prod } from './questDocs';
-import { questProduction, type QuestStep } from './questProduction';
+import { questProduction, STORY_CHECK, type QuestStep } from './questProduction';
 import { countVoices, lineSound, questVoices, type QuestVoices } from './questVoice';
 
 export type ActBeat = { act: Prod['acts'][number]; index: number; id: string; beat: NonNullable<Prod['acts'][number]['beats']>[number] };
@@ -129,7 +129,7 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
   const production = questProduction(row, voice);
   const open = production.find((s) => s.state !== 'done' && s.state !== 'n/a');
   const blockers = (row?.verdict?.guards ?? []).filter((g) => row?.verdict?.blockedBy.includes(g.guard))
-    .map((g) => compact({ title: `The ${g.guard} check stops this quest`, detail: trunc(g.findings.filter((f) => f.severity === 'error').map((f) => f.message).join(' '), 600) }));
+    .map((g) => compact({ title: `Did not pass: ${STORY_CHECK[g.guard] ?? g.guard}`, detail: trunc(g.findings.filter((f) => f.severity === 'error').map((f) => f.message).join(' '), 600) }));
   const zones = [...new Set(beats.map((b) => b.step.place).filter(Boolean))];
   const item = asItem(`quest ${id}`, compact({
     kind: 'quest', l1: { node: 'quests', id: rowId.quest(id), name: q.title }, title: q.title, state: rollupCoverage(production.map((x) => normalizeState(x.state))),

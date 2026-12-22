@@ -203,3 +203,17 @@ describe('the look a game brings', () => {
     expect(outside.set.note).toBe('This game\u2019s own look cannot be used: its file has a mistake. Poof shows the game in the standard look.');
   });
 });
+
+describe('a quest that a check stopped', () => {
+  it('names the check in words, as the step under it does', () => {
+    const dir = path.join(base, 'pof/games/gtai/quests/collect-call');
+    mkdirSync(dir, { recursive: true });
+    const quest = JSON.parse(readFileSync(path.resolve('games/gtai/quests/collect-call/quest.json'), 'utf8')) as { lines: { speaker: string }[] };
+    quest.lines[0].speaker = 'nobody-at-all';
+    writeFileSync(path.join(dir, 'quest.json'), JSON.stringify(quest));
+    vi.stubEnv('POF_GAMES_ROOT', path.join(base, 'pof'));
+    const p = page(game({}), 'quest', 'collect-call') as unknown as { blockers: { title: string }[]; production: { key: string; detail?: string }[] };
+    expect(p.production.find((s) => s.key === 'guards')?.detail).toBe('Did not pass: The lines read well.');
+    expect(p.blockers.map((b) => b.title)).toEqual(['Did not pass: The lines read well']);
+  });
+});
