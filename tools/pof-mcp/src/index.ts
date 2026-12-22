@@ -15,12 +15,16 @@ import {
   TOOLS, advertisedTools, toolVisibility, GROUPS_ENV,
   resolveSessionTopology, topologyHolds, type SessionSource,
 } from './tools/index.js';
+import { serverInstructions } from './tools/instructions.js';
 import { argumentError } from './tools/validateArgs.js';
 import { resultContent } from './tools/resultText.js';
 
 const pof = createPofClient();
 
-const server = new Server({ name: 'pof-mcp', version: '0.1.0' }, { capabilities: { tools: {} } });
+const server = new Server(
+  { name: 'pof-mcp', version: '0.1.0' },
+  { capabilities: { tools: {} }, instructions: serverInstructions(process.env[GROUPS_ENV]) },
+);
 
 /**
  * Which client is on the other end, resolved from THIS session's `initialize` handshake

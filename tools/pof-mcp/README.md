@@ -79,6 +79,11 @@ The `UserPromptSubmit` hook that puts pending clicks in front of the agent on th
 The groups `sims`, `ue`, `design`, `assets` and `story` are listed, like every tool, with their arguments and recorded
 examples in [TOOLS-REFERENCE.md](./TOOLS-REFERENCE.md).
 
+### What a session is told when it connects
+
+`src/tools/instructions.ts` fills the protocol's `instructions` field: where to start for each group the client enables
+(the guide and the inbox in a game's folder, the recipe loop in the pipeline). A client puts it in the model's context.
+
 ### Arguments are checked before anything runs
 
 A call is held to its tool's schema at dispatch (`src/tools/validateArgs.ts`): an unknown name, a missing required

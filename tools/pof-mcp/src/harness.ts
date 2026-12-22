@@ -36,6 +36,8 @@ export interface ToolCallResult {
 export interface McpHandle {
   call(name: string, args?: Record<string, unknown>): Promise<ToolCallResult>;
   listTools(): Promise<Array<{ name: string; description?: string; inputSchema: any; annotations?: any }>>;
+  /** What the server told the client when it connected. */
+  instructions(): string | undefined;
   close(): Promise<void>;
 }
 
@@ -77,6 +79,7 @@ export async function connectMcp(
       const res: any = await client.listTools();
       return res.tools;
     },
+    instructions: () => client.getInstructions(),
     async close() {
       await client.close();
     },
