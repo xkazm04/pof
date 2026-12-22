@@ -64,6 +64,9 @@ export function Strikes({ list }: { list: readonly Strike[] }) {
   );
 }
 
+/** What the draws do outside the band, in either direction. */
+const outside = (below: boolean, above: boolean): string => (below ? ` The softest draw falls below the band${above ? ' and the hardest goes above it' : ''}.` : above ? ' The hardest draw goes above the band.' : '');
+
 /** The threat score as its parts, against the band the design allows. */
 export function Threat({ b }: { b: Budget }) {
   const top = Math.max(b.high, b.hardest ?? 0, b.score) * 1.06, at = (v: number) => `${(v / top) * 100}%`;
@@ -77,7 +80,7 @@ export function Threat({ b }: { b: Budget }) {
       </div>
       <dl className={s.parts}>{b.parts.map((p, i) => <div key={p.label}><i data-part={i} aria-hidden="true" /><dt>{p.label}</dt><dd>{p.value}</dd></div>)}</dl>
       <ul className={s.list}>
-        {b.softest !== undefined && b.hardest !== undefined ? <li>From {b.softest} to {b.hardest}, by what the leader draws.{b.softest < b.low ? ' The softest draw falls below the band.' : ''}</li> : null}
+        {b.softest !== undefined && b.hardest !== undefined ? <li>From {b.softest} to {b.hardest}, by what the leader draws.{outside(b.softest < b.low, b.hardest > b.high)}</li> : null}
         {b.basis ? <li>{b.basis}</li> : null}
       </ul>
     </div>
