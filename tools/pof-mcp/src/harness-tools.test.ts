@@ -109,6 +109,7 @@ const ROUTE_PATH = path.resolve(
 /** Fields that are deliberately NOT tool inputs, each with its reason. */
 const NOT_A_TOOL_INPUT: Record<string, string> = {
   action: 'the verb itself — expressed as tool identity (start) / the control tool\'s action enum',
+  scenario: 'both curated plans rework src/components/modules, deleted 2026-12-22; offer it again when a plan for screens that exist does',
 };
 
 function httpStartBodyFields(): string[] {
@@ -188,6 +189,16 @@ test('pof_harness_status feed reaches the events + progress GET actions', async 
   assert.equal(calls[0].path, '/api/harness?action=progress');
 
   await assert.rejects(async () => tool('pof_harness_status').handler({ feed: 'bogus' }, pof), /feed/);
+});
+
+test('pof_harness_start offers no curated plan for screens that are gone', () => {
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  const schema = JSON.stringify(tool('pof_harness_start').inputSchema);
+  const dead = ['ui-overhaul', 'content-overhaul'].filter((name) => schema.includes(name)).filter((name) => {
+    const plan = fs.readFileSync(path.join(repo, 'src/lib/harness', `${name}-areas.ts`), 'utf8');
+    return [...plan.matchAll(/src\/[\w/-]+\//g)].some(([dir]) => !fs.existsSync(path.join(repo, dir)));
+  });
+  assert.deepEqual(dead, [], 'a budgeted run would be sent to rebuild deleted components');
 });
 
 test('pof_harness_status threads statePath so a post-restart read comes from the durable sidecars', async () => {

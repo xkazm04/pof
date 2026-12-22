@@ -452,7 +452,6 @@ Start the autonomous harness loop (plan → execute → verify → checkpoint) f
 - `budgetUsd`: number — Spend cap in USD; the loop auto-pauses on overflow. Omitted → a default $25 cap applies (set unlimited:true to run uncapped).
 - `unlimited`: boolean — Opt out of any spend cap. Required to run with NO budget ceiling; without it a default cap applies.
 - `maxConcurrent`: number — Max concurrent executor sessions (default 1). Ignored when checkpoint:true (forces sequential).
-- `scenario`: string — Named curated area set instead of the auto-generated plan: "ui-overhaul" | "content-overhaul".
 - `checkpoint`: boolean — Git-checkpoint each completed area (forces maxConcurrent=1).
 - `ueTests`: boolean — Opt-in the UE5 automation-test gate (advisory, behind the required compile gate). Requires POF_UE_EDITOR_CMD/POF_UE_UPROJECT.
 - `ueTestFilter`: string — Automation test filter for the ue-test gate (default "Project"), e.g. "PoF.Combat".

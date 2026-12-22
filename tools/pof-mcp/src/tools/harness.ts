@@ -66,10 +66,6 @@ export const HARNESS_TOOLS: ToolDef[] = [
           type: 'number',
           description: 'Max concurrent executor sessions (default 1). Ignored when checkpoint:true (forces sequential).',
         },
-        scenario: {
-          type: 'string',
-          description: 'Named curated area set instead of the auto-generated plan: "ui-overhaul" | "content-overhaul".',
-        },
         checkpoint: { type: 'boolean', description: 'Git-checkpoint each completed area (forces maxConcurrent=1).' },
         ueTests: {
           type: 'boolean',
@@ -105,7 +101,6 @@ export const HARNESS_TOOLS: ToolDef[] = [
         ...(optNum(args, 'budgetUsd') != null ? { budgetUsd: optNum(args, 'budgetUsd') } : {}),
         ...(args.unlimited === true ? { unlimited: true } : {}),
         ...(optNum(args, 'maxConcurrent') != null ? { maxConcurrent: optNum(args, 'maxConcurrent') } : {}),
-        ...(optStr(args, 'scenario') != null ? { scenario: optStr(args, 'scenario') } : {}),
         ...(args.checkpoint === true ? { checkpoint: true } : {}),
         ...(args.ueTests === true ? { ueTests: true } : {}),
         ...(optStr(args, 'ueTestFilter') != null ? { ueTestFilter: optStr(args, 'ueTestFilter') } : {}),
