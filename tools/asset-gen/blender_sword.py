@@ -9,9 +9,10 @@ and this script builds a low-poly sword matching those parameters, with everythi
     "SOCKET_"-prefixed objects into StaticMesh sockets (used by melee hit-detection traces)
   - low-poly (~600 tris), 1 UV channel (smart-project), meters -> exported for UE cm
 
-Run:  blender -b --python blender_sword.py -- --out C:/path/sword.fbx [--params JSON]
-Params JSON keys (meters/0-1 rgb): blade_len, blade_w, guard_span, grip_len,
-  col_blade, col_guard, col_grip, col_runes
+Run:  blender -b --python blender_sword.py -- --out C:/path/sword.fbx [--params JSON | --params-file FILE]
+Params JSON keys, sizes in meters: blade_len, blade_w, blade_t, guard_span, guard_h, guard_t, grip_len, grip_r,
+  pommel_r; colours as 0-1 rgb or rgba: col_blade, col_guard, col_grip, col_runes
+A flag, key or value it cannot use ends the run with exit code 1 and the reason, before anything is built.
 """
 import bpy
 import json
@@ -24,23 +25,57 @@ def args_after_dashdash():
     return argv[argv.index("--") + 1:] if "--" in argv else []
 
 
+def fail(reason):
+    print(f"[sword_gen] ERROR {reason}")
+    sys.exit(1)
+
+
 def parse_args():
     a = args_after_dashdash()
-    out = "C:/Users/kazda/AppData/Local/Temp/sword.fbx"
-    params = {}
-    i = 0
-    while i < len(a):
-        if a[i] == "--out":
-            out = a[i + 1]; i += 2
-        elif a[i] == "--params":
-            params = json.loads(a[i + 1]); i += 2
-        elif a[i] == "--params-file":  # robust on Windows (PS strips quotes from inline JSON)
-            with open(a[i + 1]) as fh:
+    given = {}
+    for i in range(0, len(a), 2):
+        if a[i] not in ("--out", "--params", "--params-file"):
+            fail(f"unknown argument {a[i]}: use --out, --params or --params-file")
+        if i + 1 >= len(a):
+            fail(f"{a[i]} needs a value")
+        given[a[i]] = a[i + 1]
+    if "--out" not in given:
+        fail("--out is required: the path of the FBX to write")
+    try:
+        if "--params-file" in given:  # robust on Windows (PS strips quotes from inline JSON)
+            with open(given["--params-file"], encoding="utf-8") as fh:
                 params = json.load(fh)
-            i += 2
         else:
-            i += 1
-    return out, params
+            params = json.loads(given.get("--params", "{}"))
+    except (OSError, ValueError) as e:
+        fail(f"the parameters could not be read: {e}")
+    return given["--out"], checked(params)
+
+
+def is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def checked(params):
+    """The overrides as the build can use them: known keys, sizes above zero, colours with an alpha."""
+    if not isinstance(params, dict):
+        fail("the parameters must be a JSON object")
+    out = {}
+    for key, v in params.items():
+        if key not in P:
+            fail(f"unknown parameter {key}: use {', '.join(P)}")
+        if key.startswith("col_"):
+            if not isinstance(v, list) or len(v) not in (3, 4) or not all(is_number(c) and 0 <= c <= 1 for c in v):
+                fail(f"{key} must be 3 or 4 numbers from 0 to 1")
+            out[key] = tuple(v) if len(v) == 4 else (*v, 1.0)
+        elif not is_number(v) or v <= 0:
+            fail(f"{key} must be a number of meters above 0")
+        else:
+            out[key] = v
+    size = {**P, **out}
+    if size["guard_span"] <= size["blade_w"] * 2.8:
+        fail(f"guard_span must be above {size['blade_w'] * 2.8:.3f}, 2.8 times blade_w: the wings start there")
+    return out
 
 
 P = {
@@ -103,10 +138,7 @@ def build():
     b = (len(rings_cfg) - 1) * 4
     for k in range(4):
         faces.append([b + k, b + (k + 1) % 4, tip])
-    base = b0 = 0
-    for k in range(4):  # cap the blade root
-        pass
-    faces.append([3, 2, 1, 0])
+    faces.append([3, 2, 1, 0])  # cap the blade root
     me = bpy.data.meshes.new("Blade")
     me.from_pydata(verts, [], faces)
     me.update()
