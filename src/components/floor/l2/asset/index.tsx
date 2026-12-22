@@ -12,7 +12,8 @@ import { connections } from '../connections';
 import { LinksRow, RecordHead, ScrollBox, Section, StateLine, asRec, type StatItem } from '../parts';
 import { Bench } from './Bench';
 import type { Ground } from './Stage';
-import { USE_WORD, checkReason, dayWords, fileSize, pixels } from './words';
+import { USE_WORD, checkReason, dayWords, pixels } from './words';
+import { fileSize } from '../media';
 import s from './Asset.module.css';
 
 const USES = 8;

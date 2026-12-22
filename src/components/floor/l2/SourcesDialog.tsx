@@ -7,12 +7,10 @@
 import type { FloorL2, JsonValue, MediaItem, Stage } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
 import { Still, magnify } from './MediaView';
-import { basis, cap, compact } from './media';
+import { basis, cap, compact, fileSize } from './media';
 import { Fields, Fold, Heading, Note, StateFlag, arr, human, obj, plain, str } from './parts';
 import { stepsOf } from './recordStatus';
 import s from './SourcesDialog.module.css';
-
-const kb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
 function collect(v: unknown, out: Map<string, MediaItem>): Map<string, MediaItem> {
   if (Array.isArray(v)) for (const x of v) collect(x, out);
@@ -71,7 +69,7 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
                 {m.type === 'audio' ? <span className={s.thumb}>Audio</span> : <button type="button" className={s.thumb} onClick={() => magnify(ctx, m)} aria-label={`Inspect ${plain(m.label)}`}><Still ctx={ctx} m={m} frame={0} w={64} /></button>}
                 <div>
                   <b>{plain(cap(compact(m.label)))}</b>
-                  <small>{[basis(m), m.w ? `${m.w} \u00d7 ${m.h}` : '', m.bytes ? kb(m.bytes) : ''].filter(Boolean).join(' \u00b7 ')}</small>
+                  <small>{[basis(m), m.w ? `${m.w} \u00d7 ${m.h}` : '', m.bytes ? fileSize(m.bytes) : ''].filter(Boolean).join(' \u00b7 ')}</small>
                   <code>{m.from}</code>
                 </div>
               </div>

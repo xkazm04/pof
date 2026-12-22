@@ -2,6 +2,7 @@
 import type { AudioItem, Cue, Take } from '@/lib/floor/model/l2/audio';
 import { normalizeState } from '@/lib/floor/states';
 import { clock } from '../../media/format';
+import { fileSize } from '../media';
 
 /** "0.8 s", "19.6 s", "1:24": from a minute up, the time the player shows. */
 export function lengthWords(s: number | undefined): string | undefined {
@@ -13,15 +14,11 @@ export function lengthWords(s: number | undefined): string | undefined {
 /** "−16 dB" with a real minus sign. */
 export const dbWords = (v: number): string => `${v < 0 ? '\u2212' : ''}${Math.abs(Number(v.toFixed(1)))} dB`;
 
-export function sizeWords(bytes: number): string {
-  return bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
-
 /** What was measured of a take, in one line; a measure nobody took is left out. */
 export function takeFacts(t: Take): string {
   return [
     lengthWords(t.durationS), t.peakDb !== undefined ? `loudest ${dbWords(t.peakDb)}` : undefined,
-    t.levelDb !== undefined ? `average ${dbWords(t.levelDb)}` : undefined, sizeWords(t.bytes), t.origin,
+    t.levelDb !== undefined ? `average ${dbWords(t.levelDb)}` : undefined, fileSize(t.bytes), t.origin,
   ].filter(Boolean).join(' \u00b7 ');
 }
 

@@ -1,15 +1,19 @@
 /** Words and numbers the record pages print: times, dates, names and sizes. */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { absence } from '@/components/floor/l2/asset/words';
-import { lengthWords, silence } from '@/components/floor/l2/audio/words';
+import { lengthWords, silence, takeFacts } from '@/components/floor/l2/audio/words';
 import { longDate, person } from '@/components/floor/l2/dimension/words';
-import { basis } from '@/components/floor/l2/media';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
+import SourcesBody from '@/components/floor/l2/SourcesDialog';
+import { basis, fileSize } from '@/components/floor/l2/media';
 import { clockText } from '@/components/floor/l2/pipeline/layout';
 import { clock } from '@/components/floor/media/format';
 import { pickerOf, pickerWords } from '@/lib/floor/provenance';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
-import type { AudioItem } from '@/lib/floor/model/l2/audio';
-import type { MediaItem } from '@/lib/floor/types';
+import type { AudioItem, Take } from '@/lib/floor/model/l2/audio';
+import type { FloorL2, MediaItem } from '@/lib/floor/types';
 
 describe('a length in minutes', () => {
   it('never shows sixty seconds, and is the time the player shows for the same file', () => {
@@ -63,5 +67,18 @@ describe('a record with nothing to show', () => {
     }
     expect(picture('partial')).toContain('partly done');
     expect(picture('missing', 'art/x.png')).toContain('no longer in the game folder');
+  });
+});
+
+describe('the size of a file', () => {
+  it('is one number wherever the file is listed', () => {
+    expect([0, 512, 999, 1000, 31_400, 999_600, 1_440_000].map(fileSize)).toEqual(['0 B', '512 B', '999 B', '1 KB', '31 KB', '1.0 MB', '1.4 MB']);
+    expect(takeFacts({ bytes: 512 } as Take)).toBe('512 B');
+  });
+  it('is the same under Sources', () => {
+    const m = { type: 'image', label: 'Icon', path: 'i.png', from: 'game/i.png', bytes: 512 };
+    const ctx = { media: (p: string) => p, dialog: () => {} } as unknown as DeskContext;
+    const page = { gameId: 'g', key: 'k', item: { kind: 'item', media: [m] } } as unknown as FloorL2;
+    expect(renderToStaticMarkup(createElement(SourcesBody, { ctx, page }))).toContain('512 B');
   });
 });

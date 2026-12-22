@@ -4,7 +4,8 @@
 import type { AudioItem, ScriptLine, Take } from '@/lib/floor/model/l2/audio';
 import { fitPeaks } from '../../media/format';
 import { Glyph } from '../../media/Glyph';
-import { dbWords, groupTakes, groupWords, lengthWords, sizeWords } from './words';
+import { dbWords, groupTakes, groupWords, lengthWords } from './words';
+import { fileSize } from '../media';
 import s from './Audio.module.css';
 
 /** A sound's shape: bars mirrored around the middle, from measured peaks only. */
@@ -31,7 +32,7 @@ export function TakeTiles({ item, current, onPlay }: { item: AudioItem; current?
                   <button type="button" className={s.tile} aria-pressed={t.id === current} aria-label={`Play ${t.name}`} onClick={() => onPlay(t)}>
                     <Shape peaks={t.peaks} />
                     <b>{t.name}</b>
-                    <small>{[lengthWords(t.durationS), t.levelDb !== undefined ? dbWords(t.levelDb) : undefined].filter(Boolean).join(' \u00b7 ') || sizeWords(t.bytes)}</small>
+                    <small>{[lengthWords(t.durationS), t.levelDb !== undefined ? dbWords(t.levelDb) : undefined].filter(Boolean).join(' \u00b7 ') || fileSize(t.bytes)}</small>
                   </button>
                 </li>
               ))}

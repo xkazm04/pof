@@ -2,13 +2,6 @@
 import type { AssetItem, AssetUse, Picture } from '@/lib/floor/model/l2/asset';
 import { normalizeState } from '@/lib/floor/states';
 
-/** Bytes as a person reads them ("31 KB", "1.4 MB"). */
-export function fileSize(bytes: number): string {
-  if (bytes < 1000) return `${bytes} B`;
-  if (bytes < 1_000_000) return `${Math.round(bytes / 1000)} KB`;
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
-
 export const pixels = (p: Picture): string | undefined => (p.w && p.h ? `${p.w} \u00d7 ${p.h}` : undefined);
 
 export const USE_WORD: Readonly<Record<AssetUse['kind'], string>> = { scene: 'Scene', code: 'Game code', data: 'Data table', style: 'Style sheet', tool: 'Tool', test: 'Test' };

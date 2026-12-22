@@ -57,6 +57,12 @@ export function compact(label: string): string {
     .replace(/^[a-z]+(?:_[a-z]+)+\b/, (id) => id.replace(/_/g, ' '));
 }
 
+/** Bytes as a person reads them ("512 B", "31 KB", "1.4 MB"): the one way the Desk writes a size. */
+export function fileSize(bytes: number): string {
+  if (bytes < 1000) return `${bytes} B`;
+  return bytes < 999_500 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
 export const cap = (t: string): string => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 
 /**
