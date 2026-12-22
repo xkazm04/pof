@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { AssetItem, Picture, PictureSet } from '@/lib/floor/model/l2/asset';
+import { useFloorKeys } from '../../keys';
 import ClipPlayer from '../../media/ClipPlayer';
 import type { DeskContext } from '../L2Page';
 import { Empty, Stage, cropStyle, type Ground, type Zoom } from './Stage';
@@ -54,6 +55,11 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
     const t = setInterval(() => setPicked((p) => drawings[((p?.cell?.index ?? -1) + 1) % drawings.length]), PLAY_MS);
     return () => clearInterval(t);
   }, [playing, drawings]);
+
+  // The keys of the maps and diagrams; a flip through has no zoom, so it offers none.
+  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'picture' } }, shown && mode !== 'flip' ? {
+    'picture.zoomIn': () => setZoom(stepZoom(scale, 1)), 'picture.zoomOut': () => setZoom(stepZoom(scale, -1)), 'picture.fit': () => setZoom('fit'),
+  } : {});
 
   if (!shown) {
     const others = item.siblings.filter((x) => x.picture?.w).length;

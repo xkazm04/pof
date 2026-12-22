@@ -15,7 +15,7 @@ export type KeyScope = (typeof KEY_SCOPES)[number];
 /** Modal scopes: nothing below them, not even a global key, receives a key. */
 export const MODAL_SCOPES: readonly KeyScope[] = ['dialog', 'find'];
 
-export const KEY_SURFACES = ['punchcard', 'lore', 'lorerecord', 'questmap', 'diagram', 'steps', 'match', 'keys'] as const;
+export const KEY_SURFACES = ['punchcard', 'lore', 'lorerecord', 'questmap', 'diagram', 'picture', 'steps', 'match', 'keys'] as const;
 export type KeySurface = (typeof KEY_SURFACES)[number];
 
 export interface KeyBinding {
@@ -97,7 +97,7 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   // Brackets only: plain arrows on the Desk belong to its sliders, clips, tabs, maps and graphs.
   { scope: 'item', keys: ['['], action: 'item.prev', label: 'Previous record', line: 'Previous or next record', source: 'v2: L2Page pager' },
   { scope: 'item', keys: [']'], action: 'item.next', label: 'Next record', line: 'Previous or next record', source: 'v2: L2Page pager' },
-  ...(['questmap', 'diagram'] as const).flatMap((surface): KeyBinding[] => [
+  ...(['questmap', 'diagram', 'picture'] as const).flatMap((surface): KeyBinding[] => [
     { scope: 'item', surface, keys: ['+', '='], action: `${surface}.zoomIn`, label: 'Zoom in', source: 'surface.js:289' },
     { scope: 'item', surface, keys: ['-'], action: `${surface}.zoomOut`, label: 'Zoom out', source: 'surface.js:290' },
     { scope: 'item', surface, keys: ['0'], action: `${surface}.fit`, label: 'Fit it to the page', source: 'surface.js:291' },

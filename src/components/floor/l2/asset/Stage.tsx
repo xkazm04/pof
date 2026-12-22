@@ -113,7 +113,7 @@ export function Stage({ picture, src, ground, zoom, onZoom, onScale }: {
   return (
     <div
       ref={ref} className={s.stage} data-ground={ground} data-pan={over || undefined} data-role="asset-stage" tabIndex={0} role="region"
-      aria-label={`${picture.name}, shown at ${Math.round(scale * 100)} percent. Scroll to move, Ctrl and wheel to zoom.`}
+      aria-label={`${picture.name}, shown at ${Math.round(scale * 100)} percent. Scroll to move, plus and minus or Ctrl and wheel to zoom, zero to fit.`}
       onDoubleClick={() => onZoom(zoom === 'fit' ? 1 : 'fit')} {...drag}
     >
       {lost === src ? <Empty title="The picture could not be read">The file is listed, but it did not load.</Empty> : (

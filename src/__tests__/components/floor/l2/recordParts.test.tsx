@@ -2,10 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { fixtureSource } from '@/components/floor/data/floorSource';
+import { liveKeys, shortcutsFor } from '@/components/floor/keys';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
 import ProofTabs from '@/components/floor/l2/ProofTabs';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
+import { Bench } from '@/components/floor/l2/asset/Bench';
 import EnemyPage from '@/components/floor/l2/enemy';
+import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
 
 afterEach(cleanup);
@@ -67,5 +70,39 @@ describe('the combat sheet of a unit', () => {
     expect(full.heading).toBe('Brute · heavy · Tier 3');
     expect(full.text).toContain('Rage · <50% HP');
     expect(full.cells).toEqual(['20', '0.6s', '0.2s', '3m', '0s']);
+  });
+});
+
+describe('the asset bench by keyboard', () => {
+  const picture = { path: 'net.png', name: 'net.png', bytes: 10, w: 100, h: 50 };
+  const item = { kind: 'asset', l1: { node: 'props', id: 'p', name: 'Net' }, title: 'Net', state: 'done', picture, siblings: [], checks: [], collection: { id: 'props', label: 'Props', count: 1 } };
+  const draw = (over: object = {}) => { const it = { ...item, ...over } as unknown as AssetItem; return render(<Bench ctx={ctx(it, 'p')} item={it} ground="paper" onGround={vi.fn()} />).container; };
+  const key = (k: string) => fireEvent.keyDown(document.body, { key: k });
+  it('zooms with the keys of the maps and diagrams, and lists them', () => {
+    motion(false);
+    // The stage reports its scale once it is laid out.
+    vi.stubGlobal('ResizeObserver', class { constructor(readonly f: () => void) {} observe() { this.f(); } disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(620);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(420);
+    const c = draw();
+    const scale = () => c.querySelector('output')?.textContent;
+    const fit = () => [...c.querySelectorAll('button')].find((b) => b.textContent === 'Fit')?.getAttribute('aria-pressed');
+    const start = Number.parseInt(scale() ?? '', 10);
+    key('+');
+    const near = Number.parseInt(scale() ?? '', 10);
+    expect(near).toBeGreaterThan(start);
+    expect(fit()).toBe('false');
+    key('-');
+    expect(Number.parseInt(scale() ?? '', 10)).toBeLessThan(near);
+    key('0');
+    expect(fit()).toBe('true');
+    const view = liveKeys();
+    expect(shortcutsFor(view, { has: view.has })[0]).toEqual({ title: 'On a picture', rows: [{ label: 'Zoom in', keys: ['+'] }, { label: 'Zoom out', keys: ['\u2212'] }, { label: 'Fit it to the page', keys: ['0'] }] });
+  });
+  it('lists no zoom where there is no picture to zoom', () => {
+    motion(false);
+    draw({ picture: undefined });
+    const view = liveKeys();
+    expect(shortcutsFor(view, { has: view.has }).map((g) => g.title)).not.toContain('On a picture');
   });
 });
