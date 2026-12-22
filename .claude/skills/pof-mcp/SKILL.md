@@ -56,10 +56,12 @@ through the Unreal server, then record it with `pof_submit_artifact`.
 
 ## Rules that the tool descriptions state and that agents keep breaking
 
-- **Scope your reads.** `pof_feature_matrix*`, `pof_gdd_compliance`, `pof_gdd`,
-  `pof_package_history`, `pof_harness_runs` are project-scoped: without `projectPath` they
+- **Scope your reads.** `pof_feature_matrix*`, `pof_gdd_compliance` and
+  `pof_package_history` are project-scoped: without `projectPath` they
   read ONLY the unattributed legacy rows, which on a backfilled DB is nothing. "0 rows" is
   not "nothing exists" - every response carries a `scope` block saying which view you got.
+  Two go the other way: `pof_gdd` without `projectPath` and `pof_harness_runs` without `project`
+  cover EVERY project, so do not read their totals as one game's.
 - **Blast radius is advertised.** Every tool carries MCP annotations. Read-only tools are safe to repeat. `pof_drain_gates`, `pof_settle_apply` and `pof_harness_start` are destructive
   (verdict flips, editor boots, a budgeted autonomous session); `pof_submit_artifact`,
   `pof_ue_compile`, `pof_ue_run_tests`, `pof_ue_build`, `pof_package_preflight`,

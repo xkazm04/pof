@@ -25,6 +25,14 @@ test('the operator skill points at a tool of every group, and at no tool that do
   assert.deepEqual(named.filter((n) => !TOOLS.some((t) => t.name.startsWith(n))), []);
 });
 
+test('the skill calls a read legacy-only without projectPath only where the tool says the same', () => {
+  const skill = read('../../.claude/skills/pof-mcp/SKILL.md');
+  const list = /\*\*Scope your reads\.\*\*([\s\S]*?)without `projectPath`/.exec(skill)?.[1] ?? '';
+  const named = [...list.matchAll(/`(pof_[a-z_]+)(\*?)`/g)].flatMap(([, n, star]) => TOOLS.filter((t) => (star ? t.name.startsWith(n) : t.name === n)));
+  assert.ok(named.length >= 4, 'the list moved: point this test at it');
+  assert.deepEqual(named.filter((t) => !('projectPath' in (t.inputSchema.properties as object)) || !/ONLY the unattributed legacy|against ZERO evidence/.test(t.description)).map((t) => t.name), []);
+});
+
 test('a setup snippet holds no path of one person\'s machine', () => {
   for (const doc of ['README.md', 'hooks/README.md', 'TOOLS-REFERENCE.md']) {
     assert.deepEqual(read(doc).match(/(?:[A-Za-z]:[\\/]+Users|\/Users|\/home)[\\/]+\w+[^\s"']*/g) ?? [], [], doc);
