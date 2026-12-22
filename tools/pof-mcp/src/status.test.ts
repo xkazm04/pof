@@ -121,6 +121,19 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   assert.ok(types.includes(`export const GAME_ID_PATTERN = ${GAME_ID_PATTERN.toString()};`), 'GAME_ID_PATTERN drifted from src/lib/games/types.ts');
 });
 
+test('importAssets takes every media fact the app stores, and names each one', () => {
+  const src = fs.readFileSync(path.join(REPO, 'src', 'lib', 'game-status', 'assetMedia.ts'), 'utf8');
+  const body = src.slice(src.indexOf('AssetMediaSchema = z.strictObject({'), src.indexOf('export type AssetMedia ='));
+  // `strip` is the one fact Poof writes itself, at ingest.
+  const keys = [...body.matchAll(/^ {2}(\w+): /gm)].map((m) => m[1]).filter((k) => k !== 'strip');
+  assert.ok(keys.length >= 18, `read only ${keys.join(', ')}`);
+  const { assets } = (tool('poof_status_write').inputSchema as { properties: Record<string, { description: string; items: { properties: { media: { properties: Record<string, unknown>; additionalProperties?: boolean } } } }> }).properties;
+  const { media } = assets.items.properties;
+  assert.notEqual(media.additionalProperties, false, 'a strict client would refuse the facts the schema does not list');
+  const named: string[] = assets.description.slice(assets.description.indexOf('`media`')).match(/\w+/g) ?? [];
+  assert.deepEqual(keys.filter((k) => !(k in media.properties) && !named.includes(k)), [], 'facts neither listed nor described');
+});
+
 // ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
 
 test('the six status tools are registered in the status group with honest annotations', () => {

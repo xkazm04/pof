@@ -423,10 +423,16 @@ const WRITE_FIELDS: Record<string, unknown> = {
   assets: {
     type: 'array',
     description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). '
-      + '`media`: a media file\'s facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.',
+      + '`media`: a media file\'s facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, cells?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.',
     items: obj({
       id: STR, name: STR, category: STR, stage: STR, licence: STR, source: STR, tool: STR, model: STR, path: STR,
-      media: obj({ type: { type: 'string', enum: [...ASSET_MEDIA_TYPES] }, basis: { type: 'string', enum: ['real', 'derived'] }, from: STR, for: obj({ node: STR, id: STR, stage: STR }, ['node', 'id']) }, ['type', 'basis', 'from']),
+      // Open on purpose: the optional facts are named in the description above (a list of them here costs every turn),
+      // and the app's own strict schema refuses one it does not know.
+      media: {
+        type: 'object',
+        properties: { type: { type: 'string', enum: [...ASSET_MEDIA_TYPES] }, basis: { type: 'string', enum: ['real', 'derived'] }, from: STR, for: obj({ node: STR, id: STR, stage: STR }, ['node', 'id']) },
+        required: ['type', 'basis', 'from'],
+      },
     }, ['id', 'name']),
   },
   groups: {
