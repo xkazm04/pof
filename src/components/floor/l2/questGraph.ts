@@ -53,7 +53,7 @@ export function questGraph(d: QuestMapItem, siblings: readonly { key: string; it
 export function titleParts(n: QNode | undefined): { stage?: string; name: string; rest?: string } {
   if (!n) return { name: '' };
   if (n.kind === 'unlock') return { name: human(n.title.split(':').pop() ?? n.title) };
-  const full = n.title.replace(/^Quest 1: /, '');
+  const full = n.title.replace(/^Quest \d+: /, '');
   const stage = /^(Stage \d+) - /.exec(full)?.[1];
   const [name, ...rest] = full.replace(/^Stage \d+ - /, '').split(' - ');
   const loud = name === name.toUpperCase() && /[A-Z]{3}/.test(name);
