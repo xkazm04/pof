@@ -56,3 +56,13 @@ describe('a survey picture that did not load', () => {
     expect(c.querySelector('[data-role="l2-map-stage"] img')).not.toBe(img);
   });
 });
+
+describe('a count of one', () => {
+  it('is said in the singular, whatever the plural is', async () => {
+    const c = await mount(place({ counts: { enemies: { value: 1 }, quests: { value: 1, unit: 'story beats' } } }));
+    const text = c.querySelector('[data-role="l2-map-census"]')?.textContent ?? '';
+    expect(text).toContain('1Enemy');
+    expect(text).not.toContain('Enemie');
+    expect(text).toContain('1Story beat');
+  });
+});

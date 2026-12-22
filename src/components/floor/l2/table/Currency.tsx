@@ -1,5 +1,6 @@
 /** A currency: every source and every sink of one hour of play on one scale, whether the two balance, and the orb ladder. */
 import type { CurrencySheet } from '@/lib/floor/model/l2/tableSheets';
+import { count } from '../../hall/format';
 import { Section } from '../parts';
 import { Bars, fmt } from './common/Bars';
 import c from './common/Rules.module.css';
@@ -49,7 +50,7 @@ export default function Currency({ x }: { x: CurrencySheet }) {
       {f ? <><Balance f={f} /><div className={c.two}><Side title="Where it comes from" rows={f.sources} total={f.inTotal} max={max} /><Side title="Where it goes" rows={f.sinks} total={f.outTotal} max={max} /></div></>
         : <Section title="Sources and sinks"><p className={c.lead}>Nobody has written where it comes from or where it goes.</p></Section>}
       {x.orbs ? (
-        <Section title="Crafting orbs beside it" count={`${x.orbs.length} orbs`}>
+        <Section title="Crafting orbs beside it" count={count(x.orbs.length, 'orb')}>
           <p className={c.small} style={{ marginBottom: 8 }}>Gold never buys an orb and an orb never sells for gold. How often each one drops, by weight:</p>
           <Bars label="Orb drop weight" nameWidth="17rem" valueWidth="8.4rem" rows={x.orbs.map((o) => ({ key: o.name, name: o.name, sub: o.effect, value: o.weight, shown: fmt(o.weight), note: o.oneEvery ? `one every ${o.oneEvery}` : undefined }))} />
         </Section>

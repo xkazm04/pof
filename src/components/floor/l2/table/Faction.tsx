@@ -3,6 +3,7 @@
 /** A faction: the standing ladder (pick a rung to hear how they greet you and what it grants), and every act that moves it. */
 import { useState } from 'react';
 import type { FactionSheet } from '@/lib/floor/model/l2/tableSheets';
+import { count } from '../../hall/format';
 import { Section } from '../parts';
 import { fmt } from './common/Bars';
 import c from './common/Rules.module.css';
@@ -17,7 +18,7 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
   const top = Math.max(...x.moves.filter((m) => !m.sets).map((m) => Math.abs(m.delta)), 1);
   return (
     <>
-      <Section title="Standing ladder" count={x.ladder.length ? `${x.ladder.length} ranks, in points` : undefined} dataRole="ladder">
+      <Section title="Standing ladder" count={x.ladder.length ? `${count(x.ladder.length, 'rank')}, in points` : undefined} dataRole="ladder">
         {t ? (
           <>
             <div className={s.rungs} role="group" aria-label="Standing">
@@ -32,13 +33,13 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
               <div>
                 {t.label ? <p><b>{t.label}</b></p> : null}
                 {t.reward ? <p>{t.reward}</p> : null}
-                {t.decayPerDay ? <p>Fades by {t.decayPerDay} points a day.</p> : null}
+                {t.decayPerDay ? <p>Fades by {count(t.decayPerDay, 'point')} a day.</p> : null}
               </div>
             </div>
           </>
         ) : <p className={c.lead}>No ranks are written yet.</p>}
       </Section>
-      <Section title="What moves it" count={x.moves.length ? `${x.moves.length} acts` : undefined} dataRole="moves">
+      <Section title="What moves it" count={x.moves.length ? count(x.moves.length, 'act') : undefined} dataRole="moves">
         {x.moves.length ? null : <p className={c.lead}>Nothing is written that raises or lowers it.</p>}
         <ul className={s.moves} hidden={!x.moves.length}>
           {x.moves.map((m) => (

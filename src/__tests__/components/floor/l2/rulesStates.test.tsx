@@ -65,3 +65,13 @@ describe('the tables of a rules page', () => {
     expect([...table.querySelectorAll('th')].map((h) => h.textContent)).toEqual(['Name', 'Role', 'Where']);
   });
 });
+
+describe('one of a thing on a rules page', () => {
+  it('is counted in the singular', () => {
+    const t = show('The Order', { type: 'faction', ladder: [{ tier: 'Neutral', from: 0, to: 10, trade: true, discountPct: 0, decayPerDay: 1 }], moves: [{ action: 'Help them', delta: 5 }], members: [] });
+    expect(t).toContain('1 rank, in points');
+    expect(t).toContain('1 act');
+    expect(t).toContain('1 point a day');
+    expect(t).not.toMatch(/\b1 (ranks|acts|points)\b/);
+  });
+});

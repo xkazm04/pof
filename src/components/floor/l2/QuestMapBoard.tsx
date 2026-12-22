@@ -8,6 +8,7 @@
 import type { JsonValue } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
 import type { LineStats } from './checklist';
+import { count } from '../hall/format';
 import { connections } from './connections';
 import { findEntry } from './directory';
 import Production from './Production';
@@ -57,7 +58,7 @@ export default function QuestMapBoard({ ctx, item, node, only, stats, onPick }: 
             return (
               <li key={n.id}>
                 <button type="button" className={s.card} data-role="l2-quest-station" aria-pressed={n.id === node} data-off={(only && stateLook(n.state).key !== stateLook(only).key) || undefined} onClick={() => onPick(n.id)}>
-                  <span><i>{i + 1}</i>{st ? <em>{`${st.n} lines`}</em> : null}<StateFlag state={n.state} /></span>
+                  <span><i>{i + 1}</i>{st ? <em>{count(st.n, 'line')}</em> : null}<StateFlag state={n.state} /></span>
                   <b>{n.title}</b>
                   {what ? <small>{plain(what)}</small> : null}
                   {faces.length ? (
@@ -120,7 +121,7 @@ export function BeatPanel({ ctx, item, n, lines }: { ctx: DeskContext; item: Que
           <dl className={s.facts}>
             {objective ? <div><dt>Goal</dt><dd>{[human(say(objective.verb)), say(objective.target)].filter(Boolean).join(': ')}</dd></div> : null}
             {r.zone ? <div><dt>Where</dt><dd>{say(r.zone)}</dd></div> : null}
-            {lines ? <div><dt>Dialogue</dt><dd>{`${lines.n} lines, ${lines.voiced} with a final voice`}</dd></div> : null}
+            {lines ? <div><dt>Dialogue</dt><dd>{`${count(lines.n, 'line')}, ${lines.voiced} with a final voice`}</dd></div> : null}
           </dl>
         </Section>
       ) : null}

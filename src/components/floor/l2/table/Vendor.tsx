@@ -1,5 +1,6 @@
 /** A vendor: what is on the shelf at what price, the rules every price follows, and what standing is worth. */
 import type { VendorSheet } from '@/lib/floor/model/l2/tableSheets';
+import { count } from '../../hall/format';
 import { Section, StatStrip } from '../parts';
 import { fmt } from './common/Bars';
 import c from './common/Rules.module.css';
@@ -10,7 +11,7 @@ export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: s
   const goods = x.standingGoods ?? [];
   return (
     <>
-      <Section title="On the shelf" count={x.stock.length ? `${x.stock.length} goods, prices in gold` : undefined} dataRole="stock">
+      <Section title="On the shelf" count={x.stock.length ? `${count(x.stock.length, 'item')}, prices in gold` : undefined} dataRole="stock">
         {x.stock.length ? (
           <div className={c.scrollX}>
             <table className={c.table} aria-label="Stock and prices">

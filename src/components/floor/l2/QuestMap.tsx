@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
 import { useFloorKeys } from '../keys';
 import { guestOf } from '../rooms/model/story';
+import { count } from '../hall/format';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
 import { ScrollBox, StateFlag, StatusLine, arr, asRec, obj, stateLook, str } from './parts';
@@ -123,7 +124,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
         <h1>{item.title}</h1>
         {empty ? null : board ? <Progress nodes={item.nodes} only={only} onOnly={setOnly} /> : (
           <div className={s.mapKey}>
-            <span>{`${g.nodes.length} beats and outcomes, ${item.edges.length} links${g.unlinked.length ? `, ${g.unlinked.length} not linked` : ''}`}</span>
+            <span>{`${g.nodes.length} beats and outcomes, ${count(item.edges.length, 'link')}${g.unlinked.length ? `, ${g.unlinked.length} not linked` : ''}`}</span>
             {proposed.length ? <span className={s.plannedLine}>{`${proposed.length} proposed${plan ? ` in ${plan.replace(/\.md$/, '')}` : ''}`}</span> : null}
           </div>
         )}
@@ -156,7 +157,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
               <QuestMapNet item={item} g={g} lay={lay} node={node} trace={trace} zoom={zoom} stats={stats} onPick={pick} />
               {g.unlinked.length ? (
                 <div className={s.apart}>
-                  <small>Not linked<br />{g.unlinked.length} nodes</small>
+                  <small>Not linked<br />{count(g.unlinked.length, 'node')}</small>
                   {g.unlinked.map((id) => {
                     const n = g.at(id);
                     return n ? (

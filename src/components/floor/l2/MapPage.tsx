@@ -51,6 +51,9 @@ function word(m: MediaItem, all: MediaItem[]): string {
 /** "Enemies", "NPCs", "Story events": the unit of a count when it says more than its key. */
 const noun = (key: string, unit?: string) => { const u = unit && unit.toLowerCase() !== key.toLowerCase() ? unit : human(key); return u[0].toUpperCase() + u.slice(1); };
 
+/** "Enemies" -> "Enemy", "Story beats" -> "Story beat". */
+const one = (word: string) => (/ies$/.test(word) ? word.replace(/ies$/, 'y') : word.replace(/s$/, ''));
+
 /** What is counted here, and in one line what nobody counts (a missing count is not zero). */
 function Census({ ctx, item }: { ctx: DeskContext; item: Zone }) {
   const all = Object.entries(item.counts), other = describes(item);
@@ -58,7 +61,7 @@ function Census({ ctx, item }: { ctx: DeskContext; item: Zone }) {
   return (
     <div className={s.surveyCensus} data-role="l2-map-census">
       {other && known.length ? <span className={s.quiet}>{`Planned for ${other.name}:`}</span> : null}
-      {known.map(([k, o]) => <span key={k} className={s.counted} title={o.note}><b>{String(o.value)}</b><span>{o.value === 1 ? noun(k, o.unit).replace(/s$/, '') : noun(k, o.unit)}</span></span>)}
+      {known.map(([k, o]) => <span key={k} className={s.counted} title={o.note}><b>{String(o.value)}</b><span>{o.value === 1 ? one(noun(k, o.unit)) : noun(k, o.unit)}</span></span>)}
       {none.length ? <span className={s.quiet}>{`None recorded: ${none.map(([k, o]) => noun(k, o.unit)).join(', ')}`}</span> : null}
       {open.length ? (
         <button type="button" onClick={() => ctx.dialog(`Not counted in ${recordTitle(ctx.page)}`, <>{open.map(([k, o]) => <Section key={k} title={human(k)}><Note>{o.note ?? 'No source counts them.'}</Note></Section>)}</>)}>

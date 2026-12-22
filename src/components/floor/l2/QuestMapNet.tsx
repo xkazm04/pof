@@ -8,6 +8,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { two } from '../media/format';
 import type { LineStats } from './checklist';
+import { count } from '../hall/format';
 import { StateFlag, human, stateLook } from './parts';
 import { nodeMode, reach, roadPath, stopBox, titleParts, type Layout, type QGraph, type QNode, type QuestMapItem } from './questGraph';
 import s from './QuestMap.module.css';
@@ -118,7 +119,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
               <span className={s.stopHead}>{label}{g.design ? null : <StateFlag state={n.state} />}</span>
               <b>{name.name}</b>
               {name.rest && mode === 'full' ? <small>{name.rest}</small> : null}
-              {st ? <span className={s.stopLines}><span>{`${st.n} lines, ${st.voiced} with a final voice`}</span></span> : null}
+              {st ? <span className={s.stopLines}><span>{`${count(st.n, 'line')}, ${st.voiced} with a final voice`}</span></span> : null}
             </button>
           );
         })}

@@ -5,6 +5,7 @@
  * recordings), with its production steps, what stops it, its cast, reward and new systems beside it.
  */
 import { useEffect, useRef, useState } from 'react';
+import { count } from '../../hall/format';
 import type { DeskContext } from '../L2Page';
 import { Fold, RecordHead, ScrollBox, Section, StateFlag, human } from '../parts';
 import Production from '../Production';
@@ -67,7 +68,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
                 <ul className={s.bullets}>{item.reward.unlocks.map((u) => <li key={`${u.type}${u.name}`}><b>{human(u.name)}</b> <small>{human(u.type)}</small></li>)}</ul>
               </Section>
             ) : null}
-            {c ? <Section title="Challenge"><p>{`${c.enemies} enemies${c.waves ? ` in ${c.waves} ${c.waves === 1 ? 'wave' : 'waves'}` : ''}, heat up to ${c.heatPeak}.`}</p><p>{`It fails when: ${c.fails.join('; ')}.`}</p></Section> : null}
+            {c ? <Section title="Challenge"><p>{`${count(c.enemies, 'enemy', 'enemies')}${c.waves ? ` in ${count(c.waves, 'wave')}` : ''}, heat up to ${c.heatPeak}.`}</p><p>{`It fails when: ${c.fails.join('; ')}.`}</p></Section> : null}
             {item.systems.length ? <Section title="Systems it needs" count={item.systems.length}><ul className={s.bullets}>{item.systems.map((m) => <li key={m.name}><b>{m.name}</b>{m.isNew ? <small> New</small> : null}<span>{m.summary}</span></li>)}</ul></Section> : null}
             <div>
               {item.goal || item.why ? <Fold title="Why this quest exists">{item.goal ? <p>{item.goal}</p> : null}{item.goal && item.why ? <br /> : null}{item.why ? <p>{item.why}</p> : null}</Fold> : null}

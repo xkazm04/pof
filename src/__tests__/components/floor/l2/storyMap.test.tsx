@@ -130,3 +130,12 @@ describe('About this quest', () => {
     expect(c.querySelector('dialog')?.textContent).toContain('Story record');
   });
 });
+
+describe('one of a thing on a story map', () => {
+  it('is counted in the singular', async () => {
+    const c = await mount(story([beat('a'), beat('b'), beat('z')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: ['z'] }));
+    expect(c.textContent).toContain('1 link,');
+    expect(c.textContent).toContain('1 node');
+    expect(c.textContent).not.toMatch(/\b1 (links|nodes|lines)\b/);
+  });
+});
