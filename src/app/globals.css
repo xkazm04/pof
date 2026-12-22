@@ -1,16 +1,7 @@
 @import "tailwindcss";
 
-/* Dzin theme: structural selectors + default dark tokens */
-@import "../lib/dzin/core/theme/default.css";
-/* NOTE: state.css + pof-bridge.css were removed by the dzin subsystem sweep;
-   their @imports are dropped here (no surviving code consumes --dzin-* tokens). */
 /* Lab v2 design tokens — --lab-* CSS custom properties for the /layout shell */
 @import "../components/layout-lab/lab-tokens.css";
-
-/* Density variants for Tailwind utilities inside Dzin panels */
-@custom-variant density-micro (&:is([data-dzin-density="micro"], [data-dzin-density="micro"] *));
-@custom-variant density-compact (&:is([data-dzin-density="compact"], [data-dzin-density="compact"] *));
-@custom-variant density-full (&:is([data-dzin-density="full"], [data-dzin-density="full"] *));
 
 /* ECW typography convention (sub-project A): readable content = text-sm/text-xs sans + text-text;
    font-mono only for IDs/paths/code/keybindings; eyebrow labels stay small + text-text-muted;

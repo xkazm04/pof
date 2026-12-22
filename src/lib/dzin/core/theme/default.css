@@ -1,4 +1,0 @@
-/* Temporary stub — satisfies a dangling `@import` in src/app/globals.css left after the
-   Dzin prototype was deleted in the working tree. Restores the dev server so the animation
-   critique route (/api/verify/animation) compiles. Safe to delete once globals.css drops
-   the import (whoever owns the Dzin removal). Added by the jedi-actions stream. */
