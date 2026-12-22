@@ -11,7 +11,7 @@ import { count } from '../../hall/format';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { findEntry } from '../directory';
-import { basis, isGif } from '../media';
+import { basis, cap, compact, isGif } from '../media';
 import { Player, Still } from '../MediaView';
 import { LinksRow, RecordHead, Section, asRec, plain } from '../parts';
 import Production from '../Production';
@@ -36,7 +36,7 @@ function Look({ ctx, item }: { ctx: DeskContext; item: EnemyItem }) {
           <div className={s.caption}><b>{basis(m)}</b>{item.mediaNote ? plain(item.mediaNote) : isGif(m) ? 'Its attack, as drawn for the game' : null}</div>
           {media.length > 1 ? (
             <div className={s.thumbs}>
-              {media.map((x, i) => <button key={x.path} type="button" aria-pressed={i === at} aria-label={`Show ${basis(x)}`} title={basis(x)} onClick={() => setAt(i)}><Still ctx={ctx} m={x} frame={0} /></button>)}
+              {media.map((x, i) => <button key={x.path} type="button" aria-pressed={i === at} aria-label={`Show ${plain(cap(compact(x.label)))}`} title={plain(cap(compact(x.label)))} onClick={() => setAt(i)}><Still ctx={ctx} m={x} frame={0} w={120} /></button>)}
             </div>
           ) : null}
         </>
