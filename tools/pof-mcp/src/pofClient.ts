@@ -26,6 +26,16 @@ export class PofApiError extends Error {
 export interface CallOptions {
   /** How long to wait for the whole answer. Set it above the route's own limit when that passes the default. */
   timeoutMs?: number;
+  /** Ends the wait: the client cancelled the call, or is gone. */
+  signal?: AbortSignal;
+}
+
+/** The same client for one call: every request a handler makes ends when `signal` does. */
+export function cancellable(pof: PofClient, signal: AbortSignal): PofClient {
+  return {
+    get: (path, opts) => pof.get(path, { signal, ...opts }),
+    post: (path, body, opts) => pof.post(path, body, { signal, ...opts }),
+  };
 }
 
 export interface PofClient {
@@ -69,12 +79,12 @@ class DeadlineError extends Error {}
 /** One request on its own connection, answered whole or failed within `timeoutMs`. */
 function send(
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string; timeoutMs: number },
+  init: { method: string; headers: Record<string, string>; body?: string; timeoutMs: number; signal?: AbortSignal },
 ): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const lib = url.startsWith('https:') ? https : http;
     // `agent: false`: a kept-alive socket the server has just closed would read as a dropped call.
-    const req = lib.request(url, { method: init.method, headers: init.headers, agent: false }, (res) => {
+    const req = lib.request(url, { method: init.method, headers: init.headers, agent: false, signal: init.signal }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (c: Buffer) => chunks.push(c));
       res.on('error', fail);
@@ -108,6 +118,7 @@ function transportError(e: unknown, origin: string, path: string, timeoutMs: num
     );
   }
   const code = (e as { code?: unknown } | null)?.code;
+  if (code === 'ABORT_ERR') return new PofApiError(`the call to ${path} was cancelled; work Poof had already started may go on.`);
   const why = typeof code === 'string' ? code : e instanceof Error ? e.message : String(e);
   if (typeof code === 'string' && DROPPED.has(code)) {
     return new PofApiError(
@@ -146,7 +157,7 @@ export function createPofClient(
     const timeoutMs = opts.timeoutMs ?? DEFAULT_CALL_MS;
     let res: { status: number; text: string };
     try {
-      res = await send(`${origin}${path}`, { method, headers: headersFromEnv(env), body, timeoutMs });
+      res = await send(`${origin}${path}`, { method, headers: headersFromEnv(env), body, timeoutMs, signal: opts.signal });
     } catch (e) {
       throw transportError(e, origin, path, timeoutMs);
     }
