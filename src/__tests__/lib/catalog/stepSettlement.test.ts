@@ -15,7 +15,7 @@ describe('settlementOf — deferred verdicts name the pass that settles them', (
 
   it('a packaging step is settled by the settle route, not the drain', () => {
     expect(settlementOf(L3_DEFERRED, { archetype: 'manifest', label: 'UE Packaging' })).toMatchObject({
-      kind: 'settle', route: 'POST /api/pipeline-artifacts/settle', actionable: true,
+      kind: 'settle', tool: 'pof_settle_apply', route: 'POST /api/pipeline-artifacts/settle', actionable: true,
     });
   });
 

@@ -67,7 +67,7 @@ function probeArgs(t: ToolDef): Record<string, unknown> {
 
 function probeReply(routePath: string, args: Record<string, unknown>): unknown {
   if (routePath.startsWith('/api/catalog/pipelines')) return [{ catalogId: args.catalogId ?? 'items', steps: [] }];
-  return Object.assign([] as unknown[], { ok: true, hydratable: false, steps: [], scope: {}, summary: {} });
+  return Object.assign([] as unknown[], { ok: true, hydratable: false, steps: [], scope: {}, summary: {}, plan: { passes: [], totals: { lifts: 0, drops: 0 } } });
 }
 
 async function probe(t: ToolDef): Promise<Call[]> {

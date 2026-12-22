@@ -43,7 +43,7 @@ through the Unreal server, then record it with `pof_submit_artifact`.
    | `produce` / `produce-live` | pending (SOURCED seed, TEMPLATE stub, or not yet graded): `pof_get_step`, produce this entity's own content, submit |
    | `fill-gap` | a field is a declared reference gap ("not in the reference") - supply a designed value, say it is designed, resubmit |
    | `drain` | L3/L4 gate waiting on a live editor - `pof_drain_gates` with `settle.args` (tier) |
-   | `settle` | L0-L2 or packaging deferral - `POST /api/pipeline-artifacts/settle` (bind-icons -> verify-static -> verify-packaging); no pof tool wraps it yet |
+   | `settle` | L0-L2 or packaging deferral - `pof_settle_preview {catalogId, entityId?}`, then `pof_settle_apply` (bind-icons -> verify-static -> verify-packaging; no editor). Drops need `confirmDrops` = the previewed count: read why they drop first |
    | `none` (`actionable:false`) | UNGRADED - nothing here can settle it; do NOT resubmit, move on to `next.entityStep` |
 5. `pof_get_acceptance {catalogId, entityId?}` for the rollup; `pof_gate_evidence` for the
    proof behind a drained verdict (a verdict with `missing` evidence is itself a finding).
@@ -60,7 +60,7 @@ through the Unreal server, then record it with `pof_submit_artifact`.
   read ONLY the unattributed legacy rows, which on a backfilled DB is nothing. "0 rows" is
   not "nothing exists" - every response carries a `scope` block saying which view you got.
 - **Blast radius is advertised.** Every tool carries MCP annotations. Read-only tools (49 of
-  71, counted 2026-12-17) are safe to repeat. `pof_drain_gates` and `pof_harness_start` are destructive
+  71, counted 2026-12-17) are safe to repeat. `pof_drain_gates`, `pof_settle_apply` and `pof_harness_start` are destructive
   (verdict flips, editor boots, a budgeted autonomous session); `pof_submit_artifact`,
   `pof_ue_compile`, `pof_ue_run_tests`, `pof_ue_build`, `pof_package_preflight`,
   `pof_economy_simulate`, `pof_gdd_compliance` write.

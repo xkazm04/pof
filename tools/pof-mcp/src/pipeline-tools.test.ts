@@ -55,3 +55,52 @@ test('pof_drain_gates allowSpawn picks the spawn executor', async () => {
   await tool('pof_drain_gates').handler({ catalogId: 'items', allowSpawn: true, limit: 2 }, pof);
   assert.deepEqual(calls[0].body, { catalogId: 'items', allowSpawn: true, limit: 2, executor: 'spawn' });
 });
+
+// ── settle: the act a step's `settle.kind: "settle"` names ───────────────────
+
+const SETTLE_ROW = (step: string, from: string, to: string) => ({ catalogId: 'items', entityId: 'item-1', step, from, to, reason: 'x' });
+const SETTLE_REPLY = {
+  catalogId: 'items',
+  plan: {
+    passes: [
+      { pass: 'bind-icons', examined: 60, lifts: 1, drops: 0, moves: [{ label: 'deferred → pass', count: 1 }], cause: null, rows: [SETTLE_ROW('Icon', 'deferred', 'pass'), ...Array.from({ length: 59 }, () => SETTLE_ROW('Other', 'pass', 'pass'))] },
+      { pass: 'verify-static', examined: 50, lifts: 0, drops: 50, moves: [], cause: 'UE root not resolved', rows: Array.from({ length: 50 }, (_, i) => SETTLE_ROW(`S${i}`, 'pass', 'deferred')) },
+    ],
+    totals: { lifts: 1, drops: 50 },
+  },
+  bindIcons: { results: ['the same rows again'] },
+  ueRoot: null,
+  remaining: [{ drain: 3, needs: 'running UE editor (bridge)' }],
+};
+
+test('pof_settle_preview reads the plan and returns only the rows that move', async () => {
+  const { pof, calls } = recorder(SETTLE_REPLY);
+  const out = await tool('pof_settle_preview').handler({ catalogId: 'items', entityId: 'item-1' }, pof) as Record<string, any>;
+  assert.deepEqual(calls, [{ method: 'GET', path: '/api/pipeline-artifacts/settle?catalogId=items&entityId=item-1' }]);
+  assert.deepEqual(out.totals, { lifts: 1, drops: 50 });
+  assert.equal(out.passes[0].examined, 60);
+  assert.deepEqual(out.passes[0].moved.map((r: { step: string }) => r.step), ['Icon']);
+  assert.equal(out.passes[0].movedNotShown, 0);
+  assert.equal(out.passes[1].moved.length, 40);
+  assert.equal(out.passes[1].movedNotShown, 10);
+  assert.equal(out.passes[1].cause, 'UE root not resolved');
+  assert.deepEqual(out.remaining, SETTLE_REPLY.remaining);
+  assert.equal('bindIcons' in out, false);
+  assert.match(out.note, /confirmDrops: 50/, 'the preview must say how to apply it');
+});
+
+test('pof_settle_apply posts the scope and the drop count the caller confirmed, as stated', async () => {
+  const { pof, calls } = recorder(SETTLE_REPLY);
+  await tool('pof_settle_apply').handler({ catalogId: 'items' }, pof);
+  await tool('pof_settle_apply').handler({ catalogId: 'items', entityId: 'item-1', confirmDrops: 0 }, pof);
+  assert.deepEqual(calls.map((c) => c.body), [{ catalogId: 'items' }, { catalogId: 'items', entityId: 'item-1', confirmDrops: 0 }]);
+  assert.equal(tool('pof_settle_apply').annotations.destructiveHint, true);
+});
+
+test('a settle never widens: an empty entityId is refused, not turned into the whole catalog', async () => {
+  for (const name of ['pof_settle_preview', 'pof_settle_apply']) {
+    const { pof, calls } = recorder(SETTLE_REPLY);
+    await assert.rejects(async () => tool(name).handler({ catalogId: 'items', entityId: '' }, pof), /entityId/);
+    assert.equal(calls.length, 0, name);
+  }
+});

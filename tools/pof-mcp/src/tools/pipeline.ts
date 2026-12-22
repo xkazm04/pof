@@ -14,7 +14,42 @@ const DRAIN_KEYS = [
 /** A drain answers when its whole batch has run, and a batch can boot the editor many times over. */
 const DRAIN_WAIT_MS = 4 * 3600_000;
 
-/** Pipeline loop: discover → recipe → submit → accept → drain. */
+interface SettlePass { pass: string; examined: number; lifts: number; drops: number; moves: unknown; cause: string | null; remedy?: string; rows: Array<{ from: string; to: string }> }
+interface SettleReply { plan: { passes: SettlePass[]; totals: { lifts: number; drops: number } }; ueRoot: string | null; remaining: unknown; confirmedDrops?: number }
+
+/** Moved rows shown per settle pass; the rest are counted. */
+const SETTLE_ROWS = 40;
+
+/** One settle scope. An entityId stated but empty is refused: dropped, it would settle the whole catalog. */
+function settleScope(args: Record<string, unknown>): { catalogId: string; entityId?: string } {
+  const catalogId = reqStr(args, 'catalogId');
+  if (args.entityId === undefined || args.entityId === null) return { catalogId };
+  return { catalogId, entityId: reqStr(args, 'entityId') };
+}
+
+/** The settle plan without the rows that stay as they are (a catalog has hundreds). */
+function settleSummary(reply: SettleReply, note?: string) {
+  return {
+    totals: reply.plan.totals,
+    passes: reply.plan.passes.map(({ rows, ...pass }) => {
+      const moved = rows.filter((r) => r.from !== r.to);
+      return { ...pass, moved: moved.slice(0, SETTLE_ROWS), movedNotShown: Math.max(0, moved.length - SETTLE_ROWS) };
+    }),
+    ueRoot: reply.ueRoot,
+    remaining: reply.remaining,
+    ...(reply.confirmedDrops !== undefined ? { confirmedDrops: reply.confirmedDrops } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
+function settlePreviewNote({ lifts, drops }: { lifts: number; drops: number }): string {
+  if (lifts === 0 && drops === 0) return 'Nothing was written, and pof_settle_apply would move nothing.';
+  return drops === 0
+    ? `Nothing was written. pof_settle_apply with the same scope applies these ${lifts} lifts.`
+    : `Nothing was written. ${drops} verdicts would DROP: read why under each pass, then apply with confirmDrops: ${drops}.`;
+}
+
+/** Pipeline loop: discover → recipe → submit → accept → settle → drain. */
 export const PIPELINE_TOOLS: ToolDef[] = [
   {
     name: 'pof_list_catalogs',
@@ -167,6 +202,38 @@ export const PIPELINE_TOOLS: ToolDef[] = [
           tier: optStr(args, 'tier'),
         })}`,
       ),
+  },
+  {
+    name: 'pof_settle_preview',
+    annotations: readOnly('Preview settle'),
+    description:
+      'What a settle of one catalog (or one entity of it) would change, without writing: the three disk passes (bind-icons, verify-static, verify-packaging) that re-grade L0-L2 and packaging deferrals. Returns lifts and drops per pass, the rows that would move (first 40 of each pass, the rest counted), why a pass cannot lift, and what still needs an editor. Read it when a step\'s `settle.kind` is "settle", before pof_settle_apply.',
+    inputSchema: obj({ catalogId: STR, entityId: { type: 'string', description: 'Restrict to one entity. Omit for the whole catalog.' } }, ['catalogId']),
+    example: { args: { catalogId: 'items', entityId: 'item-1' } },
+    handler: async (args, pof) => {
+      const reply = await pof.get<SettleReply>(`/api/pipeline-artifacts/settle${qs(settleScope(args))}`);
+      return settleSummary(reply, settlePreviewNote(reply.plan.totals));
+    },
+  },
+  {
+    name: 'pof_settle_apply',
+    // Destructive: it writes verdicts, and a missing asset on disk drops one that passed.
+    annotations: writes('Apply settle', { destructive: true }),
+    description:
+      'Run the three disk passes for one catalog (or one entity) and WRITE the new verdicts. No editor needed. If the settle would drop any verdict it is refused (409) unless `confirmDrops` equals the number pof_settle_preview showed: read why they drop first, a wrong UE root drops good ones.',
+    inputSchema: obj(
+      {
+        catalogId: STR,
+        entityId: { type: 'string', description: 'Restrict to one entity. Omit for the whole catalog.' },
+        confirmDrops: { type: 'number', description: 'The drop count of the preview you read. Omit when it showed 0.' },
+      },
+      ['catalogId'],
+    ),
+    handler: async (args, pof) =>
+      settleSummary(await pof.post<SettleReply>('/api/pipeline-artifacts/settle', {
+        ...settleScope(args),
+        ...(args.confirmDrops != null ? { confirmDrops: args.confirmDrops } : {}),
+      })),
   },
   {
     name: 'pof_drain_gates',

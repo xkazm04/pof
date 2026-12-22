@@ -25,7 +25,7 @@ export interface Settlement {
   kind: SettlementKind;
   /** The pof-mcp tool that performs the act, when one does. */
   tool?: string;
-  /** The app route that performs it when no tool advertises it. */
+  /** The app route behind the tool, for a caller without the pof-mcp server. */
   route?: string;
   args?: Record<string, unknown>;
   /** False when nothing the loop can do settles the verdict — do not resubmit it. */
@@ -68,7 +68,7 @@ export function settlementOf(verdict: SettleVerdict, spec?: SettleSpec): Settlem
     // verify-static, verify-packaging); the drain runs only live L3/L4 gates.
     // A deferral with no tier is left to the drain unscoped (it drains both live tiers).
     if ((spec && isPackagingStep(spec)) || tier === 'L0' || tier === 'L1' || tier === 'L2') {
-      return { kind: 'settle', route: SETTLE_ROUTE, actionable: true, why: 'a disk-truth gate is waiting — the settle passes (bind-icons → verify-static → verify-packaging) re-grade it.' };
+      return { kind: 'settle', tool: 'pof_settle_apply', route: SETTLE_ROUTE, actionable: true, why: 'a disk-truth gate is waiting — the settle passes (bind-icons → verify-static → verify-packaging) re-grade it.' };
     }
     return {
       kind: 'drain', tool: 'pof_drain_gates', args: tier ? { tier } : {}, actionable: true,

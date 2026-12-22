@@ -35,7 +35,8 @@ deferred verdict — Claude never self-grades.
 - `pof_get_step {catalogId, entityId, step, direction?}` — the **recipe** (structure + truth)
 - `pof_submit_artifact {catalogId, entityId, step, data, ueAssets?}` — submit work → derived verdict
 - `pof_get_acceptance {catalogId, entityId?}` — per-step status + rollup
-- `pof_drain_gates {catalogId, entityId, tier?, allowSpawn?}` — run deferred L3/L4 gates on the live editor
+- `pof_settle_preview {catalogId, entityId?}` / `pof_settle_apply {…, confirmDrops?}` — re-grade L0-L2 and packaging deferrals from disk (no editor): what would move, then the write, refused when it would drop more verdicts than you confirmed
+- `pof_drain_gates {catalogId?, entityId?, entityIds?, tier?, limit?, allowSpawn?}` — run deferred L3/L4 gates on the live editor (no scope = every deferred gate); a scope that does not parse is refused, never widened
 
 **Harness loop**
 - `pof_harness_start {projectPath, projectName, ueVersion, …}` — start plan→execute→verify→checkpoint. Steering levers: `statePath` (a start over an existing state path RESUMES that run), `fork`, `targetPassRate`, `passRateBasis` (`verified` default | `self-reported`), `sessionTimeoutMs`, `areaPassThreshold`, `themeDirective` (creative direction, ≤2000 chars), `budgetUsd`/`unlimited`, `maxConcurrent`, `scenario`, `checkpoint`, `ueTests`/`ueTestFilter`, `ueVisual` (the game-runs gate)
@@ -82,7 +83,7 @@ Every tool advertises MCP `ToolAnnotations` on `tools/list` — `readOnlyHint`,
 of confirming every call: the reads (`pof_get_*`, `pof_list_*`, status/history/evidence)
 are read-only; `pof_submit_artifact`, `pof_ue_compile`/`_run_tests`/`_build`,
 `pof_package_preflight`, `pof_economy_simulate` and `pof_gdd_compliance` write; `pof_drain_gates`,
-`pof_harness_start` and `pof_ue_build_control` are destructive (verdict flips, editor boots, an autonomous
+`pof_settle_apply`, `pof_harness_start` and `pof_ue_build_control` are destructive (verdict flips, editor boots, an autonomous
 session that spends budget, a running compile stopped); `pof_studio_show` and `pof_studio_ask` write, and `pof_studio_ready` is
 destructive (a repeat replaces the thread's review card); `poof_status_write` is destructive (`change`,
 `reopen` and `na` overwrite a stored answer) and `poof_inbox_ack` / `poof_game_register` write. The hints are claims, pinned to behaviour by `annotations.test.ts`: a

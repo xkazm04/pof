@@ -11,6 +11,7 @@
 export const EXAMPLE_SKIP: Record<string, string> = {
   pof_submit_artifact: 'write tool — recorded by the quality walker with a test-namespaced entity',
   pof_drain_gates: 'needs a live UE editor — recorded by the live growth suite',
+  pof_settle_apply: 'write tool: re-grades and stores verdicts; covered by pipeline-tools.test.ts with a mocked client, never run live by the contract walker',
   pof_harness_start: 'launches the autonomous loop — recorded by a bounded control-plane case',
   pof_harness_control: 'mutates harness state — recorded by a control-plane case',
   pof_harness_plan: 'returns 404 until a harness is started — recorded when a plan exists',

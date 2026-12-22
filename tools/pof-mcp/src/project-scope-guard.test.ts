@@ -163,6 +163,7 @@ const ROUTE_SCOPE: Record<string, { scoped: boolean; why: string }> = {
   'pipeline-artifacts': { scoped: false, why: 'keyed (catalog_id, entity_id, step) — no project column' },
   'pipeline-artifacts/drain/evidence': { scoped: false, why: 'gate evidence hangs off the artifact row, not a project' },
   'pipeline-artifacts/drain/settle-test': { scoped: false, why: 'settles gates by test name against artifact rows' },
+  'pipeline-artifacts/settle': { scoped: false, why: 're-grades artifact rows keyed (catalog_id, entity_id, step); no project column' },
   'pof-bridge/compile': { scoped: false, why: 'talks to the one live editor bridge' },
   'pof-bridge/manifest': { scoped: false, why: 'talks to the one live editor bridge' },
   'pof-bridge/status': { scoped: false, why: 'talks to the one live editor bridge' },
@@ -221,6 +222,7 @@ function probeReply(routePath: string, args: Record<string, unknown>): unknown {
   return Object.assign([] as unknown[], {
     ok: true, hydratable: false, steps: [], statuses: [], modules: [],
     features: [], summary: {}, scope: {}, builds: [], entities: [],
+    plan: { passes: [], totals: { lifts: 0, drops: 0 } },
   });
 }
 
