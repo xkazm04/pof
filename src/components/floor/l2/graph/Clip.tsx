@@ -36,16 +36,27 @@ export function ClipStrip({ clip }: { clip: GraphClip }) {
   );
 }
 
+/** Where this clip stands in its family by length; clips of one length share one place. */
+function placeOf(clip: GraphClip, itemKey: string): string {
+  const me = clip.peers.find((p) => p.key === itemKey)?.seconds ?? clip.seconds;
+  const shorter = clip.peers.filter((p) => p.seconds < me).length;
+  const same = clip.peers.filter((p) => p.seconds === me && p.key !== itemKey).length;
+  const longer = clip.peers.some((p) => p.seconds > me);
+  if (!shorter && !longer) return `All ${clip.peers.length} are equally long.`;
+  const at = !shorter ? 'the shortest' : !longer ? 'the longest' : `number ${shorter + 1} from the shortest`;
+  return `This one is ${at}${same ? `, with ${same} other${same === 1 ? '' : 's'} of the same length` : ''}.`;
+}
+
 export function ClipStage({ clip, itemKey, onOpen }: { clip: GraphClip; itemKey: string; onOpen: (key: string) => void }) {
   const longest = Math.max(...clip.peers.map((p) => p.seconds));
-  const rank = [...clip.peers].sort((a, b) => a.seconds - b.seconds).findIndex((p) => p.key === itemKey) + 1;
+  const place = placeOf(clip, itemKey);
   return (
     <div className={c.clip} data-testid="graph-clip">
       <ClipStrip clip={clip} />
       {clip.peers.length > 1 ? (
         <section className={c.card}>
           <h2>Beside the other {human(clip.category).toLowerCase()} clips</h2>
-          <p>All {clip.peers.length} on one time scale. This one is {rank === 1 ? 'the shortest' : rank === clip.peers.length ? 'the longest' : `number ${rank} from the shortest`}.</p>
+          <p>All {clip.peers.length} on one time scale. {place}</p>
           <div className={c.legend}>
             <span><i data-k="blend" />Blend-in</span>
             {clip.peers.some((p) => p.rootMotion) ? <span><i data-k="move" />Moves the character</span> : null}
