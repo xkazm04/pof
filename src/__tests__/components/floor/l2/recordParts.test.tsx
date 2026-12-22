@@ -208,3 +208,13 @@ describe('what a hover title used to keep to itself', () => {
     expect(container.querySelectorAll('th[title]').length).toBe(0);
   });
 });
+
+describe('the tier ladder of an item', () => {
+  const tier = (t: string, opensAt: number) => ({ tier: t, opensAt, min: 1, max: 2 });
+  it('has a column for every tier, also one the first family does not have', () => {
+    const families = [{ name: 'Life', slot: 'prefix', tiers: [tier('T3', 1), tier('T1', 40)] }, { name: 'Speed', slot: 'suffix', tiers: [tier('T3', 5), tier('T2', 20)] }];
+    const { container } = render(<AffixSlots item={{ tooltip: { lines: [] }, affixes: { prefix: { used: 0, max: 1 }, families } } as unknown as ItemItem} />);
+    expect([...container.querySelectorAll('thead th')].map((x) => x.textContent)).toEqual(['Can roll', 'T3from level 1', 'T2from level 20', 'T1from level 40']);
+    expect([...container.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('td')].slice(1).map((x) => x.textContent))).toEqual([['1\u20132', 'none', '1\u20132'], ['1\u20132from level 5', '1\u20132', 'none']]);
+  });
+});

@@ -24,7 +24,10 @@ export function AffixSlots({ item }: { item: ItemItem }) {
     return { role, i, line, full: !!line || i < (b?.used ?? 0) };
   }));
   const lvl = item.itemLevel;
-  const levels = a.families[0]?.tiers ?? [];
+  // A column for every tier any family has, at the lowest level that opens it.
+  const levels = [...new Set(a.families.flatMap((f) => f.tiers.map((t) => t.tier)))]
+    .map((tier) => ({ tier, opensAt: Math.min(...a.families.flatMap((f) => f.tiers.filter((t) => t.tier === tier).map((t) => t.opensAt))) }))
+    .sort((x, y) => x.opensAt - y.opensAt);
   return (
     <Section title="Affix slots" count={slots.length ? `${slots.filter((x) => x.full).length} of ${slots.length} filled` : undefined}>
       {slots.length ? null : <p className={c.lead}>How many affixes it may roll is not written yet.</p>}
