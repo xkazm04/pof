@@ -39,6 +39,8 @@ export function Choices<T extends string>({ label, options, value, onPick }: { l
 
 /** 1310 -> "1,310"; keeps up to `d` decimals. */
 export const fmt = (n: number, d = 2): string => n.toLocaleString('en-US', { maximumFractionDigits: d });
+/** 1 -> "1 kill", 1.5 -> "1.5 kills": singular only when the printed figure is 1. */
+export const some = (n: number, word: string, d = 2): string => `${fmt(n, d)} ${fmt(n, d) === '1' ? word : `${word}s`}`;
 /** 1 -> "1st". */
 export function ordinal(n: number): string {
   const t = n % 100;

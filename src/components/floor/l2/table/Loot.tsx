@@ -3,8 +3,9 @@
 /** A loot table: the chance a kill drops something, the odds per rarity, what drops, and the table among all others. */
 import { useState } from 'react';
 import type { LootSheet } from '@/lib/floor/model/l2/tableSheets';
+import { count } from '../../hall/format';
 import { Section, StatStrip } from '../parts';
-import { Bars, Choices, fmt } from './common/Bars';
+import { Bars, Choices, fmt, some } from './common/Bars';
 import c from './common/Rules.module.css';
 import s from './Sheets.module.css';
 
@@ -21,7 +22,7 @@ function Odds({ x }: { x: LootSheet }) {
     <Section title="Odds" action={views.length > 1 ? <Choices label="Kind of enemy" options={views} value={v.id} onPick={setId} /> : undefined} dataRole="odds">
       <div className={s.big}>
         <b>{fmt(v.chance)}%</b>
-        <span>of kills drop {v.count === '1' ? 'an item' : `${v.count.replace('-', ' to ')} items`}{v.by}. That is about {fmt(v.perKill * 100, 1)} items in 100 kills.</span>
+        <span>of kills drop {v.count === '1' ? 'an item' : `${v.count.replace('-', ' to ')} items`}{v.by}. That is about {some(v.perKill * 100, 'item', 1)} in 100 kills.</span>
       </div>
       {v.odds.length ? (
         <Bars label="Rarity of a drop" nameWidth="6.4rem" valueWidth="9.6rem"
@@ -41,7 +42,7 @@ function Drops({ x, onOpen }: { x: LootSheet; onOpen: (kind: string, key: string
     );
   }
   return (
-    <Section title="What drops" count={`${x.drops.filter((d) => d.ref).length} items, from the ${x.sources ? 'worked design' : 'written list of drops'}`} dataRole="drops">
+    <Section title="What drops" count={`${count(x.drops.filter((d) => d.ref).length, 'item')}, from the ${x.sources ? 'worked design' : 'written list of drops'}`} dataRole="drops">
       <Bars label="Share of all drops" nameWidth="13rem" valueWidth="4rem"
         rows={x.drops.map((d) => ({ key: d.name, name: d.name, sub: d.sub ?? d.note, value: d.pct, shown: `${fmt(d.pct)}%`, on: !!d.ref, off: !d.ref, onClick: d.ref ? () => onOpen(d.ref?.kind ?? '', d.ref?.key ?? '') : undefined }))} />
       <p className={c.small} style={{ marginTop: 10 }}>Share of everything this table hands out. The catalog row names no items{x.sources ? ', so this list stays the same whichever odds are shown' : ''}. Select an item to open it.</p>
@@ -54,9 +55,9 @@ function Hour({ x }: { x: LootSheet }) {
   if (!h) return null;
   const rare = h.lines.find((l) => l.name === 'Rare gear')?.value;
   return (
-    <Section title="An hour of killing them" count={`${fmt(h.kills)} kills, simulated from the worked design`}>
+    <Section title="An hour of killing them" count={`${some(h.kills, 'kill')}, simulated from the worked design`}>
       <Bars label="Drops per hour" nameWidth="8.5rem" valueWidth="4.6rem" rows={h.lines.map((l) => ({ key: l.name, name: l.name, value: l.value, shown: fmt(l.value, 1) }))} />
-      <p className={c.small} style={{ marginTop: 10 }}>{fmt(h.items, 0)} drops in all.{rare !== undefined && h.rareTarget !== undefined ? ` Rare gear lands at ${fmt(rare, 1)} an hour against a target of ${fmt(h.rareTarget)}.` : ''}</p>
+      <p className={c.small} style={{ marginTop: 10 }}>{some(h.items, 'drop', 0)} in all.{rare !== undefined && h.rareTarget !== undefined ? ` Rare gear lands at ${fmt(rare, 1)} an hour against a target of ${fmt(h.rareTarget)}.` : ''}</p>
       {x.dryStreak ? <p className={c.small} style={{ marginTop: 6 }}>After {x.dryStreak.threshold} kills in a row without a rare, every further dry kill adds {x.dryStreak.ramp}% magic find, up to {x.dryStreak.cap}%.</p> : null}
     </Section>
   );
@@ -70,7 +71,7 @@ function AllTables({ x, me, onOpen }: { x: LootSheet; me: string; onOpen: (kind:
   const level = mine ? rank.filter((t) => t.dropChance === mine.dropChance).length : 0;
   const more = mine ? rank.filter((t) => t.dropChance > mine.dropChance).length : 0;
   return (
-    <Section title="Among all loot tables" count={`${x.tables.length} tables`} dataRole="tables">
+    <Section title="Among all loot tables" count={count(x.tables.length, 'table')} dataRole="tables">
       <div className={s.groups} style={{ gridTemplateColumns: groups.map((g) => `minmax(0, ${g.rows.length}fr)`).join(' ') }}>
         {groups.map((g) => (
           <div key={g.r} className={s.group}>

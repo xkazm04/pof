@@ -75,3 +75,15 @@ describe('one of a thing on a rules page', () => {
     expect(t).not.toMatch(/\b1 (ranks|acts|points)\b/);
   });
 });
+
+describe('a loot table with one of each', () => {
+  it('counts them in the singular', () => {
+    const t = show('Grunt', {
+      type: 'loot', enemy: 'Grunt', rank: 'Minion', base: { dropChance: 1, odds: [] }, drops: [{ name: 'Rusty key', pct: 100, ref: { kind: 'item', key: 'k' } }],
+      tables: [{ key: 'x', name: 'Grunt', rank: 'Minion', dropChance: 1, top: 0 }],
+    });
+    expect(t).toContain('1 item, from the written list of drops');
+    expect(t).toContain('about 1 item in 100 kills');
+    expect(t).not.toMatch(/\b1 (items|tables|kills|drops)\b/);
+  });
+});
