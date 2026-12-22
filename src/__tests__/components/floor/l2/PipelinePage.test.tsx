@@ -53,6 +53,22 @@ describe('PipelinePage', () => {
     expect(again.rail[0].getAttribute('aria-pressed')).toBe('true');
     expect(esc()).toBe(true); // left to the page: back to the room
   });
+  it('keeps the keyboard on the walk from step to step', () => {
+    const { container, rail } = show(PipelineSchema.parse({ ...item, steps: [...item.steps, { name: 'Sound', state: 'missing', reason: 'Not started.' }] }));
+    fireEvent.click(rail[1]);
+    const press = (starts: string) => {
+      const b = [...container.querySelectorAll<HTMLButtonElement>('button')].find((x) => x.querySelector('small')?.textContent === starts) as HTMLButtonElement;
+      b.focus();
+      fireEvent.click(b);
+      return document.activeElement?.textContent;
+    };
+    expect(press('Then')).toBe('ThenSound');
+    expect(press('Then')).toBe('BeforeLighting'); // the last step: only the way back is left
+    expect(press('Before')).toBe('BeforeBeat Sheet');
+    expect(press('Before')).toBe('BeforeOverview');
+    press('Before');
+    expect(document.activeElement).toBe(rail[0]);
+  });
   it('composes a record nobody has worked on from what its steps decide', () => {
     const { container } = show(PipelineSchema.parse({ ...item, overview: [], state: 'missing', steps: [item.steps[1]] }));
     expect(container.textContent).toContain('Nothing is written yet');
