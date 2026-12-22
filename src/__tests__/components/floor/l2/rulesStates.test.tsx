@@ -48,3 +48,12 @@ describe('an effect among its rivals', () => {
     expect(t).toContain('After poison resistance');
   });
 });
+
+describe('a currency that breaks even', () => {
+  it('says so, and never calls the player 0 gold richer', () => {
+    const flow = { at: 'At level 10', sources: [{ name: 'Kills', perHour: 50, why: 'w' }], sinks: [{ name: 'Repairs', perHour: 50, why: 'w' }], inTotal: 50, outTotal: 50, net: 0, imbalancePct: 0 };
+    const t = show('Gold', { type: 'currency', flow });
+    expect(t).toContain('ends the hour with as much gold as it began');
+    expect(t).not.toContain('richer');
+  });
+});

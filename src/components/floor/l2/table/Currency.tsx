@@ -21,14 +21,14 @@ function Side({ title, rows, total, max }: { title: string; rows: Flow['sources'
 }
 
 function Balance({ f }: { f: Flow }) {
-  const span = Math.max((f.bandPct ?? 15) * 2, Math.abs(f.imbalancePct) * 1.3);
+  const span = Math.max((f.bandPct ?? 15) * 2, Math.abs(f.imbalancePct) * 1.3) || 1;
   const at = (v: number) => `${((v + span) / (2 * span)) * 100}%`;
   const surplus = f.net >= 0;
   const pct = surplus ? f.imbalancePct : -Math.abs(f.imbalancePct);
   const inside = f.bandPct !== undefined && Math.abs(pct) <= f.bandPct;
   return (
     <Section title="Does it balance" dataRole="balance">
-      <p className={c.lead}>The player ends the hour <b>{fmt(Math.abs(f.net))} gold {surplus ? 'richer' : 'poorer'}</b>. {surplus ? 'More comes in than goes out' : 'More goes out than comes in'}, by {fmt(f.imbalancePct, 1)}%.{f.bandPct !== undefined ? ` The design allows ${f.bandPct}% either way, so this is ${inside ? 'inside' : 'outside'} the band.` : ' No allowed band is written.'}</p>
+      <p className={c.lead}>{f.net === 0 ? <>The player ends the hour with <b>as much gold as it began</b>.</> : <>The player ends the hour <b>{fmt(Math.abs(f.net))} gold {surplus ? 'richer' : 'poorer'}</b>. {surplus ? 'More comes in than goes out' : 'More goes out than comes in'}, by {fmt(f.imbalancePct, 1)}%.</>}{f.bandPct !== undefined ? ` The design allows ${f.bandPct}% either way, so this is ${inside ? 'inside' : 'outside'} the band.` : ' No allowed band is written.'}</p>
       {f.bandPct !== undefined ? (
         <div className={s.band} role="img" aria-label={`Net flow ${fmt(pct, 1)}%, allowed band minus ${f.bandPct}% to plus ${f.bandPct}%`}>
           <span style={{ left: at(-f.bandPct), right: `calc(100% - ${at(f.bandPct)})` }} />
