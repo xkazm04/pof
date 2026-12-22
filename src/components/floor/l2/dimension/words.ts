@@ -1,5 +1,6 @@
 /** Words the decision page prints. Pure. */
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
+import { pickerOf } from '@/lib/floor/provenance';
 import { hallDate } from '../../hall/format';
 
 export const BASIS_TITLE: Readonly<Record<DimensionItem['basis'], string>> = {
@@ -20,8 +21,11 @@ export function comesNext(item: DimensionItem): string {
   return item.basis === 'answer' ? 'It was answered before and waits for your answer in the Hall again.' : 'Waits for your answer in the Hall.';
 }
 
-const PEOPLE: Readonly<Record<string, string>> = { owner: 'You', you: 'You', ui: 'You', agent: 'The agent', cc: 'The agent', claude: 'The agent', codex: 'The agent' };
-export const person = (who: string | undefined): string | undefined => (who ? PEOPLE[who.toLowerCase()] ?? who : undefined);
+/** Who wrote a line, read as the stamp of the page reads it (`pickerOf`): `You`, the agent's tool, or the name. */
+export function person(who: string | undefined): string | undefined {
+  const p = pickerOf(who);
+  return p.kind === 'you' ? 'You' : p.kind === 'agent' ? p.name ?? 'The agent' : p.name;
+}
 
 /** Who settles it, spoken to the owner. */
 export const whoWords = (who: string): string => {

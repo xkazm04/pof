@@ -1,10 +1,11 @@
 /** Words and numbers the record pages print: times, dates, names and sizes. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lengthWords } from '@/components/floor/l2/audio/words';
-import { longDate } from '@/components/floor/l2/dimension/words';
+import { longDate, person } from '@/components/floor/l2/dimension/words';
 import { basis } from '@/components/floor/l2/media';
 import { clockText } from '@/components/floor/l2/pipeline/layout';
 import { clock } from '@/components/floor/media/format';
+import { pickerOf, pickerWords } from '@/lib/floor/provenance';
 import type { MediaItem } from '@/lib/floor/types';
 
 describe('a length in minutes', () => {
@@ -36,5 +37,13 @@ describe('what a recording is', () => {
     expect(basis(audio({ label: 'Cast voice "R2 Glitch" (casting round 2 preview)', from: '~/.pof/voice/gtai/previews/rivet/x.mp3' }))).toBe('Casting preview');
     expect(basis(audio({ temp: true }))).toBe('TEMP · In-game line');
     expect(basis(audio({}))).toBe('Recorded line');
+  });
+});
+
+describe('who did it, in the history', () => {
+  it('names a person or an agent as the stamp on the same page does', () => {
+    expect(['owner', 'You', 'ui'].map(person)).toEqual(['You', 'You', 'You']);
+    for (const who of ['cc', 'claude code', 'codex', 'gemini', 'cursor', 'Ana']) expect(pickerWords(pickerOf(who))).toContain(person(who));
+    expect([person('cc'), person('agent'), person(undefined), person(' ')]).toEqual(['Claude Code', 'The agent', undefined, undefined]);
   });
 });
