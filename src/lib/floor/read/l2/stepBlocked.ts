@@ -41,7 +41,8 @@ function reasonIn(v: unknown, key: string, inChecks: boolean): string | undefine
 /** Why a step's own result says that it is not finished, in one plain sentence. */
 export const blockedBy = (data: unknown): string | undefined => reasonIn(data, '', false);
 
-const LIKE = ['%BLOCK%', '%UNMET%', '%not run%', '%not been %', '%never been %', '%has not %', '%nverified%', '%not verified%', '%pecified%not%', '%PECIFIED%not%'];
+/** A net for the signs above: every sentence they accept must match one of these, or its row is never read. */
+const LIKE = ['%BLOCK%', '%UNMET%', '%not run%', '%never run%', '%not evaluated%', '%never evaluated%', '%not been %', '%never been %', '%has not %', '%nverified%', '%not verified%', '%pecified%not%', '%PECIFIED%not%'];
 
 /** The blocked steps of one catalog, by record and step. Only rows that could match are read in full. */
 export function blockedSteps(catalogId: string, entityId?: string): (entityId: string, step: string) => string | undefined {
