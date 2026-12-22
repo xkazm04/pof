@@ -113,7 +113,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
       {tabs.length > 1 ? (
         <nav className={s.actTabs} aria-label="Story maps">
           {tabs.map((m) => (
-            <button key={m.key} type="button" aria-pressed={m.key === key} onClick={() => m.key !== key && ctx.open('questmap', m.key)}>
+            <button key={m.key} type="button" aria-current={m.key === key ? 'page' : undefined} onClick={() => m.key !== key && ctx.open('questmap', m.key)}>
               {m.title} <span>{m.done === undefined ? m.n : `${m.done} of ${m.n} done`}</span>
             </button>
           ))}

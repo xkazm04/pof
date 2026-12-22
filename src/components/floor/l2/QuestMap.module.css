@@ -5,7 +5,7 @@
 .actTabs button { font: 650 14px/1.25 var(--font-label); padding: 9px 13px; white-space: nowrap; border-bottom: 3px solid transparent; flex-shrink: 0; }
 .actTabs button span { font-size: 12px; margin-left: 5px; }
 .actTabs button:hover { background: var(--sky-2); }
-.actTabs button[aria-pressed=true] { color: var(--sign); border-color: var(--pop); background: var(--softer); }
+.actTabs button[aria-current=page] { color: var(--sign); border-color: var(--pop); background: var(--softer); }
 .storyTop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; padding: 11px var(--pad); border-bottom: var(--edge); }
 .storyTop h1 { display: inline-block; font-size: clamp(27px, 2.55vw, 52px); }
 .standing { flex: 1 0 100%; min-width: 0; }

@@ -78,3 +78,12 @@ describe('the chosen beat of an act', () => {
     expect(c.textContent).toContain('Not recorded for this beat: what happens, dialogue');
   });
 });
+
+describe('the tabs of the story maps', () => {
+  it('mark the open map as the current page, not as a pressed switch', async () => {
+    const c = await mount(story([beat('a')], { acts: [{ key: 'act:prologue', title: 'Prologue', beats: 1, done: 1 }, { key: 'act:two', title: 'Two', beats: 2, done: 0 }] } as never));
+    const tabs = [...c.querySelectorAll('nav[aria-label="Story maps"] button')];
+    expect(tabs.map((t) => t.getAttribute('aria-current'))).toEqual(['page', null]);
+    expect(tabs.some((t) => t.hasAttribute('aria-pressed'))).toBe(false);
+  });
+});
