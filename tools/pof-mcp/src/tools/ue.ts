@@ -266,9 +266,16 @@ export const UE_TOOLS: ToolDef[] = [
     name: 'pof_ue_verify_semantic',
     annotations: readOnly('UE verify semantic'),
     description: 'Verify C++ classes match design expectations (members/functions/components present): per-item status (full|partial|stub|missing) + completeness %. Works WITHOUT a live editor.',
-    inputSchema: obj({ projectPath: STR, items: { type: 'array', items: { type: 'object' } } }, ['projectPath', 'items']),
+    inputSchema: obj({
+      projectPath: STR,
+      items: {
+        type: 'array',
+        items: obj({ moduleId: STR, itemId: STR }, ['moduleId', 'itemId']),
+        description: 'The checklist items to verify, e.g. { moduleId: "arpg-character", itemId: "ac-1" }. Item ids repeat across modules, so name the module. An item nothing was written down for comes back as no-expectations.',
+      },
+    }, ['projectPath', 'items']),
     handler: (args, pof) => {
-      if (!Array.isArray(args.items)) throw new Error('"items" (array of { itemId, filePath? }) is required');
+      if (!Array.isArray(args.items)) throw new Error('"items" (array of { moduleId, itemId }) is required');
       return pof.post('/api/filesystem/verify-semantic', { projectPath: reqStr(args, 'projectPath'), items: args.items });
     },
   },

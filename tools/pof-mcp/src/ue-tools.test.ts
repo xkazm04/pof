@@ -239,6 +239,14 @@ test('pof_package_history reports a failed scope lookup instead of swallowing it
   assert.match(out.scope.counts.error ?? '', /backend exploded/);
 });
 
+test('pof_ue_verify_semantic says an item needs its module: the same id exists in several', () => {
+  const { items } = tool('pof_ue_verify_semantic').inputSchema.properties as { items: { items: { properties?: Record<string, unknown>; required?: string[] } } };
+  assert.deepEqual(Object.keys(items.items.properties ?? {}).sort(), ['itemId', 'moduleId']);
+  assert.deepEqual(items.items.required, ['moduleId', 'itemId']);
+  const route = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/app/api/filesystem/verify-semantic/route.ts'), 'utf8');
+  assert.match(route, /getExpectationsFor\(/, 'the route still reads the module of an item');
+});
+
 // ── pof_asset_code_oracle: from the project on disk ──────────────────────────
 
 test('the asset-code oracle scans the project itself, so no scan has to pass through the agent', async () => {

@@ -875,7 +875,7 @@ Verify C++ classes match design expectations (members/functions/components prese
 
 **Arguments:**
 - `projectPath` **(required)**: string
-- `items` **(required)**: array of object
+- `items` **(required)**: array of object — The checklist items to verify, e.g. { moduleId: "arpg-character", itemId: "ac-1" }. Item ids repeat across modules, so name the module. An item nothing was written down for comes back as no-expectations.
 
 > No static example — needs POF_UE_ROOT + an item list — recorded by the UE suite
 
