@@ -251,9 +251,9 @@ export const UE_TOOLS: ToolDef[] = [
     name: 'pof_ue_scan_project',
     annotations: readOnly('UE scan project'),
     description: "Scan the UE project's Source/ on disk: C++ classes, plugins, build deps, file count. Works WITHOUT a live editor. Class count is a growth metric.",
-    inputSchema: obj({ projectPath: STR, moduleName: STR }, ['projectPath']),
+    inputSchema: obj({ projectPath: STR, moduleName: { type: 'string', description: 'The folder under Source/ to scan, usually the project name.' } }, ['projectPath', 'moduleName']),
     handler: (args, pof) =>
-      pof.post('/api/filesystem/scan-project', { projectPath: reqStr(args, 'projectPath'), ...(optStr(args, 'moduleName') ? { moduleName: optStr(args, 'moduleName') } : {}) }),
+      pof.post('/api/filesystem/scan-project', { projectPath: reqStr(args, 'projectPath'), moduleName: reqStr(args, 'moduleName') }),
   },
   {
     name: 'pof_ue_scan_assets',

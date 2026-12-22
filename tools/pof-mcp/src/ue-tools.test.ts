@@ -85,6 +85,12 @@ test('pof_ue_build_control aborts or repeats a build by its id', async () => {
   await assert.rejects(() => Promise.resolve().then(() => tool('pof_ue_build_control').handler({ action: 'stop', buildId: 'b1' }, pof)), /abort.*rebuild/);
 });
 
+test('pof_ue_scan_project requires the module the route refuses a UE project without', () => {
+  const src = fs.readFileSync(path.resolve(path.dirname(BUILD_ROUTE), '..', '..', 'filesystem/scan-project/route.ts'), 'utf8');
+  assert.match(src, /moduleName is required for UE5 projects/, 'the route no longer needs it: make it optional here');
+  assert.deepEqual((tool('pof_ue_scan_project').inputSchema as { required: string[] }).required, ['projectPath', 'moduleName']);
+});
+
 // ── pof_package_preflight: the maps asked for are the maps checked ───────────
 
 test('pof_package_preflight sends the maps under the name the route reads', async () => {
