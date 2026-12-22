@@ -1,0 +1,40 @@
+/** Rules pages of records with little or nothing written: every section says so, and no figure is made up. */
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import TablePage from '@/components/floor/l2/table';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
+import { TableSchema } from '@/lib/floor/model/l2/table';
+import type { FloorL2 } from '@/lib/floor/types';
+
+afterEach(cleanup);
+
+const ctx: DeskContext = {
+  source: {} as DeskContext['source'], gameId: 'pof', room: 'rules', page: { key: 'x' } as FloorL2, dir: null,
+  media: (p) => p, open: () => undefined, dialog: () => undefined, sources: () => undefined, close: () => undefined,
+};
+const show = (title: string, sheet: Record<string, unknown>): string => {
+  const item = TableSchema.parse({ kind: 'table', l1: { node: 'rules', id: 'x' }, title, steps: [{ name: 'Economy', state: 'missing', reason: 'Not started.' }], sheet });
+  return render(<TablePage ctx={ctx} item={item} />).container.textContent ?? '';
+};
+
+describe('a rules record with nothing written', () => {
+  it('a status effect says that nobody has designed it', () => {
+    expect(show('Burning', { type: 'status', family: 'Debuff' })).toContain('Nobody has written what it does');
+  });
+  it('a recipe says that no ingredient is chosen, and counts none', () => {
+    const t = show('Health Potion', { type: 'recipe', inputs: [] });
+    expect(t).toContain('No ingredients are chosen yet');
+    expect(t).not.toMatch(/Ingredients0|0Ingredients/);
+  });
+  it('a faction says that no act moves its standing, without explaining a chart that is not there', () => {
+    const t = show('The Ashen Order', { type: 'faction', ladder: [], moves: [], members: [] });
+    expect(t).toContain('Nothing is written that raises or lowers it');
+    expect(t).not.toContain('Right of the line');
+    expect(t).not.toMatch(/0 acts|0 ranks|Ranks0|0Ranks/);
+  });
+  it('an affix without tiers never names a level that is undefined', () => {
+    const t = show('Added damage', { type: 'affix', side: 'prefix', stat: 'Damage', spawnsOn: ['Weapon'], tiers: [] });
+    expect(t).toContain('No tiers are written yet');
+    expect(t).not.toContain('undefined');
+  });
+});

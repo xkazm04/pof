@@ -32,6 +32,7 @@ export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: s
                 {i.options ? <ul>{i.options.map((o) => <li key={o.name}>{o.ref ? <button type="button" className={c.inline} onClick={() => onOpen(o.ref?.kind ?? '', o.ref?.key ?? '')}>{o.name}</button> : o.name}</li>)}</ul> : null}
               </div>
             ))}
+            {x.inputs.length ? null : <div className={s.card}><h4 aria-level={3}>No ingredients are chosen yet</h4><p>What goes in, and how much of it, is not written.</p></div>}
             {x.gold !== undefined ? <div className={s.card}><h4 aria-level={3}><i>{fmt(x.gold)}</i>gold</h4><small>Fee, paid each time</small></div> : null}
           </div>
           {arrow}

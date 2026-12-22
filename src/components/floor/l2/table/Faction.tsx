@@ -17,7 +17,7 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
   const top = Math.max(...x.moves.filter((m) => !m.sets).map((m) => Math.abs(m.delta)), 1);
   return (
     <>
-      <Section title="Standing ladder" count={`${x.ladder.length} ranks, in points`} dataRole="ladder">
+      <Section title="Standing ladder" count={x.ladder.length ? `${x.ladder.length} ranks, in points` : undefined} dataRole="ladder">
         {t ? (
           <>
             <div className={s.rungs} role="group" aria-label="Standing">
@@ -38,8 +38,9 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
           </>
         ) : <p className={c.lead}>No ranks are written yet.</p>}
       </Section>
-      <Section title="What moves it" count={`${x.moves.length} acts`} dataRole="moves">
-        <ul className={s.moves}>
+      <Section title="What moves it" count={x.moves.length ? `${x.moves.length} acts` : undefined} dataRole="moves">
+        {x.moves.length ? null : <p className={c.lead}>Nothing is written that raises or lowers it.</p>}
+        <ul className={s.moves} hidden={!x.moves.length}>
           {x.moves.map((m) => (
             <li key={m.action}>
               <span>{m.action}<small>{[m.often, m.from ? `from ${m.from} up` : undefined].filter(Boolean).join('; ')}</small></span>
@@ -48,7 +49,7 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
             </li>
           ))}
         </ul>
-        <p className={c.small} style={{ marginTop: 10 }}>Right of the line gains standing, left loses it. {'\u201C'}To{'\u201D'} means the act sets the score, whatever it was before.</p>
+        {x.moves.length ? <p className={c.small} style={{ marginTop: 10 }}>Right of the line gains standing, left loses it. {'\u201C'}To{'\u201D'} means the act sets the score, whatever it was before.</p> : null}
       </Section>
       {x.members.length ? (
         <Section title="Who speaks for them" count={x.members.length}>

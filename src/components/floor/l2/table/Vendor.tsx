@@ -10,7 +10,7 @@ export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: s
   const goods = x.standingGoods ?? [];
   return (
     <>
-      <Section title="On the shelf" count={`${x.stock.length} goods, prices in gold`} dataRole="stock">
+      <Section title="On the shelf" count={x.stock.length ? `${x.stock.length} goods, prices in gold` : undefined} dataRole="stock">
         {x.stock.length ? (
           <div className={c.scrollX}>
             <table className={c.table}>

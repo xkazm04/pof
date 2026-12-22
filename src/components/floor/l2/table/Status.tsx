@@ -28,8 +28,10 @@ export default function Status({ x }: { x: StatusSheet }) {
     ...(x.damageType ? [{ label: 'Damage type', value: x.damageType }] : []),
   ];
   const r = x.resist;
+  const told = !!x.does || !!(x.tick && x.period && x.duration);
   return (
     <>
+      {told ? null : <Section title="What it does to the target" dataRole="does"><p className={c.lead}>Nobody has written what it does, how strong it is or how long it lasts.</p></Section>}
       {x.tick && x.period && x.duration ? <Curve t={x.tick} period={x.period} duration={x.duration} /> : null}
       {x.does ? (
         <Section title="What it does to the target" dataRole="does">
