@@ -13,7 +13,7 @@ vi.mock('next/font/google', () => {
 import { CombatLabRoom } from '@/components/layout-lab/game/combat/combatLabRoom';
 import { ttkRows } from '@/components/layout-lab/game/combat/combatTtkChart';
 import { sessionRow } from '@/components/layout-lab/game/combat/combatSessions';
-import { isCombatRead } from '@/components/layout-lab/game/combat/combatLabData';
+import { isCombatRead } from '@/components/sim/useCombatLab';
 import { LIGHT } from '@/components/layout-lab/theme';
 import type { CombatLabRead, TelemetrySession } from '@/lib/games/combatLab/combatTypes';
 

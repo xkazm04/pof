@@ -12,7 +12,7 @@ import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { openRoom } from '../voice/voiceRoomParam';
-import { useCombatLab } from './combatLabData';
+import { useCombatLab } from '@/components/sim/useCombatLab';
 import { CombatTtkChart } from './combatTtkChart';
 import { CombatDesignTtk } from './combatDesignTtk';
 import { CombatTableBlock } from './combatTables';

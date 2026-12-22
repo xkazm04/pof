@@ -1,7 +1,7 @@
 /**
  * The room's rail: the way back to the plan (Esc), "You are here", the
  * wing's rooms with their symbol and figure (an unmeasured room shows its honesty glyph, never a number), the
- * Graphics door. The rail keeps its locator; only the L0 minimap was removed (owner). `[ ]` is named in the footer,
+ * Graphics door, and the Combat lab door for a room built from the combat lab's tables. The rail keeps its locator; only the L0 minimap was removed (owner). `[ ]` is named in the footer,
  * beside the rooms it goes to.
  */
 import type { PlacedRoom, Plan } from '../../plan/draft';
@@ -26,9 +26,11 @@ export interface RoomRailProps {
   onRoom?: (id: string) => void;
   onHall?: () => void;
   onGraphics?: () => void;
+  /** The game's combat lab page (`/sim`), for a room built from the combat lab's tables; absent = no door. */
+  combatHref?: string;
 }
 
-export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onBack, onRoom, onHall, onGraphics }: RoomRailProps) {
+export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onBack, onRoom, onHall, onGraphics, combatHref }: RoomRailProps) {
   const door = art('graphics');
   /** The wing's rooms are one tab stop, on the open room; the arrows move among them. */
   const onRail = rooms.some((r) => r.id === current);
@@ -80,6 +82,12 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
           <span>Graphics</span>
           <Chevron dir="right" size={14} />
         </button>
+      )}
+      {combatHref && (
+        <a className={s.door} href={combatHref} data-testid="room-combat-lab" title="Its tables, time to kill and arena sessions">
+          <span>Combat lab</span>
+          <Chevron dir="right" size={14} />
+        </a>
       )}
     </section>
   );

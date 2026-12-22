@@ -85,9 +85,15 @@ the commit itself. `--dead` lists today's unreachable files and keeps running af
 - **B1 Shell** - `/` = game picker + Floor Plan (the Floor Plan half done 2026-12-21: the Overview is `FloorApp` for every
   game); register-a-game first run; `/decide` is deleted (the Hall replaced it), so it never enters `lib/shell/surfaces.ts`;
   `/layout` keeps the lab untouched until C1 as the fallback.
-- **B2 3D inline** - `.glb` items in ReviewGallery tiles, the Art room, thought items and `FpModal`, through the moved viewer.
-- **B3 Simulators page** - `/sim?g=&kind=combat|economy|balance` over the existing sim routes, Floor Plan tokens, linked from the Tech
-  room; GTAI combat-lab tables as a section; optional `href` on a Tech metric.
+- **B2 3D inline** - DEFERRED 2026-12-22 (owner): the Floor Plan's `MediaItem` knows image, gif and audio only, Castra has no
+  `.glb` and GTAI two dev prototypes, so the slot would render nothing. `/3d` stays (the only viewer of the app's
+  `generated/meshes`) until a Floor Plan game produces meshes; then a `model` media type + `GlbViewer` in the record view.
+- **B3 Combat lab page** - DONE 2026-12-22, re-scoped by the owner: `/sim?g=<game>&from=<room>` is the game's OWN combat lab
+  (`src/components/sim/`, ported from the lab's combat room: measured and designed time to kill, the weapons / melee /
+  enemies / powers tables, arena stations and sessions), in Floor Plan tokens. The generic ARPG combat and economy
+  simulators know no registered game, so they get no page; agents keep them as MCP tools. Opened from a "Combat lab" door
+  in the rail of a room the combat lab's tables built (Enemies, Abilities). `GET /api/games/<id>/combat-lab` now accepts
+  a registered id that shares a built-in game's folder (`combatLabGameId`: `rtai` reads `gtai`'s lab).
 - **B4 Provenance + ladder** - who-picked stamp, stale-evidence chip, readiness legend from `lib/status/readiness`.
 - **B5 Fold the GTAI rooms** - Art and Voice into Art and Sound hall levels (Voice after the in-flight casting work lands).
 

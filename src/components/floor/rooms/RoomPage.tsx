@@ -67,6 +67,9 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
   const siblings = rp && group ? wingRooms(rp, group) : [];
   const wing = group ? wingLabel(l0, group) : data?.collection?.synthetic ? 'Synthetic' : '';
   const symbol = sum ? art(sum.symbol, variantFor(sum.state)) : null;
+  /** A room the combat lab's tables built (Enemies, Abilities) opens the game's combat lab page. */
+  const combatHref = l0?.areas.find((a) => a.id === shown)?.source?.startsWith('combat lab')
+    ? `/sim?g=${encodeURIComponent(gameId)}&from=${encodeURIComponent(shown)}` : undefined;
   const step = (dir: 1 | -1) => {
     const n = neighbour(siblings, shown, dir);
     return n && onRoom ? () => onRoom(n.id, { replace: true }) : undefined;
@@ -96,7 +99,7 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
         <RoomRail
           current={shown} group={group} wing={wing} rooms={siblings} plan={rp?.plan ?? null} art={art}
           graphics={Boolean(data?.graphics) && !data?.collection?.synthetic} onBack={onBack} onRoom={onRoom} onHall={onHall}
-          onGraphics={() => onOpen(shown, 'graphics', '_game')}
+          onGraphics={() => onOpen(shown, 'graphics', '_game')} combatHref={combatHref}
         />
         <div className={s.main} tabIndex={-1}>
           {load.status === 'loading' && <p className={s.status} role="status">Opening the room…</p>}

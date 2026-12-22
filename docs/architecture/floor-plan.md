@@ -16,6 +16,11 @@ The shell (`FloorApp.tsx`, `floor/shell/`) owns the header, the footer, the addr
 cockpit's Overview its header is the only bar: it carries the doors to Studio and Production that the lab's own bar
 shows on the other tabs.
 
+A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat lab's tables built (its L0 area
+`source` starts with `combat lab`: Enemies, Abilities). That door leaves the Floor Plan for `/sim?g=<game>&from=<room>`
+(`src/components/sim/`): the game's own combat tables, time to kill measured in the arena and designed from the weapons
+table, arena stations and sessions, read through `GET /api/games/<g>/combat-lab`. Its way back returns to the room.
+
 ## Data: one direction
 
 `game sources (status snapshot, catalogs, artifacts, game files) -> read model -> zod schema -> route -> FloorSource -> surface`
