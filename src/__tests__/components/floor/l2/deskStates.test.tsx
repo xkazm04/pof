@@ -107,3 +107,17 @@ describe('a step to the next record', () => {
     expect(open(container)).toBe(tabs(container)[0].textContent);
   });
 });
+
+describe('what a screen reader hears', () => {
+  it('names the record that is open now and its place in the list', async () => {
+    const { container, rerender } = render(desk('rivet'));
+    await settle();
+    const said = container.querySelector('[data-role="l2-now"]');
+    expect(said?.getAttribute('role')).toBe('status');
+    expect(said?.textContent).toBe('Rivet, 1 of 2');
+    rerender(desk('dent'));
+    await settle();
+    expect(container.querySelector('[data-role="l2-now"]')).toBe(said);
+    expect(said?.textContent).toBe('Dent, 2 of 2');
+  });
+});

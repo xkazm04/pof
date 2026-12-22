@@ -201,6 +201,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
 
   return (
     <section ref={desk} className={s.desk} data-testid="floor-l2" data-kind={kind} data-key={itemKey} aria-label="Record detail" tabIndex={-1}>
+      {/* `[` and `]` change the page and leave the focus where it is: this says which record it is now. */}
+      <p className={s.srOnly} role="status" data-role="l2-now">{page && dir ? `${recordTitle(page)}${peers.length > 1 && at >= 0 ? `, ${at + 1} of ${peers.length}` : ''}` : ''}</p>
       <nav className={s.crumbline} aria-label="Record navigation">
         <button type="button" className={s.plain} onClick={toRoom} data-back=""><Icon name="back" size={17} /><span>{backTitle}</span></button>
         <i />
