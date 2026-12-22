@@ -33,19 +33,25 @@ async function inCatalog<T>(call: Promise<T>): Promise<T> {
  * takes ids the entity list does not have, so a name is unknown only when nothing is stored under it either.
  */
 async function refuseUnknownScope(pof: PofClient, catalogId: string, ...named: Array<string | undefined>): Promise<void> {
+  const { entities, unknown } = await unknownIds(pof, catalogId, named);
+  if (unknown.length === 0) return;
+  const some = entities.slice(0, 5).map((e) => e.id).join(', ');
+  throw new Error(`Catalog ${catalogId} has no entity ${unknown.map((id) => `"${id}"`).join(', ')}, and nothing is stored under ${unknown.length > 1 ? 'those ids' : 'that id'}. It has ${entities.length} (${some}${entities.length > 5 ? ', …' : ''}): pof_list_entities lists them.`);
+}
+
+/** Which of the named ids neither the entity list nor the store knows. Throws for a catalog nobody knows. */
+async function unknownIds(pof: PofClient, catalogId: string, named: Array<string | undefined>) {
   const stored = async (entityId?: string) => (await pof.get<unknown[]>(`/api/pipeline-artifacts${qs({ catalogId, entityId })}`)).length > 0;
   let entities: Array<{ id: string }>;
   try {
     entities = await inCatalog(pof.get<Array<{ id: string }>>(`/api/catalog/entities${qs({ catalogId })}`));
   } catch (e) {
-    if (e instanceof PofApiError && e.status === 404 && await stored()) return;
+    if (e instanceof PofApiError && e.status === 404 && await stored()) return { entities: [], unknown: [] };
     throw e;
   }
   const unknown: string[] = [];
-  for (const id of named) if (id && !entities.some((e) => e.id === id) && !await stored(id)) unknown.push(`"${id}"`);
-  if (unknown.length === 0) return;
-  const some = entities.slice(0, 5).map((e) => e.id).join(', ');
-  throw new Error(`Catalog ${catalogId} has no entity ${unknown.join(', ')}, and nothing is stored under ${unknown.length > 1 ? 'those ids' : 'that id'}. It has ${entities.length} (${some}${entities.length > 5 ? ', …' : ''}): pof_list_entities lists them.`);
+  for (const id of named) if (id && !entities.some((e) => e.id === id) && !await stored(id)) unknown.push(id);
+  return { entities, unknown };
 }
 
 interface StoredVerdict { entityId: string; step: string; status: string; tier?: string; reason?: string; updatedAt?: string; ueAssets?: string[] }
@@ -352,13 +358,17 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       const body: Record<string, unknown> = {};
       for (const k of DRAIN_KEYS) if (args[k] !== undefined && args[k] !== null) body[k] = args[k];
       if (args.allowSpawn === true) body.executor = 'spawn';
-      const summary = await pof.post<{ results: unknown[] }>('/api/pipeline-artifacts/drain', body, { timeoutMs: DRAIN_WAIT_MS });
+      const summary = await pof.post<{ results?: Array<{ job?: { entityId?: string } }> }>('/api/pipeline-artifacts/drain', body, { timeoutMs: DRAIN_WAIT_MS });
       const catalogId = optStr(args, 'catalogId');
-      if (summary.results?.length === 0 && catalogId) {
-        const batch = Array.isArray(args.entityIds) ? args.entityIds.map(String) : [];
-        await refuseUnknownScope(pof, catalogId, optStr(args, 'entityId'), ...batch);
-      }
-      return summary;
+      if (!catalogId || !summary.results) return summary;
+      const batch = Array.isArray(args.entityIds) ? args.entityIds.map(String) : [];
+      if (summary.results.length === 0) await refuseUnknownScope(pof, catalogId, optStr(args, 'entityId'), ...batch);
+      const drained = new Set(summary.results.map((r) => r.job?.entityId));
+      const silent = batch.filter((id) => !drained.has(id));
+      if (summary.results.length === 0 || silent.length === 0) return summary;
+      // Verdicts are written by now: a lookup that fails must not cost the caller the summary.
+      const { unknown } = await unknownIds(pof, catalogId, silent).catch(() => ({ unknown: [] as string[] }));
+      return unknown.length ? { ...summary, unknownEntityIds: unknown } : summary;
     },
   },
 ];

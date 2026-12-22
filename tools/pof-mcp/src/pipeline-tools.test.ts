@@ -220,6 +220,16 @@ test('gate evidence and a drain refuse a misspelt scope too, and a batch names e
   await assert.rejects(async () => tool('pof_drain_gates').handler({ catalogId: 'items', entityIds: ['item-1', 'item2', 'item3'] }, app()), /no entity "item2", "item3"/);
 });
 
+test('a batch drain that ran some entities still names the ids nobody knows', async () => {
+  const { pof } = emptyReads();
+  const app = { ...pof, post: async () => ({ ran: 1, passed: 1, results: [{ job: { entityId: 'item-1' } }] }) } as unknown as PofClient;
+  const drain = async (entityIds: string[]) => await tool('pof_drain_gates').handler({ catalogId: 'items', entityIds }, app) as { passed: number; unknownEntityIds?: string[] };
+  const out = await drain(['item-1', 'item2']);
+  assert.equal(out.passed, 1, 'the verdicts of the others still come back');
+  assert.deepEqual(out.unknownEntityIds, ['item2']);
+  assert.equal('unknownEntityIds' in await drain(['item-1', 'item-2']), false);
+});
+
 test('an answer with rows costs no second request', async () => {
   const { pof, calls } = recorder(STORED);
   await tool('pof_get_acceptance').handler({ catalogId: 'items' }, pof);
