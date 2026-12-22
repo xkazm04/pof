@@ -40,10 +40,12 @@ export function Metrics({ rec }: { rec: Rec }) {
 export function detailStats(r: Rec): ReactNode {
   const st = obj(r.stats);
   const classes = classOf(r);
+  const given = !!st && Object.keys(st).length > 0;
+  const shown = numbers(r).length + ratingsOf(r).length + partNumbers(r).length > 0;
   return (
     <>
       <Disagree items={arr(r.conflicts).flatMap((x) => str(x) ?? [])} />
-      {st && Object.keys(st).length ? <Metrics rec={r} /> : <Note>No numeric values supplied.</Note>}
+      {shown ? <Metrics rec={r} /> : <Note>{given ? 'Its values have no name in plain words yet. They are listed under Sources.' : 'No values recorded.'}</Note>}
       <Note>{sourceWords(str(r.statsSource)) ?? null}</Note>
       {classes.length ? <><Heading>Classification</Heading><StatStrip items={classes} /></> : null}
       {str(r.about) && str(r.note) ? <Note>{`Production note: ${str(r.note)}`}</Note> : null}

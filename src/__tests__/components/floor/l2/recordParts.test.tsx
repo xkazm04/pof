@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { fixtureSource } from '@/components/floor/data/floorSource';
 import { liveKeys, shortcutsFor } from '@/components/floor/keys';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
-import ProofTabs from '@/components/floor/l2/ProofTabs';
+import ProofTabs, { detailStats } from '@/components/floor/l2/ProofTabs';
 import { human } from '@/components/floor/l2/parts';
 import { magnify } from '@/components/floor/l2/MediaView';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
@@ -224,5 +224,19 @@ describe('the tier ladder of an item', () => {
     const { container } = render(<AffixSlots item={{ tooltip: { lines: [] }, affixes: { prefix: { used: 0, max: 1 }, families } } as unknown as ItemItem} />);
     expect([...container.querySelectorAll('thead th')].map((x) => x.textContent)).toEqual(['Can roll', 'T3from level 1', 'T2from level 20', 'T1from level 40']);
     expect([...container.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('td')].slice(1).map((x) => x.textContent))).toEqual([['1\u20132', 'none', '1\u20132'], ['1\u20132from level 5', '1\u20132', 'none']]);
+  });
+});
+
+describe('the values of a record', () => {
+  it('says so when none of them has a name here, instead of an empty page', () => {
+    const said = (stats: object) => {
+      const { container } = render(<>{detailStats({ stats } as unknown as Parameters<typeof detailStats>[0])}</>);
+      const t = container.textContent ?? '';
+      cleanup();
+      return t;
+    };
+    expect(said({ zz_engine_id: 7 })).toContain('listed under Sources');
+    expect(said({})).toContain('No values recorded.');
+    expect(said({ damage: 7 })).toBe('Damage7');
   });
 });
