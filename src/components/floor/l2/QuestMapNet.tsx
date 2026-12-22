@@ -97,7 +97,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
           const ext = g.external.get(id);
           const label = sub(n, ext);
           const index = item.nodes.indexOf(n);
-          const st = stats(n);
+          const st = stats(n), voice = st ? `${count(st.n, 'line')}, ${st.voiced} with a final voice` : '';
           const name = titleParts(n);
           return (
             <button
@@ -108,7 +108,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
               className={[s.station, n.state === 'proposed' ? s.dashed : '', ext ? s.ext : '', n.kind === 'unlock' ? s.prize : '', near.has(id) && id !== node ? s.near : '', trace && !near.has(id) ? s.faint : ''].join(' ')}
               style={{ left: `${((x + 0.5) / lay.cols) * 100}%`, top: `${((y + 0.5) / lay.rows) * 100}%` }}
               aria-pressed={id === node}
-              aria-label={[name.name, label, g.design ? '' : stateLook(n.state).look.word].filter(Boolean).join(' · ')}
+              aria-label={[name.name, label, g.design ? '' : stateLook(n.state).look.word, voice].filter(Boolean).join(' · ')}
               title={[name.name, name.rest].filter(Boolean).join(': ')}
               onClick={() => pick(id)}
               onPointerEnter={() => setHover(id)}
@@ -119,7 +119,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
               <span className={s.stopHead}>{label}{g.design ? null : <StateFlag state={n.state} />}</span>
               <b>{name.name}</b>
               {name.rest && mode === 'full' ? <small>{name.rest}</small> : null}
-              {st ? <span className={s.stopLines}><span>{`${count(st.n, 'line')}, ${st.voiced} with a final voice`}</span></span> : null}
+              {voice ? <span className={s.stopLines}><span>{voice}</span></span> : null}
             </button>
           );
         })}

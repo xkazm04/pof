@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import L2Page from '@/components/floor/l2/L2Page';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
-import type { QuestMapItem } from '@/components/floor/l2/questGraph';
+import { layout, questGraph, type QuestMapItem } from '@/components/floor/l2/questGraph';
+import QuestMapNet from '@/components/floor/l2/QuestMapNet';
 
 afterEach(cleanup);
 beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); });
@@ -137,5 +138,14 @@ describe('one of a thing on a story map', () => {
     expect(c.textContent).toContain('1 link,');
     expect(c.textContent).toContain('1 node');
     expect(c.textContent).not.toMatch(/\b1 (links|nodes|lines)\b/);
+  });
+});
+
+describe('a stop on the route map', () => {
+  it('says its voice lines to a screen reader too, not only on the drawing', () => {
+    const item = story([beat('a'), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] });
+    const g = questGraph(item, [{ key: 'act:prologue', item }]);
+    const { container } = render(<QuestMapNet item={item} g={g} lay={layout(g)} node="a" trace={false} zoom={1} stats={() => ({ n: 3, voiced: 1, cast: 0, speakers: new Map() })} onPick={() => undefined} />);
+    expect(container.querySelector('[data-role="l2-quest-station"]')?.getAttribute('aria-label')).toContain('3 lines, 1 with a final voice');
   });
 });
