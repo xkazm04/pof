@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Picture } from '@/lib/floor/model/l2/asset';
+import { dependOn, fileStamp } from '../deps';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { pofGameDir, resolveGameFile } from '../places';
@@ -110,19 +111,25 @@ export function pictureFolder(game: FloorGame, rel: string): { here: string[]; n
   return { here: here.sort(order), near: near.sort(order) };
 }
 
-const AREA_TTL_MS = 5 * 60_000;
 const AREA_CAP = 40_000;
-const areas = new Map<string, { at: number; files: string[] }>();
+const areas = new Map<string, { dirs: string[]; stamp: string; files: string[] }>();
+/** A folder's stamp changes when a file or folder in it comes or goes. */
+const foldersStamp = (dirs: readonly string[]): string => dirs.map(fileStamp).join('|');
 
-/** Every file of Poof's per-game area (relative paths), remembered for five minutes. */
+/** Every file of Poof's per-game area (relative paths), listed again only when one of its folders has changed. */
 export function keptFiles(gameId: string): string[] {
   let dir: string;
   try { dir = pofGameDir(gameId); } catch { return []; }
+  const depend = (dirs: readonly string[]) => dependOn(`area:${dir}`, () => foldersStamp(dirs));
   const known = areas.get(dir);
-  if (known && Date.now() - known.at < AREA_TTL_MS) return known.files;
+  if (known && foldersStamp(known.dirs) === known.stamp) { depend(known.dirs); return known.files; }
   const files: string[] = [];
+  const dirs: string[] = [];
+  const stamps: string[] = [];
   const walk = (abs: string, rel: string) => {
     if (files.length >= AREA_CAP) return;
+    dirs.push(abs);
+    stamps.push(fileStamp(abs));
     let entries: fs.Dirent[];
     try { entries = fs.readdirSync(abs, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
@@ -133,7 +140,8 @@ export function keptFiles(gameId: string): string[] {
     }
   };
   walk(dir, '');
-  areas.set(dir, { at: Date.now(), files });
+  areas.set(dir, { dirs, stamp: stamps.join('|'), files });
+  depend(dirs);
   return files;
 }
 

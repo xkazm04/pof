@@ -2,19 +2,49 @@
  * Server-only: a game's project as `git` lists it: the tracked files and which of them name a word. `git` answers from
  * its index in tens of milliseconds where a walk of the tree takes seconds, and never lists build output. A game that
  * is not a git checkout (or a machine without git) answers undefined, which a page shows as "not searched", never as
- * "none". Answers are remembered for ten minutes per game folder.
+ * "none". An answer stands while the checkout's index does (no clock), and the page that used it depends on that index.
+ * A search for words also sees edits nobody has added yet, but only at the next change of the index.
  */
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { dependOnFile, fileStamp } from '../deps';
 
-const TTL_MS = 10 * 60_000;
-const cache = new Map<string, { at: number; value: unknown }>();
+/** The index of the checkout `root` lies in (`.git` is a file in a worktree), or undefined when it lies in none. */
+function indexOf(root: string): string | undefined {
+  for (let dir = path.resolve(root); ; dir = path.dirname(dir)) {
+    const at = path.join(dir, '.git');
+    const st = fs.statSync(at, { throwIfNoEntry: false });
+    if (st?.isDirectory()) return path.join(at, 'index');
+    if (st) {
+      const to = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(at, 'utf8'))?.[1];
+      return to ? path.join(path.resolve(dir, to), 'index') : undefined;
+    }
+    if (dir === path.dirname(dir)) return undefined;
+  }
+}
 
-function remembered<T>(key: string, make: () => T): T {
+/** Report the checkout's list of files as something this read depends on; its stamp, or undefined outside a checkout. */
+export function dependOnProject(root: string): string | undefined {
+  try {
+    const index = indexOf(root);
+    if (!index) return undefined;
+    dependOnFile(index);
+    return fileStamp(index);
+  } catch { return undefined; }
+}
+
+const cache = new Map<string, { stamp: string; value: unknown }>();
+
+/** A failure (git busy, too slow) is not remembered: the next read asks again. */
+function remembered<T>(key: string, root: string, make: () => T | undefined): T | undefined {
+  const stamp = dependOnProject(root);
+  if (stamp === undefined) return undefined;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.value as T;
+  if (hit?.stamp === stamp) return hit.value as T;
   const value = make();
   if (cache.size > 400) cache.clear();
-  cache.set(key, { at: Date.now(), value });
+  if (value !== undefined) cache.set(key, { stamp, value });
   return value;
 }
 
@@ -30,7 +60,7 @@ function git(root: string, args: string[]): string | undefined {
 /** Tracked files matching the pathspecs, relative to the root. */
 export function projectFiles(root: string | null, specs: readonly string[]): string[] | undefined {
   if (!root) return undefined;
-  return remembered(`ls|${root}|${specs.join(' ')}`, () => git(root, ['ls-files', '--', ...specs])?.split('\n').filter(Boolean));
+  return remembered(`ls|${root}|${specs.join(' ')}`, root, () => git(root, ['ls-files', '--', ...specs])?.split('\n').filter(Boolean));
 }
 
 const SOURCES = ['*.gd', '*.tscn', '*.tres', '*.cs', '*.ts', '*.tsx', '*.js', '*.mjs', '*.json', '*.html', '*.css', '*.cfg', '*.toml', '*.yaml', '*.rs', '*.lua', '*.py', '*.h', '*.cpp', '*.ini'];
@@ -39,7 +69,7 @@ const SOURCES = ['*.gd', '*.tscn', '*.tres', '*.cs', '*.ts', '*.tsx', '*.js', '*
 export function filesNaming(root: string | null, words: readonly string[]): Map<string, string[]> | undefined {
   const list = [...new Set(words)].filter((w) => w.length > 2).sort();
   if (!root || !list.length) return undefined;
-  return remembered(`grep|${root}|${list.join('|')}`, () => {
+  return remembered(`grep|${root}|${list.join('|')}`, root, () => {
     const out = git(root, ['grep', '-I', '-o', '-F', ...list.flatMap((w) => ['-e', w]), '--', ...SOURCES]);
     if (out === undefined) return undefined;
     const by = new Map<string, Set<string>>(list.map((w) => [w, new Set<string>()]));

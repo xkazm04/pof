@@ -57,7 +57,9 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
 A built model is reused for exactly as long as nothing it read has changed (`read/deps.ts`, `read/keep.ts`,
 `read/serve.ts`): the database version and the stamp of every file it looked at are compared on each request. There is
 no clock. **A builder must read files through `door.readJsonFile` or `places.resolveGameFile`, or call
-`dependOnFile(abs)` itself**; a file read any other way can leave a stale answer. The browser checks by ETag (304).
+`dependOnFile(abs)` itself**; a file read any other way can leave a stale answer. A list of files is read the same way:
+the game's own files stand on its checkout's index (`l2/projectFiles.ts`), the files Poof keeps for a game on the stamps
+of their folders (`l2/assetPictures.ts keptFiles`). The browser checks by ETag (304).
 
 ### What the browser keeps
 

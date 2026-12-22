@@ -1,0 +1,79 @@
+/**
+ * A kept page may be reused only while nothing it read has changed. Lists of files are read once too, so each says what
+ * it depends on: a sound added to the game, a picture kept by Poof, a constant edited in the code.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tracked, unchanged } from '@/lib/floor/read/deps';
+import { keptFiles } from '@/lib/floor/read/l2/assetPictures';
+import { findConstant } from '@/lib/floor/read/l2/cityGrid';
+import { filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
+
+let base: string;
+const write = (rel: string, text = 'x'): string => {
+  const abs = path.join(base, rel);
+  mkdirSync(path.dirname(abs), { recursive: true });
+  writeFileSync(abs, text);
+  return abs;
+};
+const git = (...a: string[]) => execFileSync('git', ['-C', base, ...a], { stdio: 'ignore' });
+beforeEach(() => { base = mkdtempSync(path.join(tmpdir(), 'floor-fresh-')); });
+afterEach(() => { vi.unstubAllEnvs(); rmSync(base, { recursive: true, force: true }); });
+
+describe('the list of a game\'s own files', () => {
+  it('has a file as soon as the project does, and says so to the page that used it', () => {
+    write('audio/a.ogg');
+    git('init', '-q'); git('add', '.');
+    const first = tracked(() => projectFiles(base, ['*.ogg']));
+    expect(first.value).toEqual(['audio/a.ogg']);
+    expect(unchanged(first.deps)).toBe(true);
+    write('audio/b.ogg');
+    git('add', '.');
+    expect(projectFiles(base, ['*.ogg'])).toEqual(['audio/a.ogg', 'audio/b.ogg']);
+    expect(unchanged(first.deps)).toBe(false);
+  });
+
+  it('covers the search for a name, from a folder inside the project too', () => {
+    write('game/a.gd', 'play("boom_x")');
+    git('init', '-q'); git('add', '.');
+    const root = path.join(base, 'game');
+    const first = tracked(() => filesNaming(root, ['boom_x']));
+    expect(first.value?.get('boom_x')).toEqual(['a.gd']);
+    write('game/b.gd', 'play("boom_x")');
+    git('add', '.');
+    expect(filesNaming(root, ['boom_x'])?.get('boom_x')).toEqual(['a.gd', 'b.gd']);
+    expect(unchanged(first.deps)).toBe(false);
+  });
+
+  it('is not known for a folder that is no project', () => {
+    write('audio/a.ogg');
+    expect(projectFiles(path.join(base, 'audio'), ['*.ogg'])).toBeUndefined();
+  });
+});
+
+describe('the files Poof keeps for a game', () => {
+  it('are listed again when one is added in any folder', () => {
+    vi.stubEnv('POF_DB_PATH', path.join(base, 'pof.db'));
+    write('games/fresh-one/media/a.png');
+    const first = tracked(() => keptFiles('fresh-one'));
+    expect(first.value).toEqual(['media/a.png']);
+    write('games/fresh-one/media/b.png');
+    utimesSync(path.join(base, 'games/fresh-one/media'), new Date(), new Date(Date.now() + 5000));
+    expect(keptFiles('fresh-one')).toEqual(['media/a.png', 'media/b.png']);
+    expect(unchanged(first.deps)).toBe(false);
+  });
+});
+
+describe('a constant of the game\'s code', () => {
+  it('is read again when its file changes', () => {
+    const file = write('core/constants.gd', 'const CHUNK_M: int = 32');
+    const first = tracked(() => findConstant(base, 'CHUNK_M'));
+    expect(first.value?.value).toBe(32);
+    writeFileSync(file, 'const CHUNK_M: int = 640');
+    expect(findConstant(base, 'CHUNK_M')?.value).toBe(640);
+    expect(unchanged(first.deps)).toBe(false);
+  });
+});

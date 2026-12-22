@@ -21,7 +21,9 @@ import { z } from 'zod';
 import { readJsonFile } from '@/lib/floor/door';
 import { builtInGame, isBuiltInGameId } from '@/lib/games/registry';
 import { gameRootFor } from '@/lib/games/gameRoot';
+import { dependOnFile, fileStamp } from '../deps';
 import type { FloorGame } from '../game';
+import { dependOnProject } from './projectFiles';
 
 const DistrictSchema = z.object({
   id: z.string().min(1).max(80),
@@ -84,14 +86,19 @@ export function constantIn(text: string, name: string): number | undefined {
 }
 
 const CODE_EXT = /\.(gd|ts|js|mjs|cs|py|h|hpp|json)$/i;
-const constCache = new Map<string, { at: number; hit?: { value: number; file: string } }>();
-const CONST_TTL_MS = 10 * 60 * 1000;
+const constCache = new Map<string, { stamp: string; hit?: { value: number; file: string } }>();
+/** What an answer stands on: the project's list of files (outside a checkout, the folder) and the file that answered. */
+const constStamp = (dir: string, file?: string): string => {
+  const list = dependOnProject(dir);
+  for (const f of [list === undefined ? dir : undefined, file]) if (f) dependOnFile(f);
+  return `${list ?? fileStamp(dir)}|${file ? fileStamp(file) : ''}`;
+};
 
-/** The first constants file (name contains "const") under `dir` that defines `name`; cached per (dir, name). */
-export function findConstant(dir: string, name: string, now = Date.now()): { value: number; file: string } | undefined {
+/** The first constants file (name contains "const") under `dir` that defines `name`; walked again when the project changes. */
+export function findConstant(dir: string, name: string): { value: number; file: string } | undefined {
   const key = `${dir}\u0000${name}`;
   const c = constCache.get(key);
-  if (c && now - c.at < CONST_TTL_MS) return c.hit;
+  if (c && c.stamp === constStamp(dir, c.hit?.file)) return c.hit;
   let hit: { value: number; file: string } | undefined;
   const walk = (d: string, depth: number): void => {
     if (hit || depth > 12) return;
@@ -111,7 +118,7 @@ export function findConstant(dir: string, name: string, now = Date.now()): { val
     }
   };
   walk(dir, 0);
-  constCache.set(key, { at: now, hit });
+  constCache.set(key, { stamp: constStamp(dir, hit?.file), hit });
   return hit;
 }
 
