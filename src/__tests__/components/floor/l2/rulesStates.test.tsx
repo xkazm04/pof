@@ -116,3 +116,13 @@ describe('the engine table of a status effect', () => {
     expect(table?.parentElement?.className).toMatch(/scrollX/);
   });
 });
+
+describe('a rules page whose connected records could not be listed', () => {
+  it('says so instead of showing a record connected to nothing', () => {
+    const item = TableSchema.parse({ kind: 'table', l1: { node: 'rules', id: 'x' }, title: 'The Order', steps: [], sheet: { type: 'faction', ladder: [], moves: [], members: [] } });
+    const dir = { gameId: 'pof', index: {}, entries: [], rooms: {}, failed: 'offline' } as DeskContext['dir'];
+    expect(render(<TablePage ctx={{ ...ctx, dir }} item={item} />).container.textContent).toContain('could not be listed just now');
+    cleanup();
+    expect(render(<TablePage ctx={ctx} item={item} />).container.textContent).not.toContain('could not be listed');
+  });
+});

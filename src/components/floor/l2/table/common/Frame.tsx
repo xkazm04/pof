@@ -6,6 +6,7 @@ import type { JsonValue } from '@/lib/floor/types';
 import type { RuleStep } from '@/lib/floor/model/l2/rules';
 import type { DeskContext } from '../../L2Page';
 import { connections } from '../../connections';
+import { LinksUnread } from '../../LinksUnread';
 import { asRec, RecordHead, ScrollBox, type StatItem } from '../../parts';
 import { stepsStatus } from '../../recordStatus';
 import { Links, Rail, StepList } from './Rail';
@@ -39,12 +40,12 @@ export function RulesFrame({ ctx, item, noun, stamp, meta, intro, figures, links
                 <div className={s.conflict} role="note"><b>Sources disagree</b><ul>{item.conflicts.map((c) => <li key={c}>{c}</li>)}</ul></div>
               ) : null}
               {children}
-              {wide ? <><Links links={links} title={linksTitle} onOpen={ctx.open} /><StepList steps={item.steps} icon={item.icon} /></> : null}
+              {wide ? <><Links links={links} title={linksTitle} onOpen={ctx.open} /><LinksUnread dir={ctx.dir} /><StepList steps={item.steps} icon={item.icon} /></> : null}
             </div>
           </ScrollBox>
         </div>
         {wide ? null : <div className={s.rail}>
-          <ScrollBox name={links.length ? 'Production and links' : 'Production'}><Rail steps={item.steps} icon={item.icon} links={links} linksTitle={linksTitle} onOpen={ctx.open} /></ScrollBox>
+          <ScrollBox name={links.length ? 'Production and links' : 'Production'}><Rail steps={item.steps} icon={item.icon} links={links} linksTitle={linksTitle} onOpen={ctx.open} unread={<LinksUnread dir={ctx.dir} />} /></ScrollBox>
         </div>}
       </div>
     </>

@@ -181,3 +181,10 @@ describe('the keyboard on a route map', () => {
     expect((c.querySelector('[aria-label="Zoom out"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe('a story map whose connected records could not be listed', () => {
+  it('says so once, beside its other failed reads', async () => {
+    const c = await mount(story([beat('a')]), { directory: async () => ({ ok: false, error: 'offline' }) });
+    expect(c.textContent?.split('could not be listed just now')).toHaveLength(2);
+  });
+});

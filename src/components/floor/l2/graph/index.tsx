@@ -9,6 +9,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { GraphItem } from '@/lib/floor/model/l2/graph';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
+import { LinksUnread } from '../LinksUnread';
 import { Icon } from '../../media/Icon';
 import { Fold, LinksRow, RecordHead, ScrollBox, Section, asRec, plain, type StatItem } from '../parts';
 import Production from '../Production';
@@ -120,6 +121,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
       {item.controls?.open?.length ? <Facts facts={[{ label: 'Free buttons', items: item.controls.open }]} /> : null}
       <Production steps={item.steps} />
       {links.length ? <Section title="Connected"><LinksRow links={links} onOpen={ctx.open} /></Section> : null}
+      <LinksUnread dir={ctx.dir} />
     </>
   );
 

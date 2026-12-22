@@ -11,8 +11,8 @@ beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEvent
 afterEach(() => vi.unstubAllGlobals());
 
 const place = (more: Record<string, unknown>) => ({ kind: 'zone', l1: { node: 'zone-map', id: 'z1', name: 'Haven' }, size: { note: 'none' }, counts: {}, map: { kind: 'none' }, meta: {}, media: [], ...more }) as unknown as FloorL2['item'];
-async function mount(item: FloorL2['item']) {
-  const source: FloorSource = { ...fixtureSource, l2: async () => ({ ok: true, data: { gameId: 'rtai', key: 'z1', item } }) };
+async function mount(item: FloorL2['item'], over: Partial<FloorSource> = {}) {
+  const source: FloorSource = { ...fixtureSource, l2: async () => ({ ok: true, data: { gameId: 'rtai', key: 'z1', item } }), ...over };
   const r = render(<div data-floor-theme="universal"><L2Page source={source} gameId="rtai" room="districts" kind="zone" itemKey="z1" onBack={vi.fn()} onOpen={vi.fn()} /></div>);
   for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve(); });
   return r.container;
@@ -82,5 +82,12 @@ describe('a marker reached with Tab', () => {
   it('cannot scroll the stage itself: the browser does that to a box with hidden overflow, and its buttons leave with it', () => {
     const css = readFileSync('src/components/floor/l2/MapPieceStage.module.css', 'utf8');
     expect(/\.stage \{[^}]*overflow: (\w+)/.exec(css)?.[1]).toBe('clip');
+  });
+});
+
+describe('a place whose connected records could not be listed', () => {
+  it('says so', async () => {
+    const c = await mount(place({}), { directory: async () => ({ ok: false, error: 'offline' }) });
+    expect(c.textContent).toContain('The connected records could not be listed just now');
   });
 });

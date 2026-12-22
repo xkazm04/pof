@@ -138,6 +138,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
           )}
         </div>
         {status ? <div className={s.standing}><StatusLine x={status} /></div> : null}
+        {ctx.dir?.failed ? <p className={s.standing} role="status">The connected records could not be listed just now. Browse reads the list again.</p> : null}
         {l1s.unread ? <p className={s.standing} role="status">The voice lines could not be read just now, so none are counted here.</p> : null}
       </div>
       {empty ? <div className={b.split}><Unwritten item={item} noun={noun} /></div> : board ? (

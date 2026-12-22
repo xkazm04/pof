@@ -15,6 +15,7 @@ import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
 import { recordTitle } from './L2Page';
 import { connections } from './connections';
+import { LinksUnread } from './LinksUnread';
 import { findEntry } from './directory';
 import { Asset, Still } from './MediaView';
 import MapPiece from './MapPiece';
@@ -142,6 +143,7 @@ function Side({ ctx, item, pinned, point, pin }: { ctx: DeskContext; item: Zone;
           {text(meta.look) ? <Note>{text(meta.look)}</Note> : null}
       </section> : null}
       {rest.length ? <Section title="Connected"><LinksRow links={rest} onOpen={ctx.open} /></Section> : null}
+      <LinksUnread dir={ctx.dir} />
       {next.length ? <Section title="Next to it" count={next.length}><LinksRow links={next} onOpen={ctx.open} /></Section> : null}
       {sectors.length ? (
         <Section title={other ? `Sectors of ${other.name}` : 'Sectors'} count={sectors.length}>

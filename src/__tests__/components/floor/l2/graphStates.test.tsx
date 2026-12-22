@@ -5,6 +5,9 @@ import { useState } from 'react';
 import type { GraphClip, GraphControls, GraphDoc } from '@/lib/floor/model/l2/graph';
 import { ClipStage } from '@/components/floor/l2/graph/Clip';
 import { ControlStage } from '@/components/floor/l2/graph/Controls';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
+import GraphPage from '@/components/floor/l2/graph';
+import { GraphSchema } from '@/lib/floor/model/l2/graph';
 import Diagram from '@/components/floor/l2/graph/Diagram';
 import { AsText } from '@/components/floor/l2/graph/Reading';
 import Player, { type Trail } from '@/components/floor/l2/graph/Player';
@@ -79,5 +82,13 @@ describe('the graph as text', () => {
     };
     render(<AsText doc={doc} />);
     expect(screen.getByTestId('graph-text').textContent).toContain('The betrayal: Trust is low (changes the odds, not a path)');
+  });
+});
+
+describe('a graph page whose connected records could not be listed', () => {
+  it('says so', () => {
+    const item = GraphSchema.parse({ kind: 'graph', l1: { node: 'state-graph', id: 'x' }, title: 'Idle', form: 'states', family: 'State graph', purpose: 'How it moves.', checks: [], steps: [] });
+    const ctx = { gameId: 'pof', room: 'state-graph', page: { key: 'x' }, dir: { gameId: 'pof', index: {}, entries: [], rooms: {}, failed: 'offline' }, media: (p: string) => p, open: () => undefined, dialog: () => undefined, sources: () => undefined, close: () => undefined } as unknown as DeskContext;
+    expect(render(<GraphPage ctx={ctx} item={item} />).container.textContent).toContain('The connected records could not be listed just now');
   });
 });
