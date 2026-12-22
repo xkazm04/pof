@@ -345,9 +345,16 @@ export const UE_TOOLS: ToolDef[] = [
   {
     name: 'pof_package_preflight',
     annotations: writes('Package preflight'),
-    description: 'Validate the UE project before a cook (fast lint / build-verify / asset-validation): per-check results + overall pass|fail. Runs locally.',
+    description:
+      'Validate the UE project before a cook: per-check results + overall pass|fail. `check` picks fast (config lint, the default), a UBT build-verify (up to 10 minutes) or asset-validation (up to 15). Runs locally; one call waits for the result.',
     inputSchema: obj(
-      { projectPath: STR, projectName: STR, ueVersion: STR, mapName: STR, check: { type: 'string', enum: ['fast', 'build-verify-editor', 'build-verify-shipping', 'asset-validation'] } },
+      {
+        projectPath: STR,
+        projectName: STR,
+        ueVersion: STR,
+        mapsToInclude: { type: 'array', items: STR, description: 'The maps the cook will ship, e.g. ["/Game/Maps/Arena"]; the map check verifies each one exists. Omit to check the project\'s default map.' },
+        check: { type: 'string', enum: ['fast', 'build-verify-editor', 'build-verify-shipping', 'asset-validation'] },
+      },
       ['projectPath', 'projectName', 'ueVersion'],
     ),
     handler: (args, pof) =>
@@ -355,7 +362,7 @@ export const UE_TOOLS: ToolDef[] = [
         projectPath: reqStr(args, 'projectPath'),
         projectName: reqStr(args, 'projectName'),
         ueVersion: reqStr(args, 'ueVersion'),
-        ...(optStr(args, 'mapName') ? { mapName: optStr(args, 'mapName') } : {}),
+        ...(Array.isArray(args.mapsToInclude) ? { mapsToInclude: args.mapsToInclude } : {}),
         ...(optStr(args, 'check') ? { check: optStr(args, 'check') } : {}),
       }, { timeoutMs: PREFLIGHT_WAIT_MS }),
   },

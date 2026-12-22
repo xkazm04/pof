@@ -50,6 +50,18 @@ test('pof_ue_status does not call a broken plugin, a refused token or a dead PoF
   }
 });
 
+// ── pof_package_preflight: the maps asked for are the maps checked ───────────
+
+test('pof_package_preflight sends the maps under the name the route reads', async () => {
+  const { pof, calls } = recorder();
+  const args = { projectPath: 'C:/G', projectName: 'G', ueVersion: '5.7' };
+  await tool('pof_package_preflight').handler({ ...args, mapsToInclude: ['/Game/Maps/Arena'] }, pof);
+  await tool('pof_package_preflight').handler(args, pof);
+  assert.deepEqual(calls.map((c) => c.body), [{ ...args, mapsToInclude: ['/Game/Maps/Arena'] }, args]);
+  const { properties } = tool('pof_package_preflight').inputSchema as { properties: Record<string, unknown> };
+  assert.equal('mapName' in properties, false, 'mapName drives nothing in the route, so the tool must not offer it');
+});
+
 // ── pof_ue_run_tests — running a test now settles the gate waiting on it ──────
 
 test('pof_ue_run_tests settles the deferred gates from the run payload', async () => {
