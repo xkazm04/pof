@@ -8,6 +8,7 @@
  */
 import { getDb } from '@/lib/db';
 import { jsonOf } from '@/lib/floor/door';
+import { storeRead } from '../storeRead';
 import { obj } from './catalog';
 
 const MARKED = /\b(?:BLOCKING|BLOCKED|UNMET)\b/;
@@ -47,7 +48,7 @@ const LIKE = ['%BLOCK%', '%UNMET%', '%not run%', '%never run%', '%not evaluated%
 /** The blocked steps of one catalog, by record and step. Only rows that could match are read in full. */
 export function blockedSteps(catalogId: string, entityId?: string): (entityId: string, step: string) => string | undefined {
   const out = new Map<string, string>();
-  try {
+  storeRead(`the step results of ${catalogId}`, undefined, () => {
     const rows = getDb().prepare(`SELECT entity_id, step, data FROM pipeline_artifacts WHERE status = 'pass' AND catalog_id = ?${entityId ? ' AND entity_id = ?' : ''} AND (${LIKE.map(() => 'data LIKE ?').join(' OR ')})`)
       .all(...(entityId ? [catalogId, entityId] : [catalogId]), ...LIKE) as { entity_id: string; step: string; data: string }[];
     for (const r of rows) {
@@ -55,6 +56,6 @@ export function blockedSteps(catalogId: string, entityId?: string): (entityId: s
       const why = data.ok ? blockedBy(data.data) : undefined;
       if (why) out.set(`${r.entity_id}\u0000${r.step}`, why);
     }
-  } catch { /* no store: nothing has been made */ }
+  });
   return (entity, step) => out.get(`${entity}\u0000${step}`);
 }

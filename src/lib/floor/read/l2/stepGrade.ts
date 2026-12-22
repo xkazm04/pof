@@ -10,6 +10,7 @@ import { listVerdicts, type JudgeVerdict } from '@/lib/status/judge-verdicts-db'
 import { trunc } from '../derive';
 import { reviewSentence } from '../reviewWords';
 import { stepReason } from '../stepReason';
+import { storeRead } from '../storeRead';
 import { readVerdict } from './rules/words';
 import { blockedSteps } from './stepBlocked';
 
@@ -49,14 +50,14 @@ export interface RecordSteps {
 
 /** The steps of every record of one catalog; the artifacts and verdicts are read once. */
 export function stepReader(catalogId: string): (entityId: string) => RecordSteps {
-  const group = <T extends { entityId: string }>(read: () => readonly T[]): Map<string, T[]> => {
+  const group = <T extends { entityId: string }>(what: string, read: () => readonly T[]): Map<string, T[]> => {
     const out = new Map<string, T[]>();
-    try { for (const x of read()) out.set(x.entityId, [...(out.get(x.entityId) ?? []), x]); } catch { /* no store: nothing has been made or judged */ }
+    for (const x of storeRead(`the ${what} of ${catalogId}`, [], read)) out.set(x.entityId, [...(out.get(x.entityId) ?? []), x]);
     return out;
   };
   const labels = getCatalogPipeline(catalogId)?.steps.map((s) => s.label) ?? [];
-  const artifacts = group(() => listArtifactVerdicts(catalogId));
-  const verdicts = group(() => listVerdicts(catalogId));
+  const artifacts = group('step results', () => listArtifactVerdicts(catalogId));
+  const verdicts = group('reviews', () => listVerdicts(catalogId));
   const blocked = blockedSteps(catalogId);
   return (entityId) => {
     const mine = new Map((artifacts.get(entityId) ?? []).map((a) => [a.step, a]));

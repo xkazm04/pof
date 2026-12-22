@@ -13,6 +13,7 @@ import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { dbVersion } from '../deps';
 import type { FloorGame } from '../game';
+import { storeRead } from '../storeRead';
 
 /** The catalog ids this game's manifest puts in production (empty for a game without catalogs). */
 export function gameCatalogs(game: FloorGame): Set<string> {
@@ -27,24 +28,18 @@ export function gameCatalogs(game: FloorGame): Set<string> {
 let entities: { version: string; byCatalog: Map<string, StoredCatalogEntity[]> } = { version: '', byCatalog: new Map() };
 
 export function catalogEntities(catalogId: string): StoredCatalogEntity[] {
-  try {
+  return storeRead(`the records of ${catalogId}`, [], () => {
     const version = dbVersion(getStatusDb());
     if (version !== entities.version) entities = { version, byCatalog: new Map() };
     const hit = entities.byCatalog.get(catalogId) ?? seededEntities(catalogId);
     entities.byCatalog.set(catalogId, hit);
     return [...hit];
-  } catch {
-    return [];
-  }
+  });
 }
 
 /** One step's artifact, or null (no artifact = the step never produced). */
 export function stepArtifact(catalogId: string, entityId: string, step: string): PipelineArtifact | null {
-  try {
-    return getArtifact(catalogId, entityId, step);
-  } catch {
-    return null;
-  }
+  return storeRead(`the step results of ${catalogId}`, null, () => getArtifact(catalogId, entityId, step));
 }
 
 /** A pass is done; anything produced but not passed is partial; nothing is missing (prototype `STEP_STATE`). */

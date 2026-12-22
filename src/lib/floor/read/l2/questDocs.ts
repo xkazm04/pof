@@ -12,22 +12,21 @@ import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { readJsonFile } from '@/lib/floor/door';
 import type { FloorGame } from '../game';
 import { QUEST_LEDGER_IDS } from '../sources';
+import { storeRead } from '../storeRead';
 
 export type Prod = NonNullable<StatusSnapshot['production']>;
 
 /** The game's quest packages, parsed (no grading): cheap enough for the index. */
 export function questDocs(game: FloorGame): QuestPackage[] {
   if (!game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) return [];
-  try {
+  return storeRead('the quest files', [], () => {
     const root = resolveGamesRoot();
     return listQuestIds(root).flatMap((id) => {
       const raw = readJsonFile(path.join(root, questDirRel(id), 'quest.json'));
       const p = raw.ok ? parseQuestPackage(raw.data, id) : raw;
       return p.ok ? [p.data] : [];
     });
-  } catch {
-    return [];
-  }
+  });
 }
 
 export const questSource = (id: string): string => `${questDirRel(id)}/quest.json`;
