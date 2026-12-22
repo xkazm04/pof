@@ -93,7 +93,6 @@ export function claimsAbout(ctx: RecordCtx, id: string): Claim[] {
   return [...ownClaims(r), ...each('vendors').flatMap((v) => vendorClaims(v, id)), ...each('crafting-recipes').flatMap((c) => recipeClaims(c, id)), ...each('loot-tables').flatMap((t) => lootClaims(t, id))];
 }
 
-/** Two or more values of one topic are read as a list of who says what. */
 /** What the item itself says it costs and restores, without the records that link to it. */
 export function shelfOf(claims: readonly Claim[]): { price?: number; life?: number } {
   const own = (topic: string) => leadingNumber(claims.find((c) => c.topic === topic && !c.at)?.value);
@@ -103,6 +102,7 @@ export function shelfOf(claims: readonly Claim[]): { price?: number; life?: numb
 
 const and = (x: readonly string[]): string => (x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}`);
 
+/** Two or more values of one topic are read as a list of who says what. */
 function sentence(topic: string, claims: readonly Claim[]): string {
   const values = [...new Set(claims.map((c) => c.value))];
   const why = claims.find((c) => c.because)?.because;

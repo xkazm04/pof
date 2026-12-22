@@ -31,10 +31,10 @@ export function powerOf(code: unknown): (Power & { curse: boolean; reduces: bool
   return p ? { ...p, curse: base !== code, reduces: REDUCES.has(base) } : undefined;
 }
 
-/** `UARPGAttributeSet.FireResistance` -> `Fire resistance`. */
 /** The note on how a borrowed bonus carries over, with attributes by their words and the game not by its code. */
 const plainReason = (t: string | undefined): string | undefined => t?.replace(/\b[A-Z][a-z]+(?:[A-Z][a-z]+)+\b/g, (w) => attribute(w)?.toLowerCase() ?? w).replace(/\bPoF\b/g, 'this game');
 
+/** `UARPGAttributeSet.FireResistance` -> `Fire resistance`. */
 const attribute = (t: unknown): string | undefined => {
   const s = text(t)?.split('.').pop();
   return s ? s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase()) : undefined;
