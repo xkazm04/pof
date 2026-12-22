@@ -7,7 +7,7 @@
 /* The picture would cover the stage's own outline. */
 .stage:focus-visible { outline: none; }
 .stage:focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 7; border: 3px solid var(--pop); pointer-events: none; }
-.stage[data-drag] :is(.place, .node, .mark) { pointer-events: none; }
+.stage[data-drag] :is(.place, .node) { pointer-events: none; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .shot { position: absolute; max-width: none; display: block; pointer-events: none; }
 .shot[data-own] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--pop); }

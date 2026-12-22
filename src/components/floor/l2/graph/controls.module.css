@@ -30,7 +30,6 @@
 .key small { font: 600 12px/14px var(--font-label); letter-spacing: -.01em; color: var(--ink-2); overflow-wrap: normal; }
 .key[aria-pressed=true] small { color: inherit; }
 .mouse { position: absolute; }
-.scaled button.mouseRow { position: absolute; }
 .also { padding: 10px 18px; border-top: var(--rim); font-size: 14px; background: var(--paper); }
 .also b { margin-right: 8px; }
 

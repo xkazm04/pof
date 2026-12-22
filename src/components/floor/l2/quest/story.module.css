@@ -52,9 +52,6 @@
 .line[data-bark] p { font-style: italic; }
 .save { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 13px; background: var(--softer); border-left: 3px solid var(--signal-ok); font-size: 14px; }
 .save b { font: 650 13px/1.4 var(--font-label); }
-.empty { padding: 14px 16px; background: var(--hatch); border: 1px dashed var(--line-2); border-radius: var(--radius-s); }
-.empty ul { list-style: none; background: var(--paper); padding: 9px 13px; }
-.empty li { padding: 3px 0; color: var(--ink-2); font-size: 14px; }
 
 /* a beat inside the quest's script */
 .beat { scroll-margin-top: 10px; padding-bottom: 26px; border-bottom: var(--rim); display: flex; flex-direction: column; gap: 14px; }

@@ -8,7 +8,6 @@
 .railInner { padding: 18px 20px 40px; display: flex; flex-direction: column; gap: 24px; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px clamp(24px, 2.4vw, 44px); align-items: start; }
 .stackWide { display: grid; gap: 26px; }
-.panel { background: var(--surface-raised); border: var(--rim); border-radius: var(--radius-m); padding: 16px 18px 18px; }
 .lead { font-size: 15px; line-height: 1.5; color: var(--ink-2); max-width: 74ch; }
 .lead b { color: var(--ink); }
 .small { font-size: 13px; line-height: 1.45; color: var(--ink-2); }
