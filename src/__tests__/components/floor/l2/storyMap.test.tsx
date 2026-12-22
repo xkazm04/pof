@@ -30,3 +30,26 @@ describe('a story map with no beats', () => {
     expect(c.querySelector('[aria-label="Progress of this act"]')).toBeNull();
   });
 });
+
+describe('Find a beat', () => {
+  const field = () => document.querySelector('input[aria-label="Search beats"]') as HTMLInputElement;
+  it('finds words in any order and ignores a space at the end', async () => {
+    const c = await mount(story([beat('Yard arrival'), beat('Payphone rings')]));
+    fireEvent.click(button(c, 'Find a beat'));
+    fireEvent.change(field(), { target: { value: 'rings payphone ' } });
+    expect(c.querySelector('dialog')?.textContent).toContain('Payphone rings');
+    expect(c.querySelector('dialog')?.textContent).not.toContain('Yard arrival');
+  });
+
+  it('reads the other maps while it is open, and says which it could not read', async () => {
+    let answer: (v: { ok: false; error: string }) => void = () => undefined;
+    const late = new Promise<{ ok: false; error: string }>((r) => { answer = r; });
+    const item = story([beat('Yard arrival')]);
+    const index = { acts: { 'act:prologue': [{ kind: 'questmap', key: 'act:prologue' }], 'act:two': [{ kind: 'questmap', key: 'act:two' }] } };
+    const c = await mount(item, { l2Index: async () => ({ ok: true, data: index }) as never, l2: async (_g, _k, k) => (k === 'act:prologue' ? { ok: true, data: { gameId: 'rtai', key: k, item } } : late) as never });
+    fireEvent.click(button(c, 'Find a beat'));
+    expect(c.querySelector('dialog')?.textContent).toContain('Reading the other story maps');
+    await act(async () => { answer({ ok: false, error: 'offline' }); await late; });
+    await vi.waitFor(() => expect(c.querySelector('dialog')?.textContent).toContain('1 story map could not be read'));
+  });
+});

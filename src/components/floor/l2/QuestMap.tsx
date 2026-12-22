@@ -15,7 +15,7 @@ import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
 import { ScrollBox, StateFlag, StatusLine, arr, asRec, obj, stateLook, str } from './parts';
 import { stepsOf, stepsStatus, type HeadStatus } from './recordStatus';
-import QuestDetail, { lineStats, seekDialog, briefDialog } from './QuestDetail';
+import QuestDetail, { lineStats, seekDialog, briefDialog, mapsFeed } from './QuestDetail';
 import { layout, questGraph, shortTitle, type QNode, type QuestMapItem } from './questGraph';
 import QuestMapBoard, { BeatPanel, Progress, Unwritten } from './QuestMapBoard';
 import QuestMapNet from './QuestMapNet';
@@ -41,6 +41,8 @@ function mapStatus(item: QuestMapItem): HeadStatus | null {
 export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestMapItem }) {
   const key = ctx.page.key;
   const [maps, setMaps] = useState<{ key: string; item: QuestMapItem }[]>([]);
+  /** The same maps for the search: a dialog keeps what it was opened with, so it watches this. */
+  const [feed] = useState(() => mapsFeed({ maps: [{ key, item }], failed: 0, reading: true }));
   const [l1s, setL1s] = useState<{ dialogue: FloorL1 | null; room: FloorL1 | null }>({ dialogue: null, room: null });
   const [chosen, setChosen] = useState<string | null>(() => { const p = pendingNode.get(key) ?? null; pendingNode.delete(key); return p; });
   const [trace, setTrace] = useState(false);
@@ -49,12 +51,19 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
 
   const mapEntries = useMemo(() => (ctx.dir?.entries ?? []).filter((e) => e.kind === 'questmap'), [ctx.dir]);
   useEffect(() => {
+    if (!ctx.dir) return; // the list of maps is still on its way
+    if (ctx.dir.failed) { feed.set({ maps: [{ key, item }], failed: 0, unlisted: true }); return; }
     let live = true;
-    const keys = [...new Set(mapEntries.map((e) => e.key))];
-    Promise.all(keys.map((k) => (k === key ? Promise.resolve({ key: k, item }) : ctx.source.l2(ctx.gameId, 'questmap', k).then((r) => (r.ok && r.data?.item.kind === 'questmap' ? { key: k, item: r.data.item } : null)))))
-      .then((all) => { if (live) setMaps(all.filter((x): x is { key: string; item: QuestMapItem } => !!x)); });
+    const keys = [...new Set([...mapEntries.map((e) => e.key), key])];
+    void Promise.all(keys.map((k) => (k === key ? Promise.resolve({ key: k, item }) : ctx.source.l2(ctx.gameId, 'questmap', k).then((r) => (r.ok && r.data?.item.kind === 'questmap' ? { key: k, item: r.data.item } : null)))))
+      .then((all) => {
+        if (!live) return;
+        const got = all.filter((x) => !!x);
+        setMaps(got);
+        feed.set({ maps: got, failed: all.length - got.length });
+      });
     return () => { live = false; };
-  }, [mapEntries, ctx.source, ctx.gameId, key, item]);
+  }, [ctx.dir, mapEntries, feed, ctx.source, ctx.gameId, key, item]);
   useEffect(() => {
     let live = true;
     // The line table is the Quests room's merged guest (the dialogue collection), asked whenever the plan has Quests:
@@ -120,7 +129,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
         )}
         <div className={s.tools}>
           <button type="button" className={d.action} onClick={() => briefDialog(ctx, item)}>{`About this ${noun}`}</button>
-          <button type="button" className={d.action} onClick={() => seekDialog(ctx, siblings, key, (mk, id) => { if (mk === key) setChosen(id); else { pendingNode.set(mk, id); ctx.open('questmap', mk); } })}><Icon name="search" /> Find a beat</button>
+          <button type="button" className={d.action} onClick={() => seekDialog(ctx, feed, (mk, id) => { if (mk === key) setChosen(id); else { pendingNode.set(mk, id); ctx.open('questmap', mk); } })}><Icon name="search" /> Find a beat</button>
           {board ? null : (
             <>
               <button type="button" className={d.action} aria-pressed={trace} onClick={() => setTrace((x) => !x)}>Trace path</button>

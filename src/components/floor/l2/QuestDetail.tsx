@@ -6,7 +6,7 @@
  * Economy / Story (prototype `surface.js` `qBody`, `story.js` `checklist`, `connected`, `nodeLines`; `atlas.js`
  * `nodeInfo`, `questInfo`, `seek`, `edgeRow`).
  */
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { FloorL1, JsonValue, Row } from '@/lib/floor/types';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
@@ -202,10 +202,26 @@ export function briefDialog(ctx: DeskContext, item: QuestMapItem) {
   ));
 }
 
-function Seek({ maps, onJump }: { maps: readonly { key: string; item: QuestMapItem }[]; onJump: (map: string, id: string) => void }) {
+/** The story maps read so far: how many could not be, whether the rest is still on its way, or no list of them came. */
+export interface MapsRead { maps: { key: string; item: QuestMapItem }[]; failed: number; reading?: boolean; unlisted?: boolean }
+
+/** What the page has read, for a dialog to watch: its body is drawn with what it was opened with. */
+export function mapsFeed(first: MapsRead) {
+  let now = first;
+  const watching = new Set<() => void>();
+  return {
+    get: () => now,
+    set: (x: MapsRead) => { now = x; watching.forEach((f) => f()); },
+    watch: (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; },
+  };
+}
+type MapsFeed = ReturnType<typeof mapsFeed>;
+
+function Seek({ feed, onJump }: { feed: MapsFeed; onJump: (map: string, id: string) => void }) {
   const [q, setQ] = useState('');
-  const norm = (t: string) => t.toLowerCase();
-  const hits = maps.flatMap((m) => m.item.nodes.map((n) => ({ m, n }))).filter(({ m, n }) => norm([n.title, String(n.giver ?? ''), String((n as R).zone ?? ''), n.kind, stateLook(n.state).look.word, n.summary ?? '', m.item.title, n.id].join(' ')).includes(norm(q)));
+  const { maps, failed, reading, unlisted } = useSyncExternalStore(feed.watch, feed.get, feed.get);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = maps.flatMap((m) => m.item.nodes.map((n) => ({ m, n }))).filter(({ m, n }) => { const text = [n.title, String(n.giver ?? ''), String((n as R).zone ?? ''), n.kind, stateLook(n.state).look.word, n.summary ?? '', m.item.title, n.id].join(' ').toLowerCase(); return words.every((w) => text.includes(w)); });
   return (
     <>
       <form role="search" className={s.seekBar} onSubmit={(e) => { e.preventDefault(); if (hits[0]) onJump(hits[0].m.key, hits[0].n.id); }}>
@@ -218,12 +234,17 @@ function Seek({ maps, onJump }: { maps: readonly { key: string; item: QuestMapIt
           <button key={`${m.key}|${n.id}`} type="button" onClick={() => onJump(m.key, n.id)}>
             <span><small>{[m.item.title, titleParts(n).stage ?? human(n.kind), ...(n.state === 'unknown' ? [] : [stateLook(n.state).look.word])].join(' \u00B7 ')}</small><b>{[titleParts(n).name, titleParts(n).rest].filter(Boolean).join(': ')}</b></span><Icon name="open" />
           </button>
-        )) : <Note>No beat matches.</Note>}
+        )) : !reading ? <Note>{q.trim() ? 'No beat matches.' : 'No beats are written yet.'}</Note> : null}
+        <div role="status">
+          {reading ? <Note>{'Reading the other story maps\u2026'}</Note> : null}
+          {unlisted ? <Note>The other story maps could not be listed just now, so only this one is searched.</Note> : null}
+          {failed ? <Note>{`${failed} story ${failed === 1 ? 'map' : 'maps'} could not be read, so ${failed === 1 ? 'its' : 'their'} beats are not searched.`}</Note> : null}
+        </div>
       </div>
     </>
   );
 }
 
-export function seekDialog(ctx: DeskContext, maps: readonly { key: string; item: QuestMapItem }[], _key: string, onJump: (map: string, id: string) => void) {
-  ctx.dialog('Find in story maps', <Seek maps={maps} onJump={(m, id) => { ctx.close(); onJump(m, id); }} />, 'browse');
+export function seekDialog(ctx: DeskContext, feed: MapsFeed, onJump: (map: string, id: string) => void) {
+  ctx.dialog('Find in story maps', <Seek feed={feed} onJump={(m, id) => { ctx.close(); onJump(m, id); }} />, 'browse');
 }
