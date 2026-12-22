@@ -47,27 +47,30 @@ export const ASSET_TOOLS: ToolDef[] = [
     name: 'pof_asset_generate',
     annotations: writes('Generate a 3D asset', { openWorld: true }),
     description:
-      'Start an image-to-3D or text-to-3D generation job (providers: tripo3d cloud, hunyuan3d/triposr local GPU). SPENDS provider credits or GPU time. Returns a jobId — poll pof_asset_generate_status; the 202 does not mean a mesh exists. An image-to-3d submit passes the Tier-0 input gate first (single-subject/plain-background/canonical-pose) unless you opt out, because a bad input image is the cheapest failure to catch. `assetClass` selects the face budget AND how it is spent: some classes are generated unbudgeted and retopologized afterwards, because a generator asked for a low-poly building returns holes.',
+      'Start a generation job for a 3D mesh from an image, a text or a set of views (tripo3d in the cloud does all three; hunyuan3d, triposr and trellis2 run on the local GPU and take one image). SPENDS provider credits or GPU time. Returns a jobId — poll pof_asset_generate_status; the 202 does not mean a mesh exists. An image-to-3d submit passes the Tier-0 input gate first (single-subject/plain-background/canonical-pose) unless you opt out, because a bad input image is the cheapest failure to catch. `assetClass` selects the face budget AND how it is spent: some classes are generated unbudgeted and retopologized afterwards, because a generator asked for a low-poly building returns holes.',
     inputSchema: obj(
       {
-        mode: { type: 'string', description: "'image-to-3d' | 'text-to-3d' | 'multiview-to-3d'." },
-        providerId: { type: 'string', description: "'tripo3d' (cloud, needs TRIPO_API_KEY) | 'hunyuan3d' | 'triposr' (local GPU)." },
+        mode: { type: 'string', enum: ['image-to-3d', 'text-to-3d', 'multiview-to-3d'], description: 'text-to-3d and multiview-to-3d need tripo3d.' },
+        providerId: { type: 'string', enum: ['tripo3d', 'hunyuan3d', 'triposr', 'trellis2'], description: 'tripo3d is the cloud provider (needs TRIPO_API_KEY); the others need a local GPU.' },
         prompt: { type: 'string', description: 'Subject text — required for text-to-3d.' },
         imageDataUrl: { type: 'string', description: 'base64 data URL — required for image-to-3d.' },
+        viewDataUrls: { type: 'object', description: 'multiview-to-3d: { front, left?, back?, right? }, one base64 data URL per view. front is required.' },
         assetClass: { type: 'string', description: 'character | weapon | prop | environment | modular-part. Omitted = graded class-blind; the response says so.' },
         gateInput: { type: 'boolean', description: 'false opts OUT of the Tier-0 input gate. Default (absent) = the gate runs.' },
         overrideInputGate: BOOL,
         overrideShapeRoute: BOOL,
         maxAttempts: NUM,
+        mcResolution: { type: 'number', description: 'triposr only: the mesh grid, 32 to 1024 (default 256). The cost grows with its cube.' },
       },
-      ['mode'],
+      ['mode', 'providerId'],
     ),
     handler: async (args, pof) =>
       pof.post('/api/visual-gen/generate', {
         mode: reqStr(args, 'mode'),
-        ...(optStr(args, 'providerId') ? { providerId: optStr(args, 'providerId') } : {}),
+        providerId: reqStr(args, 'providerId'),
         ...(optStr(args, 'prompt') ? { prompt: optStr(args, 'prompt') } : {}),
         ...(optStr(args, 'imageDataUrl') ? { imageDataUrl: optStr(args, 'imageDataUrl') } : {}),
+        ...(args.viewDataUrls && typeof args.viewDataUrls === 'object' ? { viewDataUrls: args.viewDataUrls } : {}),
         ...(optStr(args, 'assetClass') ? { assetClass: optStr(args, 'assetClass') } : {}),
         // Threaded only when STATED: the route's own default for `gateInput` is "the
         // gate runs", and sending `undefined` as `false` would silently disable the
@@ -76,6 +79,7 @@ export const ASSET_TOOLS: ToolDef[] = [
         ...(optBool(args, 'overrideInputGate') !== undefined ? { overrideInputGate: optBool(args, 'overrideInputGate') } : {}),
         ...(optBool(args, 'overrideShapeRoute') !== undefined ? { overrideShapeRoute: optBool(args, 'overrideShapeRoute') } : {}),
         ...(optNum(args, 'maxAttempts') !== undefined ? { maxAttempts: optNum(args, 'maxAttempts') } : {}),
+        ...(optNum(args, 'mcResolution') !== undefined ? { mcResolution: optNum(args, 'mcResolution') } : {}),
       }),
   },
   {

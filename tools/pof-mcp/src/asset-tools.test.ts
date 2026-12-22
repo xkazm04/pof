@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ASSET_TOOLS } from './tools/assets.js';
 import { TOOL_GROUPS, resolveEnabledGroups } from './tools/groups.js';
 import { TOOLS, advertisedTools } from './tools/index.js';
@@ -68,7 +71,7 @@ test('pof_asset_generate does NOT send a gate flag the caller never stated', asy
   // Forwarding an absent flag as `false` would silently disable the Tier-0 input gate
   // for every agent that never heard of it, and nothing downstream would say so.
   const { client, calls } = recorder();
-  await tool('pof_asset_generate').handler({ mode: 'text-to-3d', prompt: 'a stone crate' }, client);
+  await tool('pof_asset_generate').handler({ mode: 'text-to-3d', providerId: 'tripo3d', prompt: 'a stone crate' }, client);
   const body = calls[0].body as Record<string, unknown>;
   assert.equal('gateInput' in body, false, 'sent gateInput without being asked to');
   assert.equal('overrideInputGate' in body, false);
@@ -78,8 +81,27 @@ test('pof_asset_generate does NOT send a gate flag the caller never stated', asy
 
 test('pof_asset_generate forwards an explicit false, which is the whole point of the flag', async () => {
   const { client, calls } = recorder();
-  await tool('pof_asset_generate').handler({ mode: 'image-to-3d', gateInput: false }, client);
+  await tool('pof_asset_generate').handler({ mode: 'image-to-3d', providerId: 'tripo3d', gateInput: false }, client);
   assert.equal((calls[0].body as Record<string, unknown>).gateInput, false);
+});
+
+test('pof_asset_generate names every provider and mode the app can start', () => {
+  const src = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src/lib/visual-gen/runner-dispatch.ts'), 'utf8');
+  const table = src.slice(src.indexOf('export const RUNNER_DISPATCH'));
+  const entries = [...table.matchAll(/^ {2}(\w+): \{\r?\n {4}modes: \[([^\]]*)\]/gm)];
+  assert.ok(entries.length >= 4, 'RUNNER_DISPATCH no longer reads as a table');
+  const { properties, required } = tool('pof_asset_generate').inputSchema as { properties: Record<string, { enum?: string[] }>; required: string[] };
+  assert.deepEqual([...(properties.providerId.enum ?? [])].sort(), entries.map((m) => m[1]).sort());
+  const modes = new Set(entries.flatMap((m) => [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1])));
+  assert.deepEqual([...(properties.mode.enum ?? [])].sort(), [...modes].sort());
+  assert.deepEqual(required, ['mode', 'providerId'], 'the route refuses a submit without a provider');
+});
+
+test('pof_asset_generate can send a multiview set: one image per view', async () => {
+  const { client, calls } = recorder();
+  const views = { front: 'data:image/png;base64,AA', back: 'data:image/png;base64,BB' };
+  await tool('pof_asset_generate').handler({ mode: 'multiview-to-3d', providerId: 'tripo3d', viewDataUrls: views, mcResolution: 320 }, client);
+  assert.deepEqual(calls[0].body, { mode: 'multiview-to-3d', providerId: 'tripo3d', viewDataUrls: views, mcResolution: 320 });
 });
 
 test('pof_asset_generate refuses a call with no mode instead of guessing one', async () => {
