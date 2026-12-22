@@ -9,7 +9,6 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
-import { useFloorKeys } from '../keys';
 import { guestOf } from '../rooms/model/story';
 import { count } from '../hall/format';
 import { Icon } from '../media/Icon';
@@ -87,11 +86,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   const fallback = (item.nodes.find((n) => (board ? stateLook(n.state).key !== 'done' : !g.unlinked.includes(n.id))) ?? item.nodes[0])?.id ?? null;
   const node = chosen && g.at(chosen) ? chosen : fallback;
 
-  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'questmap' } }, board ? {} : {
-    'questmap.zoomIn': () => setZoom((z) => Math.min(3, z + 0.35)),
-    'questmap.zoomOut': () => setZoom((z) => Math.max(1, z - 0.35)),
-    'questmap.fit': () => setZoom(1),
-  });
+  const step = useCallback((d: 1 | -1 | 0) => setZoom((z) => (d ? Math.min(3, Math.max(1, z + d * 0.35)) : 1)), []);
 
   const rows = l1s.dialogue?.rows;
   const stats = useCallback((n: QNode) => (rows ? lineStats(n, item, byKey, rows) : null), [rows, item, byKey]);
@@ -135,9 +130,9 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
             <>
               <button type="button" className={d.action} aria-pressed={trace} onClick={() => setTrace((x) => !x)}>Trace path</button>
               <div className={d.pager}>
-                <button type="button" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.35))} aria-label="Zoom out">−</button>
-                <button type="button" onClick={() => setZoom(1)}>Fit</button>
-                <button type="button" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.35))} aria-label="Zoom in">+</button>
+                <button type="button" disabled={zoom <= 1} onClick={() => step(-1)} aria-label="Zoom out">−</button>
+                <button type="button" onClick={() => step(0)}>Fit</button>
+                <button type="button" disabled={zoom >= 3} onClick={() => step(1)} aria-label="Zoom in">+</button>
               </div>
             </>
           )}
@@ -154,7 +149,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
         <div className={[s.route, lay.cols <= 5 ? s.beside : ''].join(' ')}>
           <div className={s.mapScroll}>
             <div className={s.stage}>
-              <QuestMapNet item={item} g={g} lay={lay} node={node} trace={trace} zoom={zoom} stats={stats} onPick={pick} />
+              <QuestMapNet item={item} g={g} lay={lay} node={node} trace={trace} zoom={zoom} stats={stats} onPick={pick} onZoom={step} />
               {g.unlinked.length ? (
                 <div className={s.apart}>
                   <small>Not linked<br />{count(g.unlinked.length, 'node')}</small>

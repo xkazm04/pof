@@ -145,7 +145,7 @@ describe('a stop on the route map', () => {
   it('says its voice lines to a screen reader too, not only on the drawing', () => {
     const item = story([beat('a'), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] });
     const g = questGraph(item, [{ key: 'act:prologue', item }]);
-    const { container } = render(<QuestMapNet item={item} g={g} lay={layout(g)} node="a" trace={false} zoom={1} stats={() => ({ n: 3, voiced: 1, cast: 0, speakers: new Map() })} onPick={() => undefined} />);
+    const { container } = render(<QuestMapNet item={item} g={g} lay={layout(g)} node="a" trace={false} zoom={1} stats={() => ({ n: 3, voiced: 1, cast: 0, speakers: new Map() })} onPick={() => undefined} onZoom={() => undefined} />);
     expect(container.querySelector('[data-role="l2-quest-station"]')?.getAttribute('aria-label')).toContain('3 lines, 1 with a final voice');
   });
 });
@@ -159,5 +159,25 @@ describe('the goal of a beat', () => {
     const c = await mount(story([beat('a', { ...goal, giver: 'old_tom' }), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] }));
     expect(c.textContent).toContain('Drive to: the pier');
     expect(c.textContent).toContain('Given by Old tom.');
+  });
+});
+
+describe('the keyboard on a route map', () => {
+  it('takes one Tab to reach the stops and the arrows from stop to stop, as on every diagram', async () => {
+    const link = (from: string, to: string) => ({ from, to, type: 'requires' as const, source: 's' });
+    const c = await mount(story([beat('a'), beat('b'), beat('z')], { edges: [link('a', 'b'), link('b', 'z')], unlinked: [] }));
+    const stops = [...c.querySelectorAll<HTMLElement>('[data-role="l2-quest-station"]')];
+    expect(stops.filter((x) => x.tabIndex === 0).map((x) => x.getAttribute('aria-label')?.[0])).toEqual(['a']);
+    const first = stops.find((x) => x.tabIndex === 0) as HTMLElement;
+    act(() => first.focus());
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^b/);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' });
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^z/);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowLeft' });
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^b/);
+    expect(stops.filter((x) => x.tabIndex === 0)).toHaveLength(1);
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: '+' });
+    expect((c.querySelector('[aria-label="Zoom out"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });

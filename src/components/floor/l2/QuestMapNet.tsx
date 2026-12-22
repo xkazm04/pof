@@ -2,12 +2,14 @@
 
 /**
  * The route map of a story map with links: a stop per linked node, a road per sourced edge (proposed ones dashed).
- * Pointing at a stop lights its roads; Trace path lights everything up- and downstream; dragging pans. Edge geometry
+ * Pointing at a stop, or going to it with the arrow keys, lights its roads; Trace path lights everything up- and downstream; dragging pans. Edge geometry
  * is computed from the layout and the board size (one ResizeObserver), never read back from the DOM.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { focusNear, useFloorKeys } from '../keys';
 import { two } from '../media/format';
 import type { LineStats } from './checklist';
+import { nearest, type Way } from './graph/move';
 import { count } from '../hall/format';
 import { StateFlag, human, stateLook } from './parts';
 import { nodeMode, reach, roadPath, stopBox, titleParts, type Layout, type QGraph, type QNode, type QuestMapItem } from './questGraph';
@@ -19,8 +21,10 @@ function sub(n: QNode, ext?: { title: string }): string {
   return titleParts(n).stage ?? (n.kind === 'beat' && n.order ? `Beat ${n.order}` : human(n.kind));
 }
 
-export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, onPick: pick }: {
+export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, onPick: pick, onZoom }: {
   item: QuestMapItem; g: QGraph; lay: Layout; node: string | null; trace: boolean; zoom: number; stats: (n: QNode) => LineStats | null; onPick: (id: string) => void;
+  /** A step in or out, or 0 for the whole map. */
+  onZoom: (step: 1 | -1 | 0) => void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -57,13 +61,27 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
     return set;
   }, [g, focus, trace]);
   const mode = nodeMode(size.w, size.h, lay);
+  // One stop takes Tab (the last one visited, else the chosen one); the arrows go from stop to stop, as on a diagram.
+  const [visited, setVisited] = useState<string | null>(null);
+  const ids = [...lay.pos.keys()].filter((id) => g.at(id));
+  const tabStop = [visited, node, ids[0]].find((id) => id && ids.includes(id));
+  const boxes = useMemo(() => Object.fromEntries([...lay.pos].map(([id, [x, y]]) => [id, { x: x * 200, y: y * 100, w: 150, h: 70 }])), [lay]);
+  const arrow = (way: Way) => (focusNear(view.current) ? () => {
+    const from = ids.find((id) => stops.current.get(id) === document.activeElement);
+    const to = from ? nearest(boxes[from], boxes, way, from) : tabStop;
+    if (to) stops.current.get(to)?.focus();
+  } : undefined);
+  useFloorKeys({ scopes: ['map', 'room', 'item'], surfaces: { item: 'diagram' } }, {
+    'diagram.zoomIn': () => onZoom(1), 'diagram.zoomOut': () => onZoom(-1), 'diagram.fit': () => onZoom(0),
+    get 'diagram.up'() { return arrow('up'); }, get 'diagram.down'() { return arrow('down'); }, get 'diagram.left'() { return arrow('left'); }, get 'diagram.right'() { return arrow('right'); },
+  });
   return (
     <div
       ref={view}
       className={s.viewport}
       tabIndex={0}
       role="group"
-      aria-label="Quest graph. Drag to pan, plus and minus to zoom."
+      aria-label="Quest graph. Arrow keys go from stop to stop, drag to pan, plus and minus to zoom."
       onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button') || !view.current) return; drag.current = [e.clientX, e.clientY, view.current.scrollLeft, view.current.scrollTop]; e.currentTarget.setPointerCapture(e.pointerId); }}
       onPointerMove={(e) => { const st = drag.current; if (st && view.current) { view.current.scrollLeft = st[2] + st[0] - e.clientX; view.current.scrollTop = st[3] + st[1] - e.clientY; } }}
       onLostPointerCapture={() => { drag.current = null; }}
@@ -107,12 +125,13 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
               data-role="l2-quest-station"
               className={[s.station, n.state === 'proposed' ? s.dashed : '', ext ? s.ext : '', n.kind === 'unlock' ? s.prize : '', near.has(id) && id !== node ? s.near : '', trace && !near.has(id) ? s.faint : ''].join(' ')}
               style={{ left: `${((x + 0.5) / lay.cols) * 100}%`, top: `${((y + 0.5) / lay.rows) * 100}%` }}
+              tabIndex={id === tabStop ? 0 : -1}
               aria-pressed={id === node}
               aria-label={[name.name, label, g.design ? '' : stateLook(n.state).look.word, voice].filter(Boolean).join(' · ')}
               title={[name.name, name.rest].filter(Boolean).join(': ')}
               onClick={() => pick(id)}
               onPointerEnter={() => setHover(id)}
-              onFocus={() => setHover(id)}
+              onFocus={() => { setHover(id); setVisited(id); }}
               onBlur={() => setHover(null)}
             >
               <span className={s.stopId}>{ext ? '↗' : two(index + 1)}</span>
