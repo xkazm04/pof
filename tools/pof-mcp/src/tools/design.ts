@@ -163,10 +163,26 @@ export const DESIGN_TOOLS: ToolDef[] = [
   {
     name: 'pof_crash_analyze',
     annotations: readOnly('Crash analysis'),
-    description: 'Full crash analysis: reports, diagnoses, recurring patterns, and stats (total, systemic issues, most-common type, per-crash severity).',
+    description:
+      'Crash analysis: reports, diagnoses, recurring patterns and stats. The app always mixes in 8 built-in demo crashes (`source: "sample"`) beside the recorded ones, and the stats and patterns count both; `origin` says how many of each there are. Act only on reports with another source.',
     inputSchema: obj({}),
     example: { args: {} },
-    handler: (_args, pof) => pof.get('/api/crash-analyzer'),
+    handler: async (_args, pof) => {
+      const result = await pof.get<{ reports?: Array<{ source?: string }> }>('/api/crash-analyzer');
+      const reports = Array.isArray(result.reports) ? result.reports : [];
+      const demo = reports.filter((r) => r.source === 'sample').length;
+      const recorded = reports.length - demo;
+      return {
+        origin: {
+          demo,
+          recorded,
+          note: recorded === 0
+            ? 'No crash of this project is recorded. Every report, pattern and figure below is a built-in demo.'
+            : `${recorded} recorded and ${demo} built-in demo crashes; the stats and patterns count both. Read the reports whose source is not "sample".`,
+        },
+        ...result,
+      };
+    },
   },
   {
     name: 'pof_regression',

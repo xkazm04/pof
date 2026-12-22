@@ -208,3 +208,29 @@ test('pof_gdd forwards the project, and says GLOBAL (not legacy) when given none
   assert.match(bare.scope.note, /GLOBAL/, 'this route\'s unscoped read spans every project — calling it "legacy" would be a different lie');
   assert.match(bare.scope.note, /EVERY project/i);
 });
+
+// ── crash analysis: the built-in demo crashes are not this project's ─────────
+
+/** A PofClient that answers every call with `reply` and records what it was sent. */
+function fixed(reply: unknown) {
+  const calls: Call[] = [];
+  const pof = {
+    get: async (path: string) => { calls.push({ method: 'get', path }); return reply; },
+    post: async (path: string, body: unknown) => { calls.push({ method: 'post', path, body }); return reply; },
+  } as unknown as PofClient;
+  return { pof, calls };
+}
+
+test('pof_crash_analyze says how many of its crashes are built-in demos', async () => {
+  const demos = Array.from({ length: 8 }, (_, i) => ({ id: `d${i}`, source: 'sample' }));
+  const clean = await tool('pof_crash_analyze').handler({}, fixed({ reports: demos, stats: { totalCrashes: 8 } }).pof) as Record<string, any>;
+  assert.equal(clean.origin.demo, 8);
+  assert.equal(clean.origin.recorded, 0);
+  assert.match(clean.origin.note, /No crash of this project is recorded/);
+  assert.equal(clean.stats.totalCrashes, 8, 'the app\'s own answer survives');
+
+  const mixed = await tool('pof_crash_analyze').handler({}, fixed({ reports: [...demos, { id: 'x', source: 'imported' }], stats: {} }).pof) as Record<string, any>;
+  assert.equal(mixed.origin.recorded, 1);
+  assert.match(mixed.origin.note, /1 recorded.*8 .*demo/);
+  assert.match(tool('pof_crash_analyze').description, /demo/);
+});
