@@ -98,3 +98,20 @@ describe('the zoom of a route map', () => {
     expect(zoom('out').disabled).toBe(false);
   });
 });
+
+describe('the route map under the keyboard', () => {
+  it('is a named group, and brings a stop into view when it is chosen from the panel', async () => {
+    {
+      const c = await mount(story([beat('a'), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] }));
+      expect(c.querySelector('[aria-label^="Quest graph"]')?.getAttribute('role')).toBe('group');
+      const box = c.querySelector('[aria-label^="Quest graph"]') as HTMLElement, stop = c.querySelector('[data-role="l2-quest-station"][aria-label^="b"]') as HTMLElement;
+      const rect = (left: number, right: number) => () => ({ left, right, top: 0, bottom: 50, width: right - left, height: 50, x: left, y: 0, toJSON: () => '' });
+      box.getBoundingClientRect = rect(0, 300);
+      stop.getBoundingClientRect = rect(400, 520);
+      const scrollTo = vi.fn();
+      box.scrollTo = scrollTo as never;
+      fireEvent.click(button(c, /^Leads to/));
+      expect(scrollTo).toHaveBeenCalledWith({ left: 220, top: 0 });
+    }
+  });
+});

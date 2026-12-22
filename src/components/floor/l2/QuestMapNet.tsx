@@ -25,6 +25,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
   const [size, setSize] = useState({ w: 0, h: 0 });
   const board = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
+  const stops = useRef(new Map<string, HTMLElement>());
   const drag = useRef<[number, number, number, number] | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9-]/g, '');
   useEffect(() => {
@@ -34,6 +35,18 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // A stop chosen elsewhere (What follows, Find a beat) comes into sight; only this box moves, never the page's frame.
+  const last = useRef(node);
+  useEffect(() => {
+    if (last.current === node) return;
+    last.current = node;
+    const box = view.current, el = node ? stops.current.get(node) : undefined;
+    if (!box || !el) return;
+    const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const by = (from: number, to: number, lo: number, hi: number) => (from < lo ? from - lo : Math.max(0, to - hi));
+    const left = by(a.left, a.right, b.left, b.right), top = by(a.top, a.bottom, b.top, b.bottom);
+    if (left || top) box.scrollTo?.({ left: box.scrollLeft + left, top: box.scrollTop + top });
+  }, [node]);
   const focus = hover ?? node;
   const near = useMemo(() => {
     if (!focus) return new Set<string>();
@@ -48,6 +61,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
       ref={view}
       className={s.viewport}
       tabIndex={0}
+      role="group"
       aria-label="Quest graph. Drag to pan, plus and minus to zoom."
       onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button') || !view.current) return; drag.current = [e.clientX, e.clientY, view.current.scrollLeft, view.current.scrollTop]; e.currentTarget.setPointerCapture(e.pointerId); }}
       onPointerMove={(e) => { const st = drag.current; if (st && view.current) { view.current.scrollLeft = st[2] + st[0] - e.clientX; view.current.scrollTop = st[3] + st[1] - e.clientY; } }}
@@ -87,6 +101,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
           return (
             <button
               key={id}
+              ref={(el) => { if (el) stops.current.set(id, el); else stops.current.delete(id); }}
               type="button"
               data-role="l2-quest-station"
               className={[s.station, n.state === 'proposed' ? s.dashed : '', ext ? s.ext : '', n.kind === 'unlock' ? s.prize : '', near.has(id) && id !== node ? s.near : '', trace && !near.has(id) ? s.faint : ''].join(' ')}
