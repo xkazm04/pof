@@ -52,7 +52,7 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
     <div className={s.mapPanel} data-role="l2-map-piece">
       <MapPieceStage
         ctx={ctx} scene={scene} name={name} showShots={showShots} chip={chip}
-        marks={showMarks && scene.marks.length ? (at, k) => (
+        marks={showMarks && scene.marks.length ? (at, k, reach) => (
           <>
             {scene.gap ? <span className={s.gapLabel} style={at([(scene.gap.a[0] + scene.gap.b[0]) / 2, (scene.gap.a[1] + scene.gap.b[1]) / 2])} title="Straight-line distance between the two start points, computed from them.">{metres(scene.gap.dist)} apart</span> : null}
             {scene.marks.map((m) => {
@@ -65,7 +65,7 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
                   key={m.i} type="button" className={[s.marker, s[`mk-${m.kind}`] ?? '', scene.shots.length ? s.onShot : '', lit === m.i ? s.lit : ''].join(' ')}
                   style={{ ...at(m.pos), ...(m.size ? { width: Math.max(4, w), height: Math.max(4, h) } : {}) }}
                   aria-label={`${MARKER_WORDS[m.kind] ?? human(m.kind)}: ${words}`} title={`${MARKER_WORDS[m.kind] ? `${MARKER_WORDS[m.kind]}: ` : ''}${words}${m.size ? `, ${m.size.map(num).join(' \u00D7 ')} m` : ''}`}
-                  onClick={() => about(m)}
+                  onClick={() => about(m)} onFocus={reach(m.pos)}
                 >
                   {big ? <><i /><b>{text}</b></> : m.size && (w < 20 || h < 14) ? '' : text}
                 </button>

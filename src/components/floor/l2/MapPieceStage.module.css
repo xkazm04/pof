@@ -1,7 +1,9 @@
 /* The map stage (`MapPieceStage`): one pan and zoom surface for the city, a plan, a capture or the world graph.
    Tokens only; --pop, --sign, --softer, --dots, --hatch, --rim, --wash come from the Desk root (`L2Page`). */
-.stage { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--dots), var(--softer); cursor: grab; touch-action: none; user-select: none; outline-offset: -3px; }
+.stage { position: relative; height: 100%; min-height: 0; overflow: clip; background: var(--dots), var(--softer); cursor: grab; touch-action: none; user-select: none; outline-offset: -3px; }
 .stage[data-drag] { cursor: grabbing; }
+/* `clip`, not `hidden`: a hidden box is still scrolled by the browser when Tab reaches a marker outside it, and the
+   zoom buttons, the scale and the locator leave with it. */
 /* The picture would cover the stage's own outline. */
 .stage:focus-visible { outline: none; }
 .stage:focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 7; border: 3px solid var(--pop); pointer-events: none; }

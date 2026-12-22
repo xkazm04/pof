@@ -133,8 +133,8 @@ export interface StageProps {
   name: string;
   showShots: boolean;
   chip: ReactNode;
-  /** The plan's markers, drawn by the caller in stage pixels. */
-  marks?: (at: (p: Pt) => { left: number; top: number }, k: number) => ReactNode;
+  /** The plan's markers, drawn by the caller in stage pixels; `reach` brings one into view when Tab lands on it. */
+  marks?: (at: (p: Pt) => { left: number; top: number }, k: number, reach: (p: Pt) => (e: FocusEvent<HTMLElement>) => void) => ReactNode;
 }
 
 export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks }: StageProps) {
@@ -210,7 +210,7 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
         return <button key={`${p.key}${i}`} type="button" className={s.place} data-dense={wide < 130 || scene.pieces.findIndex((x) => x.key === p.key) !== i || undefined} data-under={under || undefined} style={box(p.box)} aria-label={`Open ${p.name}`} onClick={() => ctx.open('zone', p.key)} onFocus={(e) => tabbed(e) && reveal([(p.box[0] + p.box[2]) / 2, (p.box[1] + p.box[3]) / 2])}><span>{p.name}</span></button>;
       })}
       {scene.areas.map((a) => { const p = at(a.at); return inside(p, 44) ? <span key={a.id} className={s.tag} data-on={a.on || undefined} style={p}>{`${a.name} zone`}</span> : null; })}
-      {marks?.(at, k)}
+      {marks?.(at, k, (p) => (e) => { if (tabbed(e)) reveal(p); })}
       {scene.nodes.map((n) => (
         <button key={n.id} type="button" className={s.node} style={at(n.at)} aria-current={n.here ? 'true' : undefined} onClick={() => { if (!n.here) ctx.open('zone', n.id); }} onFocus={(e) => tabbed(e) && reveal(n.at)}>
           <b>{n.name}</b>{n.here ? <small>This zone</small> : n.type ? <small>{human(n.type)}</small> : null}

@@ -1,4 +1,5 @@
 /** The place page: its sectors can be pointed at without a mouse, and what no source places is said. */
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import L2Page from '@/components/floor/l2/L2Page';
@@ -64,5 +65,22 @@ describe('a count of one', () => {
     expect(text).toContain('1Enemy');
     expect(text).not.toContain('Enemie');
     expect(text).toContain('1Story beat');
+  });
+});
+
+describe('a marker reached with Tab', () => {
+  it('is brought into view when it lies outside it', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const c = await mount(place({ map: { kind: 'sectors', diameterM: 44, sectors: [{ id: 'NW', label: 'Deadfall' }, { id: 'SE', label: 'Shrine' }] } }));
+    for (let i = 0; i < 4; i++) fireEvent.click(c.querySelector('[aria-label="Zoom in"]') as HTMLElement);
+    const mark = () => c.querySelector('[aria-label="Sector anchor: Shrine"]') as HTMLElement;
+    expect(parseFloat(mark().style.left)).toBeGreaterThan(900);
+    act(() => mark().focus());
+    expect(parseFloat(mark().style.left)).toBeLessThan(900);
+    expect(parseFloat(mark().style.left)).toBeGreaterThan(0);
+  });
+  it('cannot scroll the stage itself: the browser does that to a box with hidden overflow, and its buttons leave with it', () => {
+    const css = readFileSync('src/components/floor/l2/MapPieceStage.module.css', 'utf8');
+    expect(/\.stage \{[^}]*overflow: (\w+)/.exec(css)?.[1]).toBe('clip');
   });
 });
