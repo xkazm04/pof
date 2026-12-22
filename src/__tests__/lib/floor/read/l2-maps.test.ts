@@ -1,13 +1,14 @@
 /**
  * The story read models of lane MAPS: `quest` and `beat` pages and what the act maps take from the quest packages.
- * The quest is the repository's own `games/gtai/quests/collect-call`; the acts are written through the real door.
+ * The quest is the repository's own `games/gtai/quests/collect-call`; the acts are written through the real door. The
+ * game's own repository is never read: its word list (`quest_rules.json`) is a file this test writes.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FloorL2Schema, type FloorL2 } from '@/lib/floor/types';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import type { FloorGame } from '@/lib/floor/read/game';
@@ -24,8 +25,26 @@ import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 const G = 'gtai';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 let db: Database.Database;
-beforeEach(() => { db = new Database(':memory:'); seed(); });
-afterEach(() => { db.close(); });
+
+/** A game folder with a word list that plays everything `collect-call` asks for. */
+const RULES = {
+  schema: 'gtai.quest-rules/2',
+  verbs: ['evade', 'answer', 'meet', 'fight', 'sabotage'].map((id) => ({ id })),
+  conditions: [{ id: 'weapon', values: ['gloria'] }],
+  event_tags: ['static-whisper-burst', 'heat-dropping', 'wave-start', 'kill', 'boss-intro', 'robo-tazer-charge', 'robo-tazer-hit', 'crates-burning'].map((id) => ({ id })),
+  fail_rules: [{ id: 'rivet_wasted', groups: [['rivet'], ['destroyed']] }],
+};
+let gameFolder: string;
+const writeRules = (rules: unknown): void => writeFileSync(path.join(gameFolder, 'project/data/tables/quest_rules.json'), JSON.stringify(rules));
+beforeEach(() => {
+  gameFolder = mkdtempSync(path.join(tmpdir(), 'floor-gtai-'));
+  mkdirSync(path.join(gameFolder, 'project/data/tables'), { recursive: true });
+  writeRules(RULES);
+  vi.stubEnv('POF_GAME_ROOT_GTAI', gameFolder);
+  db = new Database(':memory:');
+  seed();
+});
+afterEach(() => { db.close(); vi.unstubAllEnvs(); rmSync(gameFolder, { recursive: true, force: true }); });
 
 function seed(): void {
   const o = { db, now: T0 };
