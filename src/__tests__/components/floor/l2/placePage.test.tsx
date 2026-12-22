@@ -91,3 +91,20 @@ describe('a place whose connected records could not be listed', () => {
     expect(c.textContent).toContain('The connected records could not be listed just now');
   });
 });
+
+describe('two fingers on the map of a place', () => {
+  it('zoom it: the browser cannot, because the map takes every touch', async () => {
+    const c = await mount(place({ map: { kind: 'sectors', diameterM: 44, sectors: [{ id: 'NW', label: 'Deadfall' }, { id: 'SE', label: 'Shrine' }] } }));
+    const stage = c.querySelector('[data-role="l2-map-stage"]') as HTMLElement;
+    stage.setPointerCapture = () => undefined;
+    const at = (n: string) => parseFloat((c.querySelector(`[aria-label="Sector anchor: ${n}"]`) as HTMLElement).style.left);
+    const apart = () => at('Shrine') - at('Deadfall');
+    const before = apart();
+    const finger = (type: string, pointerId: number, x: number) => stage.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 270 }), { pointerId, pointerType: 'touch' }));
+    act(() => { finger('pointerdown', 1, 400); finger('pointerdown', 2, 500); });
+    act(() => { finger('pointermove', 1, 350); finger('pointermove', 2, 550); });
+    expect(apart() / before).toBeCloseTo(2, 1);
+    act(() => { finger('pointerup', 2, 550); finger('pointermove', 1, 340); finger('pointerup', 1, 340); });
+    expect(apart() / before).toBeCloseTo(2, 1);
+  });
+});

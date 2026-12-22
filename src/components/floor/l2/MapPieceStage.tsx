@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The map stage: a `Scene` under one view (centre + pixels per unit). Drag pans and coasts, the wheel zooms at the
- * pointer, double click steps in, + - 0 and the arrow keys (Shift: further) work from the keyboard, and a marker or place reached with Tab is brought into
+ * The map stage: a `Scene` under one view (centre + pixels per unit). Drag pans and coasts, the wheel or two
+ * fingers zoom at the pointer, double click steps in, + - 0 and the arrow keys (Shift: further) work from the keyboard, and a marker or place reached with Tab is brought into
  * view. The scale bar follows the zoom; the locator shows which part of the whole is on screen and moves there when
  * clicked. Names and markers keep their size; only geometry scales. Reduced motion: no coasting, no glide.
  */
@@ -35,6 +35,8 @@ function useView(scene: Scene) {
   const frame = useRef(0);
   const drag = useRef<Drag | null>(null);
   const suppress = useRef(false);
+  /** Where each finger is: two of them zoom at the point between them. The stage takes every touch, so the browser does not. */
+  const fingers = useRef(new Map<number, Pt>());
   /** Where a glide is heading: the next arrow press goes on from there, so quick presses add up. */
   const goal = useRef<View | null>(null);
   const stop = useCallback(() => { cancelAnimationFrame(frame.current); goal.current = null; }, []);
@@ -79,9 +81,23 @@ function useView(scene: Scene) {
       if (e.button !== 0 || (e.target as HTMLElement).closest('[data-still]')) return;
       stop();
       suppress.current = false;
+      // The first finger starts afresh: a press that ended outside the stage leaves nothing behind.
+      if (e.isPrimary) fingers.current.clear();
+      fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.current.size > 1) { drag.current = null; suppress.current = true; setDragging(false); return; }
       drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: live.current.view, moved: false, vx: 0, vy: 0, at: e.timeStamp };
     },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      const f = fingers.current;
+      if (f.size === 2 && f.has(e.pointerId)) {
+        const span = () => { const [a, b] = [...f.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+        const was = span();
+        f.set(e.pointerId, [e.clientX, e.clientY]);
+        const now = span(), r = e.currentTarget.getBoundingClientRect(), l = live.current;
+        const v = { ...l.view, x: l.view.x - (now.x - was.x) / l.view.k, y: l.view.y - (now.y - was.y) / l.view.k };
+        set(zoomAt(v, now.d / Math.max(1, was.d), now.x - r.left, now.y - r.top, l.scene, l.size));
+        return;
+      }
       const d = drag.current;
       if (!d || d.id !== e.pointerId) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -96,6 +112,7 @@ function useView(scene: Scene) {
       set(to);
     },
     onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
+      fingers.current.delete(e.pointerId);
       const d = drag.current;
       drag.current = null;
       setDragging(false);
@@ -111,7 +128,7 @@ function useView(scene: Scene) {
       };
       frame.current = requestAnimationFrame(coast);
     },
-    onPointerCancel: () => { drag.current = null; setDragging(false); },
+    onPointerCancel: (e: PointerEvent<HTMLDivElement>) => { fingers.current.delete(e.pointerId); drag.current = null; setDragging(false); },
     /** A drag that ended over a place is not a click on it. */
     onClickCapture: (e: MouseEvent) => { if (suppress.current) { suppress.current = false; e.preventDefault(); e.stopPropagation(); } },
     onDoubleClick: (e: MouseEvent<HTMLDivElement>) => {
