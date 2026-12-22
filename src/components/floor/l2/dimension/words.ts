@@ -41,10 +41,8 @@ export function historyLines(item: DimensionItem): HistoryLine[] {
   return out;
 }
 
-export const longDate = (t: string | undefined): string => {
-  const d = hallDate(t);
-  return d ? `${d} ${(t ?? '').slice(0, 4)}` : '';
-};
+/** `18 Dec 2026`: day and year both of the owner's own clock (the stored stamp is UTC). */
+export const longDate = (t: string | undefined): string => hallDate(t, true).split(',')[0];
 
 /** Large type fits a pitch; a paragraph of rulings reads at a smaller size. */
 export const rulingSize = (text: string): 'display' | 'large' | 'text' => (text.length <= 130 ? 'display' : text.length <= 340 ? 'large' : 'text');
