@@ -150,6 +150,21 @@ test('pof_studio_board GETs the board and passes the cards (with ids) and ops th
   assert.deepEqual(out, board);
 });
 
+test('a game id is judged by one rule in every tool that takes one', async () => {
+  const long = `g${'a'.repeat(49)}`;
+  const { pof, calls } = mock();
+  await tool('pof_game_where').handler({ game: long }, pof);
+  assert.equal(calls[0].path, `/api/games/${long}/where`, 'a registered id of 50 characters was refused');
+  for (const t of TOOLS) {
+    const { properties } = t.inputSchema as { properties: Record<string, unknown> };
+    const key = 'gameId' in properties ? 'gameId' : 'game' in properties ? 'game' : null;
+    if (!key) continue;
+    for (const bad of ['x', '../up', 'Big', `g${'a'.repeat(63)}`]) {
+      await assert.rejects(async () => t.handler({ ...t.example?.args, [key]: bad }, pof), /2-63 chars/, `${t.name} ${bad}`);
+    }
+  }
+});
+
 test('pof_game_where GETs the game\'s where route', async () => {
   const { pof, calls } = mock(() => ({ gameId: 'gtai', problems: [] }));
   await tool('pof_game_where').handler({ game: 'gtai' }, pof);

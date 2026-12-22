@@ -1,4 +1,4 @@
-import { type ToolDef, reqStr, optStr, optNum, reqObj, obj, STR, readOnly, writes } from './shared.js';
+import { type ToolDef, reqStr, optStr, optNum, reqObj, gameIdArg, obj, STR, readOnly, writes } from './shared.js';
 
 /**
  * The studio family (spark game-cockpit Phase B, 2026-12-13): the tools a Studio THREAD's Claude Code session
@@ -41,8 +41,6 @@ export const STUDIO_SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
 /** Mirrors `INBOX_SLUG`. */
 export const INBOX_SLUG = 'inbox';
 
-/** Game ids are registry keys (`pof`, `gtai`); this only keeps the URL segment path-safe — the app 404s an unknown one. */
-const GAME_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /** Mirrors `studioUrls` (the subset these tools call). */
 export const studioPaths = {
@@ -78,11 +76,8 @@ export const STUDIO_VIEW_PARAMS: Record<StudioView, string> = {
 
 // ── argument helpers ────────────────────────────────────────────────────────────────────────────────────────
 
-function gameArg(args: Record<string, unknown>): string {
-  const g = reqStr(args, 'game');
-  if (!GAME_ID.test(g)) throw new Error(`"game" must be a game id like "gtai" (lowercase letters, digits, dashes); got "${g}"`);
-  return g;
-}
+/** The app answers 404 for an id it does not know; the shared rule only keeps the URL segment safe. */
+const gameArg = (args: Record<string, unknown>) => gameIdArg(args, 'game');
 
 function threadArg(args: Record<string, unknown>): string {
   const s = optStr(args, 'thread') ?? INBOX_SLUG;

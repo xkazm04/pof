@@ -87,6 +87,16 @@ export function reqObj(args: Record<string, unknown>, key: string): Record<strin
   if (v == null || typeof v !== 'object' || Array.isArray(v)) throw new Error(`"${key}" (object) is required`);
   return v as Record<string, unknown>;
 }
+/** Mirrors `GAME_ID_PATTERN` (`src/lib/games/types.ts`, the `pof.game/1` slug rule); status.test.ts guards the mirror. */
+export const GAME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
+/** The game a call is about, checked by the one rule every game tool shares: the id becomes a URL segment. */
+export function gameIdArg(args: Record<string, unknown>, key: 'gameId' | 'game' = 'gameId'): string {
+  const g = reqStr(args, key);
+  if (!GAME_ID_PATTERN.test(g)) throw new Error(`"${key}" must be a game id like "my-game" (lowercase letters, digits, dashes, 2-63 chars); got "${g}"`);
+  return g;
+}
+
 export function qs(params: Record<string, string | number | undefined>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '') sp.set(k, String(v));

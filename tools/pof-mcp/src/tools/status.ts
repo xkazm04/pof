@@ -1,4 +1,4 @@
-import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
+import { type ToolDef, reqStr, optStr, gameIdArg, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 
 /**
  * The status family (Floor Plan WP2, 2026-12-17): the tools the owner's own LLM agent uses to onboard a game into
@@ -33,8 +33,7 @@ export const FLOOR_AREA_SIZES = ['S', 'M', 'L'] as const;
 export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video'] as const;
 /** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
-/** Mirrors `GAME_ID_PATTERN` (the `pof.game/1` slug rule). */
-export const GAME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+export { GAME_ID_PATTERN } from './shared.js';
 /** Mirrors `DimensionId` in `@pof-std/contracts` (`<area>.<camelCaseKey>`). */
 export const DIMENSION_ID = /^[a-z][a-z0-9]{1,31}\.[a-z][A-Za-z0-9]{1,47}$/;
 export const ACK_STATES = ['applied', 'failed'] as const;
@@ -67,11 +66,6 @@ export const LIST_CAP = 40;
 
 // ── argument helpers ────────────────────────────────────────────────────────────────────────────────────────
 
-function gameIdArg(args: Record<string, unknown>): string {
-  const g = reqStr(args, 'gameId');
-  if (!GAME_ID_PATTERN.test(g)) throw new Error(`"gameId" must be a game id like "my-game" (lowercase letters, digits, dashes, 2-63 chars); got "${g}"`);
-  return g;
-}
 
 function oneOf<T extends string>(args: Record<string, unknown>, key: string, allowed: readonly T[]): T {
   const v = reqStr(args, key);

@@ -1,4 +1,4 @@
-import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
+import { type ToolDef, reqStr, optStr, gameIdArg, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 
 /**
  * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's Hall in the Floor Plan
@@ -14,8 +14,6 @@ import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } fr
  * the app's routes, and a refusal comes back word for word. Reads are bounded.
  */
 
-/** Mirrors `GAME_ID_PATTERN` (the `pof.game/1` slug rule); `status.ts` guards the same mirror. */
-const GAME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
 /** Mirrors `OutputKind` in `src/lib/council/types.ts`. */
 export const DECIDE_KINDS = ['text', 'image', 'spike'] as const;
 export const REQUEST_SETTLE_STATES = ['done', 'failed'] as const;
@@ -34,11 +32,6 @@ type Rec = Record<string, unknown>;
 const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !Array.isArray(v);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-function gameIdArg(args: Rec): string {
-  const g = reqStr(args, 'gameId');
-  if (!GAME_ID_PATTERN.test(g)) throw new Error(`"gameId" must be a game id like "my-game" (lowercase letters, digits, dashes, 2-63 chars); got "${g}"`);
-  return g;
-}
 
 /** One variant, short: what it answers, its verdict and note, how many files. */
 function variantLine(v: Rec): Rec {
