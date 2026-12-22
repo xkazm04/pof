@@ -16,6 +16,7 @@ import { liveKeys, shortcutsFor } from '../keys';
 import { at, atArr, atStr } from './json';
 import css from './Dialog.module.css';
 import ui from './ui.module.css';
+import { PickStamp } from '@/components/floor/provenance/PickStamp';
 
 export interface LogEntry {
   key: number; entryId: string; name: string; action: string; says: string;
@@ -32,7 +33,7 @@ export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Doc
     <HallDialog title={`${e.name} · Record`} onClose={onClose} testId="hall-record">
       {dec ? (
         <div className={ui.rounded}>
-          {dec.answer ? <><strong>{dec.stateLabel} · {dec.answeredBy}, {hallDate(dec.answeredAt)}</strong><p>{dec.answer}</p></>
+          {dec.answer ? <><strong>{dec.stateLabel}</strong> <PickStamp who={dec.answeredBy} when={dec.answeredAt ? hallDate(dec.answeredAt) : undefined} /><p>{dec.answer}</p></>
             : dec.proposal ? <><strong>Proposed draft</strong><p>{dec.proposal}</p></> : dec.reason ? <><strong>{dec.stateLabel}</strong><p>{dec.reason}</p></> : 'No recorded answer.'}
         </div>
       ) : null}

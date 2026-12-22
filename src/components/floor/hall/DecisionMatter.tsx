@@ -13,6 +13,8 @@ import { hallDate } from './format';
 import { atStr } from './json';
 import m from './Matters.module.css';
 import ui from './ui.module.css';
+import { PickStamp } from '@/components/floor/provenance/PickStamp';
+import { DecisionLegend } from '@/components/floor/provenance/DecisionLegend';
 
 export function ArtPanel({ src }: { src: string }) {
   return (
@@ -59,7 +61,7 @@ export function DecisionMatter(p: MatterProps) {
           {plain
             ? <textarea className={m.own} placeholder="Write your answer here…" aria-label="Your answer" value={q.note} onChange={(ev) => update({ note: ev.target.value })} />
             : <Prose text={text} className={m.bigtext} />}
-          {dec.answeredBy ? <div className={ui.by}>{dec.answeredBy} · {hallDate(dec.answeredAt, true)}</div> : null}
+          {dec.answer ? <div className={ui.by}><PickStamp who={dec.answeredBy} when={dec.answeredAt ? hallDate(dec.answeredAt, true) : undefined} /></div> : null}
           <div className={m.source}><Icon name="file" size={16} />{atStr(dec, 'source') ?? dec.stateBasis}</div>
         </article>
         <div className={m.aside}>
@@ -67,6 +69,7 @@ export function DecisionMatter(p: MatterProps) {
           <Deps e={e} d={d} jump={jump} />
           <Related label="Open work" items={siblingsOf(d, e).filter((x) => x.op?.open)} onJump={jump} />
           <Related label={`In ${dec.areaLabel}`} items={inArea} onJump={jump} />
+          <DecisionLegend current={dec.state} />
         </div>
       </div>
     </>

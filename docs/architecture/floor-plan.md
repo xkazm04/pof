@@ -21,6 +21,16 @@ A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat 
 (`src/components/sim/`): the game's own combat tables, time to kill measured in the arena and designed from the weapons
 table, arena stations and sessions, read through `GET /api/games/<g>/combat-lab`. Its way back returns to the room.
 
+A decision carries its provenance (`src/lib/floor/provenance.ts`, drawn by `src/components/floor/provenance/`), on the
+Hall's decision card, its Record dialog, an operation's linked decision and the decision page. The **pick stamp** reads
+the stored `decided_by`: `You picked`, `Recorded by agent · <tool>` (the stored name is who wrote the line, so an agent
+never claims the owner's choice), or `Picker not recorded`. A check is **stale** when it ran before the decision's
+wording last changed (`wordingChangedAt` over the append-only `gs_history`: a draft, a changed answer, a confirm or lock
+with new words, or "not needed"); the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
+legend** folds the ladder (Not started, Asked now, Proposed, Confirmed, Locked, Proven) and the two states that are not
+rungs (Blocked, Not needed) in the Hall's own words, with the current state marked. The R0-R5 pipeline ladder of
+`lib/status/readiness` stays on `/status`: no registered game has pipeline catalogs.
+
 ## Data: one direction
 
 `game sources (status snapshot, catalogs, artifacts, game files) -> read model -> zod schema -> route -> FloorSource -> surface`

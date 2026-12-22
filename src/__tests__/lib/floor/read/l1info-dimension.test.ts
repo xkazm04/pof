@@ -91,7 +91,9 @@ describe('dimension pages', () => {
   it('shows stored checks and problems, open ones first, with their choices', () => {
     seed();
     const p = page('play.loop');
-    expect(p.checks).toEqual([{ name: 'Loop walk', passed: false, at: '2026-12-20T10:00:00.000Z', ref: 'runs/1.json' }]);
+    // The check is dated before the confirm (written at T0), so it proves an earlier wording: stale (B4).
+    expect(p.checks).toEqual([{ name: 'Loop walk', passed: false, at: '2026-12-20T10:00:00.000Z', ref: 'runs/1.json', stale: true }]);
+    expect(p.changedAt).toBe(T0.toISOString());
     expect(p.problems.map((x) => [x.id, x.open])).toEqual([['p-loop', true], ['p-old', false]]);
     expect(p.problems[0]).toMatchObject({ needsYou: true, choices: [{ label: 'Short nights', then: 'the old doc is rewritten' }] });
     expect(page('vision.pitch').problems).toEqual([]);

@@ -94,7 +94,10 @@ the commit itself. `--dead` lists today's unreachable files and keeps running af
   simulators know no registered game, so they get no page; agents keep them as MCP tools. Opened from a "Combat lab" door
   in the rail of a room the combat lab's tables built (Enemies, Abilities). `GET /api/games/<id>/combat-lab` now accepts
   a registered id that shares a built-in game's folder (`combatLabGameId`: `rtai` reads `gtai`'s lab).
-- **B4 Provenance + ladder** - who-picked stamp, stale-evidence chip, readiness legend from `lib/status/readiness`.
+- **B4 Provenance + ladder** - DONE 2026-12-22, re-scoped by the owner: the R0-R5 readiness ladder is computed only for
+  the `pof` sample's pipeline catalogs, so the legend is the DECISION ladder every registered game has. Pick stamp from
+  `decided_by` (an agent is "recorded by", never "picked"), stale chip when a check predates the decision's last
+  rewording, both on the Hall and the decision page (`docs/architecture/floor-plan.md`).
 - **B5 Fold the GTAI rooms** - Art and Voice into Art and Sound hall levels (Voice after the in-flight casting work lands).
 
 ## Track C - after the owner's go

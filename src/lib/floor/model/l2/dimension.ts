@@ -40,10 +40,12 @@ export const DimensionSchema = Open({
   decidedBy: ShortText.optional(),
   decidedAt: At.optional(),
   updatedAt: At.optional(),
+  /** When the wording last changed (from the history); a check older than this is stale. */
+  changedAt: At.optional(),
   origin: ShortText.optional(),
   /** The Hall's id for it (`at=hall/decision:<hallId>`). */
   hallId: Id,
-  checks: z.array(z.strictObject({ name: Text, passed: z.boolean(), at: At, ref: Text.optional() })),
+  checks: z.array(z.strictObject({ name: Text, passed: z.boolean(), at: At, ref: Text.optional(), /** Ran before the wording last changed. */ stale: z.boolean().optional() })),
   problems: z.array(z.strictObject({
     id: Id, title: Text, detail: Text.optional(), severity: ShortText, open: z.boolean(), openedAt: At, fixedAt: At.optional(),
     next: Text.optional(), who: ShortText.optional(), needsYou: z.boolean(),

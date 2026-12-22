@@ -8,6 +8,7 @@ import { hasCode } from '@/lib/floor/model/l2/codeText';
 import { Section, plain } from '../parts';
 import { historyLines, longDate, person } from './words';
 import { Worded } from './Worded';
+import { StaleChip } from '@/components/floor/provenance/PickStamp';
 import s from './dimension.module.css';
 
 export function ProblemList({ item }: { item: DimensionItem }) {
@@ -34,7 +35,7 @@ export function ProblemList({ item }: { item: DimensionItem }) {
       )}
       {item.checks.length > 0 && (
         <Section title="Checks" count={item.checks.length}>
-          <ul className={s.checks}>{item.checks.map((c, i) => <li key={`${c.at}${i}`} data-failed={!c.passed || undefined}><b>{c.passed ? 'Passed' : 'Failed'}<small>{longDate(c.at)}</small></b><Worded>{c.name}</Worded></li>)}</ul>
+          <ul className={s.checks}>{item.checks.map((c, i) => <li key={`${c.at}${i}`} data-failed={!c.passed || undefined} data-stale={c.stale || undefined}><b>{c.passed ? 'Passed' : 'Failed'}<small>{longDate(c.at)}</small>{c.stale ? <StaleChip /> : null}</b><Worded>{c.name}</Worded></li>)}</ul>
         </Section>
       )}
       {fixed.length > 0 && (

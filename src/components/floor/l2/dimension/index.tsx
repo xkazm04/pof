@@ -12,7 +12,9 @@ import { navigate } from '../../shell/route';
 import { Icon } from '../../media/Icon';
 import type { DeskContext } from '../L2Page';
 import { RecordHead, ScrollBox, Section, XLink, plain, type StatItem } from '../parts';
-import { BASIS_TITLE, comesNext, historyLines, longDate, person, rulingSize, whoWords } from './words';
+import { BASIS_TITLE, comesNext, historyLines, longDate, rulingSize, whoWords } from './words';
+import { PickStamp } from '@/components/floor/provenance/PickStamp';
+import { DecisionLegend } from '@/components/floor/provenance/DecisionLegend';
 import { DecisionMark, DecisionRow } from './DecisionMark';
 import { HistoryList, OptionRounds, PickedPicture, ProblemList } from './sections';
 import { Worded } from './Worded';
@@ -45,6 +47,7 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
           <ScrollBox name="Problems and reach">
             <PickedPicture item={item} ctx={ctx} />
             <ProblemList item={item} />
+            <DecisionLegend current={item.state} />
             <Reach item={item} ctx={ctx} go={go} />
             {brief && <HistoryList item={item} />}
           </ScrollBox>
@@ -56,16 +59,15 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
 }
 
 function Ruling({ item, waiting, onHall }: { item: DimensionItem; waiting: boolean; onHall: () => void }) {
-  const by = item.settled ? person(item.decidedBy) : undefined;
-  // Who wrote the line down is what is stored; only the owner's own name means the owner decided.
-  const from = [by ? (by === 'You' ? 'Settled by you' : `Recorded by ${by.replace(/^The /, 'the ')}`) : '', item.pick ? `picked option ${item.pick.label} in round ${item.pick.round}` : '', item.origin ?? ''].filter(Boolean).join(' \u00b7 ');
+  // Who wrote the line down is what is stored; only the owner's own name means the owner decided (B4 stamp).
+  const from = [item.pick ? `Option ${item.pick.label} in round ${item.pick.round}` : '', item.origin ?? ''].filter(Boolean).join(' \u00b7 ');
   return (
     <section className={s.ruling} data-basis={item.basis} data-role="dimension-ruling">
       <h2>{item.basis === 'none' && item.state === 'na' ? 'The question' : BASIS_TITLE[item.basis]}</h2>
       {item.ruling
         ? <blockquote data-size={rulingSize(item.ruling)}><Worded>{item.ruling}</Worded></blockquote>
         : <p className={s.unanswered}>{item.question}</p>}
-      {from && <p className={s.standing}>{from}</p>}
+      {(item.settled || from) && <p className={s.standing}>{item.settled && <PickStamp who={item.decidedBy} />}{item.settled && from ? ' \u00b7 ' : ''}{from}</p>}
       {item.ownerNote && <div className={s.aside}><b>Your note</b><p><Worded>{item.ownerNote}</Worded></p></div>}
       {item.reason && <div className={s.aside}><b>Why</b><p><Worded>{item.reason}</Worded></p></div>}
       {item.newerDraft && <div className={s.aside}><b>A newer draft is waiting</b><p><Worded>{item.newerDraft}</Worded></p></div>}

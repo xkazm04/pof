@@ -12,6 +12,7 @@ import { cap, hallDate, sentence } from './format';
 import { at, atArr, atNum, atStr, num } from './json';
 import o from './Ops.module.css';
 import ui from './ui.module.css';
+import { PickStamp } from '@/components/floor/provenance/PickStamp';
 
 export const REVIEW_CHOICES = [['recheck', 'Request recheck', 'Ask for fresh evidence.'], ['review', 'Mark reviewed', 'Leave the failed result on record.']] as const;
 
@@ -153,7 +154,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
           <Related label="Linked records" items={[linked, d.byId.get(atStr(links, 'work') ?? ''), d.byId.get(atStr(links, 'thought') ?? '')]} onJump={jump} />
           {linked?.decision?.answer || linked?.decision?.proposal ? (
             <div className={ui.rounded}>
-              <strong>{linked.decision.answer ? `${linked.decision.stateLabel} · ${linked.decision.answeredBy ?? ''}` : 'Proposed draft'}</strong>
+              <strong>{linked.decision.answer ? linked.decision.stateLabel : 'Proposed draft'}</strong>{linked.decision.answer ? <> <PickStamp who={linked.decision.answeredBy} /></> : null}
               <p>{linked.decision.answer ?? linked.decision.proposal}</p>
             </div>
           ) : null}

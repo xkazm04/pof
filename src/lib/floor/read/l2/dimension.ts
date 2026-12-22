@@ -27,6 +27,7 @@ import { buildL1 } from '../l1';
 import { DECISION_ROOMS } from '../l1/snapshot';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family, L2IndexEntry } from './family';
+import { isStaleCheck, wordingChangedAt } from '@/lib/floor/provenance';
 
 const KIND = 'dimension';
 
@@ -130,12 +131,16 @@ function page(game: FloorGame, id: string): L2Entry | null {
   // A problem's id inside free text ("chose X on p-goal-vs-price") reads as its title.
   const words = (t: string) => problems.reduce((s, p) => s.replaceAll(p.id, `\u201C${p.title}\u201D`), plainIds(t));
   const source = typeof d.source === 'string' ? d.source : undefined;
-  const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at: e.checked ?? e.at, ref: trunc(e.run_ref, 4000) }));
+  const changedAt = wordingChangedAt(d.history);
+  const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => {
+    const at = e.checked ?? e.at;
+    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), stale: isStaleCheck(at, changedAt) || undefined });
+  });
   const item = asItem(`${KIND}/${id}`, compact({
     kind: KIND, l1: { node: shows[0] ?? reaches[0] ?? 'vision', id, name: d.label }, title: d.label, dimension: id,
     area: d.area, areaLabel: d.areaLabel, question: d.question, who: typeof d.whoMeaning === 'string' ? d.whoMeaning : d.who,
     state: d.state, settled: d.settled, ...rulingOf(d), reason: d.reason ? words(d.reason) : undefined,
-    decidedBy: d.answeredBy, decidedAt: d.answeredAt, updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined, origin: originWords(source),
+    decidedBy: d.answeredBy, decidedAt: d.answeredAt, updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined, changedAt, origin: originWords(source),
     hallId: decisionId(game.id, id),
     checks, problems,
     rounds: roundsOf(game, id),
