@@ -41,11 +41,12 @@ function Field({ c, id, name }: { c: Combo; id: string; name: string }) {
 export function Weapons({ c }: { c: Combo }) {
   const by = [...new Set(c.field.map((f) => f.weapon))].map((weapon) => {
     const v = c.field.filter((f) => f.weapon === weapon).map((f) => f.damagePerS).sort((a, b) => a - b), m = v.length >> 1;
-    return { weapon, n: v.length, mid: v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2 };
+    return { weapon, n: v.length, mid: Number((v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2).toFixed(1)) };
   }).sort((a, b) => b.mid - a.mid);
+  const top = by[0]?.mid || 1;
   return (
     <dl className={s.weapons}>
-      {by.map((x) => <div key={x.weapon} data-me={x.weapon === c.weapon ? '' : undefined}><dt>{x.weapon}</dt><u aria-hidden="true"><i style={{ width: `${(x.mid / by[0].mid) * 100}%` }} /></u><dd>{x.mid}</dd></div>)}
+      {by.map((x) => <div key={x.weapon} data-me={x.weapon === c.weapon ? '' : undefined}><dt>{x.weapon}</dt><u aria-hidden="true"><i style={{ width: `${(x.mid / top) * 100}%` }} /></u><dd>{x.mid}</dd></div>)}
     </dl>
   );
 }
@@ -64,7 +65,7 @@ export function Compare({ c, id, name }: { c: Combo; id: string; name: string })
 
 export function SameWeapon({ c, id, onOpen }: { c: Combo; id: string; onOpen: (kind: string, key: string) => void }) {
   const kin = c.field.filter((f) => f.weapon === c.weapon).sort((a, b) => b.damagePerS - a.damagePerS);
-  const top = Math.max(...c.field.map((f) => f.damagePerS));
+  const top = Math.max(...c.field.map((f) => f.damagePerS)) || 1;
   return (
     <ul className={s.kin}>
       {kin.map((f) => {

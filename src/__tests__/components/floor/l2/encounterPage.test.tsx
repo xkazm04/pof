@@ -7,10 +7,11 @@ import type { DeskContext } from '@/components/floor/l2/L2Page';
 import { AchievementPage } from '@/components/floor/l2/StoryPagesAchievement';
 import EnemyPage from '@/components/floor/l2/enemy';
 import EncounterPage from '@/components/floor/l2/encounter';
+import { Weapons } from '@/components/floor/l2/encounter/Combo';
 import { Plan } from '@/components/floor/l2/encounter/Plan';
 import { doorway, place } from '@/components/floor/l2/encounter/geometry';
 import { Threat, Waves } from '@/components/floor/l2/encounter/Waves';
-import type { Arena, EncounterItem, Wave } from '@/lib/floor/model/l2/encounter';
+import type { Arena, Combo, EncounterItem, Wave } from '@/lib/floor/model/l2/encounter';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
 
 afterEach(cleanup);
@@ -104,5 +105,15 @@ describe('a worst case is not read as a measurement', () => {
     expect(text).toContain('a player with 380 life who avoids nothing');
     expect(titles).toBe(0);
     expect(page(arena()).text).not.toContain('At worst');
+  });
+});
+
+describe('the middle chain of each weapon', () => {
+  it('is a tidy number, and draws no broken bar when nothing does damage', () => {
+    const field = (v: number[]) => v.map((damagePerS, i) => ({ id: `c${i}`, name: `c${i}`, weapon: 'Axe', seconds: 1, damagePerS, strikes: 1 }));
+    const draw = (v: number[]) => { const { container } = render(<Weapons c={{ weapon: 'Axe', field: field(v) } as unknown as Combo} />); const out = [container.querySelector('dd')?.textContent, container.querySelector('i')?.style.width]; cleanup(); return out; };
+    expect(draw([12.3, 12.4])).toEqual(['12.4', '100%']);
+    expect(draw([10, 20])).toEqual(['15', '100%']);
+    expect(draw([0, 0])).toEqual(['0', '0%']);
   });
 });
