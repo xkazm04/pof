@@ -38,3 +38,13 @@ describe('a rules record with nothing written', () => {
     expect(t).not.toContain('undefined');
   });
 });
+
+describe('an effect among its rivals', () => {
+  const rivals = [{ name: 'This effect', here: true, window: '4 s', total: 40, perSecond: 10, stacking: 'Refreshes' }, { name: 'Bleeding', window: '6 s', total: 60, perSecond: 10, stacking: 'Refreshes' }];
+  it('is called by its own name, and its resistance by its own damage type', () => {
+    const t = show('Poisoned', { type: 'status', damageType: 'Poison', rivals, resist: [{ label: 'Normal', total: 40, unit: 'damage' }] });
+    expect(t).not.toContain('Burning');
+    expect(t).toContain('Poisonedover 4 s');
+    expect(t).toContain('After poison resistance');
+  });
+});

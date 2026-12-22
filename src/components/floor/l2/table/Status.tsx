@@ -18,7 +18,8 @@ function Curve({ t, period, duration }: { t: NonNullable<StatusSheet['tick']>; p
   );
 }
 
-export default function Status({ x }: { x: StatusSheet }) {
+/** `name`: the effect's own name, as its page is titled. */
+export default function Status({ x, name }: { x: StatusSheet; name: string }) {
   const rules: StatItem[] = [
     ...(x.duration !== undefined ? [{ label: x.does && !x.dispellable ? 'Lasts at most' : 'Lasts', value: fmt(x.duration), unit: 's' }] : []),
     ...(x.stacking ? [{ label: 'When hit again', value: x.stacking }] : []),
@@ -53,14 +54,14 @@ export default function Status({ x }: { x: StatusSheet }) {
       {r || x.rivals ? (
         <div className={r && x.rivals ? c.two : undefined}>
           {r ? (
-            <Section title={r[0].unit === 'damage' ? 'After fire resistance' : 'Against tougher targets'}>
+            <Section title={r[0].unit === 'damage' ? `After ${x.damageType ? `${x.damageType.toLowerCase()} ` : ''}resistance` : 'Against tougher targets'}>
               <Bars label="By target" nameWidth="6rem" valueWidth="6.4rem" rows={r.map((k) => ({ key: k.label, name: k.label, value: k.total, shown: k.note === 'Immune' ? 'Immune' : fmt(k.total), note: k.note === 'Immune' ? undefined : k.unit, title: k.note, on: !k.note?.startsWith('Planned'), off: k.note?.startsWith('Planned') }))} />
               {r.some((k) => k.note?.startsWith('Planned')) ? <p className={c.small} style={{ marginTop: 8 }}>Grey rows are planned: that resistance is not in the game yet, so today every target flies the full distance.</p> : null}
             </Section>
           ) : null}
           {x.rivals ? (
             <Section title="Next to the other lasting wounds">
-              <Bars label="Total damage from the same hit" nameWidth="6rem" valueWidth="6.4rem" rows={x.rivals.map((k) => ({ key: k.name, name: k.here ? 'Burning' : k.name, sub: `over ${k.window}`, value: k.total, shown: fmt(k.total), note: `${fmt(k.perSecond)} a second`, on: k.here, title: k.stacking }))} />
+              <Bars label="Total damage from the same hit" nameWidth="6rem" valueWidth="6.4rem" rows={x.rivals.map((k) => ({ key: k.name, name: k.here ? name : k.name, sub: `over ${k.window}`, value: k.total, shown: fmt(k.total), note: `${fmt(k.perSecond)} a second`, on: k.here, title: k.stacking }))} />
               <p className={c.small} style={{ marginTop: 8 }}>One application of each, from the same hit.</p>
             </Section>
           ) : null}

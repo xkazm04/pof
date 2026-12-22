@@ -55,7 +55,7 @@ export default function TablePage({ ctx, item }: { ctx: DeskContext; item: Table
   return (
     <RulesFrame ctx={ctx} item={item} noun={NOUN[x.type]} stamp={h.stamp} meta={h.meta} intro={h.intro} figures={h.figures} linksTitle={h.links} shown={shown} openWide>
       {x.type === 'affix' ? <Affix x={x} /> : x.type === 'loot' ? <Loot x={x} me={ctx.page.key} onOpen={ctx.open} /> : x.type === 'recipe' ? <Recipe x={x} onOpen={ctx.open} />
-        : x.type === 'currency' ? <Currency x={x} /> : x.type === 'vendor' ? <Vendor x={x} onOpen={ctx.open} /> : x.type === 'faction' ? <Faction x={x} onOpen={ctx.open} /> : <Status x={x} />}
+        : x.type === 'currency' ? <Currency x={x} /> : x.type === 'vendor' ? <Vendor x={x} onOpen={ctx.open} /> : x.type === 'faction' ? <Faction x={x} onOpen={ctx.open} /> : <Status x={x} name={item.title} />}
     </RulesFrame>
   );
 }
