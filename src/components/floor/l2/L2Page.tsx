@@ -91,7 +91,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   const want = `${gameId}|${kind}|${itemKey}`;
   const [loaded, setLoaded] = useState<{ want: string; page: FloorL2 | null; error?: string } | null>(null);
   const [collection, setCollection] = useState<{ room: string; data: FloorL1 } | null>(null);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [opened, setOpened] = useState<{ want: string; dialog: Dialog } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const desk = useRef<HTMLElement>(null);
   const dir = useDirectory(source, gameId);
@@ -128,7 +128,11 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     [mediaFacts, recordFacts],
   );
 
-  const close = useCallback(() => setDialog(null), []);
+  // A dialog belongs to the record it was opened on: the browser's Back leads to another record, not under this dialog.
+  if (opened && opened.want !== want) setOpened(null);
+  const dialog = opened?.want === want ? opened.dialog : null;
+  const setDialog = useCallback((d: Dialog) => setOpened({ want, dialog: d }), [want]);
+  const close = useCallback(() => setOpened(null), []);
   const open = useCallback((k: string, key: string) => {
     const e = findEntry(dir, k, key);
     onOpen(e?.room ?? (isLoreKind(k) ? LORE_ROOM : room), k, key);
@@ -145,7 +149,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       sources: () => setDialog({ title: `Sources · ${recordTitle(page)}`, body: <SourcesBody ctx={c} page={page} /> }),
     };
     return c;
-  }, [page, source, gameId, room, dir, facts, open, close]);
+  }, [page, source, gameId, room, dir, facts, open, close, setDialog]);
 
   // The address keeps the list the reader came from; both arrive in the browser only.
   const { list: peers, at } = useMemo(() => pagesOf(dir, rows, dir ? window.location.search : '', room, kind, itemKey), [dir, rows, room, kind, itemKey]);
