@@ -127,3 +127,29 @@ test('pof_drain_queue sends an empty scope key on, so the route refuses it inste
   await tool('pof_drain_queue').handler({ catalogId: 'items', entityId: '' }, pof);
   assert.equal(calls[0].path, '/api/pipeline-artifacts/drain?catalogId=items&entityId=');
 });
+
+// ── pof_get_acceptance: verdicts, not the stored content ─────────────────────
+
+const STORED = Array.from({ length: 50 }, (_, i) => ({
+  catalogId: 'items', entityId: `item-${i % 5}`, step: `Step ${i}`, status: i % 2 ? 'pass' : 'fail', tier: 'L1', reason: 'r', updatedAt: 't',
+  data: { text: 'x'.repeat(4000) }, ueAssets: ['/Game/Items/A'], contentHash: 'h',
+}));
+
+test('pof_get_acceptance returns each verdict without the step content', async () => {
+  const { pof } = recorder(STORED);
+  const out = await tool('pof_get_acceptance').handler({ catalogId: 'items' }, pof) as Record<string, any>;
+  assert.deepEqual(out.steps[0], { entityId: 'item-0', step: 'Step 0', status: 'fail', tier: 'L1', reason: 'r', updatedAt: 't', ueAssets: ['/Game/Items/A'] });
+  assert.deepEqual(out.summary, { total: 50, pass: 25, pending: 0, fail: 25, deferred: 0 });
+  const size = JSON.stringify(out).length;
+  assert.ok(size < 10_000, `${size} characters for 50 verdicts`);
+});
+
+test('pof_get_acceptance caps a wide read and counts the rest; full: true returns the stored rows', async () => {
+  const many = Array.from({ length: 5 }, () => STORED).flat();
+  const wide = await tool('pof_get_acceptance').handler({ catalogId: 'items' }, recorder(many).pof) as Record<string, any>;
+  assert.equal(wide.steps.length, 200);
+  assert.equal(wide.stepsNotShown, 50);
+  assert.equal(wide.summary.total, 250);
+  const full = await tool('pof_get_acceptance').handler({ catalogId: 'items', entityId: 'item-1', full: true }, recorder(STORED).pof) as Record<string, any>;
+  assert.deepEqual(full.steps, STORED);
+});

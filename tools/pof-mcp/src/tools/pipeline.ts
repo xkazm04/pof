@@ -14,6 +14,11 @@ const DRAIN_KEYS = [
 /** A drain answers when its whole batch has run, and a batch can boot the editor many times over. */
 const DRAIN_WAIT_MS = 4 * 3600_000;
 
+interface StoredVerdict { entityId: string; step: string; status: string; tier?: string; reason?: string; updatedAt?: string; ueAssets?: string[] }
+
+/** Verdicts listed by one pof_get_acceptance call; the summary counts them all. */
+const VERDICT_ROWS = 200;
+
 interface SettlePass { pass: string; examined: number; lifts: number; drops: number; moves: unknown; cause: string | null; remedy?: string; rows: Array<{ from: string; to: string }> }
 interface SettleReply { plan: { passes: SettlePass[]; totals: { lifts: number; drops: number } }; ueRoot: string | null; remaining: unknown; confirmedDrops?: number }
 
@@ -166,16 +171,27 @@ export const PIPELINE_TOOLS: ToolDef[] = [
     name: 'pof_get_acceptance',
     annotations: readOnly('Get acceptance'),
     description:
-      "Persisted acceptance for a catalog (or one entity): every step's status/tier/reason plus a pass/pending/fail/deferred summary — the config-complete rollup.",
-    inputSchema: obj({ catalogId: STR, entityId: STR }, ['catalogId']),
+      "Persisted acceptance for a catalog (or one entity): every step's status/tier/reason and UE assets plus a pass/pending/fail/deferred summary — the config-complete rollup. The stored content stays out: read one step with pof_get_step, or pass full: true with an entityId. At most 200 steps are listed (the rest counted in stepsNotShown); the summary covers all of them.",
+    inputSchema: obj(
+      {
+        catalogId: STR,
+        entityId: { type: 'string', description: 'Restrict to one entity. Omit for the whole catalog.' },
+        full: { type: 'boolean', description: 'true returns the stored rows with their whole content (can be very large; scope it with entityId). Default false.' },
+      },
+      ['catalogId'],
+    ),
     example: { args: { catalogId: 'items' } },
     handler: async (args, pof) => {
       const catalogId = reqStr(args, 'catalogId');
       const entityId = optStr(args, 'entityId');
-      const steps = await pof.get<Array<{ status: string }>>(`/api/pipeline-artifacts${qs({ catalogId, entityId })}`);
-      const summary: Record<string, number> = { total: steps.length, pass: 0, pending: 0, fail: 0, deferred: 0 };
-      for (const s of steps) summary[s.status] = (summary[s.status] ?? 0) + 1;
-      return { catalogId, entityId: entityId ?? null, steps, summary };
+      const rows = await pof.get<StoredVerdict[]>(`/api/pipeline-artifacts${qs({ catalogId, entityId })}`);
+      const summary: Record<string, number> = { total: rows.length, pass: 0, pending: 0, fail: 0, deferred: 0 };
+      for (const s of rows) summary[s.status] = (summary[s.status] ?? 0) + 1;
+      if (args.full === true) return { catalogId, entityId: entityId ?? null, steps: rows, summary };
+      const steps = rows.slice(0, VERDICT_ROWS).map((r) => ({
+        entityId: r.entityId, step: r.step, status: r.status, tier: r.tier, reason: r.reason, updatedAt: r.updatedAt, ueAssets: r.ueAssets,
+      }));
+      return { catalogId, entityId: entityId ?? null, steps, stepsNotShown: rows.length - steps.length, summary };
     },
   },
   {
