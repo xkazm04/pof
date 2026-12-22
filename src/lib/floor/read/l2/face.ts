@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { FloorGame } from '../game';
 import { imagePath } from '../l0/snapshotAreas';
+import { resolveGameFile } from '../places';
 
 export interface Face { image?: string; /** The picture is a row of poses: show its first one. */ strip?: boolean }
 
@@ -33,7 +34,9 @@ export function faceKind([w, h]: readonly [number, number], name: string): 'face
 export function faceOf(game: FloorGame, image: unknown): Face {
   const rel = imagePath(game, image);
   if (!rel) return {};
-  const size = game.root ? pngSize(path.join(game.root, rel)) : undefined;
+  // The file the media route serves: the game's folder first, then Poof's own area for the game.
+  const at = resolveGameFile(game.id, rel, { gameRoot: game.root });
+  const size = at.ok ? pngSize(at.data.abs) : undefined;
   const kind = size ? faceKind(size, path.basename(rel)) : 'face';
   return kind === 'sheet' ? {} : { image: rel, ...(kind === 'strip' ? { strip: true } : {}) };
 }

@@ -12,6 +12,7 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { gameCatalogs } from '@/lib/floor/read/l2/catalog';
+import { faceOf } from '@/lib/floor/read/l2/face';
 import { linkTo } from '@/lib/floor/read/l2/graph/built';
 import { questVoices } from '@/lib/floor/read/l2/questVoice';
 import { readGameTheme } from '@/lib/floor/read/theme';
@@ -233,5 +234,20 @@ describe('a sound row that names a quest', () => {
     const g = game({ inventory: [{ id: 'voice', room: 'sound', kind: 'voice', label: 'Voice', items: [{ name: 'Quest 2 dock-run (1 line)', state: 'partial', note: 'all voiced TEMP' }] }] });
     expect((page(g, 'audio', 'voice-1')?.script as { text: string }[]).map((l) => l.text)).toEqual(['On the run.']);
     expect(questVoices(g).line('dock', 'dock-hello').state).toBe('recorded');
+  });
+});
+
+describe('a character picture that Poof keeps for the game', () => {
+  it('is measured where it is, so a strip of poses is drawn as a strip', () => {
+    vi.stubEnv('POF_DB_PATH', path.join(base, 'pof.db'));
+    const png = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]).copy(png);
+    png.writeUInt32BE(1200, 16); png.writeUInt32BE(200, 20);
+    const at = (dir: string, file: string) => { mkdirSync(path.join(dir, 'media'), { recursive: true }); writeFileSync(path.join(dir, 'media', file), png); };
+    at(path.join(base, 'game'), 'own.png');
+    at(path.join(base, `games/${G}`), 'kept.png');
+    const g = game({});
+    expect(faceOf(g, { path: 'media/own.png' })).toEqual({ image: 'media/own.png', strip: true });
+    expect(faceOf(g, { path: 'media/kept.png' })).toEqual({ image: 'media/kept.png', strip: true });
   });
 });
