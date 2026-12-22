@@ -1,48 +1,102 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPofClient, PofApiError, originFromEnv } from './pofClient.js';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createPofClient, PofApiError, originFromEnv, DEFAULT_CALL_MS } from './pofClient.js';
 
-type FetchLike = (...args: unknown[]) => Promise<unknown>;
-function mockFetch(impl: FetchLike): void {
-  (globalThis as unknown as { fetch: FetchLike }).fetch = impl;
+/** Run `fn` against a real local HTTP server, so what is tested is the transport and not a stub of it. */
+async function withServer(handler: http.RequestListener, fn: (origin: string) => Promise<void>): Promise<void> {
+  const server = http.createServer(handler);
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    await fn(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+  }
+}
+
+const json = (res: http.ServerResponse, status: number, body: unknown) => {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+};
+
+/** The message a call fails with (and its status), asserting that it is a PofApiError. */
+async function failure(p: Promise<unknown>): Promise<PofApiError> {
+  try {
+    await p;
+  } catch (e) {
+    assert.ok(e instanceof PofApiError, `not a PofApiError: ${String(e)}`);
+    return e;
+  }
+  throw new Error('the call did not fail');
 }
 
 test('unwraps a success envelope to data', async () => {
-  mockFetch(async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { hello: 'world' } }) }));
-  const pof = createPofClient('http://x');
-  assert.deepEqual(await pof.get('/api/x'), { hello: 'world' });
+  await withServer((_q, res) => json(res, 200, { success: true, data: { hello: 'world' } }), async (origin) => {
+    assert.deepEqual(await createPofClient(origin).get('/api/x'), { hello: 'world' });
+  });
 });
 
 test('throws PofApiError carrying the server error message on a failure envelope', async () => {
-  mockFetch(async () => ({ ok: false, status: 400, json: async () => ({ success: false, error: 'bad thing' }) }));
-  const pof = createPofClient('http://x');
-  await assert.rejects(
-    () => pof.get('/api/x'),
-    (e: unknown) => e instanceof PofApiError && e.message === 'bad thing' && e.status === 400,
-  );
+  await withServer((_q, res) => json(res, 400, { success: false, error: 'bad thing' }), async (origin) => {
+    const e = await failure(createPofClient(origin).get('/api/x'));
+    assert.equal(e.message, 'bad thing');
+    assert.equal(e.status, 400);
+  });
 });
 
-test('maps a network failure to a friendly "backend not reachable" error', async () => {
-  mockFetch(async () => {
-    throw new Error('ECONNREFUSED');
+test('a server that is not running is "not reachable", with how to start it', async () => {
+  let dead = '';
+  await withServer((_q, res) => res.end(), async (origin) => { dead = origin; });
+  const e = await failure(createPofClient(dead).get('/api/x'));
+  assert.match(e.message, /not reachable/);
+  assert.match(e.message, /ECONNREFUSED/);
+  assert.ok(e.message.includes(dead));
+});
+
+test('a call past its deadline says the work may still be running, never "not reachable"', async () => {
+  await withServer(() => { /* never answers */ }, async (origin) => {
+    const e = await failure(createPofClient(origin).post('/api/slow', {}, { timeoutMs: 80 }));
+    assert.doesNotMatch(e.message, /not reachable/);
+    assert.match(e.message, /did not answer/);
+    assert.match(e.message, /may still be running/);
+    assert.ok(e.message.includes('/api/slow'));
   });
-  const pof = createPofClient('http://127.0.0.1:3000');
-  await assert.rejects(
-    () => pof.get('/api/x'),
-    (e: unknown) => e instanceof PofApiError && /not reachable/.test((e as Error).message),
-  );
+});
+
+test('a deadline also covers a body that stalls half way', async () => {
+  await withServer((_q, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.write('{"success":'); }, async (origin) => {
+    const e = await failure(createPofClient(origin).get('/api/half', { timeoutMs: 80 }));
+    assert.match(e.message, /did not answer/);
+  });
+});
+
+test('a connection dropped before the answer says the outcome is unknown, never "not reachable"', async () => {
+  await withServer((req) => { req.socket.destroy(); }, async (origin) => {
+    const e = await failure(createPofClient(origin).post('/api/gone', { a: 1 }));
+    assert.doesNotMatch(e.message, /not reachable/);
+    assert.match(e.message, /closed the connection/);
+    assert.match(e.message, /may or may not/);
+  });
+});
+
+test('the default deadline is longer than any ordinary route needs', () => {
+  assert.equal(DEFAULT_CALL_MS, 300_000);
 });
 
 test('post serializes the body and unwraps the result', async () => {
-  let seenBody: string | undefined;
-  mockFetch(async (_url: unknown, init: unknown) => {
-    seenBody = (init as { body?: string }).body;
-    return { ok: true, status: 200, json: async () => ({ success: true, data: { ok: 1 } }) };
+  let seen = '';
+  let method = '';
+  await withServer((req, res) => {
+    method = req.method ?? '';
+    req.on('data', (c) => { seen += String(c); });
+    req.on('end', () => json(res, 200, { success: true, data: { ok: 1 } }));
+  }, async (origin) => {
+    assert.deepEqual(await createPofClient(origin).post('/api/y', { a: 2, name: 'žluť' }), { ok: 1 });
   });
-  const pof = createPofClient('http://x');
-  const out = await pof.post('/api/y', { a: 2 });
-  assert.deepEqual(out, { ok: 1 });
-  assert.equal(seenBody, JSON.stringify({ a: 2 }));
+  assert.equal(method, 'POST');
+  assert.equal(seen, JSON.stringify({ a: 2, name: 'žluť' }));
 });
 
 test('originFromEnv prefers POF_APP_ORIGIN, then PORT, then the dev default', () => {
@@ -51,26 +105,24 @@ test('originFromEnv prefers POF_APP_ORIGIN, then PORT, then the dev default', ()
   assert.equal(originFromEnv({}), 'http://127.0.0.1:3000');
 });
 
-test('sends x-operator-token on get and post when POF_OPERATOR_TOKEN is set', async () => {
-  const seen: Array<Record<string, string>> = [];
-  mockFetch(async (_url: unknown, init: unknown) => {
-    seen.push((init as { headers: Record<string, string> }).headers);
-    return { ok: true, status: 200, json: async () => ({ success: true, data: 1 }) };
+async function headersSeen(env: Record<string, string | undefined>): Promise<http.IncomingHttpHeaders[]> {
+  const seen: http.IncomingHttpHeaders[] = [];
+  await withServer((req, res) => { seen.push(req.headers); req.resume(); json(res, 200, { success: true, data: 1 }); }, async (origin) => {
+    const pof = createPofClient(origin, env);
+    await pof.get('/api/a');
+    await pof.post('/api/b', {});
   });
-  const pof = createPofClient('http://x', { POF_OPERATOR_TOKEN: 's3cret' });
-  await pof.get('/api/a');
-  await pof.post('/api/b', {});
+  return seen;
+}
+
+test('sends x-operator-token on get and post when POF_OPERATOR_TOKEN is set', async () => {
+  const seen = await headersSeen({ POF_OPERATOR_TOKEN: 's3cret' });
   assert.equal(seen.length, 2);
   for (const h of seen) assert.equal(h['x-operator-token'], 's3cret');
 });
 
 test('sends no operator header when no token is configured', async () => {
-  let seen: Record<string, string> = {};
-  mockFetch(async (_url: unknown, init: unknown) => {
-    seen = (init as { headers: Record<string, string> }).headers;
-    return { ok: true, status: 200, json: async () => ({ success: true, data: 1 }) };
-  });
-  await createPofClient('http://x', {}).get('/api/a');
-  assert.equal('x-operator-token' in seen, false);
-  assert.equal(seen['Content-Type'], 'application/json');
+  const [h] = await headersSeen({});
+  assert.equal('x-operator-token' in h, false);
+  assert.equal(h['content-type'], 'application/json');
 });

@@ -1,4 +1,4 @@
-import type { PofClient } from '../pofClient.js';
+import { DEFAULT_CALL_MS, type PofClient } from '../pofClient.js';
 import { type ToolDef, reqStr, optStr, optNum, reqObj, qs, obj, STR, NUM, BOOL, readOnly, writes } from './shared.js';
 
 const PORTQ = (args: Record<string, unknown>) => (optNum(args, 'port') != null ? { port: optNum(args, 'port') } : {});
@@ -31,6 +31,12 @@ async function settleGates(
 }
 
 const HISTORY_PATH = '/api/packaging/history';
+
+/** Above the preflight route's longest check (the 15 minute asset validation). */
+const PREFLIGHT_WAIT_MS = 17 * 60_000;
+
+/** The compile route waits `timeoutSeconds` (default 120) plus a margin; wait longer than it does. */
+const compileWaitMs = (seconds: number | undefined) => Math.max(DEFAULT_CALL_MS, ((seconds ?? 120) + 30) * 1000);
 
 // ── build wait ───────────────────────────────────────────────────────────────
 
@@ -187,7 +193,7 @@ export const UE_TOOLS: ToolDef[] = [
       pof.post(`/api/pof-bridge/compile${qs(PORTQ(args))}`, {
         ...(args.waitForComplete != null ? { waitForComplete: args.waitForComplete === true } : {}),
         ...(optNum(args, 'timeoutSeconds') != null ? { timeoutSeconds: optNum(args, 'timeoutSeconds') } : {}),
-      }),
+      }, { timeoutMs: compileWaitMs(optNum(args, 'timeoutSeconds')) }),
   },
   {
     name: 'pof_ue_run_tests',
@@ -342,7 +348,7 @@ export const UE_TOOLS: ToolDef[] = [
         ueVersion: reqStr(args, 'ueVersion'),
         ...(optStr(args, 'mapName') ? { mapName: optStr(args, 'mapName') } : {}),
         ...(optStr(args, 'check') ? { check: optStr(args, 'check') } : {}),
-      }),
+      }, { timeoutMs: PREFLIGHT_WAIT_MS }),
   },
   {
     name: 'pof_package_history',

@@ -11,6 +11,9 @@ const DRAIN_KEYS = [
   'screenshotPath', 'visualMode', 'projectPath', 'autoCapture',
 ] as const;
 
+/** A drain answers when its whole batch has run, and a batch can boot the editor many times over. */
+const DRAIN_WAIT_MS = 4 * 3600_000;
+
 /** Pipeline loop: discover → recipe → submit → accept → drain. */
 export const PIPELINE_TOOLS: ToolDef[] = [
   {
@@ -194,7 +197,7 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       const body: Record<string, unknown> = {};
       for (const k of DRAIN_KEYS) if (args[k] !== undefined && args[k] !== null) body[k] = args[k];
       if (args.allowSpawn === true) body.executor = 'spawn';
-      return pof.post('/api/pipeline-artifacts/drain', body);
+      return pof.post('/api/pipeline-artifacts/drain', body, { timeoutMs: DRAIN_WAIT_MS });
     },
   },
 ];
