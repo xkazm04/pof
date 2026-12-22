@@ -44,3 +44,13 @@ describe('a played conversation', () => {
     expect(screen.getByRole('log').textContent).toContain('A friend.');
   });
 });
+
+describe('a control two actions share', () => {
+  const layer = { name: 'On foot', bindings: [{ action: 'jump', name: 'Jump', shown: 'A', controls: ['FaceButton_Bottom'] }, { action: 'talk', name: 'Talk', shown: 'A', controls: ['FaceButton_Bottom'] }] };
+  it('names both on the drawing', () => {
+    const controls = { device: 'gamepad', layers: [layer] } as unknown as GraphControls;
+    render(<ControlStage controls={controls} layer={layer as unknown as GraphControls['layers'][number]} on={null} onPick={() => undefined} />);
+    expect(screen.getByTestId('graph-pad').textContent).toContain('Jump');
+    expect(screen.getByTestId('graph-pad').textContent).toContain('Talk');
+  });
+});
