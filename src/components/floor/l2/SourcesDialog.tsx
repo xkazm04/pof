@@ -7,7 +7,7 @@
 import type { FloorL2, JsonValue, MediaItem, Stage } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
 import { Still, magnify } from './MediaView';
-import { basis, cap, compact, fileSize } from './media';
+import { basis, cap, compact, fileSize, stageName } from './media';
 import { Fields, Fold, Heading, Note, StateFlag, arr, human, obj, plain, str } from './parts';
 import { stepsOf } from './recordStatus';
 import s from './SourcesDialog.module.css';
@@ -38,7 +38,7 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
           <div className={s.rows}>
             {stages.map((t) => (
               <div key={t.key}>
-                <b>{t.label}</b><StateFlag state={t.state} />
+                <b>{stageName(t, String(it.kind))}</b><StateFlag state={t.state} />
                 <p>{t.source ?? 'No source stated.'}{t.bullets?.length ? <small>{[...new Set(t.bullets.map((b) => b.source))].join(' \u00b7 ')}</small> : null}</p>
               </div>
             ))}

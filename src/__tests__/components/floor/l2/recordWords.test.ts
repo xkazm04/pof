@@ -85,6 +85,19 @@ describe('the size of a file', () => {
   });
 });
 
+describe('the stages under Sources', () => {
+  it('have the names the page gives them', () => {
+    const stage = (key: string, label: string) => ({ key, label, state: 'missing' });
+    const names = (kind: string) => {
+      const page = { gameId: 'g', key: 'k', item: { kind, pipeline: [stage('ingame', 'Look in game'), stage('attack', 'Attack animation (GIF)'), stage('other', 'Something else')] } } as unknown as FloorL2;
+      const html = renderToStaticMarkup(createElement(SourcesBody, { ctx: { media: (p: string) => p, dialog: () => {} } as unknown as DeskContext, page }));
+      return [...html.matchAll(/<div><b>([^<]+)<\/b>/g)].map((x) => x[1]);
+    };
+    expect(names('weapon')).toEqual(['In game', 'Attack', 'Something else']);
+    expect(names('spell')).toEqual(['In game', 'Cast', 'Something else']);
+  });
+});
+
 describe('a sound that is designed but not made', () => {
   it('counts one part and one mix as one', () => {
     const design = (parts: number, layers: number) => silence({ design: { parts: Array(parts).fill({}), layers: Array(layers).fill({}) } } as unknown as AudioItem).text;
