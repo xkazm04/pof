@@ -119,3 +119,17 @@ describe('the written lines', () => {
     expect(JSON.stringify(page(g, 'character', 'dent'))).not.toContain('Cut from the quest');
   });
 });
+
+describe('a picture named by its asset id', () => {
+  it('is the game\'s own file, not the one a bound game keeps under the same id', () => {
+    mkdirSync(path.join(base, 'game/art'));
+    for (const f of ['own.png', 'other.png']) writeFileSync(path.join(base, 'game/art', f), 'x');
+    const put = db.prepare('INSERT INTO gs_assets (game_id, id, name, path) VALUES (?, ?, ?, ?)');
+    put.run(G, 'hero-shot', 'Hero', 'art/own.png');
+    put.run('aaa', 'hero-shot', 'Hero', 'art/other.png');
+    const g = { ...game({ inventory: [{ id: 'list', room: 'art', kind: 'weapons', label: 'List', items: [{ name: 'Gloria', state: 'done', image: { asset: 'hero-shot' } }] }] }), dataIds: [G, 'aaa'] };
+    expect(row(g, 'list', 'list-1')?.image).toBe('art/own.png');
+    const media = (page(g, 'weapon', 'list-1')?.pipeline as { media?: { path: string }[] }[]).flatMap((s) => s.media ?? []);
+    expect(media.map((m) => m.path)).toEqual(['art/own.png']);
+  });
+});

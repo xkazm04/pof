@@ -16,6 +16,7 @@ import { floorRoutes } from '@/lib/floor/routes';
 import { parseJsonWith } from '@/lib/floor/door';
 import { compact, trunc } from '../derive';
 import { hasTable, marks, type FloorGame } from '../game';
+import { namedImagePath } from '../l0/snapshotAreas';
 import { resolveGameFile } from '../places';
 
 interface AssetMediaRow { id: string; name: string; path: string | null; media_json: string | null }
@@ -87,19 +88,9 @@ export function mediaItems(game: FloorGame, list: readonly RegisteredMedia[]): M
   return list.map((m) => toMediaItem(game, m)).filter((x): x is MediaItem => x !== undefined);
 }
 
-/** The asset id or path a snapshot image names, resolved to a relative path (asset rows give their `path`). */
-export function imageRefPath(game: FloorGame, ref: ViewImageRef | undefined): string | undefined {
-  if (!ref) return undefined;
-  if ('path' in ref) return ref.path;
-  if (!hasTable(game.db, 'gs_assets')) return undefined;
-  const row = game.db.prepare(`SELECT id, path FROM gs_assets WHERE game_id IN (${marks(game.dataIds)}) AND id = ?`).get(...game.dataIds, ref.asset) as
-    { id: string; path: string | null } | undefined;
-  return row ? row.path ?? row.id : undefined;
-}
-
 /** The picture the snapshot names for a record, as a real media item (undefined when it is not on disk). */
 export function snapshotImage(game: FloorGame, ref: ViewImageRef | undefined, label: string, from: string, kind = 'ingame'): MediaItem | undefined {
-  const rel = imageRefPath(game, ref);
+  const rel = namedImagePath(game, ref);
   if (!rel) return undefined;
   const bytes = sizeOf(game, rel, undefined);
   if (bytes === undefined) return undefined;
