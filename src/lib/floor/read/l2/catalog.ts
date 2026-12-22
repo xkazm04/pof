@@ -42,11 +42,6 @@ export function stepArtifact(catalogId: string, entityId: string, step: string):
   return storeRead(`the step results of ${catalogId}`, null, () => getArtifact(catalogId, entityId, step));
 }
 
-/** A pass is done; anything produced but not passed is partial; nothing is missing (prototype `STEP_STATE`). */
-export function stepState(a: PipelineArtifact | null): 'done' | 'partial' | 'missing' {
-  return a === null ? 'missing' : a.status === 'pass' ? 'done' : 'partial';
-}
-
 /** A record's field as an object, when it is one. */
 export function obj(v: unknown): Record<string, unknown> | undefined {
   return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;

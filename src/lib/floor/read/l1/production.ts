@@ -18,7 +18,7 @@ import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { imagePath } from '../l0/snapshotAreas';
 import { questVoices, type VoiceState } from '../l2/questVoice';
-import { voiceLines, voicesByCharacter } from '../sources';
+import { voiceCoverage, voiceLines, voicesByCharacter } from '../sources';
 import { F } from './snapshot';
 
 type L1 = FloorL1;
@@ -92,7 +92,6 @@ export function achievementsCollection(game: FloorGame, part: AchievementsPart |
 
 /* ------------------------------------------------------------ dialogue */
 
-const castCov = (v: Record<string, number> | undefined): L1Coverage => (v?.cast ? 'done' : v && Object.values(v).some((n) => n > 0) ? 'partial' : 'missing');
 
 const VOICE_WORDS: Readonly<Record<VoiceState, string>> = { final: 'Its final voice is approved.', recorded: 'Recorded, not approved yet.', temporary: 'It plays a temporary voice, not the final one.', none: 'Not recorded yet.' };
 
@@ -112,7 +111,7 @@ export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'
       id: l.lineId, name, subtitle: [who.name, l.beatTitle].filter(Boolean).join(' \u00B7 '),
       speaker: who.character ?? l.speaker, lineClass: l.lineClass ?? undefined, quest: l.questId, beat: l.beatTitle ?? undefined, text: trunc(text, 4000),
       takes: voice.takes || undefined, detail: { voiced: VOICE_WORDS[voice.state] },
-      coverage: { written: text ? 'done' : 'missing', voiced: voice.state === 'final' ? 'done' : voice.state === 'none' ? 'missing' : 'partial', speakerCast: castCov({ ...voices.get(who.character ?? l.speaker), ...voices.get(l.speaker) }) },
+      coverage: { written: text ? 'done' : 'missing', voiced: voice.state === 'final' ? 'done' : voice.state === 'none' ? 'missing' : 'partial', speakerCast: voiceCoverage({ ...voices.get(who.character ?? l.speaker), ...voices.get(l.speaker) }) },
     }) as Row;
   });
   return {

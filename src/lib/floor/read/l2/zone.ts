@@ -22,7 +22,7 @@ import { compact, rowId, trunc } from '../derive';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { mediaItems, mediaOf, snapshotImage, some } from './media';
-import { readLore, readSurvey } from './sources';
+import { storedLore, storedSurvey } from '../sources';
 import { readable } from '../internalWords';
 import { groundOf } from './ground';
 import { displayName } from './noteWords';
@@ -228,8 +228,8 @@ export function zonePages(ctx: L2Ctx): L2Entry[] {
   const out: L2Entry[] = [];
   const groups = (ctx.game.snapshot?.production?.inventory ?? []).filter((g) => g.kind === 'environments');
   if (groups.length) {
-    const lore = readLore(ctx.game);
-    const survey = readSurvey(ctx.game);
+    const lore = storedLore(ctx.game)?.lore;
+    const survey = storedSurvey(ctx.game)?.items ?? [];
     const city = cityOf(ctx.game);
     const view = city ? cityView(city, groups, survey) : undefined;
     for (const g of groups) g.items.forEach((_, i) => out.push(snapshotZone(ctx, g, i, lore, survey, city, view)));

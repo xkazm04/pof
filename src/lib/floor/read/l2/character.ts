@@ -19,7 +19,8 @@ import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } f
 import { openBecause, stepReader, type RecordSteps } from './stepGrade';
 import { mediaItems, mediaOf, snapshotImage, some, someKeys, stage } from './media';
 import { speakersOf } from './questVoice';
-import { readLines, readLore, readVoices, type LineRow, type VoiceRow } from './sources';
+import { storedLore } from '../sources';
+import { readLines, readVoices, type LineRow, type VoiceRow } from './sources';
 import { valuesAndNotes, writer, type Writer } from './written';
 
 type Cited = { text: string; source: string };
@@ -232,7 +233,7 @@ export function characterPages(ctx: L2Ctx): L2Entry[] {
   const out: L2Entry[] = [];
   const chars = ctx.game.snapshot?.production?.characters ?? [];
   if (chars.length) {
-    const lore = readLore(ctx.game);
+    const lore = storedLore(ctx.game)?.lore;
     const voices = readVoices(ctx.game);
     const who = speakersOf(ctx.game);
     const lines = readLines(ctx.game, who);
