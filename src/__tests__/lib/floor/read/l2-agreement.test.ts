@@ -66,3 +66,12 @@ describe('an item that does not apply', () => {
     expect(row(g, 'characters', 'dent')?.detail).toMatchObject({ art: 'Item 1: done; Item 2: n/a' });
   });
 });
+
+describe('an item called done whose picture has left the game folder', () => {
+  const list = (kind: string) => [{ id: 'list', room: kind === 'music' ? 'sound' : 'art', kind, label: 'List', items: [{ name: 'Gloria', state: 'done', image: { path: 'art/gone.png' } }, { name: 'Bat', state: 'todo' }] }];
+  it.each([['weapons', 'weapon'], ['music', 'audio'], ['props', 'asset']] as const)('%s: is partial in the room and on its page', (kind, page1) => {
+    const g = game({ inventory: list(kind) });
+    const states = ['list-1', 'list-2'].map((id) => [Object.values(row(g, 'list', id)?.coverage ?? {})[0], page(g, page1, id)?.state]);
+    expect(states).toEqual([['partial', 'partial'], ['missing', 'missing']]);
+  });
+});

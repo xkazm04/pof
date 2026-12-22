@@ -11,7 +11,7 @@ import path from 'node:path';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { L2Kind } from '@/lib/floor/types';
 import type { Cue, ScriptLine, Take } from '@/lib/floor/model/l2/audio';
-import { compact, itemCoverage, rowId, trunc } from '../derive';
+import { compact, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { resolveGameFile } from '../places';
 import { voiceLines } from '../sources';
@@ -27,6 +27,7 @@ import { codeSounds, cueTable, namedFile, readScript, soundFiles, type CueRow } 
 import { catalogEntities } from './catalog';
 import { countVoices, questVoices, voiceProgress, type LineVoice } from './questVoice';
 import { registeredMedia, some, type RegisteredMedia } from './media';
+import { artState } from './artState';
 import { cueWords, displayName, plainNote } from './noteWords';
 
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
@@ -35,7 +36,6 @@ const SOUND_KINDS: ReadonlySet<string> = new Set(['music', 'sfx', 'ambience', 'v
 export const audioGroups = (game: FloorGame): Inventory[] => (game.snapshot?.production?.inventory ?? []).filter((g) => SOUND_KINDS.has(g.kind ?? ''));
 
 const cap = (t: string): string => (t.charAt(0).toUpperCase() + t.slice(1)).replace(/\b(ui|fm|ai|hud|npc)\b/gi, (w) => w.toUpperCase());
-const stateOf = (s: string | undefined) => (s === 'na' ? 'n/a' : itemCoverage(s));
 const PLAYS = 6;
 const TAKES = 60;
 
@@ -128,6 +128,7 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   const it = inv.items[index];
   const id = rowId.inventory(inv.id, index);
   const note = it.note ?? '';
+  const art = artState(game, it);
   const all = registeredMedia(game);
   const own = [...(ctx.media.get(`${inv.id}\u0000${id}`)?.values() ?? [])].flat().filter((m) => m.media.type === 'audio')
     .map((m) => takeOf(game, all, m.path, { name: trunc(m.name, 600) })).filter((t): t is Take => t !== undefined);
@@ -148,12 +149,12 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
     ...(it.act ? [{ kind: 'questmap', key: rowId.act(it.act), desc: 'The act it belongs to' }] : []),
     ...(voiced.script.length ? voiced.links : cast.flatMap((c) => { const n = script.filter((l) => l.speaker === c.name).length; return n ? [{ kind: 'character', key: c.id, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }] : []; })),
   ];
-  const why = soundWhy(it.state, note, named.cues, voiced.said ?? (script.length ? voiceProgress(countVoices(script.map(() => ({ state: 'none' as const })))).text : undefined));
+  const why = art.why ?? soundWhy(it.state, note, named.cues, voiced.said ?? (script.length ? voiceProgress(countVoices(script.map(() => ({ state: 'none' as const })))).text : undefined));
   const recordings = takes.length ? [] : looseRecordings(game, all);
   return {
     kind: 'audio', key: id, from: { node: inv.id, id },
     item: asItem(`audio/${id}`, {
-      kind: 'audio', l1: { node: inv.id, id, name: it.name }, title: it.name, state: stateOf(it.state),
+      kind: 'audio', l1: { node: inv.id, id, name: it.name }, title: it.name, state: art.state,
       collection: { id: inv.id, label: inv.label, count: inv.items.length },
       ...(it.act ? { act: actOf(game, it.act) } : {}), ...(plainNote(note) ? { note: trunc(plainNote(note), 4000) } : {}), ...(why ? { why } : {}),
       takes, ...(some(named.cues) ? { cues: named.cues } : {}), ...(named.moments ? { moments: named.moments } : {}), ...(some(script) ? { script } : {}), ...(some(code) ? { code } : {}),

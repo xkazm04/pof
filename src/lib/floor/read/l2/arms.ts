@@ -14,8 +14,9 @@ import type { InventoryGroup } from '@pof-std/contracts';
 import type { Stage } from '@/lib/floor/types';
 import { builtInGame } from '@/lib/games/registry';
 import type { CombatTableKey } from '@/lib/games/combatLab/combatTypes';
-import { compact, itemCoverage, rowId, trunc } from '../derive';
+import { compact, rowId, trunc } from '../derive';
 import { combatTables } from '../sources';
+import { artState } from './artState';
 import { asItem, titleOf, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
 import { openBecause, stepReader } from './stepGrade';
@@ -44,6 +45,7 @@ function mediaStages(ctx: L2Ctx, node: string, id: string, overrides: Partial<Re
 
 function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<string, Values>, tableFrom: string | undefined): L2Entry {
   const it = g.items[i];
+  const art = artState(ctx.game, it);
   const id = rowId.inventory(g.id, i);
   const w = rows.get(weaponKey(it.name));
   const stats = w ? scalars(w) : undefined;
@@ -59,11 +61,11 @@ function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<stri
   const extra = pic && !ingame.some((m) => m.from.replace(/\\/g, '/').endsWith(pic.path)) ? pic : undefined;
   const ingameStage = ingame.length || pic
     ? undefined
-    : stage('ingame', 'Look in game', itemCoverage(it.state), { note: trunc(`No picture is attached yet.${note ? ` ${note}` : ''}`, 4000), source: `status snapshot production.inventory[${g.id}].items[${i}].state = ${it.state}` });
+    : stage('ingame', 'Look in game', art.state, { note: trunc(`${art.why ?? 'No picture is attached yet.'}${note ? ` ${note}` : ''}`, 4000), source: `status snapshot production.inventory[${g.id}].items[${i}].state = ${it.state}` });
   const about = words.about('What it is', str(w?.doc));
   const pipeline = words.stages([statsStage, ...mediaStages(ctx, g.id, id, ingameStage ? { ingame: ingameStage } : {}, { ingame: [extra] })]);
   const item = asItem('arms', compact({
-    kind: 'weapon', l1: { node: g.id, id, name: it.name }, weaponId: w ? String(w.id) : undefined, about, note, state: it.state,
+    kind: 'weapon', l1: { node: g.id, id, name: it.name }, weaponId: w ? String(w.id) : undefined, about, note, state: art.state,
     stats, statsSource: w ? `combat-lab weapons table (${tableFrom})` : undefined,
     pipeline, asWritten: some(words.asWritten),
   }));
