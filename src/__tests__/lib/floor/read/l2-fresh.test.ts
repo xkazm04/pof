@@ -6,10 +6,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tracked, unchanged } from '@/lib/floor/read/deps';
 import { keptFiles } from '@/lib/floor/read/l2/assetPictures';
 import { findConstant } from '@/lib/floor/read/l2/cityGrid';
+import { graphicsPages } from '@/lib/floor/read/l2/graphics';
 import { buildStory } from '@/lib/floor/read/l2/graph/story';
 import { filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
 import type { FloorGame } from '@/lib/floor/read/game';
@@ -92,5 +94,18 @@ describe('the campaign on a story page', () => {
     expect(unchanged(first.deps)).toBe(true);
     writeFileSync(file, text.replace('"title"', ' "title"'));
     expect(unchanged(first.deps)).toBe(false);
+  });
+});
+
+describe('the look on the graphics page', () => {
+  it('is read again when the game brings its first theme file', () => {
+    const db = new Database(':memory:');
+    try {
+      const game = { id: 'fresh-one', root: base, db, dataIds: ['fresh-one'] } as unknown as FloorGame;
+      const first = tracked(() => graphicsPages({ game } as Parameters<typeof graphicsPages>[0]));
+      expect(unchanged(first.deps)).toBe(true);
+      write('pof.theme.json', '{}');
+      expect(unchanged(first.deps)).toBe(false);
+    } finally { db.close(); }
   });
 });

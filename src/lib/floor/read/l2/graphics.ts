@@ -8,10 +8,12 @@
  * `alternatives`). A game with neither still answers: the
  * page says there is no picture yet and what would appear, and the rooms offer no door to it (`directory.ts`).
  */
+import path from 'node:path';
 import type { MediaItem } from '@/lib/floor/types';
+import { dependOnFile } from '../deps';
 import { compact } from '../derive';
 import type { FloorGame } from '../game';
-import { readGameTheme } from '../theme';
+import { readGameTheme, THEME_FILE } from '../theme';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { mediaItems, type RegisteredMedia } from './media';
 import { registeredMedia } from './media';
@@ -44,6 +46,7 @@ const groups = (list: { group?: string; item: MediaItem }[]) => {
 
 export function graphicsPages(ctx: L2Ctx): L2Entry[] {
   // The reader the app itself draws the game with: a file it refuses is not the game's look here either.
+  if (ctx.game.root) dependOnFile(path.join(ctx.game.root, THEME_FILE));
   const read = readGameTheme(ctx.game.root);
   const theme = read.ok ? read.data ?? undefined : undefined;
   const sec = bySection(ctx.game, registeredMedia(ctx.game));
