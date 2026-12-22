@@ -11,13 +11,14 @@ import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import { Bench } from '@/components/floor/l2/asset/Bench';
 import { LineUp } from '@/components/floor/l2/asset/LineUp';
 import { Design } from '@/components/floor/l2/audio/Design';
+import { Script, TakeTiles } from '@/components/floor/l2/audio/Takes';
 import EnemyPage from '@/components/floor/l2/enemy';
 import { AffixSlots } from '@/components/floor/l2/item/Build';
 import { Peers } from '@/components/floor/l2/item/Peers';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import { Figures } from '@/components/floor/l2/enemy/Figures';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
-import type { SoundDesign } from '@/lib/floor/model/l2/audio';
+import type { AudioItem, ScriptLine, SoundDesign, Take } from '@/lib/floor/model/l2/audio';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
 import type { ItemItem } from '@/lib/floor/model/l2/item';
 import type { MediaItem } from '@/lib/floor/types';
@@ -255,5 +256,22 @@ describe('the figures of an enemy against the others', () => {
     expect(draw([me, { id: 'b', name: 'Wisp', value: 2 }, { id: 'c', name: 'Imp', value: 3 }])).toContain('all 2 others');
     expect(draw([me])).toBe('Life5No other enemy has this figure.');
     expect(draw([])).toBe('Life5No other enemy has this figure.');
+  });
+});
+
+describe('the lines and files of a sound', () => {
+  const take = { id: 't1', name: 'halt_01', bytes: 10, durationS: 0.8, levelDb: -16 } as unknown as Take;
+  const line = (id: string, over: object = {}) => ({ id, speaker: 'Guard', text: 'Halt.', ...over });
+  it('a line nobody recorded says so where others can be played', () => {
+    const { container } = render(<Script lines={[line('a', { take: 't1' }), line('b'), line('c', { draft: true })] as unknown as ScriptLine[]} takes={[take]} onPlay={vi.fn()} />);
+    expect([...container.querySelectorAll('small')].map((x) => x.textContent)).toEqual(['0.8 s', 'Not recorded', 'Not recorded \u00b7 Draft text']);
+  });
+  it('leaves that to the sentence above when no line is recorded', () => {
+    const { container } = render(<Script lines={[line('a'), line('b')] as unknown as ScriptLine[]} takes={[]} onPlay={vi.fn()} />);
+    expect(container.textContent).not.toContain('Not recorded');
+  });
+  it('a file is announced with the length and level it shows', () => {
+    const { container } = render(<TakeTiles item={{ takes: [take] } as unknown as AudioItem} onPlay={vi.fn()} />);
+    expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Play halt_01, 0.8 s \u00b7 \u221216 dB');
   });
 });

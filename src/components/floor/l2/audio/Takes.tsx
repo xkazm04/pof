@@ -27,15 +27,18 @@ export function TakeTiles({ item, current, onPlay }: { item: AudioItem; current?
           <section key={g.name} className={s.cue} data-role="audio-cue">
             <header><h2>{g.name}</h2><span>{groupWords(g.takes.length, cue)}</span></header>
             <ul className={s.tiles}>
-              {g.takes.map((t) => (
+              {g.takes.map((t) => {
+                const facts = [lengthWords(t.durationS), t.levelDb !== undefined ? dbWords(t.levelDb) : undefined].filter(Boolean).join(' \u00b7 ') || fileSize(t.bytes);
+                return (
                 <li key={t.id}>
-                  <button type="button" className={s.tile} aria-pressed={t.id === current} aria-label={`Play ${t.name}`} onClick={() => onPlay(t)}>
+                  <button type="button" className={s.tile} aria-pressed={t.id === current} aria-label={`Play ${t.name}, ${facts}`} onClick={() => onPlay(t)}>
                     <Shape peaks={t.peaks} />
                     <b>{t.name}</b>
-                    <small>{[lengthWords(t.durationS), t.levelDb !== undefined ? dbWords(t.levelDb) : undefined].filter(Boolean).join(' \u00b7 ') || fileSize(t.bytes)}</small>
+                    <small>{facts}</small>
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
         );
@@ -60,7 +63,9 @@ export function Script({ lines, takes, current, onPlay }: { lines: readonly Scri
           <ol className={s.lines}>
             {b.lines.map((l) => {
               const t = takes.find((x) => x.id === l.take);
-              const words = <><b>{l.speaker}</b><span>{l.text}</span><small>{[t ? lengthWords(t.durationS) : undefined, l.draft ? 'Draft text' : undefined, t?.temp ? 'Temporary voice' : undefined].filter(Boolean).join(' \u00b7 ')}</small></>;
+              // Where some lines play, one that does not says why; with none at all the page has said it once.
+              const silent = t || !takes.length ? undefined : l.voice && l.voice !== 'none' ? 'No file to play' : 'Not recorded';
+              const words = <><b>{l.speaker}</b><span>{l.text}</span><small>{[t ? lengthWords(t.durationS) : silent, l.draft ? 'Draft text' : undefined, t?.temp ? 'Temporary voice' : undefined].filter(Boolean).join(' \u00b7 ')}</small></>;
               return (
                 <li key={l.id}>
                   {t ? <button type="button" className={s.line} aria-pressed={t.id === current} onClick={() => onPlay(t)}><i aria-hidden="true"><Glyph name="play" /></i>{words}</button>
