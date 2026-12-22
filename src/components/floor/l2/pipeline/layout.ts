@@ -1,5 +1,6 @@
 /** Pure layout for the pipeline surface: how blocks share the width, and how clock items stack so no label is covered. */
 import type { Block, BlockOf, Rgb } from '@/lib/floor/model/l2/pipelineBlocks';
+import { clock } from '../../media/format';
 
 export const colour = (c: Rgb): string => `rgb(${c.join(' ')})`;
 
@@ -41,4 +42,4 @@ export function ticksOf(end: number): number[] {
   for (let t = 0; t < end - step * 0.4; t += step) out.push(Number(t.toFixed(2)));
   return [...out, end];
 }
-export const clockText = (t: number, end: number): string => (end < 20 ? `${t} s` : `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`);
+export const clockText = (t: number, end: number): string => (end < 20 ? `${t} s` : clock(t));

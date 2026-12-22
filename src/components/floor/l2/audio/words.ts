@@ -1,11 +1,12 @@
 /** Words and numbers of the audio page. */
 import type { AudioItem, Cue, Take } from '@/lib/floor/model/l2/audio';
+import { clock } from '../../media/format';
 
-/** "0.8 s", "19.6 s", "1:24". */
+/** "0.8 s", "19.6 s", "1:24": from a minute up, the time the player shows. */
 export function lengthWords(s: number | undefined): string | undefined {
   if (s === undefined) return undefined;
   if (s < 59.95) return `${Number(s.toFixed(s < 1 ? 2 : 1))} s`;
-  return `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  return clock(Math.max(60, s));
 }
 
 /** "−16 dB" with a real minus sign. */
