@@ -108,13 +108,13 @@ describe('setProduction: economy and achievements parts', () => {
 describe('dialogue, codex and missing rooms', () => {
   it('serves the dialogue lines from the voice store with written / recorded / cast coverage', () => {
     seed();
-    db.exec(`CREATE TABLE voice_lines (gameId TEXT, questId TEXT, lineId TEXT, speaker TEXT, text TEXT, lineClass TEXT, beatId TEXT, beatTitle TEXT, questOrder INTEGER, lineOrder INTEGER);
-      CREATE TABLE voice_takes (gameId TEXT, lineId TEXT, verdict TEXT);
+    db.exec(`CREATE TABLE voice_lines (gameId TEXT, questId TEXT, lineId TEXT, speaker TEXT, text TEXT, lineClass TEXT, beatId TEXT, beatTitle TEXT, questOrder INTEGER, lineOrder INTEGER, present INTEGER NOT NULL DEFAULT 1);
+      CREATE TABLE voice_takes (gameId TEXT, questId TEXT, lineId TEXT, verdict TEXT);
       CREATE TABLE voice_voices (gameId TEXT, characterId TEXT, status TEXT);`);
-    const ins = db.prepare('INSERT INTO voice_lines VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const ins = db.prepare('INSERT INTO voice_lines (gameId, questId, lineId, speaker, text, lineClass, beatId, beatTitle, questOrder, lineOrder) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     ins.run(G, 'q1', 'ines-hello', 'ines', 'Hello, cellar.', 'story', 'b1', 'Wake', 0, 0);
     ins.run(G, 'q1', 'ghost-boo', 'ghost', null, 'bark', 'b1', 'Wake', 0, 1);
-    db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?)').run(G, 'ines-hello', 'pending');
+    db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?, ?)').run(G, 'q1', 'ines-hello', 'pending');
     db.prepare('INSERT INTO voice_voices VALUES (?, ?, ?)').run(G, 'ines', 'cast');
     const d = FloorL1Schema.parse(buildL1(game(), 'dialogue'));
     expect(d.rows).toHaveLength(2);

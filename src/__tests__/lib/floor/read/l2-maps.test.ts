@@ -107,7 +107,7 @@ describe('quest pages', () => {
 
 describe('the voice of a quest line', () => {
   /** A project folder holding one line's sound file, and the voice row that calls the quest's voices temporary or not. */
-  const withFile = (note: string, take?: string): FloorGame => {
+  const withFile = (note: string, take?: string, quest = 'collect-call'): FloorGame => {
     const root = mkdtempSync(path.join(tmpdir(), 'floor-voice-'));
     roots.push(root);
     mkdirSync(path.join(root, 'voice'));
@@ -117,8 +117,8 @@ describe('the voice of a quest line', () => {
     const o = { db, now: T0 };
     const cur = buildSnapshot(G, T0, { db })?.production;
     setProduction(G, { acts: cur?.acts ?? [], characters: cur?.characters ?? [], inventory: [{ id: 'voice-lines', room: 'sound', kind: 'voice', label: 'Voice lines', items: [{ name: 'Quest 1 collect-call (23 lines)', state: 'partial', note }] }] }, o);
-    db.exec('CREATE TABLE voice_takes (gameId TEXT, lineId TEXT, verdict TEXT)');
-    if (take) db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?)').run(G, 'rivet-my-hands', take);
+    db.exec('CREATE TABLE voice_takes (gameId TEXT, questId TEXT, lineId TEXT, verdict TEXT)');
+    if (take) db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?, ?)').run(G, quest, 'rivet-my-hands', take);
     return { ...game(), root };
   };
   const roots: string[] = [];
@@ -131,6 +131,10 @@ describe('the voice of a quest line', () => {
     db.exec('DROP TABLE voice_takes');
     expect(questVoices(withFile('all 23 voiced TEMP', 'approved')).line('collect-call', 'rivet-my-hands').state).toBe('final');
     expect(questVoices(game()).line('collect-call', 'rivet-line-stopped').state).toBe('none');
+  });
+
+  it('does not take the approved take of another quest\'s line with the same id', () => {
+    expect(questVoices(withFile('all 23 voiced TEMP', 'approved', 'another-quest')).line('collect-call', 'rivet-my-hands')).toMatchObject({ state: 'temporary', takes: 0 });
   });
 
   it('names a speaker by the quest\'s own cast, and by the bare id only when nobody knows it', () => {

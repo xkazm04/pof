@@ -15,6 +15,7 @@ import { linkTo } from '@/lib/floor/read/l2/graph/built';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import type { L2Kind } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
+import { createVoiceDb } from '@/lib/voice/voice-db';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
@@ -104,5 +105,17 @@ describe('a link one record writes to another', () => {
     const dead = Object.entries(buildL2Index(g.data)).filter(([node]) => cats.has(node)).flatMap(([node, rows]) =>
       Object.entries(rows).filter(([id, pages]) => !linkTo(node, id, '').some((l) => pages.some((p) => p.kind === l.kind && p.key === l.key))).map(() => node));
     expect([...new Set(dead)]).toEqual([]);
+  });
+});
+
+describe('the written lines', () => {
+  it('are the ones the quest still has, in the Dialogue view as on the character page', () => {
+    createVoiceDb(db);
+    const line = db.prepare("INSERT INTO voice_lines (gameId, questId, lineId, speaker, text, textHash, questOrder, lineOrder, present, syncedAt) VALUES (?, 'q1', ?, 'dent', ?, 'h', 0, ?, ?, 0)");
+    line.run(G, 'stays', 'Still here.', 0, 1);
+    line.run(G, 'gone', 'Cut from the quest.', 1, 0);
+    const g = game({ characters: [{ id: 'dent', name: 'Dent', role: 'Playable', acts: [], facets: {} }] });
+    expect(buildL1(g, 'dialogue')?.rows.map((r) => r.id)).toEqual(['stays']);
+    expect(JSON.stringify(page(g, 'character', 'dent'))).not.toContain('Cut from the quest');
   });
 });

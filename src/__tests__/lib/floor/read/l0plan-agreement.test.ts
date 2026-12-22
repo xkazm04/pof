@@ -188,8 +188,8 @@ describe('the voices of a quest', () => {
     execFileSync('git', ['-C', root, 'add', '.'], { stdio: 'ignore' });
     must(setMeta('gtai', { pitch: 'Robots', engine: 'web' }, o()));
     must(setProduction('gtai', { acts: [], characters: [], inventory: [{ id: 'voice-lines', room: 'sound', kind: 'voice', label: 'Voice lines', items: [{ name: 'Quest 1 collect-call (23 lines)', state: 'partial', note: 'all 23 voiced TEMP (stock voices)' }] }] }, o()));
-    db.exec('CREATE TABLE voice_takes (gameId TEXT, lineId TEXT, verdict TEXT)');
-    if (take) db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?)').run('gtai', 'rivet-my-hands', take);
+    db.exec('CREATE TABLE voice_takes (gameId TEXT, questId TEXT, lineId TEXT, verdict TEXT)');
+    if (take) db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?, ?)').run('gtai', 'collect-call', 'rivet-my-hands', take);
     const g: FloorGame = { id: 'gtai', def: { id: 'gtai', title: 'GTAI', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root, snapshot: buildSnapshot('gtai', T0, { db }), db, now: T0, dataIds: ['gtai'] };
     const s = sumsOf(buildL0(g)).find((x) => x.id === 'quests'), rows = buildL1(g, 'quests')?.rows.filter((x) => x.kind === 'quest') ?? [];
     return { sub: s?.sub, voices: s?.area.metrics.find((x) => x.label === 'dialogue lines')?.breakdown, rows };

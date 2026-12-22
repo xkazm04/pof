@@ -12,7 +12,7 @@ import type { StoryLine } from '@/lib/floor/model/l2/beat';
 import { compact } from '../derive';
 import type { FloorGame } from '../game';
 import { resolveGameFile } from '../places';
-import { voiceTakes } from '../sources';
+import { takeKey, voiceTakes } from '../sources';
 import { soundStem } from './audioCues';
 import { soundFacts } from './audioMeasure';
 import { soundFiles } from './audioSources';
@@ -50,7 +50,7 @@ export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = r
     voiceRows.some((it) => it.name.toLowerCase().includes(questId.toLowerCase()) && /\btemp(orary)?\b/i.test(it.note ?? ''));
   return {
     line: (questId, lineId) => {
-      const t = takes.get(lineId);
+      const t = takes.get(takeKey(questId, lineId));
       const stem = lineId.toLowerCase();
       const m = filed.get(stem);
       const file = files.get(stem) ?? m?.path;

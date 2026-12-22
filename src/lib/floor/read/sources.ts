@@ -116,19 +116,22 @@ export interface VoiceLineRow {
   beatId: string | null; beatTitle: string | null; questOrder: number | null; lineOrder: number | null;
 }
 
-/** Voice lines of every data id, in quest then line order. */
+/** Voice lines of every data id, in quest then line order: the ones a quest still has (`present`). */
 export function voiceLines(game: FloorGame): VoiceLineRow[] {
   if (!hasTable(game.db, 'voice_lines')) return [];
   return game.db.prepare(`SELECT gameId, questId, lineId, speaker, text, lineClass, beatId, beatTitle, questOrder, lineOrder
-    FROM voice_lines WHERE gameId IN (${marks(game.dataIds)}) ORDER BY questOrder, lineOrder`).all(...game.dataIds) as VoiceLineRow[];
+    FROM voice_lines WHERE gameId IN (${marks(game.dataIds)}) AND present = 1 ORDER BY questOrder, lineOrder`).all(...game.dataIds) as VoiceLineRow[];
 }
 
-/** lineId -> { n takes, ok approved takes }. */
+/** A line is a line of its quest: two quests may use the same line id. */
+export const takeKey = (questId: string, lineId: string): string => `${questId}\u0000${lineId}`;
+
+/** `takeKey` -> { n takes, ok approved takes }. */
 export function voiceTakes(game: FloorGame): Map<string, { n: number; ok: number }> {
   if (!hasTable(game.db, 'voice_takes')) return new Map();
-  const rows = game.db.prepare(`SELECT lineId, count(*) AS n, sum(verdict = 'approved') AS ok FROM voice_takes
-    WHERE gameId IN (${marks(game.dataIds)}) GROUP BY lineId`).all(...game.dataIds) as { lineId: string; n: number; ok: number | null }[];
-  return new Map(rows.map((r) => [r.lineId, { n: r.n, ok: r.ok ?? 0 }]));
+  const rows = game.db.prepare(`SELECT questId, lineId, count(*) AS n, sum(verdict = 'approved') AS ok FROM voice_takes
+    WHERE gameId IN (${marks(game.dataIds)}) GROUP BY questId, lineId`).all(...game.dataIds) as { questId: string; lineId: string; n: number; ok: number | null }[];
+  return new Map(rows.map((r) => [takeKey(r.questId, r.lineId), { n: r.n, ok: r.ok ?? 0 }]));
 }
 
 /** characterId -> { status: count } over `voice_voices` (`cast`, `candidate`, ...). */
