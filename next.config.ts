@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['better-sqlite3'],
   // The dev badge sits on the Floor Plan's footer (bottom left); build errors still open their overlay.
   devIndicators: false,
+  // `npm run build` has just type-checked with TypeScript 7; Next would repeat it with v6, which took over half the build.
+  // A bare `next build` does not set the flag and still checks.
+  typescript: { ignoreBuildErrors: process.env.POF_TYPES_CHECKED === "1" },
   experimental: {
     // Tree-shake large/barrel packages so each route only bundles the exports it
     // actually uses. lucide-react ships hundreds of icon modules and framer-motion

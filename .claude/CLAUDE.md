@@ -10,7 +10,7 @@ PoF (Pillars of Fortune) is a Next.js 16 web application that serves as an AI-po
 
 ```bash
 npm run dev          # Start dev server
-npm run build        # Production build
+npm run build        # Type-check with TypeScript 7, then the production build (bare `next build` checks with v6)
 npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
 npm run test         # vitest run (all tests)

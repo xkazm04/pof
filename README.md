@@ -64,7 +64,7 @@ Open [http://localhost:3001](http://localhost:3001). Port 3001 is the convention
 
 ```bash
 npm run dev          # Development server
-npm run build        # Production build
+npm run build        # Type-check with TypeScript 7, then the production build (bare `next build` checks with v6)
 npm run lint         # ESLint
 npm run typecheck    # TypeScript check
 npm run test         # Run tests
