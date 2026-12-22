@@ -6,7 +6,7 @@
  * count), Frame sheet (every frame of every clip, its own timing; a click freezes the stage on that pose), Evidence.
  */
 import { useSyncExternalStore, type ReactNode } from 'react';
-import type { MediaItem, Stage } from '@/lib/floor/types';
+import type { JsonValue, MediaItem, Stage } from '@/lib/floor/types';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
@@ -67,6 +67,9 @@ export function reactionsBody(r: Rec): ReactNode {
   );
 }
 
+/** A value with its unit, or a dash: a unit never stands alone. */
+const stated = (v: JsonValue | undefined, unit = ''): string => { const t = str(v); return t === undefined ? '\u2013' : `${t}${unit}`; };
+
 function Unit({ t }: { t: Rec }) {
   const ab = arr(t.abilities).map(obj).filter((a): a is Rec => !!a);
   const timed = ab.some((a) => a.tell_s !== undefined && a.damage !== undefined);
@@ -74,16 +77,16 @@ function Unit({ t }: { t: Rec }) {
   const tells = t.tells;
   return (
     <>
-      {str(t.id) ? <Heading>{`${human(str(t.id) ?? '')} · ${str(t.body) ?? ''} · Tier ${str(t.tier) ?? ''}`}</Heading> : null}
+      {str(t.id) ? <Heading>{[human(str(t.id) ?? ''), str(t.body), str(t.tier) ? `Tier ${str(t.tier)}` : undefined].filter(Boolean).join(' · ')}</Heading> : null}
       <Metrics rec={{ sheet: t }} />
       <Note>{sourceWords(str(t.statsSource)) ?? null}</Note>
-      {phases.length ? <><Heading>Phases</Heading><div className={s.phases}>{phases.map((p, i) => <div key={i}><b>{human(str(p.id) ?? '')} · &lt;{Math.round(Number(p.hp_below) * 100)}% HP</b><Note>{str(p.doc) ?? null}</Note></div>)}</div></> : null}
+      {phases.length ? <><Heading>Phases</Heading><div className={s.phases}>{phases.map((p, i) => <div key={i}><b>{human(str(p.id) ?? '')}{typeof p.hp_below === 'number' ? ` · <${Math.round(p.hp_below * 100)}% HP` : ''}</b><Note>{str(p.doc) ?? null}</Note></div>)}</div></> : null}
       {ab.length ? <><Heading>{`Abilities · ${ab.length}`}</Heading>{timed ? (
         <div className={s.attackTable}>
           <div><b>Move</b><span>Damage</span><span>Tell</span><span>Active</span><span>Range</span><span>Cooldown</span></div>
           {ab.map((x, i) => (
             <details key={i}>
-              <summary><b>{human(str(x.id) ?? '')}</b><span>{str(x.damage)}</span><span>{str(x.tell_s)}s</span><span>{str(x.active_s)}s</span><span>{str(x.range_m)}m</span><span>{str(x.cooldown_s)}s</span></summary>
+              <summary><b>{human(str(x.id) ?? '')}</b><span>{stated(x.damage)}</span><span>{stated(x.tell_s, 's')}</span><span>{stated(x.active_s, 's')}</span><span>{stated(x.range_m, 'm')}</span><span>{stated(x.cooldown_s, 's')}</span></summary>
               <Note>{str(x.doc) ?? null}</Note>
             </details>
           ))}

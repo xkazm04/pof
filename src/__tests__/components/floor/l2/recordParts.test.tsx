@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { fixtureSource } from '@/components/floor/data/floorSource';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
+import ProofTabs from '@/components/floor/l2/ProofTabs';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import EnemyPage from '@/components/floor/l2/enemy';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
@@ -43,5 +44,28 @@ describe('the pictures of an enemy', () => {
     const thumbs = [...container.querySelectorAll('button[aria-pressed]')].filter((b) => b.querySelector('img'));
     expect(thumbs.map((b) => b.getAttribute('aria-label'))).toEqual(['Show Front', 'Show Side', 'Show Back']);
     expect(thumbs.map((b) => b.querySelector('img')?.getAttribute('src'))).toEqual(['front', 'side', 'back'].map((n) => `/m/${n}.png?w=120`));
+  });
+});
+
+describe('the combat sheet of a unit', () => {
+  const sheet = (unit: object) => {
+    const item = { kind: 'character', header: {}, pipeline: [], sheet: unit };
+    const { container } = render(<ProofTabs ctx={ctx(item)} item={item as unknown as Parameters<typeof ProofTabs>[0]['item']} tab={null} setTab={vi.fn()} bus={{ get: () => 0, set: vi.fn(), subscribe: () => () => {} }} freezeOn={vi.fn()} />);
+    const said = { heading: container.querySelector('h3')?.textContent, text: container.textContent ?? '', cells: [...container.querySelectorAll('summary > span')].map((x) => x.textContent) };
+    cleanup();
+    return said;
+  };
+  it('leaves out what is not stated instead of printing its unit alone', () => {
+    const bare = sheet({ id: 'brute', phases: [{ id: 'rage' }], abilities: [{ id: 'slam', damage: 20, tell_s: 0.6 }] });
+    expect(bare.heading).toBe('Brute');
+    expect(bare.text).not.toMatch(/NaN|undefined/);
+    expect(bare.text).toContain('Rage');
+    expect(bare.cells).toEqual(['20', '0.6s', '\u2013', '\u2013', '\u2013']);
+  });
+  it('keeps every value that is stated', () => {
+    const full = sheet({ id: 'brute', body: 'heavy', tier: 3, phases: [{ id: 'rage', hp_below: 0.5 }], abilities: [{ id: 'slam', damage: 20, tell_s: 0.6, active_s: 0.2, range_m: 3, cooldown_s: 0 }] });
+    expect(full.heading).toBe('Brute · heavy · Tier 3');
+    expect(full.text).toContain('Rage · <50% HP');
+    expect(full.cells).toEqual(['20', '0.6s', '0.2s', '3m', '0s']);
   });
 });
