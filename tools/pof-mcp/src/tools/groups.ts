@@ -1,11 +1,10 @@
 /**
  * Tool groups — the family taxonomy, made load-bearing.
  *
- * pof-mcp advertises its whole surface on every `tools/list`. The five families already
- * existed twice (the order of `TOOLS` in `index.ts`, the `FAMILIES` table in
- * `scripts/gen-tools-reference.mjs`) but neither was reachable at runtime, so a session
- * that only ever drives the catalog loop still pays for the simulation, design and UE
- * families in every single assistant turn.
+ * pof-mcp advertises its whole surface on every `tools/list`, so without groups a session
+ * that only ever drives the catalog loop pays for the simulation, design and UE families
+ * in every single assistant turn. This table is the only list of them: `TOOLS` and the
+ * reference generator (`scripts/gen-tools-reference.mjs`) both read it.
  *
  * Grouping buys three things (MCP for Unity's `manage_tools`, which ships 47 tools and
  * enables ~30 by default, states the same three): prompt economy — every advertised tool

@@ -1,16 +1,4 @@
 import type { ToolDef } from './shared.js';
-import { PIPELINE_TOOLS } from './pipeline.js';
-import { HARNESS_TOOLS } from './harness.js';
-import { SIM_TOOLS } from './sims.js';
-import { UE_TOOLS } from './ue.js';
-import { DESIGN_TOOLS } from './design.js';
-import { ASSET_TOOLS } from './assets.js';
-import { STORY_TOOLS } from './story.js';
-import { STUDIO_TOOLS } from './studio.js';
-import { STATUS_TOOLS } from './status.js';
-import { COUNCIL_TOOLS } from './council.js';
-// Decision Studio (decide group)
-import { DECIDE_TOOLS } from './decide.js';
 import { GROUPS_TOOL, TOOL_GROUPS, resolveEnabledGroups, groupOf, GROUPS_ENV } from './groups.js';
 import { topologyFilter, topologyHolds, UNRESOLVED_TOPOLOGY, type TopologyResolution } from './topology.js';
 
@@ -27,20 +15,7 @@ export {
  * the docs generator, the schema/example-coverage guards and `CallTool` all resolve
  * against it. What a session ADVERTISES is `advertisedTools()`, which may be a subset.
  */
-export const TOOLS: ToolDef[] = [
-  ...PIPELINE_TOOLS,
-  ...HARNESS_TOOLS,
-  ...SIM_TOOLS,
-  ...UE_TOOLS,
-  ...DESIGN_TOOLS,
-  ...ASSET_TOOLS,
-  ...STORY_TOOLS,
-  ...STUDIO_TOOLS,
-  ...STATUS_TOOLS,
-  ...COUNCIL_TOOLS,
-  ...DECIDE_TOOLS,
-  GROUPS_TOOL,
-];
+export const TOOLS: ToolDef[] = [...TOOL_GROUPS.flatMap((g) => g.tools), GROUPS_TOOL];
 
 /**
  * The tools advertised on `tools/list`, on two orthogonal axes: the operator's group spec

@@ -32,9 +32,11 @@ deferred verdict — Claude never self-grades.
 - `pof_list_catalogs` — catalogs + ordered steps + entity counts
 - `pof_list_entities {catalogId}` — seeded entities + lifecycle
 - `pof_get_pipeline {catalogId}` — steps + entities for one catalog
+- `pof_preview_hydrate {catalogId}` — a catalog's mechanics as the browser preview reads them
 - `pof_get_step {catalogId, entityId, step, direction?}` — the **recipe** (structure + truth)
 - `pof_submit_artifact {catalogId, entityId, step, data, ueAssets?}` — submit work → derived verdict
 - `pof_get_acceptance {catalogId, entityId?, full?}` — per-step status + rollup, without the stored content unless `full`
+- `pof_gate_evidence {catalogId, entityId?, step?, tier?}` — the proof behind drained L3/L4 verdicts, and the rows that have none
 - `pof_settle_preview {catalogId, entityId?}` / `pof_settle_apply {…, confirmDrops?}` — re-grade L0-L2 and packaging deferrals from disk (no editor): what would move, then the write, refused when it would drop more verdicts than you confirmed
 - `pof_drain_queue {catalogId?, entityId?, tier?, limit?}` — the deferred gates a drain would run, counted per tier and catalog (runs nothing)
 - `pof_drain_gates {catalogId?, entityId?, entityIds?, tier?, limit?, allowSpawn?}` — run deferred L3/L4 gates on the live editor (no scope = every deferred gate); a scope that does not parse is refused, never widened
@@ -60,14 +62,21 @@ deferred verdict — Claude never self-grades.
 - `poof_status_guide` — the onboarding and upkeep procedure, as instructions to the agent (read once per session)
 - `poof_game_register {root}` — register a folder holding `pof.game.json` (`POST /api/games`); a repeat is a no-op
 - `poof_status_get {gameId, dimension?}` — a BOUNDED summary: readiness, areas, the dominant item, asked/proposed/open decisions by id (each list capped at 40, the rest counted), ranked problems, pending inbox count; `dimension` returns one decision in full with its problems and history
-- `poof_status_write {gameId, op, ...}` — `op` ∈ `writeDecision | openProblem | fixProblem | addEvidence | importAssets | setMeta`, passed through to `/status/write`; a refusal is the route's message word for word
+- `poof_status_write {gameId, op, ...}` — the one write door for decisions, problems, evidence, assets, views, production, work, metrics, thoughts and the Floor Plan's structure, lore and maps (the tool lists every `op` and its fields), passed through to `/status/write`; a refusal is the route's message word for word
 - `poof_inbox {gameId}` — the owner's pending clicks, each phrased as `said` (what the owner did) + `todo` (what to bring into line, then ack); never acks
 - `poof_inbox_ack {gameId, id, state: applied|failed, note}` — settle one click; 409 when it was already settled
 
 The `UserPromptSubmit` hook that puts pending clicks in front of the agent on the owner's next message is
 `hooks/poof-inbox-hook.mjs` (install snippet: [hooks/README.md](./hooks/README.md)).
 
-The other families (sims, ue, design, assets, story) are listed with schemas and recorded
+**Decision Studio** (the `decide` group; `docs/architecture/decision-studio.md`): variants of one design decision for the owner to compare in the Floor Plan's Hall.
+- `pof_decide_open {gameId, dimension, question}` / `pof_decide_add_round {gameId, explorationId, direction, variants}` — open the comparison, add up to 12 variants (text, image or a runnable page)
+- `pof_decide_list` / `pof_decide_requests` / `pof_decide_answers` / `pof_decide_request_done` — what is open, what the owner asked for and answered, and settling a request
+
+**Model council** (the `council` group): one brief on several model seats. Starting a run spends one model call per seat.
+- `pof_council_presets`, `pof_council_run {mode, brief, preset or seats, outDir}`, then poll `pof_council_get {runId}`; `pof_council_runs` finds a run whose id is lost, `pof_council_cancel_seat` stops one seat
+
+The groups `sims`, `ue`, `design`, `assets` and `story` are listed, like every tool, with their arguments and recorded
 examples in [TOOLS-REFERENCE.md](./TOOLS-REFERENCE.md).
 
 ### Arguments are checked before anything runs
@@ -100,9 +109,9 @@ in `LOCAL_ONLY` with a reason, or the probe refuses its hint as unverified.
 
 ### Tool groups (advertised surface)
 
-The surface is partitioned into nine families — `pipeline`, `harness`, `sims`, `ue`, `design`,
-`assets`, `story`, `studio`, `status` (`src/tools/groups.ts`; every tool sits in exactly one) — plus the
-always-visible `pof_tool_groups` meta tool, and an operator may trim what a given client sees by setting
+Every tool sits in exactly one group: `pipeline`, `harness`, `sims`, `ue`, `design`, `assets`, `story`, `studio`,
+`status`, `council`, `decide` (`src/tools/groups.ts`). The `pof_tool_groups` meta tool is always visible, and an
+operator may trim what a given client sees by setting
 `POF_MCP_TOOL_GROUPS` in that client's `.mcp.json` (`"env": { "POF_MCP_TOOL_GROUPS": "pipeline,ue" }`).
 
 Gating is **opt-in and static**: unset, blank or `all` advertises everything, so an
@@ -121,8 +130,11 @@ npm install
 npm run build            # tsc → dist/
 npm test                 # Layer 0: schema + registry + tools/list parity (no backend)
 npm run test:integration # Layers 1–2: contract + quality (needs the backend; skips cleanly if down)
-npm run gen:docs         # regenerate TOOLS-REFERENCE.md from live example responses
+npm run gen:docs         # regenerate TOOLS-REFERENCE.md from live example responses (needs the backend)
+npm run gen:docs -- --offline   # the same from the registry alone, keeping the recorded responses
 ```
+
+A changed, added or removed tool needs `gen:docs` in the same commit: `docs.test.ts` holds the reference to the registry.
 
 - **`npm test`** is backend-free (schema validation, example-coverage guard, `tools/list` parity, and the lists and
   routes this package mirrors, read from the app's source). The root `npm run check:agents` builds and runs it with the
