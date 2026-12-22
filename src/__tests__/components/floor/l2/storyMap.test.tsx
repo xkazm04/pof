@@ -69,3 +69,12 @@ describe('the progress of an act', () => {
     expect(chips.reduce((a, b) => a + b, 0)).toBe(3);
   });
 });
+
+describe('the chosen beat of an act', () => {
+  it('shows the goal and the place it has although no scene is written', async () => {
+    const c = await mount(story([beat('a', { zone: 'Dock 9', objective: { verb: 'reach', target: 'the office' } })]));
+    expect(c.textContent).toContain('Reach: the office');
+    expect(c.textContent).toContain('Dock 9');
+    expect(c.textContent).toContain('Not recorded for this beat: what happens, dialogue');
+  });
+});

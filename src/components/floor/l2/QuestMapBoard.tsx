@@ -114,9 +114,9 @@ export function BeatPanel({ ctx, item, n, lines }: { ctx: DeskContext; item: Que
         <h2>{n.title}</h2>
         <div><StateLine state={n.state}>{n.summary}</StateLine></div>
       </Section>
-      {r.scene ? (
-        <Section title="What happens">
-          <p>{plain(say(r.scene))}</p>
+      {r.scene || objective || r.zone || lines ? (
+        <Section title={r.scene ? 'What happens' : 'What is written'}>
+          {r.scene ? <p>{plain(say(r.scene))}</p> : null}
           <dl className={s.facts}>
             {objective ? <div><dt>Goal</dt><dd>{[human(say(objective.verb)), say(objective.target)].filter(Boolean).join(': ')}</dd></div> : null}
             {r.zone ? <div><dt>Where</dt><dd>{say(r.zone)}</dd></div> : null}
