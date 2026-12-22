@@ -32,8 +32,8 @@ async function inCatalog<T>(call: Promise<T>): Promise<T> {
  * entity reads as one with no work in it; this refuses the name, and lets a real empty answer through. The store also
  * takes ids the entity list does not have, so a name is unknown only when nothing is stored under it either.
  */
-async function refuseUnknownScope(pof: PofClient, catalogId: string, entityId?: string): Promise<void> {
-  const stored = async () => (await pof.get<unknown[]>(`/api/pipeline-artifacts${qs({ catalogId, entityId })}`)).length > 0;
+async function refuseUnknownScope(pof: PofClient, catalogId: string, ...named: Array<string | undefined>): Promise<void> {
+  const stored = async (entityId?: string) => (await pof.get<unknown[]>(`/api/pipeline-artifacts${qs({ catalogId, entityId })}`)).length > 0;
   let entities: Array<{ id: string }>;
   try {
     entities = await inCatalog(pof.get<Array<{ id: string }>>(`/api/catalog/entities${qs({ catalogId })}`));
@@ -41,9 +41,11 @@ async function refuseUnknownScope(pof: PofClient, catalogId: string, entityId?: 
     if (e instanceof PofApiError && e.status === 404 && await stored()) return;
     throw e;
   }
-  if (!entityId || entities.some((e) => e.id === entityId) || await stored()) return;
+  const unknown: string[] = [];
+  for (const id of named) if (id && !entities.some((e) => e.id === id) && !await stored(id)) unknown.push(`"${id}"`);
+  if (unknown.length === 0) return;
   const some = entities.slice(0, 5).map((e) => e.id).join(', ');
-  throw new Error(`Catalog ${catalogId} has no entity "${entityId}", and nothing is stored under that id. It has ${entities.length} (${some}${entities.length > 5 ? ', …' : ''}): pof_list_entities lists them.`);
+  throw new Error(`Catalog ${catalogId} has no entity ${unknown.join(', ')}, and nothing is stored under ${unknown.length > 1 ? 'those ids' : 'that id'}. It has ${entities.length} (${some}${entities.length > 5 ? ', …' : ''}): pof_list_entities lists them.`);
 }
 
 interface StoredVerdict { entityId: string; step: string; status: string; tier?: string; reason?: string; updatedAt?: string; ueAssets?: string[] }
@@ -242,15 +244,14 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       ['catalogId'],
     ),
     example: { args: { catalogId: 'items' } },
-    handler: (args, pof) =>
-      pof.get(
-        `/api/pipeline-artifacts/drain/evidence${qs({
-          catalogId: reqStr(args, 'catalogId'),
-          entityId: optStr(args, 'entityId'),
-          step: optStr(args, 'step'),
-          tier: optStr(args, 'tier'),
-        })}`,
-      ),
+    handler: async (args, pof) => {
+      const scope = { catalogId: reqStr(args, 'catalogId'), entityId: optStr(args, 'entityId') };
+      const audit = await pof.get<{ rows: unknown[]; missing: unknown[] }>(
+        `/api/pipeline-artifacts/drain/evidence${qs({ ...scope, step: optStr(args, 'step'), tier: optStr(args, 'tier') })}`,
+      );
+      if (audit.rows?.length === 0 && audit.missing?.length === 0) await refuseUnknownScope(pof, scope.catalogId, scope.entityId);
+      return audit;
+    },
   },
   {
     name: 'pof_settle_preview',
@@ -346,12 +347,18 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       autoCapture: { type: 'boolean', description: 'L4: render the frame autonomously (headless -game -RenderOffScreen). Requires projectPath.' },
     }),
     // No static `example` — it is in EXAMPLE_SKIP (a drain needs a live editor and WRITES verdicts).
-    handler: (args, pof) => {
+    handler: async (args, pof) => {
       // Scope is fully optional: with neither catalogId nor entityId stated it is the GLOBAL drain.
       const body: Record<string, unknown> = {};
       for (const k of DRAIN_KEYS) if (args[k] !== undefined && args[k] !== null) body[k] = args[k];
       if (args.allowSpawn === true) body.executor = 'spawn';
-      return pof.post('/api/pipeline-artifacts/drain', body, { timeoutMs: DRAIN_WAIT_MS });
+      const summary = await pof.post<{ results: unknown[] }>('/api/pipeline-artifacts/drain', body, { timeoutMs: DRAIN_WAIT_MS });
+      const catalogId = optStr(args, 'catalogId');
+      if (summary.results?.length === 0 && catalogId) {
+        const batch = Array.isArray(args.entityIds) ? args.entityIds.map(String) : [];
+        await refuseUnknownScope(pof, catalogId, optStr(args, 'entityId'), ...batch);
+      }
+      return summary;
     },
   },
 ];

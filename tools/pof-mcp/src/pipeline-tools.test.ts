@@ -203,6 +203,23 @@ test('work stored under a name the entity list does not have is not called unkno
   }
 });
 
+test('gate evidence and a drain refuse a misspelt scope too, and a batch names each id it does not know', async () => {
+  const app = () => {
+    const { pof } = emptyReads();
+    return {
+      ...pof,
+      get: async (p: string) => p.startsWith('/api/pipeline-artifacts/drain/evidence') ? { rows: [], missing: [] } : pof.get(p),
+      post: async () => ({ ran: 0, passed: 0, failed: 0, deferred: 0, skipped: 0, screenshots: [], results: [] }),
+    } as unknown as PofClient;
+  };
+  for (const name of ['pof_gate_evidence', 'pof_drain_gates']) {
+    await assert.rejects(async () => tool(name).handler({ catalogId: 'item' }, app()), /Unknown catalog: item/, name);
+    await assert.rejects(async () => tool(name).handler({ catalogId: 'items', entityId: 'item1' }, app()), /no entity "item1"/, name);
+    assert.ok(await tool(name).handler({ catalogId: 'items', entityId: 'item-1' }, app()), `${name}: nothing waiting is a real answer`);
+  }
+  await assert.rejects(async () => tool('pof_drain_gates').handler({ catalogId: 'items', entityIds: ['item-1', 'item2', 'item3'] }, app()), /no entity "item2", "item3"/);
+});
+
 test('an answer with rows costs no second request', async () => {
   const { pof, calls } = recorder(STORED);
   await tool('pof_get_acceptance').handler({ catalogId: 'items' }, pof);
