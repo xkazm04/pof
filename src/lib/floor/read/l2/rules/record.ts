@@ -66,6 +66,9 @@ export function refTo(ctx: RecordCtx, catalogId: string, id: string): { ref?: Re
   return { name: e.name, entity: e, ...(kind ? { ref: { kind, key: e.id } } : {}) };
 }
 
+/** Whether a stored address (`items::item-1`, `items::item-1 Iron Longsword`, `item-1`) names this record. */
+export const pointsAt = (v: unknown, id: string): boolean => typeof v === 'string' && new RegExp(`(^|::)${id}(?![\\w-])`).test(v);
+
 /** `items::item-1 Iron Longsword` (or a bare id of `fallback`) as a reference. */
 export function refOf(ctx: RecordCtx, address: unknown, fallback = 'items'): { ref?: Ref; name?: string; entity?: StoredCatalogEntity } {
   if (typeof address !== 'string') return {};

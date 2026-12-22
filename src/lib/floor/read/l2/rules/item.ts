@@ -9,7 +9,7 @@ import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { compact } from '../../derive';
 import { arr, catalogEntities, obj, stepArtifact } from '../catalog';
 import { enemyName } from './loot';
-import { isReference, leadingNumber, linkOf, list, num, refTo, text, type Json, type RecordCtx } from './record';
+import { isReference, leadingNumber, linkOf, list, num, pointsAt, refTo, text, type Json, type RecordCtx } from './record';
 
 export interface Figure { label: string; shown: string; value?: number }
 
@@ -150,7 +150,7 @@ export function economyOf(ctx: RecordCtx): ItemItem['economy'] {
   return compact({ value: num(e.baseValue) ?? num(e.value), sell, power: num(e.powerScore), pricePerPower: num(e.pricePowerRatio), split });
 }
 
-const mentions = (rows: Json[], field: string, id: string): Json | undefined => rows.find((r) => typeof r[field] === 'string' && new RegExp(`(^|::)${id}\\b(?!-)`).test(r[field] as string));
+const mentions = (rows: Json[], field: string, id: string): Json | undefined => rows.find((r) => pointsAt(r[field], id));
 
 /** Who hands this item out, sells it, or takes it as an ingredient: read from those records' own steps. */
 export function usedIn(ctx: RecordCtx): L2Link[] {
@@ -170,8 +170,8 @@ export function usedIn(ctx: RecordCtx): L2Link[] {
   }
   for (const c of each('crafting-recipes')) {
     const io = obj(body('crafting-recipes', c.id, 'Inputs & Output')?.io);
-    if (list(io?.inputs).some((i) => arr(i.options).some((o) => o === `items::${id}`))) out.push(...linkOf(refTo(ctx, 'crafting-recipes', c.id), 'Used as an ingredient'));
-    if (text(obj(io?.output)?.itemRef) === `items::${id}`) out.push(...linkOf(refTo(ctx, 'crafting-recipes', c.id), 'Made by this recipe'));
+    if (list(io?.inputs).some((i) => arr(i.options).some((o) => pointsAt(o, id)))) out.push(...linkOf(refTo(ctx, 'crafting-recipes', c.id), 'Used as an ingredient'));
+    if (pointsAt(obj(io?.output)?.itemRef, id)) out.push(...linkOf(refTo(ctx, 'crafting-recipes', c.id), 'Made by this recipe'));
   }
   return out;
 }

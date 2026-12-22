@@ -107,6 +107,14 @@ describe('sources that disagree across a link', () => {
     expect(r.conflicts?.join(' ')).toMatch(/is 120 life here, 50 life/);
     expect(r.sheet).toMatchObject({ worth: { cost: 20, life: 120, shopPrice: 10, shopLife: 50 } });
   });
+  it('lists the recipe it disagrees with, also when the recipe writes the name beside the address', () => {
+    art('items', 'item-7', 'Damage / Implicit', { damage: { onUseEffect: { healLife: 50 } } });
+    art('crafting-recipes', 'recipe-health-potion', 'Inputs & Output', { io: { output: { itemRef: 'items::item-7 Health Potion', healLife: 120 }, inputs: [{ options: ['items::item-70', 'items::item-4 Plate'] }] } });
+    const recipe = { kind: 'table', key: 'recipe-health-potion' };
+    expect(item('item-7').conflicts?.join(' ')).toMatch(/120 life in the recipe/);
+    expect(item('item-7').links).toContainEqual({ ...recipe, desc: 'Made by this recipe' });
+    expect(item('item-4').links).toContainEqual({ ...recipe, desc: 'Used as an ingredient' });
+  });
   it('says nothing where they agree', () => {
     art('items', 'item-7', 'Economy', { economy: { value: 10, sellValue: 3 } });
     art('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-7', listGold: 10 }] } });

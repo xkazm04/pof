@@ -8,7 +8,7 @@ import { arr, catalogEntities, obj, stepArtifact } from '../catalog';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { economyOf, figures } from './item';
 import { enemyName } from './loot';
-import { leadingNumber, list, num, recordCtx, text, type Json, type RecordCtx } from './record';
+import { leadingNumber, list, num, pointsAt, recordCtx, text, type Json, type RecordCtx } from './record';
 
 export interface Claim {
   topic: string;
@@ -27,7 +27,6 @@ const gold = (n: number | undefined): string | undefined => (n === undefined ? u
 const life = (n: number | undefined): string | undefined => (n === undefined ? undefined : `${n} life`);
 const level = (n: number | undefined): string | undefined => (n === undefined ? undefined : String(n));
 const body = (cat: string, id: string, step: string): Json | undefined => obj(stepArtifact(cat, id, step)?.data);
-const pointsAt = (v: unknown, id: string): boolean => typeof v === 'string' && new RegExp(`^(?:items::)?${id}(?![\\w-])`).test(v);
 
 /** Claims from one source; a fact it does not state is left out. */
 const say = (where: string, facts: readonly (readonly [string, string | undefined])[], at?: string, because?: Readonly<Record<string, string | undefined>>): Claim[] =>
