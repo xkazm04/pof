@@ -55,6 +55,24 @@ describe('a list that could not be read is not an empty one', () => {
     expect(net.asked).toBe(2);
     expect(container.textContent).toContain('01 / 02');
   });
+  it('a record the session already holds stays on the page when reading it again fails', async () => {
+    const page = floorFixture('rtai').l2.pages.find((p) => p.key === 'dent');
+    const none = () => undefined;
+    const source: FloorSource = { ...fixtureSource, l2: () => Promise.resolve(offline), peek: { directory: none, l1: none, l2: () => page } as unknown as FloorSource['peek'] };
+    const { container } = render(desk('dent', source));
+    expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain('Dent');
+    await settle();
+    expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain('Dent');
+    expect(container.textContent).not.toContain('could not be read');
+  });
+  it('... but not once the game no longer has it', async () => {
+    const page = floorFixture('rtai').l2.pages.find((p) => p.key === 'dent');
+    const none = () => undefined;
+    const source: FloorSource = { ...fixtureSource, l2: () => Promise.resolve(offline), peek: { directory: none, l1: none, l2: () => page } as unknown as FloorSource['peek'] };
+    const { container } = render(desk('dent-of-old', source));
+    await settle();
+    expect(container.textContent).toContain('No character at this address');
+  });
   it('Browse says the list could not be read, and reads it again when asked', async () => {
     const { net, source } = flaky();
     net.down = true;

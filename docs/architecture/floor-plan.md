@@ -138,6 +138,7 @@ Rules for a record page:
   read that failed is said as a failed read (`Unwritten` in `l2/QuestMapBoard.tsx`, the sheets in `l2/table/`).
 
 `read/l2/directory.ts` serves every indexed row's name and picture in one read, for the pager, Browse, links and Find.
+A record that is on the page, also one drawn from `peek`, stays when its read fails, unless the directory no longer lists it.
 On the page `useDirectory` and the story pages' `useRoom` keep the list they have when a refresh fails; with none to keep they carry
 `failed`, and the surface says the list could not be read. An unread list never reads as an empty one. A picture file on a record page is drawn by `GamePicture`,
 which says in words when it does not load. A page that throws is held by `SurfaceBoundary`: the Desk says the record could not

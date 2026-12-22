@@ -102,8 +102,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     let live = true;
     source.l2(gameId, kind, itemKey).then((r) => {
       if (!live) return;
-      // A refresh behind an open record that fails leaves the record on the page.
-      setLoaded((was) => (r.ok ? { want, page: r.data } : was?.want === want && was.page ? was : { want, page: null, error: r.error }));
+      // A read that fails leaves what is on the page there: the record of the last answer, or the one the session held.
+      setLoaded((was) => (r.ok ? { want, page: r.data } : { want, page: (was?.want === want ? was.page : null) ?? source.peek?.l2(gameId, kind, itemKey) ?? null, error: r.error }));
       // The control that opened this record may be gone with the last page: keep the keyboard on the Desk.
       if (!document.activeElement || document.activeElement === document.body) desk.current?.focus({ preventScroll: true });
     });
@@ -119,7 +119,10 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   // What the session already holds is drawn in the first frame; the read behind it only corrects it.
   const heldPage = loaded?.want === want ? undefined : source.peek?.l2(gameId, kind, itemKey);
   const state = loaded?.want === want ? loaded : heldPage ? { want, page: heldPage, error: undefined } : null;
-  const page = state?.page ?? null;
+  // The server answers a record it does not know with an error too; the directory tells the two apart.
+  const failed = state?.error !== undefined;
+  const gone = failed && !!dir && dir.entries.length > 0 && !findEntry(dir, kind, itemKey);
+  const page = gone ? null : state?.page ?? null;
   const rows = collection?.room === room ? collection.data : null;
   const backTitle = rows?.title ?? dir?.rooms[room] ?? room;
 
@@ -177,12 +180,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     { 'item.back': onBack, 'item.browse': () => setDialog({ browse: true }), 'item.prev': () => step(-1), 'item.next': () => step(1), 'dialog.close': close },
   );
 
-  // The server answers a record it does not know with an error too; the directory tells the two apart.
-  const failed = state?.error !== undefined;
-  const gone = failed && !!dir && dir.entries.length > 0 && !findEntry(dir, kind, itemKey);
-
   let body: ReactNode;
-  if (!state || (failed && !dir)) body = <DeskSkeleton kind={kind} entry={findEntry(dir, kind, itemKey)} />;
+  if (!state || (failed && !page && !dir)) body = <DeskSkeleton kind={kind} entry={findEntry(dir, kind, itemKey)} />;
   else if (!page || !ctx) {
     body = (
       <MissingRecord dir={dir} kind={kind} itemKey={itemKey} backTitle={backTitle} error={gone ? undefined : state.error} onBack={toRoom} onOpen={open}
