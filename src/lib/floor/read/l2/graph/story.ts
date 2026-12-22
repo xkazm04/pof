@@ -3,15 +3,18 @@
  * story this game does have, always labelled as another document: the campaign the quest packages compose (GTAI), or
  * the example graph stored for the project. Containers become bands; the reader sees beats, choices and endings.
  */
+import path from 'node:path';
 import { z } from 'zod';
 import type { GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import type { Cond, StoryGraph } from '@/lib/story/types';
 import { parseJsonWith } from '@/lib/floor/door';
 import { listQuestIds } from '@/lib/catalog/pipelines/contracts/contractsRead';
+import { QUESTS_REL, questDirRel } from '@/lib/catalog/pipelines/contracts/contractsSnapshot';
 import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
 import { resolveGamesRoot } from '@/lib/games/intake/files';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
+import { dependOnFile } from '../../deps';
 import { hasTable, type FloorGame } from '../../game';
 import { linkTo, type Built } from './built';
 import { graphChecks } from './checks';
@@ -114,11 +117,15 @@ function stored(game: FloorGame, entityId: string): { doc: StoryDoc; own: boolea
   return undefined;
 }
 
+/** The whole campaign, from the quest files; each is reported, so a kept page is read again when one is edited. */
 function campaign(): { graph: StoryGraph; quests: number } {
   const root = resolveGamesRoot();
   const ledger = loadLedger(root);
   const loaded = new Set(ledger.map((q) => q.id));
-  const map = campaignMapOf(ledger, listQuestIds(root).filter((id) => !loaded.has(id)));
+  const ids = listQuestIds(root);
+  dependOnFile(path.join(root, QUESTS_REL));
+  for (const id of ids) dependOnFile(path.join(root, questDirRel(id), 'quest.json'));
+  const map = campaignMapOf(ledger, ids.filter((id) => !loaded.has(id)));
   return { graph: map.graph, quests: map.contractCount };
 }
 

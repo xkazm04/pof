@@ -3,14 +3,17 @@
  * it depends on: a sound added to the game, a picture kept by Poof, a constant edited in the code.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tracked, unchanged } from '@/lib/floor/read/deps';
 import { keptFiles } from '@/lib/floor/read/l2/assetPictures';
 import { findConstant } from '@/lib/floor/read/l2/cityGrid';
+import { buildStory } from '@/lib/floor/read/l2/graph/story';
 import { filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
+import type { FloorGame } from '@/lib/floor/read/game';
+import type { StoredCatalogEntity } from '@/lib/catalog/types';
 
 let base: string;
 const write = (rel: string, text = 'x'): string => {
@@ -74,6 +77,20 @@ describe('a constant of the game\'s code', () => {
     expect(first.value?.value).toBe(32);
     writeFileSync(file, 'const CHUNK_M: int = 640');
     expect(findConstant(base, 'CHUNK_M')?.value).toBe(640);
+    expect(unchanged(first.deps)).toBe(false);
+  });
+});
+
+describe('the campaign on a story page', () => {
+  it('is read again when a quest is edited', () => {
+    vi.stubEnv('POF_GAMES_ROOT', base);
+    const rel = 'games/gtai/quests/collect-call/quest.json';
+    const text = readFileSync(path.resolve(rel), 'utf8');
+    const file = write(rel, text);
+    const first = tracked(() => buildStory({ id: 'gtai' } as FloorGame, { id: 'arc', name: 'Arc' } as StoredCatalogEntity));
+    expect(first.value.graph?.nodes.length).toBeGreaterThan(0);
+    expect(unchanged(first.deps)).toBe(true);
+    writeFileSync(file, text.replace('"title"', ' "title"'));
     expect(unchanged(first.deps)).toBe(false);
   });
 });
