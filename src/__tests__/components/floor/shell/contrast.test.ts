@@ -13,7 +13,7 @@ describe('token contrast', () => {
     expect(colour('color-mix(in srgb, #ff0000 calc(50% * 1), transparent)')[3]).toBeCloseTo(0.5);
   });
   it('universal: every text pair is 4.5:1 and every signal 3:1', () => expect(fails()).toEqual([]));
-  it('a game theme: every text pair is 4.5:1 (the RTAI theme\u2019s orange marks are its own data, listed here)', () => {
-    expect(fails(rtaiThemeFixture().tokens as Record<string, string>)).toEqual(['signal-bad on ground: 2.84', 'signal-bad on sky-2: 2.92', 'highlight on ground: 2.84']);
+  it('a game theme: every text pair is 4.5:1 and every signal 3:1', () => {
+    expect(fails(rtaiThemeFixture().tokens as Record<string, string>)).toEqual([]);
   });
 });
