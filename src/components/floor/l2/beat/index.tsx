@@ -23,7 +23,7 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
   const where = places.length ? <Section title="Places"><LinksRow links={places} onOpen={ctx.open} /></Section> : null;
   const about = p.summary ? <Section title={`About the ${kindWord[p.kind]}`}><p>{p.summary}</p></Section> : null;
   const rail = (
-    <StoryRail heading={p.word} name={p.title} note={`${item.steps.length} beats, in the order they are written`} steps={item.steps} current={ctx.page.key}
+    <StoryRail heading={p.word} name={p.title} note={item.steps.length === 1 ? 'Its only beat' : `${item.steps.length} beats, in the order they are written`} steps={item.steps} current={ctx.page.key}
       onHeading={() => ctx.open(p.kind, p.key)} onStep={(k) => k !== ctx.page.key && ctx.open('beat', k)} />
   );
   const at = item.steps.findIndex((x) => x.key === ctx.page.key);

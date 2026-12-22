@@ -1,10 +1,17 @@
 /** The encounter page: what its plan, its threat and its sentences claim about an arena. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
 import { cleanup, render } from '@testing-library/react';
+import { fixtureSource } from '@/components/floor/data/floorSource';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
+import { AchievementPage } from '@/components/floor/l2/StoryPagesAchievement';
+import EnemyPage from '@/components/floor/l2/enemy';
+import EncounterPage from '@/components/floor/l2/encounter';
 import { Plan } from '@/components/floor/l2/encounter/Plan';
 import { doorway, place } from '@/components/floor/l2/encounter/geometry';
 import { Threat } from '@/components/floor/l2/encounter/Waves';
-import type { Arena, Wave } from '@/lib/floor/model/l2/encounter';
+import type { Arena, EncounterItem, Wave } from '@/lib/floor/model/l2/encounter';
+import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
 
 afterEach(cleanup);
 afterEach(() => vi.unstubAllGlobals());
@@ -58,5 +65,32 @@ describe('the threat of an arena against its band', () => {
     expect(said(80, 105)).toContain('The softest draw falls below the band.');
     expect(said(80, 130)).toContain('The softest draw falls below the band and the hardest goes above it.');
     expect(said(95, 105)).not.toContain('the band.');
+  });
+});
+
+describe('a count of one', () => {
+  const ctx = (item: object, key: string) => ({ source: fixtureSource, gameId: 'g', room: 'r', page: { gameId: 'g', key, item } as DeskContext['page'], dir: null, media: (p: string) => p, open: vi.fn(), dialog: vi.fn(), sources: vi.fn(), close: vi.fn() }) as unknown as DeskContext;
+  const words = (el: ReactElement) => { const t = render(el).container.textContent ?? ''; cleanup(); return t; };
+  const wrong = /(?:^|[^\d.,])1 (?:waves|pillars|ways|different runs|chains|other chains|other enemies|beats|items|sounds|parts|mixes|times|enemies|Grunts)/;
+  it('reads as one thing on the encounter page', () => {
+    const base = { kind: 'encounter', l1: { node: 'r', id: 'a', name: 'Yard' }, title: 'Yard', steps: [] };
+    const one = { ...base, arena: arena({ waves: [wave({ count: 1, spots: [[0, 8]] })], varies: [{ name: 'Edge', ways: 1 }], runs: 1 }) } as unknown as EncounterItem;
+    const page = words(<EncounterPage ctx={ctx(one, 'a')} item={one} />);
+    expect(page).toContain('1 pillar for cover');
+    expect(page).toContain('1 Grunt comes in one wave.');
+    expect(page).not.toMatch(wrong);
+    const field = ['a', 'b'].map((id, i) => ({ id, name: id, weapon: 'Axe', seconds: 1 + i, damagePerS: 10 + i, strikes: 1 }));
+    const chain = { ...base, combo: { weapon: 'Axe', strikes: ['Chop'], seconds: 1, damagePerS: 10, figures: [], field, findings: [] } } as unknown as EncounterItem;
+    const combo = words(<EncounterPage ctx={ctx(chain, 'a')} item={chain} />);
+    expect(combo).toContain('1 other chain');
+    expect(combo).not.toMatch(wrong);
+  });
+  it('reads as one thing on the enemy and achievement pages', () => {
+    const enemy = { kind: 'enemy', l1: { node: 'r', id: 'e', name: 'Grunt' }, title: 'Grunt', attacks: [], figures: [{ key: 'hp', label: 'Health', value: 10, others: [{ id: 'e', name: 'Grunt', value: 10 }, { id: 'f', name: 'Boss', value: 20 }] }] } as unknown as EnemyItem;
+    expect(words(<EnemyPage ctx={ctx(enemy, 'e')} item={enemy} />)).toMatch(/1 other enemy(?!s)/);
+    const first = { kind: 'achievement', l1: { node: 'r', id: 'x', name: 'First' }, title: 'First', sources: [], record: { id: 'x', trigger: 'boss_killed', goal: 1 } } as unknown as Parameters<typeof AchievementPage>[0]['item'];
+    const page = words(<AchievementPage ctx={ctx(first, 'x')} item={first} />);
+    expect(page).toContain('once');
+    expect(page).not.toMatch(wrong);
   });
 });

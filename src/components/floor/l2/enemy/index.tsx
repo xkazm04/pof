@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import type { EnemyAppearance, EnemyItem } from '@/lib/floor/model/l2/enemy';
 import type { MediaItem } from '@/lib/floor/types';
+import { count } from '../../hall/format';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { findEntry } from '../directory';
@@ -97,7 +98,7 @@ export default function EnemyPage({ ctx, item }: { ctx: DeskContext; item: Enemy
           {item.attacks.length ? item.attacks.map((a) => <AttackCard key={a.id} a={a} scale={scale} playerHp={item.playerHp} />) : <p>The game’s tables give this enemy no attack.</p>}
           {item.defence ? <Section title="Damage it takes"><Defence d={item.defence} /></Section> : under ? behaviour : null}
         </Panel>
-        <Panel title="Against the others" meta={others > 0 ? `${others} other enemies` : undefined} more="More figures">
+        <Panel title="Against the others" meta={others > 0 ? count(others, 'other enemy', 'other enemies') : undefined} more="More figures">
           <Figures key={ctx.page.key} id={item.l1.id} name={item.title} figures={item.figures} short={item.attacks.some((a) => a.short)} />
         </Panel>
         <Panel title="Where and how it fights" more="More on its fights">

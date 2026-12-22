@@ -1,5 +1,6 @@
 /** A chain of weapon strikes: the strikes in order, its figures beside every other chain, and its own weapon's chains. */
 import type { Combo } from '@/lib/floor/model/l2/encounter';
+import { count } from '../../hall/format';
 import { Section } from '../parts';
 import { Figures } from '../enemy/Figures';
 import { Panel } from './Panel';
@@ -25,7 +26,7 @@ function Field({ c, id, name }: { c: Combo; id: string; name: string }) {
   const X = (v: number) => L + 13 + ((v - xs[0]) / (xs[xs.length - 1] - xs[0])) * (W - L - 27), Y = (v: number) => H - B - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - B - 12);
   const x = X(c.seconds), y = Y(c.damagePerS);
   return (
-    <svg className={s.plot} viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={`${name}: ${c.seconds} seconds, ${c.damagePerS} damage per second, among ${c.field.length} chains`}>
+    <svg className={s.plot} viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={`${name}: ${c.seconds} seconds, ${c.damagePerS} damage per second, among ${count(c.field.length, 'chain')}`}>
       {ys.map((t) => <g key={t}><path className={s.axis} d={`M${L} ${Y(t)}H${W - 6}`} /><text x={L - 6} y={Y(t) + 4} textAnchor="end">{t}</text></g>)}
       {xs.map((t) => <text key={t} x={X(t)} y={H - 8} textAnchor="middle">{t} s</text>)}
       <text x={W - 6} y={H + 10} textAnchor="end">longer {'\u2192'}</text><text x={L} y={H + 10}>{'\u2191'} more damage per second</text>
@@ -51,7 +52,7 @@ export function Weapons({ c }: { c: Combo }) {
 
 export function Compare({ c, id, name }: { c: Combo; id: string; name: string }) {
   return (
-    <Panel title="Against the others" meta={`${c.field.length - 1} other chains`} more="More figures">
+    <Panel title="Against the others" meta={count(c.field.length - 1, 'other chain')} more="More figures">
       <div>
         <Field c={c} id={id} name={name} />
         <div className={s.key}><span><i style={{ background: 'var(--pop)' }} />This chain</span><span><i style={{ background: 'var(--accent-3)' }} />{c.weapon}</span><span><i style={{ border: '1.5px solid var(--ink-3)' }} />Other weapons</span></div>

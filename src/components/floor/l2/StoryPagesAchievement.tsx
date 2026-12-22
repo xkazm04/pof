@@ -53,7 +53,7 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
             <div>
               {trigger ? (
                 <Section title="How it unlocks">
-                  <p className={s.lead}>{`${human(trigger)}${goal ? `, ${goal} times` : ''}`}</p>
+                  <p className={s.lead}>{`${human(trigger)}${goal === '1' ? ', once' : goal ? `, ${goal} times` : ''}`}</p>
                   {stat ? <p className={s.quiet}>{`Counted by \u201C${human(stat.replace(/^STAT_/, '').toLowerCase())}\u201D.`}</p> : null}
                 </Section>
               ) : intro ? <Section title="How it unlocks"><p className={s.lead}>{intro}</p></Section> : null}

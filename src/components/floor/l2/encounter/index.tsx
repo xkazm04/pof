@@ -6,6 +6,7 @@
  * figures beside every other chain, its own weapon's chains, and what is still to be written.
  */
 import type { Arena, EncounterItem } from '@/lib/floor/model/l2/encounter';
+import { count } from '../../hall/format';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { findEntry } from '../directory';
@@ -35,8 +36,8 @@ function Rules({ a, rest }: { a: Arena; rest?: string }) {
         </Section>
       ) : null}
       {a.varies ? (
-        <Section title="What changes each run" count={a.runs ? `${a.runs.toLocaleString('en-US')} different runs` : undefined}>
-          <dl className={s.parts}>{a.varies.map((v) => <div key={v.name}><span aria-hidden="true">{'\u2022'}</span><dt>{v.name}</dt><dd>{v.ways} ways</dd></div>)}</dl>
+        <Section title="What changes each run" count={a.runs ? (a.runs === 1 ? '1 run' : `${a.runs.toLocaleString('en-US')} different runs`) : undefined}>
+          <dl className={s.parts}>{a.varies.map((v) => <div key={v.name}><span aria-hidden="true">{'\u2022'}</span><dt>{v.name}</dt><dd>{count(v.ways, 'way')}</dd></div>)}</dl>
         </Section>
       ) : null}
     </>
@@ -67,11 +68,11 @@ export default function EncounterPage({ ctx, item }: { ctx: DeskContext; item: E
   const canOpen = (kind: string, key: string) => !!findEntry(ctx.dir, kind, key);
   if (a) {
     const bodies = a.waves.reduce((n, w) => n + w.count, 0), kinds = [...new Set(a.waves.map((w) => w.enemy))];
-    const composed = [`A ${a.sideM} m square room`, a.cover.length ? `${a.cover.length} pillars for cover` : '', a.hazards.some((h) => h.radii && h.radii.length > 1) ? 'a fire in the middle that grows' : ''].filter(Boolean).join(', ');
-    const intro = `${composed}.${bodies ? ` ${kinds.length === 1 ? `${bodies} ${kinds[0]}s` : `${bodies} enemies`} come in ${a.waves.length === 1 ? 'one wave' : `${a.waves.length} waves`}.` : ''}`;
+    const composed = [`A ${a.sideM} m square room`, a.cover.length ? `${count(a.cover.length, 'pillar')} for cover` : '', a.hazards.some((h) => h.radii && h.radii.length > 1) ? 'a fire in the middle that grows' : ''].filter(Boolean).join(', ');
+    const intro = `${composed}.${bodies ? ` ${kinds.length === 1 ? count(bodies, kinds[0]) : count(bodies, 'enemy', 'enemies')} ${bodies === 1 ? 'comes' : 'come'} in ${a.waves.length === 1 ? 'one wave' : `${a.waves.length} waves`}.` : ''}`;
     return (
       <Page dataRole="l2-encounter">
-        <RecordHead stamp="Arena" meta={[`${a.sideM} \u00D7 ${a.sideM} m`, a.waves.length ? `${a.waves.length} waves` : undefined]} title={item.title} intro={intro} status={status} />
+        <RecordHead stamp="Arena" meta={[`${a.sideM} \u00D7 ${a.sideM} m`, a.waves.length ? count(a.waves.length, 'wave') : undefined]} title={item.title} intro={intro} status={status} />
         <Sheet columns="minmax(0, 1.42fr) minmax(0, 1.12fr) minmax(0, 1.02fr) minmax(0, .96fr)">
           <Panel title="The room" meta="to scale, north up" fixed><Plan key={ctx.page.key} arena={a} /></Panel>
           <Panel title="The waves" meta="on one clock" more="More on the waves">
