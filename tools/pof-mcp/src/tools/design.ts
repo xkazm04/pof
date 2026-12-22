@@ -35,6 +35,9 @@ async function featureScopeCounts(pof: PofClient, projectPath: string | undefine
  */
 const FEATURES = 'features';
 
+/** The inputs of the health route. It stores none of them: a figure exists only when its input was passed. */
+const HEALTH_INPUTS = ['checklistProgress', 'scanHistory', 'lastScan', 'perfInput', 'crashInput', 'completionLedger'];
+
 /** Design truth & quality signals: feature matrix, GDD compliance, project health, canon, crash/regression. */
 export const DESIGN_TOOLS: ToolDef[] = [
   {
@@ -142,15 +145,34 @@ export const DESIGN_TOOLS: ToolDef[] = [
   {
     name: 'pof_project_health',
     annotations: readOnly('Project health'),
-    description: 'Fused project health: overall completion, current quality score, performance score, quality trend, per-module health, and burn/velocity history.',
-    inputSchema: obj({ checklistProgress: OBJ, perfInput: OBJ, crashInput: OBJ }),
-    example: { args: {} },
-    handler: (args, pof) =>
-      pof.post('/api/project-health', {
-        ...(args.checklistProgress && typeof args.checklistProgress === 'object' ? { checklistProgress: args.checklistProgress } : {}),
-        ...(args.perfInput && typeof args.perfInput === 'object' ? { perfInput: args.perfInput } : {}),
-        ...(args.crashInput && typeof args.crashInput === 'object' ? { crashInput: args.crashInput } : {}),
-      }),
+    description:
+      'Computes project health FROM WHAT YOU PASS: completion, quality score and trend, performance score, per-module health, burn and velocity. It reads no stored progress, so an input you leave out is not measured; `inputs` names what was given and what was missing.',
+    inputSchema: obj({
+      checklistProgress: { type: 'object', description: '{ moduleId: { itemId: true } }. Without it completion comes back null.' },
+      scanHistory: { type: 'array', items: OBJ, description: 'Evaluator reports, oldest first: the quality trend.' },
+      lastScan: { type: 'object', description: 'The newest evaluator report: the quality score and per-module scores.' },
+      perfInput: { type: 'object', description: '{ overallScore, bottleneck, avgFPS, findingCount, sessionName }.' },
+      crashInput: { type: 'object', description: '{ totalCrashes, recentCrashes, criticalCrashes, systemicIssues, mostAffectedModule }.' },
+      completionLedger: { type: 'object', description: 'When each checklist item was completed: the velocity.' },
+    }),
+    example: { args: {}, note: 'With nothing passed, nothing is measured: completion is null and `inputs` says so.' },
+    handler: async (args, pof) => {
+      const given = HEALTH_INPUTS.filter((k) => args[k] != null);
+      const summary = await pof.post<Record<string, unknown>>('/api/project-health', Object.fromEntries(given.map((k) => [k, args[k]])));
+      const missing = HEALTH_INPUTS.filter((k) => !given.includes(k));
+      return {
+        inputs: {
+          given,
+          missing,
+          note: given.length === 0
+            ? 'Nothing was passed, so nothing was measured. The figures below describe an empty project, not this one.'
+            : missing.length ? 'A figure that depends on a missing input is not measured.' : 'Every input was given.',
+        },
+        ...summary,
+        // The engine counts an absent checklist as an empty one; a 0% nobody measured is worse than no figure.
+        ...(given.includes('checklistProgress') ? {} : { overallCompletion: null, completedChecklistItems: null }),
+      };
+    },
   },
   {
     name: 'pof_project_rules',

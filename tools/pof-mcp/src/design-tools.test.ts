@@ -234,3 +234,31 @@ test('pof_crash_analyze says how many of its crashes are built-in demos', async 
   assert.match(mixed.origin.note, /1 recorded.*8 .*demo/);
   assert.match(tool('pof_crash_analyze').description, /demo/);
 });
+
+// ── project health: what was not given is not zero ───────────────────────────
+
+const HEALTH = { overallCompletion: 0, completedChecklistItems: 0, totalChecklistItems: 300, currentQualityScore: null, performanceScore: null, moduleHealth: [] };
+
+test('pof_project_health with no input reports completion as not measured, never 0%', async () => {
+  const out = await tool('pof_project_health').handler({}, fixed(HEALTH).pof) as Record<string, any>;
+  assert.equal(out.overallCompletion, null);
+  assert.equal(out.completedChecklistItems, null);
+  assert.equal(out.totalChecklistItems, 300);
+  assert.deepEqual(out.inputs.given, []);
+  assert.match(out.inputs.note, /nothing was measured/i);
+});
+
+test('pof_project_health forwards all six inputs of the route and names the ones missing', async () => {
+  const all = {
+    checklistProgress: { 'arpg-combat': { a: true } }, scanHistory: [{ overallScore: 60 }], lastScan: { overallScore: 70 },
+    perfInput: { overallScore: 80 }, crashInput: { totalCrashes: 1 }, completionLedger: { 'arpg-combat': { a: 1 } },
+  };
+  const { pof, calls } = fixed({ ...HEALTH, overallCompletion: 12 });
+  const out = await tool('pof_project_health').handler(all, pof) as Record<string, any>;
+  assert.deepEqual(calls[0].body, all);
+  assert.equal(out.overallCompletion, 12);
+  assert.deepEqual(out.inputs.missing, []);
+  const part = await tool('pof_project_health').handler({ checklistProgress: {}, scanHistory: null }, fixed(HEALTH).pof) as Record<string, any>;
+  assert.equal(part.overallCompletion, 0, 'an empty checklist the caller stated is a measured zero');
+  assert.deepEqual(part.inputs.missing, ['scanHistory', 'lastScan', 'perfInput', 'crashInput', 'completionLedger']);
+});
