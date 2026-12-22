@@ -24,7 +24,15 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
   const at = standing(doc, trail);
   const node = doc.nodes.find((n) => n.id === at);
   const end = useRef<HTMLDivElement>(null);
+  /** A way was picked here: its button is gone, so the keyboard goes to what can be pressed next. */
+  const moved = useRef(false);
+  const go = (t: Trail) => { moved.current = true; onTrail(t); };
   useEffect(() => { if (trail.length && typeof end.current?.scrollIntoView === 'function') end.current.scrollIntoView({ block: 'nearest' }); }, [trail]);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    end.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [trail]);
   if (!node) return null;
   const ways = doc.edges.filter((e) => e.from === at && e.kind !== 'influence');
   const taken = trail.map((id) => doc.edges.find((e) => e.id === id)).filter((e): e is GraphEdge => !!e);
@@ -33,6 +41,7 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
   const choice = ways.some((e) => e.kind === 'choice');
   return (
     <div className={s.talk} data-testid="graph-player">
+      <div role="log" aria-label="The conversation so far" style={{ display: 'contents' }}>
       {path.map((n, i) => {
         if (!n) return null;
         const rule = i ? taken[i - 1] : undefined;
@@ -47,13 +56,15 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
           </div>
         );
       })}
+      </div>
       <div className={s.answers} ref={end}>
+        {!ways.length && node.role !== 'end' ? <p role="status">Nothing is written after this line yet.</p> : null}
         {ways.length > 1 ? <p>{choice ? 'You answer' : 'The game checks. Pick the case to follow:'}</p> : null}
         {ways.map((e) => {
           const to = doc.nodes.find((n) => n.id === e.to);
           const single = ways.length === 1;
           return (
-            <button key={e.id} type="button" className={s.answer} onClick={() => onTrail([...trail, e.id])}>
+            <button key={e.id} type="button" className={s.answer} onClick={() => go([...trail, e.id])}>
               <b>{single && e.kind !== 'choice' ? 'Continue' : to?.player ? (to.title.startsWith('(') ? to.title : `\u201C${to.title}\u201D`) : e.label ?? to?.title}</b>
               {e.kind === 'choice' && e.condition && !/^Always selectable$/.test(e.condition) ? <span>{e.condition}</span> : null}
             </button>
@@ -61,8 +72,8 @@ export default function Player({ doc, trail, onTrail }: { doc: GraphDoc; trail: 
         })}
         {trail.length ? (
           <div className={d.btnLine}>
-            <button type="button" className={d.action} onClick={() => onTrail(trail.slice(0, -1))}>Step back</button>
-            <button type="button" className={d.action} onClick={() => onTrail([])}>Start again</button>
+            <button type="button" className={d.action} onClick={() => go(trail.slice(0, -1))}>Step back</button>
+            <button type="button" className={d.action} onClick={() => go([])}>Start again</button>
           </div>
         ) : null}
         {!ways.length && effects.length ? <Fold title="What it changes"><Facts facts={effects} /></Fold> : null}

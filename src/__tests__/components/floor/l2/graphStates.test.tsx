@@ -20,3 +20,27 @@ describe('a clip beside its family', () => {
     expect(said('fwd', [peer('fwd', 0.5), peer('back', 0.5)])).toContain('All 2 are equally long');
   });
 });
+
+const TALK: GraphDoc = {
+  entry: 'a', relation: 'own', words: { node: 'line', nodes: 'lines', edge: 'way', edges: 'ways' },
+  nodes: [{ id: 'a', title: 'Who goes there?', speaker: 'Guard', role: 'entry' }, { id: 'b', title: 'A friend.', speaker: 'You', player: true, role: 'step' }, { id: 'c', title: 'Nobody.', speaker: 'You', player: true, role: 'step' }],
+  edges: [{ id: 'ab', from: 'a', to: 'b', kind: 'choice' }, { id: 'ac', from: 'a', to: 'c', kind: 'choice' }],
+};
+function Talk() { const [t, setT] = useState<Trail>([]); return <Player doc={TALK} trail={t} onTrail={setT} />; }
+
+describe('a played conversation', () => {
+  it('says that the talk stops where nothing is written after a line', () => {
+    render(<Talk />);
+    fireEvent.click(screen.getByRole('button', { name: /A friend/ }));
+    expect(screen.getByTestId('graph-player').textContent).toContain('Nothing is written after this line');
+  });
+
+  it('keeps the keyboard in the talk after an answer, and reads the new line out', () => {
+    render(<Talk />);
+    const answer = screen.getByRole('button', { name: /A friend/ });
+    answer.focus();
+    fireEvent.click(answer);
+    expect(screen.getByTestId('graph-player').contains(document.activeElement)).toBe(true);
+    expect(screen.getByRole('log').textContent).toContain('A friend.');
+  });
+});
