@@ -1,0 +1,33 @@
+/** The place page: its sectors can be pointed at without a mouse, and what no source places is said. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import L2Page from '@/components/floor/l2/L2Page';
+import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
+import type { FloorL2 } from '@/lib/floor/types';
+
+afterEach(cleanup);
+beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); });
+afterEach(() => vi.unstubAllGlobals());
+
+const place = (more: Record<string, unknown>) => ({ kind: 'zone', l1: { node: 'zone-map', id: 'z1', name: 'Haven' }, size: { note: 'none' }, counts: {}, map: { kind: 'none' }, meta: {}, media: [], ...more }) as unknown as FloorL2['item'];
+async function mount(item: FloorL2['item']) {
+  const source: FloorSource = { ...fixtureSource, l2: async () => ({ ok: true, data: { gameId: 'rtai', key: 'z1', item } }) };
+  const r = render(<div data-floor-theme="universal"><L2Page source={source} gameId="rtai" room="districts" kind="zone" itemKey="z1" onBack={vi.fn()} onOpen={vi.fn()} /></div>);
+  for (let i = 0; i < 6; i++) await act(async () => { await Promise.resolve(); });
+  return r.container;
+}
+
+describe('the sectors of a place', () => {
+  it('stay lit on the map when pressed, by key or by touch', async () => {
+    const c = await mount(place({ map: { kind: 'sectors', diameterM: 44, sectors: [{ id: 'NW', label: 'Deadfall' }, { id: 'SE', label: 'Shrine' }] } }));
+    const row = [...c.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Shrine') && b.hasAttribute('aria-pressed')) as HTMLElement;
+    expect(row?.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(row);
+    fireEvent.pointerLeave(row);
+    fireEvent.blur(row);
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+    expect(c.querySelector('[aria-label="Sector anchor: Shrine"]')?.className).toMatch(/lit/);
+    fireEvent.click(row);
+    expect(c.querySelector('[aria-label="Sector anchor: Shrine"]')?.className).not.toMatch(/lit/);
+  });
+});

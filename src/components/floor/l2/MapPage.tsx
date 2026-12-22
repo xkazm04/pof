@@ -115,7 +115,8 @@ function headline(item: Zone): { label: string; value: string; more?: string } |
   return /diameter/.test(item.size.unit ?? '') ? { label: other ? `${other.name}\u2019s clearing` : 'Clearing', value: `${String(v)} m across` } : { label: 'Size', value: sizeText(asRec(item)) };
 }
 
-function Side({ ctx, item, setLit }: { ctx: DeskContext; item: Zone; setLit: (i: number | null) => void }) {
+/** `point` lights a sector while it is pointed at; `pin` keeps it lit, for a finger or a key. */
+function Side({ ctx, item, pinned, point, pin }: { ctx: DeskContext; item: Zone; pinned: number | null; point: (i: number | null) => void; pin: (i: number | null) => void }) {
   const [more, setMore] = useState(false);
   const meta = item.meta, map = item.map as R;
   const status = standing(item), other = describes(item);
@@ -143,7 +144,7 @@ function Side({ ctx, item, setLit }: { ctx: DeskContext; item: Zone; setLit: (i:
         <Section title={other ? `Sectors of ${other.name}` : 'Sectors'} count={sectors.length}>
           <div className={s.places}>
             {sectors.map((a, i) => (
-              <button key={i} type="button" className={s.place} onPointerEnter={() => setLit(i)} onPointerLeave={() => setLit(null)} onFocus={() => setLit(i)} onBlur={() => setLit(null)}>
+              <button key={i} type="button" className={s.place} aria-pressed={pinned === i} onClick={() => pin(pinned === i ? null : i)} onPointerEnter={() => point(i)} onPointerLeave={() => point(null)} onFocus={() => point(i)} onBlur={() => point(null)}>
                 <b>{text(a.label) ?? text(a.id)}</b>
                 <Markdown text={text(a.terrain)} compact />
                 {text(a.role) ? <small>{text(a.role)}</small> : null}
@@ -187,7 +188,10 @@ export default function MapPage({ ctx, item }: { ctx: DeskContext; item: Zone })
   const own = useMemo(() => sceneOf(asRec(item), item.survey), [item]);
   const world = useMemo(() => (map.kind === 'sectors' && map.world ? worldScene(rec(map.world), [item.l1.id]) : null), [map, item.l1.id]);
   const [show, setShow] = useState<number | 'map' | 'world'>(own ? 'map' : 0);
-  const [lit, setLit] = useState<number | null>(null);
+  const [pointed, setPointed] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
+  // The sectors are on the page's own map: a pressed one is looked at there, not under a picture.
+  const pin = (i: number | null) => { setPinned(i); setPointed(null); if (i !== null && own) setShow('map'); };
   const cur = typeof show === 'number' ? med[show] : null;
   const size = headline(item), status = standing(item);
   const act = text(item.meta.act) ? findEntry(ctx.dir, 'questmap', `act:${String(item.meta.act)}`)?.name ?? human(String(item.meta.act)) : undefined;
@@ -227,11 +231,11 @@ export default function MapPage({ ctx, item }: { ctx: DeskContext; item: Zone })
                   <Asset ctx={ctx} m={cur} credit={false} />
                   <div className={s.pinCap}><b>{isConcept(cur) ? 'Concept art, not the game.' : cur.kind === 'map' ? 'Zone map from the game.' : inPlay(cur) ? 'A frame from the running game.' : `${basis(cur)}.`}</b> {caption(cur)}</div>
                 </div>
-              ) : scene ? <MapPiece key={`${ctx.page.key}${scene.kind}`} ctx={ctx} item={asRec(item)} scene={scene} sv={shotsOf(item.survey)[0] ?? null} lit={lit} bossName={boss} /> : <Blank item={item} />}
+              ) : scene ? <MapPiece key={`${ctx.page.key}${scene.kind}`} ctx={ctx} item={asRec(item)} scene={scene} sv={shotsOf(item.survey)[0] ?? null} lit={pointed ?? pinned} bossName={boss} /> : <Blank item={item} />}
             </div>
             <Census ctx={ctx} item={item} />
           </section>
-          <Side ctx={ctx} item={item} setLit={setLit} />
+          <Side ctx={ctx} item={item} pinned={pinned} point={setPointed} pin={pin} />
         </div>
     </div>
   );
