@@ -9,11 +9,13 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../media/Icon';
+import { useReducedMotion } from '../media/useReducedMotion';
 import r from './Record.module.css';
 
 export function ScrollBox({ children, label, name, className }: { children: ReactNode; label?: string; name?: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
+  const still = useReducedMotion();
   const [more, setMore] = useState(false);
   const [scrolls, setScrolls] = useState(false);
   const words = label ?? (name ? `More: ${name}` : 'More');
@@ -34,7 +36,7 @@ export function ScrollBox({ children, label, name, className }: { children: Reac
     <div className={[r.scrollBox, className ?? ''].join(' ')} data-more={more || undefined}>
       <div ref={box} className={r.scroller} onScroll={check} {...(scrolls ? { tabIndex: 0, role: 'region', 'aria-label': name ?? words } : {})}><div ref={inner}>{children}</div></div>
       {more ? (
-        <button type="button" className={r.more} onClick={() => box.current?.scrollBy({ top: box.current.clientHeight * 0.8, behavior: 'smooth' })}>
+        <button type="button" className={r.more} onClick={() => box.current?.scrollBy({ top: box.current.clientHeight * 0.8, behavior: still ? 'auto' : 'smooth' })}>
           <span>{words}</span><Icon name="more" size={14} />
         </button>
       ) : null}
