@@ -12,6 +12,8 @@ import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { gameCatalogs } from '@/lib/floor/read/l2/catalog';
 import { linkTo } from '@/lib/floor/read/l2/graph/built';
+import { readGameTheme } from '@/lib/floor/read/theme';
+import { rtaiThemeFixture } from '@/lib/floor/fixtures';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import type { L2Kind } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
@@ -184,5 +186,20 @@ describe('the script of a character', () => {
     expect(open.note).toBe(`A script is written; none of its lines is recorded. ${open.said}`);
     const art = voice('Concept 2D Art', 'pending');
     expect(art.note).toBe(`Concept art was produced; no picture of it is attached to the game. ${art.said}`);
+  });
+});
+
+describe('the look a game brings', () => {
+  it('is on the graphics page only when Poof can use it', () => {
+    const look = (dir: string) => {
+      writeFileSync(path.join(base, 'game/pof.theme.json'), JSON.stringify({ ...rtaiThemeFixture(), label: 'Neon', art: { ...rtaiThemeFixture().art!, dir } }));
+      return { used: readGameTheme(path.join(base, 'game')).ok, set: page(game({}), 'graphics', '_game')?.artStyle as { label?: string; note?: string } };
+    };
+    mkdirSync(path.join(base, 'game/look'));
+    expect(look('look')).toMatchObject({ used: true, set: { label: 'Neon' } });
+    const outside = look('../lane');
+    expect(outside.used).toBe(false);
+    expect(outside.set.label).toBeUndefined();
+    expect(outside.set.note).toBe('This game\u2019s own look cannot be used: its file has a mistake. Poof shows the game in the standard look.');
   });
 });

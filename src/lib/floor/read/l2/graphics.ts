@@ -8,12 +8,10 @@
  * `alternatives`). A game with neither still answers: the
  * page says there is no picture yet and what would appear, and the rooms offer no door to it (`directory.ts`).
  */
-import path from 'node:path';
-import { PofThemeSchema, type PofTheme } from '@pof-std/contracts';
 import type { MediaItem } from '@/lib/floor/types';
-import { parseWith, readJsonFile } from '@/lib/floor/door';
 import { compact } from '../derive';
 import type { FloorGame } from '../game';
+import { readGameTheme } from '../theme';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { mediaItems, type RegisteredMedia } from './media';
 import { registeredMedia } from './media';
@@ -21,15 +19,6 @@ import { registeredMedia } from './media';
 export const GRAPHICS_KEY = '_game';
 /** The `for` a game-level graphics file is registered under (`_game` is not a valid registered id). */
 export const GRAPHICS_FOR = { node: 'graphics', id: 'game' } as const;
-
-/** The game's `pof.theme.json`, or undefined (absent or not a valid `pof.theme/1`). */
-export function readTheme(game: FloorGame): PofTheme | undefined {
-  if (!game.root) return undefined;
-  const raw = readJsonFile(path.join(game.root, 'pof.theme.json'));
-  if (!raw.ok) return undefined;
-  const t = parseWith(PofThemeSchema, raw.data);
-  return t.ok ? t.data : undefined;
-}
 
 type Section = 'current' | 'artStyle' | 'settings' | 'alternatives';
 const SECTIONS: readonly Section[] = ['current', 'artStyle', 'settings', 'alternatives'];
@@ -54,7 +43,9 @@ const groups = (list: { group?: string; item: MediaItem }[]) => {
 };
 
 export function graphicsPages(ctx: L2Ctx): L2Entry[] {
-  const theme = readTheme(ctx.game);
+  // The reader the app itself draws the game with: a file it refuses is not the game's look here either.
+  const read = readGameTheme(ctx.game.root);
+  const theme = read.ok ? read.data ?? undefined : undefined;
   const sec = bySection(ctx.game, registeredMedia(ctx.game));
   const item = asItem('graphics', {
     kind: 'graphics',
@@ -69,7 +60,7 @@ export function graphicsPages(ctx: L2Ctx): L2Entry[] {
       themeTokens: theme ? Object.keys(theme.tokens).length : undefined,
       artSet: theme?.art ? { set: theme.art.set, keys: theme.art.keys.length, dir: theme.art.dir } : undefined,
       media: sec.artStyle.length ? sec.artStyle.map((x) => x.item) : undefined,
-      note: theme ? undefined : 'This game brings no look of its own for Poof, so Poof shows it in the standard one.',
+      note: theme ? undefined : !read.ok ? 'This game\u2019s own look cannot be used: its file has a mistake. Poof shows the game in the standard look.' : 'This game brings no look of its own for Poof, so Poof shows it in the standard one.',
       source: theme ? 'pof.theme.json in the game root (pof.theme/1)' : 'none',
     }),
     settings: compact({
