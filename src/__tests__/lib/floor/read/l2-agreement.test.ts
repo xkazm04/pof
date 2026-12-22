@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { buildL1 } from '@/lib/floor/read/l1';
+import { gameCatalogs } from '@/lib/floor/read/l2/catalog';
+import { linkTo } from '@/lib/floor/read/l2/graph/built';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import type { L2Kind } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
@@ -91,5 +93,16 @@ describe('work made outside the steps of its pipeline', () => {
       expect(Object.values(row(fresh, node, id)?.coverage ?? {})).toContain('partial');
       expect(page(fresh, kind, id)?.state).toBe('partial');
     } finally { deleteArtifact(node, id, 'An old step'); }
+  });
+});
+
+describe('a link one record writes to another', () => {
+  it('names the kind of page the other record really opens, for every catalog', () => {
+    const g = floorGame('pof');
+    if (!g.ok) throw new Error(g.error.error);
+    const cats = gameCatalogs(g.data);
+    const dead = Object.entries(buildL2Index(g.data)).filter(([node]) => cats.has(node)).flatMap(([node, rows]) =>
+      Object.entries(rows).filter(([id, pages]) => !linkTo(node, id, '').some((l) => pages.some((p) => p.kind === l.kind && p.key === l.key))).map(() => node));
+    expect([...new Set(dead)]).toEqual([]);
   });
 });
