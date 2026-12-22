@@ -87,3 +87,11 @@ describe('a loot table with one of each', () => {
     expect(t).not.toMatch(/\b1 (items|tables|kills|drops)\b/);
   });
 });
+
+describe('a price rule without an explanation', () => {
+  it('is not followed by a colon and nothing', () => {
+    const t = show('The Merchant', { type: 'vendor', stock: [], rules: [{ label: 'Tax', value: '5%' }, { label: 'Haggle', value: '10%', note: 'Once a visit.' }] });
+    expect(t).toContain('Haggle: Once a visit.');
+    expect(t).not.toContain('Tax:');
+  });
+});

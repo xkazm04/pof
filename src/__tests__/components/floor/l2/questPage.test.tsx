@@ -46,3 +46,12 @@ describe('a quest with little written', () => {
     expect(container.textContent).not.toContain('In play order');
   });
 });
+
+describe('a quest whose reward and fail states are open', () => {
+  it('leaves no heading or sentence with nothing after it', () => {
+    const { container } = render(<QuestPage ctx={ctx} item={quest({ reward: { unlocks: [] }, challenge: { minutes: 5, enemies: 2, waves: 0, heatPeak: 1, fails: [] } })} />);
+    expect(container.textContent).not.toContain('It fails when: .');
+    expect(container.textContent).toContain('Nothing says yet how it can fail.');
+    expect(container.textContent).not.toMatch(/Reward(?!s)/);
+  });
+});

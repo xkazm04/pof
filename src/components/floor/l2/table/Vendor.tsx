@@ -32,7 +32,7 @@ export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: s
       {x.rules.length ? (
         <Section title="Price rules">
           <StatStrip items={x.rules.map((r) => ({ label: r.label, value: r.value, note: r.note }))} />
-          <ul className={c.small} style={{ marginTop: 10, columns: 2, columnGap: 32, paddingLeft: 18 }}>{x.rules.map((r) => <li key={r.label}><b>{r.label}:</b> {r.note}</li>)}</ul>
+          <ul className={c.small} hidden={!x.rules.some((r) => r.note)} style={{ marginTop: 10, columns: 2, columnGap: 32, paddingLeft: 18 }}>{x.rules.filter((r) => r.note).map((r) => <li key={r.label}><b>{r.label}:</b> {r.note}</li>)}</ul>
         </Section>
       ) : null}
       {x.standing ? (

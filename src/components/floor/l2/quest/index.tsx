@@ -62,13 +62,13 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
             {item.conflict ? <div className={s.next}><h3>Sources disagree</h3><p>{item.conflict}</p></div> : null}
             <Production steps={steps} />
             <Section title="Cast" count={item.cast.length || undefined}>{item.cast.length ? <CastList ctx={ctx} cast={item.cast} /> : <p className={s.gaps}>Nobody is cast yet.</p>}</Section>
-            {item.reward ? (
+            {item.reward && (item.reward.cash !== undefined || item.reward.unlocks.length) ? (
               <Section title="Reward">
                 {item.reward.cash !== undefined ? <p className={s.pays}>{`$${item.reward.cash.toLocaleString('en-US')}`}</p> : null}
                 <ul className={s.bullets}>{item.reward.unlocks.map((u) => <li key={`${u.type}${u.name}`}><b>{human(u.name)}</b> <small>{human(u.type)}</small></li>)}</ul>
               </Section>
             ) : null}
-            {c ? <Section title="Challenge"><p>{`${count(c.enemies, 'enemy', 'enemies')}${c.waves ? ` in ${count(c.waves, 'wave')}` : ''}, heat up to ${c.heatPeak}.`}</p><p>{`It fails when: ${c.fails.join('; ')}.`}</p></Section> : null}
+            {c ? <Section title="Challenge"><p>{`${count(c.enemies, 'enemy', 'enemies')}${c.waves ? ` in ${count(c.waves, 'wave')}` : ''}, heat up to ${c.heatPeak}.`}</p><p>{c.fails.length ? `It fails when: ${c.fails.join('; ')}.` : 'Nothing says yet how it can fail.'}</p></Section> : null}
             {item.systems.length ? <Section title="Systems it needs" count={item.systems.length}><ul className={s.bullets}>{item.systems.map((m) => <li key={m.name}><b>{m.name}</b>{m.isNew ? <small> New</small> : null}<span>{m.summary}</span></li>)}</ul></Section> : null}
             <div>
               {item.goal || item.why ? <Fold title="Why this quest exists">{item.goal ? <p>{item.goal}</p> : null}{item.goal && item.why ? <br /> : null}{item.why ? <p>{item.why}</p> : null}</Fold> : null}
