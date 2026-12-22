@@ -8,6 +8,11 @@ const whole = (v: number) => Math.round(v).toLocaleString('en-US');
 
 export function Waves({ arena: a, canOpen, onOpen }: { arena: Arena; canOpen: (kind: string, key: string) => boolean; onOpen: (kind: string, key: string) => void }) {
   const T = clockLength(a), at = (v: number) => `${(v / (T + 0.6)) * 100}%`;
+  // What the damage figures assume, in the text: a worst case must not read as something that was measured.
+  const worst = [
+    a.waves.some((w) => w.hurtPerS !== undefined) ? 'At worst means every enemy of the wave is in reach and hits without a pause, after armour.' : '',
+    a.playerLife && a.waves.some((w) => w.deadlyAfterS !== undefined) ? `It kills a player with ${a.playerLife} life who avoids nothing.` : '',
+  ].filter(Boolean).join(' ');
   return (
     <>
       {a.waves.map((w, i) => {
@@ -35,14 +40,15 @@ export function Waves({ arena: a, canOpen, onOpen }: { arena: Arena; canOpen: (k
             {g ? <p className={s.say}>The fire holds at {g.before} m for {[...new Set([g.from, g.to].map((t) => n1(t - (w.delayS ?? 0))))].join(' to ')} s after they arrive, then grows to {g.radius} m.</p> : null}
             <dl className={s.facts}>
               {w.life !== undefined ? <div><dt>Life in all</dt><dd>{whole(w.life)}{w.lifeTo ? `\u2013${whole(w.lifeTo)}` : ''}</dd></div> : null}
-              {w.hurtPerS !== undefined ? <div title="If every enemy of the wave is in reach and hits without a pause, after armour."><dt>Hurts, at worst</dt><dd>{n1(w.hurtPerS)}<i>per s</i></dd></div> : null}
-              {w.deadlyAfterS !== undefined ? <div title={a.playerLife ? `A player with ${a.playerLife} life who avoids nothing.` : undefined}><dt>Kills in</dt><dd>{n1(w.deadlyAfterS)}<i>s</i></dd></div> : null}
+              {w.hurtPerS !== undefined ? <div><dt>Hurts, at worst</dt><dd>{n1(w.hurtPerS)}<i>per s</i></dd></div> : null}
+              {w.deadlyAfterS !== undefined ? <div><dt>Kills in</dt><dd>{n1(w.deadlyAfterS)}<i>s</i></dd></div> : null}
               {w.floorTaken !== undefined ? <div><dt>Floor on fire</dt><dd>{Math.round(w.floorTaken * 100)}<i>%</i></dd></div> : null}
             </dl>
             {i < a.waves.length - 1 ? <p className={s.then}>{a.waitsForKills ? 'When every enemy is dead' : 'Then'}{a.waves[i + 1].delayS ? `, ${a.waves[i + 1].delayS} s of calm` : ''}</p> : null}
           </article>
         );
       })}
+      {worst ? <p className={s.say}>{worst}</p> : null}
     </>
   );
 }

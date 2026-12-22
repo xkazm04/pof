@@ -9,7 +9,7 @@ import EnemyPage from '@/components/floor/l2/enemy';
 import EncounterPage from '@/components/floor/l2/encounter';
 import { Plan } from '@/components/floor/l2/encounter/Plan';
 import { doorway, place } from '@/components/floor/l2/encounter/geometry';
-import { Threat } from '@/components/floor/l2/encounter/Waves';
+import { Threat, Waves } from '@/components/floor/l2/encounter/Waves';
 import type { Arena, EncounterItem, Wave } from '@/lib/floor/model/l2/encounter';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
 
@@ -92,5 +92,17 @@ describe('a count of one', () => {
     const page = words(<AchievementPage ctx={ctx(first, 'x')} item={first} />);
     expect(page).toContain('once');
     expect(page).not.toMatch(wrong);
+  });
+});
+
+describe('a worst case is not read as a measurement', () => {
+  it('says once, in the text, what the damage of the waves assumes', () => {
+    const waves = [wave({ hurtPerS: 40, deadlyAfterS: 9 }), wave({ n: 2, hurtPerS: 60, deadlyAfterS: 6 })];
+    const page = (a: Arena) => { const r = render(<Waves arena={a} canOpen={() => false} onOpen={vi.fn()} />); const out = { text: r.container.textContent ?? '', titles: r.container.querySelectorAll('dl [title]').length }; cleanup(); return out; };
+    const { text, titles } = page(arena({ waves, playerLife: 380 }));
+    expect(text.match(/every enemy of the wave is in reach/g)?.length).toBe(1);
+    expect(text).toContain('a player with 380 life who avoids nothing');
+    expect(titles).toBe(0);
+    expect(page(arena()).text).not.toContain('At worst');
   });
 });
