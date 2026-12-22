@@ -147,6 +147,9 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
     get 'questmap.upFar'() { return arrow(0, -FAR); }, get 'questmap.downFar'() { return arrow(0, FAR); }, get 'questmap.leftFar'() { return arrow(-FAR, 0); }, get 'questmap.rightFar'() { return arrow(FAR, 0); },
   });
   const [seen, setSeen] = useState<Readonly<Record<string, boolean>>>({});
+  /** How often a failed picture was asked for again: a new number mounts a new image, which loads anew. */
+  const [asked, setAsked] = useState(0);
+  const again = () => { setSeen((v) => Object.fromEntries(Object.entries(v).filter(([, ok]) => ok))); setAsked((n) => n + 1); };
   const waiting = showShots && scene.shots.some((x) => seen[x.file] === undefined), broken = scene.shots.some((x) => seen[x.file] === false);
   const { k } = view;
   const at = ([x, y]: Pt) => ({ left: (x - view.x) * k + size.w / 2, top: (y - view.y) * k + size.h / 2 });
@@ -172,7 +175,7 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
   const base = showShots ? scene.shots.find(full) : undefined;
   const shot = (x: Shot) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img key={x.file} className={s.shot} data-own={(scene.kind === 'city' && !full(x)) || undefined} style={box(x.box)} src={ctx.media(x.file)} alt={x.base ? 'The whole city from above, rendered by the game' : `${name} from above, rendered by the game, no combat`} draggable={false} onLoad={() => setSeen((v) => ({ ...v, [x.file]: true }))} onError={() => setSeen((v) => ({ ...v, [x.file]: false }))} />
+    <img key={`${x.file}${seen[x.file] ? '' : asked}`} className={s.shot} data-own={(scene.kind === 'city' && !full(x)) || undefined} style={box(x.box)} src={ctx.media(x.file)} alt={x.base ? 'The whole city from above, rendered by the game' : `${name} from above, rendered by the game, no combat`} draggable={false} onLoad={() => setSeen((v) => ({ ...v, [x.file]: true }))} onError={() => setSeen((v) => ({ ...v, [x.file]: false }))} />
   );
   const part = scene.kind === 'city' && scene.home[2] - scene.home[0] < aw * 0.98;
   const lw = aw >= ah ? LOCATOR : (LOCATOR * aw) / ah, lh = (lw * ah) / aw;
@@ -211,7 +214,7 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
           <b>{n.name}</b>{n.here ? <small>This zone</small> : n.type ? <small>{human(n.type)}</small> : null}
         </button>
       ))}
-      <div className={s.chip} data-still="">{chip}{broken ? <span role="status">A picture could not be loaded.</span> : waiting ? <span role="status">{'Loading the pictures\u2026'}</span> : null}</div>
+      <div className={s.chip} data-still="">{chip}{broken ? <span role="status">A picture could not be loaded. <button type="button" onClick={again}>Try again</button></span> : waiting ? <span role="status">{'Loading the pictures\u2026'}</span> : null}</div>
       <div className={s.zoom} data-still="">
         <button type="button" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out">{'\u2212'}</button>
         <button type="button" onClick={fit}>{part ? 'This place' : 'Fit'}</button>

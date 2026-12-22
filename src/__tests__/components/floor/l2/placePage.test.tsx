@@ -43,3 +43,16 @@ describe('a sector no source places', () => {
     expect(c.textContent).not.toContain('NaN');
   });
 });
+
+describe('a survey picture that did not load', () => {
+  it('can be asked for again', async () => {
+    const c = await mount(place({ survey: [{ id: 's', file: 'survey/a.webp', boundsM: [0, 0, 40, 40], widthM: 40, heightM: 40, pxPerM: 4 }] }));
+    const img = c.querySelector('[data-role="l2-map-stage"] img') as HTMLImageElement;
+    fireEvent.error(img);
+    const again = [...c.querySelectorAll('button')].find((b) => b.textContent === 'Try again') as HTMLElement;
+    expect(again).toBeTruthy();
+    fireEvent.click(again);
+    expect(c.textContent).not.toContain('could not be loaded');
+    expect(c.querySelector('[data-role="l2-map-stage"] img')).not.toBe(img);
+  });
+});
