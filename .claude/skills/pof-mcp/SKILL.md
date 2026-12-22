@@ -49,7 +49,7 @@ through the Unreal server, then record it with `pof_submit_artifact`.
    proof behind a drained verdict (a verdict with `missing` evidence is itself a finding).
 6. `pof_drain_gates` turns `deferred` into pass/fail on the live editor (or headless with
    `allowSpawn` and a CLOSED editor). Choose scope deliberately: no `catalogId`/`entityId` is
-   a GLOBAL drain. `limit` caps cost before any editor boots. For L4 visual gates pass
+   a GLOBAL drain. `pof_drain_queue` shows what a scope holds before you spend a boot on it. `limit` caps cost before any editor boots. For L4 visual gates pass
    `projectPath` + `autoCapture:true`, then READ the returned PNGs with your own eyes - the
    automated judge catches only gross errors.
 

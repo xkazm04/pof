@@ -104,3 +104,26 @@ test('a settle never widens: an empty entityId is refused, not turned into the w
     assert.equal(calls.length, 0, name);
   }
 });
+
+// ── pof_drain_queue: what a drain would run, before it boots an editor ───────
+
+test('pof_drain_queue counts the waiting gates and lists the first of them', async () => {
+  const jobs = Array.from({ length: 30 }, (_, i) => ({
+    catalogId: i < 20 ? 'items' : 'bestiary', entityId: `e${i}`, step: 'Test Gate', tier: i < 25 ? 'L3' : 'L4', testName: `VS${i}`, reason: 'a long reason', scenario: { key: 'big' },
+  }));
+  const { pof, calls } = recorder(jobs);
+  const out = await tool('pof_drain_queue').handler({ tier: 'L3', catalogId: 'items', limit: 2 }, pof) as Record<string, any>;
+  assert.equal(calls[0].path, '/api/pipeline-artifacts/drain?tier=L3&catalogId=items');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(out.total, 30);
+  assert.deepEqual(out.byTier, { L3: 25, L4: 5 });
+  assert.deepEqual(out.byCatalog, { items: 20, bestiary: 10 });
+  assert.deepEqual(out.gates, [0, 1].map((i) => ({ catalogId: 'items', entityId: `e${i}`, step: 'Test Gate', tier: 'L3', testName: `VS${i}` })));
+  assert.equal(out.notShown, 28);
+});
+
+test('pof_drain_queue sends an empty scope key on, so the route refuses it instead of previewing more', async () => {
+  const { pof, calls } = recorder([]);
+  await tool('pof_drain_queue').handler({ catalogId: 'items', entityId: '' }, pof);
+  assert.equal(calls[0].path, '/api/pipeline-artifacts/drain?catalogId=items&entityId=');
+});

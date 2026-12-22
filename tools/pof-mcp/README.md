@@ -36,6 +36,7 @@ deferred verdict — Claude never self-grades.
 - `pof_submit_artifact {catalogId, entityId, step, data, ueAssets?}` — submit work → derived verdict
 - `pof_get_acceptance {catalogId, entityId?}` — per-step status + rollup
 - `pof_settle_preview {catalogId, entityId?}` / `pof_settle_apply {…, confirmDrops?}` — re-grade L0-L2 and packaging deferrals from disk (no editor): what would move, then the write, refused when it would drop more verdicts than you confirmed
+- `pof_drain_queue {catalogId?, entityId?, tier?, limit?}` — the deferred gates a drain would run, counted per tier and catalog (runs nothing)
 - `pof_drain_gates {catalogId?, entityId?, entityIds?, tier?, limit?, allowSpawn?}` — run deferred L3/L4 gates on the live editor (no scope = every deferred gate); a scope that does not parse is refused, never widened
 
 **Harness loop**

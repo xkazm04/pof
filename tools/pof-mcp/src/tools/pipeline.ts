@@ -1,4 +1,4 @@
-import { type ToolDef, reqStr, optStr, qs, obj, STR, readOnly, writes } from './shared.js';
+import { type ToolDef, reqStr, optStr, optNum, qs, obj, STR, readOnly, writes } from './shared.js';
 
 /**
  * The drain body keys, forwarded exactly as the caller stated them. The drain route refuses a scope key or an
@@ -234,6 +234,40 @@ export const PIPELINE_TOOLS: ToolDef[] = [
         ...settleScope(args),
         ...(args.confirmDrops != null ? { confirmDrops: args.confirmDrops } : {}),
       })),
+  },
+  {
+    name: 'pof_drain_queue',
+    annotations: readOnly('Drain queue'),
+    description:
+      'The deferred L3/L4 gates a drain would run, before you spend an editor boot on them: the total, the counts per tier and per catalog, and the first gates (default 20). Takes the scope of pof_drain_gates; with no scope it is the whole queue. Runs nothing.',
+    inputSchema: obj({
+      catalogId: STR,
+      entityId: STR,
+      tier: { type: 'string', enum: ['L3', 'L4'] },
+      limit: { type: 'number', description: 'How many gates to list (default 20, at most 200). The counts always cover all of them.' },
+    }),
+    example: { args: { limit: 5 } },
+    handler: async (args, pof) => {
+      // Stated scope keys travel even when empty: the route refuses a scope it cannot read, `qs` would drop it.
+      const sp = new URLSearchParams();
+      for (const k of ['tier', 'catalogId', 'entityId']) if (typeof args[k] === 'string') sp.set(k, args[k]);
+      const jobs = await pof.get<Array<{ catalogId: string; entityId: string; step: string; tier: string; testName?: string }>>(
+        `/api/pipeline-artifacts/drain${sp.size ? `?${sp}` : ''}`,
+      );
+      const count = (key: 'tier' | 'catalogId') => {
+        const n: Record<string, number> = {};
+        for (const j of jobs) n[j[key]] = (n[j[key]] ?? 0) + 1;
+        return n;
+      };
+      const shown = Math.min(200, Math.max(0, Math.floor(optNum(args, 'limit') ?? 20)));
+      return {
+        total: jobs.length,
+        byTier: count('tier'),
+        byCatalog: count('catalogId'),
+        gates: jobs.slice(0, shown).map(({ catalogId, entityId, step, tier, testName }) => ({ catalogId, entityId, step, tier, ...(testName ? { testName } : {}) })),
+        notShown: Math.max(0, jobs.length - shown),
+      };
+    },
   },
   {
     name: 'pof_drain_gates',
