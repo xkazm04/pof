@@ -39,9 +39,10 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
         {item.logline ? <div><p>{item.logline}</p></div> : null}
       </RecordHead>
       <div className={s.columns}>
-        <StoryRail heading="Beats" name={item.title} note={marked ? 'In play order. Each state is what the act plan marks.' : 'In play order. No act plan marks how far each one is.'} steps={item.beats.map((b) => b.step)} current={at} onStep={go} />
+        <StoryRail heading="Beats" name={item.title} note={!item.beats.length ? 'None is written yet.' : marked ? 'In play order. Each state is what the act plan marks.' : 'In play order. No act plan marks how far each one is.'} steps={item.beats.map((b) => b.step)} current={at} onStep={go} />
         <ScrollBox name="The script">
           <div className={s.main} ref={script}>
+            {item.beats.length ? null : <p>No beats are written yet, so nothing says what happens in this quest.</p>}
             {item.beats.map((b, i) => (
               <article key={b.step.key} className={s.beat} ref={(el) => { if (el) parts.current.set(b.step.key, el); }}>
                 <header>
@@ -59,7 +60,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
             {item.blockers.map((b) => <div key={b.title} className={s.next}><h3>What stops it</h3><b>{b.title}</b>{b.detail ? <p>{b.detail}</p> : null}</div>)}
             {item.conflict ? <div className={s.next}><h3>Sources disagree</h3><p>{item.conflict}</p></div> : null}
             <Production steps={steps} />
-            <Section title="Cast" count={item.cast.length}><CastList ctx={ctx} cast={item.cast} /></Section>
+            <Section title="Cast" count={item.cast.length || undefined}>{item.cast.length ? <CastList ctx={ctx} cast={item.cast} /> : <p className={s.gaps}>Nobody is cast yet.</p>}</Section>
             {item.reward ? (
               <Section title="Reward">
                 {item.reward.cash !== undefined ? <p className={s.pays}>{`$${item.reward.cash.toLocaleString('en-US')}`}</p> : null}
@@ -69,7 +70,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
             {c ? <Section title="Challenge"><p>{`${c.enemies} enemies${c.waves ? ` in ${c.waves} ${c.waves === 1 ? 'wave' : 'waves'}` : ''}, heat up to ${c.heatPeak}.`}</p><p>{`It fails when: ${c.fails.join('; ')}.`}</p></Section> : null}
             {item.systems.length ? <Section title="Systems it needs" count={item.systems.length}><ul className={s.bullets}>{item.systems.map((m) => <li key={m.name}><b>{m.name}</b>{m.isNew ? <small> New</small> : null}<span>{m.summary}</span></li>)}</ul></Section> : null}
             <div>
-              {item.goal || item.why ? <Fold title="Why this quest exists"><p>{item.goal}</p><br /><p>{item.why}</p></Fold> : null}
+              {item.goal || item.why ? <Fold title="Why this quest exists">{item.goal ? <p>{item.goal}</p> : null}{item.goal && item.why ? <br /> : null}{item.why ? <p>{item.why}</p> : null}</Fold> : null}
               {item.approval ? <Fold title="Owner's notes"><p>{item.approval}</p></Fold> : null}
               {act?.key ? <button type="button" className={d.textBtn} onClick={() => act.key && ctx.open('questmap', act.key)}>{`See ${act.title}`}</button> : null}
             </div>

@@ -32,3 +32,17 @@ describe('the beat rail of a script', () => {
     expect(current()).toContain('Beat b');
   });
 });
+
+describe('a quest with little written', () => {
+  it('says nobody is cast, and leaves no empty paragraph for a missing reason', () => {
+    const { container } = render(<QuestPage ctx={ctx} item={quest({ goal: 'Teach the claw.' })} />);
+    expect(container.textContent).toContain('Nobody is cast yet');
+    expect(container.textContent).not.toContain('Cast0');
+    expect([...container.querySelectorAll('details p')].every((p) => p.textContent)).toBe(true);
+  });
+  it('says so when no beat is written', () => {
+    const { container } = render(<QuestPage ctx={ctx} item={quest({ beats: [] })} />);
+    expect(container.textContent).toContain('No beats are written yet');
+    expect(container.textContent).not.toContain('In play order');
+  });
+});
