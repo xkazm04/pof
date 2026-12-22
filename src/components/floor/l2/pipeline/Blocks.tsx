@@ -3,6 +3,7 @@
 /** One block of a production record by its shape, and the runs they are laid out in. */
 import type { ReactNode } from 'react';
 import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
+import { GamePicture } from '../GamePicture';
 import { StateFlag, StatStrip, plain } from '../parts';
 import { Compass, Gauge, IconSheet, Meters, Timeline } from './Charts';
 import { colour, runs } from './layout';
@@ -32,8 +33,7 @@ function body(b: Block): ReactNode {
     case 'swatches': return <ul className={s.swatches} data-one={b.items.length === 1 || undefined}>{b.items.map((x) => <li key={x.name}><span className={s.chip} style={{ background: colour(x.rgb) }} aria-hidden="true" /><div><b>{x.name}</b>{x.text}</div></li>)}</ul>;
     case 'picture': return (
       <figure className={s.picture}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- served as is by the picture route */}
-        <img src={b.url} alt={b.title ?? 'Generated picture'} />
+        <GamePicture src={b.url} alt={b.title ?? 'Generated picture'} />
         <figcaption>{b.caption}</figcaption>
       </figure>
     );

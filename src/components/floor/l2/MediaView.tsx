@@ -10,10 +10,14 @@ import type { MediaItem } from '@/lib/floor/types';
 import AudioPlayer from '../media/AudioPlayer';
 import ClipPlayer, { type ClipHandle } from '../media/ClipPlayer';
 import { basis, cap, clipFacts, compact, isGif } from './media';
+import { GamePicture } from './GamePicture';
 import type { DeskContext } from './L2Page';
 import { Fields, Fold, Heading, Note, plain } from './parts';
 import s from './MediaView.module.css';
 import d from './L2Page.module.css';
+
+/** Drawn no wider than this, a picture is a thumbnail. */
+const THUMB = 160;
 
 /** A picture (or, for a clip, its frame strip at `frame` when ingest cut one). */
 export function Still({ ctx, m, frame, w, first }: { ctx: DeskContext; m: MediaItem; frame?: number; /** On the first screen: read before anything below it. */ first?: boolean; /** The width it is drawn at, CSS px (none = the full file). */ w?: number }) {
@@ -38,9 +42,7 @@ export function Still({ ctx, m, frame, w, first }: { ctx: DeskContext; m: MediaI
       </span>
     );
   }
-  // Game pictures are shown as the game holds them; next/image would re-encode them.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className={s.img} draggable={false} src={ctx.media(m.path, w && !isGif(m) ? { w } : undefined)} alt={plain(m.label)} width={m.w} height={m.h} loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : undefined} decoding="async" />;
+  return <GamePicture small={w !== undefined && w <= THUMB} className={s.img} draggable={false} src={ctx.media(m.path, w && !isGif(m) ? { w } : undefined)} alt={plain(m.label)} width={m.w} height={m.h} loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : undefined} decoding="async" />;
 }
 
 /** An inspectable picture; the credit says where it came from. */

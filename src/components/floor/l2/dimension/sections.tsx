@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
 import { sizedPicture } from '@/lib/floor/routes';
 import { Icon } from '../../media/Icon';
+import { GamePicture } from '../GamePicture';
 import type { DeskContext } from '../L2Page';
 import { hasCode } from '@/lib/floor/model/l2/codeText';
 import { Section, plain } from '../parts';
@@ -114,19 +115,13 @@ export function PickedPicture({ item, ctx }: { item: DimensionItem; ctx: DeskCon
 function Enlarge({ src, label, summary, width, ctx }: { src: string; label: string; summary: string; width: number; ctx: DeskContext }) {
   return (
     <button type="button" className={s.picture} aria-label={`Enlarge option ${label}`} onClick={() => ctx.dialog(`Option ${label}`, <Large src={src} summary={summary} />, 'loupe')}>
-      <Picture src={sizedPicture(src, width)} alt="" />
+      <GamePicture src={sizedPicture(src, width)} alt="" loading="lazy" />
     </button>
   );
 }
 
 function Large({ src, summary }: { src: string; summary: string }) {
-  return <div className={s.large}><div><Picture src={src} alt={summary} /></div><p>{plain(summary)}<small>{CONCEPT}</small></p></div>;
-}
-
-function Picture({ src, alt }: { src: string; alt: string }) {
-  // A Studio option served as-is; next/image would re-encode it.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} loading="lazy" />;
+  return <div className={s.large}><div><GamePicture src={src} alt={summary} loading="lazy" /></div><p>{plain(summary)}<small>{CONCEPT}</small></p></div>;
 }
 
 export function HistoryList({ item }: { item: DimensionItem }) {

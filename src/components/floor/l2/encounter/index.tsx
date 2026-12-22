@@ -7,6 +7,7 @@
  */
 import type { Arena, EncounterItem } from '@/lib/floor/model/l2/encounter';
 import { count } from '../../hall/format';
+import { GamePicture } from '../GamePicture';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { findEntry } from '../directory';
@@ -51,8 +52,7 @@ function Behind({ ctx, item }: { ctx: DeskContext; item: EncounterItem }) {
       {item.conflicts?.map((c) => <div key={c} className={s.conflict} role="note"><b>Sources disagree</b>{c}</div>)}
       {item.picture ? (
         <figure className={s.picture}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- served as is by the picture route */}
-          <img src={item.picture.url} alt={`Generated picture of ${item.title}`} />
+          <GamePicture src={item.picture.url} alt={`Generated picture of ${item.title}`} />
           <figcaption>Generated picture of the place. It is not from the running game.</figcaption>
         </figure>
       ) : null}

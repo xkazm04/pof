@@ -129,7 +129,8 @@ Rules for a record page:
 
 `read/l2/directory.ts` serves every indexed row's name and picture in one read, for the pager, Browse, links and Find.
 On the page `useDirectory` and the story pages' `useRoom` keep the list they have when a refresh fails; with none to keep they carry
-`failed`, and the surface says the list could not be read. An unread list never reads as an empty one. A dialog of a record closes with it.
+`failed`, and the surface says the list could not be read. An unread list never reads as an empty one. A picture file on a record page is drawn by `GamePicture`,
+which says in words when it does not load. A dialog of a record closes with it.
 
 ## The plan
 

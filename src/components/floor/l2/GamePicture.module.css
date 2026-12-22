@@ -1,0 +1,4 @@
+/* What stands in a picture's place when its file does not load. Tokens only. */
+.lost { display: grid; place-items: center; width: 100%; min-height: 96px; padding: 8px; background: var(--hatch); color: var(--ink-2); font: 650 14px/1.35 var(--font-label); text-align: center; cursor: inherit; }
+.lost > span { padding: 4px 10px; background: var(--paper); border-radius: var(--radius-s); }
+.small { min-height: 0; height: 100%; padding: 0; color: var(--ink-3); }

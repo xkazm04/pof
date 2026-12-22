@@ -5,6 +5,7 @@
  * measures) and the rest of its set. A part nobody measures says so.
  */
 import type { FloorL2Item, JsonValue } from '@/lib/floor/types';
+import { GamePicture } from './GamePicture';
 import type { DeskContext } from './L2Page';
 import { Fold, LinksRow, RecordHead, Section, human, plain, type StatItem } from './parts';
 import Production from './Production';
@@ -46,9 +47,7 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
         <div tabIndex={0} role="region" aria-label={item.title}>
           <div className={s.badge}>
             <div className={s.icon}>
-              {/* The game's own icon file, shown as it is; next/image would re-encode it. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {text(r.image) ? <img src={ctx.media(String(r.image), { w: 300 })} alt={`${name} icon`} /> : <div className={s.iconVoid}><span>No picture file</span></div>}
+              {text(r.image) ? <GamePicture src={ctx.media(String(r.image), { w: 300 })} alt={`${name} icon`} /> : <div className={s.iconVoid}><span>No picture file</span></div>}
             </div>
             <div>
               {trigger ? (

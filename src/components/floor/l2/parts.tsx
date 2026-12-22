@@ -16,6 +16,7 @@
  * `metrics`; Q0 D06 / D25 / D20). States come from the one state module; a state is never colour alone.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { GamePicture } from './GamePicture';
 import { ScrollBox } from './ScrollBox';
 import { COVERAGE_STATE, normalizeState, type StateLook } from '@/lib/floor/states';
 import type { JsonValue } from '@/lib/floor/types';
@@ -110,9 +111,7 @@ const STRIP = 2.1;
 /** A record's picture small enough to stand beside its name: a row of poses shows its first one instead of a thin line. */
 export function Face({ src, className }: { src: string; className?: string }) {
   const [strip, setStrip] = useState(false);
-  // A game picture served as-is (thumbnail of a record); next/image would re-encode it.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className={[className ?? '', strip ? r.pose : ''].join(' ')} src={src} alt="" loading="lazy" decoding="async" onLoad={(e) => setStrip(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * STRIP)} />;
+  return <GamePicture small className={[className ?? '', strip ? r.pose : ''].join(' ')} src={src} alt="" loading="lazy" decoding="async" onLoad={(e) => setStrip(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * STRIP)} />;
 }
 
 /** A record link (`xlink`): picture or icon, name, subtitle, arrow. */
