@@ -8,7 +8,9 @@ import { longDate, person } from '@/components/floor/l2/dimension/words';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
 import SourcesBody from '@/components/floor/l2/SourcesDialog';
 import { basis, fileSize } from '@/components/floor/l2/media';
-import { clockText } from '@/components/floor/l2/pipeline/layout';
+import { growthWords } from '@/components/floor/l2/StoryPagesShared';
+import { rankWords } from '@/components/floor/l2/enemy/geometry';
+import { clockText, familyWords } from '@/components/floor/l2/pipeline/layout';
 import { clock } from '@/components/floor/media/format';
 import { pickerOf, pickerWords } from '@/lib/floor/provenance';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
@@ -87,5 +89,25 @@ describe('a sound that is designed but not made', () => {
   it('counts one part and one mix as one', () => {
     const design = (parts: number, layers: number) => silence({ design: { parts: Array(parts).fill({}), layers: Array(layers).fill({}) } } as unknown as AudioItem).text;
     expect([design(1, 1), design(1, 0), design(3, 2)].map((t) => /written: (.*?)\./.exec(t)?.[1])).toEqual(['1 part in 1 mix', '1 sound', '3 parts in 2 mixes']);
+  });
+});
+
+describe('a sentence with a part missing', () => {
+  it('says how a flow of money changes with the level in whole sentences, or not at all', () => {
+    expect(growthWords({ levelScaling: 5, minLevel: 3 })).toBe('It starts at level 3 and grows by 5 gold with each level.');
+    expect(growthWords({ levelScaling: 5 })).toBe('It grows by 5 gold with each level.');
+    expect(growthWords({ minLevel: 3 })).toBe('It starts at level 3.');
+    expect(growthWords({ levelScaling: 0 })).toBe('It does not grow with the level.');
+    expect(growthWords({})).toBeUndefined();
+  });
+  it('ranks an enemy that has no other to compare with as the only one', () => {
+    expect(rankWords(10, [{ value: 10 }])).toBe('The only enemy that states it');
+    expect(rankWords(10, [{ value: 10 }, { value: 10 }])).toBe('The same for every enemy');
+  });
+  it('joins what is said about a family of icons with one stop between the parts', () => {
+    const say = (g: { text?: string; rgb?: [number, number, number]; names?: string[] }) => familyWords({ name: 'Fire', count: 2, ...g });
+    expect(say({ rgb: [1, 2, 3], names: ['Bolt', 'Wall'] })).toBe('Bolt, Wall');
+    expect(say({ text: 'Marked with a flame.', names: ['Bolt'] })).toBe('Marked with a flame. No colour of its own. Bolt');
+    expect(say({ rgb: [1, 2, 3] })).toBe('');
   });
 });

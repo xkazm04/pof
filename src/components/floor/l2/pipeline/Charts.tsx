@@ -3,7 +3,7 @@
 /** The drawn blocks: a clock, ranges, a draining bar, a movement compass, an icon sheet. */
 import { useState } from 'react';
 import type { BlockOf } from '@/lib/floor/model/l2/pipelineBlocks';
-import { clockText, colour, stack, ticksOf } from './layout';
+import { clockText, colour, familyWords, stack, ticksOf } from './layout';
 import c from './charts.module.css';
 
 const ROW = 27;
@@ -108,7 +108,7 @@ export function IconSheet({ b }: { b: BlockOf<'sheet'> }) {
         {Array.from({ length: b.cells }, (_, i) => { const g = cells[i]; return g ? <span key={i} style={{ borderBottomColor: g.rgb ? colour(g.rgb) : undefined }}>{initials(g.name)}</span> : <span key={i} data-free="" />; })}
       </div>
       <ul className={c.families}>
-        {b.groups.map((g) => <li key={g.name}><i style={{ borderBottomColor: g.rgb ? colour(g.rgb) : undefined }} aria-hidden="true">{initials(g.name)}</i><b>{g.name}</b><em>{g.count}</em><p>{[g.text, g.rgb ? undefined : 'No colour of its own'].filter(Boolean).join('. ')}{g.names?.length ? `. ${g.names.join(', ')}` : ''}</p></li>)}
+        {b.groups.map((g) => <li key={g.name}><i style={{ borderBottomColor: g.rgb ? colour(g.rgb) : undefined }} aria-hidden="true">{initials(g.name)}</i><b>{g.name}</b><em>{g.count}</em><p>{familyWords(g)}</p></li>)}
       </ul>
     </div>
   );

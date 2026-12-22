@@ -14,6 +14,7 @@ export function rankWords(value: number, others: readonly { value: number }[], o
   const above = others.filter((o) => o.value > value).length;
   const below = others.filter((o) => o.value < value).length;
   const same = others.length - above - below;
+  if (others.length === 1) return `The only ${one} that states it`;
   if (same === others.length) return `The same for every ${one}`;
   const shared = same > 1 ? ', shared' : '';
   if (!above) return `Highest of ${others.length}${shared}`;

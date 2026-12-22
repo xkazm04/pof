@@ -14,13 +14,12 @@ import type { DeskContext } from './L2Page';
 import { findEntry } from './directory';
 import { Fold, LinksRow, RecordHead, Section, StateFlag, plain } from './parts';
 import type { HeadStatus } from './recordStatus';
-import { ROOM_UNREAD, text, upper, useRoom, type Rec } from './StoryPagesShared';
+import { ROOM_UNREAD, growthWords, num, text, upper, useRoom, type Rec } from './StoryPagesShared';
 import s from './StoryPages.module.css';
 import d from './L2Page.module.css';
 
 type Economy = Extract<FloorL2Item, { kind: 'economy' }>;
 type Entry = NonNullable<FloorL1['economy']>[number];
-const num = (v: JsonValue | undefined) => (typeof v === 'number' ? v : undefined);
 
 function Card({ ctx, x, here }: { ctx: DeskContext; x: Entry; here: boolean }) {
   const inner = <><b>{x.name}</b><small>{x.value ?? 'Value not stated'}</small></>;
@@ -106,7 +105,7 @@ export function EconomyPage({ ctx, item }: { ctx: DeskContext; item: Economy }) 
     worth = (
       <>
         <p className={s.figure}>{amount.toLocaleString('en-US')}<small>{`gold each time, ${times}`}</small></p>
-        <p className={s.quiet}>{[num(r.levelScaling) !== undefined ? `Grows by ${text(r.levelScaling)} gold with each level` : '', num(r.minLevel) !== undefined ? `from level ${text(r.minLevel)}` : ''].filter(Boolean).join(', ')}.</p>
+        {growthWords(r) ? <p className={s.quiet}>{growthWords(r)}</p> : null}
       </>
     );
   } else worth = head ? <p className={s.figure}>{head}<small>{rest.join(' ')}</small></p> : <><StateFlag state="unknown" label="Not stated" /><p className={s.quiet}>{unstated}</p></>;

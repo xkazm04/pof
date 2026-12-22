@@ -43,3 +43,7 @@ export function ticksOf(end: number): number[] {
   return [...out, end];
 }
 export const clockText = (t: number, end: number): string => (end < 20 ? `${t} s` : clock(t));
+
+/** What is said about a family of icons, one stop between its parts whatever is missing or already ends in one. */
+export const familyWords = (g: BlockOf<'sheet'>['groups'][number]): string =>
+  [g.text, g.rgb ? undefined : 'No colour of its own', g.names?.join(', ')].filter((x): x is string => !!x).map((x) => x.replace(/\.$/, '')).join('. ');
