@@ -165,3 +165,24 @@ describe('a quest line that stands in no beat, and one that stands in two', () =
     for (const b of [first, second]) expect(row(g, 'quests', `qbeat:collect-call:${b.id}`)?.detail?.voice, b.id).toMatch(new RegExp(`^${b.lineIds.length} line`));
   });
 });
+
+describe('the script of a character', () => {
+  it('is called done only when its step is, and says what is open when it is not', () => {
+    const pof = floorGame('pof');
+    if (!pof.ok) throw new Error(pof.error.error);
+    const id = buildL1(pof.data, 'characters')?.rows[0]?.id ?? '';
+    const voice = (step: string, status: 'pass' | 'pending') => {
+      upsertArtifact({ catalogId: 'characters', entityId: id, step, data: { lines: ['Who goes there?'] }, ueAssets: [], status, reason: 'waiting for the owner', updatedAt: T0.toISOString() });
+      try {
+        const p = page({ ...pof.data }, 'character', id);
+        const said = (p?.steps as { name: string; reason: string }[]).find((s) => s.name === step)?.reason ?? '-';
+        return { note: (p?.pipeline as { key: string; note?: string }[]).find((s) => s.key === (step === 'VO' ? 'voice' : 'concept'))?.note, said };
+      } finally { deleteArtifact('characters', id, step); }
+    };
+    expect(voice('VO', 'pass').note).toBe('The script is done; none of its lines is recorded.');
+    const open = voice('VO', 'pending');
+    expect(open.note).toBe(`A script is written; none of its lines is recorded. ${open.said}`);
+    const art = voice('Concept 2D Art', 'pending');
+    expect(art.note).toBe(`Concept art was produced; no picture of it is attached to the game. ${art.said}`);
+  });
+});

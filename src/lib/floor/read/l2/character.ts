@@ -23,6 +23,7 @@ import { readLines, readLore, readVoices, type LineRow, type VoiceRow } from './
 import { valuesAndNotes, writer, type Writer } from './written';
 
 type Cited = { text: string; source: string };
+const SCRIPT_DONE = 'The script is done; none of its lines is recorded.';
 const NOT_NEEDED = 'The game\u2019s record says that this does not apply to it.';
 /** A facet's checklist as bullets, `state · thing` (the Desk's `checklistOf` reads it back); its note is the source. */
 function checklist(c: ProductionCharacter, k: 'visual' | 'animation' | 'sound'): Cited[] {
@@ -164,7 +165,7 @@ function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string;
   const src = (step: string) => `pipeline_artifacts ${catalogId}/${e.id} "${step}"`;
   const made = (key: string, label: string, step: string, yes: string, no: string) => {
     const g = steps.at(step);
-    return stage(key, label, g.state, { source: src(step), note: g.state === 'missing' ? no : g.verdict?.passed === false ? `${yes} ${openBecause(g)}` : yes });
+    return stage(key, label, g.state, { source: src(step), note: g.state === 'missing' ? no : g.state === 'done' ? yes : `${yes} ${openBecause(g)}` });
   };
   /** Lore that is written stands as its own step stands: text to read does not make an open step done. */
   const loreOf = (step: string, bullets: Cited[], none: string, elsewhere?: string) => {
@@ -178,17 +179,18 @@ function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string;
     const brief = str(obj(role?.data)?.brief);
     const bullets = brief ? brief.split(/(?<=[.!?])\s+(?=[A-Z])/).flatMap((t) => w.about('Lore', t) ?? []).slice(0, 4).map((t) => cite(t, src('Concept & Role'))) : [w.say('Description', str(d.description))].flatMap((t) => (t ? [cite(t, `seed ${catalogId}/${e.id} description`)] : []));
     const vo = a('VO');
+    const script = steps.at('VO');
     const voLines = arr(obj(vo?.data)?.lines).map((l) => str(l)).filter((l): l is string => !!l).slice(0, 4).map((l) => cite(l, src('VO')));
     const loco = a('Locomotion Anim'); const combat = a('Combat Anim');
     pipeline.push(
       loreOf('Concept & Role', bullets, 'Nothing is written about who this is.', 'Only the description of its catalog row; who it is has not been written yet.'),
       made('concept', 'Art concept', 'Concept 2D Art', 'Concept art was produced; no picture of it is attached to the game.', 'No concept art has been made.'),
       made('ingame', 'In-game / 3D look', '3D & Rig', 'The 3D model step has run; no picture of it is attached to the game.', 'No 3D model has been made.'),
-      stage('animation', 'Animation', loco?.status === 'pass' || combat?.status === 'pass' ? 'partial' : loco || combat ? 'partial' : 'missing', {
+      stage('animation', 'Animation', loco || combat ? 'partial' : 'missing', {
         note: loco || combat ? `${[loco && 'Movement', combat && 'combat'].filter(Boolean).join(' and ')} clips are specified; there are no frames to show.` : 'No animation has been specified.',
         source: `${src('Locomotion Anim')} ${loco?.status ?? 'none'}; ${src('Combat Anim')} ${combat?.status ?? 'none'}`,
       }),
-      stage('voice', 'Voice line', vo ? 'partial' : 'missing', { bullets: voLines, note: vo ? 'The script is done; none of its lines is recorded.' : 'No lines are written.', source: src('VO') }),
+      stage('voice', 'Voice line', vo ? 'partial' : 'missing', { bullets: voLines, note: script.state === 'missing' ? 'No lines are written.' : script.state === 'done' ? SCRIPT_DONE : `A script is written; none of its lines is recorded. ${openBecause(script)}`, source: src('VO') }),
     );
     header = compact({ name: e.name, type: 'npc', typeBasis: `catalog characters, role ${str(d.role) ?? 'not stated'}`, role: w.say('Role', spaced(str(d.role))), archetype: spaced(str(d.archetype)) });
     const attrs = scalars(obj(d.attributes));
@@ -221,7 +223,7 @@ function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string;
     });
   }
   // The script step judges the written lines: its "Done" must not read as a finished voice.
-  const all = steps.all.map((x) => (x.name === 'VO' && x.state === 'done' ? { ...x, reason: 'The script is done; none of its lines is recorded.' } : x));
+  const all = steps.all.map((x) => (x.name === 'VO' && x.state === 'done' ? { ...x, reason: SCRIPT_DONE } : x));
   const item = asItem('character', compact({ kind: 'character', l1: { node: catalogId, id: e.id, name: e.name }, header, pipeline: w.stages(pipeline), sheet, steps: all, asWritten: some(w.asWritten) }));
   return { kind: 'character', key: e.id, from: { node: catalogId, id: e.id }, item };
 }
