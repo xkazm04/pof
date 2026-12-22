@@ -5,18 +5,20 @@
  */
 import type { L1Coverage } from '@/lib/floor/types';
 
-/** Snapshot item states (`done | partial | todo`) as coverage. */
+/** Snapshot item states (`done | partial | todo | na`) as coverage. */
 export function itemCoverage(state: string | undefined): L1Coverage {
-  return state === 'done' ? 'done' : state === 'partial' ? 'partial' : state === 'todo' ? 'missing' : 'unknown';
+  return state === 'done' ? 'done' : state === 'partial' ? 'partial' : state === 'todo' ? 'missing' : state === 'na' ? 'n/a' : 'unknown';
 }
 
 /**
  * Roll several states into one: none -> unknown; all done -> done; all missing -> missing; else partial. `unknown`
- * and `n/a` entries are left out first (unknown is not missing), so a row with only unknowns stays unknown.
+ * and `n/a` entries (stored as `na`) are left out first (unknown is not missing), so a row with only unknowns stays
+ * unknown and one with only things that do not apply is `n/a`.
  */
 export function roll(states: readonly (string | undefined | null)[]): L1Coverage {
-  const s = states.map((x) => (x === 'todo' ? 'missing' : x)).filter((x): x is string => !!x && x !== 'unknown' && x !== 'n/a');
-  if (!s.length) return 'unknown';
+  const all = states.map((x) => (x === 'todo' ? 'missing' : x === 'na' ? 'n/a' : x)).filter((x): x is string => !!x);
+  const s = all.filter((x) => x !== 'unknown' && x !== 'n/a');
+  if (!s.length) return all.length && all.every((x) => x === 'n/a') ? 'n/a' : 'unknown';
   if (s.every((x) => x === 'done')) return 'done';
   if (s.every((x) => x === 'missing')) return 'missing';
   return 'partial';

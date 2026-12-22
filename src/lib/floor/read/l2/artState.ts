@@ -23,7 +23,7 @@ export interface ArtState {
 const GONE = 'The picture made for it is no longer in the game folder, so the game cannot use it now.';
 
 export function artState(game: FloorGame, item: Pick<Item, 'state' | 'image'>): ArtState {
-  const stated: L1Coverage = item.state === 'na' ? 'n/a' : itemCoverage(item.state);
+  const stated: L1Coverage = itemCoverage(item.state);
   const named = namedImagePath(game, item.image);
   const gone = !!named && isPicture(named) && !imagePath(game, item.image);
   if (!gone) return { state: stated, gone };

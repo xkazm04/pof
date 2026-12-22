@@ -22,6 +22,7 @@ import { readLines, readLore, readVoices, type LineRow, type VoiceRow } from './
 import { valuesAndNotes, writer, type Writer } from './written';
 
 type Cited = { text: string; source: string };
+const NOT_NEEDED = 'The game\u2019s record says that this does not apply to it.';
 /** A facet's checklist as bullets, `state · thing` (the Desk's `checklistOf` reads it back); its note is the source. */
 function checklist(c: ProductionCharacter, k: 'visual' | 'animation' | 'sound'): Cited[] {
   return (c.facets[k]?.items ?? []).map((i) => cite(`${i.state === 'na' ? 'n/a' : i.state} \u00b7 ${i.label}`, i.note ?? `status snapshot facets.${k}`));
@@ -93,7 +94,7 @@ function voiceStage(ctx: L2Ctx, c: ProductionCharacter, voices: VoiceRow[], line
     note = `${voices.length} candidate voice${voices.length === 1 ? '' : 's'} designed, none cast yet.`;
   } else {
     state = soundRoll === 'unknown' ? 'unknown' : soundRoll === 'done' ? 'partial' : soundRoll;
-    note = state === 'unknown' ? 'No voice is designed or cast, and nothing measures this stage.' : 'No voice is designed or cast yet.';
+    note = state === 'n/a' ? NOT_NEEDED : state === 'unknown' ? 'No voice is designed or cast, and nothing measures this stage.' : 'No voice is designed or cast yet.';
   }
   return stage('voice', 'Playable voice line', state, {
     media, bullets: transcript.length ? transcript : checklist(c, 'sound'), note,
@@ -103,7 +104,7 @@ function voiceStage(ctx: L2Ctx, c: ProductionCharacter, voices: VoiceRow[], line
 
 function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | undefined, voices: Map<string, VoiceRow[]>, lines: Map<string, LineRow[]>): L2Entry {
   const node = 'characters';
-  const items = (k: 'visual' | 'animation' | 'sound') => (c.facets[k]?.items ?? []).map((i) => (i.state === 'na' ? 'n/a' : i.state));
+  const items = (k: 'visual' | 'animation' | 'sound') => (c.facets[k]?.items ?? []).map((i) => i.state);
   const visual = roll(items('visual'));
   const anim = roll(items('animation'));
   const sound = roll(items('sound'));
@@ -121,10 +122,10 @@ function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | unde
       media: concept, source: concept.length ? 'registered concept art (importAssets media, stage concept)' : 'status snapshot facets.visual',
       note: concept.length ? 'Concept art is not the in-game look.' : visual === 'missing' ? 'No concept art has been made.' : 'No concept art is attached; whether any exists is not recorded.',
     }),
-    stage('ingame', 'In-game look', !ingame.length ? visual : visual === 'done' || visual === 'unknown' ? 'done' : 'partial', { media: ingame, bullets: checklist(c, 'visual'), note: ingame.length ? undefined : visual === 'unknown' ? 'No picture is attached and nothing measures this stage.' : visual === 'done' ? 'Its look is drawn in the game; no picture of it is attached here yet.' : 'No in-game picture is attached yet.', source: 'status snapshot facets.visual + registered in-game pictures' }),
-    stage('animation', 'In-game animation', clips.length ? (anim === 'unknown' ? 'done' : anim) : anim, {
+    stage('ingame', 'In-game look', !ingame.length ? visual : visual === 'done' || visual === 'unknown' || visual === 'n/a' ? 'done' : 'partial', { media: ingame, bullets: checklist(c, 'visual'), note: ingame.length ? undefined : visual === 'n/a' ? NOT_NEEDED : visual === 'unknown' ? 'No picture is attached and nothing measures this stage.' : visual === 'done' ? 'Its look is drawn in the game; no picture of it is attached here yet.' : 'No in-game picture is attached yet.', source: 'status snapshot facets.visual + registered in-game pictures' }),
+    stage('animation', 'In-game animation', clips.length ? (anim === 'unknown' || anim === 'n/a' ? 'done' : anim) : anim, {
       media: clips, bullets: checklist(c, 'animation'),
-      note: clips.length ? undefined : anim === 'unknown' ? 'No clip is attached and nothing measures this stage.' : anim === 'missing' ? 'No animation has been made.' : anim === 'done' ? 'Its moves are done in the game; no clip of them is attached here yet.' : items('animation').includes('done') ? 'Some of its moves are done; no clip of them is attached here yet.' : 'Its moves are started, none is finished; no clip of them is attached here yet.',
+      note: clips.length ? undefined : anim === 'n/a' ? NOT_NEEDED : anim === 'unknown' ? 'No clip is attached and nothing measures this stage.' : anim === 'missing' ? 'No animation has been made.' : anim === 'done' ? 'Its moves are done in the game; no clip of them is attached here yet.' : items('animation').includes('done') ? 'Some of its moves are done; no clip of them is attached here yet.' : 'Its moves are started, none is finished; no clip of them is attached here yet.',
       source: 'status snapshot facets.animation + registered clips (stage animation)',
     }),
     voiceStage(ctx, c, voices.get(c.id) ?? [], lines.get(c.id) ?? [], sound),

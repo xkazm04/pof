@@ -55,3 +55,14 @@ describe('the combat tables', () => {
     expect(page(g, 'ability', 'power:overclock')?.stats).toMatchObject({ duration_s: 4, cooldown_s: 20 });
   });
 });
+
+describe('an item that does not apply', () => {
+  it('counts for neither the row nor the page of a character', () => {
+    const facet = (...states: string[]) => ({ items: states.map((state, i) => ({ label: `Item ${i + 1}`, state })) });
+    const g = game({ characters: [{ id: 'dent', name: 'Dent', role: 'Playable', acts: [], facets: { visual: facet('done', 'na'), animation: facet('na'), sound: facet('todo', 'na') } }] });
+    const at = page(g, 'character', 'dent')?.coverageL1 as Record<string, string>;
+    expect(at).toEqual({ art: 'done', animations: 'n/a', audio: 'missing' });
+    expect(row(g, 'characters', 'dent')?.coverage).toMatchObject(at);
+    expect(row(g, 'characters', 'dent')?.detail).toMatchObject({ art: 'Item 1: done; Item 2: n/a' });
+  });
+});
