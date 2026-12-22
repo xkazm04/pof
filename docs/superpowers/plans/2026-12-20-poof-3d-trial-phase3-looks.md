@@ -1,5 +1,7 @@
 # Poof 3D Trial, Phase 3: Two Looks, Locked Replay, Causal Diagnostics: Implementation Plan
 
+> **Retired 2026-12-22.** Poof's own 3D engine was removed in favour of Godot; this document is history. See "No 3D engine" in `docs/architecture/standard.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give the trial world a deliberate appearance in two looks (grounded-realistic and stylised), drawn the same way by all three executors, with a recorded replay any executor can reproduce and diagnostics that trace every pixel to its source content; and reach a first honest verdict on the state of the graphics.
