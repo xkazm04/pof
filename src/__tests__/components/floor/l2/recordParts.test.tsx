@@ -9,11 +9,13 @@ import { magnify } from '@/components/floor/l2/MediaView';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import { Bench } from '@/components/floor/l2/asset/Bench';
 import { LineUp } from '@/components/floor/l2/asset/LineUp';
+import { Design } from '@/components/floor/l2/audio/Design';
 import EnemyPage from '@/components/floor/l2/enemy';
 import { AffixSlots } from '@/components/floor/l2/item/Build';
 import { Peers } from '@/components/floor/l2/item/Peers';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
+import type { SoundDesign } from '@/lib/floor/model/l2/audio';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
 import type { ItemItem } from '@/lib/floor/model/l2/item';
 import type { MediaItem } from '@/lib/floor/types';
@@ -184,5 +186,25 @@ describe('an item against one other', () => {
     const { container } = render(<Peers item={{ slot: 'Ring', peers } as unknown as ItemItem} me="a" onOpen={vi.fn()} />);
     expect(container.textContent).toContain('Same as the other one');
     expect(container.textContent).toContain('Same as 1 of 3 others');
+  });
+});
+
+describe('what a hover title used to keep to itself', () => {
+  it('the rule that found a set of files is text above them', () => {
+    motion(false);
+    const set = (key: string, how: string) => ({ key, label: key, how, pictures: [{ path: `${key}.png`, name: key, bytes: 1, w: 4, h: 4 }] });
+    const item = { kind: 'asset', l1: { node: 'props', id: 'p', name: 'Net' }, title: 'Net', state: 'done', siblings: [], checks: [], picture: { path: 'n.png', name: 'n', bytes: 1, w: 4, h: 4 }, sets: [set('numbered', 'Files with a running number.'), set('folder', 'Not all of it belongs to this item.')] } as unknown as AssetItem;
+    const { container } = render(<Bench ctx={ctx(item, 'p')} item={item} ground="paper" onGround={vi.fn()} />);
+    expect(container.textContent).toContain('Files with a running number.');
+    expect(container.textContent).not.toContain('Not all of it');
+    fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'folder1') as HTMLElement);
+    expect(container.textContent).toContain('Not all of it belongs to this item.');
+  });
+  it('the notes on the parts and mixes of a score are on the page', () => {
+    const design = { layers: [{ id: 'calm', name: 'Calm', note: 'While nobody hunts you.' }], parts: [{ id: 'str', name: 'Strings', note: 'Held notes, no melody.', on: { calm: 0.5 } }], moves: [] };
+    const { container } = render(<Design design={design as unknown as SoundDesign} />);
+    expect(container.textContent).toContain('Held notes, no melody.');
+    expect(container.textContent).toContain('While nobody hunts you.');
+    expect(container.querySelectorAll('th[title]').length).toBe(0);
   });
 });

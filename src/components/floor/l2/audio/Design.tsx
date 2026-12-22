@@ -18,16 +18,17 @@ export function Design({ design: d }: { design: SoundDesign }) {
       {mixed ? (
         <Section title="Parts in each mix" count={`${count(d.parts.length, 'part')}, ${count(d.layers.length, 'mix', 'mixes')}`} dataRole="audio-matrix">
           <table className={s.matrix}>
-            <thead><tr><th scope="col">Part</th>{d.layers.map((l) => <th key={l.id} scope="col" title={l.note}>{l.name}</th>)}</tr></thead>
+            <thead><tr><th scope="col">Part</th>{d.layers.map((l) => <th key={l.id} scope="col">{l.name}</th>)}</tr></thead>
             <tbody>
               {d.parts.map((p) => (
                 <tr key={p.id}>
-                  <th scope="row" title={p.note}>{p.name}{p.facts?.length ? <small>{p.facts.join(' \u00b7 ')}</small> : null}</th>
+                  <th scope="row">{p.name}{p.facts?.length ? <small>{p.facts.join(' \u00b7 ')}</small> : null}{p.note ? <small>{plain(p.note)}</small> : null}</th>
                   {d.layers.map((l) => { const v = p.on?.[l.id]; return <td key={l.id}>{v ? <span className={s.level} style={share(v)}>{Math.round(v * 100)}%</span> : <span className={s.off}>silent</span>}</td>; })}
                 </tr>
               ))}
             </tbody>
           </table>
+          {d.layers.some((l) => l.note) ? <ul className={s.moves}>{d.layers.map((l) => (l.note ? <li key={l.id}><b>{l.name}</b><span>{plain(l.note)}</span></li> : null))}</ul> : null}
         </Section>
       ) : groups.map((g) => {
         const parts = d.parts.filter((p) => (p.group ?? 'Parts') === g);

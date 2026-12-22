@@ -116,8 +116,10 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
       {sets.length ? (
         <div className={s.sets} data-role="asset-sets">
           <div className={s.setTabs} role="group" aria-label="Files that belong with it">
-            {sets.map((x) => <button key={x.key} type="button" title={x.how} aria-expanded={x.key === setKey} onClick={() => setSetKey(x.key === setKey ? undefined : x.key)}>{x.label}<i>{x.total ?? x.pictures.length}</i></button>)}
+            {sets.map((x) => <button key={x.key} type="button" aria-expanded={x.key === setKey} onClick={() => setSetKey(x.key === setKey ? undefined : x.key)}>{x.label}<i>{x.total ?? x.pictures.length}</i></button>)}
           </div>
+          {/* How they were found, and that a folder holds more than this item: said where the files are. */}
+          {set ? <p className={s.how}>{set.how}</p> : null}
           {set ? <div className={s.strip} key={set.key}>
             {own ? <><Thumb ground={ground} p={own} src={ctx.media(own.path, { w: 64 })} on={mode === 'one' && !picked} label={`${own.name}, this record's picture`} onPick={() => pick(null)} /><i className={s.rule} aria-hidden="true" /></> : null}
             {set.pictures.map((p) => <Thumb key={`${p.path}#${p.cell?.index ?? ''}`} ground={ground} p={p} src={ctx.media(p.path, { w: p.cell ? 64 / (p.cell.show[2] - p.cell.show[0]) : 64 })} on={mode === 'one' && picked?.path === p.path && picked.cell?.index === p.cell?.index} onPick={() => pick(p)} />)}

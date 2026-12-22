@@ -85,6 +85,7 @@
 .setTabs button { min-height: 28px; padding: 3px 0 4px; border-bottom: 3px solid transparent; font: 650 13px/1.2 var(--font-label); color: var(--ink-2); flex: none; }
 .setTabs button i { font-style: normal; color: var(--ink-3); margin-left: 5px; }
 .setTabs button:hover, .setTabs button[aria-expanded=true] { color: var(--sign); border-color: var(--pop); }
+.how { padding: 5px 12px 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 .strip { display: flex; gap: 6px; padding: 7px 12px 10px; overflow-x: auto; }
 .thumb { flex: none; width: 64px; height: 56px; padding: 4px; border: var(--rim); border-radius: var(--radius-s); background: var(--dots), var(--softer); display: grid; place-items: center; }
 .thumb[data-ground=dark] { background: var(--screen); }
