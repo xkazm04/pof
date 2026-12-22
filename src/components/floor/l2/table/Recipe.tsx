@@ -2,7 +2,7 @@
 import type { RecipeSheet } from '@/lib/floor/model/l2/tableSheets';
 import { Icon } from '../../media/Icon';
 import { Section } from '../parts';
-import { Bars, fmt } from './common/Bars';
+import { Bars, fmt, some } from './common/Bars';
 import c from './common/Rules.module.css';
 import s from './Sheets.module.css';
 
@@ -37,7 +37,7 @@ export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: s
           </div>
           {arrow}
           <div className={s.card}>
-            {st ? <><h4 aria-level={3}>{st.name}</h4><small>{[st.tier !== undefined ? `Bench tier ${st.tier}` : undefined, st.skill !== undefined ? `crafting skill ${st.skill}` : undefined].filter(Boolean).join(', ')}</small>{st.seconds !== undefined ? <p>Takes {fmt(st.seconds)} seconds.</p> : null}</> : <><h4 aria-level={3}>Station not decided</h4><p>Where it is made, and the skill it needs, is not written yet.</p></>}
+            {st ? <><h4 aria-level={3}>{st.name}</h4><small>{[st.tier !== undefined ? `Bench tier ${st.tier}` : undefined, st.skill !== undefined ? `crafting skill ${st.skill}` : undefined].filter(Boolean).join(', ')}</small>{st.seconds !== undefined ? <p>Takes {some(st.seconds, 'second')}.</p> : null}</> : <><h4 aria-level={3}>Station not decided</h4><p>Where it is made, and the skill it needs, is not written yet.</p></>}
           </div>
           {arrow}
           <div className={s.card} data-out="">

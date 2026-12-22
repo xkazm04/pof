@@ -95,3 +95,15 @@ describe('a price rule without an explanation', () => {
     expect(t).not.toContain('Tax:');
   });
 });
+
+describe('one tier, one tick, one check, one second', () => {
+  it('are said in the singular', () => {
+    const affix = show('of Haste', { type: 'affix', side: 'suffix', stat: 'Speed', unit: '%', tiers: [{ name: 'I', opensAt: 1, min: 1, max: 2, weight: 1 }], spawnsOn: [] });
+    expect(affix).toContain('1 of 1 tier can roll');
+    const recipe = show('Oil', { type: 'recipe', inputs: [], station: { name: 'Bench', seconds: 1 } });
+    expect(recipe).toContain('Takes 1 second.');
+    const status = show('Burning', { type: 'status', duration: 1, period: 1, tick: { amount: 5, count: 1, perSecond: 5, total: 5, basis: 'By design.' }, checks: ['it burns once'], engine: [{ label: 'Length', design: '1 s', built: '2 s' }] });
+    expect(status).toContain('1 check, not run yet');
+    expect(document.querySelector('[data-role="curve"] [role="img"]')?.getAttribute('aria-label')).toBe('1 tick of 5 damage, 5 in all');
+  });
+});

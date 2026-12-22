@@ -1,5 +1,6 @@
 /** A status effect: the damage curve tick by tick, or what it stops the target doing; how resistance bends it; design against engine. */
 import type { StatusSheet } from '@/lib/floor/model/l2/tableSheets';
+import { count } from '../../hall/format';
 import { Section, StatStrip, type StatItem } from '../parts';
 import { Bars, fmt } from './common/Bars';
 import c from './common/Rules.module.css';
@@ -9,7 +10,7 @@ function Curve({ t, period, duration }: { t: NonNullable<StatusSheet['tick']>; p
   const ticks = Array.from({ length: t.count }, (_, i) => ({ at: (i + 1) * period, sum: (i + 1) * t.amount }));
   return (
     <Section title="Damage over time" count={`${fmt(t.amount, 3)} every ${fmt(period)} s for ${fmt(duration)} s`} dataRole="curve">
-      <div className={s.ticks} role="img" aria-label={`${t.count} ticks of ${fmt(t.amount, 3)} damage add up to ${fmt(t.total)}`}>
+      <div className={s.ticks} role="img" aria-label={`${count(t.count, 'tick')} of ${fmt(t.amount, 3)} damage, ${fmt(t.total)} in all`}>
         {ticks.map((k) => <div key={k.at} title={`${fmt(k.at)} s: ${fmt(k.sum)} damage so far`}><span>{fmt(k.sum, 1)}</span><i style={{ height: `${(k.sum / t.total) * 84}%` }} /></div>)}
       </div>
       <div className={s.times} aria-hidden="true">{ticks.map((k) => <span key={k.at}>{fmt(k.at)} s</span>)}</div>
@@ -17,6 +18,8 @@ function Curve({ t, period, duration }: { t: NonNullable<StatusSheet['tick']>; p
     </Section>
   );
 }
+
+const checksWord = (n: number): string => `${count(n, 'check')}, ${n === 1 ? 'not' : 'none'} run yet`;
 
 /** `name`: the effect's own name, as its page is titled. */
 export default function Status({ x, name }: { x: StatusSheet; name: string }) {
@@ -67,7 +70,7 @@ export default function Status({ x, name }: { x: StatusSheet; name: string }) {
           ) : null}
         </div>
       ) : null}
-      {x.checks ? <Section title="What its test will prove" count={`${x.checks.length + (x.checksLeftOut ?? 0)} checks, none run yet`}><ol className={s.checks}>{x.checks.map((k) => <li key={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</li>)}</ol>
+      {x.checks ? <Section title="What its test will prove" count={checksWord(x.checks.length + (x.checksLeftOut ?? 0))}><ol className={s.checks}>{x.checks.map((k) => <li key={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</li>)}</ol>
         <p className={c.small} style={{ marginTop: 8 }}>In the words of the engine test plan.{x.checksLeftOut ? ` ${x.checksLeftOut} more name parts of the engine and are left out here.` : ''}</p></Section> : null}
     </>
   );

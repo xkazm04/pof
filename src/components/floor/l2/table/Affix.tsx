@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import type { AffixSheet } from '@/lib/floor/model/l2/tableSheets';
+import { count } from '../../hall/format';
 import { Chips, Section, StateLine } from '../parts';
 import { fmt } from './common/Bars';
 import c from './common/Rules.module.css';
@@ -33,15 +34,15 @@ export default function Affix({ x }: { x: AffixSheet }) {
   const sameOn = x.tiers.every((t) => (t.on ?? []).join() === (x.tiers[0]?.on ?? []).join());
   return (
     <>
-      <Section title="Tier ladder" count={x.tiers.length ? `${x.tiers.length} ${x.tiers.length === 1 ? 'tier' : 'tiers'}` : undefined} dataRole="ladder">
+      <Section title="Tier ladder" count={x.tiers.length ? count(x.tiers.length, 'tier') : undefined} dataRole="ladder">
         {x.tiers.length ? <>
         <label className={s.level}>
           <span>On an item of level</span>
-          <input type="range" min={1} max={cap} value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-valuetext={`Item level ${level}, ${open.length} of ${x.tiers.length} tiers can roll`} />
+          <input type="range" min={1} max={cap} value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-valuetext={`Item level ${level}, ${open.length} of ${count(x.tiers.length, 'tier')} can roll`} />
           <output>{level}</output>
         </label>
         <p className={c.small} style={{ margin: '10px 0 12px' }} aria-live="polite">
-          {open.length ? `${open.length} of ${x.tiers.length} tiers can roll at this level.` : `Nothing can roll yet. The first tier opens at level ${Math.min(...x.tiers.map((t) => t.opensAt))}.`}
+          {open.length ? `${open.length} of ${count(x.tiers.length, 'tier')} can roll at this level.` : `Nothing can roll yet. The first tier opens at level ${Math.min(...x.tiers.map((t) => t.opensAt))}.`}
           {total > 0 && open.length > 1 ? ' The odds are among the open tiers of this affix, from their weights.' : ''}
         </p>
         <ol className={s.ladder}>

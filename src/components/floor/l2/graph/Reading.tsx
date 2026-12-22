@@ -3,6 +3,7 @@
 /** The reading column of a graph page: what the checks found, and the chosen state, screen, line or rule in full. */
 import type { GraphCheck, GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
 import { Icon } from '../../media/Icon';
+import { count } from '../../hall/format';
 import { Section, plain } from '../parts';
 import { Sign, type Marks, type Pick } from './Diagram';
 import s from './graph.module.css';
@@ -138,7 +139,7 @@ export function EdgeReading({ doc, edge, onPick }: { doc: GraphDoc; edge: GraphE
 /** The whole graph as a list, in the order the source gives: the same information without the drawing. */
 export function AsText({ doc, marks }: { doc: GraphDoc; marks?: Marks }) {
   return (
-    <div className={s.asText} data-testid="graph-text" tabIndex={0} role="region" aria-label={`The same as text: ${doc.nodes.length} ${doc.words.nodes}`}>
+    <div className={s.asText} data-testid="graph-text" tabIndex={0} role="region" aria-label={`The same as text: ${count(doc.nodes.length, doc.words.node, doc.words.nodes)}`}>
       <ol>
         {doc.nodes.map((n) => {
           const out = doc.edges.filter((e) => e.from === n.id);
