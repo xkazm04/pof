@@ -17,7 +17,7 @@ import { ScrollBox, StateFlag, StatusLine, arr, asRec, obj, stateLook, str } fro
 import { stepsOf, stepsStatus, type HeadStatus } from './recordStatus';
 import QuestDetail, { lineStats, seekDialog, briefDialog } from './QuestDetail';
 import { layout, questGraph, shortTitle, type QNode, type QuestMapItem } from './questGraph';
-import QuestMapBoard, { BeatPanel, Progress } from './QuestMapBoard';
+import QuestMapBoard, { BeatPanel, Progress, Unwritten } from './QuestMapBoard';
 import QuestMapNet from './QuestMapNet';
 import b from './QuestMapBoard.module.css';
 import s from './QuestMap.module.css';
@@ -72,6 +72,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   const lay = useMemo(() => layout(g), [g]);
   const byKey = useMemo(() => new Map(siblings.map((m) => [m.key, m.item])), [siblings]);
   const board = !item.edges.length;
+  const empty = !item.nodes.length, noun = item.l1.node === 'acts' ? 'act' : 'quest';
   // A board opens on the first beat that is not done: where the work is.
   const fallback = (item.nodes.find((n) => (board ? stateLook(n.state).key !== 'done' : !g.unlinked.includes(n.id))) ?? item.nodes[0])?.id ?? null;
   const node = chosen && g.at(chosen) ? chosen : fallback;
@@ -111,14 +112,14 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
       ) : null}
       <div className={s.storyTop}>
         <h1>{item.title}</h1>
-        {board ? <Progress nodes={item.nodes} only={only} onOnly={setOnly} /> : (
+        {empty ? null : board ? <Progress nodes={item.nodes} only={only} onOnly={setOnly} /> : (
           <div className={s.mapKey}>
             <span>{`${g.nodes.length} beats and outcomes, ${item.edges.length} links${g.unlinked.length ? `, ${g.unlinked.length} not linked` : ''}`}</span>
             {proposed.length ? <span className={s.plannedLine}>{`${proposed.length} proposed${plan ? ` in ${plan.replace(/\.md$/, '')}` : ''}`}</span> : null}
           </div>
         )}
         <div className={s.tools}>
-          <button type="button" className={d.action} onClick={() => briefDialog(ctx, item)}>{board ? 'About this act' : 'About this quest'}</button>
+          <button type="button" className={d.action} onClick={() => briefDialog(ctx, item)}>{`About this ${noun}`}</button>
           <button type="button" className={d.action} onClick={() => seekDialog(ctx, siblings, key, (mk, id) => { if (mk === key) setChosen(id); else { pendingNode.set(mk, id); ctx.open('questmap', mk); } })}><Icon name="search" /> Find a beat</button>
           {board ? null : (
             <>
@@ -133,7 +134,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
         </div>
         {status ? <div className={s.standing}><StatusLine x={status} /></div> : null}
       </div>
-      {board ? (
+      {empty ? <div className={b.split}><Unwritten item={item} noun={noun} /></div> : board ? (
         <div className={b.split}>
           <QuestMapBoard ctx={ctx} item={item} node={node} only={only} stats={stats} onPick={pick} />
           {at ? <div className={b.panel}><ScrollBox key={at.id} name="This beat"><BeatPanel ctx={ctx} item={item} n={at} lines={stats(at)} /></ScrollBox></div> : null}

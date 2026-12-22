@@ -10,6 +10,8 @@ import type { DeskContext } from './L2Page';
 import type { LineStats } from './checklist';
 import { connections } from './connections';
 import { findEntry } from './directory';
+import Production from './Production';
+import { stepsOf } from './recordStatus';
 import { LinksRow, ScrollBox, Section, StateFlag, StateLine, arr, asRec, human, obj, plain, stateLook, str } from './parts';
 import type { QNode, QuestMapItem } from './questGraph';
 import s from './QuestMapBoard.module.css';
@@ -69,6 +71,27 @@ export default function QuestMapBoard({ ctx, item, node, only, stats, onPick }: 
         </ol>
       </div>
     </ScrollBox></div>
+  );
+}
+
+/** A map nobody has written beats for: said, beside what its record does hold. `noun`: an act or a quest. */
+export function Unwritten({ item, noun }: { item: QuestMapItem; noun: string }) {
+  const steps = stepsOf(asRec(item).steps);
+  return (
+    <>
+      <div className={s.blank} data-role="l2-story-empty">
+        <div>
+          <h2>No beats are written yet</h2>
+          <p>{`Nothing says what happens in this ${noun}, or in which order. Its beats appear here as soon as they are written.`}</p>
+        </div>
+      </div>
+      {item.summary || steps.length ? (
+        <div className={s.panel}><ScrollBox name={`This ${noun}`}><div className={s.panelBody}>
+          {item.summary ? <Section title={`About ${item.title}`}><p>{plain(item.summary)}</p></Section> : null}
+          <Production steps={steps} />
+        </div></ScrollBox></div>
+      ) : null}
+    </>
   );
 }
 

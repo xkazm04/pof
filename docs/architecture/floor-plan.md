@@ -124,6 +124,8 @@ Rules for a record page:
 - Figures come from the row and the written steps only. Where two sources disagree the page shows both and says so.
 - A value from a design is labelled as such, never presented as measured play.
 - The page does not scroll; regions do, with a visible cue and keyboard focus.
+- A part nobody has written says so in a sentence. It never draws an empty list, an empty chart or a figure of 0, and a
+  read that failed is said as a failed read (`Unwritten` in `l2/QuestMapBoard.tsx`, the sheets in `l2/table/`).
 
 `read/l2/directory.ts` serves every indexed row's name and picture in one read, for the pager, Browse, links and Find.
 On the page `useDirectory` and the story pages' `useRoom` keep the list they have when a refresh fails; with none to keep they carry

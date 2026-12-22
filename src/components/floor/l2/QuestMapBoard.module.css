@@ -22,6 +22,10 @@
 .bar [data-s=done] { background: var(--signal-ok); }
 .bar [data-s=partial] { background: repeating-linear-gradient(135deg, var(--signal-partial) 0 3px, var(--signal-attn) 3px 4px); }
 
+.blank { display: grid; place-items: center; padding: 28px; background: var(--hatch), var(--softer); }
+.blank > div { max-width: 56ch; padding: 22px 28px 24px; background: var(--paper); border: var(--edge-w) solid var(--line-2); border-radius: var(--radius-s); display: grid; gap: 10px; }
+.blank h2 { font: 400 clamp(26px, 2.1vw, 40px)/1.15 var(--font-display); }
+
 .room { container: board / size; }
 .board { min-height: 100cqh; padding: 14px var(--pad) 26px; background: var(--dots), var(--softer); display: flex; flex-direction: column; gap: 10px; }
 .board > p { font-size: 13px; color: var(--ink-2); }
