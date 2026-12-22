@@ -39,6 +39,10 @@ export interface QuestVoices {
 
 const words = (id: string): string => { const t = id.replace(/[_-]+/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
 
+/** Whether a row's name ("Quest 1 collect-call (23 lines)") names this quest: its whole id, not a part of a longer one. */
+export const namesQuest = (name: string, questId: string): boolean =>
+  new RegExp(`(?<![\\w-])${questId.replace(/[^\w-]/g, '\\$&')}(?![\\w-])`, 'i').test(name);
+
 export interface Speakers {
   speaker(questId: string, speakerId: string): QuestSpeaker;
   /** Every id a quest or the Characters room uses for this character. */
@@ -65,7 +69,7 @@ export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = r
   for (const m of all) if (m.media.type === 'audio' && /\/audio\/voice\//.test(m.media.from ?? '')) filed.set(soundStem(m.media.from), m);
   const voiceRows = (game.snapshot?.production?.inventory ?? []).filter((g) => g.kind === 'voice').flatMap((g) => g.items);
   const tempQuest = (questId: string): boolean =>
-    voiceRows.some((it) => it.name.toLowerCase().includes(questId.toLowerCase()) && /\btemp(orary)?\b/i.test(it.note ?? ''));
+    voiceRows.some((it) => namesQuest(it.name, questId) && /\btemp(orary)?\b/i.test(it.note ?? ''));
   return {
     line: (questId, lineId) => {
       const t = takes.get(takeKey(questId, lineId));

@@ -25,7 +25,7 @@ import { soundFacts } from './audioMeasure';
 import { soundWhy } from './audioState';
 import { codeSounds, cueTable, namedFile, readScript, soundFiles, type CueRow } from './audioSources';
 import { catalogEntities } from './catalog';
-import { countVoices, questVoices, voiceProgress, type LineVoice } from './questVoice';
+import { countVoices, namesQuest, questVoices, voiceProgress, type LineVoice } from './questVoice';
 import { registeredMedia, some, type RegisteredMedia } from './media';
 import { artState } from './artState';
 import { cueWords, displayName, plainNote } from './noteWords';
@@ -91,8 +91,7 @@ interface Lines { takes: Take[]; script: ScriptLine[]; links: { kind: string; ke
 
 /** The lines of the quest a row names ("Quest 1 collect-call (23 lines)"), with the voice and speaker every page gives them. */
 function questLines(game: FloorGame, all: readonly RegisteredMedia[], name: string): Lines {
-  const words = name.toLowerCase();
-  const rows = voiceLines(game).filter((r) => r.questId.length > 3 && words.includes(r.questId.toLowerCase()));
+  const rows = voiceLines(game).filter((r) => r.questId.length > 3 && namesQuest(name, r.questId));
   const out: Lines = { takes: [], script: [], links: [] };
   if (!rows.length) return out;
   const voices = questVoices(game, all);

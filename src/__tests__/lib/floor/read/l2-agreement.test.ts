@@ -3,6 +3,7 @@
  * case here is a fact two readers once worked out for themselves.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -12,6 +13,7 @@ import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { gameCatalogs } from '@/lib/floor/read/l2/catalog';
 import { linkTo } from '@/lib/floor/read/l2/graph/built';
+import { questVoices } from '@/lib/floor/read/l2/questVoice';
 import { readGameTheme } from '@/lib/floor/read/theme';
 import { rtaiThemeFixture } from '@/lib/floor/fixtures';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
@@ -215,5 +217,21 @@ describe('a quest that a check stopped', () => {
     const p = page(game({}), 'quest', 'collect-call') as unknown as { blockers: { title: string }[]; production: { key: string; detail?: string }[] };
     expect(p.production.find((s) => s.key === 'guards')?.detail).toBe('Did not pass: The lines read well.');
     expect(p.blockers.map((b) => b.title)).toEqual(['Did not pass: The lines read well']);
+  });
+});
+
+describe('a sound row that names a quest', () => {
+  it('is about that quest, not about one whose id is a part of its name', () => {
+    createVoiceDb(db);
+    const line = db.prepare("INSERT INTO voice_lines (gameId, questId, lineId, speaker, text, textHash, questOrder, lineOrder, syncedAt) VALUES (?, ?, ?, 'rivet', ?, 'h', 0, 0, 0)");
+    line.run(G, 'dock', 'dock-hello', 'At the dock.');
+    line.run(G, 'dock-run', 'run-hello', 'On the run.');
+    mkdirSync(path.join(base, 'game/voice'));
+    writeFileSync(path.join(base, 'game/voice/dock-hello.ogg'), 'x');
+    execFileSync('git', ['-C', path.join(base, 'game'), 'init', '-q']);
+    execFileSync('git', ['-C', path.join(base, 'game'), 'add', '.'], { stdio: 'ignore' });
+    const g = game({ inventory: [{ id: 'voice', room: 'sound', kind: 'voice', label: 'Voice', items: [{ name: 'Quest 2 dock-run (1 line)', state: 'partial', note: 'all voiced TEMP' }] }] });
+    expect((page(g, 'audio', 'voice-1')?.script as { text: string }[]).map((l) => l.text)).toEqual(['On the run.']);
+    expect(questVoices(g).line('dock', 'dock-hello').state).toBe('recorded');
   });
 });
