@@ -10,9 +10,12 @@ import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import { Bench } from '@/components/floor/l2/asset/Bench';
 import { LineUp } from '@/components/floor/l2/asset/LineUp';
 import EnemyPage from '@/components/floor/l2/enemy';
+import { AffixSlots } from '@/components/floor/l2/item/Build';
+import { Peers } from '@/components/floor/l2/item/Peers';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
+import type { ItemItem } from '@/lib/floor/model/l2/item';
 import type { MediaItem } from '@/lib/floor/types';
 
 afterEach(cleanup);
@@ -153,5 +156,33 @@ describe('the loupe', () => {
     expect(steps.map((b) => b.textContent)).toEqual(['Fit', '1.5\u00d7 fit', '2\u00d7 fit']);
     fireEvent.click(steps[2]);
     expect(steps.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+  });
+});
+
+describe('the affix slots of an item', () => {
+  const draw = (affixes: object, lines: object[] = []) => {
+    const { container } = render(<AffixSlots item={{ tooltip: { lines }, affixes } as unknown as ItemItem} />);
+    const out = { count: container.querySelector('h3, h2')?.parentElement?.textContent ?? '', slots: [...container.querySelectorAll('small + b')].map((x) => x.textContent), text: container.textContent ?? '' };
+    cleanup();
+    return out;
+  };
+  it('counts a rolled slot whose line nobody wrote as filled', () => {
+    const { count, slots } = draw({ prefix: { used: 2, max: 3 }, suffix: { used: 0, max: 1 }, families: [] }, [{ role: 'prefix', text: '+10 life' }]);
+    expect(slots).toEqual(['+10 life', 'Rolled, not described', 'Empty', 'Empty']);
+    expect(count).toContain('2 of 4 filled');
+  });
+  it('does not say "0 of 0" when no number of slots is written', () => {
+    const { text } = draw({ families: [] });
+    expect(text).not.toContain('0 of 0');
+    expect(text).toContain('How many affixes it may roll is not written yet.');
+  });
+});
+
+describe('an item against one other', () => {
+  it('says that the two agree in words that fit two', () => {
+    const peers = { count: 2, stats: [], words: [{ label: 'Element', value: 'Fire', same: 2, of: 2 }, { label: 'Class', value: 'Heavy', same: 2, of: 4 }] };
+    const { container } = render(<Peers item={{ slot: 'Ring', peers } as unknown as ItemItem} me="a" onOpen={vi.fn()} />);
+    expect(container.textContent).toContain('Same as the other one');
+    expect(container.textContent).toContain('Same as 1 of 3 others');
   });
 });

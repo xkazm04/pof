@@ -18,13 +18,18 @@ export function AffixSlots({ item }: { item: ItemItem }) {
   }
   if (a.none) return <Section title="Affix slots"><p className={c.lead}>{a.none}</p></Section>;
   if (a.fixed) return <Section title="Affix slots"><p className={c.lead}>A unique item rolls nothing from the affix pool. It always carries the same <b>{a.fixed} fixed bonuses</b>, listed in the tooltip.</p></Section>;
-  const slots = ([['prefix', a.prefix], ['suffix', a.suffix]] as const).flatMap(([role, b]) => Array.from({ length: b?.max ?? 0 }, (_, i) => ({ role, i, line: rolled.filter((l) => l.role === role)[i] })));
+  const slots = ([['prefix', a.prefix], ['suffix', a.suffix]] as const).flatMap(([role, b]) => Array.from({ length: b?.max ?? 0 }, (_, i) => {
+    // The roll counts its bonuses; the tooltip may not have a line for each yet.
+    const line = rolled.filter((l) => l.role === role)[i];
+    return { role, i, line, full: !!line || i < (b?.used ?? 0) };
+  }));
   const lvl = item.itemLevel;
   const levels = a.families[0]?.tiers ?? [];
   return (
-    <Section title="Affix slots" count={`${slots.filter((x) => x.line).length} of ${slots.length} filled`}>
+    <Section title="Affix slots" count={slots.length ? `${slots.filter((x) => x.full).length} of ${slots.length} filled` : undefined}>
+      {slots.length ? null : <p className={c.lead}>How many affixes it may roll is not written yet.</p>}
       <div className={s.slots}>
-        {slots.map((x) => <div key={`${x.role}${x.i}`} className={s.slot} data-used={x.line ? '' : undefined}><small>{x.role === 'prefix' ? 'Prefix' : 'Suffix'}</small><b>{x.line?.text ?? 'Empty'}</b></div>)}
+        {slots.map((x) => <div key={`${x.role}${x.i}`} className={s.slot} data-used={x.full ? '' : undefined}><small>{x.role === 'prefix' ? 'Prefix' : 'Suffix'}</small><b>{x.line?.text ?? (x.full ? 'Rolled, not described' : 'Empty')}</b></div>)}
       </div>
       {a.families.length ? (
         <>

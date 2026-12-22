@@ -42,7 +42,7 @@ export function Peers({ item, me, onOpen }: { item: ItemItem; me: string; onOpen
           </li>
         ))}
         {p.words.map((w) => (
-          <li key={w.label}><div className={s.stat}><span>{w.label}</span><b>{w.value}</b><span /><span>{w.same > 1 ? `Same as ${w.same - 1} of ${w.of - 1} others` : w.of > 1 ? 'The only one' : 'No other states it'}</span></div></li>
+          <li key={w.label}><div className={s.stat}><span>{w.label}</span><b>{w.value}</b><span /><span>{w.same > 1 && w.of === 2 ? 'Same as the other one' : w.same > 1 ? `Same as ${w.same - 1} of ${w.of - 1} others` : w.of > 1 ? 'The only one' : 'No other states it'}</span></div></li>
         ))}
       </ul>
       {cur && cur.min === cur.max ? <p className={c.small}>Every {plural} here states the same {cur.label.toLowerCase()}, {fmt(cur.min)}.</p> : cur ? (
