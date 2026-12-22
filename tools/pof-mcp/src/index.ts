@@ -46,8 +46,6 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   })),
 }));
 
-/** Aborted once the client is gone: a call may wait on Poof for hours, and that wait would keep this process alive. */
-const clientGone = new AbortController();
 /** A client that pipes its requests in and closes its end still gets the answers that come at once. */
 const LAST_ANSWERS_MS = 2_000;
 
@@ -85,8 +83,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     // In-band and not a protocol error: the model wrote the arguments, so the model is who can fix them.
     const refusal = argumentError(tool, args);
     if (refusal) return { content: [{ type: 'text', text: refusal }], isError: true };
-    const call = cancellable(pof, AbortSignal.any([extra.signal, clientGone.signal]));
-    return { content: resultContent(tool, args, await tool.handler(args, call)) };
+    return { content: resultContent(tool, args, await tool.handler(args, cancellable(pof, extra.signal))) };
   } catch (e) {
     const msg = e instanceof PofApiError || e instanceof Error ? e.message : String(e);
     return { content: [{ type: 'text', text: `Error: ${msg}` }], isError: true };
@@ -109,7 +106,8 @@ async function main(): Promise<void> {
     );
   };
   await server.connect(transport);
-  process.stdin.once('end', () => { setTimeout(() => clientGone.abort(), LAST_ANSWERS_MS).unref(); });
+  // Closing ends every waiting call (`extra.signal`): one may wait on Poof for hours and would keep this process alive.
+  process.stdin.once('end', () => { setTimeout(() => void server.close(), LAST_ANSWERS_MS).unref(); });
 }
 
 main().catch((e) => {

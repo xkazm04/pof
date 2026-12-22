@@ -310,7 +310,7 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       const sp = new URLSearchParams();
       for (const k of ['tier', 'catalogId', 'entityId']) if (typeof args[k] === 'string') sp.set(k, args[k]);
       const jobs = await pof.get<Array<{ catalogId: string; entityId: string; step: string; tier: string; testName?: string }>>(
-        `/api/pipeline-artifacts/drain${sp.size ? `?${sp}` : ''}`,
+        `/api/pipeline-artifacts/drain${String(sp) && `?${sp}`}`,
       );
       const catalogId = optStr(args, 'catalogId');
       if (jobs.length === 0 && catalogId) await refuseUnknownScope(pof, catalogId, optStr(args, 'entityId'));

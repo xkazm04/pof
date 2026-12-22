@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import type { AddressInfo } from 'node:net';
@@ -11,6 +12,33 @@ import { SERVER_ENTRY } from './harness.js';
  */
 
 const HOLD_MS = 8_000;
+
+test('a call runs on the oldest Node the package allows', async () => {
+  const { engines } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { engines: { node: string } };
+  assert.equal(engines.node, '>=18', 'this test takes away what Node 18 lacks: change both together');
+  const older = 'data:text/javascript,delete AbortSignal.any; delete URLSearchParams.prototype.size;';
+  const paths: string[] = [];
+  const poof = http.createServer((req, res) => { paths.push(req.url ?? ''); res.end(JSON.stringify({ success: true, data: [{ catalogId: 'items', tier: 'L3' }] })); });
+  await new Promise<void>((r) => poof.listen(0, '127.0.0.1', r));
+  const child = spawn(process.execPath, ['--import', older, SERVER_ENTRY], {
+    env: { ...process.env, POF_APP_ORIGIN: `http://127.0.0.1:${(poof.address() as AddressInfo).port}` }, stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  try {
+    let out = '';
+    const answered = new Promise<void>((r) => child.stdout.on('data', (c) => { out += c; if (out.includes('"id":2')) r(); }));
+    const say = (m: object) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
+    say({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
+    say({ method: 'notifications/initialized' });
+    say({ id: 2, method: 'tools/call', params: { name: 'pof_drain_queue', arguments: { catalogId: 'items' } } });
+    assert.equal(await within(answered), 'ended');
+    assert.doesNotMatch(out, /"isError":true/, out);
+    assert.deepEqual(paths, ['/api/pipeline-artifacts/drain?catalogId=items'], 'the scope reached the route');
+  } finally {
+    child.kill();
+    poof.closeAllConnections();
+    await new Promise((r) => poof.close(r));
+  }
+});
 
 /** A Poof that never answers, and a server process with one call waiting on it. */
 async function waitingCall() {
