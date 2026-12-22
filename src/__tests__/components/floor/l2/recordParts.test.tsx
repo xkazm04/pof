@@ -17,6 +17,8 @@ import { AffixSlots } from '@/components/floor/l2/item/Build';
 import { Peers } from '@/components/floor/l2/item/Peers';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import { Figures } from '@/components/floor/l2/enemy/Figures';
+import { Compare } from '@/components/floor/l2/encounter/Combo';
+import type { Combo } from '@/lib/floor/model/l2/encounter';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { AudioItem, ScriptLine, SoundDesign, Take } from '@/lib/floor/model/l2/audio';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
@@ -273,5 +275,13 @@ describe('the lines and files of a sound', () => {
   it('a file is announced with the length and level it shows', () => {
     const { container } = render(<TakeTiles item={{ takes: [take] } as unknown as AudioItem} onPlay={vi.fn()} />);
     expect(container.querySelector('button')?.getAttribute('aria-label')).toBe('Play halt_01, 0.8 s \u00b7 \u221216 dB');
+  });
+});
+
+describe('a chain that is the only one of the game', () => {
+  it('is drawn at a place, and compares with nothing', () => {
+    const c = { weapon: 'Axe', seconds: 2, damagePerS: 30, strikes: ['Cut'], findings: [], figures: [], field: [{ id: 'a', name: 'Cleave', weapon: 'Axe', seconds: 2, damagePerS: 30, strikes: 1 }] };
+    const { container } = render(<Compare c={c as unknown as Combo} id="a" name="Cleave" />);
+    expect(container.innerHTML).not.toContain('NaN');
   });
 });

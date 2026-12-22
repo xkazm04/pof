@@ -38,5 +38,7 @@ export function ticks(min: number, max: number, n = 4): number[] {
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? mag * 10;
   const out: number[] = [];
   for (let v = Math.floor(min / step) * step; v < max + step * 0.999; v += step) out.push(Number(v.toFixed(6)));
+  // One value on a round mark (the only chain of a game) still needs a scale with two ends.
+  if (out.length < 2) out.push(Number((out[0] + step).toFixed(6)));
   return out;
 }
