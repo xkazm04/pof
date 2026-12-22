@@ -168,9 +168,9 @@ export default function Diagram({ doc, pick, onPick, warn, marks, now, been, bar
     <div className={s.bar}>
       {bar}
       <div className={s.zoom} role="group" aria-label="Zoom">
-        <button type="button" onClick={() => setOwn(stepZoom(zoom, -1))} aria-label="Zoom out" title="Zoom out (-)">{'\u2212'}</button>
+        <button type="button" disabled={stepZoom(zoom, -1) === zoom} onClick={() => setOwn(stepZoom(zoom, -1))} aria-label="Zoom out" title="Zoom out (-)">{'\u2212'}</button>
         <button type="button" onClick={() => setOwn(null)} aria-label="Fit the diagram" title="Fit (0)">Fit</button>
-        <button type="button" onClick={() => setOwn(stepZoom(zoom, 1))} aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button type="button" disabled={stepZoom(zoom, 1) === zoom} onClick={() => setOwn(stepZoom(zoom, 1))} aria-label="Zoom in" title="Zoom in (+)">+</button>
       </div>
     </div>
     <div className={s.stage}>

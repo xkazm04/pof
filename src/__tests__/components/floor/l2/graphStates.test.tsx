@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { GraphClip, GraphControls, GraphDoc } from '@/lib/floor/model/l2/graph';
 import { ClipStage } from '@/components/floor/l2/graph/Clip';
 import { ControlStage } from '@/components/floor/l2/graph/Controls';
+import Diagram from '@/components/floor/l2/graph/Diagram';
 import Player, { type Trail } from '@/components/floor/l2/graph/Player';
 
 afterEach(cleanup);
@@ -52,5 +53,18 @@ describe('a control two actions share', () => {
     render(<ControlStage controls={controls} layer={layer as unknown as GraphControls['layers'][number]} on={null} onPick={() => undefined} />);
     expect(screen.getByTestId('graph-pad').textContent).toContain('Jump');
     expect(screen.getByTestId('graph-pad').textContent).toContain('Talk');
+  });
+});
+
+describe('the zoom of a diagram', () => {
+  it('switches off a button that can go no further', () => {
+    const doc: GraphDoc = { entry: 'a', relation: 'own', words: { node: 'state', nodes: 'states', edge: 'change', edges: 'changes' }, nodes: [{ id: 'a', title: 'Idle', role: 'entry' }, { id: 'b', title: 'Run', role: 'end' }], edges: [{ id: 'ab', from: 'a', to: 'b', kind: 'go' }] };
+    render(<Diagram doc={doc} pick={null} onPick={() => undefined} warn={new Set()} bar={null} />);
+    const zoom = (n: string) => screen.getByRole('button', { name: `Zoom ${n}` }) as HTMLButtonElement;
+    for (let i = 0; i < 12; i++) fireEvent.click(zoom('in'));
+    expect(zoom('in').disabled).toBe(true);
+    for (let i = 0; i < 12; i++) fireEvent.click(zoom('out'));
+    expect(zoom('out').disabled).toBe(true);
+    expect(zoom('in').disabled).toBe(false);
   });
 });

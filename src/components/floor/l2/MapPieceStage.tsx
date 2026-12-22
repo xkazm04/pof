@@ -152,6 +152,8 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
   const again = () => { setSeen((v) => Object.fromEntries(Object.entries(v).filter(([, ok]) => ok))); setAsked((n) => n + 1); };
   const waiting = showShots && scene.shots.some((x) => seen[x.file] === undefined), broken = scene.shots.some((x) => seen[x.file] === false);
   const { k } = view;
+  /** Another step this way still changes something. */
+  const can = (f: number) => Math.abs(zoomAt(view, f, size.w / 2, size.h / 2, scene, size).k / k - 1) > 0.001;
   const at = ([x, y]: Pt) => ({ left: (x - view.x) * k + size.w / 2, top: (y - view.y) * k + size.h / 2 });
   const box = (b: Bounds): CSSProperties => ({ ...at([b[0], b[1]]), width: (b[2] - b[0]) * k, height: (b[3] - b[1]) * k });
   const world = `translate(${size.w / 2 - view.x * k} ${size.h / 2 - view.y * k}) scale(${k})`;
@@ -216,10 +218,10 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
       ))}
       <div className={s.chip} data-still="">{chip}{broken ? <span role="status">A picture could not be loaded. <button type="button" onClick={again}>Try again</button></span> : waiting ? <span role="status">{'Loading the pictures\u2026'}</span> : null}</div>
       <div className={s.zoom} data-still="">
-        <button type="button" onClick={() => zoom(1 / 1.5)} aria-label="Zoom out">{'\u2212'}</button>
+        <button type="button" disabled={!can(1 / 1.5)} onClick={() => zoom(1 / 1.5)} aria-label="Zoom out">{'\u2212'}</button>
         <button type="button" onClick={fit}>{part ? 'This place' : 'Fit'}</button>
         {part ? <button type="button" onClick={whole}>Whole city</button> : null}
-        <button type="button" onClick={() => zoom(1.5)} aria-label="Zoom in">+</button>
+        <button type="button" disabled={!can(1.5)} onClick={() => zoom(1.5)} aria-label="Zoom in">+</button>
       </div>
       {scene.unit ? <div className={s.scale} data-still="" style={{ ['--len' as string]: `${len * k}px` }} role="img" aria-label={`Scale bar ${metres(len)}`}><i /><span>{metres(len)}</span></div> : null}
       {showsAll(view, scene, size) ? null : (
