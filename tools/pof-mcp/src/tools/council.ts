@@ -1,4 +1,4 @@
-import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes } from './shared.js';
+import { type ToolDef, reqStr, optStr, optNum, qs, obj, STR, BOOL, readOnly, writes } from './shared.js';
 
 /**
  * The council family (Decision Studio WPa, 2026-12-18): run the same brief on several model x effort seats
@@ -36,6 +36,21 @@ const SEAT = obj({
   effort: { type: 'string', enum: ['low', 'medium', 'high', 'xhigh', 'max'] },
   label: { type: 'string', description: 'Display name, e.g. "Fable 5.2 high".' },
 }, ['id', 'cli', 'model', 'label']);
+
+/** One run without its outputs (a text output can be pages) and without its seats (a blind run hides them). */
+function runLine(r: Rec): Rec {
+  const brief = isObj(r.brief) ? r.brief : {};
+  const prompt = typeof brief.prompt === 'string' ? brief.prompt : '';
+  const outputs: Record<string, number> = {};
+  for (const o of Array.isArray(r.outputs) ? r.outputs : []) if (isObj(o)) outputs[String(o.state)] = (outputs[String(o.state)] ?? 0) + 1;
+  return {
+    id: r.id, mode: r.mode, state: r.state, origin: r.origin, blind: r.blind, createdAt: r.createdAt,
+    ...(r.endedAt ? { endedAt: r.endedAt } : {}),
+    kind: brief.kind,
+    brief: prompt.length > 120 ? `${prompt.slice(0, 119)}…` : prompt,
+    outputs,
+  };
+}
 
 export const COUNCIL_TOOLS: ToolDef[] = [
   {
@@ -96,6 +111,20 @@ export const COUNCIL_TOOLS: ToolDef[] = [
         ...(typeof args.seatTimeoutMs === 'number' ? { seatTimeoutMs: args.seatTimeoutMs } : {}),
       };
       return pof.post(councilPaths.runs(), body);
+    },
+  },
+  {
+    name: 'pof_council_runs',
+    annotations: readOnly('Council: list runs'),
+    description: 'The council runs, newest first: id, state, mode, the start of the brief and how many outputs are in each state. Use it to find a run again when you no longer have its id, or before starting one that may already exist; read the outputs with pof_council_get.',
+    inputSchema: obj({
+      origin: { type: 'string', description: 'Only runs asked by this origin ("mcp", or the one you passed to pof_council_run).' },
+      limit: { type: 'number', description: 'How many (default 10, at most 200).' },
+    }),
+    example: { args: { limit: 3 } },
+    handler: async (args, pof) => {
+      const reply = await pof.get<{ runs?: unknown[] }>(`${councilPaths.runs()}${qs({ origin: optStr(args, 'origin'), limit: optNum(args, 'limit') ?? 10 })}`);
+      return { runs: (Array.isArray(reply.runs) ? reply.runs : []).filter(isObj).map(runLine) };
     },
   },
   {
