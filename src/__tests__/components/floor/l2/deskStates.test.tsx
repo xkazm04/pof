@@ -87,3 +87,23 @@ describe('a list that could not be read is not an empty one', () => {
     expect(cold.container.textContent).toContain('Its room could not be read');
   });
 });
+
+describe('a step to the next record', () => {
+  const tabs = (c: HTMLElement) => [...c.querySelectorAll('nav[aria-label="Details"] button')];
+  const open = (c: HTMLElement) => tabs(c).find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent;
+  it('keeps the tab the reader opened, and falls back to the first where the next record has none like it', async () => {
+    const at = (key: string, kind = 'weapon', room = 'weapons') => <div data-floor-theme="universal"><L2Page source={fixtureSource} gameId="rtai" room={room} kind={kind} itemKey={key} onBack={vi.fn()} onOpen={vi.fn()} /></div>;
+    const keys = floorFixture('rtai').l2.pages.filter((p) => p.item.kind === 'weapon').map((p) => p.key);
+    const { container, rerender } = render(at(keys[0]));
+    await settle();
+    const first = open(container);
+    fireEvent.click(tabs(container).find((b) => b.textContent === 'Evidence') as HTMLElement);
+    rerender(at(keys[1]));
+    await settle();
+    expect(open(container)).toBe('Evidence');
+    expect(first).not.toBe('Evidence');
+    rerender(at('rivet', 'character', 'characters'));
+    await settle();
+    expect(open(container)).toBe(tabs(container)[0].textContent);
+  });
+});

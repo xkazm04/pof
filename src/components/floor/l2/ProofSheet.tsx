@@ -66,9 +66,13 @@ function Headline({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   );
 }
 
+/** The open tab, by kind: a habit of the person looking, so it survives a step to the next record (as an asset's ground does). */
+const lastTab = new Map<string, string>();
+
 export default function ProofSheet({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   const [shots, setShots] = useState<Record<string, number>>({});
-  const [tab, setTab] = useState<string | null>(null);
+  const [tab, openTab] = useState<string | null>(() => lastTab.get(item.kind) ?? null);
+  const setTab = (t: string) => { lastTab.set(item.kind, t); openTab(t); };
   const handles = useRef<Record<string, ClipHandle | null>>({});
   const freeze = useRef<{ stage: string; frame: number } | null>(null);
   const below = useRef<HTMLElement>(null);
