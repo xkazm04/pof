@@ -6,6 +6,7 @@ import type { GraphClip, GraphControls, GraphDoc } from '@/lib/floor/model/l2/gr
 import { ClipStage } from '@/components/floor/l2/graph/Clip';
 import { ControlStage } from '@/components/floor/l2/graph/Controls';
 import Diagram from '@/components/floor/l2/graph/Diagram';
+import { AsText } from '@/components/floor/l2/graph/Reading';
 import Player, { type Trail } from '@/components/floor/l2/graph/Player';
 
 afterEach(cleanup);
@@ -66,5 +67,17 @@ describe('the zoom of a diagram', () => {
     for (let i = 0; i < 12; i++) fireEvent.click(zoom('out'));
     expect(zoom('out').disabled).toBe(true);
     expect(zoom('in').disabled).toBe(false);
+  });
+});
+
+describe('the graph as text', () => {
+  it('says that an influence changes the odds, so it does not read as a way through', () => {
+    const doc: GraphDoc = {
+      entry: 'a', relation: 'own', words: { node: 'scene', nodes: 'scenes', edge: 'link', edges: 'links' },
+      nodes: [{ id: 'a', title: 'The oath', role: 'entry' }, { id: 'b', title: 'The betrayal', role: 'end' }],
+      edges: [{ id: 'ab', from: 'a', to: 'b', kind: 'influence', label: 'Trust is low' }],
+    };
+    render(<AsText doc={doc} />);
+    expect(screen.getByTestId('graph-text').textContent).toContain('The betrayal: Trust is low (changes the odds, not a path)');
   });
 });

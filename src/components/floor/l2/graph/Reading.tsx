@@ -72,6 +72,9 @@ const nameOf = (doc: GraphDoc, id: string): string => {
   return n ? (n.speaker ? `\u201C${n.title}\u201D` : n.title) : id;
 };
 
+/** An influence is not a way through: said wherever a link is listed. */
+const sway = (e: GraphEdge): string => (e.kind === 'influence' ? '(changes the odds, not a path)' : '');
+
 function Ways({ doc, edges, to, onPick }: { doc: GraphDoc; edges: readonly GraphEdge[]; to: boolean; onPick: (p: Pick) => void }) {
   return (
     <div className={s.ways}>
@@ -79,7 +82,7 @@ function Ways({ doc, edges, to, onPick }: { doc: GraphDoc; edges: readonly Graph
         <div key={e.id} className={s.wayRow}>
           <button type="button" className={s.way} onClick={() => onPick({ node: to ? e.to : e.from })}>
             <b>{nameOf(doc, to ? e.to : e.from)}</b>
-            {e.label ? <span>{e.label}{e.kind === 'influence' ? ' (changes the odds, not a path)' : ''}</span> : null}
+            {e.label || e.kind === 'influence' ? <span>{[e.label, sway(e)].filter(Boolean).join(' ')}</span> : null}
             <Icon name={to ? 'open' : 'back'} size={15} />
           </button>
           {(e.condition && e.condition !== e.label) || e.facts?.length ? <button type="button" className={s.rulePage} title={`Read this ${doc.words.edge} in full`} aria-label={`Read this ${doc.words.edge} in full: ${e.label ?? nameOf(doc, to ? e.to : e.from)}`} onClick={() => onPick({ edge: e.id })}><Icon name="file" size={15} /></button> : null}
@@ -147,7 +150,7 @@ export function AsText({ doc, marks }: { doc: GraphDoc; marks?: Marks }) {
               </div>
               <ul>
                 {n.body ? <li>{plain(n.body)}</li> : null}
-                {out.map((e) => { const m = marks?.get(e.id); return <li key={e.id} data-mark={m ? (m.grave ? 'grave' : 'light') : undefined}>{'\u2192'} {nameOf(doc, e.to)}{e.label ? `: ${e.label}` : ''}{m ? <strong><Sign m={m} />{m.say}</strong> : null}</li>; })}
+                {out.map((e) => { const m = marks?.get(e.id); return <li key={e.id} data-mark={m ? (m.grave ? 'grave' : 'light') : undefined}>{'\u2192'} {nameOf(doc, e.to)}{e.label ? `: ${e.label}` : ''}{sway(e) ? ` ${sway(e)}` : ''}{m ? <strong><Sign m={m} />{m.say}</strong> : null}</li>; })}
                 {out.length ? null : <li>{n.role === 'end' ? 'Ends here.' : 'No way out is written.'}</li>}
               </ul>
             </li>
