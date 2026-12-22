@@ -132,19 +132,6 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     },
   },
   {
-    route: '/floor-next',
-    name: 'Floor Plan, three prototypes',
-    detail: "three takes on the Floor Plan's first layer in the thinking of Athena's Lumen, on live data",
-    isLab: false,
-    navigable: false,
-    unlistedReason: 'throwaway design prototypes the owner opens by address with ?v= and ?g=; one is ported or all are deleted, never linked',
-    crash: {
-      headline: 'The prototype crashed',
-      body: 'Something in the Floor Plan prototype threw while rendering. The Floor Plan itself is a separate page.',
-      stateClaim: 'Nothing was written or deleted: the prototypes only read the Floor Plan and the Hall.',
-    },
-  },
-  {
     route: '/story',
     name: 'Story Map',
     detail: 'imported story graphs - decisions, events and their impact - drawn as an orrery',
