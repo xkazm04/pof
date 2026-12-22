@@ -63,7 +63,7 @@ describe('dimension pages', () => {
     const g = game();
     const entries = dimensionFamily.index(ctx(g));
     const rooms = new Set(entries.flatMap((e) => (e.from ? [e.from.node] : [])));
-    expect([...rooms].sort()).toEqual(['ai-difficulty', 'combat', 'controls', 'economy', 'saving', 'tech', 'vision']);
+    expect([...rooms].sort()).toEqual(['ai-difficulty', 'combat', 'controls', 'economy', 'llm-cost', 'saving', 'tech', 'vision']);
     for (const room of rooms) {
       const cards = (buildL1(g, room)?.cards ?? []).flatMap((c) => (c.key ? [c.key] : []));
       expect(entries.filter((e) => e.from?.node === room).map((e) => e.key).sort()).toEqual(cards.sort());

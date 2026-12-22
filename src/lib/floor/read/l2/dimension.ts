@@ -24,6 +24,7 @@ import { derivedAreas } from '../l0';
 import { catalogsOf } from '../l0/catalogAreas';
 import { applyStructure, storedStructure } from '../l0/structure';
 import { buildL1 } from '../l1';
+import { MODEL_DECISIONS } from '../l1/catalog';
 import { DECISION_ROOMS } from '../l1/snapshot';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family, L2IndexEntry } from './family';
@@ -36,6 +37,7 @@ function cardRooms(game: FloorGame, snap: StatusSnapshot): [string, readonly str
   const taken = new Set(snap.production?.inventory.map((i) => i.id) ?? []);
   const rooms = Object.entries(DECISION_ROOMS).filter(([room]) => !(room === 'economy' && catalogsOf(game).length));
   if (snap.production?.metrics.length) rooms.push(['tech', ['tech']]);
+  rooms.push(['llm-cost', MODEL_DECISIONS]);
   return rooms.filter(([room]) => !taken.has(room));
 }
 

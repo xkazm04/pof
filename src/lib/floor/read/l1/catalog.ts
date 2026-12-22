@@ -229,10 +229,10 @@ export function economyFlowsCollection(game: FloorGame, area: FloorL0Area | unde
   };
 }
 
-/** The whole studio's model spend (partial: not this game's cost). */
 /** The decisions about models: who works on the game, the budget, AI in the shipped game. */
-const MODEL_DECISIONS = ['ship.agents', 'ship.budget', 'tech.playtimeAi'] as const;
+export const MODEL_DECISIONS = ['ship.agents', 'ship.budget', 'tech.playtimeAi'] as const;
 
+/** The whole studio's model spend (partial: not this game's cost). */
 export function llmCostCollection(game: FloorGame): L1 {
   const s = getSpendDashboard();
   const cards = game.snapshot ? decisionCards(game, game.snapshot, MODEL_DECISIONS) : [];
