@@ -20,6 +20,7 @@ import { openBecause, stepReader } from '../l2/stepGrade';
 import type { FloorGame } from '../game';
 import { readable } from '../internalWords';
 import { recordName } from '../recordName';
+import { stepSaid } from '../l2/stepWords';
 import { decisionCards, F } from './snapshot';
 
 type L1 = FloorL1;
@@ -152,7 +153,7 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
     ...owner.map((o) => F(o.key, o.label, o.steps.length
       ? `derived: the production steps ${o.steps.map((s) => `"${s}"`).join(', ')}, and the newest review of each`
       : 'unknown: no production step of this catalog measures it', { group: 'owner', derivedFrom: o.steps.map((s) => s.slice(0, 600)), measured: o.steps.length > 0 })),
-    ...steps.map((s) => F(`step:${s}`, s, `real: the production step "${s}" of each entry, and its newest review`, { group: 'step', measured: true })),
+    ...steps.map((s) => F(`step:${s}`, stepSaid(s), `real: the production step "${s}" of each entry, and its newest review`, { group: 'step', measured: true })),
   ];
   const stepsOf = stepReader(catalogId);
   const lifecycle = new Map(listEntitySummaries(catalogId).map((s) => [s.id, s]));
