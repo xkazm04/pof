@@ -9,6 +9,7 @@ import type { DeskContext } from '@/components/floor/l2/L2Page';
 import SourcesBody from '@/components/floor/l2/SourcesDialog';
 import { basis, fileSize } from '@/components/floor/l2/media';
 import { growthWords } from '@/components/floor/l2/StoryPagesShared';
+import { figure } from '@/components/floor/l2/units';
 import { rankWords } from '@/components/floor/l2/enemy/geometry';
 import { clockText, familyWords } from '@/components/floor/l2/pipeline/layout';
 import { clock } from '@/components/floor/media/format';
@@ -82,6 +83,13 @@ describe('the size of a file', () => {
     const ctx = { media: (p: string) => p, dialog: () => {} } as unknown as DeskContext;
     const page = { gameId: 'g', key: 'k', item: { kind: 'item', media: [m] } } as unknown as FloorL2;
     expect(renderToStaticMarkup(createElement(SourcesBody, { ctx, page }))).toContain('512 B');
+  });
+});
+
+describe('a figure of one', () => {
+  it('has its unit in the singular', () => {
+    expect([figure('magazine', 1)?.unit, figure('magazine', '1')?.unit, figure('magazine', 30)?.unit]).toEqual(['round', 'round', 'rounds']);
+    expect([figure('windup_ticks', 1)?.note, figure('windup_ticks', 6)?.note]).toEqual(['1 step of the game\u2019s clock, 60 to a second', '6 steps of the game\u2019s clock, 60 to a second']);
   });
 });
 

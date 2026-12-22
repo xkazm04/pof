@@ -50,6 +50,9 @@ const round = (n: number): string => String(Math.round(n * 100) / 100);
 
 export const ORDER: readonly string[] = Object.keys(UNITS);
 
+/** The unit beside its number: a launcher holds 1 round. */
+const unitOf = (unit: string, value: string): string => (value === '1' && unit === 'rounds' ? 'round' : unit);
+
 /** `duel.step_m` -> its part and its own key. */
 export function partOf(key: string): { part?: string; key: string } {
   const at = key.indexOf('.');
@@ -63,7 +66,7 @@ export function figure(raw: string, v: string | number | boolean): StatItem | un
   const f = UNITS[key];
   if (!f || v === '' || (f.off && Number(v) === 0)) return undefined;
   if (typeof v === 'boolean') return { label: f.label, value: v ? 'Yes' : 'No' };
-  if (typeof v === 'string') return { label: f.label, value: f.how === 'name' ? words(v) : v, ...(f.unit && /^[\d., -]+$/.test(v) ? { unit: f.unit } : {}) };
+  if (typeof v === 'string') return { label: f.label, value: f.how === 'name' ? words(v) : v, ...(f.unit && /^[\d., -]+$/.test(v) ? { unit: unitOf(f.unit, v) } : {}) };
   const value = f.how === 'ticks' ? round(v / 60) : f.how === 'cone' ? String(Math.round((Math.acos(Math.min(1, Math.max(-1, v))) * 360) / Math.PI)) : f.how === 'fraction' ? round(v * 100) : round(v);
-  return { label: f.label, value, ...(f.unit ? { unit: f.unit } : {}), ...(f.how === 'ticks' ? { note: `${v} steps of the game\u2019s clock, 60 to a second` } : {}) };
+  return { label: f.label, value, ...(f.unit ? { unit: unitOf(f.unit, value) } : {}), ...(f.how === 'ticks' ? { note: `${v} ${v === 1 ? 'step' : 'steps'} of the game\u2019s clock, 60 to a second` } : {}) };
 }
