@@ -131,6 +131,6 @@ a live-editor tool fails, and read its `editorState` (idle / pie / compiling).
 | `... was not run: ...` | an argument is unknown, missing or of the wrong type | the message lists what is accepted; fix the call |
 | 409 from a drain or settle | another drain holds the scope | wait or narrow the scope; never retry in a loop |
 | `pof_ue_manifest` / `_compile` throw, `pof_ue_status` says `connected:false` | editor or bridge plugin down | open the editor with the PoF bridge; disk-only tools still work |
-| `Unknown catalog: ...` | typo | the error lists the known catalog ids |
+| `Unknown catalog: ...`, `... has no entity ...` | typo | take the id from `pof_list_catalogs` / `pof_list_entities` |
 | empty feature/GDD/build results | unscoped read on a backfilled DB | pass `projectPath` |
 | `fail` on submit | checker rejected the data | the reason names the failing check; fix the data, resubmit |

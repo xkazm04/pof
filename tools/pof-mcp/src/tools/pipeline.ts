@@ -1,4 +1,5 @@
 import { type ToolDef, reqStr, optStr, optNum, qs, obj, STR, readOnly, writes } from './shared.js';
+import { PofApiError, type PofClient } from '../pofClient.js';
 
 /**
  * The drain body keys, forwarded exactly as the caller stated them. The drain route refuses a scope key or an
@@ -13,6 +14,29 @@ const DRAIN_KEYS = [
 
 /** A drain answers when its whole batch has run, and a batch can boot the editor many times over. */
 const DRAIN_WAIT_MS = 4 * 3600_000;
+
+/** The app's "Unknown catalog", with where the ids are. */
+async function inCatalog<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (e) {
+    if (e instanceof PofApiError && e.status === 404 && e.message.startsWith('Unknown catalog')) {
+      throw new PofApiError(`${e.message}. pof_list_catalogs lists the catalog ids.`, 404);
+    }
+    throw e;
+  }
+}
+
+/**
+ * Called when a read found nothing. The artifact routes answer an empty list for any name, so a misspelt catalog or
+ * entity reads as one with no work in it; this refuses the name, and lets a real empty answer through.
+ */
+async function refuseUnknownScope(pof: PofClient, catalogId: string, entityId?: string): Promise<void> {
+  const entities = await inCatalog(pof.get<Array<{ id: string }>>(`/api/catalog/entities${qs({ catalogId })}`));
+  if (!entityId || entities.some((e) => e.id === entityId)) return;
+  const some = entities.slice(0, 5).map((e) => e.id).join(', ');
+  throw new Error(`Catalog ${catalogId} has no entity "${entityId}", and nothing is stored under that id. It has ${entities.length} (${some}${entities.length > 5 ? ', …' : ''}): pof_list_entities lists them.`);
+}
 
 interface StoredVerdict { entityId: string; step: string; status: string; tier?: string; reason?: string; updatedAt?: string; ueAssets?: string[] }
 
@@ -72,7 +96,7 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       'List the seeded entities of one catalog with their current lifecycle state. Pick an entity to drive through its pipeline.',
     inputSchema: obj({ catalogId: STR }, ['catalogId']),
     example: { args: { catalogId: 'items' } },
-    handler: (args, pof) => pof.get(`/api/catalog/entities${qs({ catalogId: reqStr(args, 'catalogId') })}`),
+    handler: (args, pof) => inCatalog(pof.get(`/api/catalog/entities${qs({ catalogId: reqStr(args, 'catalogId') })}`)),
   },
   {
     name: 'pof_get_pipeline',
@@ -130,14 +154,14 @@ export const PIPELINE_TOOLS: ToolDef[] = [
     ),
     example: { args: { catalogId: 'items', entityId: 'item-1', step: 'Concept Brief' } },
     handler: (args, pof) =>
-      pof.get(
+      inCatalog(pof.get(
         `/api/catalog/step-recipe${qs({
           catalogId: reqStr(args, 'catalogId'),
           entityId: reqStr(args, 'entityId'),
           step: reqStr(args, 'step'),
           direction: optStr(args, 'direction'),
         })}`,
-      ),
+      )),
   },
   {
     name: 'pof_submit_artifact',
@@ -158,13 +182,13 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       const data = args.data;
       if (data == null || typeof data !== 'object' || Array.isArray(data)) throw new Error('"data" (object) is required');
       const ueAssets = Array.isArray(args.ueAssets) ? args.ueAssets.filter((a): a is string => typeof a === 'string') : [];
-      return pof.post('/api/catalog/step-submit', {
+      return inCatalog(pof.post('/api/catalog/step-submit', {
         catalogId: reqStr(args, 'catalogId'),
         entityId: reqStr(args, 'entityId'),
         step: reqStr(args, 'step'),
         data,
         ueAssets,
-      });
+      }));
     },
   },
   {
@@ -185,6 +209,7 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       const catalogId = reqStr(args, 'catalogId');
       const entityId = optStr(args, 'entityId');
       const rows = await pof.get<StoredVerdict[]>(`/api/pipeline-artifacts${qs({ catalogId, entityId })}`);
+      if (rows.length === 0) await refuseUnknownScope(pof, catalogId, entityId);
       const summary: Record<string, number> = { total: rows.length, pass: 0, pending: 0, fail: 0, deferred: 0 };
       for (const s of rows) summary[s.status] = (summary[s.status] ?? 0) + 1;
       if (args.full === true) return { catalogId, entityId: entityId ?? null, steps: rows, summary };
@@ -227,7 +252,9 @@ export const PIPELINE_TOOLS: ToolDef[] = [
     inputSchema: obj({ catalogId: STR, entityId: { type: 'string', description: 'Restrict to one entity. Omit for the whole catalog.' } }, ['catalogId']),
     example: { args: { catalogId: 'items', entityId: 'item-1' } },
     handler: async (args, pof) => {
-      const reply = await pof.get<SettleReply>(`/api/pipeline-artifacts/settle${qs(settleScope(args))}`);
+      const scope = settleScope(args);
+      const reply = await pof.get<SettleReply>(`/api/pipeline-artifacts/settle${qs({ ...scope })}`);
+      if (reply.plan.passes.every((p) => p.examined === 0)) await refuseUnknownScope(pof, scope.catalogId, scope.entityId);
       return settleSummary(reply, settlePreviewNote(reply.plan.totals));
     },
   },
@@ -270,6 +297,8 @@ export const PIPELINE_TOOLS: ToolDef[] = [
       const jobs = await pof.get<Array<{ catalogId: string; entityId: string; step: string; tier: string; testName?: string }>>(
         `/api/pipeline-artifacts/drain${sp.size ? `?${sp}` : ''}`,
       );
+      const catalogId = optStr(args, 'catalogId');
+      if (jobs.length === 0 && catalogId) await refuseUnknownScope(pof, catalogId, optStr(args, 'entityId'));
       const count = (key: 'tier' | 'catalogId') => {
         const n: Record<string, number> = {};
         for (const j of jobs) n[j[key]] = (n[j[key]] ?? 0) + 1;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PIPELINE_TOOLS } from './tools/pipeline.js';
 import type { ToolDef } from './tools/shared.js';
-import type { PofClient } from './pofClient.js';
+import { PofApiError, type PofClient } from './pofClient.js';
 
 /** The catalog pipeline family: what each tool sends, and what it hands back to the agent. */
 
@@ -152,4 +152,47 @@ test('pof_get_acceptance caps a wide read and counts the rest; full: true return
   assert.equal(wide.summary.total, 250);
   const full = await tool('pof_get_acceptance').handler({ catalogId: 'items', entityId: 'item-1', full: true }, recorder(STORED).pof) as Record<string, any>;
   assert.deepEqual(full.steps, STORED);
+});
+
+// ── a misspelt catalog or entity is not an empty one ─────────────────────────
+
+/** An app whose artifact reads answer "nothing" for any name, and whose entity list knows the real ones. */
+function emptyReads() {
+  const paths: string[] = [];
+  const pof = {
+    get: async (p: string) => {
+      paths.push(p);
+      if (p.startsWith('/api/catalog/entities')) {
+        if (!p.includes('catalogId=items')) throw new PofApiError('Unknown catalog: item. Known: items, spellbook', 404);
+        return [{ id: 'item-1' }, { id: 'item-2' }];
+      }
+      if (p.startsWith('/api/pipeline-artifacts/settle')) return { ...SETTLE_REPLY, plan: { passes: [], totals: { lifts: 0, drops: 0 } } };
+      return [];
+    },
+  } as unknown as PofClient;
+  return { pof, paths };
+}
+
+for (const name of ['pof_get_acceptance', 'pof_drain_queue', 'pof_settle_preview']) {
+  test(`${name} names a catalog or an entity that does not exist instead of answering "nothing"`, async () => {
+    await assert.rejects(async () => tool(name).handler({ catalogId: 'item' }, emptyReads().pof), /Unknown catalog: item/);
+    await assert.rejects(async () => tool(name).handler({ catalogId: 'items', entityId: 'item1' }, emptyReads().pof), /no entity "item1".*item-1/);
+    const { pof, paths } = emptyReads();
+    assert.ok(await tool(name).handler({ catalogId: 'items', entityId: 'item-1' }, pof), 'a real entity with nothing yet is a real empty answer');
+    assert.equal(paths.length, 2);
+  });
+}
+
+test('an answer with rows costs no second request', async () => {
+  const { pof, calls } = recorder(STORED);
+  await tool('pof_get_acceptance').handler({ catalogId: 'items' }, pof);
+  assert.equal(calls.length, 1);
+});
+
+test('an unknown catalog says which tool lists the known ones', async () => {
+  const pof = { get: async () => { throw new PofApiError('Unknown catalog: item', 404); }, post: async () => { throw new PofApiError('Unknown catalog: item', 404); } } as unknown as PofClient;
+  const step = { catalogId: 'item', entityId: 'item-1', step: 'Icon' };
+  for (const [name, args] of [['pof_list_entities', { catalogId: 'item' }], ['pof_get_step', step], ['pof_submit_artifact', { ...step, data: { a: 1 } }]] as const) {
+    await assert.rejects(async () => tool(name).handler(args, pof), /Unknown catalog: item.*pof_list_catalogs/, name);
+  }
 });

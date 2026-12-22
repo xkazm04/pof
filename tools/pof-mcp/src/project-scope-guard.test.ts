@@ -219,6 +219,7 @@ function probeReply(routePath: string, args: Record<string, unknown>): unknown {
   if (routePath.startsWith('/api/catalog/pipelines')) {
     return [{ catalogId: args.catalogId ?? 'items', steps: [] }];
   }
+  if (routePath.startsWith('/api/catalog/entities')) return [{ id: args.entityId ?? 'probe' }];
   return Object.assign([] as unknown[], {
     ok: true, hydratable: false, steps: [], statuses: [], modules: [],
     features: [], summary: {}, scope: {}, builds: [], entities: [],
