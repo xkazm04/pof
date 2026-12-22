@@ -28,7 +28,7 @@ export function Design({ design: d }: { design: SoundDesign }) {
               ))}
             </tbody>
           </table>
-          {d.layers.some((l) => l.note) ? <ul className={s.moves}>{d.layers.map((l) => (l.note ? <li key={l.id}><b>{l.name}</b><span>{plain(l.note)}</span></li> : null))}</ul> : null}
+          {d.layers.some((l) => l.note) ? <ul className={s.mixes}>{d.layers.map((l) => (l.note ? <li key={l.id}><b>{l.name}</b><span>{plain(l.note)}</span></li> : null))}</ul> : null}
         </Section>
       ) : groups.map((g) => {
         const parts = d.parts.filter((p) => (p.group ?? 'Parts') === g);
