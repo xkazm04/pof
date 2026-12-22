@@ -15,6 +15,7 @@ import EnemyPage from '@/components/floor/l2/enemy';
 import { AffixSlots } from '@/components/floor/l2/item/Build';
 import { Peers } from '@/components/floor/l2/item/Peers';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
+import { Figures } from '@/components/floor/l2/enemy/Figures';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { SoundDesign } from '@/lib/floor/model/l2/audio';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
@@ -238,5 +239,21 @@ describe('the values of a record', () => {
     expect(said({ zz_engine_id: 7 })).toContain('listed under Sources');
     expect(said({})).toContain('No values recorded.');
     expect(said({ damage: 7 })).toBe('Damage7');
+  });
+});
+
+describe('the figures of an enemy against the others', () => {
+  const draw = (others: { id: string; name: string; value: number }[]) => {
+    const { container } = render(<Figures id="a" name="Brute" figures={[{ key: 'life', label: 'Life', value: 5, others }] as unknown as Parameters<typeof Figures>[0]['figures']} />);
+    const t = container.textContent ?? '';
+    cleanup();
+    return t;
+  };
+  const me = { id: 'a', name: 'Brute', value: 5 };
+  it('reads as words with one other enemy, and draws no range without any', () => {
+    expect(draw([me, { id: 'b', name: 'Wisp', value: 2 }])).toContain('the other enemy');
+    expect(draw([me, { id: 'b', name: 'Wisp', value: 2 }, { id: 'c', name: 'Imp', value: 3 }])).toContain('all 2 others');
+    expect(draw([me])).toBe('Life5No other enemy has this figure.');
+    expect(draw([])).toBe('Life5No other enemy has this figure.');
   });
 });
