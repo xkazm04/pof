@@ -5,7 +5,7 @@
 **Purpose.** Authors deterministic bench/vendor recipes that combine one or more input items (+ an optional currency cost) into a specific output item at a designated crafting station, gated by player skill level. Per ARPG-LAWS §10 (Economy & Crafting) and canon `arpg-crafting-bench` + `proj-economy`: fixed inputs → fixed output, gold cost is a documented sink, currency sinks balanced within ±15%. Wires into UE5 via `UARPGCraftingComponent` on the bench actor, which reads `FARPGRecipeRow` from `DT_Recipes`, validates inputs from `UARPGInventoryComponent`, subtracts gold via `UARPGCurrencySubsystem`, and yields the output to inventory. Input items are consumed (the consumption IS the sink).
 
 ## Target / starter entity
-- **Health Potion** (`recipe-health-potion`) — Combine herb + vial into a healing potion: two gathered reagents + 20g at the Alchemist's Bench yield one consumable that restores 120 Life. Requires Crafting Skill Level 1.
+- **Health Potion** (`recipe-health-potion`) — Combine herb + vial into a healing potion: two gathered reagents + 8g at the Alchemist's Bench yield one consumable that restores 50 Life, the same as a bought one. Requires Crafting Skill Level 1.
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
@@ -24,16 +24,16 @@
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `FARPGRecipeRow` (steps 2/11), `UARPGCraftingComponent` (steps 3/11), `UARPGCurrencySubsystem` (step 4). Bench is `BP_AlchemistBench` (an `AARPGInteractable`); skill gate reads `CraftingSkill` from `UARPGAttributeSet`; UI is `WBP_CraftingStation`.
-- **DataTables**: `DT_Recipes` (row `recipe-health-potion`), `DT_Currencies` (`currency-gold` 20g sink).
+- **DataTables**: `DT_Recipes` (row `recipe-health-potion`), `DT_Currencies` (`currency-gold` 8g sink).
 - **Seeds** (`seedRowPresent`): `seed_recipes.py` (recipe row keyed by slug, steps 2/11).
 - **Runtime test** (`runtimeDeferred`): `VSCraftingTest` — inputs consumed → output produced (also: gold deducted, atomic rollback on insufficient gold/missing inputs/wrong station/skill, recipe visibility gated by discovery) in PIE.
-- **Cross-catalog `links`**: `items::item-7` (recipe-output, Minor Health Potion — base heal 50 HP upgraded to 120 HP as a crafting-tier improvement, steps 2/11), `currencies::currency-gold` (craft-cost-sink, steps 2/4/11), `icon-sets::iconset-abilities` (icon-family, step 8). Reagent inputs (Thornleaf Extract, Ashroot Dust) are honest deferrals pending a material items seed — not resolvable links.
+- **Cross-catalog `links`**: `items::item-7` (recipe-output, Minor Health Potion — brewed at the same 50 HP as a found or bought one, steps 2/11), `currencies::currency-gold` (craft-cost-sink, steps 2/4/11), `icon-sets::iconset-abilities` (icon-family, step 8). Reagent inputs (Thornleaf Extract, Ashroot Dust) are honest deferrals pending a material items seed — not resolvable links.
 
 ## Acceptance profile
 Uses L0 (data: brief, io, station/skill, cost ratio, discovery, craft FX, recipe UI, localization keys, asset count), L1 (gallery: recipe icon), L2 (static UE source: `FARPGRecipeRow`, `UARPGCraftingComponent`, `UARPGCurrencySubsystem`, seeded `DT_Recipes` row), and one L3 deferred gate (`VSCraftingTest`). The Craft FX step also notes an L4 visual smoke-test as a deferral within its wiring contract. "Config-complete" means all data/selection/static steps reach `pass` and the Test Gate terminates `deferred` (full craft cycle verified in PIE).
 
 ## Status & notes
-11-step pipeline. Obeys ARPG-LAWS §10d (deterministic known-crafting counterweight to the gambling loot loop) and canon `proj-economy` / `proj-balance`: gold cost (20g) is the sole documented sink, calibrated so the gold-cost/output-value ratio (20/24 ≈ 0.833) lands within ±20% of the 0.8 target band (0.64–0.96), and price/power is 1.0× inside the 0.8–1.2× band. Bridge-driven runtime craft behavior is deferred to PIE. Known gap: reagent input items and the Tier-2 recipe-scroll unlock await a material items seed.
+11-step pipeline. Obeys ARPG-LAWS §10d (deterministic known-crafting counterweight to the gambling loot loop) and canon `proj-economy` / `proj-balance`: gold cost (8g) is the sole documented sink, set against the 10g shop price so the gold-cost/output-value ratio is 0.8, the lower edge of the 0.8–1.2× band. Bridge-driven runtime craft behavior is deferred to PIE. Known gap: reagent input items and the Tier-2 recipe-scroll unlock await a material items seed.
 
 ---
 *See [`../pipeline-architecture.md`](../pipeline-architecture.md) for the View/Produce/Acceptance model and the L0–L4 acceptance ladder.*

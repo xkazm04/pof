@@ -48,11 +48,11 @@ registerCatalogPipeline({
             `economy — the player's primary agency over the loot loop beyond raw drops. Combining two ` +
             `gathered reagents (Thornleaf Extract and Ashroot Dust, sourced from the mid-game wilds) ` +
             `with a small gold fee at the Alchemist's Bench, the recipe yields one consumable output ` +
-            `that restores 120 Life instantly — the baseline life-recovery option outside flasks. The ` +
+            `that restores 50 Life instantly, the same as a found or bought one. The ` +
             `determinism is intentional: a player who knows this recipe can reliably produce survival ` +
             `consumables rather than hoping for a drop, fitting the "earned, not gifted" pillar ` +
-            `(canon game-pillars). The gold cost (20g) is a documented economy sink (canon proj-economy) ` +
-            `calibrated so that the crafted output's value — a consumable at ≈24g street price — lands ` +
+            `(canon game-pillars). The gold cost (8g) is a documented economy sink (canon proj-economy) ` +
+            `calibrated so that the crafted output's value — a consumable the shop sells at 10g — lands ` +
             `within the 0.8–1.2× price/power ratio band (canon proj-balance). Requires Crafting Skill ` +
             `Level 1 (the entry-level gate), keeping it accessible early. Discovery happens via the ` +
             `starting-area Alchemist NPC interaction (no recipe scroll required at Tier 1). This recipe ` +
@@ -103,23 +103,20 @@ registerCatalogPipeline({
             ],
             output: {
               // item-7 = "Minor Health Potion" (Consumable/Potion/Common, seeded heal: 50 HP).
-              // The crafted version upgrades the base drop value to 120 HP — a Tier-1 bench
-              // quality improvement over the raw loot drop (same item, higher effective output
-              // from a quality-infused brew; documented as a crafting-tier upgrade, not a
-              // separate item id).
+              // Owner, 2026-12-22: a brewed potion restores the same 50 HP as a found or bought
+              // one. The bench saves gold; it adds no potency. Mirrors UARPGCraftingRules.
               itemRef: 'items::item-7',
               flavorName: 'Minor Health Potion',
               quantity: 1,
-              healAmount: 120,
+              healAmount: 50,
               baseSeedHealAmount: 50,
               craftingTierNote:
-                'item-7 base drop heals 50 HP; bench-crafted batch upgrades to 120 HP ' +
-                '(2.4× — Alchemist Bench Tier-1 quality multiplier; the extra potency is ' +
-                'the value-add of the crafting loop over raw drops).',
+                'A brewed item-7 heals the same 50 HP as a dropped or bought one and stacks with it. ' +
+                'The bench is cheaper than the shop (8g against 10g), not stronger.',
               duration: 'instant',
               note:
                 'Output item — item-7 "Minor Health Potion" (Consumable/Potion/Common). ' +
-                'Crafted version restores 120 Life instantly (upgraded from 50 HP base drop).',
+                'Restores 50 Life instantly.',
             },
             deterministic: true,
             deterministicNote:
@@ -137,7 +134,7 @@ registerCatalogPipeline({
                 'gold deducted via UARPGCurrencySubsystem → output spawned into inventory',
               dependencies: [
                 'items (item-7 Minor Health Potion — resolvable output; reagent inputs pending material items seed)',
-                'currencies (currency-gold — 20g cost sink)',
+                'currencies (currency-gold — 8g cost sink)',
               ],
               verification:
                 'L2: FARPGRecipeRow declared in Source/PoF/; seed_recipes.py seeds ' +
@@ -279,54 +276,46 @@ registerCatalogPipeline({
         field: 'costYield',
         rows: [{ key: 'goldCost', label: 'Gold cost' }, { key: 'outputValue', label: 'Output value' }],
         highlightKey: 'goldCost',
-        max: 28,
+        max: 12,
       },
       produce: () => {
         // Self-consistent derivation (ARPG-LAWS §10d + canon proj-balance + proj-economy):
-        //   Gold cost: 20g (documented sink — consumed on craft, never returned).
-        //   Output value: a consumable that heals 120 Life.
-        //   Reference price for Minor Health Potion (50 HP heal): ~12g street vendor.
-        //   120 HP heal = ~2.4× a Minor Potion's heal amount → output value ≈ 12g × 2.4 = 28.8g.
-        //   Round to 24g (conservative estimate, sold by vendor at buyback 50% = 12g).
-        //   Total crafting cost: 20g (gold) + ingredient opportunity cost (≈4g for 2 Common/Uncommon items).
-        //   Effective total cost: ~24g.
-        //   Price/power ratio = costTotal / outputValue = 24 / 24 = 1.0 — squarely in the 0.8–1.2× band.
-        //   costRatio = goldCost / outputValue = 20 / 24 = 0.833 — inside the canon 0.8–1.2× band
-        //   (proj-balance 'Price/power ratio 0.8–1.2×'), the single source of truth the checker parses.
-        const goldCost = 20;
-        const outputValue = 24;
-        const costRatio = +(goldCost / outputValue).toFixed(3); // 0.833
+        //   Gold cost: 8g (documented sink — consumed on craft, never returned).
+        //   Output value: one Minor Health Potion (50 HP heal), which the shop sells at 10g.
+        //   costRatio = goldCost / outputValue = 8 / 10 = 0.8 — the lowest fee inside the canon
+        //   0.8–1.2× band (proj-balance 'Price/power ratio 0.8–1.2×'), the single source of truth
+        //   the checker parses. The reagents have no gold price: they cost a walk.
+        const goldCost = 8;
+        const outputValue = 10;
+        const costRatio = +(goldCost / outputValue).toFixed(3); // 0.8
         return {
           data: {
             costYield: {
               goldCost,
               outputValue,
               costRatio,
-              ingredientOpportunityCost: 4,
-              totalCraftCost: goldCost + 4, // 24g
-              healAmount: 120,
+              ingredientOpportunityCost: 0,
+              totalCraftCost: goldCost,
+              healAmount: 50,
               simNotes:
-                'Derivation: goldCost(20g) + ingredient-opportunity-cost(4g) = totalCraftCost(24g). ' +
-                'Output value = 24g (reference: Minor Potion 12g at 50 HP heal → 120 HP = 2.4× → 28.8g; ' +
-                'discounted to 24g = vendor sell price at 50% buyback floor per vendor-laws). ' +
-                'Price/power ratio = 24/24 = 1.0× — within the canon 0.8–1.2× band (proj-balance). ' +
-                'goldCost/outputValue = 20/24 = 0.833× — inside the canon 0.8–1.2× band (proj-balance). ' +
-                'Gold cost is the sole documented sink per proj-economy; ingredient consumption is a ' +
-                'separate item sink. Faucet (potion drops at ~3g drop value per kill session) vs ' +
-                'sink (20g craft fee) net-negative on gold per potion — a healthy drain on the soft currency.',
+                'goldCost/outputValue = 8/10 = 0.8× — the lower edge of the canon 0.8–1.2× band (proj-balance), ' +
+                'so a brewed potion costs 20% less than a bought one for the same 50 HP. ' +
+                'The reagents are gathered and have no gold price. Gold cost is the sole documented sink ' +
+                'per proj-economy; ingredient consumption is a separate item sink. A potion sells for 3g, ' +
+                'so brewing to sell loses 5g and the recipe stays a drain on the soft currency.',
               wiringContract: {
                 grantedBy:
                   'UARPGCraftingComponent.ExecuteRecipe deducts goldCost via ' +
-                  'UARPGCurrencySubsystem.Transact(playerID, 20, currency-gold) before ' +
-                  'spawning the output item; transaction is atomic (fails if gold < 20g)',
+                  'UARPGCurrencySubsystem.Transact(playerID, 8, currency-gold) before ' +
+                  'spawning the output item; transaction is atomic (fails if gold < 8g)',
                 activatedBy:
                   'Player confirms Craft in WBP_CraftingStation → ' +
                   'UARPGCraftingComponent checks UARPGCurrencySubsystem.GetBalance ≥ goldCost → ' +
                   'deducts gold → consumes inputs → spawns output',
-                dependencies: ['currencies (currency-gold in DT_Currencies — 20g deduction)'],
+                dependencies: ['currencies (currency-gold in DT_Currencies — 8g deduction)'],
                 verification:
                   'L2: UARPGCurrencySubsystem.Transact compiled; DT_Currencies has currency-gold row; ' +
-                  'L3: VSCraftingTest — wallet decremented by 20g on successful craft in PIE',
+                  'L3: VSCraftingTest — wallet decremented by 8g on successful craft in PIE',
               },
               links: [
                 { catalogId: 'currencies', entityId: 'currency-gold', role: 'craft-cost-sink' },
@@ -546,7 +535,7 @@ registerCatalogPipeline({
               'tooltip explains the skill requirement (no silent disable)',
             filterBy: 'Crafting.KnownRecipe.* tags on player ASC (unknown recipes hidden, not greyed)',
             outputPreview:
-              'Hovering the output slot shows the heal amount (120 HP) + item name + rarity frame ' +
+              'Hovering the output slot shows the heal amount (50 HP) + item name + rarity frame ' +
               '— standard item tooltip from WBP_ItemTooltip.',
             wiringContract: {
               grantedBy:
@@ -653,9 +642,9 @@ registerCatalogPipeline({
         data: {
           checks: [
             'inputs consumed on successful craft (Thornleaf Extract and Ashroot Dust removed from inventory)',
-            'output produced in inventory (item-7 / Minor Health Potion added, 120 HP heal)',
-            'gold deducted by 20g on successful craft',
-            'craft fails when gold balance < 20g (atomic rollback)',
+            'output produced in inventory (item-7 / Minor Health Potion added, 50 HP heal)',
+            'gold deducted by 8g on successful craft',
+            'craft fails when gold balance < 8g (atomic rollback)',
             'craft fails when inputs missing (no partial consumption)',
             'craft fails when CraftingSkill < 1',
             'craft fails at wrong station type (non-alchemist bench)',
@@ -703,12 +692,12 @@ registerCatalogPipeline({
                 'recipe selected + Craft confirmed → UARPGCraftingComponent.ExecuteRecipe: ' +
                 '(1) CanCraft check (skill + station + gold + inputs) → ' +
                 '(2) RemoveItems(input-1, input-2) → ' +
-                '(3) CurrencySubsystem.Transact(-20g) → ' +
+                '(3) CurrencySubsystem.Transact(-8g) → ' +
                 '(4) AddItem(output) → ' +
                 '(5) fire AnimNotify chain (VFX + SFX)',
               dependencies: [
                 'items (item-7 Minor Health Potion output — in DT_Items; reagent inputs pending material items seed)',
-                'currencies (currency-gold in DT_Currencies — 20g sink)',
+                'currencies (currency-gold in DT_Currencies — 8g sink)',
                 'characters (CraftingSkill attribute in UARPGAttributeSet)',
                 'proj-hud-binding (WBP_CraftingStation registered to HUD)',
               ],

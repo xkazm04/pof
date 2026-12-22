@@ -72,8 +72,9 @@ describe('crafting-recipes pipeline', () => {
     const cost = p!.steps.find((s) => s.label === 'Cost & Yield')!;
     const costOut = cost.produce(entity);
     expect(cost.accept(costOut.data ?? {}).status).toBe('pass');
-    // costRatio = 20/24 = 0.833 → inside the canon 0.8–1.2× band (proj-balance)
+    // costRatio = 8/10 = 0.8 → inside the canon 0.8–1.2× band (proj-balance)
     const costRatio = costOut.data!.costRatio as number;
+    expect(costRatio).toBe(0.8);
     expect(costRatio).toBeGreaterThanOrEqual(0.8);
     expect(costRatio).toBeLessThanOrEqual(1.2);
     // The canon-band checker: 0.833 passes; a below-band 0.71 fails with the actionable reason.
