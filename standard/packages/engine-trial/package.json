@@ -27,7 +27,7 @@
     "@pof-std/engine-world": "0.1.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "vite": "^8.4.4"
+    "@playwright/test": "^1.66.1",
+    "vite": "^8.4.5"
   }
 }

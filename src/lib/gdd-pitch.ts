@@ -135,7 +135,7 @@ export function exportGDDAsPitchHTML(gdd: GDDDocument): string {
   ${body}
 </div>
 <script type="module">
-  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@13/dist/mermaid.esm.min.mjs';
   mermaid.initialize({ startOnLoad: true, theme: 'dark' });
 </script>
 </body>
@@ -210,7 +210,7 @@ export function exportGDDAsPrintableHTML(gdd: GDDDocument): string {
   ${body}
 </div>
 <script type="module">
-  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@13/dist/mermaid.esm.min.mjs';
   mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
   (async () => {
     try { await mermaid.run(); } catch (e) { /* offline: .mermaid source stays readable */ }

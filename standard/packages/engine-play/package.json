@@ -18,9 +18,9 @@
     "@pof-std/contracts": "0.1.0",
     "@pof-std/engine-host": "0.1.0",
     "@pof-std/engine-input": "0.1.0",
-    "vite": "^8.4.4"
+    "vite": "^8.4.5"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.66.1"
   }
 }

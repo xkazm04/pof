@@ -53,6 +53,6 @@ The fingerprint port runs the original cases with the original key layout.
 ## Gates
 
 ```
-npx tsgo -p standard/packages/knowhow/tsconfig.json --noEmit
+node node_modules/@typescript/native/bin/tsc -p standard/packages/knowhow/tsconfig.json --noEmit
 npx vitest run --config standard/vitest.config.ts standard/packages/knowhow
 ```

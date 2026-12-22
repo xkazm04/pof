@@ -101,6 +101,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   // Enter on a first match waits for the open game's rooms: a better match may still be on its way.
   const early = picked === null && (late !== q || (asked && !!reading?.rooms));
   const settle = useEffectEvent(() => { setWait(false); if (cur) run(cur); });
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the pending Enter runs when the rooms finish loading, which no event handler sees
   useEffect(() => { if (wait && !early) settle(); }, [wait, early]);
   useImperativeHandle(handle, () => ({
     move: (delta) => {

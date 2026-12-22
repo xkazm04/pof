@@ -29,7 +29,7 @@ Declared capabilities come from `package.json` scripts, not from another repo's 
 - **Run the gate in stages when memory is tight.** `npm run validate` has been OOM-killed mid-lint
   on this machine with foreign python/WSL processes resident: run `typecheck` -> `lint` ->
   `vitest run --maxWorkers=3` separately.
-- **`npm run typecheck` is `tsgo`** (TypeScript 7 native, ~10x). It is blind to bundle boundaries:
+- **`npm run typecheck` is TypeScript 7 `tsc`** (native, ~10x; `typescript` itself is aliased to v6 for eslint). It is blind to bundle boundaries:
   only the e2e walker catches a `use client` file that pulls `node:child_process` into the browser
   bundle.
 - **UI verification runs from the MAIN checkout after merge, never in a spark worktree.** A worktree's
@@ -44,7 +44,7 @@ Declared capabilities come from `package.json` scripts, not from another repo's 
   broken commit in this repo before.
 - **A fresh worktree's typecheck baseline is wrong until the pipeline registry is generated.**
   `src/lib/catalog/pipelines/registry.generated.ts` is git-ignored and made by the `prepare`
-  script; without it `tsgo --noEmit` reports ~128 "Cannot find module registry.generated" errors
+  script; without it `npm run typecheck` reports ~128 "Cannot find module registry.generated" errors
   (2026-12-16). Run `node scripts/gen-pipeline-registry.mjs` in a new worktree BEFORE measuring the
   baseline, and say so in every builder brief.
 - **A builder that adds a DB accessor or touches `src/lib/*-db*` runs `src/__tests__/lib/db-containment.test.ts`.**

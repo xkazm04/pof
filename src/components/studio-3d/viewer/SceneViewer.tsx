@@ -71,22 +71,27 @@ function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode 
   const reportLoadError = useViewerStore((s) => s.reportLoadError);
   const clearStats = useViewerStore((s) => s.clearStats);
 
-  // Load model
-  const loadedScene = useMemo(() => {
-    const group = new THREE.Group();
+  // One empty group per url; the effect below fills it when the file arrives.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new url needs a new, empty group
+  const loadedScene = useMemo(() => new THREE.Group(), [url]);
+
+  // Load model. An effect, not the memo: render must not start a network request.
+  useEffect(() => {
+    let stale = false;
     const loader = new GLTFLoader();
 
-    // Load asynchronously and add to group when ready
     loader.load(
       url,
       (gltf) => {
+        // Superseded or unmounted (StrictMode mounts twice): never fill the group a second time.
+        if (stale) return;
         // Store original materials
         gltf.scene.traverse((child) => {
           if (child instanceof THREE.Mesh) {
             originalMaterials.current.set(child, child.material);
           }
         });
-        group.add(gltf.scene);
+        loadedScene.add(gltf.scene);
 
         // Report geometry/material/texture stats to the inspector. Keyed on `url` so a
         // superseded load that lands late is dropped rather than shown under a new name.
@@ -106,6 +111,7 @@ function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode 
       },
       undefined,
       (error) => {
+        if (stale) return;
         // A 404, a bad ?dir=, or a corrupt mesh used to end here as a console line and
         // nothing else — an empty studio the user could not tell from "still loading".
         const reason = describeLoadError(error);
@@ -114,9 +120,8 @@ function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode 
       },
     );
 
-    return group;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+    return () => { stale = true; };
+  }, [url, loadedScene, reportLoaded, reportLoadError]);
 
   // Apply render mode changes
   useEffect(() => {

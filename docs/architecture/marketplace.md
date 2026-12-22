@@ -18,7 +18,7 @@ reproduces the winners; improvements belong to a later `/perfect` pass.
   code is only for the Crate's WebGL, filters and dialogs. Hosting is not decided; the repo
   manifest still says `does_not: a hosted service`.
 - **Same toolchain, no new dependency.** It resolves `next`, `react`, `react-dom`, `vitest`,
-  `eslint` and `tsgo` from the repo-root `node_modules`, like `standard/`. It has no lockfile
+  `eslint` and `tsc` (TypeScript 7, `@typescript/native`) from the repo-root `node_modules`, like `standard/`. It has no lockfile
   and no `node_modules` of its own.
 
 `apps/` is the home for separate front-ends. The root `tsconfig.json` excludes `apps`, the root
@@ -227,7 +227,7 @@ No art is base64 in code: the boundary test fails on any `data:image/...;base64,
 
 | Command | Does |
 |---------|------|
-| `npm --prefix apps/marketplace run typecheck` | `next typegen` (route types, `PageProps<'/route'>`) then `tsgo --noEmit` |
+| `npm --prefix apps/marketplace run typecheck` | `next typegen` (route types, `PageProps<'/route'>`) then TypeScript 7 `tsc --noEmit` |
 | `... run lint` | the app's eslint config (errors: console, `any`, hex literals, inline font size under 12 px) |
 | `... run test` | vitest: `boundaries` (no `@/`, no repo `src/`, nothing outside the app except `standard/packages/*`; no base64 art), `data` (240 games, 16 genres, every genre / stage B / art reference exists), `tokens` |
 | `... run check` | typecheck + lint + test; the root `npm run check:marketplace` runs it and `npm run validate` chains it after `check:standard` |

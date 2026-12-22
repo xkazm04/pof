@@ -19,6 +19,6 @@
     "@pof-std/engine-world": "0.1.0",
     "meshoptimizer": "1.1.1",
     "sharp": "^0.35.5",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   }
 }

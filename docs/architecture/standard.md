@@ -721,7 +721,7 @@ a free-string grade in this version, and how far it was verified).
 
 | Gate | Command | Covers |
 |------|---------|--------|
-| Typecheck | `tsgo -p standard/tsconfig.json --noEmit` | every package's `src` and `test`, and `standard/test` |
+| Typecheck | `node node_modules/@typescript/native/bin/tsc -p standard/tsconfig.json --noEmit` | every package's `src` and `test`, and `standard/test` |
 | Tests | `vitest run --config standard/vitest.config.ts` | contract fixtures and rules, the boundary test, the engine and player suites, the know-how gate |
 | Both | `npm run check:standard` (repo root) or `npm run validate` in `standard/` | the two above, in order |
 

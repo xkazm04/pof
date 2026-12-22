@@ -44,7 +44,7 @@ From the repo root:
 npm run check:standard
 ```
 
-It runs `tsgo -p standard/tsconfig.json --noEmit`, then `vitest run --config standard/vitest.config.ts`.
+It runs `node node_modules/@typescript/native/bin/tsc -p standard/tsconfig.json --noEmit`, then `vitest run --config standard/vitest.config.ts`.
 Inside `standard/`, `npm run validate` does the same. There is no lint gate yet.
 
 Architecture: `docs/architecture/standard.md`.

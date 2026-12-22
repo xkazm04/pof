@@ -8,15 +8,15 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsgo -p tsconfig.json --noEmit",
+    "typecheck": "node ../node_modules/@typescript/native/bin/tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "validate": "npm run typecheck && npm run test",
     "start-game": "node packages/start/src/cli.ts",
     "play": "node packages/engine-play/src/cli.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@typescript/native-preview": "^7.0.0-dev.20260707.2",
+    "@types/node": "^26.6.12",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "vitest": "^5.1.2"
   }
 }

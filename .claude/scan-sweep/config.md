@@ -6,7 +6,7 @@ No key overrides. The skill's defaults are correct for this repo:
 no `neverSweep`.
 
 Gates are detected from `package.json` (there is no `.claude/conventions.json`):
-`npm run typecheck` (tsgo), `npm run lint` (eslint), `npm test` (vitest),
+`npm run typecheck` (TypeScript 7 `tsc`), `npm run lint` (eslint), `npm test` (vitest),
 composed as `npm run validate` — plus `tools/pof-mcp` (`npm run build && npm test`),
 which `validate` does NOT cover.
 

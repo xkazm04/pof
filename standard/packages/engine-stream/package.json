@@ -17,6 +17,6 @@
     "@pof-std/engine-render3d": "0.1.0",
     "@pof-std/engine-world": "0.1.0",
     "meshoptimizer": "1.1.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   }
 }

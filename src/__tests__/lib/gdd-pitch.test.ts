@@ -55,7 +55,7 @@ describe('exportGDDAsPitchHTML', () => {
   });
 
   it('includes the mermaid CDN script', () => {
-    expect(html).toMatch(/mermaid@11/);
+    expect(html).toMatch(/mermaid@13/);
     expect(html).toContain('<script type="module">');
   });
 
@@ -91,7 +91,7 @@ describe('exportGDDAsPrintableHTML', () => {
   it('embeds an auto-print trigger that runs after mermaid renders', () => {
     expect(html).toContain('window.print()');
     expect(html).toContain('mermaid.run()');
-    expect(html).toMatch(/mermaid@11/);
+    expect(html).toMatch(/mermaid@13/);
   });
 
   it('HTML-escapes content in the printable build too', () => {
