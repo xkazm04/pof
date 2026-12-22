@@ -13,8 +13,7 @@ export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: s
       <Section title="On the shelf" count={x.stock.length ? `${x.stock.length} goods, prices in gold` : undefined} dataRole="stock">
         {x.stock.length ? (
           <div className={c.scrollX}>
-            <table className={c.table}>
-              <caption hidden>Stock and prices</caption>
+            <table className={c.table} aria-label="Stock and prices">
               <thead><tr><th scope="col">Item</th><th scope="col">In stock</th><th scope="col">You pay</th><th scope="col">Hours of play to afford</th><th scope="col">Vendor paid</th><th scope="col">Buys it from you at</th><th scope="col">Full repair</th></tr></thead>
               <tbody>
                 {x.stock.map((r) => (
@@ -38,8 +37,7 @@ export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: s
       {x.standing ? (
         <Section title="What standing is worth" count="discount off the list price" dataRole="standing">
           <div className={c.scrollX}>
-            <table className={c.table}>
-              <caption hidden>Prices at each standing</caption>
+            <table className={c.table} aria-label="Prices at each standing">
               <thead><tr><th scope="col">Standing</th><th scope="col">Discount</th>{goods.map((g) => <th key={g} scope="col">{g}</th>)}</tr></thead>
               <tbody>
                 {x.standing.map((t) => (

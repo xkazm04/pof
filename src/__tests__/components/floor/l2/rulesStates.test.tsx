@@ -57,3 +57,11 @@ describe('a currency that breaks even', () => {
     expect(t).not.toContain('richer');
   });
 });
+
+describe('the tables of a rules page', () => {
+  it('have a name and column headers a screen reader can say', () => {
+    show('The Order', { type: 'faction', ladder: [], moves: [], members: [{ name: 'Mira', role: 'Envoy', post: 'Gate' }] });
+    const table = screen.getByRole('table', { name: 'Members' });
+    expect([...table.querySelectorAll('th')].map((h) => h.textContent)).toEqual(['Name', 'Role', 'Where']);
+  });
+});

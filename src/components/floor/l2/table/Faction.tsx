@@ -54,8 +54,8 @@ export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind:
       {x.members.length ? (
         <Section title="Who speaks for them" count={x.members.length}>
           <div className={c.scrollX}>
-            <table className={c.table}>
-              <caption hidden>Members</caption>
+            <table className={c.table} aria-label="Members">
+              <thead><tr><th scope="col">Name</th><th scope="col" data-left="">Role</th><th scope="col" data-left="">Where</th></tr></thead>
               <tbody>{x.members.map((m) => <tr key={m.name}><td>{m.ref ? <button type="button" className={c.inline} onClick={() => onOpen(m.ref?.kind ?? '', m.ref?.key ?? '')}>{m.name}</button> : <b>{m.name}</b>}</td><td data-left="">{m.role}</td><td data-left="">{m.post}</td></tr>)}</tbody>
             </table>
           </div>
