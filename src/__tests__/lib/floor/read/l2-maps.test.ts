@@ -85,6 +85,13 @@ describe('quest pages', () => {
     expect(q.act).toEqual({ id: 'act1', title: 'Act 1', key: 'act:act1' });
   });
 
+  it('says in plain words which story check could not run or did not pass', () => {
+    rmSync(path.join(gameFolder, 'project/data/tables/quest_rules.json'));
+    expect(page('quest', 'collect-call').next).toEqual({ label: 'Story checks', detail: 'Not checked yet: Uses only what the game can play.' });
+    writeRules({ ...RULES, verbs: RULES.verbs.slice(1) });
+    expect(page('quest', 'collect-call').next).toEqual({ label: 'Story checks', detail: 'Did not pass: Uses only what the game can play.' });
+  });
+
   it('gives a beat the state of the act beat that names it, and leaves the others unmeasured', () => {
     const q = page('quest', 'collect-call');
     expect(q.beats.map((b) => b.step.state)).toEqual(['partial', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown']);

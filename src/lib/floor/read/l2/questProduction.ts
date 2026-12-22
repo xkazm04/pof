@@ -12,6 +12,10 @@ export interface QuestStep { key: string; label: string; state: string; detail?:
 const LABEL: Readonly<Record<string, string>> = {
   council: 'Story council', plan: 'Plan', guards: 'Story checks', package: 'New characters and written lines', inGame: 'Played in the game',
 };
+/** The story checks by what each one asks, for every page that names one. */
+export const STORY_CHECK: Readonly<Record<string, string>> = {
+  story: 'Fits the story so far', economy: 'Pays a fair amount', lines: 'The lines read well', uniqueness: 'Repeats no other quest', vocabulary: 'Uses only what the game can play',
+};
 const NOT_PLAYED = 'No recording or test of this quest running in the game has been handed in yet.';
 
 function stateOf(key: string, status: string, detail: string): string {
@@ -20,12 +24,23 @@ function stateOf(key: string, status: string, detail: string): string {
   return status === 'fail' || status === 'deferred' || status === 'pending' ? 'partial' : 'missing';
 }
 
+/** The story checks in words: which one stopped the quest, which could not run (the ledger's reason names it). */
+function checksDetail(d: string, reason: string): string {
+  const named = (ids: readonly string[]) => ids.map((g) => STORY_CHECK[g.trim()] ?? g.trim()).join('; ');
+  const stopped = /^blocked by (.+)$/.exec(d);
+  if (stopped) return `Did not pass: ${named(stopped[1].split(','))}.`;
+  if (/unmeasured$/.test(d)) return `Not checked yet: ${named([...reason.matchAll(/(?:^unmeasured is never green: |; )(\w+) \(/g)].map((m) => m[1]))}.`;
+  if (/^guards not/.test(d)) return 'Not checked yet: the quest could not be read.';
+  if (/line judge report/.test(d)) return 'Nobody has judged the lines yet.';
+  return d.replace(/ \u00B7 judge .*$/, '').replace(/^(\d+) guards clear$/, 'All $1 checks passed.');
+}
+
 /** A check's words without run ids, seat names and the tool's own shorthand. */
-function plainDetail(key: string, d: string): string | undefined {
+function plainDetail(key: string, d: string, reason: string): string | undefined {
   if (!d) return undefined;
   if (key === 'council' && /delivered/.test(d)) return 'Written by the story council, then approved.';
   if (key === 'plan') return trunc(d.replace(/^"[^"]*" \u00B7 \w+ \u00B7 /, '').replace('point(s)', 'points').replace(/ \u00B7 /g, ', '), 600);
-  if (key === 'guards') return trunc(d.replace(/ \u00B7 judge .*$/, '').replace(/^(\d+) guards clear$/, 'All $1 checks passed.'), 600);
+  if (key === 'guards') return trunc(checksDetail(d, reason), 600);
   if (key === 'inGame' && /no runtime evidence/.test(d)) return NOT_PLAYED;
   const m = key === 'package' ? /^(\d+) new character\(s\) with art \u00B7 (\d+) lines/.exec(d) : null;
   if (m) return `${m[1]} new ${m[1] === '1' ? 'character has its' : 'characters have their'} art, and ${m[2]} lines are written.`;
@@ -35,7 +50,7 @@ function plainDetail(key: string, d: string): string | undefined {
 export function questProduction(q: LedgerQuest | undefined, voice: VoiceCount): QuestStep[] {
   const steps = (q?.steps ?? []).map((s): QuestStep => {
     const raw = s.acceptance.detail || s.acceptance.reason || '';
-    const detail = plainDetail(s.key, raw);
+    const detail = plainDetail(s.key, raw, s.acceptance.reason ?? '');
     return { key: s.key, label: LABEL[s.key] ?? s.label, state: stateOf(s.key, s.acceptance.status, raw), ...(detail ? { detail } : {}) };
   });
   if (!voice.lines) return steps;

@@ -9,6 +9,7 @@ import { arr, obj } from './catalog';
 import { label, plainSayer, rgbOf } from './pipelineBlocks';
 import { at, pictureOf, shortName, some, type Overview } from './pipelineParts';
 import { propOverview, savePointOverview, vfxOverview, characterOverview } from './pipelineOverviewWorld';
+import { STORY_CHECK } from './questProduction';
 import { linkOf, list, num, refTo, text, type RecordCtx } from './rules/record';
 
 function cutscene(ctx: RecordCtx): Overview {
@@ -102,8 +103,6 @@ function movement(ctx: RecordCtx): Overview {
   };
 }
 
-const GUARD: Readonly<Record<string, string>> = { story: 'Fits the story so far', economy: 'Pays a fair amount', lines: 'The lines read well', uniqueness: 'Repeats no other contract' };
-
 function contract(ctx: RecordCtx): Overview {
   const say = plainSayer(ctx);
   const plan = obj(ctx.step('Plan')?.plan), guards = obj(ctx.step('Guards')?.guards), pack = obj(ctx.step('Package')?.package);
@@ -111,7 +110,7 @@ function contract(ctx: RecordCtx): Overview {
   const beats = list(plan.beats), cast = list(plan.characters), lines = obj(pack?.lines), fresh = new Set(list(pack?.newCharacters).map((c) => String(c.id)));
   const checks = list(obj(guards?.verdict)?.guards).map((g) => {
     const said = list(g.findings).map((f) => text(f.message, 200)?.replace(/\(unmeasured\)/, '').replace(/ \[[\w-]+\]$/, '')).filter((x): x is string => !!x);
-    return compact({ text: GUARD[String(g.guard)] ?? label(String(g.guard)), state: g.state === 'green' ? 'done' : 'partial', said: said.length ? said.join(' ') : g.state === 'green' ? undefined : 'It has not passed yet.' });
+    return compact({ text: STORY_CHECK[String(g.guard)] ?? label(String(g.guard)), state: g.state === 'green' ? 'done' : 'partial', said: said.length ? said.join(' ') : g.state === 'green' ? undefined : 'It has not passed yet.' });
   });
   const total = num(lines?.total), recorded = num(lines?.recorded);
   const quest = text(ctx.data.questId);
