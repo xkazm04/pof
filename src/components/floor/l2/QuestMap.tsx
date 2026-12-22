@@ -43,7 +43,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   const [maps, setMaps] = useState<{ key: string; item: QuestMapItem }[]>([]);
   /** The same maps for the search: a dialog keeps what it was opened with, so it watches this. */
   const [feed] = useState(() => mapsFeed({ maps: [{ key, item }], failed: 0, reading: true }));
-  const [l1s, setL1s] = useState<{ dialogue: FloorL1 | null; room: FloorL1 | null }>({ dialogue: null, room: null });
+  const [l1s, setL1s] = useState<{ dialogue: FloorL1 | null; room: FloorL1 | null; unread?: boolean }>({ dialogue: null, room: null });
   const [chosen, setChosen] = useState<string | null>(() => { const p = pendingNode.get(key) ?? null; pendingNode.delete(key); return p; });
   const [trace, setTrace] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -69,9 +69,9 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
     // The line table is the Quests room's merged guest (the dialogue collection), asked whenever the plan has Quests:
     // L0 folds dialogue into Quests, and a game with no lines reads `null`, not an error.
     const guest = guestOf(QUESTS_ROOM);
-    const lines = ctx.source.l0(ctx.gameId).then((l0) => (guest && l0.ok && l0.data.areas.some((a) => a.id === QUESTS_ROOM) ? ctx.source.l1(ctx.gameId, guest) : null));
+    const lines = ctx.source.l0(ctx.gameId).then((l0) => (!l0.ok ? l0 : guest && l0.data.areas.some((a) => a.id === QUESTS_ROOM) ? ctx.source.l1(ctx.gameId, guest) : null));
     Promise.all([lines, ctx.source.l1(ctx.gameId, item.l1.node)]).then(([a, b]) => {
-      if (live) setL1s({ dialogue: a?.ok ? a.data : null, room: b.ok ? b.data : null });
+      if (live) setL1s({ dialogue: a?.ok ? a.data : null, room: b.ok ? b.data : null, unread: a?.ok === false });
     });
     return () => { live = false; };
   }, [ctx.source, ctx.gameId, item.l1.node]);
@@ -142,6 +142,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
           )}
         </div>
         {status ? <div className={s.standing}><StatusLine x={status} /></div> : null}
+        {l1s.unread ? <p className={s.standing} role="status">The voice lines could not be read just now, so none are counted here.</p> : null}
       </div>
       {empty ? <div className={b.split}><Unwritten item={item} noun={noun} /></div> : board ? (
         <div className={b.split}>

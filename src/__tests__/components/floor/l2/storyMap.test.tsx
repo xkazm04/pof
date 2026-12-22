@@ -53,3 +53,11 @@ describe('Find a beat', () => {
     await vi.waitFor(() => expect(c.querySelector('dialog')?.textContent).toContain('1 story map could not be read'));
   });
 });
+
+describe('the voice lines of a beat', () => {
+  it('says the lines could not be read when the read failed, never that no table holds them', async () => {
+    const item = story([beat('a'), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] });
+    const c = await mount(item, { l1: async (g, node) => (node === 'dialogue' ? { ok: false, error: 'offline' } : fixtureSource.l1(g, node)) as never });
+    expect(c.textContent).toContain('The voice lines could not be read just now');
+  });
+});
