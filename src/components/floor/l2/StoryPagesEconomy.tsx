@@ -45,6 +45,9 @@ function Loop({ ctx, items, rec, purse }: { ctx: DeskContext; items: readonly En
 
 const share = (v: number) => `${+(v * 100).toFixed(1)}%`;
 
+/** Gold in an hour; under ten the tenths count, so a small flow never reads as none. */
+const hourly = (v: number) => `${v < 0.05 ? 'under 0.1' : v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 1 : 0 })} / h`;
+
 const GROUPS: readonly [string, string][] = [['faucet', 'Brings money in'], ['converter', 'Turns goods into money'], ['sink', 'Takes money out']];
 
 /** Every flow of the simulator at its base amount, in gold, the open one marked. A share of the purse has no bar. */
@@ -57,7 +60,7 @@ function Flows({ ctx, room, mine }: { ctx: DeskContext; room: FloorL1; /** The s
         const list = flows.filter((f) => f.type === type).sort((a, b) => b.v - a.v);
         return list.length ? [<h4 key={type} aria-level={3}>{title}</h4>, ...list.map((f) => (
           <button key={f.id} type="button" className={s.bar} aria-current={f.id === ctx.page.key ? 'true' : undefined} onClick={() => { if (f.id !== ctx.page.key) ctx.open('economy', f.id); }}>
-            <span>{f.name}</span><i style={{ ['--v' as string]: f.v / top }} /><b>{f.part !== undefined ? `${share(f.part)} of the purse` : f.v ? `${Math.round(f.v).toLocaleString('en-US')} / h` : 'No amount set'}</b>
+            <span>{f.name}</span><i style={{ ['--v' as string]: f.v / top }} /><b>{f.part !== undefined ? `${share(f.part)} of the purse` : f.v ? hourly(f.v) : 'No amount set'}</b>
           </button>
         ))] : null;
       })}

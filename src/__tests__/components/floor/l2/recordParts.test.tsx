@@ -18,6 +18,7 @@ import { Peers } from '@/components/floor/l2/item/Peers';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import { Figures } from '@/components/floor/l2/enemy/Figures';
 import { Compare } from '@/components/floor/l2/encounter/Combo';
+import { EconomyPage } from '@/components/floor/l2/StoryPages';
 import type { Combo } from '@/lib/floor/model/l2/encounter';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { AudioItem, ScriptLine, SoundDesign, Take } from '@/lib/floor/model/l2/audio';
@@ -302,5 +303,17 @@ describe('the line-up of a collection', () => {
     expect(draw(3)).toContain('3 more have no picture');
     expect(draw(1)).toContain('1 more has no picture');
     expect(draw(0)).not.toContain('no picture');
+  });
+});
+
+describe('the flows of the economy simulator', () => {
+  it('a small flow is not drawn as none at all', () => {
+    const row = (id: string, baseAmount: number, perHour: number) => ({ id, name: id, type: 'sink', baseAmount, perHour });
+    const room = { source: 'sim', rows: [row('Candle', 0.5, 0.6), row('Toll', 5, 0.5), row('Ship', 1000, 3), row('Unset', 0, 4)], economy: [] };
+    const item = { kind: 'economy', item: 'sink', l1: { node: 'economy', id: 'Toll', name: 'Toll' }, title: 'Toll', sources: [], record: { type: 'sink', baseAmount: 5, perHour: 0.5 } };
+    const c = { ...ctx(item as never, 'Toll'), source: { peek: { l1: () => room }, l1: () => new Promise(() => {}) } } as unknown as DeskContext;
+    const { container } = render(<EconomyPage ctx={c} item={item as unknown as Parameters<typeof EconomyPage>[0]['item']} />);
+    const bars = [...container.querySelectorAll('button[class*="bar"]')].map((b) => b.textContent);
+    expect(bars).toEqual(['Ship3,000 / h', 'Toll2.5 / h', 'Candle0.3 / h', 'UnsetNo amount set']);
   });
 });
