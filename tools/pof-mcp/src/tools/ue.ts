@@ -358,7 +358,7 @@ export const UE_TOOLS: ToolDef[] = [
     inputSchema: obj({
       action: { type: 'string', enum: ['list', 'get', 'stats', 'trend', 'platforms', 'version', 'scope', 'dashboard'] },
       limit: NUM,
-      id: STR,
+      id: { anyOf: [NUM, STR], description: 'action get: the build id, as action list returns it.' },
       platform: STR,
       projectPath: {
         type: 'string',
@@ -372,7 +372,7 @@ export const UE_TOOLS: ToolDef[] = [
         `${HISTORY_PATH}${qs({
           action: optStr(args, 'action') ?? 'list',
           ...(optNum(args, 'limit') != null ? { limit: optNum(args, 'limit') } : {}),
-          ...(optStr(args, 'id') ? { id: optStr(args, 'id') } : {}),
+          id: optNum(args, 'id') ?? optStr(args, 'id'),
           ...(optStr(args, 'platform') ? { platform: optStr(args, 'platform') } : {}),
           ...(projectPath ? { projectPath } : {}),
         })}`,

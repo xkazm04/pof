@@ -68,6 +68,13 @@ The `UserPromptSubmit` hook that puts pending clicks in front of the agent on th
 The other families (sims, ue, design, assets, story) are listed with schemas and recorded
 examples in [TOOLS-REFERENCE.md](./TOOLS-REFERENCE.md).
 
+### Arguments are checked before anything runs
+
+A call is held to its tool's schema at dispatch (`src/tools/validateArgs.ts`): an unknown name, a missing required
+argument, a wrong type or a value outside a closed list is answered as an error that names each problem and lists what
+is accepted, and no route is asked. Only the top level is checked; the inside of an object or a list of objects is
+judged by the app's route. So a schema must never be narrower than its handler.
+
 ### Annotations (blast radius)
 
 Every tool advertises MCP `ToolAnnotations` on `tools/list` — `readOnlyHint`,

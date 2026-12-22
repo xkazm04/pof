@@ -465,7 +465,7 @@ export const STORY_TOOLS: ToolDef[] = [
       'Import one pof.storygraph/1 document into the story store (POST /api/story/graphs). `document` is the document object or its JSON string; its own `project` and `graphId` say where it lands. Returns `status` (created / replaced / unchanged), the stored summary and `unknownKinds` (node/edge kinds outside the standard, stored as written). Refusals come back verbatim: 400 for a document the schema rejects or a contentHash that does not match, 409 for an older revision or a re-used revision number with different content. Operator-guarded on the backend.',
     inputSchema: obj({
       document: {
-        type: 'object',
+        anyOf: [{ type: 'object' }, { type: 'string' }],
         description: 'The pof.storygraph/1 document (format, project, graphId, revision, profile, variables, entries, nodes, edges, endings, budgets, …). A JSON string of it is also accepted.',
       },
     }, ['document']),

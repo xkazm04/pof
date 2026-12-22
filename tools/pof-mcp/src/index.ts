@@ -15,6 +15,7 @@ import {
   TOOLS, advertisedTools, toolVisibility, GROUPS_ENV,
   resolveSessionTopology, topologyHolds, type SessionSource,
 } from './tools/index.js';
+import { argumentError } from './tools/validateArgs.js';
 
 const pof = createPofClient();
 
@@ -71,6 +72,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   }
   try {
     const args = (req.params.arguments ?? {}) as Record<string, unknown>;
+    // In-band and not a protocol error: the model wrote the arguments, so the model is who can fix them.
+    const refusal = argumentError(tool, args);
+    if (refusal) return { content: [{ type: 'text', text: refusal }], isError: true };
     const result = await tool.handler(args, pof);
     const text = typeof result === 'string' ? result : JSON.stringify(result, null, 2);
     return { content: [{ type: 'text', text }] };
