@@ -135,10 +135,18 @@ test('post serializes the body and unwraps the result', async () => {
   assert.equal(seen, JSON.stringify({ a: 2, name: 'žluť' }));
 });
 
-test('originFromEnv prefers POF_APP_ORIGIN, then PORT, then the dev default', () => {
+test('the server and its inbox hook look for Poof at the same address', async () => {
+  const hook = await import(new URL('../hooks/poof-inbox-hook.mjs', import.meta.url).href) as { DEFAULT_ORIGIN: string };
+  assert.equal(originFromEnv({}), hook.DEFAULT_ORIGIN);
+  assert.equal(originFromEnv({}), 'http://127.0.0.1:3001', 'the port every Poof document starts it on');
+  assert.equal(originFromEnv({ POF_APP_ORIGIN: 'http://a/', POOF_APP_ORIGIN: 'http://b//' }), 'http://b', 'the hook reads POOF_ first');
   assert.equal(originFromEnv({ POF_APP_ORIGIN: 'http://a/' }), 'http://a');
-  assert.equal(originFromEnv({ PORT: '3001' }), 'http://127.0.0.1:3001');
-  assert.equal(originFromEnv({}), 'http://127.0.0.1:3000');
+  assert.equal(originFromEnv({ PORT: '4000' }), 'http://127.0.0.1:4000');
+});
+
+test('"not reachable" gives the command that starts Poof on the address that was asked', async () => {
+  const e = await failure(createPofClient('http://127.0.0.1:1').get('/api/x'));
+  assert.match(e.message, /npm run dev -- -p 1\b/);
 });
 
 async function headersSeen(env: Record<string, string | undefined>): Promise<http.IncomingHttpHeaders[]> {

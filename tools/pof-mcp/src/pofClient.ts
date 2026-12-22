@@ -36,11 +36,16 @@ export interface PofClient {
 /** The wait for a route that states no longer one. */
 export const DEFAULT_CALL_MS = 300_000;
 
-const DEFAULT_ORIGIN = 'http://127.0.0.1:3000';
+/** The port every Poof document starts it on; plain `npm run dev` takes 3000, where other tools often live. */
+const DEFAULT_ORIGIN = 'http://127.0.0.1:3001';
 
-/** Resolve the PoF backend origin: POF_APP_ORIGIN, then PORT, then the dev default. */
+/**
+ * Where Poof runs: POOF_APP_ORIGIN, then POF_APP_ORIGIN, then PORT, then the documented default. The inbox hook
+ * (`hooks/poof-inbox-hook.mjs`) runs in the same session and reads the same two variables and default.
+ */
 export function originFromEnv(env: Record<string, string | undefined> = process.env): string {
-  if (env.POF_APP_ORIGIN) return env.POF_APP_ORIGIN.replace(/\/$/, '');
+  const stated = env.POOF_APP_ORIGIN || env.POF_APP_ORIGIN;
+  if (stated) return stated.replace(/\/+$/, '');
   if (env.PORT) return `http://127.0.0.1:${env.PORT}`;
   return DEFAULT_ORIGIN;
 }
@@ -87,6 +92,12 @@ function send(
 /** The codes that mean the connection was open and then lost: the server may have done the work. */
 const DROPPED = new Set(['ECONNRESET', 'EPIPE', 'ECONNABORTED']);
 
+/** `npm run dev` alone takes port 3000, so the command names the port that was asked. */
+function startCommand(origin: string): string {
+  const port = /:(\d+)$/.exec(origin)?.[1];
+  return port ? `npm run dev -- -p ${port}` : 'npm run dev';
+}
+
 /** Why a request got no answer. The three causes ask for three different next steps. */
 function transportError(e: unknown, origin: string, path: string, timeoutMs: number): PofApiError {
   if (e instanceof DeadlineError) {
@@ -103,7 +114,7 @@ function transportError(e: unknown, origin: string, path: string, timeoutMs: num
         'The work may or may not have been done: read its state before you call again.',
     );
   }
-  return new PofApiError(`PoF backend not reachable at ${origin} — start the server (npm run dev) or set POF_APP_ORIGIN. (${why})`);
+  return new PofApiError(`PoF backend not reachable at ${origin} — start the server (${startCommand(origin)} in the Poof folder) or set POF_APP_ORIGIN. (${why})`);
 }
 
 /** An answer no Poof route gives: whose it probably is, and what to change. */

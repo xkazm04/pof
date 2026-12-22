@@ -137,7 +137,7 @@ Tier 2 drains the growth garden's gates against a **live** editor and is gated o
 ## Register with Claude Code
 
 Add to the orchestration project's `.mcp.json` (alongside `mcp-unreal`). The PoF backend
-must be running (`npm run dev` in the app) and `POF_APP_ORIGIN` must match its port:
+must be running (`npm run dev -- -p 3001` in the app) and `POF_APP_ORIGIN` must match its port:
 
 ```json
 {
@@ -152,12 +152,11 @@ must be running (`npm run dev` in the app) and `POF_APP_ORIGIN` must match its p
 }
 ```
 
-`POF_APP_ORIGIN` resolution: explicit env → `PORT` → `http://127.0.0.1:3000` default. Set
-it to wherever `next dev` is serving the PoF app (the PoF Next app port, **not** 3000 if
-that's another service).
+The address is `POOF_APP_ORIGIN`, else `POF_APP_ORIGIN`, else `PORT`, else `http://127.0.0.1:3001`, the same as the
+inbox hook. When Poof runs with `POF_OPERATOR_TOKEN`, set the same token in this `env` block.
 
 ## Requirements
 
-- Node ≥ 18 (uses global `fetch`).
+- Node ≥ 18.
 - The PoF Next.js app running as a backend daemon (no web UI needed).
 - For `pof_drain_gates`: the PoF UE bridge plugin reachable (the app handles this).
