@@ -6,13 +6,12 @@
  * A rail's order is the order its source lists the beats in; it is labelled as an order, never as a dependency.
  */
 import type { Scene, StoryCast, StoryLine, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
+import { count } from '../../hall/format';
 import AudioPlayer from '../../media/AudioPlayer';
 import type { DeskContext } from '../L2Page';
 import { ScrollBox, Section, StateFlag, XLink, human, plain } from '../parts';
 import { scrollWithin } from './scrollWithin';
 import s from './story.module.css';
-
-const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 export function StoryRail({ heading, name, note, steps, current, onHeading, onStep }: {
   heading: string; name: string; note: string; steps: readonly StoryStep[]; current?: string; onHeading?: () => void; onStep: (key: string) => void;
