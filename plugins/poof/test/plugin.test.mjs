@@ -1,4 +1,5 @@
-// Plugin manifest checks. Run from the repo root: node --test plugins/poof/test/plugin.test.mjs
+// Plugin manifest checks. `npm run check:agents` runs them (in `npm run validate`); alone, from the repo root:
+// node --test plugins/poof/test/plugin.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';

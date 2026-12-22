@@ -118,7 +118,9 @@ npm run test:integration # Layers 1–2: contract + quality (needs the backend; 
 npm run gen:docs         # regenerate TOOLS-REFERENCE.md from live example responses
 ```
 
-- **`npm test`** is backend-free (schema validation, example-coverage guard, `tools/list` parity).
+- **`npm test`** is backend-free (schema validation, example-coverage guard, `tools/list` parity, and the lists and
+  routes this package mirrors, read from the app's source). The root `npm run check:agents` builds and runs it with the
+  Poof plugin's tests, and `npm run validate` ends with that.
 - **`npm run test:integration`** drives every tool through the real server against a running
   PoF backend: it documents each tool (contract examples) and asserts outcome quality (the
   pipeline recipe walk across all catalogs, simulator sanity, design-truth invariants). Set
