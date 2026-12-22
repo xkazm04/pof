@@ -101,7 +101,9 @@ Every row of every room opens a record. A kind is four files:
 2. the family, `read/l2/<kind>.ts`, listed in `read/l2/index.ts`. `index` names the pages without building them and must
    stay cheap; `page` builds one (`read/l2/family.ts`);
 3. the surface, `components/floor/l2/<kind>/index.tsx`, listed in `l2/surfaces.tsx`, where it loads on demand;
-4. its name for the reader, in `l2/labels.ts`.
+4. its name for the reader, in `l2/labels.ts`;
+5. its group among connected records (Cast, Places, Items, ...), `GROUPS` in `l2/QuestDetail.tsx`. A kind without one
+   does not compile.
 
 | Kinds | What they show |
 |---|---|
@@ -124,6 +126,8 @@ Rules for a record page:
 - Figures come from the row and the written steps only. Where two sources disagree the page shows both and says so.
 - A value from a design is labelled as such, never presented as measured play.
 - The page does not scroll; regions do, with a visible cue and keyboard focus.
+- A stage that moves its content itself (`l2/MapPieceStage.tsx`) has `overflow: clip`. With `hidden` the browser scrolls it
+  to a marker reached with Tab and never back. The stage brings such a marker into view itself.
 - A part nobody has written says so in a sentence. It never draws an empty list, an empty chart or a figure of 0, and a
   read that failed is said as a failed read (`Unwritten` in `l2/QuestMapBoard.tsx`, the sheets in `l2/table/`).
 
