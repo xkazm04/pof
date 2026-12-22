@@ -160,8 +160,8 @@ must be running (`npm run dev -- -p 3001` in the app) and `POF_APP_ORIGIN` must 
 }
 ```
 
-The address is `POOF_APP_ORIGIN`, else `POF_APP_ORIGIN`, else `PORT`, else `http://127.0.0.1:3001`, the same as the
-inbox hook. When Poof runs with `POF_OPERATOR_TOKEN`, set the same token in this `env` block.
+The address is `POF_APP_ORIGIN`, else `POOF_APP_ORIGIN`, else `PORT`, else `http://127.0.0.1:3001` (the inbox hook reads
+the same two variables and default). When Poof runs with `POF_OPERATOR_TOKEN`, set the same token in this `env` block.
 
 ## Requirements
 

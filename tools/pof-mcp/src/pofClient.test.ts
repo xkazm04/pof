@@ -139,7 +139,10 @@ test('the server and its inbox hook look for Poof at the same address', async ()
   const hook = await import(new URL('../hooks/poof-inbox-hook.mjs', import.meta.url).href) as { DEFAULT_ORIGIN: string };
   assert.equal(originFromEnv({}), hook.DEFAULT_ORIGIN);
   assert.equal(originFromEnv({}), 'http://127.0.0.1:3001', 'the port every Poof document starts it on');
-  assert.equal(originFromEnv({ POF_APP_ORIGIN: 'http://a/', POOF_APP_ORIGIN: 'http://b//' }), 'http://b', 'the hook reads POOF_ first');
+  assert.equal(originFromEnv({ POOF_APP_ORIGIN: 'http://b//' }), 'http://b', 'the variable the hook documents works here too');
+  // The app starts this server with POF_APP_ORIGIN set to itself over the owner's own environment (studioMcp.ts), and
+  // .mcp.json sets it per client: a shell-wide POOF_APP_ORIGIN must not send those calls elsewhere.
+  assert.equal(originFromEnv({ POF_APP_ORIGIN: 'http://a/', POOF_APP_ORIGIN: 'http://b' }), 'http://a');
   assert.equal(originFromEnv({ POF_APP_ORIGIN: 'http://a/' }), 'http://a');
   assert.equal(originFromEnv({ PORT: '4000' }), 'http://127.0.0.1:4000');
 });

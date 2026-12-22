@@ -40,11 +40,12 @@ export const DEFAULT_CALL_MS = 300_000;
 const DEFAULT_ORIGIN = 'http://127.0.0.1:3001';
 
 /**
- * Where Poof runs: POOF_APP_ORIGIN, then POF_APP_ORIGIN, then PORT, then the documented default. The inbox hook
- * (`hooks/poof-inbox-hook.mjs`) runs in the same session and reads the same two variables and default.
+ * Where Poof runs: POF_APP_ORIGIN, then POOF_APP_ORIGIN, then PORT, then the documented default. The inbox hook
+ * (`hooks/poof-inbox-hook.mjs`) reads the same two variables and default. POF_APP_ORIGIN wins here because it is what
+ * a client's config and the app itself set for this one server; the other may be shell-wide.
  */
 export function originFromEnv(env: Record<string, string | undefined> = process.env): string {
-  const stated = env.POOF_APP_ORIGIN || env.POF_APP_ORIGIN;
+  const stated = env.POF_APP_ORIGIN || env.POOF_APP_ORIGIN;
   if (stated) return stated.replace(/\/+$/, '');
   if (env.PORT) return `http://127.0.0.1:${env.PORT}`;
   return DEFAULT_ORIGIN;
