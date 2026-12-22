@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { UE_TOOLS } from './tools/ue.js';
 import type { ToolDef } from './tools/shared.js';
-import type { PofClient } from './pofClient.js';
+import { PofApiError, type PofClient } from './pofClient.js';
 
 /** A PofClient that records calls and can be told what a given path returns / throws. */
 function recorder(responses: Record<string, unknown> = {}) {
@@ -27,6 +27,28 @@ function tool(name: string): ToolDef {
 }
 
 const SETTLE = '/api/pipeline-artifacts/drain/settle-test';
+
+// ── pof_ue_status: the reachability probe answers from any session ───────────
+
+test('pof_ue_status answers connected:false with the reason when the bridge is offline', async () => {
+  const { pof } = recorder({ '/api/pof-bridge/status': new PofApiError('PoF Bridge is not reachable on port 30040', 503) });
+  assert.deepEqual(await tool('pof_ue_status').handler({}, pof), {
+    connected: false,
+    reason: 'PoF Bridge is not reachable on port 30040',
+  });
+});
+
+test('pof_ue_status says connected:true beside the plugin\'s own report', async () => {
+  const { pof } = recorder({ '/api/pof-bridge/status': { pluginVersion: '1.2', editorState: 'idle' } });
+  assert.deepEqual(await tool('pof_ue_status').handler({}, pof), { connected: true, pluginVersion: '1.2', editorState: 'idle' });
+});
+
+test('pof_ue_status does not call a broken plugin, a refused token or a dead PoF "offline"', async () => {
+  for (const e of [new PofApiError('Plugin status error: malformed reply', 502), new PofApiError('auth token wrong', 401), new PofApiError('PoF backend not reachable')]) {
+    const { pof } = recorder({ '/api/pof-bridge/status': e });
+    await assert.rejects(() => tool('pof_ue_status').handler({}, pof), (x: unknown) => x === e);
+  }
+});
 
 // ── pof_ue_run_tests — running a test now settles the gate waiting on it ──────
 

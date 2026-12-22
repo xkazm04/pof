@@ -1,4 +1,4 @@
-import { DEFAULT_CALL_MS, type PofClient } from '../pofClient.js';
+import { DEFAULT_CALL_MS, PofApiError, type PofClient } from '../pofClient.js';
 import { type ToolDef, reqStr, optStr, optNum, reqObj, qs, obj, STR, NUM, BOOL, readOnly, writes } from './shared.js';
 
 const PORTQ = (args: Record<string, unknown>) => (optNum(args, 'port') != null ? { port: optNum(args, 'port') } : {});
@@ -172,10 +172,19 @@ export const UE_TOOLS: ToolDef[] = [
   {
     name: 'pof_ue_status',
     annotations: readOnly('UE status'),
-    description: 'PoF bridge plugin status: connection, engine/plugin version, editor state (idle/pie/compiling), manifest asset count. Returns { connected:false } when the editor is offline.',
+    description: 'PoF bridge plugin status: connected, engine/plugin version, editor state (idle/pie/compiling), manifest asset count. Returns { connected: false, reason } when the editor is offline; a plugin that answers badly, or refuses the token, is an error.',
     inputSchema: obj({ port: NUM }),
     example: { args: {}, note: 'Returns connected:false when the UE editor is not running.' },
-    handler: (args, pof) => pof.get(`/api/pof-bridge/status${qs(PORTQ(args))}`),
+    handler: async (args, pof) => {
+      try {
+        const status = await pof.get<Record<string, unknown>>(`/api/pof-bridge/status${qs(PORTQ(args))}`);
+        return { connected: true, ...status };
+      } catch (e) {
+        // 503 is the route's word for "nothing answered on the port"; every other failure is a fault to report.
+        if (e instanceof PofApiError && e.status === 503) return { connected: false, reason: e.message };
+        throw e;
+      }
+    },
   },
   {
     name: 'pof_ue_manifest',
