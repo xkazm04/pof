@@ -170,11 +170,22 @@ describe('dialogue, codex and missing rooms', () => {
 
 describe('the RTAI seed payloads', () => {
   it('parse against their contracts', () => {
-    const body = { acts: [], characters: [], inventory: [], ...economyPayload(DEFAULT_PROTO) };
-    delete (body as { by?: string }).by;
+    // The prototype folder is not in the repository, so the tracked fixture made from it stands in for its economy.
+    const rows = floorFixture('rtai').l1.find((x) => x.node === 'economy')?.rows ?? [];
+    expect(rows.length).toBeGreaterThan(0);
+    const proto = fs.mkdtempSync(path.join(os.tmpdir(), 'floor-proto-'));
+    let body: Record<string, unknown>;
+    try {
+      fs.mkdirSync(path.join(proto, 'data'));
+      fs.writeFileSync(path.join(proto, 'data/l1.json'), JSON.stringify({ collections: { rtai: { economy: { rows } } } }));
+      body = { acts: [], characters: [], inventory: [], ...economyPayload(proto) };
+    } finally {
+      fs.rmSync(proto, { recursive: true, force: true });
+    }
+    delete body.by;
     const parsed = ProductionBodySchema.superRefine(refineProduction).safeParse(body);
     expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
-    expect(body.economy).toHaveLength(10);
+    expect(body.economy).toHaveLength(rows.length);
     expect(FloorStructureSchema.safeParse(structurePayload()).success).toBe(true);
     expect(buildSeed(DEFAULT_PROTO, { only: ['structure'] }).ops.map((x) => (x ? x.op : ''))).toEqual(['setStructure']);
     expect(typeof achievementsPayload).toBe('function');
