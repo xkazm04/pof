@@ -25,6 +25,13 @@ function waveLine(place: string, detail: string, gs: Group[], id: string, state:
 
 const BOSS = 'war_machine';
 
+/** `2nd `, `11th `; nothing for 1, because every 1st wave is every wave. */
+function nth(n: number): string {
+  if (n === 1) return '';
+  const teen = n % 100 > 10 && n % 100 < 14;
+  return `${n}${(!teen && ['', 'st', 'nd', 'rd'][n % 10]) || 'th'} `;
+}
+
 export function appearancesOf(t: EnemyTables, row: Raw): EnemyAppearance[] {
   const id = str(row.id) ?? '';
   const out: (EnemyAppearance | undefined)[] = [];
@@ -41,8 +48,8 @@ export function appearancesOf(t: EnemyTables, row: Raw): EnemyAppearance[] {
     if (arr(g.roster_exclude).map(str).includes(id)) out.push({ place: 'Endless street', detail: 'Kept out of its waves.', state: 'out' });
     else if (id === BOSS && every) {
       out.push(bosses.length
-        ? { place: 'Endless street', detail: `Every ${every}th wave is a boss wave, but ${bosses.map(enemyName).join(', ')} takes its place today.`, state: 'out' }
-        : { place: 'Endless street', detail: `The boss of every ${every}th wave.`, state: 'in' });
+        ? { place: 'Endless street', detail: `Every ${nth(every)}wave is a boss wave, but ${bosses.map(enemyName).join(', ')} takes its place today.`, state: 'out' }
+        : { place: 'Endless street', detail: `The boss of every ${nth(every)}wave.`, state: 'in' });
     } else if (unlock !== undefined) out.push({ place: 'Endless street', detail: `Can appear from wave ${unlock} on.`, state: 'in' });
   }
   const pit = obj(t.sibling('arena')?.pit);

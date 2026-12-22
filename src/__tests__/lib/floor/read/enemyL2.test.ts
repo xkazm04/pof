@@ -112,6 +112,8 @@ describe('where the player meets it', () => {
   });
   it('adds no line for a table that is not there', () => {
     expect(appearancesOf(tables(), cop)).toEqual([]);
+    const boss = (boss_every: number) => appearancesOf(tables({ gauntlet: { boss_every } }), war)[0].detail;
+    expect([1, 2, 3, 5, 11, 21].map(boss)).toEqual(['The boss of every wave.', 'The boss of every 2nd wave.', 'The boss of every 3rd wave.', 'The boss of every 5th wave.', 'The boss of every 11th wave.', 'The boss of every 21st wave.']);
   });
 });
 
