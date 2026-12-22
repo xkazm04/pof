@@ -25,6 +25,12 @@ test('the operator skill points at a tool of every group, and at no tool that do
   assert.deepEqual(named.filter((n) => !TOOLS.some((t) => t.name.startsWith(n))), []);
 });
 
+test('a setup snippet holds no path of one person\'s machine', () => {
+  for (const doc of ['README.md', 'hooks/README.md', 'TOOLS-REFERENCE.md']) {
+    assert.deepEqual(read(doc).match(/(?:[A-Za-z]:[\\/]+Users|\/Users|\/home)[\\/]+\w+[^\s"']*/g) ?? [], [], doc);
+  }
+});
+
 test('README.md names every tool group', () => {
   const doc = read('README.md');
   assert.deepEqual(TOOL_GROUPS.map((g) => g.name).filter((n) => !doc.includes(`\`${n}\``)), []);

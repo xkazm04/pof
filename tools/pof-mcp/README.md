@@ -162,7 +162,8 @@ Tier 2 drains the growth garden's gates against a **live** editor and is gated o
 ## Register with Claude Code
 
 Add to the orchestration project's `.mcp.json` (alongside `mcp-unreal`). The PoF backend
-must be running (`npm run dev -- -p 3001` in the app) and `POF_APP_ORIGIN` must match its port:
+must be running (`npm run dev -- -p 3001` in the app) and `POF_APP_ORIGIN` must match its port.
+Put the path of your own Poof folder in `args`:
 
 ```json
 {
@@ -170,7 +171,7 @@ must be running (`npm run dev -- -p 3001` in the app) and `POF_APP_ORIGIN` must 
     "pof-mcp": {
       "type": "stdio",
       "command": "node",
-      "args": ["C:\\Users\\kazda\\kiro\\pof\\tools\\pof-mcp\\dist\\index.js"],
+      "args": ["C:/path/to/pof/tools/pof-mcp/dist/index.js"],
       "env": { "POF_APP_ORIGIN": "http://127.0.0.1:3001" }
     }
   }

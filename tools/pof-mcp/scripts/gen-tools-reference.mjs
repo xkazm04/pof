@@ -36,6 +36,9 @@ function redact(v, depth = 0) {
   return v;
 }
 
+/** The reference is published: a recorded path must not carry the name of whoever recorded it. */
+const anonymous = (body) => body.replace(/([A-Za-z]:[\\/]+Users[\\/]+|\/(?:Users|home)\/)[^\\/"'\s]+/g, '$1<user>');
+
 function annotationLine(a) {
   const tags = [a.readOnlyHint ? 'read-only' : 'write', a.destructiveHint ? 'destructive' : null, a.idempotentHint ? 'idempotent' : null, a.openWorldHint ? 'open-world' : null].filter(Boolean);
   return `**Annotations:** ${tags.join(' · ')}`;
@@ -96,7 +99,7 @@ export function renderReference(recorded) {
       if (tool.example.note) parts.push(`> ${tool.example.note}`, '');
       const body = recorded.get(tool.name);
       if (body === undefined) parts.push('> Response not recorded yet: run `npm run gen:docs` with Poof running.', '');
-      else parts.push(`${RESPONSE}${body}`, '```', '');
+      else parts.push(`${RESPONSE}${anonymous(body)}`, '```', '');
     }
   }
   return parts.join('\n');

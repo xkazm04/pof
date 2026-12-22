@@ -1038,7 +1038,7 @@ Query the persistent build/cook history: list builds, stats, size trend, platfor
         "sizeBytes": 0,
         "durationMs": "<redacted>",
         "version": null,
-        "outputPath": "C:\\Users\\kazda\\Documents\\Unreal Projects\\PoF\\Saved\\StagedBuilds\\Windows\\PoF.exe",
+        "outputPath": "C:\\Users\\<user>\\Documents\\Unreal Projects\\PoF\\Saved\\StagedBuilds\\Windows\\PoF.exe",
         "errorSummary": null,
         "cookTimeMs": 17647,
         "warningCount": 0,
