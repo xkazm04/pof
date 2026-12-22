@@ -1,11 +1,14 @@
 /** Words and numbers the record pages print: times, dates, names and sizes. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { lengthWords } from '@/components/floor/l2/audio/words';
+import { absence } from '@/components/floor/l2/asset/words';
+import { lengthWords, silence } from '@/components/floor/l2/audio/words';
 import { longDate, person } from '@/components/floor/l2/dimension/words';
 import { basis } from '@/components/floor/l2/media';
 import { clockText } from '@/components/floor/l2/pipeline/layout';
 import { clock } from '@/components/floor/media/format';
 import { pickerOf, pickerWords } from '@/lib/floor/provenance';
+import type { AssetItem } from '@/lib/floor/model/l2/asset';
+import type { AudioItem } from '@/lib/floor/model/l2/audio';
 import type { MediaItem } from '@/lib/floor/types';
 
 describe('a length in minutes', () => {
@@ -45,5 +48,20 @@ describe('who did it, in the history', () => {
     expect(['owner', 'You', 'ui'].map(person)).toEqual(['You', 'You', 'You']);
     for (const who of ['cc', 'claude code', 'codex', 'gemini', 'cursor', 'Ana']) expect(pickerWords(pickerOf(who))).toContain(person(who));
     expect([person('cc'), person('agent'), person(undefined), person(' ')]).toEqual(['Claude Code', 'The agent', undefined, undefined]);
+  });
+});
+
+describe('a record with nothing to show', () => {
+  const sound = (state?: string) => silence({ state } as AudioItem).text;
+  const picture = (state?: string, named?: string) => absence({ state, named } as AssetItem).text;
+  it('says what its own state says: only missing work reads as work to do', () => {
+    for (const text of [sound, picture]) {
+      expect(text('missing')).toContain('work still to do');
+      for (const state of ['done', 'partial', 'unknown', undefined, 'n/a']) expect(text(state)).not.toContain('still to do');
+      for (const state of ['unknown', undefined]) expect(text(state)).toContain('Nothing says whether');
+      expect(text('n/a')).toContain('not needed');
+    }
+    expect(picture('partial')).toContain('partly done');
+    expect(picture('missing', 'art/x.png')).toContain('no longer in the game folder');
   });
 });

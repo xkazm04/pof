@@ -11,7 +11,7 @@ import ClipPlayer from '../../media/ClipPlayer';
 import type { DeskContext } from '../L2Page';
 import { Empty, Stage, cropStyle, type Ground, type Zoom } from './Stage';
 import { LineUp } from './LineUp';
-import { percent, stepZoom } from './words';
+import { absence, percent, stepZoom } from './words';
 import s from './Asset.module.css';
 
 type Mode = 'one' | 'flip' | 'lineup';
@@ -59,9 +59,7 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
     const others = item.siblings.filter((x) => x.picture?.w).length;
     return (
       <div className={s.bench} data-empty="" data-alone={others ? undefined : ''} data-role="asset-bench">
-        <Empty title={item.state === 'done' ? 'No picture is filed' : 'No picture yet'}>
-          {item.named ? 'The production names a picture that is no longer in the game folder, and Poof kept no copy of it.' : item.state === 'done' ? 'The production calls it done, but names no picture to show here.' : 'The production lists it as work still to do.'}
-        </Empty>
+        <Empty title={absence(item).title}>{absence(item).text}</Empty>
         {others ? (
           <div className={s.others}>
             <p>What the collection already has, side by side at one scale</p>

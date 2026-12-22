@@ -1,5 +1,6 @@
 /** Words and numbers of the asset page. */
 import type { AssetItem, AssetUse, Picture } from '@/lib/floor/model/l2/asset';
+import { normalizeState } from '@/lib/floor/states';
 
 /** Bytes as a person reads them ("31 KB", "1.4 MB"). */
 export function fileSize(bytes: number): string {
@@ -42,3 +43,14 @@ export function stepZoom(scale: number, dir: 1 | -1): number {
 }
 
 export const percent = (scale: number): string => `${scale < 0.1 ? (scale * 100).toFixed(1) : Math.round(scale * 100)}%`;
+
+/** What stands where the picture would, when there is none: a title and why, never more than the record's state says. */
+export function absence(item: Pick<AssetItem, 'state' | 'named'>): { title: string; text: string } {
+  const state = normalizeState(item.state), filed = 'No picture is filed';
+  if (item.named) return { title: state === 'done' ? filed : 'No picture yet', text: 'The production names a picture that is no longer in the game folder, and Poof kept no copy of it.' };
+  if (state === 'done') return { title: filed, text: 'The production calls it done, but names no picture to show here.' };
+  if (state === 'partial') return { title: filed, text: 'The production calls it partly done, but names no picture to show here.' };
+  if (state === 'unknown') return { title: filed, text: 'Nothing says whether it was made.' };
+  if (state === 'n/a') return { title: 'No picture', text: 'It is not needed in this game.' };
+  return { title: 'No picture yet', text: 'The production lists it as work still to do.' };
+}

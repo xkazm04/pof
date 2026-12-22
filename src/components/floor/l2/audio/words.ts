@@ -1,5 +1,6 @@
 /** Words and numbers of the audio page. */
 import type { AudioItem, Cue, Take } from '@/lib/floor/model/l2/audio';
+import { normalizeState } from '@/lib/floor/states';
 import { clock } from '../../media/format';
 
 /** "0.8 s", "19.6 s", "1:24": from a minute up, the time the player shows. */
@@ -72,7 +73,10 @@ export function silence(item: AudioItem): { title: string; text: string } {
     const what = d.layers.length ? `${d.parts.length} parts in ${d.layers.length} mixes` : d.parts.length ? `${d.parts.length} sounds` : 'the brief';
     return { title: 'Designed, no sound yet', text: `The design is written: ${what}. No sound file is stored for it.` };
   }
-  if (item.state === 'done' || item.state === 'partial') return { title: 'No sound file is listed', text: 'The production says work was done here, but names no file to play.' };
+  const state = normalizeState(item.state);
+  if (state === 'unknown') return { title: 'No sound file is listed', text: 'Nothing says whether it was made.' };
+  if (state === 'n/a') return { title: 'No sound', text: 'It is not needed in this game.' };
+  if (state === 'done' || state === 'partial') return { title: 'No sound file is listed', text: 'The production says work was done here, but names no file to play.' };
   return { title: 'No sound yet', text: 'The production lists it as work still to do.' };
 }
 
