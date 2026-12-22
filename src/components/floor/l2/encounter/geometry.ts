@@ -8,6 +8,14 @@ const EDGE = (BOX - ROOM) / 2;
 export const place = (sideM: number) => ([x, y]: Point): Point => [EDGE + ((x + sideM / 2) / sideM) * ROOM, EDGE + ((sideM / 2 - y) / sideM) * ROOM];
 export const length = (sideM: number) => (m: number) => (m / sideM) * ROOM;
 
+export type Wall = 'north' | 'east' | 'south' | 'west';
+/** Where the way in is drawn: at its own point, on the wall when the point lies behind it, and the wall it is nearest to. */
+export function doorway(sideM: number, [x, y]: Point): { wall: Wall; at: Point } {
+  const half = sideM / 2, inside = (v: number) => Math.max(-half, Math.min(half, v));
+  const wall: Wall = Math.abs(y) >= Math.abs(x) ? (y >= 0 ? 'north' : 'south') : x > 0 ? 'east' : 'west';
+  return { wall, at: [inside(x), inside(y)] };
+}
+
 /** The second each enemy of a wave appears, counted from the end of the wave before it. */
 export const arrivals = (w: Pick<Wave, 'count' | 'everyS' | 'delayS'>): number[] => Array.from({ length: w.count }, (_, i) => (w.delayS ?? 0) + i * (w.everyS ?? 0));
 

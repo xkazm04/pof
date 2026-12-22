@@ -3,10 +3,14 @@
 /** The arena to scale, north up: walls, cover, the fire at the chosen wave, and where that wave's enemies appear. */
 import { useState } from 'react';
 import type { Arena } from '@/lib/floor/model/l2/encounter';
-import { BOX, ROOM, length, place } from './geometry';
+import { BOX, ROOM, doorway, length, place, type Wall } from './geometry';
 import s from './encounter.module.css';
 
 const N = (v: number) => v.toFixed(1);
+/** Per wall: how far the entrance mark turns to point into the room, and where its word stands beside it. */
+const DOOR: Readonly<Record<Wall, { turn: number; dx: number; dy: number }>> = {
+  north: { turn: 0, dx: 45, dy: -6 }, east: { turn: 90, dx: -42, dy: 5 }, south: { turn: 180, dx: 45, dy: -8 }, west: { turn: 270, dx: 42, dy: 5 },
+};
 
 function Mark({ kind }: { kind: 'foe' | 'boss' | 'maybe' | 'pillar' | 'hold' | 'fire' | 'next' | 'door' }) {
   return (
@@ -29,6 +33,7 @@ export function Plan({ arena: a }: { arena: Arena }) {
   const discs = a.hazards.filter((h) => h.radii);
   const grid = Array.from({ length: Math.floor(a.sideM / 5) - 1 }, (_, i) => (i + 1) * 5 - a.sideM / 2);
   const lo = (BOX - ROOM) / 2, hi = lo + ROOM;
+  const way = a.entrance && doorway(a.sideM, a.entrance);
   const radius = discs[0]?.radii?.[Math.min(at, discs[0].radii.length - 1)];
   const later = discs[0]?.radii?.[at + 1];
   const before = at > 0 ? discs[0]?.radii?.[at - 1] : undefined;
@@ -38,7 +43,7 @@ export function Plan({ arena: a }: { arena: Arena }) {
         {a.waves.length > 1 ? <div role="group" aria-label="Wave">{a.waves.map((x, i) => <button key={x.n} type="button" aria-pressed={i === at} onClick={() => { setAt(i); setSide(0); }}>Wave {x.n}</button>)}</div> : null}
         {w?.sides ? <div role="group" aria-label="Side they come from"><small>From the</small>{w.sides.map((x, i) => <button key={x.key} type="button" aria-pressed={i === side} onClick={() => setSide(i)}>{x.label}</button>)}</div> : null}
       </div>
-      <svg className={s.map} viewBox={`0 0 ${BOX} ${BOX}`} role="img" aria-label={`Plan of the arena, ${a.sideM} by ${a.sideM} metres${w ? `, wave ${w.n}: ${w.count} ${w.enemy}` : ''}`}>
+      <svg className={s.map} viewBox={`0 0 ${BOX} ${BOX}`} role="img" aria-label={`Plan of the arena, ${a.sideM} by ${a.sideM} metres${w ? `, wave ${w.n}: ${w.count} ${w.enemy}` : ''}${way ? `, entrance on the ${way.wall} side` : ''}`}>
         <rect className={s.floor} x={lo} y={lo} width={ROOM} height={ROOM} />
         {grid.map((g) => { const [x] = xy([g, 0]), [, y] = xy([0, g]); return <g key={g}><path className={s.grid} d={`M${N(x)} ${lo}V${hi}`} /><path className={s.grid} d={`M${lo} ${N(y)}H${hi}`} /></g>; })}
         {discs.map((h) => h.at.map((p, i) => {
@@ -51,7 +56,11 @@ export function Plan({ arena: a }: { arena: Arena }) {
         {maybe.map((p, i) => { const [x, y] = xy(p); return <circle key={i} className={s.maybe} cx={x} cy={y} r={10} />; })}
         {radius ? <text className={s.r} x={BOX / 2} y={BOX / 2 + 5}>{radius} m</text> : null}
         {later ? <text className={s.r} x={BOX / 2} y={BOX / 2 + len(later) - 5}>{later} m in wave {(w?.n ?? 0) + 1}</text> : null}
-        {a.entrance ? (() => { const [x, y] = xy(a.entrance); return <><path className={s.door} d={`M${x - 11} ${lo - 9}h22l-11 15z`} /><text x={x + 45} y={lo - 6}>Entrance</text><title>{y}</title></>; })() : null}
+        {way ? (() => {
+          const [x, y] = xy(way.at), { turn, dx, dy } = DOOR[way.wall];
+          // Beside the mark, or on its other side where the drawing ends.
+          return <><g data-role="entrance" transform={`translate(${N(x)} ${N(y)}) rotate(${turn})`}><path className={s.door} d="M-11 -9h22l-11 15z" /></g><text x={x + dx > BOX - 30 ? x - dx : x + dx} y={y + dy}>Entrance</text></>;
+        })() : null}
         {spots.map((p, i) => {
           const [x, y] = xy(p), lead = w?.leads && i === 0;
           return <g key={i}>{lead ? <rect className={s.boss} x={x - 11} y={y - 11} width={22} height={22} transform={`rotate(45 ${x} ${y})`} /> : <circle className={s.foe} cx={x} cy={y} r={12} />}<text className={s.num} x={x} y={y + 5}>{i + 1}</text></g>;
@@ -60,15 +69,15 @@ export function Plan({ arena: a }: { arena: Arena }) {
         <text x={lo + len(5) + 20} y={hi + 17}>5 m</text>
       </svg>
       <ul className={s.legend}>
-        <li><Mark kind="foe" />Enemy, in order</li>
+        {spots.length ? <li><Mark kind="foe" />Enemy, in order</li> : null}
         {w?.leads ? <li><Mark kind="boss" />Its leader</li> : null}
         {maybe.length ? <li><Mark kind="maybe" />May appear here</li> : null}
-        <li><Mark kind="pillar" />Pillar</li>
+        {a.cover.length ? <li><Mark kind="pillar" />Pillar</li> : null}
         {a.holds.length ? <li><Mark kind="hold" />Cover</li> : null}
         {radius ? <li><Mark kind="fire" />Fire</li> : null}
         {before || later ? <li><Mark kind="next" />Fire in wave {later ? (w?.n ?? 0) + 1 : (w?.n ?? 2) - 1}</li> : null}
       </ul>
-      {maybe.length ? <p className={s.say}>Each run uses {w?.count} of these {w?.pool?.length} places. The numbers show one such run.</p> : w?.sides ? <p className={s.say}>Each run draws one side. The three always stand like this.</p> : null}
+      {maybe.length ? <p className={s.say}>Each run uses {w?.count} of these {w?.pool?.length} places. The numbers show one such run.</p> : w?.sides ? <p className={s.say}>Each run draws one side. They always stand like this.</p> : null}
     </div>
   );
 }
