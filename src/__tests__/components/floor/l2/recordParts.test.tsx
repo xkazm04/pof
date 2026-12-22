@@ -285,3 +285,22 @@ describe('a chain that is the only one of the game', () => {
     expect(container.innerHTML).not.toContain('NaN');
   });
 });
+
+describe('the line-up of a collection', () => {
+  it('says how many of the collection have no picture to stand in it', () => {
+    motion(false);
+    const picture = { path: 'n.png', name: 'n', bytes: 1, w: 4, h: 4 };
+    const draw = (bare: number) => {
+      const siblings = [{ key: 'p', name: 'Net', picture }, { key: 'q', name: 'Oar', picture }, ...Array.from({ length: bare }, (_, i) => ({ key: `x${i}`, name: `X${i}` }))];
+      const item = { kind: 'asset', l1: { node: 'props', id: 'p', name: 'Net' }, title: 'Net', state: 'done', siblings, checks: [], picture } as unknown as AssetItem;
+      const { container } = render(<Bench ctx={ctx(item, 'p')} item={item} ground="paper" onGround={vi.fn()} />);
+      fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Line-up') as HTMLElement);
+      const t = container.textContent ?? '';
+      cleanup();
+      return t;
+    };
+    expect(draw(3)).toContain('3 more have no picture');
+    expect(draw(1)).toContain('1 more has no picture');
+    expect(draw(0)).not.toContain('no picture');
+  });
+});

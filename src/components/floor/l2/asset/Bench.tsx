@@ -47,6 +47,9 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
   const set = sets.find((x) => x.key === setKey);
   const numbered = sets.find((x) => x.key === 'numbered');
   const canLine = item.siblings.filter((x) => x.picture?.w).length > 1;
+  // The line-up stands on measured pictures; whoever is not in it is counted, so it never passes for the whole collection.
+  const bare = item.siblings.filter((x) => !x.picture).length, unsized = item.siblings.filter((x) => x.picture && !(x.picture.w && x.picture.h)).length;
+  const absent = [bare ? `${bare} more ${bare === 1 ? 'has' : 'have'} no picture` : '', unsized ? `${unsized} of unknown size ${unsized === 1 ? 'is' : 'are'} left out` : ''].filter(Boolean).join(', ');
   const drawings = sets.find((x) => x.key === 'frames')?.pictures;
   const pick = (p: Picture | null) => { setPlaying(false); setPicked(p); setMode('one'); if (!p?.cell !== !picked?.cell) setZoom('fit'); };
   const change = (m: Mode) => { setPlaying(false); setMode(m); setZoom('fit'); };
@@ -103,6 +106,7 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
           <div className={s.group}><button type="button" aria-pressed={playing} onClick={() => { if (!playing) { setZoom('fit'); if (!picked?.cell) setPicked(drawings[0]); } setPlaying(!playing); }}>{playing ? 'Stop' : `Play the ${drawings.length} drawings`}</button></div>
         ) : null}
         {mode === 'flip' || playing ? <div className={s.caption} title="The files carry no timing; the speed is only for looking.">Poof{'\u2019'}s speed, not the game{'\u2019'}s</div> : null}
+        {mode === 'lineup' && absent ? <div className={s.caption}>{absent}</div> : null}
         {mode === 'one' && picked && !playing ? <div className={s.caption}><b>{picked.name}</b></div> : null}
       </div>
       {mode === 'lineup' ? <LineUp siblings={item.siblings} current={ctx.page.key} ground={ground} zoom={zoom} onScale={setScale} media={ctx.media} onOpen={(k) => ctx.open('asset', k)} />
