@@ -190,20 +190,22 @@ function nodeInfo(ctx: DeskContext, item: QuestMapItem, g: QGraph, n: QNode, onP
       <Heading>Relationships</Heading>
       {g.unlinked.includes(n.id) ? <Note>{item.unlinkedNote ?? 'No recorded link'}</Note> : null}
       {rel.map((a, i) => <div key={i}><EdgeRow g={g} a={a} out={a.from === n.id} onPick={pick} /><Note>{a.source}</Note></div>)}
-      <Heading>Source</Heading>
-      <Note>{n.source ?? null}</Note>
+      {n.source ? <><Heading>Source</Heading><Note>{n.source}</Note></> : null}
     </>
   ));
 }
 
+/** What the record says beyond its summary, beats and links, which stand elsewhere. */
+const TOLD = ['steps', 'graphState', 'actNote', 'unlinkedNote', 'nodes', 'kind', 'edges', 'l1', 'summary', 'sources', 'questLinks', 'title', 'act', 'acts', 'links', 'unlinked', 'prevAct', 'nextAct'];
+
 export function briefDialog(ctx: DeskContext, item: QuestMapItem) {
+  const more = Object.entries(asRec(item)).some(([k, v]) => v !== null && v !== undefined && !TOLD.includes(k));
   const links = connections(ctx.dir, asRec(item), ctx.page.key);
   ctx.dialog(item.title, (
     <>
-      <Note>{item.summary ?? null}</Note>
+      <Note>{item.summary ?? (more || links.length ? null : 'Nothing more is written about it yet.')}</Note>
       <div className={d.btnLine}>{links.map((l) => <XLink key={`${l.entry.kind}:${l.entry.key}`} name={l.entry.name} sub={l.desc} image={l.entry.image} onClick={() => ctx.open(l.entry.kind, l.entry.key)} />)}</div>
-      <Heading>Story record</Heading>
-      <Fields value={asRec(item)} skip={['steps', 'graphState', 'actNote', 'unlinkedNote', 'nodes', 'kind', 'edges', 'l1', 'summary', 'sources', 'questLinks', 'title', 'act', 'acts', 'links', 'unlinked', 'prevAct', 'nextAct']} />
+      {more ? <><Heading>Story record</Heading><Fields value={asRec(item)} skip={TOLD} /></> : null}
       <Fold title="Sources"><Fields value={asRec(item).sources ?? 'Not recorded'} /></Fold>
     </>
   ));

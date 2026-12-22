@@ -115,3 +115,18 @@ describe('the route map under the keyboard', () => {
     }
   });
 });
+
+describe('About this quest', () => {
+  it('has no heading over nothing when the record holds no more than its summary', async () => {
+    const c = await mount(story([], { summary: 'Slay the lord.', sources: ['s'] }));
+    fireEvent.click(button(c, 'About this act'));
+    const dialog = c.querySelector('dialog') as HTMLElement;
+    expect(dialog.textContent).toContain('Slay the lord.');
+    expect(dialog.textContent).not.toContain('Story record');
+  });
+  it('keeps the heading over what else is recorded', async () => {
+    const c = await mount(story([], { minutes: 12 } as never));
+    fireEvent.click(button(c, 'About this act'));
+    expect(c.querySelector('dialog')?.textContent).toContain('Story record');
+  });
+});
