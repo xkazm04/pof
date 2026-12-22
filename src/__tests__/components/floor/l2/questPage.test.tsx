@@ -1,0 +1,34 @@
+/** The quest page: what it shows of a quest that is only partly written, and where the reader is in its script. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import QuestPage from '@/components/floor/l2/quest';
+import type { DeskContext } from '@/components/floor/l2/L2Page';
+import { QuestSchema, type QuestItem } from '@/lib/floor/model/l2/quest';
+import type { FloorL2 } from '@/lib/floor/types';
+
+afterEach(cleanup);
+beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); });
+afterEach(() => vi.unstubAllGlobals());
+
+const ctx: DeskContext = {
+  source: {} as DeskContext['source'], gameId: 'gtai', room: 'quests', page: { key: 'q' } as FloorL2, dir: null,
+  media: (p) => p, open: () => undefined, dialog: () => undefined, sources: () => undefined, close: () => undefined,
+};
+const beat = (key: string) => ({ step: { key, title: `Beat ${key}`, state: 'unknown', lines: 0 }, scene: { lines: [] }, twins: [] });
+const quest = (more: Record<string, unknown> = {}): QuestItem => QuestSchema.parse({
+  kind: 'quest', l1: { node: 'quests', id: 'q' }, title: 'The job', state: 'todo', beats: [beat('a'), beat('b')], cast: [], production: [],
+  voice: { lines: 0, final: 0, recorded: 0, temporary: 0, none: 0 }, systems: [], blockers: [], ...more,
+});
+
+describe('the beat rail of a script', () => {
+  it('follows the reader as the script scrolls', () => {
+    const { container } = render(<QuestPage ctx={ctx} item={quest()} />);
+    const current = () => container.querySelector('nav [aria-current="true"]')?.textContent ?? '';
+    expect(current()).toContain('Beat a');
+    const [first, second] = [...container.querySelectorAll('article')];
+    const at = (el: Element, top: number) => { el.getBoundingClientRect = () => ({ top, bottom: top + 400, height: 400, left: 0, right: 100, width: 100, x: 0, y: top, toJSON: () => '' }); };
+    at(first, -390); at(second, 10);
+    act(() => { second.parentElement?.parentElement?.dispatchEvent(new Event('scroll')); });
+    expect(current()).toContain('Beat b');
+  });
+});

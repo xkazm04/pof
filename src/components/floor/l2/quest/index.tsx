@@ -4,13 +4,13 @@
  * The Desk surface of a `quest` record: the quest as a script, beat by beat (scene, objective, dialogue with its
  * recordings), with its production steps, what stops it, its cast, reward and new systems beside it.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DeskContext } from '../L2Page';
 import { Fold, RecordHead, ScrollBox, Section, StateFlag, human } from '../parts';
 import Production from '../Production';
 import { stepsStatus, type ProductionStep } from '../recordStatus';
 import { CastList, SceneBody, StoryRail } from './story';
-import { scrollWithin } from './scrollWithin';
+import { followScroll, scrollWithin } from './scrollWithin';
 import s from './story.module.css';
 import d from '../L2Page.module.css';
 import type { QuestItem } from '@/lib/floor/model/l2/quest';
@@ -20,7 +20,13 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
 export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: QuestItem }) {
   const [at, setAt] = useState(item.beats[0]?.step.key);
   const parts = useRef(new Map<string, HTMLElement>());
-  const go = (key: string) => { setAt(key); scrollWithin(parts.current.get(key), 'start', reduced() ? 'auto' : 'smooth'); };
+  /** A picked beat stays marked while the script glides to it. */
+  const gliding = useRef(false);
+  const go = (key: string) => { setAt(key); gliding.current = true; scrollWithin(parts.current.get(key), 'start', reduced() ? 'auto' : 'smooth'); };
+  const script = useRef<HTMLDivElement>(null);
+  useEffect(() => followScroll(script.current, () => [...parts.current], (key, settled) => {
+    if (!gliding.current) setAt(key); else if (settled) gliding.current = false;
+  }), [item]);
   const act = item.act;
   const c = item.challenge;
   const steps = item.production.map((x): ProductionStep => ({ name: x.label, state: x.state, reason: x.detail }));
@@ -35,7 +41,7 @@ export default function QuestPage({ ctx, item }: { ctx: DeskContext; item: Quest
       <div className={s.columns}>
         <StoryRail heading="Beats" name={item.title} note={marked ? 'In play order. Each state is what the act plan marks.' : 'In play order. No act plan marks how far each one is.'} steps={item.beats.map((b) => b.step)} current={at} onStep={go} />
         <ScrollBox name="The script">
-          <div className={s.main}>
+          <div className={s.main} ref={script}>
             {item.beats.map((b, i) => (
               <article key={b.step.key} className={s.beat} ref={(el) => { if (el) parts.current.set(b.step.key, el); }}>
                 <header>
