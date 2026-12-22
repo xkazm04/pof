@@ -26649,7 +26649,11 @@
           "revision": 8,
           "changedAt": "2026-10-26",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/hooks/usePofBridge.ts:4 The only file in this context is a connection-state hook. It subscribes to the PoF Bridge singleton, syncs status, plugin info and error into a store, auto-connects, and returns `{ isConnected }` (line 96). It never dispatches, selects, grades or persists a generated artifact. A grep of the file and of all of src/hooks for placeholder, generat, credit, provenance and quota found zero hits, so no generative step exists here to gate.",
+          "evaluatedAt": "2026-12-22",
+          "evaluatedAgainst": "sha256-b2:f5460eebbe47a21f",
+          "evaluatedRevision": 9
         },
         {
           "subject": "agent-cli-transport",

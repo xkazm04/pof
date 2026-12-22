@@ -28610,6 +28610,27 @@
           "evidence": ".claude/CLAUDE.md:70 Fails the 'unreachable' half of the admission test. It is a per-file and tree description plus config values that db.ts:13, db.ts:70 and next.config.ts:14 state directly. The same line omits the test-isolation override at db.ts:12, which has no mention in CLAUDE.md or .claude/rules."
         }
       ]
+    },
+    "fd7a2f11-0208-4ec9-9abc-192a14a0171b/generative-artifact-gating": {
+      "context": "ue5-asset-generation-hooks",
+      "subject": "generative-artifact-gating",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-22",
+      "evaluatedTs": "2026-12-22T22:00:51.138Z",
+      "worker": "c8b31e6d-5820-433f-b77d-7e22e6065cb3",
+      "techniques": [
+        {
+          "technique": "placeholder-is-not-an-asset",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/usePofBridge.ts:96 Returns only connection status. No asset verdict exists that a stand-in could turn green."
+        },
+        {
+          "technique": "reserve-before-dispatch-stop-latch",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/usePofBridge.ts:81 The only dispatch is a connect to the local UE plugin, not a call to a metered generator. No spend guard is needed."
+        }
+      ]
     }
   }
 }
