@@ -77,9 +77,9 @@ export function paintGrid(n: number, zoneMap: { default: string; rects: { chunks
 
 const NUM = String.raw`(\d+(?:\.\d+)?)`;
 
-/** `CHUNK_M` defined in a constants file (`const CHUNK_M: float = 128.0`, `CHUNK_M = 128`, `"name": "CHUNK_M" ... "value": 128`). */
+/** `CHUNK_M` defined in a constants file (`const CHUNK_M: float = 128.0`, `const CHUNK_M := 128`, `CHUNK_M = 128`, `"name": "CHUNK_M" ... "value": 128`). */
 export function constantIn(text: string, name: string): number | undefined {
-  const code = new RegExp(String.raw`\b${name}\b\s*(?::\s*\w+)?\s*=\s*${NUM}`).exec(text);
+  const code = new RegExp(String.raw`\b${name}\b\s*(?::\s*\w*)?\s*=\s*${NUM}`).exec(text);
   const json = code ? null : new RegExp(String.raw`"name"\s*:\s*"${name}"[^{}]*?"value"\s*:\s*${NUM}`).exec(text);
   const v = Number((code ?? json)?.[1]);
   return Number.isFinite(v) && v > 0 ? v : undefined;

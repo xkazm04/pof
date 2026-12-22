@@ -38,6 +38,7 @@ describe('city grid', () => {
 
   it('reads a constant from code or a constants JSON, never a near name', () => {
     expect(constantIn('const CHUNK_M: float = 128.0  # metres', 'CHUNK_M')).toBe(128);
+    expect(constantIn('const CHUNK_M := 32', 'CHUNK_M')).toBe(32);
     expect(constantIn('{"name": "CHUNK_M", "type": "float", "value": 64}', 'CHUNK_M')).toBe(64);
     expect(constantIn('const CHUNK_MAX = 9', 'CHUNK_M')).toBeUndefined();
   });
