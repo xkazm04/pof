@@ -8,6 +8,7 @@ import ProofTabs from '@/components/floor/l2/ProofTabs';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import { Bench } from '@/components/floor/l2/asset/Bench';
 import EnemyPage from '@/components/floor/l2/enemy';
+import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
 
@@ -104,5 +105,17 @@ describe('the asset bench by keyboard', () => {
     draw({ picture: undefined });
     const view = liveKeys();
     expect(shortcutsFor(view, { has: view.has }).map((g) => g.title)).not.toContain('On a picture');
+  });
+});
+
+describe('the damage an enemy takes', () => {
+  const draw = (d: object) => { const { container } = render(<Defence d={d as Parameters<typeof Defence>[0]['d']} />); const rows = [...container.querySelectorAll('[data-dir]')].map((x) => [x.getAttribute('data-dir'), x.querySelector('i')?.style.width, x.querySelector('em')?.textContent]); const text = container.textContent ?? ''; cleanup(); return { rows, text }; };
+  it('draws a type it is immune to as a full bar, and keeps the bars of the others', () => {
+    const { rows } = draw({ types: [{ type: 'Fire', mult: 0 }, { type: 'Cold', mult: 2 }, { type: 'Blunt', mult: 0.5 }] });
+    expect(rows).toEqual([['hard', '50%', '0\u00d7 immune'], ['weak', '50%', '2\u00d7 weak'], ['hard', '50%', '0.5\u00d7 resists']]);
+  });
+  it('names no angle of armour that is not stated', () => {
+    expect(draw({ front: 0.4, types: [] }).text).toContain('takes 40% of the damage.From');
+    expect(draw({ front: 0.4, arcDeg: 120, types: [] }).text).toContain('takes 40% of the damage, across 120\u00b0.');
   });
 });

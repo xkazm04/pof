@@ -41,10 +41,12 @@ export function AttackCard({ a, scale, playerHp }: { a: EnemyAttack; scale: numb
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+/** How far a multiplier stands from "unchanged", in doublings; none at all (immune) has no such distance and fills its side. */
+const away = (mult: number) => (mult > 0 ? Math.abs(Math.log2(mult)) : undefined);
 
 /** Armour seen from above (front up), and each damage type as a bar left (resists) or right (weak) of unchanged. */
 export function Defence({ d }: { d: NonNullable<EnemyItem['defence']> }) {
-  const reach = Math.max(...d.types.map((t) => Math.abs(Math.log2(t.mult))), 1);
+  const reach = Math.max(...d.types.map((t) => away(t.mult) ?? 0), 1);
   const through = d.types.filter((t) => t.ignoresPlate).map((t) => t.type);
   return (
     <div>
@@ -57,7 +59,7 @@ export function Defence({ d }: { d: NonNullable<EnemyItem['defence']> }) {
             {d.rear !== undefined ? <path className={s.rear} d={arcPath(52, 52, 42, 135, 225)} /> : null}
           </svg>
           <div>
-            {d.front !== undefined ? <p><b>From the front:</b> takes {pct(d.front)} of the damage, across {d.arcDeg}{'\u00B0'}.</p> : null}
+            {d.front !== undefined ? <p><b>From the front:</b> takes {pct(d.front)} of the damage{d.arcDeg !== undefined ? `, across ${d.arcDeg}\u00B0` : ''}.</p> : null}
             {d.rear !== undefined ? <p><b>From behind:</b> takes {pct(d.rear)} of the damage.</p> : null}
             {d.rear === undefined ? <p>From the side or behind, a hit counts in full.</p> : null}
           </div>
@@ -70,8 +72,8 @@ export function Defence({ d }: { d: NonNullable<EnemyItem['defence']> }) {
             return (
               <div key={t.type} data-dir={dir}>
                 <b>{t.type}</b>
-                <span className={s.scale} aria-hidden="true"><i style={{ width: `${(Math.abs(Math.log2(t.mult)) / reach) * 50}%` }} /></span>
-                <em>{t.mult}{'\u00D7'} {dir === 'weak' ? 'weak' : dir === 'hard' ? 'resists' : ''}</em>
+                <span className={s.scale} aria-hidden="true"><i style={{ width: `${((away(t.mult) ?? reach) / reach) * 50}%` }} /></span>
+                <em>{t.mult}{'\u00D7'} {dir === 'weak' ? 'weak' : dir === 'same' ? '' : t.mult > 0 ? 'resists' : 'immune'}</em>
               </div>
             );
           })}
