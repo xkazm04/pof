@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DECIDE_TOOLS, summarizeStudio } from './tools/decide.js';
 import { groupOf } from './tools/index.js';
 import type { ToolDef } from './tools/shared.js';
@@ -12,6 +15,14 @@ function tool(name: string): ToolDef {
   assert.ok(t, `tool ${name} not registered`);
   return t!;
 }
+
+test('pof_decide_add_round states the app\'s own limit of variants, in words and in the schema', () => {
+  const src = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src/lib/decision-studio/studio.ts'), 'utf8');
+  const max = Number(/export const VARIANTS_MAX = (\d+);/.exec(src)?.[1]);
+  const t = tool('pof_decide_add_round');
+  assert.equal((t.inputSchema as { properties: { variants: { maxItems: number } } }).properties.variants.maxItems, max);
+  assert.equal(/1-(\d+) variants/.exec(t.description)?.[1], String(max));
+});
 
 interface Call { method: 'get' | 'post'; path: string; body?: unknown }
 

@@ -137,7 +137,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_add_round',
     annotations: writes('Decision Studio: add a round of variants'),
     description:
-      'Add a round of 1-8 variants to an open exploration; they are labelled A, B, ... in order. Write each variant\'s `summary` as the one-line answer it proposes. '
+      'Add a round of 1-12 variants to an open exploration; they are labelled A, B, ... in order. Write each variant\'s `summary` as the one-line answer it proposes. '
       + 'Images and spike pages: make them anywhere inside the game folder (or the Studio file area) and pass their absolute paths in `copyFrom`; Poof copies them into the round. '
       + 'A spike is a self-contained page (index.html plus local assets, no network); the page runs it in a sandboxed frame. `blind: true` hides who made each variant until the owner picks. '
       + 'When the round answers an owner request, settle the request afterwards with pof_decide_request_done.',
