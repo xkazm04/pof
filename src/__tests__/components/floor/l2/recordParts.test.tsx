@@ -5,6 +5,7 @@ import { fixtureSource } from '@/components/floor/data/floorSource';
 import { liveKeys, shortcutsFor } from '@/components/floor/keys';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
 import ProofTabs from '@/components/floor/l2/ProofTabs';
+import { magnify } from '@/components/floor/l2/MediaView';
 import { ScrollBox } from '@/components/floor/l2/ScrollBox';
 import { Bench } from '@/components/floor/l2/asset/Bench';
 import { LineUp } from '@/components/floor/l2/asset/LineUp';
@@ -12,6 +13,7 @@ import EnemyPage from '@/components/floor/l2/enemy';
 import { Defence } from '@/components/floor/l2/enemy/Attacks';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { EnemyItem } from '@/lib/floor/model/l2/enemy';
+import type { MediaItem } from '@/lib/floor/types';
 
 afterEach(cleanup);
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -138,5 +140,18 @@ describe('the line-up of a collection', () => {
   it('reads a picture at the size it is drawn, and the full file from true pixels up', () => {
     box(420);
     expect([line(0.1), line(1), line(2)]).toEqual(['/m/a.png?w=200', '/m/a.png', '/m/a.png']);
+  });
+});
+
+describe('the loupe', () => {
+  it('names its steps by what they do: larger than the fit, not a share of the file\u2019s pixels', () => {
+    motion(false);
+    const c = ctx({});
+    magnify(c, { type: 'image', label: 'Front', path: 'f.png', from: 'game/f.png', bytes: 10, w: 40, h: 40 } as MediaItem);
+    const { container } = render(<>{vi.mocked(c.dialog).mock.calls[0][1]}</>);
+    const steps = [...container.querySelectorAll('button[aria-pressed]')];
+    expect(steps.map((b) => b.textContent)).toEqual(['Fit', '1.5\u00d7 fit', '2\u00d7 fit']);
+    fireEvent.click(steps[2]);
+    expect(steps.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
   });
 });

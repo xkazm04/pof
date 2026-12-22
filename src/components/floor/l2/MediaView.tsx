@@ -135,7 +135,7 @@ function Loupe({ ctx, m }: { ctx: DeskContext; m: MediaItem }) {
         <Note>{m.label}</Note>
         <div className={[d.btnLine, s.scaleLine].join(' ')}>
           {[1, 1.5, 2].map((v) => (
-            <button key={v} type="button" className={d.action} aria-pressed={mag === v} onClick={() => setMag(v)}>{v === 1 ? 'Fit' : `${v * 100}%`}</button>
+            <button key={v} type="button" className={d.action} aria-pressed={mag === v} onClick={() => setMag(v)}>{v === 1 ? 'Fit' : `${v}\u00d7 fit`}</button>
           ))}
         </div>
         <Note>{m.note}</Note>
