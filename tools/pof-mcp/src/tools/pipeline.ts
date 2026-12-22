@@ -1,4 +1,15 @@
-import { type ToolDef, reqStr, optStr, optNum, qs, obj, STR, readOnly, writes } from './shared.js';
+import { type ToolDef, reqStr, optStr, qs, obj, STR, readOnly, writes } from './shared.js';
+
+/**
+ * The drain body keys, forwarded exactly as the caller stated them. The drain route refuses a scope key or an
+ * option that does not parse, because dropping one WIDENS the drain (`entityId: 42` without its key is the global
+ * drain: every deferred gate, with editor boots). Reading them here through `optStr`/`optNum` dropped the bad value
+ * before the route could refuse it.
+ */
+const DRAIN_KEYS = [
+  'catalogId', 'entityId', 'entityIds', 'tier', 'limit', 'executor', 'allowSpawn', 'port',
+  'screenshotPath', 'visualMode', 'projectPath', 'autoCapture',
+] as const;
 
 /** Pipeline loop: discover → recipe → submit → accept → drain. */
 export const PIPELINE_TOOLS: ToolDef[] = [
@@ -179,27 +190,11 @@ export const PIPELINE_TOOLS: ToolDef[] = [
     }),
     // No static `example` — it is in EXAMPLE_SKIP (a drain needs a live editor and WRITES verdicts).
     handler: (args, pof) => {
-      const allowSpawn = args.allowSpawn === true;
-      const executor = allowSpawn ? 'spawn' : optStr(args, 'executor');
-      const projectPath = optStr(args, 'projectPath');
-      const autoCapture = args.autoCapture === true && !!projectPath;
-      const entityIds = Array.isArray(args.entityIds)
-        ? args.entityIds.filter((x): x is string => typeof x === 'string' && x.length > 0)
-        : undefined;
-      // Scope is fully optional — omitting catalogId AND entityId is the GLOBAL drain.
-      return pof.post('/api/pipeline-artifacts/drain', {
-        ...(optStr(args, 'catalogId') ? { catalogId: optStr(args, 'catalogId') } : {}),
-        ...(optStr(args, 'entityId') ? { entityId: optStr(args, 'entityId') } : {}),
-        ...(entityIds?.length ? { entityIds } : {}),
-        ...(optStr(args, 'tier') ? { tier: optStr(args, 'tier') } : {}),
-        ...(optNum(args, 'limit') !== undefined ? { limit: optNum(args, 'limit') } : {}),
-        ...(executor ? { executor } : {}),
-        ...(allowSpawn ? { allowSpawn: true } : {}),
-        ...(optNum(args, 'port') !== undefined ? { port: optNum(args, 'port') } : {}),
-        ...(optStr(args, 'screenshotPath') ? { screenshotPath: optStr(args, 'screenshotPath') } : {}),
-        ...(optStr(args, 'visualMode') ? { visualMode: optStr(args, 'visualMode') } : {}),
-        ...(autoCapture ? { autoCapture: true, projectPath } : {}),
-      });
+      // Scope is fully optional: with neither catalogId nor entityId stated it is the GLOBAL drain.
+      const body: Record<string, unknown> = {};
+      for (const k of DRAIN_KEYS) if (args[k] !== undefined && args[k] !== null) body[k] = args[k];
+      if (args.allowSpawn === true) body.executor = 'spawn';
+      return pof.post('/api/pipeline-artifacts/drain', body);
     },
   },
 ];
