@@ -107,3 +107,12 @@ describe('one tier, one tick, one check, one second', () => {
     expect(document.querySelector('[data-role="curve"] [role="img"]')?.getAttribute('aria-label')).toBe('1 tick of 5 damage, 5 in all');
   });
 });
+
+describe('the engine table of a status effect', () => {
+  it('has a name, and scrolls by itself where the page is narrow', () => {
+    show('Burning', { type: 'status', engine: [{ label: 'Length', design: '1 s', built: '2 s' }] });
+    const table = document.querySelector('[data-role="engine"] table');
+    expect(table?.getAttribute('aria-label')).toBe('Design against the engine');
+    expect(table?.parentElement?.className).toMatch(/scrollX/);
+  });
+});

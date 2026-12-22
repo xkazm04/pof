@@ -47,10 +47,10 @@ export default function Status({ x, name }: { x: StatusSheet; name: string }) {
       {rules.length ? <Section title="Rules"><StatStrip items={rules} /></Section> : null}
       {x.engine ? (
         <Section title="Design against the engine today" dataRole="engine">
-          <table className={c.table}>
+          <div className={c.scrollX}><table className={c.table} aria-label="Design against the engine">
             <thead><tr><th scope="col">Rule</th><th scope="col">Design</th><th scope="col">Engine</th></tr></thead>
             <tbody>{x.engine.map((e) => <tr key={e.label}><td>{e.label}</td><td>{e.design}</td><td><b>{e.built}</b></td></tr>)}</tbody>
-          </table>
+          </table></div>
           <p className={c.small} style={{ marginTop: 8 }}>The engine column comes from the design{'\u2019'}s own notes on what is built. The two have to be brought together before this effect is right.</p>
         </Section>
       ) : null}
