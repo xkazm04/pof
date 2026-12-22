@@ -1,6 +1,7 @@
 /** Words and numbers of the audio page. */
 import type { AudioItem, Cue, Take } from '@/lib/floor/model/l2/audio';
 import { normalizeState } from '@/lib/floor/states';
+import { count } from '../../hall/format';
 import { clock } from '../../media/format';
 import { fileSize } from '../media';
 
@@ -67,7 +68,7 @@ export function silence(item: AudioItem): { title: string; text: string } {
   if (lines) return { title: 'Written, not recorded', text: `${lines} ${lines === 1 ? 'line is' : 'lines are'} written. No recording is in the game yet.` };
   if (item.design) {
     const d = item.design;
-    const what = d.layers.length ? `${d.parts.length} parts in ${d.layers.length} mixes` : d.parts.length ? `${d.parts.length} sounds` : 'the brief';
+    const what = d.layers.length ? `${count(d.parts.length, 'part')} in ${count(d.layers.length, 'mix', 'mixes')}` : d.parts.length ? count(d.parts.length, 'sound') : 'the brief';
     return { title: 'Designed, no sound yet', text: `The design is written: ${what}. No sound file is stored for it.` };
   }
   const state = normalizeState(item.state);

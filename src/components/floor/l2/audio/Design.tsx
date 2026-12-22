@@ -1,6 +1,7 @@
 /** The written design of a sound: the mixes of a score and how loud each part is in them, or the parts of a soundscape. */
 import type { CSSProperties } from 'react';
 import type { AudioItem, SoundDesign } from '@/lib/floor/model/l2/audio';
+import { count } from '../../hall/format';
 import { human, plain, Section } from '../parts';
 import { dbWords } from './words';
 import s from './Audio.module.css';
@@ -15,7 +16,7 @@ export function Design({ design: d }: { design: SoundDesign }) {
   return (
     <>
       {mixed ? (
-        <Section title="Parts in each mix" count={`${d.parts.length} parts, ${d.layers.length} mixes`} dataRole="audio-matrix">
+        <Section title="Parts in each mix" count={`${count(d.parts.length, 'part')}, ${count(d.layers.length, 'mix', 'mixes')}`} dataRole="audio-matrix">
           <table className={s.matrix}>
             <thead><tr><th scope="col">Part</th>{d.layers.map((l) => <th key={l.id} scope="col" title={l.note}>{l.name}</th>)}</tr></thead>
             <tbody>

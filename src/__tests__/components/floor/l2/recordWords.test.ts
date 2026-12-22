@@ -82,3 +82,10 @@ describe('the size of a file', () => {
     expect(renderToStaticMarkup(createElement(SourcesBody, { ctx, page }))).toContain('512 B');
   });
 });
+
+describe('a sound that is designed but not made', () => {
+  it('counts one part and one mix as one', () => {
+    const design = (parts: number, layers: number) => silence({ design: { parts: Array(parts).fill({}), layers: Array(layers).fill({}) } } as unknown as AudioItem).text;
+    expect([design(1, 1), design(1, 0), design(3, 2)].map((t) => /written: (.*?)\./.exec(t)?.[1])).toEqual(['1 part in 1 mix', '1 sound', '3 parts in 2 mixes']);
+  });
+});
