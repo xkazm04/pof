@@ -362,11 +362,36 @@ export const UE_TOOLS: ToolDef[] = [
   {
     name: 'pof_asset_code_oracle',
     annotations: readOnly('Asset-code oracle'),
-    description: 'Analyze C++ ↔ asset consistency from pre-scanned data (classes + assets + dependencies → mismatches, missing refs, broken deps). Pure analysis.',
-    inputSchema: obj({ classes: { type: 'array' }, assets: { type: 'array' }, dependencies: { type: 'array' } }, ['classes', 'assets', 'dependencies']),
-    example: { args: { classes: [], assets: [], dependencies: [] }, note: 'Empty inputs document the result shape; feed real scans for a true audit.' },
-    handler: (args, pof) =>
-      pof.post('/api/asset-code-oracle', { classes: args.classes ?? [], assets: args.assets ?? [], dependencies: args.dependencies ?? [] }),
+    description: 'Check that a project\'s C++ and its assets agree: mismatches, missing references, broken dependencies. Give `projectPath` and `moduleName` and it scans Source/ and Content/ itself; `scanned` says how much it read. To check data you already hold, pass `classes`, `assets` and `dependencies` instead. Works WITHOUT a live editor.',
+    inputSchema: obj({
+      projectPath: STR,
+      moduleName: { type: 'string', description: 'With projectPath: the folder under Source/ to scan, usually the project name.' },
+      classes: { type: 'array', description: 'Without projectPath: the classes of pof_ue_scan_project.' },
+      assets: { type: 'array', description: 'Without projectPath: the assets of pof_ue_scan_assets.' },
+      dependencies: { type: 'array', description: 'Without projectPath: the dependencies of pof_ue_scan_assets.' },
+    }),
+    example: { args: { classes: [], assets: [], dependencies: [] }, note: 'Empty inputs document the result shape; give a projectPath for a true audit.' },
+    handler: async (args, pof) => {
+      const projectPath = optStr(args, 'projectPath');
+      if (!projectPath) {
+        if (!Array.isArray(args.classes) || !Array.isArray(args.assets)) throw new Error('Give "projectPath" and "moduleName", or the "classes" and "assets" arrays of a scan.');
+        return pof.post('/api/asset-code-oracle', { classes: args.classes, assets: args.assets, dependencies: args.dependencies ?? [] });
+      }
+      const [code, content] = await Promise.all([
+        pof.post<{ classes?: unknown[]; truncated?: boolean }>('/api/filesystem/scan-project', { projectPath, moduleName: reqStr(args, 'moduleName') }),
+        pof.post<{ assets?: unknown[]; dependencies?: unknown[]; truncated?: boolean }>('/api/filesystem/scan-assets', { projectPath }),
+      ]);
+      const { classes = [] } = code;
+      const { assets = [], dependencies = [] } = content;
+      const partial = [code.truncated && 'Source', content.truncated && 'Content'].filter(Boolean);
+      return {
+        scanned: {
+          classes: classes.length, assets: assets.length, dependencies: dependencies.length,
+          ...(partial.length ? { partial: `The scan of ${partial.join(' and ')} stopped at its file cap: a reference reported missing may be in the part not read.` } : {}),
+        },
+        ...(await pof.post<Record<string, unknown>>('/api/asset-code-oracle', { classes, assets, dependencies })),
+      };
+    },
   },
   {
     name: 'pof_package_preflight',

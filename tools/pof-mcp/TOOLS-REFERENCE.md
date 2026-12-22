@@ -946,14 +946,16 @@ Build reliability report for a project: success rate, duration trend, slowest ta
 
 ### `pof_asset_code_oracle`
 
-Analyze C++ ↔ asset consistency from pre-scanned data (classes + assets + dependencies → mismatches, missing refs, broken deps). Pure analysis.
+Check that a project's C++ and its assets agree: mismatches, missing references, broken dependencies. Give `projectPath` and `moduleName` and it scans Source/ and Content/ itself; `scanned` says how much it read. To check data you already hold, pass `classes`, `assets` and `dependencies` instead. Works WITHOUT a live editor.
 
 **Annotations:** read-only · idempotent
 
 **Arguments:**
-- `classes` **(required)**: array
-- `assets` **(required)**: array
-- `dependencies` **(required)**: array
+- `projectPath`: string
+- `moduleName`: string — With projectPath: the folder under Source/ to scan, usually the project name.
+- `classes`: array — Without projectPath: the classes of pof_ue_scan_project.
+- `assets`: array — Without projectPath: the assets of pof_ue_scan_assets.
+- `dependencies`: array — Without projectPath: the dependencies of pof_ue_scan_assets.
 
 **Example call:**
 ```json
@@ -963,7 +965,7 @@ Analyze C++ ↔ asset consistency from pre-scanned data (classes + assets + depe
   "dependencies": []
 }
 ```
-> Empty inputs document the result shape; feed real scans for a true audit.
+> Empty inputs document the result shape; give a projectPath for a true audit.
 
 **Example response:**
 ```json

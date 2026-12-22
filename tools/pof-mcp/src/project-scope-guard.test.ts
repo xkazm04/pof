@@ -198,6 +198,8 @@ function probeArgs(t: ToolDef): Record<string, unknown> {
     // Every project parameter is supplied whether required or not — the whole point is to
     // watch whether a project an agent DID state survives the trip to the route.
     if (PROJECT_KEY.test(key)) { args[key] = PROBE_PROJECT; continue; }
+    // The folder under Source/ belongs to the project path: a scan needs both, even where neither is required.
+    if (key === 'moduleName') { args[key] = 'probe'; continue; }
     if (!required.includes(key)) continue;
     switch (spec?.type) {
       case 'string': args[key] = spec.enum ? spec.enum[0] : 'probe'; break;

@@ -238,3 +238,26 @@ test('pof_package_history reports a failed scope lookup instead of swallowing it
   assert.equal(out.scope.scoped, true);
   assert.match(out.scope.counts.error ?? '', /backend exploded/);
 });
+
+// ── pof_asset_code_oracle: from the project on disk ──────────────────────────
+
+test('the asset-code oracle scans the project itself, so no scan has to pass through the agent', async () => {
+  const sent: Array<[string, Record<string, unknown>]> = [];
+  const pof = {
+    post: async (path: string, body: Record<string, unknown>) => {
+      sent.push([path, body]);
+      if (path.endsWith('scan-project')) return { classes: [{ name: 'AHero' }], truncated: true };
+      if (path.endsWith('scan-assets')) return { assets: [{ name: 'BP_Hero' }, { name: 'M_Hero' }], dependencies: [{ from: 'a', to: 'b' }], truncated: false };
+      return { violations: [] };
+    },
+  } as unknown as PofClient;
+  const oracle = UE_TOOLS.find((t) => t.name === 'pof_asset_code_oracle')!;
+  const out = await oracle.handler({ projectPath: 'C:/Game', moduleName: 'Game' }, pof) as { violations: unknown[]; scanned: Record<string, unknown> };
+  assert.deepEqual(sent.at(-1), ['/api/asset-code-oracle', { classes: [{ name: 'AHero' }], assets: [{ name: 'BP_Hero' }, { name: 'M_Hero' }], dependencies: [{ from: 'a', to: 'b' }] }]);
+  assert.deepEqual(out.violations, []);
+  assert.equal(out.scanned.classes, 1);
+  assert.equal(out.scanned.assets, 2);
+  assert.match(String(out.scanned.partial), /Source/, 'a scan that stopped at its cap is said to be partial');
+  await assert.rejects(async () => oracle.handler({}, pof), /projectPath/);
+  await assert.rejects(async () => oracle.handler({ projectPath: 'C:/Game' }, pof), /moduleName/);
+});
