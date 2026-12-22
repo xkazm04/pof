@@ -77,6 +77,12 @@ argument, a wrong type or a value outside a closed list is answered as an error 
 is accepted, and no route is asked. Only the top level is checked; the inside of an object or a list of objects is
 judged by the app's route. So a schema must never be narrower than its handler.
 
+### Answers are compact and bounded
+
+`src/tools/resultText.ts` turns a handler's answer into text: JSON without indentation, at most 80,000 characters (about
+the 25,000 tokens at which Claude Code stops reading). Past that, long lists, maps and texts are shortened, the shape
+stays, and a second text block says what was left out and which arguments narrow the call. `full: true` turns it off.
+
 ### Annotations (blast radius)
 
 Every tool advertises MCP `ToolAnnotations` on `tools/list` — `readOnlyHint`,
