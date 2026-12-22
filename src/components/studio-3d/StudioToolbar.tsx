@@ -3,7 +3,7 @@
 import { useRef, useCallback } from 'react';
 import { Upload, Grid3x3, Compass, RotateCcw, Camera } from 'lucide-react';
 import { Button } from '@/components/layout-lab/ui/Button';
-import type { RenderMode } from '@/components/modules/visual-gen/asset-viewer/useViewerStore';
+import type { RenderMode } from '@/components/studio-3d/viewer/useViewerStore';
 
 interface StudioToolbarProps {
   renderMode: RenderMode;

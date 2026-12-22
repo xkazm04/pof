@@ -6,8 +6,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { gradeViewerAsset } from '@/components/modules/visual-gen/asset-viewer/assetGrade';
-import type { AssetStats } from '@/components/modules/visual-gen/asset-viewer/assetStats';
+import { gradeViewerAsset } from '@/components/studio-3d/viewer/assetGrade';
+import type { AssetStats } from '@/components/studio-3d/viewer/assetStats';
 import * as critique from '@/lib/visual-gen/mesh-critique';
 import { scoreMesh, type MeshMetrics, type Finding } from '@/lib/visual-gen/mesh-critique';
 import { gateRequestFor } from '@/lib/visual-gen/gate-request';
@@ -104,7 +104,7 @@ describe('case 7: source check — one request rule, a client-safe scorer', () =
       .join('\n');
 
   it('assetGrade.ts imports gateRequestFor and re-derives none of its rules', () => {
-    const src = live('src/components/modules/visual-gen/asset-viewer/assetGrade.ts');
+    const src = live('src/components/studio-3d/viewer/assetGrade.ts');
     expect(src).toMatch(/import\s*\{[^}]*\bgateRequestFor\b[^}]*\}\s*from\s*'@\/lib\/visual-gen\/gate-request'/);
     expect(src).not.toMatch(/\bresolveAssetClass\b/);
     expect(src).not.toMatch(/\bnominalExtentFor\b/);

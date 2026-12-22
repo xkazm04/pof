@@ -3,7 +3,6 @@ import {
   summarizeActivity,
   drainLane,
   oneShotLane,
-  forgeLane,
   type ActivityInput,
   type DrainInput,
 } from '@/components/layout-lab/activityModel';
@@ -14,7 +13,6 @@ import type { DrainRun } from '@/components/layout-lab/labRunnerStore';
 const IDLE_INPUT: ActivityInput = {
   drain: { localDrain: null, lease: { held: false, scope: null, since: null, scopes: [] }, leaseProbe: 'ok' },
   oneShot: { phase: 'idle', catalogId: null, currentStepIndex: 0, totalSteps: 0, refinementTurns: 0 },
-  forge: { activePolls: 0 },
 };
 
 const withDrain = (drain: Partial<DrainInput>): ActivityInput => ({ ...IDLE_INPUT, drain: { ...IDLE_INPUT.drain, ...drain } });
@@ -58,7 +56,7 @@ describe('activityModel — the drain lane never fakes an idle editor', () => {
   });
 });
 
-describe('activityModel — one-shot and forge lanes', () => {
+describe('activityModel — the one-shot lane', () => {
   it('maps every running one-shot phase to running-here with its progress', () => {
     const base = { catalogId: 'items', currentStepIndex: 2, totalSteps: 10, refinementTurns: 2 } as const;
     expect(oneShotLane({ ...base, phase: 'analyzing' })).toMatchObject({ state: 'running-here' });
@@ -75,14 +73,6 @@ describe('activityModel — one-shot and forge lanes', () => {
     expect(oneShotLane({ ...base, phase: 'idle' }).state).toBe('idle');
   });
 
-  it('counts the forge background polls that outlive their module', () => {
-    expect(forgeLane({ activePolls: 0 }).state).toBe('idle');
-    const one = forgeLane({ activePolls: 1 });
-    expect(one.state).toBe('running-here');
-    expect(one.label).toContain('1 background generation poll ');
-    expect(forgeLane({ activePolls: 3 }).label).toContain('3 background generation polls');
-  });
-
   it('every lane names what it cannot see', () => {
     for (const lane of summarizeActivity(IDLE_INPUT).lanes) {
       expect(lane.blindSpot.length).toBeGreaterThan(20);
@@ -93,7 +83,7 @@ describe('activityModel — one-shot and forge lanes', () => {
 describe('summarizeActivity — one answer for the whole lab', () => {
   it('covers both job systems in one read', () => {
     const ids = summarizeActivity(IDLE_INPUT).lanes.map((l) => l.id);
-    expect(ids).toEqual(['drain', 'one-shot', 'forge']);
+    expect(ids).toEqual(['drain', 'one-shot']);
   });
 
   it('says "Nothing running" only when every lane is known and idle', () => {
@@ -111,20 +101,17 @@ describe('summarizeActivity — one answer for the whole lab', () => {
     const s = summarizeActivity({
       ...withDrain({ localDrain: 'items · 2 sets' }),
       oneShot: { phase: 'running', catalogId: 'items', currentStepIndex: 1, totalSteps: 4, refinementTurns: 0 },
-      forge: { activePolls: 2 },
     });
     expect(s.state).toBe('running-here');
     // Both engines are NAMED in the single collapsed line — that is the unification.
     expect(s.label).toContain('drain');
     expect(s.label).toContain('one-shot');
-    expect(s.label).toContain('gen');
   });
 
   it('a lease held elsewhere outranks an unknown or failed lane', () => {
     const s = summarizeActivity({
       ...withDrain({ lease: { held: true, scope: 'spellbook/s1', since: null, scopes: [] }, leaseProbe: 'ok' }),
       oneShot: { phase: 'failed', catalogId: 'items', currentStepIndex: 0, totalSteps: 0, refinementTurns: 0 },
-      forge: { activePolls: 0 },
     });
     expect(s.state).toBe('running-elsewhere');
     expect(s.detail).toContain('spellbook/s1');

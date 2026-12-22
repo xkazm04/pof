@@ -58,7 +58,7 @@ describe('feature-matrix import round-trips for the Asset Studio modules', () =>
         category: d.category,
         status: 'implemented',
         description: d.description,
-        filePaths: ['src/components/modules/visual-gen/asset-viewer/SceneViewer.tsx'],
+        filePaths: ['src/components/studio-3d/viewer/SceneViewer.tsx'],
       })),
     );
 

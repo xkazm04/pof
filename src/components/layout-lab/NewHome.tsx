@@ -4,35 +4,22 @@ import { useSyncExternalStore } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { usePofBridge } from '@/hooks/usePofBridge';
 import { useProjectStore } from '@/stores/projectStore';
-import { SetupWizard } from '@/components/modules/project-setup/SetupWizard';
 import { LayoutLab } from './LayoutLab';
 import { Skeleton } from './ui/Skeleton';
 
 /**
- * Root "New" variant wrapper. Calls usePofBridge() so the bridge-status strip in
- * LayoutLab connects when running inside the real app, and gates on project setup
- * the same way the legacy AppShell does: with no project loaded it shows the (now
- * Blueprint) SetupWizard; once setup completes it shows the catalog lab. The
- * `/layout` route renders <LayoutLab /> directly and stays project-agnostic.
+ * Root wrapper. Calls usePofBridge() so the bridge-status strip in LayoutLab connects
+ * when running inside the real app, and waits for the persisted stores before the lab's
+ * first paint. There is no setup gate: games come from the game registry (a game is
+ * brought in with `poof_game_register`), so the lab opens on the active game's Floor
+ * Plan. The legacy SetupWizard gate was deleted with the legacy shell (2026-12-22).
  */
 export function NewHome() {
   usePofBridge();
-  const isSetupComplete = useProjectStore((s) => s.isSetupComplete);
 
-  // Wait for Zustand persist to ACTUALLY finish rehydrating before gating on
-  // isSetupComplete — subscribe to the persist middleware's onFinishHydration and
-  // read the real hasHydrated() flag, exactly as the legacy AppShell does, so the
-  // two shells guard the same store the same way.
-  //
-  // This previously used the repo's SSR/client-split idiom (no-op subscribe,
-  // client snapshot hard-coded to `true`), whose comment claimed a persist wait it
-  // never performed. No behaviour changes here: projectStore persists through
-  // createJSONStorage(() => localStorage), which is SYNCHRONOUS, so hasHydrated()
-  // is already true on the first client render and no skeleton flash is added.
-  // That synchronicity is load-bearing for the OLD code, not this one — if
-  // persistence ever moves to an async backend (IndexedDB, a server store), this
-  // guard keeps working while the hard-coded `true` would have flashed the
-  // SetupWizard over a loaded project.
+  // Wait for Zustand persist to finish rehydrating (onFinishHydration + the real
+  // hasHydrated() flag) rather than assuming localStorage is synchronous, so an async
+  // persistence backend later cannot paint the lab over a half-loaded project.
   const hydrated = useSyncExternalStore(
     (onStoreChange) => useProjectStore.persist.onFinishHydration(onStoreChange),
     () => useProjectStore.persist.hasHydrated(),
@@ -41,7 +28,7 @@ export function NewHome() {
 
   if (!hydrated) return <NewHomeSkeleton />;
 
-  return isSetupComplete ? <LayoutLab /> : <SetupWizard />;
+  return <LayoutLab />;
 }
 
 /**

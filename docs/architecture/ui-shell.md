@@ -11,15 +11,12 @@ rollup strip.
 
 | File | Role |
 |------|------|
-| `src/app/page.tsx` | Root page; `useSyncExternalStore(popstate, readShellPref)` switches between `NewHome` and `AppShell` |
-| `src/lib/ecw/shell-pref.ts` | `readShellPref()` / `writeShellPref()` / `switchShell(to)` — a URL that names its shell (`?legacy=1` / `?legacy=0`) wins, else `localStorage['pof.shell']` |
-| `src/lib/shell/leaveRisk.ts` + `src/hooks/useLeaveGuard.ts` | The leave guard (§1 "Leaving"): pure `leaveRisk(kind, sources)` / `describeLeaveRisk`; `useLeaveGuard()` (the one `beforeunload`, mounted in `page.tsx` above the gate) and `requestShellSwitch(to, { confirm })` (both shell-switch buttons) |
-| `src/lib/shell/shellRoute.ts` | The root page's ONE address codec (pure): `parseShellRoute(search, stored)` → `{ shell, moduleId }` (module validated against `SUB_MODULE_IDS` + the 3 special categories), `moduleHref(id)`, `shellUrl(href, shell, moduleId?)`, and the derived `MODULE_DESTINATIONS` (40 rows, registry labels) |
-| `src/hooks/useShellRouteSync.ts` | Mounted in `AppShell`: keeps the legacy shell's open module and the address (`?legacy=1&module=<id>`) in step — deep link in, one history entry per module move, popstate re-applies |
-| `src/components/layout-lab/NewHome.tsx` | Calls `usePofBridge()`, then gates: Blueprint `<SetupWizard />` when no project is loaded, else `<LayoutLab />` |
+| `src/app/page.tsx` | Root page: mounts `useLeaveGuard()` and renders `<NewHome />`. The legacy shell (`AppShell`, `?legacy=1`) was deleted 2026-12-22 |
+| `src/lib/shell/leaveRisk.ts` + `src/hooks/useLeaveGuard.ts` | The leave guard (§1 "Leaving"): pure `leaveRisk(kind, sources)` / `describeLeaveRisk`; `useLeaveGuard()` (the one `beforeunload`, mounted in `page.tsx`) |
+| `src/components/layout-lab/NewHome.tsx` | Calls `usePofBridge()`, waits for persist hydration, then renders `<LayoutLab />` (no setup gate) |
 | `src/components/layout-lab/LayoutLab.tsx` | Top-level shell: 3-zone header bar (brand · centered Catalogs/Matrix/Canon/One-shot/Legacy actions · right-corner status + icon theme toggle), `<LabBridgeStrip>` |
 | `src/components/layout-lab/labLocation.ts` (+ `hooks/useLabLocation.ts`) | The lab's ONE navigate door (pure): `LabLocation` (catalog · entity · step · view · Production tab), `reduceLocation(loc, action)` → `{ loc, patch }` for `catalog`/`entity`/`step`/`view`/`tab`/`open`, `resolveLocation` (phantom-entity reconcile + step clamp as a render derivation), `adoptPrefs` (the one-time restore). `useLabLocation()` holds it, adopts once, persists each action's patch, and consumes `pendingNavigation` |
-| `src/lib/shell/labRoute.ts` (+ `layout-lab/hooks/useLabRouteSync.ts`) | The lab's address codec (pure, the lab half of `shellRoute.ts`): `parseLabRoute(search)` → `{ catalogId, entityId?, step?, view?, tab? }` (catalog validated against `CATALOG_SECTIONS` — an unknown one refuses the whole address; an unknown view/tab is dropped; legacy `v=catalogs|matrix|canon|game` parse via `labViews.legacyView`), `labHref(route)` (`/?legacy=0&c=&e=&s=<step LABEL>&v=&t=`), `labUrl(href, route)` (keeps the pathname, so `/layout` stays `/layout`). `useLabRouteSync(location, apply, universe?)` keeps the location and the address in step; `useLabAddress(loc, detail, nav)` is LayoutLab's binding |
+| `src/lib/shell/labRoute.ts` (+ `layout-lab/hooks/useLabRouteSync.ts`) | The lab's address codec (pure): `parseLabRoute(search)` → `{ catalogId, entityId?, step?, view?, tab? }` (catalog validated against `CATALOG_SECTIONS` — an unknown one refuses the whole address; an unknown view/tab is dropped; legacy `v=catalogs|matrix|canon|game` parse via `labViews.legacyView`), `labHref(route)` (`/?legacy=0&c=&e=&s=<step LABEL>&v=&t=`), `labUrl(href, route)` (keeps the pathname, so `/layout` stays `/layout`). `useLabRouteSync(location, apply, universe?)` keeps the location and the address in step; `useLabAddress(loc, detail, nav)` is LayoutLab's binding |
 | `src/components/layout-lab/Baseline/index.tsx` (+ `Baseline/useBaseline.ts`, `constants.ts`, `types.ts`) | 3-column composition screen: tree / pipeline timeline / work canvas. `index.tsx` is layout only; every produce→persist→render hook lives in `useBaseline.ts`. **Controlled** step position via `stepIdx` + `onSelectStep` (parent-owned so it survives view-toggle remounts); falls back to internal state when `onSelectStep` is omitted |
 | `src/components/layout-lab/CatalogMatrix.tsx` | Catalog-wide status matrix: entities (rows) × steps (columns) colored by derived Acceptance; per-entity `summarizeEntity` rollup + blocker flags; cells jump to that entity's step. **Controlled** catalog dropdown (`catalogId` + `onSelectCatalog` write-through — no private `selected` fork). Header hosts the batch-drain action; every entity in the in-flight batch shows a left-accent + "draining…" badge (`drainState.activeEntityIds`). **Catalog-wide freshness (2026-08-18):** a `Refresh catalog` action composes the existing `refreshArtifacts(catalogId)` with the per-entity `refreshEntity` — one fetch path, one merge rule — and reconciles ONLY entities holding local state (reconciling every server-only entity would copy a whole catalog's produce bodies into the persisted localStorage store: ~0.5 MB for `items` against a ~5 MB quota). It reports what it re-read — adopted / removed / kept, naming local-only steps with `SERVER_MISSING_REASON` — rather than claiming "nothing changed", which it is in no position to assert. **Changed-since digest (2026-08-18):** above the legend, `CatalogChangesDigest` lists steps that moved since your last visit to this board, sourced only from stored rows + archived versions (see `GET /api/pipeline-artifacts/changes`); it states its own blind spots — a truncated history reads "at least N", a first visit reads "no baseline yet", a failed read reads "unknown, not nothing". **Regressions first (2026-10-01):** `labCatalogChanges.ts` classifies each row from the archived `priorStatus` only (`verdictShift`: regressed / improved / same / sideways / unknown) and ranks rows in that order (`rankChanges`). The headline counts "N stopped passing / N now pass", and each row states was/now in words with a glyph. "Work through N that stopped passing" opens `regressionQueue` through the board's `onOpenQueue` door. Jumps use the entity's OWN step index (`stepIndexResolver` over `MatrixRow.stepIndex`), never the catalog-wide list. The digest never changes a grade |
 | `src/components/layout-lab/MatrixBatchDrain.tsx` | Matrix header action — "drain all deferred gates in this catalog" (shown only when ≥1 entity is deferred). **Executor truth (2026-09-04):** the lab sends no `executor`/`allowSpawn`, so `buildExecutors` always builds the BRIDGE executor — the drain runs THROUGH a running UE editor and never boots one. The button therefore discloses that requirement BEFORE the click from `usePofBridgeStore.connectionStatus` (the same read `LabBridgeStrip` uses) without ever disabling itself, the progress/cancel copy names the request rather than a boot, and a run where nothing executed (`ranNothing`: `ran===0` with skipped gates, and no lock/error) renders a first-class "0 gates ran — no UE executor was available" line instead of hiding the cause in a hover `title`. Plus a flips summary (passed/failed/still-deferred/locked) with per-step fail reasons, and an honest Cancel (skips the retry only — the request already sent can't be recalled). `ranNothing` lives in `entityDrainOutcome.ts` and the captured-frame thumbnails in `DrainFrameLinks.tsx`, both shared with the per-entity coach drain |
@@ -53,96 +50,31 @@ rollup strip.
 
 ## How it works
 
-### 1. Page entry — shell selection (`src/app/page.tsx` : 15–24)
+### 1. Page entry (`src/app/page.tsx`)
 
-```
-useSyncExternalStore(
-  popstate listener,         // subscribe
-  readShellPref,             // client snapshot
-  () => 'ecw'                // SSR snapshot (always 'ecw')
-)
-```
+`/` renders `<NewHome />`. Until 2026-12-22 the page chose between the lab and the legacy
+7-category shell (`AppShell`, `?legacy=1` / `localStorage['pof.shell']`); that shell, its
+address codec (`shellRoute.ts`, `shell-pref.ts`, `useShellRouteSync`) and the "Legacy shell"
+button were deleted with `components/modules/**` (descope plan A3a). Lab links still carry
+`legacy=0`; it is ignored.
 
-`readShellPref()` checks `?legacy=1` first, then `localStorage['pof.shell']`; everything else
-resolves to `'ecw'`, which renders `<NewHome />`. The `?legacy=1` path renders `<AppShell />` (the
-old 7-category sidebar shell). The "Legacy shell" button in `LayoutLab` calls `writeShellPref('legacy')`,
-pushes the query param, and fires a synthetic `popstate` event so the store re-reads without a
-full navigation. The reverse trip is symmetric: the legacy `TopBar`'s **"Blueprint"** button
-(`NewShellButton`) calls `writeShellPref('ecw')`, deletes the `legacy` param, and fires `popstate`
-to swap back to the lab.
+**Leaving — one root guard over declared in-flight work.** `useLeaveGuard()`
+(`src/hooks/useLeaveGuard.ts`) is mounted in `page.tsx` — the ONE `beforeunload` listener in
+`src/` — and reads its sources at the event (`getState()` / `getPaneHolds()`, no subscription).
+What counts is one pure read, `leaveRisk('unload', { sessions, holds, oneShotPhase })`
+(`src/lib/shell/leaveRisk.ts`): running CLI sessions, every pane hold (`usePaneHold`) and an
+in-flight one-shot phase (`IN_FLIGHT_PHASES`, exported from `oneShotJobStore`; a reload rests such
+a run at `reload-interrupted`). Every reason is a warning with a way out (the browser prompt),
+never a block. The drain lane is a server lease and is never a reason.
 
-**Addresses + Back.** Both switches now go through `switchShell(to)`: it first `replaceState`s the
-CURRENT entry to name the shell it shows (`?legacy=0` in the lab; `?legacy=1&module=<id>` in the
-legacy shell), then stores the preference, pushes the target entry and fires `popstate`. Because an
-entry that names its shell beats the stored value in `parseShellRoute`, Back after a flip lands on
-the shell that entry was — before, the lab entry carried no flag, the stored `'legacy'` won, and
-Back was dead. A plain `/` still resolves by the stored preference (then `'ecw'`).
+### 2. Bridge + hydration — `NewHome` (`src/components/layout-lab/NewHome.tsx`)
 
-**Leaving — one root guard over declared in-flight work.** `page.tsx` swaps whole shells, so
-neither shell outlives the other and a guard inside one (the old CLI-only `beforeunload` in
-`AppShell`) left the default lab unguarded. `useLeaveGuard()` (`src/hooks/useLeaveGuard.ts`) is
-mounted in `page.tsx` ABOVE the gate — the ONE `beforeunload` listener in `src/` — and reads its
-sources at the event (`getState()` / `getPaneHolds()`, no subscription). What counts is one pure
-read, `leaveRisk(kind, { sessions, holds, oneShotPhase })` (`src/lib/shell/leaveRisk.ts`):
-`'unload'` counts running CLI sessions, every pane hold (`usePaneHold` — a cook, a checklist batch,
-a batch fix, a predictive sweep / cell-tuner solve, paid icon-set sheets) and an in-flight one-shot
-phase (`IN_FLIGHT_PHASES`, exported from `oneShotJobStore` — the one list, also read by
-`next-actions.ts`; a reload rests such a run at `reload-interrupted`). `'shell-switch'` counts pane
-holds only: CLI state and the one-shot orchestrator are module-level and survive the unmount. Both
-switch buttons call `requestShellSwitch(to, { confirm })`, which names each reason
-(`UE cook running (Packaging)`) via `describeLeaveRisk` and returns `false` if the user stays; with
-nothing at risk it never asks and is exactly `switchShell`. Every reason is a warning with a way out
-(the browser prompt / the confirm), never a block: a UE cook is a server job (`cook-jobs.ts`) and a
-CLI run re-attaches, so leaving only detaches their console — they are still named, and the confirm
-says server jobs keep running. The drain lane is a server lease and is never a reason. Honest
-limits: a Back/Forward `popstate` across the shell boundary is not guarded (a popstate cannot be
-cancelled without re-pushing), and module work that declares no pane hold stays invisible. Holds
-exist only inside legacy `ModuleRenderer` panes (`PaneIdContext`), so today the lab → legacy switch
-never asks.
-
-Inside the legacy shell `useShellRouteSync` treats the address as the location's public face (the
-store stays the source of truth): on arrival a validated `module` param is applied through
-`navigateToModule` (the one navigate door; an unknown id is dropped and the persisted location
-stands), and the entry is `replaceState`d to name the visible module — arriving never pushes. A
-module-to-module move pushes ONE entry. `popstate` re-applies the entry's module, and a location
-that came FROM the address is never pushed back (the push is skipped whenever the address already
-names the visible module), so Back/Forward cannot grow or truncate history. The location rides in
-the URL, not `history.state`: Next's app-router patches `pushState`/`replaceState` to copy its own
-`__NA` internals into plain calls, and a framework replace would erase anything state-held. The
-destinations are derived from `SUB_MODULE_IDS`, so they vanish with the legacy shell
-(`docs/catalog/LEGACY-SALVAGE.md`).
-
-**Sub-location — the module's open tab is part of the navigation model.** `navigationStore` holds
-`moduleTabs: Record<moduleId, tab>` next to `activeCategory`/`activeSubModule` (persisted with them).
-`navigateToModule(id, { tab })` writes the module AND its tab in ONE `set` (no subscriber sees the
-module without its tab); `setModuleTab(id, tab)` moves one module's tab without changing the active
-module. Views read their own entry through `useModuleTab(moduleId, validTabs, fallback?)`
-(`src/hooks/useModuleTab.ts`): a primitive selector, validated against that module's tab ids, so a
-stale or foreign persisted tab falls back to the first valid one. `useReviewableModuleView` (the 23
-Reviewable module views) uses it for its tab bar, so a jump addressed to one module never moves
-another mounted LRU pane, and a jump written before the target pane mounts lands on its first
-render. Producers: InlineTerminal's `navigate` suggestion resolves its target with
-`tabJumpTarget(action, session.moduleId)` (`suggestionIntents.ts` — the action's module, else the
-session's own) and Material Lab's "apply to editor" calls `setModuleTab('material-lab', 'editor')`.
-This replaced the untargeted `window` `pof-navigate-tab` CustomEvent (it flipped every mounted pane
-with a matching tab id and dropped jumps fired before the listener mounted); a ratchet in
-`navigationStore.moduleTab.test.ts` keeps it out of `src/`. The remaining sub-tab vocabulary is
-`useTabParam` (`src/hooks/useTabParam.ts`): the core-engine authoring shells (`sub_ability`,
-`sub_character`, `sub_combat`) hold their inner sub-tab in a URL param, read once on mount — not yet
-part of this model.
-
-### 2. Bridge + project gate — `NewHome` (`src/components/layout-lab/NewHome.tsx`)
-
-`NewHome` calls `usePofBridge()` at the correct React subtree root, then **gates on project
-setup** the same way the legacy `AppShell` does: behind the Zustand persist hydration guard
-(`useSyncExternalStore(() => () => {}, () => true, () => false)`), it renders the Blueprint
-`<SetupWizard />` (now `data-theme="blueprint"` + `--lab-*` tokens) when `isSetupComplete` is
-false, and `<LayoutLab />` once a project is loaded. The `/layout` route
-(`src/app/layout/page.tsx`) renders `<LayoutLab />` directly and stays project-agnostic — it is
-the entry the e2e catalog walker uses. Because the homepage `/` now gates, `e2e/global-setup.ts`
-seeds a completed project into a Playwright `storageState` (wired via `playwright.config.ts`'s
-`use.storageState`) and runs its identity-guard + warm-up against `/layout`, so every spec that
-hits `/` still lands on the lab. Lab tests render `<LayoutLab />` directly and are unaffected.
+`NewHome` calls `usePofBridge()` at the subtree root, waits for the Zustand persist hydration
+(`onFinishHydration` + `hasHydrated()`, showing `NewHomeSkeleton` meanwhile) and renders
+`<LayoutLab />`. There is no setup gate: games come from the game registry (`poof_game_register`),
+so the lab opens on the active game's Floor Plan. The legacy `SetupWizard` gate went with the
+legacy shell. The `/layout` route (`src/app/layout/page.tsx`) renders `<LayoutLab />` directly —
+it is the entry the e2e catalog walker uses.
 
 ### 3. Top-level shell — `LayoutLab` (`src/components/layout-lab/LayoutLab.tsx`)
 
@@ -162,8 +94,8 @@ Renders a `100vh` flex column:
   Production — `hideShowAll={view !== 'production'}`), a rule, then the three view buttons
   (`role="group"` "View", `Button current`). Right: **Search** (⌘K), `<ActivityChip t={theme} />` (the
   ONE "what is running right now" affordance), `<LabBridgeStrip t={theme} />`, the single-icon **theme
-  toggle** (`ThemeToggle`), and **More** — `LabOverflowMenu.tsx`, the ONE overflow holding **+ One-shot**,
-  **Legacy shell** and `<LabRouteLinks />` (the full-page `/status`, `/3d`, `/experiment`, `/story`
+  toggle** (`ThemeToggle`), and **More** — `LabOverflowMenu.tsx`, the ONE overflow holding **+ One-shot**
+  and `<LabRouteLinks />` (the full-page `/status`, `/3d`, `/experiment`, `/story`
   jumps, still dashed + `↗`). It is a `useHeaderPopover` panel (`role="dialog"` "More"): the trigger
   carries `aria-expanded` + `aria-controls`, opening focuses the first item, Escape closes and returns
   focus to the trigger, an outside click closes, and choosing an item closes it after the item's action.
@@ -376,59 +308,6 @@ kept, so reopening is instant.
   search input — without it focus landed on the dialog's close button one frame after open.
 
 Search+jump only — deliberately not a command palette with actions.
-
-### 4c. Legacy-shell Ctrl+K palette — intents (`src/components/layout/GlobalSearchPanel/`)
-
-The legacy shell's `GlobalSearchPanel` (FTS5 hits from `src/lib/search-index.ts`) IS a palette
-with actions. `searchIntents.ts` resolves each hit client-side, from its doc id (`cat-` `mod-`
-`cl-` `qa-` `feat-` `fm-` `ef-` `build-`; the item id is the id minus the known
-`<prefix>-<moduleId>-` head, so hyphenated module ids stay unambiguous) and the registry, into:
-
-- **primary** — always a navigation: a category with no sub-module list lands on its first
-  sub-module, builds land on `packaging`, findings on an unknown module land on `evaluator`.
-- **run** — quick actions (indexed as `checklist`, shown as **Action**) carry their registry
-  prompt verbatim, dispatched through `useModuleActions.sendPromptToModule` (the activity feed's
-  Fix door) **only** on Shift+Enter or the row's Run button — never on Enter, row click, or render.
-- **state** — checklist hits show Done/Open from `moduleStore.checklistProgress`.
-
-`searchIntents.test.ts` ratchets zero dead ends over every doc `rebuildSearchIndex` writes.
-
-### 4d. Keyboard door — one owner per chord, LIFO Escape, hidden panes inert (`src/lib/hotkeys/hotkeyRegistry.ts`, `src/hooks/useHotkey.ts`)
-
-The legacy shell's shortcuts go through ONE window keydown listener owned by `hotkeyRegistry`
-(pure of React; attached only while something is registered), not one listener per component:
-
-- **Chords** (`mod+k`, `ctrl+b`, `ctrl+1`; `mod` = Ctrl or Meta; listed modifiers are required,
-  unlisted ones unchecked; the key is compared to `KeyboardEvent.key`) have ONE owner per keypress:
-  the innermost active scope (`module:<id>` beats `shell`), last-registered within a scope. Two
-  owners of one chord in one scope is misuse: `collisions()` reports it and `logger.warn` fires
-  once (last wins). The door `preventDefault`s only what it handles. `allowInInput` defaults to
-  false; every migrated chord passes `true`, because the raw listeners it replaced never checked focus.
-- **Escape is a LIFO layer stack** (`pushLayer(id, close)`): one Escape pops and closes only the
-  top layer, so Escape over the search palette no longer also collapses the persisted
-  quick-actions panel or the drawer under it.
-- **Exclusive capture** (`captureNext`): capture phase + `stopPropagation`, one-shot, releasable
-  (the `InputBindingsTable` rebind).
-- **Hooks** — `useHotkey(chords, handler, opts)`, `useEscapeLayer(id, active, close)`,
-  `useCaptureNext(active, handler)` — register only while `SuspendContext` is false, so a pane
-  hidden in the keep-alive LRU is keyboard-inert: the `!isVisible` that sets `display:none` is the
-  condition that unregisters its keys (a half-finished rebind in a hidden pane releases its
-  capture). Scope defaults to `module:<PaneIdContext>` inside a pane and `shell` outside one.
-  Handlers are read through a ref, so a new handler identity never re-registers or re-orders a layer.
-
-Adopters: `useKeyboardShortcuts` (Ctrl+B / Ctrl+J / Ctrl+1–5, shell), `useGlobalSearchPanel`
-(`mod+k` shell + `global-search` layer), `SpellbookSearch` (`mod+k` in `module:arpg-ability` +
-`spellbook-search` layer), `useReviewableModuleView` (`quick-actions-panel` layer), `Sidebar`
-(`sidebar-drawer`), `ActivityFeedPanel` (`activity-feed`), `InputBindingsTable` (capture).
-Parity is pinned by `src/__tests__/hooks/hotkeyCallersParity.test.tsx`.
-
-Behaviour to know: **Ctrl+K inside the ability module opens the Spellbook palette only — global
-search no longer opens there** (one owner per chord); it opens global search again as soon as
-that pane is hidden. Still raw (13 listeners, deliberately untouched): `TopBar/useTopBar.ts` (the
-legacy-shell project dropdown's Escape is a `document` listener, so it still co-closes with the
-top door layer — LIFO holds among door layers only), the lab shell's `LabSearch` / `ActivityChip`
-/ `LabBridgeStrip` / `useBaseline` (page.tsx mounts one shell, so they never meet these), and
-local popovers / dev tools. New shortcuts use the hooks, not another window listener.
 
 ### 4e. Tab title + favicon — outcome held until seen (`src/lib/shell/tabAttention.ts`, `src/hooks/useDynamicTitle.ts`)
 
@@ -651,32 +530,6 @@ configComplete }`, and `NextStepCoach` consumes it for the plain-language summar
 ---
 
 ## Conventions / gotchas
-
-### Shell-preference hydration trio (`src/app/page.tsx` : 15–22)
-
-The root page uses `useSyncExternalStore` to read the shell preference without a `useEffect`:
-
-```typescript
-useSyncExternalStore(
-  (cb) => { window.addEventListener('popstate', cb); return () => window.removeEventListener('popstate', cb); },
-  readShellPref,   // client snapshot
-  () => 'ecw'      // SSR snapshot — server always pretends 'ecw' to avoid mismatch
-)
-```
-
-The Zustand persist hydration guard used in `AppShell` (legacy path) follows the same pattern with
-a no-op subscribe: `useSyncExternalStore(() => () => {}, () => true, () => false)` — client always
-`true`, SSR always `false`, preventing layout flicker on initial paint. Do not replace this with
-`useEffect(() => setMounted(true))` — the `react-hooks/set-state-in-effect` ESLint rule errors on
-that pattern.
-
-While `hydrated` is `false`, `AppShell` renders **`ShellSkeleton`** (`src/components/layout/ShellSkeleton.tsx`)
-— a branded skeleton that mirrors the real chrome (44px top bar, 56px icon rail, and the shared
-`ModuleSkeleton` tile grid) rather than a centered spinner. When `hydrated` flips `true` the skeleton
-is crossfaded out (`AnimatePresence` exit) while the real shell fades in underneath, so first paint
-reads as one continuous reveal with no spinner-to-app cut or layout jump. `ModuleSkeleton` lives in
-its own module (`src/components/layout/ModuleSkeleton.tsx`) and is shared by the `ModuleRenderer`
-Suspense fallback and the shell skeleton's content area.
 
 ### Theme tokens
 

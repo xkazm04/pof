@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { gradeViewerAsset } from '@/components/modules/visual-gen/asset-viewer/assetGrade';
-import type { AssetStats } from '@/components/modules/visual-gen/asset-viewer/assetStats';
+import { gradeViewerAsset } from '@/components/studio-3d/viewer/assetGrade';
+import type { AssetStats } from '@/components/studio-3d/viewer/assetStats';
 
 /** `assetStats` builds the box as width=size.x, height=size.y, depth=size.z (three.js Y-up). */
 const stats = (w: number, h: number, d: number): AssetStats =>

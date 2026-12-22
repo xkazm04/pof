@@ -19,8 +19,6 @@ import {
   successRateColor,
   healthColor as chartHealthColor,
   SEVERITY_TOKENS,
-  withOpacity,
-  OPACITY_10,
   STATUS_SUCCESS,
   STATUS_WARNING,
   STATUS_BLOCKER,
@@ -28,10 +26,6 @@ import {
   ACCENT_EMERALD,
 } from '@/lib/chart-colors';
 import { STATUS_TOKENS, scoreStatusToken, type StatusLevel } from '@/lib/status-token';
-import {
-  healthColor as summaryHealthColor,
-  healthBg as summaryHealthBg,
-} from '@/components/modules/evaluator/UnifiedSummaryView/helpers';
 
 const SCORES = Array.from({ length: 101 }, (_, i) => i);
 
@@ -63,10 +57,6 @@ const RETIRED: Record<string, { before: (s: number) => string; after: (s: number
   'chart-colors healthColor 60/30': {
     before: (s) => (s >= 60 ? STATUS_SUCCESS : s >= 30 ? STATUS_WARNING : STATUS_ERROR),
     after: (s) => chartHealthColor(s),
-  },
-  'UnifiedSummary healthColor 70/45/25': {
-    before: (s) => (s >= 70 ? STATUS_SUCCESS : s >= 45 ? STATUS_WARNING : s >= 25 ? STATUS_BLOCKER : STATUS_ERROR),
-    after: (s) => summaryHealthColor(s),
   },
   'NodeDeepDivePanel healthColor 70/40': {
     before: (s) => (s >= 70 ? STATUS_SUCCESS : s >= 40 ? STATUS_WARNING : STATUS_ERROR),
@@ -121,15 +111,6 @@ describe('SCORE_BANDS — the one 0-100 score-band table', () => {
   it('successRateColor and chart-colors healthColor draw the band colour for every score 0..100', () => {
     const disagree = SCORES.filter(
       (s) => successRateColor(s) !== STATUS_TOKENS[scoreBand(s).level].color || chartHealthColor(s) !== successRateColor(s),
-    );
-    expect(disagree).toEqual([]);
-  });
-
-  it('UnifiedSummary healthColor/healthBg derive from scoreBandToken for every score 0..100', () => {
-    const disagree = SCORES.filter(
-      (s) =>
-        summaryHealthColor(s) !== scoreBandToken(s).color ||
-        summaryHealthBg(s) !== withOpacity(scoreBandToken(s).color, OPACITY_10),
     );
     expect(disagree).toEqual([]);
   });

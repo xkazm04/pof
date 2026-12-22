@@ -25,7 +25,6 @@ import { ActivityChip } from '@/components/layout-lab/ActivityChip';
 import { LIGHT } from '@/components/layout-lab/theme';
 import { useLabRunnerStore } from '@/components/layout-lab/labRunnerStore';
 import { useOneShotJobStore } from '@/stores/oneShotJobStore';
-import { useForgeStore } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 
 function Legacy() { useDynamicTitle(); return null; }
 function Lab({ summary }: { summary: ActivitySummary }) { useDynamicTitle(summary); return null; }
@@ -112,7 +111,6 @@ describe('useDynamicTitle — lab shell (ActivitySummary)', () => {
   const lab = (phase: OneShotPhase): ActivitySummary => summarizeActivity({
     drain: { localDrain: null, lease: { held: false, scope: null, since: null, scopes: [] }, leaseProbe: 'ok' },
     oneShot: { phase, catalogId: 'spellbook', currentStepIndex: 0, totalSteps: 4, refinementTurns: 0 },
-    forge: { activePolls: 0 },
   });
 
   it('idle -> idle leaves the document title untouched', () => {
@@ -132,7 +130,6 @@ describe('useDynamicTitle — lab shell (ActivitySummary)', () => {
     fetchDrainLease.mockResolvedValue({ held: false, scope: null, since: null, scopes: [] });
     useLabRunnerStore.setState({ localDrain: null });
     useOneShotJobStore.getState().reset();
-    useForgeStore.setState({ activePolls: [] });
     useOneShotJobStore.setState({ phase: 'running', catalogId: 'spellbook', currentStepIndex: 0, totalSteps: 4 });
 
     render(<ActivityChip t={LIGHT} />);

@@ -19,7 +19,6 @@ import { useLabRunnerStore, batchRunId } from '@/components/layout-lab/labRunner
 import { emptyBatchSummary } from '@/components/layout-lab/batchDrainModel';
 import { useOneShotJobStore } from '@/stores/oneShotJobStore';
 import { useOneShotLabStore } from '@/stores/oneShotLabStore';
-import { useForgeStore } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 import { SuspendContext } from '@/hooks/useSuspend';
 
 const chip = () => screen.getByTestId('lab-activity-chip');
@@ -39,7 +38,6 @@ describe('ActivityChip — one place to see what is running', () => {
     useLabRunnerStore.setState({ runs: {}, localDrain: null });
     useOneShotJobStore.getState().reset();
     useOneShotLabStore.setState({ panelOpen: false, pendingNavigation: null });
-    useForgeStore.setState({ activePolls: [] });
   });
 
   it('ONE chip answers for both job systems at once', async () => {
@@ -55,7 +53,6 @@ describe('ActivityChip — one place to see what is running', () => {
     expect(lane('drain').getAttribute('data-state')).toBe('idle');
     expect(lane('one-shot').getAttribute('data-state')).toBe('running-here');
     expect(lane('one-shot').textContent).toContain('step 3/10');
-    expect(lane('forge').getAttribute('data-state')).toBe('idle');
   });
 
   it('does NOT read as idle before the first lease poll answers', async () => {
@@ -111,15 +108,6 @@ describe('ActivityChip — one place to see what is running', () => {
     expect(lane('drain').textContent).toContain('did not start');
   });
 
-  it('surfaces the forge background polls that outlive their module', async () => {
-    fetchDrainLease.mockResolvedValue(FREE);
-    useForgeStore.setState({ activePolls: ['forge-1', 'forge-2'] });
-    render(<ActivityChip t={LIGHT} />);
-    await open();
-    expect(lane('forge').getAttribute('data-state')).toBe('running-here');
-    expect(lane('forge').textContent).toContain('2 background generation polls');
-  });
-
   it('keeps the one-shot panel reachable (the old jobs chip\'s only action)', async () => {
     fetchDrainLease.mockResolvedValue(FREE);
     useOneShotJobStore.setState({ phase: 'failed', catalogId: 'items' });
@@ -135,7 +123,7 @@ describe('ActivityChip — one place to see what is running', () => {
     fetchDrainLease.mockResolvedValue(FREE);
     render(<ActivityChip t={LIGHT} />);
     await open();
-    for (const id of ['drain', 'one-shot', 'forge']) {
+    for (const id of ['drain', 'one-shot']) {
       expect(lane(id).textContent).toContain('Blind spot:');
     }
     // …including the engines it deliberately does not track at all.

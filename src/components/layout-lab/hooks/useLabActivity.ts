@@ -3,7 +3,6 @@
 import { useMemo, useState } from 'react';
 import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import { useForgeStore } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 import { useOneShotJobStore } from '@/stores/oneShotJobStore';
 import { fetchDrainLease, type DrainLeaseState } from '../labArtifactClient';
 import { useLabRunnerStore } from '../labRunnerStore';
@@ -37,10 +36,6 @@ export function useLabActivity(): ActivitySummary {
   const totalSteps = useOneShotJobStore((s) => s.totalSteps);
   const refinementTurns = useOneShotJobStore((s) => s.refinementTurns);
 
-  // Asset forge background polls (client store, push). Read as a count so this never
-  // re-renders on array identity churn.
-  const activePolls = useForgeStore((s) => s.activePolls.length);
-
   useSuspendableEffect(() => {
     // Our own drain is authoritative — no need to poll (and avoids racing our own lease).
     if (drainingHere) return;
@@ -62,6 +57,5 @@ export function useLabActivity(): ActivitySummary {
   return summarizeActivity({
     drain: { runs, lease, leaseProbe },
     oneShot: { phase, catalogId: oneShotCatalog, currentStepIndex, totalSteps, refinementTurns },
-    forge: { activePolls },
   });
 }

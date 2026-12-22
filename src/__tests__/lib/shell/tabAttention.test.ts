@@ -114,7 +114,6 @@ describe('tabAttention — lab source (ActivitySummary)', () => {
   const lab = (phase: OneShotPhase): ActivitySummary => summarizeActivity({
     drain: { localDrain: null, lease: { held: false, scope: null, since: null, scopes: [] }, leaseProbe: 'ok' },
     oneShot: { phase, catalogId: 'spellbook', currentStepIndex: 0, totalSteps: 4, refinementTurns: 0 },
-    forge: { activePolls: 0 },
   });
   function runLab(...phases: OneShotPhase[]): TabAttentionState {
     let state = initialTabAttention('Lab');

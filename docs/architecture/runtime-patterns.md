@@ -1,5 +1,8 @@
 # Runtime Patterns & Coding Conventions
 
+> **2026-12-22:** the legacy shell and `src/components/modules/**` were deleted (descope plan A3a). Passages here that
+> name `AppShell`, `ModuleRenderer`, a `src/components/modules/...` file or a module-only store describe deleted code.
+
 Cross-cutting infrastructure that every module in the app depends on: the typed event bus, the `Lifecycle<T>` protocol, the Suspend/LRU module cache, and the ESLint-enforced coding conventions.
 
 ---

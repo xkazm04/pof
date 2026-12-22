@@ -4,7 +4,7 @@ import { useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { labFontVars } from '@/components/layout-lab/fonts';
 import { LIGHT } from '@/components/layout-lab/theme';
-import { useViewerStore } from '@/components/modules/visual-gen/asset-viewer/useViewerStore';
+import { useViewerStore } from '@/components/studio-3d/viewer/useViewerStore';
 import { AssetGallery } from './AssetGallery';
 import { StudioToolbar } from './StudioToolbar';
 import { StudioInspector } from './StudioInspector';
@@ -13,7 +13,7 @@ import { LAB_RETURN } from '@/lib/shell/surfaces';
 
 // Three.js needs the browser — never SSR the canvas.
 const SceneViewer = dynamic(
-  () => import('@/components/modules/visual-gen/asset-viewer/SceneViewer').then((m) => ({ default: m.SceneViewer })),
+  () => import('@/components/studio-3d/viewer/SceneViewer').then((m) => ({ default: m.SceneViewer })),
   { ssr: false },
 );
 

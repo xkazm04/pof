@@ -39,15 +39,7 @@ The app is organized around **modules** — each representing a game development
 - **`src/lib/feature-definitions.ts`** — Dependency graph of features per module. Cross-module deps use `'moduleId::featureName'` format. Drives the NBA (Next Best Action) engine.
 - **`src/lib/evaluator/module-eval-prompts.ts`** — 4-pass evaluation criteria (ground-truth → structure → quality → performance) per module, plus a 5th `combat-trace` pass for `arpg-combat` (see `EVAL_PASSES` / `getPassesForModule`).
 
-Module categories and their component locations:
-| Category | Path | Examples |
-|----------|------|----------|
-| Core Engine | `src/components/modules/core-engine/` | arpg-character, arpg-combat, arpg-loot |
-| Content | `src/components/modules/content/` | animations, audio, materials, level-design |
-| Game Systems | `src/components/modules/game-systems/` | ai-behavior, physics, multiplayer |
-| Evaluator | `src/components/modules/evaluator/` | Quality dashboards, GDD compliance |
-| Game Director | `src/components/modules/game-director/` | Session tracking, regression |
-| Shared | `src/components/modules/shared/` | FeatureMatrix, QuickActionsPanel |
+The module UI (`src/components/modules/**`) and the legacy shell that hosted it were deleted 2026-12-22 (descope plan A3a, `docs/architecture/pipelines-descope-plan.md`). The registries above stay as data; the UI is the lab at `/` (Floor Plan Overview) plus `/status`, `/story`, `/3d`, `/harness`.
 
 ### Prompt System
 

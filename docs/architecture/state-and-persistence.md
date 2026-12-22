@@ -1,5 +1,8 @@
 # State Management, Persistence, and API Patterns
 
+> **2026-12-22:** the legacy shell and `src/components/modules/**` were deleted (descope plan A3a). Passages here that
+> name `AppShell`, `ModuleRenderer`, a `src/components/modules/...` file or a module-only store describe deleted code.
+
 How PoF stores client-side state, persists it to SQLite, and communicates between
 server and client through a uniform API envelope.
 

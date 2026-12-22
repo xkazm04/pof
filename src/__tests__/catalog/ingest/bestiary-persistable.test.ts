@@ -2,12 +2,9 @@
 // bestiary entity must survive the JSON round-trip `upsertEntity` puts it through. Before the
 // fix each one carried a lucide component in `data.icon`, which came back as `{}`.
 import { describe, it, expect } from 'vitest';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { createElement } from 'react';
 import { seedBestiaryEntries } from '@/lib/catalog/seed-bestiary';
 import { jsonUnsafeKeys } from '@/lib/catalog/entityPayload';
 import { ARCHETYPES, ARCHETYPE_ICONS, archetypeIcon } from '@/lib/seed-data/sub_bestiary/data';
-import { ArchetypeIconGlyph } from '@/components/modules/core-engine/sub_bestiary/archetypes/ArchetypeIconGlyph';
 
 describe('bestiary entities are persistable (G1)', () => {
   const entries = seedBestiaryEntries();
@@ -30,11 +27,8 @@ describe('bestiary entities are persistable (G1)', () => {
     expect(bad).toEqual([]);
   });
 
-  it('an absent or unknown key falls back to the generic glyph instead of rendering nothing', () => {
+  it('an absent or unknown key falls back to the generic glyph', () => {
     expect(archetypeIcon({})).toBe(ARCHETYPE_ICONS.skull);
     expect(archetypeIcon({ iconKey: 'not-a-key' })).toBe(ARCHETYPE_ICONS.skull);
-    const html = renderToStaticMarkup(createElement(ArchetypeIconGlyph, { archetype: { iconKey: 'shield' }, className: 'x' }));
-    expect(html).toContain('<svg');
-    expect(html).toContain('lucide-shield');
   });
 });

@@ -15,10 +15,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { StudioInspector } from '@/components/studio-3d/StudioInspector';
-import { useViewerStore } from '@/components/modules/visual-gen/asset-viewer/useViewerStore';
-import { gradeViewerAsset } from '@/components/modules/visual-gen/asset-viewer/assetGrade';
-import * as assetStats from '@/components/modules/visual-gen/asset-viewer/assetStats';
-import type { AssetStats } from '@/components/modules/visual-gen/asset-viewer/assetStats';
+import { useViewerStore } from '@/components/studio-3d/viewer/useViewerStore';
+import { gradeViewerAsset } from '@/components/studio-3d/viewer/assetGrade';
+import * as assetStats from '@/components/studio-3d/viewer/assetStats';
+import type { AssetStats } from '@/components/studio-3d/viewer/assetStats';
 import { polycountFor } from '@/lib/visual-gen/polycount-presets';
 
 // chair.glb, measured: 83,728 triangles, extents [1.069, 0.569, 0.599].
@@ -52,7 +52,7 @@ describe('no second triangle-budget table survives', () => {
   });
 
   it('the source file holds no rival threshold numbers', () => {
-    const src = readFileSync('src/components/modules/visual-gen/asset-viewer/assetStats.ts', 'utf8');
+    const src = readFileSync('src/components/studio-3d/viewer/assetStats.ts', 'utf8');
     // The rival table's four ceilings. They may only appear inside the comment that
     // records why they were removed, never as live code.
     const live = src

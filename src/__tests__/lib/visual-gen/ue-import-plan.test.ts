@@ -99,8 +99,8 @@ function walk(entry: string): { specs: string[]; files: string[] } {
   return { specs, files: [...seen].map((p) => p.replace(/\\/g, '/')) };
 }
 
-describe('case 8 (revision): the plan and the template stay node-free', () => {
-  for (const rel of ['lib/visual-gen/ue-import-plan.ts', 'lib/visual-gen/ue5-import-templates.ts']) {
+describe('case 8 (revision): the plan stays node-free', () => {
+  for (const rel of ['lib/visual-gen/ue-import-plan.ts']) {
     it(`${rel} reaches no node:*, no ue-experiment/runner, no mesh-critique.ts`, () => {
       const entry = join(SRC, rel);
       expect(existsSync(entry)).toBe(true);
@@ -112,8 +112,4 @@ describe('case 8 (revision): the plan and the template stay node-free', () => {
     });
   }
 
-  it('the template actually reaches the plan (the walk is not vacuous)', () => {
-    const { files } = walk(join(SRC, 'lib/visual-gen/ue5-import-templates.ts'));
-    expect(files.some((f) => f.endsWith('ue-import-plan.ts'))).toBe(true);
-  });
 });

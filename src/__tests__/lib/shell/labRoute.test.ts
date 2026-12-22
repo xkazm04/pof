@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { labHref, labUrl, parseLabRoute, withoutLabParams, type LabRoute } from '@/lib/shell/labRoute';
-import { parseShellRoute } from '@/lib/shell/shellRoute';
 
 /**
  * scan-sweep --challenge lab-shell-and-navigation/B — the lab's address codec. Legacy modules
@@ -68,13 +67,11 @@ describe('parseLabRoute — what lab location a URL names', () => {
     expect(parseLabRoute('')).toBeNull();
   });
 
-  it('labHref round-trips through parseLabRoute and names the lab shell whatever the stored preference', () => {
+  it('labHref round-trips through parseLabRoute', () => {
     const loc: LabRoute = { catalogId: 'items', entityId: 'a b', step: 'Icon 2D Art', view: 'production', tab: 'catalogs' };
     const search = new URL(labHref(loc), 'http://x').search;
     expect(search).toContain('v=production&t=catalogs');
     expect(parseLabRoute(search)).toEqual(loc);
-    // A lab link opens the lab even when the stored shell preference is legacy.
-    expect(parseShellRoute(search, 'legacy').shell).toBe('ecw');
   });
 
   it('the sub-tab is written only with Production, and leaves with the lab', () => {

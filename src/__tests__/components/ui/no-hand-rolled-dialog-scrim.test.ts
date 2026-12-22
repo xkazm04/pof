@@ -27,22 +27,11 @@ const COMPONENTS_ROOT = join(process.cwd(), 'src', 'components');
  * reason, and the reason is asserted to still hold.
  */
 const ALLOWLIST: Record<string, string> = {
-  // A command palette, not a dialog: it owns its own Escape handling and roving
-  // focus over a combobox/listbox, and exposes role="combobox" + role="listbox"
-  // instead. Porting it to Modal would fight both. Explicitly out of scope of
-  // the dialog-shell convergence.
-  'modules/core-engine/sub_ability/SpellbookSearchPalette.tsx':
-    'command palette — owns Escape + roving focus, exposes combobox/listbox roles',
+  // Empty since the legacy shell (its only entry, a command palette) was deleted 2026-12-22.
 };
 
 /** The evidence each allowlist entry rests on, re-checked so it cannot go stale. */
-const ALLOWLIST_EVIDENCE: Record<string, RegExp[]> = {
-  'modules/core-engine/sub_ability/SpellbookSearchPalette.tsx': [
-    /role="combobox"/,
-    /role="listbox"/,
-    /'Escape'|"Escape"/,
-  ],
-};
+const ALLOWLIST_EVIDENCE: Record<string, RegExp[]> = {};
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -95,22 +84,6 @@ describe('no hand-rolled dialog scrims outside src/components/ui/', () => {
     }
   });
 
-  it('the five converged dialogs are scrim-free (Modal owns the backdrop now)', () => {
-    const converged = [
-      'modules/core-engine/sub_ability/gas-balance/ImportScenarioModal.tsx',
-      'modules/game-systems/BuildConfigSelector/ProfileEditor.tsx',
-      'modules/game-systems/blueprint-transpiler/BlueprintTranspilerView/WriteToProjectButton.tsx',
-      'modules/core-engine/sub_bestiary/archetypes/CodegenModal.tsx',
-      'modules/core-engine/sub_ability/blueprint/TemplatePicker.tsx',
-    ];
-    const scrims = new Set(findScrims().map((f) => f.rel));
-
-    for (const rel of converged) {
-      const src = readFileSync(join(COMPONENTS_ROOT, ...rel.split('/')), 'utf8');
-      expect(scrims.has(rel), `${rel} still hand-rolls a backdrop`).toBe(false);
-      expect(/from '@\/components\/ui\/Modal'/.test(src), `${rel} must render through ui/Modal`).toBe(true);
-    }
-  });
 });
 
 describe('inline-spelled scrims (position: fixed + inset: 0) keep the dialog promise', () => {

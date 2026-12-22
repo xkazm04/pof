@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useViewerStore, revokeIfBlobUrl } from '@/components/modules/visual-gen/asset-viewer/useViewerStore';
+import { useViewerStore, revokeIfBlobUrl } from '@/components/studio-3d/viewer/useViewerStore';
 
 describe('useViewerStore', () => {
   beforeEach(() => {

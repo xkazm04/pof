@@ -35,13 +35,12 @@ describe('Lab chrome v2', () => {
     render(<LayoutLab />);
     for (const v of ['Cockpit', 'Studio', 'Production']) expect(screen.getByRole('button', { name: v })).toBeTruthy();
     for (const p of ['Catalogs', 'Matrix', 'Canon']) expect(screen.getByRole('button', { name: p })).toBeTruthy();
-    // One-shot and Legacy are in the overflow, not on the header row.
+    // One-shot is in the overflow, not on the header row.
     // (Exact names: the More trigger's own label mentions both.)
     expect(screen.queryByRole('button', { name: '+ One-shot' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Legacy shell' })).toBeNull();
     fireEvent.click(screen.getByTestId('lab-overflow'));
     expect(screen.getByRole('button', { name: '+ One-shot' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Legacy shell' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Legacy shell' })).toBeNull();
   });
 
   it('the More menu is a disclosure: aria-expanded, Escape closes it and focus returns to the trigger', () => {
@@ -74,7 +73,7 @@ describe('Lab chrome v2', () => {
     expect(screen.getByRole('button', { name: /Bridge Doctor/ })).toBeTruthy();
     fireEvent.click(screen.getByTestId('lab-overflow'));
     for (const id of ['lab-search-open', 'lab-route-status']) expect(screen.getByTestId(id)).toBeTruthy();
-    for (const name of ['+ One-shot', 'Legacy shell']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['+ One-shot']) expect(screen.getByRole('button', { name })).toBeTruthy();
     fireEvent.click(screen.getByTestId('lab-view-production'));
     expect(screen.getByRole('group', { name: 'View' })).toBeTruthy();
     expect(screen.queryByTestId('floor-app')).toBeNull();

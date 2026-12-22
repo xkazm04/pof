@@ -6,7 +6,7 @@ import {
   getTimePeriod,
   buildSections,
   FEED_CAP,
-} from '@/components/layout/ActivityFeedPanel/feedModel';
+} from '@/lib/activity-feed/feedModel';
 import { useActivityFeedStore, type ActivityEvent, type ActivityEventType } from '@/stores/activityFeedStore';
 
 let n = 0;

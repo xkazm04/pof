@@ -26,20 +26,6 @@ const COMPONENTS_ROOT = join(process.cwd(), 'src', 'components');
 /** Remaining inline ladders under src/components. Lower it as they are migrated; never raise it. */
 const BASELINE = 6;
 
-/** Files migrated onto the host helpers, and the delegation each must keep. */
-const MIGRATED: Record<string, RegExp[]> = {
-  'modules/evaluator/UnifiedSummaryView/helpers.ts': [/scoreBandToken\(score\)/],
-  'modules/evaluator/NexusView/NodeDeepDivePanel.tsx': [/scoreStatusToken\(node\.healthScore\)/],
-  'modules/shared/RoadmapChecklist/NBABanner.tsx': [/scoreStatusToken\(pct\)/],
-  'modules/evaluator/HolisticHealthView/index.tsx': [
-    /scoreStatusToken\(summary\.overallCompletion\)/,
-    /scoreStatusToken\(summary\.currentQualityScore\)/,
-  ],
-  'modules/evaluator/HolisticHealthView/PerformanceStatCard.tsx': [/scoreStatusToken\(score\)/],
-  'modules/evaluator/HolisticHealthView/QualityTab.tsx': [/scoreStatusToken\(q\.overallScore\)/],
-  'modules/game-director/SessionDetail/CoverageView.tsx': [/scoreStatusToken\(pct\)/],
-};
-
 const GREEN = String.raw`(?:STATUS_SUCCESS|ACCENT_EMERALD|ACCENT_GREEN|STATUS_LIME)`;
 const OPERAND = String.raw`[\w.()[\]?!]+`;
 const TERNARY = new RegExp(
@@ -85,15 +71,6 @@ describe('no inline 0-100 score ladders', () => {
     expect(countLadders('c = r >= 0.7 ? STATUS_SUCCESS : r >= 0.4 ? STATUS_WARNING : STATUS_ERROR;')).toBe(0);
   });
 
-  it('the migrated files hold zero inline ladders and delegate to the host helper', () => {
-    const offenders: string[] = [];
-    for (const [rel, delegations] of Object.entries(MIGRATED)) {
-      const src = readFileSync(join(COMPONENTS_ROOT, rel), 'utf8');
-      if (countLadders(src) > 0) offenders.push(`${rel}: inline ladder`);
-      for (const d of delegations) if (!d.test(src)) offenders.push(`${rel}: missing ${d}`);
-    }
-    expect(offenders).toEqual([]);
-  });
 
   it(`src/components holds at most BASELINE (${BASELINE}) inline ladders — ratchet, fails on increase`, () => {
     const files = ladderFiles();

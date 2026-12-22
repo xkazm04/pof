@@ -20,7 +20,6 @@ import { OneShotPanel } from './one-shot/OneShotPanel';
 import { useOneShotLabStore } from '@/stores/oneShotLabStore';
 import { setupOneShotToastHandler } from './one-shot/toastHandler';
 import { useCanonStore } from './canonStore';
-import { requestShellSwitch } from '@/hooks/useLeaveGuard';
 import { useLabPrefs, type LabView, type ProductionTab } from './hooks/useLabPrefs';
 import { LAB_VIEWS, PRODUCTION_TABS } from '@/lib/shell/labViews';
 import { useLabLocation } from './hooks/useLabLocation';
@@ -92,7 +91,6 @@ export function LayoutLab() {
 
   const floorPlan = useFloorPlanShown() && view === 'cockpit';
 
-  const switchToLegacy = useCallback(() => { requestShellSwitch('legacy'); }, []);
   // The header's drain lane opens a finished drain's catalog on the Matrix (drain runs live in labRunnerStore).
   const openDrain = useCallback((c: string) => { if (c !== catalogId) nav.catalog(c); nav.tab('matrix'); }, [catalogId, nav]);
 
@@ -106,11 +104,10 @@ export function LayoutLab() {
       <LabOverflowMenu>
         <Button onClick={() => setSearchOpen(true)} data-testid="lab-search-open" title="Search the pipelines: catalogs, entities, steps and pages">Search pipelines and pages</Button>
         <Button onClick={() => setPanelOpen(true)}>+ One-shot</Button>
-        <Button onClick={switchToLegacy}>Legacy shell</Button>
         <LabRouteLinks />
       </LabOverflowMenu>
     ),
-  } : null), [floorPlan, nav, theme, openDrain, ue, setSearchOpen, setPanelOpen, switchToLegacy]);
+  } : null), [floorPlan, nav, theme, openDrain, ue, setSearchOpen, setPanelOpen]);
 
   // `data-lab-entity` publishes the RESOLVED entity (the same id LabSearch resolves step hits
   // against and Baseline renders), so "what is rendered" and "what the location says" stay
@@ -166,15 +163,14 @@ export function LayoutLab() {
             Search <span aria-hidden="true" style={{ color: 'var(--lab-muted)' }}>⌘K</span>
           </Button>
           {/* ONE affordance for "what is running right now" — the UE drain lease, the
-              one-shot orchestrator and the forge's background polls in one vocabulary.
+              one-shot orchestrator in one vocabulary.
               (Replaces the old RunnerChip + LabJobsChip pair, which shared nothing.) */}
           <ActivityChip t={theme} onOpenDrain={openDrain} />
           <LabBridgeStrip t={theme} />
           <ThemeToggle themeId={themeId} onToggle={() => setPrefs({ themeId: themeId === 'light' ? 'dark' : 'light' })} />
           <LabOverflowMenu>
             <Button onClick={() => setPanelOpen(true)}>+ One-shot</Button>
-            <Button onClick={switchToLegacy}>Legacy shell</Button>
-            {/* Full-page jumps to the app's other surfaces — derived from NAVIGABLE_SURFACES
+                {/* Full-page jumps to the app's other surfaces — derived from NAVIGABLE_SURFACES
                 and drawn distinctly (dashed, ↗) from the in-place actions above. */}
             <LabRouteLinks />
           </LabOverflowMenu>

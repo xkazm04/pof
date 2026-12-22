@@ -25,7 +25,7 @@ vi.mock('next/font/google', () => {
 vi.mock('@/components/studio-3d/AssetGallery', () => ({ AssetGallery: () => <div data-testid="gallery" /> }));
 vi.mock('@/components/studio-3d/StudioToolbar', () => ({ StudioToolbar: () => <div data-testid="toolbar" /> }));
 vi.mock('@/components/studio-3d/StudioInspector', () => ({ StudioInspector: () => <div data-testid="inspector" /> }));
-vi.mock('@/components/modules/visual-gen/asset-viewer/SceneViewer', () => ({ SceneViewer: () => <div data-testid="scene" /> }));
+vi.mock('@/components/studio-3d/viewer/SceneViewer', () => ({ SceneViewer: () => <div data-testid="scene" /> }));
 vi.mock('@/components/experiment-lab/ExperimentLab', () => ({ ExperimentLab: () => <div data-testid="experiment-lab" /> }));
 
 import { LabSearch } from '@/components/layout-lab/LabSearch';

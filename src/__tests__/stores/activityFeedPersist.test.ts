@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { useActivityFeedStore, type ActivityEvent } from '@/stores/activityFeedStore';
-import { retain } from '@/components/layout/ActivityFeedPanel/feedModel';
+import { retain } from '@/lib/activity-feed/feedModel';
 
 /**
  * The persisted copy of the feed must follow the same eviction rule as the live

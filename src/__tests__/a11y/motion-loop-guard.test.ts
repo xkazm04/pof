@@ -77,42 +77,6 @@ interface Exemption {
  * needed — adding one would be noise.
  */
 const POSITIONAL_ONLY_LOOPS: Record<string, Exemption> = {
-  'components/blender-mcp/ViewportPreview.tsx': {
-    animates: ['x'],
-    why: 'Shimmer sweep translates a gradient across the preview; x is a transform prop.',
-  },
-  'components/modules/content/animations/AIComboChoreographer/index.tsx': {
-    animates: ['rotate'],
-    why: 'Generating spinner — rotate only.',
-  },
-  'components/modules/core-engine/sub_ability/gas-balance/index.tsx': {
-    animates: ['rotate'],
-    why: 'Simulation-running spinner — rotate only.',
-  },
-  'components/modules/core-engine/sub_animation/combos-montages/ComboTimelinePanel.tsx': {
-    animates: ['x'],
-    why: 'Connector sweep between sections translates on x.',
-  },
-  'components/modules/core-engine/sub_character/overview/HitboxWireframeViewer.tsx': {
-    animates: ['y'],
-    why: 'Scan line travels down the wireframe on y (deliberately framer-driven to avoid per-frame state).',
-  },
-  'components/modules/core-engine/sub_character/simulator/predictive/PredictiveBalanceSimulator.tsx': {
-    animates: ['rotate'],
-    why: 'Two run-in-progress spinners — rotate only.',
-  },
-  'components/modules/core-engine/sub_combat/combos/TimelineBlock.tsx': {
-    animates: ['x'],
-    why: 'Combo-window arrow nudges back and forth on x.',
-  },
-  'components/modules/core-engine/sub_inventory/catalog/TradingCard.tsx': {
-    animates: ['rotate'],
-    why: 'Placeholder art sways on rotate when an item has no image.',
-  },
-  'components/modules/core-engine/sub_loot/economy/BeaconVisualizer.tsx': {
-    animates: ['y'],
-    why: 'Beam highlight travels up each bar on y.',
-  },
 };
 
 /**
@@ -122,11 +86,6 @@ const POSITIONAL_ONLY_LOOPS: Record<string, Exemption> = {
  * actually call the hook (re-derived below, not taken on trust).
  */
 const COLOCATED_GUARDS: Record<string, { supplier: string; why: string }> = {
-  'components/modules/core-engine/sub_loot/affix/AffixRollSimulator/index.tsx': {
-    supplier: 'components/modules/core-engine/sub_loot/affix/AffixRollSimulator/useAffixRollSimulator.tsx',
-    why: 'The slot reel takes `prefersReducedMotion` from its own hook and passes `animate={undefined}` '
-      + 'when set — which also covers its non-positional win-flash (boxShadow keyframes).',
-  },
 };
 
 function walk(dir: string, acc: string[] = []): string[] {
@@ -150,7 +109,7 @@ describe('reduced motion: infinite framer-motion loops', () => {
   it('finds the infinite-loop population it is meant to police', () => {
     // A sanity floor. If this ever reads 0 the scanner has broken (renamed marker,
     // moved source root) and every assertion below would vacuously pass.
-    expect(LOOPING_FILES.length).toBeGreaterThan(20);
+    expect(LOOPING_FILES.length).toBeGreaterThan(0);
   });
 
   it('every `repeat: Infinity` file is either reduced-motion aware or a listed positional-only loop', () => {
@@ -174,7 +133,8 @@ describe('reduced motion: infinite framer-motion loops', () => {
   });
 });
 
-describe('reduced motion: each exemption still holds', () => {
+// Both lists emptied when the legacy shell was deleted (2026-12-22); the checks run again once an entry exists.
+describe.runIf(Object.keys(POSITIONAL_ONLY_LOOPS).length + Object.keys(COLOCATED_GUARDS).length > 0)('reduced motion: each exemption still holds', () => {
   // The point of this second suite: an allowlist whose reasons are never re-checked
   // is decoration. Every claim below is re-derived from the file's own source.
 

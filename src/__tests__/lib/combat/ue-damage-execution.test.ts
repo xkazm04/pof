@@ -92,11 +92,5 @@ describe('UE_EXECUTION_STEPS — one declared step table, one snippet source', (
     // The model reads the curve, it never re-computes it inline.
     expect(lib).not.toMatch(/\.armor\s*\/\s*\(/);
 
-    const dir = path.join(process.cwd(), 'src', 'components', 'modules', 'core-engine', 'sub_combat', 'damage-pipeline');
-    const inlineCurve = /\/\s*\([^)\n]*\+\s*100\b/;
-    const offenders = fs.readdirSync(dir)
-      .filter((f) => /\.tsx?$/.test(f))
-      .filter((f) => inlineCurve.test(fs.readFileSync(path.join(dir, f), 'utf8')));
-    expect(offenders).toEqual([]);
   });
 });

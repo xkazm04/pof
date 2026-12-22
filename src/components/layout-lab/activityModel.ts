@@ -3,8 +3,7 @@
  *
  * The lab drives several genuinely different runtimes: the non-reentrant UE drain
  * (a server lease, shared across every session), the one-shot orchestrator (a
- * client-side job store, this browser only) and the asset forge's background
- * generation polls (client-side, deliberately outliving their module). They stay
+ * client-side job store, this browser only). They stay
  * separate ENGINES — this module merges nothing but the READING of them, projecting
  * each into one lane with one shared state vocabulary so an operator can answer
  * "is it safe to start a drain?" from a single place.
@@ -23,7 +22,7 @@ import { drainLane, type DrainInput } from './drainLaneModel';
 // The drain lane reads this session's keyed drain runs + the server lease (see drainLaneModel).
 export { drainLane, drainProblem, drainSubject, type DrainInput } from './drainLaneModel';
 
-export type LaneId = 'drain' | 'one-shot' | 'forge';
+export type LaneId = 'drain' | 'one-shot';
 
 export type LaneState =
   /** THIS page started it and it is still going. */
@@ -98,24 +97,14 @@ export interface OneShotInput {
   refinementTurns: number;
 }
 
-export interface ForgeInput {
-  /** `useForgeStore.activePolls.length` — background generation polls still tracking. */
-  activePolls: number;
-}
-
 export interface ActivityInput {
   drain: DrainInput;
   oneShot: OneShotInput;
-  forge: ForgeInput;
 }
 
 const ONE_SHOT_BLIND_SPOT =
   'Client-side, THIS browser only: a one-shot running in another session or another tab is invisible here, ' +
   'and a reload marks an interrupted run as failed rather than following it.';
-
-const FORGE_BLIND_SPOT =
-  'Counts only generation polls this browser session started. A reload loses the poll while the remote job ' +
-  'keeps running — nothing here can see it after that.';
 
 export function oneShotLane(o: OneShotInput): ActivityLane {
   const base = { id: 'one-shot' as const, title: 'One-shot', short: 'one-shot', blindSpot: ONE_SHOT_BLIND_SPOT };
@@ -132,21 +121,9 @@ export function oneShotLane(o: OneShotInput): ActivityLane {
   }
 }
 
-export function forgeLane(f: ForgeInput): ActivityLane {
-  const base = { id: 'forge' as const, title: 'Asset generation', short: 'gen', blindSpot: FORGE_BLIND_SPOT };
-  if (f.activePolls > 0) {
-    return {
-      ...base,
-      state: 'running-here',
-      label: `${f.activePolls} background generation ${f.activePolls === 1 ? 'poll' : 'polls'} still tracking`,
-    };
-  }
-  return { ...base, state: 'idle', label: 'no tracked generation' };
-}
-
 /** Combine the lanes into the collapsed chip's single answer. */
 export function summarizeActivity(input: ActivityInput): ActivitySummary {
-  const lanes = [drainLane(input.drain), oneShotLane(input.oneShot), forgeLane(input.forge)];
+  const lanes = [drainLane(input.drain), oneShotLane(input.oneShot)];
   const state = lanes.reduce<LaneState>((worst, l) => (RANK[l.state] > RANK[worst] ? l.state : worst), 'idle');
   const named = (s: LaneState) => lanes.filter((l) => l.state === s).map((l) => l.short).join(' + ');
 

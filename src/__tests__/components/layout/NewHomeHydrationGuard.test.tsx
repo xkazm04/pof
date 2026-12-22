@@ -14,9 +14,6 @@ vi.mock('@/hooks/usePofBridge', () => ({ usePofBridge: () => undefined }));
 vi.mock('@/components/layout-lab/LayoutLab', () => ({
   LayoutLab: () => <div data-testid="lab" />,
 }));
-vi.mock('@/components/modules/project-setup/SetupWizard', () => ({
-  SetupWizard: () => <div data-testid="wizard" />,
-}));
 
 import { NewHome } from '@/components/layout-lab/NewHome';
 import { useProjectStore } from '@/stores/projectStore';
@@ -62,9 +59,4 @@ describe('NewHome hydration guard genuinely consults Zustand persist', () => {
     expect(queryByTestId('lab')).not.toBeNull();
   });
 
-  it('shows the wizard, not the lab, once hydrated with no project', () => {
-    useProjectStore.setState({ isSetupComplete: false });
-    const { queryByTestId } = render(<NewHome />);
-    expect(queryByTestId('wizard')).not.toBeNull();
-  });
 });

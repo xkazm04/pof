@@ -1,5 +1,12 @@
 # Module System
 
+> **2026-12-22: the module UI is gone.** `src/components/modules/**` (every module view), the legacy
+> shell that hosted it and the hooks/stores/libs only it used were deleted (descope plan A3a,
+> `docs/architecture/pipelines-descope-plan.md`). The three registries below are still live as data:
+> prompts, the evaluator, pof-mcp tools and the know-how harvest (`docs/knowledge/ue5/`) read them.
+> Rows below that name a `src/components/modules/...` file, `nba-engine` or `useNBA` describe
+> deleted code; recover it from git history if a surface needs it again.
+
 Every UI panel, checklist, prompt, and quality evaluation in PoF is anchored to a **module** — a game-development domain such as `arpg-combat` or `materials`. Three static registries define what each module contains and what drives it at runtime. A fourth layer (the NBA engine) wires those registries together into actionable recommendations.
 
 ---

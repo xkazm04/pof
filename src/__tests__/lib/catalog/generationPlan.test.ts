@@ -4,13 +4,12 @@ import {
 } from '@/lib/catalog/recipe';
 import type { LifecycleState } from '@/lib/catalog/types';
 import { nextGenerationStep, transitionOutcome } from '@/lib/catalog/generationPlan';
-import { nextRecipeStep } from '@/components/modules/core-engine/sub_ui/flow/screenWorklist';
 
 /**
  * Acceptance for scan-sweep --challenge card catalog-core-infrastructure/A
  * (run challenge-2026-09-29d): the step a cell offers is DERIVED from the
  * catalog's own recipe, never a hand-copied lifecycle ternary. ONE next-step
- * rule — the Screen Flow tab's nextRecipeStep is the same function.
+ * rule.
  */
 
 const RECIPE_CATALOGS = [
@@ -18,7 +17,6 @@ const RECIPE_CATALOGS = [
   'zone-map', 'state-graph', 'materials', 'characters', 'currencies',
 ] as const;
 const START: LifecycleState[] = ['planned', 'scaffolded', 'generated', 'wired'];
-const ALL: LifecycleState[] = [...START, 'verified', 'failed'];
 
 describe('nextGenerationStep - the next step comes from the recipe', () => {
   it('case 1: combat-map (steps wire, verify) at scaffolded offers wire, not author-python', () => {
@@ -51,12 +49,6 @@ describe('nextGenerationStep - the next step comes from the recipe', () => {
     expect(pairs).toBe(44);
   });
 
-  it('one rule: the Screen Flow nextRecipeStep agrees with nextGenerationStep on every recipe x state', () => {
-    for (const id of RECIPE_CATALOGS) {
-      const steps = getRecipe(id)!.steps;
-      for (const state of ALL) expect(nextRecipeStep(steps, state), `${id}@${state}`).toBe(nextGenerationStep(steps, state));
-    }
-  });
 });
 
 describe('transitionOutcome - why a requested lifecycle was held', () => {

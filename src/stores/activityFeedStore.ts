@@ -2,7 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { coalesce, retain, FEED_CAP } from '@/components/layout/ActivityFeedPanel/feedModel';
+import { coalesce, retain, FEED_CAP } from '@/lib/activity-feed/feedModel';
 
 // ── Activity event types ──
 

@@ -1,6 +1,6 @@
 # Decommission plan: the legacy shell and the catalog pipelines
 
-**Status: Track A under way (A0-A2 built 2026-12-19); Track B next; Track C waits for the owner.**
+**Status: A0-A2 built 2026-12-19; A3a (legacy UI) deleted 2026-12-22; A3b next; Track B in progress; Track C waits for the owner.**
 **2026-12-21 (Floor Plan v2 cutover):** the new Floor Plan (`src/components/floor/`) is the cockpit's Overview for every
 game at `/` and `/layout?v=cockpit&g=<id>`; the old Floor Plan (`layout-lab/game/floorplan/**`), `/decide`
 (`src/app/decide`, `components/decide/**`) and the built-in Blueprint cockpit (`game/blueprint/**`,
@@ -60,7 +60,14 @@ the commit itself. `--dead` lists today's unreachable files and keeps running af
   legacy-only stores, the `shell-pref` legacy branch. Waits for B1 (the SetupWizard replacement). Component dependencies still to
   resolve first: `SetupWizard` (NewHome), `TestHarnessPanel` (/harness), `visual-gen/asset-viewer` (/3d), `useForgeStore`
   (lab activity), `useBlenderStore` (`lib/blender-mcp/dispatch`), `audioEventCatalogStore` (`hooks/useAudioScene`).
-- **A3b Delete the legacy backends** (one island) - routes whose only callers died in A3a (about 53 measured 2026-12-19), their
+  **Done 2026-12-22.** `/` renders the lab only (no `?legacy=1`, no SetupWizard gate: games come from the registry).
+  Cut first: the /harness "UE tests" tab, the forge lane of the activity chip, the six `/3d` viewer files (moved to
+  `components/studio-3d/viewer/`), `feedModel`/`types` (moved to `lib/activity-feed/`). Then deleted everything the
+  boundary tool showed newly dead against the base commit: 1,892 source files plus the 58 legacy files that were already
+  dead, 1,290 test files that tested them (1,955 source files in all), 14 e2e specs and 2 e2e helpers that drove the legacy sidebar. Kept on
+  purpose although now unreferenced: `lib/combat/**`, `lib/economy/**`, `lib/balance/**`, `lib/math-utils.ts`,
+  `lib/ability/damage-formula.ts` (the simulator logic B3's `/sim` page will use). Undo: revert the A3a commit.
+- **A3b Delete the legacy backends** (one island) - routes whose only callers died in A3a (30 measured after A3a, 2026-12-22: `node scripts/deletion-boundary.mjs --dead` lists them under routes-without-caller), their
   newly unreachable libs and db files (`audio-scene-db`, `evaluator-results-db` expected), the `/harness` and `/3d` pages. Tables
   are exported to JSON under `~/.pof/archive/` before any drop.
 

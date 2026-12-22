@@ -10,12 +10,12 @@
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
-import { useViewerStore } from '@/components/modules/visual-gen/asset-viewer/useViewerStore';
-import { ViewportStatus } from '@/components/modules/visual-gen/asset-viewer/ViewportStatus';
-import { describeLoadError } from '@/components/modules/visual-gen/asset-viewer/loadStatus';
+import { useViewerStore } from '@/components/studio-3d/viewer/useViewerStore';
+import { ViewportStatus } from '@/components/studio-3d/viewer/ViewportStatus';
+import { describeLoadError } from '@/components/studio-3d/viewer/loadStatus';
 import { StudioInspector } from '@/components/studio-3d/StudioInspector';
 import { AssetGallery } from '@/components/studio-3d/AssetGallery';
-import type { AssetStats } from '@/components/modules/visual-gen/asset-viewer/assetStats';
+import type { AssetStats } from '@/components/studio-3d/viewer/assetStats';
 
 const A_STATS = {
   triangles: 83728, vertices: 41864, meshes: 1, drawCalls: 1,

@@ -12,11 +12,11 @@ import * as THREE from 'three';
 // to this fix). Stub the module so this test's import of `applyRenderMode` (pure
 // THREE.js, no chart-colors dependency) doesn't pull the broken file through the
 // transform pipeline.
-vi.mock('@/components/modules/visual-gen/asset-viewer/ViewportStatus', () => ({
+vi.mock('@/components/studio-3d/viewer/ViewportStatus', () => ({
   ViewportStatus: () => null,
 }));
 
-const { applyRenderMode } = await import('@/components/modules/visual-gen/asset-viewer/SceneViewer');
+const { applyRenderMode } = await import('@/components/studio-3d/viewer/SceneViewer');
 
 function makeMesh(): THREE.Mesh {
   const geometry = new THREE.BoxGeometry(1, 1, 1);

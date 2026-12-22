@@ -54,8 +54,6 @@ describe('data-metrics export surface', () => {
 });
 
 describe('weapon category order has one source', () => {
-  const METRICS = path.join(process.cwd(), 'src', 'components', 'modules', 'core-engine', 'sub_combat', 'metrics');
-  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('the shared list covers every weapon and drives the category grouping', () => {
     const cats = (dataMetrics as Record<string, unknown>).WEAPON_CATEGORIES as readonly string[] | undefined;
@@ -65,14 +63,6 @@ describe('weapon category order has one source', () => {
     expect(dataMetrics.WEAPON_GROUPINGS[0].order).toEqual([...(cats ?? [])]);
   });
 
-  it('no metrics panel re-types the category list', () => {
-    const offenders: string[] = [];
-    for (const f of fs.readdirSync(METRICS).filter((n) => /\.tsx?$/.test(n))) {
-      const src = strip(fs.readFileSync(path.join(METRICS, f), 'utf8'));
-      if (/\[\s*'Sword'\s*,\s*'Axe'/.test(src)) offenders.push(f);
-    }
-    expect(offenders).toEqual([]);
-  });
 });
 
 describe('combat-flow sankey conserves flow', () => {

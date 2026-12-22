@@ -6,8 +6,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { StudioInspector } from '@/components/studio-3d/StudioInspector';
-import { useViewerStore } from '@/components/modules/visual-gen/asset-viewer/useViewerStore';
-import type { AssetStats } from '@/components/modules/visual-gen/asset-viewer/assetStats';
+import { useViewerStore } from '@/components/studio-3d/viewer/useViewerStore';
+import type { AssetStats } from '@/components/studio-3d/viewer/assetStats';
 
 const statsOf = (triangles: number, bbox: readonly number[]): AssetStats =>
   ({

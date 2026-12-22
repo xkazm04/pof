@@ -3,13 +3,13 @@
 import { useMemo } from 'react';
 import { Rail } from '@/components/layout-lab/ui/Rail';
 import { Stat } from '@/components/layout-lab/ui/Stat';
-import { useViewerStore } from '@/components/modules/visual-gen/asset-viewer/useViewerStore';
-import { formatNumber, formatMeters } from '@/components/modules/visual-gen/asset-viewer/assetStats';
+import { useViewerStore } from '@/components/studio-3d/viewer/useViewerStore';
+import { formatNumber, formatMeters } from '@/components/studio-3d/viewer/assetStats';
 import {
   gradeViewerAsset,
   DRAW_CALLS_PROXY_NOTE,
   type RowSeverity,
-} from '@/components/modules/visual-gen/asset-viewer/assetGrade';
+} from '@/components/studio-3d/viewer/assetGrade';
 import { POLYCOUNT_PRESETS, type AssetClass } from '@/lib/visual-gen/polycount-presets';
 
 const mono = { fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)' } as const;
