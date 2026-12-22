@@ -7,8 +7,9 @@ description: Operate PoF headlessly through the pof-mcp server from Claude Code 
 
 `pof-mcp` is a thin stdio adapter over the running PoF backend (`POF_APP_ORIGIN`, default
 `http://127.0.0.1:3001`). Every tool proxies one app route; the backend's SQLite and its
-single harness orchestrator stay the source of truth, so a run you start here is the run the
-web UI shows. Schemas + recorded example responses: `tools/pof-mcp/TOOLS-REFERENCE.md`.
+single harness orchestrator stay the source of truth. A harness run has no page in the app:
+`pof_harness_status` and `pof_harness_runs` are where it is read. Schemas + recorded example
+responses: `tools/pof-mcp/TOOLS-REFERENCE.md`.
 
 ## Division of labor (do not cross it)
 
@@ -111,6 +112,22 @@ current; the owner's clicks on the page wait for you in an inbox.
 - **Every turn, `poof_inbox {gameId}` first** (the `UserPromptSubmit` hook in `tools/pof-mcp/hooks/` may already
   have listed the clicks in the message). Do each click's `todo`, then `poof_inbox_ack {gameId, id, state, note}`;
   nothing acks for you, and a 409 means a newer click or expiry settled it.
+
+## Decisions worth comparing (the `decide` and `council` groups)
+
+- `pof_decide_open {gameId, dimension, question}`, then `pof_decide_add_round` with 1-12 variants (text, image or a
+  self-contained page). The owner compares them in the Floor Plan's Hall and picks. Never pick for them.
+- Every turn while one is open: `pof_decide_answers {gameId, since}` for picks and notes, `pof_decide_requests` for
+  "more" requests. Settle each request with `pof_decide_request_done`.
+- `pof_council_run` puts one brief on several model seats and **spends one model call per seat**: start it only when the
+  owner asked. Poll `pof_council_get`; `pof_council_runs` finds a run whose id you lost.
+
+## The other groups
+
+- `sims`: read `pof_combat_catalog` / `pof_economy_catalog` for the inputs, then simulate with a fixed `config.seed`.
+- `assets`: `pof_asset_library` first; `pof_asset_generate` spends provider credits or GPU time. Then
+  `pof_asset_view_gate` to look at the mesh and `pof_asset_icon` to render its icon.
+- `story`: `pof_story_findings` gives structural proofs, `pof_story_walk` gives leads to reproduce, never defects.
 
 ## Needs a live editor vs. works from disk
 

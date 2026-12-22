@@ -6,8 +6,8 @@ CLI — the same product pipelines the `/layout` lab UI runs, without the UI.
 
 It is a **thin adapter** over the running PoF Next.js backend: every tool proxies to an
 existing PoF route and unwraps the `{ success, data }` envelope. The backend (its SQLite
-and its single shared harness orchestrator) stays the source of truth — a run you start
-from the CLI is the same run the web UI sees.
+and its single shared harness orchestrator) stays the source of truth. A harness run has no
+page in the app since 2026-12-22: these tools are where it is started, read and steered.
 
 ## Division of labor
 

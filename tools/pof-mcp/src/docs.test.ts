@@ -18,6 +18,13 @@ test('TOOLS-REFERENCE.md is what the registry says today', async () => {
   assert.ok(doc === renderReference(recordedResponses(doc)), 'the reference is behind the registry: run `npm run gen:docs -- --offline` in tools/pof-mcp');
 });
 
+test('the operator skill points at a tool of every group, and at no tool that does not exist', () => {
+  const skill = read('../../.claude/skills/pof-mcp/SKILL.md');
+  assert.deepEqual(TOOL_GROUPS.filter((g) => !g.tools.some((t) => skill.includes(t.name))).map((g) => g.name), []);
+  const named = [...new Set(skill.match(/\bpoo?f_[a-z_]+[a-z]\b/g) ?? [])];
+  assert.deepEqual(named.filter((n) => !TOOLS.some((t) => t.name.startsWith(n))), []);
+});
+
 test('README.md names every tool group', () => {
   const doc = read('README.md');
   assert.deepEqual(TOOL_GROUPS.map((g) => g.name).filter((n) => !doc.includes(`\`${n}\``)), []);

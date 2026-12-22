@@ -45,7 +45,7 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   `pof_decide_answers`) each turn and passes the returned `next` as the following `since`;
   `GET /studio` carries `recentRequests` (the last 50 in any state, with `settledAt`).
 - Agent side: pof-mcp `decide` group (`pof_decide_list`, `pof_decide_open`, `pof_decide_add_round`
-  with `copyFrom`, `pof_decide_requests`, `pof_decide_request_done`); seed script
+  with `copyFrom`, `pof_decide_requests`, `pof_decide_answers`, `pof_decide_request_done`); seed script
   `scripts/decision-studio/import-spike.mjs`.
 - **Spikes are self-contained.** Files are served by `GET .../studio/file/<path>` with
   `Content-Security-Policy: sandbox allow-scripts` and `nosniff`, into `sandbox="allow-scripts"`
@@ -65,7 +65,8 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   across the machine (slot files in the temp folder); cancel kills each child by PID; a server
   restart marks orphaned runs failed. Every run spends the owner's subscriptions.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
-  (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group.
+  (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
+  (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`).
 
 ## The page is the Hall (2026-12-21)
 

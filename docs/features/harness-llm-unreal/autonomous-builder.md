@@ -108,11 +108,12 @@ It's a **streaming pool**, not lock-step waves: an area that finishes early free
 | `maxIterations` / `targetPassRate` / `passRateBasis` | ✅ | ✅ | `--max-iterations` / `--target-pass-rate` / `--pass-rate-basis` |
 | `budgetUsd` / `unlimited` | ✅ | ✅ | `--budget` / `--unlimited` |
 | `sessionTimeoutMs` / `maxConcurrent` / `areaPassThreshold` | ✅ | ✅ | `--timeout` / `--concurrency` (default 4, vs 1 over HTTP) / `--area-threshold` |
-| `scenario` / `themeDirective` / `checkpoint` | ✅ | ✅ | `--scenario` / `--theme` / `--checkpoint` |
+| `themeDirective` / `checkpoint` | ✅ | ✅ | `--theme` / `--checkpoint` |
+| `scenario` | ✅ | no: both plans rework `src/components/modules`, deleted 2026-12-22 | `--scenario` |
 | `ueTests` / `ueTestFilter` / `ueVisual` | ✅ | ✅ | `--ue-tests` / `--ue-test-filter` / `--ue-visual` |
 | status / plan / guide / progress / events reads | ✅ | ✅ (`pof_harness_status` `feed`, `pof_harness_plan`, `pof_harness_guide`) | streamed as console events; artifacts land in `<statePath>/` |
 | `pause` / `resume` | ✅ | ✅ | **CLI-shaped, not absent:** SIGINT/SIGTERM pause the loop after the current iteration; resume = re-run the same `--state-path` (durable identity adopts the runId). A *live* pause/resume RPC needs a long-lived server — that is HTTP/MCP-only by design |
-| Run history (`/api/harness/runs*`) | ✅ | ✅ | **HTTP/MCP-only** — history is a DB read, not a build lever; use `pof_harness_runs` / the UI |
+| Run history (`/api/harness/runs*`) | ✅ | ✅ | **HTTP/MCP-only** — history is a DB read, not a build lever; use `pof_harness_runs` |
 | Screenshots (`/api/harness/screenshot[s]`) | ✅ | ❌ **HTTP/MCP-gap, intentional** — images are served bytes, not tool JSON; the UI's `HarnessVisualGallery` is the consumer | files under `<statePath>/screenshots/` |
 | `--dry-run` (print the plan, build nothing) | ❌ **CLI-only** — HTTP has no side-effect-free plan preview | — | ✅ |
 
