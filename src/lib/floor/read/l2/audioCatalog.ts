@@ -17,6 +17,7 @@ import { asItem, type L2Entry } from './entry';
 import { some } from './media';
 import { designWords, thingWords } from './noteWords';
 import { soundFacts } from './audioMeasure';
+import { rollSteps } from './rules/record';
 import fs from 'node:fs';
 
 /** The catalogs whose entities are sounds. */
@@ -161,13 +162,11 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
   for (const d of data.values()) for (const t of storedTakes(d)) if (!takes.some((x) => x.id === t.id)) takes.push(t);
   const label = CATALOG_AREA[catalogId]?.[1] ?? summary.label;
   const written = design.parts.length || design.brief || design.figures.length;
-  const own = steps.filter((s) => !s.extra);
-  const state = own.every((s) => s.state === 'done') ? 'done' : own.every((s) => s.state === 'missing') ? 'missing' : 'partial';
   return {
     kind: 'audio', key, from: { node: catalogId, id: key },
     item: asItem(`audio/${key}`, {
       kind: 'audio', l1: { node: catalogId, id: key, name: entity.name }, title: entity.name,
-      state,
+      state: rollSteps(steps),
       ...(subtitle ? { subtitle } : {}),
       ...(note ? { note } : {}),
       collection: { id: catalogId, label, count: l1.rows.length },

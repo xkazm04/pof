@@ -20,6 +20,7 @@ import { buildStory } from './graph/story';
 import { recordSteps } from './graph/steps';
 import { sayPlainly } from './graph/plain';
 import { capital, clipName, wordsOf } from './graph/words';
+import { rollSteps } from './rules/record';
 
 interface Catalog {
   family: string;
@@ -49,14 +50,12 @@ function buildPage(game: FloorGame, node: string, e: StoredCatalogEntity): L2Ent
   const built = sayPlainly(cat.build(game, e, step));
   const steps = recordSteps(node, e.id);
   const description = descOf(e);
-  const own = steps.filter((s) => !s.extra);
-  const have = own.some((s) => s.state !== 'missing');
   const item = {
     kind: 'graph',
     l1: { node, id: e.id, name: e.name },
     title: graphTitle(e),
     ...(description ? { subtitle: description } : {}),
-    state: !have ? 'missing' : own.every((s) => s.state === 'done') ? 'done' : 'partial',
+    state: rollSteps(steps),
     family: cat.family,
     purpose: cat.purpose,
     ...built,

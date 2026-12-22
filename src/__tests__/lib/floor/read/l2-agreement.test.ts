@@ -10,12 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { buildL1 } from '@/lib/floor/read/l1';
-import type { FloorGame } from '@/lib/floor/read/game';
+import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import type { L2Kind } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
+import { deleteArtifact, upsertArtifact } from '@/lib/pipeline-artifacts-db';
 
 const G = 'gtai';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
@@ -73,5 +74,22 @@ describe('an item called done whose picture has left the game folder', () => {
     const g = game({ inventory: list(kind) });
     const states = ['list-1', 'list-2'].map((id) => [Object.values(row(g, 'list', id)?.coverage ?? {})[0], page(g, page1, id)?.state]);
     expect(states).toEqual([['partial', 'partial'], ['missing', 'missing']]);
+  });
+});
+
+describe('work made outside the steps of its pipeline', () => {
+  const pof = floorGame('pof');
+  if (!pof.ok) throw new Error(pof.error.error);
+  it.each([['dialog-trees', 'graph'], ['music', 'audio'], ['props', 'pipeline']] as const)('%s: starts the record in the room and on its page', (node, kind) => {
+    const g = pof.data;
+    const room = buildL1(g, node);
+    const id = room?.rows.find((r) => Object.values(r.coverage).every((c) => c === 'missing' || c === 'unknown'))?.id ?? '';
+    expect(id).not.toBe('');
+    upsertArtifact({ catalogId: node, entityId: id, step: 'An old step', data: {}, ueAssets: [], status: 'pass', reason: 'test', updatedAt: T0.toISOString() });
+    try {
+      const fresh = { ...g };
+      expect(Object.values(row(fresh, node, id)?.coverage ?? {})).toContain('partial');
+      expect(page(fresh, kind, id)?.state).toBe('partial');
+    } finally { deleteArtifact(node, id, 'An old step'); }
   });
 });
