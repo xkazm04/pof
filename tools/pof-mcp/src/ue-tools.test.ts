@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { UE_TOOLS } from './tools/ue.js';
 import type { ToolDef } from './tools/shared.js';
 import { PofApiError, type PofClient } from './pofClient.js';
@@ -48,6 +51,38 @@ test('pof_ue_status does not call a broken plugin, a refused token or a dead PoF
     const { pof } = recorder({ '/api/pof-bridge/status': e });
     await assert.rejects(() => tool('pof_ue_status').handler({}, pof), (x: unknown) => x === e);
   }
+});
+
+// ── pof_ue_build / pof_ue_build_control: every action and option of the build route ──
+
+const BUILD_ROUTE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'src/app/api/ue5-bridge/build/route.ts');
+
+test('pof_ue_build offers exactly the platforms, configurations and target types the route accepts', () => {
+  const src = fs.readFileSync(BUILD_ROUTE, 'utf8');
+  const listed = (name: string) => [...(new RegExp(`const ${name}[^=]*= \\[([^\\]]*)\\]`).exec(src)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const { properties } = tool('pof_ue_build').inputSchema as { properties: Record<string, { enum?: string[] }> };
+  for (const [field, constant] of [['platform', 'PLATFORMS'], ['configuration', 'CONFIGURATIONS'], ['targetType', 'TARGET_TYPES']]) {
+    assert.ok(listed(constant).length > 0, `${constant} not found in the route`);
+    assert.deepEqual(properties[field]?.enum, listed(constant), field);
+  }
+});
+
+test('pof_ue_build forwards the target type and the extra arguments', async () => {
+  const { pof, calls } = recorder();
+  const args = { projectPath: 'C:/G', targetName: 'G', ueVersion: '5.7', targetType: 'Game', configuration: 'Shipping', additionalArgs: ['-NoUBA'] };
+  await tool('pof_ue_build').handler(args, pof);
+  assert.deepEqual(calls[0].body, { action: 'start', ...args });
+});
+
+test('pof_ue_build_control aborts or repeats a build by its id', async () => {
+  const { pof, calls } = recorder();
+  await tool('pof_ue_build_control').handler({ action: 'abort', buildId: 'b1' }, pof);
+  await tool('pof_ue_build_control').handler({ action: 'rebuild', buildId: 'b1' }, pof);
+  assert.deepEqual(calls, [
+    { method: 'post', path: '/api/ue5-bridge/build', body: { action: 'abort', buildId: 'b1' } },
+    { method: 'post', path: '/api/ue5-bridge/build', body: { action: 'rebuild', buildId: 'b1' } },
+  ]);
+  await assert.rejects(() => Promise.resolve().then(() => tool('pof_ue_build_control').handler({ action: 'stop', buildId: 'b1' }, pof)), /abort.*rebuild/);
 });
 
 // ── pof_package_preflight: the maps asked for are the maps checked ───────────

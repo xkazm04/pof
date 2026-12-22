@@ -284,7 +284,15 @@ export const UE_TOOLS: ToolDef[] = [
     annotations: writes('UE build'),
     description: 'Enqueue a local C++ build (UBT) of the UE project. Returns a buildId; poll pof_ue_build_status. Runs locally — does NOT need a live editor.',
     inputSchema: obj(
-      { projectPath: STR, targetName: STR, ueVersion: STR, platform: STR, configuration: STR },
+      {
+        projectPath: STR,
+        targetName: STR,
+        ueVersion: STR,
+        platform: { type: 'string', enum: ['Win64', 'Linux', 'Mac'], description: 'Default Win64.' },
+        configuration: { type: 'string', enum: ['Debug', 'DebugGame', 'Development', 'Shipping', 'Test'], description: 'Default Development.' },
+        targetType: { type: 'string', enum: ['Editor', 'Game', 'Server', 'Client'], description: 'Default Editor.' },
+        additionalArgs: { type: 'array', items: STR, description: 'Extra UnrealBuildTool arguments, one per item.' },
+      },
       ['projectPath', 'targetName', 'ueVersion'],
     ),
     handler: (args, pof) =>
@@ -295,7 +303,25 @@ export const UE_TOOLS: ToolDef[] = [
         ueVersion: reqStr(args, 'ueVersion'),
         ...(optStr(args, 'platform') ? { platform: optStr(args, 'platform') } : {}),
         ...(optStr(args, 'configuration') ? { configuration: optStr(args, 'configuration') } : {}),
+        ...(optStr(args, 'targetType') ? { targetType: optStr(args, 'targetType') } : {}),
+        ...(Array.isArray(args.additionalArgs) ? { additionalArgs: args.additionalArgs } : {}),
       }),
+  },
+  {
+    name: 'pof_ue_build_control',
+    // Destructive: an abort kills a running compile, whoever started it.
+    annotations: writes('UE build control', { destructive: true }),
+    description:
+      'Act on one build by its id: `abort` stops a queued or running build, `rebuild` runs a recorded one again with the identical request and returns the new buildId. Ids come from pof_ue_build and pof_ue_build_status. Abort only a build you started, or one the owner asked you to stop.',
+    inputSchema: obj(
+      { action: { type: 'string', enum: ['abort', 'rebuild'] }, buildId: STR },
+      ['action', 'buildId'],
+    ),
+    handler: (args, pof) => {
+      const action = reqStr(args, 'action');
+      if (action !== 'abort' && action !== 'rebuild') throw new Error('"action" must be abort or rebuild');
+      return pof.post('/api/ue5-bridge/build', { action, buildId: reqStr(args, 'buildId') });
+    },
   },
   {
     name: 'pof_ue_build_status',

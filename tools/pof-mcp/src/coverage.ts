@@ -29,6 +29,7 @@ export const EXAMPLE_SKIP: Record<string, string> = {
   pof_ue_verify_semantic: 'needs POF_UE_ROOT + an item list — recorded by the UE suite',
   pof_ue_source_parse: 'needs POF_UE_ROOT on disk — recorded by the UE suite',
   pof_ue_build: 'enqueues a real build — recorded by the growth suite',
+  pof_ue_build_control: 'write tool: aborts or repeats a real build; covered by ue-tools.test.ts with a mocked client, never run live by the contract walker',
   pof_ue_build_status: 'needs a buildId / project path — recorded by the growth suite',
   pof_ue_build_health: 'needs a project path with build history — recorded by the UE suite',
   pof_asset_generate: 'spends provider credits / GPU time on every call — recorded by a bespoke case, never by the contract walker',

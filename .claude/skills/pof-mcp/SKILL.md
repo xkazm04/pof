@@ -117,7 +117,7 @@ current; the owner's clicks on the page wait for you in an inbox.
 
 | Live editor (bridge `:30040`) | Disk only |
 |---|---|
-| `pof_ue_manifest` (throws offline), `pof_ue_compile`, `pof_ue_run_tests`, `pof_ue_test_results`, `pof_drain_gates` (bridge executor) | `pof_ue_scan_project`, `pof_ue_scan_assets`, `pof_ue_verify_semantic`, `pof_ue_source_parse`, `pof_ue_build` (UBT), `pof_package_preflight`, `pof_asset_code_oracle` |
+| `pof_ue_manifest` (throws offline), `pof_ue_compile`, `pof_ue_run_tests`, `pof_ue_test_results`, `pof_drain_gates` (bridge executor) | `pof_ue_scan_project`, `pof_ue_scan_assets`, `pof_ue_verify_semantic`, `pof_ue_source_parse`, `pof_ue_build` (UBT), `pof_ue_build_control` (abort or repeat a build), `pof_package_preflight`, `pof_asset_code_oracle` |
 
 `pof_ue_status` is the one bridge read that degrades instead of throwing: check it first when
 a live-editor tool fails, and read its `editorState` (idle / pie / compiling).
