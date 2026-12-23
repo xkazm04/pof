@@ -6,8 +6,9 @@ import { getShowcase } from '@m/data/showcase';
 import { BackCover } from '@m/shelf/BackCover';
 import { Cover } from '@m/shelf/cover/Cover';
 import { RealGames } from '@m/shelf/cover/RealGames';
-import { realGame } from '@m/shelf/data';
-import { DevScene } from '@m/shelf/layers/scenes';
+import { DevScene, PlayButton } from '@m/shelf/layers/scenes';
+import { LAYER_TITLES } from '@m/shelf/layers/types';
+import { realGame, storeGames } from '@m/shelf/data';
 
 // The router dependency of every shelf link needs a mounted app router.
 vi.mock('@m/shelf/runtime/ShelfLink', () => ({
@@ -53,6 +54,10 @@ describe('real games and samples', () => {
     expect(back).toContain('href="/showcase/"');
     for (const words of [text(back), text(cover())]) expect(words).not.toMatch(/every game shown is a sample|its games are samples/i);
     expect(text(back)).toMatch(/the ten in the Showcase are real/);
+  });
+
+  it('a sample’s play button is named after the window it opens', () => {
+    expect(text(renderToStaticMarkup(<PlayButton game={storeGames()[0]!} open={() => {}} />)).trim()).toBe(LAYER_TITLES.play);
   });
 
   it('the game in development is not called the first real one', () => {

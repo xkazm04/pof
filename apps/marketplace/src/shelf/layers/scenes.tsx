@@ -7,7 +7,7 @@ import { AI_LABELS, audience, cost, gname, kind, lengthOf, titleCase, type Catal
 import { GameGenreIcon, Icon } from '../icons';
 import { Seal } from '../parts';
 import type { RealGame, ShelfGame, Stage } from '../types';
-import type { LayerActions } from './types';
+import { LAYER_TITLES, type LayerActions } from './types';
 
 export function CoverImage({ game, sizes, lazy = false, alt }: { game: ShelfGame; sizes: string; lazy?: boolean; alt?: string }) {
   return (
@@ -22,7 +22,7 @@ export function CoverImage({ game, sizes, lazy = false, alt }: { game: ShelfGame
   );
 }
 
-export function PlayButton({ game, open, text = 'Play now' }: { game: ShelfGame; open: LayerActions['open']; text?: string }) {
+export function PlayButton({ game, open, text = LAYER_TITLES.play }: { game: ShelfGame; open: LayerActions['open']; text?: string }) {
   return (
     <button type="button" className="primary" data-puff onClick={(e) => open('play', game.id, e.currentTarget)}>
       <Icon name="play" size={17} />

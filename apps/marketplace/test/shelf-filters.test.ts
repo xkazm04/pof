@@ -21,6 +21,13 @@ describe('choosing a framework', () => {
   });
 });
 
+describe('the note under the shelf', () => {
+  it('follows the gate: locked, then shown', () => {
+    expect(filters.shelfNote(224, 16, false)).toBe('224 sample games are open to everyone. 16 adult ones stay behind the date-of-birth check.');
+    expect(filters.shelfNote(224, 16, true)).toBe('All 240 sample games are shown, the 16 adult ones included.');
+  });
+});
+
 describe('the 18+ gate and a picked tag', () => {
   const chosen: filters.Filters = { genre: 'horror', type: 'decision-story', time: 'short', sort: 'az' };
 

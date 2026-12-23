@@ -15,7 +15,7 @@ import { Duo, Headline, type DuoPanel } from '../../parts';
 import { useShelf } from '../../runtime/context';
 import { prefersReducedMotion } from '../../runtime/motion';
 import type { ShelfGame } from '../../types';
-import { available, genreChoices, matched, onlyTag, tagChoices, withAdult, withFramework, withoutAdult, type FilterKey, type Filters } from './filters';
+import { available, genreChoices, matched, onlyTag, shelfNote, tagChoices, withAdult, withFramework, withoutAdult, type FilterKey, type Filters } from './filters';
 import { Reader, Results } from './Results';
 import { Tools } from './Tools';
 
@@ -302,7 +302,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
           </aside>
         </div>
         <p className="index-note">
-          {openToAll} games are open to everyone. {all - openToAll} adult games stay behind the date-of-birth gate.
+          {shelfNote(openToAll, all - openToAll, adult)}
         </p>
       </section>
     </>

@@ -106,6 +106,13 @@ export function onlyTag(f: Filters, tag: string): Filters {
   return { open: true, tag, sort: f.sort };
 }
 
+/** The line under the shelf: how many samples anyone sees, and where the adult ones are. */
+export function shelfNote(open: number, adultOnly: number, adult: boolean): string {
+  return adult
+    ? `All ${open + adultOnly} sample games are shown, the ${adultOnly} adult ones included.`
+    : `${open} sample games are open to everyone. ${adultOnly} adult ones stay behind the date-of-birth check.`;
+}
+
 /** Filters that count as "set" for Clear filters (not the extra row's toggle, not the order). */
 export function anyActive(f: Filters): boolean {
   return Object.entries(f).some(([k, v]) => v && k !== 'open' && k !== 'sort');
