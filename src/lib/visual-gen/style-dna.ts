@@ -104,6 +104,9 @@ export const STYLE_PROMPT_MAX_LENGTH = 1500;
  * A falsy fragment (style off, or no active profile) returns the prompt untouched —
  * including its original length, so a route's own "prompt too long" 400 still fires on
  * the user's text instead of being silently truncated behind their back.
+ *
+ * The cap cuts the STYLE, never the prompt. A prompt that leaves no room for more than the
+ * fragment's opening words is returned untouched too; `applyStyle` reports that as withheld.
  */
 export function applyStyleFragment(
   prompt: string,
@@ -112,6 +115,7 @@ export function applyStyleFragment(
 ): string {
   const base = prompt.trim();
   if (!fragment || !base) return prompt;
+  if (maxLength - base.length - 2 <= STYLE_DNA_FRAGMENT_PREFIX.length) return prompt;
   return `${base}. ${fragment}`.slice(0, maxLength);
 }
 

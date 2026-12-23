@@ -101,8 +101,13 @@ export function applyStyle(
 ): StyleOutcome & { prompt: string } {
   const { profile, res } = resolveProfile(db, req);
   const styled = styledPrompt(prompt, res, maxLength);
+  const promptChars = prompt.trim().length;
+  if (profile && res.fragment && promptChars > 0 && styled === prompt) {
+    const withheld = `the prompt is ${promptChars} characters, which leaves no room for the style (limit ${maxLength})`;
+    return { prompt, ...outcome({ ...res, applied: null, withheld }, []) };
+  }
   const dropped = profile && styled !== prompt
-    ? styleFragmentPreview(profile.dna, { promptChars: prompt.trim().length, maxLength }).dropped
+    ? styleFragmentPreview(profile.dna, { promptChars, maxLength }).dropped
     : [];
   return { prompt: styled, ...outcome(res, dropped) };
 }
