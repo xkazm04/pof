@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { buildProposalPrompt } from '@/lib/one-shot/design-prompts';
 import { proposalEnvelope } from '@/lib/one-shot/proposal-issues';
 import { seededLinkContext } from '@/lib/one-shot/proposal-link-context';
@@ -19,6 +20,9 @@ import { asGapTarget } from '@/lib/catalog/gap-analysis/rankGaps';
  * Spawns a CLI execution, awaits the @@CALLBACK JSON, validates it, and returns the proposal.
  */
 export async function POST(req: NextRequest) {
+  // The session runs with permissions skipped: only this app (or a token holder) may start one.
+  const denied = requireOperator(req);
+  if (denied) return denied;
   try {
     const body = await req.json() as Record<string, unknown>;
     const catalogId = typeof body.catalogId === 'string' ? body.catalogId : '';

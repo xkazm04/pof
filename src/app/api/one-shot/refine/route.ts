@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { buildRefinePrompt } from '@/lib/one-shot/design-prompts';
 import { proposalEnvelope } from '@/lib/one-shot/proposal-issues';
 import { seededLinkContext } from '@/lib/one-shot/proposal-link-context';
@@ -18,6 +19,9 @@ import type { OneShotProposal } from '@/stores/oneShotJobStore';
  * Mirrors /propose (same target rules) but uses buildRefinePrompt + a prior proposal.
  */
 export async function POST(req: NextRequest) {
+  // The session runs with permissions skipped: only this app (or a token holder) may start one.
+  const denied = requireOperator(req);
+  if (denied) return denied;
   try {
     const body = await req.json() as Record<string, unknown>;
     const catalogId = typeof body.catalogId === 'string' ? body.catalogId : '';

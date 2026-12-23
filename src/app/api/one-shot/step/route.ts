@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { listArtifacts, upsertArtifact } from '@/lib/pipeline-artifacts-db';
 import { gradeArtifact, hasRegisteredChecker } from '@/lib/catalog/headless';
@@ -162,6 +163,9 @@ function toOutcome(status: AcceptanceStatus): 'pass' | 'deferred' | 'fail' {
  * seeded entities are resolved from the static catalog seed as before.
  */
 export async function POST(req: NextRequest) {
+  // The session runs with permissions skipped: only this app (or a token holder) may start one.
+  const denied = requireOperator(req);
+  if (denied) return denied;
   try {
     const body = await req.json() as Record<string, unknown>;
     const catalogId = typeof body.catalogId === 'string' ? body.catalogId : '';
