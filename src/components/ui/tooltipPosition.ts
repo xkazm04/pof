@@ -1,0 +1,30 @@
+/** Where the shared Tooltip's bubble goes, in viewport pixels. Kept apart from the component so the geometry is testable. */
+
+/** Space between the trigger and the bubble. */
+const GAP = 6;
+/** Space kept between the bubble and the edge of the window. */
+const EDGE = 8;
+
+interface Box { left: number; top: number; width: number; height: number }
+
+/**
+ * Centred on the trigger, on the asked side. It changes side when only the other one has room, and slides
+ * sideways to stay inside the window. A bubble wider than the window starts at the left edge.
+ */
+export function tooltipPosition(
+  trigger: Box,
+  bubble: { width: number; height: number },
+  view: { width: number; height: number },
+  placement: 'top' | 'bottom',
+): { left: number; top: number } {
+  const above = trigger.top - GAP - bubble.height;
+  const below = trigger.top + trigger.height + GAP;
+  const fitsAbove = above >= EDGE;
+  const fitsBelow = below + bubble.height <= view.height - EDGE;
+  const onTop = placement === 'top' ? fitsAbove || !fitsBelow : fitsAbove && !fitsBelow;
+  const centred = trigger.left + trigger.width / 2 - bubble.width / 2;
+  return {
+    left: Math.round(Math.max(EDGE, Math.min(centred, view.width - EDGE - bubble.width))),
+    top: Math.round(onTop ? above : below),
+  };
+}

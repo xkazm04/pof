@@ -1,109 +1,153 @@
 'use client';
 
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useState } from 'react';
-import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, FocusEvent, PointerEvent, ReactElement, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Z_INDEX } from '@/lib/constants';
+import { tooltipPosition } from './tooltipPosition';
 
 interface TooltipProps {
   /**
-   * The trigger element. Must be a single React element that can accept
-   * `aria-describedby`, `onFocus`, `onBlur`, `onMouseEnter`, `onMouseLeave`,
-   * and `onKeyDown` props (e.g. a button or input).
+   * The trigger element. Must be a single React element that passes `aria-describedby`,
+   * `onFocus`, `onBlur`, `onPointerEnter`, `onPointerLeave` and `onPointerUp` on to its DOM
+   * node (e.g. a button or input). It gets no wrapper, so a swap never moves the layout.
    */
-  children: ReactElement;
+  children: ReactElement<TriggerProps>;
   /** Tooltip body. A plain string stays single-line; pass `multiline` for richer nodes. */
   content: ReactNode;
   /**
    * Allow the bubble to wrap onto multiple lines (capped width, left-aligned).
-   * Use for definitions/examples; the default single-line `nowrap` suits short labels.
+   * Use for definitions/examples; the default keeps a short label on one line and wraps
+   * only what is wider than the window.
    */
   multiline?: boolean;
-  /** Which side of the trigger the bubble opens on. Defaults to `top`. */
+  /** Which side of the trigger the bubble opens on, if it has room there. Defaults to `top`. */
   placement?: 'top' | 'bottom';
 }
+
+interface TriggerProps {
+  disabled?: boolean;
+  style?: CSSProperties;
+  'aria-describedby'?: string;
+  onFocus?: (e: FocusEvent) => void;
+  onBlur?: (e: FocusEvent) => void;
+  onPointerEnter?: (e: PointerEvent) => void;
+  onPointerLeave?: (e: PointerEvent) => void;
+  onPointerUp?: (e: PointerEvent) => void;
+}
+
+/**
+ * Where the bubble is attached. An open `<dialog>` covers everything outside it, and the Floor Plan's
+ * colours are set on its own root, so the bubble goes inside the nearest of those; else the body.
+ */
+const HOST_SELECTOR = 'dialog[open], [data-floor-theme]';
 
 /**
  * Accessible tooltip primitive.
  *
- * - Wraps a single trigger element and links it to the tooltip via
- *   `aria-describedby` so screen readers announce `content` when focus reaches
- *   the trigger.
- * - Tooltip element carries `role="tooltip"` and a stable id.
- * - Visible on hover AND keyboard focus.
- * - Escape dismisses while focused (returns focus to trigger by default).
- * - Skips portal/positioning — relative-positioned, mirrors prior visual API.
+ * - Links the trigger to the bubble via `aria-describedby` while it is open, beside any
+ *   description the trigger already had. The bubble carries `role="tooltip"`.
+ * - Opens on hover, on keyboard focus and on a tap (a second tap, or a tap elsewhere, closes it).
+ * - Escape dismisses it, whatever has the focus.
+ * - Opens on hover over a disabled control too: that is where "why is this off" is asked.
+ * - Portalled and `position: fixed`: a scrolling column cannot clip it, and it follows its
+ *   trigger on scroll and resize. It takes no clicks, so it never blocks what is under it.
  */
 export function Tooltip({ children, content, multiline = false, placement = 'top' }: TooltipProps) {
-  const [show, setShow] = useState(false);
+  /** The trigger's DOM node while the bubble is open. It comes from the event, so the trigger needs no ref. */
+  const [anchor, setAnchor] = useState<Element | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
   const tooltipId = useId();
 
-  const open = useCallback(() => setShow(true), []);
-  const close = useCallback(() => setShow(false), []);
+  // After every render while open: new content can change the bubble's size.
+  useLayoutEffect(() => {
+    if (anchor) place(bubble.current, anchor, placement);
+  });
 
-  // Close on Escape (global handler while open) — no DOM measurement needed.
   useEffect(() => {
-    if (!show) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setShow(false);
+    if (!anchor) return;
+    const follow = () => place(bubble.current, anchor, placement);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAnchor(null);
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [show]);
+    const onDown = (e: Event) => {
+      if (!anchor.contains(e.target as Node)) setAnchor(null);
+    };
+    // Capture: scroll does not bubble, and a trigger may stop its own keys and presses.
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [anchor, placement]);
 
   if (!isValidElement(children)) {
     // Fail-soft: render children as-is if not a single element.
     return <>{children}</>;
   }
 
-  const child = children as ReactElement<{
-    'aria-describedby'?: string;
-    onFocus?: (e: unknown) => void;
-    onBlur?: (e: unknown) => void;
-    onKeyDown?: (e: KeyboardEvent) => void;
-  }>;
+  const own = children.props;
 
-  const triggerProps = {
-    'aria-describedby': show ? tooltipId : child.props['aria-describedby'],
-    onFocus: (e: unknown) => {
-      open();
-      child.props.onFocus?.(e);
+  const triggerProps: TriggerProps = {
+    'aria-describedby': [own['aria-describedby'], anchor && tooltipId].filter(Boolean).join(' ') || undefined,
+    onFocus: (e) => {
+      setAnchor(e.currentTarget);
+      own.onFocus?.(e);
     },
-    onBlur: (e: unknown) => {
-      close();
-      child.props.onBlur?.(e);
+    onBlur: (e) => {
+      setAnchor(null);
+      own.onBlur?.(e);
     },
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-      child.props.onKeyDown?.(e);
+    // A finger "enters" when it lands and "leaves" when it lifts, so touch is read from the tap alone.
+    onPointerEnter: (e) => {
+      if (e.pointerType !== 'touch') setAnchor(e.currentTarget);
+      own.onPointerEnter?.(e);
     },
+    onPointerLeave: (e) => {
+      if (e.pointerType !== 'touch') setAnchor(null);
+      own.onPointerLeave?.(e);
+    },
+    // A finger that scrolls ends in pointercancel, never here.
+    onPointerUp: (e) => {
+      if (e.pointerType === 'touch') setAnchor(anchor ? null : e.currentTarget);
+      own.onPointerUp?.(e);
+    },
+    // globals.css takes the pointer away from a disabled control; a disabled one still ignores the click.
+    ...(own.disabled ? { style: { ...own.style, pointerEvents: 'auto' } } : {}),
   };
 
   return (
-    <div
-      className="relative inline-flex"
-      onMouseEnter={open}
-      onMouseLeave={close}
-    >
-      {cloneElement(child, triggerProps)}
-      {show && (
+    <>
+      {cloneElement(children, triggerProps)}
+      {anchor && createPortal(
         <div
+          ref={bubble}
           id={tooltipId}
           role="tooltip"
+          style={{ zIndex: Z_INDEX.tooltip }}
           className={[
-            'absolute left-1/2 -translate-x-1/2 z-50 pointer-events-none',
-            'bg-surface-hover border border-border-bright rounded text-2xs text-text',
-            placement === 'bottom' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
-            multiline
-              ? 'px-2.5 py-1.5 w-max max-w-[16rem] whitespace-normal text-left leading-snug'
-              : 'px-2 py-1 whitespace-nowrap',
+            'fixed left-0 top-0 w-max pointer-events-none whitespace-normal text-left',
+            'bg-surface-hover border border-border-bright rounded text-sm text-text',
+            multiline ? 'px-2.5 py-1.5 max-w-[16rem] leading-snug' : 'px-2 py-1 max-w-[calc(100vw-1rem)]',
           ].join(' ')}
         >
           {content}
-        </div>
+        </div>,
+        anchor.closest(HOST_SELECTOR) ?? document.body,
       )}
-    </div>
+    </>
   );
 }
 
-// Keep ReactNode import alive for downstream consumers that may have relied
-// on the previous (looser) typing during incremental migration.
-export type TooltipContent = ReactNode;
+function place(bubble: HTMLElement | null, anchor: Element, placement: 'top' | 'bottom') {
+  if (!bubble) return;
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
+  const at = tooltipPosition(anchor.getBoundingClientRect(), bubble.getBoundingClientRect(), { width, height }, placement);
+  bubble.style.left = `${at.left}px`;
+  bubble.style.top = `${at.top}px`;
+}
