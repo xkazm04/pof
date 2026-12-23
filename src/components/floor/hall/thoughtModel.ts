@@ -5,9 +5,9 @@
 import type { Entry } from './docket';
 import { arr, at, atArr, atNum, atStr, bool } from './json';
 
-export interface ThoughtChoice { id: string; label: string; text?: string; image?: string }
+export interface ThoughtChoice { id: string; label: string; text?: string; image?: string; noPicture?: boolean }
 export interface ThoughtItemView {
-  id: string; label: string; type: string; text?: string; image?: string; audio?: string; files: string[];
+  id: string; label: string; type: string; text?: string; image?: string; noPicture?: boolean; audio?: string; files: string[];
   /** Variants to pick one of; `needsPick` also without them, when they can not be read here. */
   choices: ThoughtChoice[]; needsPick: boolean; picked?: string;
 }
@@ -27,15 +27,18 @@ const fileUrl = (e: Entry, path: string | undefined) => {
   return `/api/games/${encodeURIComponent(game)}/thoughts/${encodeURIComponent(thought)}/file?path=${encodeURIComponent(path)}`;
 };
 
+/** A thought file's address, or the game path of an asset (drawn through the game's media route). */
+const pictureOf = (e: Entry, v: unknown) => ({ image: fileUrl(e, atStr(v, 'image')) ?? atStr(v, 'gameImage'), noPicture: bool(at(v, 'noPicture')) });
+
 function itemOf(e: Entry, i: unknown): ThoughtItemView {
   const own = atArr(i, 'variants');
   const exploration = atStr(i, 'explorationId');
   const choices: ThoughtChoice[] = own.length
-    ? own.map((v) => ({ id: atStr(v, 'id') ?? '', label: atStr(v, 'label') ?? '', text: atStr(v, 'text'), image: fileUrl(e, atStr(v, 'image')) }))
+    ? own.map((v) => ({ id: atStr(v, 'id') ?? '', label: atStr(v, 'label') ?? '', text: atStr(v, 'text'), ...pictureOf(e, v) }))
     : (e.studies?.[exploration ?? ''] ?? []).map((v) => ({ id: v.id, label: v.label, text: v.summary, image: v.cover?.path }));
   return {
     id: atStr(i, 'id') ?? '', label: atStr(i, 'label') ?? '', type: atStr(i, 'type') ?? 'text', text: atStr(i, 'text'),
-    image: fileUrl(e, atStr(i, 'image')), audio: fileUrl(e, atStr(i, 'audio')),
+    ...pictureOf(e, i), audio: fileUrl(e, atStr(i, 'audio')),
     files: atArr(i, 'files').filter((f): f is string => typeof f === 'string'),
     choices, needsPick: own.length > 0 || !!exploration, picked: atStr(i, 'picked'),
   };

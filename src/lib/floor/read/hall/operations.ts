@@ -15,6 +15,7 @@ import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, Wor
 import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, type FloorGame } from '@/lib/floor/read/game';
+import { imagePath } from '@/lib/floor/read/l0/snapshotAreas';
 import { catalogLabel } from '@/lib/records/vocabulary';
 import type { HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
@@ -44,15 +45,22 @@ function thoughtWait(state: string, reason: string | null, parts: readonly Thoug
 const NOTE_MAX = 2000;
 
 /** The items of the part under review, each field bounded by the contract's own limit. */
-function reviewItems(json: string): Record<string, unknown>[] {
+function reviewItems(game: FloorGame, json: string): Record<string, unknown>[] {
   const raw = jsonOf(json);
   const list = raw.ok && Array.isArray(raw.data) ? raw.data as Partial<ThoughtItem>[] : [];
-  const picture = (v: unknown) => str((v as { path?: unknown } | undefined)?.path);
+  // `{ path }` is the thought's own file; `{ asset }` is a picture of the game, shown when the media route has it.
+  const picture = (v: unknown): Record<string, unknown> => {
+    const ref = v as { path?: unknown; asset?: unknown } | undefined;
+    if (!ref) return {};
+    if (str(ref.path)) return { image: ref.path };
+    const served = hasTable(game.db, 'gs_assets') ? imagePath(game, ref) : undefined;
+    return served ? { gameImage: served } : { noPicture: true };
+  };
   return list.slice(0, 12).map((i) => compact({
     id: str(i.id), label: trunc(i.label, 60), type: str(i.type), text: trunc(i.text, 8000),
-    image: picture(i.image), audio: trunc(i.audio, 400),
+    ...picture(i.image), audio: trunc(i.audio, 400),
     files: i.files?.slice(0, 60).map((f) => trunc(f, 400)),
-    variants: i.variants?.slice(0, 6).map((v) => compact({ id: str(v.id), label: trunc(v.label, 60), text: trunc(v.text, 2000), image: picture(v.image) })),
+    variants: i.variants?.slice(0, 6).map((v) => compact({ id: str(v.id), label: trunc(v.label, 60), text: trunc(v.text, 2000), ...picture(v.image) })),
     explorationId: str(i.explorationId), picked: str(i.picked),
   }));
 }
@@ -61,7 +69,7 @@ function reviewItems(json: string): Record<string, unknown>[] {
  * What the owner's review of a thought needs. Items are sent only for a part that can be answered now (waiting for
  * review, or approved and stopped in apply), so the text of the other parts does not travel with the Hall.
  */
-function thoughtReview(t: ThoughtRow, parts: readonly ThoughtPartRow[], unread: boolean): Record<string, unknown> {
+function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPartRow[], unread: boolean): Record<string, unknown> {
   const current = parts.find((x) => x.idx === t.part_index);
   const canSendBack = t.state === 'stuck' && current?.state === 'approved' && current.idx === parts.at(-1)?.idx && applyStopOf(t.reason) !== null;
   // Poof adds the failure under the owner's words on such a send-back; both count against one limit.
@@ -77,7 +85,7 @@ function thoughtReview(t: ThoughtRow, parts: readonly ThoughtPartRow[], unread: 
       return compact({
         id: x.part_id, index: x.idx, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state,
         note: trunc(str(own?.trim()), NOTE_MAX), applyFailed: trunc(str(failed?.trim()), NOTE_MAX),
-        items: answerable ? reviewItems(x.items_json) : undefined,
+        items: answerable ? reviewItems(game, x.items_json) : undefined,
       });
     }),
   };
@@ -251,7 +259,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         ...(open ? thoughtWait(t.state, t.reason, parts) : { needs: 'none' }), open, status: t.state,
         reason: t.state === 'failed' || t.state === 'cancelled' ? trunc(str(t.reason), 4000) : undefined,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
-        ...thoughtReview(t, parts, unread.has(t.id)),
+        ...thoughtReview(game, t, parts, unread.has(t.id)),
         // The resume route's own rule: a session that read every message and went quiet can be told again.
         tellAgain: hasTable(db, 'gs_inbox') && canTellSessionAgain(db, t as Parameters<typeof canTellSessionAgain>[1]) || undefined,
         at: t.created_at, settledAt: t.ended_at ?? undefined,

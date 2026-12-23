@@ -3,6 +3,9 @@
  * sent is checked against the route's schema and, where the store can, applied to the same database.
  */
 import Database from 'better-sqlite3';
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { ReviewThoughtBodySchema, runParse, type ReviewThoughtBody } from '@pof-std/contracts';
@@ -65,12 +68,25 @@ function operations() {
 }
 const sent = () => operations().find((o) => o.id.endsWith(T)) as unknown as Record<string, unknown> & { parts: Record<string, unknown>[] };
 
-async function open() {
+/** The Hall as one read of the database gives it. */
+function hallSource() {
   const hall = { ...floorFixture('rtai').hall, gameId: G, decisions: [], explorations: [], voice: [], operations: operations() };
-  const source = { ...fixtureSource, hall: async () => ({ ok: true as const, data: hall }) };
-  const view = render(<HallApp source={source} gameId={G} item={{ kind: 'operation', id: `${G}:thought:${T}` }} onSelect={vi.fn()} onExit={vi.fn()} onOpen={vi.fn()} />);
+  return { ...fixtureSource, hall: vi.fn(async () => ({ ok: true as const, data: hall })) };
+}
+const app = (source: ReturnType<typeof hallSource>) => <HallApp source={source} gameId={G} item={{ kind: 'operation', id: `${G}:thought:${T}` }} onSelect={vi.fn()} onExit={vi.fn()} onOpen={vi.fn()} />;
+
+/**
+ * The bar is on the page before the Hall's keys are listening (they attach in an effect), so a test that presses a
+ * key waits for the listener, not for the bar: under load the press was otherwise made to nobody.
+ */
+async function ready(view: ReturnType<typeof render>, listener: ReturnType<typeof vi.spyOn>) {
+  await waitFor(() => expect(listener).toHaveBeenCalledWith('keydown', expect.any(Function)));
   await waitFor(() => expect(view.container.querySelector('[data-testid="hall-confirm"]')).not.toBeNull());
   return view.container;
+}
+async function open() {
+  const listener = vi.spyOn(window, 'addEventListener');
+  return ready(render(app(hallSource())), listener);
 }
 const key = (k: string) => act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
 const confirmBtn = (c: HTMLElement) => c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement;
@@ -242,4 +258,38 @@ it('a session thought whose messages were all read can be told again, and does n
   // Now a message waits unread: it is not offered twice, and the page says so.
   expect(sent()).toMatchObject({ unread: true });
   expect(sent().tellAgain).toBeUndefined();
+});
+
+it('a pick not yet sent stays through a re-read of the Hall and a look away', async () => {
+  reviewing();
+  const listener = vi.spyOn(window, 'addEventListener');
+  const view = render(app(hallSource()));
+  await ready(view, listener);
+  await key('2');
+  const again = hallSource();
+  await act(async () => { view.rerender(app(again)); });
+  await waitFor(() => expect(again.hall).toHaveBeenCalled());
+  expect(says(view.container)).toContain('Enter picks "Hood"');
+  view.unmount();
+  expect(says(await open())).toContain('Enter picks "Hood"');
+});
+
+it('a picture named by asset is drawn from the game, and one Poof does not hold says so', async () => {
+  seed('review', 0, [{ title: 'Concept', state: 'review', items: [
+    { id: 'art', label: 'Art concept', type: 'image', image: { asset: 'gone' } },
+    { id: 'alt', label: 'Variants', type: 'image', variants: [{ id: 'a', label: 'Tabard', image: { asset: 'sheet' } }, { id: 'b', label: 'Hood' }] },
+  ] }]);
+  const root = mkdtempSync(join(tmpdir(), 'pof-test-hall-asset-'));
+  writeFileSync(join(root, 'sheet.png'), 'png');
+  db.prepare("INSERT INTO gs_assets (game_id, id, name, path) VALUES (?, 'sheet', 'Sheet', 'sheet.png')").run(G);
+  const g = floorGame(G, { db, now: NOW, root, snapshot: buildSnapshot(G, NOW, { db }) });
+  if (!g.ok) throw new Error('no game');
+  const op = buildOperations(g.data).operations.find((o) => o.id.endsWith(T)) as unknown as { parts: { items: Record<string, unknown>[] }[] };
+  unlinkSync(join(root, 'sheet.png'));
+  rmdirSync(root);
+  const [art, alt] = op.parts[0].items;
+  expect(art).toMatchObject({ noPicture: true });
+  expect((alt.variants as object[])[0]).toMatchObject({ gameImage: 'sheet.png' });
+  const c = await open(); // read without the game folder: neither picture is served
+  expect(c.querySelector('[data-item="art"]')?.textContent).toContain('Its picture cannot be shown here.');
 });

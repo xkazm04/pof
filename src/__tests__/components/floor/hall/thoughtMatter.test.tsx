@@ -50,7 +50,8 @@ function drawn(id: string): string {
 it('draws the parts without a recipe and says which part waits for the owner', () => {
   thought('t-00000001', 'review', null, null, [['Concept', 'review', 'approved'], ['Package', 'review', 'review'], ['Rows', 'auto', 'todo']]);
   const text = drawn('t-00000001');
-  expect(text).toContain('Concept · Approved · you approve it');
+  expect(text).toContain('Concept · Approved');
+  expect(text).not.toContain('Approved · you approve it');
   expect(text).toContain('Package · Waits for you · you approve it');
   expect(text).toContain('Rows · Not started · goes on by itself');
   expect(text).toContain('The part "Package" waits for your approval.');

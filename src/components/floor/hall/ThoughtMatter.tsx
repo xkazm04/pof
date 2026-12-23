@@ -24,9 +24,11 @@ function Timeline({ parts, live, partIndex }: { parts: ThoughtPartView[]; live: 
         {parts.map((p) => {
           // Nothing waits on a thought that has ended.
           const word = !live && (p.state === 'review' || p.state === 'running') ? 'Not finished' : PART_STATE[p.state] ?? p.state;
+          // Who approves is said only while there is still something to come or to approve.
+          const gate = live && p.state !== 'approved' && p.gate ? PART_GATE[p.gate] ?? p.gate : undefined;
           return (
             <li key={p.index} data-state={p.state} aria-current={p.index === partIndex ? 'step' : undefined}>
-              {[p.title, word, p.gate ? PART_GATE[p.gate] ?? p.gate : undefined].filter(Boolean).join(' · ')}
+              {[p.title, word, gate].filter(Boolean).join(' · ')}
             </li>
           );
         })}

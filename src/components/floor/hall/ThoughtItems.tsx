@@ -9,6 +9,8 @@ import { choiceId, thoughtPickOrder, type ThoughtItemView } from './thoughtModel
 import t from './Thought.module.css';
 import ui from './ui.module.css';
 
+const NoPicture = () => <p className={ui.by}>Its picture cannot be shown here.</p>;
+
 type Props = MatterProps & { items: ThoughtItemView[]; canPick: boolean };
 
 function Choices({ item, p }: { item: ThoughtItemView; p: Props }) {
@@ -25,7 +27,7 @@ function Choices({ item, p }: { item: ThoughtItemView; p: Props }) {
             {c.image ? (
               // eslint-disable-next-line @next/next/no-img-element -- a thought or Studio file served by its route
               <img className={t.picture} src={p.media(c.image)} alt={`Variant ${c.label}`} />
-            ) : null}
+            ) : c.noPicture ? <NoPicture /> : null}
             <strong>{c.label}</strong>
             <Prose text={c.text} />
             {item.picked === c.id ? <Tag tone="success">Picked</Tag>
@@ -48,7 +50,7 @@ export function ThoughtItems(p: Props) {
           {item.image ? (
             // eslint-disable-next-line @next/next/no-img-element -- a thought file served by its route
             <img className={t.picture} src={p.media(item.image)} alt={item.label} />
-          ) : null}
+          ) : item.noPicture ? <NoPicture /> : null}
           {item.audio ? <AudioPlayer src={p.media(item.audio)} label={item.label} /> : null}
           {item.files.length ? (
             <ul className={t.files} aria-label={`${item.label}: files changed`}>{item.files.map((f) => <li key={f}>{f}</li>)}</ul>
