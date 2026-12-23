@@ -565,7 +565,8 @@ entities. Nothing reaches the canon or the catalogs until the operator accepts a
   (it claims no beat, or its claim was refused). `notLoaded` lists quest folders whose `quest.json` is missing
   or not `gtai.quest/1`. `/story` with GTAI active (`?g=gtai`, or the remembered game) renders it
   (`components/story/GtaiCampaignMap.tsx`): one column per act above the Orrery. With no packages it shows
-  the skeleton and "no contracts yet". The graph is derived on every read and is NOT imported into
+  the skeleton and "no contracts yet". At 720 px and under the acts and the map take turns (`data-pane`, one
+  button). The graph is derived on every read and is NOT imported into
   `story_graphs`, so the Walk control does not apply to it; other games keep the stored-graph view.
 - **Tests:** `src/__tests__/games/gtai-quest/` (one clean act1 fixture, one mutation per code; loaders run
   against `os.tmpdir()`).

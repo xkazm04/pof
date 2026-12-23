@@ -13,6 +13,7 @@ import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import styles from '@/components/story/StoryPage.module.css';
 import { OrreryView } from '@/components/story/orrery/OrreryView';
 import type { StatusLevel } from '@/lib/status-token';
 import type { CampaignActView, CampaignBeatView, CampaignMap } from '@/lib/games/story/campaignMap';
@@ -77,7 +78,8 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** `VAR_NEVER_READ` reads as "var never read". */
 const checkWords = (code: string) => code.toLowerCase().replaceAll('_', ' ');
 
-function Summary({ map }: { map: CampaignMapPayload }) {
+/** On a phone the acts and the map take turns (`StoryPage.module.css`); a wider window shows both and no button. */
+function Summary({ map, acts, onActs }: { map: CampaignMapPayload; acts: boolean; onActs: (open: boolean) => void }) {
   const f = map.findings;
   return (
     <div data-testid="gtai-campaign-summary" className="grid gap-3 px-6 py-3">
@@ -88,7 +90,11 @@ function Summary({ map }: { map: CampaignMapPayload }) {
         </span>
         <StatusTag level={f.errors > 0 ? 'bad' : f.warnings > 0 ? 'warn' : 'ok'} word={`${count(f.errors, 'error')} · ${count(f.warnings, 'warning')}`} />
         <a href="/story?g=pof" className="focus-ring text-xs text-text-muted underline underline-offset-4 hover:text-text">Stored graphs (PoF)</a>
+        <button type="button" onClick={() => onActs(!acts)} className={`focus-ring rounded border border-border-bright px-3 text-sm text-text ${styles.actsButton}`}>
+          {acts ? 'Show the map' : 'Show the acts'}
+        </button>
       </div>
+      <div className={`grid min-w-0 gap-3 ${styles.acts}`}>
       {map.contractCount === 0 && (
         <p data-testid="gtai-campaign-empty" className="text-xs text-text-muted">
           No contracts yet: this is the campaign skeleton (the acts and arc beats from pitch.md). A quest package
@@ -105,16 +111,18 @@ function Summary({ map }: { map: CampaignMapPayload }) {
           Story checks to look at: {f.codes.map(checkWords).join(', ')}.
         </p>
       )}
-      <div className="flex gap-2 overflow-x-auto">{map.acts.map((a) => <Act key={a.act} a={a} />)}</div>
+      <div className={`flex gap-2 overflow-x-auto ${styles.actRow}`}>{map.acts.map((a) => <Act key={a.act} a={a} />)}</div>
       <MicroLabel tone="muted">
         Owner-only open canon: {map.protectedVars.join(', ')}. Locked beats: {map.protectedBeats.map((b) => b.id).join(', ') || 'none'}.
       </MicroLabel>
+      </div>
     </div>
   );
 }
 
 export function GtaiCampaignMap() {
   const [state, setState] = useState<Load>({ kind: 'loading' });
+  const [acts, setActs] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void fetchCampaign().then((next) => { if (!cancelled) setState(next); });
@@ -136,9 +144,9 @@ export function GtaiCampaignMap() {
   const { map } = state;
   const dataset = { key: 'gtai-campaign', label: `GTAI campaign · ${map.graph.nodes.length} nodes`, graph: map.graph, hash: map.hash };
   return (
-    <div className="flex h-full flex-col">
-      <div className="max-h-[45%] shrink-0 overflow-auto"><Summary map={map} /></div>
-      <div className="min-h-0 flex-1"><OrreryView datasets={[dataset]} className="h-full" /></div>
+    <div className={`flex h-full flex-col ${styles.campaign}`} data-pane={acts ? 'acts' : 'map'}>
+      <div className={`max-h-[45%] shrink-0 overflow-auto ${styles.summary}`}><Summary map={map} acts={acts} onActs={setActs} /></div>
+      <div className={`min-h-0 flex-1 ${styles.map}`}><OrreryView datasets={[dataset]} className="h-full" /></div>
     </div>
   );
 }
