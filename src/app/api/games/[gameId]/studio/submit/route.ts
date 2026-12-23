@@ -4,7 +4,8 @@
  * `@/lib/game-status/gate`; the page gets a token from `GET .../status/gate`). Applies verdicts and notes, then at
  * most one of: `pickVariantId` (writes the decision's answer through `recordOwnerAction` in the same transaction),
  * `override` (an `owner` round with one variant, picked), `more` (with `preset`: a council run into the next round's
- * folder; without: a request for the chat agent). An optional `note` travels with any of them: stored as the
+ * folder; without: a request for the chat agent), `park` (true sets the question aside and stops its council run, false
+ * takes it up again). An optional `note` travels with any of them: stored as the
  * exploration's `ownerNote` (history in `studio_notes`) and, with a pick, appended to the answer. Answers `{ exploration, inboxId?, councilRunId?, roundId?, requestId?, note? }`.
  * A council run that does not start leaves its direction as a request to the agent (`requestId`, with `note` saying why).
  */

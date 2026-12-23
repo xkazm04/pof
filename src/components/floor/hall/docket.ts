@@ -148,21 +148,22 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
   for (const d of hall.decisions) {
     const ex = explorationFor(hall, d);
     const choosing = ex?.state === 'exploring';
+    const aside = ex?.state === 'parked' && !d.settled;
     const fresh = ex?.studioStatus === 'new-round';
     const rounds = roundsOf(ex);
     const variants = rounds.flatMap((r) => r.variants);
     const last = rounds.at(-1);
     const clips = last?.variants.filter((b) => b.clip).length ?? 0;
     const shown = last?.variants.find((b) => b.picked) ?? last?.variants.find((b) => b.verdict === 'keep') ?? last?.variants.find((b) => b.cover);
-    const state = fresh ? 'New round' : d.stateLabel || DECISION_STATE[d.state as DecisionState].word;
+    const state = fresh ? 'New round' : aside ? 'Set aside' : d.stateLabel || DECISION_STATE[d.state as DecisionState].word;
     const sub = last
       ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`].join(' · ')
       : `${d.areaLabel} · ${state}`;
     add({
       ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub, state, area: d.area,
-      bucket: fresh ? 'New rounds' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
+      bucket: fresh ? 'New rounds' : aside ? 'Set aside' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
       rank: fresh ? 2 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : choosing ? 3 : 6,
-      waiting: fresh || !d.settled, pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
+      waiting: fresh || (!d.settled && !aside), pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
       decision: d, exploration: ex, rounds, variants,
     }, d.links.l0 ?? [], d);
   }

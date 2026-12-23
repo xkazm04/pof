@@ -9,7 +9,7 @@ import type { VariantVerdict } from '@/lib/decision-studio/types';
 import type { Entry } from './docket';
 import { atArr } from './json';
 
-export type ReplyMode = 'pick' | 'own' | 'ask';
+export type ReplyMode = 'pick' | 'own' | 'ask' | 'park';
 
 export interface Draft {
   round: number; pick: string; note: string; mode: ReplyMode;
@@ -54,7 +54,8 @@ const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.explo
 
 /** The modes the reply bar offers for a matter (only those some door can record, plus the note). */
 export function modesOf(e: Entry): [ReplyMode, string][] {
-  if (e.kind === 'decision' && openStudio(e)) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round']];
+  if (e.kind === 'decision' && openStudio(e)) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
+  if (e.kind === 'decision' && e.exploration?.state === 'parked') return [['pick', 'Note'], ['own', 'My answer'], ['park', 'Take up again']];
   if (e.kind === 'decision') return [['pick', draftOf(e.decision) ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
   return [['pick', 'Note']];
 }
@@ -114,6 +115,12 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
       says: `Enter writes your own answer to ${label} and picks it.` };
     return { label: 'Save answer', valid: true, write: { door: 'status/actions', body: { kind: 'answer', dimension, value: note }, says: '' },
       says: `Enter records your answer to ${label}. The agent reads it next.` };
+  }
+  if (q.mode === 'park' && ex) {
+    if (ex.state === 'picked') return none('Set aside', 'This question is answered, so it cannot be set aside.');
+    const aside = ex.state === 'exploring';
+    return { label: aside ? 'Set aside' : 'Take up again', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { park: aside }), says: '' },
+      says: (aside ? `Enter takes ${label} off your list. Its rounds are kept, and you can take it up again.` : `Enter opens the rounds of ${label} again.`) + (note ? ' Your note is kept with it.' : '') };
   }
   if (q.mode === 'ask') {
     if (!open) return none('New round', 'These rounds are closed, so no new one can be added. Write your own answer instead.');

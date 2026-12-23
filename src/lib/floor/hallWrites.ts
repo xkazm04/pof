@@ -38,13 +38,15 @@ export interface StatusActionBody {
   choice?: string;
 }
 
-/** `POST .../studio/submit` body (`StudioSubmit`): verdicts and notes, then at most one of pick / override / more. */
+/** `POST .../studio/submit` body (`StudioSubmit`): verdicts and notes, then at most one of pick / override / more / park. */
 export interface StudioSubmitBody {
   explorationId: string;
   verdicts: { variantId: string; verdict: 'keep' | 'drop' | 'none'; note?: string }[];
   pickVariantId?: string;
   override?: string;
   more?: { direction: string };
+  /** true sets the question aside, false takes it up again. */
+  park?: boolean;
   note?: string;
 }
 

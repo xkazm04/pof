@@ -93,6 +93,8 @@ export interface StudioSubmit {
   override?: string;
   /** Ask for another round. `preset` = a council preset id; omitted = the chat agent serves it. */
   more?: { direction: string; preset?: string; kind?: OutputKind };
+  /** true sets an open exploration aside (`parked`), false takes it up again. Not with a pick, an override or `more`. */
+  park?: boolean;
   /**
    * An exploration-level note that travels with any submit (pick, override, more, or verdicts alone): stored as the
    * exploration's `ownerNote` (latest wins, history kept). With a pick it is also appended to the decision's answer.

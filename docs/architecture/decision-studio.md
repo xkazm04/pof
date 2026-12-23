@@ -80,7 +80,9 @@ The Studio has no page of its own any more. The Hall (`src/components/floor/hall
 `project-status.md` "The page") reads the Studio through the Floor Plan's hall read model
 (`src/lib/floor/read/hall/explorations.ts`: explorations, rounds and variants with file URLs from
 `studioFileUrl`) and writes through the same doors the `/decide` page used (`src/lib/floor/hallWrites.ts`):
-`studio/submit` for a pick, an override, verdicts and notes, or `more` (a new round with a direction),
+`studio/submit` for a pick, an override, verdicts and notes, `more` (a new round with a direction) or `park`
+(true sets the question aside: state `parked`, its council run is stopped, it leaves the owner's queue and shows
+under Settled as "Set aside"; false takes it up again, unless the decision has another open question),
 and `studio/handoff` for the move to production. Every link to a decision is `hallUrl(gameId,
 dimension)` (`src/lib/decision-studio/urls.ts`, over the Floor Plan's `floorHref`).
 

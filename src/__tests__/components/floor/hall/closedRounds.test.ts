@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorHall, HallExploration } from '@/lib/floor/types';
-import { buildDocket, type Entry } from '@/components/floor/hall/docket';
+import { buildDocket, type Docket, type Entry } from '@/components/floor/hall/docket';
+import { accepts } from '@/components/floor/hall/queue';
 import { finalPlan, modesOf, newDraft } from '@/components/floor/hall/reply';
 
 const castra = floorFixture('castra-clausa');
@@ -48,6 +49,19 @@ describe('a decision with a closed Studio question', () => {
     const own = finalPlan(e, { ...newDraft(e), mode: 'own', note: 'Hand-drawn frames' });
     expect(own.write).toEqual(expect.objectContaining({ door: 'status/actions', body: { kind: 'answer', dimension: 'vision.pitch', value: 'Hand-drawn frames' } }));
     expect(e.bucket).not.toBe('Choose an option');
+  });
+
+  it('an open question can be set aside; it then leaves the queue, stays findable and can be taken up again', () => {
+    const open = entry(() => {});
+    expect(modesOf(open).map(([, n]) => n)).toContain('Set aside');
+    const aside = finalPlan(open, { ...newDraft(open), mode: 'park', note: 'After the demo' });
+    expect(aside).toMatchObject({ valid: true, label: 'Set aside', write: { door: 'studio/submit', body: { explorationId: open.exploration?.id, park: true, note: 'After the demo' } } });
+
+    const parked = entry((_h, ex) => { ex.state = 'parked'; ex.studioStatus = 'deferred'; });
+    expect(parked).toMatchObject({ waiting: false, bucket: 'Set aside', state: 'Set aside' });
+    expect(accepts({} as Docket, 'decisions', parked, 'done', new Set())).toBe(true);
+    expect(modesOf(parked).map(([, n]) => n)).toEqual(['Note', 'My answer', 'Take up again']);
+    expect(finalPlan(parked, { ...newDraft(parked), mode: 'park' }).write).toMatchObject({ body: { park: false } });
   });
 
   it('a newer draft behind a closed question is confirmed as a draft', () => {

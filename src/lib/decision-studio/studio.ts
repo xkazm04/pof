@@ -400,6 +400,15 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       if (s.more.kind !== undefined && !OUTPUT_KINDS.includes(s.more.kind)) refuse(`more.kind must be one of ${OUTPUT_KINDS.join(', ')}`);
       more = { direction, ...(preset ? { preset } : {}), ...(s.more.kind ? { kind: s.more.kind } : {}) };
     }
+    const park = s.park;
+    if (park !== undefined && typeof park !== 'boolean') refuse('park must be true or false');
+    if (park !== undefined && (pick || override || more)) refuse('park cannot be combined with a pick, an override or more');
+    if (park === true && ex.state !== 'exploring') refuse(`exploration ${ex.id} is ${ex.state}; only an open one can be set aside`, 409);
+    if (park === false) {
+      if (ex.state !== 'parked') refuse(`exploration ${ex.id} is ${ex.state}; only one that was set aside can be taken up again`, 409);
+      const open = db.prepare(`SELECT id FROM studio_explorations WHERE game_id = ? AND dimension = ? AND state = 'exploring'`).get(gameId, ex.dimension) as { id: string } | undefined;
+      if (open) refuse(`${ex.dimension} already has an open exploration (${open.id}); settle it first`, 409);
+    }
     if ((pick || override || more) && ex.state !== 'exploring') refuse(`exploration ${ex.id} is ${ex.state}; it takes verdicts and notes only`, 409);
     const note = str(s.note, 'note', NOTE_MAX);
 
@@ -419,7 +428,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
     });
     if (pick) variantOf(pick);
     // A run that already finished keeps its round; only one that is still working is stopped by the pick below.
-    if (pick || override) syncRounds(gameId, opts.now);
+    if (pick || override || park) syncRounds(gameId, opts.now);
 
     let presetSeatList: ReturnType<typeof presetSeats> = null;
     if (more?.preset) {
@@ -441,7 +450,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       }
       if (note) {
         // Latest wins on the exploration; every note stays in `studio_notes` with what it was sent with.
-        const withKind = override ? 'override' : pick ? 'pick' : more ? 'more' : 'note';
+        const withKind = override ? 'override' : pick ? 'pick' : more ? 'more' : park !== undefined ? 'park' : 'note';
         db.prepare('UPDATE studio_explorations SET owner_note = ? WHERE id = ?').run(note, ex.id);
         db.prepare(`INSERT INTO studio_notes (id, game_id, exploration_id, note, with_kind, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
           .run(newId('n'), gameId, ex.id, note, withKind, at);
@@ -469,6 +478,12 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         db.prepare(`UPDATE studio_council_runs SET state = 'failed', note = 'stopped: the decision was made', settled_at = ? WHERE exploration_id = ? AND state = 'running'`).run(at, ex.id);
         reveal = (db.prepare('SELECT council_run_id FROM studio_rounds WHERE exploration_id = ? AND council_run_id IS NOT NULL').all(ex.id) as { council_run_id: string }[])
           .map((x) => x.council_run_id);
+      } else if (park !== undefined) {
+        db.prepare('UPDATE studio_explorations SET state = ?, updated_at = ? WHERE id = ?').run(park ? 'parked' : 'exploring', at, ex.id);
+        if (park) {
+          stop = runningCouncilRuns(db, ex.id);
+          db.prepare(`UPDATE studio_council_runs SET state = 'failed', note = 'stopped: the question was set aside', settled_at = ? WHERE exploration_id = ? AND state = 'running'`).run(at, ex.id);
+        }
       } else if (more && !more.preset) {
         const id = newId('rq');
         db.prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)

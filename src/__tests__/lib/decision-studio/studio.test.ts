@@ -285,6 +285,27 @@ describe('submit', () => {
     expect(listCouncilRuns(g)).toEqual([expect.objectContaining({ runId: councilRunId, state: 'failed', note: 'stopped: the decision was made' })]);
   });
 
+  it('an exploration can be set aside with a note, stops its council run, and can be taken up again', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    runningRuns();
+    const { councilRunId } = must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'More', preset: PRESET, kind: 'text' } }));
+    const aside = must(submit(g, { explorationId: ex.id, verdicts: [], park: true, note: 'After the demo' }));
+    expect(aside.exploration).toMatchObject({ state: 'parked', ownerNote: 'After the demo' });
+    expect(aside.requestId).toBeUndefined();
+    expect(port.stopCouncilRun.mock.calls).toEqual([[councilRunId]]);
+    expect(listCouncilRuns(g)).toEqual([expect.objectContaining({ state: 'failed', note: 'stopped: the question was set aside' })]);
+    expect(submit(g, { explorationId: ex.id, verdicts: [], park: true })).toMatchObject({ ok: false, status: 409 });
+    expect(submit(g, { explorationId: ex.id, verdicts: [], pickVariantId: ex.rounds[0].variants[0].id })).toMatchObject({ ok: false, status: 409 });
+    expect(must(submit(g, { explorationId: ex.id, verdicts: [], park: false })).exploration.state).toBe('exploring');
+    // Another question opened on the decision meanwhile stays the only open one.
+    must(submit(g, { explorationId: ex.id, verdicts: [], park: true }));
+    must(openExploration(g, 'look.animation', 'A second question', { now: T0 }));
+    expect(submit(g, { explorationId: ex.id, verdicts: [], park: false })).toMatchObject({ ok: false, status: 409 });
+    expect(submit(g, { explorationId: ex.id, verdicts: [], park: true, override: 'x' })).toMatchObject({ ok: false, status: 400 });
+  });
+
   it('a pick lands a run that had already finished, and stops nothing', () => {
     const g = freshGame();
     onboard(g);
