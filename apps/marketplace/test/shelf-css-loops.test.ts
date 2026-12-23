@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RESTING_LOOP_SELECTOR, watchRestingLoops } from '@m/shelf/runtime/restingLoops';
 
-const css = readFileSync(new URL('../src/shelf/styles/genres.css', import.meta.url), 'utf8');
+// A Windows checkout may hold the stylesheet with CRLF line ends; the patterns below read plain newlines.
+const css = readFileSync(new URL('../src/shelf/styles/genres.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('shelf resting loops (css)', () => {
   it('animates the walker with transform, never cx/cy', () => {
