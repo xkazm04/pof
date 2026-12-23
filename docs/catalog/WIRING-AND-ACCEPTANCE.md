@@ -545,7 +545,7 @@ rank the raw display status and call every held row "produced — its acceptance
 UNGRADED rows), while the MCP loop's `entityNextStep` skipped UNGRADED rows — so the two named a
 different next step on 36 entities.
 
-- **One rank** — `src/components/layout-lab/coachSettlement.ts` `ladderStatusOf(display, verdict, spec?)`
+- **One rank** — `src/lib/catalog/coachSettlement.ts` `ladderStatusOf(display, verdict, spec?)`
   (and `settledLadder(statusByStep, reasonOf)`): a row whose settlement is `actionable: false` ranks as
   settled. Used by `entityNextStep`, `pickNextActionableStep` (optional `verdictOf`/`specOf`),
   `buildMatrixRows` and the global coach's `assembleCandidate`, so all four pick the same step. It is

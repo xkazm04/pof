@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 import { listArtifactCatalogIds, listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
-import { toStepSummary, type CatalogSummaries } from '@/components/layout-lab/stepSummary';
+import { toStepSummary, type CatalogSummaries } from '@/lib/catalog/stepSummary';
 
 const summaryOf = (catalogId: string, entityId?: string) => listArtifactVerdicts(catalogId, entityId).map(toStepSummary);
 

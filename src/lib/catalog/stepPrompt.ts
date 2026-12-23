@@ -34,8 +34,8 @@ import { stepContractBlock, canonCategoriesForStep } from '@/lib/catalog/contrac
 import { qualityPack } from '@/lib/prompts/quality';
 import { deliverableClassOf } from '@/lib/judge/dimensions';
 import { getStepFact } from '@/lib/status/statusModel';
-import { evidenceBlock, type StepEvidence } from '@/components/layout-lab/steps/shared/stepEvidence';
-import { libraryBlock } from '@/components/layout-lab/steps/shared/libraryReference';
+import { evidenceBlock, type StepEvidence } from '@/lib/catalog/stepEvidence';
+import { libraryBlock } from '@/lib/catalog/libraryReference';
 import type { LibraryAsset } from '@/types/asset-library';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import type { StepSpec } from '@/lib/catalog/stepSpec';

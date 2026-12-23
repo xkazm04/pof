@@ -13,8 +13,8 @@
  * here can settle are skipped) — so the headless loop and the lab name the same next step.
  * Pure: no db, no fs.
  */
-import { pickLadderIssue, type CoachPriority } from '@/components/layout-lab/coachLadder';
-import { ladderStatusOf } from '@/components/layout-lab/coachSettlement';
+import { pickLadderIssue, type CoachPriority } from '@/lib/catalog/coachLadder';
+import { ladderStatusOf } from '@/lib/catalog/coachSettlement';
 import type { StepDisplayStatus } from '@/components/layout-lab/hooks/useEntityArtifacts';
 import { SOURCED_MARKER, TEMPLATE_MARKER, UNGRADED_MARKER } from '@/lib/catalog/acceptance/markers';
 import { isPackagingStep } from '@/lib/catalog/acceptance/packagingStep';

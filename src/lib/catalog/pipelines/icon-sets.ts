@@ -4,7 +4,7 @@ import { wiringContractSound } from '@/lib/catalog/acceptance/wiringCheckers';
 import { minLength, fieldsPopulated, selected, minCount } from '../acceptance/dataCheckers';
 import { entityRuntimeDeferred } from '../acceptance/deferred';
 import { cppSymbolExists, seedRowPresent } from '../acceptance/ueStaticCheckers';
-import { imageGalleryCandidates } from '@/components/layout-lab/steps/shared/imageGalleryCandidates';
+import { imageGalleryCandidates } from '@/lib/catalog/imageGalleryCandidates';
 import type { LabEntity } from '@/components/layout-lab/useLabCatalogData';
 import { gallerySeed } from '@/lib/catalog/acceptance/galleryArtifact';
 

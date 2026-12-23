@@ -3,7 +3,7 @@ import { fieldsPopulated, minCount, selected } from '../acceptance/dataCheckers'
 import { allOf } from '../acceptance/combinators';
 import { budgetWithinCap } from '../acceptance/invariants';
 import { entityRuntimeDeferred, visualDeferred } from '../acceptance/deferred';
-import { meshGalleryCandidates } from '@/components/layout-lab/steps/shared/meshGalleryCandidates';
+import { meshGalleryCandidates } from '@/lib/catalog/meshGalleryCandidates';
 import { gallerySeed } from '@/lib/catalog/acceptance/galleryArtifact';
 import type { LabEntity } from '@/components/layout-lab/useLabCatalogData';
 import type { Checker } from '@/lib/catalog/acceptance/types';

@@ -450,7 +450,7 @@ verdict, and archiving those would bury the handful of real produce versions. Hi
 **`GET /api/pipeline-artifacts/summary`** (2026-08-18) is the blob-free projection of the same rows —
 `status`/`tier`/`reason`/`updatedAt` plus `contentHash` (`stepContentHash`, the judge binding) and
 `driftHash` (`labContentHash`, the drift fingerprint), through the single `toStepSummary` projection in
-`layout-lab/stepSummary.ts`. It exists for whole-project readers: the lab's cross-catalog coach reads
+`src/lib/catalog/stepSummary.ts`. It exists for whole-project readers: the lab's cross-catalog coach reads
 every registered catalog on first paint. Measured against the real DB (817 artifacts / 33 catalogs,
 live server, warm, concurrency 6, median of 3) the full route answers that fan-out with **7.47 MB** of
 produce bodies and this one with **191.5 KB** — a 39.9× reduction, and browser `JSON.parse` drops from

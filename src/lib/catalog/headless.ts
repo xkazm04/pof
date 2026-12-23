@@ -29,7 +29,7 @@ import { canonCategoriesForStep } from '@/lib/catalog/contractPrompt';
 import { buildStepProducePrompt } from '@/lib/catalog/stepPrompt';
 import { stampTemplate } from '@/lib/catalog/produceTemplate';
 import { settlementOf, entityNextStep, type Settlement, type EntityStepPick } from '@/lib/catalog/stepSettlement';
-import { collectStepEvidence } from '@/components/layout-lab/steps/shared/stepEvidence';
+import { collectStepEvidence } from '@/lib/catalog/stepEvidence';
 import type { ProjectRule, RuleCategory } from '@/lib/catalog/canon/types';
 import type { AcceptanceResult, Checker, CheckerContext } from '@/lib/catalog/acceptance/types';
 import type { ViewDescriptor, StepSpec } from '@/lib/catalog/stepSpec';
