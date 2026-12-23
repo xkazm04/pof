@@ -67,7 +67,7 @@ function toggle() {
   if (playing) return seek(frame);
   playing=true;
   $('play').textContent='Pause';
-  Promise.all(films.map(film=>film.play())).catch(error=>{
+  Promise.all(films.map(film=>film.play())).then(()=>{ $('message').textContent=''; },error=>{
     if (!playing || error.name==='AbortError') return;
     seek(frame);
     $('message').textContent='Open the film files directly if your browser blocks playback.';
