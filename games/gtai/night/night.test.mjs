@@ -249,6 +249,9 @@ test('requestsFor counts only requests naming this lane', () => {
   assert.equal(requestsFor('assets', j), 1);
   assert.equal(requestsFor('world', j), 1);
   assert.equal(requestsFor('perf', j), 0);
+  const near = 'REQUEST 4 -> art-ui: the menu frame\nREQUEST 5 -> `art`: a hat';
+  assert.equal(requestsFor('art', near), 1);
+  assert.equal(requestsFor('art-ui', near), 1);
 });
 
 test('control: stop is the whole night or named lanes; a damaged file stops nothing', () => {

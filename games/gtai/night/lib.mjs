@@ -218,9 +218,9 @@ export function queueEmpty(journal, tailLines = 15) {
   return /\bQUEUE EMPTY\b/.test(String(journal).split('\n').filter((l) => l.trim()).slice(-tailLines).join('\n'));
 }
 
-/** How many REQUEST lines in a sibling's journal name this lane: a new one ends the pause. */
+/** How many REQUEST lines in a sibling's journal name this lane (`art-ui` is not `art`): a new one ends the pause. */
 export function requestsFor(laneId, text) {
-  const pattern = new RegExp(String.raw`\bREQUEST\b.*(->|to)\s*${'`'}?${laneId.replace(/[^\w-]/g, '')}\b`);
+  const pattern = new RegExp(String.raw`\bREQUEST\b.*(->|to)\s*${'`'}?${laneId.replace(/[^\w-]/g, '')}(?![\w-])`);
   return String(text).split('\n').filter((l) => pattern.test(l)).length;
 }
 
