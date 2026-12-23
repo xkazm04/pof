@@ -15,6 +15,7 @@ import { useFloorHost } from './host';
 import { PANEL_KEYS } from '@/components/layout-lab/hooks/useMenuPopover';
 import type { FloorAt } from '@/lib/floor/url';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { useModKey } from '@/hooks/useModKey';
 
 export interface GameTab {
   id: string;
@@ -80,6 +81,7 @@ const Logo = () => (
 export function Header(p: HeaderProps) {
   const ref = useRef<HTMLElement>(null);
   const host = useFloorHost();
+  const modKey = useModKey();
   const c = p.crumb;
   useHeaderFit(ref, p.games.some((g) => g.pending), [p.gameId, ...p.games.map((g) => `${g.title}${g.line}${g.waiting?.count ?? ''}`), p.at.layer, c.wing?.label, c.room?.label, c.item, c.selection].join('|'));
   return (
@@ -103,10 +105,10 @@ export function Header(p: HeaderProps) {
             {host.bridge && <span className={`${h.lab} ${h.bridge}`} {...PANEL_KEYS}>{host.bridge}</span>}
           </>
         )}
-        <Tooltip content={`Find across rooms and games (${p.at.layer === 'hall' ? 'Ctrl+K' : '/ or Ctrl+K'})`}>
+        <Tooltip content={`Find across rooms and games (${p.at.layer === 'hall' ? '' : '/ or '}${modKey}+K)`}>
         <button type="button" className={h.find} aria-label="Find anything" aria-haspopup="dialog" onClick={p.onFind}>
           <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4.5 4.5" /></svg>
-          <span>Find</span><kbd className={h.kbd}>Ctrl K</kbd>
+          <span>Find</span><kbd className={h.kbd}>{modKey} K</kbd>
         </button>
         </Tooltip>
         {!p.theme.hidden && (

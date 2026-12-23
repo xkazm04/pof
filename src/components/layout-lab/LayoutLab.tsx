@@ -26,6 +26,7 @@ import { useLabLocation } from './hooks/useLabLocation';
 import { useLabAddress } from './hooks/useLabRouteSync';
 import { Button } from './ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { useModKey } from '@/hooks/useModKey';
 import { IconButton } from './ui/IconButton';
 import { GameSelector } from './GameSelector';
 import { GameCockpit, useFloorPlanShown } from './game/cockpit/cockpit';
@@ -69,7 +70,8 @@ export function LayoutLab() {
   // The location's ADDRESS (`/?legacy=0&c=&e=&s=<step label>&v=`): arrival opens it, section moves push,
   // step moves replace, Back/Forward re-apply through the same `nav` door (useLabRouteSync).
   useLabAddress(loc, detail, nav, gameId);
-  // Lab-wide search (⌘/Ctrl+K or "/"), driving the SAME navigate door (`nav`).
+  const modKey = useModKey();
+  // Lab-wide search (Mod+K or "/"), driving the SAME navigate door (`nav`).
   const [searchOpen, setSearchOpen] = useLabSearchShortcut();
   const theme = LAB_THEMES.find((t) => t.id === themeId) ?? LIGHT;
   const hydrate = useCanonStore((s) => s.hydrate);
@@ -155,13 +157,13 @@ export function LayoutLab() {
         </div>
         {/* Right zone: search, what is running, the bridge, the theme — then everything else behind More. */}
         <div style={{ ...HEADER_ZONE, justifyContent: 'flex-end', gap: 'var(--lab-s2)' }}>
-          <Tooltip content="Search (Ctrl+K)" placement="bottom">
+          <Tooltip content={`Search (${modKey}+K)`} placement="bottom">
           <Button
             onClick={() => setSearchOpen(true)}
             data-testid="lab-search-open"
             ariaLabel="Search catalogs, entities, pipeline steps and pages"
           >
-            Search <span aria-hidden="true" style={{ color: 'var(--lab-muted)' }}>⌘K</span>
+            Search <span aria-hidden="true" style={{ color: 'var(--lab-muted)' }}>{modKey} K</span>
           </Button>
           </Tooltip>
           {/* ONE affordance for "what is running right now" — the UE drain lease, the
