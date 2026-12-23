@@ -5,19 +5,13 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { runFbxConvert, type FbxConvertResponse } from '@/lib/visual-gen/fbx-convert';
-import { assetUrl, safeAssetName } from '@/lib/visual-gen/generated-assets';
+import { takeFbxOutput } from '@/lib/visual-gen/fbx-output-name';
+import { assetUrl } from '@/lib/visual-gen/generated-assets';
 
 /** The one dir a conversion may write into. Must be a member of `ASSET_DIRS`. */
 const CONVERT_OUTPUT_DIR = 'converted';
 
 const ABSOLUTE = /^(?:[A-Za-z]:\/|\/)/;
-
-/** `<stem>.glb` from an FBX basename, reduced to a safe generated-asset name. Pure. */
-function outputNameFor(inputPath: string): string {
-  const base = inputPath.split('/').pop() ?? '';
-  const stem = base.replace(/\.fbx$/i, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[^A-Za-z0-9]+/, '');
-  return safeAssetName(`${stem}.glb`) ?? 'converted.glb';
-}
 
 /**
  * POST /api/visual-gen/fbx-convert
@@ -27,9 +21,10 @@ function outputNameFor(inputPath: string): string {
  * and Blender need not be running.
  *
  * Body: `{ inputPath, draco? }` — `inputPath` is an ABSOLUTE path to an existing `.fbx`.
- * The output is always `generated/converted/<stem>.glb`, derived from the validated
- * basename: no caller string reaches the output path, and the result is servable through
- * the `ASSET_DIRS` allow-list (`url`) by the viewer, the gate and the UE import plan.
+ * The output is `generated/converted/<stem>.glb`, or `<stem>-<6 hex>.glb` when that file came
+ * from another FBX (`takeFbxOutput`), derived from the validated basename: no caller string
+ * reaches the output path, and the result is servable through the `ASSET_DIRS` allow-list
+ * (`url`) by the viewer, the gate and the UE import plan.
  *
  * A refusal (no mesh in the FBX, Blender absent, GLB not written) is a 200 with
  * `converted: false` and its reason — the mesh-split contract. Only a malformed request
@@ -48,15 +43,19 @@ export async function POST(request: NextRequest) {
     if (!ABSOLUTE.test(inputPath)) return apiError('inputPath must be an absolute path (e.g. "C:/Assets/model.fbx")', 400);
     if (!existsSync(inputPath)) return apiError(`FBX not found at ${inputPath}`, 404);
 
-    const name = outputNameFor(inputPath);
     const outputDir = join(process.cwd(), 'generated', CONVERT_OUTPUT_DIR).replace(/\\/g, '/');
     mkdirSync(outputDir, { recursive: true });
 
+    const { name, finish } = takeFbxOutput(outputDir, inputPath);
+    let written = false;
     const result = await runFbxConvert({
       inputPath,
       outputPath: `${outputDir}/${name}`,
       draco: body.draco === true,
-    });
+    }).then((r) => {
+      written = r.ok;
+      return r;
+    }).finally(() => finish(written));
 
     const answer: FbxConvertResponse = result.ok
       ? {

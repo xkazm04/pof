@@ -10,12 +10,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const runFbxConvert = vi.fn();
 vi.mock('@/lib/visual-gen/fbx-convert', () => ({ runFbxConvert: (...a: unknown[]) => runFbxConvert(...a) }));
 
-const PRESENT = new Set(['C:/in/model.fbx', 'C:/in/m.fbx']);
+const INPUTS = ['C:/in/model.fbx', 'C:/in/m.fbx', 'C:/other/model.fbx'];
+/** The disk, in memory: the route writes the source of each GLB beside it. */
+const disk = new Map<string, string>();
+const slashed = (p: unknown) => String(p).replace(/\\/g, '/');
 vi.mock('node:fs', async (orig) => {
   const real = await orig<typeof import('node:fs')>();
-  const existsSync = (p: string) => PRESENT.has(String(p).replace(/\\/g, '/'));
+  const existsSync = (p: string) => disk.has(slashed(p));
   const mkdirSync = () => undefined;
-  return { ...real, existsSync, mkdirSync, default: { ...real, existsSync, mkdirSync } };
+  const readFileSync = (p: string) => {
+    const text = disk.get(slashed(p));
+    if (text === undefined) throw new Error(`ENOENT ${p}`);
+    return text;
+  };
+  const writeFileSync = (p: string, text: string) => void disk.set(slashed(p), text);
+  const fake = { ...real, existsSync, mkdirSync, readFileSync, writeFileSync };
+  return { ...fake, default: fake };
 });
 
 async function post(body: unknown) {
@@ -25,7 +35,29 @@ async function post(body: unknown) {
 }
 
 describe('POST /api/visual-gen/fbx-convert', () => {
-  beforeEach(() => runFbxConvert.mockReset());
+  beforeEach(() => {
+    runFbxConvert.mockReset();
+    disk.clear();
+    for (const p of INPUTS) disk.set(p, 'fbx');
+  });
+
+  it('keeps two FBX files with one name apart, and lets each replace its own GLB', async () => {
+    runFbxConvert.mockImplementation(async (spec: { inputPath: string; outputPath: string }) => {
+      disk.set(slashed(spec.outputPath), `mesh of ${spec.inputPath}`);
+      return { ok: true, meshes: 1, tris: 12, bytes: 9, durationMs: 1 };
+    });
+    const nameOf = async (inputPath: string) =>
+      ((await (await post({ inputPath })).json()) as { data: { name: string; url: string } }).data;
+    const a = await nameOf('C:/in/model.fbx');
+    const b = await nameOf('C:/other/model.fbx');
+    expect(a.name).toBe('model.glb');
+    expect(b.name).not.toBe(a.name);
+    expect(b.url).toBe(`/api/visual-gen/asset/${b.name}?dir=converted`);
+    const meshes = [...disk].filter(([p]) => p.endsWith('.glb')).map(([, text]) => text).sort();
+    expect(meshes).toEqual(['mesh of C:/in/model.fbx', 'mesh of C:/other/model.fbx']);
+    expect((await nameOf('C:/in/model.fbx')).name).toBe(a.name);
+    expect((await nameOf('C:/other/model.fbx')).name).toBe(b.name);
+  });
 
   it('400s a non-.fbx and a relative path, 404s a missing file — before any spawn', async () => {
     expect((await post({ inputPath: 'C:/in/model.obj' })).status).toBe(400);
