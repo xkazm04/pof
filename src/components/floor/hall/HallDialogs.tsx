@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import type { FloorHall } from '@/lib/floor/types';
 import type { Docket, Entry, Recorded } from './docket';
-import type { Draft } from './reply';
+import { draftOf, type Draft } from './reply';
 import { HallDialog, Fold, DialogEntry } from './HallDialog';
 import { Related } from './parts';
 import { Prose } from './Prose';
@@ -33,8 +33,8 @@ export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Doc
     <HallDialog title={`${e.name} · Record`} onClose={onClose} testId="hall-record">
       {dec ? (
         <div className={ui.rounded}>
-          {dec.answer ? <><strong>{dec.stateLabel}</strong> <PickStamp who={dec.answeredBy} when={dec.answeredAt ? hallDate(dec.answeredAt) : undefined} /><p>{dec.answer}</p></>
-            : dec.proposal ? <><strong>Proposed draft</strong><p>{dec.proposal}</p></> : dec.reason ? <><strong>{dec.stateLabel}</strong><p>{dec.reason}</p></> : 'No recorded answer.'}
+          {dec.answer ? <><strong>{draftOf(dec) ? 'Recorded answer' : dec.stateLabel}</strong> <PickStamp who={dec.answeredBy} when={dec.answeredAt ? hallDate(dec.answeredAt) : undefined} /><p>{dec.answer}</p></> : null}
+          {draftOf(dec) ? <><strong>Proposed draft</strong><p>{draftOf(dec)}</p></> : dec.answer ? null : dec.reason ? <><strong>{dec.stateLabel}</strong><p>{dec.reason}</p></> : 'No recorded answer.'}
         </div>
       ) : null}
       {e.op ? (

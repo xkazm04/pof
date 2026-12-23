@@ -57,6 +57,6 @@ describe('a decision with a closed Studio question', () => {
       if (d) Object.assign(d, { state: 'proposed', settled: false, answer: undefined, proposal: 'Eight frames a second', blockedBy: [] });
     });
     expect(e.bucket).toBe('Drafts to confirm');
-    expect(finalPlan(e, newDraft(e)).write).toEqual(expect.objectContaining({ body: { kind: 'move', dimension: 'vision.pitch', value: 'confirmed' } }));
+    expect(finalPlan(e, newDraft(e)).write).toEqual(expect.objectContaining({ body: { kind: 'move', dimension: 'vision.pitch', value: 'confirmed', draft: 'Eight frames a second' } }));
   });
 });

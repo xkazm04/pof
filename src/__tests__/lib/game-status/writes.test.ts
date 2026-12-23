@@ -47,6 +47,19 @@ describe('recordOwnerAction: one transaction', () => {
     expect(events).toEqual(['status.changed']);
   });
 
+  it('confirming a new draft on an answered decision records the draft, and only the one that was read', () => {
+    const g = freshGame();
+    onboard(g);
+    recordOwnerAction(g, { kind: 'answer', dimension: 'vision.scope', value: 'A short game' }, { now: at(1000) });
+    writeDecision(g, { dimension: 'vision.scope', action: 'propose', proposal: 'Three acts' }, { now: at(2000) });
+    expect(decision(g, 'vision.scope')).toMatchObject({ state: 'proposed', answer: 'A short game', proposal: 'Three acts' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'propose', proposal: 'Five acts' }, { now: at(3000) });
+    expect(recordOwnerAction(g, { kind: 'move', dimension: 'vision.scope', value: 'confirmed', draft: 'Three acts' }, { now: at(4000) })).toMatchObject({ ok: false, status: 409 });
+    expect(decision(g, 'vision.scope')).toMatchObject({ state: 'proposed', proposal: 'Five acts' });
+    expect(recordOwnerAction(g, { kind: 'move', dimension: 'vision.scope', value: 'confirmed', draft: 'Five acts' }, { now: at(5000) }).ok).toBe(true);
+    expect(decision(g, 'vision.scope')).toMatchObject({ state: 'confirmed', answer: 'Five acts', proposal: null });
+  });
+
   it('confirming or accepting a drafted answer keeps the file it was drafted from', () => {
     const g = freshGame();
     onboard(g);

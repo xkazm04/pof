@@ -35,7 +35,7 @@ describe('the reply plan: which door, and what it says before Enter', () => {
   it("an agent's draft confirms as proposed, or changes to the owner's answer", () => {
     const e = rtai.decisions.find((x) => x.decision?.proposal && !x.exploration);
     if (!e?.decision) throw new Error('fixture draft missing');
-    expect(finalPlan(e, newDraft(e)).write).toEqual(expect.objectContaining({ door: 'status/actions', body: { kind: 'move', dimension: e.decision.dimension, value: 'confirmed' } }));
+    expect(finalPlan(e, newDraft(e)).write).toEqual(expect.objectContaining({ door: 'status/actions', body: { kind: 'move', dimension: e.decision.dimension, value: 'confirmed', draft: e.decision.proposal } }));
     expect(finalPlan(e, { ...newDraft(e), mode: 'own', note: 'Mine' }).write)
       .toEqual(expect.objectContaining({ body: { kind: 'answer', dimension: e.decision.dimension, value: 'Mine' } }));
   });

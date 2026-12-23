@@ -110,7 +110,7 @@ function takeOf(c: unknown, round: number, i: number): Take | null {
  */
 function explorationFor(hall: FloorHall, d: HallDecision): HallExploration | undefined {
   const mine = hall.explorations.filter((x) => x.decisionId === d.id);
-  return mine.find((x) => x.state === 'exploring') ?? (d.proposal && !d.answer ? undefined : mine.at(-1));
+  return mine.find((x) => x.state === 'exploring') ?? (d.proposal && !d.settled ? undefined : mine.at(-1));
 }
 
 interface Ctx { l0: FloorL0 | null }

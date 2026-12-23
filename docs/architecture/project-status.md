@@ -141,14 +141,16 @@ when that room is open) or a dimension id (the hall when that decision is open, 
 ## The click -> inbox -> agent loop
 
 1. The page fetches `GET .../status/gate` (browser only) and holds the token.
-2. A click posts `POST .../status/actions` with `x-poof-gate: <token>` and `{ kind, dimension? | problemId?, value?, choice? }`.
+2. A click posts `POST .../status/actions` with `x-poof-gate: <token>` and `{ kind, dimension? | problemId?, value?, choice?, draft? }`.
    `recordOwnerAction` commits, in **one transaction**: the decision change, an `owner-action` history line, and a
    `pending` inbox item (`expires_at` = now + 7 days). A still-pending item for the same decision (or problem) is
    settled `failed` with the note `superseded`, so exactly one click per target waits.
    - `answer` + dimension + `value`: the owner's answer, `confirmed` (a locked decision stays locked), decided by `you`.
    - `answer` + problemId + `choice`: one of the problem's `action.choices` labels; the problem itself is unchanged.
    - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item.
-   - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision.
+   - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision. Confirming a
+     proposed decision makes its draft the answer, also when an earlier answer is still stored. `draft` is the text the
+     owner read: when the stored draft is another one the click is refused (409) and nothing is changed.
 3. `status.changed` reaches the page over SSE; it re-reads the snapshot.
 4. On the owner's next chat message the agent reads `GET .../status/inbox?state=pending`, acts, and settles each item
    with `POST .../status/inbox/ack` `{ id, state: applied | failed, note }`. An item that is already settled is never

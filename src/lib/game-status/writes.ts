@@ -571,6 +571,8 @@ export interface OwnerAction {
   value?: string;
   /** `answer` on a problem: one of its action's choice labels. */
   choice?: string;
+  /** `move` to confirmed or locked: the draft the owner read. It becomes the answer; refused when the stored draft is another. */
+  draft?: string;
 }
 
 export const OWNER_MOVES = ['open', 'confirmed', 'locked', 'na'] as const;
@@ -623,7 +625,11 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
         if (to === 'open') Object.assign(next, { state: 'open', answer: null, proposal: null, decided_by: null, decided_at: null });
         else if (to === 'na') Object.assign(next, { state: 'na', answer: null, proposal: null, reason: 'Marked not needed by you', decided_by: DECIDED_BY_OWNER, decided_at: at });
         else {
-          const a = cur.answer ?? cur.proposal ?? refuse(`${dimension} has no answer or proposal to ${to === 'locked' ? 'lock' : 'confirm'}`, 409);
+          const read = text(input.draft, 'draft');
+          if (read !== undefined && read !== cur.proposal?.trim()) refuse('the draft changed since you opened it; read it again, then confirm', 409);
+          // A draft on a decision that already had an answer replaces it: confirming a proposed decision confirms the draft.
+          const drafted = read !== undefined || cur.state === 'proposed' ? cur.proposal : null;
+          const a = drafted ?? cur.answer ?? cur.proposal ?? refuse(`${dimension} has no answer or proposal to ${to === 'locked' ? 'lock' : 'confirm'}`, 409);
           Object.assign(next, { state: to, answer: a, proposal: null, decided_by: DECIDED_BY_OWNER, decided_at: at });
         }
         Object.assign(payload, { applied: `Moved from ${cur.state} to ${to}` });

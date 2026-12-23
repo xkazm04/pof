@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 import { Prose } from './Prose';
 import { Provenance } from './StudioMatter';
 import { Question, Related, siblingsOf, type MatterProps } from './parts';
-import { isPlainAnswer } from './reply';
+import { draftOf, isPlainAnswer } from './reply';
 import { hallDate } from './format';
 import { atStr } from './json';
 import m from './Matters.module.css';
@@ -42,8 +42,9 @@ export function DecisionMatter(p: MatterProps) {
   const dec = e.decision;
   if (!dec) return null;
   const plain = isPlainAnswer(e);
-  const text = dec.answer ?? dec.proposal ?? dec.reason;
-  const label = dec.proposal ? 'Agent proposal' : plain ? 'Your answer' : dec.stateLabel;
+  const draft = draftOf(dec);
+  const text = draft ?? dec.answer ?? dec.reason;
+  const label = draft ? 'Agent proposal' : plain ? 'Your answer' : dec.stateLabel;
   const inArea = !dec.unblocks.length && !dec.dependsOn.length ? d.decisions.filter((x) => x !== e && x.area === e.area).slice(0, 3) : [];
   return (
     <>
@@ -52,8 +53,8 @@ export function DecisionMatter(p: MatterProps) {
         <article className={`${ui.card} ${m.paper}`}>
           <div className={ui.between}>
             <div className={`${ui.label} ${m.labelDeep}`}>{label}</div>
-            {dec.proposal && !recorded ? (
-              <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => update({ mode: 'own', note: q.note || dec.proposal || '' })}>
+            {draft && !recorded ? (
+              <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => update({ mode: 'own', note: q.note || draft })}>
                 <Icon name="note" size={16} /> Edit draft
               </button>
             ) : null}
@@ -61,6 +62,7 @@ export function DecisionMatter(p: MatterProps) {
           {plain
             ? <textarea className={m.own} placeholder="Write your answer here…" aria-label="Your answer" value={q.note} onChange={(ev) => update({ note: ev.target.value })} />
             : <Prose text={text} className={m.bigtext} />}
+          {draft && dec.answer ? <><div className={ui.label}>Recorded answer until you confirm</div><Prose text={dec.answer} /></> : null}
           {dec.answer ? <div className={ui.by}><PickStamp who={dec.answeredBy} when={dec.answeredAt ? hallDate(dec.answeredAt, true) : undefined} /></div> : null}
           <div className={m.source}><Icon name="file" size={16} />{atStr(dec, 'source') ?? dec.stateBasis}</div>
         </article>

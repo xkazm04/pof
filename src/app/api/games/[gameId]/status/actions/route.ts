@@ -1,5 +1,5 @@
 /**
- * `POST /api/games/[gameId]/status/actions` `{ kind, dimension?, problemId?, value?, choice? }` - HUMAN GATED: the
+ * `POST /api/games/[gameId]/status/actions` `{ kind, dimension?, problemId?, value?, choice?, draft? }` - HUMAN GATED: the
  * owner's click on the Floor Plan. Refused 403 unless it is a browser fetch carrying the page token in `x-poof-gate`
  * (`@/lib/game-status/gate`). `recordOwnerAction` commits the decision change, the history line and the inbox item
  * the agent reads next in one transaction. Answers `{ inboxId, snapshotAt, supersededId? }`.
@@ -26,6 +26,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       ...(b.problemId !== undefined ? { problemId: b.problemId as string } : {}),
       ...(b.value !== undefined ? { value: b.value as string } : {}),
       ...(b.choice !== undefined ? { choice: b.choice as string } : {}),
+      ...(b.draft !== undefined ? { draft: b.draft as string } : {}),
     };
     const now = new Date();
     const r = recordOwnerAction(gameId, input, { now });

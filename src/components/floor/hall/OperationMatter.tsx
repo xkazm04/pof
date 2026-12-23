@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 import { Prose } from './Prose';
 import { ArtPanel, Deps } from './DecisionMatter';
 import { Question, Related, Tag, siblingsOf, type MatterProps } from './parts';
-import { failingOf } from './reply';
+import { draftOf, failingOf } from './reply';
 import { cap, hallDate, sentence } from './format';
 import { at, atArr, atNum, atStr, num } from './json';
 import o from './Ops.module.css';
@@ -154,7 +154,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
           <Related label="Linked records" items={[linked, d.byId.get(atStr(links, 'work') ?? ''), d.byId.get(atStr(links, 'thought') ?? '')]} onJump={jump} />
           {linked?.decision?.answer || linked?.decision?.proposal ? (
             <div className={ui.rounded}>
-              <strong>{linked.decision.answer ? linked.decision.stateLabel : 'Proposed draft'}</strong>{linked.decision.answer ? <> <PickStamp who={linked.decision.answeredBy} /></> : null}
+              <strong>{!linked.decision.answer ? 'Proposed draft' : draftOf(linked.decision) ? 'Recorded answer' : linked.decision.stateLabel}</strong>{linked.decision.answer ? <> <PickStamp who={linked.decision.answeredBy} /></> : null}
               <p>{linked.decision.answer ?? linked.decision.proposal}</p>
             </div>
           ) : null}

@@ -4,7 +4,8 @@
  * with a sentence saying what that write does (shown before Enter). Where no door records an action (casting, gate
  * reviews, judge rechecks) the plan says so and Confirm stays off: nothing is pretended.
  */
-import type { HallWrite, StudioSubmitBody } from '@/lib/floor/hallWrites';
+import type { HallWrite, StatusActionBody, StudioSubmitBody } from '@/lib/floor/hallWrites';
+import type { HallDecision } from '@/lib/floor/types';
 import type { Entry } from './docket';
 import { atArr } from './json';
 
@@ -32,6 +33,14 @@ export interface ReplyPlan {
   says: string;
 }
 
+/** The agent's draft that waits for the owner. A decision answered before keeps that answer beside its new draft. */
+export const draftOf = (d: HallDecision | undefined) => (d && !d.settled ? d.proposal : undefined);
+
+/** Confirming names the draft that was read, so the door refuses it when the agent has replaced it since. */
+interface ConfirmDraft extends StatusActionBody { draft?: string }
+/** The page holds at most this much of a draft (`read/hall/decisions.ts`); a longer one is not compared. */
+const DRAFT_HELD = 4000;
+
 /** A decision with nothing recorded and no Studio rounds: the owner writes the answer. */
 export const isPlainAnswer = (e: Entry) =>
   e.kind === 'decision' && !e.exploration && !e.decision?.answer && !e.decision?.proposal && !e.decision?.reason;
@@ -46,7 +55,7 @@ const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.explo
 /** The modes the reply bar offers for a matter (only those some door can record, plus the note). */
 export function modesOf(e: Entry): [ReplyMode, string][] {
   if (e.kind === 'decision' && openStudio(e)) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round']];
-  if (e.kind === 'decision') return [['pick', e.decision?.proposal ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
+  if (e.kind === 'decision') return [['pick', draftOf(e.decision) ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
   return [['pick', 'Note']];
 }
 
@@ -114,8 +123,10 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
     return { label: `${dec?.settled ? 'Save' : 'Confirm'} ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
       says: `Enter picks ${v.ref} for ${label} (studio/submit): it becomes the recorded answer${note ? ', with your note' : ''}.` };
   }
-  if (!ex && dec?.proposal) {
-    return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body: { kind: 'move', dimension, value: 'confirmed' }, says: '' },
+  const draft = draftOf(dec);
+  if (!ex && draft) {
+    const body: ConfirmDraft = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}) };
+    return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
       says: `Enter confirms the agent's draft as your answer to ${label} (status/actions).${note ? NO_NOTE : ''}` };
   }
   if (ex && (marked || note)) {
