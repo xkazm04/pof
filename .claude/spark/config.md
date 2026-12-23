@@ -1,6 +1,6 @@
 ---
-product: "PoF (Pillars of Fortune)"
-stack: "a Next.js 16 + React 19 + TypeScript + Tailwind 4 + Zustand 5 app (SQLite at ~/.pof/pof.db via better-sqlite3) that is an AI-powered UE5 C++ game-development assistant"
+product: "Poof"
+stack: "a Next.js 16 + React 19 + TypeScript + Tailwind 4 + Zustand 5 app (SQLite at ~/.pof/pof.db via better-sqlite3) that shows the owner the state of the games they make with AI agents and takes their decisions (the Floor Plan)"
 vault: ["C:/Users/kazda/Documents/Obsidian/pof"]
 vault_subdir: Spark
 context_map: context-map.json
@@ -21,20 +21,17 @@ your commits.
 
 Declared capabilities come from `package.json` scripts, not from another repo's set.
 
-- always: `npm run validate` (= `npm run typecheck` + `npm run lint` + `vitest run`)
-- when catalog-pipeline step components / registries / pipelines touched: `npm run test:e2e`
-  (Playwright; needs a dev server - `PLAYWRIGHT_PORT=3001`, and **:3000 is Vibeman, not PoF**)
+- always: `npm run validate` (typecheck, lint, vitest, then `standard/`, the marketplace and `tools/pof-mcp`)
 - builder: `npx tsc --noEmit` | `npm run lint` (no new warnings in files you touched) | targeted
   `npx vitest run <files>`; then drive the actual flow and **report what you could not verify**.
 - **Run the gate in stages when memory is tight.** `npm run validate` has been OOM-killed mid-lint
   on this machine with foreign python/WSL processes resident: run `typecheck` -> `lint` ->
   `vitest run --maxWorkers=3` separately.
 - **`npm run typecheck` is TypeScript 7 `tsc`** (native, ~10x; `typescript` itself is aliased to v6 for eslint). It is blind to bundle boundaries:
-  only the e2e walker catches a `use client` file that pulls `node:child_process` into the browser
-  bundle.
+  only a build or a running page catches a `use client` file that pulls `node:child_process` into the browser bundle.
 - **UI verification runs from the MAIN checkout after merge, never in a spark worktree.** A worktree's
   junctioned `node_modules` makes Turbopack panic ("Symlink ... points out of the filesystem root").
-  Boot `NODE_ENV=development npx next dev -p 3001` in the main checkout, curl `/layout`, `/status` and
+  Boot `NODE_ENV=development npx next dev -p 3001` in the main checkout, curl `/` and
   every new API route, screenshot headless, then kill your own PID. **A page can typecheck and still
   500 in dev** when a client component reaches `better-sqlite3`; this boot is the seam gate that catches it.
 - **Check `df -h /c` in Phase 0 and before fanning out builders.** The drive sits about 99.5% full, and
@@ -42,11 +39,6 @@ Declared capabilities come from `package.json` scripts, not from another repo's 
 - **Capture the summary line and test for `failed` explicitly.** A chain like
   `cmd | grep ... | head` joined with `&&` returns 0 even when tests are red; that has caused a
   broken commit in this repo before.
-- **A fresh worktree's typecheck baseline is wrong until the pipeline registry is generated.**
-  `src/lib/catalog/pipelines/registry.generated.ts` is git-ignored and made by the `prepare`
-  script; without it `npm run typecheck` reports ~128 "Cannot find module registry.generated" errors
-  (2026-12-16). Run `node scripts/gen-pipeline-registry.mjs` in a new worktree BEFORE measuring the
-  baseline, and say so in every builder brief.
 - **A builder that adds a DB accessor or touches `src/lib/*-db*` runs `src/__tests__/lib/db-containment.test.ts`.**
   The ratchet greps source text, so even a COMMENT spelling the connection constructor fails it, and
   only the full suite would catch it (2026-12-16, a comment in `registeredDb.ts`).
@@ -83,26 +75,21 @@ source of truth.
   (`@/lib/api-utils`); client calls use `apiFetch`/`tryApiFetch` with **relative** URLs. Fallible
   operations use `Result<T,E>` from `@/types/result.ts`. Absolute URLs for CLI callbacks come from
   `getAppOrigin()` / `getOriginFromRequest()`.
-- **REUSE before building.** The Shared Component Manifest in `.claude/CLAUDE.md` (StepFrame,
-  CliProduce, ProvenanceStrip, ChartPanel, DataTable, CandidateGallery, GlbViewer, Modal,
-  useStepAcceptance...) and the `ui/` primitives (Modal, TabBar, MeterBar, StatusToken, RangeSlider,
-  ChartLegend, Tooltip, MicroLabel, SchematicPanel, CodeViewer, InlineErrorRetry, ConfirmDialog,
-  LoadingRow...). Never hand-roll a spinner, modal, tooltip or status chip.
+- **REUSE before building.** The parts of the Floor Plan (`src/components/floor/{shell,md,media,provenance}`), of the owner pages
+  (`src/components/workroom`) and the shared ones (`src/components/ui`). Never hand-roll a dialog, tooltip or tag.
 - **`src/lib/db.ts` is the only non-test `new Database(` site** (ratcheted by
   `db-containment.test.ts`). A domain needing its own tables adds a `getDb()` + one-time-schema
-  accessor (`library-db-conn.ts`, `audio-db-conn.ts`), and file stores derive their root from
+  accessor (`src/lib/story/story-db-conn.ts`), and file stores derive their root from
   `resolveDbPath(env)`. There is no migration framework: per-domain `ensureTable()` with
   `IF NOT EXISTS` + `PRAGMA table_info` + `ALTER`.
-- Catalog pipeline steps follow View/Produce/Acceptance (CLAUDE.md Rules 1-5): `CliProduce` for the
-  Produce face, Acceptance **derived from truth, never a manual toggle**, <=200 LOC per generated
-  file, camelCase hierarchy-encoding filenames. A pipeline file's name must equal its `catalogId`.
-- Zustand v5: never persist transient state (`isRunning`); modules are LRU-suspended - use
-  `useSuspendableEffect` for timers/polling and `useSuspendableSelector` for store subscriptions.
+- What Poof does and no longer does is in `docs/architecture/floor-first-scope.md`. It does not drive an engine, generate assets or
+  grade pipeline steps; it reads, takes reports with their proof, shows, and asks.
+- Zustand v5: never persist transient state (`isRunning`).
 - Tests in `src/__tests__/` (vitest, jsdom): **no jest-dom matchers** (assert plain DOM), add your
   own `afterEach(cleanup)`, mock `react-window` if virtualized, assert inline colours as `rgb()` not
   hex, stub `scrollIntoView`. **Never** put a measurement harness or temp script under
   `src/__tests__/` - the gate executes it.
-- **Structural changes update the matching `docs/architecture/*` or `docs/catalog/*` file in the
+- **Structural changes update the matching `docs/architecture/*` file in the
   SAME change**, plus `docs/README.md`'s doc map if a doc is added or removed.
 - **Git: commit on the current branch; never push.** The owner pushes after reading the log. The
   `--no-verify` and force-push bypasses are denied to agents in `.claude/settings.json`; if a gate is
@@ -128,8 +115,8 @@ when the dialog is done. Waves are uncapped.
 
 - The operator accepts **outcome-value work** (a visible payoff) and rejects **cosmetic churn**.
   Pre-filter the slate and say you did.
-- Default depth is **the engine, not the chrome**. Surface UI at most once or twice per slate unless
-  steered there.
+- **The Floor Plan is the product** (owner, 2026-12-23): a feature ends in something the owner sees or decides there, or in a fact
+  that becomes true or proven.
 - **The MEMORY.md campaign ledger is dense** - shipped programs, "honest ceiling" verdicts, retired
   subsystems. Many obvious ideas are already DONE. Check before proposing.
 - Never ask what the repo's own conventions already answer (strings, tokens, shared components,
@@ -181,7 +168,7 @@ when the dialog is done. Waves are uncapped.
   expected by design, not a defect. Say so in the commit so nobody reads it as a deletion.
 - 2026-11-01 story-decision-graph resume: the idea note's frontmatter said `status: scouted` while its Build record showed 7 shipped commits - on `resume`, derive the phase from the Build record + `git log` over the brief's paths, never from the frontmatter alone, and rewrite the frontmatter when you wrap.
 - 2026-11-01 story-decision-graph wiring: three parallel builders on file-disjoint scopes worked; two numbers a builder reported (art reach 77, 'walk can never pass') were wrong/partly wrong until the Director re-measured - re-run any pinned-count test yourself, and ask scouts/builders whether a produce body can read sibling steps BEFORE designing a step that depends on the stored sibling. Also: Phase 0 must note any dev server holding .next/dev/lock, since the e2e walker gate needs it stopped (ask the operator, never kill a PID you did not start).
-- 2026-11-02 gtai-phase-2: **a relative path resolved against the repo root breaks inside a spark worktree.** `GameDef.engine.root: '../gtai'` resolved to `.claude/worktrees/gtai`, so the seam smoke read `root: null` until `POF_GAME_ROOT_GTAI` was set. Run any sibling-repo seam smoke from the main checkout after merge, or pass the env override. Also, builders in a fresh worktree must run `node scripts/gen-pipeline-registry.mjs` before `tsc`, because the generated registry is git-ignored.
+- 2026-11-02 gtai-phase-2: **a relative path resolved against the repo root breaks inside a spark worktree.** `GameDef.engine.root: '../gtai'` resolved to `.claude/worktrees/gtai`, so the seam smoke read `root: null` until `POF_GAME_ROOT_GTAI` was set. Run any sibling-repo seam smoke from the main checkout after merge, or pass the env override.
 - 2026-11-02 gtai-phase-2: **a cross-repo contract can be built by two parallel builders when the brief carries every wire identifier and the verdict table.** The PoF reader and the greenfield game repo's writer met at the first seam smoke with no fix-ups.
 - 2026-11-10 rtai-builder-tooling-lane: **a builder's "no damage" claim about shared state needs a command in its evidence.** A tool test wrote `core.bare`/`user.email` into the shared repo's .git/config, and the lane's report said no commit got the fake author; `git log --format=%ae` showed one did. Any brief whose tools touch git must require tests on a temp repo with `GIT_CONFIG_GLOBAL`/cwd isolated, and the report's integrity lines must quote the command that proves them.
 - 2026-12-13 game-cockpit: **boot the :3001 seam once in Phase 0, not only at the end.** Every page and route answered 500 in dev on arrival (a lone Windows-1252 `0x85` byte in `ModuleRow.tsx`, "failed to convert rope into string"), and it surfaced only at the final seam gate, where it reads as the spark's defect. `curl /layout` after a 10 s boot costs nothing.

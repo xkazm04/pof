@@ -6,7 +6,7 @@ generatedAt: "2026-08-22"
 
 repo:
   name: pof
-  purpose: "An AI companion for building UE5 C++ games, and the public Poof marketplace front (a static site in apps/marketplace)"
+  purpose: "Shows the owner the state of the games they make with AI agents, and takes their decisions (the Floor Plan); beside it the browser engine (standard/) and the public marketplace front (apps/marketplace)"
 
 # The organization's AI registry - knowledge bundles this repo consumes and the skill
 # marketplace it installs from. Unknown fields MUST be ignored by a reader.
@@ -35,14 +35,19 @@ skills:
 # absence inside an out-of-scope category or subject is never proposed as a new direction;
 # every other in-domain absence is a `candidate` for the intake direction pass. Keys are
 # `<bundle>/<category>[/<subcategory>]` and `<bundle>/<subject>`. Decisions on proposed
-# directions live in .ai/directions/ledger.jsonl. DRAFT written by the registry on
-# 2026-09-02 from the purpose line and the project note - the owner edits this block, the
-# registry only reads it.
+# directions live in .ai/directions/ledger.jsonl. Rewritten 2026-12-23 with the owner's direction
+# of that day (docs/architecture/floor-first-scope.md); the owner edits it, the registry only reads it.
 scope:
   does:
-    - an AI companion for building UE5 C++ games: headless engine tooling, MCP wiring, UI workflows
-    - the public Poof marketplace front: a static-export Next.js site in apps/marketplace (sample games, onboarding, "What Poof does"); hosting not decided
+    - "the Floor Plan: reads a game's own files and what agents report, and shows its areas, rooms, records and lore with who said each fact and what proves it"
+    - "the Hall: everything that waits for the owner's decision, in one line, answered with one click"
+    - "thoughts: the owner's direction handed to an agent, by default the owner's own Claude Code session, with its recipe, parts and review"
+    - "the tools an agent uses to report to Poof (tools/pof-mcp) and the guides it reads"
+    - "owner pages for voice takes, art rounds, combat numbers and the story map"
+    - "separate subprojects: the browser engine and shared contracts (standard/), the public marketplace front (apps/marketplace)"
   does_not:
+    - "drive a game engine or Blender, or write into a game's code: the agent does that itself"
+    - "generate assets, or grade the steps of a production pipeline"
     - a hosted service
     - recruiting, civic, advertising domains
   out_of_scope_categories:

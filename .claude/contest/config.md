@@ -10,9 +10,8 @@ timeout_min: 60
 
 # contest overlay - pof
 
-PoF is a Next.js 16 / React 19 / TypeScript / Tailwind 4 app that drives UE5 game development. A
-contest here is almost always about a **dense authoring or analysis surface** a designer works in
-for hours, not a marketing page.
+Poof is a Next.js 16 / React 19 / TypeScript / Tailwind 4 app that shows a person the state of their games and takes their
+decisions. A contest here is almost always about a **dense surface** that person reads and decides on for hours, not a marketing page.
 
 ## Engines
 
@@ -37,7 +36,8 @@ uncaught unless the staged data carries seeded ones.
 
 ## Data
 
-PoF's real material lives in SQLite at `~/.pof/pof.db` (WAL) and in `src/lib/catalog/reference/*`.
+The real material is what Poof answers about a game (`GET /api/games/<id>/floor/...`), stored in SQLite at `~/.pof/pof.db` (WAL),
+and the files in that game's folder.
 Stage by hand per contest and say how. Rules that have already cost something:
 
 - **Read-only SQLite for staging**: `sqlite3 "file:$HOME/.pof/pof.db?mode=ro"`. The DB is shared
@@ -64,19 +64,16 @@ Judge these harder here than a generic rubric would:
 - **Density with legibility.** PoF surfaces carry a lot at once. A design that is clear only because
   it shows little has not solved the problem. Equally, a wall of text is a failure however dense.
 - **Honest states.** Unmeasured must not render as zero; stale must not render as fresh; deferred
-  must not render as passed. This is the repo's deepest convention - the whole acceptance ladder
-  exists to keep "we have not checked" distinct from "it is fine".
+  must not render as passed. This is the repo's deepest convention: it
+  keeps "we have not checked" apart from "it is fine".
 - **Colourblind-safe status.** Status is never hue-only; it carries a glyph or a pattern too
-  (WCAG 1.4.1). The repo already ships `StatusToken`/`StatusTag` and `ChartLegend` with non-colour
-  shape cues.
+  (WCAG 1.4.1). `StatusTag` and the marks of the Floor Plan do it with a shape.
 - **Performance measured, not asserted.** A claim about frames or load time must come with the
   number and how it was taken. "Should be fast" scores as unmeasured.
 - **Keyboard operability is not a bonus.** Real zoom/fit buttons, a deliberate focus order, and a
   screen-reader model of the *content*, not the geometry.
-- **Reduced motion.** The repo has `useReducedMotion()`/`motionSafe()`; a design whose meaning
-  depends on animation has excluded people.
-- **Dark surfaces are the house style** (`SchematicPanel` is the signature dark blueprint surface),
-  but a light design that is genuinely better wins.
+- **Reduced motion.** A design whose meaning depends on animation has excluded people.
+- **A game wears its own theme** on the Floor Plan (`src/lib/floor/read/theme.ts`); a design must hold in a dark one and a light one.
 
 ## Skill improvement log
 

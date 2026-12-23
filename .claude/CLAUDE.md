@@ -4,7 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-PoF (Pillars of Fortune) is a Next.js 16 web application that serves as an AI-powered UE5 C++ game development assistant. It features a modular architecture with an integrated CLI terminal, feature tracking matrix, code generation, prompt engineering, and quality evaluation systems. Built with React 19, Zustand for state, better-sqlite3 for persistence, and Tailwind CSS 4.
+Poof (the package is still named `pof`) is a local Next.js 16 app that shows a person the state of the games they make with AI
+agents, and takes their decisions. It **reads** a game, **takes** what agents report with who said it and what proves it, **shows** it on
+the Floor Plan, and **asks** the owner in the Hall.
+
+It does not drive an engine or Blender, write into a game's code, generate assets or grade pipeline steps. Until 2026-12-23 it did;
+an agent does that work itself now ([floor-first-scope.md](../docs/architecture/floor-first-scope.md), tag `before-floor-first`). Do not
+bring those parts back. One rule replaced the graders: **the agent that made a thing does not mark it proven.**
+
+React 19, Zustand, better-sqlite3, Tailwind CSS 4, TypeScript 7 for checks.
+
+Three subprojects live here and are not part of the app: `standard/` (the browser engine and the shared contracts),
+`apps/marketplace` (the public site) and `tools/pof-mcp` (the tools an agent uses to talk to Poof). The app imports from
+`standard/` only its contracts and its command-line runner, as `@pof-std/<package>`.
 
 ## Commands
 
@@ -14,78 +26,62 @@ npm run build        # Type-check with TypeScript 7, then the production build (
 npm run lint         # ESLint
 npm run typecheck    # tsc --noEmit
 npm run test         # vitest run (all tests)
-npm run test:watch   # vitest in watch mode
-npm run validate     # typecheck + lint + test (full CI check)
+npm run validate     # typecheck + lint + test, then standard/, the marketplace and the agent tools (full CI check)
 ```
 
 Run a single test file:
 ```bash
-npx vitest run src/__tests__/stores/moduleStore.test.ts
+npx vitest run src/__tests__/lib/model-policy.test.ts
 ```
 
 ## Documentation
 
-Full architecture documentation lives in `docs/README.md` — a whole-app map (`docs/architecture/`: overview, ui-shell, module-system, prompts-and-cli, state-and-persistence, runtime-patterns) plus the catalog-pipeline reference (`docs/catalog/`). Read the relevant doc before changing a subsystem.
+[`docs/README.md`](../docs/README.md) is the map; [`docs/architecture/`](../docs/architecture/overview.md) describes the app. Read the
+document of a part before you change it.
 
-**Keep the docs in sync with the code — they mirror the implementation, so treat updating them as part of the change, not an afterthought.** When your work alters architecture (a new or removed subsystem, store, API pattern, event-bus channel, acceptance or pipeline mechanism, or a project convention), update the matching `docs/architecture/*` or `docs/catalog/*` file in the **same** change — and `docs/README.md`'s doc map if you add or remove a doc. Don't land a structural change with stale docs. (The `docs/` summaries below are a quick orientation; the files in `docs/` are the maintained source of truth.)
+**The documents mirror the code: update them in the same change** when you add or remove a part, a store, an API pattern, a table or a
+convention, and `docs/README.md` when you add or remove a document.
 
-## Architecture
+## Where things are
 
-### Module System
+| Page | What it is | Code |
+|---|---|---|
+| `/` | **the Floor Plan**: plan (L0), rooms (L1), records (L2), lore, and the Hall where the owner decides | `src/components/floor`, `src/lib/floor` |
+| `/voice`, `/art` | the owner's verdict on takes and art rounds | `src/components/{voice,art,workroom}`, `src/lib/{voice,workroom}` |
+| `/story` | the story map | `src/components/story`, `src/lib/story` |
+| `/sim` | a game's combat tables and telemetry | `src/components/sim`, `src/lib/games/combatLab` |
 
-The app is organized around **modules** — each representing a game development domain (combat, animation, loot, etc.). Three main registries define module behavior:
+| Part | Code | Document |
+|---|---|---|
+| Decisions, facts, problems and work of a game (`gs_*` tables) | `src/lib/game-status` | [project-status.md](../docs/architecture/project-status.md) |
+| Which games there are and where their folders are | `src/lib/games` | [game-workspaces.md](../docs/architecture/game-workspaces.md) |
+| Explorations, rounds, council runs | `src/lib/decision-studio`, `src/lib/council` | [decision-studio.md](../docs/architecture/decision-studio.md) |
+| Thoughts: the owner's direction, worked by an agent | `src/lib/dispatch` | [dispatch.md](../docs/architecture/dispatch.md) |
+| Starting a Claude Code process | `src/lib/claude-terminal` | [prompts-and-cli.md](../docs/architecture/prompts-and-cli.md) |
+| Database, stores, API envelope | `src/lib/db.ts`, `*-db.ts`, `src/stores` | [state-and-persistence.md](../docs/architecture/state-and-persistence.md) |
+| Who may call a writing route | `src/lib/api-auth.ts` | [runtime-patterns.md](../docs/architecture/runtime-patterns.md) |
 
-- **`src/lib/module-registry.ts`** — Central registry of all sub-modules with checklists, quick actions, knowledge tips. Each checklist item has `{ id, label, description, prompt }` where prompt is a multiline template string with UE5-specific guidance.
-- **`src/lib/feature-definitions.ts`** — Dependency graph of features per module. Cross-module deps use `'moduleId::featureName'` format. Drives the NBA (Next Best Action) engine.
-- **`src/lib/evaluator/module-eval-prompts.ts`** — 4-pass evaluation criteria (ground-truth → structure → quality → performance) per module, plus a 5th `combat-trace` pass for `arpg-combat` (see `EVAL_PASSES` / `getPassesForModule`).
+`src/lib/catalog/{ingest,reference}` and `src/lib/seed-data` belong to the `/zelda` learning loop and to no page.
 
-The module UI (`src/components/modules/**`) and the legacy shell that hosted it were deleted 2026-12-22 (descope plan A3a, `docs/architecture/pipelines-descope-plan.md`). The registries above stay as data; the UI is the lab at `/` (Floor Plan Overview) plus `/status`, `/story`, `/3d` and `/sim` (a game's combat lab, opened from its Enemies and Abilities rooms; `/harness` was deleted in A3b), `/voice` and `/art` (the owner's takes, casting and picture verdicts).
+## Rules that keep it honest
 
-### Prompt System
-
-Composable prompt construction with shared context:
-
-- **`src/lib/prompt-context.ts`** — `buildProjectContextHeader()` injects UE paths, build commands, error memory
-- **`src/lib/prompts/prompt-builder.ts`** — Fluent builder with 6 sections: Project Context → Domain Context → Task Instructions → UE5 Best Practices → Output Schema → Success Criteria
-- **Per-module prompt builders** in `src/lib/prompts/` (e.g., `animation-checklist.ts`, `material-configurator.ts`)
-
-### State Management
-
-Zustand stores with persist middleware in `src/stores/`:
-- `moduleStore.ts` — Checklist progress, verification status, scan results
-- `projectStore.ts` — Project setup, recent projects, dynamic UE5 context
-- `navigationStore.ts` — Active module/tab navigation
-- `services/ProjectModuleBridge.ts` — Breaks circular dependency between project and module stores
-
-### Database
-
-Single SQLite instance at `~/.pof/pof.db` via better-sqlite3. DB logic in `src/lib/*-db.ts` files. WAL mode enabled. Next.js config externalizes better-sqlite3: `serverExternalPackages: ['better-sqlite3']`.
-
-### Event Bus
-
-Typed pub/sub in `src/lib/event-bus.ts` with namespaced channels (`cli.*`, `eval.*`, `build.*`, `checklist.*`, `file.*`), replay buffer (200 events), and wildcard subscriptions.
-
-### Lifecycle Pattern
-
-`src/lib/lifecycle.ts` provides `Lifecycle<T>` protocol (init → isActive → dispose) with factories: `createLifecycle`, `createGuardedLifecycle`, `createTimerLifecycle`. Use `useLifecycle()` hook for guaranteed cleanup.
-
-### CLI Terminal & Task System
-
-`src/lib/claude-terminal/cli-service.ts` spawns Claude Code CLI, parses stream-json output with session management. Components in `src/components/cli/`. Skills system in `skills.ts` injects domain-specific knowledge packs.
-
-`src/lib/cli-task.ts` defines the unified task abstraction. Every CLI invocation is a `CLITask` created via `TaskFactory` methods (`.checklist()`, `.featureFix()`, `.featureReview()`, `.moduleScan()`). Tasks use a **callback system**: the prompt embeds `@@CALLBACK:<id>` markers, the terminal intercepts Claude's output, validates JSON, merges static fields, and POSTs to the app's API. Callers never build prompts manually — `buildTaskPrompt(task, ctx)` handles context injection.
-
-`useModuleCLI` hook (in `src/hooks/useModuleCLI.ts`) is the standard way to launch CLI sessions from module components: it creates/reuses sessions, dispatches prompts, tracks running state, and records analytics.
+- **A game's folder is only read.** Three writes are allowed: a thought works in its own worktree, a recipe the owner approved is saved
+  under `poof/recipes/`, and the voice export writes proven lines. Read it through `src/lib/floor/read/places.ts`.
+- **An owner's answer comes only from the owner's click.** Those routes ask for the page's token; an agent gets 403.
+- **Show what is known and say what is not.** A missing fact is absent with its reason, never zero, never a pass.
+- **Every writing route checks who calls** (`requireOperator` or the page token). A test reads every route.
+- **Never start a real Claude session, an engine or a paid provider from a test**: replace the starter first.
 
 ### API Pattern
 
-All API routes use a standardized `{ success: true, data }` / `{ success: false, error }` envelope (`src/types/api.ts`). Server-side: return via `apiSuccess(data)` / `apiError(msg)` from `src/lib/api-utils.ts`. Client-side: `apiFetch<T>(url)` unwraps the envelope and throws on error; `tryApiFetch<T>(url)` returns `Result<T, string>` instead. The `useCRUD<T>(endpoint, initial)` hook wraps fetch + loading/error state + `mutate()` with auto-refetch.
+Routes answer `{ success: true, data }` or `{ success: false, error }` (`src/types/api.ts`) through `apiSuccess` / `apiError`
+(`src/lib/api-utils.ts`). Pages use `apiFetch<T>` (throws) or `tryApiFetch<T>` (a `Result`) with **relative** addresses. An absolute address
+comes from `getOriginFromRequest(request)`.
 
-All client-side API calls use **relative URLs** (`/api/...`). For absolute URLs needed in CLI callback prompts, use `getAppOrigin()` from `@/lib/constants.ts` (reads `window.location.origin` on client, `process.env.PORT` on server). For server-side route handlers, use `getOriginFromRequest(request)`.
+### Database
 
-### Suspend / LRU Pattern
-
-Modules are cached in an LRU when navigating. Hidden modules receive `SuspendContext = true` (from `src/hooks/useSuspend.ts`). Use `useSuspendableEffect` instead of `useEffect` for timers/polling that should pause when hidden. Use `useSuspendableSelector` for Zustand subscriptions that should freeze when suspended.
+One SQLite file, `~/.pof/pof.db` (`POF_DB_PATH` points elsewhere; tests always do), WAL. Each part owns its tables in its own `*-db.ts` or
+`*Db.ts`. Tables of removed parts are still there until they are exported and dropped (wave 5 of the plan): do not read or drop them.
 
 ## Coding Conventions
 
@@ -100,29 +96,16 @@ Always use `@/` alias (maps to `src/`), never relative `../../`.
 Use `logger` from `@/lib/logger` — ESLint warns on `console.*` (except `console.error`).
 
 ### No Hardcoded Hex Colors
-Import from `@/lib/chart-colors` (`STATUS_SUCCESS`, `MODULE_COLORS.core`, `qualityColor(score)`, opacity helpers) or use CSS variables. ESLint enforces this.
+The Floor Plan uses CSS variables. Elsewhere import from `@/lib/chart-colors` (`STATUS_SUCCESS`, `withOpacity`) or use CSS variables. ESLint enforces this.
 
 ### Scratch Storage
 A folder you (or a script you write) create outside a repo's tracked tree gets a `.poof-scratch.json` marker at creation (`writeMarker` from `scripts/storage/scratch.mjs`, or `node scripts/storage/mark.mjs`), with a ttl unless it is a keeper. Capture tools cap their runs (`capRuns`). Never commit regenerable media. `node scripts/storage/sweep.mjs` shows where the disk goes; see `docs/architecture/storage-retention.md`.
 
 ### Timing Constants
-All timing values (toast duration, batch delays, heartbeat intervals) come from `UI_TIMEOUTS` in `@/lib/constants.ts`.
+All timing values (toast duration, poll intervals, time limits) come from `UI_TIMEOUTS` in `@/lib/constants.ts`.
 
 ### Result Type
 Use `Result<T, E>` from `@/types/result.ts` for fallible operations.
-
-## Catalog Pipeline Step Authoring (summary)
-
-The catalog→UE pipeline is built by many parallel CLI sessions under the **View / Produce / Acceptance** model. Invariant: **every step reuses the shared manifest components; new components enter the manifest before use.**
-
-- **Rule 1 — Produce contract:** every Produce panel is the shared `CliProduce` (direction textarea + own `buildPrompt`); never hand-rolled.
-- **Rule 2 — Generated code:** ≤ 200 LOC/file, folders mirror the UI hierarchy, camelCase filenames encoding position (`itemEconomyBudget.tsx`).
-- **Rule 3 — Reuse, don't duplicate:** check the 24-row Shared Component Manifest (StepFrame, ProvenanceStrip, ChartPanel, DataTable, CandidateGallery, GlbViewer, Modal, useStepAcceptance, …) before building any UI.
-- **Rule 4 — Tested + truthful:** produce to the UE5 project, derived Acceptance (never a manual toggle), failures report their reason.
-- **Rule 4b — Server gradability is a four-state contract** (`registered`/`bespoke`/`unservable`/`unknown`); `unknown` is a defect; never rename a step label.
-- **Rule 5 — Every pipeline is e2e-walked** by `e2e/catalog-pipeline-walker.spec.ts`; keep the coverage guard test green.
-
-The full manifest table and rules load automatically (`.claude/rules/catalog-pipeline.md`) when working under the catalog-pipeline paths (`src/components/layout-lab/`, `src/lib/catalog/`, pipeline API routes, catalog tests/e2e, `docs/catalog/`).
 
 ## Testing
 
