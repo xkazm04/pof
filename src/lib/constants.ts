@@ -231,6 +231,8 @@ export const UI_TIMEOUTS = {
   testPollTimeout: 120_000,
   /** Debounce before the module checklist/progress auto-save POSTs to SQLite (ProjectModuleBridge). */
   progressAutoSave: 2_000,
+  /** Longest the Hall waits for the reply to an answer (or its page token) before it says that none came. */
+  floorWriteReply: 30_000,
 } as const;
 
 /**

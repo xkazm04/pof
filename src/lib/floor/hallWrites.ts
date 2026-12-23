@@ -7,9 +7,11 @@
  *   - the move from onboarding to production             -> `POST .../studio/handoff`  (idempotent)
  *
  * Neither door has an undo: a recorded write is recorded (a later answer supersedes a pending one). Every call answers
- * a `Result`, never throws; a write whose reply was lost answers `UNANSWERED`, because it may have been recorded.
+ * a `Result`, never throws and never waits longer than `UI_TIMEOUTS.floorWriteReply`; a write whose reply was lost
+ * answers `UNANSWERED`, because it may have been recorded.
  * Client-safe: wire types only.
  */
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { err, ok, type Result } from '@/types/result';
 
@@ -58,15 +60,21 @@ export const UNANSWERED = 'No reply came back, so this may have been recorded. L
 type Envelope<T> = { success?: boolean; data?: T; error?: string };
 
 async function call<T>(url: string, init?: RequestInit): Promise<Result<T, string>> {
+  // The Hall sends one answer at a time, so a reply that never comes would lock every later one.
+  const wait = new AbortController();
+  const timer = setTimeout(() => wait.abort(), UI_TIMEOUTS.floorWriteReply);
   try {
-    const res = await fetch(url, { cache: 'no-store', ...init });
+    const res = await fetch(url, { cache: 'no-store', ...init, signal: wait.signal });
     let body: Envelope<T> | null = null;
     try { body = (await res.json()) as Envelope<T>; } catch { /* reported with the HTTP status below */ }
     if (body?.success) return ok(body.data as T);
     return err(body?.error || `Request failed (HTTP ${res.status})`);
   } catch (e) {
     if (init?.method === 'POST') return err(UNANSWERED);
+    if (wait.signal.aborted) return err(`Poof did not reply within ${UI_TIMEOUTS.floorWriteReply / 1000} seconds`);
     return err(e instanceof Error ? e.message : 'Network error');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
