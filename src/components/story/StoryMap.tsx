@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { OrreryView, type OrreryDataset, type OrreryExtraContext } from '@/components/story/orrery/OrreryView';
 import { WalkControl } from '@/components/story/WalkControl';
-import type { WalkResult } from '@/components/story/useStoryWalk';
+import type { WalkResult, WalkStart } from '@/components/story/useStoryWalk';
 import { mergeWalkEvidence } from '@/lib/story/orrery/walk';
 import { arrivalGame, useActiveGame, useActiveGameUrlSync } from '@/stores/activeGameStore';
 import { GtaiCampaignMap } from '@/components/story/GtaiCampaignMap';
@@ -178,6 +178,13 @@ function StoryOrrery({ summaries, first, failed }: { summaries: StoryGraphSummar
     [],
   );
 
+  // A walk belongs to its story, not to the control: it runs on while another story is shown.
+  const [jobs, setJobs] = useState<Record<string, WalkStart | null>>({});
+  const handleJob = useCallback(
+    (key: string) => (job: WalkStart | null) => setJobs((prev) => ({ ...prev, [key]: job })),
+    [],
+  );
+
   const renderExtra = useCallback(
     (ctx: OrreryExtraContext) => (
       <WalkControl
@@ -190,9 +197,11 @@ function StoryOrrery({ summaries, first, failed }: { summaries: StoryGraphSummar
         lens={ctx.lens}
         onLens={ctx.onLens}
         onDone={handleDone(ctx.datasetKey)}
+        job={jobs[ctx.datasetKey] ?? null}
+        onJob={handleJob(ctx.datasetKey)}
       />
     ),
-    [target, walk, merged, handleDone],
+    [target, walk, merged, handleDone, jobs, handleJob],
   );
 
   return (

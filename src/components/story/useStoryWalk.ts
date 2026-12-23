@@ -56,7 +56,8 @@ interface WalkJobView {
   durationMs?: number;
 }
 
-interface WalkStart {
+/** A job the server accepted and has not finished: what a surface needs to follow it again. */
+export interface WalkStart {
   jobId: string;
   state: 'queued' | 'running';
   progress: WalkProgress;
@@ -69,17 +70,25 @@ export interface UseStoryWalkOptions {
   seed?: number;
   samples?: number;
   onDone?: (result: WalkResult) => void;
+  /** A job already running for this target, followed from the first render. */
+  job?: WalkStart | null;
+  /** The job to follow, or `null` when it ended. Called even if this surface is gone by then. */
+  onJob?: (job: WalkStart | null) => void;
 }
 
 export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOptions = {}) {
-  const [phase, setPhase] = useState<WalkPhase>({ kind: 'idle' });
+  const [phase, setPhase] = useState<WalkPhase>(() =>
+    opts.job ? { kind: 'running', jobId: opts.job.jobId, state: opts.job.state, progress: opts.job.progress } : { kind: 'idle' },
+  );
   const alive = useRef(true);
   const onDone = useRef(opts.onDone);
+  const onJob = useRef(opts.onJob);
   const dropped = useRef(0);
 
   useEffect(() => {
     onDone.current = opts.onDone;
-  }, [opts.onDone]);
+    onJob.current = opts.onJob;
+  }, [opts.onDone, opts.onJob]);
 
   useEffect(() => {
     alive.current = true;
@@ -101,6 +110,7 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+    if (res.ok) onJob.current?.(res.data);
     if (!alive.current) return;
     if (!res.ok) {
       logger.warn(`[story/walk] start failed for ${target.project}/${target.graphId}: ${res.error}`);
@@ -122,6 +132,7 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
       void apiFetch<WalkJobView>(`/api/story/walk/${encodeURIComponent(jobId)}`, { signal: ac.signal }).then((job) => {
         if (!live || !alive.current) return;
         dropped.current = 0;
+        if (job.state === 'done' || job.state === 'failed') onJob.current?.(null);
         if (job.state === 'done' && job.report) {
           const result: WalkResult = { jobId, report: job.report, durationMs: job.durationMs };
           setPhase({ kind: 'done', result });
@@ -135,7 +146,10 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
         if (!live || !alive.current) return;
         // `fetch` rejects with a TypeError only when no answer came back; the job may well be running.
         if (e instanceof TypeError && ++dropped.current < MAX_DROPPED_POLLS) setPhase({ ...phase });
-        else setPhase({ kind: 'failed', message: e instanceof Error ? e.message : 'Network error' });
+        else {
+          onJob.current?.(null);
+          setPhase({ kind: 'failed', message: e instanceof Error ? e.message : 'Network error' });
+        }
       });
     }, UI_TIMEOUTS.storyWalkPoll);
     return () => {

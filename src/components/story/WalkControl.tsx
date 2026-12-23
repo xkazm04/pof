@@ -20,7 +20,7 @@ import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
-import { useStoryWalk, type WalkResult, type WalkTarget } from '@/components/story/useStoryWalk';
+import { useStoryWalk, type WalkResult, type WalkStart, type WalkTarget } from '@/components/story/useStoryWalk';
 import { cohortStatuses, sampledLabel } from '@/lib/story/orrery/walk';
 import { logger } from '@/lib/logger';
 import type { EvidenceStatus, MergedEvidence } from '@/lib/story/evidence';
@@ -44,6 +44,9 @@ export interface WalkControlProps {
   lens: string | null;
   onLens: (lens: string | null) => void;
   onDone: (result: WalkResult) => void;
+  /** The walk still running for this dataset, kept by the parent across remounts like `last`. */
+  job?: WalkStart | null;
+  onJob?: (job: WalkStart | null) => void;
   seed?: number;
   samples?: number;
 }
@@ -56,8 +59,8 @@ export function WalkControl(props: WalkControlProps) {
   );
 }
 
-function WalkControlInner({ target, last, merged, model, selected, lens, onLens, onDone, seed, samples }: WalkControlProps) {
-  const { phase, start } = useStoryWalk(target, { seed, samples, onDone });
+function WalkControlInner({ target, last, merged, model, selected, lens, onLens, onDone, job, onJob, seed, samples }: WalkControlProps) {
+  const { phase, start } = useStoryWalk(target, { seed, samples, onDone, job, onJob });
   const busy = phase.kind === 'starting' || phase.kind === 'running';
   // The previous sample colours the lens until a new one replaces it, so its label stays with it:
   // while the next walk runs, and after one that failed.

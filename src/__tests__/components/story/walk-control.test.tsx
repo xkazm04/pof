@@ -28,7 +28,7 @@ interface Script {
 
 let calls: { url: string; method: string }[] = [];
 
-function stubFetch(script: Script) {
+function stubFetch(script: Script, stories = [SUMMARY]) {
   calls = [];
   let poll = 0;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -36,7 +36,7 @@ function stubFetch(script: Script) {
     const method = init?.method ?? 'GET';
     calls.push({ url, method });
     let reply: Reply;
-    if (url === '/api/story/graphs') reply = ok([SUMMARY]);
+    if (url === '/api/story/graphs') reply = ok(stories);
     else if (url.startsWith('/api/story/graphs/')) reply = ok({ ...SUMMARY, graph: g });
     else if (url === '/api/story/walk' && method === 'POST') reply = script.post;
     else if (url.startsWith('/api/story/walk/')) reply = script.polls[Math.min(poll++, script.polls.length - 1)];
@@ -193,6 +193,34 @@ describe('Walk control', () => {
     await flush(POLL);
     expect(said?.textContent).toBe('Walk finished: 400 walks, 1 lead in the Audit tab.');
     expect(container.querySelector('[data-role=orrery-walk-lens]')?.getAttribute('aria-label')).toBe('Show uniform on the lens');
+  });
+
+  it('a walk goes on while another story is shown, and is still there on the way back', async () => {
+    const other = { ...SUMMARY, id: 'fx::other', graphId: 'other', name: 'Other Fixture' };
+    stubFetch({ post: started, polls: [running(150), running(300), done()] }, [SUMMARY, other]);
+    const { container, btn } = await mount();
+    const phase = () => container.querySelector('[data-role=orrery-walk]')?.getAttribute('data-phase');
+    const show = async (key: string) => {
+      const picker = [...container.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === other.id))!;
+      fireEvent.change(picker, { target: { value: key } });
+      await flush();
+    };
+    fireEvent.click(btn());
+    await flush();
+    await flush(POLL);
+    await show(other.id);
+    expect(phase()).toBe('idle');
+    await show(SUMMARY.id);
+    expect(phase()).toBe('running');
+    await flush(POLL);
+    await flush(POLL);
+    expect(phase()).toBe('done');
+    // Over: coming back again shows the result, not a job to follow.
+    await show(other.id);
+    await show(SUMMARY.id);
+    expect(phase()).toBe('idle');
+    expect(container.querySelector('[data-walk-label]')).not.toBeNull();
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
   });
 
   it('gradeable:false says the sample is optimistic', async () => {
