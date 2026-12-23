@@ -1,6 +1,6 @@
 /** A character that is shoved, moved or told something new: what the motion state must keep when a walk is interrupted. */
 import { describe, expect, it } from 'vitest';
-import { advanceMotion, createMotionState, RECOVERY_STEP, rigFor, samplePose, type MotionInput, type MotionState, type RigMeasurements, type Vec2 } from '../src/index.ts';
+import { advanceMotion, createMotionState, MAX_PLANT_REACH, RECOVERY_STEP, rigFor, samplePose, type MotionInput, type MotionState, type RigMeasurements, type Vec2 } from '../src/index.ts';
 
 /** The miller's skeleton (engine-character's MILLER, copied: engine-character depends on this package, not the reverse). */
 const MILLER: RigMeasurements = {
@@ -32,6 +32,25 @@ describe('a shove after the walk has settled', () => {
     for (let i = 0; i < 900 && !s.gait!.settled; i++) s = step(s);
     expect(s.gait!.settled).toBeDefined();
     expect(apart(s)).toBeLessThan(0.03);
+  });
+});
+
+describe('the recovery step of a hard shove', () => {
+  it('lands where a leg can carry the body, however hard the shove, and the body stays over its feet', () => {
+    for (const push of [[0.6, 0], [0, 0.7], [-0.5, -0.5]] as Vec2[]) {
+      let s = step(settledWalk(), { push });
+      const reach = MAX_PLANT_REACH * s.gait!.plan.legLength;
+      const first = s.gait!.plan.steps[0];
+      expect(first.kind).toBe('recovery');
+      const far = Math.hypot(first.to.position[0] - s.root.position[0], first.to.position[1] - s.root.position[2]);
+      expect(far, `${push}`).toBeLessThanOrEqual(reach + 0.15);
+      let worst = apart(s);
+      for (let i = 0; i < 900 && !s.gait!.settled; i++) {
+        s = step(s);
+        worst = Math.max(worst, apart(s));
+      }
+      expect(worst, `${push}`).toBeLessThan(0.15);
+    }
   });
 });
 

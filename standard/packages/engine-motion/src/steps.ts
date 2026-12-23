@@ -702,7 +702,14 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
       // Under the extrapolated centre of mass (Hof 2008: the foot placed at the XcoM keeps the body recoverable),
       // with Hof, Gazendam and Sinke's frontal-plane pendulum, 1.34 times the trochanteric (hip) height.
       const r = rootAt(plan, nextLift);
-      const x = extrapolatedCom(r.position, options.recover!.velocity, HOF_FRONTAL * plan.hipHeight);
+      const xcom = extrapolatedCom(r.position, options.recover!.velocity, HOF_FRONTAL * plan.hipHeight);
+      // No further from the root, where it will be at the landing, than a planted leg can hold the body: a shove of one
+      // tick is a speed no step catches (0.3 m in a tick is 18 m/s, an extrapolated centre 6 m away), and a foot sent
+      // there drags the pelvis after it.
+      const body = rootAt(plan, land).position;
+      const far = dist2(xcom, body);
+      const near = Math.min(1, (MAX_PLANT_REACH * plan.legLength) / Math.max(far, 1e-9));
+      const x: Vec2 = [body[0] + (xcom[0] - body[0]) * near, body[1] + (xcom[1] - body[1]) * near];
       const l = leftOf(r.heading);
       const w = (t.stepWidth / 2) * side0(side);
       to = { position: [x[0] + l[0] * w, x[1] + l[1] * w], heading: r.heading + side0(side) * t.toeOut };
