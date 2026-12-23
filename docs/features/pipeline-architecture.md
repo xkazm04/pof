@@ -114,7 +114,7 @@ Bridge-driven steps (e.g. `player-movement`) use `pythonStepSuccess` / `pythonSt
 There is exactly one shared UE editor on the tree; concurrent PIE runs would clobber each other's logs. So the contract splits cleanly:
 
 - **L0–L2 are the "config-complete" bar.** A single CLI session can take an entity all the way to config-complete on its own — author the spec (L0), make human selections (L1), edit UE source/seed scripts as text and verify them read-only (L2). All parallel-safe. After a clean Produce, every step should reach a **pass** or a `deferred` with its reason, never `fail` or `pending`.
-- **L3/L4 are deferred behind a lease.** Runtime and visual gates need the live editor, so they're marked `deferred` and drained later, serially, by the gate runner (see [`../harness-llm-unreal/llm-ue-interface.md`](../harness-llm-unreal/llm-ue-interface.md)). A drain flips `deferred → pass/fail`.
+- **L3/L4 are deferred behind a lease.** Runtime and visual gates need the live editor, so they're marked `deferred` and drained later, serially, by the gate runner (see [`harness-llm-unreal/llm-ue-interface.md`](harness-llm-unreal/llm-ue-interface.md)). A drain flips `deferred → pass/fail`.
 
 Net effect: 5–9 CLI authors make real, mergeable progress in parallel; only runtime/visual verification serializes, and it never blocks an author.
 
@@ -147,4 +147,4 @@ ARPG content additionally obeys `docs/catalog/ARPG-LAWS.md` (rarity/affix/damage
 
 ---
 
-*Per-catalog docs live in sibling folders (`items/`, `quests/`, `bestiary/`, …). The LLM↔Unreal harness that drives Produce and drains L3/L4 gates is documented in [`../harness-llm-unreal/`](../harness-llm-unreal/README.md).*
+*Per-catalog docs live in sibling folders (`items/`, `quests/`, `bestiary/`, …). The LLM↔Unreal harness that drives Produce and drains L3/L4 gates is documented in [`harness-llm-unreal/`](harness-llm-unreal/README.md).*

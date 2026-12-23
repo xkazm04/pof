@@ -81,7 +81,7 @@ It's a **streaming pool**, not lock-step waves: an area that finishes early free
 ## Control surface
 
 **HTTP** (`src/app/api/harness/`):
-- `POST /api/harness` — `{ action: 'start' | 'pause' | 'resume', projectPath, projectName, ueVersion, statePath?, fork?, maxIterations?, targetPassRate?, passRateBasis?, sessionTimeoutMs?, budgetUsd?, unlimited?, maxConcurrent?, scenario?, checkpoint?, ueTests?, ueTestFilter?, ueVisual?, themeDirective?, areaPassThreshold? }`. `targetPassRate`/`areaPassThreshold` accept a 0–1 fraction OR a 0–100 percent (normalized server-side; `areaPassThreshold` validated to `(0,100]`); `passRateBasis` (`verified` | `self-reported`) picks the stop-condition numerator; `themeDirective` (≤2000 chars, validated) injects creative direction into every executor prompt; `maxConcurrent` raises pool concurrency; `scenario` (a name from the shared `scenarios.ts`) swaps in a curated area set, and none can be started at present: `ui-overhaul` and `content-overhaul` rework the deleted `src/components/modules` and are refused with that reason; `unlimited: true` is the only way to run with no spend cap; `ueTests` opts in the automation-test gate; `ueVisual` opts in the game-runs gate.
+- `POST /api/harness` — `{ action: 'start' | 'pause' | 'resume', projectPath, projectName, ueVersion, statePath?, fork?, replacePaused?, maxIterations?, targetPassRate?, passRateBasis?, sessionTimeoutMs?, budgetUsd?, unlimited?, maxConcurrent?, scenario?, checkpoint?, ueTests?, ueTestFilter?, ueVisual?, themeDirective?, areaPassThreshold? }`. `targetPassRate`/`areaPassThreshold` accept a 0–1 fraction OR a 0–100 percent (normalized server-side; `areaPassThreshold` validated to `(0,100]`); `passRateBasis` (`verified` | `self-reported`) picks the stop-condition numerator; `themeDirective` (≤2000 chars, validated) injects creative direction into every executor prompt; `maxConcurrent` raises pool concurrency; `scenario` (a name from the shared `scenarios.ts`) swaps in a curated area set, and none can be started at present: `ui-overhaul` and `content-overhaul` rework the deleted `src/components/modules` and are refused with that reason; `unlimited: true` is the only way to run with no spend cap; `ueTests` opts in the automation-test gate; `ueVisual` opts in the game-runs gate.
   - `start` resolves DURABLE IDENTITY from the `statePath`: it RESUMES the prior run (same runId) rather than fragmenting history, FORKS with provenance from a terminal run, or starts fresh (`fork:true` forces a fork; the response carries `mode` + `resumedRunId`/`parentRunId`).
   - `resume` after a server restart REHYDRATES the orchestrator from disk (`run-meta.json` + `harness-config.json`) so the same run continues — pass `statePath` when the in-memory singleton is gone; the response carries `rehydrated` + `runId`.
 - `GET /api/harness[?action=plan|guide|progress|events]` — status snapshot or the full plan/guide/progress/events
@@ -106,6 +106,7 @@ It's a **streaming pool**, not lock-step waves: an area that finishes early free
 | `projectPath` / `projectName` / `ueVersion` | ✅ | ✅ | `--project` / `--name` / `--ue-version` |
 | `statePath` | ✅ | ✅ (`start` + `control`) | `--state-path` |
 | `fork` | ✅ | ✅ | `--fork` |
+| `replacePaused` (start over a paused run) | ✅ | ✅ | not there: one CLI process holds one run |
 | `maxIterations` / `targetPassRate` / `passRateBasis` | ✅ | ✅ | `--max-iterations` / `--target-pass-rate` / `--pass-rate-basis` |
 | `budgetUsd` / `unlimited` | ✅ | ✅ | `--budget` / `--unlimited` |
 | `sessionTimeoutMs` / `maxConcurrent` / `areaPassThreshold` | ✅ | ✅ | `--timeout` / `--concurrency` (default 4, vs 1 over HTTP) / `--area-threshold` |
@@ -115,12 +116,12 @@ It's a **streaming pool**, not lock-step waves: an area that finishes early free
 | status / plan / guide / progress / events reads | ✅ | ✅ (`pof_harness_status` `feed`, `pof_harness_plan`, `pof_harness_guide`) | streamed as console events; artifacts land in `<statePath>/` |
 | `pause` / `resume` | ✅ | ✅ | **CLI-shaped, not absent:** SIGINT/SIGTERM pause the loop after the current iteration; resume = re-run the same `--state-path` (durable identity adopts the runId). A *live* pause/resume RPC needs a long-lived server — that is HTTP/MCP-only by design |
 | Run history (`/api/harness/runs*`) | ✅ | ✅ | **HTTP/MCP-only** — history is a DB read, not a build lever; use `pof_harness_runs` |
-| Screenshots (`/api/harness/screenshot[s]`) | ✅ | ❌ **HTTP/MCP-gap, intentional** — images are served bytes, not tool JSON; the UI's `HarnessVisualGallery` is the consumer | files under `<statePath>/screenshots/` |
+| Screenshots (`/api/harness/screenshot[s]`) | ✅ | ❌ **HTTP/MCP-gap, intentional** — images are served bytes, not tool JSON; no page shows them since 2026-12-22 | files under `<statePath>/screenshots/` |
 | `--dry-run` (print the plan, build nothing) | ❌ **CLI-only** — HTTP has no side-effect-free plan preview | — | ✅ |
 
 The MCP half of this table is **mechanically enforced**: `tools/pof-mcp/src/harness-tools.test.ts` parses the POST body type out of `src/app/api/harness/route.ts` and fails if any field is unreachable from `pof_harness_start`/`pof_harness_control` (only `action` is allowlisted, with its reason). A new HTTP lever therefore breaks the build until MCP exposes it — the parity claim can't rot. The CLI half is covered by `src/__tests__/lib/harness/cli-parity.test.ts` (flags, identity resolution, headline).
 
-**UI** (`src/components/harness/`): `HarnessGuideViewer` (the generated playbook), `HarnessRunHistory` (pick two runs → diff), `HarnessVisualGallery` (screenshot thumbnails per iteration/area, each badged **GAME** for a headless UE render vs **WEB** for a webapp Playwright shot).
+**No screen.** The harness page and its viewers were deleted on 2026-12-22. A run is started, read and steered with the tools above. Its screenshots lie under `<statePath>/screenshots/` and are served by `GET /api/harness/screenshots` (the list) and `GET /api/harness/screenshot` (one image).
 
 ---
 

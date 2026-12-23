@@ -101,10 +101,11 @@ A stdio MCP server that lets a Claude Code CLI query and control UE. Many tools 
 | `pof_ue_scan_assets` | no | inventory `Content/` — `.uasset`/`.umap`, sizes, deps |
 | `pof_ue_verify_semantic` | no | do C++ classes match design? per-item `full\|partial\|stub\|missing` + completeness % |
 | `pof_ue_source_parse` | no | offline parse of ability-system C++ |
-| `pof_ue_build` / `pof_ue_build_status` / `pof_ue_build_health` | no | enqueue local UBT build, poll status, reliability report |
+| `pof_ue_build` / `pof_ue_build_status` / `pof_ue_build_control` / `pof_ue_build_health` | no | enqueue local UBT build, poll status, steer the queue, reliability report |
 | `pof_asset_code_oracle` | no | C++ ↔ asset consistency analysis |
 | `pof_package_preflight` / `pof_package_history` | no | pre-cook validation / build-cook history + sizes |
-| `pof_drain_gates` | — | run deferred L3/L4 gates for an entity (bridge, or `spawn` if `allowSpawn`) |
+| `pof_drain_queue` | no | count the deferred gates a drain would run; runs nothing |
+| `pof_drain_gates` | yes, or `spawn` | run deferred L3/L4 gates for one entity, one catalog or all of them (through the bridge, or `spawn` with `allowSpawn`) |
 
 Plus pipeline tools (`pof_list_catalogs`, `pof_get_pipeline`, `pof_get_step`, `pof_submit_artifact`, `pof_get_acceptance`) and the harness tools documented in [`autonomous-builder.md`](autonomous-builder.md).
 

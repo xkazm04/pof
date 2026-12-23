@@ -59,4 +59,4 @@ Two complementary ideas:
 | Start/steer an autonomous build run | builder | `/api/harness`, `pof_harness_start` / `pof_harness_control` |
 | Inspect plan / guide / cost / checkpoints | builder | `/api/harness?action=…`, `pof_harness_plan` / `pof_harness_guide` |
 
-Everything here is **Blueprint / going-forward**. The retired `mcp-unreal` Go server (`:8090`) is noted in the interface doc only for historical context.
+The retired `mcp-unreal` Go server (`:8090`) is named in the interface page only as history.
