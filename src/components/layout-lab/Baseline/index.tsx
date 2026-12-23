@@ -305,7 +305,7 @@ export function Baseline(props: Props) {
                   <EntityDrainResult t={t} outcome={drainOutcome} onJump={(i) => setStepIdx(i)}
                     onRetry={() => { void runDrain(); }} onDismiss={dismissDrainOutcome} draining={draining} />
                 )}
-                <div className={t.fontMono} style={{ fontSize: 14, letterSpacing: '0.12em', color: t.muted, textTransform: 'uppercase' }}>Step {pad2(stepIdx + 1)} / {pad2(steps.length)}{stepDone(stepName, stepIdx) ? ' · complete' : ''}</div>
+                <div className={t.fontMono} style={{ fontSize: 14, letterSpacing: '0.12em', color: t.muted, textTransform: 'uppercase' }}>Step {pad2(stepIdx + 1)} / {pad2(steps.length)}{stepDone(stepName, stepIdx) ? ' · produced' : ''}</div>
                 <h2 style={{ fontSize: 30, fontWeight: 700, color: t.inkDeep, margin: '6px 0 18px' }}>{stepName}</h2>
                 {entity && entitySteps?.[stepName]?.error && (
                   <ProduceErrorBanner

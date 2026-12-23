@@ -95,3 +95,11 @@ describe('Baseline — a recorded produce failure is surfaced', () => {
     expect(useLabPipelineStore.getState().byEntity['item-1']?.['Concept Brief']).toBeUndefined();
   });
 });
+
+describe('Baseline: the step heading', () => {
+  it('says a step with content is produced, never complete: the verdict decides that', () => {
+    useLabPipelineStore.setState({ byEntity: { 'item-1': { 'Concept Brief': { done: true, data: { pitch: 'x' }, ueAssets: [], at: 'now' } } } });
+    renderBaseline();
+    expect(screen.getByText(/^Step 01 \/ \d+/).textContent).toMatch(/· produced$/);
+  });
+});
