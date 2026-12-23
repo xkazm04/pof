@@ -76,18 +76,19 @@ export function lineKey(g: PlayerGame, p: Play): string | undefined {
 }
 
 /** What standing here adds to what was seen: the screen, the line up, the choice that led here, the ending once its lines
- *  are read. */
-export function seenAt(g: PlayerGame, p: Play): Omit<Profile, "v" | "slug"> {
+ *  are read. A heart game's ending is a card with all its lines on it at once (../date/DateLayer.tsx), read as it comes up. */
+export function seenAt(g: ChoiceGame, p: Play): Omit<Profile, "v" | "slug"> {
   const here = standing(g, p);
   if (here === undefined) return { lines: [], screens: [], choices: [], endings: [] };
+  const card = g.mechanics?.heart !== undefined && here.screen.ending !== undefined;
   const key = lineKey(g, p);
   const from = p.walk.at(-2)?.screen;
   const way = here.step.via !== undefined && "choice" in here.step.via ? wayOf(here.step) : undefined;
   return {
-    lines: key === undefined ? [] : [key],
+    lines: card ? here.lines.map((l) => seenKey(here.screen.id, l)) : key === undefined ? [] : [key],
     screens: [here.screen.id],
     choices: from === undefined || way === undefined ? [] : [takenKey(from, way)],
-    endings: here.screen.ending !== undefined && p.line >= here.lines.length - 1 ? [here.screen.id] : [],
+    endings: here.screen.ending !== undefined && (card || p.line >= here.lines.length - 1) ? [here.screen.id] : [],
   };
 }
 
