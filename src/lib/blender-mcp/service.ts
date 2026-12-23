@@ -126,6 +126,8 @@ function normalizeJobProgress(raw: unknown): number {
 
 class BlenderMCPService {
   private socket: net.Socket | null = null;
+  /** The dial in progress. A newer connect() or a disconnect() drops it, and its late events change nothing. */
+  private dialing: net.Socket | null = null;
   /**
    * Bumped on every teardown. Commands queued on the chain capture the epoch
    * at enqueue time and are DISCARDED if it changed before they run — without
@@ -149,27 +151,39 @@ class BlenderMCPService {
     const h = host ?? DEFAULT_BLENDER_HOST;
     const p = port ?? DEFAULT_BLENDER_PORT;
 
-    if (this.socket) {
+    if (this.socket || this.dialing) {
       this.disconnect();
     }
 
     return new Promise((resolve) => {
       const socket = new net.Socket();
+      this.dialing = socket;
+      /** This socket still speaks for the connection: it is being dialled, or it is the live one. */
+      const owns = () => this.dialing === socket || this.socket === socket;
       const timer = setTimeout(() => {
+        if (owns()) {
+          this.dialing = null;
+          this.connection = { host: h, port: p, connected: false };
+        }
         socket.destroy();
-        this.connection = { host: h, port: p, connected: false };
         resolve(err(`Connection to ${h}:${p} timed out`));
       }, UI_TIMEOUTS.blenderTcpTimeout);
 
       socket.connect(p, h, async () => {
         clearTimeout(timer);
+        if (!owns()) {
+          socket.destroy();
+          resolve(err(`Connection to ${h}:${p} was replaced or cancelled`));
+          return;
+        }
+        this.dialing = null;
         this.socket = socket;
         this.connection = { host: h, port: p, connected: true };
 
         // Health check — get scene info to verify addon is responsive
         const check = await this.getSceneInfo();
         if (!check.ok) {
-          this.disconnect();
+          if (owns()) this.disconnect();
           resolve(
             err(`Connected but addon not responding: ${check.error}`),
           );
@@ -190,13 +204,20 @@ class BlenderMCPService {
 
       socket.on('error', (e) => {
         clearTimeout(timer);
-        this.connection = { host: h, port: p, connected: false };
+        if (owns()) {
+          this.dialing = null;
+          this.connection = { host: h, port: p, connected: false };
+        }
         resolve(err(`Connection failed: ${e.message}`));
       });
 
       socket.on('close', () => {
+        clearTimeout(timer);
+        resolve(err(`Connection to ${h}:${p} closed before it was ready`)); // no-op once settled
+        if (!owns()) return;
         this.connection = { ...this.connection, connected: false };
         this.socket = null;
+        this.dialing = null;
       });
     });
   }
@@ -206,10 +227,10 @@ class BlenderMCPService {
     // Fresh chain: a reconnect's health check must not queue behind stale
     // commands. Entries still on the old chain are epoch-discarded.
     this.commandChain = Promise.resolve();
-    if (this.socket) {
-      this.socket.destroy();
-      this.socket = null;
-    }
+    const open = [this.socket, this.dialing];
+    this.socket = null;
+    this.dialing = null;
+    for (const s of open) s?.destroy();
     this.connection = { ...this.connection, connected: false };
   }
 
