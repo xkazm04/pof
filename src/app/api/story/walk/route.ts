@@ -26,7 +26,7 @@ const bodySchema = z.strictObject({
 /**
  * POST /api/story/walk — start the bounded walker (§8 state pass) over one STORED graph, as a
  * background job. Body `{graphId, project?, seed?, samples?, cohorts?}`. Returns 202 `{jobId}` at
- * once; poll `GET /api/story/walk/:jobId`. The walk is pinned to the stored canonical hash, so its
+ * once; poll `GET /api/story/walk/:jobId`, stop it with `DELETE` there. One walk runs at a time; the rest wait. The walk is pinned to the stored canonical hash, so its
  * evidence is `verified` against exactly that revision. Its findings are LEADS (state altitude),
  * never proven defects. Operator-guarded: it spends server CPU. Writes nothing to the DB.
  */

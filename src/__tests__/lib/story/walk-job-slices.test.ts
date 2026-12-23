@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clearWalkJobs, getWalkJob, startWalkJob, WALK_SLICE_MS } from '@/lib/story/walk-jobs';
+import { clearWalkJobs, getWalkJob, startWalkJob, stopWalkJob, WALK_SLICE_MS } from '@/lib/story/walk-jobs';
 import { sampleGraph } from '@/lib/story/walker';
 import { node, story, link } from './_known';
 
@@ -22,6 +22,42 @@ async function runJob(perRead: number, samples: number) {
 afterEach(() => {
   vi.restoreAllMocks();
   clearWalkJobs();
+});
+
+describe('one walk runs at a time, and any of them can be stopped', () => {
+  const turn = () => new Promise<void>((r) => setImmediate(r));
+  const slow = () => { let clock = 0; vi.spyOn(performance, 'now').mockImplementation(() => (clock += WALK_SLICE_MS)); };
+
+  it('a second walk waits until the first has ended', async () => {
+    slow();
+    const a = startWalkJob(short(), { seed: 1, samples: 6 });
+    const b = startWalkJob(short(), { seed: 1, samples: 6 });
+    let both = 0;
+    while (b.state !== 'done') {
+      await turn();
+      if (a.state === 'running' && b.state === 'running') both++;
+    }
+    expect(both).toBe(0);
+    expect(a.state).toBe('done');
+  });
+
+  it('a stop ends a running walk at its next slice, without a report, and the next one starts', async () => {
+    slow();
+    const a = startWalkJob(short(), { seed: 1, samples: 1000 });
+    const waiting = startWalkJob(short(), { seed: 1, samples: 1000 });
+    const c = startWalkJob(short(), { seed: 1, samples: 2 });
+    while (a.progress.done < 3) await turn();
+    stopWalkJob(waiting.id);
+    stopWalkJob(a.id);
+    expect(waiting.state).toBe('stopped');
+    while (c.state !== 'done') await turn();
+    expect(a.state).toBe('stopped');
+    expect(a.report).toBeUndefined();
+    expect(a.progress.done).toBeLessThan(10);
+    expect(waiting.progress.done).toBe(0);
+    expect(stopWalkJob('walk-unknown')).toBeUndefined();
+    expect(stopWalkJob(c.id)?.state).toBe('done');
+  });
 });
 
 describe('a walk job gives the server back by time, not by walk count', () => {

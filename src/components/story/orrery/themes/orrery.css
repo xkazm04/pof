@@ -366,6 +366,7 @@
 }
 [data-orrery-theme] [data-role='orrery-walk-head'] { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 [data-orrery-theme] [data-role='orrery-walk-btn'],
+[data-orrery-theme] [data-role='orrery-walk-stop'],
 [data-orrery-theme] [data-role='orrery-walk-lens'] {
   border: 1px solid var(--or-line-hot);
   border-radius: var(--or-r-ctl);
@@ -375,6 +376,7 @@
   font-size: var(--or-fs-body);
 }
 [data-orrery-theme] [data-role='orrery-walk-lens'] { font-size: var(--or-fs-min); padding: 0 8px; margin-left: 6px; }
+[data-orrery-theme] [data-role='orrery-walk-stop'] { align-self: flex-start; }
 [data-orrery-theme] [data-role='orrery-walk-btn']:disabled { opacity: 0.55; cursor: progress; }
 [data-orrery-theme] [data-role='orrery-walk-status'] { display: flex; flex-direction: column; gap: 4px; }
 [data-orrery-theme] [data-role='orrery-walk-status'] [data-role='orrery-chip'] { white-space: normal; }

@@ -60,7 +60,7 @@ export function WalkControl(props: WalkControlProps) {
 }
 
 function WalkControlInner({ target, last, merged, model, selected, lens, onLens, onDone, job, onJob, seed, samples }: WalkControlProps) {
-  const { phase, start } = useStoryWalk(target, { seed, samples, onDone, job, onJob });
+  const { phase, start, stop, stopError } = useStoryWalk(target, { seed, samples, onDone, job, onJob });
   const busy = phase.kind === 'starting' || phase.kind === 'running';
   // The previous sample colours the lens until a new one replaces it, so its label stays with it:
   // while the next walk runs, and after one that failed.
@@ -70,7 +70,7 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
   return (
     <section data-role="orrery-walk" aria-label="Sampled walk" data-phase={phase.kind}>
       <div role="status" className="sr-only">
-        {phase.kind === 'done' ? finishedText(phase.result) : ''}
+        {phase.kind === 'done' ? finishedText(phase.result) : phase.kind === 'stopped' ? 'Walk stopped. Nothing was sampled.' : ''}
       </div>
       <div data-role="orrery-walk-head">
         <Tooltip
@@ -99,8 +99,11 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
             value={phase.progress.done}
             aria-label="Walk progress"
           />
+          <button type="button" data-role="orrery-walk-stop" aria-label="Stop the walk" onClick={() => void stop()}>Stop</button>
+          {stopError ? <MicroLabel tone="muted" as="div">Not stopped: {stopError}</MicroLabel> : null}
         </div>
       ) : null}
+      {phase.kind === 'stopped' ? <MicroLabel tone="muted" as="div">Walk stopped. Nothing was sampled.</MicroLabel> : null}
       {phase.kind === 'failed' ? <InlineErrorRetry message={`Walk failed: ${phase.message}`} onRetry={run} /> : null}
 
       {shown ? <WalkSummary result={shown} merged={merged} lens={lens} onLens={onLens} /> : null}

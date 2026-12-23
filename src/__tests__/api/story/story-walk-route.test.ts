@@ -12,7 +12,7 @@ vi.hoisted(() => {
   process.env.POF_DB_PATH = `${dir}/pof-test-story-walk-${process.pid}.db`;
 });
 import { POST } from '@/app/api/story/walk/route';
-import { GET as STATUS } from '@/app/api/story/walk/[jobId]/route';
+import { DELETE as STOP, GET as STATUS } from '@/app/api/story/walk/[jobId]/route';
 import { saveStoryGraph } from '@/lib/story/story-db-conn';
 import { storyContentHash } from '@/lib/story/canonical';
 import { generateStoryGraph } from '@/lib/story/fixtures';
@@ -49,6 +49,23 @@ async function waitDone(jobId: string): Promise<{ states: string[]; job: WalkJob
 
 afterEach(() => {
   delete process.env.POF_OPERATOR_TOKEN;
+});
+
+describe('DELETE /api/story/walk/:jobId', () => {
+  const stop = (jobId: string, headers: Record<string, string> = {}) => STOP(new NextRequest(`${BASE}/${jobId}`, { method: 'DELETE', headers }), { params: Promise.resolve({ jobId }) });
+
+  it('stops a running walk; an unknown one is 404 and another site is refused', async () => {
+    const { graphId } = await store(softlockGraph());
+    const { data } = await json<{ jobId: string }>(await POST(post({ graphId, project: PROJECT, samples: 20000 })));
+    const jobId = data!.jobId;
+    expect((await stop(jobId, { origin: 'https://example.com', host: 'localhost' })).status).toBe(403);
+    expect((await stop(jobId)).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 200));
+    const after = await json<{ state: string; report?: unknown }>(await status(jobId));
+    expect(after.data).toMatchObject({ state: 'stopped' });
+    expect(after.data?.report).toBeUndefined();
+    expect((await stop('walk-unknown')).status).toBe(404);
+  });
 });
 
 describe('POST /api/story/walk', () => {

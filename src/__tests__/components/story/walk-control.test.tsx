@@ -309,6 +309,25 @@ describe('Walk control', () => {
     expect(polls).toBe(3);
   });
 
+  it('Stop ends the running walk on the server, says so, and offers Walk again', async () => {
+    stubFetch({ post: started, polls: [running(150), ok({ jobId: 'walk-1', state: 'stopped', progress: { done: 150, total: 400 } })] });
+    const { container, btn } = await mount();
+    fireEvent.click(btn());
+    await flush();
+    await flush(POLL);
+    const stop = container.querySelector('[data-role=orrery-walk-stop]') as HTMLButtonElement;
+    expect(stop?.textContent).toBe('Stop');
+    fireEvent.click(stop);
+    await flush();
+    expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.url)).toEqual(['/api/story/walk/walk-1']);
+    expect(container.querySelector('[data-role=orrery-walk]')?.getAttribute('data-phase')).toBe('stopped');
+    expect(container.querySelector('[data-role=orrery-walk]')?.textContent).toContain('Walk stopped. Nothing was sampled.');
+    expect(btn().disabled).toBe(false);
+    const after = calls.length;
+    await flush(POLL * 3);
+    expect(calls.length).toBe(after);
+  });
+
   it('an evicted job (404) fails with the reason instead of polling forever', async () => {
     stubFetch({ post: started, polls: [bad('walk job walk-1 not found', 404)] });
     const { container, btn } = await mount();
