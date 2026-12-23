@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
+import { killProcessTree } from '@/lib/process-tree-kill';
 
 /**
  * The shape of `node:child_process`'s `spawn`, narrowed to the form the
@@ -9,9 +10,9 @@ import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 export type SpawnFn = (cmd: string, args: string[], opts?: SpawnOptions) => ChildProcess;
 
 export interface SpawnCaptureOptions {
-  /** Abort signal; firing it kills the child with SIGTERM. */
+  /** Abort signal; firing it ends the child and everything it started. Already fired: nothing is spawned. */
   signal?: AbortSignal;
-  /** Kill the child after this many ms. Omit (or 0) for no timeout. */
+  /** End the child and everything it started after this many ms. Omit (or 0) for no timeout. */
   timeoutMs?: number;
   /** Injectable spawn for tests. Defaults to node:child_process spawn. */
   spawnFn?: SpawnFn;
@@ -47,6 +48,10 @@ export function spawnCapture(
   return new Promise((resolve) => {
     let output = '';
     let child: ChildProcess;
+    if (signal?.aborted) {
+      resolve({ output: '', spawnError: 'cancelled before it started' });
+      return;
+    }
     try {
       child = spawnFn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (err) {
@@ -54,7 +59,10 @@ export function spawnCapture(
       return;
     }
 
-    const kill = () => { try { child.kill('SIGTERM'); } catch { /* noop */ } };
+    // The build tool starts compilers and an editor of its own; ending it alone leaves them running.
+    const kill = () => {
+      try { if (!killProcessTree(child, 'SIGTERM')) child.kill('SIGTERM'); } catch { /* noop */ }
+    };
 
     let timedOut = false;
     const timer = timeoutMs ? setTimeout(() => { timedOut = true; kill(); }, timeoutMs) : undefined;
