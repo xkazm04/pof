@@ -459,7 +459,6 @@ export function startExecution(
 
     let lineBuffer = '';
     let resultEventEmitted = false;
-    let initEventReceived = false;
     let assistantMessageCount = 0;
 
     const processLine = (line: string) => {
@@ -467,7 +466,6 @@ export function startExecution(
       if (!parsed) return;
 
       if (parsed.type === 'system' && parsed.subtype === 'init') {
-        initEventReceived = true;
         execution.sessionId = parsed.session_id;
         const initEvent: CLIExecutionEvent = { type: 'init', data: { sessionId: parsed.session_id, tools: parsed.tools, model: parsed.model, cwd: parsed.cwd, version: parsed.claude_code_version }, timestamp: Date.now() };
         emitEvent(initEvent);
@@ -539,9 +537,13 @@ export function startExecution(
       if (code !== 0) {
         emitEvent({ type: 'error', data: { exitCode: code, message: `Process exited with code ${code}` }, timestamp: Date.now() });
       } else if (!resultEventEmitted) {
-        const shouldEmitSynthetic = initEventReceived && assistantMessageCount > 0 && durationMs > 5000;
-        if (shouldEmitSynthetic) {
+        // Every run ends with a terminal event: the stream, the callers and the spend ledger all wait for one.
+        if (assistantMessageCount > 0) {
           emitEvent({ type: 'result', data: { sessionId: execution.sessionId, isError: false, synthetic: true }, timestamp: Date.now() });
+        } else {
+          // Exit 0 with nothing said is not a success: there is no work to show for it.
+          if (execution.status === 'completed') execution.status = 'error';
+          emitEvent({ type: 'error', data: { message: 'The session ended without a result', noResult: true }, timestamp: Date.now() });
         }
       }
       // A clean exit settles the declared callbacks even without a result line

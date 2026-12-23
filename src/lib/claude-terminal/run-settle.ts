@@ -7,6 +7,7 @@
  * closed vocabulary instead of a distinguishing string inside an Error:
  *
  *  - `no-callback`  the run ended cleanly without a `@@CALLBACK` (expect: 'callback')
+ *  - `no-result`    the process exited cleanly but said nothing at all (expect: 'end')
  *  - `timeout`      the caller's window (or the runaway guard) elapsed; a still-running
  *                   run is aborted first
  *  - `cancelled`    the caller's signal fired, or someone else aborted the run
@@ -17,9 +18,9 @@
  *
  * State is read at subscribe time (the event backlog, then the status), so a run that
  * already ended — including a spawn that failed synchronously inside `startExecution`
- * — settles at once instead of waiting on events that will never come. A clean exit
- * with no result event emits nothing, so the seam also listens for the process
- * `close` (registered after cli-service's own handler, so the status is final by then).
+ * — settles at once instead of waiting on events that will never come. The seam also
+ * listens for the process `close` (registered after cli-service's own handler, so the
+ * status is final by then), for a run that ends without settling it any other way.
  *
  * Only a run that is still `running` is ever aborted: a timeout never taskkills an
  * exited (and reusable) PID, and a `completed` run stays `completed`.
@@ -36,6 +37,7 @@ import type { Result } from '@/types/result';
 
 export type RunSettleReason =
   | 'no-callback'
+  | 'no-result'
   | 'timeout'
   | 'cancelled'
   | 'exit-nonzero'
@@ -112,6 +114,10 @@ export function settleExecution(executionId: string, opts: SettleOptions): Promi
         const detail = String(ev.data.message ?? 'execution error');
         if (execution.aborted) fail('cancelled', `execution ${executionId} was aborted (${detail})`);
         else if (ev.data.timedOut === true) fail('timeout', `execution ${executionId}: ${detail}`);
+        else if (ev.data.noResult === true) {
+          if (opts.expect === 'callback') fail('no-callback', `execution ${executionId} ended without a callback`);
+          else fail('no-result', `execution ${executionId} ended without a result`);
+        }
         else if (typeof ev.data.exitCode === 'number') {
           fail('exit-nonzero', `execution ${executionId} failed with exit code ${ev.data.exitCode}`);
         } else fail('spawn-error', `execution ${executionId} failed to start: ${detail}`);
