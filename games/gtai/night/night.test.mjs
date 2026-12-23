@@ -186,6 +186,10 @@ test('smoke: init into a temp root, status with no lanes, run refuses with exit 
   assert.equal(s.status, 0, s.stderr);
   assert.match(s.stdout, /0 lane\(s\)/);
   assert.match(s.stdout, /subscription free/);
+  const typo = node('billing', '--reset', 'ap1');
+  assert.equal(typo.status, 2);
+  assert.match(typo.stderr, /--reset ap1: no such billing path \(api\|api2\|api3\|subscription\|all\)/);
+  assert.equal(node('billing', '--reset', 'api').status, 0);
   const r = node('run');
   assert.equal(r.status, 2);
   assert.match(r.stderr, /no lanes to run/);

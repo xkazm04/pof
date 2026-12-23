@@ -26,7 +26,7 @@ import { CONTROL_FILE, TIMES_FILE, holdForReserve, retireControl, lanesToKill, r
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readMarker, writeMarker } from '../../../scripts/storage/scratch.mjs';
-import { CODEX_DEFAULT_MODEL, claudeErrors, codexArgs, parseCodexEvents, CONFIG_TEMPLATE, API_REPROBE_MIN, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, isApi, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, ts } from './lib.mjs';
+import { API_PATHS, CODEX_DEFAULT_MODEL, claudeErrors, codexArgs, parseCodexEvents, CONFIG_TEMPLATE, API_REPROBE_MIN, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, isApi, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, ts } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [cmd, ...rest] = process.argv.slice(2);
@@ -428,8 +428,10 @@ function report() {
 function billingCmd() {
   loadBilling(true);
   const r = opts.reset === true ? 'all' : opts.reset;
+  const paths = [...API_PATHS, 'subscription'];
+  if (r && r !== 'all' && !paths.includes(r)) die(`--reset ${r}: no such billing path (${[...paths, 'all'].join('|')}); nothing was reset`);
   if (r) {
-    for (const m of r === 'all' ? ['api', 'api2', 'api3', 'subscription'] : [String(r)]) { billing.blocked[m] = 0; delete billing.reasons[m]; }
+    for (const m of r === 'all' ? paths : [r]) { billing.blocked[m] = 0; delete billing.reasons[m]; }
     billing.save();
   }
   process.stdout.write(`billing: ${billing.line()}\n`);
