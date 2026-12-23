@@ -14,7 +14,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { importAssets, openProblem, setMeta, writeDecision } from '@/lib/game-status/writes';
 import { ensureStudioTables } from '@/lib/decision-studio/studioDb';
-import { createVoiceDb } from '@/lib/voice/voice-db';
+import { castVoice, createVoiceDb } from '@/lib/voice/voice-db';
 import { createCastingDb } from '@/lib/voice/castingDb';
 import type { LanesBoard } from '@/lib/games/runners/runnerTypes';
 
@@ -129,6 +129,35 @@ describe('Hall read model', () => {
     expect(a.audio?.peaks).toEqual([0.1, 0.9, 0.4]);
     expect(b.audio?.peaks).toBeUndefined();
     expect(String(a.audio?.path)).toContain('/voice/audio?voiceId=vo-1');
+  });
+
+  it('a character\'s lines are the ones a quest still has, and a take counts for its own quest only', () => {
+    createVoiceDb(db);
+    createCastingDb(db);
+    const line = db.prepare("INSERT INTO voice_lines (gameId, questId, lineId, speaker, text, textHash, questOrder, lineOrder, present, syncedAt) VALUES (?, ?, ?, ?, 'Hello.', 'h', 1, 1, ?, 0)");
+    line.run(G, 'q-one', 'l1', 'kerf', 1);
+    line.run(G, 'q-two', 'l1', 'dent', 1);
+    line.run(G, 'q-one', 'l2', 'kerf', 0); // cut from the quest
+    line.run(G, 'q-one', 'l3', 'ghost', 0); // every line of this character was cut
+    db.prepare("INSERT INTO voice_takes (id, gameId, questId, lineId, voiceId, providerVoiceId, textHash, direction, sentText, settings, file, chars, createdAt) VALUES ('t1', ?, 'q-two', 'l1', 'v', 'p', 'h', '', '', '{}', 'f', 1, 0)").run(G);
+    const seen = hall(G).voice.map((v) => [v.characterId, v.state, (v.lines as { lineId: string; takes: number }[]).map((l) => `${l.lineId}:${l.takes}`)]);
+    expect(seen).toEqual([['dent', 'temp', ['l1:1']], ['kerf', 'open', ['l1:0']]]);
+  });
+
+  it('the cast voice is the one the voice store has cast, also outside a round and after a recast', () => {
+    createVoiceDb(db);
+    createCastingDb(db);
+    const voice = db.prepare("INSERT INTO voice_voices (id, gameId, characterId, name, providerVoiceId, source, designPrompt, previews, status, createdAt, updatedAt) VALUES (?, ?, 'kerf', ?, NULL, 'designed', 'gravel', '[]', 'candidate', 0, 0)");
+    voice.run('vo-1', G, 'Kerf A');
+    voice.run('vo-2', G, 'Kerf B');
+    db.prepare("INSERT INTO voice_cast_rounds (id, gameId, characterId, roundNo, brief, sampleText, model, status, ownerNote, createdAt, closedAt) VALUES ('rd-1', ?, 'kerf', 1, 'brief', 'Hello.', 'm', 'cast', NULL, 0, 0)").run(G);
+    db.prepare("INSERT INTO voice_cast_candidates (voiceId, roundId, label, seed, parentVoiceId, verdict, note, verdictAt) VALUES ('vo-1', 'rd-1', 'A', NULL, NULL, 'cast', NULL, NULL)").run();
+    castVoice(db, 'vo-1');
+    expect(hall(G).voice[0]).toMatchObject({ state: 'picked', cast: { voiceId: 'vo-1', label: 'A' } });
+    castVoice(db, 'vo-2'); // cast directly, no round
+    const kerf = hall(G).voice[0];
+    expect(kerf).toMatchObject({ state: 'picked', cast: { voiceId: 'vo-2', label: 'Kerf B' } });
+    expect(kerf.rounds[0].candidates[0].verdict).toBe('replaced');
   });
 
   it('counts working agents from running work and lanes', () => {

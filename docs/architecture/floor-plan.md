@@ -45,7 +45,9 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
   words (Proposed, Confirmed) through `DECISION_STATE`.
 - **One lookup per fact.** `read/l2/questVoice.ts` counts voice lines (final, recorded, temporary), `read/l2/artState.ts` says how far an
   inventory item is, `read/l2/enemyChecks.ts` reads the enemy register, `read/l2/rules/agree.ts` finds linked records that
-  disagree. `speakersOf` (`questVoice.ts`) matches a quest's own cast to the Characters room, `pointsAt` (`rules/record.ts`)
+  disagree. `voiceLines` and `voiceTakes` (`sources.ts`) are the one read of lines and takes, for the Hall's casting too: a cut
+  line is gone, a take belongs to a line of its own quest, and the voice a character has is `voice_voices.status = 'cast'`, not
+  an old round's verdict. `speakersOf` (`questVoice.ts`) matches a quest's own cast to the Characters room, `pointsAt` (`rules/record.ts`)
   reads a stored address, `rollSteps` adds up a record's steps, and `sources.ts` holds the one reader of each stored
   document and of the combat tables. Do not count the same thing again somewhere else.
 - **The room and the page are compared, not trusted.** `l2-conformance.test.ts` gives every catalog mixed step results and

@@ -3,9 +3,11 @@
  * `voice_cast_candidates`, `voice_lines` and `voice_takes`, for every id in `game.dataIds` (a registered game and the
  * built-in bound to the same folder share one voice store under the built-in's id).
  *
- * One entry per character that has a casting round or a written line. State: `picked` when a candidate won a round
- * (verdict `cast`); `temp` when the character's lines have recorded takes but no voice is cast (a stock voice stands
- * in); else `open`. A TEMP cast that only the game repo records (no take in Poof) is not visible here and reads `open`.
+ * One entry per character that has a casting round or a line a quest still has. State: `picked` when the voice store has
+ * a cast voice for the character (`voice_voices.status`, the row the Characters room reads: a voice can be cast outside a
+ * round, and a later cast replaces an earlier one, whose round keeps its verdict and reads `replaced` here); `temp` when
+ * the character's lines have recorded takes but no voice is cast (a stock voice stands in); else `open`. A take belongs
+ * to a line of ITS quest (`voiceTakes`). A TEMP cast that only the game repo records (no take in Poof) is not visible here and reads `open`.
  *
  * Audio: a candidate's preview is served by the existing voice audio route (`/voice/audio?voiceId=&as=game`), because
  * the files live in Poof's voice store, not under the game root; `path` carries that route URL. Peaks come only from a
@@ -14,12 +16,12 @@
 import { jsonOf, looseObject } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
+import { takeKey, voiceLines, voiceTakes, type VoiceLineRow } from '@/lib/floor/read/sources';
 import type { HallVoice } from '@/lib/floor/types';
 
 interface VoiceRow { id: string; gameId: string; characterId: string; name: string; designPrompt: string | null; previews: string; status: string }
 interface RoundRow { id: string; gameId: string; characterId: string; roundNo: number; status: string; brief: string; sampleText: string; ownerNote: string | null; createdAt: number; closedAt: number | null }
 interface CandRow { voiceId: string; roundId: string; label: string; verdict: string; note: string | null; parentVoiceId: string | null }
-interface LineRow { gameId: string; speaker: string; lineId: string; questId: string; text: string; beatTitle: string | null; lineClass: string }
 
 const VERDICTS = new Set(['cast', 'iterate', 'decline']);
 const iso = (ms: number | null) => (ms === null ? undefined : new Date(ms).toISOString());
@@ -60,12 +62,9 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
   const rids = rounds.map((r) => r.id);
   const cands = rids.length && hasTable(db, 'voice_cast_candidates')
     ? db.prepare(`SELECT * FROM voice_cast_candidates WHERE roundId IN (${marks(rids)})`).all(...rids) as CandRow[] : [];
-  const lines = hasTable(db, 'voice_lines')
-    ? db.prepare(`SELECT * FROM voice_lines WHERE gameId IN (${marks(ids)}) ORDER BY questOrder, lineOrder`).all(...ids) as LineRow[] : [];
-  const takes = new Map<string, number>();
-  if (hasTable(db, 'voice_takes')) {
-    for (const t of db.prepare(`SELECT lineId, count(*) n FROM voice_takes WHERE gameId IN (${marks(ids)}) GROUP BY lineId`).all(...ids) as { lineId: string; n: number }[]) takes.set(t.lineId, t.n);
-  }
+  const lines = voiceLines(game);
+  const takes = voiceTakes(game);
+  const takesOf = (l: VoiceLineRow) => takes.get(takeKey(l.questId, l.lineId))?.n ?? 0;
   const chars = new Set([...rounds.map((r) => r.characterId), ...lines.map((l) => l.speaker)]);
   if (!chars.size) return { voice: [], used };
   used.add('db:voice');
@@ -73,8 +72,10 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
   if (peaks.size) used.add('db:gs_assets');
   const roster = new Map((game.snapshot?.production?.characters ?? []).map((c) => [c.id, c]));
   const voiceById = new Map(voices.map((v) => [v.id, v]));
+  const castOf = new Map(voices.filter((v) => v.status === 'cast').map((v) => [v.characterId, v]));
 
   const voice = [...chars].sort().map((cid): HallVoice => {
+    const castVoice = castOf.get(cid);
     const myRounds = rounds.filter((r) => r.characterId === cid).map((r) => ({
       n: r.roundNo,
       status: r.status,
@@ -87,7 +88,7 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
         return compact({
           voiceId: c.voiceId,
           label: c.label,
-          verdict: VERDICTS.has(c.verdict) ? c.verdict : undefined,
+          verdict: c.verdict === 'cast' && c.voiceId !== castVoice?.id ? 'replaced' : VERDICTS.has(c.verdict) ? c.verdict : undefined,
           note: trunc(c.note, 4000),
           description: trunc(v?.designPrompt, 4000),
           name: trunc(v?.name, 600),
@@ -96,10 +97,9 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
         });
       }),
     }));
-    const castCand = myRounds.flatMap((r) => r.candidates).find((c) => c.verdict === 'cast');
     const myLines = lines.filter((l) => l.speaker === cid);
-    const recorded = myLines.filter((l) => (takes.get(l.lineId) ?? 0) > 0);
-    const state: HallVoice['state'] = castCand ? 'picked' : recorded.length ? 'temp' : 'open';
+    const recorded = myLines.filter((l) => takesOf(l) > 0);
+    const state: HallVoice['state'] = castVoice ? 'picked' : recorded.length ? 'temp' : 'open';
     const c = roster.get(cid);
     const name = c?.name ?? titleCase(cid);
     return compact({
@@ -110,8 +110,8 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
       question: `Which voice is ${name}?`,
       questionBasis: 'Poof stores casting rounds, not a question text',
       state,
-      cast: castCand ? compact({ voiceId: castCand.voiceId, label: castCand.label }) : undefined,
-      lines: myLines.map((l) => compact({ lineId: l.lineId, quest: l.questId, beat: trunc(l.beatTitle, 600), class: l.lineClass, text: trunc(l.text, 4000), takes: takes.get(l.lineId) ?? 0 })),
+      cast: castVoice ? compact({ voiceId: castVoice.id, label: cands.find((x) => x.voiceId === castVoice.id)?.label ?? trunc(castVoice.name, 600) }) : undefined,
+      lines: myLines.map((l) => compact({ lineId: l.lineId, quest: l.questId, beat: trunc(l.beatTitle, 600), class: l.lineClass, text: trunc(l.text, 4000), takes: takesOf(l) })),
       l1: c ? { node: 'characters', id: c.id } : undefined,
       rounds: myRounds,
       src: ['db:voice'],

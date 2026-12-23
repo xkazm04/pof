@@ -163,7 +163,8 @@ export const CASTING_STATE: Readonly<Record<CastingState, StateLook>> = {
   temp: { glyph: 'T', word: 'TEMP', role: 'partial-ink' },
   open: { glyph: '\u25CB', word: 'Open', role: 'ink-3' },
 };
-export const CANDIDATE_VERDICTS = ['cast', 'iterate', 'decline'] as const;
+/** `replaced`: it won its round, and another voice was cast for the character since. */
+export const CANDIDATE_VERDICTS = ['cast', 'iterate', 'decline', 'replaced'] as const;
 export const VARIANT_VERDICTS = ['keep', 'drop', 'none'] as const;
 export const VARIANT_VERDICT: Readonly<Record<(typeof VARIANT_VERDICTS)[number], StateLook>> = {
   keep: { glyph: '\u2713', word: 'Kept', role: 'signal-ok' },
