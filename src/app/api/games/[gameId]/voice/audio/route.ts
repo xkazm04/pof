@@ -10,7 +10,7 @@ import { getVoiceDb, VOICE_GAMES } from '@/lib/voice/conn';
 import { isInVoiceDir } from '@/lib/voice/storage';
 import { getTake, getVoice } from '@/lib/voice/voice-db';
 import { asGameFile, asGamePreview } from '@/lib/voice/asGame';
-import { audioResponse } from '@/lib/voice/audioResponse';
+import { fileResponse } from '@/lib/file-response';
 import { gameRootFor } from '@/lib/games/gameRoot';
 import type { GameId } from '@/lib/games/types';
 
@@ -27,11 +27,11 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       const root = gameRootFor(gameId as GameId);
       const r = takeId ? await asGameFile(db, takeId, root) : await asGamePreview(db, voiceId!, root);
       if (!r.ok) return apiError(`could not master it as the game plays it: ${r.error}`, 422);
-      return audioResponse(fs.readFileSync(r.data.file), 'audio/ogg', req.headers.get('range'), 'private, no-cache');
+      return fileResponse(r.data.file, 'audio/ogg', req.headers.get('range'), { 'Cache-Control': 'private, no-cache' });
     }
     const file = takeId ? getTake(db, takeId)?.file : voiceId ? getVoice(db, voiceId)?.previews[0]?.file : undefined;
     if (!file || !isInVoiceDir(file) || !fs.existsSync(file)) return apiError('no such audio', 404);
-    return audioResponse(fs.readFileSync(file), 'audio/mpeg', req.headers.get('range'), 'private, max-age=3600');
+    return fileResponse(file, 'audio/mpeg', req.headers.get('range'), { 'Cache-Control': 'private, max-age=3600' });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'voice audio GET failed', 500);
   }
