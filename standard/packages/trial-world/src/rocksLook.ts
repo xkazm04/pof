@@ -4,7 +4,8 @@
  * drawn from the layout.
  *
  * - `relief-base.png`, `relief-normal.png`, `relief-orm.png`: full-resolution crops of the baked maps, `CROP` metres
- *   square, centred 2 m in front of the anchor along its facing (open stony ground beside the rock).
+ *   square, centred 2 m in front of the anchor along its facing (open stony ground beside the rock), or as near to that
+ *   as the baked cell holds the whole crop.
  * - `relief-relit.png`: the same crop relit in 2D: linear base colour times (`AMBIENT` + N.L with SUN_DIRECTION),
  *   times the occlusion; how the relief will read once lit.
  * - `rocks-plan.png` and `rocks-plan-wide.png` (`PLANS`): 200 m and 600 m square around the anchor from above: stony ground
@@ -44,6 +45,19 @@ const AMBIENT = 0.35;
 /** The contact plan's scale. */
 const CONTACT_PX = 40;
 const PROFILE_PX = 100;
+
+/**
+ * The crop's first column and row in a baked cell's map of `texels` + 2 `gutter` texels a side, `per` texels a metre,
+ * and where its middle then lies: `centre`, or as near to it as the cell holds the whole crop.
+ */
+export function cropIn(centre: Vec2, min: Vec2, per: number, texels: number, gutter: number): { col: number; row: number; side: number; at: Vec2 } {
+  const side = Math.round(CROP * per);
+  const first = (k: 0 | 1): number => Math.floor((centre[k] - CROP / 2) * per) - Math.round(min[k] * per) + gutter;
+  const held = (v: number): number => Math.min(texels + 2 * gutter - side, Math.max(0, v));
+  const [col, row] = [held(first(0)), held(first(1))];
+  const at = (k: 0 | 1, v: number): number => (v === first(k) ? centre[k] : min[k] + (v - gutter + side / 2) / per);
+  return { col, row, side, at: [at(0, col), at(1, row)] };
+}
 
 const SRGB = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const ENC = (l: number): number => Math.round(255 * Math.min(1, Math.max(0, l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055)));
@@ -89,11 +103,7 @@ export async function drawRocksLook(o: RocksLook): Promise<string[]> {
   lines.push(`baked cell ${cell.x},${cell.z} at ${recipe.detailTexels} texels in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   const N = maps.baseColor.width;
   const per = recipe.detailTexels / g.cellSize;
-  const c: [number, number] = [a.x + dir[0] * 2, a.z + dir[1] * 2];
-  const side = Math.round(CROP * per);
-  const col0 = Math.floor((c[0] - CROP / 2) * per) - Math.round(b.minX * per) + recipe.gutter;
-  const row0 = Math.floor((c[1] - CROP / 2) * per) - Math.round(b.minZ * per) + recipe.gutter;
-  if (col0 < 0 || row0 < 0 || col0 + side > N || row0 + side > N) throw new Error('drawRocksLook: the crop leaves the baked cell; move the anchor or bake a neighbour');
+  const { col: col0, row: row0, side, at: c } = cropIn([a.x + dir[0] * 2, a.z + dir[1] * 2], [b.minX, b.minZ], per, recipe.detailTexels, recipe.gutter);
   const crop = (img: Uint8Array): Uint8Array => {
     const outp = new Uint8Array(side * side * 4);
     // Row 0 of a picture is the crop's +z edge (north up, as on the plan).
