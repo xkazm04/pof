@@ -113,7 +113,7 @@ export async function runPhase2(argv: string[], io: Io): Promise<number> {
     io.log(`${r}: ${secs[r]} s`);
   }
   const copy = join(OUT, 'references-index.json');
-  const old = existsSync(copy) ? (JSON.parse(readFileSync(copy, 'utf8')) as { run?: Partial<RunRecord> }).run : undefined;
+  const old = existsSync(copy) ? recordedRun(JSON.parse(readFileSync(copy, 'utf8')) as RecordedIndex, index!) : undefined;
   const run = runRecord(what, seen, secs, old);
   writeFileSync(copy, `${JSON.stringify({ ...index, run }, null, 2)}\n`);
   io.log(`index ${join(world, '.refs', LEVELS_V1.id, 'index.json')}`);
@@ -127,9 +127,17 @@ export async function runPhase2(argv: string[], io: Io): Promise<number> {
   return 0;
 }
 
+type RecordedIndex = Partial<Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size'>> & { run?: Partial<RunRecord> };
+
+/** The figures the committed copy records, when they were measured on the world, the policy and the size of `now`: another world's say nothing about this one. */
+export function recordedRun(old: RecordedIndex, now: Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size'>): Partial<RunRecord> | undefined {
+  const same = old.catalogSha256 === now.catalogSha256 && old.policy === now.policy && old.size?.width === now.size.width && old.size?.height === now.size.height;
+  return same ? old.run : undefined;
+}
+
 /**
  * The headline numbers. An `all` run measures every figure. A partial run measures only its own seconds and cold
- * settle; every other figure is kept from the recorded run when it is there in this shape, else `"unmeasured"`.
+ * settle; every other figure is kept from the recorded run of the same world (`recordedRun`) when it is there in this shape, else `"unmeasured"`.
  */
 function runRecord(what: 'views' | 'route' | 'all', seen: Record<'views' | 'route', ReferenceObservation[]>, secs: Partial<Record<'views' | 'route', number>>, old: Partial<RunRecord> | undefined): RunRecord {
   const kept = <T>(v: T | undefined, ok: (x: T) => boolean): T | 'unmeasured' => (v !== undefined && (v === 'unmeasured' || ok(v)) ? v : 'unmeasured');
