@@ -7,7 +7,6 @@ import {
   buildReplicationInfo,
   lifetimeReplicatedPropsDeclaration,
   lifetimeReplicatedPropsDefinition,
-  onRepDeclarations,
   onRepDefinitions,
 } from '@/lib/replication-scaffolder';
 import { parseBlueprintJson, summarizeBlueprintForPrompt } from '@/lib/blueprint-parser';
@@ -130,18 +129,11 @@ describe('replication-scaffolder', () => {
     });
   });
 
-  describe('onRep declarations + definitions', () => {
+  describe('onRep definitions', () => {
     const props: ReplicatedPropertyInfo[] = [
       { name: 'Health', cppType: 'float', repNotify: true, onRepHandler: 'OnRep_Health' },
       { name: 'Ammo', cppType: 'int32', repNotify: false },
     ];
-
-    it('declares UFUNCTION OnRep handlers only for RepNotify properties', () => {
-      const decls = onRepDeclarations(props);
-      expect(decls).toContain('UFUNCTION()');
-      expect(decls).toContain('void OnRep_Health();');
-      expect(decls.join('\n')).not.toContain('OnRep_Ammo');
-    });
 
     it('defines OnRep handler bodies only for RepNotify properties', () => {
       const defs = onRepDefinitions('AMyActor', props);

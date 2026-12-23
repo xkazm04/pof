@@ -207,13 +207,3 @@ export const CRASH_SEVERITY_PLAIN: Record<CrashSeverity, PlainSeverity> = {
     meaning: 'Minor or non-fatal — fix when convenient.',
   },
 };
-
-/** Plain "what happened" + "what to do" for a crash type (never throws). */
-export function plainCrashType(type: CrashType): PlainCrash {
-  return CRASH_TYPE_PLAIN[type] ?? CRASH_TYPE_PLAIN.unknown;
-}
-
-/** Plain meaning + urgency for a severity (never throws). */
-export function plainSeverity(sev: CrashSeverity): PlainSeverity {
-  return CRASH_SEVERITY_PLAIN[sev] ?? CRASH_SEVERITY_PLAIN.medium;
-}

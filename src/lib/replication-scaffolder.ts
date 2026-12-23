@@ -76,17 +76,6 @@ export function lifetimeReplicatedPropsDeclaration(): string {
   return 'virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;';
 }
 
-/** `UFUNCTION()` OnRep handler declarations — one per RepNotify property. */
-export function onRepDeclarations(props: ReplicatedPropertyInfo[]): string[] {
-  const lines: string[] = [];
-  for (const p of props) {
-    if (!p.repNotify) continue;
-    lines.push('UFUNCTION()');
-    lines.push(`void ${onRepHandlerName(p.name)}();`);
-  }
-  return lines;
-}
-
 /**
  * The full `GetLifetimeReplicatedProps` definition for the .cpp file, with a
  * `Super::` call and one `DOREPLIFETIME` per replicated property.

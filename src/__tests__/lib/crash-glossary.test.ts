@@ -2,8 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   lookupCrashTerm,
   isRawCrashToken,
-  plainCrashType,
-  plainSeverity,
   CRASH_TYPE_PLAIN,
   CRASH_SEVERITY_PLAIN,
 } from '@/lib/crash-glossary';
@@ -64,13 +62,5 @@ describe('crash glossary — plain-language maps', () => {
     for (const sev of ALL_SEVERITIES) {
       expect(CRASH_SEVERITY_PLAIN[sev].meaning.length).toBeGreaterThan(0);
     }
-  });
-
-  it('plainCrashType / plainSeverity never throw and default safely', () => {
-    expect(plainCrashType('gc_reference').what).toMatch(/cleaned up/i);
-    // Unknown enum values (e.g. legacy DB rows) fall back instead of crashing.
-    expect(plainCrashType('totally_made_up' as CrashType)).toBe(CRASH_TYPE_PLAIN.unknown);
-    expect(plainSeverity('critical').meaning).toMatch(/fix this first/i);
-    expect(plainSeverity('nope' as CrashSeverity)).toBe(CRASH_SEVERITY_PLAIN.medium);
   });
 });

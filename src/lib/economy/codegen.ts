@@ -8,7 +8,7 @@ import type {
   ItemRarity,
   ItemCategory,
 } from '@/types/economy-simulator';
-import { DEFAULT_FAUCETS, DEFAULT_SINKS, DEFAULT_ITEMS, generateXPCurve } from './definitions';
+import { DEFAULT_ITEMS, generateXPCurve } from './definitions';
 import { configuredFlows, PHILOSOPHY_MODS } from './simulation-engine';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -1000,52 +1000,4 @@ ${sinkTags.map(({ tag }) =>
     content,
     description: 'UE5 Gameplay Tags matching every faucet/sink category for event-driven economy tracking',
   };
-}
-
-// ── Default Config Init Data (for DataAsset serialization) ──────────────────
-
-export function generateDataAssetInit(result: SimulationResult): string {
-  const { config } = result;
-  const mods = PHILOSOPHY_MODS[config.philosophy] ?? PHILOSOPHY_MODS['balanced'];
-
-  const faucets = DEFAULT_FAUCETS.map((f) => ({
-    ...f,
-    baseAmount: Math.round(f.baseAmount * mods.faucetMul),
-    levelScaling: Math.round(f.levelScaling * mods.faucetMul * 100) / 100,
-  }));
-  const sinks = DEFAULT_SINKS.map((f) => ({
-    ...f,
-    baseAmount: Math.round(f.baseAmount * mods.sinkMul),
-    levelScaling: Math.round(f.levelScaling * mods.sinkMul * 100) / 100,
-  }));
-  const items = DEFAULT_ITEMS.map((it) => ({
-    ...it,
-    dropWeight: Math.round(it.dropWeight * mods.dropMul * 100) / 100,
-  }));
-  const xpCurve = generateXPCurve(config.maxLevel);
-
-  let out = `// ── DataAsset Initialization Snippet ──────────────────────────────────\n`;
-  out += `// Paste in your editor's Details panel or use in C++ constructor\n\n`;
-
-  out += `// Faucets:\n`;
-  for (const f of faucets) {
-    out += `//   { "${f.id}", "${f.name}", Faucet, ${f.baseAmount}, ${f.levelScaling}f, ${f.frequencyPerHour}f, ${f.minLevel}, ${f.maxLevel} }\n`;
-  }
-
-  out += `\n// Sinks:\n`;
-  for (const f of sinks) {
-    out += `//   { "${f.id}", "${f.name}", Sink, ${f.baseAmount}, ${f.levelScaling}f, ${f.frequencyPerHour}f, ${f.minLevel}, ${f.maxLevel} }\n`;
-  }
-
-  out += `\n// Loot Table (${items.length} entries):\n`;
-  for (const it of items) {
-    out += `//   { "${it.id}", "${it.name}", ${it.category}, ${it.rarity}, buy:${it.buyPrice}, sell:${it.sellPrice}, scale:${it.levelScaling}f, weight:${it.dropWeight}, minLvl:${it.minLevel} }\n`;
-  }
-
-  out += `\n// XP Curve (${xpCurve.length} levels):\n`;
-  for (const x of xpCurve) {
-    out += `//   Level ${x.level}: ${x.xpRequired} XP (cumulative: ${x.cumulativeXP})\n`;
-  }
-
-  return out;
 }
