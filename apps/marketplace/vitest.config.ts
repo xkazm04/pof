@@ -18,6 +18,8 @@ export default defineConfig({
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
     // Builders that test components opt in per file with `// @vitest-environment jsdom`.
     environment: 'node',
+    // The 5 s default failed page tests that import every route while the full gate runs beside them (page-meta, 2026-12-23).
+    testTimeout: 60_000,
     fsModuleCachePath: `${hostModules}.vitest-cache/poof-marketplace`,
   },
 });
