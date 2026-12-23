@@ -4,6 +4,11 @@ Composable prompt construction for every Claude Code invocation, plus the unifie
 `CLITask` abstraction that ensures callers never hand-build prompts or embed HTTP
 calls in strings.
 
+> **Removed 2026-12-22.** The terminal in the browser (its task queue, run arbiter, post-run bar and build cards), the
+> `useModuleCLI` hook, the module views that dispatched through it, the prompt inspector and the prompt-evolution
+> screens were deleted (step A3a of the [descope plan](pipelines-descope-plan.md)), with seven of the per-module prompt
+> builders. Claude runs now start on the server. Section 4 lists where.
+
 ---
 
 ## Key files
@@ -12,7 +17,7 @@ calls in strings.
 |---|---|
 | `src/lib/prompt-context.ts` | `buildProjectContextHeader()` — single source of truth for project metadata, engine paths, build commands, dynamic scan, and error memory |
 | `src/lib/engine-facts.ts` | `getEngineFacts(ueVersion)` — version-keyed engine truths (MSVC toolchain, Substrate, MegaLights, PCG, State Tree, Iris, Nanite displacement). The ONE place a prompt's UE claims live |
-| `src/lib/prompts/prompt-builder.ts` | `PromptBuilder` — fluent builder enforcing a fixed 6-section order |
+| `src/lib/prompts/prompt-builder.ts` | `PromptBuilder` — fluent builder enforcing a fixed section order |
 | `src/lib/prompts/module-knowledge.ts` | `moduleKnowledge(moduleId)` — the ONE seam that routes `promptKind` + `module` + `knownAssetDomains` into a **standalone** builder's context header |
 | `src/lib/prompts/animation-checklist.ts` | Per-module builder (animation); illustrates `.withProjectContext()` + `.withRawTask()` + `.withRawBestPractices()` |
 | `src/lib/prompts/material-configurator.ts` | Per-module builder (materials); illustrates `.withBestPractices()` |
@@ -22,12 +27,11 @@ calls in strings.
 | `src/lib/model-policy.ts` | Model-policy registry (WS0): `getModelPolicy(taskClass)`, `taskClassForDispatchType()`, `resolveDispatchModelChoice()` — the single source of truth for which model + effort powers each task class |
 | `src/lib/prompt-evolution/dispatch-resolve.ts` | `composeTaskDispatch()` / `resolveActivePrompt()` — swaps the served prompt-evolution variant in before the prompt is built; `STATIC_VARIANT_ID` sentinel |
 | `src/lib/prompt-evolution/engine.ts` | `resolveDispatchVariant()` (serve) / `recordTrialForServedVariant()` (record) / `concludeTest()` (decide) — the A/B loop |
-| `src/lib/prompt-evolution/challenge.ts` | `planChallenge()` — pure preflight for "test version X against the current one": incumbent (active, else seeded root) = arm A, diff summary, per-arm judge evidence (unjudged = `null`), blocks (`already-current`, `identical-prompt`, `test-running`, `no-incumbent`, `unknown-version`) |
 | `src/lib/prompt-evolution/verdict.ts` | THE A/B verdict seam — `readFitness()` / `readTestVerdict()` (basis, rates, band, tie, per-arm shortfall, `canConclude`) and `decideWinner()` (the one crowning rule) |
 | `src/lib/prompt-evolution/judge-fitness.ts` | `stampPromptVersion()` / `computeVersionFitness()` — joins judge verdicts to the quality-pack version that produced the artifact |
 | `src/lib/prompts/quality/index.ts` | Quality pack + `PROMPT_VERSION` (hand-bumped) + `packFingerprint()` drift detector |
 | `src/components/cli/skills.ts` | 12 `SkillPack` records; `buildSkillsPrompt()` / `resolveSkillsFromPatterns()` |
-| `src/hooks/useModuleCLI.ts` | `useModuleCLI` hook — primary entry point from module components |
+| `src/components/cli/store/cliPanelStore.ts` | Terminal session records. No screen starts a run in it today; the leave guard and the page title still read it |
 | `src/components/layout-lab/steps/ArchetypeStep.tsx` | Catalog pipeline: `CliProduce.buildPrompt` prepends Project Canon before dispatching |
 
 ---
@@ -36,7 +40,7 @@ calls in strings.
 
 ### 1. Composable prompt system
 
-#### `buildProjectContextHeader()` (`prompt-context.ts:318`)
+#### `buildProjectContextHeader()` (`prompt-context.ts`)
 
 The function branches on `ctx.dynamicContext?.projectType`:
 
@@ -44,11 +48,11 @@ The function branches on `ctx.dynamicContext?.projectType`:
   module name, API export macro, engine path, required MSVC version, source root.
   Appends up to four optional sections in order:
   1. `## Existing Project State` — class/plugin/Build.cs scan from `DynamicProjectContext`
-     (grouped by UE prefix A/U/F/E) (`prompt-context.ts:95`)
+     (grouped by UE prefix A/U/F/E) (`prompt-context.ts`)
   2. `## Past Build Errors` — per-category error warnings from `ErrorContextEntry[]`
-     (`prompt-context.ts:216`)
+     (`prompt-context.ts`)
   3. `## Build Command` — full `UnrealBuildTool.exe` invocation derived from engine path
-     (`prompt-context.ts:85`)
+     (`prompt-context.ts`)
   4. `## Rules` — standard UE rules + optional `extraRules` from the caller
   
   After the rules block, four knowledge injections fire unconditionally (when non-empty):
@@ -100,11 +104,9 @@ Rules for changing it:
   14.38.33130, but 14.39–14.43 are banned outright, so `14.44` is the lowest
   family that is both allowed and preferred.
 - Substrate and the Mixamo download contract each exist as exactly ONE literal
-  (`engine-facts.ts` / `prompts/_shared.ts` `MIXAMO_DOWNLOAD_CONTRACT`);
-  `src/__tests__/lib/prompts/mixamo-contract-single-source.test.ts` fails if any
-  other file re-states them.
+  (`engine-facts.ts` / `prompts/_shared.ts` `MIXAMO_DOWNLOAD_CONTRACT`). Do not re-state them.
 
-#### `PromptBuilder` (`prompt-builder.ts:46`)
+#### `PromptBuilder` (`prompt-builder.ts`)
 
 Fluent builder that assembles up to 7 sections in a fixed order:
 
@@ -120,25 +122,14 @@ Fluent builder that assembles up to 7 sections in a fixed order:
 | 6 | Success Criteria | `.withSuccessCriteria(list)` | No |
 
 `build()` throws if `projectContext` or `taskInstructions` are absent. Sections are
-joined with `\n\n` — no caller manages separator whitespace. (`prompt-builder.ts:192`)
+joined with `\n\n` — no caller manages separator whitespace. (`prompt-builder.ts`)
 
 `audit()` returns a `{section, present}[]` row per builder section so the UI can
 surface which sections were actually populated. For prompts that don't go through
-`PromptBuilder` (hand-rolled strings like `buildAbilityForgePrompt`), the same
+`PromptBuilder` (hand-rolled strings), the same
 shape is recoverable via `auditPromptString(prompt)` — it detects canonical
 section markers by header keywords and returns `{section, label, present, required}[]`
-plus a one-line `summarizeAudit()` summary. The **Prompt Inspector**
-(`components/modules/shared/PromptInspector.tsx` — the forge path re-exports it)
-uses both to render audit chips (green = present, amber = missing required,
-neutral zinc = missing optional) over the composed prompt's CodeBlock. On the
-daily checklist run path, `shared/TaskPromptInspector.tsx` mounts it as a
-collapsed "Preview prompt" disclosure on every unchecked `RoadmapChecklist`
-card: on open it composes the prompt through the exact dispatch pipeline
-`useModuleCLI.execute` uses (same project scan/ctx, same `composeTaskDispatch`
-variant resolution), and tags a summary of the injected knowledge
-(`lib/prompts/prompt-knowledge-summary.ts`: pitfalls count, known assets,
-wiring, binary tripwire, quality pack, variant vs static) derived purely from
-the composed string.
+plus a one-line `summarizeAudit()` summary. No screen shows either today.
 
 The Asset Specification section (3.5) serialises a catalog entity's identity and
 typed `data` payload as a JSON block. The Wiring Requirements section (3.6) always
@@ -149,9 +140,7 @@ output-field instruction; known hints render as a table when `reqs` is non-empty
 
 Each builder is a single function that wires a domain-specific config into `PromptBuilder`:
 
-**Knowledge routing (`module-knowledge.ts`).** The standalone builders are the
-module-UI codegen surface — the highest-volume prompt path in the app — and they
-call `buildProjectContextHeader` directly rather than going through
+**Knowledge routing (`module-knowledge.ts`).** The standalone builders call `buildProjectContextHeader` directly rather than going through
 `buildTaskPrompt`. Every one of them spreads `moduleKnowledge(moduleId)` into its
 header options:
 
@@ -166,231 +155,64 @@ pass — `promptKind` (`'ue-cpp'`; every standalone builder emits C++), `module`
 also maps the content modules `animations` / `ui-hud` / `level-design`). Because
 the routing is kind- and module-scoped, joining it typically makes a builder's
 prompt *shorter*: a materials prompt no longer hauls the GAS / Niagara /
-motion-matching pitfalls it can never hit. Builder→module mapping: `level-design`
-→ `level-design`; `inventory`, `menu-flow`, `hud-theme` → `ui-hud`; `material-configurator`,
-`material-patterns`, `post-process`, `style-transfer` → `materials`;
-`animation-checklist` → `animations`; `audio-scene`, `audio-events` → `audio`;
-`ai-testing` → `ai-behavior`. The rail
+motion-matching pitfalls it can never hit. Five builders are left: `level-design`
+→ `level-design`; `material-configurator` and `post-process` → `materials`;
+`animation-checklist` → `animations`; `ai-testing` → `ai-behavior`. The rail
 `src/__tests__/lib/prompts/standalone-builder-knowledge.test.ts` iterates one
 shared fixture table (`builder-fixtures.ts`) and fails if a builder file is added
 without joining the routing.
 
-**Off-rail surfaces (`__tests__/lib/prompts/off-rail-join.test.ts`).** Outside
-`src/lib/prompts/` the same audit found two classes of gap, and that rail now pins
-both (with a golden per surface):
+**Header callers outside `src/lib/prompts/`** join the same routing: `evaluator/deep-eval-engine.ts` (the pass
+prompt, extracted as the pure `buildDeepEvalPassPrompt` so it is testable) and `harness/executor.ts`'s
+`buildAreaPrompt` (scoped to `area.moduleId`). A caller that passes only `extraRules` gets the full pitfall list
+and no tips or known assets.
 
-- *Unrouted header callers* — they called `buildProjectContextHeader` with only
-  `extraRules`, so they took the conservative pitfall superset and no tips /
-  known assets. Now routed through `moduleKnowledge`:
-  `evaluator/fix-plan-generator.ts` (single + batch, scoped to the FINDING's own
-  module), `evaluator/deep-eval-engine.ts` (the pass prompt, extracted as the pure
-  `buildDeepEvalPassPrompt` so it is testable and pinnable), and
-  `harness/executor.ts`'s `buildAreaPrompt` (scoped to `area.moduleId` —
-  prompt-assembly only; the harness loop is untouched).
-- *Fully off-rail builders* — most are joined at their DISPATCH site: `ai-feel`'s
-  apply prompt and the inventory balance prompt go out as `ask-claude` tasks, so
-  `buildTaskPrompt` composes the routed header for them (pinned, so a refactor that
-  sends the raw string is caught). The genuinely raw one was **feature-init**:
-  `FeatureInitButton` sent `initPrompt.prompt` through `sendPrompt` with no
-  composition at all; its successor, the Feature Map's `useSectionScaffold`,
-  dispatches `TaskFactory.quickAction` (prompt text unchanged, full header +
-  domain + knowledge gained).
-- *Feel vs UE (drift-only apply)* — `ai-feel`'s full-stack apply prompt names 34
-  UPROPERTYs blind. `UEDriftPanel` (AI Feel tab) instead reads what the project
-  declares through the read-only `POST /api/ue5-source/character-feel` (validation
-  as `/api/ue5-source/parse`, module from the .uproject, <= 64 `.h/.cpp` under
-  `Source/<Module>` matching Character|Dodge|Camera) and the pure
-  `src/lib/character/feel-ue-sync.ts`: `FEEL_UE_BINDINGS` (feel field -> ordered UE
-  aliases, e.g. MaxSprintSpeed|SprintSpeed), `parseFeelDefaults` (numeric literals
-  only; a runtime assignment is a *runtime writer* - listed, never a value, and it
-  makes a field `unparsed` only when no literal exists; disagreeing literals are
-  `ambiguous`), `diffAgainstUE` (in-sync / drift / absent / unparsed / ambiguous,
-  one row per bound field), `buildDriftApplyPrompt` (drift rows name the identifier
-  and file:line to edit; absent rows are reported, never created; null = in sync)
-  and `buildAdoptLayer` (reserved `ue-adopted` set layer). The prompt goes out as an
-  `ask-claude` task on the panel's explicit click only, and the panel re-reads UE
-  after the run.
+**Two builders are also task types.** `TaskFactory.materialConfigurator` and `TaskFactory.postProcess` return their
+builder's text unchanged: the builder already emits its own header, so the handler adds no second header, no wiring
+block and no callback section. Each has a variant key that digests the whole configuration, because the prompt embeds
+it. `task-material-configurator.md` and `task-post-process.md` in the golden rail are byte-identical to their
+builder's own pin. `buildPostProcessPrompt(spec)` is the only post-process builder; its input is
+`toStackSpec(effects, resolution)` in `lib/post-process-studio/stack-spec.ts`, and it prints the GPU budget. The old
+server-side builder (`POST /api/post-process-studio`) answers 400; GET presets stays.
 
-**Two composition engines, and the migration off the second one.** Knowledge
-routing closed the *content* gap, but a standalone builder dispatched by a raw
-`sendPrompt` is still outside the `CLITask` rail, and that is a **visibility**
-gap: `dispatch-resolve.variantKeyForTask` only sees tasks, so no prompt-evolution
-variant can be adopted for such a prompt, no A/B test can be run on it, and
-`TaskPromptInspector` cannot preview the string that ships. Phase 1 of the
-migration converted the **material configurator**: `TaskFactory.materialConfigurator`
-+ the `material-configurator` handler (which returns
-`buildMaterialConfiguratorPrompt` VERBATIM — the builder already emits its own
-header, so the handler adds no second header, no wiring block, no callback
-section) + a `variantKeyForTask` branch keyed by
-`materialConfiguratorVariantKey(config)`. That key digests the WHOLE configuration
-because the prompt embeds it — same reasoning as the `generate` key ending in the
-entity id. `MaterialsView` dispatches it via `useModuleCLI.execute`, never
-`sendPrompt`. Pinned by `__golden__/task-material-configurator.md` (byte-identical
-to `builder-material-configurator.md`) and
-`__tests__/lib/prompt-evolution/material-configurator-rail.test.ts`.
+**One surface spec behind the material prompt.** `lib/materials/surface-spec.ts` is the single per-surface table
+(prompt label, Roughness and Metallic defaults, default features, base sampler and instruction cost, shading path)
+plus `resolveShadingModel(surface, features)`, `shadingModelLabel` and `FORBIDDEN_COMBINATIONS` / `refusalFor`. The
+cost estimator (`lib/material-cost-estimator.ts`) and `buildMaterialConfiguratorPrompt` both read it, so the budget and
+the `Shading model:` line name the same UE model, and the prompt carries a `### Shader Budget` section. The optional
+`config.parentMaterial` makes the instance branch name the parent asset and its exact parameter set ("override only").
 
-**One surface spec behind the configurator.** `lib/materials/surface-spec.ts` is
-the single per-surface table (prompt label, Roughness/Metallic defaults, default
-features, base sampler/instruction cost, forced-vs-default shading path) plus
-`resolveShadingModel(surface, features)`, `shadingModelLabel` and
-`FORBIDDEN_COMBINATIONS` / `refusalFor` - the same table-plus-resolvers shape as
-`lib/visual-gen/material-boundary.ts`. The cost estimator (rendered by
-`MaterialBudgetBar`), the component's `SURFACES` / helpers and
-`buildMaterialConfiguratorPrompt` all read it, so the Shader Budget bar and the
-dispatched `Shading model:` line name the same UE model for all 512 surface x
-feature combinations (cloth names UE's `Cloth`), and the prompt carries a
-`### Shader Budget` section (samplers n of 16, x metal base, warnings with their
-cheaper swap) the way post-process carries its GPU budget. A forbidden
-combination (tessellation + parallax; the estimator's error rows read the same
-table) is refused in `useMaterialParameterConfigurator`: `onGenerate` is not
-called and Generate is disabled with the reason shown. The component's
-`types.ts` re-exports `SurfaceType` / `RenderFeature` from the spec. Pinned by
-`__tests__/lib/materials/surface-spec.test.ts` and
-`__tests__/components/materials/MaterialParameterConfigurator.spec.test.tsx`.
+**Checklist runs are scored by the judge fleet, not by their own report (phase 1).** A checklist callback POSTs
+`{ completed }` to `/api/checklist/complete`, which books the A/B trial with `success = completed !== false`: the run
+grades itself. So an **experimental** checklist run (one served a real prompt-evolution variant, never the static path)
+emits a second `@@CALLBACK`, to `/api/pipeline-artifacts`, filing its work product under `catalogId: 'checklist-runs'`,
+`entityId: <moduleId>`, `step: <itemId>`, with `promptVersion` and `promptVariantId` in `staticFields`.
+`status: 'pending'` and `tier: 'L0'` ride there too and win over the model's JSON, so a run can never grade its own
+work. No checker is registered for this catalog; the judge fleet supplies the verdict. A static run emits nothing
+extra. `verdict.readFitness(test, judged)` uses judged pass rates when both arms clear
+`MIN_JUDGED_VERDICTS_PER_VARIANT`; otherwise it falls back to the self-reported completions and says which basis it
+used. **Not yet done:** `step-facts.json` has no `checklist-runs` rows, so the judge fleet does not enumerate the
+catalog.
 
-**A live UE master as the instance's parent.** With the bridge connected, the
-Configure tab lists the project's masters (`masterCandidates`: `parentMaterial
-=== null`, most-instanced first) as one-click "Instance this" buttons
-(`MaterialParameterConfigurator/LiveParentList.tsx`). `adoptParent(entry)` turns
-the manifest entry into a `ParentMaterialRef` (`liveParent.ts` `toParentRef`:
-scalars with a range that always contains the default, vectors / textures /
-static switches by name; a non-numeric scalar default stays `null` and is never
-dispatched as a value), forces `outputType: 'instance'` and makes the parent's
-scalars the sliders; Clear or choosing Master Material drops it. The optional
-`config.parentMaterial` makes `buildMaterialConfiguratorPrompt`'s instance branch
-name the parent asset and its exact parameter set ("override only"), and
-`materialConfiguratorVariantKey` digests it; with no parent both are
-byte-identical (golden + key pinned in `__tests__/materials/material-configurator.test.ts`).
-Pinned by `__tests__/components/materials/liveParent.test.ts` and
-`MaterialParameterConfigurator.parent.test.tsx` (manifest mocked).
-
-Phase 2 converted **post-process** the same way: `TaskFactory.postProcess(spec)`,
-a verbatim `post-process` handler and `postProcessVariantKey(spec)`. The config
-is the stack's one spec — `toStackSpec(effects, resolution)` in
-`lib/post-process-studio/stack-spec.ts` (live param values, estimator ms at the
-chosen resolution, budget, disabled ids) — so `buildPostProcessPrompt(spec)` is
-the only post-process builder and prints the GPU budget. Both the Recipe Studio
-and the Materials Post-Process tab dispatch it via `useModuleCLI.execute`; the
-old server-side builder (`POST /api/post-process-studio`) is retired (400, GET
-presets stays). Pinned by `task-post-process.md` (byte-identical to
-`builder-post-process.md`) and `prompt-evolution/post-process-rail.test.ts`.
-
-**Remaining gap: 9 standalone builders still dispatch through raw `sendPrompt`**
-and stay invisible to prompt evolution — `material-patterns`,
-`style-transfer` (`MaterialsView`), `audio-scene`, `audio-events`
-(`AudioView/useAudioView`), `inventory`, `menu-flow` (`UIHudView`), `hud-theme`
-(`HudThemeEditor/ApplyToProjectBar`, which sends only the theme rows changed since
-the last successful apply; see `useHudDesignStore`), `level-design`
-(`useLevelDesignView`, three dispatch sites), and `ai-testing`
-(`AIBehaviorView`). Converting each is the same three-part move as above.
-
-**The audio builders share one UE runtime contract (`src/lib/audio-runtime-contract.ts`).**
-The deterministic codegen (`audio-codegen.ts`) and the `audio-scene` (system, zone,
-soundscape) and `audio-events` builders all write into `Source/<Module>/Audio/`, and
-they once asked for three pool-owning `UGameInstanceSubsystem`s under different names.
-`AUDIO_RUNTIME` now names each class once, with the names and headers codegen already
-emits (`UAudioSceneManager`, `UAudioReverbPresets`, `UAudioZoneAttenuation`,
-`ASceneAudioVolume`, `ASceneEmitterSpawner`, `UProceduralAmbientManager`), plus the one
-CLI-authored class, `UAudioEventRouter`. Codegen does not import the contract;
-`__tests__/lib/audio-runtime-contract.test.ts` parses codegen output against it as the
-drift guard, and asserts that the five generators together request exactly one
-subsystem. Every builder embeds `runtimeContractBlock(scene, module)`. That block says
-`UAudioSceneManager` is the only audio subsystem and owns the pool size and voice
-limit. It marks the codegen headers as do-not-edit, so PlayEvent, the pool, the
-priority queue, concurrency and cooldowns go in `UAudioEventRouter`: a `UObject`
-(not a subsystem) whose Outer is the manager and which reads
-`GetSoundPoolSize()` / `GetMaxConcurrentSounds()`. The zone prompt configures an
-`ASceneAudioVolume` entry, and the soundscape prompt adds a `UProceduralAmbientManager`
-layer. `buildAudioEventPrompt(config, ctx, scene?)` takes the settled scene's budget
-from `useAudioView`. It prints `eventBudget` (declared voices vs the scene limit), for
-example "21 declared voices exceed the scene limit of 16 ... priority decides which
-voice is stolen".
-
-The Settings tab states what that limit does in a fight: `src/lib/audio-event-budget.ts`
-(`simulateEventBudget`) runs the scene's Event Catalog against the draft
-`maxConcurrentSounds` with the same three rules the event prompt asks
-`UAudioEventRouter` to implement (per-event cooldown, oldest-steal at the class cap,
-lowest-priority steal at the limit, else drop), and `AudioView/BudgetStressPanel`
-shows per-class started/cooled/cut/stolen/dropped, with in-row fixes written to the
-per-scene catalog store. A class never triggered, or with no known clip length, is
-NOT MEASURED. Change the router rules in `prompts/audio-events.ts` and the simulator
-together.
-
-**Asset-Code Oracle remedies start on the rail (remedy -> rescan -> key diff).**
-`src/lib/asset-oracle/oracleRemedy.ts` plans only the task body for the two
-violation types a CLI can fix without a delete (`naming-mismatch`: editor rename
-that leaves redirectors; `missing-asset`: the BP subclass). `useAssetCodeOracle`
-dispatches it as ONE `ask-claude` CLITask via `useModuleCLI.execute` (session
-`asset-oracle-remedy`), so the handler composes the header. Its `onComplete`
-re-runs the oracle, and `oracleDiff` compares the stable violation ids
-(`<type>:<subject>`, recorded per scan as `violationKeys` in `marketplaceStore`)
-to show whether each targeted key resolved.
-
-**Checklist runs are scored by the judge fleet, not by their own report
-(phase 1).** A checklist callback POSTs `{ completed }` to
-`/api/checklist/complete`, which books the A/B trial with
-`success = completed !== false` — the run grading itself. A checklist wrote no
-artifact and the judge fleet enumerates catalogs from `step-facts.json`, so no
-verdict could ever exist for one. An **experimental** checklist run (one served a
-real prompt-evolution variant — never the static path) now emits a SECOND
-`@@CALLBACK`, to `/api/pipeline-artifacts`, filing its work product under
-`catalogId: 'checklist-runs'`, `entityId: <moduleId>`, `step: <itemId>`, with
-`promptVersion` + `promptVariantId` in `staticFields`. `status: 'pending'` and
-`tier: 'L0'` also ride in the static fields (which take precedence over the
-model's JSON), so a run can never grade its own work; the route records the row
-UNGRADED — no checker is registered for this catalog — and the judge fleet
-supplies the verdict. A static-variant run emits nothing extra and is
-byte-identical to before, so it costs the judge fleet nothing.
-
-`computeVariantFitness` already joins artifacts to verdicts by
-`(catalogId, entityId, step)`, so a `checklist-runs` verdict resolves a checklist
-variant's fitness with no change. `verdict.readFitness(test, judged)` (re-exported
-from `ab-testing`) is the seam: it uses judged pass rates when BOTH arms clear
-`MIN_JUDGED_VERDICTS_PER_VARIANT`, otherwise falls back to the self-reported
-completions and SAYS which basis it used (`FitnessReading.basis` + `.note`).
-`pickVariant` exploits on that reading and `evaluateTestWithBasis` runs the same
-proportion z-test over it; `engine.judgeScoresByVariant()` supplies the scores and
-returns `undefined` (never throws) when nothing has been judged, which is what
-makes the fall back automatic.
-
-**One verdict reading.** `lib/prompt-evolution/verdict.ts` is the only place an
-arm's rate, the 0.05 tie margin (`TIE_MARGIN`), the z-test band
-(`strong|moderate|weak|none`), the decide-now shortfall and the basis are
-computed. `decideWinner(test, reading)` is the single crowning rule (a gap of at
-least the margin wins on results; closer is a tie broken by the lower average
-duration) and both `evaluateTestWithBasis` (auto) and `forceConclude(test, judged)`
-(decide-now) crown through it — so pressing decide-now on judged evidence cannot
-overturn what the judges found, and a tie never falls to slot A by position.
-`readTestVerdict(test, judged)` → `ABTestVerdict` is computed at READ time, never
-stored: `get-tests` / `record-trial` / `conclude-test` return `ABTestView` (the row +
-`verdict`), `explainTestVerdict(test, labelA, labelB, verdict)` words it (no mirrored
-constant), and `ABTestCard` shows the basis, gates decide-now on
-`verdict.canConclude` and names the per-arm shortfall. A refused conclude (409) is
-returned by the store as `{ ok: false, reason }` and shown on the card — it never
-writes `store.error`, which would hide every panel of the view. **Not yet done:** `step-facts.json` has no
-`checklist-runs` rows, so the judge fleet does not yet enumerate the catalog.
-
-Deliberate **exemptions** are recorded in that same rail: `project-setup/prompts.ts`
-(the create prompt builds the very project a header would describe; the
-build-verify prompt is a terse diagnostic carrying its own engine/project paths and
-rules) and `ability/logic-prompts.ts` (the spec-draft prompt is app-side-only and a
-UE build header would contradict its own "do not modify any UE C++" constraint; the
-logic-change builder has no dispatch site yet — composition belongs to the task that
-eventually dispatches it).
-
+**One verdict reading.** `lib/prompt-evolution/verdict.ts` is the only place an arm's rate, the 0.05 tie margin
+(`TIE_MARGIN`), the z-test band (`strong|moderate|weak|none`), the decide-now shortfall and the basis are computed.
+`decideWinner(test, reading)` is the single crowning rule: a gap of at least the margin wins on results; closer is a
+tie broken by the lower average duration. `evaluateTestWithBasis` (auto) and `forceConclude(test, judged)` (decide
+now) both crown through it, so a tie never falls to slot A by position. `readTestVerdict(test, judged)` is computed at
+read time and never stored.
 
 - `buildAnimationChecklistPrompt(step, ctx)` — injects animation-specific `extraRules`,
   builds the task from `ChecklistStep.{number, title, description, details, prompt}`,
   then appends a raw best-practices block covering `NativeUpdateAnimation`, montage
   delegates, the single-sourced Mixamo download contract, and commandlet automation
   gotchas (stamped with the project's engine version from `engine-facts.ts`).
-  (`animation-checklist.ts:5`)
+  (`animation-checklist.ts`)
 
 - `buildMaterialConfiguratorPrompt(config, ctx)` — resolves the shading model from surface
   + features via `lib/materials/surface-spec.ts`, adds render-feature instructions and
   the estimator's Shader Budget section, generates a three-file task description (master
   material or MID variant), then calls `.withBestPractices()` with UMD / TSoftObjectPtr /
-  Substrate 5.7+ tips. (`material-configurator.ts:36`)
+  Substrate 5.7+ tips. (`material-configurator.ts`)
 
 ---
 
@@ -398,7 +220,7 @@ eventually dispatches it).
 
 #### `CLITask` and `TaskFactory` (`cli-task.ts`)
 
-Every CLI invocation is typed as a `CLITask` (`cli-task.ts:175`). The base interface
+Every CLI invocation is typed as a `CLITask` (`cli-task.ts`). The base interface
 carries `type`, `prompt` (raw, before context injection), `moduleId`, and `label`.
 Extended subtypes carry type-specific fields:
 
@@ -427,9 +249,7 @@ reports `filesWritten` / `buildOk` / `seedRan` / `dataTableRows` / `missingTags`
 the route validates the raw JSON through `parseCodegenReport`
 (`@/lib/ability/codegen-report`) and DERIVES the terminal status — a run that
 skipped the seeder or saved 0 rows is `failed` with a reason, whatever it claims.
-The report persists as the spec's `codegen` provenance (`ability_specs.codegen`)
-and drives the `dispatched → confirmed/failed` line in the Forge adopt bar and
-the GAS Blueprint editor's spec bar.
+The report persists as the spec's `codegen` provenance (`ability_specs.codegen`).
 
 The `run-ai-tests` task (`TaskFactory.runAITests(..., runId)`) never lets the
 agent grade itself. Every sandbox prompt names a scenario's UE test through ONE
@@ -443,51 +263,34 @@ callback's staticFields carry `runId` / `reportDir` / `scenarioIds`, and
 reads UE's `index.json` (`readReport`) and derives each scenario through
 `deriveRunVerdicts` (`@/lib/ai-testing/run-verdict`): report pass means passed,
 fail means failed, and an unmatched test or a missing report means error. The
-agent's claim survives only as a note. If the run ends without a confirmed
-callback, `AIBehaviorView` POSTs `record-run-results` itself with `results: []`,
-so no dispatched scenario stays `running`.
+agent's claim survives only as a note. A caller whose run ends without a
+confirmed callback must POST `record-run-results` with `results: []`, or its
+scenarios stay `running`.
 
-An `ability_specs` row carries **all five** GAS Blueprint editor slices —
+An `ability_specs` row carries five slices —
 `effects` / `tag_rules` (required) plus the additive, nullable `attributes` /
 `relationships` / `loadout` columns that feed `AttributeSet.h` and
-`GameplayTags.h` codegen — so an entity switch or reload restores the whole
-editor, not two of its five panels. Legacy rows read those three back as
-`undefined` and the editor keeps its own seed. A POST is a **slice-merge**, not
+`GameplayTags.h` codegen. Legacy rows read those three back as
+`undefined`. A POST is a **slice-merge**, not
 a row replace: `upsertSpec` reads the row and applies `mergeSpecWrite`
 (`@/lib/ability/spec`, inside one `db.transaction`) — `effects` / `tagRules`
 replace, and each of `attributes` / `relationships` / `loadout` / `provenance`
 is **kept when the key is absent**, replaced when named, and cleared only by an
-explicit `null` (the route preserves absent vs `null`). So forge Adopt (no
-editor slices) and blueprint Save (no provenance) never destroy what they did
-not send, and the `draft-ability-spec` callback clears the forge provenance via
+explicit `null` (the route preserves absent vs `null`). So a writer
+never destroys what it did not send, and the `draft-ability-spec` callback clears the forge provenance via
 `provenance: null` in its staticFields. `upsertSpec` deliberately **never**
 writes the `codegen` column: that audit trail is owned solely by the codegen
-callback, so a Save/Adopt cannot clobber it.
-
-**Forge Adopt previews the merge.** The forge's Adopt bar never writes blind:
-`suggestAdoptTargets` (`@/lib/ability/adopt-preview`) ranks spellbook targets by
-element, then radar distance (the top one is preselected per forge result),
-`useForgeAdopt` GETs the target's stored spec into `abilitySpecStore`, and
-`previewAdopt(current, next)` reads the replaced/kept split off `mergeSpecWrite`
-itself: effects and tag rules removed, the prior forge provenance superseded, a
-confirmed `codegen` report invalidated, the authored slices kept. Anything real
-replaced (or an unread target) routes the write through `ConfirmDialog`.
+callback, so no other write can clobber it.
 
 **One tag dialect.** UE5 spells every gameplay tag twice — a C++ identifier
 (`Ability_Fire_Fireball`) and a tag string (`Ability.Fire.Fireball`). The app
-speaks **dotted** everywhere: specs, spellbook data and the tag audit. The forge
-emits C++ identifiers (its `OUTPUT_SCHEMA` asks for them, because they go into
-generated C++), so `forgedAbilityToSpec` normalizes every tag crossing the adopt
-boundary through `@/lib/ability/tag-dialect` (`toDottedTag` / `toCppTagName` /
-`toDottedTags`) — the single mapper, re-exported from `ue5-source-parser.ts` for
-server code. Without it an adopted row could never match a declared tag.
+speaks **dotted** everywhere: specs, spellbook data and the tag audit.
+`@/lib/ability/tag-dialect` (`toDottedTag` / `toDottedTags`) is the single mapper,
+re-exported from `ue5-source-parser.ts` for server code.
 The tag audit (`@/lib/ability/tag-audit`) accordingly takes **three** sources:
 declared C++ tags, tags referenced by parsed UE5 ability rules, and — via
 `GET /api/ability-spec/tags` → `specTagReferences(listSpecs())` — the tags
-app-authored specs reference, reported separately as `appReferenced`. When live
-source is parsed the spellbook's audit categories are derived from that real
-breakdown (`buildLiveTagAuditCategories`), never the static
-`TAG_AUDIT_CATEGORIES` sample array.
+app-authored specs reference, reported separately as `appReferenced`.
 
 **One tag-rule direction.** A `TagRule` is **ability-owned**: `sourceTag` is the
 ability the rule lives on, `targetTag` the gating tag, and `type` the GAS
@@ -495,39 +298,11 @@ container it lands in (`blocks` → `ActivationBlockedTags`, `requires` →
 `ActivationRequiredTags`, `cancels` → `CancelAbilitiesWithTag`) — what GAS
 stores on the ability, and what `deriveDefaultSpec`, forge adoption, the
 draft-spec callback schema and `buildGenerateAbilityBundlePrompt` (which reads
-only `targetTag`) all speak. The GAS Blueprint editor's archetype templates are
-written as kit-wide patterns ("`State.Dead` blocks `Ability.*`"), so
-`bindRulesToAbility(rules, abilityTag)` in `@/lib/ability/tag-rules` is the one
-boundary where they enter a spec: template apply flips a pattern that targets the
-bound ability, drops (with a named reason, counted on the template badge) one that
-targets another ability or is a state→state effect-level rule, and passes an
-ability-owned rule through unchanged (idempotent). The Tag Rules panel reads rows
-as "<ability> blocked by <gating tag>", Add Rule creates an ability-owned rule,
-Unmatched is judged on the gating tag only, and the wiring graph links effects to
-rules via `effectRuleLinks` (an effect that grants a rule's gating tag drives it).
-The same module owns the shared `tagsOverlap` matcher (exact, `X.*` wildcard, GAS
-parent/child).
+only `targetTag`) all speak.
 
-**Generate preflight.** The spec bar's "Generate GAS effects" click goes through
-`reviewGenerate()` on `useAbilitySpecBinding`, not straight to dispatch.
-`preflightGenerate({ scalars, effects, attributes })` in
-`@/lib/ability/generate-preflight` predicts what the prompt will do to the design:
-`nothing-to-generate` (block: no effects, the run would stop), `damage-override`
-(an authored Health hit differs from the catalog damage pin; Fix sets it to
-`-damage`), `damage-unpinned` (no effect reduces Health, e.g. every template
-damages through `IncomingDamage`; surface-only with `fix: null`, because where the
-pin lands is a design call and auto-adding Health would author double damage),
-`cooldown-override` (an effect "Cooldown" that disagrees with the resolved ability
-cooldown; it is dropped and never becomes a GE Period) and `unknown-attribute`
-(becomes `// TODO: unknown attribute`; Fix adds it to the attribute set). The
-cooldown prediction calls `resolveGenerateCooldown`, which
-`buildGenerateAbilityBundlePrompt` itself uses, so the preview and the prompt share
-one rule. Which Health hit is "primary" is the preflight's own guess (the prompt
-leaves it to the model). A clean spec dispatches on the first click; otherwise the
-inline `GeneratePreflight` panel offers per-finding Fix, "Fix all & generate"
-(`confirmGenerate({ applyFixes: true })` patches the editor through `onHydrate`,
-then dispatches the patched effects) and "Generate anyway". `generateEffects()`
-still dispatches immediately, and the prompt text is unchanged.
+**One cooldown rule.** `buildGenerateAbilityBundlePrompt` resolves the ability cooldown through
+`resolveGenerateCooldown` (`@/lib/ability/generate-preflight`). An effect named "Cooldown" that
+disagrees with it is dropped and never becomes a GE Period.
 
 Tasks whose `prompt` is empty (e.g. `featureReview`, `moduleScan`) rely entirely on
 `buildTaskPrompt` to assemble all content from the extended fields.
@@ -536,14 +311,10 @@ Tasks whose `prompt` is empty (e.g. `featureReview`, `moduleScan`) rely entirely
 `BatchReviewStartRequest` in `src/types/batch-review.ts`) runs `featureReview` tasks one
 module at a time; an optional `moduleIds` subset limits the batch (validated by
 `resolveBatchModules` in `src/lib/evaluator/stale-review-plan.ts` — an unknown id is a 400
-naming it, nothing starts), omitted = every module with definitions. The one client is
-`useBatchReview` (poll / start / abort / clear, `onSettled` once per running -> finished):
-the Scanner tab's `BatchReviewPanel` starts all modules, the Quality tab's
-`AggregateQualityDashboard` starts only its stale set (`selectStaleModuleIds`) or one
-selected module, badges each heatmap cell from `cellReviewState`, and refetches its
-roll-up when the batch settles.
+naming it, nothing starts), omitted = every module with definitions. Its client is
+`scripts/review-module.mjs`.
 
-#### `buildTaskPrompt(task, ctx)` (`cli-task.ts:384`)
+#### `buildTaskPrompt(task, ctx)` (`cli-task.ts`)
 
 The single code path for all prompt assembly — a switch on `task.type`:
 
@@ -582,7 +353,7 @@ sessions edit prompt text constantly and drift is otherwise invisible.
 |---|---|
 | `golden.ts` | `expectGolden(name, actual)` — file-backed pin; on mismatch names the drifted markdown **section** before showing the line diff (via `lib/text-diff.ts`) |
 | `__golden__/*.md` | The recorded prompts — reviewable in a normal diff, not an opaque `.snap` |
-| `task-prompt-golden.test.ts` | One pin per `CLITaskType` (**all 20**, with a coverage guard against `taskPromptHandlers`) + one per standalone builder, + the loud-fallback suite |
+| `task-prompt-golden.test.ts` | One pin per `CLITaskType` (all of them, with a coverage guard against `taskPromptHandlers`) + one per standalone builder, + the loud-fallback suite |
 | `builder-fixtures.ts` | The shared standalone-builder fixture table (also drives the knowledge rail) |
 
 Re-record an intentional change with:
@@ -600,9 +371,8 @@ commit — an unexplained golden update is a silent prompt regression.
 
 The callback system replaces embedded `curl` calls. One shared parser owns the
 marker format — `parseCallbackMarker(text)` in `cli-task.ts` (regex + `JSON.parse`).
-Both the client terminal (`extractCallbackPayload` → `{ callbackId, payload }`) and
-the server-side `awaitCallback` (`cli-service.ts`, which wants the parsed object)
-go through it, so the wire format can never drift between the two paths. The regex:
+`extractCallbackPayload` (`{ callbackId, payload }`) and the server-side `awaitCallback`
+(`cli-service.ts`, which wants the parsed object) both go through it, so the wire format can never drift between the two paths. The regex:
 
 ```
 /@@CALLBACK:(\S+)\s*\n([\s\S]*?)\s*@@END_CALLBACK/
@@ -631,30 +401,29 @@ panel's Cancel (or a closed page) stops the session's process tree; batch review
 rejected-callback run is `error`, never `completed`) on `UI_TIMEOUTS.batchReviewTimeout`,
 and its abort is an `AbortController` the seam honours; deep eval passes its job signal, so
 a cancel kills every in-flight pass. The runaway guard's error event carries
-`timedOut: true` and reads `timeout`. (Server-side; not the client door
-`cliPanelStore.settleRun`.)
+`timedOut: true` and reads `timeout`.
 
 **Full sequence:**
 
 1. **Caller** calls `TaskFactory.<method>()` to create a `CLITask` with `appOrigin`
-   set to the running app's base URL. (`cli-task.ts:900+`)
+   set to the running app's base URL. (`cli-task.ts`)
 
 2. **`buildTaskPrompt`** calls `registerCallback({ url, method, staticFields, schemaHint })`
    which generates `id = "cb-<Date.now()>-<counter>"`, stores the entry in the
-   module-level `_callbackRegistry` Map, and returns the ID. (`cli-task.ts:57`)
+   module-level `_callbackRegistry` Map, and returns the ID. (`cli-task.ts`)
 
 3. **`buildCallbackSection(cb)`** emits a `## Submission` markdown block instructing
    Claude to output a JSON object **wrapped** in `@@CALLBACK:<id>` / `@@END_CALLBACK`
    markers on their own lines. The `staticFields` are listed as fields Claude must
-   NOT include (they will be merged server-side). (`cli-task.ts:78`)
+   NOT include (they will be merged server-side). (`cli-task.ts`)
 
-4. **`useModuleCLI.execute(task)`** assembles the prompt, passes it to `sendPrompt`,
-   which calls `dispatchPromptWhenReady(tabId, enrichedPrompt)`. (`useModuleCLI.ts:137`)
+4. **The caller starts the run**: a server route through `startExecution`, or any client through
+   `POST /api/claude-terminal/query`.
 
 5. **`startExecution()`** in `cli-service.ts` spawns `claude.cmd -p - --output-format
    stream-json --verbose --dangerously-skip-permissions`, writes the prompt to stdin,
    and emits `CLIExecutionEvent` objects for every parsed stream-json line.
-   (`cli-service.ts:139`)
+   (`cli-service.ts`)
 
    `POST` and `DELETE /api/claude-terminal/query` start and stop a session, so both go through
    `requireOperator` (a cross-site origin, or a missing operator token when one is set, is
@@ -663,8 +432,7 @@ a cancel kills every in-flight pass. The runaway guard's error event carries
 
    The `POST /api/claude-terminal/query` route resolves the **model policy** for the run
    before spawning: `resolveDispatchModelChoice({ taskType, taskClass?, model?, effort? })`
-   maps the dispatch task type (threaded from `useModuleCLI` → `dispatchPromptWhenReady`
-   → the `pof-cli-prompt` event → `useTaskQueue.submitPrompt`) to a policy class via
+   maps the task type in the request body to a policy class via
    `taskClassForDispatchType`, reads `getModelPolicy(class)`, and passes the resulting
    `{model, effort}` to `startExecution` so `buildCliArgs` appends `--model`/`--effort`.
    Only content-aligned task types map (`feature-fix → fix-content`, `module-scan` /
@@ -672,8 +440,7 @@ a cancel kills every in-flight pass. The runaway guard's error event carries
    / `detect-stimuli → produce-text`, `generate-gas-effects` / `run-ai-tests →
    author-ue-test`); every other type (`checklist`, `quick-action`, `ask-claude`,
    free-typed `interactive`, …) is unmapped → no args appended → identical to the
-   pre-wiring default. The route echoes the resolved pin back so `TerminalHeader` can
-   show a small honest `policy: <model>·<effort>` label. Scripts / autonomous spawns can
+   pre-wiring default. The route echoes the resolved pin back. Scripts / autonomous spawns can
    pass an explicit `model`/`effort` (validated; unknown values dropped) which wins.
 
    The final `result` line is normalized through the pure `result-metrics.ts`
@@ -685,17 +452,13 @@ a cancel kills every in-flight pass. The runaway guard's error event carries
    (one-shot propose/refine/step, batch-review), and failed/aborted/synthetic runs — not
    just clean client results. Each row carries a `status` (`completed`|`failed`|`aborted`)
    and best-known attribution: the query route threads `{ moduleId, taskType, taskLabel,
-   sessionKey }` from the dispatching session (`CompactTerminal.resolveAttribution`), and
-   the autonomous routes pass their own `taskType`. The old client-side `recordCliSpend`
-   path is removed (no double-counting). Pre-flight estimates read only `status='completed'
-   AND cost_usd>0` rows so failed/aborted zero-cost rows never drag the average down. Feeds
-   the Evaluator → **Spend** dashboard + budget guard. See *state-and-persistence →
+   sessionKey }` from the request, and the autonomous routes pass their own `taskType`. Pre-flight estimates read only `status='completed'
+   AND cost_usd>0` rows so failed/aborted zero-cost rows never drag the average down. See *state-and-persistence →
    `cli_spend`*.
 
 6. **The run declares its callbacks; the SERVER settles them** (settlement lives with
-   the run, not the tab). `useTaskQueue` (`submitPrompt` and queued `executeTask`) derives
-   `callbacks = callbackIdsIn(prompt).map(getCallback)` from the registry of the tab that
-   built the prompt and sends them with the query POST. The route keeps well-formed
+   the run, not with a tab). The query POST carries the descriptors of every callback in the
+   prompt (`callbackIdsIn(prompt).map(getCallback)`). The route keeps well-formed
    descriptors (`sanitizeCallbackDescriptors`) and passes them, with
    `appOrigin = getOriginFromRequest(request)`, to `startExecution`, which stores them on
    the execution. A run that declares none is unchanged (one-shot, batch review, free-typed
@@ -716,140 +479,35 @@ a cancel kills every in-flight pass. The runaway guard's error event carries
    instead of after `result`; `GET /api/claude-terminal/query` returns `callbackStatus`,
    `callbacksFailed` and `isError` alongside `status`.
 
-8. **The terminal only reads the verdict.** Attached: the `result` handler waits (bounded by
-   `callbackSettleMax`) for the `callbacks` frame and completes with its status. **Hidden**
-   (the module was navigated away from, so the EventSource is closed): a visibility-gated
-   poll of `GET /query` every `UI_TIMEOUTS.stuckCheckInterval` ends the run from the
-   execution status — `onTaskComplete` fires once through `finishRun`, without re-show, and
-   a later re-show does not re-attach. The receiving API handler updates its state
-   (checklist progress, feature-matrix entry, scan findings, pipeline artifact, etc.).
-   `resolveCallback` (client registry) remains only for the host's **Resubmit** of a failed
-   payload and for server routes that registered their own callbacks (batch review).
+8. **A client only reads the verdict**, from the `callbacks` frame or from `GET /query`. It never
+   settles a callback itself. `resolveCallback` stays for server routes that registered their own
+   callbacks (batch review).
 
-**Callback truth (additive completion status).** The run's completion signal carries a
-`callbackStatus` — `confirmed` (every marker's POST succeeded), `failed` (a marker was
-emitted but its POST was rejected), or `missing` (no marker at all). It is the server's
-verdict (step 7), awaited inside the existing `callbackSettleMax` race, so the `isRunning` release is **bounded, never
-indefinite** — the session stays running (`runPhase: 'settling'`) only until the race ends.
-It flows `useTaskQueue.onTaskComplete(id, success, { callbackStatus })` → `bindSessionRun`
-→ `cliPanelStore.endRun(id, seq, { success, callbackStatus })` (stored as
-`lastCallbackStatus`) → `useModuleCLI.onComplete(success, callbackStatus)`. `useChecklistCLI`
-flips a checklist item to done **only on `confirmed`**; a completed-but-unconfirmed run
-(missing/failed callback → the `/api/checklist/complete` POST never landed) leaves the item
-un-done and surfaces `unconfirmedItemId` + `retryUnconfirmed()` — closing the old silent
-UI/DB divergence where the item was marked done regardless of the callback.
-
-**Single completion latch.** All terminal paths — the `result`/`error` SSE handlers, the
-stream `onerror`, abort, and the stuck-task poller — share one `completedRef` latch, so a
-run completes exactly once. The `result` path latches synchronously on arrival (before its
-bounded callback-settle race), and the poller re-checks the latch after its async
-`getTaskStatus`, closing the narrow window in which it could otherwise double-fire
-`onTaskComplete`. Every one of those paths then ends through ONE `finishRun(success,
-{ callbackStatus })`, which releases `dispatchingRef`, records the registry completion and
-fires `onTaskComplete` — no terminal path can skip one of them (the stuck-poller paths used
-to leave `dispatchingRef` set and silently drop every later dispatch).
-
-**The server decides when a run ends (`runArbiter.ts`).** The terminator set that ends a
-run directly is closed and positive: the `result` frame, the `error` frame (including
-`Execution not found`, which ends it as unknown), a start failure and user Abort. Every
-other observation only asks the server: stream `onerror` (after
-`UI_TIMEOUTS.streamReconnectDelay`), the visible silence watchdog (no frame at all,
-heartbeats included, for `UI_TIMEOUTS.streamSilenceMax`, about 3x the stream route's 15 s
-heartbeat), the stuck poller (registry verdict or heartbeat staleness) and the hidden poll.
-Each one goes through `useTaskQueue.consultServer`, which GETs `/api/claude-terminal/query`
-and applies the pure `arbitrateRunEnd(observation, { declared })`. The rule: `running` gives
-`reconnect` (a closed stream on a visible tab re-opens at the `after=<lastSeq>` cursor,
-keeping `executionIdRef`, so Abort still works); a completed run that declared callbacks
-with no verdict yet, or an unreachable server, gives `wait` (the watchdog re-arms, so the
-run is asked about again and never parked); `Execution not found` gives an end as unknown;
-anything else gives an end with the server's `status`/`isError`/`callbackStatus` through
-`finishRun`. A reconnect never re-POSTs a query or a callback. So a dropped stream no longer
-records a false failure, and Retry can no longer start a second process beside a live one.
-
-**Build ledger: fix a build in one run, diff each rebuild (`buildLedger.ts`).** Every build
-tool_result is parsed into `useTaskQueue.buildParseCache` (an insertion-ordered Map), and
-both terminal render sites (single log rows and tool-pair rows) render the ONE
-`TerminalOutput/BuildBlock`: error cards, grouped warnings, `BuildSummaryCard`, plus a
-ledger row. `previousBuild(cache, logId)` finds the build before this one; the pure
-`diffBuildErrors(prev, next)` keys errors by content (`errorKey` = severity|file|code|message,
-never line/column or the Date.now-based diag id) into fixed / remaining / introduced, shown as
-"N fixed · N new · N remaining since previous build". Counts come only from two parsed
-builds, never from what a run claims. One "Fix all N" sends `buildFixAllPrompt` (distinct
-errors grouped by file, linker checklist only when present, ends with rebuild-and-verify)
-through the unchanged `onBuildFix(prompt)` host callback, on click only and disabled while a
-run streams. The single-error prompt has one builder, `buildFixPrompt` (ErrorCard's Fix;
-`UE5BuildParser.buildFixPromptFromError` re-exports it).
-
-**One run-lifecycle door.** A run's session state is written ONLY through the sequenced
-door in `cliPanelStore`: `beginRun(id) → seq` (isRunning=true, clears the previous run's
-`lastTaskSuccess`/`lastCallbackStatus`, bumps `runSeq`), `settleRun(id, seq)` (stream
-ended → `runPhase: 'settling'`, still isRunning), and `endRun(id, seq, outcome)`
-(isRunning=false AND the outcome in one store write; a stale `seq` is a no-op).
-`InlineTerminal` wires the terminal through `bindSessionRun(sessionId)`
-(`store/sessionRun.ts`): `onTaskStart` (fired synchronously by `useTaskQueue` for queued AND
-interactive runs) begins, `onStreamingChange(false)` settles, `onTaskComplete` ends. So every
-consumer of the isRunning edge — `useModuleCLI`, `event-bus-bridge` (`cli.task.completed`),
-the SidebarL2 badge — reads THIS run's outcome, and module buttons stay disabled through the
-settle window instead of re-enabling while the terminal would still drop the dispatch.
-
-**Post-run bar acts on run facts (resubmit path).** `SuggestedActions` renders
-`generateSuggestions(session)` from `suggestionIntents.ts` — pure, keyed on the session's
-`lastTaskType`, `lastTaskSuccess`, `lastCallbackStatus`, `moduleId`, `lastDispatch` and
-`pendingCallbacks` (never the `sessionKey` spelling, never a sentinel prompt). Actions are
-typed: `redispatch` (Retry replays the exact last raw prompt + task type; `resume: false` on
-the `pof-cli-prompt` event asks for a fresh Claude session), `resume` ("Collect missing
-result": a success whose prompt carried `@@CALLBACK:<id>` but reported `missing` asks the
-same session for exactly those ids — no "next item" is offered), `resubmit-callback`, and
-`navigate` (the owning module's overview). `useTaskQueue` reports `onDispatch({ prompt,
-taskType })` from `submitPrompt` and `onCallbacksUnresolved(markers)` from the server's
-verdict (the markers whose POST failed, dropped if a newer run began); `InlineTerminal` stores them
-via `recordDispatch` / `setPendingCallbacks`. **Resubmit:** `resubmitPendingCallbacks(id)`
-re-POSTs each retained payload through `resolveCallback` (the registry keeps an entry until
-its POST succeeds) — no new run, no tokens — then `recordCallbackResubmit(id, seq, remaining)`
-sets `lastCallbackStatus` to `confirmed` (none remain) or `failed` (the rest kept). A payload
-the server rejected on validation fails identically; it recovers transport/transient
-failures. `lastDispatch`/`pendingCallbacks` are in-memory only (stripped by `partialize`,
-`pendingCallbacks` cleared by `beginRun`). `useChecklistCLI` is not re-signalled by a
-resubmit; its own `retryUnconfirmed()` stays.
+**Callback truth.** The run's `callbackStatus` is `confirmed` (every marker's POST succeeded), `failed`
+(a marker was emitted but its POST was rejected) or `missing` (no marker at all). Treat work as done
+**only on `confirmed`**: a run that ended cleanly without a confirmed callback stored nothing.
 
 ---
 
-### 4. `useModuleCLI` hook (`useModuleCLI.ts:38`)
+### 4. Where Claude runs start today
 
-Standard entry point from module components:
+| Door | Starts |
+|---|---|
+| `src/lib/dispatch/runner.ts` | a thought sent from the Floor Plan ([dispatch.md](dispatch.md)) |
+| `src/lib/studio/threadRunner.ts` | a Studio conversation ([studio.md](studio.md)) |
+| `/api/one-shot/propose`, `/refine`, `/step` | the one-shot flow |
+| `/api/games/[gameId]/intake/run` | a game's intake |
+| `/api/feature-matrix/batch-review` | feature reviews, one module at a time |
+| `/api/evaluator/deep-eval` | a deep-eval job |
+| `POST /api/claude-terminal/query` | any prompt a client sends. No screen of the app calls it today |
 
-```
-const { execute, sendPrompt, isRunning } = useModuleCLI({
-  moduleId, sessionKey, label, accentColor, onComplete,
-});
-```
-
-`execute(task)`:
-1. Calls `projectStore.scanProject()` to refresh `dynamicContext` (cached if fresh).
-2. Calls `resolveAndApplySkills(sessionKey)` — POSTs to `/api/telemetry` with
-   `{ action: 'resolve-skills' }`, receives `SkillId[]`, and stores them on the
-   session via `setSessionSkills`. Non-blocking; silently skips on failure.
-3. Reads `{ projectName, projectPath, ueVersion, dynamicContext }` from the project
-   store and calls `buildTaskPrompt(task, ctx)`.
-4. Calls `sendPrompt(enriched)`.
-
-`sendPrompt(prompt)`:
-1. Looks up or creates a CLI panel session via `findSessionByKey` / `createSession`.
-2. Calls `setActiveTab(tabId)` to bring the panel into view.
-3. Calls `dispatchPromptWhenReady(tabId, prompt)` — waits for the terminal's
-   readiness handshake rather than a fixed delay.
-
-Completion is detected by a `useCLIPanelStore.subscribe` listener on the session's
-`endRun` transition (isRunning true → false). The outcome (`lastTaskSuccess`,
-`lastCallbackStatus`) is captured from that same state — the run door writes both in one
-update — then analytics (`recordSessionOutcome`) and `onComplete(success, callbackStatus)` are
-delivered in a microtask, so a re-dispatching `onComplete` never re-enters the store
-mid-notification. (There is no timed read: the old 50 ms `raceConditionBuffer` read raced a
-callback settle of up to `callbackSettleMax` and returned the previous run's outcome.)
-
----
+Of the `TaskFactory` methods, only `featureReview` is dispatched by the app (batch review); `postProcess` serves the
+presets route. The other task types and their handlers are kept, pinned by the golden rail.
 
 ### 4.5 Prompt-evolution A/B loop (serve → record → conclude)
+
+> `composeTaskDispatch` lost its caller with the module UI, so no new run is served a variant today. The routes that
+> record and conclude trials stay.
 
 A checklist dispatch does not blindly send the registry prompt. `composeTaskDispatch`
 (`prompt-evolution/dispatch-resolve.ts`) resolves the variant first, and the resolved id
@@ -891,8 +549,8 @@ and the older test's challenger was never served again. Conclude (or let auto-co
 finish) before starting the next test on the item.
 
 **Leg 0 — fuel (baseline auto-seeding).** On a fresh DB there are no variants at all, so
-leg 1 returned `null` forever and the rail never fired. The REAL dispatch path
-(`useModuleCLI.execute` → `composeTaskDispatch(task, ctx, { seed: true })`) therefore
+leg 1 returned `null` forever and the rail never fired. A real dispatch
+(`composeTaskDispatch(task, ctx, { seed: true })`) therefore
 captures the prompt it just served as the item's **v1**: `resolveActivePrompt` fires
 `{ action: 'seed-baseline-variant' }` **fire-and-forget** (never awaited — dispatch latency
 must not pay for the write, and a failed seed never blocks a run). Server-side
@@ -900,8 +558,8 @@ must not pay for the write, and a failed seed never blocks a run). Server-side
 read (`{ variant, seeded: false }`), so repeated dispatches cannot fork a second baseline
 or disturb an adopted version. The seeded variant's text is byte-identical to the static
 prompt (`origin: 'seeded'`), so the static golden rail is unchanged — only the stamped
-`promptVariantId` moves from `'static'` to the baseline id on later runs. Previews
-(`TaskPromptInspector`) pass no options and therefore never seed.
+`promptVariantId` moves from `'static'` to the baseline id on later runs. A preview
+passes no options and therefore never seeds.
 
 **Which task types are under test.** Variant serving covers `checklist` **and the
 recipe-driven types** (`generate`, `evaluate-track`) — the latter matter because the
@@ -932,24 +590,6 @@ A `verify` step counts as a success only when its `testResult` passed.
 (`get-variant-fitness`) then aggregates judge scores on that key with the same honesty
 rule as version fitness: unjudged is `null`, never `0`, and static-prompt artifacts are
 excluded because they belong to no experiment.
-
-**Challenger in one click.** The Optimizer tab's rewrite used to be display-only.
-`OptimizerPanel` now offers "save as challenger variant": pick the checklist item, and
-`usePromptEvolution.handleSaveChallenger` seeds the baseline from the registry prompt
-(idempotent), saves the optimized text via `createVariant`, and starts the A/B test between
-them — so leg 1 begins serving both arms on the next dispatches. A 409 (a test is already
-running) comes back inline as the save result: the store's `startABTest` returns
-`StartOutcome` (`{ ok, test } | { ok: false, reason }`) and never writes `store.error`.
-
-**Challenge the current version from History.** Each non-current node in
-`PromptVersionTimeline` offers *Challenge current*, which opens `ChallengePreflight`:
-`planChallenge` (see the file map) over the loaded history, `store.abTests` and
-`store.variantFitness` (`loadVariantFitness()` → `get-variant-fitness`, the first client
-reader of that route) — diff incumbent → challenger (`PromptDiffView`), the mutation class,
-each arm's trial stats and judge score or *unjudged*, or the blocker with a link to the
-running test. *Start A/B test* calls `store.startChallenge(challengerId)`, which always
-puts the current version in arm A. The `start-ab-test` suggestion opens History on its
-item (via `store.selectedChecklistItemId`) instead of asking the user to pick a partner.
 
 ---
 
@@ -986,9 +626,7 @@ judge_verdicts (catalogId, entityId, step)
   bucket. `getPromptVersionFitness()` is the DB-backed entry point behind the
   `get-prompt-fitness` action.
 - **Honest unknown.** A version whose artifacts nobody has judged reports `avgScore: null`,
-  and `JudgeFitnessStrip` renders an explicit "unjudged — N artifacts produced, none reviewed
-  yet" with **no meter at all**. A genuine score of 0 still draws a bar — 0 is a measurement,
-  `null` is not. Adoption stays manual: the strip informs, it never picks a winner.
+  never 0. A genuine score of 0 is a measurement, `null` is not. Adoption stays manual.
 
 Until artifacts are produced under a second pack version this shows a single bucket. That is
 the expected steady state — the loop exists so the comparison is available the moment
@@ -1003,30 +641,23 @@ the expected steady state — the loop exists so the comparison is available the
 in two ways:
 
 - **Accepted sub-genres** (always active): `souls-like → souls-combat`,
-  `diablo-like → loot-itemization`, etc. (`skills.ts:179`)
+  `diablo-like → loot-itemization`, etc. (`skills.ts`)
 - **High-confidence pattern detections** (≥ 60% by default): `multiplayer-sync →
-  networking-replication`, `procedural-generation → pcg-procedural`, etc. (`skills.ts:191`)
+  networking-replication`, `procedural-generation → pcg-procedural`, etc. (`skills.ts`)
 
 `buildSkillsPrompt(skillIds)` concatenates the `context` strings of all active packs
 with `\n\n` and appends a trailing `\n\n` for inclusion as a prompt prefix.
-(`skills.ts:203`)
+(`skills.ts`)
 
-`resolveAndApplySkills` in `useModuleCLI` hits `/api/telemetry` at execution time and
-stores the resolved `SkillId[]` on the session (`cliPanelStore.setSessionSkills`);
-`InlineTerminal` feeds them to `CompactTerminal` as `enabledSkills`.
+`POST /api/telemetry` with `{ action: 'resolve-skills' }` answers the active `SkillId[]` for a project.
 
-`injectSkillsIntoPrompt({ basePrompt, enabledSkills, resumeSession, runLabel })`
-(`skills.ts`) is the **single injection path** shared by both CLI dispatch entry points
-in `useTaskQueue` — the queued `executeTask` **and** the interactive `submitPrompt`
-(the normal module-button flow). It prepends the enabled packs on first run only
-(`resumeSession === false`), never on a `--resume` continuation, and logs which packs
-were injected. Before this, only the queued path prepended skills, so module-button
-prompts silently dropped every resolved pack. Injection now cannot drift between the
-two paths, and a resume can never double-inject.
+`injectSkillsIntoPrompt({ basePrompt, enabledSkills, resumeSession, runLabel })` (`skills.ts`) is the single
+injection path. It prepends the enabled packs on the first run only (`resumeSession === false`), never on a
+`--resume` continuation. Its callers were the terminal's two dispatch paths, so nothing injects a pack today.
 
 ---
 
-### 6. Catalog pipeline — `ArchetypeStep` and Project Canon (`ArchetypeStep.tsx:72`)
+### 6. Catalog pipeline — `ArchetypeStep` and Project Canon (`ArchetypeStep.tsx`)
 
 For catalog pipeline steps that use the generic archetype renderer, `CliProduce.buildPrompt`
 is:
@@ -1194,20 +825,18 @@ route or UI spawns it; the overseer runs the dispatcher from a session.
 - **`checklist`, `quick-action`, `feature-fix` get Wiring Requirements.** The set
   `WIRING_TASK_TYPES` gates the wiring block. Other task types (`ask-claude`,
   `feature-review`, `module-scan`, etc.) do not receive wiring context.
-  (`cli-task.ts:173`)
+  (`cli-task.ts`)
 
 - **UE5 vs web-app branching is transparent.** `buildProjectContextHeader` and
   `buildTaskPrompt` both gate UE-specific sections on
   `!dynamicContext?.projectType || projectType === 'ue5'`. Adding `dynamicContext`
   with `projectType: 'nextjs'` switches the entire prompt layer to web-app mode.
 
-- **Callback registry is module-level / in-memory (the dispatching tab's).** It only
-  supplies the descriptors a run declares at dispatch and the Resubmit path; the run
-  itself is settled by the server, so a hidden or navigated-away tab no longer loses or
-  duplicates it. The registry auto-deregisters on a successful `resolveCallback`.
+- **The callback registry is module-level and in memory.** It only supplies the descriptors a
+  run declares at dispatch; the server settles the run itself. The registry auto-deregisters on a successful `resolveCallback`.
 
 - **100-minute hard timeout.** `startExecution` sets a 6 000 000 ms `setTimeout`
-  that kills the child process if Claude does not finish. (`cli-service.ts:294`)
+  that kills the child process if Claude does not finish. (`cli-service.ts`)
 
 - **Headless editor tasks judge success by log, not exit code.** Task types like
   `procgen-dungeon`, `biome-scatter`, `mixamo-import`, and `character-setup` embed
