@@ -168,7 +168,7 @@ be drawn, and its bar, pager and the plan go on working. A dialog of a record cl
 
 ## The Hall
 
-The Hall writes the owner's decisions, and no door it writes through has an undo. Five rules keep an answer with its question:
+The Hall writes the owner's decisions, and no door it writes through has an undo. Six rules keep an answer with its question:
 
 - **The item on the page stays until the owner leaves it.** A refresh can reorder the queue or settle the item; it never puts
   another one under the note field and Enter (`useHallController.ts`, `held`).
@@ -176,6 +176,8 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
   itself, and a write that lands after the owner moved leaves them where they are.
 - **A decision is answered through its open Studio question.** It can have several; closed ones take no pick, and an own
   answer then goes to the decision itself (`reply.ts`).
+- **Confirm draft names the draft that was read.** An agent can draft again on an answered decision, so the page shows the
+  draft and the recorded answer apart, and the door refuses a draft that was replaced since (`reply.ts`, `draftOf`).
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
   draft, or a click the agent could not apply (`docket.ts`, `recordedNow`). A problem whose choice the agent has not applied
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer.
@@ -196,6 +198,7 @@ stop, on the room last visited, or on the Hall when that room is gone. A live re
   never its own `keydown` listener. The surface mounted last is asked first, a part's own key comes before its page's, and
   an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
 - `[` and `]` step to the neighbour: a room, a record, or on a full lore record the next one of its kind.
+- What waits for the owner is one list, the Hall's queue (`hall/docket.ts`): the switcher's number and Find's "Waiting for you" read it.
 - Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
   `type:`, `<state>:<column>`.
 

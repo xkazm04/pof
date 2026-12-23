@@ -95,17 +95,19 @@ export function Related({ label, items, done, onJump }: { label: string; items: 
   );
 }
 
-/** Keep / drop / note marks on a variant (a draft until a submit carries them). */
+/** Keep / drop / note marks on a variant (a draft until a submit carries them). A recorded mark shows pressed; pressing it again takes it back. */
 export function Marks({ v, q, update, edit }: { v: Variant; q: Draft; update: MatterProps['update']; edit: MatterProps['edit'] }) {
+  const now = q.marks[v.id] ?? v.verdict;
   const toggle = (k: 'keep' | 'drop') => {
-    const marks = { ...q.marks };
-    if (marks[v.id] === k) delete marks[v.id]; else marks[v.id] = k;
-    update({ marks, ...(k === 'drop' && q.pick === v.id && marks[v.id] === 'drop' ? { pick: '' } : {}) });
+    const marks = { ...q.marks }, next = now === k ? 'none' : k;
+    // Back to what is recorded is no change: nothing to send.
+    if (next === v.verdict) delete marks[v.id]; else marks[v.id] = next;
+    update({ marks, ...(next === 'drop' && q.pick === v.id ? { pick: '' } : {}) });
   };
   return (
     <>
-      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={q.marks[v.id] === 'keep'} aria-label={`Keep ${v.ref}`} title={`Keep ${v.ref}`} onClick={() => toggle('keep')}><Icon name="keep" size={16} /></button>
-      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={q.marks[v.id] === 'drop'} aria-label={`Drop ${v.ref}`} title={`Drop ${v.ref}`} onClick={() => toggle('drop')}><Icon name="drop" size={16} /></button>
+      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={now === 'keep'} aria-label={`Keep ${v.ref}`} title={`Keep ${v.ref}`} onClick={() => toggle('keep')}><Icon name="keep" size={16} /></button>
+      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={now === 'drop'} aria-label={`Drop ${v.ref}`} title={`Drop ${v.ref}`} onClick={() => toggle('drop')}><Icon name="drop" size={16} /></button>
       <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={!!q.notes[v.id]} aria-label={`Note on ${v.ref}`} title={`Note on ${v.ref}`} onClick={() => edit(v.id)}><Icon name="note" size={16} /></button>
     </>
   );

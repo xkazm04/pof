@@ -33,5 +33,5 @@ it('the mast counts one document as one document', () => {
   L.counts.characters.total = 1;
   const { container } = render(<LoreMast b={buildBoard(L)} heroSrc="" onJump={() => {}} onMissing={() => {}} onSources={() => {}} />);
   expect(container.textContent).toContain('Read from 1 document');
-  expect(container.textContent).not.toMatch(/\b1 (documents|characters)\b/);
+  expect(container.textContent).not.toMatch(/1 documents|1 characters/);
 });

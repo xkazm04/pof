@@ -6,6 +6,7 @@
  */
 import type { HallWrite, StatusActionBody, StudioSubmitBody } from '@/lib/floor/hallWrites';
 import type { HallDecision } from '@/lib/floor/types';
+import type { VariantVerdict } from '@/lib/decision-studio/types';
 import type { Entry } from './docket';
 import { atArr } from './json';
 
@@ -13,7 +14,7 @@ export type ReplyMode = 'pick' | 'own' | 'ask';
 
 export interface Draft {
   round: number; pick: string; note: string; mode: ReplyMode;
-  marks: Record<string, 'keep' | 'drop'>; notes: Record<string, string>;
+  marks: Record<string, VariantVerdict>; notes: Record<string, string>;
   /** The take or variant held across rounds. */
   hold: string; blind: boolean; link: boolean; speed: number;
   /** The owner is answering again what was already recorded. */

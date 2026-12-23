@@ -133,9 +133,11 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const pick = (id: string) => {
     if (!active || !q) return;
     if (recorded || (active.answered && !q.again)) { session.flash('Already recorded. Press Answer again to change it.'); return; }
-    const marks = { ...q.marks };
-    if (marks[id] === 'drop') delete marks[id];
-    update({ pick: q.mode === 'pick' && q.pick === id ? '' : id, mode: 'pick', marks });
+    const marks = { ...q.marks }, off = q.mode === 'pick' && q.pick === id;
+    // A picked option is not a dropped one: the drop goes, also one recorded before.
+    const recordedDrop = active.variants.find((v) => v.id === id)?.verdict === 'drop';
+    if (!off && (marks[id] ?? (recordedDrop ? 'drop' : '')) === 'drop') { if (recordedDrop) marks[id] = 'none'; else delete marks[id]; }
+    update({ pick: off ? '' : id, mode: 'pick', marks });
   };
 
   /** Opens a recorded item for another answer: a settled one takes the owner's words, the others the same choices. */
