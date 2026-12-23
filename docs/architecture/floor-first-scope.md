@@ -62,12 +62,13 @@ The second column includes what followed the owner's answers of the same day (de
 | B3, first slice | `ade41beca`, `1d900efc6` |
 | Decisions 4 and 6 | `819079013` |
 | Decision 5 | `17406e8b9`, `3e7f598c8`, `1dcf1fede` |
+| B1 | `acfb1f877`, `0754fb454` |
 
 **What is different from the plan**
 
 - **`pof` stays as a small unlisted sample** of the older catalog records and the reviews of the old judge. A real game does not use them: it keeps its own
   records ([project-status.md](project-status.md), "The game's own records").
-- **`GlbViewer` went in wave 1**, although the plan kept it. B1 takes it back from the tag `before-floor-first`. `three` stays installed for it.
+- **`GlbViewer` went in wave 1**, although the plan kept it. B1 did not take it back: its viewer is new (`src/components/floor/media/model/`) and uses `three` alone, so `@react-three/fiber` and `drei` left with it (45 packages).
 - **The Night room went.** No page takes the owner's verdict on a night's results. The `/gta` skill asks in the chat and writes `verdicts.json`
   itself. These answers belong in the Hall: part of B2.
 - **`build-health`, `evidence/readEvidence.ts` and `whereItStands.ts` stay** without a page. They are the readers B3 starts from.
@@ -122,14 +123,14 @@ so Track C waits for something nobody can do.
 
 | # | Feature | Gap it closes (checked in the code) | Size |
 |---|---|---|---|
-| **B1** | **See 3D and video.** `.glb` and `.mp4` on a record, with turntable and compare | a `.glb` has no media type (`game-status/assetMedia.ts:14`), a video is dropped (`floor/read/l2/media.ts:77`). `.blend` and `.uasset` cannot be drawn, so the agent exports a preview beside them | M |
+| **B1** (done) | **See 3D and video.** `.glb` and `.mp4` on a record, with turntable and compare | A `.glb` had no media type and a video was dropped. `.blend` and `.uasset` cannot be drawn, so the agent keeps a preview in Poof's folder ([project-status.md](project-status.md), "What Poof can show of a file"). Not done: a 3D model among the variants of a Studio question in the Hall | M |
 | **B2** | **Direct and review from the Hall.** Send a thought, see its parts, approve, send back, resume | routes and store exist, no component calls them; the Hall says "This cannot be answered from the Hall yet" (`hall/reply.ts:105`). Port from `f0c1cc1ad`. First step, a bug: the Hall reads `recipe.parts`, the server sends `parts` beside it | XL, in four parts |
 | **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Three readers exist and never reach the Floor Plan (`whereItStands.ts`, `evidence/readEvidence.ts`, `godot/buildHealth.ts`, which refuses registered games) | L |
 | **B4** | **Is it still true?** Keep hash and commit with each asset and check; mark what changed since | `gs_assets` keeps neither (`writes.ts:416`); only a missing file is noticed | M |
 | **B5** | **Time and trend.** Launch date, milestones, earlier values of a metric, licences | stored, and no page reads them | M |
 | **B6** | **A small agent surface.** One brief (what is decided, what is next, what waits for the owner) and one report (what I made, with its files), beside the calls that exist | an agent assembles this from several reads and writes today | M |
 
-B1 comes first: it makes Blender and Unreal work visible, and it is small. B2 is the centre of managing. B3 and B4 make the facts worth trusting.
+B1 came first: it makes Blender and Unreal work visible, and it was small. B2 is the centre of managing. B3 and B4 make the facts worth trusting.
 
 **Who works a thought.** Today Poof starts a hidden Claude in a separate worktree, with Poof's tools only (`--strict-mcp-config`), so it cannot
 reach Unreal. Adding the tool is not enough: Unreal's tool server belongs to the open editor, which has the main checkout open and not that

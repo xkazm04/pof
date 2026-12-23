@@ -117,6 +117,8 @@ Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (
 
 Once the decisions are drafted, write what the game is made of as records: one `{ op: "setRecords", collection, label, parts, records }` for each kind of thing the game has. Every collection becomes a room and every record a page. Then import the asset files. **An asset the game uses is a file in the game's own folder; a file that only helps to make it goes to `~/.pof/games/<id>/`.** The folder decides which of the two a file is, and the answer names every path found in neither.
 
+**Make the files visible.** A page plays `mp4` and `webm` and turns `glb`, `gltf`, `fbx` and `obj`. It cannot open what only a tool opens (`.uasset`, `.blend`, `.prefab`). For those, export a preview into Poof's folder under the file's own whole path: `~/.pof/games/<id>/previews/Content/Props/SM_Lamp.uasset.glb`. A `.png` or `.mp4` works the same way. Name the original file in the record, not the preview.
+
 Then write the production. Most of the plan's rooms are drawn from it, the same way for every game: `{ op: "setProduction", acts, characters, inventory }`.
 
 - `acts`: the acts in play order, with their quests or story beats.

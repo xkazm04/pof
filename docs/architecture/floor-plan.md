@@ -172,10 +172,10 @@ Every row of every room opens a record. A kind is four files:
 | `encounter`, `enemy` | an arena to scale with its waves on one clock; an enemy against all the others |
 | `item`, `table` | an item; a rules table (affix, loot, recipe, vendor, currency, faction, status effect) |
 | `graph` | state machines, screen flow, dialogue, tutorials, controls, each from its written step (`read/l2/graph/`, pure layout in `l2/graph/layout.ts` and `scene.ts`) |
-| `asset`, `audio` | a picture or sound of the inventory. When the game lost the file, Poof's kept copy is shown and says so |
+| `asset`, `audio` | a picture or sound of the inventory, with the videos and 3D models filed for it. When the game lost the file, Poof's kept copy is shown and says so |
 | `economy`, `achievement`, `graphics` | a currency, source or sink; an achievement; the game's look, its variants laid over each other |
 | `dimension` | one design decision, read from the Hall's builders. A decision has this page only |
-| `pipeline` | every record of a game's own collections, and the fallback for every catalog no other family draws. A new family adds its catalog to `DRAWN` in `read/l2/pipeline.ts` |
+| `pipeline` | every record of a game's own collections, the page of each imported asset file (`read/l2/assetFile.ts`), and the fallback for every catalog no other family draws. A new family adds its catalog to `DRAWN` in `read/l2/pipeline.ts` |
 
 Rules for a record page:
 
@@ -196,6 +196,21 @@ On the page `useDirectory` and the story pages' `useRoom` keep the list they hav
 `failed`, and the surface says the list could not be read. An unread list never reads as an empty one. A picture file on a record page is drawn by `GamePicture`,
 which says in words when it does not load. A page that throws is held by `SurfaceBoundary`: the Desk says the record could not
 be drawn, and its bar, pager and the plan go on working. A dialog of a record closes with it. A room is held the same way inside its rail, and so is the plan, which stays mounted behind them.
+
+### Videos and 3D models
+
+A record's files are looked at on one stage (`l2/show/`, block `show`): one thing large, the others a press away, and **Side by side** for any two of the page.
+What a file can be shown as, and in whose words, comes from `lookAt` in `read/looks.ts`; the formats and the previews of closed files are in
+[project-status.md](project-status.md) ("What Poof can show of a file"). A row wears a mark (`shows`) for what its page shows.
+
+- **The viewer measures the model** (`media/model/measure.ts`): size, triangles, parts, textures, animations. It names what would mislead: a texture that
+  is not there, a format without a unit, a longest side of about 1 m that nobody may have set, collision shapes and lower levels of detail it left out.
+- **Two models turn together**, and **One scale** draws both to their true size. A file that does not say its unit gets no common scale. Two videos play on one clock; one is heard.
+- **three.js loads only for a model that is on the screen**, and each decoder only for a file that names it, always from Poof itself. A model above 24 MB waits for a press.
+- **A model asks only for files of its own game.** An address on another computer inside a model file is never fetched (`sideOf`, `media/model/load.ts`).
+- **A list draws its own small picture** of a model that has none (`media/ModelStill.tsx`): one at a time, while it is on the screen, kept in memory only.
+- Every mount of the viewer makes its own canvas: a canvas whose graphics were given back cannot be drawn in again, and StrictMode mounts twice.
+- Everything the pointer does has a button. The wheel zooms only in the large view, so a page still scrolls.
 
 ## The Hall
 

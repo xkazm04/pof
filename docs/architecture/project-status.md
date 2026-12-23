@@ -128,6 +128,23 @@ built-in games are another, older store (`src/lib/records/`); a registered game 
 neither folder is named in the answer of the write and shown as not found. Poof never copies a file from one home to the other: when a concept
 becomes an asset, the agent puts the finished file into the game. `GET /api/games/<id>/where` names both folders.
 
+### What Poof can show of a file
+
+One table (`src/lib/floor/mediaKind.ts`) says what a file is by its extension. The media route, the readers and the pages all use it.
+
+| Kind | Formats | On a page |
+|---|---|---|
+| picture | png, jpg, webp, gif | as it is |
+| video | mp4, m4v, webm | a player; small, a still that ffmpeg makes when it is asked for |
+| 3D model | glb, gltf with its files, fbx, obj | a viewer that turns, measures and animates it; small, a picture kept with it, or one the browser draws (up to 12 MB) |
+| sound | mp3, ogg, wav | a player |
+| anything else (`.uasset`, `.blend`, `.prefab`, ...) | | its name, and the preview an agent keeps of it |
+
+**A preview** is a file in Poof's folder at `previews/<the whole path of the file>.<glb, mp4, webm, png, jpg or webp>`, for example
+`previews/Content/Props/SM_Lamp.uasset.glb`. A page calls it a preview, gives its date, and says when the file is newer. A picture kept
+that way beside a model or a video is what stands for it in a list. A preview never makes a part proven: it only shows. A file that is only
+a Git LFS pointer, or over the limit of its kind, says so.
+
 ### Views are stored, not drawn
 
 A view is a list of typed blocks (`ViewBlockSchema`: figures, facts, cards, progress and more) for one target: an area, or a decision.
@@ -196,7 +213,7 @@ facts themselves. An agent has no reason to write one today.
 | GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items: InboxItem[] }`, oldest first |
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }` |
 | GET | `/api/games/[gameId]/records` | - | the game's collections with their parts and counts; `?collection=<id>&from=<n>` a page of 200 records with the state of each part, and `next`; `&id=<record>` one record in full |
-| GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one media file (image, GIF, audio, video) from the game root or `~/.pof/games/<id>/`, Range supported, at most 64 MB (`serveMedia`, `src/lib/floor/read/media.ts`) |
+| GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one picture, sound, video or 3D model from the game root or `~/.pof/games/<id>/`, Range supported. Limits: 64 MB, a model 128 MB, a video 4 GB. `&w=<width>` answers with a small WebP, of a video with a still of it (404 when none can be made, never the video) (`serveMedia`, `src/lib/floor/read/media.ts`) |
 | GET | `/api/games/[gameId]/floor` | - | `FloorL0`: the plan (derived areas + the `setStructure` override, the Hall's figures) |
 | GET | `/api/games/[gameId]/floor/l1/[room]` | - | `FloorL1`: one room's collection, or `null` when no source fills it (a missing room is an absence, not a 404) |
 | GET | `/api/games/[gameId]/floor/l2` | - | `FloorL2Index`: which L1 rows open which record pages |
