@@ -2,14 +2,14 @@
  * Where a one-shot proposal LANDS in the distribution it was designed against — computed before
  * the operator spends model dispatches on 'Run pipeline'.
  *
- * Every measured dimension reads the proposal through the same `readPath` + `bucketKeyOf` rule
+ * Every measured dimension reads the proposal through the same `readDimension` + `bucketKeyOf` rule
  * the histograms were built with (`coverage.ts`), so a value can never be keyed differently here
  * than it will be once the entity exists. Whether it closes an under-represented gap is the
  * analyzer's own `isUnderrepresented`, re-applied at got+1 over total+1 with the plugin's declared
  * share — never the rounded `expected` shown on screen (the two disagree at the boundary).
  */
 import { isUnderrepresented, type CatalogDistribution } from './index';
-import { bucketKeyOf, readPath } from './coverage';
+import { bucketKeyOf, readDimension } from './coverage';
 import { pluginFor } from './plugins';
 import type { Histogram } from './plugins/types';
 import type { GapTargetSpec } from './rankGaps';
@@ -51,7 +51,7 @@ const countOf = (h: Histogram, key: string): number => (has(h, key) ? h[key] : 0
 
 function landDimension(d: CatalogDistribution, attr: string, h: Histogram, data: unknown, shares: Shares): DimensionLanding {
   const gaps = new Map(d.underrepresented.filter((u) => u.attribute === attr).map((u) => [u.value, u]));
-  const value = bucketKeyOf(readPath(data, attr));
+  const value = bucketKeyOf(readDimension(d.catalogId, data, attr));
   const labels = [...Object.keys(h), ...[...gaps.keys()].filter((v) => !has(h, v))];
   if (value !== null && !labels.includes(value)) labels.push(value);
   const buckets = labels.map((label) => {
@@ -72,10 +72,10 @@ function landDimension(d: CatalogDistribution, attr: string, h: Histogram, data:
   return { attribute: attr, state: 'lands', value, before, after: before + 1, newBucket: before === 0, gap, buckets };
 }
 
-function targetVerdict(data: unknown, target: TargetLike | null): TargetVerdict {
+function targetVerdict(catalogId: string, data: unknown, target: TargetLike | null): TargetVerdict {
   if (!target) return { state: 'none' };
   const { attribute, value: want } = target;
-  const got = bucketKeyOf(readPath(data, attribute));
+  const got = bucketKeyOf(readDimension(catalogId, data, attribute));
   if (got === null) return { state: 'missing', attribute, want };
   return got === want ? { state: 'on', attribute, value: want } : { state: 'off', attribute, want, got };
 }
@@ -96,7 +96,7 @@ export function proposalLanding(
   for (const attr of d.unmeasured ?? []) {
     if (!dimensions[attr]) dimensions[attr] = landDimension(d, attr, {}, data, expectedShare);
   }
-  return { dimensions, target: targetVerdict(data, target) };
+  return { dimensions, target: targetVerdict(d.catalogId, data, target) };
 }
 
 /** The corrective refine direction for an off/missing target; `null` when there is nothing to fix. */

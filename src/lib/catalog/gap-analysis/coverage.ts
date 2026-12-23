@@ -16,9 +16,9 @@ import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { canonProfileOf } from '@/lib/catalog/canon/profiles';
 import { pluginFor } from './plugins';
 import type { Histogram } from './plugins/types';
-import { readEntityPath, readPath } from './facets';
+import { readDimension, readEntityPath, readPath } from './facets';
 
-export { readEntityPath, readPath };
+export { readDimension, readEntityPath, readPath };
 
 /** Where an under-represented row can come from: a declared expected share, or nothing. */
 export type GapBasis = 'expected-share' | 'none';

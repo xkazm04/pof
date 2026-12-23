@@ -8,6 +8,7 @@ import { readEntityPath } from '@/lib/catalog/gap-analysis/facets';
 import { aggregateByAttr, analyzeCatalog } from '@/lib/catalog/gap-analysis';
 import { proposalLanding } from '@/lib/catalog/gap-analysis/landing';
 import { unmeasuredDimensions } from '@/lib/catalog/gap-analysis/coverage';
+import { register } from '@/lib/catalog/gap-analysis/plugins/registry';
 import { codeSeededEntities } from '@/lib/catalog/seed';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 
@@ -69,8 +70,9 @@ describe('analyzeCatalog facet fallback', () => {
     expect(Object.keys(out.byAttribute).length).toBeGreaterThan(0);
   });
 
-  it('a degenerate-only catalog (loot-tables seed) gets @lifecycle and still reports the degenerate dimension', () => {
-    const out = analyzeCatalog('loot-tables', codeSeededEntities('loot-tables'));
+  it('a degenerate-only catalog gets @lifecycle and still reports the degenerate dimension', () => {
+    register('test-degenerate', { dimensions: ['archetypeName'], summarize: () => '' });
+    const out = analyzeCatalog('test-degenerate', codeSeededEntities('loot-tables'));
     expect(out.degenerate).toContain('archetypeName');
     expect(out.byAttribute['@lifecycle']).toBeDefined();
     expect(out.byAttribute).not.toHaveProperty('archetypeName');

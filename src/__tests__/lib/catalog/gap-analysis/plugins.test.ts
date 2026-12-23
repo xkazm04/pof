@@ -13,7 +13,7 @@ describe('gap-analysis plugins', () => {
     ['spellbook', ['tier', 'element']],
     ['materials', ['surfaceType']],
     ['characters', ['role']],
-    ['loot-tables', ['archetypeName']],
+    ['loot-tables', ['lootTier']],
   ])('%s plugin declares its dimensions', (catalogId, expected) => {
     const p = pluginFor(catalogId);
     expect(p).toBeDefined();

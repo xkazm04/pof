@@ -37,10 +37,10 @@ const NO_PLUGIN_ALLOWLIST = ['character-pipeline', 'contracts', 'player-movement
 
 /**
  * Plugin catalogs with a declared dimension that is DEGENERATE on its code seed (every value
- * unique - an id list, not a distribution), so the plugin histograms nothing there (2026-11-08).
- * `loot-tables` keys on `archetypeName` and its seed carries no categorical field. Shrink only.
+ * unique - an id list, not a distribution), so the plugin histograms nothing there. Empty since
+ * `loot-tables` derives its tier (2026-12-23). Shrink only.
  */
-const DEGENERATE_PLUGIN_ALLOWLIST = ['loot-tables'].sort();
+const DEGENERATE_PLUGIN_ALLOWLIST: string[] = [];
 
 const sectioned = CATALOG_SECTIONS.map((s) => s.catalogId);
 const withPlugin = sectioned.filter((id) => pluginFor(id));

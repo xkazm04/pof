@@ -8,6 +8,7 @@
  * produce under-represented rows - a histogram of what exists, not a claim about balance.
  */
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import { pluginFor } from './plugins';
 
 export const FACET_DIMENSIONS = ['@category', '@lifecycle'] as const;
 
@@ -25,9 +26,15 @@ export function readPath(data: unknown, path: string): unknown {
   }, data);
 }
 
+/** Read one declared dimension off a payload: derived by the catalog's plugin, else its dot-path. */
+export function readDimension(catalogId: string, data: unknown, path: string): unknown {
+  const derive = pluginFor(catalogId)?.derived?.[path];
+  return derive ? derive(data) : readPath(data, path);
+}
+
 /** Read one dimension path off an entity: `@lifecycle` / `@category` from the envelope, else from `data`. */
 export function readEntityPath(entity: StoredCatalogEntity, path: string): unknown {
   if (path === '@lifecycle') return entity.lifecycle;
   if (path === '@category') return entity.categoryPath?.[0];
-  return readPath(entity.data, path);
+  return readDimension(entity.catalogId, entity.data, path);
 }

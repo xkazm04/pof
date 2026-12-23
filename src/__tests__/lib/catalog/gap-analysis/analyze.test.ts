@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { aggregateByAttr, analyzeCatalog } from '@/lib/catalog/gap-analysis';
+import { proposalLanding } from '@/lib/catalog/gap-analysis/landing';
+import { codeSeededEntities } from '@/lib/catalog/seed';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 
 const e = (id: string, data: Record<string, unknown>): StoredCatalogEntity => ({
@@ -94,11 +96,30 @@ describe('analyzeCatalog — coverage, unmeasured, degenerate, gapBasis', () => 
     expect(analyzeCatalog('items', items).gapBasis).toBe('expected-share');
   });
 
-  it('loot-tables: a per-entity-unique dimension is degenerate, not a histogram', () => {
-    const ents = [1, 2, 3, 4, 5, 6].map((i) => ent(`lt${i}`, 'loot-tables', { archetypeName: `Arch ${i}` }));
-    const out = analyzeCatalog('loot-tables', ents);
+  it('a per-entity-unique dimension is degenerate, not a histogram', () => {
+    const ents = [1, 2, 3, 4, 5, 6].map((i) => ent(`lt${i}`, 'no-such-catalog', { archetypeName: `Arch ${i}` }));
+    const out = analyzeCatalog('no-such-catalog', ents);
     expect(out.degenerate).toContain('archetypeName');
     expect(out.byAttribute).not.toHaveProperty('archetypeName');
+  });
+
+  it('loot-tables: histograms the tier each drop chance falls in, over the whole seed', () => {
+    const out = analyzeCatalog('loot-tables', codeSeededEntities('loot-tables'));
+    expect(out.byAttribute).toEqual({ lootTier: { Minion: 6, Standard: 6, Elite: 6, Boss: 4 } });
+    expect(out.degenerate).toEqual([]);
+    expect(out.coverage?.lootTier).toEqual({ covered: 22, of: 22 });
+  });
+
+  it('loot-tables: a proposal lands in the tier its drop chance gives it', () => {
+    const out = analyzeCatalog('loot-tables', codeSeededEntities('loot-tables'));
+    const landed = proposalLanding(out, { dropChance: 0.55, rarityWeights: [30, 25, 25, 15, 5], bonusGold: 40 }, null);
+    expect(landed.dimensions.lootTier).toMatchObject({ state: 'lands', value: 'Elite', before: 6, after: 7 });
+  });
+
+  it('loot-tables: a table without a drop chance is counted in no tier', () => {
+    const out = analyzeCatalog('loot-tables', [ent('a', 'loot-tables', { dropChance: 1, rarityWeights: [1], bonusGold: 5 }), ent('b', 'loot-tables', { archetypeName: 'B' })]);
+    expect(out.byAttribute).toEqual({ lootTier: { Boss: 1 } });
+    expect(out.coverage?.lootTier).toEqual({ covered: 1, of: 2 });
   });
 
   it('combat-map: histograms the combo weaponCategory, not the per-combo-unique name', () => {
