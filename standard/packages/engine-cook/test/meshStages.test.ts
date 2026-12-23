@@ -139,6 +139,22 @@ describe('prepareMesh gates', () => {
     expect(lu.all().some((f) => f.gate === 'attribute-length' && f.state === 'refuse')).toBe(true);
   });
 
+  it('refuses a number that is not finite in a used vertex, naming the attribute and the vertex', async () => {
+    const full = () => quad('a', { uvs: [0, 0, 0, 1, 1, 1, 1, 0], colors: Array(16).fill(1) });
+    for (const [attribute, at, value, vertex] of [['positions', 4, NaN, 1], ['normals', 6, NaN, 2], ['uvs', 7, Infinity, 3], ['colors', 0, -Infinity, 0]] as const) {
+      const p = full();
+      p[attribute]![at] = value;
+      const log = createGateLog();
+      expect(await prepareMesh(mesh(quad('ok'), p), RECIPE, log), attribute).toBeUndefined();
+      expect(log.all()).toEqual([{ gate: 'attribute-finite', state: 'refuse', subject: 'm', detail: `primitive 1 (a): ${attribute} of vertex ${vertex} is ${value}` }]);
+    }
+    // A vertex no triangle uses is dropped, whatever it holds.
+    const p = quad('a');
+    p.positions = new Float32Array([...p.positions, NaN, NaN, NaN]);
+    p.normals = new Float32Array([...p.normals!, 0, 1, 0]);
+    expect((await prepareMesh(mesh(p), RECIPE, createGateLog()))?.vertexCount).toBe(4);
+  });
+
   it('throws RangeError for a recipe whose LOD errors do not start at 0 or do not increase', async () => {
     await expect(prepareMesh(mesh(quad('a')), recipe({ lodErrorsMetres: [0.1] }), createGateLog())).rejects.toBeInstanceOf(RangeError);
     await expect(prepareMesh(mesh(quad('a')), recipe({ lodErrorsMetres: [0, 0.5, 0.5] }), createGateLog())).rejects.toBeInstanceOf(RangeError);

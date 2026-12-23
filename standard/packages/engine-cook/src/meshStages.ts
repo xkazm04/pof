@@ -75,6 +75,20 @@ function lengthProblem(p: SourcePrimitive): string | undefined {
   return undefined;
 }
 
+const ATTRIBUTES = [['positions', 3], ['normals', 3], ['uvs', 2], ['colors', 4]] as const;
+
+/** The first number a triangle uses that is not finite: it would pass the bounds unseen and be stored as 0 or as a scale no reader opens. */
+function finiteProblem(p: SourcePrimitive): string | undefined {
+  for (const [name, comps] of ATTRIBUTES) {
+    const a = p[name];
+    if (a === undefined || a.every(Number.isFinite)) continue;
+    for (const v of p.indices) {
+      for (let k = v * comps; k < (v + 1) * comps; k++) if (!Number.isFinite(a[k])) return `${name} of vertex ${v} is ${a[k]}`;
+    }
+  }
+  return undefined;
+}
+
 function compactAttr<T extends Float32Array>(a: T | undefined, keep: number[], comps: number): T | undefined {
   if (a === undefined) return undefined;
   const out = new (a.constructor as new (n: number) => T)(keep.length * comps);
@@ -151,8 +165,11 @@ export async function prepareMesh(src: SourceMesh, recipe: MeshRecipe, log: Gate
   // (1) gates
   let refused = false;
   src.primitives.forEach((p, i) => {
-    const problem = lengthProblem(p);
-    if (problem !== undefined) { refused = true; finding('attribute-length', 'refuse', `primitive ${i} (${p.slot}): ${problem}`); }
+    const wrongLength = lengthProblem(p);
+    const problem = wrongLength ?? finiteProblem(p);
+    if (problem === undefined) return;
+    refused = true;
+    finding(wrongLength === undefined ? 'attribute-finite' : 'attribute-length', 'refuse', `primitive ${i} (${p.slot}): ${problem}`);
   });
   if (refused) return undefined;
   let droppedTris = 0, droppedVerts = 0;
