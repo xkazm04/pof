@@ -12,7 +12,7 @@ rollup strip.
 | File | Role |
 |------|------|
 | `src/app/page.tsx` | Root page: mounts `useLeaveGuard()` and renders `<NewHome />`. |
-| `src/lib/shell/leaveRisk.ts` + `src/hooks/useLeaveGuard.ts` | The leave guard (§1 "Leaving"): pure `leaveRisk(kind, sources)` / `describeLeaveRisk`; `useLeaveGuard()` (the one `beforeunload`, mounted in `page.tsx`) |
+| `src/lib/shell/leaveRisk.ts` + `src/hooks/useLeaveGuard.ts` | The leave guard (§1 "Leaving"): pure `leaveRisk(sources)`; `useLeaveGuard()` (the one `beforeunload`, mounted in `page.tsx`) |
 | `src/components/layout-lab/NewHome.tsx` | Calls `usePofBridge()`, waits for persist hydration, then renders `<LayoutLab />` (no setup gate) |
 | `src/components/layout-lab/LayoutLab.tsx` | Top-level shell: 3-zone header bar (brand · centered Catalogs/Matrix/Canon/One-shot actions · right-corner status + icon theme toggle), `<LabBridgeStrip>` |
 | `src/components/layout-lab/labLocation.ts` (+ `hooks/useLabLocation.ts`) | The lab's ONE navigate door (pure): `LabLocation` (catalog · entity · step · view · Production tab), `reduceLocation(loc, action)` → `{ loc, patch }` for `catalog`/`entity`/`step`/`view`/`tab`/`open`, `resolveLocation` (phantom-entity reconcile + step clamp as a render derivation), `adoptPrefs` (the one-time restore). `useLabLocation()` holds it, adopts once, persists each action's patch, and consumes `pendingNavigation` |
@@ -57,9 +57,9 @@ rollup strip.
 
 **Leaving — one root guard over declared in-flight work.** `useLeaveGuard()`
 (`src/hooks/useLeaveGuard.ts`) is mounted in `page.tsx` — the ONE `beforeunload` listener in
-`src/` — and reads its sources at the event (`getState()` / `getPaneHolds()`, no subscription).
-What counts is one pure read, `leaveRisk('unload', { sessions, holds, oneShotPhase })`
-(`src/lib/shell/leaveRisk.ts`): running CLI sessions, every pane hold (`usePaneHold`) and an
+`src/` — and reads its sources at the event (`getState()`, no subscription).
+What counts is one pure read, `leaveRisk({ sessions, oneShotPhase })`
+(`src/lib/shell/leaveRisk.ts`): running CLI sessions and an
 in-flight one-shot phase (`IN_FLIGHT_PHASES`, exported from `oneShotJobStore`; a reload rests such
 a run at `reload-interrupted`). Every reason is a warning with a way out (the browser prompt),
 never a block. The drain lane is a server lease and is never a reason.

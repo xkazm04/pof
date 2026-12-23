@@ -135,35 +135,6 @@ export interface NavigationEvents {
   'nav.tab.changed': {
     tabKey: string;
   };
-  /** A keep-alive pane was pushed out of the shell's LRU and UNMOUNTED. Emitted by
-   *  `ModuleRenderer`; consumed by `useActivityFeedBridge`, which surfaces the
-   *  evictions that tore down work the shell could observe. */
-  'nav.module.evicted': {
-    /** The id that left the keep-alive list: a module / special-category id
-     *  (`scope: 'module'`) or an inline CLI session id (`scope: 'session'`). */
-    evictedId: string;
-    /** Human-readable label for `evictedId` (falls back to the id itself). */
-    label: string;
-    scope: 'module' | 'session';
-    /** The cap that forced the eviction. */
-    cap: number;
-    /** Whether the eviction tore down live work, **as far as the shell can observe**.
-     *  `cli-session-running` — a CLI session attributable to the evicted pane was running.
-     *  `pane-hold` — the pane had declared in-flight work via `usePaneHold` (see `holdReason`).
-     *  `none-observed` — neither; the shell CANNOT see streams/polls/subscriptions a
-     *  module runs without declaring them, so this is "nothing detected", never "nothing lost". */
-    liveWork: 'cli-session-running' | 'pane-hold' | 'none-observed';
-    /** The evicted pane's declared hold reason(s) ("UE cook running"), present whenever
-     *  it was held when the eviction was decided. */
-    holdReason?: string;
-    /** How the victim was chosen — the decision-side twin of `liveWork`.
-     *  `unprobed` — the LRU had no liveness input; the tail was popped blind.
-     *  `no-observed-live-work` — the least-recently-used pane NOT flagged live was
-     *  preferred. "Not flagged" ≠ idle: same blind spot as `none-observed` above.
-     *  `forced-over-live-work` — every candidate was flagged live and the cap
-     *  evicted one anyway. This is the case a user is told about. */
-    basis: 'unprobed' | 'no-observed-live-work' | 'forced-over-live-work';
-  };
 }
 
 /** Test-gate verdict events — emitted by the L3/L4 drain (`drainOne`) whenever a

@@ -18,7 +18,7 @@ Infrastructure that several parts of the app share: the typed event bus, the `Li
 | `src/lib/lifecycle.ts` | `Lifecycle<T>` protocol + three factories |
 | `src/lib/state-emitter.ts` | `createStateEmitter<T>()` — shared subscribe/notify/getState primitive for the bridge singletons |
 | `src/hooks/useSuspend.ts` | `SuspendContext`, `useSuspendableEffect`, `useSuspendableSelector` |
-| `src/hooks/usePaneHold.ts` · `src/hooks/useLeaveGuard.ts` | Work that leaving the page would interrupt, and the leave warning |
+| `src/hooks/useLeaveGuard.ts` | Work that leaving the page would interrupt, and the leave warning |
 | `src/lib/logger.ts` | Thin `logger` wrapper — `info`, `warn`, `debug`, `log` |
 | `src/lib/chart-colors.ts` | Full semantic color palette: `STATUS_*`, `ACCENT_*`, `MODULE_COLORS`, helpers |
 | `src/lib/constants.ts` | `UI_TIMEOUTS`, `Z_INDEX`, `MOTION`/`CLI_ANIM`, `getAppOrigin()` |
@@ -44,7 +44,7 @@ All channels are defined in `src/types/event-bus.ts` as a merged `EventMap` inte
 | `build` | `build.started`, `build.completed`, `build.queued`, `build.progress`, `build.succeeded`, `build.failed`, `build.aborted` |
 | `checklist` | `checklist.item.changed`, `checklist.module.completed` |
 | `file` | `file.changed`, `file.verified` |
-| `nav` | `nav.module.changed`, `nav.tab.changed`, `nav.module.evicted` |
+| `nav` | `nav.module.changed`, `nav.tab.changed` |
 | `ue5` | `ue5.connected`, `ue5.disconnected`, `ue5.error`, `ue5.ws.*` (6 WebSocket channels) |
 | `pof` | `pof.connected`, `pof.disconnected`, `pof.error`, `pof.manifest.updated`, `pof.test.completed`, `pof.snapshot.captured`, `pof.compile.completed` |
 | `gate` | `gate.verdict.changed` (emitted by `drainOne` when an L3/L4 test-gate verdict moves; carries `from`/`to`/`regression`) |
@@ -149,9 +149,9 @@ When `suspended` becomes `true`, the cleanup runs. When it becomes `false`, the 
 
 Drop-in for Zustand's `useStore(selector)` that freezes while suspended. It has the same rule as a Zustand selector: return a stable reference or a primitive. No component uses it today. If you do, use it only for a slice that is written at a high rate and only displayed. A frozen read must never reach a write path (host, port, token, id), and the code that feeds the store must stay subscribed.
 
-### Pane holds and the leave warning
+### The leave warning
 
-`usePaneHold(active, reason)` declares work in flight. `useLeaveGuard` (mounted in `src/app/page.tsx`) asks before the page closes when a hold, a running CLI session or a one-shot phase in flight would be interrupted; `src/lib/shell/leaveRisk.ts` builds the reasons. The hook does nothing outside a `PaneIdContext`, and nothing provides that context today, so no hold is ever registered. A reason is a warning the user can override, never a block.
+`useLeaveGuard` (mounted in `src/app/page.tsx`) asks before the page closes when a running CLI session or a one-shot phase in flight would be interrupted; `src/lib/shell/leaveRisk.ts` builds the reasons. A reason is a warning the user can override, never a block.
 
 ---
 
