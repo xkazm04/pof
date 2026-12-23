@@ -78,4 +78,4 @@ export function StatePill({ raw }: { raw: string }) {
 }
 
 /** Order the legend reads in (the prototype's `stateWords` order). */
-export const LEGEND_ORDER: readonly CoverageState[] = ['missing', 'partial', 'done', 'unknown', 'n/a', 'proposed'];
+export const LEGEND_ORDER: readonly CoverageState[] = ['missing', 'partial', 'reported', 'done', 'unknown', 'n/a', 'proposed'];

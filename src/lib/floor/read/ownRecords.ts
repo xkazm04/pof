@@ -1,11 +1,13 @@
 /**
  * Server-only: a game's own collections (`@/lib/game-status/records`) as the plan, the rooms and the pages read them:
- * which rooms they make, their records, and how far a record is. What the writer reported is never graded here.
+ * which rooms they make, their records, and how far a record is. What the writer reported is never graded here; a part
+ * reported done whose proof does not stand (`@/lib/game-status/proof`) reads Reported done, not Done.
  */
 import { DEFAULT_GROUPS, storedStructure } from './l0/structure';
 import type { L1Coverage } from '@/lib/floor/types';
 import { listCollections, listGameRecords, type Collection, type GameRecord } from '@/lib/game-status/records';
 import type { StoredPart } from '@/lib/game-status/recordShape';
+import { partProof, type ProofRead } from '@/lib/game-status/proof';
 import { itemCoverage, roll } from './derive';
 import { perRead, type FloorGame } from './game';
 import { gameCatalogs } from './l2/catalog';
@@ -42,11 +44,15 @@ export const ownRecords = (game: FloorGame, collection: string): GameRecord[] =>
 /** The address of a record's page: collection ids hold no dot, so it splits one way. */
 export const ownKey = (collection: string, id: string): string => `${collection}.${id}`;
 
-export const partCoverage = (p: StoredPart | undefined): L1Coverage => itemCoverage(p?.state);
+export const partCoverage = (p: Pick<StoredPart, 'state' | 'proof'> | undefined, read: ProofRead): L1Coverage =>
+  (p?.state === 'done' && !partProof(p, read).proven ? 'reported' : itemCoverage(p?.state));
 
-/** How far a record is: its parts rolled up. Parts nobody reported on keep it from reading done. */
-export function recordState(c: Collection, r: GameRecord): L1Coverage {
-  if (!c.parts.length) return itemCoverage(r.state);
-  const states = c.parts.map((p) => partCoverage(r.parts?.[p.id])), all = roll(states);
-  return all === 'done' && states.includes('unknown') ? 'partial' : all;
+/** A record without parts has no place to name a proof, so done is its writer's word. */
+export const statedCoverage = (r: GameRecord, read: ProofRead): L1Coverage => partCoverage(r.state ? { state: r.state } : undefined, read);
+
+/** How far a record is: its parts rolled up. Parts nobody reported on keep it from reading finished. */
+export function recordState(c: Collection, r: GameRecord, read: ProofRead): L1Coverage {
+  if (!c.parts.length) return statedCoverage(r, read);
+  const states = c.parts.map((p) => partCoverage(r.parts?.[p.id], read)), all = roll(states);
+  return (all === 'done' || all === 'reported') && states.includes('unknown') ? 'partial' : all;
 }

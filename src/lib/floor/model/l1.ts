@@ -11,7 +11,7 @@ import { MilestoneSchema } from '@pof-std/contracts';
 import { ECONOMY_KINDS } from '@/lib/floor/states';
 import { Count, Id, JsonValueSchema, RawState, ShortText, Text } from './shared';
 
-export const L1_COVERAGE_VALUES = ['done', 'partial', 'missing', 'n/a', 'unknown'] as const;
+export const L1_COVERAGE_VALUES = ['done', 'reported', 'partial', 'missing', 'n/a', 'unknown'] as const;
 export const L1CoverageSchema = z.enum(L1_COVERAGE_VALUES);
 export type L1Coverage = z.infer<typeof L1CoverageSchema>;
 

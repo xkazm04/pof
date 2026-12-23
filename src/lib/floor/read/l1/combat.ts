@@ -4,6 +4,7 @@
  * disagree. The columns group those checks; an enemy the register does not list is unknown, never done.
  */
 import type { Facet, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
+import { finished } from '@/lib/floor/states';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { combatTables } from '../sources';
@@ -28,8 +29,9 @@ const COLUMNS: readonly (readonly [string, string, readonly string[]])[] = [
 
 /** A column's state: begun but with anything still open or unjudged is partial, as the page's own sum has it. */
 function sum(states: readonly L1Coverage[]): L1Coverage {
-  if (states.every((x) => x === 'done')) return 'done';
-  if (states.some((x) => x === 'done' || x === 'partial')) return 'partial';
+  const whole = finished(states);
+  if (whole) return whole;
+  if (states.some((x) => x === 'done' || x === 'reported' || x === 'partial')) return 'partial';
   return states.includes('missing') ? 'missing' : 'unknown';
 }
 
@@ -77,7 +79,7 @@ export function enemiesCollection(game: FloorGame, title = 'Enemies'): FloorL1 |
   };
 }
 
-const WORD: Readonly<Record<L1Coverage, string>> = { done: 'done', partial: 'partial', missing: 'missing', unknown: 'unknown', 'n/a': 'not applicable' };
+const WORD: Readonly<Record<L1Coverage, string>> = { done: 'done', reported: 'reported done', partial: 'partial', missing: 'missing', unknown: 'unknown', 'n/a': 'not applicable' };
 
 /** A table note as a sentence for a reader: names of fields and switches in brackets are dropped. */
 const plain = (v: unknown): string | undefined => {

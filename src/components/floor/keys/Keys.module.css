@@ -29,6 +29,7 @@
 .sw { width: 28px; height: 21px; border-radius: 5px; }
 .glyph { font-size: 16px; line-height: 1; font-style: normal; color: var(--ink); }
 .glyph[data-state="done"] { color: var(--signal-ok); }
+.glyph[data-state="reported"] { color: var(--ink-2); }
 .glyph[data-state="partial"] { color: var(--partial-ink); }
 .glyph[data-state="missing"] { color: var(--signal-bad-ink); }
 .glyph[data-state="unknown"], .glyph[data-state="n/a"] { color: var(--ink-3); }

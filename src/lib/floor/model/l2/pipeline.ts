@@ -15,7 +15,7 @@ export const PipelineStepSchema = RuleStepSchema.extend({
   /** What the step is for, as the end of "This step is about ...". */
   purpose: ShortText.optional(),
   /** A part nobody reported on is `unknown`; one the record does not need is `n/a`. */
-  state: z.enum(['done', 'partial', 'missing', 'unknown', 'n/a']),
+  state: z.enum(['done', 'reported', 'partial', 'missing', 'unknown', 'n/a']),
   /** Parts of the step's result this page leaves out (engine wiring, working notes). */
   left: Count.optional(),
   /** A step of a game's own record: who reported it and when, in words, and whether they named what shows it. */

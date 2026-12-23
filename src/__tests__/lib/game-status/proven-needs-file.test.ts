@@ -124,8 +124,8 @@ it('an achievement is proven only when built and its proof names a readable file
   expect(mixed.area.state).toBe('partial');
   expect(mixed.area.metrics[0].breakdown).toEqual({ proven: 1, 'reported built': 2, 'wired, unproven': 0, 'not built': 0 });
   expect(mixed.area.note).toBe('1 of 3 proven; 2 reported built with no file Poof can read');
-  expect(mixed.plan.progress).toMatchObject({ done: 1, partial: 2, todo: 0 });
-  expect(mixed.rows.map((r) => r.coverage.implemented)).toEqual(['done', 'partial', 'partial']);
+  expect(mixed.plan).toMatchObject({ sub: '1 of 3 proven \u00b7 2 reported done', progress: { done: 1, partial: 0, reported: 2, todo: 0 } });
+  expect(mixed.rows.map((r) => r.coverage.implemented)).toEqual(['done', 'reported', 'reported']);
   expect(mixed.rows[1].detail?.implemented).toBe('Reported built. No proof is named.');
   expect(mixed.record).toMatchObject({ coverage: { implemented: 'done' }, detail: { implemented: 'Reported built. Shown by report.json.' } });
 

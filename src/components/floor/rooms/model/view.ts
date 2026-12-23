@@ -12,7 +12,7 @@ export type { Mode };
 /** Rows per page. The table mounts only the rows in view, so a page costs the same at 40 or at 100. */
 export const PAGE_SIZE = 100;
 
-export type Show = 'all' | 'gaps' | 'clear' | 'unknown';
+export type Show = 'all' | 'gaps' | 'clear' | 'reported' | 'unknown';
 /**
  * `source` (relevance while searching), `name`, `work` (most gaps), `least`; `@<facet>` = least progress first;
  * `<field>` = a row field. A leading `-` reverses any of them.
@@ -66,7 +66,7 @@ export interface Derived {
   page: number;
   pages: number;
   /** What the Incomplete choice hides (the footer says so and offers it back). */
-  hidden: { complete: number; unknown: number };
+  hidden: { complete: number; unknown: number; reported?: number };
 }
 
 const sigOf = (d: Entry) => d.sig;
@@ -75,8 +75,8 @@ export function isOverview(idx: RoomIndex, v: PunchView): boolean {
   return idx.hasActs && v.mode === 'acts' && !v.act && !v.q && !Object.keys(v.filter).length && !v.pattern && v.show === 'all';
 }
 
-/** Every record is exactly one of these: something measured is open, or complete, or not known to be either. */
-const kindOf = (d: Entry): Exclude<Show, 'all'> => (d.gap ? 'gaps' : d.unsure ? 'unknown' : 'clear');
+/** Every record is exactly one of these: something is open, or not known, or finished by word only, or complete. */
+const kindOf = (d: Entry): Exclude<Show, 'all'> => (d.gap ? 'gaps' : d.unsure ? 'unknown' : d.states.includes('reported') ? 'reported' : 'clear');
 
 const work = (d: Entry) => d.states.filter(isRowGap).length;
 
@@ -93,8 +93,8 @@ function comparator(idx: RoomIndex, order: Order, q: string): ((x: [Entry, numbe
   else if (key.startsWith('@')) {
     const i = idx.fs.findIndex((f) => f.key === key.slice(1));
     if (i < 0) return null;
-    // Gaps first (missing, partial, done), reversed on the second press; what nothing measures stays last both ways.
-    const rank = (d: Entry) => { const r = STATE_RANK[d.states[i]]; return r > 2 ? 9 : desc ? r : 2 - r; };
+    // Gaps first (missing, partial, reported done, done), reversed on the second press; what nothing measures stays last both ways.
+    const rank = (d: Entry) => { const r = STATE_RANK[d.states[i]]; return r > 3 ? 9 : desc ? r : 3 - r; };
     by = (x, y) => rank(x) - rank(y);
   } else by = compareField(key, desc);
   return (x, y) => by(x[0], y[0]) || x[0].index - y[0].index;
@@ -106,7 +106,7 @@ export function deriveView(idx: RoomIndex, v: PunchView): Derived {
   const list = v.act ? idx.storyEntries.filter((d) => d.row.act === v.act) : overview ? idx.acts : idx.storyEntries;
   const filtered = Object.keys(v.filter).length > 0;
   let scored: [Entry, number][] = [];
-  const counts = { all: 0, gaps: 0, clear: 0, unknown: 0 };
+  const counts = { all: 0, gaps: 0, clear: 0, reported: 0, unknown: 0 };
   for (const d of list) {
     const n = match(d);
     if (n < 0 || (filtered && !passes(d, v.filter)) || (v.pattern && d.sig !== v.pattern)) continue;
@@ -122,7 +122,7 @@ export function deriveView(idx: RoomIndex, v: PunchView): Derived {
   const total = v.mode === 'patterns' ? patterns.length : visible.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = v.page * PAGE_SIZE >= total ? 0 : v.page;
-  const hidden = v.show === 'gaps' && v.mode !== 'patterns' && !overview ? { complete: counts.clear, unknown: counts.unknown } : { complete: 0, unknown: 0 };
+  const hidden = v.show === 'gaps' && v.mode !== 'patterns' && !overview ? { complete: counts.clear, unknown: counts.unknown, ...(counts.reported ? { reported: counts.reported } : {}) } : { complete: 0, unknown: 0 };
   return { overview, visible, patterns, counts, total, page, pages, hidden };
 }
 
@@ -146,6 +146,7 @@ export function patternName(idx: RoomIndex, d: Entry, short: (i: number) => stri
   const names = (s: string) => idx.fs.map((_, i) => i).filter((i) => d.states[i] === s).map(short).join(', ');
   const missing = names('missing');
   const partial = names('partial');
+  if (!missing && !partial && names('reported')) return `Reported done: ${names('reported')}`;
   if (!missing && !partial) return d.unsure ? 'No measured gaps \u00B7 Some unknowns' : 'Everything that applies is done';
   if (d.states.every((s) => s === 'missing')) return 'Nothing started';
   if (d.states.every((s) => s === 'partial')) return 'Everything started, nothing done';

@@ -3,6 +3,7 @@
  * for its imported asset files, split by whose they are: in the game's own folder, or kept by Poof to help make it.
  */
 import type { FloorL0Area } from '@/lib/floor/types';
+import { fileReader } from '@/lib/game-status/proof';
 import { ASSET_ROOM, assetFiles, countHomes } from '../assetFiles';
 import { tally } from '../derive';
 import { damagedWords } from '../l1/ownRecords';
@@ -14,7 +15,8 @@ const WORD: Readonly<Record<string, string>> = { missing: 'todo', 'n/a': 'na' };
 
 function collectionArea(game: FloorGame, { room, label, group, collection, count }: OwnRoom): FloorL0Area {
   const records = ownRecords(game, collection.id), damaged = damagedWords(collection, records);
-  const states = tally(records, (r) => { const s = recordState(collection, r); return WORD[s] ?? s; });
+  const file = fileReader(game.id, { gameRoot: game.root });
+  const states = tally(records, (r) => { const s = recordState(collection, r, file); return WORD[s] ?? s; });
   const said = Object.keys(states).some((s) => s !== 'unknown');
   return {
     id: room, group, label, state: 'measured',

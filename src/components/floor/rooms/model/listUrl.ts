@@ -9,7 +9,7 @@
 import type { PunchView, Mode, Show } from './view';
 
 const KEYS = ['list', 'q', 'show', 'sort', 'page', 'as', 'act', 'pattern', 'f'] as const;
-const SHOWS: readonly Show[] = ['all', 'gaps', 'clear', 'unknown'];
+const SHOWS: readonly Show[] = ['all', 'gaps', 'clear', 'reported', 'unknown'];
 const MODES: readonly Mode[] = ['entries', 'patterns', 'pictures', 'cards', 'acts'];
 
 /** `search` with this room's list state in place of any other. `always` names the list even in its default view (a

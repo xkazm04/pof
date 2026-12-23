@@ -11,6 +11,12 @@
  * the owner's honesty rules name it separately (proposed edges are drawn dashed, a proposal is not an answer). For
  * counting, `isGap` treats `proposed` as incomplete, exactly as the Punchcard's old fold did, so no count changes;
  * only the label stops lying. `planned` is the same fact in other words and normalises to `proposed`.
+ *
+ * `reported` (owner, 2026-12-23): finished by its writer's word, and not proven. A claim never looks like proof and
+ * finished work never looks half done, so it is neither `done` nor `partial`. ONE counting rule, kept by every surface:
+ * it is never counted as done, it is never a gap (`isGap`), and when there is any it is its own number
+ * (`reportedCount`) and its own piece of a bar. A whole is finished when each part is done or reported (`finished`),
+ * and reads reported when any of them is.
  */
 import { AREA_STATES, type AreaState } from '@pof-std/contracts';
 
@@ -48,11 +54,12 @@ export const NEEDS_YOU: StateLook = { glyph: '!', word: 'Needs you', role: 'sign
 
 /* ------------------------------------------------------------ coverage (L1 facets, L2 stages, Find) */
 
-export const COVERAGE_STATES = ['done', 'partial', 'missing', 'unknown', 'n/a', 'proposed'] as const;
+export const COVERAGE_STATES = ['done', 'reported', 'partial', 'missing', 'unknown', 'n/a', 'proposed'] as const;
 export type CoverageState = (typeof COVERAGE_STATES)[number];
 
 export const COVERAGE_STATE: Readonly<Record<CoverageState, StateLook & { meaning: string }>> = {
   done: { glyph: '\u2713', word: 'Done', role: 'signal-ok', meaning: 'measured complete' },
+  reported: { glyph: '\u201C', word: 'Reported done', short: 'Reported', role: 'ink-2', meaning: 'finished by its writer\u2019s word, and not proven' },
   partial: { glyph: '\u25D0', word: 'Partial', role: 'partial-ink', meaning: 'measured, started but not complete (or produced and condemned by a judge)' },
   missing: { glyph: '\u25CB', word: 'Missing', role: 'signal-bad-ink', meaning: 'measured absent: the source says it does not exist yet' },
   unknown: { glyph: '?', word: 'Unknown', role: 'ink-3', meaning: 'no source measures it; never read as missing' },
@@ -81,6 +88,15 @@ export function isGap(s: CoverageState): boolean {
   return s === 'missing' || s === 'partial' || s === 'proposed';
 }
 
+/** The words of the count of reported work, wherever one is shown; nothing when there is none. */
+export const reportedCount = (n: number): string => (n ? `${n.toLocaleString('en-US')} reported done` : '');
+
+/** When each of these is finished: Done, or Reported done when any of them is a writer's word only. Else undefined. */
+export function finished(states: readonly string[]): 'done' | 'reported' | undefined {
+  if (!states.length || !states.every((s) => s === 'done' || s === 'reported')) return undefined;
+  return states.includes('reported') ? 'reported' : 'done';
+}
+
 /** Roll several cells up into one (an owner facet over its steps; the prototype's `catalog.js` rollup). */
 export function rollupCoverage(states: readonly CoverageState[]): CoverageState {
   const measured = states.filter((s) => s !== 'n/a' && s !== 'unknown');
@@ -88,7 +104,7 @@ export function rollupCoverage(states: readonly CoverageState[]): CoverageState 
   if (measured.length === 0) return unsure ? 'unknown' : 'n/a';
   if (measured.every((s) => s === 'missing')) return 'missing';
   if (measured.some(isGap)) return 'partial';
-  return unsure ? 'unknown' : 'done';
+  return unsure ? 'unknown' : finished(measured) ?? 'done';
 }
 
 /** Item steps on an L0 room (inventories, per-act beats). */

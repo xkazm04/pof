@@ -1,14 +1,14 @@
 /**
  * Where a room stands and what its next gap is, in words the mast can print: per measured column how many records
- * are done, started and not started, and the column with the most records not started (a tie goes to the earlier
+ * are done, reported done, started and not started, and the column with the most records not started (a tie goes to the earlier
  * column, the order production runs in). A column nothing measures is listed as such and never counted as a gap.
  */
 import type { Entry, RoomIndex } from './catalog';
 
-export interface Tally { done: number; partial: number; missing: number; unknown: number; na: number; total: number }
+export interface Tally { done: number; reported: number; partial: number; missing: number; unknown: number; na: number; total: number }
 
 export function tallies(idx: RoomIndex): Tally[] {
-  const out: Tally[] = idx.fs.map(() => ({ done: 0, partial: 0, missing: 0, unknown: 0, na: 0, total: 0 }));
+  const out: Tally[] = idx.fs.map(() => ({ done: 0, reported: 0, partial: 0, missing: 0, unknown: 0, na: 0, total: 0 }));
   for (const d of idx.storyEntries) {
     d.states.forEach((s, i) => {
       out[i][s === 'n/a' ? 'na' : s]++;

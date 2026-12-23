@@ -42,6 +42,7 @@
 .bar { display: flex; gap: 1px; height: 7px; border-radius: 2px; overflow: hidden; }
 .bar i { display: block; }
 .bar [data-state='done'] { background: var(--signal-ok); }
+.bar [data-state='reported'] { background: linear-gradient(var(--ink-2) 0 2px, var(--paper) 2px 5px, var(--ink-2) 5px); }
 .bar [data-state='partial'] { background: var(--signal-partial); }
 .bar [data-state='missing'] { background: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 .bar [data-state='unknown'] { background: repeating-linear-gradient(-45deg, var(--paper) 0 3px, var(--ink-3) 3px 4px); }

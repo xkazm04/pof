@@ -105,7 +105,7 @@ function Checklist({ items: all, onPick }: { items: ReturnType<typeof checks>; o
   const silent = all.filter((c) => !items.includes(c));
   const tally = new Map<string, number>();
   for (const c of items) { const k = stateLook(c.state).key; tally.set(k, (tally.get(k) ?? 0) + 1); }
-  const order = ['done', 'partial', 'missing', 'na'];
+  const order = ['done', 'reported', 'partial', 'missing', 'na'];
   return (
     <>
       <div className={s.chkHead}>

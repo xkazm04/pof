@@ -10,7 +10,7 @@ import { fmt, type RoomSummary } from './summary';
 
 /** `more`: how many entries were added; absent when something else moved. `words` says which. */
 export interface Change { more?: number; words: string }
-interface Note { n: number | null; unit: string; done: number; state: string; at: string }
+interface Note { n: number | null; unit: string; done: number; reported?: number; state: string; at: string }
 
 const KEY = 'poof.floor.seen.1:';
 const EVENT = 'poof:floor-seen';
@@ -20,20 +20,21 @@ const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 /** Money moves on its own with every run in the studio: it is no news about a room. */
 const compared = (s: RoomSummary) => (s.state === 'measured' || s.state === 'partial') && !s.money;
 function noteOf(s: RoomSummary, at: string): Note {
-  return { n: s.value ?? null, unit: s.area.metrics[0]?.label ?? s.unit, done: s.progress?.done ?? 0, state: s.state, at };
+  return { n: s.value ?? null, unit: s.area.metrics[0]?.label ?? s.unit, done: s.progress?.done ?? 0, ...(s.progress?.reported ? { reported: s.progress.reported } : {}), state: s.state, at };
 }
 
 /** One room per line, tab-separated: the note is plain text, so a damaged line only loses its own room. */
 export function writeNotes(notes: ReadonlyMap<string, Note>): string {
-  return [...notes].map(([id, x]) => [id, x.n ?? '', x.unit.replace(/\s/g, ' '), x.done, x.state, x.at].join('\t')).join('\n');
+  return [...notes].map(([id, x]) => [id, x.n ?? '', x.unit.replace(/\s/g, ' '), x.done, ...(x.reported ? [`r${x.reported}`] : []), x.state, x.at].join('\t')).join('\n');
 }
 export function readNotes(text: string): Map<string, Note> {
   const out = new Map<string, Note>();
   for (const line of text.split('\n')) {
     // Notes from before 2027 have a seventh column, between `done` and `state`, that nothing reads.
-    const cols = line.split('\t'), [id, n, unit, done] = cols, [state, at] = cols.slice(-2);
+    const cols = line.split('\t'), [id, n, unit, done, fifth] = cols, [state, at] = cols.slice(-2);
+    const reported = /^r\d+$/.test(fifth) ? Number(fifth.slice(1)) : undefined;
     if (!id || cols.length < 6 || [n, done].some((x) => !Number.isFinite(Number(x)))) continue;
-    out.set(id, { n: n === '' ? null : Number(n), unit, done: Number(done), state, at });
+    out.set(id, { n: n === '' ? null : Number(n), unit, done: Number(done), ...(reported ? { reported } : {}), state, at });
   }
   return out;
 }
@@ -50,6 +51,7 @@ export function changesSince(sums: readonly RoomSummary[], notes: ReadonlyMap<st
     const done = Math.abs(now.done - old.done);
     if (step > 0) out.set(s.id, { more: step, words: `${fmt(step)} more${from}` });
     else if (step < 0) out.set(s.id, { words: `${fmt(-step)} fewer${from}` });
+    else if ((now.reported ?? 0) > (old.reported ?? 0)) out.set(s.id, { words: `${fmt((now.reported ?? 0) - (old.reported ?? 0))} more reported done${from}` });
     else if (done) out.set(s.id, { words: `${done} ${now.done > old.done ? 'more' : 'fewer'} ${s.progress?.words[0] ?? 'done'}${from}` });
   }
   return out;

@@ -8,11 +8,11 @@
  */
 import type { FloorShared } from '@/lib/floor/sharedNote';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
-import { AREA_STATE, isAreaMeasured, type AreaState, type StateLook } from '@/lib/floor/states';
+import { AREA_STATE, isAreaMeasured, reportedCount, type AreaState, type StateLook } from '@/lib/floor/states';
 import { symbolFor } from './symbols';
 
-/** `unknown`: parts nobody has looked at yet; never counted as to do. */
-export interface Progress { done: number; partial: number; todo: number; words: readonly [string, string, string]; missed?: boolean; unknown?: number }
+/** `unknown`: parts nobody has looked at yet; never counted as to do. `reported`: neither done nor to do (`states.ts`). */
+export interface Progress { done: number; partial: number; todo: number; words: readonly [string, string, string]; missed?: boolean; unknown?: number; reported?: number }
 export interface RoomImage { path: string; name: string; state?: 'done' | 'partial' | 'todo'; role?: string }
 
 export interface RoomSummary {
@@ -88,7 +88,7 @@ export function decisionWords(d: FloorL0Area['decisions']): string {
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const bd = (b: Record<string, number> | undefined, k: string) => b?.[k] ?? 0;
 /** The keys of a breakdown that splits entries by how far they are; any other breakdown names its own groups. */
-export const STATE_KEYS: readonly string[] = ['done', 'partial', 'todo', 'na', 'unknown'];
+export const STATE_KEYS: readonly string[] = ['done', 'reported', 'partial', 'todo', 'na', 'unknown'];
 const failWords = (n: number) => (n === 1 ? '1 check fails' : `${n} checks fail`);
 const firstClause = (t: string) => t.split(/[;:(]/)[0].trim();
 
@@ -186,19 +186,22 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     s.progress = { done: d, partial: p, todo: td, words: ['done', 'partial', 'missing'] };
     s.sub = `${d} of ${d + p + td} art, motion and sound items done`;
   } else if (m[0]?.label === 'achievements authored' && m[0].breakdown && num(m[0].value) !== undefined) {
-    // Only a proven one is done; a report of built is under way, like a wired one.
-    const b = m[0].breakdown, v = num(m[0].value) ?? 0, proven = bd(b, 'proven'), todo = bd(b, 'not built');
+    // Only a proven one is done; a report of built is reported done, and a wired one is under way.
+    const b = m[0].breakdown, v = num(m[0].value) ?? 0, proven = bd(b, 'proven'), todo = bd(b, 'not built'), said = bd(b, 'reported built');
     s.value = v; s.size = v; s.unit = 'achievements';
-    s.progress = { done: proven, partial: v - proven - todo, todo, words: ['proven', 'not proven', 'not built'] };
-    s.sub = `${proven} of ${v} proven`;
+    s.progress = { done: proven, partial: v - proven - todo - said, todo, words: ['proven', 'not proven', 'not built'], ...(said ? { reported: said } : {}) };
+    s.sub = [`${proven} of ${v} proven`, reportedCount(said)].filter(Boolean).join(' \u00B7 ');
+    if (said) s.short = [reportedCount(said)];
   } else if (m[0]?.breakdown && STATE_KEYS.some((k) => m[0].breakdown?.[k] !== undefined) && num(m[0].value) !== undefined) {
     const b = m[0].breakdown;
     const v = num(m[0].value) ?? 0;
     const lab = m[0].label.toLowerCase();
     s.value = v; s.size = v;
     s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'entries');
-    s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'], ...(bd(b, 'unknown') ? { unknown: bd(b, 'unknown') } : {}) };
-    s.sub = v && bd(b, 'na') === v ? (v === 1 ? 'not needed' : `all ${v} not needed`) : `${bd(b, 'done')} of ${v} done`;
+    s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'], ...(bd(b, 'unknown') ? { unknown: bd(b, 'unknown') } : {}), ...(bd(b, 'reported') ? { reported: bd(b, 'reported') } : {}) };
+    const said = reportedCount(bd(b, 'reported'));
+    s.sub = v && bd(b, 'na') === v ? (v === 1 ? 'not needed' : `all ${v} not needed`) : [`${bd(b, 'done')} of ${v} done`, said].filter(Boolean).join(' \u00B7 ');
+    if (said) s.short = [said];
   } else if (a.state === 'partial') {
     const v = num(m[0]?.value);
     if (v !== undefined) {

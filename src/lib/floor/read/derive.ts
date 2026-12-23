@@ -4,6 +4,7 @@
  * limit, and the L1 row ids the derivations mint (so L1 rows, L2 pages and the L2 index agree on one address).
  */
 import type { L1Coverage } from '@/lib/floor/types';
+import { finished } from '@/lib/floor/states';
 
 /** Snapshot item states (`done | partial | todo | na`) as coverage. */
 export function itemCoverage(state: string | undefined): L1Coverage {
@@ -11,7 +12,7 @@ export function itemCoverage(state: string | undefined): L1Coverage {
 }
 
 /**
- * Roll several states into one: none -> unknown; all done -> done; all missing -> missing; else partial. `unknown`
+ * Roll several states into one: none -> unknown; all done -> done; all done or reported, one reported -> reported; all missing -> missing; else partial. `unknown`
  * and `n/a` entries (stored as `na`) are left out first (unknown is not missing), so a row with only unknowns stays
  * unknown and one with only things that do not apply is `n/a`.
  */
@@ -19,7 +20,8 @@ export function roll(states: readonly (string | undefined | null)[]): L1Coverage
   const all = states.map((x) => (x === 'todo' ? 'missing' : x === 'na' ? 'n/a' : x)).filter((x): x is string => !!x);
   const s = all.filter((x) => x !== 'unknown' && x !== 'n/a');
   if (!s.length) return all.length && all.every((x) => x === 'n/a') ? 'n/a' : 'unknown';
-  if (s.every((x) => x === 'done')) return 'done';
+  const whole = finished(s);
+  if (whole) return whole;
   if (s.every((x) => x === 'missing')) return 'missing';
   return 'partial';
 }

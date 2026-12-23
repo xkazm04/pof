@@ -66,7 +66,15 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   under the plan's own label (`buildL1` passes it on), also after an agent renamed it.
 - **A gone picture has one sentence.** `goneCount` (`l0/snapshotAreas.ts`) for the plan, `goneNote` (`l1/pictures.ts`) for the room;
   a row's picture is always `rowPicture`, which falls back to the copy Poof kept.
-- **A state has one word everywhere**: Done, Partial, Missing, Unknown, Not applicable; the check mark means Done only. A
+- **Reported done is a state of its own** (`reported`, `states.ts`): finished by its writer's word, and not proven. A claim
+  never looks like proof, and finished work never looks half done, so it has neither the check of Done nor the half disc of
+  Partial: its mark is a speech bubble with a quote, its piece of a bar is a double line. A record's part, a record without
+  parts (it has no place to name a proof) and an achievement's Implemented stage read it when reported done and
+  `game-status/proof.ts` says not proven. **One counting rule**: never counted as done, never a gap or incomplete, and when
+  there is any it is its own number (`reportedCount`) and its own piece of the bar, on the tile, the room's figures, strip
+  and filters, the sort (between the gaps and Done), Find (`reported`) and the record's heading. A whole whose parts are all
+  done or reported is reported when any part is (`finished`). The sentence that names the missing proof stays beside it.
+- **A state has one word everywhere**: Done, Reported done, Partial, Missing, Unknown, Not applicable; the check mark means Done only. A
   record's heading, its room row and the plan's tile must agree, and tests hold them to it. Decisions keep the Hall's own
   words (Proposed, Confirmed) through `DECISION_STATE`.
 - **A tile says what its room says.** `plan/summary.ts` adds metric values only when the reader gives them the same `counts`

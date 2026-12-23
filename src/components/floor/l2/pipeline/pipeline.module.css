@@ -8,6 +8,7 @@
 .rail li + li { border-left: var(--rim); }
 .rail button { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; justify-content: space-between; min-height: 66px; padding: 8px 7px 7px 9px; text-align: left; border-top: 4px solid var(--line-2); color: var(--ink); }
 .rail button[data-s=done] { border-top-color: var(--signal-ok); }
+.rail button[data-s=reported] { border-top: 5px double var(--ink-2); }
 .rail button[data-s=partial] { border-top-color: var(--signal-partial); }
 .rail button[data-s=unknown] { border-top-style: dashed; }
 .rail button[data-s=overview] { border-top-color: var(--accent); }

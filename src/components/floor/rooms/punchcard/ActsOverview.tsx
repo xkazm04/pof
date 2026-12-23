@@ -10,13 +10,13 @@ import type { Entry, RoomIndex } from '../model/catalog';
 import { rollupEntry } from '../model/catalog';
 import { progressOf } from '../model/progress';
 import { groupBy, label, pad2 } from '../model/text';
-import { COVERAGE_STATE } from '@/lib/floor/states';
+import { COVERAGE_STATE, reportedCount } from '@/lib/floor/states';
 import { Icon } from '../parts/Icon';
 import { StateDot } from '../parts/StateMark';
 import { describeEntry, RecordLink, type RowCtx } from './PunchRow';
 import s from './acts.module.css';
 
-const BAR = ['done', 'partial', 'missing', 'unknown'] as const;
+const BAR = ['done', 'reported', 'partial', 'missing', 'unknown'] as const;
 
 export interface ActsOverviewProps {
   idx: RoomIndex;
@@ -76,13 +76,13 @@ export function ActsOverview({ idx, acts, ctx, onOpen, onAct, onBeat }: ActsOver
               <button
                 type="button"
                 className={s.count}
-                data-hint={`${part('done')} done \u00B7 ${part('partial')} partial \u00B7 ${part('missing')} missing \u00B7 ${part('unknown')} unknown\nLists this act\u2019s records`}
+                data-hint={`${part('done')} done \u00B7 ${part('reported') ? `${reportedCount(part('reported'))} \u00B7 ` : ''}${part('partial')} partial \u00B7 ${part('missing')} missing \u00B7 ${part('unknown')} unknown\nLists this act\u2019s records`}
                 onClick={() => onAct(act)}
               >
                 <span className={s.bar} aria-hidden="true">
                   {BAR.map((k) => (part(k) ? <i key={k} data-state={k} style={{ flex: part(k) }} /> : null))}
                 </span>
-                <span className={s.n}>{stands.of ? <><b>{stands.done}</b>{` of ${stands.of}`}</> : null}{stands.unknown ? <em>{`${stands.of ? ', ' : ''}${stands.unknown} unknown`}</em> : null}</span>
+                <span className={s.n}>{stands.of ? <><b>{stands.done}</b>{` of ${stands.of}`}</> : null}{stands.unknown ? <em>{`${stands.of ? ', ' : ''}${stands.unknown} unknown`}</em> : null}{stands.reported ? <em>{`, ${reportedCount(stands.reported)}`}</em> : null}</span>
                 <Icon name="list" size={15} />
               </button>
             </div>

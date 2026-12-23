@@ -55,6 +55,7 @@ export function Tabs({ tabs }: { tabs: ViewTabs }) {
 const SHOWS: readonly (readonly [Exclude<Show, 'all'>, string, string])[] = [
   ['gaps', 'Incomplete', 'A measured column is missing or partial'],
   ['clear', 'Complete', 'Everything measured is done'],
+  ['reported', 'Reported done', 'Finished by its writer\u2019s word, and not proven'],
   ['unknown', 'Unknown', 'No gap found, but at least one state is not known'],
 ];
 

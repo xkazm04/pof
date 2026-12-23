@@ -55,7 +55,7 @@ function underActs(rows: readonly Entry[], idx: RoomIndex): Item[] {
       at = d.row.act;
       const act = idx.acts.find((a) => a.row.act === at);
       const mine = idx.storyEntries.filter((x) => x.row.act === at);
-      if (act) out.push({ kind: 'act', act, stands: `${progressWords(progressOf(mine.map(rollupEntry)))} done` });
+      if (act) out.push({ kind: 'act', act, stands: progressWords(progressOf(mine.map(rollupEntry)), ' done') });
     }
     out.push({ kind: 'row', d });
   }

@@ -78,8 +78,11 @@ button.gap:hover svg { transform: translateX(2px); }
 .key span { display: flex; align-items: center; gap: 5px; }
 .key i { width: 10px; height: 10px; display: inline-block; border-radius: 2px; }
 .unmeasured { margin-left: auto; margin-right: var(--num); }
+/* a room with reported work gives its counts the room to say so */
+.box[data-reported] { --num: 140px; }
 
 .box [data-state='done'] { background: var(--signal-live); }
+.box [data-state='reported'] { background: linear-gradient(var(--on-accent) 0 2px, transparent 2px calc(100% - 2px), var(--on-accent) calc(100% - 2px)); }
 .box [data-state='partial'] { background: repeating-linear-gradient(135deg, var(--signal-attn) 0 4px, var(--signal-partial) 4px 5px); }
 .box [data-state='missing'] { background: none; }
 .key [data-state='missing'] { box-shadow: inset 0 0 0 1px var(--hall-ink-2); }

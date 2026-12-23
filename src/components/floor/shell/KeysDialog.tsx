@@ -17,7 +17,7 @@ import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES, type Coverage
 import { useGamesList } from '@/stores/gamesListStore';
 
 /** The bar of a room with a bit of everything. */
-const BAR = { done: 3, partial: 1, todo: 2, words: ['done', 'partial', 'missing'] } as const;
+const BAR = { done: 3, reported: 1, partial: 1, todo: 2, words: ['done', 'partial', 'missing'] } as const;
 
 const Mark = ({ mark, name, children }: { mark: ReactNode; name: string; children: ReactNode }) => (
   <div><dt>{mark}</dt><dd><b>{name}</b>: {children}</dd></div>
@@ -34,7 +34,7 @@ function PlanMarks() {
       </dl>
       <h3>Inside a room</h3>
       <dl className={k.marks} data-wide="">
-        <Mark mark={<span className={k.meter}><Meter r={{ progress: BAR }} /></span>} name="Bar">solid is done, slanted lines are partial, upright lines missed a target, empty is missing</Mark>
+        <Mark mark={<span className={k.meter}><Meter r={{ progress: BAR }} /></span>} name="Bar">solid is done, a double line is reported done, slanted lines are partial, upright lines missed a target, empty is missing</Mark>
         <Mark mark={<DemoTag />} name="Demo">invented agents, shown only when you turn them on</Mark>
       </dl>
     </section>
@@ -42,7 +42,7 @@ function PlanMarks() {
 }
 
 const COVER_MEANS: Readonly<Record<CoverageState, string>> = {
-  done: 'finished, and the source says so', partial: 'started, or made and sent back', missing: 'the source says it does not exist yet', unknown: 'nothing measures it, which is not the same as missing',
+  done: 'finished, and the source says so', reported: 'its writer says it is finished; nothing proves it', partial: 'started, or made and sent back', missing: 'the source says it does not exist yet', unknown: 'nothing measures it, which is not the same as missing',
   'n/a': 'this record does not need it', proposed: 'written in a plan, not built',
 };
 

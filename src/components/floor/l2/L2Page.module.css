@@ -66,6 +66,7 @@
 .flag[data-s=done] { color: var(--signal-ok); }
 .flag[data-s=done] i { color: var(--paper); background: var(--signal-ok); border: 0; font-size: 12px; }
 .flag[data-s=partial] { color: var(--partial-ink); }
+.flag[data-s=reported] i { border-radius: 50% 50% 50% 2px; padding-top: 3px; box-sizing: border-box; }
 .flag:is([data-s=missing], [data-s=proposed], [data-s=todo]) { color: var(--signal-bad-ink); }
 .flag:is([data-s=unknown], [data-s=na]) { color: var(--ink-3); }
 .flag:is([data-s=partial], [data-s=na], [data-s=todo], [data-s=proposed]) i { font-size: 16px; border: 0; }

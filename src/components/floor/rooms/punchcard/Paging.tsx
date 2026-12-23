@@ -4,6 +4,7 @@
  * a thousand pages is no control).
  */
 import { useState, type ReactNode } from 'react';
+import { reportedCount } from '@/lib/floor/states';
 import { fmt } from '../model/text';
 import { Icon } from '../parts/Icon';
 import c from './controls.module.css';
@@ -65,7 +66,7 @@ export interface PagingProps {
   /** The status words: "<b>1–100 of 650</b> entries". */
   range: string;
   noun: string;
-  hidden: { complete: number; unknown: number };
+  hidden: { complete: number; unknown: number; reported?: number };
   onShowAll: () => void;
   /** What the reader should know about the whole room (partial, reference rows). */
   notes: readonly { text: string; hint?: string }[];
@@ -78,9 +79,9 @@ export function Paging(p: PagingProps) {
   return (
     <footer className={`${s.paging} ${s.slim}`} data-role="l1-pager">
       <span role="status"><b>{p.range}</b>{` ${p.noun}`}</span>
-      {p.hidden.complete + p.hidden.unknown > 0 && (
+      {p.hidden.complete + p.hidden.unknown + (p.hidden.reported ?? 0) > 0 && (
         <button type="button" className={s.hiddenDone} onClick={p.onShowAll}>
-          {`${[p.hidden.complete ? `${fmt(p.hidden.complete)} complete` : '', p.hidden.unknown ? `${fmt(p.hidden.unknown)} unknown` : ''].filter(Boolean).join(', ')} hidden \u00B7 Show all`}
+          {`${[p.hidden.complete ? `${fmt(p.hidden.complete)} complete` : '', reportedCount(p.hidden.reported ?? 0), p.hidden.unknown ? `${fmt(p.hidden.unknown)} unknown` : ''].filter(Boolean).join(', ')} hidden \u00B7 Show all`}
         </button>
       )}
       <span className={s.notes}>{p.notes.map((n) => <span key={n.text} data-hint={n.hint ?? n.text} data-hint-clip={n.hint ? undefined : ''}>{n.text}</span>)}</span>

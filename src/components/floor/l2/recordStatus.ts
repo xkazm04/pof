@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import type { RuleStep, RuleVerdict } from '@/lib/floor/model/l2/rules';
 import type { JsonValue, Stage } from '@/lib/floor/types';
-import { isGap, normalizeState, rollupCoverage } from '@/lib/floor/states';
+import { isGap, normalizeState, reportedCount, rollupCoverage } from '@/lib/floor/states';
 import { reviewSaid, reviewSentence } from '@/lib/floor/read/reviewWords';
 import { checklistOf } from './facets';
 import { stageName } from './media';
@@ -19,6 +19,8 @@ export interface HeadStatus {
   /** Leave both out for a record nothing counts steps for. */
   done?: number;
   of?: number;
+  /** Steps reported done: not in `done`, said beside it. */
+  reported?: number;
   /** Steps that do not apply to this record; said beside the count. */
   notNeeded?: number;
   /** Pieces of work from before (or beside) today's steps: not in the count, said beside it. */
@@ -60,11 +62,12 @@ export function stepsStatus(steps: readonly ProductionStep[], state?: string): H
   const open = own[at];
   const na = states.filter((x) => x === 'n/a').length;
   const older = steps.length - own.length;
+  const said = states.filter((x) => x === 'reported').length;
   // The room's row counts older work as begun, so the heading does too: older work alone is a start, not nothing.
   const rolled = rollupCoverage(states);
   const all = rolled === 'missing' && steps.some((x) => x.extra && normalizeState(x.state) !== 'missing') ? 'partial' : rolled;
   return {
-    state: state ?? all, done: states.filter((x) => x === 'done').length, of: own.length - na, ...(na ? { notNeeded: na } : {}), ...(older ? { older } : {}),
+    state: state ?? all, done: states.filter((x) => x === 'done').length, of: own.length - na, ...(said ? { reported: said } : {}), ...(na ? { notNeeded: na } : {}), ...(older ? { older } : {}),
     ...(open ? { next: { name: open.name, why: open.verdict?.passed === false ? reviewSentence(open.verdict) : stepWhy(open) } } : unsure(own.filter((_, i) => states[i] === 'unknown').map((x) => x.name))),
   };
 }
@@ -92,7 +95,7 @@ export function stepsOf(v: JsonValue | undefined): RuleStep[] {
 export function countWords(x: HeadStatus): string | undefined {
   if (x.done === undefined || !x.of) return undefined;
   return [
-    `${x.done} of ${x.of} steps done`, x.notNeeded ? `${x.notNeeded} not needed` : '',
+    `${x.done} of ${x.of} steps done`, reportedCount(x.reported ?? 0), x.notNeeded ? `${x.notNeeded} not needed` : '',
     x.older ? `${x.older} older ${x.older === 1 ? 'one' : 'ones'} not counted` : '',
   ].filter(Boolean).join(', ');
 }

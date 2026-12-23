@@ -15,7 +15,7 @@
 .state[data-state='proposed'] { color: var(--partial-ink); }
 
 .bare { opacity: .62; }
-.bare[data-state='done'], .bare[data-state='partial'] { opacity: 1; }
+.bare[data-state='done'], .bare[data-state='reported'], .bare[data-state='partial'] { opacity: 1; }
 /* Missing in a long table: a faint ring; the word is there for a screen reader and on hover or focus of its row. */
 .state[data-quiet] .dot { border-width: 1.2px; border-color: var(--line-2); background: none; }
 .state[data-quiet] > span { opacity: 0; transition: opacity .12s; }
@@ -39,6 +39,8 @@
 .dot[data-state='missing'] { border: 1.7px solid var(--ink-3); background: var(--paper); }
 .dot[data-state='done'] { color: var(--paper); background: var(--signal-ok); font-size: 12px; }
 .dot[data-state='partial'] { border: 1.6px solid var(--partial-ink); background: linear-gradient(90deg, var(--signal-partial) 50%, var(--paper) 50%); }
+/* a speech bubble: somebody said it; no fill and no check, so it reads as neither Done nor Partial */
+.dot[data-state='reported'] { border: 1.6px solid var(--ink-2); border-radius: 50% 50% 50% 2px; background: var(--paper); color: var(--ink-2); padding-top: 3px; box-sizing: border-box; font: 700 13px/1 var(--font-ui); }
 .dot[data-state='unknown'] { color: var(--ink-3); background: var(--ground); border-radius: 4px; }
 .dot[data-state='n/a'] { font-size: 16px; }
 .dot[data-state='proposed'] { border: 1.6px dashed var(--partial-ink); background: var(--paper); color: var(--partial-ink); font: 700 12px/1 var(--font-ui); }

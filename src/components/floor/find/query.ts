@@ -3,11 +3,11 @@
  *   "exact words"   the words together, as written
  *   in:items        one room (also `room:`)          game:rtai    one game
  *   type:quest      one kind of record
- *   missing:art     records whose art is missing     incomplete, missing, partial, done, unknown  by any column
+ *   missing:art     records whose art is missing     incomplete, missing, partial, done, reported, unknown  by any column
  */
 import { norm } from './text';
 
-export const STATE_WORDS = ['missing', 'partial', 'done', 'unknown', 'incomplete'] as const;
+export const STATE_WORDS = ['missing', 'partial', 'done', 'reported', 'unknown', 'incomplete'] as const;
 export const FILTER_WORDS = ['in', 'room', 'game', 'type', ...STATE_WORDS] as const;
 export type Filter = { by: 'in' | 'game' | 'type'; value: string } | { by: 'state'; state: string; facet: string };
 export interface Query { words: string[]; phrases: string[]; filters: Filter[] }

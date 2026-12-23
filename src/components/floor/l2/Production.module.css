@@ -2,6 +2,7 @@
 .bar { display: flex; gap: 3px; margin-bottom: 10px; }
 .bar i { flex: 1; height: 8px; border-radius: 2px; border: 1px solid var(--line-2); }
 .bar i[data-s=done] { background: var(--accent); border-color: var(--accent); }
+.bar i[data-s=reported] { border: 0; background: linear-gradient(var(--ink-2) 0 2px, transparent 2px calc(100% - 2px), var(--ink-2) calc(100% - 2px)); }
 .bar i[data-s=partial] { border-color: var(--accent); background: linear-gradient(to top, var(--accent) 50%, transparent 50%); }
 .lead { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin-bottom: 6px; }
 .steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); column-gap: 28px; list-style: none; }

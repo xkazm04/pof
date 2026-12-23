@@ -54,7 +54,7 @@ function columnOrder(order: Order, idx: RoomIndex, ctx: RowCtx): string | null {
   return i < 0 ? null : `${ctx.shortLabels[i]}: ${sortWords('coverage', desc)}`;
 }
 
-const SHOW_WORD = { gaps: 'Incomplete only', clear: 'Complete only', unknown: 'Unknown only' } as const;
+const SHOW_WORD = { gaps: 'Incomplete only', clear: 'Complete only', reported: 'Reported done only', unknown: 'Unknown only' } as const;
 
 export function Punchcard(p: PunchcardProps) {
   const { idx, punch, ctx, linkOf, onOpenL2 } = p;

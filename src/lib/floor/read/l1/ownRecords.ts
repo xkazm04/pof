@@ -10,12 +10,12 @@ import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
 import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
 import { NAMES_NO_FILE } from '../proofFile';
 import { assetContents, assetFiles, ASSET_ROOM, type AssetFile } from '../assetFiles';
-import { compact, dayWords, itemCoverage, tally, trunc } from '../derive';
+import { compact, dayWords, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { mediaKind, mediaWord } from '@/lib/floor/mediaKind';
 import { namedImagePath } from '../l0/snapshotAreas';
 import { glanceAt, type Glance } from '../looks';
-import { ownRecords, partCoverage, type OwnRoom } from '../ownRecords';
+import { ownRecords, partCoverage, statedCoverage, type OwnRoom } from '../ownRecords';
 import { resolveGameFile } from '../places';
 import { rowPicture, type RowPicture } from './pictures';
 import { F } from './snapshot';
@@ -63,15 +63,15 @@ export function recordPicture(game: FloorGame, r: GameRecord): RowPicture & Glan
 const written = (r: GameRecord): L1Coverage => (r.summary || r.data || r.files?.length || r.image ? 'done' : 'missing');
 
 /** One column per part; a collection without parts shows how far each record is, or at least whether anything is written. */
-function facetsOf(parts: readonly CollectionPart[], records: readonly GameRecord[]): { facets: Facet[]; cover: (r: GameRecord) => Record<string, L1Coverage> } {
+function facetsOf(parts: readonly CollectionPart[], records: readonly GameRecord[], file: ProofRead): { facets: Facet[]; cover: (r: GameRecord) => Record<string, L1Coverage> } {
   // A damaged record says nothing about how far it is.
   const readable = (cover: (r: GameRecord) => Record<string, L1Coverage>) => (r: GameRecord) =>
     Object.fromEntries(Object.entries(cover(r)).map(([k, v]) => [k, r.unreadable ? ('unknown' as const) : v]));
   if (parts.length) return {
     facets: parts.map((p) => F(p.id, p.label, `real: what the writer of each record reported for "${p.label}"`, { measured: records.some((r) => r.parts?.[p.id]) })),
-    cover: readable((r) => Object.fromEntries(parts.map((p) => [p.id, partCoverage(r.parts?.[p.id])]))),
+    cover: readable((r) => Object.fromEntries(parts.map((p) => [p.id, partCoverage(r.parts?.[p.id], file)]))),
   };
-  if (records.some((r) => r.state)) return { facets: [F('state', 'Work', 'real: how far the writer of each record says it is', { measured: true })], cover: readable((r) => ({ state: itemCoverage(r.state) })) };
+  if (records.some((r) => r.state)) return { facets: [F('state', 'Work', 'real: how far the writer of each record says it is', { measured: true })], cover: readable((r) => ({ state: statedCoverage(r, file) })) };
   return { facets: [F('written', 'Description', 'derived: anything beside its name is recorded (a summary, data, a file)', { measured: true })], cover: readable((r) => ({ written: written(r) })) };
 }
 
@@ -87,9 +87,12 @@ export function damagedWords(c: Collection, records: readonly GameRecord[]): str
 
 export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area | undefined): FloorL1 {
   const { collection: c, room } = own, records = ownRecords(game, c.id);
-  const { facets, cover } = facetsOf(c.parts, records), columns = dataColumns(records), file = fileReader(game.id, { gameRoot: game.root });
+  const file = fileReader(game.id, { gameRoot: game.root });
+  const { facets, cover } = facetsOf(c.parts, records, file), columns = dataColumns(records);
   const rows = records.map((r): Row => {
     const detail = Object.fromEntries(c.parts.flatMap((p) => { const x = r.parts?.[p.id]; return x ? [[p.id, trunc([x.note, reportedWords(x, file)].filter(Boolean).join(' '), 4000) ?? '']] : []; }));
+    // A record without parts that is reported done says what is missing, as a part does.
+    if (!c.parts.length && !r.unreadable && r.state === 'done') detail.state = `Reported done by ${r.by}. No proof is named.`;
     return compact({
       id: r.id, name: r.name, subtitle: r.unreadable ? 'Can not be read' : trunc(r.summary, 400) ?? r.category, category: r.category, tags: r.tags?.length ? r.tags : undefined,
       ...Object.fromEntries(columns.flatMap((k) => { const v = r.data?.[k]; return shown(v) ? [[k, v]] : []; })),

@@ -34,7 +34,7 @@ function stepOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord, part: CollectionPart, p
   const files = looksOf(ctx.game, filed(ctx, own, r.id, part.id)), blocks = [...stageBlock(files), ...dataBlocks(p?.data), ...fileBlocks(files)];
   const reason = r.unreadable ? 'This record can not be read.' : p?.note ?? (!p ? 'Nobody has reported on it yet.' : p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : p.state === 'done' ? 'Done, by its writer\u2019s word.' : 'Started. What is still open is not recorded.');
   return compact({
-    name: part.label, state: partCoverage(p), reason, purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
+    name: part.label, state: partCoverage(p, file), reason, purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
     reported: p ? { words: reportedWords(p, file), proven: partProof(p, file).proven } : undefined,
   });
 }
@@ -69,7 +69,7 @@ function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   ];
   const tags = [r.category, ...(r.tags ?? [])].filter((t): t is string => !!t);
   const item = asItem(`pipeline/${key}`, compact({
-    kind: 'pipeline', l1: { node: room, id: r.id, name: r.name }, title: r.name, subtitle: lead, state: recordState(c, r), shelf: c.one ?? c.label, tags: tags.length ? tags : undefined,
+    kind: 'pipeline', l1: { node: room, id: r.id, name: r.name }, title: r.name, subtitle: lead, state: recordState(c, r, fileReader(game.id, { gameRoot: game.root })), shelf: c.one ?? c.label, tags: tags.length ? tags : undefined,
     overview, steps, links: links.length ? links : undefined,
     sources: [...(r.source ? [`Read from ${r.source}`] : []), `Written by ${r.by} on ${dayWords(r.updatedAt)}`, `Record "${r.id}" of the collection "${c.id}"`].map((x) => trunc(x, 4000) ?? ''),
   }));

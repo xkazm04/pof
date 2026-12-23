@@ -9,7 +9,7 @@
  * elsewhere mark their position through the `indicate` handle, without re-rendering the strip.
  */
 import { memo, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
-import { COVERAGE_STATE } from '@/lib/floor/states';
+import { COVERAGE_STATE, reportedCount } from '@/lib/floor/states';
 import type { Entry, RoomIndex } from '../model/catalog';
 import { nextGap, tallies } from '../model/gap';
 import { nextMove } from '../model/progress';
@@ -30,7 +30,7 @@ export interface StripHandle {
   isSlider: (el: Element | null) => boolean;
 }
 
-const LEGEND = ['done', 'partial', 'missing', 'unknown', 'n/a'] as const;
+const LEGEND = ['done', 'reported', 'partial', 'missing', 'unknown', 'n/a'] as const;
 /** Up to this many records a cell is wide enough to be told from its neighbour. */
 const CELLS_UP_TO = 60;
 /** A line of dialogue is its own name: cut here, so what to do with it still shows (the hint has it whole). */
@@ -120,7 +120,7 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
   }));
 
   return (
-    <section className={s.box} data-role="l1-coverage-strip" aria-label={`Coverage of all ${fmt(count)} records`}>
+    <section className={s.box} data-role="l1-coverage-strip" data-reported={shown.some((i) => stand[i].reported) ? '' : undefined} aria-label={`Coverage of all ${fmt(count)} records`}>
       <div className={s.top}>
         {gap ? (
           <button type="button" className={s.gap} data-role="l1-next-gap" onClick={() => onGap(gap.facet, gap.state, gap.first)}
@@ -145,14 +145,14 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
           {shown.map((i) => (
             <div key={index.fs[i].key} className={s.track} data-role="l1-strip-track">
               {/* Both ends of a track are the pointer's way to the column's filter; the keyboard has it in the table's head and under Filters, so the search stands a few Tab stops nearer. */}
-              <button type="button" tabIndex={-1} onClick={() => onLens(i)} data-hint={`Filter ${index.fs[i].label}\n${fmt(stand[i].done)} done \u00B7 ${fmt(stand[i].partial)} partial \u00B7 ${fmt(stand[i].missing)} missing${stand[i].unknown ? ` \u00B7 ${fmt(stand[i].unknown)} unknown` : ''}`}>{shortLabels[i]}</button>
+              <button type="button" tabIndex={-1} onClick={() => onLens(i)} data-hint={`Filter ${index.fs[i].label}\n${fmt(stand[i].done)} done \u00B7 ${stand[i].reported ? `${reportedCount(stand[i].reported)} \u00B7 ` : ''}${fmt(stand[i].partial)} partial \u00B7 ${fmt(stand[i].missing)} missing${stand[i].unknown ? ` \u00B7 ${fmt(stand[i].unknown)} unknown` : ''}`}>{shortLabels[i]}</button>
               <div className={s.ribbon}>
                 {tracks[i].runs.map((r) => (
                   <i key={r.from} data-state={r.state} style={{ left: pct((r.from * 100) / count), width: pct(((r.to - r.from) * 100) / count) }} />
                 ))}
               </div>
-              <button type="button" tabIndex={-1} onClick={() => onLens(i)} aria-label={`Filter ${index.fs[i].label}: ${stand[i].done} of ${known(i)} done${stand[i].unknown ? `, ${stand[i].unknown} unknown` : ''}`}>
-                <b>{fmt(stand[i].done)}</b>{`/${fmt(known(i))}`}
+              <button type="button" tabIndex={-1} onClick={() => onLens(i)} aria-label={`Filter ${index.fs[i].label}: ${stand[i].done} of ${known(i)} done${stand[i].reported ? `, ${reportedCount(stand[i].reported)}` : ''}${stand[i].unknown ? `, ${stand[i].unknown} unknown` : ''}`}>
+                <b>{fmt(stand[i].done)}</b>{`/${fmt(known(i))}`}{stand[i].reported ? <span>{` \u00B7 ${fmt(stand[i].reported)} reported`}</span> : null}
               </button>
             </div>
           ))}

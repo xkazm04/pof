@@ -5,6 +5,7 @@
  * dependency), the progress strip that points at one state, and the chosen beat beside them: what is written about it,
  * its lines and people, and in one sentence what is not recorded.
  */
+import type { CoverageState } from '@/lib/floor/states';
 import type { JsonValue } from '@/lib/floor/types';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type { DeskContext } from './L2Page';
@@ -24,7 +25,8 @@ import d from './L2Page.module.css';
 const people = (ctx: DeskContext, n: QNode) => arr(asRec(n).characters).flatMap((id) => findEntry(ctx.dir, 'character', String(id)) ?? []);
 
 /** Every state a beat can have, so the counts add up to the beats. */
-const BOARD_STATES = ['done', 'partial', 'missing', 'unknown', 'proposed', 'n/a'] as const;
+const BOARD_ORDER: Readonly<Record<CoverageState, number>> = { done: 0, reported: 1, partial: 2, missing: 3, unknown: 4, proposed: 5, 'n/a': 6 };
+const BOARD_STATES = (Object.keys(BOARD_ORDER) as CoverageState[]).sort((a, b) => BOARD_ORDER[a] - BOARD_ORDER[b]);
 
 /** Columns that fill the board: a short act gets bigger cards, a long one more of them. */
 export const boardCols = (n: number): number => (n <= 4 ? 2 : n <= 9 ? 3 : 4);

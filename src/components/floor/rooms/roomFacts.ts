@@ -7,6 +7,7 @@ import { decisionsOf } from './report/decisionModel';
 import type { RoomSummary } from '../plan/summary';
 import type { RoomIndex } from './model/catalog';
 import { lineStats, ledgerItems, plannedFact, type LineStats } from './model/story';
+import { reportedRecords } from './model/progress';
 import { fmt, plural } from './model/text';
 import type { Figure } from './mast/RoomMast';
 
@@ -66,13 +67,15 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
     return [fig(items.length, !dec && items.every((x) => typeof x.row?.baseAmount === 'number') ? 'flows' : 'items'), ...(dec ? [fig(dec, 'decisions')] : [])];
   }
   const planned = plannedFact(shown);
-  if (planned && idx) return [fig(shown.rows.length, 'authored'), fig(planned.value, 'planned'), fig(idx.gaps, 'incomplete')];
+  // Reported work is its own figure wherever there is any: it is in neither "incomplete" nor anything called done.
+  const n0 = idx ? reportedRecords(idx) : 0, said = n0 ? [fig(n0, 'reported done')] : [];
+  if (planned && idx) return [fig(shown.rows.length, 'authored'), fig(planned.value, 'planned'), fig(idx.gaps, 'incomplete'), ...said];
   if (shown.rows.length && idx) {
-    if (idx.hasActs) return [fig(idx.acts.length, plural(idx.acts.length, 'act', 'acts')), fig(idx.storyEntries.length, 'records'), fig(idx.gaps, 'incomplete')];
+    if (idx.hasActs) return [fig(idx.acts.length, plural(idx.acts.length, 'act', 'acts')), fig(idx.storyEntries.length, 'records'), fig(idx.gaps, 'incomplete'), ...said];
     const n = shown.rows.length;
     // Two equal numbers side by side say one thing twice: "39 entries, all incomplete".
-    if (idx.fs.length && idx.gaps === n && n > 1) return [fig(n, 'entries'), fig('All', 'incomplete')];
-    return [fig(n, plural(n, 'entry', 'entries')), ...(idx.fs.length ? [fig(idx.gaps, 'incomplete')] : [])];
+    if (idx.fs.length && idx.gaps === n && n > 1) return [fig(n, 'entries'), fig('All', 'incomplete'), ...said];
+    return [fig(n, plural(n, 'entry', 'entries')), ...(idx.fs.length ? [fig(idx.gaps, 'incomplete')] : []), ...said];
   }
   if (shown.node === 'llm-cost') return 'The whole studio, not this game alone';
   if (sum && UNMEASURED.has(sum.state)) {

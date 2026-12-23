@@ -74,7 +74,7 @@ function RecordSide({ item }: { item: PipelineItem }) {
   if (item.stands) return <div>{item.state ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{item.stands}</p></div>;
   if (!item.steps.length) {
     const said = item.state && item.state !== 'unknown';
-    return <div>{said ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{said ? 'As its writer reported it. This collection has no list of parts.' : 'Nobody has said how far it is.'}</p></div>;
+    return <div>{said ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{said ? `As its writer reported it.${item.state === 'reported' ? ' No proof is named.' : ''} This collection has no list of parts.` : 'Nobody has said how far it is.'}</p></div>;
   }
   if (item.steps.every((x) => x.state === 'missing')) return <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p>;
   if (item.steps.every((x) => x.state === 'unknown')) return <p className={s.reason}>Nobody has reported on any of its parts yet.</p>;

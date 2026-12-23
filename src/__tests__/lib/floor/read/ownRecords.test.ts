@@ -65,7 +65,7 @@ afterAll(() => { getStatusDb().close(); fs.rmSync(TMP, { recursive: true, force:
 
 describe('the plan', () => {
   it('has a room for each collection, with how far its records are', () => {
-    expect(areaOf('tides')).toMatchObject({ label: 'Tides', group: 'gameplay', state: 'measured', metrics: [{ label: 'Tides', value: 3, breakdown: { done: 1, partial: 1, unknown: 1 } }] });
+    expect(areaOf('tides')).toMatchObject({ label: 'Tides', group: 'gameplay', state: 'measured', metrics: [{ label: 'Tides', value: 3, breakdown: { reported: 1, partial: 1, unknown: 1 } }] });
     expect(areaOf('boats')).toMatchObject({ group: 'assets', metrics: [{ value: 2, breakdown: { partial: 1, unknown: 1 } }] });
   });
 
@@ -88,7 +88,7 @@ describe('the room', () => {
     const l1 = room('tides'), idx = indexRoom(l1);
     expect(l1.facets.map((f) => f.label)).toEqual(['Design', 'Prefab', 'In game']);
     expect(l1.rows.map((r) => r.coverage)).toEqual([
-      { design: 'done', prefab: 'partial', 'in-game': 'unknown' }, { design: 'done', prefab: 'done', 'in-game': 'done' }, { design: 'unknown', prefab: 'n/a', 'in-game': 'unknown' },
+      { design: 'done', prefab: 'partial', 'in-game': 'unknown' }, { design: 'reported', prefab: 'reported', 'in-game': 'reported' }, { design: 'unknown', prefab: 'n/a', 'in-game': 'unknown' },
     ]);
     expect(l1.columns).toEqual(['height_m', 'moon']);
     expect(attributeColumns(idx).map((c) => c.key)).toEqual(['height_m', 'moon']);

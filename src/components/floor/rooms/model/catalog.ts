@@ -103,7 +103,7 @@ function entryOf(row: Row, index: number, fs: readonly Facet[], keys: readonly s
 }
 
 /** Progress order of a state: what exists reads first, so every strip track fills from the left. */
-export const STATE_RANK: Readonly<Record<L1Coverage, number>> = { done: 0, partial: 1, missing: 2, unknown: 3, 'n/a': 4 };
+export const STATE_RANK: Readonly<Record<L1Coverage, number>> = { done: 0, reported: 1, partial: 2, missing: 3, unknown: 4, 'n/a': 5 };
 
 function byProgress(entries: readonly Entry[]): Entry[] {
   const key = new Map(entries.map((d) => [d, d.states.map((s) => STATE_RANK[s]).join('')]));
@@ -155,7 +155,7 @@ export function rollupEntry(d: Entry): CoverageState {
 
 /* ------------------------------------------------------------------ search */
 
-const STATE_TERMS = ['missing', 'partial', 'done', 'unknown', 'n/a'];
+const STATE_TERMS = ['missing', 'partial', 'done', 'reported', 'unknown', 'n/a'];
 
 /**
  * Compiles a room search (the prototype's `compile`): words match names first, then codes, fields and long text;
@@ -182,8 +182,8 @@ export function compileSearch(q: string, fs: readonly Facet[], own: readonly str
     }
     if (term === 'incomplete') { predicates.push((d) => d.gap); continue; }
     if (term === 'unknown') { predicates.push((d) => d.unsure); continue; }
-    if (term === 'missing' || term === 'partial' || term === 'done') { predicates.push((d) => d.states.includes(term)); continue; }
-    if (term === 'complete') { predicates.push((d) => d.any && !d.gap && !d.unsure); continue; }
+    if (term === 'missing' || term === 'partial' || term === 'done' || term === 'reported') { predicates.push((d) => d.states.includes(term)); continue; }
+    if (term === 'complete') { predicates.push((d) => d.any && !d.gap && !d.unsure && !d.states.includes('reported')); continue; }
     tokens.push(...norm(term).split(' ').filter(Boolean));
   }
   const phrase = tokens.join(' ');

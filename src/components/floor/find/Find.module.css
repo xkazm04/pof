@@ -90,6 +90,7 @@
 .states dd { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .states i { font-style: normal; width: 1em; text-align: center; }
 .states [data-state="done"] i { color: var(--signal-ok); }
+.states [data-state="reported"] i { color: var(--ink-2); }
 .states [data-state="partial"] i { color: var(--partial-ink); }
 .states [data-state="missing"] dd { color: var(--signal-bad-ink); }
 .states [data-state="unknown"] dd, .states [data-state="n/a"] dd { color: var(--ink-3); }

@@ -5,14 +5,14 @@ import type { CSSProperties } from 'react';
 import s from './Bars.module.css';
 import type { RoomSummary } from './summary';
 
-/** The parts of a room's bar, in one order everywhere: done, in progress, missed or to do, not looked at yet. */
-export function meterParts(r: Pick<RoomSummary, 'progress'>): { k: 'done' | 'progress' | 'missed' | 'todo' | 'unknown'; n: number }[] {
+/** The parts of a room's bar, in one order everywhere: done, reported done, in progress, missed or to do, not looked at yet. */
+export function meterParts(r: Pick<RoomSummary, 'progress'>): { k: 'done' | 'reported' | 'progress' | 'missed' | 'todo' | 'unknown'; n: number }[] {
   const p = r.progress;
-  return p ? [{ k: 'done', n: p.done }, { k: 'progress', n: p.partial }, { k: p.missed ? 'missed' : 'todo', n: p.todo }, { k: 'unknown', n: p.unknown ?? 0 }] : [];
+  return p ? [{ k: 'done', n: p.done }, { k: 'reported', n: p.reported ?? 0 }, { k: 'progress', n: p.partial }, { k: p.missed ? 'missed' : 'todo', n: p.todo }, { k: 'unknown', n: p.unknown ?? 0 }] : [];
 }
 
 /**
- * A room's bar: solid is done, hatched is in progress, ticked rose is a missed target, empty is to do. One bar for every kind of room, so two rooms compare at a glance; pattern as well as colour.
+ * A room's bar: solid is done, a double line is reported done, hatched is in progress, ticked rose is a missed target, empty is to do. One bar for every kind of room, so two rooms compare at a glance; pattern as well as colour.
  */
 export function Meter({ r }: { r: Pick<RoomSummary, 'progress'> }) {
   const parts = meterParts(r).filter((p) => p.n > 0);

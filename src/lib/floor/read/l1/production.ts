@@ -71,8 +71,8 @@ export function achievementsCollection(game: FloorGame, part: AchievementsPart |
   if (!part) return null;
   const b = part.basis;
   const file = fileReader(game.id, { gameRoot: game.root });
-  // Built reads done only when proven; a report without its file is partial, and the row says why.
-  const built = (a: AchievementsPart['items'][number]): L1Coverage => (a.stages.implemented === 'done' && !achievementProof(a, file).proven ? 'partial' : COV[a.stages.implemented]);
+  // Built reads done only when proven; a report without its file is reported done, and the row says why.
+  const built = (a: AchievementsPart['items'][number]): L1Coverage => (a.stages.implemented === 'done' && !achievementProof(a, file).proven ? 'reported' : COV[a.stages.implemented]);
   const rows = part.items.map((a) => compact({
     detail: a.stages.implemented === 'done' ? { implemented: trunc(`Reported built. ${proofWords({ state: 'done', proof: a.proof }, file)}`, 4000) ?? '' } : undefined,
     id: a.id, name: a.name, subtitle: a.description, ...rowPicture(game, a.image), block: a.block, hidden: a.hidden, missable: a.missable,

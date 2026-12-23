@@ -132,7 +132,10 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
   game's own names, and the state of each part. A field left out stays, `null` clears it, a part that is given replaces that part.
 - **A part's state is what its writer reported**: `done`, `partial`, `todo` or `na`, with a note and `proof` (what shows it). The page says
   who reported it, when, and whether a proof was named. **A part nobody reported on reads unknown**, never missing, and keeps the record from reading done.
-- A collection without parts takes one `state` for the whole record.
+- A collection without parts takes one `state` for the whole record. It has no `proof`, so `done` reads Reported done.
+- A part reported `done` whose proof does not stand reads **Reported done** on the Floor Plan, not Done
+  ([floor-plan.md](floor-plan.md), "Reported done is a state of its own"). A record whose parts are all done or reported
+  reads Reported done when any of them does.
 - Limits: 500 records in a call, 200,000 characters a record (`RECORDS_MAX`, `RECORD_CHARS_MAX`).
 - A collection whose id is the name of a room that another source already fills gets a room beside it, `<id>-records`.
 
@@ -150,8 +153,8 @@ Everything else stays recorded and reads as **reported**, with its reason: `name
 | Claim | Where the file is named | How it reads without one |
 |---|---|---|
 | a decision's passing check | `runRef` (one readable file among the passing checks is enough) | the decision reads `confirmed` |
-| a record's part reported `done` | `proof` | `reported.proven` is false, and its words say why |
-| an achievement | `implemented` done and `proof` names a readable file (`achievementProof`) | counted as reported built; its room shows Implemented partial with the reason, the plan area reads measured only when all are proven |
+| a record's part reported `done` | `proof` | it reads Reported done; `reported.proven` is false, and its words say why |
+| an achievement | `implemented` done and `proof` names a readable file (`achievementProof`) | counted as reported built; its room shows Implemented as Reported done with the reason, the plan area reads measured only when all are proven |
 
 A reference may carry a line, a range or an anchor (`a.json:12`, `a.md#part`, `test_x.py::case`), stand inside a
 sentence, or be an absolute path inside one of the two homes. A URL or a command line is not a file. A word with no

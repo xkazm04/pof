@@ -18,7 +18,7 @@ import c from '../punchcard/controls.module.css';
 import s from './sheets.module.css';
 
 const LENS_VALUES = ['', 'gap', 'done', 'partial', 'missing', 'unknown', 'n/a'] as const;
-const STATE_VALUES = ['gap', 'missing', 'partial', 'done', 'unknown', 'n/a'] as const;
+const STATE_VALUES = ['gap', 'missing', 'partial', 'reported', 'done', 'unknown', 'n/a'] as const;
 
 export function LensSheet({ idx, facet, active, onPick, onClose }: {
   idx: RoomIndex; facet: number; active: Filters; onPick: (value: string) => void; onClose: () => void;
@@ -78,7 +78,7 @@ export function FilterSheet({ idx, title, active, onApply, onClose }: {
             <label key={f.key}>{f.label}
               <select className={c.select} value={draft[`@${f.key}`] ?? ''} onChange={(e) => set(`@${f.key}`, e.target.value)}>
                 <option value="">All states</option>
-                {STATE_VALUES.map((v) => <option key={v} value={v}>{v === 'gap' ? 'Incomplete' : COVERAGE_STATE[v].word}</option>)}
+                {STATE_VALUES.filter((v) => v !== 'reported' || idx.entries.some((d) => d.states.includes('reported'))).map((v) => <option key={v} value={v}>{v === 'gap' ? 'Incomplete' : COVERAGE_STATE[v].word}</option>)}
               </select>
             </label>
           ))}
