@@ -61,8 +61,9 @@ export const SCENE_ROWS: Readonly<Record<'story' | 'action', { readonly makes: r
       ['today', 'A record of where every asset came from'],
     ],
     ships: [
+      ['today', 'Its starter plays in a browser tab, with nothing to install for players'],
       ['build', 'Characters may answer back while it is played, with an authored fallback'],
-      ['build', 'Certified on your machine, then a person passes it, then it plays in a browser tab'],
+      ['build', 'Certified on your machine, then a person passes it'],
     ],
   },
   action: {
@@ -72,7 +73,7 @@ export const SCENE_ROWS: Readonly<Record<'story' | 'action', { readonly makes: r
       ['today', 'A record of where every asset came from'],
     ],
     ships: [
-      ['build', 'Plays in a browser tab, nothing to install'],
+      ['today', 'Its starter plays in a browser tab, with nothing to install for players'],
       ['build', 'Certified on your machine, then a person passes it'],
     ],
   },

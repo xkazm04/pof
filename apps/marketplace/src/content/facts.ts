@@ -112,9 +112,12 @@ export interface Facts {
   };
 }
 
+/** The craft library's size, counted 2026-12-23 (the game-production bundle of the knowledge registry). */
+const CRAFT = { subjects: 95, techniques: 647 } as const;
+
 export const FACTS: Facts = {
-  craftSubjects: 83,
-  craftTechniques: 547,
+  craftSubjects: CRAFT.subjects,
+  craftTechniques: CRAFT.techniques,
   statusDecisions: 67,
   decisionAreaCount: 10,
   decisionAreasNamed: ['vision and scope', 'world and story', 'cast', 'art', 'sound', 'systems', 'ship and stores'],
@@ -139,7 +142,7 @@ export const FACTS: Facts = {
       id: 'know-how',
       name: 'Know-how',
       status: 'today',
-      gives: 'the craft library (83 subjects, 547 techniques of game-production knowledge) and a command line',
+      gives: `the craft library (${CRAFT.subjects} subjects, ${CRAFT.techniques} techniques of game-production knowledge) and a command line`,
       needs: 'your agent; no server, no screens',
     },
     {

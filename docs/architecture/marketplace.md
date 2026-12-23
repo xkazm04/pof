@@ -128,7 +128,7 @@ Owner decision 2026-12-19: the public repository is the address, and the hand-of
 - `src/content/facts.ts` `FACTS`: the numbers and statuses behind every "What Poof does" claim, from
   the contest's `FULL-SCOPE.md` and `PIPELINES.md`. `Status` is
   `'today' | 'building' | 'planned' | 'designing'`; `STATUS_LABEL` gives the Crate's words (Today,
-  In development, Planned, Being designed). Craft library 83 subjects / 547 techniques, 67 status
+  In development, Planned, Being designed). Craft library 95 subjects / 647 techniques, 67 status
   decisions in 10 areas, 27 Steam milestones (none done), image and audio providers as
   `{ name, status }`, the legacy pipelines (incl. the quest and story-decision stages), tests by
   status, pricing (free; never claim hosting, cloud saves or a paid tier). `POOF_REPO_URL` is the public
