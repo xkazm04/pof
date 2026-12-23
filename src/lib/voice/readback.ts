@@ -63,16 +63,22 @@ export const transcribeLocal: Transcribe = (items) => new Promise((resolve) => {
   const child = spawn(process.env.POF_PYTHON || 'python', [script], { windowsHide: true });
   let out = '';
   let err = '';
-  const timer = setTimeout(() => child.kill(), 120_000 + items.length * 30_000);
+  const limit = 120_000 + items.length * 30_000;
+  let late = false;
+  const timer = setTimeout(() => { late = true; child.kill(); }, limit);
+  // A worker that dies before it read the list closes the pipe; its exit below says why.
+  let pipe = '';
+  child.stdin.on('error', (e) => { pipe = e.message; });
   child.stdout.on('data', (d) => { out += String(d); });
   child.stderr.on('data', (d) => { err += String(d); });
   child.on('error', (e) => { clearTimeout(timer); resolve({ ok: false, error: `read-back worker did not start: ${e.message}` }); });
   child.on('close', (code) => {
     clearTimeout(timer);
+    if (late) { resolve({ ok: false, error: `read-back worker did not answer within ${limit / 1000} seconds, so it was stopped` }); return; }
     try {
       resolve({ ok: true, data: (JSON.parse(out) as { results: ReadbackHeard[] }).results });
     } catch {
-      resolve({ ok: false, error: `read-back worker exit ${code}: ${err.trim().split('\n').pop() ?? 'no output'}` });
+      resolve({ ok: false, error: `read-back worker exit ${code}: ${err.trim().split('\n').pop() || pipe || 'no output'}` });
     }
   });
   child.stdin.end(JSON.stringify(items));
