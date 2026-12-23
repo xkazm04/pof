@@ -656,10 +656,10 @@ export function generateNodeLogic(
   const stepBudget = Math.max(256, graph.nodes.length * 16);
   let steps = 0;
 
-  function warn(w: TranspileWarning) {
-    if (w.nodeId !== undefined) {
-      if (warned.has(w.nodeId)) return;
-      warned.add(w.nodeId);
+  function warn(w: TranspileWarning, key = w.nodeId) {
+    if (key !== undefined) {
+      if (warned.has(key)) return;
+      warned.add(key);
     }
     warnings.push(w);
   }
@@ -701,8 +701,31 @@ export function generateNodeLogic(
     for (const r of reads) if (r.ok && r.source) recordDisposition(ledger, r.source.id, 'consumed');
   }
 
+  /**
+   * Walk everything an exec output leads to. A wire whose other end is not in
+   * the export is named: skipping it silently would end the body early and
+   * read as a complete translation.
+   */
+  function follow(from: BlueprintNode, endpoints: string[] | undefined, indent: string) {
+    for (const id of endpoints ?? []) {
+      const next = endpointIndex.get(id);
+      if (next) {
+        walk(next, indent);
+        continue;
+      }
+      const lost = `its exec wire leads to "${id}", which is not in this export`;
+      stub(from, indent, `after [${from.type}] ${from.name}`, lost);
+      warn({ nodeId: from.id, message: `After "${from.name}": ${lost}`, severity: 'warning' }, `${from.id}->${id}`);
+    }
+  }
+
   function walk(node: BlueprintNode, indent: string) {
-    if (onPath.has(node.id)) return;
+    if (onPath.has(node.id)) {
+      const loop = 'the graph loops back to this node; write the loop by hand';
+      stub(node, indent, `[${node.type}] ${node.name}`, loop);
+      warn({ nodeId: node.id, message: `"${node.name}" (${node.type}): ${loop}`, severity: 'warning' }, `loop:${node.id}`);
+      return;
+    }
     if (++steps > stepBudget) {
       untranslated(node, indent, `exec paths converge too often to inline (over ${stepBudget} steps) — translate this tail by hand`);
       return;
@@ -717,9 +740,21 @@ export function generateNodeLogic(
 
   function walkNode(node: BlueprintNode, indent: string) {
 
-    // Find exec output pin
-    const execOut = node.pins.find((p) => p.direction === 'output' && p.type === 'exec');
-    const nextNodeIds = execOut?.linkedTo ?? [];
+    const execOuts = node.pins.filter((p) => p.direction === 'output' && p.type === 'exec');
+
+    // A Sequence is the one splitter with an exact C++ meaning: each output in order.
+    if (node.type.includes('ExecutionSequence')) {
+      emitted(node, []);
+      for (const out of execOuts) follow(node, out.linkedTo, indent);
+      return;
+    }
+    // Any other splitter without its own rule (cast, switch, loop macro) decides
+    // which path runs. Following the first one would emit it unconditionally.
+    if (execOuts.length > 1 && !node.type.includes('IfThenElse')) {
+      const names = execOuts.map((p) => `"${p.name}"`).join(', ');
+      untranslated(node, indent, `it chooses between ${names} and no rule says which runs, so none of those paths was emitted`);
+      return;
+    }
 
     // Generate code based on node type.
     //
@@ -779,17 +814,15 @@ export function generateNodeLogic(
         return;
       }
       const condExpr = cond.code;
-      const thenPin = node.pins.find((p) => p.direction === 'output' && p.name === 'Then');
-      const elsePin = node.pins.find((p) => p.direction === 'output' && p.name === 'Else');
+      // Unreal exports these pins as `then` / `else`; the samples say `Then` / `Else`.
+      const thenPin = execOuts.find((p) => p.name.toLowerCase() === 'then');
+      const elsePin = execOuts.find((p) => p.name.toLowerCase() === 'else');
 
       lines.push(`${indent}if (${condExpr})`);
       emitted(node, [cond]);
       lines.push(`${indent}{`);
       if (thenPin?.linkedTo) {
-        for (const id of thenPin.linkedTo) {
-          const next = endpointIndex.get(id);
-          if (next) walk(next, indent + '\t');
-        }
+        follow(node, thenPin.linkedTo, indent + '\t');
       } else {
         lines.push(`${indent}\t// TODO: Then branch`);
       }
@@ -798,10 +831,7 @@ export function generateNodeLogic(
       if (elsePin?.linkedTo && elsePin.linkedTo.length > 0) {
         lines.push(`${indent}else`);
         lines.push(`${indent}{`);
-        for (const id of elsePin.linkedTo) {
-          const next = endpointIndex.get(id);
-          if (next) walk(next, indent + '\t');
-        }
+        follow(node, elsePin.linkedTo, indent + '\t');
         lines.push(`${indent}}`);
       }
       return; // Branch handles its own continuations
@@ -850,10 +880,7 @@ export function generateNodeLogic(
     }
 
     // Follow exec chain
-    for (const nextId of nextNodeIds) {
-      const nextNode = endpointIndex.get(nextId);
-      if (nextNode) walk(nextNode, indent);
-    }
+    follow(node, execOuts[0]?.linkedTo, indent);
   }
 
   walk(startNode, '\t');
