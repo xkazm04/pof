@@ -16,8 +16,10 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-// `verify()` shells out through child_process.exec; replace ONLY that so the ue-test gate can be
-// driven end to end on a pre-written abslog without any process being spawned.
+// `verify()` shells out through child_process.exec; replace ONLY that so the ue-test gate can be driven end to end
+// without any process being spawned. The abslog is written WHILE the "process" runs, as UE does: the gate ignores a
+// file that was there before it started.
+const ue = vi.hoisted(() => ({ run: () => {} }));
 vi.mock('child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('child_process')>();
   return {
@@ -25,7 +27,7 @@ vi.mock('child_process', async (importOriginal) => {
     exec: (_cmd: string, _opts: unknown, cb: (err: null, stdout: string, stderr: string) => void) => {
       // child_process.exec only ever calls back asynchronously; settle on a later tick so the
       // verifier's callback never runs before its own `fallbackKill` timer is initialized.
-      setImmediate(() => cb(null, '', ''));
+      setImmediate(() => { ue.run(); cb(null, '', ''); });
       return { kill: () => undefined };
     },
   };
@@ -203,7 +205,7 @@ describe('the ue-test gate through verify(): an unverifiable is not a pass, and 
   async function runGate(log: string, required: boolean) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ue-gates-fatal-'));
     const file = path.join(dir, 'ue-tests-1.log');
-    fs.writeFileSync(file, log, 'utf-8');
+    ue.run = () => fs.writeFileSync(file, log, 'utf-8');
     const saved = { cmd: process.env.POF_UE_EDITOR_CMD, proj: process.env.POF_UE_UPROJECT };
     process.env.POF_UE_EDITOR_CMD = 'C:/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe';
     process.env.POF_UE_UPROJECT = 'C:/Unreal Projects/PoF/PoF.uproject';
@@ -213,8 +215,7 @@ describe('the ue-test gate through verify(): an unverifiable is not a pass, and 
     } finally {
       if (saved.cmd === undefined) delete process.env.POF_UE_EDITOR_CMD; else process.env.POF_UE_EDITOR_CMD = saved.cmd;
       if (saved.proj === undefined) delete process.env.POF_UE_UPROJECT; else process.env.POF_UE_UPROJECT = saved.proj;
-      fs.unlinkSync(file);
-      fs.rmdirSync(dir);
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   }
 

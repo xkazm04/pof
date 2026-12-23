@@ -211,7 +211,7 @@ describe('council runner: cancel', () => {
     expect(run.outputs[0].state).toBe('failed');
     expect(run.outputs[0].error).toBe('cancelled');
     expect(pidAlive(pids[0])).toBe(false);
-  }, 20_000);
+  });
 });
 
 describe('council runner: outDir confinement', () => {
@@ -242,7 +242,7 @@ describe('council runner: timeouts and restarts', () => {
     expect(run.state).toBe('failed');
     expect(run.outputs.map((o) => o.state)).toEqual(['failed', 'failed']);
     expect(run.outputs[0].error).toMatch(/run timed out after 1 s/);
-  }, 10_000);
+  });
 
   it('a running run with no live job here is marked failed: server restarted', () => {
     const id = `cr-orphan-${Date.now()}`;
@@ -335,7 +335,7 @@ describe('council runner: per-seat cancel', () => {
     const log = fs.readFileSync(path.join(run.outDir, run.outputs[0].log as string), 'utf8');
     expect(log).toContain('idle child up');
     expect(log).toContain('cancelled: descoped by the owner');
-  }, 20_000);
+  });
 
   it('cancels a pending seat (waiting for a slot): it never starts, the run ends by the other seat', async () => {
     const startedSeats: string[] = [];
@@ -359,7 +359,7 @@ describe('council runner: per-seat cancel', () => {
     expect(run.state).toBe('done');
     expect(run.outputs[1].state).toBe('failed');
     expect(run.outputs[1].startedAt).toBeUndefined();
-  }, 20_000);
+  });
 
   it('answers a finished seat unchanged and refuses an unknown run or seat', async () => {
     const run = (await waitForRun(startRun(input()).id)) as CouncilRun;
@@ -413,7 +413,7 @@ describe('council runner: seat timeouts', () => {
     const run = (await waitForRun(startRun(input({ seatTimeoutMs: 1000, timeoutMs: 60_000 })).id)) as CouncilRun;
     expect(run.state).toBe('failed');
     expect(run.outputs.map((o) => o.error)).toEqual(['seat timed out after 1 s', 'seat timed out after 1 s']);
-  }, 10_000);
+  });
 
   it('refuses a seatTimeoutMs above the run timeout or below 1 s', () => {
     const above = tryStartRun(input({ timeoutMs: 5000, seatTimeoutMs: 6000 }));
@@ -451,7 +451,7 @@ describe('council runner: seat timeouts', () => {
     expect(a.files).toEqual(['s1/index.html', 's1/stage.js']);
     expect(b.partial).toBeUndefined();
     expect(b.files).toBeUndefined();
-  }, 10_000);
+  });
 });
 
 describe('spike hygiene', () => {
