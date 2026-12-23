@@ -1161,6 +1161,35 @@ export function createHarnessOrchestrator(
     }
   }
 
+  /**
+   * An area that THREW is a failed attempt like any other. Without an entry the retry count never
+   * grew, so the area went back to `pending` and was launched again without end - a new paid session
+   * each time - and the reason was lost.
+   */
+  function recordThrownArea(area: ModuleArea, plan: GamePlan, progress: ProgressEntry[], err: unknown): void {
+    const reason = err instanceof Error ? err.message : String(err);
+    logger.error(`[harness] Area ${area.id} threw: ${err instanceof Error ? err.stack ?? reason : reason}`);
+    const entry: ProgressEntry = {
+      iteration: plan.iteration,
+      timestamp: new Date().toISOString(),
+      areaId: area.id,
+      moduleId: area.moduleId,
+      action: 'execute',
+      outcome: 'failure',
+      summary: `The attempt stopped on an internal error: ${reason}`,
+      durationMs: 0,
+      featuresChanged: [],
+      errors: [reason],
+    };
+    progress.push(entry);
+    try {
+      appendProgressEntry(config.statePath, entry);
+    } catch (saveErr) {
+      logger.error(`[harness] could not record the failed attempt of ${area.id}: ${saveErr instanceof Error ? saveErr.message : String(saveErr)}`);
+    }
+    emit({ type: 'harness:area-failed', areaId: area.id, iteration: plan.iteration, reason: entry.summary });
+  }
+
   // ── Streaming Pool Executor ─────────────────────────────────────────────
 
   /**
@@ -1211,11 +1240,12 @@ export function createHarnessOrchestrator(
         reserveSessionCost(next.id);
         const promise = processArea(next, plan, progress, gates, guide)
           .then(result => ({ area: next, result }))
-          .catch(() => {
+          .catch((err: unknown) => {
             // executeArea threw before recordSessionCost could reconcile —
             // release the reservation so it can't permanently inflate the
             // in-flight total and falsely trip the governor on later launches.
             reserved.delete(next.id);
+            recordThrownArea(next, plan, progress, err);
             return { area: next, result: 'failed' as const };
           });
         active.set(next.id, promise);

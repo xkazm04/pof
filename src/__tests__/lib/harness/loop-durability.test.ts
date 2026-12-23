@@ -93,3 +93,19 @@ describe('a damaged state file stops the run and stays on disk', () => {
   });
 });
 void [getRun, readHarnessCost, readHarnessPlan, readRunMeta, resolveRunIdentity, collect, progressOf, feature];
+
+describe('an area that throws', () => {
+  it('is recorded and stops after its retries, like any failed area', async () => {
+    const { statePath, config } = seed([area('a', { features: [feature('Attack')] })], {}, { maxRetriesPerArea: 2 });
+    // A malformed report: the agent listed features as null, so reading one throws.
+    hooks.parse = () => ({ completed: true, features: [null], learnings: [], summary: '' });
+    const orch = createHarnessOrchestrator(config);
+    hooks.execute = (_id, n) => { if (n > 6) orch.pause(); return undefined; }; // the old loop never ended
+    const events = collect(orch);
+    await orch.start();
+    expect(hooks.runs).toHaveLength(2);
+    expect(progressOf(statePath)).toMatchObject([{ areaId: 'a', outcome: 'failure' }, { areaId: 'a', outcome: 'failure' }]);
+    expect(progressOf(statePath)[0].errors?.join(' ')).toMatch(/null/);
+    expect(events.some((e) => e.type === 'harness:area-failed' && /null/.test(e.reason))).toBe(true);
+  });
+});
