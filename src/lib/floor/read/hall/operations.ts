@@ -8,7 +8,7 @@
  */
 import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { wireDimension } from '@/lib/game-status/snapshot';
-import { SUPERSEDED_NOTE } from '@/lib/game-status/writes';
+import { INBOX_TTL_MS, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
 import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
 import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
@@ -25,6 +25,8 @@ const action = (json: string | null) => {
 };
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
 const op = (o: Record<string, unknown>): HallOperation => compact(o) as HallOperation;
+const EXPIRED_NOTE = `No agent read it within ${INBOX_TTL_MS / 86_400_000} days, so it was not applied. Answer again if you still want it.`;
+
 /** Work that has not ended. A paused run is one of them: every thought that waits for the owner mirrors to `paused`. */
 const OPEN_WORK: ReadonlySet<string> = new Set<WorkState>(['planned', 'running', 'paused']);
 
@@ -75,7 +77,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,
         at: q.created_at, settledAt: q.settled_at ?? undefined,
         links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, area: dim?.split('.')[0] }),
-        note: q.state === 'failed' && !failedLive ? 'replaced by your later answer; nothing to do' : undefined,
+        note: q.state === 'failed' && !failedLive ? 'replaced by your later answer; nothing to do' : q.state === 'expired' ? EXPIRED_NOTE : undefined,
         src: ['db:gs_inbox'],
       }));
       used.add('db:gs_inbox');

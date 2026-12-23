@@ -11,7 +11,7 @@ import type { HallOperation } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { logWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
-import { openProblem, recordOwnerAction, setMeta, writeDecision } from '@/lib/game-status/writes';
+import { INBOX_TTL_MS, openProblem, recordOwnerAction, setMeta, writeDecision } from '@/lib/game-status/writes';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const AT = NOW.toISOString();
@@ -67,6 +67,14 @@ it('a click a later click replaced says so, without claiming both said the same'
   for (const choice of ['Riso', 'Painterly']) expect(recordOwnerAction(G, { kind: 'answer', problemId: 'p-1', choice }, { db, now: NOW }).ok).toBe(true);
   const [first] = operations().filter((o) => o.kind === 'inbox' && !o.open) as (HallOperation & { note?: string })[];
   expect(first.note).toBe('replaced by your later answer; nothing to do');
+});
+
+it('a click that ran out says that it was not applied and what to do', () => {
+  const before = new Date(NOW.getTime() - INBOX_TTL_MS - 1000);
+  expect(recordOwnerAction(G, { kind: 'decide-for-me', dimension: 'look.art' }, { db, now: before }).ok).toBe(true);
+  const click = operations().find((o) => o.kind === 'inbox') as HallOperation & { note?: string };
+  expect(click).toMatchObject({ status: 'expired', open: false });
+  expect(click.note).toBe('No agent read it within 7 days, so it was not applied. Answer again if you still want it.');
 });
 
 it('a judge review is titled with the name the plan gives the room', () => {
