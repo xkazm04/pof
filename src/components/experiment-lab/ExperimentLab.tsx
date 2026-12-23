@@ -131,7 +131,7 @@ export function ExperimentLab() {
               setMode(next.key);
               document.getElementById(`experiment-tab-${next.key}`)?.focus();
             }}
-            className={`focus-ring rounded px-3 py-1 ${mode === key ? 'bg-emerald-600 text-white' : 'bg-surface text-text-muted'}`}
+            className={`focus-ring rounded px-3 py-1 ${mode === key ? 'bg-emerald-700 text-white' : 'bg-surface text-text-muted'}`}
           >
             {label}
           </button>
@@ -204,7 +204,7 @@ export function ExperimentLab() {
             can&apos;t run (no key, an API error), the result is <em>deferred</em> with the reason, never a fail.
           </p>
         </div>
-        <button type="button" onClick={onRun} disabled={status === 'running'} aria-busy={status === 'running'} className="focus-ring rounded bg-emerald-600 px-4 py-2 font-medium text-white disabled:opacity-50">
+        <button type="button" onClick={onRun} disabled={status === 'running'} aria-busy={status === 'running'} className="focus-ring rounded bg-emerald-700 px-4 py-2 font-medium text-white disabled:opacity-50">
           {status === 'running' ? 'Running on UE 5.8…' : 'Run on UE 5.8'}
         </button>
       </div>

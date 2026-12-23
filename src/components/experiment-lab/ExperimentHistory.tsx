@@ -93,8 +93,8 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
               </span>
             )}
             <span className="text-2xs text-text-muted">{Math.round(r.durationMs / 1000)}s</span>
-            <button type="button" onClick={() => pick('a', r.id)} aria-pressed={aId === r.id} className={`focus-ring rounded px-1.5 ${aId === r.id ? 'bg-emerald-600 text-white' : 'bg-background text-text-muted'}`} aria-label={`Compare "${r.label}" as A`}>A</button>
-            <button type="button" onClick={() => pick('b', r.id)} aria-pressed={bId === r.id} className={`focus-ring rounded px-1.5 ${bId === r.id ? 'bg-emerald-600 text-white' : 'bg-background text-text-muted'}`} aria-label={`Compare "${r.label}" as B`}>B</button>
+            <button type="button" onClick={() => pick('a', r.id)} aria-pressed={aId === r.id} className={`focus-ring rounded px-1.5 ${aId === r.id ? 'bg-emerald-700 text-white' : 'bg-background text-text-muted'}`} aria-label={`Compare "${r.label}" as A`}>A</button>
+            <button type="button" onClick={() => pick('b', r.id)} aria-pressed={bId === r.id} className={`focus-ring rounded px-1.5 ${bId === r.id ? 'bg-emerald-700 text-white' : 'bg-background text-text-muted'}`} aria-label={`Compare "${r.label}" as B`}>B</button>
             {/* Retention is unbounded on purpose (an old baseline stays comparable); deletion is
                 explicit, and takes the capture with the row. */}
             <button
