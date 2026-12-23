@@ -140,7 +140,7 @@ export function createAssetCooker(o: AssetCookerOptions): AssetCooker {
     const key = meshCacheKey(recipe, meshSourceHash(src));
     const hit = (await o.cache.get(key)) as { descriptor?: unknown; findings?: GateFinding[] } | undefined;
     const parsed = MeshResourceSchema.safeParse(hit?.descriptor);
-    if (parsed.success && Array.isArray(hit?.findings) && (await o.store.has(parsed.data.sha256))) {
+    if (parsed.success && Array.isArray(hit?.findings) && (await o.store.has(parsed.data.sha256, parsed.data.bytes))) {
       for (const f of hit.findings) o.log.add(f);
       return parsed.data;
     }

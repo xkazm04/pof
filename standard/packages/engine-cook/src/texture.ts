@@ -149,7 +149,7 @@ export function createTextureCooker(o: TextureCookerOptions): TextureCooker {
 
     const key = textureCacheKey({ pixels: sha256Of(rgba), width, height, role: job.role, channels: job.channels, supercompression: job.supercompression, gutter: job.gutter }, o.tool.sha256);
     const hit = TextureResourceSchema.safeParse(await o.cache.get(key));
-    if (hit.success && (await o.store.has(hit.data.sha256))) return { ...hit.data, gutter: job.gutter };
+    if (hit.success && (await o.store.has(hit.data.sha256, hit.data.bytes))) return { ...hit.data, gutter: job.gutter };
 
     const blob = await encode(job, subject);
     const d = describe(job, subject, blob);

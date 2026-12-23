@@ -32,6 +32,24 @@ describe('blob store', () => {
     await expect(store.get(SHA)).rejects.toThrow(/hash/);
   });
 
+  it('writes a damaged blob again, and does not count one of the wrong size as present', async () => {
+    const store = openBlobStore(root);
+    await store.put(new Uint8Array([1, 2, 3]));
+    for (const damage of [new Uint8Array(0), new Uint8Array([1, 2]), new Uint8Array([9, 9, 9])]) {
+      await writeFile(store.pathOf(SHA), damage);
+      expect(await store.has(SHA, 3), `${damage.length} bytes`).toBe(damage.length === 3);
+      expect(await store.put(new Uint8Array([1, 2, 3]))).toEqual({ sha256: SHA, bytes: 3, existed: false });
+      expect(Array.from(await store.get(SHA))).toEqual([1, 2, 3]);
+      expect(await readdir(dirname(store.pathOf(SHA)))).toEqual([SHA]);
+    }
+  });
+
+  it('leaves no temporary file behind when a write fails', async () => {
+    const store = openBlobStore(root, { beforeCommit: () => Promise.reject(new Error('disk full')) });
+    await expect(store.put(new Uint8Array([1, 2, 3]))).rejects.toThrow('disk full');
+    expect(await readdir(dirname(store.pathOf(SHA)))).toEqual([]);
+  });
+
   it('rejects an absent blob', async () => {
     const store = openBlobStore(root);
     expect(await store.has(SHA)).toBe(false);

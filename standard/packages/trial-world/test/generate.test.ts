@@ -240,6 +240,17 @@ describe('generateWorld on the synthetic miniature world', () => {
     expect((await verifyWorld({ root: out, transcodeSample: 0, views: false })).ok).toBe(true);
   }, MINUTE);
 
+  it('cooks a cut-short blob again, a texture and a mesh', async () => {
+    const shard = json(join(out, 'shards', '0_0.json')) as { resources: { kind: string; sha256: string; bytes: number }[] };
+    const cut = ['texture', 'mesh'].map((kind) => shard.resources.find((d) => d.kind === kind)!);
+    const pathOf = (sha: string): string => join(out, 'blobs', sha.slice(0, 2), sha);
+    for (const d of cut) await writeFile(pathOf(d.sha256), readFileSync(pathOf(d.sha256)).subarray(0, d.bytes >> 1));
+    const again = await generateWorld({ recipe: recipe('mini'), out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
+    for (const d of cut) expect(readFileSync(pathOf(d.sha256)).byteLength, d.kind).toBe(d.bytes);
+    expect(again.catalogSha256).toBe(first.catalogSha256);
+    expect((await verifyWorld({ root: out, transcodeSample: 0, views: false })).ok).toBe(true);
+  }, MINUTE);
+
   it('reports an encoder refusal as findings, and lets any other error through', async () => {
     const broken = await writeFakeKtxTool(join(tmp, 'ktx-fail'), { fail: true });
     const r = await generateWorld({ recipe: { ...recipe('mini'), cells: { x0: 0, z0: 0, x1: 0, z1: 0 } }, out: join(tmp, 'e'), kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool: broken });

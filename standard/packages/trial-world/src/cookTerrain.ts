@@ -180,7 +180,7 @@ export function createTerrainCooker(o: TerrainCookerOptions): TerrainCooker {
       const out: Partial<TerrainTextures> = {};
       for (const m of MAPS) {
         const p = TextureResourceSchema.safeParse(hit[m]);
-        if (!p.success || !(await o.store.has(p.data.sha256))) return undefined;
+        if (!p.success || !(await o.store.has(p.data.sha256, p.data.bytes))) return undefined;
         out[m] = p.data;
       }
       return out as TerrainTextures;
