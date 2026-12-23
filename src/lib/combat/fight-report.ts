@@ -83,7 +83,10 @@ function buildVerdict(avgFightDurationSec: number): string {
 }
 
 function buildTopFix(threatBreakdown: ThreatBreakdown): string | null {
-  const top = threatBreakdown.bySource[0];
+  // `bySource` is ranked by damage dealt; the card names what KILLS the player, so rank by killing blows.
+  const top = threatBreakdown.bySource.reduce<ThreatBreakdown['bySource'][number] | undefined>(
+    (best, s) => (!best || s.killShare > best.killShare ? s : best), undefined,
+  );
   // Player essentially never dies → nothing to nerf.
   if (threatBreakdown.totalDeaths === 0 || !top || top.killShare <= 0) {
     return null;

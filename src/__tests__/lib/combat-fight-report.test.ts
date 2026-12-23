@@ -232,3 +232,18 @@ describe('formatReportCardText', () => {
     expect(text).not.toContain('•');
   });
 });
+
+describe('the culprit is the top killer', () => {
+  it('names the attack with most killing blows, not the one with most damage', () => {
+    const breakdown: ThreatBreakdown = {
+      ...emptyBreakdown(), totalDeaths: 10, totalDamageTaken: 1000,
+      bySource: [
+        makeSource({ enemy: 'Forest Grunt', ability: 'Enemy Swing', damageShare: 0.6, killShare: 0.1, killCount: 1 }),
+        makeSource({ enemy: 'Stone Brute', ability: 'Charge Attack', damageShare: 0.4, killShare: 0.9, killCount: 9 }),
+      ],
+    };
+    const { topFix } = narrateSummary(makeSummary(), breakdown, []);
+    expect(topFix).toContain("Stone Brute's Charge Attack");
+    expect(topFix).toContain('9 of every 10 deaths');
+  });
+});
