@@ -42,6 +42,12 @@ describe('parseTable', () => {
     const wide = parseTable('powers', 'p.json', [Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`c${i}`, i]))]);
     expect(wide.columns).toHaveLength(14);
     expect(wide.hiddenColumns).toBe(6);
+    expect(wide.hiddenRows).toBeUndefined();
+  });
+  it('counts the rows a long table leaves out', () => {
+    const long = parseTable('weapons', 'w.json', Array.from({ length: 203 }, (_, i) => ({ id: `w${i}` })));
+    expect(long.rows).toHaveLength(200);
+    expect(long.hiddenRows).toBe(3);
   });
 });
 

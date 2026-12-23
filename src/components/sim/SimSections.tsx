@@ -77,7 +77,7 @@ export function Tables({ tables }: { tables: CombatTable[] }) {
         <section key={t.key} className={s.block} data-testid={`sim-table-${t.key}`} data-state={t.state} aria-label={TITLE[t.key]}>
           <h3>{TITLE[t.key]}{t.state === 'missing' && <span className={s.tag} data-tone="wait">not written yet</span>}{t.state === 'invalid' && <span className={s.tag} data-tone="bad">unreadable</span>}</h3>
           {t.state === 'ok'
-            ? <SimGrid grid={tableGrid(t)} testId={`sim-grid-${t.key}`} caption={`${plural(t.rows.length, 'row')} in ${t.file}, read from ${t.from?.label ?? 'the game'}${t.hiddenColumns ? `; ${plural(t.hiddenColumns, 'more column')} not shown` : ''}`} />
+            ? <SimGrid grid={tableGrid(t)} testId={`sim-grid-${t.key}`} caption={`${plural(t.rows.length, 'row')} in ${t.file}, read from ${t.from?.label ?? 'the game'}${t.hiddenRows ? `; ${plural(t.hiddenRows, 'more row')} not shown` : ''}${t.hiddenColumns ? `; ${plural(t.hiddenColumns, 'more column')} not shown` : ''}`} />
             : <p className={s.empty}>{t.reason}</p>}
         </section>
       ))}

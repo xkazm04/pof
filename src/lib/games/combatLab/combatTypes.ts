@@ -26,6 +26,8 @@ export interface CombatTable {
   columns: string[];
   /** Columns left out of `columns` (a table wider than the cap). */
   hiddenColumns: number;
+  /** Rows left out of `rows` (a table longer than the cap). Omitted when none is. */
+  hiddenRows?: number;
   rows: Array<{ label?: string; values: Record<string, string | number | boolean> }>;
   /** The weapons table's kill targets (`{ id, hp }`), when the document lists them. */
   targets?: Array<{ id: string; hp: number }>;

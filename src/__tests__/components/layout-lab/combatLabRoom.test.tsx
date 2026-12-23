@@ -10,6 +10,7 @@ vi.mock('next/font/google', () => {
   return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f };
 });
 
+import { CombatTableBlock } from '@/components/layout-lab/game/combat/combatTables';
 import { CombatLabRoom } from '@/components/layout-lab/game/combat/combatLabRoom';
 import { ttkRows } from '@/components/layout-lab/game/combat/combatTtkChart';
 import { sessionRow } from '@/components/layout-lab/game/combat/combatSessions';
@@ -40,6 +41,11 @@ function stubFetch(res: (url: string) => Res) {
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const room = () => render(<CombatLabRoom t={LIGHT} gameId="gtai" />);
+
+it('a table that leaves rows out says how many', () => {
+  render(<CombatTableBlock t={LIGHT} table={{ key: 'weapons', state: 'ok', file: 'w.json', columns: ['id'], hiddenColumns: 0, hiddenRows: 3, rows: [{ values: { id: 'a' } }] }} />);
+  expect(screen.getByTestId('combat-table-weapons').textContent).toContain('1 row · 3 more rows not shown');
+});
 
 describe('Combat lab', () => {
   it('ttkRows sorts by range then time and highlights the fastest at each range', () => {

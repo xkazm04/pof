@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SimPage } from '@/components/sim/SimPage';
+import { Tables } from '@/components/sim/SimSections';
 import { designedBars, measuredBars, sessionGrid, stationGrid } from '@/components/sim/simModel';
 import type { CombatLabRead, CombatTable, TelemetrySession } from '@/lib/games/combatLab/combatTypes';
 
@@ -58,6 +59,11 @@ describe('simModel', () => {
     expect(g.rows[0].values).toMatchObject({ station: 'Range', spawns: 3 });
     expect('props' in g.rows[0].values).toBe(false);
   });
+});
+
+it('a table that leaves rows out says how many', () => {
+  render(<Tables tables={[{ ...weapons, hiddenRows: 1 }]} />);
+  expect(screen.getByTestId('sim-table-weapons').textContent).toContain('; 1 more row not shown');
 });
 
 describe('/sim page', () => {

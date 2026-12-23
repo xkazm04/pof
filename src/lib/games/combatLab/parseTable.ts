@@ -49,7 +49,7 @@ const LEAD: Record<CombatTable['key'], readonly string[]> = {
   powers: ['id', 'action', 'duration_s', 'cooldown_s', 'madness_cost'],
 };
 
-export function parseTable(key: CombatTable['key'], file: string, doc: unknown): Pick<CombatTable, 'state' | 'reason' | 'columns' | 'hiddenColumns' | 'rows'> {
+export function parseTable(key: CombatTable['key'], file: string, doc: unknown): Pick<CombatTable, 'state' | 'reason' | 'columns' | 'hiddenColumns' | 'hiddenRows' | 'rows'> {
   const recs = key === 'melee' && isGroupedMelee(doc) ? meleeRecords(doc) : recordsOf(doc, key);
   if (typeof recs === 'string') return { state: 'invalid', reason: recs, columns: [], hiddenColumns: 0, rows: [] };
   const rows = recs.slice(0, MAX_ROWS).map(({ label, rec }) => ({ ...(label ? { label } : {}), values: flatten(rec) }));
@@ -58,5 +58,5 @@ export function parseTable(key: CombatTable['key'], file: string, doc: unknown):
   const lead = [...LEAD[key], 'id', 'name', 'label'].filter((k, i, a) => seen.includes(k) && a.indexOf(k) === i);
   const tail = seen.filter((k) => !lead.includes(k));
   const all = [...lead, ...tail.filter((k) => k !== 'doc'), ...tail.filter((k) => k === 'doc')];
-  return { state: 'ok', columns: all.slice(0, MAX_COLUMNS), hiddenColumns: Math.max(0, all.length - MAX_COLUMNS), rows };
+  return { state: 'ok', columns: all.slice(0, MAX_COLUMNS), hiddenColumns: Math.max(0, all.length - MAX_COLUMNS), ...(recs.length > MAX_ROWS ? { hiddenRows: recs.length - MAX_ROWS } : {}), rows };
 }
