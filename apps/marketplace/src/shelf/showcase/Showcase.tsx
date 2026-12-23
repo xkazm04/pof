@@ -208,7 +208,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
                 <img src={media.concept(game.id)} width={CONCEPT_SIZE.w} height={CONCEPT_SIZE.h} alt={`The approved picture ${game.title} was built from`} />
                 <figcaption>It started from this picture</figcaption>
               </figure>
-              <button type="button" className="sc-clipbtn" aria-pressed={clipOn} onClick={() => setClipChoice(!clipOn)}>
+              <button type="button" className="sc-clipbtn" onClick={() => setClipChoice(!clipOn)}>
                 <Icon name={clipOn ? 'pause' : 'play'} size={16} /> {clipOn ? 'Pause clip' : 'Play clip'}
               </button>
               <div className="sc-cap">

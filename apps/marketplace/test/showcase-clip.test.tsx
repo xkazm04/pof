@@ -72,7 +72,8 @@ describe('the clip button', () => {
     play.mockRejectedValueOnce(new DOMException('blocked', 'NotAllowedError'));
     const button = await mount();
     expect(button.textContent).toContain('Play clip');
-    expect(button.getAttribute('aria-pressed')).toBe('false');
+    // The words change with the clip, so there is no pressed state beside them ("Pause clip, pressed" says two things).
+    expect(button.hasAttribute('aria-pressed')).toBe(false);
     play.mockResolvedValue(undefined);
     await act(async () => button.click());
     expect(play).toHaveBeenCalledTimes(2);
