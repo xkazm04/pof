@@ -28,6 +28,11 @@ export interface ParsedClass {
    * `functions` — every entry here has its name in `functions`, in order.
    */
   functionSignatures: ParsedFunction[];
+  /**
+   * Names declared `Name(...) override`. An engine callback such as
+   * NativeUpdateAnimation carries no UFUNCTION, so `functions` cannot hold it.
+   */
+  overrides: string[];
   /** Raw component pointer types found (e.g., "UCharacterMovementComponent") */
   componentTypes: string[];
   /** Line count of the class body (rough complexity indicator) */
@@ -223,6 +228,11 @@ function extractFunctions(body: string): ParsedFunction[] {
   return fns;
 }
 
+/** Every `Name(...) override` in comment-free text. */
+export function overrideNames(code: string): string[] {
+  return [...code.matchAll(/\b([A-Za-z_]\w*)\s*\([^)]*\)\s*(?:const\s*)?(?:noexcept\s*)?override\b/g)].map((m) => m[1]);
+}
+
 /** True when `specifiers` carries `wanted` (specifier names are case-insensitive
  *  in practice and may be written `Name = Value`). */
 export function hasSpecifier(specifiers: string[], wanted: string): boolean {
@@ -286,6 +296,7 @@ export function parseHeader(source: string, filePath: string = ''): HeaderParseR
       properties,
       functions: functionSignatures.map((f) => f.name),
       functionSignatures,
+      overrides: overrideNames(body),
       componentTypes,
       bodyLineCount,
     });
@@ -305,7 +316,7 @@ export interface SemanticExpectation {
   expectedComponents?: string[];
   /** Expected UPROPERTY member names (partial match) */
   expectedProperties?: string[];
-  /** Expected UFUNCTION names */
+  /** Expected function names: UFUNCTIONs or engine overrides */
   expectedFunctions?: string[];
   /** Minimum body line count to not be considered a stub */
   minBodyLines?: number;
@@ -380,7 +391,7 @@ export function checkExpectations(
 
   // Check functions
   const missingFunctions: string[] = [];
-  const allFuncNames = cls.functions.map((f) => f.toLowerCase());
+  const allFuncNames = [...cls.functions, ...cls.overrides].map((f) => f.toLowerCase());
   for (const func of expectation.expectedFunctions ?? []) {
     totalExpectations++;
     if (allFuncNames.some((f) => f.includes(func.toLowerCase()))) {

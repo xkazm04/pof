@@ -37,7 +37,7 @@ Deleting the module **UIs** must NOT delete the underlying **libs** in `src/lib/
 
 | Lib | Consumed by (catalog step / tier) |
 |-----|-----------------------------------|
-| `gas-codegen.ts`, `audio-codegen.ts` | ability / status / audio **Produce** (C++ emit) |
+| `gas-codegen.ts` (spec types only since 2026-12-23), `audio-codegen.ts` | ability / status / audio **Produce** (C++ emit) |
 | `blueprint-parser.ts`, `asset-code-oracle.ts` | **L2** static acceptance (asset↔code sync, schema check) |
 | `ue5-bridge/remote-control-client.ts` | **L3/L4** runtime acceptance (query live editor) |
 | `visual-verification-db.ts` | **L4 visual gate** (screenshot + Gemini) — *this is the L4 implementation we deferred* |

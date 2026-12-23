@@ -5,12 +5,14 @@ import {
   Joystick, Layers, ListChecks, Map, MessageSquare, Monitor,
   Music, Package, Paintbrush, Palette, PersonStanding, Radar,
   Rocket, Save, Settings, Shapes, Sparkle,
-  Sparkles, Swords, TrendingUp, User,} from 'lucide-react';
+  Sparkles, Swords, TrendingUp, User,
+} from 'lucide-react';
 import type { CategoryDefinition, SubModuleDefinition, SubModuleId, ChecklistItem } from '@/types/modules';
 import { MODULE_COLORS, ACCENT_ORANGE } from '@/lib/chart-colors';
 import {
   SAVE_GAME_CLASS, SAVE_SCHEMA_VERSION, SAVE_VERSION_FIELD, SAVE_PERSISTED_FIELDS, SAVE_EPHEMERAL_FIELDS,
-  saveGamePropertyDeclarations,} from '@/lib/save-schema/fields';
+  saveGamePropertyDeclarations,
+} from '@/lib/save-schema/fields';
 
 // as-1 generates the class the as-1 verifier (checklist-expectations) and the save-points
 // State Schema describe — all three read the one field authority, @/lib/save-schema/fields.

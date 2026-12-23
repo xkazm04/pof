@@ -127,17 +127,6 @@ export const CHECKLIST_EXPECTATIONS: Record<string, ChecklistExpectation> = {
     ],
   },
 
-  // ── arpg-animation automation (PoFEditor module) ───────────────────────
-  'aa-commandlet': {
-    moduleId: 'arpg-animation',
-    primary: {
-      className: 'UAnimAssetCommandlet',
-      baseClass: 'UCommandlet',
-      expectedFunctions: ['Main'],
-      minBodyLines: 20,
-    },
-  },
-
   // ── arpg-gas ──────────────────────────────────────────────────────────────
   'ag-1': {
     moduleId: 'arpg-gas',
