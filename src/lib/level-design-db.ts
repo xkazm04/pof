@@ -170,12 +170,6 @@ export function updateDoc(payload: UpdateDocPayload): LevelDesignDocument | null
   return getDoc(payload.id);
 }
 
-export function deleteDoc(id: number): boolean {
-  ensureLevelDesignTable();
-  const result = getDb().prepare('DELETE FROM level_design_docs WHERE id = ?').run(id);
-  return result.changes > 0;
-}
-
 // ── Summary ──
 
 export function getSummary(): LevelDesignSummary {

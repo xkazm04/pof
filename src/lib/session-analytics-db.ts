@@ -199,11 +199,6 @@ function getAllModuleStatsRaw(): RawModuleStatsRow[] {
     .all() as RawModuleStatsRow[];
 }
 
-/** Returns stats for all modules in a single query (no N+1). */
-export function getAllModuleStats(): ModuleStats[] {
-  return getAllModuleStatsRaw().map(rowToModuleStats);
-}
-
 /** Raw row also carries prompt-length averages for insights/suggestions. */
 function getModuleStatsRaw(moduleId: SubModuleId): RawModuleStatsRow | null {
   ensureTables();

@@ -1,6 +1,6 @@
 import { getDb } from './db';
 import type { SubModuleId } from '@/types/modules';
-import type { ErrorMemoryRecord, ErrorContextEntry } from '@/types/error-memory';
+import type { ErrorMemoryRecord } from '@/types/error-memory';
 
 // ── Schema bootstrap ──────────────────────────────────────────────────────
 
@@ -131,32 +131,7 @@ export function recordError(data: {
   return rowToRecord(row);
 }
 
-// ── Batch record multiple errors ────────────────────────────────────────
-
-export function recordErrors(
-  moduleId: SubModuleId,
-  errors: { fingerprint: string; category: string; errorCode: string | null; pattern: string; message: string; file: string | null; fixDescription: string }[],
-): ErrorMemoryRecord[] {
-  ensureErrorMemoryTable();
-  // Wrap the whole batch in one transaction: N errors commit in a single fsync and the
-  // batch is atomic (a mid-batch throw rolls back all rows instead of leaving a partial
-  // write). Each recordError is a single upsert statement, so the batch is ~N statements
-  // in one commit rather than ~3N statements across N auto-commit transactions.
-  const insertBatch = getDb().transaction(
-    (items: typeof errors) => items.map((e) => recordError({ moduleId, ...e })),
-  );
-  return insertBatch(errors);
-}
-
 // ── Read ────────────────────────────────────────────────────────────────
-
-export function getModuleErrors(moduleId: SubModuleId, limit = 20): ErrorMemoryRecord[] {
-  ensureErrorMemoryTable();
-  const rows = getDb()
-    .prepare('SELECT * FROM error_memory WHERE module_id = ? ORDER BY occurrences DESC, last_seen_at DESC LIMIT ?')
-    .all(moduleId, limit) as ErrorMemoryRow[];
-  return rows.map(rowToRecord);
-}
 
 export function getAllErrors(limit = 50): ErrorMemoryRecord[] {
   ensureErrorMemoryTable();
@@ -164,89 +139,6 @@ export function getAllErrors(limit = 50): ErrorMemoryRecord[] {
     .prepare('SELECT * FROM error_memory ORDER BY occurrences DESC, last_seen_at DESC LIMIT ?')
     .all(limit) as ErrorMemoryRow[];
   return rows.map(rowToRecord);
-}
-
-/**
- * Get the most relevant errors for a module + task context.
- *
- * Relevance scoring:
- * - Higher occurrences = more important (repeated mistakes)
- * - Recent errors weighted more
- * - Keyword matching against task description
- * - Unresolved errors prioritized over resolved ones
- *
- * Returns top N entries formatted for prompt injection.
- */
-export function getRelevantErrors(
-  moduleId: SubModuleId,
-  taskKeywords: string[] = [],
-  limit = 5,
-): ErrorContextEntry[] {
-  ensureErrorMemoryTable();
-  const db = getDb();
-
-  // Get all module errors + cross-module high-frequency errors
-  const rows = db.prepare(`
-    SELECT * FROM error_memory
-    WHERE module_id = ? OR occurrences >= 3
-    ORDER BY occurrences DESC, last_seen_at DESC
-    LIMIT 30
-  `).all(moduleId) as ErrorMemoryRow[];
-
-  const records = rows.map(rowToRecord);
-  if (records.length === 0) return [];
-
-  // Score each record for relevance
-  const scored = records.map((r) => {
-    let score = 0;
-
-    // Occurrence weight (logarithmic to avoid domination by one error)
-    score += Math.log2(r.occurrences + 1) * 10;
-
-    // Recency weight (within last 7 days = bonus)
-    const daysSinceLastSeen = (Date.now() - new Date(r.lastSeenAt).getTime()) / (1000 * 60 * 60 * 24);
-    if (daysSinceLastSeen < 1) score += 15;
-    else if (daysSinceLastSeen < 7) score += 8;
-    else if (daysSinceLastSeen < 30) score += 3;
-
-    // Unresolved = higher priority
-    if (!r.wasResolved) score += 5;
-
-    // Module match bonus
-    if (r.moduleId === moduleId) score += 10;
-
-    // Keyword matching
-    const lowerPattern = r.pattern.toLowerCase();
-    const lowerMessage = r.message.toLowerCase();
-    const lowerFix = r.fixDescription.toLowerCase();
-    for (const kw of taskKeywords) {
-      const kwLower = kw.toLowerCase();
-      if (lowerPattern.includes(kwLower) || lowerMessage.includes(kwLower) || lowerFix.includes(kwLower)) {
-        score += 20;
-      }
-    }
-
-    return { record: r, score };
-  });
-
-  // Sort by score descending, take top N
-  scored.sort((a, b) => b.score - a.score);
-
-  // Deduplicate by pattern (keep highest scored)
-  const seen = new Set<string>();
-  const deduped = scored.filter((s) => {
-    if (seen.has(s.record.pattern)) return false;
-    seen.add(s.record.pattern);
-    return true;
-  });
-
-  return deduped.slice(0, limit).map((s) => ({
-    category: s.record.category,
-    pattern: s.record.pattern,
-    fixDescription: s.record.fixDescription,
-    occurrences: s.record.occurrences,
-    errorCode: s.record.errorCode,
-  }));
 }
 
 // ── Mark resolved ───────────────────────────────────────────────────────
