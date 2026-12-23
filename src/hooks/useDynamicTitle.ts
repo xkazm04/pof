@@ -1,20 +1,15 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useCLIPanelStore, type CLISessionState } from '@/components/cli/store/cliPanelStore';
 import type { ActivitySummary } from '@/components/layout-lab/activityModel';
 import { STATUS_ERROR, STATUS_SUCCESS, STATUS_WARNING } from '@/lib/chart-colors';
 import {
-  fromCliSessions,
   fromLabActivity,
   initialTabAttention,
   reduceTabAttention,
   type TabSignal,
   type TabTone,
 } from '@/lib/shell/tabAttention';
-
-const LEGACY_BASE_TITLE = 'POF';
-const NO_SESSIONS: Record<string, CLISessionState> = {};
 
 const TONE_COLOR: Record<TabTone, string | null> = {
   none: null,
@@ -85,7 +80,7 @@ const isVisible = () => document.visibilityState !== 'hidden';
 function createTitleController(base: string) {
   let state = initialTabAttention(base);
   let painted: TabTone = 'none';
-  let last: TabSignal = { running: 0, ended: [], rest: null };
+  let last: TabSignal = { running: 0, ended: [] };
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const apply = (signal: TabSignal) => {
@@ -116,34 +111,25 @@ function createTitleController(base: string) {
 }
 
 /**
- * Tab title + favicon for running work (see `src/lib/shell/tabAttention.ts`).
- * - `useDynamicTitle()` — legacy shell: CLI sessions from cliPanelStore, base title 'POF'.
- * - `useDynamicTitle(summary)` — lab shell: the ActivityChip's summary, base = the document's
- *   own title at mount (left untouched while nothing runs or ends).
+ * Tab title + favicon for running work (see `src/lib/shell/tabAttention.ts`): the ActivityChip's
+ * summary over the document's own title at mount (left untouched while nothing runs or ends).
  */
-export function useDynamicTitle(labSummary?: ActivitySummary) {
-  const isLab = labSummary !== undefined;
-  const sessions = useCLIPanelStore((s) => (isLab ? NO_SESSIONS : s.sessions));
+export function useDynamicTitle(summary: ActivitySummary) {
   const controllerRef = useRef<ReturnType<typeof createTitleController> | null>(null);
-  const prevRef = useRef<Record<string, CLISessionState> | ActivitySummary | null>(null);
+  const prevRef = useRef<ActivitySummary | null>(null);
 
   useEffect(() => {
-    const ctl = createTitleController(isLab ? document.title : LEGACY_BASE_TITLE);
+    const ctl = createTitleController(document.title);
     controllerRef.current = ctl;
     return () => {
       ctl.dispose();
       controllerRef.current = null;
     };
-  }, [isLab]);
+  }, []);
 
   useEffect(() => {
     const prev = prevRef.current;
-    if (labSummary) {
-      prevRef.current = labSummary;
-      controllerRef.current?.apply(fromLabActivity(prev as ActivitySummary | null, labSummary));
-    } else {
-      prevRef.current = sessions;
-      controllerRef.current?.apply(fromCliSessions(prev as Record<string, CLISessionState> | null, sessions));
-    }
-  }, [labSummary, sessions]);
+    prevRef.current = summary;
+    controllerRef.current?.apply(fromLabActivity(prev, summary));
+  }, [summary]);
 }

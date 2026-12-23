@@ -114,7 +114,7 @@ lives in, which survives a reload (cli-service keeps it in a `globalThis` map, r
 and replayable for 1 h after it ends).
 
 **No screen starts a run in this store today**: the terminal that called `beginRun`, `settleRun` and `endRun` was
-removed. `useLeaveGuard`, `useDynamicTitle` and the project teardown still read it.
+removed. `useLeaveGuard` and the project teardown still read it.
 
 `createSession` enforces a soft cap of `MAX_SESSIONS = 8`. At cap, the least-recently-
 active **idle** session is reused. Running sessions are never clobbered.

@@ -5,11 +5,9 @@
  * a success and HOLDS the outcome until the tab is actually seen.
  */
 import { describe, it, expect } from 'vitest';
-import type { CLISessionState } from '@/components/cli/store/cliPanelStore';
 import { oneShotLane, summarizeActivity, type ActivitySummary } from '@/components/layout-lab/activityModel';
 import type { OneShotPhase } from '@/stores/oneShotJobStore';
 import {
-  fromCliSessions,
   fromLabActivity,
   initialTabAttention,
   reduceTabAttention,
@@ -19,82 +17,21 @@ import {
 
 const LINGER = 4000;
 
-function sess(id: string, patch: Partial<CLISessionState> = {}): CLISessionState {
-  return {
-    id, label: id, projectPath: null, claudeSessionId: null, currentExecutionId: null, currentTaskId: null,
-    isRunning: false, lastTaskSuccess: null, lastCallbackStatus: null, accentColor: 'x',
-    createdAt: 0, lastActivityAt: 0, enabledSkills: [], ...patch,
-  };
-}
-const map = (...list: CLISessionState[]) => Object.fromEntries(list.map((s) => [s.id, s]));
-
-/** Feed a sequence of CLI snapshots through adapter + reducer, visible unless told otherwise. */
-function runCli(snaps: Record<string, CLISessionState>[], visible = true): TabAttentionState {
-  let state = initialTabAttention('POF');
-  let prev: Record<string, CLISessionState> | null = null;
-  snaps.forEach((s, i) => {
-    state = reduceTabAttention(state, fromCliSessions(prev, s), visible, 1000 + i, LINGER);
-    prev = s;
-  });
-  return state;
-}
-
-const WITH_CALLBACK = { prompt: 'do it\n@@CALLBACK:checklist-abc\n{...}', taskType: 'checklist' };
-const NO_CALLBACK = { prompt: 'just answer a question', taskType: 'interactive' };
-
-describe('tabAttention — CLI source', () => {
-  it('a failed run reads "(Failed) POF" with the error tone, never "(Done)"', () => {
-    const s = runCli([
-      map(sess('a', { isRunning: true })),
-      map(sess('a', { isRunning: false, lastTaskSuccess: false })),
-    ]);
-    expect(s.title).toBe('(Failed) POF');
+describe('tabAttention — several runs at once', () => {
+  it('one failure is counted while the others still run, and stays when they end', () => {
+    let s = reduceTabAttention(initialTabAttention('Lab'), { running: 2, ended: [] }, true, 0, LINGER);
+    expect(s.title).toBe('(2 running) Lab');
+    s = reduceTabAttention(s, { running: 1, ended: ['failed'] }, true, 1, LINGER);
+    expect(s.title).toBe('(Running · 1 failed) Lab');
     expect(s.tone).toBe('error');
-  });
-
-  it('a run that exited 0 but whose asked-for callback failed or went missing reads "(Not landed) POF"', () => {
-    for (const cb of ['failed', 'missing'] as const) {
-      const s = runCli([
-        map(sess('a', { isRunning: true, lastDispatch: WITH_CALLBACK })),
-        map(sess('a', { isRunning: false, lastTaskSuccess: true, lastCallbackStatus: cb, lastDispatch: WITH_CALLBACK })),
-      ]);
-      expect(s.title, cb).toBe('(Not landed) POF');
-      expect(s.tone, cb).toBe('attention');
-    }
-  });
-
-  it('coordinator revision: "missing" on a run whose prompt asked for no callback is Done', () => {
-    const s = runCli([
-      map(sess('a', { isRunning: true, lastDispatch: NO_CALLBACK })),
-      map(sess('a', { isRunning: false, lastTaskSuccess: true, lastCallbackStatus: 'missing', lastDispatch: NO_CALLBACK })),
-    ]);
-    expect(s.title).toBe('(Done) POF');
-    expect(s.tone).toBe('success');
-  });
-
-  it('one failure among several sessions is counted while the others still run', () => {
-    const s = runCli([
-      map(sess('a', { isRunning: true }), sess('b', { isRunning: true })),
-      map(sess('a', { isRunning: false, lastTaskSuccess: false }), sess('b', { isRunning: true })),
-    ]);
-    expect(s.title).toBe('(Running · 1 failed) POF');
-  });
-
-  it('[guard] the legacy strings are unchanged', () => {
-    expect(runCli([{}]).title).toBe('POF');
-    expect(runCli([map(sess('a'), sess('b'), sess('c'))]).title).toBe('(3 sessions) POF');
-    expect(runCli([map(sess('a', { isRunning: true }))]).title).toBe('(Running) POF');
-    expect(runCli([map(sess('a', { isRunning: true }), sess('b', { isRunning: true }))]).title).toBe('(2 running) POF');
-  });
-
-  it('a first snapshot is never an edge: a persisted failure does not re-announce on load', () => {
-    expect(runCli([map(sess('a', { lastTaskSuccess: false }))]).title).toBe('POF');
+    s = reduceTabAttention(s, { running: 0, ended: ['done'] }, true, 2, LINGER);
+    expect(s.title).toBe('(Failed) Lab');
   });
 });
 
 describe('tabAttention — latch until seen', () => {
-  const failed: TabSignal = { running: 0, ended: ['failed'], rest: null };
-  const quiet: TabSignal = { running: 0, ended: [], rest: null };
+  const failed: TabSignal = { running: 0, ended: ['failed'] };
+  const quiet: TabSignal = { running: 0, ended: [] };
 
   it('an outcome that arrives while hidden holds past the linger, and lingers only once seen', () => {
     let s = reduceTabAttention(initialTabAttention('POF'), failed, false, 0, LINGER);
