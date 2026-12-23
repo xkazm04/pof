@@ -6,7 +6,7 @@
  * namespace keys by game id, never throw). The `kv` seam is only bytes in and out: IndexedDB in a
  * browser (`idbKv`), a Map in tests (`memoryKv`).
  */
-import { parseSave, type SaveDoc, type SaveSlot, type SaveSummary } from '@pof-std/contracts';
+import { parseSave, SAVE_FORMAT, type SaveDoc, type SaveSlot, type SaveSummary } from '@pof-std/contracts';
 import { refuse, saveHashMatches, summaryOf, type StoreResult } from './saveDoc.ts';
 
 export interface SaveStore {
@@ -38,6 +38,15 @@ export interface SaveStoreOptions {
 
 const keyOf = (gameId: string, slot: string): string => `${gameId}/${slot}`;
 
+const formatVersion = (format: unknown): number => {
+  const m = typeof format === 'string' ? /^pof\.save\/(\d+)$/.exec(format) : null;
+  return m === null ? 0 : Number(m[1]);
+};
+
+/** A stored document in a later envelope format (`pof.save/2`): whole and unreadable here, not damaged. */
+const newerFormat = (raw: unknown): boolean =>
+  typeof raw === 'object' && raw !== null && formatVersion((raw as { format?: unknown }).format) > formatVersion(SAVE_FORMAT);
+
 function describe(e: unknown): { reason: 'quota' | 'unavailable'; detail: string } {
   const name = typeof e === 'object' && e !== null && 'name' in e ? String((e as { name: unknown }).name) : '';
   if (name === 'QuotaExceededError') return { reason: 'quota', detail: 'storage quota exceeded' };
@@ -52,6 +61,7 @@ export function createSaveStore(kv: KvSeam, options: SaveStoreOptions = {}): Sav
   async function read(gameId: string, slot: string): Promise<StoreResult<SaveDoc | undefined>> {
     const raw = await kv.get(keyOf(gameId, slot));
     if (raw === undefined) return { ok: true, value: undefined };
+    if (newerFormat(raw)) return refuse('newer-version', `the save in ${slot} was written by a newer version`);
     const parsed = parseSave(raw);
     if (!parsed.ok) return refuse('invalid', `stored save ${slot} is damaged`);
     return { ok: true, value: parsed.value };
@@ -105,6 +115,8 @@ export function createSaveStore(kv: KvSeam, options: SaveStoreOptions = {}): Sav
         const max = ceiling(doc.gameId);
         if (max !== undefined && doc.v > max) return refuse('newer-version', `save v${doc.v} is newer than v${max}`);
         const existing = await read(doc.gameId, doc.slot);
+        // A damaged save may be written over; one from a newer version never.
+        if (!existing.ok && existing.reason === 'newer-version') return existing;
         if (existing.ok && existing.value !== undefined && existing.value.v > doc.v) {
           return refuse('newer-version', `${doc.slot} holds a v${existing.value.v} save; refusing to overwrite it with v${doc.v}`);
         }

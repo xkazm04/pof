@@ -45,6 +45,24 @@ describe('createSaveStore', () => {
     expect(await old.get('sample-game', 'auto-1')).toMatchObject({ ok: false, reason: 'newer-version' });
   });
 
+  it('never overwrites a save written in a newer envelope format, and says why it cannot read it', async () => {
+    const kv = memoryKv();
+    const newer = { ...save('auto-1'), format: 'pof.save/2', chapters: [1, 2] };
+    await kv.put('sample-game/auto-1', newer);
+    const s = createSaveStore(kv);
+    expect(await s.put(save('auto-1'))).toMatchObject({ ok: false, reason: 'newer-version' });
+    expect(await kv.get('sample-game/auto-1')).toEqual(newer);
+    expect(await s.get('sample-game', 'auto-1')).toMatchObject({ ok: false, reason: 'newer-version' });
+  });
+
+  it('writes over a damaged save, so a broken slot does not stay broken', async () => {
+    const kv = memoryKv();
+    await kv.put('sample-game/auto-1', { format: 'pof.save/1', half: true });
+    const s = createSaveStore(kv);
+    expect(await s.get('sample-game', 'auto-1')).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(await s.put(save('auto-1'))).toMatchObject({ ok: true });
+  });
+
   it('refuses a save whose hash does not match its payload', async () => {
     const s = createSaveStore(memoryKv());
     expect(await s.put({ ...save(), payload: { gold: 9999 } })).toMatchObject({ ok: false, reason: 'invalid' });
