@@ -108,7 +108,9 @@ async function httpProbe({
             };
           }
         }
-      } catch {
+      } catch (e) {
+        // Our own deadline ended the read: the reply is slow, not foreign.
+        if (controller.signal.aborted) throw e;
         return {
           channel,
           ok: false,
@@ -140,7 +142,7 @@ async function httpProbe({
   } catch (e) {
     const latencyMs = Math.round(nowMs() - started);
 
-    if (e instanceof DOMException && e.name === 'AbortError') {
+    if (controller.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) {
       return {
         channel,
         ok: false,
