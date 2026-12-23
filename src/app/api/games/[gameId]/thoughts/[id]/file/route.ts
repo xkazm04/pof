@@ -3,7 +3,7 @@
  * hall's package review. Until the merge the files live in the thought's own worktree; after it (or when the worktree
  * is gone) the path is read from the game's folder. Docs: `docs/architecture/dispatch.md`.
  *
- * Same guards as `files/image`: the path must be relative, no "..", inside the root after `path.resolve` AND after
+ * The path must be relative, no "..", inside the root after `path.resolve` AND after
  * following links; only `.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB. Unknown thought, game or
  * file: 404.
  */

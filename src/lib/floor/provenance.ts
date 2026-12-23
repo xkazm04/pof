@@ -1,5 +1,5 @@
 /**
- * Provenance the Floor Plan prints beside a decision (descope plan B4, ported from the lab's ProvenanceStrip): who
+ * Provenance the Floor Plan prints beside a decision: who
  * picked the answer, whether a check still speaks for the decision as it reads now, and the order of the decision
  * ladder for its legend. Pure: no database, no React, so the Hall and the decision page share one reading.
  */

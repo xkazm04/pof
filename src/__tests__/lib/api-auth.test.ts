@@ -66,7 +66,7 @@ describe('requireOperator — local-dev mode (no token configured)', () => {
 
   it('allows a header-less server-to-server call', () => {
     delete process.env.POF_OPERATOR_TOKEN;
-    // The @@CALLBACK POST from cli-task carries no Origin; it must keep working.
+    // A call from another program (the pof-mcp tools) carries no Origin; it must keep working.
     expect(requireOperator(req({}))).toBeNull();
     expect(requireOperator(req({ host: 'localhost:3000' }))).toBeNull();
   });

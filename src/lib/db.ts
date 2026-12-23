@@ -508,13 +508,6 @@ function applySchema(conn: Database.Database, needsMigrations: boolean): void {
     )
   `);
 
-  // NOTE: the `headless_builds` table is owned and created by
-  // `ensureHeadlessBuildsTable()` in src/lib/ue5-bridge/build-pipeline.ts — the
-  // sole reader/writer. A duplicate definition previously lived here with a
-  // mismatched schema (id/output_log vs build_id/output/diagnostics_json) that
-  // silently broke build persistence; it has been removed to keep one source of
-  // truth.
-
   // Stamp the schema version so the one-off probes above are skipped on the next
   // cold start. Only advances after a clean bootstrap — a throw earlier leaves the
   // version untouched AND (since `getDb()` publishes the singleton only when this

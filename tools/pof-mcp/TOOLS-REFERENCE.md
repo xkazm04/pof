@@ -379,7 +379,7 @@ The council runs, newest first: id, state, mode, the start of the brief and how 
 
 ### `pof_council_get`
 
-One council run: its state (running, done, failed, cancelled) and every output (label A/B/..., state, text, files relative to the run's outDir, judge scores, error, usage). Poll it after pof_council_run until the state is done, failed or cancelled. A blind run shows no seat identity until it is revealed.
+One council run: its state (running, done, failed, cancelled) and every output (label A/B/..., state, text, files relative to the run's outDir, judge scores, error, usage). Poll it after pof_council_run until the state is done, failed or cancelled. A blind run shows no seat identity until it is revealed (POST /api/council/runs/<runId>/reveal).
 
 **Annotations:** read-only · idempotent
 

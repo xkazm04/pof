@@ -36,7 +36,7 @@ export const ACCENT_ORANGE = '#f97316';
 /** Emerald — healthy, ecosystem, nature contexts */
 export const ACCENT_EMERALD = '#34d399';
 
-/** Cyan — interactive, event bus, economy systems */
+/** Cyan — interactive, economy systems */
 export const ACCENT_CYAN = '#06b6d4';
 
 /** Pink — UI flow, menu navigation, creative accent */

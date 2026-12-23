@@ -4,8 +4,7 @@
  *
  * Layout: `<explore>/<explorationId>/<roundId>/<files>`; a variant's `files` are relative to its round folder.
  *
- * Every path that comes from outside is checked twice, like the game image route
- * (`src/app/api/games/[gameId]/files/image/route.ts`): lexically (relative, no `..`, stays inside after
+ * Every path that comes from outside is checked twice: lexically (relative, no `..`, stays inside after
  * `path.resolve`) and on disk (the file's real path, links followed, is inside the area's real path).
  */
 import fs from 'node:fs';

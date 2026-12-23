@@ -10,7 +10,6 @@ import {
   startThought, stopThought, thoughtRunSettled,
 } from '@/lib/dispatch/runner';
 import { saveGameRecipe } from '@/lib/dispatch/recipes';
-import { taskClassForDispatchType } from '@/lib/model-policy';
 import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos, type TurnScript } from './dispatchFixture';
 
 let repos: Repos;
@@ -329,12 +328,5 @@ describe('markInterruptedThoughts', () => {
     expect(store.get(running.id).thought.reason).toBe(INTERRUPTED_REASON);
     expect(store.get(applying.id).thought.state).toBe('interrupted');
     expect(store.get(review.id).thought.state).toBe('review');
-  });
-});
-
-describe('model policy', () => {
-  it('thought parts and Studio turns resolve a pinned task class', () => {
-    expect(taskClassForDispatchType('thought-part')).toBe('agent-session');
-    expect(taskClassForDispatchType('studio-turn')).toBe('agent-session');
   });
 });

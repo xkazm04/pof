@@ -20,9 +20,8 @@ type HeaderBearing = { headers: { get(name: string): string | null } };
  *     This is the required defence for any deployment reachable off-loopback.
  *  2. CSRF / same-origin — when no token is configured (the local-dev default),
  *     reject any request whose `Origin` is cross-site (the classic browser CSRF
- *     vector). Same-origin browser calls and server-to-server callbacks (which
- *     carry no `Origin` header, e.g. the @@CALLBACK POST from cli-task) are
- *     allowed, so the app and the generation flow keep working untouched.
+ *     vector). Same-origin browser calls and calls from another program (which
+ *     carry no `Origin` header, e.g. the pof-mcp tools) are allowed.
  *
  * WHY LAYER 2 IS NOT ENOUGH ON ITS OWN, and why layer 1 is the real defence:
  * the same-origin check compares `Origin` against the `Host` header, which is

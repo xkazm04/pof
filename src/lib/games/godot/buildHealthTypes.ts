@@ -1,7 +1,7 @@
 /**
  * `GET /api/games/[gameId]/build-health` — the wire shape (ticket F-10). Pure: no Node imports, so
- * the Game home panel imports these types and the budget logic without pulling `fs` into a client
- * bundle (the server half is `buildHealth.ts`).
+ * a page can import these types and the budget logic (the server half is `buildHealth.ts`). No page shows it yet: it is
+ * one of the readers the Floor Plan is to use (feature B3 of `docs/architecture/floor-first-scope.md`).
  *
  * One row per `GodotEvidenceKind`, each PoF's verdict over the game-written evidence file
  * (`readGodotEvidence`), plus the root, the game HEAD and one aggregate. A game that is not on

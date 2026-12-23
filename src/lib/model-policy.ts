@@ -1,169 +1,27 @@
 import { getDb } from '@/lib/db';
 
 /**
- * Model policy — the single source of truth for WHICH Claude model + thinking effort
- * powers each class of task (Quality Program WS0). Today the Claude engine rides the
- * session default blindly; this registry lets every spawn resolve `--model` + `--effort`
- * from its task class, seeded with sensible defaults and later overwritten by the WS3
- * benchmark winners (persisted as overrides). Surfaced on the /status Models panel.
+ * Which Claude model and thinking effort a thought's hidden run is started with (`--model`, `--effort`). The owner's
+ * own Claude Code session is not affected: it keeps the model it was opened with.
  *
- * Model aliases map to the Claude Code CLI `--model` argument (it accepts these aliases);
- * effort maps to `--effort`.
+ * A row `agent-session` in `model_policy` replaces the default. The page that wrote those rows is gone; a row saved
+ * before then still counts.
  */
-export type ClaudeModel = 'haiku' | 'sonnet' | 'opus' | 'fable';
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-
-export type TaskClass =
-  | 'produce-text'          // author a step's text/config content
-  | 'produce-2d-prompt'     // author a Leonardo image prompt
-  | 'produce-3d-prompt'     // author a Tripo/mesh concept prompt
-  | 'produce-audio-prompt'  // author an ElevenLabs prompt
-  | 'judge-content'         // strict LLM content judge (WS2)
-  | 'judge-visual'          // strict visual judge (Opus vision, WS2)
-  | 'fix-content'           // repair a failed content step
-  | 'author-ue-test'        // author a UE automation test / C++ rules
-  | 'agent-session'         // a resumable multi-turn agent session working in a game worktree (Studio, thoughts)
-  | 'benchmark';            // the WS3 benchmark harness itself
-
 export interface ModelChoice {
-  model: ClaudeModel;
-  effort: Effort;
+  model: 'haiku' | 'sonnet' | 'opus' | 'fable';
+  effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 }
 
-/**
- * Seed defaults. Judging is deliberately the most expensive (Opus/high) — a strict
- * instrument is the point of the Quality Program; production is cheaper until WS3
- * benchmarks prove otherwise.
- */
-export const DEFAULT_POLICY: Record<TaskClass, ModelChoice> = {
-  'produce-text': { model: 'sonnet', effort: 'medium' },
-  'produce-2d-prompt': { model: 'sonnet', effort: 'low' },
-  'produce-3d-prompt': { model: 'sonnet', effort: 'low' },
-  'produce-audio-prompt': { model: 'sonnet', effort: 'low' },
-  'judge-content': { model: 'opus', effort: 'high' },
-  'judge-visual': { model: 'opus', effort: 'high' },
-  'fix-content': { model: 'sonnet', effort: 'medium' },
-  'author-ue-test': { model: 'opus', effort: 'medium' },
-  'agent-session': { model: 'opus', effort: 'medium' },
-  'benchmark': { model: 'sonnet', effort: 'medium' },
-};
+export const DEFAULT_THOUGHT_MODEL: ModelChoice = { model: 'opus', effort: 'medium' };
 
-export const TASK_CLASSES = Object.keys(DEFAULT_POLICY) as TaskClass[];
+const MODELS: readonly string[] = ['haiku', 'sonnet', 'opus', 'fable'];
+const EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
-let ensured = false;
-function ensureTable() {
-  if (ensured) return;
-  getDb().exec(`
-    CREATE TABLE IF NOT EXISTS model_policy (
-      task_class TEXT PRIMARY KEY,
-      model TEXT NOT NULL,
-      effort TEXT NOT NULL,
-      source TEXT NOT NULL DEFAULT 'manual',
-      benchmark_score INTEGER,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    )
-  `);
-  ensured = true;
-}
-
-export function isModel(v: unknown): v is ClaudeModel {
-  return v === 'haiku' || v === 'sonnet' || v === 'opus' || v === 'fable';
-}
-export function isEffort(v: unknown): v is Effort {
-  return v === 'low' || v === 'medium' || v === 'high' || v === 'xhigh' || v === 'max';
-}
-export function isTaskClass(v: unknown): v is TaskClass {
-  return typeof v === 'string' && (TASK_CLASSES as string[]).includes(v);
-}
-
-/**
- * Map a live-dispatch task type (a `CLITaskType`, or the `'interactive'` sentinel
- * for a free-typed terminal prompt) to the model-policy {@link TaskClass} that should
- * govern which model + effort powers it. Only task types that clearly correspond to a
- * policy class are mapped; everything else returns `null` so the caller pins nothing and
- * behaviour is identical to the pre-wiring default (session model, no `--model`/`--effort`).
- *
- * This is the ONLY bridge between the interactive/module dispatch vocabulary and the
- * Quality-Program policy classes — kept conservative on purpose (an unmapped type is a
- * no-op, never a surprise model swap).
- */
-export function taskClassForDispatchType(taskType: string | undefined | null): TaskClass | null {
-  switch (taskType) {
-    case 'feature-fix':
-      return 'fix-content';
-    case 'module-scan':
-    case 'feature-review':
-    // The same review, run for every module in turn (POST /api/feature-matrix/batch-review).
-    case 'batch-review':
-    case 'evaluate-track':
-      return 'judge-content';
-    case 'generate':
-    case 'draft-ability-spec':
-    case 'detect-stimuli':
-    // The lab's live-produce path (`POST /api/one-shot/step` with mode:'cli'). It was
-    // unmapped, so the ONE real CLI produce in the catalog pipeline ran unpinned — the
-    // Quality Program's policy governed every other dispatch and not this one. It is
-    // gated to text archetypes (brief/graph/rules, `CLI_ELIGIBLE_ARCHETYPES`), which is
-    // exactly what `produce-text` describes.
-    // 'one-shot-propose'/'one-shot-refine' (POST /api/one-shot/propose, /refine) generate
-    // the same kind of text proposal payload and were left out of this mapping when it
-    // was added — they kept spawning unpinned.
-    case 'one-shot-step':
-    case 'one-shot-propose':
-    case 'one-shot-refine':
-      return 'produce-text';
-    case 'generate-gas-effects':
-    case 'run-ai-tests':
-      return 'author-ue-test';
-    // Long agent sessions in a game worktree: a Studio thread's turn (threadRunner already asked for
-    // 'studio-turn' and ran unpinned because it was missing here) and a thought's part (dispatch runner).
-    case 'studio-turn':
-    case 'thought-part':
-      return 'agent-session';
-    default:
-      // checklist, quick-action, ask-claude, interactive, wbp-starter, procgen-dungeon,
-      // biome-scatter, mixamo-import, character-setup, audio-import, unknown → no pin.
-      return null;
-  }
-}
-
-/**
- * Resolve the `{model, effort}` a live dispatch should pin, from an optional explicit
- * override plus an optional dispatch task type. Pure except for the DB read inside
- * {@link getModelPolicy}; server-only. Returns `{}` (pin nothing) when neither an explicit
- * valid override nor a mappable task type is present — the off-state that keeps the CLI
- * args byte-identical to before this wiring.
- *
- * Precedence: a valid explicit `model`/`effort` wins (used by scripts / autonomous
- * spawns); otherwise a valid explicit `taskClass`, otherwise the task type is mapped
- * through {@link taskClassForDispatchType}. Each explicit field is validated
- * independently — an unknown value is dropped, never forwarded.
- */
-export function resolveDispatchModelChoice(input: {
-  model?: unknown;
-  effort?: unknown;
-  taskClass?: unknown;
-  taskType?: unknown;
-}): { model?: ClaudeModel; effort?: Effort } {
-  const explicitModel = isModel(input.model) ? input.model : undefined;
-  const explicitEffort = isEffort(input.effort) ? input.effort : undefined;
-  if (explicitModel || explicitEffort) {
-    return { ...(explicitModel ? { model: explicitModel } : {}), ...(explicitEffort ? { effort: explicitEffort } : {}) };
-  }
-  const taskClass = isTaskClass(input.taskClass)
-    ? input.taskClass
-    : taskClassForDispatchType(typeof input.taskType === 'string' ? input.taskType : null);
-  if (!taskClass) return {};
-  const choice = getModelPolicy(taskClass);
-  return { model: choice.model, effort: choice.effort };
-}
-
-/** Resolve the effective choice for a task class: DB override, else the seed default. */
-export function getModelPolicy(taskClass: TaskClass): ModelChoice {
-  ensureTable();
-  const row = getDb().prepare('SELECT model, effort FROM model_policy WHERE task_class = ?').get(taskClass) as
+export function thoughtModel(): ModelChoice {
+  const db = getDb();
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'model_policy'").get()) return DEFAULT_THOUGHT_MODEL;
+  const row = db.prepare("SELECT model, effort FROM model_policy WHERE task_class = 'agent-session'").get() as
     | { model: string; effort: string }
     | undefined;
-  if (row && isModel(row.model) && isEffort(row.effort)) return { model: row.model, effort: row.effort };
-  return DEFAULT_POLICY[taskClass];
+  return row && MODELS.includes(row.model) && EFFORTS.includes(row.effort) ? (row as ModelChoice) : DEFAULT_THOUGHT_MODEL;
 }

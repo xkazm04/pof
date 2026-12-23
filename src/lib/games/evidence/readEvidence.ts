@@ -16,8 +16,7 @@
  *
  * Rule 4 accepts an abbreviated commit (the contract allows 7..64 hex): it names HEAD when HEAD starts with it.
  * The Godot reader compares full SHAs only; a legacy file always carries a full SHA, so its verdicts are unchanged.
- * `godot/` stays in place as the legacy adapter for the Build-health panel; this reader is what the static-verify
- * branch uses for `web` / `story` games.
+ * `godot/` reads the older `pof.godot-evidence/1` files; this reader is for `web` / `story` games.
  */
 import path from 'node:path';
 import {

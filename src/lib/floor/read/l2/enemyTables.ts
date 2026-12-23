@@ -1,6 +1,6 @@
 /**
  * Server-only: the game's own enemy tables, raw. The combat lab (`readCombatLab`) flattens a row for its grid and folds
- * deeper objects away, so a combat sheet reads the file itself: the same file the lab reads (`GameCombatLab.tables.
+ * deeper objects away, so a combat sheet reads the file itself: the same file `/sim` reads (`GameCombatLab.tables.
  * enemies`, the first configured folder that holds it), and the tables beside it that place an enemy in the game (waves,
  * the prologue stage, the arena, the endless street, the enemy register). A table that is not there is absent, not empty.
  */

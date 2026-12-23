@@ -6,7 +6,7 @@
  *  2. Poof's per-game area `<dir of the DB>/games/<gameId>/` (`~/.pof/games/<id>/` by default; derived clips, survey
  *     captures copied in by an agent, `media/`).
  *
- * A path from outside is checked twice, like `files/image` and the Studio `fileArea`: lexically (relative, no `..`,
+ * A path from outside is checked twice, like the Studio's `fileArea`: lexically (relative, no `..`,
  * no NUL, stays inside after `path.resolve`) and on disk (the real path, links followed, stays inside the real root).
  */
 import fs from 'node:fs';

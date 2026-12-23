@@ -32,8 +32,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 /**
  * Ids a registered game may not take: a static segment beside `/api/games/[gameId]` (a game with that id would never
- * reach its own routes). None today: `blueprint` was reserved for `/api/games/blueprint/**`, which retired with the
- * built-in Blueprint cockpit (2026-12-21). Add a segment here in the same change that adds the static route.
+ * reach its own routes). None today. Add a segment here in the same change that adds the static route.
  */
 export const RESERVED_GAME_IDS: readonly string[] = [];
 

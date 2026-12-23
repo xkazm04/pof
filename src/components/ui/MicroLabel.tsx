@@ -36,7 +36,7 @@ interface MicroLabelProps {
  *      {@link TEXT_SCALE}. It never drops to `text-[9px]`/`text-[10px]`/`text-2xs`,
  *      which is what these labels used to do.
  *   2. **AA color.** Color comes from a tier token (`--text-subtle` / `--text-muted`),
- *      both of which clear 4.5:1 on the dark app and the lab Blueprint/Studio themes —
+ *      both of which clear 4.5:1 on the dark app theme —
  *      replacing the old `text-text-muted/40–/70` opacity hacks that fell below AA.
  *
  * Use it for breadcrumb separators, badge codes, captions, and any other small

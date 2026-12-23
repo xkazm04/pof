@@ -109,16 +109,16 @@ describe('header', () => {
 
 describe('page title', () => {
   const T = ({ t }: { t: string | null }) => { usePageTitle(t); return null; };
-  it('names the place, keeps the activity prefix, and leaves the old title behind', async () => {
+  it('names the place, puts it back when a late title replaces it, and leaves the old title behind', async () => {
     document.head.innerHTML = '<title>PoF</title>';
     const title = placeTitle({ layer: 'item', room: 'characters', kind: 'character', key: 'rivet' }, 'RTAI: Uprising', 'Characters', 'Rivet');
     expect(title).toBe('Rivet \u00B7 Characters \u00B7 RTAI: Uprising \u00B7 Poof');
     const { unmount } = render(<T t={title} />);
     expect(document.title).toBe(title);
-    await act(async () => { document.title = '(Running) PoF'; await Promise.resolve(); });
-    expect(document.title).toBe(`(Running) ${title}`);
+    await act(async () => { document.title = 'Poof'; await Promise.resolve(); });
+    expect(document.title).toBe(title);
     unmount();
-    expect(document.title).toBe('(Running) PoF');
+    expect(document.title).toBe('PoF');
   });
 });
 

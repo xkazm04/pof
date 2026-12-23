@@ -92,13 +92,9 @@ describe('serveMedia', () => {
   });
 
   it('refuses a link that leaves the game folder', async () => {
-    const link = path.join(root, 'leak.png');
-    try {
-      fs.symlinkSync(path.join(tmp, 'outside.png'), link, 'file');
-    } catch {
-      return; // Windows without the symlink privilege: the realpath guard is shared with files/image and tested there.
-    }
-    const r = await serve('leak.png');
+    // A junction needs no privilege on Windows; elsewhere it is a plain folder link.
+    fs.symlinkSync(tmp, path.join(root, 'leak'), 'junction');
+    const r = await serve('leak/outside.png');
     expect(r.status).toBe(400);
     expect((await r.json()).error).toMatch(/link/);
   });

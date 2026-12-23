@@ -132,7 +132,7 @@ export const COUNCIL_TOOLS: ToolDef[] = [
     annotations: readOnly('Council: read a run'),
     description:
       'One council run: its state (running, done, failed, cancelled) and every output (label A/B/..., state, text, files relative to the run\'s outDir, judge scores, error, usage). '
-      + 'Poll it after pof_council_run until the state is done, failed or cancelled. A blind run shows no seat identity until it is revealed.',
+      + 'Poll it after pof_council_run until the state is done, failed or cancelled. A blind run shows no seat identity until it is revealed (POST /api/council/runs/<runId>/reveal).',
     inputSchema: obj({ runId: { type: 'string', description: 'The run id pof_council_run returned ("cr-...").' } }, ['runId']),
     handler: async (args, pof) => pof.get(councilPaths.run(reqStr(args, 'runId'))),
   },

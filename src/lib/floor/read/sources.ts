@@ -36,7 +36,7 @@ export type CombatRows = CombatTable['rows'];
 /** The lane board as the read models need it: lanes, folders and states, without asking git for commits (a process per lane). */
 export const lanesOf = (id: Parameters<typeof readLanesBoard>[0]) => readLanesBoard(id, { git: () => '' });
 
-/** The folders the lab reads for one id, or undefined when it declares no lab (or its asked source is gone). */
+/** The folders the combat lab reads for one id, or undefined when it declares none (or its asked source is gone). */
 function labSources(id: string): { cfg: GameCombatLab; set: NonNullable<ReturnType<typeof resolveSources>> } | undefined {
   const cfg = builtInGame(id)?.combatLab;
   if (!cfg || !isBuiltInGameId(id)) return undefined;
@@ -56,7 +56,7 @@ export function dependOnCombatLab(game: FloorGame): void {
 }
 
 /**
- * The game's own files a record builder may open by itself (not through `door` / `places`): the lab's tables, every
+ * The game's own files a record builder may open by itself (not through `door` / `places`): the combat tables, every
  * table beside them (the city grid's district and places) and the list of quest packages.
  */
 export function dependOnGameFiles(game: FloorGame): void {

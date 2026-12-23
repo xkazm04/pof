@@ -32,7 +32,7 @@ import { pofMcpConfigForTurn } from '@/lib/dispatch/pofMcpConfig';
 import { resolveDbPath } from '@/lib/db';
 import { resolveGame, listRegisteredGames } from '@/lib/games/registered/registeredGames';
 import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
-import { resolveDispatchModelChoice } from '@/lib/model-policy';
+import { thoughtModel } from '@/lib/model-policy';
 import { logger } from '@/lib/logger';
 import { ok, err, type Result } from '@/types/result';
 
@@ -94,7 +94,7 @@ function defaultDeps(): RunnerDeps {
     runGate: runGateCommand,
     mcpConfigPath: () => pofMcpConfigForTurn(),
     logDir: () => dispatchLogDir(),
-    modelChoice: () => resolveDispatchModelChoice({ taskType: 'thought-part' }),
+    modelChoice: thoughtModel,
     gameTitle: (g) => { const r = resolveGame(g); return r.ok ? r.data.title : g; },
     defaultRecipe: recipeDefault,
     listGameIds: () => [...BUILT_IN_GAME_IDS, ...listRegisteredGames().map((e) => e.id)],
