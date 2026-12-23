@@ -207,6 +207,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   let frameNo = 0;
   let settled = false;
   let dirty = true;
+  /** Ends the wait of a step that waits on work in flight; set only while one does. */
+  let wake: (() => void) | undefined;
+  /** Something changed from outside the steps: the next step has work, and one that is waiting has it now. */
+  const stir = (): void => {
+    dirty = true;
+    wake?.();
+  };
   let fallbackCells = 0;
   let desiredCount = 0;
   let waitingGroups = 0;
@@ -509,7 +516,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     if (executorLost()) return lostStep();
     // Rule 9: never spin. With nothing finished and nothing else to do, await work already started.
     const all = [...loadingShards(), ...requests.inFlight()];
-    if (!dirty && requests.finished() === 0 && shardDone.length === 0 && requests.staged().length === 0 && all.length > 0) await wait(all);
+    if (!dirty && requests.finished() === 0 && shardDone.length === 0 && requests.staged().length === 0 && all.length > 0) {
+      // One slow request must not hold back a camera that has moved on: what changes the work also ends the wait.
+      await Promise.race([wait(all), new Promise<void>((resolve) => { wake = resolve; })]);
+      wake = undefined;
+    }
     dirty = false;
     // The step works on the camera as it is now, for everything: wanted set, levels, group ranks, what trace and frame
     // describe after it. A setCamera while the step is suspended takes effect at the next step.
@@ -599,7 +610,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       const clamp = (v: number, count: number): number => Math.min(count - 1, Math.max(0, v));
       cam = { x: clamp(Math.floor((c.x - g.originX) / g.cellSize), g.cellsX), z: clamp(Math.floor((c.z - g.originZ) / g.cellSize), g.cellsZ) };
       cameraGen++;
-      dirty = true;
+      stir();
     },
     setLighting(s) {
       if (s === undefined) {
@@ -695,7 +706,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     async releaseAll() {
       if (executorLost()) throw lossError('releaseAll');
       camera = undefined;
-      dirty = true;
+      stir();
       let limit = tickLimit();
       for (let i = 0; i < limit; i++) {
         await tick();
@@ -722,7 +733,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       lossReported = false;
       seen.clear(); // a new executor: its refusals are new problems, even with the same batch numbers
       settled = false;
-      dirty = true;
+      stir();
     },
   };
 }
