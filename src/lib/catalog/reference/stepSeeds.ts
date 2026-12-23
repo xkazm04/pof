@@ -136,6 +136,10 @@ export function seedItemSteps(w: ReferenceWrapper): StepSeed[] {
       catalogId: 'items', entityId: w.entity.id, step: 'Damage / Implicit',
       data: {
         damage: {
+          // The step grades by slot and asks for the class and the implicit beside the numbers.
+          slot,
+          itemClass: r.class || REFERENCE_GAP,
+          implicit: REFERENCE_GAP,
           damageType: 'Physical',
           damageMin: dmgMin ?? REFERENCE_GAP,
           damageMax: dmgMax,
@@ -144,12 +148,13 @@ export function seedItemSteps(w: ReferenceWrapper): StepSeed[] {
           critMulti: REFERENCE_GAP,
           baseDPS: REFERENCE_GAP,
         },
-        [SOURCED_FIELD]: stamp(w, ['minDamage', 'maxDamage']),
+        [SOURCED_FIELD]: stamp(w, ['class', 'equipType', 'itemType', 'minDamage', 'maxDamage']),
       },
       gaps: [
         'attackSpeed: Diablo\'s swing speed belongs to the wielder\'s CLASS (its animation frames), not to the weapon',
         'critChance / critMulti: critical strikes are a Warrior class trait in Diablo, not a weapon stat',
         'baseDPS: needs an attack speed the weapon does not carry',
+        'implicit: Diablo base types carry no implicit modifier',
         ...(dmgMin === null ? ['minDamage: blank in the source row'] : []),
       ],
     });

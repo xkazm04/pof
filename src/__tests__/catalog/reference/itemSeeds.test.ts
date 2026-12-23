@@ -3,6 +3,7 @@
 // attribute requirements) and names every field it cannot fill; a seeded step never grades pass. Synthetic rows.
 import { describe, it, expect } from 'vitest';
 import '@/lib/catalog/pipelines/registry.generated';
+import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { seedItemSteps } from '@/lib/catalog/reference/stepSeeds';
 import { wrapTable } from '@/lib/catalog/reference/wrapper';
 import { DIABLO1 } from '@/lib/catalog/reference/sources';
@@ -42,6 +43,16 @@ describe('seedItemSteps', () => {
     expect(d).toMatchObject({ damageMin: 3, damageMax: 11 });
     expect(d.attackSpeed).toBe(REFERENCE_GAP);
     expect(seedItemSteps(sword)[1].gaps.join(' ')).toMatch(/class/);
+  });
+
+  it('writes every field its own step grades: a seed is held back for its gaps, never failed for a missing field', () => {
+    const steps = getCatalogPipeline('items')!.steps;
+    const ctx = { catalog: 'items', siblings: {}, has: () => true, canonProfile: 'diablo1' };
+    for (const seed of [...seedItemSteps(sword), ...seedItemSteps(shield)]) {
+      const verdict = steps.find((s) => s.label === seed.step)!.accept(seed.data, ctx);
+      expect(`${seed.step}: ${verdict.status} ${verdict.reason}`).toMatch(/: pending .*(?:declared gap|not in the reference)/);
+    }
+    expect(seedItemSteps(sword)[1].data.damage).toMatchObject({ slot: 'Weapon', itemClass: 'Weapon', implicit: REFERENCE_GAP });
   });
 
   it('declares a blank source cell as a gap and names it, never a zero under the sourced stamp', () => {
