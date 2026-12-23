@@ -653,6 +653,11 @@ a cancel kills every in-flight pass. The runaway guard's error event carries
    and emits `CLIExecutionEvent` objects for every parsed stream-json line.
    (`cli-service.ts:139`)
 
+   `POST` and `DELETE /api/claude-terminal/query` start and stop a session, so both go through
+   `requireOperator` (a cross-site origin, or a missing operator token when one is set, is
+   refused). `GET /api/claude-terminal/stream` only watches a run by `executionId`; it never
+   starts one.
+
    The `POST /api/claude-terminal/query` route resolves the **model policy** for the run
    before spawning: `resolveDispatchModelChoice({ taskType, taskClass?, model?, effort? })`
    maps the dispatch task type (threaded from `useModuleCLI` → `dispatchPromptWhenReady`

@@ -6,7 +6,6 @@
 import { NextRequest } from 'next/server';
 import {
   getExecution,
-  startExecution,
   subscribeToExecution,
   type CLIExecutionEvent,
 } from '@/lib/claude-terminal/cli-service';
@@ -22,28 +21,16 @@ interface SSEEvent {
   seq?: number;
 }
 
+/** Watches a run that already exists. It never starts one: any web page can make a browser issue a GET. */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const executionId = searchParams.get('executionId');
-  const projectPath = searchParams.get('projectPath');
-  const prompt = searchParams.get('prompt');
-  const resumeSessionId = searchParams.get('resumeSessionId');
+  const activeExecutionId = searchParams.get('executionId');
   // Resume cursor: the last `seq` the client already holds. A re-shown terminal
   // reconnects with it so the replay skips what is on screen (missing = 0 = full replay).
   const after = Math.max(0, Number.parseInt(searchParams.get('after') ?? '0', 10) || 0);
 
-  let activeExecutionId = executionId;
-
-  if (!activeExecutionId && projectPath && prompt) {
-    activeExecutionId = startExecution(
-      decodeURIComponent(projectPath),
-      decodeURIComponent(prompt),
-      resumeSessionId ? decodeURIComponent(resumeSessionId) : undefined
-    );
-  }
-
   if (!activeExecutionId) {
-    return new Response('Execution ID or (projectPath + prompt) required', { status: 400 });
+    return new Response('Execution ID is required', { status: 400 });
   }
 
   const encoder = new TextEncoder();
@@ -101,7 +88,7 @@ export async function GET(request: NextRequest) {
       };
 
       // Replay any events that arrived between startExecution and this SSE connection
-      const execution = getExecution(activeExecutionId!);
+      const execution = getExecution(activeExecutionId);
       if (!execution) {
         sendEvent({ type: 'error', data: { error: 'Execution not found' }, timestamp: Date.now() });
         closeStream();
@@ -140,7 +127,7 @@ export async function GET(request: NextRequest) {
       }
 
       // Subscribe to future events (event-driven, no polling)
-      const unsubscribe = unsubscribeRef = subscribeToExecution(activeExecutionId!, (cliEvent) => {
+      const unsubscribe = unsubscribeRef = subscribeToExecution(activeExecutionId, (cliEvent) => {
         if (isStreamClosed) { unsubscribe?.(); return; }
         if (cliEvent.type === 'stdout') return;
         // Live events are appended before listeners run: the position is where it landed.

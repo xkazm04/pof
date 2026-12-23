@@ -10,6 +10,7 @@ import {
   getExecution,
 } from '@/lib/claude-terminal/cli-service';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { getOriginFromRequest } from '@/lib/constants';
 import { sanitizeCallbackDescriptors } from '@/lib/claude-terminal/run-callbacks';
@@ -39,6 +40,9 @@ interface QueryRequestBody {
 }
 
 export async function POST(request: NextRequest) {
+  // The session runs with permissions skipped: only this app (or a token holder) may start one.
+  const denied = requireOperator(request);
+  if (denied) return denied;
   try {
     const body = (await request.json()) as QueryRequestBody;
     const { projectPath, prompt, resumeSessionId } = body;
@@ -92,6 +96,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const denied = requireOperator(request);
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const executionId = searchParams.get('executionId');
