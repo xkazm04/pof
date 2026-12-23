@@ -6,11 +6,16 @@ import path from 'node:path';
 export interface FixtureLine { id: string; speaker: string; text: string; when?: string[] }
 export interface FixtureBeat { id: string; title: string; summary: string; lineIds: string[] }
 
+/** A complete `gtai.quest/1` package: the ledger loader skips one with a field missing (`parseQuestPackage`). */
 export function writeQuest(root: string, id: string, act: string, fusedAt: string, lines: FixtureLine[], beats: FixtureBeat[] = []): void {
   const dir = path.join(root, 'games', 'gtai', 'quests', id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'quest.json'), JSON.stringify({
-    schema: 'gtai.quest/1', id, act, title: `Quest ${id}`, provenance: { fusedAt }, beats,
+    schema: 'gtai.quest/1', id, act, status: 'fused', title: `Quest ${id}`, logline: '', goal: '', whyNotFiller: '',
+    fingerprint: { giver: '', coreVerb: '', location: '', payoffKind: '' }, characters: [], mechanics: [], overrides: [],
+    reward: { cash: 0, unlocks: [] }, story: { reads: [], writes: [] },
+    difficulty: { heatPeak: 0, enemyCount: 0, enemyWaves: 0, minutes: 5, timeLimitS: null, failStates: [] },
+    provenance: { fusedAt, sources: [], ownerNotes: '' }, beats: beats.map((b) => ({ objective: { verb: 'reach' }, ...b })),
     lines: lines.map((l) => ({ ...l, purpose: ['character'], audio: null })),
   }, null, 2));
 }
