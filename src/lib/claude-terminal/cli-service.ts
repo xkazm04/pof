@@ -6,6 +6,7 @@
 import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { StringDecoder } from 'string_decoder';
 import { UI_TIMEOUTS, getAppOrigin } from '@/lib/constants';
 import { settleExecution } from '@/lib/claude-terminal/run-settle';
 import { settleRunCallbacks, type RunCallbackSettlement } from '@/lib/claude-terminal/run-callbacks';
@@ -499,8 +500,12 @@ export function startExecution(
       }
     };
 
+    // A pipe delivers bytes: a character can span two reads, so the decoder holds its first half
+    // until the rest arrives (decoding each chunk alone would put U+FFFD in the text and callbacks).
+    const decoder = new StringDecoder('utf8');
+
     childProcess.stdout.on('data', (data: Buffer) => {
-      const text = data.toString();
+      const text = decoder.write(data);
       logMessage(`[STDOUT] ${text.trim()}`);
       // Deliver raw stdout to live listeners only — do NOT retain it in
       // execution.events. The only consumers (stream/query routes, awaitCallback,
@@ -523,6 +528,7 @@ export function startExecution(
     });
 
     childProcess.on('close', (code: number) => {
+      lineBuffer += decoder.end();
       if (lineBuffer.trim()) { processLine(lineBuffer); lineBuffer = ''; }
       const durationMs = Date.now() - execution.startTime;
       logMessage(`Process exited with code: ${code}, duration: ${durationMs}ms`);
