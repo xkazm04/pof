@@ -123,7 +123,27 @@ export function startInk(page: HTMLElement, opts: InkOptions): () => void {
     guide.classList.toggle('finished', end);
   }
 
+  /**
+   * A scene that leaves may hold the keyboard's focus, and a hidden control cannot. The focus goes to the same tab of
+   * the new scene, or to its title; Previous, switched off on the first scene, passes it to Next.
+   */
+  function handFocus(held: Element | null, current: number) {
+    if (!held || held === document.body) return;
+    if (held === prev && prev.disabled) {
+      next.focus({ preventScroll: true });
+      return;
+    }
+    const scene = held.closest('.copy article, .desk .scene');
+    if (!(scene instanceof HTMLElement) || !page.contains(scene) || !scene.hidden) return;
+    const article = articles[current]!;
+    const tab = held.closest('.tabs') ? article.querySelector<HTMLElement>('.tabs [aria-current]') : null;
+    const title = article.querySelector<HTMLElement>('h2')!;
+    title.tabIndex = -1;
+    (tab ?? title).focus({ preventScroll: true });
+  }
+
   function turn(current: number) {
+    const held = document.activeElement;
     hidePeek();
     root.style.setProperty('--dir', String(current > st.frame ? 1 : -1));
     root.dataset.frame = String(current);
@@ -151,6 +171,7 @@ export function startInk(page: HTMLElement, opts: InkOptions): () => void {
     if (st.frame === SCENE.sound) sound.stopSample();
     st.frame = current;
     refreshGuide();
+    handFocus(held, current);
   }
 
   const stage = createStage(
