@@ -123,6 +123,8 @@ export interface PlanOptions {
   readonly recover?: { readonly side: Side; readonly velocity: Vec2 };
   /** The root's speed along the path when the plan starts (m/s; 0 from standing): a replan continues the travel. */
   readonly speed?: number;
+  /** The way the root faces when the plan starts (radians); without it the feet's mean direction. */
+  readonly heading?: number;
 }
 
 /** Body mass the load is judged against when no rig is given: the miller's (25 kg/m^2 x 1.72^2, as balance.ts). */
@@ -190,6 +192,8 @@ const MIN_TURN_STRIDE = 0.8;
  * and with the pelvis at its lowest the leg reaches about 0.46 m behind the hip, so about 0.56 m, 0.66 of the miller's leg.
  */
 export const MAX_PLANT_REACH = 0.7;
+/** How far from the root a foot already in the air may land, as a share of the leg (design): a cruise step's 0.30 m on the miller and a margin. */
+const LAND_REACH = 0.42;
 
 /** Forward acceleration from standing (m/s^2, design): the cruise speed in about 1.25 s, over the first two or three steps (Winter 2009, gait initiation). */
 const ACCELERATION = 1.0;
@@ -314,21 +318,63 @@ function legAt(leg: Leg, s: number): { position: Vec2; heading: number } {
   throw new Error('steps: a leg without pieces');
 }
 
+/** A body on the move when its route is laid: the way it faces and its speed (m/s). */
+interface Going { readonly heading: number; readonly speed: number; /** How much wider than its speed needs the first arc is laid. */ readonly widen: number }
+
+/**
+ * The arc that turns a moving body from its own heading onto the straight line to `to`, wide enough for its speed; none
+ * when the point lies too far round, or inside the circle the body turns on.
+ */
+function openingArc(from: Vec2, to: Vec2, going: Going): { arc: Arc; end: Vec2; heading: number } | undefined {
+  const off = wrap(Math.atan2(to[0] - from[0], to[1] - from[1]) - going.heading);
+  if (Math.abs(off) > SHARP_TURN * DEG) return undefined;
+  const sign: 1 | -1 = off < 0 ? -1 : 1;
+  const radius = going.widen * Math.max(CORNER_RADIUS, going.speed ** 2 / CORNER_ACCELERATION);
+  const l = leftOf(going.heading);
+  const centre: Vec2 = [from[0] + sign * radius * l[0], from[1] + sign * radius * l[1]];
+  const away: Vec2 = [to[0] - centre[0], to[1] - centre[1]];
+  const line2 = away[0] ** 2 + away[1] ** 2 - radius * radius;
+  if (line2 <= 1e-6) return undefined;
+  const line = Math.sqrt(line2);
+  const heading = Math.atan2(away[0], away[1]) + sign * Math.atan2(radius, line);
+  const turn = Math.abs(off) < 1e-9 ? 0 : sign * wrap(heading - going.heading);
+  if (turn < 0) return undefined;
+  const h = going.heading + sign * turn;
+  const e = leftOf(h);
+  return {
+    arc: { kind: 'arc', centre, radius, h0: going.heading, sign, length: radius * turn, speed: Math.sqrt(CORNER_ACCELERATION * radius) },
+    end: [centre[0] - sign * radius * e[0], centre[1] - sign * radius * e[1]],
+    heading: h,
+  };
+}
+
 /**
  * Splits the path into legs at sharp corners and rounds the other corners with arcs. An arc's radius is
  * `CORNER_RADIUS` scaled by the corner's share of 90 degrees (a gentle bend is rounded less), and shrinks so the arc
  * takes at most 45 % of either neighbouring segment.
  */
-function buildLegs(path: readonly Vec2[], speed: number): { legs: Leg[]; corners: number[] } {
+function buildLegs(path: readonly Vec2[], speed: number, going?: Going): { legs: Leg[]; corners: number[] } {
   const pts: Vec2[] = [];
   for (const p of path) if (pts.length === 0 || dist2(pts[pts.length - 1], p) > 1e-6) pts.push([p[0], p[1]]);
   const legs: Leg[] = [];
   const corners: number[] = [];
+  const opening = going && pts.length > 1 ? openingArc(pts[0], pts[1], going) : undefined;
+  // Where no arc leads to the first point, the body slows down on the way it faces, turns where it stands and sets out.
+  const braking = going !== undefined && pts.length > 1 && opening === undefined;
+  if (braking) {
+    const f = fwd(going.heading);
+    const d = going.speed ** 2 / (2 * DECELERATION);
+    pts.splice(1, 0, [pts[0][0] + f[0] * d, pts[0][1] + f[1] * d]);
+  }
   if (pts.length < 2) return { legs, corners };
   const seg = pts.slice(1).map((p, i) => ({ a: pts[i], b: p, heading: Math.atan2(p[0] - pts[i][0], p[1] - pts[i][1]), length: dist2(pts[i], p) }));
   let pieces: Piece[] = [];
+  if (opening && opening.arc.length > 1e-6) {
+    pieces.push(opening.arc);
+    seg[0] = { a: opening.end, b: pts[1], heading: opening.heading, length: dist2(opening.end, pts[1]) };
+  }
   let cursor: Vec2 = seg[0].a;
-  let legStart = seg[0].heading;
+  let legStart = going ? going.heading : seg[0].heading;
   const close = (): void => {
     legs.push({ pieces, length: pieces.reduce((s, p) => s + p.length, 0), startHeading: legStart });
     pieces = [];
@@ -339,7 +385,7 @@ function buildLegs(path: readonly Vec2[], speed: number): { legs: Leg[]; corners
     const turn = next ? wrap(next.heading - s.heading) : 0;
     let cut = 0;
     let arc: Arc | undefined;
-    if (next && Math.abs(turn) > 1e-9 && Math.abs(turn) <= SHARP_TURN * DEG) {
+    if (next && !(braking && i === 0) && Math.abs(turn) > 1e-9 && Math.abs(turn) <= SHARP_TURN * DEG) {
       // The arc strays R (1 - cos(theta / 2)) from the commanded polyline at its middle (theta the bend): the radius is
       // capped so that stays within MAX_ROUTE_DEVIATION for every bend (ruling R17: within 15 cm).
       let radius = Math.min(CORNER_RADIUS * Math.min(1, Math.abs(turn) / (Math.PI / 2)), MAX_ROUTE_DEVIATION / (1 - Math.cos(Math.abs(turn) / 2)));
@@ -436,7 +482,7 @@ interface Timeline {
  * of `SMOOTH` ticks around every hold keeps the smoothed root exactly still while it turns and exactly at the end.
  */
 function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0 = 0, turnStretch = 1): Timeline {
-  const { legs, corners } = buildLegs(path, speed);
+  const { legs, corners } = buildLegs(path, speed, v0 > 1e-6 ? { heading: startHeading, speed: v0, widen: turnStretch } : undefined);
   const origin = path[0];
   // Raw per-tick samples: leg index, arc length in the leg, and a heading override while turning.
   const raw: { leg: number; s: number; turn?: number }[] = [];
@@ -455,7 +501,7 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
     for (let n = 0; n <= ticks; n++) raw.push({ leg: after, s: 0, turn: turnHeading(from, delta, ticks, n) });
     hold(after, 0, SMOOTH);
   };
-  // A plan made while the root moves (a replan) starts at that speed, with no hold and no turn in place.
+  // A plan made while the root moves (a replan) starts at that speed on its own heading, with no hold and no turn in place.
   const moving = v0 > 1e-6 && legs.length > 0;
   if (legs.length > 0) {
     const first = wrap(legs[0].startHeading - startHeading);
@@ -472,7 +518,7 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
   const global = raw.map((r) => (legs.length > 0 ? offsets[r.leg] + r.s : 0));
   // Before the first tick the root stands, or (a replan) keeps its speed, so the smoothing starts exactly where it is.
   const before = (n: number): number => (moving ? (n * v0) / TICKS_PER_SECOND : 0);
-  const smooth = global.map((_, n) => {
+  const smoothed = global.map((_, n) => {
     let sum = 0;
     let wsum = 0;
     for (let k = -SMOOTH; k <= SMOOTH; k++) {
@@ -480,8 +526,10 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
       sum += w * (n + k < 0 ? before(n + k) : global[Math.min(global.length - 1, n + k)]);
       wsum += w;
     }
-    return Math.max(0, sum / wsum);
+    return sum / wsum;
   });
+  // On the move the kernel sees the speed change to come, and puts the first tick a hair off where the root is: eased out.
+  const smooth = smoothed.map((s, n) => Math.max(0, moving ? s - smoothed[0] * Math.max(0, 1 - n / (2 * SMOOTH)) : s));
   const totalLength = legs.reduce((s, l) => s + l.length, 0);
   const root: number[] = [];
   let moveEnd = 0;
@@ -549,9 +597,10 @@ export function planWalk(path: readonly Vec2[], params: WalkParams, start: FootS
   const timing = walkTiming(params, mass, hipHeight);
   const legLength = options.rig ? legLengthOf(options.rig) : REFERENCE_LEG_LENGTH;
   // The feet's mean direction (a circular mean, so feet facing about 180 degrees average to 180, not 0).
-  const startHeading = Math.atan2(Math.sin(start.l.heading) + Math.sin(start.r.heading), Math.cos(start.l.heading) + Math.cos(start.r.heading));
+  const startHeading = options.heading ?? Math.atan2(Math.sin(start.l.heading) + Math.sin(start.r.heading), Math.cos(start.l.heading) + Math.cos(start.r.heading));
   // The steps keep every planted foot within the hip's turn by quicker strides; where even the quickest stride cannot
-  // (a turn in place starting while both feet stand), the turns in place are slowed and the walk planned again.
+  // (a turn in place starting while both feet stand, or a turn on the move over a foot planted for the old way), the
+  // turns in place are slowed, the first arc is laid wider and the walk planned again.
   let plan: WalkPlan | undefined;
   for (let stretch = 1, round = 0; ; stretch *= 1.25, round++) {
     const tl = timeline(path, timing.speed, startHeading, options.speed ?? 0, stretch);
@@ -561,7 +610,7 @@ export function planWalk(path: readonly Vec2[], params: WalkParams, start: FootS
     const steps = scheduleSteps(plan0, options);
     const lastLand = steps.length > 0 ? steps[steps.length - 1].land : 0;
     plan = { ...plan0, steps, end: Math.ceil(Math.max(tl.moveEnd, lastLand) + SETTLE) };
-    if (tl.turns.length === 0 || round >= 8 || stanceTwist(plan) <= HIP_TURN * DEG) return plan;
+    if ((tl.turns.length === 0 && !((options.speed ?? 0) > 1e-6)) || round >= 8 || stanceTwist(plan) <= HIP_TURN * DEG) return plan;
   }
 }
 
@@ -603,6 +652,14 @@ export function legLengthOf(r: RigInstance): number {
   };
   const d = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   return d(p('thigh.l'), p('shin.l')) + d(p('shin.l'), p('foot.l'));
+}
+
+/** A step in the air with its landing no further than `reach` from where the root will be then: a body that slows down no longer gets over a foot sent out for its old speed. */
+function landingNear(f: PlannedStep, root: Vec2, reach: number): PlannedStep {
+  const d = dist2(f.to.position, root);
+  if (d <= reach) return f;
+  const k = reach / d;
+  return { ...f, to: { ...f.to, position: [root[0] + (f.to.position[0] - root[0]) * k, root[1] + (f.to.position[1] - root[1]) * k] } };
 }
 
 function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
@@ -657,7 +714,7 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
 
   let nextLift: number;
   if (options.inFlight) {
-    const f = options.inFlight;
+    const f = landingNear(options.inFlight, rootAt(plan, options.inFlight.land).position, LAND_REACH * plan.legLength);
     steps.push(f);
     feet[f.side] = f.to;
     if (!options.recover) side = f.side === 'l' ? 'r' : 'l';

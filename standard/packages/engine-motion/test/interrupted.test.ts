@@ -122,13 +122,61 @@ describe('a new walk straight on, ordered while walking', () => {
     }
   });
 
-  it('stops before it goes another way, and starts from there', () => {
-    const s = step(createMotionState({}), walkTo([[0, 0], [0, 6]]), 150);
-    const z = s.root.position[2];
-    const side = step(s, walkTo([[0, 0], [4, z]]));
-    expect(side.root.position[2]).toBeCloseTo(z, 3);
-    expect(side.root.position[0]).toBeCloseTo(0, 3);
-  });
+});
+
+describe('a walk another way, ordered while walking', () => {
+  const facing = (s: MotionState): number => 2 * Math.atan2(s.root.rotation[1], s.root.rotation[3]);
+  const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  /** Steps for 2.5 s, past the turn or the stop: the most the speed (m/s) and the heading (degrees) change in a tick, and the slowest of the first second. */
+  const follow = (s: MotionState, input: MotionInput) => {
+    let [was, speed, cur] = [s, 1.25, step(s, input)];
+    let [jolt, turn, slowest] = [0, 0, Infinity];
+    for (let i = 0; i < 150; i++) {
+      const v = Math.hypot(cur.root.position[0] - was.root.position[0], cur.root.position[2] - was.root.position[2]) * 60;
+      jolt = Math.max(jolt, Math.abs(v - speed));
+      turn = Math.max(turn, between(facing(cur), facing(was)) * (180 / Math.PI));
+      if (i < 60) slowest = Math.min(slowest, v);
+      [was, speed, cur] = [cur, v, step(cur)];
+    }
+    return { jolt, turn, slowest, end: cur };
+  };
+
+  it('turns the body on the move, or slows it down first where it must turn round, and never stops it dead', () => {
+    const cruise = step(createMotionState({}), walkTo([[0, 0], [0, 8]]), 150);
+    for (const degrees of [20, -60, 90, -120, 170]) {
+      for (const phase of [4, 11, 28]) {
+        const s = step(cruise, {}, phase);
+        const a = (degrees * Math.PI) / 180;
+        const to: Vec2 = [Math.sin(a) * 5, s.root.position[2] + Math.cos(a) * 5];
+        const w = follow(s, walkTo([[0, 0], to]));
+        const at = `${degrees} degrees, phase ${phase}`;
+        expect(w.jolt, at).toBeLessThan(0.1);
+        expect(w.turn, at).toBeLessThan(2);
+        if (Math.abs(degrees) <= 60) expect(w.slowest, at).toBeGreaterThan(1.2);
+        expect(w.end.gait!.diagnostics, at).toEqual([]);
+        const { plan } = w.end.gait!;
+        const last = rootAt(plan, plan.end).position;
+        expect(Math.hypot(last[0] - to[0], last[1] - to[1]), at).toBeLessThan(1e-6);
+      }
+    }
+  }, 120_000);
+
+  it('follows a goal that moves, however often the order is renewed', () => {
+    let s = step(createMotionState({}), walkTo([[0, 0], [0, 8]]), 150);
+    const from = facing(s);
+    let far = 0;
+    for (let i = 0; i < 240; i++) {
+      // The goal stays 60 degrees to the left of the way the body faces.
+      const a = facing(s) + Math.PI / 3;
+      const [x, , z] = s.root.position;
+      const next = step(s, i % 6 === 0 ? walkTo([[x, z], [x + Math.sin(a) * 5, z + Math.cos(a) * 5]]) : {});
+      far += Math.hypot(next.root.position[0] - x, next.root.position[2] - z);
+      s = next;
+    }
+    expect(far).toBeGreaterThan(4);
+    expect(between(facing(s), from)).toBeGreaterThan(0.5);
+    expect(s.gait!.diagnostics.length).toBeLessThan(3);
+  }, 120_000);
 });
 
 describe('a long walk', () => {

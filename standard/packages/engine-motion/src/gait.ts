@@ -993,13 +993,12 @@ function walksAlready(g: GaitState, t: number, here: Vec2, params: WalkParams, c
   return ahead.length === asked.length && ahead.every((p, i) => Math.hypot(p[0] - asked[i][0], p[1] - asked[i][1]) < 1e-6);
 }
 
-/** A new path that sets out within this of the way the body faces goes straight on (radians: a tick of the planner's turn). */
-const STRAIGHT_ON = 2 * DEG;
-
 /**
  * Starts (or replaces) a walk at `tick` from where the root and the feet are: from standing when there is no gait yet
- * (the feet beside the root, `stepWidth` apart), otherwise from the current feet with any step in the air kept. A
- * command for the walk already under way changes nothing, so a caller may repeat it every tick.
+ * (the feet beside the root, `stepWidth` apart), otherwise from the current feet with any step in the air kept. On the
+ * move it goes on at the body's speed, in an arc from the way it faces onto the new path; where no arc leads there (the
+ * path sets out behind the body, or too close beside it) the body slows down first and turns where it comes to stand.
+ * A command for the walk already under way changes nothing, so a caller may repeat it every tick.
  */
 export function startGait(prev: GaitState | undefined, root: Transform, tick: number, cmd: WalkCommand): GaitState {
   const params = cmd.params ?? DEFAULT_WALK;
@@ -1009,17 +1008,17 @@ export function startGait(prev: GaitState | undefined, root: Transform, tick: nu
   if (prev && walksAlready(prev, tick - prev.startTick, here, params, cmd)) return prev;
   const path: Vec2[] = [here, ...cmd.path.slice(1)];
   let start: FootState;
-  let going: Pick<PlanOptions, 'inFlight' | 'speed' | 'first' | 'lead'> = {};
+  let going: Pick<PlanOptions, 'inFlight' | 'speed' | 'heading' | 'first' | 'lead'> = {};
   if (prev) {
     const t = tick - prev.startTick;
     const now = feetNow(prev, t);
     start = now.feet;
     if (now.inFlight) going = { inFlight: now.inFlight };
-    // Straight on, the body keeps its speed and the feet their turns; any other way it stops first, as from standing.
+    // On the move the body keeps its speed and its heading, and the feet their turns.
     const r = rootAt(prev.plan, t);
-    if (r.speed > 0 && path.length > 1 && Math.abs(wrap(Math.atan2(path[1][0] - here[0], path[1][1] - here[1]) - r.heading)) <= STRAIGHT_ON) {
+    if (r.speed > 0 && path.length > 1) {
       const due = prev.plan.steps.find((s) => s.lift >= t);
-      going = { ...going, speed: r.speed, ...(due && !now.inFlight ? { first: due.side, lead: due.lift - t } : {}) };
+      going = { ...going, speed: r.speed, heading: r.heading, ...(due && !now.inFlight ? { first: due.side, lead: due.lift - t } : {}) };
     }
   } else start = standingFeet(here, headingOf(root.rotation), params.stepWidth);
   const plan = planWalk(path, params, start, { rig, ...going });
@@ -1076,6 +1075,7 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
       rig,
       lead: 0,
       speed: r.speed,
+      heading: r.heading,
       recover: { side: lock.side, velocity },
       ...(now.inFlight && now.inFlight.side !== lock.side ? { inFlight: now.inFlight } : {}),
     }));
