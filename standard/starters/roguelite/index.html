@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Foxfire Shrine</title>
   <link rel="stylesheet" href="./game.css">
   <link rel="stylesheet" href="./panels.css">
@@ -51,13 +51,13 @@
       <div id="stick" hidden><div></div></div>
     </div>
     <section id="overlay" hidden>
-      <div id="reward" hidden>
+      <div id="reward" role="dialog" aria-modal="true" aria-live="polite" aria-labelledby="choose" aria-describedby="cleared next" hidden>
         <div class="kicker" id="cleared"></div>
         <h1 id="choose"></h1>
         <div id="cards"></div>
         <div id="next"></div>
       </div>
-      <div id="panel" hidden>
+      <div id="panel" role="dialog" aria-modal="true" aria-live="polite" aria-labelledby="headline" aria-describedby="reason summary" hidden>
         <div id="crest"></div>
         <div class="kicker" id="status"></div>
         <h1 id="headline"></h1>
