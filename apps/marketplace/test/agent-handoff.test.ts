@@ -4,7 +4,7 @@
 // with its Copy button, the Claude Code plugin commands with theirs, and no file download.
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POOF_REPO_SHORT, POOF_REPO_URL } from '@m/content/facts';
 import { getGenres, getPlatform } from '@m/data/load';
 import { getShowcase } from '@m/data/showcase';
@@ -157,6 +157,56 @@ describe('the dialog', () => {
     const dialog = mount();
     await act(async () => dialog.querySelector<HTMLButtonElement>('[data-copy="plugin"]')!.click());
     expect(writeText).toHaveBeenCalledWith(PLUGIN_COMMANDS.join('\n'));
+  });
+
+  describe('on a phone, where no coding agent runs', () => {
+    const share = vi.fn<(data: { title?: string; text?: string }) => Promise<void>>(() => Promise.resolve());
+    let media: typeof window.matchMedia;
+    beforeEach(() => {
+      media = window.matchMedia;
+    });
+    const send = (dialog: HTMLElement) => dialog.querySelector<HTMLButtonElement>('[data-copy="share"]');
+    const touch = (on: boolean) => {
+      window.matchMedia = ((q: string) => ({ matches: q.includes('coarse') ? on : true, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    };
+    afterEach(() => {
+      share.mockReset();
+      share.mockImplementation(() => Promise.resolve());
+      Reflect.deleteProperty(navigator, 'share');
+      window.matchMedia = media;
+    });
+
+    it('sends the sentence to the visitor’s computer through the phone’s own share sheet', async () => {
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      touch(true);
+      const dialog = mount(RACING);
+      expect(dialog.textContent).toContain('Your agent runs on your computer, so send the sentence there.');
+      await act(async () => send(dialog)!.click());
+      expect(share).toHaveBeenCalledWith({ title: 'Start a game with Poof', text: startSentence(RACING) });
+      expect(dialog.textContent).toContain('Shared. Open it on your computer and paste it into your agent.');
+    });
+
+    it('says nothing when the visitor closes the share sheet, and points at Copy when sharing fails', async () => {
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      touch(true);
+      const dialog = mount();
+      share.mockImplementationOnce(() => Promise.reject(new DOMException('closed', 'AbortError')));
+      await act(async () => send(dialog)!.click());
+      expect(dialog.querySelector('[role="status"]')?.textContent).toBe('');
+      share.mockImplementationOnce(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+      await act(async () => send(dialog)!.click());
+      expect(dialog.textContent).toContain('Sharing did not work here: copy the sentence instead.');
+    });
+
+    it('is not offered on a computer, or where the phone cannot share', () => {
+      touch(true);
+      expect(send(mount())).toBeNull();
+      act(() => root?.unmount());
+      host?.remove();
+      Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+      touch(false);
+      expect(send(mount())).toBeNull();
+    });
   });
 
   it('lists what the agent will do behind a disclosure', () => {

@@ -90,7 +90,8 @@ Owner decision 2026-12-19: the public repository is the address, and the hand-of
   coding agent, such as Claude Code or OpenAI Codex; it sets up Poof and opens your game, playable); the label of what the
   sentence carries (`handoffLabel`: `Like {game} · {genre} · {framework}`); the sentence in a read-only box (`user-select:
   all`) with a primary Copy button (Clipboard API, falling back to a hidden textarea + `execCommand`; "Copied" state and a
-  `role="status"` line); a secondary block "Using Claude Code? Add Poof as a plugin" with `PLUGIN_COMMANDS`
+  `role="status"` line); on a touch device with the Web Share API a first button "Send it to my computer" shares the sentence (no agent
+  runs on a phone), and Copy steps back to second; a secondary block "Using Claude Code? Add Poof as a plugin" with `PLUGIN_COMMANDS`
   (`/plugin marketplace add xkazm04/pof`, `/plugin install poof@poof`) and its own copy button; a disclosure "What your agent
   will do" listing `AGENT_STEPS` (START.md's steps in plain words). No file downloads. Modal `<dialog>`, focus on Back,
   Escape / backdrop / browser Back close it (`layerHistory`), focus returns to the opener.

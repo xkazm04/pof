@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 // The agent hand-off dialog: one sentence to paste into any AI coding agent (it names the public repository and
 // START.md, and carries the page's genre, framework or inspiration), the Claude Code plugin commands, and what the
-// agent will do. Mount it once per page; open it with openAgent() from ./openAgent. Self-contained: its own
+// agent will do. On a phone that can share, the sentence can be sent to the visitor's computer. Mount it once per page; open it with openAgent() from ./openAgent. Self-contained: its own
 // stylesheet, no page styles needed.
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Icon } from '../icons';
@@ -26,6 +26,9 @@ interface State {
 }
 
 const fresh = (o: OpenAgentOptions): State => ({ source: o.source, expanded: !!o.expanded, copied: null, status: null });
+
+/** A touch device that can share: no coding agent runs on it, so the sentence has to reach the visitor's computer. */
+const canSend = (): boolean => typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
 /** The Clipboard API, falling back to a hidden textarea and execCommand where it is refused. */
 async function copyText(content: string, host: HTMLElement, button: HTMLElement): Promise<boolean> {
@@ -146,6 +149,19 @@ export function AgentDialog() {
     setState((s) => (s ? { ...s, copied: ok ? what : null, status: { of: what, text } } : s));
   };
 
+  const send = async () => {
+    if (!state) return;
+    let text = 'Shared. Open it on your computer and paste it into your agent.';
+    try {
+      await navigator.share({ title: 'Start a game with Poof', text: startSentence(state.source) });
+    } catch (e) {
+      // Closing the share sheet is the visitor's choice, not a failure.
+      text = (e as { name?: string } | null)?.name === 'AbortError' ? '' : 'Sharing did not work here: copy the sentence instead.';
+    }
+    setState((s) => (s ? { ...s, status: { of: 'sentence', text } } : s));
+  };
+
+  const sendable = state !== null && canSend();
   const label = handoffLabel(state?.source);
   const status = (of: Copyable) => (
     <span role="status" className={styles.report}>
@@ -189,10 +205,17 @@ export function AgentDialog() {
                   <p id={SENTENCE_ID} className={styles.sentence} data-handoff="sentence">
                     {startSentence(state.source)}
                   </p>
+                  {sendable && <p>Your agent runs on your computer, so send the sentence there.</p>}
                   <div className={styles.copyRow}>
+                    {sendable && (
+                      <button type="button" className={styles.primary} data-copy="share" onClick={() => void send()}>
+                        <Icon name="external" />
+                        Send it to my computer
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className={styles.primary}
+                      className={sendable ? styles.secondary : styles.primary}
                       aria-label={state.copied === 'sentence' ? 'Copied the sentence' : 'Copy the sentence'}
                       aria-describedby={SENTENCE_ID}
                       data-copy="sentence"
