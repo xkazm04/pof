@@ -34,10 +34,16 @@ const CHASE_MS = 65, FLING_MS = 300;
 
 export function useView(input: ViewInput) {
   const { fit } = input;
-  const [held, setHeld] = useState<(Drawn & { fit: View }) | null>(null);
-  const drawn = useMemo<Drawn>(() => (held && held.fit === fit ? held : { k: fit.k, level: 'plan' }), [held, fit]);
+  const [held, setHeld] = useState<(Drawn & { fit: View; zoomed: boolean }) | null>(null);
+  // A new fit (a refresh, a resize) under a zoom the owner chose keeps the drawing; only its level may be another one.
+  const drawn = useMemo<Drawn>(() => {
+    if (held?.fit === fit) return held;
+    return held?.zoomed ? { k: held.k, level: levelFor(held.k / fit.k, held.level) } : { k: fit.k, level: 'plan' };
+  }, [held, fit]);
   const view = useRef<View>(fit), goal = useRef<View | null>(null), dest = useRef<View | null>(null), onScreen = useRef<Drawn>(drawn), raf = useRef<number | null>(null);
   const zoomed = useRef(false), wanted = useRef<Drawn>(drawn);
+  /** The level the switch was last told. */
+  const said = useRef<Level | null>(null);
   const live = useRef(input);
   useLayoutEffect(() => { live.current = input; });
 
@@ -58,10 +64,10 @@ export function useView(input: ViewInput) {
 
   const draw = useCallback((k: number) => {
     const c = live.current, level = levelFor(k / c.fit.k, wanted.current.level);
-    if (level !== wanted.current.level) c.onLevel(level);
+    if (level !== said.current) { said.current = level; c.onLevel(level); }
     if (level === wanted.current.level && k === wanted.current.k) return;
     wanted.current = { k, level };
-    setHeld({ fit: c.fit, k, level });
+    setHeld({ fit: c.fit, k, level, zoomed: zoomed.current });
   }, []);
   const stop = useCallback(() => { if (raf.current !== null) cancelAnimationFrame(raf.current); raf.current = null; goal.current = null; dest.current = null; }, []);
   const begin = useCallback(() => { const w = live.current.world.current; if (w) w.style.willChange = 'transform'; live.current.onMove(); }, []);

@@ -82,7 +82,10 @@ export interface PlanViewProps {
 const NAV = '[data-id],[data-fig],[data-group]';
 const INTENT_MS = 70, TIP_MS = 520, PEEK_MS = 140;
 
-export default function PlanView(props: PlanViewProps) {
+/** One stage per game: another game's plan opens whole, with its own zoom and its own place for the keyboard. */
+export default function PlanView(props: PlanViewProps) { return <Stage key={props.gameId} {...props} />; }
+
+function Stage(props: PlanViewProps) {
   const { gameId, l0, model, art, img, demo, lens, wingFocus, handle } = props;
   const { plan, lots, groups, flags, info, sums, asks, hall } = model;
   const stageRef = useRef<HTMLElement>(null), plateRef = useRef<HTMLDivElement>(null), worldRef = useRef<HTMLDivElement>(null), signRef = useRef<HTMLDivElement>(null);
