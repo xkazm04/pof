@@ -16,6 +16,8 @@
  *  - `studio_council_runs` - internal: a council run started for a round that does not exist yet; `syncRounds` turns a
  *    finished run into that round.
  *  - `studio_notes` - the history of the owner's exploration-level notes (the latest is `studio_explorations.owner_note`).
+ *  - `studio_notices` - what the owner did on a question that asks for no work: set aside, taken up again, saved
+ *    marks (`./ownerNotices.ts`). The agent reads and settles them; no page shows them.
  * Later columns (`PRAGMA table_info` + `ALTER`): `studio_variants.recommended`, `studio_explorations.owner_note`.
  */
 import type Database from 'better-sqlite3';
@@ -96,6 +98,19 @@ export function ensureStudioTables(db: Database.Database): void {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_studio_notes_exploration ON studio_notes(exploration_id, created_at);
+    CREATE TABLE IF NOT EXISTS studio_notices (
+      id TEXT PRIMARY KEY,
+      game_id TEXT NOT NULL,
+      exploration_id TEXT NOT NULL,
+      change TEXT,
+      variant_ids TEXT NOT NULL,
+      since TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      state TEXT NOT NULL,
+      settled_at TEXT,
+      note TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_studio_notices_game ON studio_notices(game_id, state, created_at);
   `);
   // Columns added after the first schema (pof.studio/1 stays: both are optional on the wire).
   addMissingColumns(db, 'studio_variants', { recommended: 'INTEGER NOT NULL DEFAULT 0' });
@@ -170,6 +185,21 @@ export interface RequestRow {
   kind: string | null;
   state: string;
   created_at: string;
+  settled_at: string | null;
+  note: string | null;
+}
+
+export interface NoticeRow {
+  id: string;
+  game_id: string;
+  exploration_id: string;
+  /** `parked` or `resumed`; null when only marks or words changed. */
+  change: string | null;
+  variant_ids: string;
+  /** When the first change of this unread pile was made: the owner's words from then on belong to it. */
+  since: string;
+  created_at: string;
+  state: string;
   settled_at: string | null;
   note: string | null;
 }

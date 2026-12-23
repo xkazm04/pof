@@ -1,4 +1,5 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
+import { emptyNote, ownerInbox, phraseStudioItem } from './waiting.js';
 
 /**
  * The status family (Floor Plan WP2, 2026-12-17): the tools the owner's own LLM agent uses to onboard a game into
@@ -356,11 +357,11 @@ After drafting, ask in chat about decisions no file answers, one question per me
 If the user answers in batches, ask several related questions at once and write every answer they give. A decision worth comparing goes to the Decision Studio instead: the \`decide\` tools (\`pof_decide_open\`, \`pof_decide_add_round\`; \`council\` tools make variants) and the Hall, \`/?g=<gameId>&at=hall\` (one decision: \`&at=hall/decision:<gameId>:<dimension>\`). The owner's pick comes back as an answer in the inbox (i).
 
 ## (i) Every turn: the inbox first
-Start every turn with \`poof_inbox { gameId }\`. For each click:
+Start every turn with \`poof_inbox { gameId }\`: clicks and Hall items. For each:
 1. Do what its \`todo\` says: bring the decisions that depend on it, the problems about it and the game's files into line.
 2. Settle it with \`poof_inbox_ack { gameId, id, state: "applied", note }\`, where the note says in one line what you changed.
 3. If you cannot apply it, use \`state: "failed"\` and give the reason.
-An unacked click expires after 7 days. A 409 on ack means it was already settled (superseded or expired); move on.
+An unacked click expires after 7 days. A 409 on ack means it was settled or replaced: read again.
 
 ## (j) Tell the user what they will see
 After a pass, say briefly what the Floor Plan now shows: readiness, area states, the top problem and its choices, what waits for them, the next question.
@@ -698,36 +699,35 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_inbox',
     annotations: readOnly('Poof status: inbox'),
     description:
-      'The owner\'s pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision, problem or thought (`target`), and what to do next (`todo`). A `thought` click is work the owner gave you. '
-      + 'Call it at the start of every turn. For each click, bring dependent decisions, problems and files into line, then settle it with poof_inbox_ack. This read never acks anything.',
+      'Everything the owner did that waits for you, oldest first: clicks on the Floor Plan, thoughts, and from the Hall new-round requests, notes, the production hand-off, a question set aside or taken up again, and saved marks. '
+      + 'Each item says what the owner did (`said`), their own words, and what to do next (`todo`), which names the call that settles it (poof_inbox_ack). Reading never acks or settles anything.',
     inputSchema: obj({ gameId: GAME_ID }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; an empty inbox answers pending: 0.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
-      const res = await pof.get(statusPaths.inbox(gameId));
-      const items = arr(isObj(res) ? res.items : undefined).filter(isObj);
-      if (items.length === 0) return { gameId, pending: 0, items: [], note: 'No pending clicks.' };
-      // Names only: a snapshot that cannot be read leaves the items phrased by id.
+      const inbox = ownerInbox(await pof.get(statusPaths.inbox(gameId)));
+      // Names only: a snapshot that cannot be read leaves the clicks phrased by id.
       let snap: unknown;
-      try { snap = await pof.get(statusPaths.snapshot(gameId)); } catch { snap = undefined; }
-      return {
-        gameId,
-        pending: items.length,
-        items: items.map((it) => phraseInboxItem(it, snap)),
-        note: 'Process each click, then ack it with poof_inbox_ack { gameId, id, state, note }. Nothing is acked until you do.',
-      };
+      if (inbox.clicks.length) { try { snap = await pof.get(statusPaths.snapshot(gameId)); } catch { snap = undefined; } }
+      const items = [
+        ...inbox.clicks.map((it) => phraseInboxItem({ ...it, gameId }, snap)),
+        ...inbox.studio.map((it) => phraseStudioItem(it, gameId)),
+      ].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+      const note = inbox.missing
+        ?? (items.length ? 'Do each todo, then settle it with poof_inbox_ack { gameId, id, state, note }. Nothing is settled until you do.' : emptyNote(gameId, inbox.hasStatus));
+      return { gameId, pending: items.length, items, note };
     },
   },
   {
     name: 'poof_inbox_ack',
-    annotations: writes('Poof status: ack a click', { idempotent: false }),
+    annotations: writes('Poof status: settle an inbox item', { idempotent: false }),
     description:
-      'Settle one owner click from poof_inbox: `applied` when you brought everything into line, `failed` with the reason when you could not. '
-      + 'On a `thought` click, `applied` means only "I read it" and never changes the thought; `failed` stops the thought and shows the owner your note. '
-      + 'The note is one line the owner reads in the history. A 409 means the click was already settled (by a newer click, by expiry or by an earlier ack); move on.',
+      'Settle one item of poof_inbox (a click, a thought message, a Studio request or notice): `applied` when you did what its todo says, `failed` with the reason when you could not. '
+      + 'On a `thought` item, `applied` means only "I read it" and never changes the thought; `failed` stops the thought and shows the owner your note. '
+      + 'The note is one line the owner can read. A 409 means the item was already settled or replaced by a newer one: read poof_inbox again.',
     inputSchema: obj({
       gameId: GAME_ID,
-      id: { type: 'string', description: 'The click id from poof_inbox.' },
+      id: { type: 'string', description: 'The item id from poof_inbox.' },
       state: { type: 'string', enum: [...ACK_STATES] },
       note: { type: 'string', description: 'One line: what you changed, or why you could not.' },
     }, ['gameId', 'id', 'state', 'note']),

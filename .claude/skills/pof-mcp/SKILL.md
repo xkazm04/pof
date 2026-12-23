@@ -11,11 +11,12 @@ work with your own tools and report it as facts. Arguments and example answers: 
 
 ## Every turn in a game's folder
 
-1. **`poof_inbox {gameId}` first** (the id in `pof.game.json`). It holds what the owner clicked since your last turn; the
-   `UserPromptSubmit` hook in `tools/pof-mcp/hooks/` may already have listed the clicks in the message.
-2. Do each click's `todo`, then `poof_inbox_ack {gameId, id, state, note}`. Nothing acks for you.
-3. While a decision is open for comparison: `pof_decide_answers {gameId, since}` for picks and notes,
-   `pof_decide_requests` for "more" requests, settled with `pof_decide_request_done`.
+1. **`poof_inbox {gameId}` first** (the id in `pof.game.json`). It holds everything the owner did that waits for you:
+   clicks, thoughts, and from the Hall requests, notes, set-aside questions and saved marks. The `UserPromptSubmit` hook
+   in `tools/pof-mcp/hooks/` may already have listed them in the message.
+2. Do each item's `todo`, then `poof_inbox_ack {gameId, id, state, note}`. Nothing acks for you.
+3. `pof_decide_requests` lists the requests alone, and `pof_decide_answers {gameId, since}` every question's history of
+   picks and notes.
 
 ## Facts (the `status` group)
 

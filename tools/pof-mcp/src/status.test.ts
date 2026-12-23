@@ -401,8 +401,9 @@ test('each kind of click is phrased with what the owner did and what to do next'
 });
 
 test('poof_inbox lists pending clicks phrased, never acks, and reads no snapshot when empty', async () => {
-  const empty = mock(() => ({ items: [] }));
+  const empty = mock(() => ({ items: [], studio: [], hasStatus: true }));
   const none = await tool('poof_inbox').handler({ gameId: 'demo' }, empty.pof) as Record<string, any>;
+  assert.equal(none.note, 'Nothing is waiting from the owner.');
   assert.equal(none.pending, 0);
   assert.deepEqual(empty.calls, [{ method: 'get', path: '/api/games/demo/status/inbox?state=pending' }]);
 
@@ -417,6 +418,22 @@ test('poof_inbox lists pending clicks phrased, never acks, and reads no snapshot
   const blind = mock((c) => { if (c.path.includes('/inbox')) return { items: [item({ kind: 'move', dimension: 'vision.item0', payload: { from: 'open', to: 'na' } })] }; throw new PofApiError('down', 500); });
   const out2 = await tool('poof_inbox').handler({ gameId: 'demo' }, blind.pof) as Record<string, any>;
   assert.equal(out2.items[0].said, 'The owner moved vision.item0 from open to na.');
+});
+
+test('poof_inbox holds the Hall items too, oldest first, and never says nothing waits when it cannot know', async () => {
+  const click = item({ id: 'ib-9', kind: 'answer', dimension: 'vision.item0', createdAt: '2026-12-17T11:00:00.000Z', payload: { value: 'v' } });
+  const aside = { id: 'nt-1', kind: 'set-aside', createdAt: '2026-12-17T10:00:00.000Z', explorationId: 'ex-1', dimension: 'play.item1', question: 'How fast?', words: ['later'], marks: [{ round: 1, label: 'B', verdict: 'drop', note: 'too busy' }] };
+  const both = mock((c) => (c.path.includes('/inbox') ? { items: [click], studio: [aside], hasStatus: true } : snapshot()));
+  const out = await tool('poof_inbox').handler({ gameId: 'demo' }, both.pof) as Record<string, any>;
+  assert.equal(out.pending, 2);
+  assert.deepEqual(out.items.map((i: Record<string, any>) => i.id), ['nt-1', 'ib-9']);
+  assert.match(out.items[0].said, /set aside "How fast\?" \(play\.item1\)\. They wrote: "later" Marks: round 1 B dropped: "too busy"/);
+  assert.match(out.items[0].todo, /Nothing to answer.*poof_inbox_ack \{ gameId: "demo", id: "nt-1"/);
+
+  const older = await tool('poof_inbox').handler({ gameId: 'demo' }, mock(() => ({ items: [] })).pof) as Record<string, any>;
+  assert.match(older.note, /restart or update Poof/);
+  const bare = await tool('poof_inbox').handler({ gameId: 'demo' }, mock(() => ({ items: [], studio: [], hasStatus: false })).pof) as Record<string, any>;
+  assert.match(bare.note, /registered and has no project status yet/);
 });
 
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────

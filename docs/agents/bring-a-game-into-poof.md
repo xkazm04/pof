@@ -17,7 +17,7 @@ The rooms are drawn from the decisions, the records and the production facts you
 
 - **You write the status**, through Poof's MCP tools.
 - **The user mostly talks to you**, in chat.
-- **When the user clicks an option on the Floor Plan,** the click lands at once and waits in the game's inbox. You process it on their next message.
+- **When the user clicks an option on the Floor Plan,** or asks, notes or sets something aside in the Hall, it lands at once and waits in the game's inbox. You process it on their next message.
 
 ## If the game does not exist yet
 

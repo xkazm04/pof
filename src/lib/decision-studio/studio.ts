@@ -34,6 +34,7 @@ import { copyInto, copySourceRoots, fileInsideDir, roundDir } from './fileArea';
 import {
   getStudioDb, type CouncilRunRow, type ExplorationRow, type NoteRow, type RequestRow, type RoundRow, type VariantRow,
 } from './studioDb';
+import { queueNotice, supersedeNotices } from './ownerNotices';
 import type {
   Exploration, ExplorationState, Round, StudioRequest, StudioSubmit, Variant, VariantVerdict,
 } from './types';
@@ -453,7 +454,11 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       const out: Omit<SubmitResult, 'exploration'> = {};
       const setVerdict = db.prepare('UPDATE studio_variants SET verdict = ? WHERE id = ?');
       const setNote = db.prepare('UPDATE studio_variants SET note = ? WHERE id = ?');
+      /** The options whose mark or note this submit really changed: saving what is already there tells the agent nothing. */
+      const marked: string[] = [];
       for (const v of cleanVerdicts) {
+        const cur = variantOf(v.variantId);
+        if (cur.verdict !== v.verdict || (v.note !== undefined && (v.note.trim() || null) !== cur.note)) marked.push(v.variantId);
         setVerdict.run(v.verdict, v.variantId);
         if (v.note !== undefined) setNote.run(v.note.trim() || null, v.variantId);
       }
@@ -520,6 +525,12 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
           },
         };
         out.roundId = roundId;
+      }
+      // The agent hears of every change. A pick's inbox item and a request say the rest, so a notice would repeat them;
+      // a council round is served by Poof and asks nothing of the agent.
+      if (pickedId || out.requestId) supersedeNotices(db, ex.id, at);
+      else if (!more && (park !== undefined || marked.length || note)) {
+        queueNotice(db, gameId, ex.id, at, { ...(park === undefined ? {} : { change: park ? 'parked' as const : 'resumed' as const }), variantIds: marked });
       }
       // Any change moves `updated_at`: the agent's answers read (`listAnswers`) is keyed on it.
       if (cleanVerdicts.length || override || note || more) db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, ex.id);

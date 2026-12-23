@@ -46,6 +46,15 @@ Studio always agree.
   direction is the note. The agent reads `GET /api/games/[gameId]/studio/answers?since=` (pof-mcp
   `pof_decide_answers`) each turn and passes the returned `next` as the following `since`;
   `GET /studio` carries `recentRequests` (the last 50 in any state, with `settledAt`).
+- **One inbox.** `GET /api/games/[gameId]/status/inbox?state=pending` (pof-mcp `poof_inbox`, and the hook) holds the
+  clicks (`items`) and, in `studio`, every unsettled request (`new-round`, `note`, `handoff`) and notice
+  (`ownerWaiting.ts`). A **notice** (`studio_notices`, `ownerNotices.ts`) is what asks for no work: set aside, taken up
+  again, saved marks or a note on a settled question. No page reads it, so it never looks like waiting work. One is
+  pending per question: a newer change replaces it under a new id (the old id answers 409), and a pick or a request
+  replaces it too. A council preset run is Poof's own work and queues nothing.
+- **Settling.** `POST .../status/inbox/ack` takes any of the inbox's ids (`rq-` and `nt-` too: `applied` = done), and a
+  request is also settled by `POST .../studio/requests`; either way once. A read settles nothing.
+- An id Poof does not know is refused by these routes and names the close one (`game-status/gameRefusal.ts`).
 - Agent side: pof-mcp `decide` group (`pof_decide_list`, `pof_decide_open`, `pof_decide_add_round`
   with `copyFrom`, `pof_decide_requests`, `pof_decide_answers`, `pof_decide_request_done`); seed script
   `scripts/decision-studio/import-spike.mjs`.

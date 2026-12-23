@@ -2,6 +2,7 @@
  * Server-only helpers shared by the `/api/games/[gameId]/studio/*` routes: game resolution and the result envelope.
  */
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { unknownGame } from '@/lib/game-status/gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import type { StudioResult } from './studio';
@@ -13,7 +14,7 @@ export async function studioGame(ctx: GameCtx): Promise<{ ok: true; gameId: stri
   const { gameId } = await ctx.params;
   if (!isWellFormedGameId(gameId)) return { ok: false, res: apiError('Unknown game', 404) };
   const game = resolveGame(gameId);
-  if (!game.ok) return { ok: false, res: apiError(game.error, 404) };
+  if (!game.ok) return { ok: false, res: apiError(unknownGame(gameId) ?? game.error, 404) };
   return { ok: true, gameId };
 }
 

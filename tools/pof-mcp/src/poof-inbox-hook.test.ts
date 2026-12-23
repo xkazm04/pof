@@ -96,13 +96,13 @@ test('no pof.game.json and no POOF_GAME_ID: prints nothing, exits 0, calls nobod
 });
 
 test('no pending items: prints nothing and exits 0', async () => {
-  const s = await stub(() => ({ status: 200, body: { success: true, data: { items: [] } } }));
+  const s = await stub(() => ({ status: 200, body: { success: true, data: { items: [], studio: [] } } }));
   const dir = tmpDir();
   try {
     const r = await runHook({ cwd: dir, prompt: 'hi' }, { POOF_GAME_ID: 'demo', POOF_APP_ORIGIN: s.origin }, dir);
     assert.equal(r.code, 0);
     assert.equal(r.stdout, '');
-    assert.deepEqual(s.seen.map((x) => x.url).sort(), ['/api/games/demo/status/inbox?state=pending', '/api/games/demo/studio/requests']);
+    assert.deepEqual(s.seen.map((x) => x.url), ['/api/games/demo/status/inbox?state=pending']);
   } finally {
     await s.close();
   }
@@ -124,7 +124,7 @@ test('pending items: lists them, tells the agent to process and ack, sends the o
     assert.match(ctx, /- id ib-2 · decide-for-me on problem p-build · Asked Claude Code to decide/);
     assert.ok(ctx.length < 10000, 'Claude Code caps context at 10,000 characters');
     assert.equal(s.seen[0].token, 'sekret');
-    assert.equal(s.seen.length, 2, 'two reads, never an ack');
+    assert.equal(s.seen.length, 1, 'one read, never an ack');
   } finally {
     await s.close();
   }
@@ -178,7 +178,7 @@ test('Poof refusing the read (401): one line naming the refusal, exit 0', async 
   try {
     const r = await runHook({ cwd: dir }, { POOF_GAME_ID: 'demo', POOF_APP_ORIGIN: s.origin }, dir);
     assert.equal(r.code, 0);
-    assert.match(contextOf(r), /refused the inbox and Studio requests read for "demo" \(HTTP 401: Unauthorized/);
+    assert.match(contextOf(r), /refused the inbox read for "demo" \(HTTP 401: Unauthorized/);
   } finally {
     await s.close();
   }
@@ -199,70 +199,52 @@ test('garbage on stdin still exits 0', async () => {
   assert.equal(r.stdout, '');
 });
 
-/** The hook imported, with its fetch replaced: what each of the two reads answers is chosen per test. */
-type Reply = unknown[] | 'down';
-async function inject(inbox: Reply, requests: Reply): Promise<{ ctx: string; urls: string[]; together: boolean }> {
+/** The hook imported, with its fetch replaced: what the one inbox read answers is chosen per test. */
+async function inject(reply: { items?: unknown[]; studio?: unknown[] } | 'down'): Promise<{ ctx: string; urls: string[] }> {
   const { runHook: run } = (await import(pathToFileURL(HOOK).href)) as { runHook: (input: unknown, env: object, fetchImpl: unknown) => Promise<string> };
   const urls: string[] = [];
-  let started = 0;
-  let together = true;
   const fetchImpl = async (url: string) => {
     urls.push(url);
-    started++;
-    await new Promise((r) => setImmediate(r));
-    together &&= started === 2;
-    const isInbox = url.includes('/status/inbox');
-    const reply = isInbox ? inbox : requests;
     if (reply === 'down') throw new Error('socket hang up');
-    return { status: 200, json: async () => ({ success: true, data: isInbox ? { items: reply } : { requests: reply } }) };
+    return { status: 200, json: async () => ({ success: true, data: reply }) };
   };
   const ctx = await run({}, { POOF_GAME_ID: 'demo' }, fetchImpl);
-  return { ctx, urls, together };
+  return { ctx, urls };
 }
 
-const REQUEST = { id: 'rq-1', explorationId: 'ex-1', direction: 'Make it darker,\nwith less fog', state: 'pending', createdAt: '2026-12-17T09:00:00.000Z' };
+const NEW_ROUND = { id: 'rq-1', kind: 'new-round', dimension: 'look.animation', words: ['Make it darker,\nwith less fog'], createdAt: '2026-12-17T09:00:00.000Z' };
+const ASIDE = { id: 'nt-2', kind: 'set-aside', dimension: 'play.pace', createdAt: '2026-12-17T10:00:00.000Z', marks: [{ label: 'A' }] };
 
-test('both reads are made at the same time, and nothing waiting prints nothing', async () => {
-  const r = await inject([], []);
+test('one read, and nothing waiting prints nothing', async () => {
+  const r = await inject({ items: [], studio: [] });
   assert.equal(r.ctx, '');
-  assert.equal(r.urls.length, 2);
-  assert.ok(r.together);
+  assert.equal(r.urls.length, 1);
 });
 
-test('only requests: the count, each direction in one line, and the tools', async () => {
-  const { ctx } = await inject([], [REQUEST, { ...REQUEST, id: 'rq-2', direction: 'x'.repeat(5000) }]);
-  assert.match(ctx, /^Poof: 2 Studio request\(s\)/);
-  assert.match(ctx, /- request rq-1 · question ex-1 · Make it darker, with less fog/);
-  for (const tool of ['pof_decide_requests', 'pof_decide_list', 'pof_decide_add_round', 'pof_decide_request_done']) assert.ok(ctx.includes(tool), tool);
+test('Hall items: the count, each in one line, and the calls that read and settle them', async () => {
+  const { ctx } = await inject({ items: [], studio: [NEW_ROUND, ASIDE] });
+  assert.match(ctx, /^Poof: 2 item\(s\) from the owner in the Hall/);
+  assert.match(ctx, /- id rq-1 · new round asked on decision look\.animation · Make it darker, with less fog/);
+  assert.match(ctx, /- id nt-2 · question set aside on decision play\.pace · 1 option\(s\) marked or noted/);
+  assert.match(ctx, /poof_inbox \{ gameId: "demo" \}/);
+  assert.match(ctx, /poof_inbox_ack/);
   assert.doesNotMatch(ctx, /click/);
-  assert.ok(ctx.length < 2000, 'a long direction is cut');
 });
 
-test('only inbox: the clicks with the owner note, and no word of requests', async () => {
-  const { ctx } = await inject([{ ...ITEM, payload: { applied: 'Picked A', note: 'but\ndarker' } }], []);
-  assert.match(ctx, /· Picked A · owner's note: but darker · at /);
-  assert.doesNotMatch(ctx, /Studio request/);
-});
-
-test('both: clicks first, then requests, under the limit', async () => {
+test('clicks and Hall items are told once each, under the limit', async () => {
   const items = Array.from({ length: 80 }, (_, i) => ({ ...ITEM, id: `ib-${i}`, payload: { applied: 'y'.repeat(400), note: 'z'.repeat(400) } }));
-  const requests = Array.from({ length: 30 }, (_, i) => ({ ...REQUEST, id: `rq-${i}`, direction: 'x'.repeat(400) }));
-  const { ctx } = await inject(items, requests);
-  assert.ok(ctx.indexOf('80 click(s)') < ctx.indexOf('30 Studio request(s)'));
-  assert.match(ctx, /…and 20 more \(pof_decide_requests/);
+  const studio = Array.from({ length: 30 }, (_, i) => ({ ...NEW_ROUND, id: `rq-${i}`, words: ['x'.repeat(400)] }));
+  const { ctx } = await inject({ items, studio });
+  assert.ok(ctx.indexOf('80 click(s)') < ctx.indexOf('30 item(s) from the owner'));
+  assert.match(ctx, /…and 20 more \(poof_inbox lists them all\)/);
+  assert.equal(ctx.split('- id rq-1 ').length, 2);
   assert.ok(ctx.length < 10000, `${ctx.length} characters`);
 });
 
-test('one read failing never hides the other', async () => {
-  const noRequests = await inject([ITEM], 'down');
-  assert.match(noRequests.ctx, /- id ib-1/);
-  assert.match(noRequests.ctx, /the owner's Studio requests for "demo" were not checked/);
-  const noInbox = await inject('down', [REQUEST]);
-  assert.match(noInbox.ctx, /- request rq-1/);
-  assert.match(noInbox.ctx, /the owner's Floor Plan clicks for "demo" were not checked/);
-  const neither = await inject('down', 'down');
-  assert.equal(neither.ctx.split('\n').length, 1);
-  assert.match(neither.ctx, /clicks and the owner's Studio requests/);
+test('an older Poof is named, never read as nothing waiting', async () => {
+  const { ctx } = await inject({ items: [] });
+  assert.match(ctx, /restart or update Poof/);
+  assert.match((await inject('down')).ctx, /clicks and Hall requests for "demo" were not checked/);
 });
 
 test('a thought click names the thought and the call that reads it', async () => {

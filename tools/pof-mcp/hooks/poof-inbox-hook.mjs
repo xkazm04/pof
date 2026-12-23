@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * poof-inbox-hook: a Claude Code `UserPromptSubmit` hook that adds the owner's pending Floor Plan clicks and Studio
- * requests to the user's next message, so the agent processes them before anything else. Plain Node ESM, no
+ * poof-inbox-hook: a Claude Code `UserPromptSubmit` hook that adds what the owner did in Poof (Floor Plan clicks, Hall
+ * requests, notes and feedback) to the user's next message, so the agent processes it before anything else. Plain Node ESM, no
  * dependencies.
  *
  * Contract (Claude Code hooks reference, https://code.claude.com/docs/en/hooks):
@@ -15,11 +15,9 @@
  *    (then `CLAUDE_PROJECT_DIR`, then the process cwd). No game found: prints nothing.
  *  - GET `<origin>/api/games/<gameId>/status/inbox?state=pending`, origin `POOF_APP_ORIGIN`, else `POF_APP_ORIGIN`,
  *    else `http://127.0.0.1:3001`; `x-operator-token: $POF_OPERATOR_TOKEN` when set (what `requireOperator` reads).
- *  - At the same time, GET `<origin>/api/games/<gameId>/studio/requests` (the pending "more" requests). Each read
- *    gives up after 1.5 s, so both together take no longer than that.
- *  - Nothing pending: prints nothing. Clicks: lists them and tells the agent to process and ack them. Requests: names
- *    the count, each direction in one line, and the tools that serve them.
- *    Poof unreachable or answering an error: one line of context saying which read was not made; the other still shows.
+ *  - That one read holds the clicks and the Hall's requests and notices, each once. It gives up after 1.5 s.
+ *  - Nothing pending: prints nothing. Otherwise it lists each item in a line and names the calls that read and settle
+ *    them. Poof unreachable or answering an error: one line saying nothing was checked.
  *  - It never acks or settles anything.
  */
 import fs from 'node:fs';
@@ -30,7 +28,7 @@ export const FETCH_TIMEOUT_MS = 1500;
 export const DEFAULT_ORIGIN = 'http://127.0.0.1:3001';
 const GAME_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const MAX_ITEMS = 20;
-const MAX_REQUESTS = 10;
+const MAX_STUDIO = 10;
 const MAX_CHARS = 9000;
 
 /** The nearest `pof.game.json` id at or above `start`, or null. Never throws. */
@@ -108,23 +106,33 @@ export function contextFor(gameId, items, origin = DEFAULT_ORIGIN, maxChars = MA
   return lines.join('\n');
 }
 
-/** The context text for the pending Studio requests (empty string when there are none). */
-export function requestsFor(gameId, requests, origin = DEFAULT_ORIGIN) {
-  if (!requests.length) return '';
-  const url = `${origin}/api/games/${gameId}/studio/requests`;
+const STUDIO_WHAT = {
+  'new-round': 'new round asked',
+  note: 'note',
+  handoff: 'moved to production',
+  'set-aside': 'question set aside',
+  'taken-up': 'question taken up again',
+  feedback: 'marks or notes saved',
+};
+
+/** One Studio item (a request or a notice) in one line. */
+function describeStudio(item) {
+  const on = item.dimension ? ` on decision ${oneLine(item.dimension, 80)}` : '';
+  const words = Array.isArray(item.words) && item.words.length ? ` · ${oneLine(item.words.join(' | '))}` : '';
+  const marks = Array.isArray(item.marks) && item.marks.length ? ` · ${item.marks.length} option(s) marked or noted` : '';
+  return `- id ${oneLine(item.id, 40)} · ${STUDIO_WHAT[item.kind] ?? oneLine(item.kind, 30)}${on}${words}${marks}`;
+}
+
+/** The context text for the pending Studio items (empty string when there are none). */
+export function studioFor(gameId, items) {
+  if (!items.length) return '';
   const lines = [
-    `Poof: ${requests.length} Studio request(s) from the owner for game "${gameId}" wait for you. `
-    + `Call pof_decide_requests { gameId: "${gameId}" } for each one in full, read its question with pof_decide_list { gameId: "${gameId}", explorationId }, `
-    + 'answer it (a new round with pof_decide_add_round), then settle it with '
-    + `pof_decide_request_done { gameId: "${gameId}", id, state: "done" | "failed", note }. `
-    + `Without the pof_decide_* tools, use HTTP: GET ${url}, then POST ${url} with JSON { id, state, note }.`,
-    'Waiting requests, oldest first:',
+    `Poof: ${items.length} item(s) from the owner in the Hall for game "${gameId}" wait for you. `
+    + `Call poof_inbox { gameId: "${gameId}" } for each one in full and what it asks of you, then settle it with poof_inbox_ack { gameId: "${gameId}", id, state, note }.`,
+    'Waiting in the Hall, oldest first:',
   ];
-  for (const r of requests.slice(0, MAX_REQUESTS)) {
-    const on = r.explorationId ? ` · question ${oneLine(r.explorationId, 40)}` : '';
-    lines.push(`- request ${oneLine(r.id, 40)}${on} · ${oneLine(r.direction)}`);
-  }
-  if (requests.length > MAX_REQUESTS) lines.push(`- …and ${requests.length - MAX_REQUESTS} more (pof_decide_requests lists them all).`);
+  for (const it of items.slice(0, MAX_STUDIO)) lines.push(describeStudio(it));
+  if (items.length > MAX_STUDIO) lines.push(`- …and ${items.length - MAX_STUDIO} more (poof_inbox lists them all).`);
   return lines.join('\n');
 }
 
@@ -146,18 +154,13 @@ async function read(url, headers, fetchImpl) {
   }
 }
 
-const WHAT = {
-  inbox: { read: 'inbox', unchecked: "the owner's Floor Plan clicks", call: 'poof_inbox' },
-  requests: { read: 'Studio requests', unchecked: "the owner's Studio requests", call: 'pof_decide_requests' },
-};
-
-/** One line for reads that failed the same way. */
-function failureLine(gameId, origin, { kind, why }, whats) {
-  const unchecked = whats.map((w) => w.unchecked).join(' and ');
-  const calls = whats.map((w) => `${w.call} { gameId: "${gameId}" }`).join(' and ');
-  if (kind === 'refused') return `Poof at ${origin} refused the ${whats.map((w) => w.read).join(' and ')} read for "${gameId}" (${why}), so ${unchecked} were not checked this turn.`;
-  if (kind === 'no-json') return `Poof at ${origin} answered ${why} without JSON, so ${unchecked} for "${gameId}" were not checked this turn; call ${calls} when it is back.`;
-  return `Poof is not reachable at ${origin} (${why}), so ${unchecked} for "${gameId}" were not checked this turn; call ${calls} once Poof is running.`;
+/** One line for a read that failed: nothing was checked, so nothing may be taken as "nothing waits". */
+function failureLine(gameId, origin, { kind, why }) {
+  const unchecked = "the owner's clicks and Hall requests";
+  const call = `poof_inbox { gameId: "${gameId}" }`;
+  if (kind === 'refused') return `Poof at ${origin} refused the inbox read for "${gameId}" (${why}), so ${unchecked} were not checked this turn.`;
+  if (kind === 'no-json') return `Poof at ${origin} answered ${why} without JSON, so ${unchecked} for "${gameId}" were not checked this turn; call ${call} when it is back.`;
+  return `Poof is not reachable at ${origin} (${why}), so ${unchecked} for "${gameId}" were not checked this turn; call ${call} once Poof is running.`;
 }
 
 const listOf = (v) => (Array.isArray(v) ? v.filter((i) => i && typeof i === 'object') : []);
@@ -170,22 +173,15 @@ export async function runHook(input, env = process.env, fetchImpl = globalThis.f
   const gameId = resolveGameId(input, env);
   if (!gameId) return '';
   const origin = originOf(env);
-  const base = `${origin}/api/games/${gameId}`;
   const headers = { accept: 'application/json', ...(env.POF_OPERATOR_TOKEN ? { 'x-operator-token': env.POF_OPERATOR_TOKEN } : {}) };
-  const [inbox, studio] = await Promise.all([
-    read(`${base}/status/inbox?state=pending`, headers, fetchImpl),
-    read(`${base}/studio/requests`, headers, fetchImpl),
-  ]);
-  const asked = studio.failure ? '' : requestsFor(gameId, listOf(studio.data && studio.data.requests), origin);
-  const clicked = inbox.failure ? '' : contextFor(gameId, listOf(inbox.data && inbox.data.items), origin, MAX_CHARS - asked.length);
-  const failed = [];
-  if (inbox.failure && studio.failure && inbox.failure.kind === studio.failure.kind && inbox.failure.why === studio.failure.why) {
-    failed.push(failureLine(gameId, origin, inbox.failure, [WHAT.inbox, WHAT.requests]));
-  } else {
-    if (inbox.failure) failed.push(failureLine(gameId, origin, inbox.failure, [WHAT.inbox]));
-    if (studio.failure) failed.push(failureLine(gameId, origin, studio.failure, [WHAT.requests]));
-  }
-  return [clicked, asked, ...failed].filter(Boolean).join('\n\n');
+  const inbox = await read(`${origin}/api/games/${gameId}/status/inbox?state=pending`, headers, fetchImpl);
+  if (inbox.failure) return failureLine(gameId, origin, inbox.failure);
+  const data = inbox.data || {};
+  const asked = studioFor(gameId, listOf(data.studio));
+  const clicked = contextFor(gameId, listOf(data.items), origin, MAX_CHARS - asked.length);
+  const older = Array.isArray(data.studio) ? ''
+    : `The running Poof is older than this hook: restart or update Poof. New-round requests, notes and saved feedback for "${gameId}" were not checked.`;
+  return [clicked, asked, older].filter(Boolean).join('\n\n');
 }
 
 function readStdin(timeoutMs = 1000) {

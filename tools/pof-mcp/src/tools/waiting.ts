@@ -1,0 +1,88 @@
+/**
+ * The Studio half of the owner's inbox, phrased for the agent: requests (a new round, a note, the Floor Plan hand-off)
+ * and notices (a question set aside or taken up again, saved marks). The wire shape is `StudioWaiting`
+ * (`src/lib/decision-studio/ownerWaiting.ts`). Every item names the one call that settles it.
+ */
+
+type Rec = Record<string, unknown>;
+const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !Array.isArray(v);
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length ? v : undefined);
+
+/** A tool needs something the running Poof does not send: the same words everywhere. */
+export const POOF_IS_OLDER = 'The running Poof is older than this tool: restart or update Poof';
+
+/** The call that settles an inbox item, as every item names it. */
+export function settleCall(gameId: string, id: string, note = '<one line: what you did>'): string {
+  return `poof_inbox_ack { gameId: "${gameId}", id: "${id}", state: "applied", note: "${note}" } (state "failed" with the reason if you cannot)`;
+}
+
+const MARK: Record<string, string> = { keep: 'kept', drop: 'dropped', none: 'no mark' };
+
+/** One mark in words: `round 1 B kept: "too busy"`. */
+export function markLine(m: Rec): string {
+  return `round ${String(m.round)} ${String(m.label)} ${MARK[String(m.verdict)] ?? String(m.verdict)}${str(m.note) ? `: "${String(m.note)}"` : ''}`;
+}
+
+/** One waiting Studio item: what the owner did, on what, in their words, and what to do next. */
+export function phraseStudioItem(item: Rec, gameId: string): Rec {
+  const id = String(item.id);
+  const kind = String(item.kind);
+  const exploration = str(item.explorationId);
+  const dimension = str(item.dimension);
+  const on = `"${str(item.question) ?? exploration ?? 'a question'}"${dimension ? ` (${dimension})` : ''}`;
+  const words = arr(item.words).filter((w): w is string => typeof w === 'string');
+  const marks = arr(item.marks).filter(isObj).map(markLine);
+  const read = `pof_decide_list { gameId: "${gameId}", explorationId: "${exploration ?? ''}" }`;
+  const done = `Then ${settleCall(gameId, id)}.`;
+  const out = (said: string, todo: string): Rec => ({
+    id, kind, createdAt: item.createdAt,
+    ...(exploration ? { target: { explorationId: exploration, ...(dimension ? { dimension } : {}) } } : {}),
+    said, ...(words.length ? { ownerWords: words } : {}), ...(marks.length ? { marks } : {}), todo: `${todo} ${done}`,
+  });
+
+  if (kind === 'handoff') {
+    return out('The owner moved the game to production: "hand off to the agent" on the Floor Plan.', String(item.direction ?? ''));
+  }
+  const quoted = words.map((w) => `"${w}"`).join(' and ');
+  const feedback = marks.length ? ` Marks: ${marks.join('; ')}.` : '';
+  if (kind === 'set-aside') {
+    return out(`The owner set aside ${on}.${quoted ? ` They wrote: ${quoted}` : ''}${feedback}`,
+      'Nothing to answer: stop working on this question and add no round. Settling only says you read it.');
+  }
+  if (kind === 'taken-up') {
+    return out(`The owner took ${on} up again.${quoted ? ` They wrote: ${quoted}` : ''}${feedback}`,
+      'It is open again and no round is asked for. Settling only says you read it.');
+  }
+  if (kind === 'feedback') {
+    return out(`The owner saved feedback on ${on}.${quoted ? ` They wrote: ${quoted}` : ''}${feedback}`,
+      `No round is asked for. Use it in the next round and in anything that depends on the decision (${read}).`);
+  }
+  const state = str(item.state);
+  const moved = state && state !== 'exploring' ? `The question has since been ${state === 'parked' ? 'set aside' : 'picked'}: add no round.` : '';
+  if (kind === 'note') {
+    return out(`The owner wrote a note on ${on}: ${quoted}${feedback}`,
+      moved || `Work out what it asks: another round (${read}, then pof_decide_add_round), an answer of their own (poof_status_write writeDecision with action "propose", which they confirm with a click), or a question back in chat.`);
+  }
+  const asked = str(item.asked);
+  return out(`The owner asked for a new round${asked ? ` of ${asked} variants` : ''} on ${on}: ${quoted}${feedback}`,
+    moved || `Read the earlier rounds (${read}), make the variants and add them with pof_decide_add_round.`);
+}
+
+/** The inbox read: clicks and Studio items. `missing` says why the Studio half is absent (an older Poof). */
+export function ownerInbox(res: unknown): { clicks: Rec[]; studio: Rec[]; hasStatus: boolean; missing?: string } {
+  const r = isObj(res) ? res : {};
+  return {
+    clicks: arr(r.items).filter(isObj),
+    studio: arr(r.studio).filter(isObj),
+    hasStatus: r.hasStatus !== false,
+    ...(Array.isArray(r.studio) ? {} : { missing: `${POOF_IS_OLDER}. Only clicks were read: new-round requests, notes and saved feedback were not.` }),
+  };
+}
+
+/** Said when the inbox holds nothing at all; a game without a status is told apart. */
+export function emptyNote(gameId: string, hasStatus: boolean): string {
+  return hasStatus
+    ? 'Nothing is waiting from the owner.'
+    : `${gameId} is registered and has no project status yet, so there is nothing from the owner. Write its first facts with poof_status_write { op: "setMeta" }.`;
+}

@@ -14,11 +14,11 @@ does that with its own tools and reports the result as facts with their source.
 - `poof_game_register {root}` — register a folder holding `pof.game.json` (`POST /api/games`); a repeat is a no-op
 - `poof_status_get {gameId, dimension?}` — a BOUNDED summary: readiness, areas, the dominant item, asked/proposed/open decisions by id (each list capped at 40, the rest counted), ranked problems, pending inbox count; `dimension` returns one decision in full with its problems and history
 - `poof_status_write {gameId, op, ...}` — the one write door for decisions, problems, evidence, assets, views, production, work, metrics, thoughts and the Floor Plan's structure, lore and maps (the tool lists every `op` and its fields), passed through to `/status/write`; a refusal is the route's message word for word
-- `poof_inbox {gameId}` — the owner's pending clicks, each phrased as `said` (what the owner did) + `todo` (what to bring into line, then ack); never acks
-- `poof_inbox_ack {gameId, id, state: applied|failed, note}` — settle one click; 409 when it was already settled
+- `poof_inbox {gameId}` — everything the owner did that waits for the agent (clicks, thoughts, and from the Hall requests, notes, set-aside questions and saved marks), each phrased as `said` (what the owner did) + `todo` (what to do, and the call that settles it); never acks
+- `poof_inbox_ack {gameId, id, state: applied|failed, note}` — settle one item of the inbox; 409 when it was already settled or replaced
 - `pof_game_where {game}` — where a game stands: main tip, newest night, open decisions, unjudged art; a reader that failed is named and its figure omitted
 
-The `UserPromptSubmit` hook that puts pending clicks and Studio requests in front of the agent on the owner's next message is
+The `UserPromptSubmit` hook that puts what waits in the inbox in front of the agent on the owner's next message is
 `hooks/poof-inbox-hook.mjs` (install snippet: [hooks/README.md](./hooks/README.md)).
 
 **Decision Studio** (the `decide` group; `docs/architecture/decision-studio.md`): variants of one design decision for the owner to compare in the Floor Plan's Hall.

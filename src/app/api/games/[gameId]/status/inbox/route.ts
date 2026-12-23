@@ -2,12 +2,19 @@
  * `GET /api/games/[gameId]/status/inbox?state=pending` - the owner's clicks waiting for the agent (`requireOperator`),
  * oldest first, as `InboxItem`s (`@pof-std/contracts`). `state` is optional (`pending | applied | expired | failed`).
  * Overdue pending items are expired first (a write), so the list never offers a click that has run out.
+ *
+ * Without a state, or with `pending`, it is everything the owner did that waits for the agent: `items` (clicks and
+ * thoughts) and `studio` (requests and notices, `@/lib/decision-studio/ownerWaiting`), with `hasStatus`. An id Poof
+ * does not know is refused (404), never an empty inbox. Reading settles nothing.
  */
 import type { NextRequest } from 'next/server';
 import { InboxStateSchema, type InboxItem } from '@pof-std/contracts';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { looseObject } from '@/lib/floor/door';
+import { listStudioWaiting } from '@/lib/decision-studio/ownerWaiting';
+import { unknownGame } from '@/lib/game-status/gameRefusal';
+import { hasStatus } from '@/lib/game-status/snapshot';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { expireInbox, listInbox } from '@/lib/game-status/writes';
 import type { InboxRow } from '@/lib/game-status/statusDb';
@@ -35,6 +42,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (denied) return denied;
     const { gameId } = await ctx.params;
     if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
+    const unknown = unknownGame(gameId);
+    if (unknown) return apiError(unknown, 404);
     const raw = new URL(req.url).searchParams.get('state');
     let state: string | undefined;
     if (raw !== null) {
@@ -44,7 +53,9 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     }
     const exp = expireInbox(new Date(), { gameId });
     if (!exp.ok) return apiError(exp.error, exp.status);
-    return apiSuccess({ items: listInbox(gameId, state).map(toItem) });
+    const items = listInbox(gameId, state).map(toItem);
+    if (state !== undefined && state !== 'pending') return apiSuccess({ items });
+    return apiSuccess({ items, studio: listStudioWaiting(gameId), hasStatus: hasStatus(gameId) });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'inbox GET failed', 500);
   }

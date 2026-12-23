@@ -66,7 +66,7 @@ list it in the report (step 8).
 - Daily run: one `logWork` per real run that already happened (for example an overnight build: `done`, with what
   landed), and the next planned work as `planned`.
 - Close your run: `logWork { id, state: "done", note: "<rooms filled; what stayed empty>" }`.
-- Settle the Studio request (`pof_decide_request_done`), and tell the owner in a few lines what each room now shows and
+- Settle the Studio request (`poof_inbox_ack`, or `pof_decide_request_done`), and tell the owner in a few lines what each room now shows and
   what is still empty and why.
 
 ## Rerun

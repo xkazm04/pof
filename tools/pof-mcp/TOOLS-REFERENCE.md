@@ -180,7 +180,7 @@ The game's own records as stored. With no collection: every collection with its 
 
 ### `poof_inbox`
 
-The owner's pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision, problem or thought (`target`), and what to do next (`todo`). A `thought` click is work the owner gave you. Call it at the start of every turn. For each click, bring dependent decisions, problems and files into line, then settle it with poof_inbox_ack. This read never acks anything.
+Everything the owner did that waits for you, oldest first: clicks on the Floor Plan, thoughts, and from the Hall new-round requests, notes, the production hand-off, a question set aside or taken up again, and saved marks. Each item says what the owner did (`said`), their own words, and what to do next (`todo`), which names the call that settles it (poof_inbox_ack). Reading never acks or settles anything.
 
 **Annotations:** read-only · idempotent
 
@@ -199,13 +199,13 @@ The owner's pending clicks on the Floor Plan, oldest first, each phrased for you
 
 ### `poof_inbox_ack`
 
-Settle one owner click from poof_inbox: `applied` when you brought everything into line, `failed` with the reason when you could not. On a `thought` click, `applied` means only "I read it" and never changes the thought; `failed` stops the thought and shows the owner your note. The note is one line the owner reads in the history. A 409 means the click was already settled (by a newer click, by expiry or by an earlier ack); move on.
+Settle one item of poof_inbox (a click, a thought message, a Studio request or notice): `applied` when you did what its todo says, `failed` with the reason when you could not. On a `thought` item, `applied` means only "I read it" and never changes the thought; `failed` stops the thought and shows the owner your note. The note is one line the owner can read. A 409 means the item was already settled or replaced by a newer one: read poof_inbox again.
 
 **Annotations:** write
 
 **Arguments:**
 - `gameId` **(required)**: string — The game id: the `id` in the game folder's pof.game.json (a registered game, e.g. "my-game").
-- `id` **(required)**: string — The click id from poof_inbox.
+- `id` **(required)**: string — The item id from poof_inbox.
 - `state` **(required)**: `applied` \| `failed`
 - `note` **(required)**: string — One line: what you changed, or why you could not.
 
@@ -296,7 +296,7 @@ Add a round of 1-12 variants to an open exploration; they are labelled A, B, ...
 
 ### `pof_decide_requests`
 
-The owner's pending "more" requests from the Hall that you serve (the ones without a council preset), oldest first: which exploration, and the owner's direction. For each: read the exploration (pof_decide_list with explorationId: earlier rounds, verdicts and notes), make the new variants, add them with pof_decide_add_round, then settle the request with pof_decide_request_done.
+The requests from the Hall that you serve, oldest first: a new round (the ones without a council preset), a note, or the production hand-off, each with what the owner did, their words, what to do and the call that settles it. These are the requests among the items of poof_inbox; settle each once, with pof_decide_request_done or poof_inbox_ack.
 
 **Annotations:** read-only · idempotent
 

@@ -1,4 +1,5 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
+import { ownerInbox, phraseStudioItem } from './waiting.js';
 
 /**
  * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's Hall in the Floor Plan
@@ -25,6 +26,7 @@ export const decidePaths = {
   open: (g: string) => `/api/games/${g}/studio/explorations`,
   rounds: (g: string, explorationId: string) => `/api/games/${g}/studio/explorations/${encodeURIComponent(explorationId)}/rounds`,
   requests: (g: string) => `/api/games/${g}/studio/requests`,
+  inbox: (g: string) => `/api/games/${g}/status/inbox${qs({ state: 'pending' })}`,
   answers: (g: string, since?: string) => `/api/games/${g}/studio/answers${qs({ since })}`,
 } as const;
 
@@ -152,22 +154,16 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_requests',
     annotations: readOnly('Decision Studio: pending requests'),
     description:
-      'The owner\'s pending "more" requests from the Hall that you serve (the ones without a council preset), oldest first: which exploration, and the owner\'s direction. '
-      + 'For each: read the exploration (pof_decide_list with explorationId: earlier rounds, verdicts and notes), make the new variants, add them with pof_decide_add_round, then settle the request with pof_decide_request_done.',
+      'The requests from the Hall that you serve, oldest first: a new round (the ones without a council preset), a note, or the production hand-off, each with what the owner did, their words, what to do and the call that settles it. '
+      + 'These are the requests among the items of poof_inbox; settle each once, with pof_decide_request_done or poof_inbox_ack.',
     inputSchema: obj({ gameId: GAME_ID }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; no pending requests answers pending: 0.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
-      const res = await pof.get(decidePaths.requests(gameId));
-      const items = arr(isObj(res) ? res.requests : undefined).filter(isObj);
-      return {
-        gameId,
-        pending: items.length,
-        requests: items.map((r) => ({
-          id: r.id, explorationId: r.explorationId, direction: r.direction, createdAt: r.createdAt,
-          todo: `The direction is the owner's note from the Hall: "${String(r.direction)}". It may ask for another round, give their own answer, or ask a question. Read the exploration (pof_decide_list { gameId: "${gameId}", explorationId: "${String(r.explorationId)}" }), decide which it is, and answer it (a round via pof_decide_add_round, a status answer via poof_status_write, or a question back in chat), then pof_decide_request_done { gameId: "${gameId}", id: "${String(r.id)}", state: "done", note }.`,
-        })),
-      };
+      const inbox = ownerInbox(await pof.get(decidePaths.inbox(gameId)));
+      if (inbox.missing) throw new Error(inbox.missing);
+      const requests = inbox.studio.filter((i) => String(i.id).startsWith('rq-')).map((i) => phraseStudioItem(i, gameId));
+      return { gameId, pending: requests.length, requests };
     },
   },
   {

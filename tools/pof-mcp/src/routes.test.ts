@@ -38,7 +38,7 @@ function probeArgs(t: ToolDef, more: Record<string, unknown>): Record<string, un
 async function probe(t: ToolDef): Promise<{ calls: Call[]; error: string | null }> {
   const calls: Call[] = [];
   // One pending click, so the inbox also reads the snapshot it names its targets from; a finished walk, so a wait ends.
-  const answer = { items: [{ id: 'ib-1', kind: 'answer', payload: {} }], jobId: 'job-1', state: 'done', status: 'done' };
+  const answer = { items: [{ id: 'ib-1', kind: 'answer', payload: {} }], studio: [], jobId: 'job-1', state: 'done', status: 'done' };
   const pof = {
     get: async (p: string) => { calls.push({ method: 'GET', path: p }); return answer; },
     post: async (p: string) => { calls.push({ method: 'POST', path: p }); return answer; },

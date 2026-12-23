@@ -113,11 +113,22 @@ test('pof_decide_answers reads the answers route with since and counts what chan
   assert.match(none.note, /Nothing changed/);
 });
 
-test('pof_decide_requests phrases each pending request with its next steps', async () => {
-  const { pof, calls } = mock(() => ({ requests: STUDIO.requests }));
+test('pof_decide_requests reads the one inbox and phrases only its requests', async () => {
+  const { pof, calls } = mock(() => ({ items: [], studio: [
+    { id: 'rq-1', kind: 'new-round', explorationId: 'ex-1', dimension: 'look.animation', question: 'Rig or sprites?', state: 'exploring', words: ['less fog'], asked: 'image' },
+    { id: 'rq-2', kind: 'handoff', direction: 'Run the hand-off recipe.' },
+    { id: 'rq-3', kind: 'note', explorationId: 'ex-1', state: 'picked', words: ['B but darker'] },
+    { id: 'nt-4', kind: 'set-aside', explorationId: 'ex-2' },
+  ] }));
   const out = await tool('pof_decide_requests').handler({ gameId: 'castra' }, pof) as Record<string, any>;
-  assert.equal(calls[0].path, '/api/games/castra/studio/requests');
-  assert.equal(out.pending, 1);
-  assert.match(out.requests[0].todo, /pof_decide_add_round/);
-  assert.match(out.requests[0].todo, /rq-1/);
+  assert.equal(calls[0].path, '/api/games/castra/status/inbox?state=pending');
+  assert.equal(out.pending, 3);
+  const [round, handoff, late] = out.requests;
+  assert.match(round.said, /asked for a new round of image variants on "Rig or sprites\?" \(look\.animation\): "less fog"/);
+  assert.match(round.todo, /pof_decide_add_round.*poof_inbox_ack \{ gameId: "castra", id: "rq-1"/);
+  assert.match(handoff.said, /moved the game to production/);
+  assert.match(handoff.todo, /^Run the hand-off recipe\. Then poof_inbox_ack/);
+  assert.equal('ownerWords' in handoff, false, "Poof's words are never the owner's");
+  assert.match(late.todo, /since been picked: add no round/);
+  await assert.rejects(tool('pof_decide_requests').handler({ gameId: 'castra' }, mock(() => ({ items: [] })).pof), /restart or update Poof/);
 });
