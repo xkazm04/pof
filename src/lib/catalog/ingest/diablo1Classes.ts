@@ -1,5 +1,5 @@
 /** Diablo I playable-class attributes and class-manifest schema. Column names only; never rows. */
-import { split } from '@/lib/catalog/ingest/decode';
+import { dropValues, split } from '@/lib/catalog/ingest/decode';
 import { dropped, gap, mapped, type FieldMap } from '@/lib/catalog/ingest/fieldMap';
 import { contentHash } from '@/lib/catalog/reference/hash';
 import type { DeriveSpec } from '@/lib/catalog/reference/derive';
@@ -60,7 +60,7 @@ export const CLASS_ANIMATIONS_MAP: FieldMap = {
 
 export const CLASS_STARTING_LOADOUT_MAP: FieldMap = {
   skill: mapped('data.startingLoadout.skillId'),
-  spell: mapped('data.startingLoadout.spellId'),
+  spell: mapped('data.startingLoadout.spellId', dropValues('Null')), // `Null` = no starting spell (5 of the 6 classes)
   spellLevel: mapped('data.startingLoadout.spellLevel'),
   item0: mapped('data.startingLoadout.itemIds[0]'),
   item1: mapped('data.startingLoadout.itemIds[1]'),

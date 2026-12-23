@@ -98,6 +98,13 @@ describe('Diablo I class and experience maps', () => {
     expect(hero.entity.data).not.toHaveProperty('sprites');
   });
 
+  it('gives a hero with no starting spell no spell, not one named "Null"', () => {
+    const spec = DIABLO1.tables.find((table) => table.file === 'classes/warrior/starting_loadout.tsv')!;
+    const wrap = (spell: string) => wrapTable(DIABLO1, spec, `Variable\tValue\nspell\t${spell}\nspellLevel\t0`, 't0').wrappers[0].entity.data;
+    expect(JSON.stringify(wrap('Null'))).not.toContain('Null');
+    expect(JSON.stringify(wrap('InventedSpell'))).toContain('InventedSpell');
+  });
+
   it('keeps the sound binding as a named gap and classifies sprite columns as renderer drops', () => {
     expect(CLASS_SOUNDS_MAP.sfx.kind).toBe('gap');
     expect(Object.values(CLASS_SPRITES_MAP).every((rule) => rule.kind === 'dropped')).toBe(true);
