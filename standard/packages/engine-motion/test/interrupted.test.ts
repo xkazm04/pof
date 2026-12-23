@@ -54,6 +54,20 @@ describe('the recovery step of a hard shove', () => {
   });
 });
 
+describe('what a tick of a walk copies', () => {
+  it('carries the plan over as it is, however long the walk, and the state still survives JSON', () => {
+    let s = step(createMotionState({}), walkTo([[0, 0], [0, 60]]));
+    const { plan } = s.gait!;
+    for (let i = 0; i < 20; i++) s = step(s);
+    expect(s.gait!.plan === plan).toBe(true);
+    expect(JSON.parse(JSON.stringify(s))).toEqual(s);
+    // The same steps from a saved state end in the same state.
+    let saved = JSON.parse(JSON.stringify(s)) as MotionState;
+    for (let i = 0; i < 5; i++) [s, saved] = [step(s), step(saved)];
+    expect(JSON.stringify(saved)).toBe(JSON.stringify(s));
+  });
+});
+
 describe('a shove before any walk', () => {
   it('moves the root by the push, once, on the first tick advanced', () => {
     const s = createMotionState({ root: { position: [1, 2, 3], rotation: [0, 0, 0, 1] } });

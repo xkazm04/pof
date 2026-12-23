@@ -1025,10 +1025,12 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
   const locks = locksAt(g.plan, t);
   const { settled: _drop, ...rest } = g;
   void _drop;
-  let next: GaitState = { ...rest, offset, locks };
+  // Only what this tick made is copied plain: the rest of the state is plain already, and the plan of a 200 m walk took
+  // half as long to copy as the tick takes.
+  let next: GaitState = { ...rest, offset: plain(offset), locks: plain(locks) };
   if (t >= g.plan.end && !push) {
     const final = gaitPose(g.plan, g.plan.end, rig, options).pose;
-    next = { ...next, settled: { local: Array.from(final.local), root: { position: [...final.root.position] as Vec3, rotation: [...final.root.rotation] as Quat } } };
+    next = { ...next, settled: plain({ local: Array.from(final.local), root: { position: [...final.root.position] as Vec3, rotation: [...final.root.rotation] as Quat } }) };
   }
   for (const lock of locks) {
     const d = holdLock(lock, sample.lowestHips[lock.side], sample.feet[lock.side].ankle, g.plan.legLength, { body: root.heading, toeOut: g.plan.timing.toeOut });
@@ -1041,20 +1043,19 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
     // The released foot steps from where it was locked, whatever the plan had it doing next.
     const feet: FootState = { ...now.feet, [lock.side]: lock.anchor };
     const path = remainingPath(g, t, root.position);
-    const plan = planWalk(path, g.plan.params, feet, {
+    const plan = plain(planWalk(path, g.plan.params, feet, {
       rig,
       lead: 0,
       speed: r.speed,
       recover: { side: lock.side, velocity },
       ...(now.inFlight && now.inFlight.side !== lock.side ? { inFlight: now.inFlight } : {}),
-    });
+    }));
     // From `rest`, not `g`: a settled pose belongs to the plan that ended, and kept here it would stop the lock checks
     // of the recovery and be drawn again, at the place the body was shoved from, once the new plan ends.
-    next = { ...rest, plan, startTick: tick, offset: [0, 0], locks: locksAt(plan, 0), diagnostics: [...g.diagnostics, { ...d, tick }] };
+    next = { ...rest, plan, startTick: tick, offset: [0, 0], locks: plain(locksAt(plan, 0)), diagnostics: [...g.diagnostics, plain({ ...d, tick })] };
     break;
   }
-  const out = plain(next);
-  return { gait: out, root: placed };
+  return { gait: next, root: placed };
 }
 
 /** The walking pose at absolute tick `t` (fractional): the plan evaluated on the simulation's root. Pure. */
