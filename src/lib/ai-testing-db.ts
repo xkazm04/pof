@@ -292,9 +292,8 @@ export function updateScenario(payload: UpdateScenarioPayload): TestScenario | n
     { key: 'lastRunAt', column: 'last_run_at' },
   ], new Set(['stimuli', 'expectedActions']));
 
-  if (!query) return null;
-
-  db.prepare(query.sql).run(...query.values);
+  // No field to change is not a missing scenario: the read below answers for both.
+  if (query) db.prepare(query.sql).run(...query.values);
 
   const row = db
     .prepare('SELECT * FROM ai_test_scenarios WHERE id = ?')
