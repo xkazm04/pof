@@ -88,7 +88,8 @@ describe('resolveBudgetUsd', () => {
 describe('SCENARIOS shared map', () => {
   it('exposes the curated area sets the CLI used to own privately', () => {
     expect(Object.keys(SCENARIOS).sort()).toEqual(['content-overhaul', 'ui-overhaul']);
-    expect(scenarioNames().sort()).toEqual(['content-overhaul', 'ui-overhaul']);
+    // Both rework src/components/modules, deleted 2026-12-22: kept as data, offered nowhere.
+    expect(scenarioNames()).toEqual([]);
   });
 
   it('each scenario reports a total matching its area count', () => {

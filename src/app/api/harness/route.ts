@@ -35,7 +35,7 @@ import {
   isResumableStatus,
 } from '@/lib/harness/orchestrator';
 import type { CheckpointState } from '@/lib/harness/checkpoint';
-import { SCENARIOS, scenarioNames } from '@/lib/harness/scenarios';
+import { SCENARIOS, scenarioError } from '@/lib/harness/scenarios';
 import { START_NUMBER_RULES, numberFieldError } from '@/lib/harness/start-fields';
 import { readJsonFileState } from '@/lib/harness/state-io';
 import { statePathError } from '@/lib/harness/state-path';
@@ -373,15 +373,9 @@ export async function POST(request: NextRequest) {
     // exposes are now reachable from the API. Reject an unknown name loudly.
     let scenarioAreas;
     if (body.scenario) {
-      // Own keys only: `constructor` found an inherited member, so the run started on the
-      // default plan with no scenario applied.
-      const def = typeof body.scenario === 'string' && Object.hasOwn(SCENARIOS, body.scenario)
-        ? SCENARIOS[body.scenario]
-        : undefined;
-      if (!def) {
-        return apiError(`Unknown scenario "${body.scenario}". Available: ${scenarioNames().join(', ')}`, 400);
-      }
-      scenarioAreas = def.areas;
+      const unusable = scenarioError(body.scenario);
+      if (unusable) return apiError(unusable, 400);
+      scenarioAreas = SCENARIOS[body.scenario].areas;
     }
 
     // Build the executor block unconditionally so maxConcurrent (Direction 1b)
@@ -540,7 +534,7 @@ export async function POST(request: NextRequest) {
       }
       const rh = rehydrateHarnessOrchestrator(statePath);
       if (!rh) {
-        return apiError('No resumable run found at the given statePath (missing run-meta or config snapshot)', 404);
+        return apiError('No resumable run found at the given statePath (run-meta.json or harness-config.json is missing or damaged)', 404);
       }
       orchestrator = rh.orchestrator;
       globalForHarness.harnessOrchestrator = orchestrator;

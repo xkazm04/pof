@@ -21,7 +21,11 @@ export interface ScenarioDef {
   phases: Array<{ label: string; count: number }>;
   /** Total area count (== areas.length). */
   total: number;
+  /** Set when the plan can no longer be started: what it works on is gone. Shown to whoever asks for it. */
+  retired?: string;
 }
+
+const MODULES_UI_DELETED = 'it reworks src/components/modules, which was deleted on 2026-12-22';
 
 export const SCENARIOS: Record<string, ScenarioDef> = {
   'ui-overhaul': {
@@ -36,6 +40,7 @@ export const SCENARIOS: Record<string, ScenarioDef> = {
       { label: 'Phase 5 — Integration', count: UI_OVERHAUL_SUMMARY.phase5_integration },
     ],
     total: UI_OVERHAUL_SUMMARY.total,
+    retired: MODULES_UI_DELETED,
   },
   'content-overhaul': {
     label: 'Content Overhaul',
@@ -51,10 +56,19 @@ export const SCENARIOS: Record<string, ScenarioDef> = {
       { label: 'Phase 2 — Audit', count: CONTENT_OVERHAUL_SUMMARY.phase2_audit },
     ],
     total: CONTENT_OVERHAUL_SUMMARY.total,
+    retired: MODULES_UI_DELETED,
   },
 };
 
-/** Available scenario names, for validation + error messages. */
+/** The scenarios that can be started, for validation + error messages. */
 export function scenarioNames(): string[] {
-  return Object.keys(SCENARIOS);
+  return Object.keys(SCENARIOS).filter((name) => !SCENARIOS[name].retired);
+}
+
+/** Why `name` can not be started, or null when it can. One rule for the CLI and the HTTP start. */
+export function scenarioError(name: unknown): string | null {
+  // Own keys only: `constructor` finds an inherited member.
+  const def = typeof name === 'string' && Object.hasOwn(SCENARIOS, name) ? SCENARIOS[name] : undefined;
+  if (def?.retired) return `Scenario "${name}" can no longer be started: ${def.retired}.`;
+  return def ? null : `Unknown scenario "${name}". Available: ${scenarioNames().join(', ') || 'none'}.`;
 }

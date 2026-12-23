@@ -63,9 +63,23 @@ describe('POST /api/harness — control-surface mapping', () => {
     expect(cfg.executor.sessionTimeoutMs).toBe(30 * 60 * 1000);
   });
 
+  it('1c: a plan for deleted screens is refused with the reason, and starts nothing', async () => {
+    for (const scenario of ['ui-overhaul', 'content-overhaul']) {
+      const res = await POST(startReq({ ...REQUIRED, scenario }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('src/components/modules');
+      expect(capturedConfig).toBeNull();
+    }
+  });
+
   it('1c: a scenario name selects the shared curated area set', async () => {
-    await POST(startReq({ ...REQUIRED, scenario: 'ui-overhaul' }));
-    expect((capturedConfig as Cfg).areas).toBe(SCENARIOS['ui-overhaul'].areas);
+    const scenario = SCENARIOS['ui-overhaul'];
+    const retired = scenario.retired;
+    delete scenario.retired;
+    try {
+      await POST(startReq({ ...REQUIRED, scenario: 'ui-overhaul' }));
+      expect((capturedConfig as Cfg).areas).toBe(scenario.areas);
+    } finally { scenario.retired = retired; }
   });
 
   it('a start whose projectPath differs from the statePath\'s run is refused with a 400, not a 500', async () => {

@@ -48,7 +48,7 @@ import {
 } from './index';
 import { normalizePassRatePercent } from './orchestrator';
 import type { GamePlan, HarnessConfig, PassRateBasis } from './types';
-import { SCENARIOS } from './scenarios';
+import { SCENARIOS, scenarioError, scenarioNames } from './scenarios';
 import { numberFieldError, START_NUMBER_RULES, type NumberRule } from './start-fields';
 
 // ── Scenario Registry ───────────────────────────────────────────────────────
@@ -128,9 +128,8 @@ export function parseCliOptions(argv: string[]): CliOptions {
   const projectName = args['name'];
 
   const scenario = args['scenario'] && args['scenario'] !== 'true' ? args['scenario'] : undefined;
-  if (scenario && !Object.hasOwn(SCENARIOS, scenario)) {
-    errors.push(`Unknown scenario "${scenario}". Available: ${Object.keys(SCENARIOS).join(', ')}.`);
-  }
+  const unusableScenario = scenario ? scenarioError(scenario) : null;
+  if (unusableScenario) errors.push(unusableScenario);
 
   const basisRaw = args['pass-rate-basis'];
   let passRateBasis: PassRateBasis | undefined;
@@ -285,9 +284,9 @@ Usage: npx tsx src/lib/harness/run-harness.ts \\
   [--dry-run]                           print the plan and exit
 
 Scenarios:
-${Object.entries(SCENARIOS)
-  .map(([name, def]) => `  ${name.padEnd(16)} — ${def.label} (${def.total} areas across ${def.phases.length} phases)`)
-  .join('\n')}
+${scenarioNames()
+  .map((name) => `  ${name.padEnd(16)} — ${SCENARIOS[name].label} (${SCENARIOS[name].total} areas across ${SCENARIOS[name].phases.length} phases)`)
+  .join('\n') || '  none at present'}
 `;
 
 // ── Main ────────────────────────────────────────────────────────────────────

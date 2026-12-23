@@ -270,3 +270,10 @@ describe('CLI numbers follow the rules POST /api/harness applies', () => {
     expect(parse('--scenario', 'constructor').errors.join()).toContain('Unknown scenario');
   });
 });
+
+describe('--scenario', () => {
+  it('refuses a plan for screens that were deleted, with the reason', () => {
+    const { errors } = parseCliOptions(argv(...REQUIRED, '--scenario', 'ui-overhaul'));
+    expect(errors.join()).toContain('src/components/modules');
+  });
+});
