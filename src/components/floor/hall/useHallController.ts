@@ -6,9 +6,10 @@
  * dialog and compare, and every key of the `hall` scope, through the keymap registry. The deep link (`item`) opens a
  * matter; the owner's own moves report the selection back through `onSelect`.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { FloorHall, FloorL0 } from '@/lib/floor/types';
 import type { HallKind } from '@/lib/floor/url';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { buildDocket, pendingDecisions, queueOf, type Entry } from './docket';
 import { DEFAULT_VIEW, HALL_TABS, railOf, tabsOf, type HallTab, type HallView } from './queue';
 import { finalPlan, newDraft, type Draft } from './reply';
@@ -21,6 +22,7 @@ export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' 
 export interface HallItem { kind: HallKind; id: string }
 
 const HISTORY_CAP = 40;
+const clockNow = () => Date.now();
 const tabFor = (e: Entry, tabs: HallTab[]): HallTab => {
   const want: HallTab = e.kind === 'voice' ? 'voices' : e.kind === 'op' ? 'ops' : 'decisions';
   return tabs.includes(want) ? want : 'queue';
@@ -114,12 +116,16 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     update({ pick: q.mode === 'pick' && q.pick === id ? '' : id, mode: 'pick', marks });
   };
 
+  /** When a recorded write last brought up the next item by itself. */
+  const broughtAt = useRef(0);
   const confirm = async () => {
     if (!active || !plan || done.has(active.id) || session.sending) return;
+    // The second click of a double click was meant for the item before: this one was not read yet.
+    if (clockNow() - broughtAt.current < UI_TIMEOUTS.arrivalGuard) return;
     if (!plan.valid || !plan.write) { session.flash(plan.says); return; }
     const next = rail.visible[(rail.visible.indexOf(active) + 1) % rail.visible.length];
     const ok = await session.send(active.id, active.name, plan.label, plan.write);
-    if (ok && next && next !== active) select(next.id);
+    if (ok && next && next !== active) { broughtAt.current = clockNow(); select(next.id); }
   };
 
   const items = active ? compareItems(active) : [];

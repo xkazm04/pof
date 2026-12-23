@@ -56,10 +56,12 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit 
     'hall.next': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
     'hall.prev': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(-1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
     'hall.note': () => root.current?.querySelector<HTMLTextAreaElement>('main textarea')?.focus(),
-    'hall.confirm': () => {
+    'hall.confirm': (_b, ev) => {
+      // One press, one write: a held Enter would go on to confirm the next item before it was read.
+      if (ev.repeat) return;
       const el = focused();
-      // Enter on a focused control is that control's click, except on a pressed pick (Enter confirms it).
-      if (el && el.tagName === 'BUTTON' && !inField(el) && el.getAttribute('aria-pressed') !== 'true') { el.click(); return; }
+      // Enter on a focused control is that control's click, except on the option already chosen (Enter confirms it).
+      if (el?.tagName === 'BUTTON' && !(el.dataset.pick !== undefined && el.getAttribute('aria-pressed') === 'true')) { el.click(); return; }
       if (el?.tagName === 'SUMMARY') { el.click(); return; }
       void c.confirm();
     },

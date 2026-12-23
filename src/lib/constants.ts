@@ -66,6 +66,8 @@ export const UI_TIMEOUTS = {
   toast: 3000,
   /** How long an inline error banner (e.g. the affix workbench's UE5 inject error) stays before it resets. */
   injectErrorBanner: 5000,
+  /** After the Hall brings up the next item by itself, how long Confirm ignores a press still meant for the last one. */
+  arrivalGuard: 500,
   /** Flash on a crafting-station button right after a craft runs. */
   craftFlash: 400,
   /** Glow on the synergy panel when a new synergy appears. */
