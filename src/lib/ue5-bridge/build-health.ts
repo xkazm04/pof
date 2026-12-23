@@ -16,7 +16,7 @@
 
 import { getDb } from '@/lib/db';
 import { ensureHeadlessBuildsTable, TERMINAL_BUILD_SQL } from '@/lib/ue5-bridge/build-pipeline';
-import { deriveRecurringErrors, type RecurringError } from '@/lib/ue5-bridge/build-error-recurrence';
+import { deriveRecurringErrors, laneKey, laneLabel, type RecurringError } from '@/lib/ue5-bridge/build-error-recurrence';
 import type { BuildStatus } from '@/types/ue5-bridge';
 
 export type { RecurringError } from '@/lib/ue5-bridge/build-error-recurrence';
@@ -223,7 +223,8 @@ export function rankTargetsByDuration(builds: HealthBuild[]): TargetHealth[] {
 
 /**
  * Flag the latest build when its duration or error count spikes versus a
- * rolling baseline of the preceding builds. Returns at most one alert per kind
+ * rolling baseline of the preceding builds of the SAME lane (target, type, configuration,
+ * platform): a Shipping build is not a slow Editor build. Returns at most one alert per kind
  * (duration / errors). An improvement (latest faster / fewer errors than
  * baseline) never produces an alert.
  */
@@ -238,7 +239,9 @@ export function detectRegressions(
   if (chronological.length === 0) return alerts;
 
   const latest = chronological[chronological.length - 1];
-  const priors = chronological.slice(0, -1);
+  const lane = laneKey(latest);
+  const label = laneLabel(latest);
+  const priors = chronological.slice(0, -1).filter((b) => laneKey(b) === lane);
 
   // ── Duration regression (successful builds with a recorded duration) ──
   if (latest.status === 'success' && latest.durationMs != null) {
@@ -261,7 +264,7 @@ export function detectRegressions(
           baseline: Math.round(baseline),
           deltaPct,
           severity,
-          message: `Build duration spiked ${deltaPct}% above the rolling baseline (${Math.round(current / 1000)}s vs ${Math.round(baseline / 1000)}s).`,
+          message: `${label}: build duration spiked ${deltaPct}% above the rolling baseline (${Math.round(current / 1000)}s vs ${Math.round(baseline / 1000)}s).`,
         });
       }
     }
@@ -284,7 +287,7 @@ export function detectRegressions(
           baseline: Math.round(baseline * 10) / 10,
           deltaPct,
           severity,
-          message: `Error count spiked to ${current} (rolling baseline ${Math.round(baseline * 10) / 10}).`,
+          message: `${label}: error count spiked to ${current} (rolling baseline ${Math.round(baseline * 10) / 10}).`,
         });
       }
     }
