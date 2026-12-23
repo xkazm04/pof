@@ -64,15 +64,16 @@ const LINKER_DIAG = /^(.+?\.(?:obj|lib|exe|dll))\s*:\s*(?:fatal\s+)?(error|warni
 // UBT errors/warnings: ERROR: message / WARNING: message
 const UBT_DIAG = /^\s*(ERROR|WARNING)\s*:\s*(.+)$/;
 
-// Build summary: "Build SUCCEEDED" / "Build FAILED"
-const BUILD_RESULT = /Build\s+(SUCCEEDED|FAILED)/i;
+// Build summary: MSBuild's "Build SUCCEEDED" / "Build FAILED", or UnrealBuildTool's own last word,
+// "Result: Succeeded" / "Result: Failed (OtherCompilationError)"
+const BUILD_RESULT = /(?:Build\s+|^Result:\s*)(SUCCEEDED|FAILED)/i;
 
 // Error/warning count: "X error(s), Y warning(s)"
 const ERROR_COUNT = /(\d+)\s+error\(?s?\)?/i;
 const WARNING_COUNT = /(\d+)\s+warning\(?s?\)?/i;
 
-// UBT duration: "Total time was XX.XXs"
-const UBT_DURATION = /Total\s+(?:build\s+)?time\s+(?:was\s+)?(\d+(?:\.\d+)?)\s*s/i;
+// UBT duration: "Total execution time: XX.XX seconds" (older: "Total time was XX.XXs")
+const UBT_DURATION = /Total\s+(?:build\s+|execution\s+)?time:?\s+(?:was\s+)?(\d+(?:\.\d+)?)\s*s/i;
 
 // Build output detection — look for patterns that indicate this is build output
 const BUILD_INDICATORS = [
@@ -81,6 +82,7 @@ const BUILD_INDICATORS = [
   /Compiling\s+/i,
   /Linking\s+/i,
   /Build\s+(SUCCEEDED|FAILED)/i,
+  /^Result:\s*(Succeeded|Failed)/m,
   /\berror\s+C\d{4}\b/,
   /\berror\s+LNK\d{4}\b/,
   /\bwarning\s+C\d{4}\b/,
