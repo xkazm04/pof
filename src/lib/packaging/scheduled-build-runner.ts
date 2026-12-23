@@ -129,8 +129,14 @@ export async function runScheduledBuild(
 
   // 5. Smoke-test (runnable Win64 builds only).
   let smoke: SmokeTestResult | null = null;
+  let smokeNotRun: string | null = null;
   if (platform === 'Win64' && cook.exePath) {
-    smoke = await deps.runSmoke(ctx, cook.exePath);
+    try {
+      smoke = await deps.runSmoke(ctx, cook.exePath);
+    } catch (err) {
+      // No verdict is not a failed build: the cook stands, and the row says it was not smoke-tested.
+      smokeNotRun = err instanceof Error ? err.message : String(err);
+    }
   }
 
   // 6-7. Finalize through the shared finalizer: baseline RECORD of THIS project
@@ -143,7 +149,7 @@ export async function runScheduledBuild(
     {
       projectPath: ctx.projectPath, platform, config,
       smoke: smoke ? { failed: smokeFailed, note: smokeResultNote(smoke) } : null,
-      notes: [SCHED_NOTE, skip.reason],
+      notes: [SCHED_NOTE, skip.reason, ...(smokeNotRun ? [`smoke-test: not run (${smokeNotRun})`] : [])],
     },
     deps,
   );
@@ -152,7 +158,7 @@ export async function runScheduledBuild(
   const status: ScheduleOutcome = smokeFailed ? 'failed' : 'success';
   const reason = smokeFailed && smoke
     ? smokeResultNote(smoke)
-    : `Built green${sizeReg ? ' (size regression noted)' : ''}`;
+    : `Built green${smokeNotRun ? `, not smoke-tested (${smokeNotRun})` : ''}${sizeReg ? ' (size regression noted)' : ''}`;
   return base(status, reason, head, fin.buildId, elapsed(), pre.overall, smoke?.status ?? null, sizeReg?.note ?? null);
 }
 

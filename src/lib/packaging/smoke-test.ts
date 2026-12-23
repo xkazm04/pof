@@ -1,5 +1,4 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { logger } from '@/lib/logger';
 import type { SpawnFn } from './process-utils';
 
 /**
@@ -119,10 +118,7 @@ export function parseProcessProbeOutput(output: string): ProbedProcess[] {
 // ── Default side-effect implementations ──────────────────────────────────────
 
 function defaultProbe(image: string): ProbedProcess[] {
-  if (!SAFE_IMAGE.test(image)) {
-    logger.warn(`[smoke-test] refusing to probe an unsafe image name: ${image}`);
-    return [];
-  }
+  if (!SAFE_IMAGE.test(image)) throw new Error(`the process list could not be read for the name ${image}`);
   const script = `Get-CimInstance Win32_Process -Filter "Name='${image}'" | `
     + 'Select-Object ProcessId,ExecutablePath | ConvertTo-Json -Compress';
   try {
@@ -132,8 +128,9 @@ function defaultProbe(image: string): ProbedProcess[] {
       { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] },
     );
     return parseProcessProbeOutput(out);
-  } catch {
-    return [];
+  } catch (err) {
+    // An empty list would read as "the game is not running" and condemn a good build.
+    throw new Error(`the process list could not be read (${err instanceof Error ? err.message : String(err)})`);
   }
 }
 
@@ -145,6 +142,7 @@ function defaultKillPid(pid: number): void {
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** Rejects when liveness could not be measured: that is no verdict on the build. */
 export async function runSmokeTest(opts: SmokeTestOptions): Promise<SmokeTestResult> {
   const observeMs = opts.observeMs ?? DEFAULT_OBSERVE_MS;
   const launchArgs = opts.launchArgs ?? DEFAULT_LAUNCH_ARGS;
@@ -169,7 +167,13 @@ export async function runSmokeTest(opts: SmokeTestOptions): Promise<SmokeTestRes
 
   // Observe, then take the honest liveness reading — of THIS build's processes only.
   await sleep(observeMs);
-  const seen = spawnError ? [] : probe(opts.gameImage);
+  let seen: ProbedProcess[];
+  try {
+    seen = spawnError ? [] : probe(opts.gameImage);
+  } catch (err) {
+    if (pid !== undefined) killPid(pid);
+    throw err;
+  }
   const gamePids = seen.filter((p) => isUnderStageDir(p.exePath, stageDir)).map((p) => p.pid);
   const ignoredPids = seen.filter((p) => !gamePids.includes(p.pid)).map((p) => p.pid);
   const gameAlive = gamePids.length > 0;
