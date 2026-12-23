@@ -80,6 +80,33 @@ describe('line queue', () => {
     expect(st.next[0].lineId).toBe('z2');
   });
 
+  it('keeps the takes already made when a later one fails, and says why it stopped; none made is an error', async () => {
+    syncQueue(db, 'gtai', root);
+    castVoice(db, addStockCandidate(db, 'gtai', 'dock-guard', 'stock-g', 'Chris', null).id);
+    let calls = 0;
+    const failsAt = (n: number): TakeDeps => ({ ...deps, synth: async (r) => { if (++calls === n) throw new Error('quota exceeded'); return deps.synth(r); } });
+    const req = { gameId: 'gtai', questId: 'zulu', lineId: 'z1', n: 3, direction: '' };
+    const r = await generateTakes(db, req, failsAt(3));
+    expect(r).toMatchObject({ ok: true, stopped: '2 of 3 takes made, then: quota exceeded' });
+    expect(r.ok && r.data.map((t) => t.id).sort()).toEqual(listTakes(db, 'gtai', 'zulu', 'z1').map((t) => t.id).sort());
+    calls = 0;
+    expect(await generateTakes(db, req, failsAt(1))).toEqual({ ok: false, error: 'quota exceeded' });
+  });
+
+  it('two generates at once save a designed voice at the provider once', async () => {
+    syncQueue(db, 'gtai', root);
+    const d = await designForCharacter(db, root, 'gtai', 'dock-guard', { n: 1 }, {
+      design: async (q) => ({ text: q.text, chars: 1, previews: [{ generatedVoiceId: 'g1', bytes: Buffer.from('p'), durationMs: 900 }] }), now: () => 5,
+    });
+    if (!d.ok) throw new Error(d.error);
+    let made = 0;
+    const slow: TakeDeps = { ...deps, createVoice: async () => { const id = `made-${++made}`; await new Promise((ok) => setTimeout(ok, 20)); return id; } };
+    const req = { gameId: 'gtai', questId: 'zulu', lineId: 'z1', n: 1, direction: '', voiceId: d.data.voices[0].id };
+    const both = await Promise.all([generateTakes(db, req, slow), generateTakes(db, req, slow)]);
+    expect(both.map((r) => r.ok && r.data[0].providerVoiceId)).toEqual(['made-1', 'made-1']);
+    expect(made).toBe(1);
+  });
+
   it('the verdict feed lists every verdict with its line, direction and note, oldest first, after `since`', async () => {
     syncQueue(db, 'gtai', root);
     castVoice(db, addStockCandidate(db, 'gtai', 'dock-guard', 'stock-g', 'Chris', null).id);

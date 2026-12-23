@@ -30,12 +30,12 @@ export function VoiceGenerate({ t, line, voices, onGenerated }: {
   const run = async () => {
     setBusy(true);
     setMsg(null);
-    const r = await postVoice<{ takes: unknown[]; chars: number }>('/takes', {
+    const r = await postVoice<{ takes: unknown[]; chars: number; stopped?: string }>('/takes', {
       ...line, n: k, direction, voiceId: voiceId || undefined, settings: model ? { model } : {},
     });
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
-    setMsg({ ok: true, text: `${r.data.takes.length} takes generated · ${r.data.chars} chars` });
+    setMsg(r.data.stopped ? { ok: false, text: r.data.stopped } : { ok: true, text: `${r.data.takes.length} takes generated · ${r.data.chars} chars` });
     onGenerated();
   };
 

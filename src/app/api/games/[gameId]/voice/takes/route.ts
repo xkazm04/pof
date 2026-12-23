@@ -47,7 +47,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const takes = r.data.map((t) => getTake(db, t.id) ?? t);
     const line = getLine(db, gameId, b.questId, b.lineId);
     const vctx = voiceCtx(db, gameId);
-    return apiSuccess({ takes: takes.map((t) => takeView(t, line ? staleReason(t, line, vctx) : 'text-edited')), chars: takes.reduce((n, t) => n + t.chars, 0) });
+    return apiSuccess({ takes: takes.map((t) => takeView(t, line ? staleReason(t, line, vctx) : 'text-edited')), chars: takes.reduce((n, t) => n + t.chars, 0), ...(r.stopped ? { stopped: r.stopped } : {}) });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'voice takes POST failed', 500);
   }

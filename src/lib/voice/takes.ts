@@ -10,7 +10,6 @@ import { getLine, getVoice, insertTake, listVoices, setProviderVoiceId } from '@
 import { withProfile } from '@/lib/voice/takeProfile';
 import { measureAudio, writeVoiceFile, type AudioMeasure } from '@/lib/voice/storage';
 import type { TakeRow, TakeSettings, VoiceRow } from '@/lib/voice/types';
-import type { Result } from '@/types/result';
 
 export const MAX_TAKES_PER_CALL = 5;
 
@@ -55,8 +54,18 @@ export function pickVoice(db: Database.Database, gameId: string, speaker: string
   return mine.find((v) => v.status === 'cast') ?? mine.sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
 }
 
-async function ensureProviderVoice(db: Database.Database, v: VoiceRow, deps: TakeDeps): Promise<string> {
-  if (v.providerVoiceId) return v.providerVoiceId;
+/** Voices being saved at the provider now, by voice id: a second generate waits for the first instead of paying for a copy. */
+const saving = new Map<string, Promise<string>>();
+
+function ensureProviderVoice(db: Database.Database, v: VoiceRow, deps: TakeDeps): Promise<string> {
+  const known = getVoice(db, v.id)?.providerVoiceId;
+  if (known) return Promise.resolve(known);
+  const running = saving.get(v.id) ?? saveProviderVoice(db, v, deps).finally(() => saving.delete(v.id));
+  saving.set(v.id, running);
+  return running;
+}
+
+async function saveProviderVoice(db: Database.Database, v: VoiceRow, deps: TakeDeps): Promise<string> {
   const gen = v.previews.find((p) => p.generatedVoiceId)?.generatedVoiceId;
   if (!gen) throw new Error(`voice ${v.id} has neither a provider voice id nor a design preview`);
   const id = await deps.createVoice(`gtai ${v.characterId} ${v.name}`.slice(0, 60), v.designPrompt ?? v.characterId, gen);
@@ -64,7 +73,10 @@ async function ensureProviderVoice(db: Database.Database, v: VoiceRow, deps: Tak
   return id;
 }
 
-export async function generateTakes(db: Database.Database, req: TakeRequest, deps: TakeDeps = DEFAULT_DEPS): Promise<Result<TakeRow[], string>> {
+/** `stopped`: fewer takes than asked for were made, and why. The ones made are paid for and stored, so they are returned. */
+export type TakesResult = { ok: true; data: TakeRow[]; stopped?: string } | { ok: false; error: string };
+
+export async function generateTakes(db: Database.Database, req: TakeRequest, deps: TakeDeps = DEFAULT_DEPS): Promise<TakesResult> {
   const line = getLine(db, req.gameId, req.questId, req.lineId);
   if (!line || !line.present) return { ok: false, error: `no line ${req.questId}/${req.lineId} in the queue` };
   const n = Math.floor(req.n);
@@ -74,9 +86,9 @@ export async function generateTakes(db: Database.Database, req: TakeRequest, dep
   // The voice's take profile is the default recipe; an explicit value overrides it and is recorded on the take.
   const settings = defaultSettings(withProfile(voice.takeProfile, req.settings));
   const direction = req.direction.trim();
+  const out: TakeRow[] = [];
   try {
     const providerVoiceId = await ensureProviderVoice(db, voice, deps);
-    const out: TakeRow[] = [];
     for (let i = 0; i < n; i++) {
       const r = await deps.synth({ providerVoiceId, text: line.text, direction, settings });
       const id = randomUUID();
@@ -92,6 +104,7 @@ export async function generateTakes(db: Database.Database, req: TakeRequest, dep
     }
     return { ok: true, data: out };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    const why = e instanceof Error ? e.message : String(e);
+    return out.length ? { ok: true, data: out, stopped: `${out.length} of ${n} takes made, then: ${why}` } : { ok: false, error: why };
   }
 }
