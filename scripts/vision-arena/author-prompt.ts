@@ -69,6 +69,7 @@ async function main(): Promise<number> {
   const model = arg('model', 'gemini-3.8-flash');
   const levels = (arg('levels', EFFORT_ORDER.join(',')).split(',') as VisionEffort[]).filter((l) => LEVELS[l]);
   if (!framePath || !goal) { console.error('--frame <png> and --goal "..." are required'); return 2; }
+  if (!levels.length) { console.error(`--levels must name at least one of ${EFFORT_ORDER.join(', ')}`); return 2; }
 
   const apiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_AI_API_KEY;
   if (!apiKey) { console.error('GEMINI_API_KEY not set'); return 2; }
@@ -80,6 +81,7 @@ async function main(): Promise<number> {
   const client = new GoogleGenAI({ apiKey });
   const b64 = readFileSync(framePath).toString('base64');
 
+  let answered = 0;
   for (const level of levels) {
     const t0 = Date.now();
     try {
@@ -106,13 +108,14 @@ async function main(): Promise<number> {
       console.log(`  likelyFalseAlarm : ${p.likelyFalseAlarm ?? '(none)'}`);
       const prompt = String(p.prompt ?? text);
       console.log(`  --- authored prompt (${prompt.length} chars) ---\n${prompt}`);
+      if (prompt.trim()) answered++;
       if (p.schema) console.log(`  --- schema ---\n${JSON.stringify(p.schema)}`);
     } catch (e) {
       console.log(`LEVEL ${level}: FAILED — ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   console.log(`\n${'='.repeat(78)}\nNothing was written. Choose a prompt, paste it into src/lib/vision/check-prompts.ts,\nthen grade eyes on it with effort-probe.ts — one prompt, every candidate.`);
-  return 0;
+  return answered ? 0 : 1;
 }
 
 main().then((c) => process.exit(c));
