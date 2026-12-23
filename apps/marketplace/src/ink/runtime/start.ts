@@ -284,8 +284,21 @@ export function startInk(page: HTMLElement, opts: InkOptions): () => void {
     const at = jump ? jump.to : st.frame;
     go(at === LAST_SCENE ? 0 : at + 1);
   }
+  let wide = innerWidth, tall = document.documentElement.scrollHeight;
   function resize() {
     const anchor = scroll;
+    // A phone's browser bar slid: the page is as wide and as long as before and only the window grew or shrank.
+    // Scrolling the document back here would pull it from under the finger, so the picture eases to where it is.
+    const bar = innerWidth === wide && document.documentElement.scrollHeight === tall;
+    wide = innerWidth;
+    tall = document.documentElement.scrollHeight;
+    if (bar && !jump) {
+      distance = (tall - innerHeight) / LAST_SCENE || 1;
+      scroll = scrollStep();
+      stage.invalidate();
+      wake();
+      return;
+    }
     measure();
     if (Math.abs(scroll - anchor) > 0.002 && !reading()) {
       window.scrollTo(0, anchor * distance);

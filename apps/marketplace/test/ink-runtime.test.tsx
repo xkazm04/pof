@@ -70,6 +70,25 @@ describe('the focus follows the scene', () => {
   });
 });
 
+describe('a change of the window', () => {
+  const resize = (w: number, h: number) => act(() => { Object.assign(window, { innerWidth: w, innerHeight: h }); window.dispatchEvent(new Event('resize')); });
+
+  it('a browser bar sliding away does not scroll the page under the finger', () => {
+    act(() => { window.scrollTo(0, 9 * 400); document.dispatchEvent(new Event('scroll')); });
+    scrolls = [];
+    resize(390, 760);
+    expect(scrolls).toEqual([]);
+  });
+
+  it('a new width keeps the scene that was open', () => {
+    act(() => { window.scrollTo(0, 9 * 400); document.dispatchEvent(new Event('scroll')); });
+    scrolls = [];
+    Object.defineProperty(document.documentElement, 'scrollHeight', { value: 15 * 300 + 390, configurable: true });
+    resize(844, 390);
+    expect(scrolls).toEqual([9 * 300]);
+  });
+});
+
 describe('a phone\'s Back button and the close reading', () => {
   const dialog = () => $<HTMLDialogElement>('#details');
   const layer = () => (history.state as { poofLayer?: number } | null)?.poofLayer;
