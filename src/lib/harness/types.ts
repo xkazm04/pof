@@ -362,6 +362,8 @@ export interface HarnessCostTotals {
    * down, making the in-flight reservation less conservative than reality).
    */
   sessions: number;
+  /** How many of `sessions` reported no cost (a killed session never does) and were booked at the average. */
+  unmeasuredSessions?: number;
   /** Configured ceiling (mirrored here so reloads + the guide are self-describing). */
   budgetUsd: number | null;
   /** Whether the governor has stopped launches because the cap was hit. */

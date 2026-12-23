@@ -872,8 +872,13 @@ export function createHarnessOrchestrator(
    *  non-zero denominator and the governor can fire); a missing or non-positive cost falls
    *  back to an estimate rather than dropping the session to $0. */
   function recordSessionCost(areaId: string, costUsd: number | undefined): void {
+    // A session that reports no cost (a killed one never does) is booked at what was reserved for it,
+    // the running average, and counted: a flat $0.50 pulled the average down and let more start.
+    const estimate = reserved.get(areaId) ?? sessionCostEstimate(cost, SESSION_COST_ESTIMATE_USD);
     reserved.delete(areaId); // release the optimistic reservation — actual spend booked below
-    const amount = typeof costUsd === 'number' && costUsd > 0 ? costUsd : SESSION_COST_ESTIMATE_USD;
+    const measured = typeof costUsd === 'number' && costUsd > 0;
+    const amount = measured ? costUsd : estimate;
+    if (!measured) cost.unmeasuredSessions = (cost.unmeasuredSessions ?? 0) + 1;
     cost.sessions += 1;
     cost.spentUsd += amount;
     cost.byArea[areaId] = (cost.byArea[areaId] ?? 0) + amount;
@@ -895,9 +900,10 @@ export function createHarnessOrchestrator(
    *  A session that reported no cost is booked at the estimate and counted as unmeasured;
    *  an unmeasured spawn must never read as free. */
   function recordHealCost(areaId: string, costUsd: number | undefined): void {
+    const estimate = reserved.get(healReservationKey(areaId)) ?? sessionCostEstimate(cost, SESSION_COST_ESTIMATE_USD);
     reserved.delete(healReservationKey(areaId)); // release the optimistic reservation
     const measured = typeof costUsd === 'number' && costUsd > 0;
-    const amount = measured ? costUsd! : SESSION_COST_ESTIMATE_USD;
+    const amount = measured ? costUsd : estimate;
     cost.spentUsd += amount;
     cost.byArea[areaId] = (cost.byArea[areaId] ?? 0) + amount;
     cost.healUsd = (cost.healUsd ?? 0) + amount;
@@ -1634,6 +1640,12 @@ export function createHarnessOrchestrator(
     guide.cost = { ...cost, byArea: { ...cost.byArea } };
     if (!guide.learnings.includes(healLine)) guide.learnings.push(healLine);
     emit({ type: 'harness:learning', learning: healLine });
+    const unreported = cost.unmeasuredSessions ?? 0;
+    if (unreported > 0) {
+      const line = `Estimated spend: ${unreported} of ${cost.sessions} session(s) reported no cost and were booked at the average of the others. The total is an estimate by that much.`;
+      if (!guide.learnings.includes(line)) guide.learnings.push(line);
+      emit({ type: 'harness:learning', learning: line });
+    }
 
     // Gate coverage agenda: per gate, how many verdicts it actually returned.
     // A gate with none is named here because nowhere else can — the static

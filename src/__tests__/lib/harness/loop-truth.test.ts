@@ -150,4 +150,13 @@ describe('verified and completed need evidence', () => {
     expect(readHarnessPlan(statePath)?.areas[0].status).toBe('completed-with-gaps');
   });
 });
+
+describe('spend nobody reported', () => {
+  it('is booked at what the other sessions cost, and counted as an estimate', async () => {
+    const { statePath, config } = seed([area('a'), area('b')]);
+    hooks.execute = (id) => ({ costUsd: id === 'a' ? 3 : undefined });
+    await createHarnessOrchestrator(config).start();
+    expect(readHarnessCost(statePath)).toMatchObject({ spentUsd: 6, sessions: 2, unmeasuredSessions: 1 });
+  });
+});
 void [getRun, readHarnessCost, readHarnessPlan, collect, progressOf, feature];
