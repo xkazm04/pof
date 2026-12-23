@@ -104,6 +104,8 @@ export interface ProbeReport {
   cells: ProbeCell[];
   /** What the sandboxed frame can reach, two records per browser (isolation 'none', then 'document-isolation-policy'). */
   env: EnvProbe[];
+  /** The browsers asked for that gave no such records, and why; absent when every one did. */
+  envFailures?: { browser: BrowserId; detail: string }[];
   /** The wgpu kernel as `npm run trial:kernel` measured it; present only when the wgpu executor took part. */
   kernel?: KernelSize;
   /** The WebGL renderer string each browser reports to an ordinary page. */
@@ -415,6 +417,8 @@ export function toMarkdown(r: ProbeReport, o: { partial?: boolean } = {}): strin
     for (const why of verdict.reasons) out.push(`- ${esc(why)}`);
     for (const m of verdict.missing) out.push(`- ${m.browser} / ${m.api} / ${m.executor}: required, missing from the report`);
   }
-  if (r.env.length > 0) out.push('', ...envTable(r.env), ...targetsTable(r.env));
+  const unmeasured = (r.envFailures ?? []).map((f) => `- ${f.browser}: not measured: ${esc(f.detail)}`);
+  if (r.env.length > 0) out.push('', ...envTable(r.env), ...(unmeasured.length > 0 ? ['', ...unmeasured] : []), ...targetsTable(r.env));
+  else if (unmeasured.length > 0) out.push('', '## Environment', '', ...unmeasured);
   return `${out.join('\n')}\n`;
 }

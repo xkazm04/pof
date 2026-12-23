@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ExecutorId } from '@pof-std/engine-render3d';
 import { runEnvProbes } from './envProbes.ts';
-import { runMatrix, type MatrixOptions } from './matrix.ts';
+import { firstLine, runMatrix, type MatrixOptions } from './matrix.ts';
 import { BROWSER_ORDER, EXECUTOR_ORDER, phaseCheck, toMarkdown, type BrowserId, type KernelSize, type ProbeReport } from './report.ts';
 
 export const PROBE_USAGE = 'usage: cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]';
@@ -74,11 +74,18 @@ export async function runProbe(argv: string[], io: Io, d: ProbeDeps = {}): Promi
   }
   const report = await (d.matrix ?? runMatrix)(args.value);
   // Findings, not the verdict: whatever happens here, the matrix result is still written.
+  const browsers = args.value.browsers ?? [...BROWSER_ORDER];
+  const envFailures: NonNullable<ProbeReport['envFailures']> = [];
+  const notMeasured = (browser: BrowserId, e: unknown): void => {
+    envFailures.push({ browser, detail: firstLine(e) });
+    io.error(`environment probes, ${browser}: ${firstLine(e)}`);
+  };
   try {
-    report.env = await (d.env ?? runEnvProbes)({ browsers: args.value.browsers ?? [...BROWSER_ORDER], headed: args.value.headed === true });
+    report.env = await (d.env ?? runEnvProbes)({ browsers, headed: args.value.headed === true, onError: notMeasured });
   } catch (e) {
-    io.error(`environment probes: ${e instanceof Error ? e.message : String(e)}`);
+    for (const b of browsers) if (!envFailures.some((f) => f.browser === b)) notMeasured(b, e);
   }
+  if (envFailures.length > 0) report.envFailures = envFailures;
   const kernel = kernelSize(report);
   if (kernel !== undefined) report.kernel = kernel;
 

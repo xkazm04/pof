@@ -268,6 +268,15 @@ describe('toMarkdown: the environment table', () => {
     expect(line()).toBe('- commit: abc123');
   });
 
+  it('prints the browsers whose environment was not measured, with or without a table above them', () => {
+    const envFailures = [{ browser: 'firefox' as const, detail: 'page: a | b' }];
+    const alone = toMarkdown({ ...report([cell({})]), envFailures });
+    expect(alone).toContain('## Environment\n\n- firefox: not measured: page: a \\| b\n');
+    const both = toMarkdown({ ...report([cell({})]), env: [env({})], envFailures });
+    expect(both.split('## Environment')).toHaveLength(2);
+    expect(both.indexOf('- firefox: not measured')).toBeGreaterThan(both.indexOf('| chrome-gpu | none |'));
+  });
+
   it('prints no environment section when there are no records', () => {
     expect(toMarkdown(report([cell({})]))).not.toContain('## Environment');
   });

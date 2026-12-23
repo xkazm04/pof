@@ -48,6 +48,33 @@ describe('runProbe', () => {
     expect((await run(['probe', '--browsers', 'firefox'], cells({ status: 'fail', browserVersion: 'unmeasured', detail: 'launch' }))).code).toBe(1);
   });
 
+  it('names every browser whose environment was not probed, and why', async () => {
+    const io = { log: () => {}, error: () => {} };
+    const read = (): unknown => (JSON.parse(readFileSync(join(dir, 'phase1a-probe.json'), 'utf8')) as ProbeReport).envFailures;
+    await runProbe(['probe'], io, {
+      dir, matrix: async () => report(cells({})),
+      env: async (o) => {
+        o?.onError?.('firefox', new Error('page: closed\n  at somewhere'));
+        return [];
+      },
+    });
+    expect(read()).toEqual([{ browser: 'firefox', detail: 'page: closed' }]);
+    // The server that could not start stops the probing of every browser that has no error of its own.
+    await runProbe(['probe'], io, {
+      dir, matrix: async () => report(cells({})),
+      env: async (o) => {
+        o?.onError?.('chrome-gpu', new Error('launch: gone'));
+        throw new Error('the trial server did not start');
+      },
+    });
+    expect(read()).toEqual([
+      { browser: 'chrome-gpu', detail: 'launch: gone' },
+      { browser: 'chromium-swiftshader', detail: 'the trial server did not start' },
+      { browser: 'firefox', detail: 'the trial server did not start' },
+    ]);
+    expect(readFileSync(join(dir, 'phase1a-probe.md'), 'utf8')).toContain('- firefox: not measured: the trial server did not start');
+  });
+
   it('a filtered run writes the partial files only and answers 0', async () => {
     const r = await run(['probe', '--only', 'executor=cpu'], cells({ status: 'fail', detail: 'x' }));
     expect(r.code).toBe(0);

@@ -184,8 +184,10 @@ the colours that come from texels (each sample says whether it does) and say so;
 255, 0, 255 are always checked. The phase check
 encodes which cells the spec requires: a browser that fails to launch is a failure, and `unsupported`
 blocks when another executor passed in the same cell or the environment shows the API. Only a full
-default run writes the committed evidence; a filtered run (`--only`, `--browsers`) writes
-git-ignored `phase1a-probe.partial.*` files. The environment probe also records, per browser, the texture
+default run writes the committed evidence; a filtered run (`--only`, `--browsers`), and a full one in which
+no browser could be started, writes git-ignored `phase1a-probe.partial.*` files. The report names the paths under
+`standard/` that its commit does not hold (`dirty`) and every browser whose environment was not measured
+(`envFailures`). The environment probe also records, per browser, the texture
 targets each API offers the frame independent of any executor (`textureTargets`: WebGL2 from raw
 `getExtension` calls for bptc, astc and etc, WebGPU from the adapter's `texture-compression-*` features or
 `no-adapter`; rgba8 always), printed as a short table.
