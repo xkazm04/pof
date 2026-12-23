@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Moon, Sun } from 'lucide-react';
 import { useLabCatalogData } from './useLabCatalogData';
@@ -140,20 +140,21 @@ export function LayoutLab() {
         }}
       >
         {/* Left zone: WHERE — the game, then which of its three views. The zones never shrink below
-            their content — the header WRAPS to a second row instead of painting one zone under another. */}
-        <div style={{ flex: '1 0 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 'var(--lab-s3)' }}>
+            their content — the header WRAPS to a second row instead of painting one zone under another.
+            A zone wider than the whole window (a phone) wraps inside itself. */}
+        <div style={{ ...HEADER_ZONE, gap: 'var(--lab-s2) var(--lab-s3)' }}>
           {/* "All pipelines" is a Production concern; the Cockpit and Studio do not list pipelines. */}
           {/* A registered game (WP-H1) has no pipelines or rooms yet: picking one opens its Cockpit (Overview only). */}
           <GameSelector hideShowAll={view !== 'production'} onRegisteredPicked={() => nav.view('cockpit')} />
           <span aria-hidden="true" style={{ width: 1, alignSelf: 'stretch', background: 'var(--lab-line)' }} />
-          <div role="group" aria-label="View" style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s1)' }}>
+          <div role="group" aria-label="View" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lab-s1)' }}>
             {LAB_VIEWS.map((v) => (
               <Button key={v} current={view === v} onClick={() => nav.view(v)} data-testid={`lab-view-${v}`}>{VIEW_LABEL[v]}</Button>
             ))}
           </div>
         </div>
         {/* Right zone: search, what is running, the bridge, the theme — then everything else behind More. */}
-        <div style={{ flex: '1 0 auto', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 'var(--lab-s2)' }}>
+        <div style={{ ...HEADER_ZONE, justifyContent: 'flex-end', gap: 'var(--lab-s2)' }}>
           <Button
             onClick={() => setSearchOpen(true)}
             data-testid="lab-search-open"
@@ -226,6 +227,7 @@ export function LayoutLab() {
   );
 }
 
+const HEADER_ZONE: CSSProperties = { flex: '1 0 auto', minWidth: 0, maxWidth: '100%', display: 'flex', flexWrap: 'wrap', alignItems: 'center' };
 const VIEW_LABEL: Record<LabView, string> = { cockpit: 'Cockpit', studio: 'Studio', production: 'Production' };
 const TAB_LABEL: Record<ProductionTab, string> = { catalogs: 'Catalogs', matrix: 'Matrix', canon: 'Canon' };
 /** What the canvas shows: the Cockpit, Studio, or one of Production's three screens. */
