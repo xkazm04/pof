@@ -19,10 +19,13 @@ export async function GET(req: NextRequest) {
     if (!catalogId) return apiError('catalogId is required', 400);
     const entityId = sp.get('entityId') ?? undefined;
     const tier = sp.get('tier');
+    // An audit narrowed by a value that does not parse would answer for more than was asked.
+    if (tier !== null && tier !== 'L3' && tier !== 'L4') return apiError('tier must be L3 or L4', 400);
+    if (entityId === '' || sp.get('step') === '') return apiError('entityId and step must not be empty when given', 400);
     const filter: EvidenceAuditFilter = {
       ...(entityId ? { entityId } : {}),
       ...(sp.get('step') ? { step: sp.get('step')! } : {}),
-      ...(tier === 'L3' || tier === 'L4' ? { tier } : {}),
+      ...(tier ? { tier } : {}),
       ...(sp.get('includeSynthetic') === 'true' ? { includeSynthetic: true } : {}),
     };
     return apiSuccess(buildEvidenceAudit(listArtifacts(catalogId, entityId), filter));

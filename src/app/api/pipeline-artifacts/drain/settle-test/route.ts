@@ -23,6 +23,7 @@ import { requireOperator } from '@/lib/api-auth';
 import { parseDrainFilter, type DrainFilter } from '@/lib/test-gate-runner';
 import { settleGatesFromTestRun } from '@/lib/test-gate-runner/settleFromTest';
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter } from '@/lib/test-gate-runner/drain-lease';
+import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
 
 export async function POST(req: NextRequest) {
   try {
@@ -42,6 +43,12 @@ export async function POST(req: NextRequest) {
     }
     // Same scope surface as the drain, so a settle can be narrowed exactly like a drain can.
     const filter: DrainFilter = parseDrainFilter((k) => body[k]);
+    // …including its refusal: a dropped scope key would write this verdict to every entity
+    // waiting on the test instead of the one the caller named.
+    const unparsed = unparsedScopeKeys((k) => body[k], filter);
+    if (unparsed.length > 0) {
+      return apiError(`settle scope key(s) ${unparsed.join(', ')} did not parse — refusing rather than settling wider`, 400);
+    }
 
     const keys = leaseKeysForFilter(filter);
     const acquired = acquireLeases(keys);

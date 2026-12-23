@@ -5,6 +5,8 @@ import { getOriginFromRequest } from '@/lib/constants';
 import {
   startDrainWorker, stopDrainWorker, getWorkerStatus, parseDrainFilter, MIN_WORKER_INTERVAL_MS,
 } from '@/lib/test-gate-runner';
+import { invalidRunOptions } from '@/lib/test-gate-runner/drainRequest';
+import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
 
 /** GET /api/pipeline-artifacts/drain/worker → current worker status. */
 export async function GET() {
@@ -41,7 +43,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const badOptions = invalidRunOptions(body);
+    if (badOptions.length > 0) return apiError(`${badOptions.join(', ')} must be a positive integer`, 400);
+
     const filter = parseDrainFilter((k) => body[k]);
+    // Same rule as the drain route: dropping a scope key that did not parse would leave a worker
+    // draining a whole catalog (or everything) on a timer when one entity was named.
+    const unparsed = unparsedScopeKeys((k) => body[k], filter);
+    if (unparsed.length > 0) {
+      return apiError(`worker scope key(s) ${unparsed.join(', ')} did not parse — refusing rather than draining wider`, 400);
+    }
     return apiSuccess(startDrainWorker({
       // A start through this route is always an OPERATOR action — the boot-time
       // auto-start in instrumentation.ts stamps `autostart` instead, so the status

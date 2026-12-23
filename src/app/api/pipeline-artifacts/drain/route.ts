@@ -6,15 +6,13 @@ import { buildExecutors, collectDeferred, drainAll, parseDrainFilter, type Drain
 import { invalidRunOptions, parseDrainRequest } from '@/lib/test-gate-runner/drainRequest';
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter, __resetLeases } from '@/lib/test-gate-runner/drain-lease';
 import { resolveUprojectPath } from '@/lib/ue5-bridge/build-pipeline';
+import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
 
 // The drain talks to a shared, non-reentrant UE editor — overlapping requests would clobber
 // each other and produce garbage verdicts. The lease (scoped per catalogId|entityId, global
 // key when both omitted) lives in `drain-lease.ts` so a GET status route can READ it (the lab
 // runner chip), turning a 409 surprise into visible truth. The SAME lease now also covers the
 // always-on worker (`worker.runDrainTick`), so route + worker are mutually exclusive.
-/** The body keys that NARROW a drain (the `DrainFilter` fields). */
-const SCOPE_KEYS: readonly (keyof DrainFilter)[] = ['tier', 'catalogId', 'entityId', 'entityIds'];
-
 /** Test-only: clear the lease registry between cases. */
 export function __resetDrainInFlight() { __resetLeases(); }
 
@@ -25,7 +23,7 @@ export async function GET(req: NextRequest) {
     const filter = parseDrainFilter((k) => sp.get(k));
     // Same rule as POST: a scope key the caller SENT but that did not parse (`tier=l3`, `entityId=`)
     // would preview a WIDER queue than it named, and the POST that runs it would refuse. Refuse here too.
-    const unparsed = SCOPE_KEYS.filter((k) => sp.get(k) !== null && filter[k] === undefined);
+    const unparsed = unparsedScopeKeys((k) => sp.get(k), filter);
     if (unparsed.length > 0) {
       return apiError(`drain scope key(s) ${unparsed.join(', ')} did not parse — refusing rather than previewing a wider queue`, 400);
     }
@@ -78,7 +76,7 @@ export async function POST(req: NextRequest) {
     // `entityIds: []`) used to be dropped silently, so the request ran a WIDER drain than it
     // named (catalog-wide or global). Narrowing is the caller's claim; refuse rather than widen.
     const body = rawBody as Record<string, unknown>;
-    const unparsed = SCOPE_KEYS.filter((k) => body[k] !== undefined && body[k] !== null && filter[k] === undefined);
+    const unparsed = unparsedScopeKeys((k) => body[k], filter);
     if (unparsed.length > 0) {
       return apiError(`drain scope key(s) ${unparsed.join(', ')} did not parse — refusing rather than widening the drain`, 400);
     }
