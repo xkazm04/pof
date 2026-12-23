@@ -3,6 +3,7 @@
 // runner-up B/1: the markup is served HTML, the behaviour is the client runtime in ./runtime (mounted by
 // InkRuntime). The page root `.ink` stands in for the prototype's <body> (all of ink.css is scoped to it).
 import Link from 'next/link';
+import { AgentPlain } from '@m/shelf/agent/AgentPlain';
 import './ink.css';
 import { Thumb } from './Art';
 import { Artwork } from './Artwork';
@@ -192,6 +193,7 @@ export function InkPage({ frameworks }: { frameworks: readonly string[] }) {
       <noscript>
         <p className="caption">Stylised art</p>
       </noscript>
+      <AgentPlain />
       <Details />
       <InkRuntime frameworks={frameworks} />
     </div>

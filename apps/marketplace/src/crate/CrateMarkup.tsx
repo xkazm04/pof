@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { STATUS_LABEL, type Status } from '@m/content/facts';
+import { AgentPlain } from '@m/shelf/agent/AgentPlain';
 import { NUM, STATUS, ST_CLASS } from './copy';
 import { PHONE_PATH } from './deviceSplit';
 
@@ -260,6 +261,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <p className="fine">Your agent sets Poof up from its GitHub repository.</p>
             <p className="fine ways"><Link prefetch={false} href="/showcase/">See ten finished games</Link> <Link prefetch={false} href="/">Poof home</Link></p>
           </section>
+          <AgentPlain />
         </main>
 
         <div className="say " data-pin="say0" data-in="12.8,20.4" aria-hidden="true"><span><i>You</i>Bring my game into Poof.</span></div>
