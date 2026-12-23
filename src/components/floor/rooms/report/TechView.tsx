@@ -39,7 +39,7 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
         {m.targets.length > 0 && (
           <section>
             <h2>Against targets<span>{misses ? `${misses} of ${judged.length} missed` : `all ${judged.length} met`}</span></h2>
-            {grouped(targets, (x, i) => <TargetLine key={x.id} x={x} pick={i} />)}
+            {grouped(targets, (x, i, inGroup) => <TargetLine key={x.id} x={x} pick={i} inGroup={inGroup} />)}
             {!targets.length && <p className={s.none}>{query ? 'No target has these words.' : 'None here with this filter.'}</p>}
           </section>
         )}
@@ -47,11 +47,11 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
         {plain.length > 0 && (
           <section>
             <h2>Measured, no target set<span>{plain.length}</span></h2>
-            {grouped(plain, (x, i) => (
+            {grouped(plain, (x, i, inGroup) => (
               <details key={x.id} className={s.line} data-plain="">
                 <summary data-pick={targets.length + i}>
                   {x.meets === undefined ? <span /> : <State meets={x.meets} words={['Passed', 'Failed']} />}
-                  <b>{x.label}<Device x={x} /></b>
+                  <Name x={x} inGroup={inGroup} />
                   <span className={s.value}>{x.meets === undefined && <>{x.shown}{x.unit && <small>{x.unit}</small>}</>}</span>
                   <When x={x} /><Icon name="more" size={14} />
                   {x.trend && <span className={s.over}><TrendLine trend={x.trend} /></span>}
@@ -73,12 +73,12 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
 }
 
 /** The readings in order; an indicator read on several devices stands as one group under its name. */
-function grouped(list: readonly Indicator[], line: (x: Indicator, i: number) => ReactNode): ReactNode {
+function grouped(list: readonly Indicator[], line: (x: Indicator, i: number, inGroup: boolean) => ReactNode): ReactNode {
   const out: ReactNode[] = [];
   for (let i = 0; i < list.length;) {
     let end = i + 1;
     while (end < list.length && list[end].label === list[i].label) end++;
-    const lines = list.slice(i, end).map((x, k) => line(x, i + k));
+    const lines = list.slice(i, end).map((x, k) => line(x, i + k, end - i > 1));
     out.push(end - i > 1
       ? <div key={list[i].id} className={s.group} role="group" aria-label={list[i].label}><h3>{list[i].label}<span>{end - i} readings</span></h3>{lines}</div>
       : lines[0]);
@@ -87,16 +87,19 @@ function grouped(list: readonly Indicator[], line: (x: Indicator, i: number) => 
   return out;
 }
 
-const Device = ({ x }: { x: Indicator }) => (x.device ? <span className={s.device}>{x.device}</span> : null);
+/** A group already carries the indicator's name, so its readings are told apart by their device alone. */
+const Name = ({ x, inGroup }: { x: Indicator; inGroup: boolean }) => (
+  <b>{inGroup && x.device ? x.device : <>{x.label}{x.device && <span className={s.device}>{x.device}</span>}</>}</b>
+);
 const noteOf = (x: Indicator) => [x.behind ? `Read ${x.behind} days before the newest run.` : '', x.note ?? 'No note is recorded.'].filter(Boolean).join(' ');
 const When = ({ x }: { x: Indicator }) => <span className={s.date}>{x.at ? hallDate(x.at) : 'No date'}{x.behind ? ', old' : ''}</span>;
 
-function TargetLine({ x, pick }: { x: Indicator; pick: number }) {
+function TargetLine({ x, pick, inGroup }: { x: Indicator; pick: number; inGroup: boolean }) {
   return (
     <details className={s.line} data-role="l1-indicator" data-said={x.target === undefined ? '' : undefined}>
       <summary data-pick={pick}>
         {x.meets === undefined ? <span /> : <State meets={x.meets} />}
-        <span><b>{x.label}<Device x={x} /></b><When x={x} /></span>
+        <span><Name x={x} inGroup={inGroup} /><When x={x} /></span>
         {x.target === undefined ? <span className={s.said}>{x.shown}{x.meets === undefined && x.unit ? ` ${x.unit}, no target set` : ''}</span> : (
           <>
             <span className={s.value}>{x.shown} <small>{x.unit}</small></span>
