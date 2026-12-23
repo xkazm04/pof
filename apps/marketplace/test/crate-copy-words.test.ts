@@ -23,6 +23,15 @@ describe('crate copy for a first-time reader', () => {
     expect(markup).not.toMatch(/use your own tokens/i);
   });
 
+  it('offers a way back to the site and to the finished games, as the phone page does', () => {
+    const ink = read('../src/ink/InkPage.tsx') + read('../src/ink/Copy.tsx');
+    for (const story of [markup, ink]) {
+      expect(story).toMatch(/href="\/"/);
+      expect(story).toMatch(/Poof home/);
+      expect(story).toMatch(/href="\/showcase\/"[^>]*>\s*See ten finished games/);
+    }
+  });
+
   it('names examples of an agent in the Start chapter', () => {
     expect(markup).toMatch(/AI coding agent \(such as Claude Code or OpenAI Codex\)/);
   });

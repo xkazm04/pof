@@ -1,6 +1,7 @@
 /* The Crate's words, served as HTML: the prototype's index.html body, as JSX. A reader without script gets all six
    chapters as text (see NOSCRIPT_CSS); with script, story.ts shows each caption at its moment in the scroll.
    Statuses and numbers come from ./copy (which reads @m/content/facts). */
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { STATUS_LABEL, type Status } from '@m/content/facts';
 import { NUM, STATUS, ST_CLASS } from './copy';
@@ -68,6 +69,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             {/* eslint-disable-next-line @next/next/no-img-element -- the prototype's inline SVG wordmark, static export */}
             <img src="/art/poof.svg" alt="" width={248} height={104} />
           </a>
+          <Link prefetch={false} className="phonev" href="/">Poof home</Link>
           <a className="phonev" href={PHONE_PATH}>Phone version</a>
           <button id="motion" type="button" aria-pressed="true"><i aria-hidden="true" /><span>Motion on</span></button>
           <a className="btn small" href="#agent">Start with an agent</a>
@@ -253,6 +255,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
               <a className="btn plain" href="#top" data-top>Play it again</a>
             </div>
             <p className="fine">Your agent sets Poof up from its GitHub repository.</p>
+            <p className="fine ways"><Link prefetch={false} href="/showcase/">See ten finished games</Link> <Link prefetch={false} href="/">Poof home</Link></p>
           </section>
         </main>
 

@@ -46,7 +46,8 @@ function Header() {
       </button>
       <h1>What Poof does</h1>
       <div className="actions">
-        <Link className="shelf-link" href="/">
+        {/* no viewport prefetch: it would pull the home page and its artwork over mobile data on every visit */}
+        <Link prefetch={false} className="shelf-link" href="/">
           Poof home
         </Link>
         <button id="sound" aria-label="Sound" aria-pressed="false" title="Turn sound on">

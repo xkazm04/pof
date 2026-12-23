@@ -1,6 +1,7 @@
 // The words of Ink to Life: sixteen scenes in the Crate's six chapters, served as HTML (a reader without
 // script gets all of them as a reading edition). Copy is the prototype's, verbatim, except where the Crate's
 // facts and status marks rule (see PROVENANCE.md) and the two added chapter-3 scenes (quest, story decision).
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { FACTS, type Status } from '@m/content/facts';
 import { Art, type InkArt } from './Art';
@@ -310,6 +311,9 @@ export function Copy() {
             <a className="desk-link" href="/what-poof-does/?stay=1">
               Desktop version
             </a>
+            <Link prefetch={false} className="more-link" href="/showcase/">
+              See ten finished games
+            </Link>
           </>
         }
       >

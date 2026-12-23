@@ -145,6 +145,9 @@ html.calm :where(.crate) #track{height:1700vh}
 :where(.crate) .end .plain{min-height:3em}
 :where(.crate) .fine{margin-top:1.1em;font-size:clamp(14px,calc(var(--u)*.9),20px);font-weight:500;background:var(--paper);width:fit-content;padding:.25em .6em}
 
+/* the way on from the last page: the finished games, and the site */
+:where(.crate) .ways{display:flex;flex-wrap:wrap;gap:0 1.4em;margin-top:.5em}:where(.crate) .ways a{display:inline-flex;align-items:center;min-height:28px;color:inherit;font-weight:700;text-underline-offset:.2em}
+
 /* labels pinned to things in the picture */
 :where(.crate) .tag,:where(.crate) .roomtag{position:absolute;left:0;top:0;white-space:nowrap;background:var(--paper);border:2.5px solid var(--ink);padding:.3em .7em .36em;font-size:clamp(13px,calc(var(--u)*.9),21px);line-height:1.2;text-align:center;opacity:0;transition:opacity .18s;box-shadow:4px 4px 0 var(--ink)}
 :where(.crate) .tag b{display:block;font:400 1.5em/1.1 var(--title);text-transform:uppercase}:where(.crate) .tag .st{margin:.15em auto 0;font-size:max(13px,.8em)}

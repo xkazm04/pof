@@ -58,8 +58,16 @@ describe('ink copy for a first-time reader', () => {
     expect(words).toMatch(/Decision story/);
   });
 
+  it('prefetches no other page on load', () => {
+    for (const src of [copy, page, read('../src/crate/CrateMarkup.tsx')]) {
+      const links = src.match(/<Link\b[^>]*>/g) ?? [];
+      expect(links.length).toBeGreaterThan(0);
+      expect(links.filter((l) => !l.includes('prefetch={false}'))).toEqual([]);
+    }
+  });
+
   it('offers a visible way back to the shelf', () => {
-    expect(page).toMatch(/<Link className="shelf-link" href="\/">/);
+    expect(page).toMatch(/<Link prefetch=\{false\} className="shelf-link" href="\/">/);
     expect(page).toMatch(/Poof home/);
   });
 });

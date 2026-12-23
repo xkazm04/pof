@@ -481,7 +481,7 @@ html:has(.ink):has(dialog[open]) {
   .branch.end{animation:ink-make .29s .81s var(--spring) backwards}
   .branch.end.low{animation-delay:1.42s}
   /* New (port): the way to the Crate, for phones (a desktop without WebGL2 would be sent straight back). */
-  .desk-link{display:inline-block;margin:1.1em .3em 0;font-size:var(--i-small);font-weight:700;letter-spacing:.065em;text-transform:uppercase;text-decoration:underline;text-underline-offset:.25em;min-height:24px}
+  .desk-link,.more-link{display:inline-block;margin:1.1em .3em 0;font-size:var(--i-small);font-weight:700;letter-spacing:.065em;text-transform:uppercase;text-decoration:underline;text-underline-offset:.25em;min-height:24px}
   @media (min-width:761px){.desk-link{display:none}}
   /* New (port): when the picture is at rest and nobody touches the page, the loop stops and the ambient
      loops pause with it (glints, the record, the game in the laptop, the animation module). */
