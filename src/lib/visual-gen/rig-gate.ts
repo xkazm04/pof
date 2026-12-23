@@ -221,7 +221,7 @@ export function parseGlbRig(buffer: Buffer): RigFacts {
   }
   const primitives = (json.meshes ?? []).flatMap((mesh, index) => {
     const bound = boundSkin.get(index);
-    return bound === undefined || bound === 0 ? (mesh.primitives ?? []) : [];
+    return bound === undefined || bound === 0 ? (mesh.primitives ?? []).map((p) => ({ ...p, bound })) : [];
   });
   const ungradedMeshes = (json.meshes ?? []).filter((_, index) => {
     const bound = boundSkin.get(index);
@@ -258,10 +258,15 @@ export function parseGlbRig(buffer: Buffer): RigFacts {
     return componentType === 5121 ? 1 / 255 : componentType === 5123 ? 1 / 65535 : 1;
   };
   let weightQuantStep = 0;
+  // A part of the skinned mesh with no weights at all: every one of its vertices stays behind.
+  let unweightedPartVertices = 0;
   const skinned = primitives.flatMap((p) => {
     const weights = readAccessor(p.attributes.WEIGHTS_0);
     const joints = readAccessor(p.attributes.JOINTS_0);
-    if (!weights || !joints) return [];
+    if (!weights || !joints) {
+      if (p.bound === 0) unweightedPartVertices += readAccessor(p.attributes.POSITION)?.length ?? 0;
+      return [];
+    }
     const weights1 = readAccessor(p.attributes.WEIGHTS_1);
     const joints1 = readAccessor(p.attributes.JOINTS_1);
     // A vertex over four influences continues in the second set, and its sum is over both.
@@ -313,6 +318,7 @@ export function parseGlbRig(buffer: Buffer): RigFacts {
     }
   }
   const n = weightedVertices || 1;
+  zeroWeightVertices += unweightedPartVertices;
 
   return {
     hasSkin: true,
@@ -322,7 +328,7 @@ export function parseGlbRig(buffer: Buffer): RigFacts {
     jointNames: skin.joints.map((j) => json!.nodes?.[j]?.name ?? ''),
     referencedJoints: referenced.size,
     hasInverseBindMatrices: skin.inverseBindMatrices !== undefined,
-    vertexCount: weightedVertices,
+    vertexCount: weightedVertices + unweightedPartVertices,
     zeroWeightVertices,
     negativeWeights,
     nonFiniteWeights,
