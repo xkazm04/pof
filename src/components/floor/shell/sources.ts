@@ -113,7 +113,10 @@ const idle = () => new Promise<void>((go) => {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(() => go(), { timeout: 1500 }); else setTimeout(go, 200);
 });
 
-/** The plans of several games (the switcher's area counts), read once per session, after the open game's. */
+/**
+ * The plans of several games (the switcher's area counts), read once per session, after the open game's. One that could
+ * not be read is asked again when the owner comes back to the page.
+ */
 export function useFloorSummaries(ids: readonly string[]): ReadonlyMap<string, PickedPlan> {
   const [map, setMap] = useState<ReadonlyMap<string, PickedPlan>>(new Map());
   const key = ids.join('|');
@@ -132,5 +135,15 @@ export function useFloorSummaries(ids: readonly string[]): ReadonlyMap<string, P
     })();
     return () => { live = false; };
   }, [key]);
+  const failed = [...map.values()].filter((p) => !p.ok).map((p) => p.gameId).join('|');
+  useEffect(() => {
+    if (!failed) return;
+    let live = true;
+    const again = () => {
+      for (const id of failed.split('|')) void pickSource(id).then((p) => { if (live && p.ok) setMap((m) => new Map(m).set(id, p)); });
+    };
+    window.addEventListener('focus', again);
+    return () => { live = false; window.removeEventListener('focus', again); };
+  }, [failed]);
   return map;
 }

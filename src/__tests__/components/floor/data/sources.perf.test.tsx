@@ -28,6 +28,21 @@ describe('the open game and the switcher', () => {
     expect(asked.indexOf('/api/games/rtai/floor/theme')).toBeLessThan(asked.indexOf('/api/games/pof/floor'));
   });
 
+  it('says a plan could not be read, and reads it when the owner comes back to the page', async () => {
+    const { useGamesListStore } = await import('@/stores/gamesListStore');
+    const { useGameTabs } = await import('@/components/floor/shell/games');
+    useGamesListStore.setState({ status: 'ok', registered: [{ id: 'my-game', title: 'My game', engine: { kind: 'web' } }] as never });
+    let down = true;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: { headers?: Record<string, string> }) => (down && url.includes('my-game') ? Promise.resolve(new Response(JSON.stringify({ success: false, error: 'the plan source is broken' }), { status: 500 })) : serve(url, init))));
+    const h = renderHook(() => useGameTabs());
+    const tab = () => h.result.current.find((t) => t.id === 'my-game');
+    await waitFor(() => expect(tab()?.line).toBe('Web \u00B7 plan not read'), { timeout: 10_000 });
+    expect(tab()?.hint).toBe('My game: its plan could not be read (the plan source is broken)');
+    down = false;
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    await waitFor(() => expect(tab()?.line).toMatch(/areas$/), { timeout: 10_000 });
+  });
+
   it('serves lore to the shell and the board from one read, and to a remount at once', async () => {
     const d = await import('@/components/floor/data/floorSource');
     const [shell, board] = await Promise.all([d.apiSource.lore('rtai'), d.apiSource.lore('rtai')]);

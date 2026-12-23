@@ -2,7 +2,8 @@
 
 /**
  * The switcher's games: the cockpit's games (built-ins in code, then the registered ones the server lists), each with
- * its genre, engine, area count and maturity read from its own plan. A game with no plan says so instead of a count.
+ * its genre, engine, area count and maturity read from its own plan. A game whose plan could not be read says so instead
+ * of a count: every game has a plan (it is derived), so a missing one is a failed read, asked again by `useFloorSummaries`.
  */
 import { useEffect, useMemo } from 'react';
 import { GAMES } from '@/lib/games/registry';
@@ -39,7 +40,7 @@ export function useGameTabs(): GameTab[] {
       const last = rememberedLine(g.id);
       return { id: g.id, title: g.title, line: last ?? engine, ...(last ? {} : { pending: true }), hint: g.title };
     }
-    if (!p.ok) return { id: g.id, title: g.title, line: `${engine} \u00B7 no plan yet`, hint: `${g.title}: no Floor Plan read model (${p.error})` };
+    if (!p.ok) return { id: g.id, title: g.title, line: `${engine} \u00B7 plan not read`, hint: `${g.title}: its plan could not be read (${p.error})` };
     const m = p.l0.meta, areas = p.l0.areas.filter((a) => a.state !== 'proposed').length;
     const genre = genreWord(m.genre);
     const maturity = m.maturity ? cap(m.maturity.split(/[;:]/)[0].replace(/\s*\(.*?\)/g, '').trim()) : undefined;
