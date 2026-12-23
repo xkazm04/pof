@@ -90,9 +90,10 @@ export function parseLabRoute(search: string, currentCatalog = 'items'): LabRout
   const p = new URLSearchParams(search);
   const view = viewOf(p.get('v'), p.get('t'));
   const address = parseRoomAddress(p);
-  // A direct room link has no catalog dependency. Still reject an explicitly unknown catalog.
+  // A link that names a view or a room needs no catalog: it opens on the one the lab holds.
+  // An explicitly unknown catalog still refuses the address.
   if (!view.view && address.room) view.view = 'cockpit';
-  const catalogId = p.get('c') ?? (view.view === 'cockpit' ? currentCatalog : null);
+  const catalogId = p.get('c') ?? (view.view ? currentCatalog : null);
   if (!isLabCatalog(catalogId)) return null;
   const entityId = p.get('e');
   const step = p.get('s');

@@ -60,6 +60,15 @@ describe('parseLabRoute — what lab location a URL names', () => {
     expect(parseLabRoute('?c=items&v=cockpit&room=bogus&sheet=visual')).toEqual({ catalogId: 'items', view: 'cockpit' });
   });
 
+  it('a view named alone opens on the catalog the lab holds; only an unknown catalog refuses the address', () => {
+    expect(parseLabRoute('?v=studio', 'quests')).toEqual({ catalogId: 'quests', view: 'studio' });
+    expect(parseLabRoute('?v=production&t=matrix')).toEqual({ catalogId: 'items', view: 'production', tab: 'matrix' });
+    expect(parseLabRoute('?v=matrix')).toEqual({ catalogId: 'items', view: 'production', tab: 'matrix' });
+    expect(parseLabRoute('?c=unknown&v=studio')).toBeNull();
+    expect(parseLabRoute('?v=bogus')).toBeNull();
+    expect(parseLabRoute('?e=item-1')).toBeNull();
+  });
+
   it('validates: an unknown catalog refuses the whole address, an unknown view or tab is dropped, empty is null', () => {
     expect(parseLabRoute('?c=not-a-catalog&e=x')).toBeNull();
     expect(parseLabRoute('?c=items&v=bogus')).toEqual({ catalogId: 'items' });
