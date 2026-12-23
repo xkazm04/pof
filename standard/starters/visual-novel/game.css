@@ -346,3 +346,10 @@ kbd:last-of-type { margin-right: .65em }
 }
 #stage:not([data-ending=""]) .reply { text-align: center; margin-right: 17% }
 #stage:not([data-ending=""]) .ticket { font-weight: bold }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. */
+@media (pointer: coarse) {
+  .round, dialog button { position: relative }
+  .round::before, dialog button::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) }
+  #meter { min-height: 44px }
+}

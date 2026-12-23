@@ -286,3 +286,9 @@ h2 { font-size: 73px; transform: rotate(-3deg); margin: 4px 0 13px; }
   }
   #labels .pop { animation: fade .65s reverse; transform: translateX(-50%); }
 }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. --tap is 44 screen px in the pixels of the scaled stage. */
+@media (pointer: coarse) {
+  #tools button, #again { position: relative }
+  #tools button::before, #dash::before, #again::before { content: ""; position: absolute; inset: min(0px, (100% - var(--tap)) / 2) }
+}

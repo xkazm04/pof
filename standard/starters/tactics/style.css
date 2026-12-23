@@ -139,7 +139,8 @@ h1, #mission b, #unit > div:first-child { white-space: nowrap }
 /* Preserve finger targets when a phone is turned sideways. */
 @media (pointer: coarse) {
   #orders kbd { display: none }
-  button::after { content: ''; position: absolute; inset: -5px }
+  /* At least 44 screen px for a finger; --tap is that in the pixels of the scaled page. */
+  button::after { content: ''; position: absolute; inset: min(-5px, (100% - var(--tap)) / 2) }
   button { position: relative }
 }
 @media (pointer: coarse) and (max-height: 530px) {

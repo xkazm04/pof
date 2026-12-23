@@ -521,3 +521,9 @@ dialog::backdrop { background: #05111cd6 }
 @media (pointer:coarse) {
   .action kbd { display: none }
 }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. */
+@media (pointer: coarse) {
+  nav button, dialog button { position: relative; min-width: 44px; min-height: 44px }
+  nav button::before, dialog button::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) }
+}

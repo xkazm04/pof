@@ -52,7 +52,7 @@ function resize() {
   const h = Math.round(portrait ? Math.min(1610, Math.max(w/ratio,910)) : Math.min(875, Math.max(w/ratio,605)))
   box.classList.toggle('compact',portrait && h < 1150)
   const scale = Math.min(innerWidth/w, innerHeight/h)
-  box.style.cssText = `width:${w}px;height:${h}px;left:${(innerWidth-w*scale)/2}px;top:${(innerHeight-h*scale)/2}px;transform:scale(${scale})`
+  box.style.cssText = `width:${w}px;height:${h}px;left:${(innerWidth-w*scale)/2}px;top:${(innerHeight-h*scale)/2}px;transform:scale(${scale});--tap:${44/scale}px`
   stage.resize()
   stage.draw()
   hud.update()

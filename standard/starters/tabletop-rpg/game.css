@@ -524,3 +524,9 @@ details p { font-family: var(--prose) }
 }
 @keyframes twinkle { 0%,35%,100% { opacity: 0; transform: scale(.3) } 15% { opacity: .95; transform: scale(1.45) } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important } }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. */
+@media (pointer: coarse) {
+  .tool, #supply, #book button { position: relative }
+  .tool::before, #supply::before, #book button::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) }
+}

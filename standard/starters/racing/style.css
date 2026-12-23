@@ -178,3 +178,8 @@ section p { font:700 19px/1.35 "Segoe UI",Arial,sans-serif; color:var(--dim); te
   #modal:not([hidden]) h1 { animation:arrive .24s ease-out }
   @keyframes arrive { from { opacity:.25; translate:0 10px } }
 }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. --tap is 44 screen px in the pixels of the scaled stage. */
+@media (pointer: coarse) {
+  .tools button::before, .race-button::before { content: ""; position: absolute; inset: min(0px, (100% - var(--tap)) / 2) }
+}

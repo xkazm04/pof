@@ -47,6 +47,7 @@ function layout() {
   stage.style.width = w + 'px'
   stage.style.height = h + 'px'
   stage.style.transform = 'translate(-50%, -50%) scale(' + scale + ')'
+  stage.style.setProperty('--tap', 44 / scale + 'px')
   stage.classList.toggle('flat', h < 668)
   stage.classList.toggle('compact', w < 1088)
   stage.classList.toggle('narrow', w < 1230)

@@ -280,3 +280,9 @@
 @media (min-width: 760px) and (max-width: 990px) and (min-height: 460px) {
   .resolution { width: 56vw; margin-right: 1vw; padding: 22px; font-size: 15px }
 }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. */
+@media (pointer: coarse) {
+  .return { position: relative }
+  .return::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) }
+}

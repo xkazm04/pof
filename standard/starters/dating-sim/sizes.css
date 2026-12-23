@@ -136,3 +136,9 @@
   .meter { font-size: 12px }
   footer { padding-block: .24em; font-size: 12px }
 }
+
+/* A finger needs 44 px. */
+@media (pointer: coarse) {
+  .close { min-width: max(2em, 44px); min-height: max(2em, 44px) }
+  .tab { min-height: max(2.2em, 44px) }
+}

@@ -73,3 +73,9 @@
 .touch:not(.tall) #controls { font-size: 22px }
 .touch #cards button:not(:focus-visible) { transform: none }
 .touch #cards.picked button.selected { transform: scale(1.05) }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. */
+@media (pointer: coarse) {
+  .round { position: relative }
+  .round::before { content: ""; position: absolute; inset: min(0px, (100% - 44px / var(--scale)) / 2) }
+}

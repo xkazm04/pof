@@ -162,6 +162,7 @@ export class Hud {
     panel.style.width = w+'px'
     panel.style.height = h+'px'
     panel.style.transform = 'scale('+innerWidth/w+','+innerHeight/h+')'
+    panel.style.setProperty('--tap',44*Math.max(w/innerWidth,h/innerHeight)+'px')
     panel.classList.toggle('mobile',this.mobile)
     panel.classList.toggle('narrow',w<980)
     panel.classList.toggle('portrait',h>1170)

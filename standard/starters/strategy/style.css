@@ -669,3 +669,9 @@ dialog h2 { font-size: 1.65em; padding-inline: 1em }
   65% { filter: drop-shadow(0 0 16px #fa6) brightness(1.6) }
 }
 
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. */
+@media (pointer: coarse) {
+  .square:not(#close) { position: relative }
+  .square::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) }
+}

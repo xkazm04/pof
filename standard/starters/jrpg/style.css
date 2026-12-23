@@ -224,3 +224,10 @@ p { font-size: 21px; margin: 10px auto }
 #game.portrait-mode.ended #options button { width: 380px; padding: 20px }
 #game.compact.ended #heading { font-size: 64px; margin: 12px auto }
 #game.compact.ended #details { margin: 12px auto }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. --tap is 44 screen px in the pixels of the scaled stage. */
+@media (pointer: coarse) {
+  #options button { position: relative }
+  #pause::before, #options button::before { content: ""; position: absolute; inset: min(0px, (100% - var(--tap)) / 2) }
+  #game.ended #options button, #game.portrait-mode #options button { min-height: var(--tap) }
+}

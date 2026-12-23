@@ -66,6 +66,7 @@ export class Hud {
     style.width = width + 'px';
     style.height = height + 'px';
     style.transform = 'scale(' + scale + ')';
+    style.setProperty('--tap', 44 / scale + 'px');
     style.setProperty('--panel', panel + 'px');
     style.setProperty('--head', Math.max(0, (top - (tall ? 183 : 86)) * 0.6) + 'px');
     style.setProperty('--foot', Math.max(0, (height - top - bh - (tall ? 285 : 103)) * 0.5) + 'px');

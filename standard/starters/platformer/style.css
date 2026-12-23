@@ -207,3 +207,13 @@ p { margin: .5rem 0; font: 500 1.11rem/1.44 'Trebuchet MS', Arial, sans-serif }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important }
 }
+
+/* A finger needs 44 px: the area that answers a tap reaches past a smaller button. */
+@media (pointer: coarse) {
+  #actions button, .panel button { position: relative }
+  #actions button::before, .panel button::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #variants button, .panel .primary { min-height: 44px }
+  #restart { margin-top: 12px }
+}
