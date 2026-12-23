@@ -289,6 +289,10 @@ export async function POST(req: Request) {
     switch (action) {
       case 'create': {
         const { name, buildPath, config, source } = body as CreateSessionPayload & { action: string };
+        if (typeof name !== 'string' || !name.trim() || typeof buildPath !== 'string') {
+          return apiError('name and buildPath are required', 400);
+        }
+        if (typeof config !== 'object' || config === null || Array.isArray(config)) return apiError('config must be an object', 400);
         const id = `gd-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         // Unstated provenance is 'simulated': a caller must SAY it is feeding real
         // playtest data, and the default can only ever understate the truth.
@@ -482,6 +486,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const sessionId = searchParams.get('sessionId');
     if (!sessionId) return apiError('sessionId required', 400);
+    if (!getSession(sessionId)) return apiError('Session not found', 404);
     deleteSession(sessionId);
     return apiSuccess({ ok: true });
   } catch (err) {

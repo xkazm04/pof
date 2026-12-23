@@ -1,5 +1,5 @@
 import { type NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, readJsonObject } from '@/lib/api-utils';
 import { analyzeConsistency } from '@/lib/asset-code-oracle';
 import type { ScannedClass } from '@/app/api/filesystem/scan-project/route';
 import type { ScannedAsset, AssetDependencyEdge } from '@/app/api/filesystem/scan-assets/route';
@@ -16,12 +16,13 @@ import type { ScannedAsset, AssetDependencyEdge } from '@/app/api/filesystem/sca
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const parsed = await readJsonObject(req);
+    if (!parsed.ok) return parsed.error;
     const {
       classes,
       assets,
       dependencies,
-    } = body as {
+    } = parsed.data as unknown as {
       classes: ScannedClass[];
       assets: ScannedAsset[];
       dependencies: AssetDependencyEdge[];
@@ -30,6 +31,7 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(classes) || !Array.isArray(assets)) {
       return apiError('classes and assets arrays are required', 400);
     }
+    if (dependencies != null && !Array.isArray(dependencies)) return apiError('dependencies must be an array', 400);
 
     const result = analyzeConsistency(
       classes,

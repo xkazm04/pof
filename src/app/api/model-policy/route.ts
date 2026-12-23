@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, readJsonObject } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { listModelPolicy, setModelPolicy, TASK_CLASSES, type TaskClass, type ClaudeModel, type Effort } from '@/lib/model-policy';
 
@@ -21,10 +21,13 @@ export async function PUT(req: NextRequest) {
   const crossSite = refuseCrossSite(req);
   if (crossSite) return crossSite;
   try {
-    const b = (await req.json()) as {
+    const parsed = await readJsonObject(req);
+    if (!parsed.ok) return parsed.error;
+    const b = parsed.data as {
       taskClass?: string; model?: string; effort?: string;
       source?: 'manual' | 'benchmark'; benchmarkScore?: number;
     };
+    if (b.benchmarkScore != null && typeof b.benchmarkScore !== 'number') return apiError('benchmarkScore must be a number', 400);
     if (!TASK_CLASSES.includes(b.taskClass as TaskClass)) return apiError(`Unknown taskClass: ${b.taskClass}`, 400);
     if (!MODELS.includes(b.model as ClaudeModel)) return apiError(`Unknown model: ${b.model}`, 400);
     if (!EFFORTS.includes(b.effort as Effort)) return apiError(`Unknown effort: ${b.effort}`, 400);
