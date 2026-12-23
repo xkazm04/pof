@@ -16,6 +16,7 @@ import { DIABLO1 } from '@/lib/catalog/reference/sources';
 import { wrapTable } from '@/lib/catalog/reference/wrapper';
 import { ingestSourceFromDir } from '@/lib/catalog/reference/ingestSource';
 import { aggregateClassWrappers } from '@/lib/catalog/reference/classHeroes';
+import { charactersHandler } from '@/../scripts/diablo/catalogs/characters';
 
 const CLASS_ATTRIBUTE_HEADER = 'classFlags baseStr baseMag baseDex baseVit maxStr maxMag maxDex maxVit blockBonus adjLife adjMana lvlLife lvlMana chrLife chrMana itmLife itmMana baseMagicToHit baseMeleeToHit baseRangedToHit'.split(' ');
 const CLASS_ANIMATION_HEADER = 'unarmedFrames unarmedActionFrame unarmedShieldFrames unarmedShieldActionFrame swordFrames swordActionFrame swordShieldFrames swordShieldActionFrame bowFrames bowActionFrame axeFrames axeActionFrame maceFrames maceActionFrame maceShieldFrames maceShieldActionFrame staffFrames staffActionFrame idleFrames walkingFrames blockingFrames deathFrames castingFrames recoveryFrames townIdleFrames townWalkingFrames castingActionFrame'.split(' ');
@@ -96,6 +97,22 @@ describe('Diablo I class and experience maps', () => {
     });
     expect(hero.entity.data.heroSpeech).toEqual([{ eventId: 'InventedEvent' }]);
     expect(hero.entity.data).not.toHaveProperty('sprites');
+  });
+
+  it('says which class was left out because its attributes table is missing', () => {
+    const table = (folder: string, file: string) => DIABLO1.tables.find((t) => t.file === `classes/${folder}/${file}`)!;
+    const loadout = (folder: string) => wrapTable(DIABLO1, table(folder, 'starting_loadout.tsv'), inventedVariables(CLASS_LOADOUT_HEADER), 't0').wrappers;
+    const wrappers = [
+      ...wrapTable(DIABLO1, table('warrior', 'attributes.tsv'), inventedAttributes('InventedFlag'), 't0').wrappers,
+      ...loadout('warrior'), ...loadout('rogue'),
+    ];
+    const pool = charactersHandler.pool!(new Database(':memory:'), 'diablo1', wrappers);
+    expect(pool.map((hero) => hero.entity.id)).toEqual(['d1-class-warrior']);
+    expect(charactersHandler.report?.().afterSummary ?? []).toEqual([
+      '   LEFT OUT class rogue: classes/rogue/attributes.tsv has no wrapped row (missing or refused)',
+    ]);
+    charactersHandler.pool!(new Database(':memory:'), 'diablo1', wrappers.slice(0, 2));
+    expect(charactersHandler.report?.().afterSummary ?? []).toEqual([]);
   });
 
   it('gives a hero with no starting spell no spell, not one named "Null"', () => {

@@ -50,9 +50,20 @@ function startingLoadoutOf(data: Record<string, unknown>): Record<string, unknow
   };
 }
 
+/** Class folders whose attributes table gave no row (missing or refused): `aggregateClassWrappers` can make no hero of them. */
+export function classesWithoutAttributes(wrappers: readonly ReferenceWrapper[]): string[] {
+  const tables = new Map<string, Set<string>>();
+  for (const { file } of wrappers) {
+    const match = CLASS_FILE.exec(file);
+    if (match) tables.set(match[1], (tables.get(match[1]) ?? new Set()).add(match[2]));
+  }
+  return [...tables].filter(([, found]) => !found.has('attributes')).map(([folder]) => folder);
+}
+
 /**
  * Replace stored class-table fragments with one aggregate per class. Non-class character
- * wrappers (the towners table) pass through unchanged.
+ * wrappers (the towners table) pass through unchanged. A folder without attributes makes no hero:
+ * `classesWithoutAttributes` names it.
  */
 export function aggregateClassWrappers(wrappers: readonly ReferenceWrapper[]): ReferenceWrapper[] {
   const ordinary: ReferenceWrapper[] = [];
