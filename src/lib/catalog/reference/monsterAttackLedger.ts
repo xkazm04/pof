@@ -3,6 +3,7 @@ import { D1_AI_ROUTINES, isD1AiRoutineId, type D1AiRoutineId } from '@/lib/catal
 import { actionMarkerTick, animationEndTick } from '@/lib/catalog/reference/animationTiming';
 import { monsterDamageByDifficulty, type Difficulty, type IntegerRange, type MonsterProfile } from '@/lib/catalog/reference/combatMath';
 import { D1_MONSTER_ATTACK_LEDGER_DATA } from '@/lib/catalog/reference/monsterAttackLedgerData';
+import { isBlankCell, requiredNumber } from '@/lib/catalog/reference/cellNumber';
 import type { ReferenceWrapper } from '@/lib/catalog/reference/wrapper';
 
 export type MonsterAttackPhase =
@@ -116,13 +117,11 @@ const FIXED_POINT_FLOOR = 64;
 const ATTACK_LEDGERS: Partial<Record<D1AiRoutineId, MonsterAttackLedgerSpec>> = D1_MONSTER_ATTACK_LEDGER_DATA;
 
 function numeric(raw: Record<string, string>, column: string, owner: string): number {
-  const value = Number(raw[column]);
-  if (!Number.isFinite(value)) throw new Error(`${owner} has no numeric ${column}`);
-  return value;
+  return requiredNumber(raw[column], `${owner}.${column}`);
 }
 
 function csv(raw: Record<string, string>, column: string, owner: string): number[] {
-  const values = (raw[column] ?? '').split(',').map((value) => Number(value.trim()));
+  const values = (raw[column] ?? '').split(',').map((value) => isBlankCell(value) ? NaN : Number(value));
   if (values.length < 6 || values.some((value) => !Number.isFinite(value))) {
     throw new Error(`${owner} has no six-value ${column}`);
   }

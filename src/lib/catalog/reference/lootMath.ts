@@ -7,6 +7,7 @@ import type {
   Resistances,
   WeaponType,
 } from '@/lib/catalog/reference/combatMath';
+import { isBlankCell, requiredNumber } from '@/lib/catalog/reference/cellNumber';
 import type { ReferenceWrapper } from '@/lib/catalog/reference/wrapper';
 
 const ORDINARY_NOTHING = 0.59;
@@ -133,17 +134,9 @@ const difficultyLevelBonus = (difficulty: Difficulty) => difficulty === 'nightma
 const difficultyGoldOffset = (difficulty: Difficulty) => difficulty === 'nightmare' ? 16 : difficulty === 'hell' ? 32 : 0;
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
-/** A required number. A blank cell throws: `Number('')` is 0, a value the source did not state. */
-function finiteNumber(value: unknown, owner: string): number {
-  if (value == null || String(value).trim() === '') throw new Error(`${owner} is blank`);
-  const result = Number(value);
-  if (!Number.isFinite(result)) throw new Error(`${owner} is not numeric`);
-  return result;
-}
-
 /** A parameter the source leaves blank when it has none (four suffixes carry no power values): blank is 0, text still throws. */
 function numberOrZero(value: unknown, owner: string): number {
-  return value == null || String(value).trim() === '' ? 0 : finiteNumber(value, owner);
+  return isBlankCell(value) ? 0 : requiredNumber(value, owner);
 }
 
 function optionalNumber(value: unknown): number | null {
@@ -161,7 +154,7 @@ function stat(wrapper: ReferenceWrapper, label: string): number | null {
 }
 
 function monsterLevel(wrapper: ReferenceWrapper): number {
-  return finiteNumber(wrapper.raw.level ?? stat(wrapper, 'Level'), `${wrapper.entity.id}.level`);
+  return requiredNumber(wrapper.raw.level ?? stat(wrapper, 'Level'), `${wrapper.entity.id}.level`);
 }
 
 /** Translate an ordinary or named monster wrapper into the two-level loot profile. */
@@ -255,10 +248,10 @@ function affixRows(wrappers: readonly ReferenceWrapper[]): AffixRow[] {
       id: wrapper.entity.id,
       side,
       power: String(wrapper.raw.power ?? data.power ?? ''),
-      minLevel: finiteNumber(wrapper.raw.minLevel ?? data.minItemLevel, `${wrapper.entity.id}.minLevel`),
+      minLevel: requiredNumber(wrapper.raw.minLevel ?? data.minItemLevel, `${wrapper.entity.id}.minLevel`),
       itemTypes,
       alignment: alignment === 'good' || alignment === 'evil' ? alignment : 'any',
-      chance: finiteNumber(wrapper.raw.chance ?? data.weight, `${wrapper.entity.id}.chance`),
+      chance: requiredNumber(wrapper.raw.chance ?? data.weight, `${wrapper.entity.id}.chance`),
       useful: String(wrapper.raw.useful ?? 'true').toLowerCase() === 'true',
       valueMin: numberOrZero(wrapper.raw['power.value1'] ?? data.valueMin, `${wrapper.entity.id}.valueMin`),
       valueMax: numberOrZero(wrapper.raw['power.value2'] ?? data.valueMax, `${wrapper.entity.id}.valueMax`),
@@ -636,7 +629,7 @@ function eligibleUniqueIds(
   const uniqueBase = String(base.raw.uniqueBaseItem ?? base.entity.data.uniqueBase ?? '');
   return uniques.filter((wrapper) => wrapper.file === 'items/unique_itemdat.tsv'
     && String(wrapper.raw.uniqueBaseItem ?? wrapper.entity.data.uniqueBase ?? '') === uniqueBase
-    && finiteNumber(wrapper.raw.minLevel ?? wrapper.entity.data.dropLevel, `${wrapper.entity.id}.minLevel`) <= level)
+    && requiredNumber(wrapper.raw.minLevel ?? wrapper.entity.data.dropLevel, `${wrapper.entity.id}.minLevel`) <= level)
     .map((wrapper) => wrapper.entity.id);
 }
 
@@ -691,9 +684,9 @@ export function expectedDrop(
     ? rows.filter((row) => {
         if (isMisc(row) && miscId(row) === 'BOOK') return true;
         return !isGold(row) && !isMisc(row)
-          && finiteNumber(row.raw.minMonsterLevel ?? row.entity.data.dropLevel, `${row.entity.id}.minMonsterLevel`) <= effectiveLevel;
+          && requiredNumber(row.raw.minMonsterLevel ?? row.entity.data.dropLevel, `${row.entity.id}.minMonsterLevel`) <= effectiveLevel;
       })
-    : rows.filter((row) => finiteNumber(
+    : rows.filter((row) => requiredNumber(
         row.raw.minMonsterLevel ?? row.entity.data.dropLevel,
         `${row.entity.id}.minMonsterLevel`,
       ) <= effectiveLevel);
@@ -701,7 +694,7 @@ export function expectedDrop(
 
   const weighted = profile.unique
     ? eligible.map((base) => ({ base, weight: 1 }))
-    : eligible.map((base) => ({ base, weight: finiteNumber(base.raw.dropRate, `${base.entity.id}.dropRate`) }));
+    : eligible.map((base) => ({ base, weight: requiredNumber(base.raw.dropRate, `${base.entity.id}.dropRate`) }));
   const totalWeight = weighted.reduce((sum, row) => sum + row.weight, 0);
   if (totalWeight <= 0) throw new Error(`${profile.monsterId} has no positive eligible item weight`);
   const selected = weighted.map(({ base, weight }) => ({
@@ -977,7 +970,7 @@ function identifiedMagicValueOutcomes(
   rows: readonly AffixRow[],
   hellfire: boolean,
 ): { identifiedValue: number; p: number }[] {
-  const baseValue = finiteNumber(base.raw.value ?? stat(base, 'Value'), `${base.entity.id}.value`);
+  const baseValue = requiredNumber(base.raw.value ?? stat(base, 'Value'), `${base.entity.id}.value`);
   const values = new Map<number, number>();
   for (const pair of magicAffixChoices(base, level, onlyGood, rows, hellfire)) {
     const selected = [pair.prefix, pair.suffix].filter((row): row is AffixRow => row != null);
@@ -1032,7 +1025,7 @@ export function expectedSaleIncome(input: ExpectedSaleIncomeInput): ExpectedSale
         if (input.excludedBaseIds?.has(quality.baseId)) continue;
         const base = bases.get(quality.baseId);
         if (!base || String(base.raw.class).toLowerCase() === 'quest') continue;
-        const baseValue = finiteNumber(base.raw.value ?? stat(base, 'Value'), `${quality.baseId}.value`);
+        const baseValue = requiredNumber(base.raw.value ?? stat(base, 'Value'), `${quality.baseId}.value`);
         const selectedCount = row.weight * quality.pSelected;
         if (quality.pNormal > 0) {
           mix.push({ baseId: quality.baseId, expectedCount: selectedCount * quality.pNormal, baseValue });
@@ -1068,7 +1061,7 @@ export function expectedSaleIncome(input: ExpectedSaleIncomeInput): ExpectedSale
               baseId: quality.baseId,
               expectedCount: selectedCount * quality.pUnique / candidates.length,
               baseValue,
-              identifiedValue: finiteNumber(unique.raw.value ?? stat(unique, 'Value'), `${id}.value`),
+              identifiedValue: requiredNumber(unique.raw.value ?? stat(unique, 'Value'), `${id}.value`),
             });
           }
         }
@@ -1113,7 +1106,7 @@ export function expectedSaleIncome(input: ExpectedSaleIncomeInput): ExpectedSale
     return {
       baseId,
       expectedCount,
-      baseValue: finiteNumber(base.raw.value ?? stat(base, 'Value'), `${baseId}.value`),
+      baseValue: requiredNumber(base.raw.value ?? stat(base, 'Value'), `${baseId}.value`),
       keptCount: input.keptBaseCounts?.get(baseId) ?? 0,
     };
   }), input.itemsPerTrip);
@@ -1204,8 +1197,8 @@ function weaponTypeForClass(
 
 function baseDamage(base: ReferenceWrapper): { min: number; max: number } {
   return {
-    min: finiteNumber(base.raw.minDamage ?? stat(base, 'Damage Min'), `${base.entity.id}.minDamage`),
-    max: finiteNumber(base.raw.maxDamage ?? stat(base, 'Damage Max'), `${base.entity.id}.maxDamage`),
+    min: requiredNumber(base.raw.minDamage ?? stat(base, 'Damage Min'), `${base.entity.id}.minDamage`),
+    max: requiredNumber(base.raw.maxDamage ?? stat(base, 'Damage Max'), `${base.entity.id}.maxDamage`),
   };
 }
 
@@ -1403,8 +1396,8 @@ function armourSlot(base: ReferenceWrapper): ArmourSlot | null {
 
 function baseArmour(base: ReferenceWrapper): { min: number; max: number } {
   return {
-    min: finiteNumber(base.raw.minArmor ?? stat(base, 'Armor Min'), `${base.entity.id}.minArmor`),
-    max: finiteNumber(base.raw.maxArmor ?? stat(base, 'Armor Max'), `${base.entity.id}.maxArmor`),
+    min: requiredNumber(base.raw.minArmor ?? stat(base, 'Armor Min'), `${base.entity.id}.minArmor`),
+    max: requiredNumber(base.raw.maxArmor ?? stat(base, 'Armor Max'), `${base.entity.id}.maxArmor`),
   };
 }
 

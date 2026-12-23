@@ -1,4 +1,5 @@
 /** Pure Diablo I defensive town-stock expectations over caller-supplied reference wrappers. */
+import { isBlankCell, requiredNumber } from '@/lib/catalog/reference/cellNumber';
 import type { HitRecoveryTier, Resistances } from '@/lib/catalog/reference/combatMath';
 import { vendorDefensiveAffixOutcomes } from '@/lib/catalog/reference/lootMath';
 import type { ReferenceWrapper } from '@/lib/catalog/reference/wrapper';
@@ -105,16 +106,15 @@ function itemType(wrapper: ReferenceWrapper): string {
 }
 
 function numeric(wrapper: ReferenceWrapper, rawKey: string, statLabel: string): number {
-  const raw = Number(wrapper.raw[rawKey]);
-  if (Number.isFinite(raw)) return raw;
+  const raw = wrapper.raw[rawKey];
+  if (!isBlankCell(raw) && Number.isFinite(Number(raw))) return Number(raw);
   const stats = wrapper.entity.data.stats;
   const entry = Array.isArray(stats)
     ? stats.find((candidate) => candidate != null && typeof candidate === 'object'
       && (candidate as { label?: unknown }).label === statLabel)
     : undefined;
-  const value = Number((entry as { value?: unknown } | undefined)?.value);
-  if (!Number.isFinite(value)) throw new Error(`${wrapper.entity.id}.${rawKey} is not numeric`);
-  return value;
+  const value = (entry as { value?: unknown } | undefined)?.value;
+  return requiredNumber(isBlankCell(value) ? raw : value, `${wrapper.entity.id}.${rawKey}`);
 }
 
 function requirement(wrapper: ReferenceWrapper, rawKey: string, dataKey: string): number {

@@ -62,6 +62,12 @@ describe('monsterAttackLedger', () => {
     }
   });
 
+  it('names a blank cell instead of reading it as 0', () => {
+    expect(() => attackLedgerFor(syntheticRow({ toHit: '' }), 'Fat')).toThrow('toHit is blank');
+    expect(() => attackLedgerFor(syntheticRow({ minDamage: ' ' }), 'Fat')).toThrow('minDamage is blank');
+    expect(() => attackLedgerFor(syntheticRow({ 'frames[6]': '4,5,,7,8,9' }), 'Fat')).toThrow('no six-value frames[6]');
+  });
+
   it('derives tick-boundary timing from the synthetic row instead of storing row values', () => {
     const ledger = attackLedgerFor(syntheticRow(), 'Fat');
     expect(ledger.timing.attack).toMatchObject({

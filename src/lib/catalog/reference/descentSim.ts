@@ -31,6 +31,7 @@ import {
   type WeaponGraphic,
 } from '@/lib/catalog/reference/combatMath';
 import { aggregateClassWrappers } from '@/lib/catalog/reference/classHeroes';
+import { requiredNumber } from '@/lib/catalog/reference/cellNumber';
 import { animationEndTick } from '@/lib/catalog/reference/animationTiming';
 import { timingLaw } from '@/lib/catalog/reference/behaviourScale';
 import { contentHash } from '@/lib/catalog/reference/hash';
@@ -1234,6 +1235,9 @@ function townPortalScrollPrice(wrappers: readonly ReferenceWrapper[]): number {
   return price;
 }
 
+const manaReader = (spell: ReferenceWrapper) => (key: 'manaCost' | 'manaMultiplier' | 'minMana'): number =>
+  requiredNumber(spell.raw[key], `${spell.entity.id}.${key}`);
+
 function townPortalSpellMana(
   wrappers: readonly ReferenceWrapper[],
   spellLevel: number,
@@ -1242,11 +1246,7 @@ function townPortalSpellMana(
   const wrapper = wrappers.find((candidate) => candidate.file === 'spells/spelldat.tsv'
     && String(candidate.raw.id).toLowerCase() === 'townportal');
   if (!wrapper) throw new Error('the supplied spell wrappers have no TownPortal row');
-  const read = (key: 'manaCost' | 'manaMultiplier' | 'minMana') => {
-    const value = Number(wrapper.raw[key]);
-    if (!Number.isFinite(value)) throw new Error(`${wrapper.entity.id} has no numeric raw.${key}`);
-    return value;
-  };
+  const read = manaReader(wrapper);
   return manaCost('TownPortal', {
     spellLevel,
     characterLevel,
@@ -1273,11 +1273,7 @@ function sorcererSpellAttacks(
     const wrapper = wrappers.find((candidate) => candidate.file === 'spells/spelldat.tsv'
       && String(candidate.raw.id).toLowerCase() === policy.spell.toLowerCase());
     if (!wrapper) throw new Error(`the supplied spell wrappers have no ${policy.spell} row`);
-    const read = (key: 'manaCost' | 'manaMultiplier' | 'minMana') => {
-      const value = Number(wrapper.raw[key]);
-      if (!Number.isFinite(value)) throw new Error(`${wrapper.entity.id} has no numeric raw.${key}`);
-      return value;
-    };
+    const read = manaReader(wrapper);
     return {
       spell: policy.spell,
       spellLevel: policy.spellLevel,

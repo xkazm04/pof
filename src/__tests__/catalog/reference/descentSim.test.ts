@@ -616,6 +616,15 @@ describe('simulateDescent', () => {
       .toMatchObject({ value: 30, source: expect.stringContaining('explicit caller assumption') });
   });
 
+  it.each(['manaCost', 'manaMultiplier', 'minMana'])('names a blank spell %s instead of casting for free', (column) => {
+    const rows = learnedSpellRows.map((row) => ({ ...row, raw: { ...row.raw, [column]: '' } }));
+    expect(() => simulateDescent({
+      className: 'sorcerer', policy: 'none', tilesPerLevel: 60, gameMode: 'single', difficulty: 'normal', gear: 'none',
+      wrappers: [sorcerer, monster, startingStaff, townPortalSpell, ...rows, ...curve],
+      locations,
+    })).toThrow(`${column} is blank`);
+  });
+
   it('charges learned Sorcerer Town Portal casts to mana instead of portal gold', () => {
     const initialState: DescentInitialState = {
       className: 'sorcerer',

@@ -89,6 +89,14 @@ describe('expectedDefensiveStoreStock', () => {
       .every((offer) => offer.expectedPrice >= 50)).toBe(true);
   });
 
+  it.each(['minMonsterLevel', 'minArmor', 'maxArmor', 'value'])('names a blank %s instead of reading it as 0', (column) => {
+    const blank = { ...body, raw: { ...body.raw, [column]: '' } };
+    expect(() => expectedDefensiveStoreStock({
+      heroLevel: 1, deepestVisitedDepth: 0, strength: 0, magic: 0, dexterity: 0, shieldAllowed: true,
+      wrappers: [blank, resistance, recovery],
+    })).toThrow(`invented-body.${column} is blank`);
+  });
+
   it('keeps requirement-gated and two-handed-shield offers out of the usable expectation', () => {
     const gatedShield = wrapper('invented-shield', 'items', 'items/itemdat.tsv', {
       dropRate: '1', itemType: 'Shield', minMonsterLevel: '1', minArmor: '20', maxArmor: '20',
