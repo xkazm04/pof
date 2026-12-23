@@ -5,7 +5,8 @@ import {
   DEFAULT_BUDGET_USD,
   createDefaultConfig,
 } from '@/lib/harness/orchestrator';
-import { SCENARIOS, scenarioNames } from '@/lib/harness/scenarios';
+import { SCENARIOS, scenarioError, scenarioNames } from '@/lib/harness/scenarios';
+import type { ModuleArea } from '@/lib/harness/types';
 
 // ── Direction 1a — pass-rate unit normalization ─────────────────────────────
 
@@ -86,10 +87,13 @@ describe('resolveBudgetUsd', () => {
 // ── Direction 1c — scenarios shared across every control surface ────────────
 
 describe('SCENARIOS shared map', () => {
-  it('exposes the curated area sets the CLI used to own privately', () => {
-    expect(Object.keys(SCENARIOS).sort()).toEqual(['content-overhaul', 'ui-overhaul']);
-    // Both rework src/components/modules, deleted 2026-12-22: kept as data, offered nowhere.
-    expect(scenarioNames()).toEqual([]);
+  it('offers every plan it holds, and says why a removed one cannot start', () => {
+    expect(scenarioNames()).toEqual(Object.keys(SCENARIOS));
+    for (const gone of ['ui-overhaul', 'content-overhaul']) {
+      expect(scenarioNames()).not.toContain(gone);
+      expect(scenarioError(gone)).toMatch(/can no longer be started: .*src\/components\/modules/);
+    }
+    expect(scenarioError('constructor')).toMatch(/^Unknown scenario/);
   });
 
   it('each scenario reports a total matching its area count', () => {
@@ -100,7 +104,7 @@ describe('SCENARIOS shared map', () => {
   });
 
   it('a scenario feeds config.areas through createDefaultConfig', () => {
-    const areas = SCENARIOS['ui-overhaul'].areas;
+    const areas: ModuleArea[] = [];
     const cfg = createDefaultConfig({ projectPath: 'C:/p', projectName: 'P', ueVersion: '5.8', areas });
     expect(cfg.areas).toBe(areas);
   });

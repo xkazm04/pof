@@ -6,8 +6,8 @@
  * RESOLVED (`isDependencyResolved`: "Unknown dep — don't block"), so a typo in a
  * hand-maintained `dependsOn` list does not stall the plan, it silently UNBLOCKS
  * the area — the dependent runs before the work it depends on exists, and nothing
- * in the run says so. `overhaul-areas.test.ts` pins id uniqueness; this pins the
- * edges. The bogus-catalog case proves the check bites.
+ * in the run says so. There is no curated plan at present; the next one is held to
+ * this as it is added. The bogus-catalog case proves the check bites.
  */
 import { describe, it, expect } from 'vitest';
 import { SCENARIOS } from '@/lib/harness/scenarios';
@@ -38,10 +38,6 @@ export function auditDependencyGraph(areas: ModuleArea[]): { unresolved: string[
 
 describe('scenario dependency graphs are closed and acyclic', () => {
   const names = Object.keys(SCENARIOS);
-
-  it('has scenarios to check', () => {
-    expect(names.length).toBeGreaterThan(0);
-  });
 
   it.each(names)('%s: every dependsOn names an area in the same scenario', (name) => {
     const { unresolved } = auditDependencyGraph(SCENARIOS[name].areas);

@@ -73,13 +73,11 @@ describe('POST /api/harness — control-surface mapping', () => {
   });
 
   it('1c: a scenario name selects the shared curated area set', async () => {
-    const scenario = SCENARIOS['ui-overhaul'];
-    const retired = scenario.retired;
-    delete scenario.retired;
+    SCENARIOS.probe = { label: 'Probe', areas: [], phases: [], total: 0 };
     try {
-      await POST(startReq({ ...REQUIRED, scenario: 'ui-overhaul' }));
-      expect((capturedConfig as Cfg).areas).toBe(scenario.areas);
-    } finally { scenario.retired = retired; }
+      await POST(startReq({ ...REQUIRED, scenario: 'probe' }));
+      expect((capturedConfig as Cfg).areas).toBe(SCENARIOS.probe.areas);
+    } finally { delete SCENARIOS.probe; }
   });
 
   it('a start whose projectPath differs from the statePath\'s run is refused with a 400, not a 500', async () => {
