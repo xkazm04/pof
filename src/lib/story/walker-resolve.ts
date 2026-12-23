@@ -7,7 +7,8 @@
  * one option a guarded edge that holds outranks an unguarded one (the guarded edge is the
  * specialisation, the unguarded one the else), then an unknown one, ties uniform. A `gate` is
  * deterministic: lowest ending `precedence` first, then a definite guard before an unknown one,
- * then document order. Anything else picks uniformly among what holds. An unknown guard (`expr`)
+ * then document order. Its unguarded edges are the else branch (§4): none is taken while a guard
+ * definitely holds, wherever it is written, and several of them are one-of (picked uniformly). Anything else picks uniformly among what holds. An unknown guard (`expr`)
  * counts as holding — optimistic, so a lead is never made from a guard nothing can read. An edge's
  * `chance` is one more conjunct. A miss caused only by `chance` rolls is not a stall: the walker
  * then takes one of the edges `chance` made possible.
@@ -15,7 +16,8 @@
  * A FORK (`Site.fork`: a non-choice site with `then` edges marked `mode: 'all'`) resolves to
  * several moves (`resolveFork`): every parallel edge that holds, in document order, plus ONE way on
  * picked among the holding `any` edges exactly as above (with a last line's exit competing there).
- * A guarded parallel edge whose guard fails spawns nothing. The walker runs each move as a thread.
+ * A guarded parallel edge whose guard fails spawns nothing, nor does a gate's unguarded one while a
+ * guard definitely holds. The walker runs each move as a thread.
  */
 
 import type { StoryArc } from '@/lib/story/reachability';
@@ -53,6 +55,23 @@ export function isStalled(s: Site, env: EvalEnv): boolean {
 /** Rank inside one option: guarded-true 0, unguarded-true 1, unknown 2. */
 const rankOf = (s: Site, i: number, v: Tri) => (v === null ? 2 : s.guards[i] ? 0 : 1);
 
+/** At a gate, the unguarded edges are the else branch: out while some guard definitely holds. */
+function withoutElse(s: Site, vals: readonly Tri[] | null, live: readonly number[]): readonly number[] {
+  if (!s.gate || vals === null || !live.some((i) => s.guards[i] && vals[i] === true)) return live;
+  return live.filter((i) => s.guards[i]);
+}
+
+/** The one edge a gate takes among `live` (see the header). */
+function gatePick(model: WalkModel, s: Site, vals: readonly Tri[] | null, live: readonly number[], pick: Pick): number {
+  const prec = (i: number) => model.endingByNode.get(s.authored[i].to)?.precedence ?? Infinity;
+  const unknown = (i: number) => (vals !== null && vals[i] === null ? 1 : 0);
+  const byRank = (a: number, b: number) => (prec(a) === prec(b) ? 0 : prec(a) < prec(b) ? -1 : 1) || unknown(a) - unknown(b) || a - b;
+  const first = [...live].sort(byRank)[0];
+  if (s.guards[first]) return first;
+  const elses = live.filter((i) => !s.guards[i] && prec(i) === prec(first));
+  return elses[elses.length === 1 ? 0 : pick(elses.length)];
+}
+
 export function resolve(model: WalkModel, s: Site, env: EvalEnv, pick: Pick, policy: PolicyPick): Resolution {
   if (s.fork) return resolveFork(model, s, env, pick);
   const n = s.authored.length;
@@ -88,12 +107,10 @@ export function resolve(model: WalkModel, s: Site, env: EvalEnv, pick: Pick, pol
       live = live.filter((i) => rankOf(s, i, vals[i]) === best);
     }
   } else {
-    live = s.authored.map((_, i) => i).filter(holds);
+    live = withoutElse(s, vals, s.authored.map((_, i) => i).filter(holds));
   }
   if (s.gate) {
-    const prec = (i: number) => model.endingByNode.get(s.authored[i].to)?.precedence ?? Infinity;
-    const unknown = (i: number) => (vals !== null && vals[i] === null ? 1 : 0);
-    const first = [...live].sort((a, b) => prec(a) - prec(b) || unknown(a) - unknown(b) || a - b)[0];
+    const first = gatePick(model, s, vals, live, pick);
     return { kind: 'move', to: s.authored[first].to, arc: s.authored[first], offered };
   }
   if (s.exit) {
@@ -121,15 +138,13 @@ function resolveFork(model: WalkModel, s: Site, env: EvalEnv, pick: Pick): Resol
     }
   }
   const vals = v;
-  const live = s.authored.map((_, i) => i).filter((i) => vals[i] !== false);
+  const live = withoutElse(s, vals, s.authored.map((_, i) => i).filter((i) => vals[i] !== false));
   const moves: Move[] = live.filter((i) => s.parallel[i]).map((i) => ({ to: s.authored[i].to, arc: s.authored[i] }));
   const one = live.filter((i) => !s.parallel[i]);
   if (one.length > 0) {
     let j: number | undefined;
     if (s.gate) {
-      const prec = (i: number) => model.endingByNode.get(s.authored[i].to)?.precedence ?? Infinity;
-      const unknown = (i: number) => (vals[i] === null ? 1 : 0);
-      j = [...one].sort((a, b) => prec(a) - prec(b) || unknown(a) - unknown(b) || a - b)[0];
+      j = gatePick(model, s, vals, one, pick);
     } else if (s.exit) {
       const k = pick(one.length + 1);
       if (k === one.length) moves.push({ to: s.exit });
