@@ -3,17 +3,17 @@ import { z } from 'zod';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { listVerdicts, upsertVerdict } from '@/lib/status/judge-verdicts-db';
-import { listAllArtifacts } from '@/lib/pipeline-artifacts-db';
+import { listAllArtifacts, listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
 import { currentStepBinding } from '@/lib/judge/stepBinding';
 import { admitJudgeVerdict } from '@/lib/judge/admission';
-import { judgedContentOf, verdictProvenance } from '@/lib/catalog/acceptance/judgeBridge';
+import { verdictProvenance } from '@/lib/catalog/acceptance/judgeBridge';
 import type { StandingVerdict } from '@/lib/judge/verdictStanding';
 import { rejudgePlan, planPriorKey, type PlanStep } from '@/lib/judge/rejudgePlan';
 import type { PriorVerdict } from '@/lib/judge/fleetPlan';
 import { RUBRIC_VERSION } from '@/lib/judge/rubrics';
 import { deliverableClassOf } from '@/lib/judge/dimensions';
 import { judgeTaskType, type JudgeTaskType } from '@/lib/judge/spendMeter';
-import { getStepFact, isSyntheticEntity } from '@/lib/status/statusModel';
+import { getStepFact, isSyntheticEntity, judgedContentOfRow } from '@/lib/status/statusModel';
 import { getBudgetStatus, getTaskTypeEstimate } from '@/lib/cli-spend-db';
 
 /** Key an artifact/verdict pair identically so the two tables can be joined. */
@@ -63,12 +63,15 @@ export async function GET(req: NextRequest) {
       return apiSuccess(rejudgePreview(catalogId, req.nextUrl.searchParams.get('force') === '1'));
     }
     const verdicts = listVerdicts(catalogId);
+    // Blob-free, and only for catalogs that HAVE a verdict: the binding is the stored content hash.
     const artifacts = new Map(
-      listAllArtifacts(catalogId ? { catalogId } : undefined).map((a) => [key(a.catalogId, a.entityId, a.step), a]),
+      [...new Set(verdicts.map((v) => v.catalogId))]
+        .flatMap((id) => listArtifactVerdicts(id))
+        .map((a) => [key(a.catalogId, a.entityId, a.step), a]),
     );
     const standing: StandingVerdict[] = verdicts.map((v) => {
       const art = artifacts.get(key(v.catalogId, v.entityId, v.step));
-      return { ...v, provenance: verdictProvenance(v, art ? judgedContentOf(art.data, art.updatedAt) : undefined) };
+      return { ...v, provenance: verdictProvenance(v, art ? judgedContentOfRow(art) : undefined) };
     });
     return apiSuccess(standing);
   } catch (e) {
