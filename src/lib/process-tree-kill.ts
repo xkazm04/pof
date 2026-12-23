@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import type { ChildProcess } from 'child_process';
+import { logger } from '@/lib/logger';
 
 /**
  * Kill a spawned process AND all of its descendants.
@@ -27,6 +28,12 @@ export function killProcessTree(
       });
       // taskkill itself failing to launch must not leave the tree alive.
       killer.on('error', () => {
+        try { proc.kill(signal); } catch { /* already gone */ }
+      });
+      // It can also start and fail (access denied). A process that already ended is not a failure.
+      killer.on('exit', (code) => {
+        if (code === 0 || proc.exitCode !== null || proc.signalCode !== null) return;
+        logger.warn(`[process-tree-kill] taskkill failed (exit ${code}) for PID ${proc.pid}; ending that process alone, its children may still run`);
         try { proc.kill(signal); } catch { /* already gone */ }
       });
       return true;
