@@ -37,8 +37,8 @@ Rules the store keeps (`thoughtStore.ts`):
 - **Title**: the first eight words of the owner's text (`titleOf`) until the agent gives a better one with
   `submitPart { title }`.
 - **The Daily run entry mirrors the thought** (`writeWork` from `productionWrites.ts`, inside the same transaction,
-  with its own `work-logged` line skipped): `running`, `review` and `applying` -> `running` (note "Working on: <part>",
-  "Waiting for your review: <part>", "Applying: ..."); `stuck`, `interrupted` -> `paused`; `done` -> `done`; `failed`
+  with its own `work-logged` line skipped): `running` and `applying` -> `running` (note "Working on: <part>",
+  "Applying: ..."); `review` ("Waiting for your review: <part>"), `stuck`, `interrupted` -> `paused`; `done` -> `done`; `failed`
   and `cancelled` -> `failed` ("Cancelled by you"). A `thoughtProgress` note lands on the run's note.
 - **Turns reset** to 0 whenever the thought moves to another part or a part is sent back; each part's budget is its
   `budgetTurns`, else `RECIPE_DEFAULT_BUDGET` (`partBudget`).
@@ -71,8 +71,8 @@ Review rules (`reviewThought`): the part must be the thought's current part and 
 - `pick`: `itemId` + `variantId` (400 without them); the item must exist and carry `variants` (the variant must be one of them, else 400) or an `explorationId`. The variant is
   stored as the item's `picked` (`next: 'wait'`).
 
-Answers: `{ thought, next?, runner? }`. The page client is
-`src/components/layout-lab/game/floorplan/thoughts/useThoughtMoves.ts`.
+Answers: `{ thought, next?, runner? }`. No page calls these routes at the moment
+(the Floor Plan rebuild removed the thoughts page).
 
 ## Agent ops
 
@@ -141,14 +141,14 @@ current part, the reason), never their items.
   conflict is aborted) only when that checkout is on the main branch with no tracked change, else `stuck` "the
   game's main checkout is not clean; branch thought/<id> is ready to merge. Clean it, then resume" (the part stays
   approved, so Resume runs the checks again and merges). Merged -> `done`, the worktree is
-  removed (top-level junctions unlinked first, never `--force`), the branch is kept.
+  removed (top-level junctions unlinked first, then `git worktree remove --force`, which submodules need), the branch is kept.
 - **Stop** (`stopThought`): aborts the live execution and waits for the run to end; the worktree stays; the route
   cancels in the store. An apply is stopped while its checks run (the running check's processes are ended, nothing is
   merged); once the merge has begun it is refused, so merged work is never called cancelled.
 - **Restart.** `instrumentation.ts` calls `markInterruptedThoughts()` once per process: every `running`/`applying`
   thought with no live run (all games, built-in + registered) -> `interrupted` "Poof restarted while this thought ran".
 - Honest limits: the fence detects after the turn, it does not prevent; another process changing the game's main
-  checkout or the Poof tree during a turn reads as a breach too.
+  checkout during a turn reads as a breach too.
 
 ## Recipes
 

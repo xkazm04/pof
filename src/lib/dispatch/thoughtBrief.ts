@@ -117,7 +117,7 @@ export function buildThoughtFirstPrompt(ctx: BriefContext): string {
     '## Where you work (a fence check runs after every turn)',
     `- Work only inside this worktree: ${ctx.worktree}, on branch \`${ctx.branch}\` (cut from \`${ctx.mainBranch}\`). Commit your changes on the current branch as you go.`,
     `- Never touch the game's main checkout, \`${ctx.mainBranch}\`, any other branch, the Poof repo, or any other folder. Never push.`,
-    '- After every turn Poof checks that the main checkout and the Poof repo are unchanged and that this worktree is still on its branch. A breach stops the thought.',
+    '- After every turn Poof checks that the main checkout is unchanged and that this worktree is still on its branch. A breach stops the thought.',
     `- When the owner approves the last part, Poof runs the recipe's checks in this worktree and merges \`${ctx.branch}\` into \`${ctx.mainBranch}\` itself. Do not merge.`,
   ].join('\n');
 }

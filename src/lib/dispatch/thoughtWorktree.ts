@@ -9,8 +9,8 @@
  * Built by COMPOSITION over the Studio helpers (`runGit`, the Studio timeouts, a Studio game's `prep` list); no Studio
  * file is changed. Every git call is `execFile` (no shell) and every failure returns its reason.
  *
- * Removal never uses `--force` (fleet CONVENTION 2026-09-29: `--force` follows a node_modules junction into the
- * shared checkout): top-level links (junctions, symlinks) are unlinked first, then plain `git worktree remove`.
+ * Removal unlinks top-level links (junctions, symlinks) before `git worktree remove --force` (fleet CONVENTION
+ * 2026-09-29: `--force` must never meet a node_modules junction into the shared checkout; submodules need the flag).
  */
 import fs from 'node:fs';
 import path from 'node:path';
