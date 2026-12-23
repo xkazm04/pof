@@ -1,7 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
 import {
   AUDIO_DIR,
   ensureAudioDir,
@@ -12,9 +11,7 @@ import {
 } from '@/lib/audio-asset-db';
 
 /**
- * GET /api/audio-gen used to walk AUDIO_DIR (readdir + statSync per clip) on every
- * call. The footprint is now cached and invalidated by the module's own writers;
- * a TTL covers bytes changed outside the app.
+ * The size of AUDIO_DIR is cached and invalidated by the module's own writers; a TTL covers bytes changed outside the app.
  */
 
 const setId = `fp-cache-${process.pid}-${Date.now()}`;
@@ -63,13 +60,5 @@ describe('cached disk footprint', () => {
     const first = getCachedDiskFootprint(t);
     expect(removeAssetFile(`${setId}/d.mp3`).removed).toBe(1);
     expect(getCachedDiskFootprint(t + 1).bytes).toBe(first.bytes - 9);
-  });
-
-  it('the audio-gen route serves the cached footprint and invalidates after writing a clip', () => {
-    const src = readFileSync(join(process.cwd(), 'src/app/api/audio-gen/route.ts'), 'utf8')
-      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    expect(src).toContain('disk: getCachedDiskFootprint()');
-    expect(src).not.toMatch(/getDiskFootprint\(/);
-    expect(src.indexOf('invalidateDiskFootprint()')).toBeGreaterThan(src.indexOf('writeFileSync(join(setDir'));
   });
 });

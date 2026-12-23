@@ -49,19 +49,6 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     },
   },
   {
-    route: '/3d',
-    name: '3D Studio',
-    detail: 'preview, rotate and inspect generated 3D assets',
-    isHome: false,
-    navigable: true,
-    crash: {
-      headline: 'The 3D Studio crashed',
-      body:
-        'Something in the studio threw while rendering — the asset gallery, the viewport, or the inspector. A WebGL or model-loading failure surfaces here too.',
-      stateClaim: 'Nothing was written or deleted: the studio only reads the generated assets already on disk.',
-    },
-  },
-  {
     route: '/sim',
     name: 'Combat lab',
     detail: "a game's own combat tables, time to kill (measured and designed) and arena telemetry",
