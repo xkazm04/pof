@@ -88,6 +88,8 @@ export interface WalkPlan {
   readonly timing: WalkTiming;
   readonly path: readonly Vec2[];
   readonly start: FootState;
+  /** The step each foot standing in `start` landed with, before the plan (ticks at or below 0). */
+  readonly before?: FootHistory;
   /** Per tick from 0: x, z, heading, arc length travelled (4 numbers a tick). Past the end the root stands. */
   readonly root: readonly number[];
   readonly turns: readonly TurnInPlace[];
@@ -110,6 +112,9 @@ export interface FootLock {
   readonly until?: number;
 }
 
+/** The last step of each foot that has one. */
+export interface FootHistory { readonly l?: PlannedStep; readonly r?: PlannedStep }
+
 export interface PlanOptions {
   /** The body the plan is for: its leg length and mass. Without it the reference values below. */
   readonly rig?: RigInstance;
@@ -119,6 +124,8 @@ export interface PlanOptions {
   readonly lead?: number;
   /** A step already in the air when the plan is made, in this plan's ticks; it is kept as it is. */
   readonly inFlight?: PlannedStep;
+  /** The step each standing foot landed with before the plan was made, in this plan's ticks (at or below 0): the gait goes on from it. */
+  readonly before?: FootHistory;
   /** The first step is a recovery step for this side: it lifts after `lead` and lands under the extrapolated centre of mass. */
   readonly recover?: { readonly side: Side; readonly velocity: Vec2 };
   /** The root's speed along the path when the plan starts (m/s; 0 from standing): a replan continues the travel. */
@@ -557,10 +564,19 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
 
 /**
  * Where the simulation's root is at tick `t` of the plan (fractional ticks interpolate), its heading and its speed
- * (m/s, along the ground). Before 0 and after the timeline the root stands at its first and last place.
+ * (m/s, along the ground). After the timeline the root stands at its last place; before 0 it stands at its first, or, in
+ * a plan made on the move, came to it straight on at the speed it has there.
  */
 export function rootAt(plan: WalkPlan, t: number): { position: Vec2; heading: number; speed: number } {
   const n = plan.root.length / 4;
+  if (t < 0 && n > 1) {
+    const now = rootAt(plan, 0);
+    if (now.speed > ON_THE_MOVE) {
+      const back = t * (now.speed / TICKS_PER_SECOND);
+      const f = fwd(now.heading);
+      return { position: [now.position[0] + f[0] * back, now.position[1] + f[1] * back], heading: now.heading, speed: now.speed };
+    }
+  }
   const at = (i: number): [number, number, number, number] => {
     const k = Math.min(n - 1, Math.max(0, i)) * 4;
     return [plan.root[k], plan.root[k + 1], plan.root[k + 2], plan.root[k + 3]];
@@ -576,6 +592,9 @@ export function rootAt(plan: WalkPlan, t: number): { position: Vec2; heading: nu
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The steps.
+
+/** A plan whose first tick is faster than this (m/s) was made on the move; a start from standing is a hundredth of it there. */
+const ON_THE_MOVE = 0.01;
 
 const clampAngle = (h: number, around: number, limit: number): number => around + Math.max(-limit, Math.min(limit, wrap(h - around)));
 
@@ -605,7 +624,7 @@ export function planWalk(path: readonly Vec2[], params: WalkParams, start: FootS
   for (let stretch = 1, round = 0; ; stretch *= 1.25, round++) {
     const tl = timeline(path, timing.speed, startHeading, options.speed ?? 0, stretch);
     const plan0: WalkPlan = {
-      params, timing, path: path.map((p) => [plus0(p[0]), plus0(p[1])] as Vec2), start, root: tl.root, turns: tl.turns, steps: [], moveEnd: tl.moveEnd, end: tl.moveEnd, legLength, hipHeight,
+      params, timing, path: path.map((p) => [plus0(p[0]), plus0(p[1])] as Vec2), start, ...(options.before ? { before: options.before } : {}), root: tl.root, turns: tl.turns, steps: [], moveEnd: tl.moveEnd, end: tl.moveEnd, legLength, hipHeight,
     };
     const steps = scheduleSteps(plan0, options);
     const lastLand = steps.length > 0 ? steps[steps.length - 1].land : 0;
@@ -728,6 +747,7 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
 
   // When each foot last landed: a foot lifts again only after a short stance (a fifth of a stride at the slowest pace).
   const landedAt: Record<Side, number> = { l: -Infinity, r: -Infinity };
+  for (const s of ['l', 'r'] as const) landedAt[s] = plan.before?.[s]?.land ?? -Infinity;
   if (options.inFlight) landedAt[options.inFlight.side] = options.inFlight.land;
   // A bound the walk's own length sets, never reached: every step takes at least half the shortest stride.
   const most = 400 + Math.ceil(plan.moveEnd / ((MIN_TURN_STRIDE * ticksPerSecond) / 2));
@@ -845,10 +865,10 @@ export function walkRoute(path: readonly Vec2[], speed: number, spacing = 0.01):
 // Foot locks.
 
 /** Where a foot stands at tick `t`: its stance place with the ticks it landed and will lift, or its step in the air. */
-export function footAt(plan: WalkPlan, side: Side, t: number): { stance: FootPlace; land?: number; lift?: number; landed?: PlannedStep; next?: PlannedStep } | { swing: PlannedStep } {
+export function footAt(plan: Pick<WalkPlan, 'start' | 'steps' | 'before'>, side: Side, t: number): { stance: FootPlace; land?: number; lift?: number; landed?: PlannedStep; next?: PlannedStep } | { swing: PlannedStep } {
   let place = plan.start[side];
-  let land: number | undefined;
-  let landed: PlannedStep | undefined;
+  let landed: PlannedStep | undefined = plan.before?.[side];
+  let land = landed?.land;
   for (const s of plan.steps) {
     if (s.side !== side) continue;
     if (t >= s.lift && t < s.land) return { swing: s };

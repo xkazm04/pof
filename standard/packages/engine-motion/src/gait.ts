@@ -26,7 +26,7 @@ import type { Pose, Transform } from './pose.ts';
 import { quatConjugate, quatFromAxisAngle, quatMultiply, quatRotate, type Quat, type Vec3 } from './quat.ts';
 import { clampJoint, jointRotation, solveTwoBone, worldJoints, type Diagnostic } from './solvers.ts';
 import type { Vec2 } from './balance.ts';
-import { footAt, frontalOmega, holdLock, OVER_FOOT, locksAt, planWalk, rootAt, standingFeet, type FootLock, type FootPlace, type FootState, type PlannedStep, type PlanOptions, type Side, type WalkPlan } from './steps.ts';
+import { footAt, frontalOmega, holdLock, OVER_FOOT, locksAt, planWalk, rootAt, standingFeet, type FootHistory, type FootLock, type FootPlace, type FootState, type PlannedStep, type PlanOptions, type Side, type WalkPlan } from './steps.ts';
 
 /** A load carried while walking: its mass and the socket it bears on. */
 export interface WalkLoad {
@@ -950,15 +950,17 @@ const headingOf = (q: Readonly<Quat>): number => {
 };
 
 /** Both feet where the gait has them at plan tick `t` (a foot in the air counts as landed where it is going). */
-function feetNow(g: GaitState, t: number): { feet: FootState; inFlight?: PlannedStep } {
-  const at = (side: Side): { place: FootPlace; flying?: PlannedStep } => {
+function feetNow(g: GaitState, t: number): { feet: FootState; before: FootHistory; inFlight?: PlannedStep } {
+  const shift = (s: PlannedStep): PlannedStep => ({ ...s, lift: s.lift - t, land: s.land - t });
+  const at = (side: Side): { place: FootPlace; flying?: PlannedStep; landed?: PlannedStep } => {
     const f = footAt(g.plan, side, t);
-    return 'swing' in f ? { place: f.swing.to, flying: f.swing } : { place: f.stance };
+    return 'swing' in f ? { place: f.swing.to, flying: f.swing } : { place: f.stance, ...(f.landed ? { landed: f.landed } : {}) };
   };
   const l = at('l');
   const r = at('r');
   const flying = l.flying ?? r.flying;
-  return { feet: { l: l.place, r: r.place }, ...(flying ? { inFlight: { ...flying, lift: flying.lift - t, land: flying.land - t } } : {}) };
+  const before = { ...(l.landed ? { l: shift(l.landed) } : {}), ...(r.landed ? { r: shift(r.landed) } : {}) };
+  return { feet: { l: l.place, r: r.place }, before, ...(flying ? { inFlight: shift(flying) } : {}) };
 }
 
 /** The commanded path still ahead of plan tick `t`: the vertices after the path segment the root is on. */
@@ -1008,12 +1010,12 @@ export function startGait(prev: GaitState | undefined, root: Transform, tick: nu
   if (prev && walksAlready(prev, tick - prev.startTick, here, params, cmd)) return prev;
   const path: Vec2[] = [here, ...cmd.path.slice(1)];
   let start: FootState;
-  let going: Pick<PlanOptions, 'inFlight' | 'speed' | 'heading' | 'first' | 'lead'> = {};
+  let going: Pick<PlanOptions, 'before' | 'inFlight' | 'speed' | 'heading' | 'first' | 'lead'> = {};
   if (prev) {
     const t = tick - prev.startTick;
     const now = feetNow(prev, t);
     start = now.feet;
-    if (now.inFlight) going = { inFlight: now.inFlight };
+    going = { before: now.before, ...(now.inFlight ? { inFlight: now.inFlight } : {}) };
     // On the move the body keeps its speed and its heading, and the feet their turns.
     const r = rootAt(prev.plan, t);
     if (r.speed > 0 && path.length > 1) {
@@ -1076,6 +1078,7 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
       lead: 0,
       speed: r.speed,
       heading: r.heading,
+      before: now.before,
       recover: { side: lock.side, velocity },
       ...(now.inFlight && now.inFlight.side !== lock.side ? { inFlight: now.inFlight } : {}),
     }));

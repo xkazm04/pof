@@ -124,6 +124,25 @@ describe('a new walk straight on, ordered while walking', () => {
 
 });
 
+describe('the pose at the tick a new walk takes over', () => {
+  it('is the pose the old walk had, through a whole stride: no joint starts again', () => {
+    let s = step(createMotionState({}), walkTo([[0, 0], [0, 6]]), 150);
+    for (let phase = 0; phase < 66; phase += 3) {
+      const on = step(s, walkTo([[0, 0], [0, 12]]), 0);
+      expect(on.gait!.startTick).toBe(s.tick);
+      const [a, b] = [samplePose(s, 0, rig), samplePose(on, 0, rig)];
+      let worst = 0;
+      for (let i = 4; i < a.local.length; i += 4) {
+        const d = Math.abs(a.local[i] * b.local[i] + a.local[i + 1] * b.local[i + 1] + a.local[i + 2] * b.local[i + 2] + a.local[i + 3] * b.local[i + 3]);
+        worst = Math.max(worst, 2 * Math.acos(Math.min(1, d)) * (180 / Math.PI));
+      }
+      expect(worst, `phase ${phase}`).toBeLessThan(1);
+      expect(Math.hypot(...a.root.position.map((v, i) => v - b.root.position[i])), `phase ${phase}`).toBeLessThan(0.006);
+      s = step(s, {}, 3);
+    }
+  });
+});
+
 describe('a walk another way, ordered while walking', () => {
   const facing = (s: MotionState): number => 2 * Math.atan2(s.root.rotation[1], s.root.rotation[3]);
   const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
