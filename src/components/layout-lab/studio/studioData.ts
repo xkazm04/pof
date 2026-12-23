@@ -48,9 +48,9 @@ export function fileTextOf(v: unknown): FileText | null {
   return null;
 }
 
-export type Read<T> = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: T };
+export type Read<T> = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: T; /** Why the last re-read failed: `data` is from before it. */ stale?: string };
 
-/** GET + parse; `url` null = nothing to read. A failed re-read keeps the last good data. */
+/** GET + parse; `url` null = nothing to read. A failed re-read keeps the last good data and says why in `stale`. */
 export function useStudioRead<T>(url: string | null, parse: (v: unknown) => T | null): { read: Read<T>; reread: () => void } {
   const [state, setState] = useState<{ url: string | null; read: Read<T> }>({ url, read: { kind: 'loading' } });
   const [attempt, setAttempt] = useState(0);
@@ -63,7 +63,7 @@ export function useStudioRead<T>(url: string | null, parse: (v: unknown) => T | 
       const data = r.ok ? parse(r.data) : null;
       if (data !== null) { setState({ url, read: { kind: 'ok', data } }); return; }
       const message = r.ok ? 'unexpected response shape' : r.error;
-      setState((prev) => (prev.url === url && prev.read.kind === 'ok' ? prev : { url, read: { kind: 'error', message } }));
+      setState((prev) => (prev.url === url && prev.read.kind === 'ok' ? { url, read: { ...prev.read, stale: message } } : { url, read: { kind: 'error', message } }));
     });
     return () => { cancelled = true; };
   }, [url, attempt]); // `parse` is a module-level function at every call site

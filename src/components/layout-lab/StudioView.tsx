@@ -45,7 +45,7 @@ function StudioRoom({ t, gameId }: { t: LabTheme; gameId: GameId }) {
   // The selected thread's live state wins over the list's last read.
   const live = session.thread;
   const listRead = threads.read.kind === 'ok' && live
-    ? { kind: 'ok' as const, data: threads.read.data.map((x) => (x.slug === live.slug ? live : x)) }
+    ? { ...threads.read, data: threads.read.data.map((x) => (x.slug === live.slug ? live : x)) }
     : threads.read;
   const gateReason = gate.token ? null : gate.error ? `No owner token (${gate.error}).` : 'Getting the owner token…';
   const controlsOff = gateReason ?? (live?.state === 'closed' ? 'This thread is closed.' : null);
@@ -67,7 +67,7 @@ function StudioRoom({ t, gameId }: { t: LabTheme; gameId: GameId }) {
 
   return (
     <section data-testid="studio-view" data-layout={wide ? 'wide' : stacked ? 'stacked' : 'drawer'} aria-label="Studio"
-      style={{ flex: 1, minHeight: 0, position: 'relative', display: 'grid', color: t.text,
+      style={{ ...LAB_TABBAR_SCOPE, flex: 1, minHeight: 0, position: 'relative', display: 'grid', color: t.text,
         gridTemplateColumns: wide ? '240px minmax(0, 1fr) 380px' : stacked ? 'minmax(0, 1fr)' : '220px minmax(0, 1fr)',
         gridTemplateRows: stacked ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)' }}>
       <div style={{ ...COLUMN, borderRight: stacked ? undefined : `1px solid ${t.line}`, borderBottom: stacked ? `1px solid ${t.line}` : undefined }}>

@@ -76,6 +76,7 @@ export function StudioThreads({ t, gameId, read, reread, selected, onSelect, gat
     <nav data-testid="studio-threads" aria-label="Design threads" style={{ display: 'grid', gap: 'var(--lab-s3)', alignContent: 'start', minWidth: 0 }}>
       <MicroLabel mono uppercase tone="muted">Threads</MicroLabel>
       {read.kind === 'loading' && <LoadingRow variant="inline" label="Reading the threads…" />}
+      {read.kind === 'ok' && read.stale && <InlineErrorRetry dense message={`This list may be out of date (${read.stale})`} onRetry={reread} />}
       {read.kind === 'error' && <InlineErrorRetry dense message={`threads unavailable (${read.message})`} onRetry={reread} />}
       {read.kind === 'ok' && threads.length === 0 && <p style={{ margin: 0, fontSize: 'var(--lab-fs-sm)', color: t.muted }}>No threads yet. Start one for the thing you want to design.</p>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>

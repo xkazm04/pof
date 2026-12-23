@@ -129,6 +129,29 @@ describe('StudioView', () => {
     expect(screen.getAllByTestId('studio-card').map((c) => c.getAttribute('data-span'))).toEqual(['6', '12']);
   });
 
+  it('says the thread list is old when a read after the first one fails', async () => {
+    const state = { threads: [thread()] };
+    const good = stubFetch(state);
+    render(<StudioView t={LIGHT} gameId="gtai" />);
+    await screen.findAllByText('Boss fight');
+    good.mockImplementation((url: string, init?: RequestInit) => Promise.resolve({ json: () => Promise.resolve(
+      init?.method === 'POST' ? { success: true, data: {} } : url.split('?')[0] === '/api/studio/gtai/threads' ? { success: false, error: 'disk is busy' }
+        : { success: true, data: { thread: thread({ state: 'closed' }), messages: [], board: board() } }) }));
+    fireEvent.click(await screen.findByTestId('studio-thread-menu'));
+    await waitFor(() => expect((screen.getByTestId('studio-close-thread') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId('studio-close-thread'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close thread' }));
+    expect(await screen.findByText(/list may be out of date \(disk is busy\)/)).toBeTruthy();
+    expect(screen.getAllByText('Boss fight').length).toBeGreaterThan(0);
+  });
+
+  it('paints the shared loading and empty states with the lab inks, configured or not', async () => {
+    stubFetch({ threads: [thread()] });
+    render(<StudioView t={LIGHT} gameId="gtai" />);
+    expect(screen.getByTestId('studio-view').style.getPropertyValue('--text-muted')).toBe('var(--lab-muted)');
+    await screen.findAllByText('Boss fight');
+  });
+
   it('Stop sends the stop control with the gate header while a turn runs', async () => {
     const fn = stubFetch({ threads: [thread({ state: 'running' })] });
     render(<StudioView t={LIGHT} gameId="gtai" />);
