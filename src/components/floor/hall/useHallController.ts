@@ -19,7 +19,7 @@ import type { HallSession } from './useHall';
 import { hallMemory, useHallMemory } from './hallMemory';
 import { count } from './format';
 
-export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' | 'match' | 'edit';
+export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' | 'match' | 'edit' | 'rechecks';
 export interface HallItem { kind: HallKind; id: string }
 
 const HISTORY_CAP = 40;
@@ -167,6 +167,21 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     if (ok && next && next !== active && moves.current === from) { brought.current = { id: next.id, at: clockNow() }; select(next.id); }
   };
 
+  /** The stale reviews the owner has not answered, and one recheck request for each of them, one after the other. */
+  const stale = d.ops.filter((e) => e.stale && e.waiting && !done.has(e.id));
+  const recheckAll = async () => {
+    if (session.sending || !stale.length) return;
+    let asked = 0;
+    for (const e of stale) {
+      const p = finalPlan(e, { ...newDraft(e), pick: 'recheck' });
+      if (p.write && await session.send(e.id, e.name, p.label, p.write)) asked += 1;
+      // A door that stops answering would hold every later request for the full wait.
+      else if (hallMemory.of(hall.gameId).log[0]?.status === 'unanswered') break;
+    }
+    session.flash(asked === stale.length ? `${count(asked, 'recheck')} requested`
+      : `${asked} of ${count(stale.length, 'recheck')} requested. The session log says why the others were not.`);
+  };
+
   const items = active ? compareItems(active) : [];
   const openMatch = (focusId?: string, pair = false) => {
     if (!active || !q || !items.length) return;
@@ -188,7 +203,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   return {
     d, done, recorded, view, rail, active, q, plan, tabs, drafts, dialog, setDialog, compare, setCompare, items, listening, setListening,
     history, pendingText, queueSize: queueOf(d, doneSet).length,
-    select, selectTab, patchView, step, jump, back, update, pick, again, confirm, openMatch, pickFromMatch,
+    select, selectTab, patchView, step, jump, back, update, pick, again, confirm, stale, recheckAll, openMatch, pickFromMatch,
   };
 }
 

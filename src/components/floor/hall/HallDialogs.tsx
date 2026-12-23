@@ -118,6 +118,20 @@ export function AgentsDialog({ hall, d, agentArt, onJump, onClose }: { hall: Flo
   );
 }
 
+/** What "Request rechecks" is about to send, before it is sent: one request for each stale review. */
+export function RechecksDialog({ items, onSend, onClose }: { items: readonly Entry[]; onSend: () => void; onClose: () => void }) {
+  return (
+    <HallDialog title="Request rechecks" onClose={onClose} testId="hall-rechecks-confirm">
+      <p>The agent is asked for a fresh result on each of these. The failed results stay on record.</p>
+      <ul className={ui.rounded}>{items.map((e) => <li key={e.id}><strong>{e.name}</strong> · {e.sub}</li>)}</ul>
+      <div className={ui.between}>
+        <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onClose}>Cancel</button>
+        <button type="button" className={`${ui.btn} ${ui.primary}`} data-testid="hall-rechecks-send" disabled={!items.length} onClick={onSend}>Request {count(items.length, 'recheck')}</button>
+      </div>
+    </HallDialog>
+  );
+}
+
 /** `has`: whether the Hall still carries the record; the hand-off is an act on the whole game and has none. */
 export function SessionDialog({ log, title, has, onJump, onClose }: { log: readonly LogEntry[]; title: string; has: (id: string) => boolean; onJump: (id: string) => void; onClose: () => void }) {
   return (

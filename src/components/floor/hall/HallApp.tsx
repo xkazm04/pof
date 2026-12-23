@@ -24,7 +24,7 @@ import { HallRail } from './HallRail';
 import { HallWork } from './HallWork';
 import { HallFooter } from './HallFooter';
 import { MatchCompare } from './MatchCompare';
-import { AgentsDialog, BriefDialog, EditDialog, RecordDialog, SessionDialog, ShortcutsDialog } from './HallDialogs';
+import { AgentsDialog, BriefDialog, EditDialog, RechecksDialog, RecordDialog, SessionDialog, ShortcutsDialog } from './HallDialogs';
 import type { Entry } from './docket';
 import type { MatterProps } from './parts';
 import { isPlainAnswer } from './reply';
@@ -118,7 +118,8 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
         onTab={c.selectTab} onAgents={() => c.setDialog({ kind: 'agents' })} />
       <HallRail docket={c.d} view={c.view} rail={c.rail} active={e} done={c.done} drafts={c.drafts} areas={hall.areas}
         searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
-        onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })} />
+        onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })}
+        rechecks={c.stale.length} sending={session.sending} onRechecks={() => c.setDialog({ kind: 'rechecks' })} />
       <HallWork p={p} plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
         empty={{
           title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : 'Your queue is clear',
@@ -140,6 +141,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
       {dlg?.kind === 'brief' && e && q ? <BriefDialog e={e} q={q} onRecord={() => c.setDialog({ kind: 'record' })} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'agents' ? <AgentsDialog hall={hall} d={c.d} agentArt={art('agent')} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'session' ? <SessionDialog log={session.log} title={hall.game.title} has={(id) => c.d.byId.has(id)} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'rechecks' ? <RechecksDialog items={c.stale} onSend={() => { c.setDialog(null); void c.recheckAll(); }} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'keys' ? <ShortcutsDialog onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'edit' && e && q ? (
         <EditDialog

@@ -47,6 +47,30 @@ describe('HallApp', () => {
     expect((c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('Request rechecks lists the stale reviews, then asks for each of them through the same door', async () => {
+    const sent: { kind: string; gate: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ success: true, data: url.endsWith('/gate') ? { token: 't' } : { inboxId: `ib-${sent.length}` } }), { status: 200 });
+    }));
+    const { container: c } = mount('pof');
+    await ready(c);
+    const stale = [...new Set(floorFixture('pof').hall.operations.filter((o) => (o as { stale?: boolean }).stale).map((o) => o.id.slice(o.id.lastIndexOf(':') + 1)))];
+    expect(stale.length).toBeGreaterThan(1);
+    const ask = [...c.querySelectorAll('button')].find((b) => /^\s*Request .*recheck/.test(b.textContent ?? '')) as HTMLButtonElement;
+    expect(ask.disabled).toBe(false);
+    fireEvent.click(ask);
+    const box = document.querySelector('[data-testid="hall-rechecks-confirm"]') as HTMLElement;
+    expect(box.querySelectorAll('li').length).toBe(stale.length);
+    expect(sent).toEqual([]);
+    fireEvent.click(box.querySelector('[data-testid="hall-rechecks-send"]') as HTMLElement);
+    await waitFor(() => expect(sent.length).toBe(stale.length));
+    expect(sent.every((b) => b.kind === 'recheck')).toBe(true);
+    expect(sent.map((b) => b.gate).sort()).toEqual([...stale].sort());
+    await waitFor(() => expect(c.textContent).toContain(`${stale.length} rechecks requested`));
+    expect(c.querySelector('[data-testid="hall-rechecks"]')).toBeNull();
+  });
+
   it('keyboard: 1 chooses, the reply says the write, Enter sends it through status/actions with the gate header', async () => {
     const calls: { url: string; init?: RequestInit }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {

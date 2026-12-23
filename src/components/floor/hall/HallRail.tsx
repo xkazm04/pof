@@ -26,6 +26,10 @@ export interface RailProps {
   onRow: (id: string) => void;
   onWithAgents: () => void;
   onSession: () => void;
+  /** The stale checks a recheck can still be asked for, and the way to ask for all of them. */
+  rechecks: number;
+  sending: boolean;
+  onRechecks: () => void;
 }
 
 function Thumb({ e, picture }: { e: Entry; picture: RailProps['picture'] }) {
@@ -41,7 +45,7 @@ function Thumb({ e, picture }: { e: Entry; picture: RailProps['picture'] }) {
 
 const hasDraft = (q: Draft | undefined) => !!q && (!!q.pick || !!q.note.trim() || Object.keys(q.marks).length > 0 || Object.values(q.notes).some((n) => n.trim()));
 
-export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas, searchRef, picture, onView, onRow, onWithAgents, onSession }: RailProps) {
+export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas, searchRef, picture, onView, onRow, onWithAgents, onSession, rechecks, sending, onRechecks }: RailProps) {
   const doneSet = new Set(done.keys());
   const cats = categoriesOf(d, v.tab, doneSet, areas);
   const filters = filterNames(d, v);
@@ -52,7 +56,6 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
     const el = activeId ? listRef.current?.querySelector('[aria-current="true"]') : null;
     if (el && 'scrollIntoView' in el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
   }, [activeId]);
-  const stale = d.ops.some((e) => e.stale);
 
   return (
     <aside className={css.rail} aria-label="Hall queue">
@@ -94,13 +97,11 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
           ))}
         </div>
       ) : null}
-      {!v.search && stale ? (
+      {!v.search && rechecks ? (
         <div className={css.bulk}>
-          <Tooltip content="Open a review to request its recheck">
-          <button type="button" className={`${ui.btn} ${ui.bordered}`} disabled>
-            <Icon name="reset" size={16} /> Request rechecks<span className="sr-only">. Open a review to request its recheck.</span>
+          <button type="button" className={`${ui.btn} ${ui.bordered}`} data-testid="hall-rechecks" disabled={sending} onClick={onRechecks}>
+            <Icon name="reset" size={16} /> Request {count(rechecks, 'recheck')}
           </button>
-          </Tooltip>
         </div>
       ) : null}
       <div ref={listRef} className={`${css.list} ${ui.scroll}`}>
