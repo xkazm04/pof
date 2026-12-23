@@ -83,6 +83,7 @@ export function shadowFragmentGlsl(masked: boolean): string {
   return `#version 300 es
 precision highp float;
 precision highp int;
+precision highp sampler2D;
 in vec2 v_uv;
 flat in float v_alpha;
 uniform sampler2D u_t0;

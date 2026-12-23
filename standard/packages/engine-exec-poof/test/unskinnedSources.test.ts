@@ -4,7 +4,8 @@
  * passes, hashed (sha256) and held to `fixtures/unskinned-sources.json`. Those hashes were computed from the sources of
  * commit d3f0e0f1b, before skinning (character motion Task 10), so a skinned variant added beside these cannot have moved
  * a byte of them. A deliberate change to an unskinned shader changes a hash here: write the new hashes into the fixture
- * in the same commit and say why.
+ * in the same commit and say why. Changed so far: the four unlit fragment shaders and the masked shadow one read their
+ * textures at high precision (2026-12-23).
  */
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -57,6 +58,11 @@ function sources(): Record<string, string> {
 }
 
 describe('the unskinned shader sources', () => {
+  it('read every texture at high precision: WebGL2 lets a phone decode an sRGB texel to 8 linear bits otherwise', () => {
+    const low = Object.entries(sources()).filter(([name, s]) => name.startsWith('gl ') && /uniform sampler2D/.test(s) && !/^precision highp sampler2D;$/m.test(s));
+    expect(low.map(([name]) => name)).toEqual([]);
+  });
+
   it(`hash as they did at ${PINNED.commit}, before skinning`, () => {
     const got = Object.fromEntries(Object.entries(sources()).map(([k, v]) => [k, createHash('sha256').update(v).digest('hex')]));
     expect(Object.keys(got).length).toBe(66);

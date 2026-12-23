@@ -113,11 +113,13 @@ void main() {
  * rows had tints. An sRGB texture is decoded by the sampler; a linear one holding base colour is decoded here. With
  * `u_role` (the frame's stored-role debug output, -1 for none) the output is that role's stored bytes (an sRGB sample
  * encoded back), or 255, 0, 255 where the material has no texture in the role. Every branch below depends on uniforms
- * only, so the samples sit in uniform control flow. `u_flags`: see `FLAG`.
+ * only, so the samples sit in uniform control flow. `u_flags`: see `FLAG`. The samplers are `highp`: WebGL2's default
+ * for them is `lowp`, which may hand an sRGB texel over as a linear value in steps of 1/256.
  */
 const FRAGMENT_HEAD = `#version 300 es
 precision highp float;
 precision highp int;
+precision highp sampler2D;
 in vec2 v_uv;
 in vec4 v_tint;
 flat in vec4 v_factor;

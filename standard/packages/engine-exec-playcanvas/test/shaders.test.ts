@@ -7,6 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { glslOf, wgslOf } from '../src/shaders.ts';
 
 describe('the shader sources', () => {
+  it('GLSL reads every texture at high precision: PlayCanvas asks for it for every sampler type but this one', () => {
+    expect(glslOf('pms1', false).fragment).toMatch(/precision highp sampler2D;[\s\S]*uniform sampler2D poof_t0;/);
+  });
+
   for (const layout of ['pms1', 'terrain'] as const) {
     for (const ids of [false, true]) {
       it(`${layout} ${ids ? 'ids' : 'colour'}: WGSL returns PoofVertexOut, invariant, at the varyings' locations; GLSL declares invariant gl_Position`, () => {

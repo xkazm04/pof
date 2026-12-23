@@ -101,7 +101,9 @@ void main(void) {
 `;
 }
 
+/** PlayCanvas puts its own precision lines before this source, with none for `sampler2D`, whose default is `lowp`: an sRGB texel could arrive as a linear value in steps of 1/256. */
 const GLSL_COLOUR_FRAGMENT = `
+precision highp sampler2D;
 varying vec2 vUv;
 varying vec4 vTint;
 uniform sampler2D poof_t0;
