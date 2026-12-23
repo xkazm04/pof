@@ -28,7 +28,8 @@ export interface ArtRoundSummary {
   /** First heading of the round's README.md / TARGETS.md, when there is one. */
   title?: string;
   images: number;
-  judged: number;
+  /** Images with keep or drop. Omitted when the round's verdicts.json can not be read: unknown, not 0. */
+  judged?: number;
   /** ISO mtime of the newest image. */
   at: string;
 }

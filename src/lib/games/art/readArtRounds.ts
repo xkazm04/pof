@@ -134,10 +134,10 @@ export function readArtBoard(game: GameDef, deps: ReadArtDeps = {}): ArtBoard {
     if (!isRoundName(d.name)) { problems.push(`${d.name}: the folder name has characters outside [A-Za-z0-9._-]; not shown`); continue; }
     const v = readRoundVerdicts(dir);
     problems.push(...p.map((x) => `${d.name}: ${x}`), ...(v.ok ? [] : [`${d.name}: ${v.reason}`]));
-    const judged = imagesOf(game.id, d.name, images, v.ok ? v.entries : []).filter((i) => i.verdict).length;
+    const judged = v.ok ? imagesOf(game.id, d.name, images, v.entries).filter((i) => i.verdict).length : undefined;
     const title = titleOf(dir);
     const at = new Date(Math.max(...images.map((i) => i.mtimeMs))).toISOString();
-    rounds.push({ round: d.name, ...(title ? { title } : {}), images: images.length, judged, at });
+    rounds.push({ round: d.name, ...(title ? { title } : {}), images: images.length, ...(judged === undefined ? {} : { judged }), at });
   }
   rounds.sort((a, b) => b.at.localeCompare(a.at) || a.round.localeCompare(b.round));
   return { gameId: game.id, readAt, configured: true, rounds, problems };

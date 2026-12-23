@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readArtBoard } from '@/lib/games/art/readArtRounds';
 import { getGame } from '@/lib/games/registry';
 import { readWhereItStands, type GitRun } from '@/lib/games/whereItStands';
 import { makeNightsFixture, PNG, type NightsFixture } from '@/__tests__/games/nights/nightsFixture';
@@ -49,6 +50,15 @@ describe('readWhereItStands', () => {
     const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });
     expect(w.openDecisions).toBeUndefined();
     expect(w.problems).toEqual([expect.stringContaining('decisions: asks:')]);
+  });
+
+  it('an art round whose verdicts can not be read leaves the figure out instead of counting every image as unjudged', async () => {
+    fs.writeFileSync(path.join(env.POF_GAME_ART_GTAI, 'r1', 'verdicts.json'), '{ nope');
+    expect(readArtBoard(gtai, { env }).rounds[0]).toMatchObject({ round: 'r1', images: 3 });
+    expect(readArtBoard(gtai, { env }).rounds[0].judged).toBeUndefined();
+    const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });
+    expect(w.artUnjudged).toBeUndefined();
+    expect(w.problems).toEqual([BROKEN_ASK, expect.stringContaining('art: r1: verdicts.json is unreadable')]);
   });
 
   it('an answers.json that can not be read omits the figure and says why, never every ask as open', async () => {

@@ -33,7 +33,7 @@ export function ArtRoom({ gameId, onChanged, initialRound }: { gameId: string; o
     <div data-testid="art-room" style={{ display: 'grid', gap: 'var(--lab-s3)', minWidth: 0 }}>
       {b.problems.length > 0 && <span style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-warn)' }}>Not read: {b.problems.join(' · ')}</span>}
       <CockpitRoster label="Art rounds" testId="art-roster" selected={round} onSelect={setPicked}
-        items={rounds.map((r) => ({ id: r.round, title: r.title ?? r.round, line: r.title ? r.round : undefined, meta: `${r.judged}/${r.images}` }))}>
+        items={rounds.map((r) => ({ id: r.round, title: r.title ?? r.round, line: r.title ? r.round : undefined, meta: `${r.judged ?? '?'}/${r.images}` }))}>
         {detail.read.kind === 'loading' && <LoadingRow variant="inline" label={`Reading ${round}…`} />}
         {detail.read.kind === 'error' && <InlineErrorRetry message={`round ${round} unavailable (${detail.read.message})`} onRetry={detail.reread} />}
         {detail.read.kind === 'ok' && (

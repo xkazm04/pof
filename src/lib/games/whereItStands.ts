@@ -98,7 +98,8 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
   if (game.art) {
     const board = readArtBoard(game, sub);
     if (board.configured) {
-      out.artUnjudged = board.rounds.reduce((n, r) => n + (r.images - r.judged), 0);
+      const open = board.rounds.map((r) => (r.judged === undefined ? undefined : r.images - r.judged));
+      if (open.every((n) => n !== undefined)) out.artUnjudged = open.reduce((a, n) => a + n, 0);
       problems.push(...board.problems.map((p) => `art: ${p}`));
     } else problems.push(`art: ${board.reason ?? 'not configured'}`);
   }
