@@ -82,8 +82,6 @@ tools/pof-mcp/dist/
 # Local generated 3D assets (zero-budget TripoSR pipeline) — not committed
 /generated/
 
-# Playwright seeded storage state (regenerated each run by e2e/global-setup.ts)
-/e2e/.auth/
 
 # Bleve docs search index (regenerated, not source)
 docs/index.bleve/
@@ -93,8 +91,6 @@ docs/index.bleve/
 # .personas/ dir itself IS committed (it marks the repo as Personas-managed).
 .personas/memory-outbox.jsonl
 
-# Throwaway hermetic SQLite the Playwright suite runs against (e2e/helpers/e2e-db.ts)
-/e2e/.tmp/
 
 # Loop scratch (measurement runs, A/B probe output) — regenerated, never shipped
 /.tmp-green/

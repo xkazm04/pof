@@ -15,16 +15,14 @@ function sources(dir: string): string {
 }
 const code = sources(SRC);
 
-/** Built at runtime: `md-h${level}` in components/ui/MarkdownProse. */
-const COMPOSED = [/^md-h[1-3]$/];
 /** The focus ring for an element that sets its own box-shadow: kept on offer though nothing needs it today. */
 const KEPT = ['focus-ring-outline'];
 
 describe('globals.css', () => {
   it('has no class that no source file names', () => {
     const classes = [...new Set([...css.matchAll(/(?<![\w\])"-])\.(-?[a-zA-Z_][\w-]*)/g)].map((m) => m[1]))];
-    expect(classes.length).toBeGreaterThan(10);
-    expect(classes.filter((c) => !code.includes(c) && !KEPT.includes(c) && !COMPOSED.some((r) => r.test(c)))).toEqual([]);
+    expect(classes.length).toBeGreaterThan(3);
+    expect(classes.filter((c) => !code.includes(c) && !KEPT.includes(c))).toEqual([]);
   });
 
   it('has no animation that nothing plays', () => {

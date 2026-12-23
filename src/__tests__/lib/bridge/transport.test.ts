@@ -112,8 +112,8 @@ describe('bridgeFetch (the bridge transport kernel)', () => {
     expect(getMsg).not.toMatch(/retrying/i);
   });
 
-  it('is the only transport: proxy, run-python and bridgeRequest delegate to it', () => {
-    const files = ['src/lib/pof-bridge/proxy.ts', 'src/lib/bridge/run-python.ts', 'src/lib/ue5-bridge/shared.ts'];
+  it('is the only transport: proxy and bridgeRequest delegate to it', () => {
+    const files = ['src/lib/pof-bridge/proxy.ts', 'src/lib/ue5-bridge/shared.ts'];
     const rollOwn = files.filter((f) => {
       const src = readFileSync(resolve(process.cwd(), f), 'utf8');
       return src.includes('fetch(') || src.includes('new AbortController');

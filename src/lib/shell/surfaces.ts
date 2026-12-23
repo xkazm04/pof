@@ -1,25 +1,12 @@
 /**
- * The app's top-level surfaces, in one place.
+ * The app's pages, in one place: what each is called, what a crash on it may truthfully say, and whether the
+ * "no such page" screen offers it.
  *
- * Two problems shared a root cause: nothing in the codebase said WHICH page you were
- * on, so
+ * `src/app/error.tsx` is the only error boundary, so it serves every page. It once told a person whose 3D view had
+ * crashed that the catalog had, and promised that nothing was lost. So a page declares its own words here, and
+ * `stateClaim` may be null: when nothing can be promised about unsaved work, nothing is said.
  *
- *  1. `src/app/error.tsx` — the app's ONLY error boundary, which App Router uses for
- *     every route — told a user who had crashed the 3D Studio that "the lab shell
- *     crashed … the catalog tree, the pipeline rail" and reassured them about produced
- *     artifacts that were not in play; and
- *  2. the lab shell (where 100% of users land) linked to `/status` and `/3d` and to
- *     nothing else, so `/experiment` — five dedicated commits, last touched
- *     2026-08-19, 13 rows in `experiment_runs` — was reachable only from the legacy
- *     shell scheduled for deletion.
- *
- * A surface therefore declares BOTH: the copy a crash on it may truthfully use, and
- * whether the lab lists it as a jump target. `navigable: false` REQUIRES an
- * `unlistedReason` — an unreachable route has to be a stated choice, not an oversight.
- *
- * `stateClaim` is deliberately nullable. A crash boundary may only promise what is
- * actually true of that surface's state; when nothing can be promised it says nothing
- * rather than borrowing the lab's sentence.
+ * A page that needs a game is `navigable: false` with its reason: the Floor Plan opens it with `?g=`.
  */
 
 export interface SurfaceCrashCopy {
@@ -34,15 +21,15 @@ export interface SurfaceCrashCopy {
 export interface ShellSurface {
   /** Route path as mounted under `src/app` (`/` is the root shell). */
   route: string;
-  /** Short name — used in crash headings and search hits. */
+  /** Short name, used in crash headings and links. */
   name: string;
-  /** One line describing what the surface is for (search hit detail). */
+  /** One line describing what the page is for. */
   detail: string;
-  /** True when this surface IS the lab shell (catalog tree + pipeline rail + canvas). */
-  isLab: boolean;
-  /** Listed as a jump target in the lab header and in `LabSearch`. */
+  /** True for the start page, the one every other page leads back to. */
+  isHome: boolean;
+  /** Opens without a game, so the "no such page" screen may offer it. */
   navigable: boolean;
-  /** REQUIRED when `navigable` is false — why this route is not offered. */
+  /** REQUIRED when `navigable` is false: why this page is not offered. */
   unlistedReason?: string;
   crash: SurfaceCrashCopy;
 }
@@ -52,7 +39,7 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     route: '/',
     name: 'Floor Plan',
     detail: 'what a game is made of, what is done and what waits for you',
-    isLab: true,
+    isHome: true,
     navigable: false,
     unlistedReason: 'every other page leads back to it',
     crash: {
@@ -62,23 +49,10 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     },
   },
   {
-    route: '/status',
-    name: 'Pipeline status',
-    detail: 'health map — step readiness across every catalog pipeline',
-    isLab: false,
-    navigable: true,
-    crash: {
-      headline: 'The pipeline status map crashed',
-      body:
-        'Something in the health map threw while rendering — a swimlane, a tier bar, or the readiness data they derive from.',
-      stateClaim: 'Nothing was written or deleted: the status map only reads pipeline state.',
-    },
-  },
-  {
     route: '/3d',
     name: '3D Studio',
     detail: 'preview, rotate and inspect generated 3D assets',
-    isLab: false,
+    isHome: false,
     navigable: true,
     crash: {
       headline: 'The 3D Studio crashed',
@@ -91,7 +65,7 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     route: '/experiment',
     name: 'UE Experiment Lab',
     detail: 'run a concept on the connected UE 5.8 project and see the output',
-    isLab: false,
+    isHome: false,
     navigable: true,
     crash: {
       headline: 'The UE Experiment Lab crashed',
@@ -105,7 +79,7 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     route: '/sim',
     name: 'Combat lab',
     detail: "a game's own combat tables, time to kill (measured and designed) and arena telemetry",
-    isLab: false,
+    isHome: false,
     navigable: false,
     unlistedReason: "it belongs to one game: the Floor Plan's Enemies and Abilities rooms open it with ?g=",
     crash: {
@@ -119,7 +93,7 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     route: '/voice',
     name: 'Voice',
     detail: "a game's takes to approve and its parts to cast",
-    isLab: false,
+    isHome: false,
     navigable: false,
     unlistedReason: "it belongs to one game: the Floor Plan's rooms and the Hall open it with ?g=",
     crash: {
@@ -132,7 +106,7 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     route: '/art',
     name: 'Art',
     detail: "a game's art rounds waiting for a verdict",
-    isLab: false,
+    isHome: false,
     navigable: false,
     unlistedReason: "it belongs to one game: the Floor Plan's rooms open it with ?g=",
     crash: {
@@ -145,7 +119,7 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     route: '/story',
     name: 'Story Map',
     detail: 'imported story graphs - decisions, events and their impact - drawn as an orrery',
-    isLab: false,
+    isHome: false,
     navigable: true,
     crash: {
       headline: 'The story map crashed',
@@ -165,24 +139,23 @@ export const UNKNOWN_SURFACE: ShellSurface = {
   route: '',
   name: 'This page',
   detail: 'an undeclared route',
-  isLab: false,
+  isHome: false,
   navigable: false,
   unlistedReason: 'not a declared surface',
   crash: {
     headline: 'This page crashed',
     body:
-      'Something threw while rendering. PoF could not match this URL to one of its surfaces, so it will not guess what was on screen or what it was doing.',
+      'Something threw while rendering. Poof could not match this address to one of its pages, so it will not guess what was on screen or what it was doing.',
     stateClaim: null,
   },
 };
 
-/** The surfaces the lab offers as jump targets (header buttons + search hits). */
+/** The pages that open without a game. */
 export const NAVIGABLE_SURFACES: readonly ShellSurface[] = SHELL_SURFACES.filter((s) => s.navigable);
 
 /**
- * Which surface a pathname is on. Longest declared route wins, so `/status/fixtures`
- * resolves to `/status` and never to `/`. An unmatched path gets
- * {@link UNKNOWN_SURFACE} — never the lab's copy by default.
+ * Which page a pathname is on. The longest declared route wins, so a page below `/story` is `/story` and never `/`.
+ * A path no page claims gets {@link UNKNOWN_SURFACE}, never another page's words.
  */
 export function resolveSurface(pathname: string | null | undefined): ShellSurface {
   if (!pathname) return UNKNOWN_SURFACE;
@@ -195,12 +168,8 @@ export function resolveSurface(pathname: string | null | undefined): ShellSurfac
   return best ?? UNKNOWN_SURFACE;
 }
 
-/**
- * The one return-to-the-lab affordance. `/status` shipped this pattern first
- * (`StatusDashboard`); `/3d` and `/experiment` now reuse the SAME accessible name
- * instead of inventing a second wording for the same act.
- */
-export const LAB_RETURN = {
+/** The one way back to the start page: the same words and the same accessible name on every other page. */
+export const HOME_RETURN = {
   href: '/',
   label: '← Back to Poof',
   ariaLabel: 'Back to Poof',

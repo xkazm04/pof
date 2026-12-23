@@ -112,7 +112,7 @@
   --text-lg:  1.25rem;   /* 20px — page titles */
 }
 
-/* The one size Tailwind does not have by itself. Static: .md-code-block reads it too. */
+/* The one size Tailwind does not have by itself. */
 @theme static {
   --text-2xs: 0.625rem;  /* 10px — mono labels, badges, timestamps */
 }
@@ -293,16 +293,6 @@ a:active {
   }
 }
 
-/* Pulse animation for status indicators */
-@keyframes pulse-glow {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
 /* Shared MeterBar grow-in (src/components/ui/MeterBar.tsx). The fill carries its
    resting width inline; this keyframe animates it up from zero on mount. The
    `to` width is left unset so it resolves to the element's own width, letting one
@@ -321,120 +311,4 @@ a:active {
   background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
   background-size: 24px 24px;
   opacity: 0.03;
-}
-
-/* Markdown prose — lightweight styles for rendered Claude output */
-.md-prose {
-  font-size: var(--text-xs);
-  line-height: 1.6;
-  color: var(--text-muted);
-}
-
-.md-prose p {
-  margin-bottom: 0.5em;
-}
-
-.md-prose p:last-child {
-  margin-bottom: 0;
-}
-
-.md-prose .md-h1 {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text);
-  margin: 0.75em 0 0.25em;
-}
-
-.md-prose .md-h2 {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--text);
-  margin: 0.5em 0 0.25em;
-}
-
-.md-prose .md-h3 {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--text-muted-hover);
-  margin: 0.5em 0 0.25em;
-}
-
-.md-prose strong {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.md-prose .md-inline-code {
-  font-family: var(--font-mono), monospace;
-  font-size: 0.9em;
-  padding: 0.15em 0.35em;
-  border-radius: 4px;
-  background: var(--border);
-  color: var(--text);
-}
-
-.md-prose .md-code-block {
-  font-family: var(--font-mono), monospace;
-  font-size: var(--text-2xs);
-  line-height: 1.5;
-  padding: 0.75em 1em;
-  border-radius: 6px;
-  background: var(--surface-deep);
-  border: 1px solid var(--border);
-  overflow-x: auto;
-  margin: 0.5em 0;
-  color: var(--text);
-}
-
-.md-prose .md-code-block code {
-  background: none;
-  padding: 0;
-}
-
-.md-prose .md-list {
-  margin: 0.25em 0 0.5em;
-  padding-left: 1.25em;
-}
-
-.md-prose .md-list li {
-  margin-bottom: 0.15em;
-}
-
-.md-prose .md-list li::marker {
-  color: var(--text-muted);
-}
-
-/* ── CodeViewer: Shiki output + line-number gutter (CodeViewer.tsx) ───────────
-   `.line` stays inline so Shiki's literal "\n" text nodes (under white-space:
-   pre) provide the line breaks; the gutter is an inline-block ::before counter,
-   per the official Shiki line-numbers recipe. */
-.code-viewer-shiki pre {
-  margin: 0;
-  padding: 0.75rem 0;
-  background: transparent !important;
-  font-family: var(--font-mono), monospace;
-  line-height: 1.55;
-}
-
-.code-viewer-shiki code {
-  counter-reset: code-line;
-}
-
-.code-viewer-shiki .line::before {
-  counter-increment: code-line;
-  content: counter(code-line);
-  display: inline-block;
-  width: 2.5rem;
-  margin-right: 1rem;
-  padding-right: 0.75rem;
-  text-align: right;
-  color: var(--text-muted);
-  opacity: 0.45;
-  border-right: 1px solid var(--border);
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.md-prose .md-list-ordered {
-  list-style-type: decimal;
 }

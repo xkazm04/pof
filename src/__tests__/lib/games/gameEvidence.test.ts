@@ -1,8 +1,7 @@
 /**
  * The general evidence reader (WP-H1): the Godot reader's verdict cases (`src/__tests__/games/godot/readEvidence.test.ts`),
- * ported and run against BOTH envelopes — `pof.evidence/1` and the legacy `pof.godot-evidence/1` — and the L2 static
- * branch for a `web` / `story` game (lint + unit-tests, a stale commit defers with its reason). The last case runs the
- * default deps end to end: a registered web game in a real git repo, graded from its own evidence.
+ * ported and run against BOTH envelopes, `pof.evidence/1` and the legacy `pof.godot-evidence/1`. The last case runs the
+ * default deps end to end: a registered web game in a real git repo, read against its own HEAD.
  *
  * Containment: the DB and every folder live in one throwaway temp folder; HEAD is injected except where noted.
  */
@@ -18,10 +17,6 @@ vi.hoisted(() => {
 });
 
 import { readGameEvidence, parseGameEvidence, gameEvidencePath, commitNamesHead } from '@/lib/games/evidence/readEvidence';
-import {
-  staticVerdictForGame, verifyStaticAll, defaultGodotL2, type EvidenceL2Deps, type StaticVerifyDeps,
-} from '@/lib/catalog/acceptance/staticVerify';
-import type { UeChecker } from '@/lib/catalog/acceptance/ueStaticCheckers';
 import { registerGame } from '@/lib/games/registered/registeredGames';
 import { getRegisteredGamesDb } from '@/lib/games/registered/registeredDb';
 import { gitHeadOf } from '@/lib/games/godot/readEvidence';
@@ -163,87 +158,17 @@ describe('the general reader’s additions', () => {
   });
 });
 
-// ── L2 static verify for a web / story game ──
-
-const ueRan: (string | null)[] = [];
-const checks: UeChecker[] = [(r) => { ueRan.push(r); return { label: 'x', tier: 'L2', status: 'pass', detail: 'ue' }; }];
-const both = (status: 'pass' | 'fail', commit = HEAD) => {
-  write('lint', envelope('pof.evidence/1', { status, commit }));
-  write('unit-tests', envelope('pof.evidence/1', { kind: 'unit-tests', status, commit, counts: { passed: 4, failed: status === 'fail' ? 1 : 0, skipped: 0 } }));
-};
-const evidence = (engine: 'web' | 'story' = 'web'): EvidenceL2Deps => ({
-  engineOf: () => engine, rootFor: () => root, read: (r, k, g) => readGameEvidence(r, k, { headOf: () => HEAD, gameId: g }),
-});
-const verdict = (deps: EvidenceL2Deps = evidence()) => staticVerdictForGame(checks, 'Stat Block', GAME, null, () => null, defaultGodotL2, deps);
-
-describe('L2 static verify, web / story branch', () => {
-  beforeEach(() => { ueRan.length = 0; });
-
-  it('lint + unit-tests pass at HEAD → pass, without running a UE checker (web and story)', () => {
-    both('pass');
-    expect(verdict()).toMatchObject({ status: 'pass', tier: 'L2', label: 'Stat Block' });
-    expect(verdict(evidence('story'))).toMatchObject({ status: 'pass', tier: 'L2' });
-    expect(ueRan).toEqual([]);
-  });
-
-  it('a failing kind → fail naming it; nothing yet → deferred naming both', () => {
-    write('lint', envelope('pof.evidence/1'));
-    write('unit-tests', envelope('pof.evidence/1', { kind: 'unit-tests', status: 'fail' }));
-    expect(verdict()).toMatchObject({ status: 'fail', detail: '1/2 web evidence kinds failed', reason: expect.stringMatching(/^unit-tests: /) });
-    rmSync(join(root, 'build'), { recursive: true, force: true });
-    expect(verdict()).toMatchObject({ status: 'deferred', detail: '0/2 web evidence kinds pass', reason: expect.stringMatching(/lint: no evidence yet.*; unit-tests: no evidence yet/) });
-  });
-
-  it('a stale commit defers with the reason', () => {
-    both('pass', OLD);
-    const v = verdict();
-    expect(v?.status).toBe('deferred');
-    expect(v?.reason).toBe(`lint: stale: evidence from ${OLD.slice(0, 7)}, HEAD ${HEAD.slice(0, 7)}; unit-tests: stale: evidence from ${OLD.slice(0, 7)}, HEAD ${HEAD.slice(0, 7)}`);
-  });
-
-  it('no game root → deferred-unbound with "no game root"; no checks → null; an unresolvable game → deferred-unbound', () => {
-    expect(verdict({ ...evidence(), rootFor: () => null })).toMatchObject({ status: 'deferred', detail: 'engine project unbound', reason: expect.stringMatching(/^no game root for neon-run/) });
-    expect(staticVerdictForGame([], 'Stat Block', GAME, null, () => null, defaultGodotL2, evidence())).toBeNull();
-    expect(verdict({ ...evidence(), engineOf: () => null })).toMatchObject({ status: 'deferred', reason: expect.stringMatching(/no game root for neon-run/) });
-    expect(ueRan).toEqual([]);
-  });
-
-  it('gtai keeps the Godot branch through the default engine lookup', () => {
-    const v = staticVerdictForGame(checks, 'Stat Block', 'gtai', null, () => null, { rootFor: () => null, read: () => { throw new Error('unreached'); } });
-    expect(v).toMatchObject({ status: 'deferred', reason: expect.stringMatching(/^no game root for gtai \(Godot 4\.7\.2\)/) });
-  });
-
-  it('verifyStaticAll reads each kind once per sweep for a web game', () => {
-    both('pass');
-    const read = vi.fn(evidence().read);
-    const deps: StaticVerifyDeps = {
-      resolveUeRoot: () => 'C:/ue',
-      listArtifacts: () => [
-        { catalogId: 'bestiary', entityId: 'neon-a', step: 'Stat Block', status: 'deferred' },
-        { catalogId: 'bestiary', entityId: 'neon-b', step: 'Stat Block', status: 'deferred' },
-      ],
-      getStaticChecks: () => checks,
-      upsertStatus: vi.fn(),
-      entityGame: () => GAME,
-      evidence: { ...evidence(), read },
-    };
-    expect(verifyStaticAll({}, deps, { apply: false }).results.map((r) => r.to)).toEqual(['pass', 'pass']);
-    expect(read).toHaveBeenCalledTimes(2);
-    expect(ueRan).toEqual([]);
-  });
-
-  it('end to end with the default deps: a registered web game in a real git repo is graded from its own evidence', () => {
-    getRegisteredGamesDb().exec('DELETE FROM registered_games');
-    execFileSync('git', ['init', '-q', root]);
-    execFileSync('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x']);
-    const head = gitHeadOf(root);
-    expect(head).toMatch(/^[0-9a-f]{40}$/);
-    writeFileSync(join(root, 'pof.game.json'), JSON.stringify({ format: 'pof.game/1', id: GAME, title: 'Neon Run', framework: 'arcade-runner', engine: { kind: 'web' } }));
-    expect(registerGame(root).ok).toBe(true);
-    both('pass', head as string);
-    expect(staticVerdictForGame(checks, 'Stat Block', GAME, null, () => null)).toMatchObject({ status: 'pass', tier: 'L2' });
-    both('pass', OLD);
-    expect(staticVerdictForGame(checks, 'Stat Block', GAME, null, () => null)).toMatchObject({ status: 'deferred', reason: expect.stringMatching(/stale: evidence from bbbbbbb/) });
-    getRegisteredGamesDb().exec('DELETE FROM registered_games');
-  });
+it('a registered game in a real git repository is read against its own HEAD', () => {
+  getRegisteredGamesDb().exec('DELETE FROM registered_games');
+  execFileSync('git', ['init', '-q', root]);
+  execFileSync('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x']);
+  const head = gitHeadOf(root);
+  expect(head).toMatch(/^[0-9a-f]{40}$/);
+  writeFileSync(join(root, 'pof.game.json'), JSON.stringify({ format: 'pof.game/1', id: GAME, title: 'Neon Run', framework: 'arcade-runner', engine: { kind: 'web' } }));
+  expect(registerGame(root).ok).toBe(true);
+  write('lint', envelope('pof.evidence/1', { commit: head }));
+  expect(readGameEvidence(root, 'lint', { gameId: GAME }).status).toBe('pass');
+  write('lint', envelope('pof.evidence/1', { commit: OLD }));
+  expect(readGameEvidence(root, 'lint', { gameId: GAME })).toMatchObject({ status: 'deferred', reason: expect.stringMatching(/stale: evidence from bbbbbbb/) });
+  getRegisteredGamesDb().exec('DELETE FROM registered_games');
 });

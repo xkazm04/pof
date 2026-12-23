@@ -9,7 +9,7 @@ import { AssetGallery } from './AssetGallery';
 import { StudioToolbar } from './StudioToolbar';
 import { StudioInspector } from './StudioInspector';
 import type { GeneratedAsset } from '@/lib/visual-gen/generated-assets';
-import { LAB_RETURN } from '@/lib/shell/surfaces';
+import { HOME_RETURN } from '@/lib/shell/surfaces';
 import { useViewportAtLeast } from '@/hooks/useViewportWidth';
 
 /** The two rails take 520 px. Below this width they go above and below the viewport, and the page scrolls. */
@@ -79,12 +79,12 @@ export function Studio3D() {
         {/* The studio is a full-page jump FROM the lab and had no way back — the only
             exit was the browser's own Back button. Same accessible name as /status. */}
         <a
-          href={LAB_RETURN.href}
+          href={HOME_RETURN.href}
           className="focus-ring"
-          aria-label={LAB_RETURN.ariaLabel}
+          aria-label={HOME_RETURN.ariaLabel}
           style={{ marginLeft: 'auto', fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-ink)', textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap' }}
         >
-          {LAB_RETURN.label}
+          {HOME_RETURN.label}
         </a>
       </header>
       <div data-testid="studio-3d-body" style={stacked ? { display: 'flex', flexDirection: 'column', flexShrink: 0 } : { display: 'flex', flex: 1, minHeight: 0 }}>

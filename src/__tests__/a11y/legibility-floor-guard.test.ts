@@ -123,7 +123,7 @@ const BASELINE_TOTAL = Object.values(CONTRAST_BASELINE)
 
 describe('legibility floor: text size', () => {
   it('the scanner reaches the component tree', () => {
-    expect(walk(COMPONENTS).length).toBeGreaterThan(500);
+    expect(walk(COMPONENTS).length).toBeGreaterThan(300);
   });
 
   it('no text sits below the sanctioned 10px metadata tier', () => {

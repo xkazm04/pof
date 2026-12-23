@@ -1,14 +1,8 @@
 /**
- * `src/app/error.tsx` is the app's ONLY error boundary (no `global-error.tsx`, no
- * per-route `error.tsx`), so App Router hands it every crash on `/3d`, `/experiment`,
- * `/harness` and `/status` as well as the lab. It used to greet all of them with "The
- * lab shell crashed … the catalog tree, the pipeline rail" and reassure them that
- * "your produced artifacts are on the server" — a surface the user was not on, and a
- * guarantee about state that was not in play.
- *
- * These assertions pin: the subject is derived from the pathname, the lab's artifact
- * reassurance is emitted ONLY on lab surfaces, an unrecognised path guesses nothing,
- * and the boundary still never auto-retries.
+ * `src/app/error.tsx` is the app's only error boundary, so it serves a crash on every page. It once told a person on the
+ * 3D view that the catalog had crashed, and promised that nothing was lost. Pinned here: the page is derived from the
+ * address, a promise about saved work appears only where it is true, an unknown address guesses nothing, and the
+ * boundary never tries again by itself.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
@@ -18,7 +12,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => pathname.current }));
 
 import AppError from '@/app/error';
 import NotFound from '@/app/not-found';
-import { LAB_RETURN, NAVIGABLE_SURFACES, SHELL_SURFACES, UNKNOWN_SURFACE, resolveSurface } from '@/lib/shell/surfaces';
+import { HOME_RETURN, NAVIGABLE_SURFACES, UNKNOWN_SURFACE, resolveSurface } from '@/lib/shell/surfaces';
 
 const boom = Object.assign(new Error('rows.map is not a function'), { name: 'TypeError' });
 
@@ -30,57 +24,47 @@ function renderAt(path: string) {
   return { text: container.textContent ?? '', reset, container };
 }
 
-// The lab's artifact reassurance — the sentence that must not travel off the lab.
-const ARTIFACT_CLAIM = 'produced artifacts are on the server';
+const SENT = 'you had already sent are saved';
 
-describe('app/error.tsx names the surface it is actually on', () => {
+describe('app/error.tsx names the page it is on', () => {
   afterEach(() => { cleanup(); pathname.current = '/'; vi.restoreAllMocks(); });
 
-  it('names the 3D Studio on /3d — not the lab shell, and with no artifact guarantee', () => {
-    const { text, container } = renderAt('/3d');
-    expect(container.querySelector('h1')?.textContent).toBe('The 3D Studio crashed');
-    expect(text).not.toContain('lab shell crashed');
-    expect(text).not.toContain('catalog tree');
-    expect(text).not.toContain('pipeline rail');
-    expect(text).not.toContain(ARTIFACT_CLAIM);
+  it('names the story map on /story and below it, and claims only what is true there', () => {
+    for (const path of ['/story', '/story/act-1']) {
+      const { text, container } = renderAt(path);
+      expect(container.querySelector('h1')?.textContent).toBe('The story map crashed');
+      expect(text).toContain('only reads graphs already imported');
+      expect(text).not.toContain(SENT);
+      cleanup();
+    }
   });
 
-  it('names the UE Experiment Lab on /experiment and claims only what is true there', () => {
-    const { text, container } = renderAt('/experiment');
-    expect(container.querySelector('h1')?.textContent).toBe('The UE Experiment Lab crashed');
-    expect(text).toContain('A run already dispatched keeps going on the server');
-    expect(text).not.toContain(ARTIFACT_CLAIM);
+  it('names the combat lab on /sim', () => {
+    const { text, container } = renderAt('/sim');
+    expect(container.querySelector('h1')?.textContent).toBe('The combat lab crashed');
+    expect(text).not.toContain(SENT);
   });
-
-  it('names the status map on /status (and on a nested /status path)', () => {
-    expect(renderAt('/status').container.querySelector('h1')?.textContent).toBe('The pipeline status map crashed');
-    cleanup();
-    expect(renderAt('/status/fixtures').container.querySelector('h1')?.textContent).toBe('The pipeline status map crashed');
-  });
-
 
   it('names the Floor Plan on /, and promises only what was sent', () => {
     const { text, container } = renderAt('/');
     expect(container.querySelector('h1')?.textContent).toBe('The Floor Plan crashed');
-    expect(text).toContain('Answers and requests you had already sent are saved');
-    expect(text).not.toContain(ARTIFACT_CLAIM);
+    expect(text).toContain(SENT);
   });
 
   it('guesses nothing on an undeclared path — no subject, no state claim', () => {
     const { text, container } = renderAt('/does-not-exist');
     expect(container.querySelector('h1')?.textContent).toBe('This page crashed');
-    expect(text).toContain('could not match this URL');
-    expect(text).not.toContain(ARTIFACT_CLAIM);
-    expect(text).not.toContain('lab shell');
+    expect(text).toContain('could not match this address');
+    expect(text).not.toContain(SENT);
   });
 
-  it('offers a route home from a secondary surface, and never points the lab at itself', () => {
-    const off = renderAt('/3d');
-    const home = off.container.querySelector(`a[aria-label="${LAB_RETURN.ariaLabel}"]`);
-    expect(home?.getAttribute('href')).toBe(LAB_RETURN.href);
+  it('offers the way back from every other page, and never points the start page at itself', () => {
+    const off = renderAt('/story');
+    const home = off.container.querySelector(`a[aria-label="${HOME_RETURN.ariaLabel}"]`);
+    expect(home?.getAttribute('href')).toBe(HOME_RETURN.href);
     cleanup();
-    const lab = renderAt('/');
-    expect(lab.container.querySelector(`a[aria-label="${LAB_RETURN.ariaLabel}"]`)).toBeNull();
+    const start = renderAt('/');
+    expect(start.container.querySelector(`a[aria-label="${HOME_RETURN.ariaLabel}"]`)).toBeNull();
   });
 
   it('PRESERVED: still reports the error identity and both manual recovery affordances', () => {
@@ -96,7 +80,7 @@ describe('app/error.tsx never auto-retries', () => {
   afterEach(() => { vi.runOnlyPendingTimers(); vi.useRealTimers(); cleanup(); pathname.current = '/'; });
 
   it('does not call reset on mount, on re-render, or on any timer', () => {
-    pathname.current = '/3d';
+    pathname.current = '/story';
     const reset = vi.fn();
     const reload = vi.fn();
     Object.defineProperty(window, 'location', { value: { ...window.location, reload }, writable: true });
@@ -111,44 +95,31 @@ describe('app/error.tsx never auto-retries', () => {
 describe('app/not-found.tsx gives a mistyped URL a route home', () => {
   afterEach(() => { cleanup(); pathname.current = '/'; });
 
-  it('names the missing path and links back to the lab with the shared accessible name', () => {
+  it('names the missing path and links back to the start page with the shared accessible name', () => {
     pathname.current = '/layuot';
     const { container } = render(<NotFound />);
     expect(container.textContent).toContain('/layuot');
-    const home = container.querySelector(`a[aria-label="${LAB_RETURN.ariaLabel}"]`);
-    expect(home?.getAttribute('href')).toBe(LAB_RETURN.href);
-    expect(home?.textContent).toBe(LAB_RETURN.label);
+    const home = container.querySelector(`a[aria-label="${HOME_RETURN.ariaLabel}"]`);
+    expect(home?.getAttribute('href')).toBe(HOME_RETURN.href);
+    expect(home?.textContent).toBe(HOME_RETURN.label);
   });
 
-  it('lists exactly the surfaces the lab lists — never the deliberately-unlisted /harness', () => {
+  it('offers exactly the pages that open without a game', () => {
     pathname.current = '/nope';
     const { container } = render(<NotFound />);
     const hrefs = Array.from(container.querySelectorAll('li a')).map((a) => a.getAttribute('href'));
     expect(hrefs).toEqual(NAVIGABLE_SURFACES.map((s) => s.route));
-    expect(hrefs).not.toContain('/harness');
+    expect(hrefs.length).toBeGreaterThan(0);
   });
 });
 
 describe('the surface map itself', () => {
-  it('requires a stated reason for every route it does not list', () => {
-    for (const s of SHELL_SURFACES) {
-      if (!s.navigable) expect(s.unlistedReason, `${s.route} is unlisted without a reason`).toBeTruthy();
-    }
-  });
-
-  it('resolves the LONGEST matching route, and an unknown path to the guessing-nothing surface', () => {
-    expect(resolveSurface('/status/fixtures').route).toBe('/status');
-    expect(resolveSurface('/3d/').route).toBe('/3d');
+  it('resolves the longest matching page, and an unknown path to the one that guesses nothing', () => {
+    expect(resolveSurface('/story/act-1').route).toBe('/story');
+    expect(resolveSurface('/voice/').route).toBe('/voice');
     expect(resolveSurface('/nope')).toBe(UNKNOWN_SURFACE);
     expect(resolveSurface(null)).toBe(UNKNOWN_SURFACE);
-    // "/" must never win by prefix — that is how every surface inherited the lab's copy.
-    expect(resolveSurface('/experiment').isLab).toBe(false);
-  });
-
-  it('lets only lab surfaces make the artifact promise', () => {
-    for (const s of SHELL_SURFACES) {
-      if (!s.isLab) expect(s.crash.stateClaim ?? '').not.toContain(ARTIFACT_CLAIM);
-    }
+    expect(resolveSurface('/').isHome).toBe(true);
     expect(UNKNOWN_SURFACE.crash.stateClaim).toBeNull();
   });
 });

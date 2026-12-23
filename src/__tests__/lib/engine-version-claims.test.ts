@@ -20,9 +20,9 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('engine version claims', () => {
-  it('has no live UE_5.7 engine-path literal in src/, scripts/ or e2e/', () => {
+  it('has no live UE_5.7 engine-path literal in src/ or scripts/', () => {
     const hits: string[] = [];
-    for (const top of ['src', 'scripts', 'e2e']) {
+    for (const top of ['src', 'scripts']) {
       for (const f of walk(join(ROOT, top))) {
         const lines = readFileSync(f, 'utf8').split(/\r?\n/);
         lines.forEach((l, i) => {

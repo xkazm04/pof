@@ -7,7 +7,6 @@ import { join } from 'node:path';
 
 /** `file -> module` pairs still allowed, each with its reason. Shrink only. */
 const ALLOWED: Record<string, string> = {
-  'src/app/api/one-shot/step/route.ts -> itemsLabelOwner': 'reads the bespoke Items specs, which still live beside their step components',
 };
 
 const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

@@ -59,7 +59,7 @@ describe('every writing route refuses another website', () => {
     'ai-testing', 'animations/mixamo-result', 'audio/import-result', 'balance-baseline', 'checklist/complete',
     'crash-analyzer', 'economy-simulator', 'evaluator/results', 'feature-matrix', 'feature-matrix/import',
     'gdd-compliance', 'level-design/procgen-result', 'level-design/scatter-result', 'level-design/sync-result',
-    'model-policy', 'module-scan/import', 'packaging/history', 'project-progress', 'project-rules', 'recent-projects',
+    'model-policy', 'module-scan/import', 'packaging/history', 'recent-projects',
     'regression-tracker', 'session-analytics', 'session-log', 'telemetry', 'texture-maps', 'ue-test-scaffold', 'ue5-source/parse',
     'visual-gen/fbx-convert', 'visual-gen/generate/recover', 'visual-gen/library', 'visual-gen/library/[id]',
     'visual-gen/library/collections', 'visual-gen/library/collections/[id]', 'visual-gen/library/collections/[id]/items',

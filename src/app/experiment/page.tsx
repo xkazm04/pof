@@ -1,5 +1,5 @@
 import { ExperimentLab } from '@/components/experiment-lab/ExperimentLab';
-import { LAB_RETURN } from '@/lib/shell/surfaces';
+import { HOME_RETURN } from '@/lib/shell/surfaces';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'UE Experiment Lab · Poof' };
@@ -17,11 +17,11 @@ export default function ExperimentPage() {
     <>
       <div className="mx-auto flex max-w-4xl justify-end px-6 pt-4">
         <a
-          href={LAB_RETURN.href}
-          aria-label={LAB_RETURN.ariaLabel}
+          href={HOME_RETURN.href}
+          aria-label={HOME_RETURN.ariaLabel}
           className="focus-ring text-xs text-text-muted underline underline-offset-4 hover:text-text"
         >
-          {LAB_RETURN.label}
+          {HOME_RETURN.label}
         </a>
       </div>
       <ExperimentLab />

@@ -33,7 +33,7 @@ export default defineConfig({
     // (measured 2026-12-23: the other 13,696 tests gave the same result without it, in about half the time). So a .tsx
     // test gets jsdom, and a .ts test runs in Node unless it starts with `// @vitest-environment jsdom`.
     projects: [
-      { extends: true, test: { name: 'node', environment: 'node', include: ['src/**/*.test.ts', 'e2e/**/*.test.ts'] } },
+      { extends: true, test: { name: 'node', environment: 'node', include: ['src/**/*.test.ts'] } },
       { extends: true, test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.tsx'], setupFiles: ['src/__tests__/setup.dom.ts'] } },
     ],
     // THE containment floor: `src/lib/db.ts` reads `POF_DB_PATH || ~/.pof/pof.db`, so a suite
