@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * The engine's own contract, driven without React: a glide that is interrupted, a wheel that is
  * hidden and shown again, and what survives new props. Frames and the clock are faked, so every
