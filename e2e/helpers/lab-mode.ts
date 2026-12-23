@@ -59,7 +59,9 @@ export async function produceStep(page: Page, isGallery: boolean, direction?: st
   if (direction != null) await page.getByTestId('cli-produce-direction').fill(direction);
   await page.getByTestId('cli-produce-run').click();
   if (isGallery) {
-    await page.locator('[data-testid^="candidate-"]').first().click();
+    // The tile itself: the gallery and its empty state carry the same prefix, and a produce waits for the list of
+    // generated art, so a click on those would read the verdict before the batch exists.
+    await page.locator('button[data-testid^="candidate-"]').first().click();
   } else {
     await expect(page.getByTestId('cli-produce-result')).toBeVisible({ timeout: 10_000 });
   }
