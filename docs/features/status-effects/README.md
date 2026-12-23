@@ -28,7 +28,7 @@
 Uses L0 (data: brief, effect rules, balance DPS), L1 (gallery: status icon), L2 (static UE source: `UGE_Gen_Burning` compiled + seeded `DT_GeneratedAbilities` row), and one L3 deferred gate (the effect config test). L4 visual is not used. "Config-complete" means the brief/effect/balance/icon/packaging steps reach `pass` and the Test Gate terminates `deferred` (runtime tick timing + tag lifecycle + highest-stack replacement verified in PIE).
 
 ## Status & notes
-Compact 6-step pipeline. Obeys ARPG-LAWS §5c (ignite ≈ 90% of triggering fire hit over 4 s at a 0.5 s tick → 8 ticks; magnitude derived from Fireball base 35 → ≈ −3.94 fire dmg/tick → 7.875 fire DPS, inside the tier-100 envelope) and §5d (stacking `highest`: stronger refreshes, weaker discarded). The Balance step holds a damaging status to ±10% of the target the row declares (`powerWithinTierTarget`) and a control status to its control budget. For Burning the 7.875 DPS follows from the ignite formula. Bridge-driven runtime ailment behavior is deferred to the named PIE test.
+Compact 6-step pipeline. Obeys ARPG-LAWS §5c (ignite ≈ 90% of triggering fire hit over 4 s at a 0.5 s tick → 8 ticks; magnitude derived from Fireball base 35 → ≈ −3.94 fire dmg/tick → 7.875 fire DPS, inside the tier-100 envelope) and §5d (stacking `highest`: stronger refreshes, weaker discarded). The Balance step holds a damaging status to ±10% of the target the row declares (`powerWithinTierTarget`) and a control status to its control budget. Bridge-driven runtime ailment behavior is deferred to the Test Gate.
 
 ---
 *See [`../pipeline-architecture.md`](../pipeline-architecture.md) for the View/Produce/Acceptance model and the L0–L4 acceptance ladder.*
