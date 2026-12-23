@@ -43,6 +43,12 @@ describe('shelf copy for a first-time visitor', () => {
     expect(visible).not.toMatch(/isn[’']t published|not published yet|nothing installs/i);
   });
 
+  it('uses no em dash in a rendered line or in the showcase data', () => {
+    const lines = visible.split('\n').filter((l) => !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(l)).join('\n');
+    expect(lines).not.toMatch(/—/);
+    expect(read('../data/showcase.json')).not.toMatch(/—/);
+  });
+
   it('uses the leaves-the-site arrow only for links that leave the site', () => {
     expect(files.mast).not.toMatch(/name="external"/);
   });

@@ -73,16 +73,16 @@
       "commits": 137,
       "fps": 357,
       "controls": [
-        "WASD — move and strafe",
-        "Shift — boost",
-        "Space — jump jets",
-        "Mouse or arrow keys — aim",
-        "Left mouse, J or C — cannon",
-        "Right mouse, K or V — guided missiles",
-        "E — eject heat sink",
-        "Escape or P — pause",
-        "M / N — toggle sound / music",
-        "Enter — retry. 1–3 — purchase and equip a kit"
+        "WASD: move and strafe",
+        "Shift: boost",
+        "Space: jump jets",
+        "Mouse or arrow keys: aim",
+        "Left mouse, J or C: cannon",
+        "Right mouse, K or V: guided missiles",
+        "E: eject heat sink",
+        "Escape or P: pause",
+        "M / N: toggle sound / music",
+        "Enter: retry. 1–3: purchase and equip a kit"
       ]
     },
     {
@@ -149,13 +149,13 @@
       "commits": 193,
       "fps": 369,
       "controls": [
-        "A/D or Left/Right — steer",
-        "W, Up or Left Shift — boost",
-        "S or Down — brake",
+        "A/D or Left/Right: steer",
+        "W, Up or Left Shift: boost",
+        "S or Down: brake",
         "Hold Space across two fractures, then release for boost",
-        "G — garage",
-        "M — toggle sound",
-        "Enter or R — start or retry"
+        "G: garage",
+        "M: toggle sound",
+        "Enter or R: start or retry"
       ]
     },
     {

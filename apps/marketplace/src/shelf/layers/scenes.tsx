@@ -88,9 +88,9 @@ export function GameScene({ game: g, catalog, stage, act }: { game: ShelfGame; c
           <div>
             <h3>{audience(g)} · Content</h3>
             <p>
-              Violence — {d.violence} {' · '} Sexual content — {d.sexual}
+              Violence: {d.violence}. Sexual content: {d.sexual}.
               <br />
-              Themes — {topics}
+              Themes: {topics}.
             </p>
           </div>
           <div>
