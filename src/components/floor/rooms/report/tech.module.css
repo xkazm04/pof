@@ -8,6 +8,9 @@
 .line { border-bottom: 1px solid var(--hairline); }
 .line summary { list-style: none; cursor: pointer; display: grid; align-items: center; gap: 4px 16px; grid-template-columns: 76px minmax(120px, 1.1fr) 96px minmax(188px, 1.2fr) 14px; min-height: 48px; padding: 6px 14px 6px 18px; }
 .line[data-plain] summary { grid-template-columns: 76px minmax(120px, 1.1fr) minmax(104px, 1.4fr) auto 14px; min-height: 38px; }
+/* a target said in words has no track: its sentence takes the value's and the track's place */
+.line[data-said] summary { grid-template-columns: 76px minmax(120px, 1.1fr) minmax(200px, 1.6fr) 14px; }
+.said { min-width: 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .line summary::-webkit-details-marker { display: none; }
 .line summary:hover { background: var(--sky-2); }
 .line summary:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
@@ -50,5 +53,17 @@
   .line:not([data-plain]) summary { grid-template-columns: 68px minmax(0, 1fr) auto 14px; column-gap: 12px; }
   .line:not([data-plain]) .track { grid-column: 2 / 4; grid-row: 2; }
   .line:not([data-plain]) summary > svg { grid-column: 4; grid-row: 1; }
+}
+/* a phone: the name and what was read stand under each other, beside the verdict */
+@container tech (max-width: 460px) {
+  .line[data-said] summary { grid-template-columns: 68px minmax(0, 1fr) 14px; }
+  .line[data-said] .said { grid-column: 2; grid-row: 2; }
+  .line[data-said] summary > svg { grid-column: 3; }
+  .line[data-plain] summary { grid-template-columns: minmax(0, 1fr) auto 14px; }
+  .line[data-plain] summary > span:first-child:empty { display: none; }
+  .line[data-plain] summary > .state:first-child { grid-column: 1 / -1; }
+  .line[data-plain] .value { grid-column: 1; grid-row: auto; }
+  .line[data-plain] .date { grid-column: 2; }
+  .line[data-plain] summary > svg { grid-column: 3; }
 }
 @media (max-width: 1050px) { .tech { display: block; overflow: auto; } .pane { overflow: visible; margin-bottom: 14px; } }

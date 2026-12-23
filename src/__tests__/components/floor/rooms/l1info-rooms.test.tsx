@@ -98,6 +98,16 @@ describe('info rooms', () => {
     expect(c.querySelector('[data-role="l1-decision"]')?.textContent).toContain('Nothing is written yet.');
   });
 
+  it('tech: a target said in words has no track, so its row gives the sentence that place; a measured one keeps the track', () => {
+    const lines = (c: FloorL1) => [...report(c).querySelectorAll<HTMLElement>('[data-role="l1-indicator"]')];
+    const said = lines(room('tech'));
+    expect(said.length).toBeGreaterThan(0);
+    for (const x of said) expect(x.dataset.said, x.textContent ?? '').toBe('');
+    cleanup();
+    const [measured] = lines({ ...base, node: 'tech', rows: [], facets: [], facts: [{ label: 'Frame', value: 19, target: 16, better: 'lower', unit: 'ms', source: 's' }] });
+    expect(measured.dataset.said).toBeUndefined();
+  });
+
   it('tech: misses first, words for the distance, old readings named', () => {
     const m = techModel({ ...base, node: 'tech', rows: [], facets: [],
       facts: [

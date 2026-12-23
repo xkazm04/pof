@@ -74,11 +74,11 @@ const When = ({ x }: { x: Indicator }) => <span className={s.date}>{x.at ? hallD
 
 function TargetLine({ x, pick }: { x: Indicator; pick: number }) {
   return (
-    <details className={s.line} data-role="l1-indicator">
+    <details className={s.line} data-role="l1-indicator" data-said={x.target === undefined ? '' : undefined}>
       <summary data-pick={pick}>
         <State meets={Boolean(x.meets)} />
         <span><b>{x.label}</b><When x={x} /></span>
-        {x.target === undefined ? <span>{x.shown}</span> : (
+        {x.target === undefined ? <span className={s.said}>{x.shown}</span> : (
           <>
             <span className={s.value}>{x.shown} <small>{x.unit}</small></span>
             <span className={s.track}>
