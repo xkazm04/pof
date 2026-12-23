@@ -4,7 +4,8 @@ Chrome stores localStorage in a LevelDB under each profile's "Local Storage/leve
 While Chrome runs, the DB is locked, so we copy the .ldb/.log files to a temp dir and
 binary-scan them for the mixamo.com access_token (a JWT, "eyJ...").
 
-No external deps — raw byte scan. Prints the token + which profile it came from.
+No external deps — raw byte scan. Prints which profile holds a token, with the token masked: it is a live login, and
+what a script prints ends up in session logs. `--print-token` prints it in full for the one command that needs it.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import shutil
 import sys
 import tempfile
 
-USER_DATA = r"C:\Users\kazda\AppData\Local\Google\Chrome\User Data"
+USER_DATA = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Google", "Chrome", "User Data")
 PROFILES = ["Default", "Profile 1", "Profile 2", "Profile 3"]
 
 # JWT: three base64url segments separated by dots. Tokens are long; require a real header.
@@ -84,7 +85,8 @@ def main() -> int:
         token = tok.decode("ascii", errors="replace")
         # JWTs have 2 dots; sanity check + report payload length
         print(f"PROFILE={profile}")
-        print(f"TOKEN={token}")
+        shown = token if "--print-token" in sys.argv[1:] else f"{token[:6]}... (masked, --print-token shows it)"
+        print(f"TOKEN={shown}")
         print(f"TOKEN_LEN={len(token)}")
         break
     return 0

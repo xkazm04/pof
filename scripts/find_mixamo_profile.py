@@ -12,7 +12,7 @@ import shutil
 import sqlite3
 import tempfile
 
-USER_DATA = r"C:\Users\kazda\AppData\Local\Google\Chrome\User Data"
+USER_DATA = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Google", "Chrome", "User Data")
 PROFILES = ["Default", "Profile 1", "Profile 2", "Profile 3"]
 HOST_HINTS = ("mixamo", "adobe", "ims-na")
 
