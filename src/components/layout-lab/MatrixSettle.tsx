@@ -34,6 +34,12 @@ interface SettleResponse {
 type Phase = 'idle' | 'previewing' | 'applying';
 
 export function MatrixSettle({ t, catalogId }: { t: LabTheme; catalogId: string }) {
+  // Keyed by catalog: the Matrix stays mounted while its catalog changes, and Apply posts the catalog on
+  // screen. A preview (or one still in flight) belongs to the catalog it was read for and goes with it.
+  return <SettlePanel key={catalogId} t={t} catalogId={catalogId} />;
+}
+
+function SettlePanel({ t, catalogId }: { t: LabTheme; catalogId: string }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [preview, setPreview] = useState<SettleResponse | null>(null);
   const [applied, setApplied] = useState<SettleResponse | null>(null);
