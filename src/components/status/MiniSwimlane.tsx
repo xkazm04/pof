@@ -14,6 +14,7 @@
 import type { FocusNode } from '@/lib/status/itemFocusModel';
 import type { ReadNotice } from '@/lib/status/statusReads';
 import { StatusCell } from './StatusCell';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 /** Spoken form of the edge direction. The `▸`/`◂` glyph is decorative, so without this
  *  a screen reader loses which side of the dependency the row sits on. */
@@ -65,12 +66,12 @@ export function MiniSwimlane({
         background: emphasis ? 'color-mix(in srgb, var(--lab-ink) 7%, transparent)' : undefined,
       }}
     >
+      <Tooltip multiline content={`${node.catalogId} · ${node.entityId}${node.role ? ` (${node.role})` : ''}${node.missing ? ': link target not found' : ''}. Click to focus`}>
       <button
         type="button"
         onClick={() => onFocus(node.catalogId, node.entityId)}
         className="focus-ring"
         aria-label={rowLabel}
-        title={`${node.catalogId} · ${node.entityId}${node.role ? ` (${node.role})` : ''}${node.missing ? ' — link target not found' : ''} — click to focus`}
         style={{
           width: 260,
           flexShrink: 0,
@@ -95,14 +96,16 @@ export function MiniSwimlane({
           {node.catalogId}{node.role ? ` · ${node.role}` : ''}
         </span>
       </button>
+      </Tooltip>
+      <Tooltip content={pctLabel} multiline>
       <span
         role="img"
         aria-label={pctLabel}
-        title={pctLabel}
         style={{ width: 44, flexShrink: 0, textAlign: 'right', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: graded && swimlane.readyPct > 0 ? 'var(--on-floor-ok, var(--lab-ok))' : graded ? 'var(--lab-muted)' : 'var(--text-subtle)' }}
       >
         {graded ? `${swimlane.readyPct}%` : '—'}
       </span>
+      </Tooltip>
       <div style={{ display: 'flex', gap: 'var(--lab-s1)' }}>
         {!swimlane ? (
           <span style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--on-floor-warn, var(--lab-warn))', alignSelf: 'center' }}>

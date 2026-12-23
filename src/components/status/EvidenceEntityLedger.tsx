@@ -13,6 +13,7 @@
  * Display-only: every value here is read from the ledger; nothing grades.
  */
 import { DimensionScoreBars } from '@/components/ui/DimensionScoreBars';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { readinessCode, readinessLabel } from '@/lib/status/readiness';
 import type { CellLedger, EntityEvidence, LedgerRow } from '@/lib/status/cellLedger';
 import { labHref } from '@/lib/shell/labRoute';
@@ -62,12 +63,12 @@ export function EvidenceEntityLedger({
           const blocked = r.readiness.state === 'blocked';
           return (
             <li key={r.entityId} data-entity={r.entityId} style={{ display: 'flex', alignItems: 'stretch', borderBottom: '1px solid var(--lab-line)', background: on ? 'var(--lab-bg)' : 'transparent' }}>
+              <Tooltip content={readinessLabel(r.readiness)} multiline>
               <button
                 type="button"
                 data-testid={`ledger-select-${r.entityId}`}
                 aria-pressed={on}
                 onClick={() => onSelect(r.entityId)}
-                title={readinessLabel(r.readiness)}
                 className="focus-ring-inset"
                 style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '3.2em minmax(0, 1fr) auto', gap: 10, alignItems: 'baseline', textAlign: 'left', padding: '5px 10px', fontSize: 12, fontFamily: mono, color: 'var(--lab-text)', background: 'transparent', border: 0, borderLeft: `3px solid ${on ? 'var(--lab-ink)' : 'transparent'}`, cursor: 'pointer' }}
               >
@@ -78,27 +79,30 @@ export function EvidenceEntityLedger({
                   <span style={{ color: 'var(--lab-muted)' }}> · {r.status}{r.tier ? ` ${r.tier}` : ''}</span>
                 </span>
               </button>
+              </Tooltip>
               {onFocusEntity && (
+                <Tooltip content="Open this entity in Item Focus: how far each of its steps is" multiline>
                 <button
                   type="button"
                   aria-label={`Focus entity ${r.entityId}`}
-                  title="Open this entity in Item Focus — its realization across every step"
                   onClick={() => onFocusEntity(ledger.catalogId, r.entityId)}
                   className="focus-ring-inset"
                   style={{ flexShrink: 0, fontFamily: mono, fontSize: 12, color: 'var(--lab-ink)', background: 'transparent', border: 0, borderLeft: '1px solid var(--lab-line)', padding: '0 10px', cursor: 'pointer' }}
                 >
                   Focus →
                 </button>
+                </Tooltip>
               )}
+              <Tooltip content="Open this entity at this step in the lab">
               <a
                 href={labHref({ catalogId: ledger.catalogId, entityId: r.entityId, step: ledger.step, view: 'production', tab: 'catalogs' })}
                 aria-label={`Open ${r.entityId} at ${ledger.step} in the lab`}
-                title="Open this entity at this step in the Blueprint lab"
                 className="focus-ring-inset"
                 style={{ flexShrink: 0, display: 'flex', alignItems: 'center', fontFamily: mono, fontSize: 12, color: 'var(--lab-ink)', borderLeft: '1px solid var(--lab-line)', padding: '0 10px', textDecoration: 'none', whiteSpace: 'nowrap' }}
               >
                 Lab ↗
               </a>
+              </Tooltip>
             </li>
           );
         })}

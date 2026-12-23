@@ -44,7 +44,9 @@ import {
 } from '@/lib/status/readiness';
 import { capabilityClassOf } from '@/lib/status/capabilityModel';
 import { cellDistanceToRoof, type CraftVerdictView } from '@/lib/craft/craftCell';
-import { StatusCell } from './StatusCell';
+import { CellHint, StatusCell } from './StatusCell';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { WorkQueuePanel } from './WorkQueuePanel';
 import { buildWorkQueue, cellMatches, queueSummary, type Highlight } from '@/lib/status/workQueue';
 import { ROUTES, type ReadinessRoute } from '@/lib/status/readinessRoute';
@@ -98,12 +100,12 @@ function Chip({
   onClick: () => void;
 }) {
   return (
+    <Tooltip content={title} multiline>
     <button
       type="button"
       className="focus-ring"
       aria-pressed={active}
       disabled={disabled}
-      title={title}
       onClick={onClick}
       style={{
         display: 'inline-flex',
@@ -124,6 +126,7 @@ function Chip({
       {label}
       {count !== undefined && <span style={{ color: 'var(--text-subtle)' }}>({count})</span>}
     </button>
+    </Tooltip>
   );
 }
 
@@ -150,24 +153,24 @@ function Legend() {
     >
       <span style={{ color: 'var(--lab-text)', fontWeight: 700 }}>ladder</span>
       {LADDER.map((level: ReadinessLevel) => (
-        <span key={level} title={READINESS_MEANING[level]} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <Noted key={level} note={READINESS_MEANING[level]}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
           <span aria-hidden="true" style={swatchStyle(RAMP[level].token, RAMP[level].fill)} />
           <span style={{ color: 'var(--lab-text)' }}>{level}</span> {READINESS_NAME[level]}
-        </span>
+        </span></Noted>
       ))}
       <span aria-hidden="true" style={{ width: 1, height: 14, background: 'var(--lab-line)' }} />
-      <span title="A gate that would prove the step is declared but has never been run. Not a rung — hatched at the rung it is aiming for." style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      <Noted note="A gate that would prove the step is declared but has never been run. Not a rung: hatched at the rung it is aiming for."><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
         <span aria-hidden="true" style={swatchStyle(RAMP.R4.token, RAMP.R4.fill, true)} />
         <span style={{ color: 'var(--lab-text)' }}>{STATE_GLYPH.waiting}</span> WAITING
-      </span>
-      <span title="A checker or a judge condemned the output." style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      </span></Noted>
+      <Noted note="A checker or a judge condemned the output."><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
         <span aria-hidden="true" style={swatchStyle(BLOCKED_TOKEN, 30)} />
         <span style={{ color: 'var(--lab-text)' }}>{STATE_GLYPH.blocked}</span> BLOCKED
-      </span>
+      </span></Noted>
       <span aria-hidden="true" style={{ width: 1, height: 14, background: 'var(--lab-line)' }} />
-      <span title="The PARALLEL craft axis on each cell's second line: how the output measures against real AAA practice (A0 UNGAUGED, A1 HOBBY, A2 INDIE, A3 AA, A4 AAA-PARITY). ^ = at the medium's recorded roof (an achievement — e.g. 3D meshes cap at A2 by market assumption). ~ = content changed since it was gauged. Orthogonal to the R-ladder and provably display-only.">
+      <Noted note="The craft axis on each cell's second line: how the output measures against real AAA practice (A0 UNGAUGED, A1 HOBBY, A2 INDIE, A3 AA, A4 AAA-PARITY). ^ = at the medium's recorded roof, an achievement (3D meshes, for example, are taken to end at A2). ~ = the content changed since it was gauged. It does not move the readiness rung."><span>
         <span style={{ color: 'var(--lab-text)' }}>A0–A4</span> craft · ^ at roof · ~ stale · n/m partly gauged
-      </span>
+      </span></Noted>
     </div>
   );
 }
@@ -533,14 +536,14 @@ export function PipelinesView({
           style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s3)', marginTop: 'calc(-1 * var(--lab-s4))', marginBottom: 'var(--lab-s5)', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)' }}
         >
           <span style={{ width: FILTER_LABEL_WIDTH }}>craft</span>
-          <span title="Total A-axis rungs still to climb across every audited step rendered below. Ungauged and stale steps count their full ceiling distance — this number only shrinks through real gauges.">
+          <Noted note="Craft rungs still to climb across every audited step below. Ungauged and stale steps count their full distance, so only real gauges make this number smaller."><span>
             <strong style={{ color: 'var(--lab-text)' }}>{craftRoof.total}</strong> rungs to roof · {craftRoof.audited} audited steps
-          </span>
+          </span></Noted>
           {craftRoof.lenses.map(([lens, e]) => (
-            <span key={lens} title={`${lens}: ${e.toRoof} rungs to the recorded roof across ${e.cells} steps (${e.gauged} gauged under the current lens)`}>
+            <Noted key={lens} note={`${lens}: ${e.toRoof} rungs to the recorded roof across ${e.cells} steps (${e.gauged} gauged under the current lens)`}><span>
               {lens} <strong style={{ color: 'var(--lab-text)' }}>{e.toRoof}</strong>
               <span style={{ color: 'var(--text-subtle)' }}> ({e.gauged}/{e.cells} gauged)</span>
-            </span>
+            </span></Noted>
           ))}
         </div>
       )}
@@ -709,41 +712,46 @@ export function PipelinesView({
       <div role="group" aria-label="Pipelines, one row each" tabIndex={0} className="focus-ring" style={{ overflowX: 'auto' }}>
         {visibleLanes?.map((lane) => (
           <div key={lane.catalogId} style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s2)', marginBottom: 'var(--lab-s2)', minWidth: 'max-content' }}>
+            <Tooltip multiline content={`Focus an entity of ${lane.catalogId}. Production-ready (R4+) ${lane.readyPct}% · credible (R3+) ${lane.crediblePct}% · started (R1+) ${lane.startedPct}%${lane.blockedCount ? ` · ${lane.blockedCount} blocked` : ''}`}>
             <button
               type="button"
+              data-lane={lane.catalogId}
               onClick={() => onFocusCatalog(lane.catalogId)}
               className="focus-ring"
-              title={`Focus an entity — ${lane.catalogId} — production-ready (R4+) ${lane.readyPct}% · credible (R3+) ${lane.crediblePct}% · started (R1+) ${lane.startedPct}%${lane.blockedCount ? ` · ${lane.blockedCount} blocked` : ''}`}
               style={{ width: 200, flexShrink: 0, textAlign: 'left', fontSize: 'calc(var(--lab-fs-xs) + 3px)', fontWeight: 700, fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-ink)', background: 'transparent', border: 'none', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {lane.label}
             </button>
+            </Tooltip>
             {/* role="img" + aria-label so the bare number reads as "42% gate-verified" rather
-                than an unlabelled percentage (the title alone is not reliably announced). */}
+                than an unlabelled percentage (a hint alone is not announced). */}
+            <Tooltip content="Production-ready steps (R4+)">
             <span
               role="img"
               aria-label={`${lane.readyPct}% of ${lane.label} steps are production-ready (R4 or above)`}
-              title="production-ready steps (R4+)"
               style={{ width: 44, flexShrink: 0, textAlign: 'right', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: lane.readyPct > 0 ? 'var(--on-floor-ok, var(--lab-ok))' : 'var(--lab-muted)' }}
             >
               {lane.readyPct}%
             </span>
+            </Tooltip>
             <div style={{ display: 'flex', gap: 'var(--lab-s1)' }}>
               {lane.cells.map((cell) => (
+                <Tooltip key={cell.label} multiline content={<><CellHint cell={cell} craft={craftByKey?.get(`${lane.catalogId} ${cell.label}`)} /><span className="block">Opens the stored output this evaluation was based on</span></>}>
                 <button
-                  key={cell.label}
                   type="button"
                   onClick={() => setEvidence({ catalogId: lane.catalogId, step: cell.label, cell })}
                   className="focus-ring"
-                  title="Show the stored output this evaluation was based on"
+                  data-evidence-cell={cell.label}
                   style={{ padding: 0, background: 'transparent', border: 'none', cursor: 'pointer' }}
                 >
                   <StatusCell
+                    inControl
                     cell={cell}
                     dimmed={!cellMatches(cell, activeHighlight)}
                     craft={craftByKey?.get(`${lane.catalogId} ${cell.label}`)}
                   />
                 </button>
+                </Tooltip>
               ))}
             </div>
           </div>
@@ -760,14 +768,15 @@ export function PipelinesView({
             <span style={{ width: 200, flexShrink: 0, fontSize: 'calc(var(--lab-fs-xs) + 3px)', fontWeight: 700, fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {u.catalogId}
             </span>
+            <Tooltip content="Readiness unknown: the artifacts of this pipeline could not be read">
             <span
               role="img"
               aria-label={`${u.catalogId} readiness is unknown — its steps could not be read`}
-              title="readiness unknown — this pipeline's artifacts could not be read"
               style={{ width: 44, flexShrink: 0, textAlign: 'right', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)' }}
             >
               —
             </span>
+            </Tooltip>
             <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s2)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-text)' }}>
               <strong style={{ fontFamily: 'var(--lab-font-mono)', color: 'var(--on-floor-warn, var(--lab-warn))' }}>UNKNOWN</strong>
               <span style={{ color: 'var(--lab-muted)' }}>could not read this pipeline&apos;s artifacts: {u.error}</span>

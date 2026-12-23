@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Modal } from '@/components/ui/Modal';
+import { Noted } from '@/components/ui/Noted';
 import { tryApiFetch } from '@/lib/api-utils';
 import type { ArtifactVerdictRow, PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import { engineClass, engineClassNote, engineSourceMark, isTrustedClass, type StepCell, type StepMeta } from '@/lib/status/statusModel';
@@ -227,18 +228,18 @@ export function EvidenceModal({
               is not blind-trusted, and an engine attribution nobody audited is exactly the
               kind of claim it must not launder. */}
           <Badge>
-            <span data-testid="evidence-engine-source" title={engineSourceMark(cell.engineSource).note}>
+            <Noted note={engineSourceMark(cell.engineSource).note}><span data-testid="evidence-engine-source">
               engine: {cell.engine} [{engineSourceMark(cell.engineSource).word}]
-            </span>
+            </span></Noted>
           </Badge>
           {/* WHAT THAT ENGINE'S PASS PROVES. The trusted/ungated split has always been decided
               by the engine's credibility class, but nothing ever said so — a cell demoted for
               its class simply came back a different colour. Display-only. */}
           <Badge>
-            <span data-testid="evidence-engine-credibility" title={engineClassNote(cell.engine)}>
+            <Noted note={engineClassNote(cell.engine)}><span data-testid="evidence-engine-credibility">
               credibility: {engineClass(cell.engine)}
               {isTrustedClass(engineClass(cell.engine)) ? '' : ' · NEEDS A GATE'}
-            </span>
+            </span></Noted>
           </Badge>
           {cell.tier && <Badge>{cell.tier}</Badge>}
           {proofKind && <Badge>proof: {proofKind}</Badge>}

@@ -7,6 +7,7 @@ import { invalidateJudgeVerdicts } from '@/components/layout-lab/hooks/useStepJu
 import { toStepSummary } from '@/components/layout-lab/stepSummary';
 import type { CatalogEntityBase } from '@/lib/catalog/types';
 import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 vi.mock('next/font/google', () => {
   const f = () => ({ className: 'font-mock' });
@@ -111,7 +112,7 @@ describe('ItemFocusView', () => {
     const { container } = render(<ItemFocusView focus={{ catalogId: 'items', entityId: 'sword' }} onFocus={onFocus} />);
     await waitFor(() => expect(container.textContent).toContain('Brute Loot'));
     const lootBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      (b.getAttribute('title') ?? '').includes('loot-tables · lt1'),
+      hintOf(b).includes('loot-tables · lt1'),
     );
     expect(lootBtn).toBeTruthy();
     fireEvent.click(lootBtn!);

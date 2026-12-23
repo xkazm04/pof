@@ -72,7 +72,7 @@ describe('statusArtifactSource — one shared read across tabs', () => {
   it('reads each catalog once and reuses it on the next tab', async () => {
     const first = render(<PipelinesView onFocusCatalog={vi.fn()} />);
     await waitFor(() => {
-      expect(first.container.querySelector('[title^="Focus an entity — achievements "]')).toBeTruthy();
+      expect(first.container.querySelector('[data-lane="achievements"]')).toBeTruthy();
     });
     // 2 registered catalogs → 2 reads. Nothing more.
     expect(fetchStepSummaryResult).toHaveBeenCalledTimes(2);
@@ -91,7 +91,7 @@ describe('statusArtifactSource — one shared read across tabs', () => {
     second.unmount();
     const third = render(<PipelinesView onFocusCatalog={vi.fn()} />);
     await waitFor(() => {
-      expect(third.container.querySelector('[title^="Focus an entity — achievements "]')).toBeTruthy();
+      expect(third.container.querySelector('[data-lane="achievements"]')).toBeTruthy();
     });
     expect(fetchStepSummaryResult).toHaveBeenCalledTimes(2);
   });
@@ -99,7 +99,7 @@ describe('statusArtifactSource — one shared read across tabs', () => {
   it('paints the grade the FULL rows derive, from the blob-free projection of them', async () => {
     const { container } = render(<PipelinesView onFocusCatalog={vi.fn()} />);
     await waitFor(() => {
-      expect(container.querySelector('[title^="Focus an entity — achievements "]')).toBeTruthy();
+      expect(container.querySelector('[data-lane="achievements"]')).toBeTruthy();
     });
     // Grade the server's FULL rows directly and compare against what the view painted from the
     // projection. The source is an input path, not a second grading rule — and the projection

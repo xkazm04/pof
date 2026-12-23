@@ -85,7 +85,7 @@ describe('statusVerdictSource — one shared verdict read', () => {
     await waitFor(() => expect(verdictGets()).toBe(1));
     release();
     await waitFor(() => expect(cat.container.textContent).toContain('E1'));
-    await waitFor(() => expect(pipes.container.querySelector('[title^="Focus an entity — items "]')).toBeTruthy());
+    await waitFor(() => expect(pipes.container.querySelector('[data-lane="items"]')).toBeTruthy());
     expect(verdictGets()).toBe(1);
   });
 });

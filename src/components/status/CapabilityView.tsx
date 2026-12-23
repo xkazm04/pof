@@ -21,6 +21,7 @@ import { buildCapabilityRows, type CapabilityRow, type CapabilityGradeLevel } fr
 import { useStatusArtifacts } from './statusArtifactSource';
 import { useStatusVerdicts } from './statusVerdictSource';
 import { StatusTag } from '@/components/ui/StatusTag';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import type { StatusLevel } from '@/lib/status-token';
 
@@ -82,11 +83,11 @@ function EvidenceLabel({ row }: { row: CapabilityRow }) {
 function Row({ row, onFilter }: { row: CapabilityRow; onFilter: (klass: string) => void }) {
   return (
     <li>
+      <Tooltip content={`Open the Pipelines map filtered to ${row.label} steps`}>
       <button
         type="button"
         className={`focus-ring grid ${GRID_COLUMNS}`}
         onClick={() => onFilter(row.klass)}
-        title={`Open the Pipelines map filtered to ${row.label} steps`}
         style={{
           gap: 'var(--lab-s3)',
           alignItems: 'start',
@@ -122,6 +123,7 @@ function Row({ row, onFilter }: { row: CapabilityRow; onFilter: (klass: string) 
           {row.gapStatement}
         </div>
       </button>
+      </Tooltip>
     </li>
   );
 }

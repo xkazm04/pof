@@ -11,6 +11,7 @@
  *  gone; the acceptance tier survives as evidence-class metadata in the tooltip, and the
  *  code on the engine line now reads the readiness rung so it never rests on hue alone
  *  (WCAG 1.4.1). `dimmed` supports the highlight chips: non-matching cells drop opacity. */
+import { Tooltip } from '@/components/ui/Tooltip';
 import { engineClassNote, engineSourceMark, type StepCell } from '@/lib/status/statusModel';
 import {
   readinessOf,
@@ -23,12 +24,32 @@ import {
 import { craftCode, craftLabel } from '@/lib/status/craft';
 import type { CellCraftReading } from '@/lib/status/statusReads';
 
+function craftLine({ craft, lens, ceiling, coverage }: CellCraftReading): string {
+  return `${craftLabel(craft)} · lens ${lens} · roof ${ceiling}${coverage ? ` · gauged on ${coverage.gauged} of ${coverage.total} entities, the rest are unmeasured` : ''}`;
+}
+
+/** The cell's hint: what the marks on it stand for. Everything else is in its accessible name and in the evidence it opens. */
+export function CellHint({ cell, craft }: { cell: StepCell; craft?: CellCraftReading }) {
+  const src = engineSourceMark(cell.engineSource);
+  const lines = [
+    `${cell.label}: ${readinessLabel(readinessOf(cell))}`,
+    craft && `Craft: ${craftLine(craft)}`,
+    `Engine: ${cell.engine} [${src.word}]. ${src.note}`,
+    cell.judged && `Judged ${cell.judged.verdict} ${cell.judged.score}/100`,
+    cell.reason,
+  ].filter((x): x is string => Boolean(x));
+  return lines.map((l) => <span key={l} className="block">{l}</span>);
+}
+
 export function StatusCell({
   cell,
   dimmed = false,
   craft,
+  inControl = false,
 }: {
   cell: StepCell;
+  /** The cell is the face of a button: the button shows the hint (`CellHint`), because the keyboard reaches only it. */
+  inControl?: boolean;
   dimmed?: boolean;
   /** The parallel A-axis reading (AAA-craft lens) — display-only, attached by the page
    *  the way realization is; absent = the step was never audited OR gauges failed to
@@ -37,9 +58,7 @@ export function StatusCell({
 }) {
   const { counts } = cell;
   const coverage = craft?.coverage;
-  const craftTitle = craft
-    ? `${craftLabel(craft.craft)} · lens ${craft.lens} · roof ${craft.ceiling}${coverage ? ` · gauged on ${coverage.gauged} of ${coverage.total} entities, the rest are unmeasured` : ''}`
-    : '';
+  const craftTitle = craft ? craftLine(craft) : '';
   const readiness = readinessOf(cell);
   // Where the engine NAME came from. The map's whole premise is that a cell says what is
   // behind it, and until now an audited fact, a step-authored declaration and a heuristic
@@ -89,10 +108,10 @@ export function StatusCell({
       ? 'transparent'
       : `color-mix(in srgb, ${color} ${fill}%, transparent)`;
   return (
+    <Tooltip multiline content={inControl ? null : <CellHint cell={cell} craft={craft} />}>
     <div
       role="img"
       aria-label={title}
-      title={title}
       data-readiness={readiness.level}
       data-readiness-state={readiness.state}
       style={{
@@ -175,7 +194,6 @@ export function StatusCell({
             <span
               data-testid="engine-source-glyph"
               data-engine-source={cell.engineSource ?? 'unsourced'}
-              title={`${src.word} — ${src.note}`}
               aria-hidden
               style={{
                 flexShrink: 0,
@@ -212,7 +230,6 @@ export function StatusCell({
             two non-rung states survive a colorblind or greyscale rendering. */}
         <span
           data-testid="readiness-code"
-          title={readinessLabel(readiness)}
           style={{
             flexShrink: 0,
             fontFamily: 'var(--lab-font-mono)',
@@ -235,7 +252,6 @@ export function StatusCell({
             data-craft={craft.craft.level}
             data-craft-state={craft.craft.state}
             data-craft-partial={coverage ? `${coverage.gauged}/${coverage.total}` : undefined}
-            title={craftTitle}
             style={{
               flexShrink: 0,
               fontFamily: 'var(--lab-font-mono)',
@@ -259,5 +275,6 @@ export function StatusCell({
         )}
       </span>
     </div>
+    </Tooltip>
   );
 }

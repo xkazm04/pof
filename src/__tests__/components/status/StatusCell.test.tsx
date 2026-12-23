@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { StatusCell } from '@/components/status/StatusCell';
 import type { StepCell, CellGrade } from '@/lib/status/statusModel';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 // This suite has no auto-cleanup (see src/__tests__/setup.ts).
 afterEach(cleanup);
@@ -149,7 +150,7 @@ describe('StatusCell craft coverage mark', () => {
     const chip = container.querySelector('[data-testid="craft-code"]')!;
     expect(chip.textContent).toBe('A2 2/12');
     expect(chip.getAttribute('data-craft-partial')).toBe('2/12');
-    expect(chip.getAttribute('title')).toContain('2 of 12 entities');
+    expect(hintOf(chip)).toContain('2 of 12 entities');
   });
 
   it('a fully gauged cell prints the bare level', () => {

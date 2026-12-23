@@ -67,9 +67,9 @@ function chip(container: HTMLElement, prefix: string): HTMLButtonElement | undef
   ) as HTMLButtonElement | undefined;
 }
 
-/** A rendered swimlane is the lane-label button; its title names the catalog. */
+/** A rendered swimlane is the lane-label button. */
 function lane(container: HTMLElement, catalogId: string): Element | null {
-  return container.querySelector(`[title^="Focus an entity — ${catalogId} "]`);
+  return container.querySelector(`[data-lane="${catalogId}"]`);
 }
 
 beforeEach(() => {
@@ -112,7 +112,7 @@ describe('PipelinesView — a failed read is not a grade', () => {
     });
     // Exactly the two cells `items` actually reported — `npcs` contributes none, rather
     // than two fabricated R0 ones.
-    const cells = container.querySelectorAll('[title="Show the stored output this evaluation was based on"]');
+    const cells = container.querySelectorAll('[data-evidence-cell]');
     expect(cells.length).toBe(2);
     // RE-BASELINED 2026-08-20 (wave 26, Lot NB): this used to assert R3(2) on the premise that
     // both cells were "an L0 pass from an LLM-class engine". Only one of them was. `Concept Brief`

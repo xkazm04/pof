@@ -43,7 +43,6 @@ export function WorkQueuePanel({ items, onOpen }: { items: readonly WorkItem[]; 
               data-queue-item=""
               data-catalog={i.catalogId}
               data-step={i.step}
-              title={i.because}
               onClick={() => onOpen(i)}
               style={{
                 display: 'flex',
