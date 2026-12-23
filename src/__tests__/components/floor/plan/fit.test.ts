@@ -10,6 +10,7 @@ import { nextStop, stops } from '@/components/floor/plan/nav';
 import { firstAttention } from '@/components/floor/plan/attention';
 import { covered, placeTip } from '@/components/floor/plan/tipPlace';
 import { HALL, hallSpec, waitingWords } from '@/components/floor/plan/hallFit';
+import { stepLook } from '@/components/floor/plan/summary';
 import { changesSince, firstNotes, readNotes, writeNotes } from '@/components/floor/plan/seen';
 import { groupFacts, groupSpec } from '@/components/floor/plan/groupFit';
 import { snapshotFor } from '@/components/floor/plan/snapshot';
@@ -219,6 +220,14 @@ describe('what changed since the last visit', () => {
     expect(changesSince(now({ value: (room.value ?? 0) - 1 }), notes).get(room.id)).toEqual({ words: '1 fewer since 20 Dec' });
     const other = { ...room.area, metrics: room.area.metrics.map((x) => ({ ...x, label: 'other things' })) };
     expect(changesSince(now({ value: (room.value ?? 0) + 3, area: other }), notes).size).toBe(0);
+  });
+  it('one is one, a fraction is short, and the day is the owner\u2019s own', () => {
+    const steps = room.steps ?? [], late = new Date(2026, 11, 20, 0, 30);
+    const flip = steps.findIndex((x) => stepLook(x) === 'progress');
+    expect(flip).toBeGreaterThanOrEqual(0);
+    const one = { steps: steps.map((x, i) => (i === flip ? { ...x, level: 'R4' as const } : x)) };
+    expect(changesSince(now(one), firstNotes(sums, late)).get(room.id)?.words).toBe('1 more step proven since 20 Dec');
+    expect(changesSince(now({ value: 0.3 }), firstNotes(now({ value: 0.1 }), late)).get(room.id)?.words).toBe('0.2 more since 20 Dec');
   });
   it('a damaged note is dropped, not guessed', () => {
     expect(readNotes('items\tabc\tentities\t1\t0\tmeasured\t2026-12-20\nnonsense').size).toBe(0);

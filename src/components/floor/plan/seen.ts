@@ -2,11 +2,11 @@
 
 /**
  * What changed in a room since the owner last looked, per browser and per game. The first visit notes every room as it
- * stands and marks nothing; from then on a room is compared with its own note, and opening it writes a new one. Only
- * counts the plan already shows are compared, so a mark never claims more than the two readings say.
+ * stands and marks nothing; from then on a room is compared with its own note, and opening it (by its tile, Find, a link
+ * or the room keys) writes a new one. Only counts the plan already shows are compared, so a mark never claims more than the two readings say.
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { tally, type RoomSummary } from './summary';
+import { fmt, tally, type RoomSummary } from './summary';
 
 /** `more`: how many entries were added; absent when something else moved. `words` says which. */
 export interface Change { more?: number; words: string }
@@ -14,7 +14,8 @@ interface Note { n: number | null; unit: string; done: number; bad: number; stat
 
 const KEY = 'poof.floor.seen.1:';
 const EVENT = 'poof:floor-seen';
-const day = (d: Date) => d.toISOString().slice(0, 10);
+/** The owner's own calendar day: just after midnight UTC still names yesterday. */
+const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Money moves on its own with every run in the studio: it is no news about a room. */
 const compared = (s: RoomSummary) => (s.state === 'measured' || s.state === 'partial') && !s.money;
@@ -37,6 +38,7 @@ export function readNotes(text: string): Map<string, Note> {
 }
 export const firstNotes = (sums: readonly RoomSummary[], now: Date): Map<string, Note> => new Map(sums.filter(compared).map((s) => [s.id, noteOf(s, day(now))]));
 
+const steps = (n: number) => (n === 1 ? 'step' : 'steps');
 const since = (at: string) => { const d = new Date(`${at}T12:00:00`); return Number.isNaN(d.getTime()) ? '' : ` since ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`; };
 /** The rooms that differ from their notes. A room with no note is new since the first visit. */
 export function changesSince(sums: readonly RoomSummary[], notes: ReadonlyMap<string, Note>): Map<string, Change> {
@@ -44,11 +46,12 @@ export function changesSince(sums: readonly RoomSummary[], notes: ReadonlyMap<st
   for (const s of sums.filter(compared)) {
     const old = notes.get(s.id), now = noteOf(s, '');
     if (!old) { out.set(s.id, { words: 'Counted for the first time' }); continue; }
-    const from = since(old.at), same = old.unit === now.unit && old.n !== null && now.n !== null, step = same ? (now.n ?? 0) - (old.n ?? 0) : 0;
-    if (step > 0) out.set(s.id, { more: step, words: `${step} more${from}` });
-    else if (step < 0) out.set(s.id, { words: `${-step} fewer${from}` });
-    else if (now.done !== old.done) out.set(s.id, { words: `${Math.abs(now.done - old.done)} ${now.done > old.done ? 'more' : 'fewer'} ${s.steps?.length ? 'steps proven' : s.progress?.words[0] ?? 'done'}${from}` });
-    else if (now.bad !== old.bad) out.set(s.id, { words: `${Math.abs(now.bad - old.bad)} ${now.bad > old.bad ? 'more' : 'fewer'} steps not passed${from}` });
+    const from = since(old.at), same = old.unit === now.unit && old.n !== null && now.n !== null, step = same ? Math.round(((now.n ?? 0) - (old.n ?? 0)) * 10) / 10 : 0;
+    const done = Math.abs(now.done - old.done), bad = Math.abs(now.bad - old.bad);
+    if (step > 0) out.set(s.id, { more: step, words: `${fmt(step)} more${from}` });
+    else if (step < 0) out.set(s.id, { words: `${fmt(-step)} fewer${from}` });
+    else if (done) out.set(s.id, { words: `${done} ${now.done > old.done ? 'more' : 'fewer'} ${s.steps?.length ? `${steps(done)} proven` : s.progress?.words[0] ?? 'done'}${from}` });
+    else if (bad) out.set(s.id, { words: `${bad} ${now.bad > old.bad ? 'more' : 'fewer'} ${steps(bad)} not passed${from}` });
   }
   return out;
 }

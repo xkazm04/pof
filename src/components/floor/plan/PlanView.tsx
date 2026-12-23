@@ -224,6 +224,7 @@ function Stage(props: PlanViewProps) {
       if (!id) return;
       setFocusId(id);
       setPing(r?.id ?? 'hall');
+      if (r) look(r.id);
       if (r && level !== 'overview') api.reveal(r, false); else if (!r) api.reveal(plan.hall, false);
       window.setTimeout(() => focusEl(id), 0);
       window.clearTimeout(timers.current.ping);

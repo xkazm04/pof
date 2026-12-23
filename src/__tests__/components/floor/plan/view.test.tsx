@@ -8,6 +8,7 @@ import { cellRect, fitView, type Rect } from '@/components/floor/plan/geometry';
 import type { Cell } from '@/components/floor/plan/draft';
 import PlanView, { type PlanHandle, type PlanViewProps } from '@/components/floor/plan/PlanView';
 import { buildPlanModel } from '@/components/floor/plan/model';
+import { firstNotes, writeNotes } from '@/components/floor/plan/seen';
 import { artResolver } from '@/components/floor/plan/symbols';
 import { floorFixture } from '@/lib/floor/fixtures';
 
@@ -109,5 +110,21 @@ describe('another game on the plan', () => {
     expect(onLevel).toHaveBeenLastCalledWith('plan');
     expect(onZoom).toHaveBeenLastCalledWith(1);
     expect(c.querySelectorAll('[data-id][tabindex="0"], [data-fig][tabindex="0"], [data-group][tabindex="0"]')).toHaveLength(1);
+  });
+});
+
+describe('the mark of what changed since the last visit', () => {
+  it('is settled by any way into the room, not only by its tile', async () => {
+    const handle = createRef<PlanHandle>(), p = propsOf('pof', { handle }), room = p.model.sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && !s.money);
+    if (!room) throw new Error('the fixture has no counted room');
+    window.localStorage.setItem('poof.floor.seen.1:pof', writeNotes(firstNotes(p.model.sums.map((s) => (s.id === room.id ? { ...s, value: (s.value ?? 0) - 3 } : s)), new Date())));
+    const { container: c } = render(<PlanView {...p} />);
+    await frames();
+    const tile = () => c.querySelector(`[data-id="${room.id}"]`)?.outerHTML ?? '';
+    expect(tile()).toContain('3 more since');
+    // Find, a link and the room keys never touch the tile: the plan hears of the room when the owner comes back.
+    act(() => handle.current?.returnTo({ room: room.id }));
+    await frames();
+    expect(tile()).not.toContain('3 more since');
   });
 });
