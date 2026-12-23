@@ -77,7 +77,7 @@ function wanted(s: RoomSummary, flags: RoomFlags | undefined, steps: boolean, un
     const t = tally(s.steps);
     const started = startedLine(s, unit);
     if (started.length) out.push({ kind: 'sub', say: started, lines: 1 });
-    if (t.blocked && !steps) out.push({ kind: 'blocked', say: [`${t.blocked} of ${t.of} steps not passed`, `${t.blocked} steps not passed`, `${t.blocked} not passed`], lines: 1 });
+    if (t.blocked && !steps) out.push({ kind: 'blocked', say: [`${t.blocked} of ${t.of} steps not passed`, `${t.blocked} ${t.blocked === 1 ? 'step' : 'steps'} not passed`, `${t.blocked} not passed`], lines: 1 });
     if (!steps && !started.length) out.push({ kind: 'sub', say: [`${t.proven} of ${t.of} steps done`, `${t.proven} of ${t.of} done`], lines: 1 });
   } else if (s.state !== 'partial' && s.sub) out.push({ kind: 'sub', say: [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], lines: 2 });
   return out;

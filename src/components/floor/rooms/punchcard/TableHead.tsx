@@ -5,6 +5,7 @@
  */
 import { sortKind, sortWords, type AttributeColumn, type SortKind } from '../model/columns';
 import { COVERAGE_STATE, type CoverageState } from '@/lib/floor/states';
+import { plural } from '../model/text';
 import type { Order } from '../model/view';
 import { Icon } from '../parts/Icon';
 import { StateWord } from '../parts/StateMark';
@@ -68,7 +69,7 @@ export function TableHead(p: TableHeadProps) {
         );
       })}
       {p.post.map((c) => <span key={c.key} className={t.xhead} data-hint={c.hint}>{c.label}</span>)}
-      {p.steps > 0 && <span className={t.headBare} data-hint={`The ${p.steps} production steps, in order. Point at a bar for its state.`}>{`${p.steps} steps`}</span>}
+      {p.steps > 0 && <span className={t.headBare} data-hint={`The production steps, in order. Point at a bar for its state.`}>{`${p.steps} ${plural(p.steps, 'step', 'steps')}`}</span>}
       <span />
     </div>
   );

@@ -7,7 +7,8 @@
  * of the same game; an achievements collection whose rows carry `block`/`trigger`/`lifecycle` gets those columns.
  */
 import type { EconomyItem, FloorL1, Row } from '@/lib/floor/types';
-import { shortSource } from './text';
+import { DECISION_STATE } from '@/lib/floor/states';
+import { label, plural, shortSource } from './text';
 
 /** Rooms that are a second view of another room: the lines of a dialogue collection live inside Quests. */
 export const MERGED_ROOMS: Readonly<Record<string, string>> = { dialogue: 'quests' };
@@ -97,6 +98,8 @@ export function ledgerItems(c: FloorL1): LedgerItem[] {
   });
 }
 
+const stateWord = (st: string | undefined): string => ((DECISION_STATE as Readonly<Record<string, { word: string }>>)[st ?? '']?.word ?? label(st ?? 'unknown')).toLowerCase();
+
 /**
  * The economy mast's three figures (decisions and their states, items read from them, items with a stated value). A
  * room of simulator flows alone has none: its one count stands under the title and in the list.
@@ -107,9 +110,9 @@ export function economyKpis(items: readonly LedgerItem[]): { value: string; of?:
   if (rest.length === items.length && !rest.some((x) => str(x.row?.basis) === 'derived')) return [];
   const valued = rest.filter((x) => x.item.value !== undefined).length;
   const out: { value: string; of?: string; label: string }[] = [];
-  if (dec.length) out.push({ value: String(dec.length), label: `decisions \u00B7 ${[...new Set(dec.map((x) => x.item.state))].join(', ')}` });
+  if (dec.length) out.push({ value: String(dec.length), label: `${plural(dec.length, 'decision', 'decisions')} \u00B7 ${[...new Set(dec.map((x) => stateWord(x.item.state)))].join(', ')}` });
   if (rest.length) {
-    out.push({ value: String(rest.length), label: rest.some((x) => str(x.row?.basis) === 'derived') ? 'items read from them' : 'flows' });
+    out.push({ value: String(rest.length), label: rest.some((x) => str(x.row?.basis) === 'derived') ? `${plural(rest.length, 'item', 'items')} read from them` : plural(rest.length, 'flow', 'flows') });
     out.push({ value: String(valued), of: `/${rest.length}`, label: 'with a stated value' });
   }
   return out;

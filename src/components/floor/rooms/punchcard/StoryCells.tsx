@@ -4,7 +4,7 @@
  * planned-but-unauthored note after the last row. Counts come from the room's collections; absent stays absent.
  */
 import type { FloorL1, Row } from '@/lib/floor/types';
-import { cap, fmt } from '../model/text';
+import { cap, fmt, plural } from '../model/text';
 import { rowLines, plannedFact, type ExtraColumn } from '../model/story';
 import t from './table.module.css';
 
@@ -29,10 +29,10 @@ export function StoryCell({ col, row, ctx }: { col: ExtraColumn; row: Row; ctx: 
   }
   const L = rowLines(ctx.dialogue, ctx.voice, row);
   if (!L) return <span className={t.dvNone}>No lines linked</span>;
-  const tip = `${L.n} lines written \u00B7 ${L.voiced} recorded \u00B7 ${L.temp} with a temporary voice \u00B7 ${L.cast} with a cast voice${L.tempSource ? `\n${L.tempSource}` : ''}`;
+  const tip = `${L.n} ${plural(L.n, 'line', 'lines')} written \u00B7 ${L.voiced} recorded \u00B7 ${L.temp} with a temporary voice \u00B7 ${L.cast} with a cast voice${L.tempSource ? `\n${L.tempSource}` : ''}`;
   return (
     <span className={t.dv} data-hint={tip}>
-      <span><b>{L.n}</b> lines, <b>{L.voiced}</b> voiced</span>
+      <span><b>{L.n}</b> {plural(L.n, 'line', 'lines')}, <b>{L.voiced}</b> recorded</span>
       <span className={t.dvBar} aria-hidden="true">
         <i className={t.dvRec} style={{ flex: L.voiced }} />
         <i className={t.dvTemp} style={{ flex: Math.max(0, L.temp - L.voiced) }} />

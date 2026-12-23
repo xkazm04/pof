@@ -54,8 +54,8 @@ function HallCellImpl({ cell, hall, asOf, demo, waiting, asks = NONE, held = 0, 
   const style = { '--x': cell.x, '--y': cell.y, '--w': cell.w, '--h': cell.h } as CSSProperties;
   const aria = {
     waiting: words.n === null ? 'The hall: what waits for you is not counted yet. Opens the hall.' : `The hall: ${words.n} ${words.label[0]}. ${words.first ? `${words.n ? 'First: ' : ''}${words.first}. ` : ''}${item && onOpenItem ? 'Opens it' : 'Opens the hall'}.`,
-    decisions: pd.state === 'measured' ? `The hall: ${pd.value} pending decisions${pd.of !== undefined ? ` of ${pd.of}` : ''}. Opens the hall.` : 'The hall: no decision snapshot for this game. Missing, not zero. Opens the hall.',
-    agents: invented ? `${wa.demo?.agents.length ?? 0} demo agents working, invented, not live. Opens the agents.` : `${wa.value} agents working, measured at snapshot. Opens the agents.`,
+    decisions: pd.state === 'measured' ? `The hall: ${pd.value} pending ${pd.value === 1 ? 'decision' : 'decisions'}${pd.of !== undefined ? ` of ${pd.of}` : ''}. Opens the hall.` : 'The hall: no decision snapshot for this game. Missing, not zero. Opens the hall.',
+    agents: invented ? `${wa.demo?.agents.length ?? 0} demo ${wa.demo?.agents.length === 1 ? 'agent' : 'agents'} working, invented, not live. Opens the agents.` : `${wa.value} ${wa.value === 1 ? 'agent' : 'agents'} working, measured at snapshot. Opens the agents.`,
   };
   const button = (id: HallFig) => ({ type: 'button' as const, 'data-role': 'l0-hall-figure', 'data-fig': id, tabIndex: focusFig === id ? 0 : -1, 'aria-label': aria[id], onFocus: (e: FocusEvent<HTMLElement>) => onFocusFig(id, e.currentTarget.matches(':focus-visible')) });
   return (

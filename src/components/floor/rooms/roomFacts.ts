@@ -36,7 +36,7 @@ export function marginOf(c: FloorL1, sum: RoomSummary | null): string {
   const parts: string[] = [];
   if (c.synthetic) parts.push(c.proposedNode ? 'Synthetic \u00B7 Fixture-only room' : 'Synthetic');
   else if (sum?.state === 'partial') parts.push(firstSentence(c.partial ?? sum.note) || 'Partial');
-  if (c.total !== undefined && c.total > c.rows.length) parts.push(`${fmt(c.rows.length)} of ${fmt(c.total)} records in this read model`);
+  if (c.total !== undefined && c.total > c.rows.length) parts.push(`${fmt(c.rows.length)} of ${fmt(c.total)} records are listed here`);
   return parts.join(' \u00B7 ');
 }
 
