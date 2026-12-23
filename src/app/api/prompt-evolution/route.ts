@@ -27,9 +27,17 @@ import { getModuleSessions, getModuleStats } from '@/lib/session-analytics-db';
 import type { PromptEvolutionRequest } from '@/types/prompt-evolution';
 import type { SubModuleId } from '@/types/modules';
 
+/** A trial's outcome is a real boolean and its duration a real length: the text "false" would count as a success. */
+function trialOutcomeError({ success, durationMs }: PromptEvolutionRequest): string | null {
+  if (typeof success !== 'boolean') return 'success must be true or false';
+  if (durationMs != null && !(Number.isFinite(durationMs) && durationMs >= 0)) return 'durationMs must be a number of milliseconds';
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as PromptEvolutionRequest;
+    const body = (await req.json()) as PromptEvolutionRequest | null;
+    if (!body || typeof body !== 'object') return apiError('A JSON object with an action is required', 400);
     const { action } = body;
 
     switch (action) {
@@ -85,6 +93,11 @@ export async function POST(req: NextRequest) {
         if (!body.moduleId || !body.checklistItemId || !body.variantId || !body.testId) {
           return apiError('moduleId, checklistItemId, variantId (A), and testId (B) required', 400);
         }
+        if (body.variantId === body.testId) return apiError('Pick two different versions to compare', 400);
+        const versions = new Set(getVariantsForItem(body.moduleId as SubModuleId, body.checklistItemId).map((v) => v.id));
+        if (!versions.has(body.variantId) || !versions.has(body.testId)) {
+          return apiError('Both versions must exist on this checklist item', 404);
+        }
         const started = startABTest(body.moduleId as SubModuleId, body.checklistItemId, body.variantId, body.testId);
         // 409: another test is still running on this item — one live test per item
         // (serving reads the newest, booking the oldest; see engine.startABTest).
@@ -96,7 +109,11 @@ export async function POST(req: NextRequest) {
         if (!body.testId || !body.variantId || body.success === undefined) {
           return apiError('testId, variantId (A|B), and success required', 400);
         }
-        const slot = body.variantId as 'A' | 'B';
+        const slot = body.variantId;
+        // The slot picks the column the trial lands in: anything that is not A would be counted as B.
+        if (slot !== 'A' && slot !== 'B') return apiError('variantId must be A or B', 400);
+        const badOutcome = trialOutcomeError(body);
+        if (badOutcome) return apiError(badOutcome, 400);
         const result = recordTestTrial(body.testId, slot, body.success, body.durationMs ?? 0);
         if (!result) return apiError('Test not found or not running', 404);
         return apiSuccess(getTestView(result));
@@ -193,6 +210,8 @@ export async function POST(req: NextRequest) {
         if (!body.moduleId || !body.checklistItemId || !body.variantId || body.success === undefined) {
           return apiError('moduleId, checklistItemId, variantId, and success required', 400);
         }
+        const badOutcome = trialOutcomeError(body);
+        if (badOutcome) return apiError(badOutcome, 400);
         const trial = recordTrialForServedVariant(
           body.moduleId as SubModuleId,
           body.checklistItemId,
