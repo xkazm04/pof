@@ -7,6 +7,8 @@
  * Supported formats:
  * - MSVC:  file(line): error CXXXX: message
  * - MSVC:  file(line): warning CXXXX: message
+ * - UHT:   file(line): Error: message
+ * - C#:    Foo.Build.cs(line,col): error CSXXXX: message
  * - Clang: file:line:col: error: message
  * - Clang: file:line:col: warning: message
  * - Linker: file.obj : error LNK2019: unresolved external symbol ...
@@ -49,8 +51,9 @@ export interface BuildParseResult {
 
 // ─── Regex patterns ──────────────────────────────────────────────────────────
 
-// MSVC compilation error/warning: file(line[,col]): [fatal ]error CXXXX: message
-const MSVC_DIAG = /^(.+?)\((\d+)(?:,(\d+))?\)\s*:\s*(?:fatal\s+)?(error|warning)\s+(C\d+|D\d+)?\s*:\s*(.+)$/;
+// file(line[,col]): [fatal ]error [CODE]: message. Three tools print this shape: MSVC (error C2065),
+// the C# compiler on Build.cs files (error CS1002) and Unreal Header Tool ("Error: message", no code).
+const MSVC_DIAG = /^(.+?)\((\d+)(?:,(\d+))?\)\s*:\s*(?:fatal\s+)?(error|warning)(?:\s+([A-Z]+\d+))?\s*:\s*(.+)$/i;
 
 // Clang compilation error/warning: file:line:col: error|warning: message
 const CLANG_DIAG = /^(.+?):(\d+):(\d+):\s*(error|warning):\s*(.+)$/;
@@ -83,6 +86,7 @@ const BUILD_INDICATORS = [
   /\bwarning\s+C\d{4}\b/,
   /\.cpp\(\d+\)/,
   /\.h\(\d+\)/,
+  /\.cs\(\d+,\d+\)/,
 ];
 
 // ─── Parser ──────────────────────────────────────────────────────────────────
@@ -117,7 +121,7 @@ export function parseBuildOutput(text: string): BuildParseResult {
     if (match) {
       diagnostics.push({
         id: nextDiagId(),
-        severity: match[4] as BuildDiagnosticSeverity,
+        severity: match[4].toLowerCase() as BuildDiagnosticSeverity,
         file: normalizePath(match[1]),
         line: parseInt(match[2], 10),
         column: match[3] ? parseInt(match[3], 10) : null,
