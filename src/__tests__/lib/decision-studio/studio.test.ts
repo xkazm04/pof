@@ -349,6 +349,22 @@ describe('submit', () => {
     expect(v.body).toBe(text);
   });
 
+  it('a council run that cannot be landed is settled with its reason and does not hold back the next one', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const other = must(openExploration(g, 'look.art', 'Which style?', { now: T0 }));
+    const runs = runningRuns();
+    const ask = (id: string) => must(submit(g, { explorationId: id, verdicts: [], more: { direction: 'More', preset: PRESET, kind: 'text' } })).councilRunId as string;
+    const [broken, good] = [ask(ex.id), ask(other.id)].map((id) => runs.get(id) as CouncilRun);
+    runs.set(broken.id, { ...broken, state: 'done', outputs: null as unknown as CouncilRun['outputs'] });
+    runs.set(good.id, { ...good, state: 'done', outputs: [{ id: 'o1', runId: good.id, seatId: 's1', label: 'A', state: 'done', kind: 'text', text: 'Ink' }] });
+    expect(listExplorations(g).find((e) => e.id === other.id)?.rounds).toHaveLength(1);
+    const settled = listCouncilRuns(g);
+    expect(settled.find((r) => r.runId === good.id)?.state).toBe('landed');
+    expect(settled.find((r) => r.runId === broken.id)).toMatchObject({ state: 'failed', note: expect.stringMatching(/^could not be landed: /) });
+  });
+
   it('a note travels with a pick: stored on the exploration and appended to the decision answer', () => {
     const g = freshGame();
     onboard(g);

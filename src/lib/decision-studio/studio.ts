@@ -598,9 +598,20 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
       }
       if (!run) { settle.run('failed', 'the council run no longer exists', now.toISOString(), row.run_id); continue; }
       if (!FINISHED.has(run.state)) continue;
-      const out = landRun(row, run, now);
-      settle.run(out.state, out.note ?? null, now.toISOString(), row.run_id);
-      if (out.state === 'landed') landed += 1;
+      try {
+        // The round and its settled row are one write, so a run is never landed and then called failed.
+        const out = db.transaction(() => {
+          const o = landRun(row, run, now);
+          settle.run(o.state, o.note ?? null, now.toISOString(), row.run_id);
+          return o;
+        })();
+        if (out.state === 'landed') landed += 1;
+      } catch (e) {
+        // One run that cannot be landed must not hold back the ones after it, nor block its decision for ever.
+        const why = e instanceof Error ? e.message : String(e);
+        logger.warn(`[decision-studio] council run ${row.run_id} could not be landed: ${why}`);
+        settle.run('failed', `could not be landed: ${why}`, now.toISOString(), row.run_id);
+      }
     }
   } catch (e) {
     logger.warn(`[decision-studio] syncRounds(${gameId}) failed: ${e instanceof Error ? e.message : String(e)}`);
