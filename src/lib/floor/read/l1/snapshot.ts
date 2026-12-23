@@ -6,7 +6,7 @@
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Facet, FloorL0Area, FloorL1, Row } from '@/lib/floor/types';
 import { meetsTarget } from '@/lib/floor/model/target';
-import { compact, itemCoverage, roll, rowId, trunc } from '../derive';
+import { compact, dayWords, itemCoverage, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { goneNote, rowPicture } from './pictures';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
@@ -34,6 +34,12 @@ const OWNER_FACETS: Readonly<Record<string, readonly [string, string][]>> = {
   voice: [['asset', 'Lines recorded']],
 };
 
+/** Who wrote the production last, and on which day. It is written whole, so this is no entry's own date. */
+function written(snap: Snap | null): string {
+  const p = snap?.production;
+  return p ? ` The whole production record was last written by ${p.by} on ${dayWords(p.updatedAt)}; that is not the date of any one entry.` : '';
+}
+
 export function inventoryCollection(game: FloorGame, inv: Inventory, area: FloorL0Area | undefined): L1 {
   const owner = OWNER_FACETS[inv.kind ?? ''] ?? [['asset', 'Produced']];
   const facets = owner.map(([k, l], i) => (i === 0
@@ -48,7 +54,7 @@ export function inventoryCollection(game: FloorGame, inv: Inventory, area: Floor
   }) as Row);
   const note = goneNote(game, inv.items.map((x) => x.image), rows);
   return {
-    gameId: game.id, node: inv.id, title: area?.label ?? inv.label, source: `The game's status record: its list "${inv.label}".`,
+    gameId: game.id, node: inv.id, title: area?.label ?? inv.label, source: `The game's status record: its list "${inv.label}".${written(game.snapshot)}`,
     real: true, kindHint: 'library', rows, facets,
     facts: [{ label: inv.label, value: rows.length, source: 'The game\'s status record' }],
     ...(note ? { note } : {}),
@@ -96,7 +102,7 @@ export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0A
     return compact({ id: c.id, name: c.name, subtitle: trunc(c.role, 4000), role: trunc(c.role, 4000), acts: c.acts, ...rowPicture(game, c.image), coverage: cov, detail }) as Row;
   });
   const note = goneNote(game, cs.map((c) => c.image), rows);
-  return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: 'The characters in the game\'s status record, with the lore and the voice store.', real: true, kindHint: 'library', rows, facets, ...(note ? { note } : {}) };
+  return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: `The characters in the game\u2019s status record, with the lore and the voice store.${written(snap)}`, real: true, kindHint: 'library', rows, facets, ...(note ? { note } : {}) };
 }
 
 /** Acts and beats as nested story rows; quest rows (with their own coverage) join their act. */
@@ -124,7 +130,7 @@ export function actsCollection(game: FloorGame, snap: Snap, area: FloorL0Area | 
   for (const q of quests) if (!(typeof q.actBeat === 'string' && listed.has(q.actBeat))) rows.push({ ...q, coverage: { beats: 'n/a', ...q.coverage } });
   return {
     gameId: game.id, node: 'acts', title: area?.label ?? 'Story acts and beats',
-    source: `The acts and beats in the game's status record${hasQuests ? ', and the game\'s quest packages' : ''}.`, real: true, kindHint: 'story', rows,
+    source: `The acts and beats in the game's status record${hasQuests ? ', and the game\'s quest packages' : ''}.${written(snap)}`, real: true, kindHint: 'story', rows,
     facets: [
       F('beats', 'Beat state', 'real: the state recorded for each beat; an act sums up its beats', { measured: true }),
       ...(hasQuests ? [F('quest', 'Quest acceptance', 'real: the steps each quest has passed', { measured: true })] : []),

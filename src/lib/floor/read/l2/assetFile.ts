@@ -8,8 +8,9 @@ import { mediaWord } from '@/lib/floor/mediaKind';
 import { parseJsonWith } from '@/lib/floor/door';
 import { AssetMediaSchema } from '@/lib/game-status/assetMedia';
 import { ASSET_ROOM, assetFiles, type AssetFile } from '../assetFiles';
-import { compact, trunc } from '../derive';
-import type { FloorGame } from '../game';
+import { compact, dayWords, trunc } from '../derive';
+import { perRead, type FloorGame } from '../game';
+import { assetFilesCollection } from '../l1/ownRecords';
 import { namedImagePath } from '../l0/snapshotAreas';
 import { lookAt } from '../looks';
 import { ownKey, ownRecords, ownRooms } from '../ownRecords';
@@ -36,11 +37,21 @@ function usedBy(game: FloorGame, f: AssetFile): L2Link[] {
   })).slice(0, 40);
 }
 
+/** When the file was imported, and what the room says about it since: the room's own row, so the two cannot differ. */
+function since(game: FloorGame, f: AssetFile): [string, string][] {
+  const rows = perRead(game, 'asset-room', () => assetFilesCollection(game, undefined)?.rows ?? []);
+  const row = rows.find((r) => r.id === f.id);
+  return [
+    ['Imported or last updated', f.row.file_at ? dayWords(f.row.file_at) : 'Not recorded'],
+    ['Since then', [typeof row?.sinceImport === 'string' ? row.sinceImport : 'Not known', row?.detail?.file].filter(Boolean).join('. ')],
+  ];
+}
+
 function build(game: FloorGame, f: AssetFile): L2Entry {
   const { row, path } = f, look = lookAt(game, path, row.name), file: FileLook = { path, look };
   const facts = [
     ['Type', mediaWord(path)], ['Size', look.bytes === undefined ? undefined : size(look.bytes)], ['Licence', row.licence ?? (look.home === 'game' ? 'Not stated' : undefined)],
-    ['Made with', [row.tool, row.model].filter(Boolean).join(', ') || undefined], ['From', row.source ?? undefined], ['Stage', row.stage ?? undefined],
+    ['Made with', [row.tool, row.model].filter(Boolean).join(', ') || undefined], ['From', row.source ?? undefined], ['Stage', row.stage ?? undefined], ...since(game, f),
   ].flatMap(([label, text]) => (label && text ? [{ label, text: trunc(text, 4000) ?? text }] : []));
   const overview: Block[] = [...stageBlock([file]), { t: 'facts', title: 'What is known', rows: facts }, ...fileBlocks([file]).map((b) => ({ ...b, wide: undefined }))];
   const links = usedBy(game, f), key = keyOf(f);
