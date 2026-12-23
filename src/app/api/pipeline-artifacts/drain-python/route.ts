@@ -135,7 +135,7 @@ export async function POST(req: NextRequest) {
     const keys = leaseKeysForFilter(filter);
     const acquired = acquireLeases(keys);
     if (!acquired.ok) {
-      return apiError(`drain already in flight for ${scopeFromKey(acquired.conflict)} — refusing to overlap (the modules share one editor)`, 409);
+      return apiError(`drain already in flight for ${scopeFromKey(acquired.conflict)}: the modules share one editor, so only one run at a time`, 409);
     }
     try {
       const deps = makeDeps(bridgeUrl);

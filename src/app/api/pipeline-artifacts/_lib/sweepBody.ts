@@ -13,7 +13,7 @@ export function sweepScopeProblem(input: URLSearchParams | Record<string, unknow
     const v = read(k);
     return v !== undefined && v !== null && (typeof v !== 'string' || !v);
   });
-  return bad.length ? `scope id(s) ${bad.join(', ')} must be a non-empty string when given — refusing rather than widening the scope` : null;
+  return bad.length ? `scope id(s) ${bad.join(', ')} must be a non-empty string when given: refused, so the request does not cover more than it named` : null;
 }
 
 /**

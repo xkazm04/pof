@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     // waiting on the test instead of the one the caller named.
     const unparsed = unparsedScopeKeys((k) => body[k], filter);
     if (unparsed.length > 0) {
-      return apiError(`settle scope key(s) ${unparsed.join(', ')} did not parse — refusing rather than settling wider`, 400);
+      return apiError(`settle scope key(s) ${unparsed.join(', ')} did not parse: refused, so the result does not settle more gates than were named`, 400);
     }
 
     const keys = leaseKeysForFilter(filter);

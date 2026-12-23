@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     // draining a whole catalog (or everything) on a timer when one entity was named.
     const unparsed = unparsedScopeKeys((k) => body[k], filter);
     if (unparsed.length > 0) {
-      return apiError(`worker scope key(s) ${unparsed.join(', ')} did not parse — refusing rather than draining wider`, 400);
+      return apiError(`worker scope key(s) ${unparsed.join(', ')} did not parse: refused, so the worker does not drain more than it was given`, 400);
     }
     return apiSuccess(startDrainWorker({
       // A start through this route is always an OPERATOR action — the boot-time

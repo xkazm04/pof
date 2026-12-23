@@ -149,7 +149,7 @@ export async function DELETE(req: NextRequest) {
     const keys = leaseKeysForFilter({ catalogId, entityId });
     const acquired = acquireLeases(keys);
     if (!acquired.ok) {
-      return apiError(`drain in flight for ${scopeFromKey(acquired.conflict)} — refusing to reset under it; try again when it finishes`, 409);
+      return apiError(`drain in flight for ${scopeFromKey(acquired.conflict)}: nothing was reset. Try again when it finishes.`, 409);
     }
     try {
       const counts = purgeEntity(catalogId, entityId, step);
