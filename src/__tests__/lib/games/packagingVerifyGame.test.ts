@@ -12,6 +12,8 @@ vi.mock('@/lib/catalog/acceptance/staticVerify', async (importOriginal) => ({
 
 import { defaultPackagingVerifyDeps, packagingFsForEntity } from '@/lib/catalog/acceptance/packagingVerify';
 import { realArtifactIO } from '@/lib/catalog/acceptance/regrade';
+import { aggregatePackaging } from '@/lib/catalog/acceptance/packagingGrade';
+import { packageLedger } from '@/lib/catalog/packaging/packageLedger';
 import type { PackagingFsDeps } from '@/lib/catalog/packaging/packageArtifacts';
 
 // PoF's Unreal project holds BP_Guard. Whether another game has one is a question about that game's project.
@@ -26,8 +28,9 @@ const fs: PackagingFsDeps = {
   ueRoot: () => 'C:/pof-ue',
 };
 const siblings = [{ step: 'Blueprint', data: {}, ueAssets: ['/Game/Chars/BP_Guard'] }];
-const declared = (entityId: string) =>
-  defaultPackagingVerifyDeps(fs, realArtifactIO).build('bestiary', entityId, siblings as never).ueDeclarations[0];
+const build = (entityId: string, extra: unknown[] = []) =>
+  defaultPackagingVerifyDeps(fs, realArtifactIO).build('bestiary', entityId, [...siblings, ...extra] as never);
+const declared = (entityId: string) => build(entityId).ueDeclarations[0];
 
 describe('a package looks its engine files up in the project of its own game', () => {
   it('a game without an Unreal project leaves them unchecked, not found in PoF’s', () => {
@@ -38,6 +41,16 @@ describe('a package looks its engine files up in the project of its own game', (
     bound.roots.gtai = 'D:/other-ue';
     expect(declared('gtai-cop')).toMatchObject({ realized: false, diskPath: 'D:/other-ue/Content/Chars/BP_Guard.uasset' });
     bound.roots.gtai = null;
+  });
+
+  it('a real file beside them does not carry a package whose engine files cannot be looked up', () => {
+    onDisk.add('generated/cop.png');
+    const manifest = build('gtai-cop', [{ step: 'Concept', data: { art: 'generated/cop.png' }, ueAssets: [] }]);
+    expect(manifest.files).toHaveLength(1);
+    const verdict = aggregatePackaging(manifest, 'UE Packaging');
+    expect(verdict.status).toBe('deferred');
+    expect(verdict.reason).toContain('cannot be looked up: game gtai runs on Godot');
+    expect(packageLedger(manifest, [], []).state).toBe('blocked');
   });
 
   it('a PoF entity keeps the deps it was given, a preview’s included', () => {

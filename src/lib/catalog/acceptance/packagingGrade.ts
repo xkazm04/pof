@@ -13,7 +13,8 @@ import { worstOf } from './combineVerdicts';
  *  Files and declarations are graded together (Tier 2 rung A): a step passes only when
  *  every referenced output exists on disk AND every checked `/Game/...` declaration is
  *  realized as a `.uasset`/`.umap` under the UE root. Unchecked declarations (no UE
- *  root) fall back to the Tier 1 files-only verdict, saying so. Never 'fail'. */
+ *  root) fall back to the Tier 1 files-only verdict, saying so, unless the entity's game has no
+ *  Unreal project at all (`declarationsUnchecked`): nothing can ever realize them, so it defers. Never 'fail'. */
 export function aggregatePackaging(manifest: PackageManifest, label: string): AcceptanceResult {
   const staged = manifest.files.length;
   const decls = manifest.ueDeclarations;
@@ -34,6 +35,10 @@ export function aggregatePackaging(manifest: PackageManifest, label: string): Ac
   if (unrealized.length > 0) {
     const head = unrealized.slice(0, 6).map((d) => d.path).join(', ');
     reasons.push(`${unrealized.length} UE declaration(s) not realized in Content/: ${head}${unrealized.length > 6 ? ', …' : ''}`);
+  }
+
+  if (manifest.declarationsUnchecked && checked.length < decls.length) {
+    reasons.push(`${decls.length - checked.length} UE declaration(s) cannot be looked up: ${manifest.declarationsUnchecked}`);
   }
 
   if (reasons.length > 0) {

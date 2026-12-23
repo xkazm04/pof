@@ -68,7 +68,7 @@ function declarationsLine(decls: PackageManifest['ueDeclarations']): string {
 }
 
 export function packageLedger(
-  manifest: Pick<PackageManifest, 'files' | 'missing' | 'ueDeclarations'>,
+  manifest: Pick<PackageManifest, 'files' | 'missing' | 'ueDeclarations' | 'declarationsUnchecked'>,
   siblings: LedgerSibling[],
   stepOrder: string[],
   /** `/Game/...` path → the step whose `ueAssets` declared it (first declarer wins, as in the collector). */
@@ -87,8 +87,11 @@ export function packageLedger(
     else missing.set(key, { step: m.sourceStep, kind: 'missing-file', count: 1, reason: m.reason });
   }
   const unrealized: LedgerBlocker[] = manifest.ueDeclarations
-    .filter((d) => d.realized === false)
-    .map((d) => ({ step: declaredBy[d.path] ?? UNATTRIBUTED, kind: 'unrealized-declaration', count: 1, reason: `${d.path} not realized in Content/` }));
+    .filter((d) => d.realized === false || (d.realized === null && manifest.declarationsUnchecked !== undefined))
+    .map((d) => ({
+      step: declaredBy[d.path] ?? UNATTRIBUTED, kind: 'unrealized-declaration', count: 1,
+      reason: d.realized === false ? `${d.path} not realized in Content/` : `${d.path} cannot be looked up: ${manifest.declarationsUnchecked}`,
+    }));
   const blockers = [...missing.values(), ...unrealized]
     .map((b, i) => ({ b, i }))
     .sort((x, y) => rank(x.b.step) - rank(y.b.step) || x.i - y.i)

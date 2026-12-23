@@ -23,7 +23,7 @@ import '@/lib/catalog/pipelines/registry.generated';
 import { isPackagingStep, isPackagingLabel } from './packagingStep';
 import { entityGameFor, staticVerdictFor } from './staticVerify';
 import { DEFAULT_GAME } from '@/lib/games/registry';
-import { ueRootForGame } from '@/lib/games/ueBinding';
+import { ueRootForGame, unboundReason } from '@/lib/games/ueBinding';
 import { realArtifactIO, createTouched, sweepRow, sweepIODeps, type ArtifactIO, type SweepFilter } from './regrade';
 import { foldContentHold, foldRuntimeGate } from './combineVerdicts';
 import { aggregatePackaging, combinePackagingVerdict, siblingsForPackaging } from './packagingGrade';
@@ -161,11 +161,18 @@ function defaultListExemptions(filter: PackagingVerifyFilter): PackagingExemptio
 }
 
 /** The fs deps for ONE entity's package: its `/Game` declarations are looked up in the Unreal project of
- *  the game it belongs to, as its static checks are. A game with none leaves them unchecked; PoF's
- *  project can hold a file of the same name, and that file says nothing about another game. */
+ *  the game it belongs to, as its static checks are. A game with none defers, naming why (as
+ *  `unboundStaticVerdict` does): a file of the same name in PoF's project says nothing about it. */
 export function packagingFsForEntity(fsDeps: PackagingFsDeps, catalogId: string, entityId: string): PackagingFsDeps {
   const game = entityGameFor(catalogId, entityId);
-  return game === DEFAULT_GAME ? fsDeps : { ...fsDeps, ueRoot: () => ueRootForGame(game) };
+  if (game === DEFAULT_GAME) return fsDeps;
+  try {
+    const root = ueRootForGame(game);
+    return { ...fsDeps, ueRoot: () => root, ...(root ? {} : { unboundReason: unboundReason(game) }) };
+  } catch {
+    // A registered game is not in the built-in table both lookups read.
+    return { ...fsDeps, ueRoot: () => null, unboundReason: `no Unreal project is known for game ${game}` };
+  }
 }
 
 /** The server deps over one store — the real db, or the settle preview's stage (`stagedIO`),

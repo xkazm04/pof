@@ -48,6 +48,9 @@ export interface PackageManifest {
   missing: ManifestMissing[];
   /** UE-side assets declared by siblings, disk-checked against the UE root. */
   ueDeclarations: ManifestDeclaration[];
+  /** Why no declaration could be looked up, when that is a fact about the game (it has no Unreal project)
+   *  and not about this machine. Set, it holds the package back; absent, unchecked files stay a note. */
+  declarationsUnchecked?: string;
 }
 
 export interface PackagingFsDeps {
@@ -60,6 +63,8 @@ export interface PackagingFsDeps {
   now: () => string;
   /** Resolved UE project root for declaration disk-checks; null = declarations unchecked. */
   ueRoot: () => string | null;
+  /** Why `ueRoot` is null for the entity's own game (see `PackageManifest.declarationsUnchecked`). */
+  unboundReason?: string;
   /** Absolute path of the app's `generated/` dir. An ABSOLUTE reference is staged only under this or the UE root. */
   generatedRoot?: string;
 }
@@ -158,6 +163,7 @@ export function buildPackage(
     files,
     missing,
     ueDeclarations: inputs.ueDeclarations.map((path) => checkDeclaration(path, deps)),
+    ...(deps.unboundReason && inputs.ueDeclarations.length ? { declarationsUnchecked: deps.unboundReason } : {}),
   };
   deps.writeFile(`${pkgDir}/manifest.json`, JSON.stringify(manifest, null, 2));
   return manifest;
