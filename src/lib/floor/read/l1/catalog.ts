@@ -11,6 +11,7 @@ import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { listEntitySummaries, type CatalogSummary } from '@/lib/catalog/headless';
 import { seededEntities } from '@/lib/catalog/seed';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import { CANON_PROFILES } from '@/lib/games/canonProfiles';
 import { getAllFlows, DEFAULT_ITEMS } from '@/lib/economy/definitions';
 import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import { compact, roll, trunc } from '../derive';
@@ -135,6 +136,10 @@ function subtitleOf(catalogId: string, f: Record<string, unknown>, e: StoredCata
 /** Every step no other column covers: the design in between (numbers, rules, texts), so started work always shows. */
 const REST = ['design', 'Design'] as const;
 
+/** Whose world an entry was made for, by its title (`Diablo I (1996) ...` reads `Diablo I`). */
+const madeFor = (origin: string): string => (origin === 'diablo1-ingest' ? 'copied from Diablo I as a reference'
+  : `made for ${CANON_PROFILES[origin]?.title.replace(/ [(\u2014].*$/, '') ?? origin}`);
+
 export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: FloorL0Area | undefined): L1 | null {
   const catalogId = cat.catalogId;
   const pl = getCatalogPipeline(catalogId);
@@ -200,8 +205,8 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
     real: true, kindHint: KINDHINT[catalogId] ?? (rows.length > 20 ? 'library' : 'table'), rows, facets,
     groups: Object.keys(g).length > 1 ? { by: gk, counts: g } : undefined,
     facts: [
-      { label: 'entities', value: rows.length, source: 'the design catalog' },
-      ...Object.entries(origins).map(([k, v]) => ({ label: `made for ${k === 'diablo1-ingest' ? 'reference (Diablo I)' : k}`, value: v, source: 'each entry\'s own record of where it came from' })),
+      { label: 'entries', value: rows.length, source: 'the design catalog' },
+      ...Object.entries(origins).map(([k, v]) => ({ label: madeFor(k), value: v, source: 'each entry\'s own record of where it came from' })),
       { label: 'pipeline steps', value: steps.length, source: 'the pipeline of this catalog' },
       ...(ready ? [{ label: 'steps ready, whole catalog', value: ready, source: 'the same grading as the plan' }] : []),
     ],

@@ -22,6 +22,14 @@ const pof = () => {
   return g.data;
 };
 
+it('a catalog room counts its entries by the game they were made for, by its title', () => {
+  const facts = (buildL1(pof(), 'items')?.facts ?? []).map((f) => f.label);
+  expect(facts[0]).toBe('entries');
+  expect(facts.filter((l) => l.startsWith('made for')).length).toBeGreaterThan(0);
+  expect(facts).toContain('made for Pillars of Fortune');
+  expect(facts).not.toContain('made for pof');
+}, 60_000);
+
 it('the plan, a catalog room and the economy room each list the catalogs once', () => {
   const seen: Record<string, number> = {};
   const g = pof();
