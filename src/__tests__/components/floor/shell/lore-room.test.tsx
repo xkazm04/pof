@@ -4,7 +4,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { LORE_SETTLE_MS, useLoreRoom } from '@/components/floor/shell/useLoreRoom';
 import { apiSource, fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import type { FloorL0 } from '@/lib/floor/types';
-import type { FloorAt } from '@/lib/floor/url';
+import { LORE_SELECTION_KINDS, type FloorAt } from '@/lib/floor/url';
 
 let l0: FloorL0;
 beforeEach(async () => {
@@ -50,4 +50,25 @@ it('a codex that is a catalog room too looks at the document to decide', async (
   await act(async () => {});
   expect(lore).toHaveBeenCalledTimes(1);
   expect(result.current).toBe(false);
+});
+
+it('a document that could not be read is not "no lore": the owner coming back to the window asks again', async () => {
+  const { s, lore } = source();
+  const { result } = renderHook(() => useLoreRoom(s, withHealth(true), 'rtai', CODEX));
+  await act(async () => {});
+  const read = await fixtureSource.lore('rtai');
+  lore.mockResolvedValue(read as never);
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  expect(lore).toHaveBeenCalledTimes(2);
+  expect(result.current).toBe(true);
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  expect(lore).toHaveBeenCalledTimes(2);
+});
+
+it('a link to a row of the story opens the Stripboard, which says that the document was not read', async () => {
+  const { s } = source();
+  const row: FloorAt = { layer: 'item', room: 'codex', kind: LORE_SELECTION_KINDS[0], key: 'x' };
+  const { result } = renderHook(() => useLoreRoom(s, withHealth(true), 'rtai', row));
+  await act(async () => {});
+  expect(result.current).toBe(true);
 });
