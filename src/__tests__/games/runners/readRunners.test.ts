@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readLanesBoard, readRunnerRoot, laneCwd } from '@/lib/games/runners/readRunners';
+import { laneFramesDir } from '@/lib/games/runners/frames';
 import { runnersConfigFor } from '@/lib/games/runners/runnersConfig';
 import { countFailedSessions, deriveLaneState, lastJournalLine } from '@/lib/games/runners/laneState';
 import { costText } from '@/lib/games/runners/runnerTypes';
@@ -174,6 +175,13 @@ describe('readRunnerRoot', () => {
     const lanes = readRunnerRoot(root, 'gtai', masters, { now: () => NOW, git }).lanes;
     expect(lanes[0].frames).toEqual([{ file: 'shot.png', title: 'Shot', source: 'pof-ui', note: 'n', url: '/api/games/gtai/lanes/frame?lane=lane-a&file=shot.png' }]);
     expect(lanes[1].frames).toEqual([]);
+  });
+});
+
+describe('laneFramesDir', () => {
+  it('takes the newest group by number, so night 100 is newer than night 99', () => {
+    for (const g of ['n9', 'n99', 'n100']) w(`masters/${g}/lane-a/frames.json`, '[]');
+    expect(laneFramesDir(path.join(tmp, 'masters'), 'lane-a')).toBe(path.join(tmp, 'masters', 'n100', 'lane-a'));
   });
 });
 

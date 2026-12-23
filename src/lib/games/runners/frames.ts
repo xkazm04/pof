@@ -22,12 +22,12 @@ export function isSafeFrameName(file: string): boolean {
   return mimeOf(file) !== undefined;
 }
 
-/** `<masters>/<group>/<lane>`: the first group folder that holds this lane's frames.json, or null. */
+/** `<masters>/<group>/<lane>`: the newest group folder (by name, numbers compared as numbers) that holds this lane's frames.json, or null. */
 export function laneFramesDir(masters: string, laneId: string): string | null {
   if (!LANE_ID.test(laneId)) return null;
   let groups: fs.Dirent[];
   try { groups = fs.readdirSync(masters, { withFileTypes: true }); } catch { return null; }
-  for (const g of groups.filter((d) => d.isDirectory()).sort((a, b) => (a.name < b.name ? 1 : -1))) {
+  for (const g of groups.filter((d) => d.isDirectory()).sort((a, b) => b.name.localeCompare(a.name, 'en', { numeric: true }))) {
     const dir = path.join(masters, g.name, laneId);
     if (fs.existsSync(path.join(dir, 'frames.json'))) return dir;
   }
