@@ -24,6 +24,7 @@ vi.mock('@pof-std/engine-host', async (original) => ({
   }),
 }));
 
+const LONG = 60_000;
 const listeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = [];
 const settle = async (ms = 0): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
 const state = (): Record<string, unknown> => (window as unknown as { __game: { state(): Record<string, unknown> } }).__game.state();
@@ -54,6 +55,7 @@ beforeEach(() => {
   const nothing: unknown = new Proxy(() => undefined, { get: (_t, key) => (key === Symbol.toPrimitive ? () => 0 : nothing), apply: () => nothing, set: () => true });
   HTMLCanvasElement.prototype.getContext = (() => nothing) as never;
   Element.prototype.animate = (() => ({ finished: Promise.resolve(), cancel: () => undefined, finish: () => undefined })) as never;
+  document.getAnimations = () => [];
   Element.prototype.scrollIntoView = () => undefined;
   Element.prototype.scrollTo = (() => undefined) as never;
   window.scrollTo = (() => undefined) as never;
@@ -70,4 +72,39 @@ describe('story-rpg keeps the endings a player found', () => {
     await open('story-rpg', load);
     expect(state().endings).toEqual(['s-11', 's-12']);
   });
+});
+
+/** Play with the first choice that is offered until an ending is on screen. */
+async function playOn(ended: () => boolean, choices: string): Promise<void> {
+  for (let i = 0; i < 40 && !ended(); i++) {
+    document.querySelector<HTMLButtonElement>(choices)!.click();
+    await settle(700);
+  }
+  expect(ended()).toBe(true);
+}
+
+describe('endings found in an earlier visit', () => {
+  it('survival keeps them, and adds the next one', async () => {
+    const load = () => import('../starters/survival/main.ts');
+    await open('survival', load);
+    await playOn(() => state().ending !== null, '#actions button');
+    expect(state().endingsFound).toBe(1);
+    await open('survival', load);
+    expect(state()).toMatchObject({ ending: null, endingsFound: 1 });
+  }, LONG);
+
+  it('strategy keeps the most lanterns lit', async () => {
+    const load = () => import('../starters/strategy/main.ts');
+    store.set('auto-1', { slot: 'auto-1', v: 1, payload: { lanterns: 2 } });
+    await open('strategy', load);
+    document.querySelector<HTMLButtonElement>('#book')!.click();
+    expect(document.querySelector('#pages')!.textContent).toContain('Best 2 / 3');
+  }, LONG);
+
+  it('tabletop-rpg keeps the ones its story still has', async () => {
+    const load = () => import('../starters/tabletop-rpg/main.ts');
+    store.set('auto-1', { slot: 'auto-1', v: 1, payload: ['song', 'lost', 'an ending that was cut'] });
+    await open('tabletop-rpg', load);
+    expect(state().endings).toEqual(['song', 'lost']);
+  }, LONG);
 });

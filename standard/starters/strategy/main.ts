@@ -1,4 +1,4 @@
-import { connectHost } from '@pof-std/engine-host'
+import { connectHost, makeSave } from '@pof-std/engine-host'
 import { hereOf, type FlagState, type Walk } from '@pof-std/story-engine'
 import manifest from './game.poof.json' with { type: 'json' }
 import theme from './theme.json' with { type: 'json' }
@@ -9,7 +9,25 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const escapeHTML = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const icon = (id: string, label = '') => `<img src="./art/${encodeURIComponent(id)}.webp" alt="${escapeHTML(label).replaceAll('"', '&quot;')}">`
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: manifest.version })
-void host.hello()
+// The most lanterns lit in one season, on this and earlier visits. Nothing else is saved.
+const stored = host.hello().then(async reply => {
+  if (!reply.ok || !reply.value.stores.includes('host')) return false
+  const save = await host.saves.get('auto-1')
+  const lit = save.ok && save.value.v === 1 ? (save.value.payload as { lanterns?: unknown } | null)?.lanterns : undefined
+  if (typeof lit === 'number' && lit <= resources.length) best = Math.max(best, lit)
+  return true
+})
+
+async function remember(lit: number) {
+  if (lit <= best) return
+  best = lit
+  if (await stored) {
+    await host.saves.put('host', makeSave({
+      gameId: manifest.id, gameRev: manifest.version, slot: 'auto-1', v: 1,
+      payload: { lanterns: best }, playMs: Math.round(performance.now()), at: new Date().toISOString(),
+    }))
+  }
+}
 
 let variant = 0
 let season = newSeason(theme)
@@ -188,7 +206,7 @@ function render() {
     $('review').onclick = openBook
     $('objective').innerHTML = ''
     if (win) {
-      best = Math.max(best, reward.count)
+      void remember(reward.count)
       celebrate(reward.count)
     }
   } else {
@@ -259,7 +277,7 @@ function openBook() {
     </li>`)
   }
   modal('Royal chronicle', `<p><b>${objective()}.</b> Each resource holds up to ${tuning.capacity}.</p>
-    <p>${icon('lantern')} Finish with ${season.config.goal.lanternAt} or more of any resource to light its lantern. ${best >= 0 ? `Best this session <b>${best} / 3</b>` : ''}</p>
+    <p>${icon('lantern')} Finish with ${season.config.goal.lanternAt} or more of any resource to light its lantern. ${best >= 0 ? `Best <b>${best} / 3</b>` : ''}</p>
     ${twist.grainPerWeek && twist.week <= season.weeks ? `<p>${icon('snow')} ${escapeHTML(twist.name)} costs ${twist.grainPerWeek} ${escapeHTML(names.grain)} each week from week ${twist.week}. Choices show the total change.</p>` : ''}
     ${list.length ? `<ol>${list.reverse().join('')}</ol>` : '<p class="empty">Your first decree will be recorded here.</p>'}
     <button id="back" class="decree">Return to court</button>`)

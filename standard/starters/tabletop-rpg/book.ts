@@ -9,7 +9,7 @@ export function openBook(run: Run, page: Page, found: ReadonlyMap<EndingId, stri
   const rules = page === 'rules'
   const endings = theme.twist.endings
   const album = !found.size ? '' : `
-    <h3>Endings this session · ${found.size}/${Object.keys(endings).length}</h3>
+    <h3>Endings found · ${found.size}/${Object.keys(endings).length}</h3>
     ${[...found].reverse().map(([id, art]) => `<details>
       <summary><img src="./art/${art}.webp" alt="">${esc(endings[id].title)}</summary>
       <p>${esc(theme.words(endings[id].text))}</p>

@@ -1,12 +1,14 @@
 # Survival implementation notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 Frostline is one original decision story. You have ten decisions, two crew members and three limited resources. The lookout offers a short-term supply gain or a flare for the final signal. A choice at the cabin door changes the price of following a trail. What you do with the sled changes who can be rescued.
 
 ## How it works
 
 - `chapters.ts` contains the authored encounters, action prices and remembered choices. `story.ts` turns these into one `pof.decision-game/1` document via `@pof-std/story-engine`. The engine clamps counters, evaluates conditional lines, decides which actions to offer and follows the first matching outcome route.
 - The UI displays all spoken lines for a decision together using `historyOf`. After each action a single routing screen checks for zero before the next scene. Meter previews come from trying the actual engine step on an immutable walk. The journal reads that same walk.
-- The game frame tells `@pof-std/engine-host` it’s ready with the current manifest ID. A local set tracks endings across retries until the page reloads. The game uses no AI, persistent save, analytics or remote assets.
+- The game frame tells `@pof-std/engine-host` it’s ready with the current manifest ID. It saves the names of the found endings in `auto-1`, never a run. The game uses no AI, analytics or remote assets.
 - The page is the rendering surface for this framework. The built-in image generator produced the scenes, props, frame and brush edge. Sharp cropped and compressed the artwork as local WebPs. The title, controls, choices, all numbers and all story text are live. `cloth.ts` can tint the guide without new images. `weather.ts` adds local weather and choice effects.
 - No engine changes were needed. The light player maps package roots only. Its story-engine entry exports the walk and history APIs. I ran the optional exhaustive search separately during development. The browser sandbox can block scripted focus on load, so the opening hint shows how to enter the game with Tab until the frame is focused.
 

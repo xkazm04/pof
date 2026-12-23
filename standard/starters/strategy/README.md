@@ -23,7 +23,7 @@ You’re Queen Rowan. Rain is coming, half the barley still stands and your harv
 | Close a panel | Close button or backdrop | **Esc** |
 | Play again after an ending | Play again | **R** |
 
-Tab and Enter work on all buttons. The meters expose current values and limits to screen readers. Choices spell out gains and losses for assistive technology. Motion follows your device preference until you change it. Reloading starts a fresh game.
+Tab and Enter work on all buttons. The meters expose current values and limits to screen readers. Choices spell out gains and losses for assistive technology. Motion follows your device preference until you change it. Reloading starts a fresh game. The chronicle keeps your best lantern count between visits.
 
 ## Running and reshaping
 

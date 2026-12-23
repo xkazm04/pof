@@ -1,5 +1,7 @@
 # Building and checking Briarbell
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## What’s here
 
 Five encounters fit into one sitting. The bridge has two exits, so there are six playable locations. Leading twice in a row makes a hero tired. Early decisions can give the party a friend or an object that contributes both a modifier and an extra line later. The final choice has three different successes. At zero hearts the village falls, even if the party never reached the bell.
@@ -7,7 +9,7 @@ Five encounters fit into one sitting. The bridge has two exits, so there are six
 - [adventure.ts](adventure.ts) holds each scene and its three moves. [story.ts](story.ts) turns them into a `pof.decision-game/1` with 58 screens, including the four endings. Checks, rewards, fatigue, conditional lines, the cost of continuing and the routing all live in that game.
 - [run.ts](run.ts) walks the story with `@pof-std/story-engine`. It passes the die value and outcome to `chooseOnWalk`. A miss is a decision point. Taking a reroll charges luck on either branch. Accepting a miss charges health once.
 - [theme.ts](theme.ts) applies the selected preset. The base settings live in [theme.json](theme.json). Zero seed starts each trip with fresh dice. Fixed seeds replay the same sequence even if the player changes heroes.
-- [main.ts](main.ts) connects to the player using the manifest ID, starts the game and exposes `window.__game` in the frame. `state()` includes the scene, phase, resources, seed, selected hero, acquired help, last throw, and endings found. The journal remembers endings in memory until reload. No account or save slot is required.
+- [main.ts](main.ts) connects to the player using the manifest ID, starts the game and exposes `window.__game` in the frame. `state()` includes the scene, phase, resources, seed, selected hero, acquired help, last throw, and endings found. The names of the found endings are saved in `auto-1`, never a run. No account is required.
 - The [art](art/) comprises ten scenes and eighteen transparent portraits, frames and props. The built-in image generator and Sharp produced the 28 WebPs (1,488,672 bytes). [ART.md](ART.md) lists the prompts, references and final files. All lettering is live text.
 
 ## Engine boundaries

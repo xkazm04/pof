@@ -1,4 +1,4 @@
-import { connectHost } from '@pof-std/engine-host'
+import { connectHost, makeSave } from '@pof-std/engine-host'
 import type { Walk } from '@pof-std/story-engine'
 import manifest from './game.poof.json'
 import { gear, type Item } from './chapters.ts'
@@ -29,10 +29,32 @@ let walk = begin(story.game)
 let scene = readScene(story, walk)
 let panel = ''
 let unlockedAt = 0
-// A local collection for consecutive runs. Reloading starts a clean playtest.
+// Endings found on this and earlier visits. Only their names are saved, so a reload starts a fresh expedition.
 const found = new Set<string>()
 const endings = story.game.screens.filter(s => s.ending)
 const endingCount = () => `${found.size} of ${endings.length} endings found`
+const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: manifest.version })
+const stored = host.hello().then(async reply => {
+  if (!reply.ok) return false
+  host.ready()
+  if (!reply.value.stores.includes('host')) return false
+  const save = await host.saves.get('auto-1')
+  if (save.ok && save.value.v === 1 && Array.isArray(save.value.payload)) {
+    for (const id of save.value.payload) if (endings.some(e => e.locationId === id)) found.add(id)
+  }
+  return true
+})
+
+async function remember(id: string) {
+  if (found.has(id)) return
+  found.add(id)
+  if (await stored) {
+    await host.saves.put('host', makeSave({
+      gameId: manifest.id, gameRev: manifest.version, slot: 'auto-1', v: 1,
+      payload: [...found], playMs: Math.round(performance.now()), at: new Date().toISOString(),
+    }))
+  }
+}
 
 window.__game = {
   ready: false,
@@ -141,7 +163,7 @@ function render(before?: Scene, item?: Item) {
   el('hint').classList.remove('forecast')
   actions.setAttribute('aria-label', scene.ending ? 'Play again' : 'Choose your action')
   if (scene.ending) {
-    found.add(scene.place)
+    void remember(scene.place)
     actions.innerHTML = `<button id="restart" class="primary">${symbol('replay')}Play again</button>
       <button id="recap" class="secondary">${symbol('journal')}View journal</button>`
     el('restart').onclick = () => reset(mode)
@@ -307,7 +329,3 @@ showEntryHint()
 window.addEventListener('focus', showEntryHint)
 window.addEventListener('blur', showEntryHint)
 window.__game.ready = true
-if (parent !== window) {
-  const client = connectHost(parent, { gameId: manifest.id, engineVersion: manifest.version })
-  void client.hello().then(reply => { if (reply.ok) client.ready() })
-}

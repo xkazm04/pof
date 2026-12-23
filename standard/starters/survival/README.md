@@ -19,7 +19,7 @@ Your first job can help again when the weather breaks. Listen for scratching at 
 | Close a page | **Esc** or the close button |
 | Retry at an ending | **Play again** or **R** |
 
-A run takes about a minute or two. The journal tracks six possible endings across retries. A page reload clears the journal and starts a fresh expedition.
+A run takes about a minute or two. The journal tracks six possible endings and keeps the ones you found between visits. A page reload starts a fresh expedition.
 
 Start on **Standard**. For more supplies, open **?** and choose **Early thaw**. In **Whiteout**, watch the morning forecast closely. Spending too much on the last trek can leave you without a safe way to signal.
 

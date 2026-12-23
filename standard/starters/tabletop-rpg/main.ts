@@ -1,4 +1,4 @@
-import { connectHost } from '@pof-std/engine-host'
+import { connectHost, makeSave } from '@pof-std/engine-host'
 import manifest from './game.poof.json' with { type: 'json' }
 import { buildStory } from './story.ts'
 import { loadTheme, type EndingId } from './theme.ts'
@@ -20,8 +20,27 @@ const pictures: Record<string, string> = {
   bell: 'belfry', ring: 'home', free: 'flight', song: 'song', lost: 'night',
 }
 let run: Run
-// Only the endings survive Play again. A page reload clears the journal.
+// Only the endings survive Play again and a reload. An edited story keeps those it still has.
 const found = new Map<EndingId, string>()
+const stored = handshake.then(async reply => {
+  if (!reply.ok || !reply.value.stores.includes('host')) return false
+  const save = await host.saves.get('auto-1')
+  if (save.ok && save.value.v === 1 && Array.isArray(save.value.payload)) {
+    for (const id of save.value.payload) if (Object.hasOwn(adventure.theme.twist.endings, id)) found.set(id, pictures[id])
+  }
+  return true
+})
+
+async function remember(id: EndingId) {
+  if (found.has(id)) return
+  found.set(id, pictures[id])
+  if (await stored) {
+    await host.saves.put('host', makeSave({
+      gameId: manifest.id, gameRev: manifest.version, slot: 'auto-1', v: 1,
+      payload: [...found.keys()], playMs: Math.round(performance.now()), at: new Date().toISOString(),
+    }))
+  }
+}
 let selected = 0
 let rolling = false
 let page: Page | undefined
@@ -54,7 +73,7 @@ function show() {
   supplies(run)
   if (run.phase === 'end') {
     const id = run.location.locationId as EndingId
-    found.set(id, pictures[id])
+    void remember(id)
     ending(run, found.size)
   } else if (run.phase === 'result') reveal(run, false)
   else decision(run, selected)

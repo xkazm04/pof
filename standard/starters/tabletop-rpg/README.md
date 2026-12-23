@@ -22,7 +22,7 @@ There are five encounters per trip, a hidden route and four endings. Allow a min
 
 Before the first roll, try **Spring** for an extra heart and lower targets, **Autumn** for the standard adventure, or **Frost** for higher targets and no starting luck. The game is silent and respects the device’s reduced motion setting.
 
-Play again to find another ending. Open the journal and select a picture to reread it. Your collection lasts until you reload the page.
+Play again to find another ending. Open the journal and select a picture to reread it. The endings you found are kept between visits.
 
 ## Run locally
 
