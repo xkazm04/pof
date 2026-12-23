@@ -2,9 +2,10 @@
  * In-memory background jobs for the walker (modelled on `src/lib/ue-experiment/job-store.ts`).
  *
  * A walk over a 10k-node graph takes seconds, so `POST /api/story/walk` never runs it inside the
- * request: `startWalkJob` registers a job and returns its id at once; the walk then runs in chunks
- * of `WALK_CHUNK` walks, yielding to the event loop (`setImmediate`) between chunks so the server
- * stays responsive and `progress` advances. Chunking never changes the result: every walk has its
+ * request: `startWalkJob` registers a job and returns its id at once; the walk then runs in slices
+ * of about `WALK_SLICE_MS`, yielding to the event loop (`setImmediate`) between slices so the server
+ * stays responsive and `progress` advances. A slice is time, not a number of walks: one walk of a
+ * long story costs hundreds of times one walk of a short one. Slicing never changes the result: every walk has its
  * own seeded stream (`walker.ts`).
  *
  * Module-global (survives Next dev HMR), ephemeral (nothing is persisted), and bounded: past
@@ -36,8 +37,8 @@ export interface WalkJob {
 export const DEFAULT_WALK_SAMPLES = 2000;
 /** Upper bound per cohort, so one request cannot pin the server for minutes. */
 export const MAX_WALK_SAMPLES = 20000;
-/** Walks per chunk between event-loop yields. */
-export const WALK_CHUNK = 50;
+/** How long the walk holds the event loop before it yields; a slice ends after the walk in hand. */
+export const WALK_SLICE_MS = 25;
 /** Jobs kept in memory; past this, the oldest finished jobs are evicted. */
 export const WALK_JOB_CAP = 50;
 
@@ -66,7 +67,8 @@ async function run(job: WalkJob, graph: StoryGraph, opts: WalkerOptions): Promis
     const walker = createWalker(graph, opts);
     job.progress = { done: 0, total: walker.total };
     while (walker.done() < walker.total) {
-      walker.run(WALK_CHUNK);
+      const until = performance.now() + WALK_SLICE_MS;
+      do walker.run(1); while (walker.done() < walker.total && performance.now() < until);
       job.progress = { done: walker.done(), total: walker.total };
       await tick();
     }
