@@ -2,6 +2,7 @@ import { isAbsolute } from 'path';
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
+import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
 import { parseDrainFilter, type DrainFilter } from '@/lib/test-gate-runner';
 import {
   listPlannedTests,
@@ -42,6 +43,8 @@ export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
     const filter = parseDrainFilter((k) => sp.get(k));
+    const unread = unparsedScopeKeys((k) => sp.get(k), filter);
+    if (unread.length) return apiError(`These filters could not be read: ${unread.join(', ')}`, 400);
     const projectPath = sp.get('projectPath');
     if (projectPath === null) return apiSuccess(listPlannedTests(filter));
 
@@ -80,6 +83,8 @@ export async function POST(req: NextRequest) {
     }
     if (body.claim !== undefined && typeof body.claim !== 'string') return apiError('claim must be a string', 400);
     const filter: DrainFilter = parseDrainFilter((k) => body[k]);
+    const unread = unparsedScopeKeys((k) => body[k], filter);
+    if (unread.length) return apiError(`These filters could not be read: ${unread.join(', ')}`, 400);
     const testName = typeof body.testName === 'string' && body.testName.trim() ? body.testName.trim() : undefined;
 
     // The removed action, refused loudly — this endpoint never had a way to enqueue anything.
