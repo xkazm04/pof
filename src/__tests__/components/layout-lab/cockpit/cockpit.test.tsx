@@ -69,6 +69,8 @@ describe('cockpit tabs — derived from the game', () => {
     expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Night');
     expect(screen.getByTestId('game-cockpit').getAttribute('data-tab')).toBe('night');
     await screen.findByText('No night roots configured');
+    // The shared empty state paints with the app's dark-shell text: on the light lab floor its title was 1.01:1.
+    expect(screen.getByTestId('game-cockpit').style.getPropertyValue('--text')).toBe('var(--lab-ink-deep)');
     fireEvent.click(screen.getByRole('tab', { name: /Art/ }));
     expect(new URLSearchParams(window.location.search).get('room')).toBe('art');
     expect(screen.getByTestId('game-cockpit').getAttribute('data-tab')).toBe('art');

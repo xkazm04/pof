@@ -109,12 +109,12 @@ export function GameCockpit({ t }: { t: LabTheme }) {
   const headStyle: CSSProperties = { flex: '0 0 auto', display: 'grid', gap: 'var(--lab-s2)', padding: 'var(--lab-s4) var(--lab-s6) 0' };
 
   return (
-    <div data-testid="game-cockpit" data-tab={tab} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+    <div data-testid="game-cockpit" data-tab={tab} style={{ ...LAB_TABBAR_SCOPE, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {(showIntro || showTabs) && (
         <header style={headStyle}>
           {showIntro && intro}
           {showTabs && (
-            <div style={LAB_TABBAR_SCOPE}>
+            <div>
               <TabBar tabs={tabs} activeId={tab} onChange={select} layoutId="game-cockpit-tabs" accent="var(--lab-ink)" ariaLabel={`${game.title} cockpit`} />
             </div>
           )}
