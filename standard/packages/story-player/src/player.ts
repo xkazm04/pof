@@ -104,12 +104,18 @@ export class Player extends Story {
     if (written === this.base) return;
     this.base = written;
     const game = withRunScreens(written, this.run);
-    const p = this.s.play;
-    const save = p === undefined || game.updatedAt === this.s.game.updatedAt ? undefined : saveOf(this.s.game, p, "auto-1", this.stamp(), 0);
+    const was = this.s.game;
+    const against = (p: Play | undefined): ReturnType<typeof reconcile> | undefined => {
+      const save = p === undefined || game.updatedAt === was.updatedAt ? undefined : saveOf(was, p, "auto-1", this.stamp(), 0);
+      return save === undefined ? undefined : reconcile(save, game);
+    };
+    const next = against(this.s.play);
+    // Under a scene played again the player's own story waits, and it is the one that has to stand after the edit.
+    this.aside = against(this.aside)?.play ?? this.aside;
     this.set({ game });
-    if (save === undefined) return;
-    const next = reconcile(save, game);
+    if (next === undefined) return;
     if (next.changes.length === 0) this.set({ play: next.play });
+    else if (this.s.replay && this.page === "play") this.endReplay();
     else this.go(next.play, "load", { arrive: true, keep: false });
   }
   /** (spark dating-sim) The live run played now: its scenes join the game, the walk stays, saves name it. */
