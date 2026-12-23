@@ -65,6 +65,16 @@ describe('<GlobalCoach />', () => {
     expect(Array.from(items).map((n) => n.getAttribute('data-priority'))).toEqual(['drift', 'pending']);
   });
 
+  it('names a few of the catalogs that failed and counts the rest, so an outage is one line and not a wall', () => {
+    coachMock.mockReturnValue([]);
+    failedMock.mockReturnValue(Array.from({ length: 35 }, (_, i) => ({ catalogId: `c${i}`, label: `Catalog ${i}`, error: 'HTTP 500' })));
+    const { container } = render(<GlobalCoach t={LIGHT} />);
+    const text = container.querySelector('[data-testid="global-coach-failed"]')!.textContent!;
+    expect(text).toContain('35 catalogs (Catalog 0, Catalog 1, Catalog 2 and 32 more)');
+    expect(text).toContain('HTTP 500');
+    expect(text).not.toContain('Catalog 3,');
+  });
+
   it('caps the expanded list at the top-N and offers a show-all expansion', () => {
     // 9 candidates → top row + 4 in the disclosure (TOP_N = 5) + 4 behind "show all".
     coachMock.mockReturnValue(

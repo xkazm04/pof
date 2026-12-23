@@ -19,6 +19,9 @@ function priorityColor(p: CoachPriority, t: LabTheme): string {
   return p === 'fail' ? t.bad : p === 'deferred' || p === 'unproduced' ? t.muted : t.warn;
 }
 
+/** How many failed catalogs the outage line names before it counts the rest. */
+const NAMED_FAILURES = 3;
+
 /**
  * Lab-level, cross-catalog next-step coach. Its per-entity sibling (`NextStepCoach`)
  * only coaches inside the open entity; this one answers "what should I do next
@@ -53,7 +56,10 @@ export function GlobalCoach({ t }: Props) {
   // Carry the flagged step index so Baseline opens ON that step, not step 0.
   const jump = (c: CoachCandidate) => setPendingNavigation({ catalogId: c.catalogId, entityId: c.entityId, stepIndex: c.stepIndex });
   const [top, ...rest] = candidates;
-  const failedNames = failedCatalogs.map((f) => f.label).join(', ');
+  // One bad read often fails every catalog at once: name the first few and count the rest.
+  const unnamed = failedCatalogs.length > NAMED_FAILURES + 1 ? failedCatalogs.length - NAMED_FAILURES : 0;
+  const failedNames = failedCatalogs.slice(0, unnamed ? NAMED_FAILURES : undefined).map((f) => f.label).join(', ')
+    + (unnamed ? ` and ${unnamed} more` : '');
   // Collapsed disclosure shows the rest of the top-N; everything past it is reachable
   // through the explicit "show all" control (so the cap is stated, not hidden). It counts NEXT
   // STEPS, not blockers: most candidates are pending/deferred/unproduced, and "blocked" is the
