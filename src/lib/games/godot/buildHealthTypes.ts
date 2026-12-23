@@ -8,6 +8,7 @@
  * Godot, or whose root is not on disk, is `binding: 'unbound'` with a reason: an honest payload,
  * never an error and never a fake zero.
  */
+import type { GameEngine } from '@/lib/games/types';
 import type { GodotBenchMetric, GodotEvidenceCounts, GodotEvidenceKind } from './evidenceTypes';
 
 /** The row's display state. `stale` and `absent` are the two common deferrals, named apart. */
@@ -45,7 +46,7 @@ export interface BuildHealth {
   /** The lane whose worktree's `build/evidence/` this reads (`?lane=`); OMITTED = the game's own root (main). */
   lane?: string;
   /** The game's `engine.kind` (`web` / `story` since WP-H1; a non-godot engine is `binding: 'unbound'` here). */
-  engine: 'godot' | 'ue5' | 'web' | 'story' | 'undecided';
+  engine: GameEngine['kind'];
   binding: 'bound' | 'unbound';
   /** Why the game is unbound. Present only when `binding: 'unbound'`. */
   reason?: string;

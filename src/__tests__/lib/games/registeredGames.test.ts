@@ -20,6 +20,7 @@ const TMP = vi.hoisted(() => {
 });
 
 import { listGameSummaries } from '@/lib/games/gameList';
+import { engineWord } from '@/lib/games/gameSummary';
 import {
   RESERVED_GAME_IDS, evidenceDirForGame, listRegisteredGames, registerGame, resolveGame, resolveRegisteredGame,
 } from '@/lib/games/registered/registeredGames';
@@ -97,8 +98,17 @@ describe('registerGame', () => {
     expect(registerGame(path.join(GAMES_DIR, 'nowhere'))).toMatchObject({ ok: false, error: expect.stringMatching(/is not on disk/) });
     expect(registerGame(gameFolder('empty', null))).toMatchObject({ ok: false, error: expect.stringMatching(/no pof\.game\.json in/) });
     expect(registerGame(gameFolder('junk', '{ nope'))).toMatchObject({ ok: false, error: expect.stringMatching(/is not JSON/) });
-    expect(registerGame(gameFolder('bad', manifest({ engine: { kind: 'unity' } })))).toMatchObject({ ok: false, error: expect.stringMatching(/not a valid pof\.game\/1 manifest \(engine\.kind: /) });
+    expect(registerGame(gameFolder('bad', manifest({ engine: { kind: 'flash' } })))).toMatchObject({ ok: false, error: expect.stringMatching(/not a valid pof\.game\/1 manifest \(engine\.kind: /) });
     expect(listRegisteredGames()).toEqual([]);
+  });
+
+  it('takes a game of any engine: Unity by its kind, another by its name, and no framework is needed', () => {
+    expect(registerGame(gameFolder('u', manifest({ id: 'u-game', framework: undefined, engine: { kind: 'unity', version: '6.4' } })))).toMatchObject({ ok: true });
+    expect(registerGame(gameFolder('o', manifest({ id: 'o-game', framework: undefined, engine: { kind: 'other', name: 'Bevy' } })))).toMatchObject({ ok: true });
+    expect(registerGame(gameFolder('n', manifest({ id: 'n-game', engine: { kind: 'other' } })))).toMatchObject({ ok: false, error: expect.stringMatching(/engine\.name: /) });
+    const defs = listRegisteredGames().flatMap((r) => (r.ok ? [r.registered.game] : []));
+    expect(defs.map((d) => d.engine)).toMatchObject([{ kind: 'unity' }, { kind: 'other', name: 'Bevy' }]);
+    expect(listGameSummaries().filter((g) => !g.builtIn).map((g) => engineWord(g.engine))).toEqual(['Unity', 'Bevy']);
   });
 
   it('refuses a folder inside the PoF repo: a game lives in its own repo', () => {

@@ -42,6 +42,9 @@ export type GameEngine =
   | { kind: 'web'; root: string | null }
   /** A story game, read the same way as `web`. */
   | { kind: 'story'; root: string | null }
+  | { kind: 'unity'; root: string | null }
+  /** Any other engine, by the name its manifest gives. */
+  | { kind: 'other'; name: string; root: string | null }
   | { kind: 'undecided' };
 
 /**

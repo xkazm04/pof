@@ -18,8 +18,8 @@ export const UNSPECIFIED_ENGINE_VERSION = 'unspecified';
 export interface GameSummary {
   id: GameId;
   title: string;
-  /** `version` only for a godot engine (its `GameEngine` requires one). */
-  engine: { kind: GameEngineKind; version?: string };
+  /** `version` only for a godot engine (its `GameEngine` requires one), `name` only for an `other` one. */
+  engine: { kind: GameEngineKind; version?: string; name?: string };
   /** The framework pack id from the manifest. OMIT = none declared (the built-ins). */
   framework?: string;
   builtIn: boolean;
@@ -42,7 +42,8 @@ export function summaryOf(game: GameDef, builtIn: boolean, root?: string): GameS
   return {
     id: game.id,
     title: game.title,
-    engine: game.engine.kind === 'godot' ? { kind: 'godot', version: game.engine.version } : { kind: game.engine.kind },
+    engine: game.engine.kind === 'godot' ? { kind: 'godot', version: game.engine.version }
+      : game.engine.kind === 'other' ? { kind: 'other', name: game.engine.name } : { kind: game.engine.kind },
     ...(game.framework !== undefined ? { framework: game.framework } : {}),
     builtIn,
     ...(root !== undefined ? { root } : {}),
@@ -54,7 +55,13 @@ export function builtInSummaries(): GameSummary[] {
   return BUILT_IN_GAME_IDS.map((id) => summaryOf(GAMES[id], true));
 }
 
-const ENGINE_KINDS: readonly GameEngineKind[] = ['ue5', 'godot', 'web', 'story', 'undecided'];
+const ENGINE_KINDS: readonly GameEngineKind[] = ['ue5', 'unity', 'godot', 'web', 'story', 'other', 'undecided'];
+
+const ENGINE_WORD: Readonly<Record<GameEngineKind, string>> = {
+  ue5: 'UE5', unity: 'Unity', godot: 'Godot', web: 'Web', story: 'Story', other: 'Own engine', undecided: 'No engine yet',
+};
+/** The engine as the pages name it. */
+export const engineWord = (e: GameSummary['engine']): string => e.name ?? ENGINE_WORD[e.kind];
 
 /** Shape guard for one summary off the wire. */
 export function isGameSummary(v: unknown): v is GameSummary {
@@ -64,6 +71,7 @@ export function isGameSummary(v: unknown): v is GameSummary {
   return isWellFormedGameId(s.id) && typeof s.title === 'string' && typeof s.builtIn === 'boolean'
     && !!engine && typeof engine === 'object' && (ENGINE_KINDS as readonly unknown[]).includes(engine.kind)
     && (engine.version === undefined || typeof engine.version === 'string')
+    && (engine.name === undefined || typeof engine.name === 'string')
     && (s.framework === undefined || typeof s.framework === 'string')
     && (s.root === undefined || typeof s.root === 'string')
     && (s.problem === undefined || typeof s.problem === 'string');

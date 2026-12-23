@@ -6,14 +6,13 @@
  * of a count: every game has a plan (it is derived), so a missing one is a failed read, asked again by `useFloorSummaries`.
  */
 import { useEffect, useMemo } from 'react';
-import type { GameEngine } from '@/lib/games/types';
+import { engineWord } from '@/lib/games/gameSummary';
 import { useGamesList } from '@/stores/gamesListStore';
 import { useFloorSummaries } from './sources';
 import { rememberLine, rememberedLine } from './paint';
 import { useNeedsYou } from './needsYou';
 import type { GameTab } from './Header';
 
-const ENGINE: Readonly<Record<GameEngine['kind'], string>> = { ue5: 'UE5', godot: 'Godot', web: 'Web', story: 'Story', undecided: 'No engine yet' };
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** "Top-down open-city action (crime sandbox)" -> "Top-down open-city action"; "jrpg" -> "JRPG". */
@@ -24,13 +23,13 @@ export function genreWord(g: string | undefined): string {
 
 export function useGameTabs(): GameTab[] {
   const { games } = useGamesList();
-  const base = useMemo(() => games.map((g) => ({ id: g.id, title: g.title, engine: g.engine.kind })), [games]);
+  const base = useMemo(() => games.map((g) => ({ id: g.id, title: g.title, engine: engineWord(g.engine) })), [games]);
   const ids = base.map((g) => g.id);
   const plans = useFloorSummaries(ids);
   const needs = useNeedsYou(ids, plans);
   const tabs = base.map((g): GameTab => {
     const p = plans.get(g.id);
-    const engine = ENGINE[g.engine];
+    const { engine } = g;
     if (!p) {
       // Until its plan is read a game shows what it said last time, or its engine alone.
       const last = rememberedLine(g.id);
