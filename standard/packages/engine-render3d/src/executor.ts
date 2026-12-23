@@ -316,9 +316,10 @@ export type ResourceResult =
  * frame are bounded by the list's length and not by `capacity`. A frame that asks for more instances than the executor's
  * instance buffer can hold is refused whole: `render` answers `{ drawn: false }` with a `lastRenderError` naming the
  * instance count, the bytes needed and the limit, `capture` rejects with the same message, nothing of the frame is
- * drawn, and the next frame that fits draws. The same holds for the caster list. (As built at the end of phase 2 only the
- * kernel refuses; the two TypeScript executors grow their buffers and have no limit check: finding S1-M5, theirs to
- * close with their lit drawing.)
+ * drawn, and the next frame that fits draws. The same holds for the caster list. (Poof's WebGPU backend
+ * and the kernel know their device's limit. WebGL2 names none: there the frame is refused by its out-of-memory error, with
+ * the count and the bytes it asked for. PlayCanvas grows one buffer a draw group and has no limit check: finding S1-M5,
+ * its own to close with its lit drawing.)
  *
  * Frames. Before it draws, an executor asks `frameViolation(f, { maxTextureSize })` and obeys the answer: for a frame
  * that breaks a rule `render` answers `{ drawn: false }` with the answer as `lastRenderError` (and its frame number),

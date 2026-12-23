@@ -716,6 +716,23 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     expect(() => ex.stats()).toThrow(NOT_INITIALISED);
   });
 
+  it('names the instances and bytes a frame asked for when the context runs out of memory making room for them', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect((await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).ok).toBe(true);
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    f.errors.push(f.c('OUT_OF_MEMORY'));
+    expect(ex.render(s.frame)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError!.message).toMatch(/while drawing to the canvas: the frame's 104 instances asked for a buffer of 11264 bytes$/);
+    expect(ex.render(s.frame)).toEqual({ drawn: true });
+    f.errors.push(f.c('OUT_OF_MEMORY')); // nothing grew: the buffer is not the reason
+    expect(ex.render(s.frame)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError!.message).toMatch(/while drawing to the canvas$/);
+    ex.destroy();
+  });
+
   it('an init that fails creating its second sampler deletes the first', async () => {
     const f = recordingGl({ failSamplerAt: 2 });
     const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });
@@ -1018,6 +1035,34 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
       expect((await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).ok).toBe(true);
       ex.destroy();
     }
+  });
+
+  it('a frame over the device\'s buffer limit is refused whole with the count, the bytes and the limit, and the next frame that fits draws', async () => {
+    const fake = fakeDevice();
+    fake.device.limits = { maxTextureDimension2D: 8192, maxBufferSize: 150 * 88 };
+    const sizes: number[] = [];
+    const make = fake.device.createBuffer as (d: { size: number; label?: string }) => unknown;
+    fake.device.createBuffer = (d: { size: number; label?: string }) => {
+      if (d.label === 'poof instances') sizes.push(d.size);
+      return make(d);
+    };
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect((await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).ok).toBe(true);
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    const many = (n: number) => ({ ...s.frame, frame: n, draw: { handles: Uint32Array.from({ length: n }, () => s.frame.draw!.handles[0]), lods: new Uint8Array(n) } });
+    const why = 'the frame\'s 151 instances need 13288 bytes, over the instance buffer limit of 13200 bytes';
+    fake.passLabels.length = 0;
+    expect(ex.render(many(151))).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 151, message: why });
+    await expect(ex.capture(many(151))).rejects.toThrow(`capture failed: ${why}`);
+    expect(fake.passLabels).toEqual([]);
+    expect(ex.render(many(150))).toEqual({ drawn: true }); // fits, although the next power of two does not
+    expect(ex.stats().instances).toBe(150);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(150 * 88);
+    ex.destroy();
   });
 
   it('requests each compressed feature the adapter offers and reports a target only when the device has it', async () => {

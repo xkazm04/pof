@@ -70,7 +70,7 @@ import {
   BUSY_DETAIL, DESTROYED_IN_INIT, PALETTE_FLOATS, TEXTURE_ROLES, createPoseTable, createResourceLedger, frameViolation, layoutIsQuantised, notInitialised, planDraw, skinJointCount, stageResources,
 } from '@pof-std/engine-render3d';
 import {
-  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial, type PoofMaterial,
+  INSTANCE_BYTES, drawRange, instanceCapacityFor, instanceRefusal, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial, type PoofMaterial,
 } from '../drawGroups.ts';
 import { FRAME_BLOCK_BYTES, FRAME_BLOCK_FLOATS, packFrameBlock } from '../lit/frameBlock.ts';
 import { lookAnisotropy } from '../lit/lookConstants.ts';
@@ -194,6 +194,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
   let blank: GpuTexture | undefined;
   let instanceBuffer: GPUBuffer | undefined;
   let instanceCapacity = 0; // instances the GPU buffer and the CPU staging hold
+  /** The largest instance buffer in bytes: the device's `maxBufferSize`. */
+  let instanceLimit = 0;
   let staging = new ArrayBuffer(0);
   let targets: Targets | undefined;
   let presentDepth: PresentDepth | undefined;
@@ -235,7 +237,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
 
   function ensureInstances(dev: GPUDevice, n: number): void {
     if (n <= instanceCapacity && instanceBuffer) return;
-    const cap = instanceCapacityFor(n);
+    const cap = instanceCapacityFor(n, instanceLimit);
     instanceBuffer?.destroy();
     instanceBuffer = dev.createBuffer({ label: 'poof instances', size: cap * INSTANCE_BYTES, usage: BUFFER_USAGE.VERTEX | BUFFER_USAGE.COPY_DST });
     staging = new ArrayBuffer(cap * INSTANCE_BYTES);
@@ -460,15 +462,20 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
     lastShadow = { drawCalls: plan.groups.length, triangles, instances: plan.instances };
   }
 
+  /** What the frame draws, decided before anything of it is touched. */
+  const planOf = (f: FrameRequest): DrawPlan<GpuMesh, GpuMaterial> =>
+    planDraw(world.view(), f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures));
+  /** Why the plan's instances do not fit the largest buffer the device makes, or undefined. */
+  const tooMany = (plan: DrawPlan<GpuMesh, GpuMaterial>): string | undefined => instanceRefusal(plan.instances + (plan.shadow?.instances ?? 0), instanceLimit);
+
   /**
    * Uploads the frame's instances and uniforms, records the shadow pass when the frame has a shadow block, then begins the
    * colour pass (`begin`), records its draws for `drawPass` and ends it.
    */
-  function draw(dev: GPUDevice, encoder: GPUCommandEncoder, begin: () => GPURenderPassEncoder, f: FrameRequest, drawPass: DrawPass): void {
+  function draw(dev: GPUDevice, encoder: GPUCommandEncoder, begin: () => GPURenderPassEncoder, f: FrameRequest, plan: DrawPlan<GpuMesh, GpuMaterial>, drawPass: DrawPass): void {
     const v = world.view();
     const shading = shadingOf(f);
     const lit = f.lighting !== undefined;
-    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures));
     const casters = plan.shadow?.instances ?? 0;
     ensureInstances(dev, plan.instances + casters);
     let bytes = packInstances(v, plan, staging);
@@ -696,6 +703,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
       let popped = false;
       try {
         maxTextureSize = dev.limits.maxTextureDimension2D;
+        instanceLimit = dev.limits.maxBufferSize;
         textureTargets = gpuTextureTargets(dev.features ?? new Set());
         applying = false;
         ledger = createResourceLedger();
@@ -795,6 +803,9 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
       if (!canvasContext || !canvas) return notDrawn(f.frame, noSurface ?? 'no presentation surface');
       const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) return notDrawn(f.frame, bad);
+      const plan = planOf(f);
+      const over = tooMany(plan);
+      if (over !== undefined) return notDrawn(f.frame, over);
       const { width: w, height: h } = f.viewport;
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
@@ -824,7 +835,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
             label: 'poof present pass',
             colorAttachments: [attachment],
             depthStencilAttachment: { view: depth, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
-          }), f, 'present');
+          }), f, plan, 'present');
           dev.queue.submit([encoder.finish()]);
         }));
       } catch (e) {
@@ -850,6 +861,9 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
       if (lostMessage !== undefined) throw new Error(`capture failed: ${lostDetail()}`);
       const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
+      const plan = planOf(f);
+      const over = tooMany(plan);
+      if (over !== undefined) throw new Error(`capture failed: ${over}`);
       const { width: w, height: h } = f.viewport;
       const { value, error } = scoped(dev, ['out-of-memory', 'validation'], () => {
         if (!targets || targets.width !== w || targets.height !== h) {
@@ -866,7 +880,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
             { view: t.idsView, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' },
           ],
           depthStencilAttachment: { view: t.depthView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
-        }), f, 'capture');
+        }), f, plan, 'capture');
         const readback = encodeReadback(dev, encoder, t);
         dev.queue.submit([encoder.finish()]);
         return { readback, t };

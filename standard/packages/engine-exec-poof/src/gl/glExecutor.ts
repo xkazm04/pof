@@ -160,6 +160,8 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
   let blank: WebGLTexture | undefined;
   let instanceBuffer: WebGLBuffer | undefined;
   let instanceCapacity = 0; // instances the GPU buffer and the CPU staging hold
+  /** The instances and bytes the frame being drawn made the instance buffer for, or undefined when it had room. */
+  let grown: { instances: number; bytes: number } | undefined;
   let staging = new ArrayBuffer(0);
   let target: Target | undefined;
   let lost: string | undefined;
@@ -275,8 +277,10 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
   }
 
   function ensureInstances(g: WebGL2RenderingContext, n: number): void {
+    grown = undefined;
     if (n <= instanceCapacity && instanceBuffer) return;
     const cap = instanceCapacityFor(n);
+    grown = { instances: n, bytes: cap * INSTANCE_BYTES };
     if (!instanceBuffer) {
       const b = g.createBuffer();
       if (!b) throw new Error('createBuffer returned null');
@@ -305,6 +309,15 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
     if (error === g.NO_ERROR) return undefined;
     for (let i = 0; i < 16 && g.getError() !== g.NO_ERROR; i++);
     return `GL error 0x${error.toString(16)}`;
+  }
+
+  /**
+   * What a frame says of its GL error: WebGL2 names no buffer limit, so a frame with more instances than the context can
+   * hold is known by its out-of-memory error alone, and is refused with the count and the bytes it asked for.
+   */
+  function frameError(g: WebGL2RenderingContext, error: string, where: string): string {
+    const asked = grown && error === `GL error 0x${g.OUT_OF_MEMORY.toString(16)}` ? `: the frame's ${grown.instances} instances asked for a buffer of ${grown.bytes} bytes` : '';
+    return `${error} ${where}${asked}`;
   }
 
   /** The vertex layout's attributes on the bound vertex array, reading the bound ARRAY_BUFFER. */
@@ -933,7 +946,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
       if (threw !== undefined) return notDrawn(f.frame, threw);
       const l2 = lostNow(g);
       if (l2) return notDrawn(f.frame, l2);
-      if (error !== undefined) return notDrawn(f.frame, `${error} while drawing to the canvas`);
+      if (error !== undefined) return notDrawn(f.frame, frameError(g, error, 'while drawing to the canvas'));
       lastRenderError = undefined;
       return { drawn: true };
     },
@@ -969,7 +982,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
       if (error !== undefined) dropFrameObjects(g); // the next frame makes its own
       const l2 = lostNow(g);
       if (l2) throw new Error(`capture failed: ${l2}`);
-      if (error !== undefined) throw new Error(`capture failed: ${error} while drawing`);
+      if (error !== undefined) throw new Error(`capture failed: ${frameError(g, error, 'while drawing')}`);
       return c;
     },
 

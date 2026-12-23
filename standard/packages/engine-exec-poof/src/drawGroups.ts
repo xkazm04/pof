@@ -207,5 +207,21 @@ export function materialFlags(m: PoofMaterial, srgbOf: (id: number) => boolean |
   return f;
 }
 
-/** Instances a growing instance buffer holds for `n`: at least 64, a power of two. */
-export const instanceCapacityFor = (n: number): number => Math.max(64, 1 << Math.ceil(Math.log2(Math.max(n, 1))));
+/**
+ * Instances a growing instance buffer holds for `n`: at least 64 and a power of two, or exactly `n` where that many
+ * would pass `limit` bytes (the kernel's rule). `instanceRefusal` has already said whether `n` itself fits.
+ */
+export function instanceCapacityFor(n: number, limit = Infinity): number {
+  const doubled = Math.max(64, 1 << Math.ceil(Math.log2(Math.max(n, 1))));
+  return doubled * INSTANCE_BYTES > limit ? Math.max(n, 1) : doubled;
+}
+
+/**
+ * Why a frame cannot be drawn whose `instances` (the colour pass's and the casters', which share one buffer) pass
+ * `limit` bytes, in the kernel's words, or undefined when they fit: a locked list may repeat a handle, so only its length
+ * bounds them (Lists in the executor contract).
+ */
+export function instanceRefusal(instances: number, limit: number): string | undefined {
+  const bytes = instances * INSTANCE_BYTES;
+  return bytes > limit ? `the frame's ${instances} instances need ${bytes} bytes, over the instance buffer limit of ${limit} bytes` : undefined;
+}
