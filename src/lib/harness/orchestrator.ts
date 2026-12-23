@@ -1222,8 +1222,10 @@ export function createHarnessOrchestrator(
             cost.paused = true;
             saveCost(config.statePath, cost);
             paused = true;
-            const reason = formatCapReason(cost, budgetUsd);
-            emit({ type: 'harness:paused', reason });
+            // Not `harness:paused` yet: sessions may still be running, and a caller told "paused"
+            // may resume at once, which would put a second loop on the same tree. The loop reports
+            // the pause when the pool has drained.
+            emit({ type: 'harness:learning', learning: `${formatCapReason(cost, budgetUsd)}. No new session will start.` });
           }
           return;
         }
@@ -1494,9 +1496,15 @@ export function createHarnessOrchestrator(
     // resuming, and the API's event wiring set the in-memory status to
     // 'completed' so `action:'resume'` 409'd with "Harness is not paused".
     let stoppedForPause = false;
+    // The last pass of the pool was cut short by a pause, so it has not used up its iteration.
+    let passInterrupted = false;
 
-    while (plan.iteration < config.maxIterations) {
+    for (;;) {
       if (paused) {
+        if (passInterrupted) {
+          plan.iteration -= 1;
+          savePlan(config.statePath, plan);
+        }
         // `cost.paused` is set only by the budget governor in fillPool, so it
         // distinguishes a cap-hit from a user pause — the reason must not lie.
         emit({
@@ -1518,6 +1526,9 @@ export function createHarnessOrchestrator(
         break;
       }
 
+      // Checked after the pause: as the loop condition it let a pause in the last iteration fall
+      // through to the completion tail, and a run that was only paused could not be resumed.
+      if (plan.iteration >= config.maxIterations) break;
       plan.iteration++;
       emit({ type: 'harness:planning', iteration: plan.iteration });
 
@@ -1573,6 +1584,7 @@ export function createHarnessOrchestrator(
       // Run streaming pool for this iteration
       savePlan(config.statePath, plan);
       await runStreamingPool(plan, progress, gates, guide);
+      passInterrupted = paused;
 
       updatePlanStats(plan);
       savePlan(config.statePath, plan);

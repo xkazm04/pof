@@ -109,3 +109,37 @@ describe('an area that throws', () => {
     expect(events.some((e) => e.type === 'harness:area-failed' && /null/.test(e.reason))).toBe(true);
   });
 });
+
+describe('a pause is a pause, whenever it lands', () => {
+  it('in the last allowed iteration the run is paused, and a resume finishes it', async () => {
+    const { statePath, config } = seed([area('a'), area('b')], { maxIterations: 1, targetPassRate: 101 });
+    const orch = createHarnessOrchestrator(config);
+    const events = collect(orch);
+    hooks.execute = () => { orch.pause(); return undefined; };
+    await orch.start();
+    const { runId } = readRunMeta(statePath)!;
+    expect(events.filter((e) => e.type === 'harness:completed')).toHaveLength(0);
+    expect(getRun(runId)?.status).toBe('paused');
+    hooks.execute = null;
+    await orch.resume();
+    expect(hooks.runs).toEqual(['a', 'b']);
+    expect(getRun(runId)?.status).toBe('completed');
+  });
+
+  it('a cap hit is reported as paused only when no session is left running', async () => {
+    const { config } = seed([area('a'), area('b'), area('c')], { unlimited: false, budgetUsd: 2 }, { maxConcurrent: 2 });
+    let live = 0;
+    hooks.execute = async (id) => {
+      live += 1;
+      if (id === 'b') await new Promise((r) => setTimeout(r, 40));
+      live -= 1;
+      return { costUsd: 1.9 };
+    };
+    const orch = createHarnessOrchestrator(config);
+    const liveAtPause: number[] = [];
+    orch.on((e) => { if (e.type === 'harness:paused') liveAtPause.push(live); });
+    await orch.start();
+    expect(hooks.runs).toEqual(['a', 'b']);
+    expect(liveAtPause).toEqual([0]);
+  });
+});
