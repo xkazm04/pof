@@ -327,10 +327,12 @@ export async function POST(req: Request) {
         if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100) {
           return apiError('summary.overallScore must be a finite number between 0 and 100', 400);
         }
-        updateSessionSummary(
+        // The harness that sent this must learn when its result was not stored.
+        const stored = updateSessionSummary(
           sessionId, summary, durationMs, systemsTestedCount, findingsCount,
           completedSource,
         );
+        if (!stored) return apiError('Session not found', 404);
         await completeSessionPipeline(sessionId, completedSource);
         return apiSuccess({ ok: true });
       }

@@ -393,7 +393,8 @@ export function listSessions(limit?: number): PlaytestSession[] {
   return rows.map(rowToSession);
 }
 
-export function updateSessionStatus(id: string, status: PlaytestStatus) {
+/** @returns whether the session exists, so whether anything was written. */
+export function updateSessionStatus(id: string, status: PlaytestStatus): boolean {
   ensureTables();
   const db = getDb();
   const extras: Record<string, unknown> = {};
@@ -407,7 +408,7 @@ export function updateSessionStatus(id: string, status: PlaytestStatus) {
     vals.push(val);
   }
   vals.push(id);
-  db.prepare(`UPDATE game_director_sessions SET ${sets.join(', ')} WHERE id = ?`).run(...vals);
+  return db.prepare(`UPDATE game_director_sessions SET ${sets.join(', ')} WHERE id = ?`).run(...vals).changes > 0;
 }
 
 /**
@@ -415,6 +416,7 @@ export function updateSessionStatus(id: string, status: PlaytestStatus) {
  * being written: the simulator passes `'simulated'`, the external writer API's
  * `complete` action passes `'external'`. It is part of the same write as the
  * summary on purpose — a score and its provenance must never be settable apart.
+ * @returns whether the session exists, so whether the summary was stored.
  */
 export function updateSessionSummary(
   id: string,
@@ -423,15 +425,15 @@ export function updateSessionSummary(
   systemsTestedCount: number,
   findingsCount: number,
   source: SessionSource = 'simulated',
-) {
+): boolean {
   ensureTables();
   const db = getDb();
-  db.prepare(`
+  return db.prepare(`
     UPDATE game_director_sessions
     SET summary = ?, duration_ms = ?, systems_tested_count = ?, findings_count = ?,
         status = 'complete', completed_at = datetime('now'), source = ?
     WHERE id = ?
-  `).run(JSON.stringify(summary), durationMs, systemsTestedCount, findingsCount, source, id);
+  `).run(JSON.stringify(summary), durationMs, systemsTestedCount, findingsCount, source, id).changes > 0;
 }
 
 export function deleteSession(id: string) {
