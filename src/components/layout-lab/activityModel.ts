@@ -54,8 +54,6 @@ export interface ActivitySummary {
   state: LaneState;
   /** The collapsed chip's line. */
   label: string;
-  /** Longer form for the chip's `title` tooltip. */
-  detail: string;
 }
 
 /** How loudly a lane state must be reported. `unknown` deliberately outranks `attention`:
@@ -135,6 +133,5 @@ export function summarizeActivity(input: ActivityInput): ActivitySummary {
     state === 'attention'         ? `Needs you · ${named('attention')}` :
                                     'Nothing running';
 
-  const detail = lanes.map((l) => `${l.title}: ${l.label}`).join('\n');
-  return { lanes, state, label, detail };
+  return { lanes, state, label };
 }

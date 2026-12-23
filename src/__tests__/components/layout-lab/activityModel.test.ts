@@ -114,9 +114,10 @@ describe('summarizeActivity — one answer for the whole lab', () => {
       oneShot: { phase: 'failed', catalogId: 'items', currentStepIndex: 0, totalSteps: 0, refinementTurns: 0 },
     });
     expect(s.state).toBe('running-elsewhere');
-    expect(s.detail).toContain('spellbook/s1');
+    const said = s.lanes.map((l) => l.label).join('\n');
+    expect(said).toContain('spellbook/s1');
     // The failed job is still readable in the per-lane detail — nothing is swallowed.
-    expect(s.detail).toContain('failed');
+    expect(said).toContain('failed');
   });
 });
 
