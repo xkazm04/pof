@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { AuditBody } from '@/components/story/orrery/panel/AuditBody';
+import { OverviewBody } from '@/components/story/orrery/panel/OverviewBody';
 import { Connections } from '@/components/story/orrery/panel/Connections';
 import { buildOrreryModel } from '@/lib/story/orrery';
 import { honestyGraph, honestyModel, ix } from '@/__tests__/components/story/orrery/panelFixture';
@@ -9,6 +10,19 @@ import { honestyGraph, honestyModel, ix } from '@/__tests__/components/story/orr
 afterEach(cleanup);
 
 const more = (c: HTMLElement) => [...c.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Show '));
+
+describe('declared endings', () => {
+  it('an ending whose node is missing is listed as missing, so the rows add up to the count', () => {
+    const g = honestyGraph();
+    const model = buildOrreryModel({ ...g, endings: [...g.endings, { node: 'e.gone', label: 'The lost ending' }] }, 'gone');
+    const { container } = render(<OverviewBody model={model} onSelect={vi.fn()} />);
+    expect(container.textContent).toContain('2 declared');
+    const rows = [...container.querySelectorAll('[aria-label="Declared endings"] [data-role=orrery-rel]')].map((r) => r.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toContain('The lost ending');
+    expect(rows[1]).toContain('no node e.gone in this story');
+  });
+});
 
 describe('long lists in the inspector', () => {
   it('the audit shows its later findings on request', () => {

@@ -66,7 +66,9 @@ export function OverviewBody({ model, onSelect }: OverviewBodyProps) {
         <Rels label="Declared endings">
           {raw.endings.map((e, q) => {
             const i = model.idx.get(e.node);
-            if (i === undefined) return null;
+            if (i === undefined) {
+              return <RelRow key={`${e.node}-${q}`} dir="in" glyph="✕" title={e.label || e.node} meta={`no node ${e.node} in this story`} />;
+            }
             const bad = R[i].flags;
             return (
               <RelRow
