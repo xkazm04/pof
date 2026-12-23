@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import Sim from '@/app/sim/page';
+import Sim, * as simRoute from '@/app/sim/page';
 import { SimPage } from '@/components/sim/SimPage';
 import { Tables } from '@/components/sim/SimSections';
 import { designedBars, measuredBars, sessionGrid, stationGrid } from '@/components/sim/simModel';
@@ -105,6 +105,10 @@ describe('/sim page', () => {
     const best = Math.min(...bars.map((b) => b.seconds));
     expect(bars.filter((b) => b.seconds === best).length).toBeGreaterThan(1);
     expect(bars.every((b) => b.best === (b.seconds === best))).toBe(true);
+  });
+
+  it('the browser tab names the page', () => {
+    expect((simRoute as { metadata?: { title?: string } }).metadata?.title).toBe('Combat lab · PoF');
   });
 
   it('the page hands the first read to the lab', async () => {

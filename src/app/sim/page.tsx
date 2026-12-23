@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import { SimPage } from '@/components/sim/SimPage';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { serveCombatLab } from '@/lib/games/combatLab/serveCombatLab';
 import type { CombatLabRead } from '@/lib/games/combatLab/combatTypes';
 import { logger } from '@/lib/logger';
+
+export const metadata: Metadata = {
+  title: 'Combat lab · PoF',
+  description: 'A game\'s combat tables, time to kill, arena stations and play sessions.',
+};
 
 /**
  * /sim?g=<game>&from=<room> — the game's combat lab (descope plan B3). Declared in `src/lib/shell/surfaces.ts`.
