@@ -23,4 +23,12 @@ describe('the lab header on a narrow window', () => {
     for (const el of [...zones, views]) expect(el.style.flexWrap).toBe('wrap');
     for (const z of zones) expect(z.style.maxWidth).toBe('100%');
   });
+
+  it('keeps the right group together: the bridge does not push Search and the activity chip to mid-header', async () => {
+    render(<LayoutLab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Production' }, { timeout: 30_000 }));
+    const bridge = await screen.findByRole('button', { name: /Bridge Doctor/ }, { timeout: 30_000 });
+    expect(bridge.closest('header')).not.toBeNull();
+    expect(bridge.parentElement!.style.marginLeft).toBe('');
+  });
 });

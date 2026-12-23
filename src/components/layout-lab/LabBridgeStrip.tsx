@@ -65,7 +65,7 @@ export function LabBridgeStrip({ t }: LabBridgeStripProps) {
   };
 
   return (
-    <span {...wrapperProps} style={{ marginLeft: 'auto', position: 'relative' }}>
+    <span {...wrapperProps} style={{ position: 'relative' }}>
       <Button
         onClick={toggle}
         aria-haspopup="dialog"
