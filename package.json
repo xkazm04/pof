@@ -32,8 +32,6 @@
     "typecheck:tsc6": "tsc6 --noEmit"
   },
   "dependencies": {
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.2",
     "better-sqlite3": "^13.2.0",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.95.0",
