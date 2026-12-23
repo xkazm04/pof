@@ -331,7 +331,7 @@ The Floor Plan draws one room for each thing that has a source, so fill the sour
 Never restate what Poof derives: decisions by state, problems, evidence freshness, recent changes. **Ask, never invent**: every number comes from a file, a count or a check.
 
 ## Views (stored, not drawn)
-No page draws a view: write none while onboarding, and never tell the owner they will see one. The op still works.
+No page draws a view: write none while onboarding, and never promise one to the owner.
 \`{ op: "setView", target, room?, hall? }\`: \`target\` an area id or a decision id; a room holds at most ${VIEW_ROOM_MAX} blocks, the hall ${VIEW_HALL_MAX}; each write replaces the view, \`clear: true\` deletes it.
 - **vision**: a \`progress\` of playtime toward the estimated whole, \`parts\` per act; when the estimate moves keep the old one as \`was\` + \`wasOn\`.
 - **play, systems, ship, rights**: a short hall each (a core-loop \`steps\` cycle, a systems \`checklist\`, the store \`checklist\`, provenance \`facts\`).

@@ -83,7 +83,7 @@ for (const [size, width, height] of args.includes('--quick') ? [['wide', 1440, 9
     let answered = 0;
     for (const item of waiting.slice(0, 20)) {
       await page.goto(base + at(`hall/${item}`)); await page.waitForTimeout(800);
-      if (!(await page.getByText('cannot be answered from the Hall').count())) answered++; else console.log(`  cannot be answered in the Hall: ${item}`);
+      if (!(await page.getByText(/cannot be \w+ (from|in) the Hall/).count())) answered++; else console.log(`  cannot be answered in the Hall: ${item}`);
     }
     if (waiting.length) console.log(`  ${answered} of the first ${Math.min(20, waiting.length)} waiting things can be answered in the Hall`);
   }
