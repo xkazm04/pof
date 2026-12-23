@@ -1,7 +1,7 @@
 /**
  * A question or an agent's draft (prototype `hall.js` `single`): the recorded answer, the draft (confirm as proposed /
  * change / later) or the owner's own answer, beside the art of its subject, what it depends on and what it unblocks.
- * A draft is never shown as an answer.
+ * A draft is never shown as an answer. Where the decision does not read as proven, it says why.
  */
 import type { Entry } from './docket';
 import { Icon } from './Icon';
@@ -64,6 +64,7 @@ export function DecisionMatter(p: MatterProps) {
             : <Prose text={text} className={m.bigtext} />}
           {draft && dec.answer ? <><div className={ui.label}>Recorded answer until you confirm</div><Prose text={dec.answer} /></> : null}
           {dec.answer ? <div className={ui.by}><PickStamp who={dec.answeredBy} when={dec.answeredAt ? hallDate(dec.answeredAt, true) : undefined} /></div> : null}
+          {dec.unproven?.length ? <><div className={ui.label}>Not proven</div><Prose text={dec.unproven.join('\n\n')} /></> : null}
           <div className={m.source}><Icon name="file" size={16} />{atStr(dec, 'source') ?? dec.stateBasis}</div>
         </article>
         <div className={m.aside}>

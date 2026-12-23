@@ -79,6 +79,7 @@ b > .mark { font: inherit; color: var(--ink); }
 .checks b { display: block; font: 700 13px/1.35 var(--font-label); }
 .checks b small { font-size: 12px; font-weight: 450; margin-left: 8px; }
 .checks li[data-failed] b { color: var(--signal-bad-ink); }
+.checks small[data-content] { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-3); }
 .problem details { margin-bottom: 6px; }
 .problem summary { cursor: pointer; font: 650 13px/1.35 var(--font-label); color: var(--ink); padding: 4px 0; }
 .problem details p { overflow-wrap: anywhere; }
