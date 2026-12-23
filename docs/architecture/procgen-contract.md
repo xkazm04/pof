@@ -19,6 +19,8 @@ Governing standard: ai-registry `game-production/procedural-level-planning` (tec
 
 The browser preview narrows further **per algorithm** through `algo-params.ts`: it gives the reason a control does nothing for the selected algorithm, so a screen can disable it instead of showing it live and inert.
 
+**The room band is kept.** BSP and WFC draw one room count from the band, both ends included, and make exactly that many rooms, fewer only when the grid has no space for more. Before 2026-12-23 a band of 5 to 10 gave 14.3 rooms on average in BSP and 10.9 in WFC (`procgen-room-band.test.ts`). The draw is the generator's first, so a BSP or WFC seed shows another layout than it did before that date.
+
 ## 2. Connectivity is a linted property, and the lint reports what it changed
 
 `PreviewStats.connectivity` is *largest passable region / all passable cells*. Reporting it was never the hard part; the gap was that a fragmented cave was flagged with no way to fix it.
@@ -70,7 +72,7 @@ A new exporter must write every field in `REQUIRED_FIELDS` of `procgen_replay.py
 
 ## 6. What connects a fragmented preview, measured
 
-WFC 64x64 with band 8-15 stays fragmented on all 64 seeds after 1337 (the first connected seed is 1439) and at every corridor width. Its one working lever is the room band (8-15 → 24-45). A fragmented cellular cave is fixed by Ensure Connected, by a 128x128 grid, or by most nearby seeds. Perlin has no lever that connects it; only a few nearby seeds do.
+WFC 64x64 with band 8-15 stays fragmented on all 64 seeds after 1337 (the first connected seed is 1927) and at every corridor width. Its one working lever is the room band, and only a dense one: 24-45 connects 1 of those 64 seeds, 40-60 connects 33. Measured again on 2026-12-23, when the generators began to keep to the band. A fragmented cellular cave is fixed by Ensure Connected, by a 128x128 grid, or by most nearby seeds. Perlin has no lever that connects it; only a few nearby seeds do.
 
 ## Where to look
 

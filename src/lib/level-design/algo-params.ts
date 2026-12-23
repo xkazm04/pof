@@ -24,10 +24,11 @@ const PERLIN_REASON =
   'Perlin noise thresholds a continuous height field into terrain — it produces regions, not discrete rooms or corridors.';
 
 export const ALGO_PARAM_SUPPORT: Record<PreviewAlgorithm, Record<AlgoParamKey, string | null>> = {
-  // Split depth is driven by the room band; corridors are carved between leaves.
+  // The room count is drawn from the band and the grid is split into that many leaves; corridors
+  // are carved between them.
   bsp: { roomCountMin: null, roomCountMax: null, corridorWidth: null },
-  // The room band sets the tile collapse probability; doors are widened to the
-  // corridor width.
+  // The room count is drawn from the band and that many tiles collapse to rooms; doors are widened
+  // to the corridor width.
   wfc: { roomCountMin: null, roomCountMax: null, corridorWidth: null },
   cellular: { roomCountMin: CELLULAR_REASON, roomCountMax: CELLULAR_REASON, corridorWidth: CELLULAR_REASON },
   perlin: { roomCountMin: PERLIN_REASON, roomCountMax: PERLIN_REASON, corridorWidth: PERLIN_REASON },

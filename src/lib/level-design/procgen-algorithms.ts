@@ -58,22 +58,42 @@ interface BSPNode {
   left?: BSPNode; right?: BSPNode; room?: PreviewRoom;
 }
 
-function splitBSP(node: BSPNode, minSize: number, rng: FRandomStream, depth: number): void {
-  if (depth <= 0 || (node.w <= minSize * 2 && node.h <= minSize * 2)) return;
+/** How many rooms to make: one draw over the whole band, both ends included. */
+function roomTarget(p: AlgoParams, rng: FRandomStream): number {
+  const band = normalizeRoomBand(p.roomCountMin, p.roomCountMax);
+  return band.min + rng.randHelper(band.max - band.min + 1);
+}
+
+/** Cut the node in two across its longer side. Only called when that side holds two nodes of `minSize`. */
+function splitNode(node: BSPNode, minSize: number, rng: FRandomStream): [BSPNode, BSPNode] {
   const splitH = node.w < node.h ? true : node.h < node.w ? false : rng.getFraction() > 0.5;
   if (splitH) {
-    if (node.h < minSize * 2) return;
     const s = Math.floor(minSize + rng.getFraction() * (node.h - minSize * 2));
     node.left = { x: node.x, y: node.y, w: node.w, h: s };
     node.right = { x: node.x, y: node.y + s, w: node.w, h: node.h - s };
   } else {
-    if (node.w < minSize * 2) return;
     const s = Math.floor(minSize + rng.getFraction() * (node.w - minSize * 2));
     node.left = { x: node.x, y: node.y, w: s, h: node.h };
     node.right = { x: node.x + s, y: node.y, w: node.w - s, h: node.h };
   }
-  splitBSP(node.left, minSize, rng, depth - 1);
-  splitBSP(node.right, minSize, rng, depth - 1);
+  return [node.left, node.right];
+}
+
+/**
+ * Split until there is one leaf per wanted room, the largest leaf first. A split to a fixed depth
+ * can only make about 2, 4, 8, 16 … rooms, so a band of 5 to 10 used to give 14. Stops early when
+ * no leaf is large enough for two rooms.
+ */
+function splitBSP(root: BSPNode, minSize: number, rng: FRandomStream, leafCount: number): void {
+  const leaves = [root];
+  while (leaves.length < leafCount) {
+    let at = -1;
+    leaves.forEach((n, i) => {
+      if (Math.max(n.w, n.h) >= minSize * 2 && (at < 0 || n.w * n.h > leaves[at].w * leaves[at].h)) at = i;
+    });
+    if (at < 0) return;
+    leaves.splice(at, 1, ...splitNode(leaves[at], minSize, rng));
+  }
 }
 
 function placeRooms(node: BSPNode, min: number, max: number, rng: FRandomStream, rooms: PreviewRoom[]): void {
@@ -123,22 +143,12 @@ function connect(grid: CellType[][], node: BSPNode, cw: number, rng: FRandomStre
   if (a && b) carveCorridor(grid, a, b, cw, w, h);
 }
 
-/** Split depth that can yield at least `rooms` leaves, clamped to the BSP budget. */
-function depthFor(rooms: number): number {
-  return Math.max(2, Math.min(6, Math.ceil(Math.log2(Math.max(2, rooms)))));
-}
-
 export function bspGrid(w: number, h: number, p: AlgoParams, rng: FRandomStream): GridResult {
   const grid = emptyGrid(w, h);
   const minRoom = Math.max(3, Math.floor(Math.min(w, h) / 12));
   const maxRoom = Math.max(minRoom + 2, Math.floor(Math.min(w, h) / 4));
-  // Both ends of the room band are read: the max sets the split depth, and the
-  // MIN raises the floor on it — the parameter that used to have no consumer at
-  // all. Raising Min Rooms therefore subdivides further, as the label implies.
-  const band = normalizeRoomBand(p.roomCountMin, p.roomCountMax);
-  const iterations = Math.max(depthFor(band.min), depthFor(band.max));
   const root: BSPNode = { x: 0, y: 0, w, h };
-  splitBSP(root, minRoom + 2, rng, iterations);
+  splitBSP(root, minRoom + 2, rng, roomTarget(p, rng));
   const rooms: PreviewRoom[] = [];
   placeRooms(root, minRoom, maxRoom, rng, rooms);
   for (const r of rooms) {
@@ -191,28 +201,23 @@ export function cellularGrid(w: number, h: number, _p: AlgoParams, rng: FRandomS
 export function wfcGrid(w: number, h: number, p: AlgoParams, rng: FRandomStream): GridResult {
   const tile = Math.max(5, Math.floor(Math.min(w, h) / 8));
   const cols = Math.max(1, Math.floor(w / tile)), rowsN = Math.max(1, Math.floor(h / tile));
-  // The room band drives the collapse probability: a tile becomes a room often
-  // enough that the expected room count lands inside [min, max]. Before this the
-  // rate was a hardcoded 0.45 and the band was never dereferenced at all.
-  const band = normalizeRoomBand(p.roomCountMin, p.roomCountMax);
+  // Collapse one tile to a room at a time until the wanted number is there. A tile next to rooms is
+  // more likely to be the next one. A yes or no per tile, with that bias on top, went past the band.
   const tiles = cols * rowsN;
-  const target = Math.max(1, Math.min(tiles, Math.round((band.min + band.max) / 2)));
-  const baseChance = Math.min(0.95, Math.max(0.05, target / tiles));
-  // Collapse each tile to room/gap, biased toward neighbours already collapsed to rooms.
+  const target = Math.min(tiles, roomTarget(p, rng));
+  const baseChance = target / tiles;
   const filled: boolean[][] = Array.from({ length: rowsN }, () => new Array<boolean>(cols).fill(false));
-  const order: Array<[number, number]> = [];
-  for (let r = 0; r < rowsN; r++) for (let c = 0; c < cols; c++) order.push([r, c]);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = rng.randHelper(i + 1);
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  for (const [r, c] of order) {
-    let neighbours = 0;
-    if (r > 0 && filled[r - 1][c]) neighbours++;
-    if (r < rowsN - 1 && filled[r + 1][c]) neighbours++;
-    if (c > 0 && filled[r][c - 1]) neighbours++;
-    if (c < cols - 1 && filled[r][c + 1]) neighbours++;
-    filled[r][c] = rng.chance(baseChance + neighbours * 0.18);
+  const isRoom = (r: number, c: number) => (filled[r]?.[c] ? 1 : 0);
+  const open: Array<[number, number]> = [];
+  for (let r = 0; r < rowsN; r++) for (let c = 0; c < cols; c++) open.push([r, c]);
+  for (let made = 0; made < target; made++) {
+    const weights = open.map(([r, c]) =>
+      baseChance + 0.18 * (isRoom(r - 1, c) + isRoom(r + 1, c) + isRoom(r, c - 1) + isRoom(r, c + 1)));
+    let left = rng.getFraction() * weights.reduce((sum, x) => sum + x, 0);
+    let at = 0;
+    while (at < open.length - 1 && left >= weights[at]) left -= weights[at++];
+    const [[r, c]] = open.splice(at, 1);
+    filled[r][c] = true;
   }
   const grid = emptyGrid(w, h);
   const rooms: PreviewRoom[] = [];
