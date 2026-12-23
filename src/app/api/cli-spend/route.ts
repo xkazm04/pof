@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   recordSpend,
   getSpendDashboard,
@@ -80,6 +81,8 @@ export async function GET(req: NextRequest) {
 //   { action: 'set-budget', dailyLimitUsd, monthlyLimitUsd }  → update budget
 //   { ...spend fields }                                       → record a run
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json().catch(() => undefined);
     // A body that is not a JSON object is the caller's error (400), not a server fault.

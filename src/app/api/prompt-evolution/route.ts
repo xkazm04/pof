@@ -1,5 +1,6 @@
 import { type NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   createVariant,
   seedBaselineVariant,
@@ -35,6 +36,8 @@ function trialOutcomeError({ success, durationMs }: PromptEvolutionRequest): str
 }
 
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = (await req.json()) as PromptEvolutionRequest | null;
     if (!body || typeof body !== 'object') return apiError('A JSON object with an action is required', 400);

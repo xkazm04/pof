@@ -5,6 +5,7 @@
 
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { TaskRecord, TaskStatus, TaskRegistryAction } from '@/types/cli-task-registry';
 
@@ -48,6 +49,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const crossSite = refuseCrossSite(request);
+  if (crossSite) return crossSite;
   try {
     const body = await request.json().catch(() => undefined);
     // A body that is not a JSON object is the caller's error (400), not a server fault.
@@ -125,6 +128,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const crossSite = refuseCrossSite(request);
+  if (crossSite) return crossSite;
   const { searchParams } = new URL(request.url);
   const taskId = searchParams.get('taskId');
   if (!taskId) return apiError('taskId is required', 400);
