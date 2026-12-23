@@ -5,14 +5,14 @@
  * A bake is the expensive step, so its result (the four texture descriptors) is cached under a key of
  * everything that determines its pixels and their encoding: the recipe fields the world function and
  * the planners read, a hash of the ground sets' decoded content, the region, the texel counts, the
- * gutter, the occluder boxes within reach (and with `water` the far occluders within reach), the codec settings, `BAKE_VERSION` and the digest of the code the bake
+ * gutter, the occluder boxes within reach (and with `water` the far occluders within reach), the codec settings and the encoder's arguments, `BAKE_VERSION` and the digest of the code the bake
  * worker runs (`BAKE_CODE_FILES`), so an edit of the bake or the world function misses. A hit counts only
  * when all four blobs are still in the store; the blobs land before the cache entry that names them.
  * The bake pool is started on the first miss, so a finished cook resumes without starting it.
  */
 import { createHash } from 'node:crypto';
 import { TextureResourceSchema, type HeightfieldResource, type TextureResource } from '@pof-std/contracts';
-import { sourceDigest, TEXTURE_CODEC_VERSION, type BlobStore, type CookCache, type KtxTool, type MaterialDraft, type TextureCooker } from '@pof-std/engine-cook';
+import { ktxArgs, sourceDigest, TEXTURE_CODEC_VERSION, type BlobStore, type CookCache, type KtxTool, type MaterialDraft, type TextureCooker } from '@pof-std/engine-cook';
 import { encodePhf1, type Grid, type Heightfield } from '@pof-std/engine-world';
 import type { BakeJob, Occluder, TerrainMaps } from './bake.ts';
 import { createBakePool, type BakePool } from './bakePool.ts';
@@ -74,8 +74,9 @@ export async function putHeightfield(store: BlobStore, h: Heightfield): Promise<
   return { kind: 'heightfield', sha256: put.sha256, bytes: put.bytes, codecVersion: PHF1_CODEC_VERSION, codec: 'phf1', samples: h.samples, spacing: h.spacing };
 }
 
-/** A bake's cache key: see the header. `code` defaults to `bakeCodeDigest()`. */
-export function bakeCacheKey(recipe: Recipe, groundKey: string, job: BakeJob, toolSha256: string, code: string = bakeCodeDigest()): unknown {
+/** A bake's cache key: see the header. `code` defaults to `bakeCodeDigest()`; `args` is a seam for tests. */
+export function bakeCacheKey(recipe: Recipe, groundKey: string, job: BakeJob, toolSha256: string, code: string = bakeCodeDigest(), args: typeof ktxArgs = ktxArgs): unknown {
+  const { supercompression, gutter } = recipe;
   return {
     stage: 'bake',
     version: BAKE_VERSION,
@@ -83,7 +84,10 @@ export function bakeCacheKey(recipe: Recipe, groundKey: string, job: BakeJob, to
     world: { seed: recipe.seed, grid: recipe.grid, heightSpacing: recipe.heightSpacing, town: recipe.town, bridge: recipe.bridge, routes: recipe.routes },
     ground: groundKey,
     job,
-    encode: { supercompression: recipe.supercompression, toolSha256, codecVersion: TEXTURE_CODEC_VERSION },
+    encode: {
+      supercompression, toolSha256, codecVersion: TEXTURE_CODEC_VERSION,
+      args: MAPS.map((role) => args({ role, channels: 'rgb', supercompression, gutter }, 'input.png', 'output.ktx2')),
+    },
   };
 }
 

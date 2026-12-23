@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalJson, meshCodeDigest, sourceDigest, type MeshRecipe } from '@pof-std/engine-cook';
+import { canonicalJson, ktxArgs, meshCodeDigest, sourceDigest, type MeshRecipe } from '@pof-std/engine-cook';
 import { describe, expect, it } from 'vitest';
 import { BAKE_CODE_FILES, BAKE_VERSION, bakeCacheKey, bakeCodeDigest, createTerrainCooker, terrainBakeJob, type TerrainCookerOptions } from '../src/cookTerrain.ts';
 import { defaultRelief } from '../src/relief.ts';
@@ -64,6 +64,12 @@ describe('the bake cache key', () => {
     const o = { store: {}, cache: {}, textures: {}, tool: { sha256: 't' }, source: { synthetic: true }, groundKey: 'g', occluders: [] } as unknown as Omit<TerrainCookerOptions, 'recipe'>;
     expect(() => createTerrainCooker({ ...o, recipe: wet })).toThrow(/far occluders/);
     expect(() => createTerrainCooker({ ...o, recipe })).not.toThrow();
+  });
+
+  it('changes with the encoder\'s arguments: the entry holds the maps already encoded', () => {
+    const key = (args?: typeof ktxArgs) => canonicalJson(bakeCacheKey(recipe, 'g'.repeat(64), job, 't'.repeat(64), undefined, args));
+    expect(key()).toBe(key(ktxArgs));
+    expect(key((...a) => ktxArgs(...a).map((x) => (x === '2' ? '3' : x)))).not.toBe(key());
   });
 
   it('changes when the code digest changes, and only then for the same inputs', () => {
