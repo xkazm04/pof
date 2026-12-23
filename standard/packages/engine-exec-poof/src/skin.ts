@@ -93,10 +93,17 @@ export function packPalettes<M extends JointCounted, T>(view: RenderWorldView, p
  * row's mesh when that mesh is held and `skin1` (`jointCountOf(meshId)`, undefined otherwise).
  */
 export function applyPosesTo(poses: PoseTable, b: PoseBatch, view: RenderWorldView, jointCountOf: (mesh: number) => number | undefined): PoseResult {
-  const rowOf = new Map<number, number>();
-  for (let r = 0; r < view.count; r++) rowOf.set(view.handles[r], r);
+  // The rows of the handles the batch names, and no others: a batch poses a few characters of a world of thousands of
+  // rows, every frame. Found when the table asks for the first one, which it does only for a well-formed batch.
+  let rowOf: Map<number, number> | undefined;
+  const find = (): Map<number, number> => {
+    const named = new Set<number>(b.handles);
+    const rows = new Map<number, number>();
+    for (let r = 0; r < view.count && rows.size < named.size; r++) if (named.has(view.handles[r])) rows.set(view.handles[r], r);
+    return rows;
+  };
   return poses.apply(b, (h): PoseTarget => {
-    const r = rowOf.get(h);
+    const r = (rowOf ??= find()).get(h);
     if (r === undefined) return 'not-live';
     return jointCountOf(view.meshes[r]) ?? 'not-skinned';
   });

@@ -95,6 +95,29 @@ describe('the palette packing both backends share', () => {
     expect(applyPosesTo(poses, poseOf(2, [{ handle: 2, joints: [IDENTITY_PALETTE, IDENTITY_PALETTE], radius: 1 }]), view, () => undefined)).toEqual({ ok: false, refusal: { reason: 'not-skinned', index: 0 } });
     expect(poses.seq()).toBe(1);
   });
+
+  it('looks up only the rows a pose batch names, however many the world holds', () => {
+    const rows = 5000;
+    const w = createRenderWorld(rows);
+    const b = emptyBatch(1);
+    b.create = {
+      handles: Uint32Array.from({ length: rows }, (_, i) => i + 1), entityIds: new Uint32Array(rows), meshes: new Uint32Array(rows).fill(1),
+      materials: new Uint32Array(rows).fill(1), parts: new Uint32Array(rows), boundsRadii: new Float32Array(rows).fill(1),
+      transforms: new Float32Array(rows * 16), tints: new Uint8Array(rows * 4), lights: new Uint8Array(rows * 2),
+    };
+    expect(w.apply(b).ok).toBe(true);
+    const poses = createPoseTable();
+    const batch = poseOf(1, [{ handle: 7, joints: [IDENTITY_PALETTE], radius: 1 }, { handle: rows, joints: [IDENTITY_PALETTE], radius: 1 }]);
+    const set = vi.spyOn(Map.prototype, 'set');
+    let entries: number;
+    try {
+      expect(applyPosesTo(poses, batch, w.view(), () => 1)).toEqual({ ok: true });
+      entries = set.mock.calls.length;
+    } finally {
+      set.mockRestore();
+    }
+    expect(entries).toBeLessThan(20);
+  });
 });
 
 /* --------------------------------------------------------------------------------------------------- the sources */
