@@ -25,7 +25,6 @@ import { useCanonStore } from '../canonStore';
 import { buildStepProducePrompt } from '@/lib/catalog/stepPrompt';
 import { useStepProduceDoor } from './shared/useStepProduceDoor';
 import { isCliEligible, useLiveProduceMode } from '../labProduceMode';
-import { logger } from '@/lib/logger';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { linkTargetsExist, readLinks } from '@/lib/catalog/acceptance/linkCheckers';
 import { resolveTableView } from '@/lib/catalog/tableView';
@@ -446,15 +445,8 @@ export function ArchetypeStep({ t, entity, step, spec, catalogId }: { t: LabThem
   // `?? ''`, so every step whose checker returned no `reason` produced with NO instruction.
   const runFix = (fixDir?: string) => {
     const dir = fixDir?.trim() || spec.defaultDirection?.trim() || fixDirectionFor(spec, judged);
-    if (spec.view.kind === 'gallery') generate(dir, buildPrompt(dir));
-    else {
-      try {
-        void Promise.resolve(dispatchProduce({ direction: dir, prompt: buildPrompt(dir) }))
-          .catch((e: unknown) => logger.error('[ArchetypeStep] produce fix failed', e));
-      } catch (e) {
-        logger.error('[ArchetypeStep] produce fix failed', e);
-      }
-    }
+    if (spec.view.kind !== 'gallery') return dispatchProduce({ direction: dir, prompt: buildPrompt(dir) });
+    generate(dir, buildPrompt(dir));
   };
 
   const cli = (onComplete: CliProduceProps['onComplete']) => (

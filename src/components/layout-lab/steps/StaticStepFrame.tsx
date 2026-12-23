@@ -92,7 +92,7 @@ export function StaticStepFrame({ t, entity, step, panels }: {
   // is proved by the drain, not by re-producing from this panel.
   return (
     <StepFrame t={t} acceptance={acceptance}
-      onFix={acceptance.status === 'deferred' || held ? undefined : () => { void runProduce(); }}
+      onFix={acceptance.status === 'deferred' || held ? undefined : () => runProduce()}
       catalogId="items" step={step}
       panels={[
         ...panels({ art, runProduce, liveEligible, live, stepPrompt }),

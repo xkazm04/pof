@@ -6,6 +6,7 @@ import { labPanelStyle, type LabTheme } from '../theme';
 import { STATUS_GLYPH, STATUS_WORD, statusColor, type StatusKind } from '../statusLanguage';
 import { ProvenanceStrip } from './shared/ProvenanceStrip';
 import type { SelectionSource } from './shared/genHistory';
+import type { ProduceOutcome } from '../labProduceMode';
 import { getStepFact } from '@/lib/status/statusModel';
 import type { JudgeAttribution } from '@/lib/catalog/acceptance/types';
 import type { AcceptanceExplanation } from '@/lib/catalog/acceptance/explainAcceptance';
@@ -70,7 +71,9 @@ export function StepFrame({ t, acceptance, panels, onFix, catalogId, step, selec
   t: LabTheme;
   acceptance: Acceptance;
   panels: StepPanel[];
-  onFix?: (fixDirection?: string) => void;
+  /** Return the dispatch's promise: the button stays off until it settles, and a fix that was
+   *  refused or not accepted is explained in the banner. */
+  onFix?: (fixDirection?: string) => void | ProduceOutcome | Promise<void | ProduceOutcome>;
   /** Catalog + step name — resolve the audited StepFact for the provenance strip. */
   catalogId?: string;
   step?: string;
@@ -90,12 +93,17 @@ export function StepFrame({ t, acceptance, panels, onFix, catalogId, step, selec
   // dispatches for one intended action. `fixing` drives the disabled + label swap.
   const fixLatch = useRef(false);
   const [fixing, setFixing] = useState(false);
+  const [fixFailure, setFixFailure] = useState<string | null>(null);
   const handleFix = async () => {
     if (fixLatch.current) return;
     fixLatch.current = true;
     setFixing(true);
+    setFixFailure(null);
     try {
-      await Promise.resolve(onFix?.(acceptance.fixDirection));
+      const outcome = await onFix?.(acceptance.fixDirection);
+      if (outcome && !outcome.ok) setFixFailure(outcome.msg ?? 'The fix was not accepted.');
+    } catch (e) {
+      setFixFailure(e instanceof Error && e.message ? e.message : 'The fix could not be sent.');
     } finally {
       fixLatch.current = false;
       setFixing(false);
@@ -200,6 +208,9 @@ export function StepFrame({ t, acceptance, panels, onFix, catalogId, step, selec
               </button>
             )}
           </div>
+        )}
+        {showFix && fixFailure && (
+          <span role="alert" data-testid="acceptance-fix-result" style={{ fontSize: 14, color: t.bad, position: 'relative', overflowWrap: 'anywhere' }}>✗ {fixFailure}</span>
         )}
       </div>
 
