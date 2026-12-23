@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { StepFrame, type StepPanel } from './StepFrame';
 import { CliProduce, type CliProduceProps } from './shared/CliProduce';
 import { CandidateGallery } from './shared/CandidateGallery';
+import { GeneratedArtError } from './shared/GeneratedArtError';
 import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { ChartPanel, type BarsRow, type ScatterPoint } from '@/components/layout-lab/ui/ChartPanel';
 import { GlbPreviewPanel, GLB_PREVIEW_LABEL } from '@/components/ui/three/GlbPreviewPanel';
@@ -338,9 +339,10 @@ export function ArchetypeStep({ t, entity, step, spec, catalogId }: { t: LabThem
     () => (catalogId ? { catalogId, step } : null),
     [catalogId, step],
   );
-  const imageAssets = useGeneratedImageAssets(isGallery && !wants3d, imageMatch);
-  const meshAssets = useGeneratedMeshAssets(wants3d);
-  const galleryAssets = wants3d ? meshAssets : imageAssets;
+  const imageRead = useGeneratedImageAssets(isGallery && !wants3d, imageMatch);
+  const meshRead = useGeneratedMeshAssets(wants3d);
+  const artRead = wants3d ? meshRead : imageRead;
+  const galleryAssets = artRead.assets;
   const galleryCandidates = useCallback(
     (dir: string, seq: number) => {
       if (spec.view.kind !== 'gallery') return [];
@@ -488,6 +490,7 @@ export function ArchetypeStep({ t, entity, step, spec, catalogId }: { t: LabThem
         // written by other sessions, the MCP submit path and headless drains. A throw here
         // costs this panel, never the acceptance verdict or the Raw artifact beside it.
         <PanelCrashBoundary t={t} panel="candidate gallery" step={step}>
+          <GeneratedArtError read={artRead} />
           <CandidateGallery t={t} history={history} onSelect={reselect}
             emptyHint="No candidates yet — run Produce to generate the first batch." />
         </PanelCrashBoundary>

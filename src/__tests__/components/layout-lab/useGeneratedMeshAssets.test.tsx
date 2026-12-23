@@ -24,15 +24,15 @@ describe('useGeneratedMeshAssets', () => {
       },
     });
     const { result } = renderHook(() => useGeneratedMeshAssets(true));
-    await waitFor(() => expect(result.current).toHaveLength(1));
-    expect(result.current[0].slug).toBe('character_3d_generation');
-    expect(result.current[0].name).toBe('character_3d_generation_a2 · tripo3d');
-    expect(result.current[0].url).toBe('/api/visual-gen/asset/character_3d_generation_a2.glb?dir=tripo3d');
+    await waitFor(() => expect(result.current.assets).toHaveLength(1));
+    expect(result.current.assets[0].slug).toBe('character_3d_generation');
+    expect(result.current.assets[0].name).toBe('character_3d_generation_a2 · tripo3d');
+    expect(result.current.assets[0].url).toBe('/api/visual-gen/asset/character_3d_generation_a2.glb?dir=tripo3d');
   });
 
   it('does not fetch when disabled', () => {
     const { result } = renderHook(() => useGeneratedMeshAssets(false));
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
     expect(tryApiFetch).not.toHaveBeenCalled();
   });
 });
@@ -50,6 +50,6 @@ describe('useGeneratedMeshAssets — malformed manifest', () => {
     await new Promise((r) => setTimeout(r, 0));
     process.off('unhandledRejection', onRejection);
     expect(rejections).toEqual([]);
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
   });
 });

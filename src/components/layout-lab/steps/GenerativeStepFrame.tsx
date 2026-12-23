@@ -4,6 +4,7 @@ import { useCallback, useMemo } from 'react';
 import { StepFrame, type StepPanel } from './StepFrame';
 import { CliProduce } from './shared/CliProduce';
 import { CandidateGallery } from './shared/CandidateGallery';
+import { GeneratedArtError } from './shared/GeneratedArtError';
 import { RawArtifactDisclosure } from './shared/RawArtifactDisclosure';
 import { StepHistoryPanel } from './shared/StepHistoryPanel';
 import { PanelCrashBoundary } from '../StepCrashBoundary';
@@ -74,7 +75,8 @@ export function GenerativeStepFrame({
   // disk while the panel captioned a CSS gradient as the output. A step with no art gets
   // `[]` and every slot stays an honest deterministic swatch.
   const imageMatch = useMemo(() => ({ catalogId: 'items', step }), [step]);
-  const imageAssets = useGeneratedImageAssets(true, imageMatch);
+  const artRead = useGeneratedImageAssets(true, imageMatch);
+  const imageAssets = artRead.assets;
   const galleryCandidates = useCallback(
     (dir: string, seq: number) => withGeneratedImages(candidates(dir, seq), imageAssets, seq),
     [candidates, imageAssets],
@@ -102,6 +104,7 @@ export function GenerativeStepFrame({
     // never the acceptance banner, Produce or the Raw artifact window.
     node: (
       <PanelCrashBoundary t={t} panel="candidate gallery" step={step}>
+        <GeneratedArtError read={artRead} />
         <CandidateGallery t={t} history={history} onSelect={reselect} columns={galleryColumns}
           emptyHint={galleryEmptyHint} />
       </PanelCrashBoundary>

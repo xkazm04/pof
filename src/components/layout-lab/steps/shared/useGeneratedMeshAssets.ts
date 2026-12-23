@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { GENERATED_ASSETS_ENDPOINT, meshSlug, type GeneratedAsset } from '@/lib/visual-gen/generated-assets';
 import type { GenAssetRef } from '@/lib/catalog/stepSpec';
+import type { GeneratedAssetsRead } from './useGeneratedImageAssets';
 
 /**
  * Pre-fetch the manifest of real generated `.glb` meshes for a 3D gallery step, so a
@@ -29,15 +30,19 @@ import type { GenAssetRef } from '@/lib/catalog/stepSpec';
  *
  * `enabled` gates the fetch so steps that don't request 3D assets never call it.
  */
-export function useGeneratedMeshAssets(enabled: boolean): GenAssetRef[] {
+export function useGeneratedMeshAssets(enabled: boolean): GeneratedAssetsRead {
   const [assets, setAssets] = useState<GenAssetRef[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
     let live = true;
     void (async () => {
       const res = await tryApiFetch<{ assets: GeneratedAsset[] }>(GENERATED_ASSETS_ENDPOINT);
-      if (!live || !res.ok) return;
+      if (!live) return;
+      setError(res.ok ? null : res.error); // a failed read is not "no meshes": the gallery says so
+      if (!res.ok) return;
       // `tryApiFetch` guarantees the envelope, never the payload: a body without an `assets`
       // list threw inside this un-awaited IIFE. Same rule as `useGeneratedImageAssets`.
       const listed = Array.isArray(res.data?.assets) ? res.data.assets : [];
@@ -50,7 +55,7 @@ export function useGeneratedMeshAssets(enabled: boolean): GenAssetRef[] {
       );
     })();
     return () => { live = false; };
-  }, [enabled]);
+  }, [enabled, attempt]);
 
-  return assets;
+  return { assets, error, retry: useCallback(() => setAttempt((n) => n + 1), []) };
 }

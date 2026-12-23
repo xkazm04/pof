@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
 import type { GeneratedIcon } from '@/lib/visual-gen/generated-icons';
 import type { GenAssetRef } from '@/lib/catalog/stepSpec';
@@ -16,20 +16,24 @@ import type { GenAssetRef } from '@/lib/catalog/stepSpec';
  * generated. Now a step only ever sees the images generated FOR it; a step with none gets
  * `[]` and the honest deterministic-swatch fallback (which says so).
  *
- * `enabled` gates the fetch so steps that aren't galleries never call it. Returns `[]`
- * until (and unless) the fetch resolves with matches.
+ * `enabled` gates the fetch so steps that aren't galleries never call it. `assets` is `[]` until
+ * the fetch resolves with matches; a FAILED read says so in `error` (it is not "no art"), and
+ * `retry` asks again.
  */
+export interface GeneratedAssetsRead { assets: GenAssetRef[]; error: string | null; retry: () => void }
+
 export function useGeneratedImageAssets(
   enabled: boolean,
   match?: { catalogId: string; step: string } | null,
-): GenAssetRef[] {
+): GeneratedAssetsRead {
   const catalogId = match?.catalogId ?? '';
   const step = match?.step ?? '';
   const key = `${catalogId}\u0000${step}`;
   // Keyed by the step it was fetched for, so switching steps NEVER shows the previous
   // step's art for a frame — the stale result is discarded during render, not by a
   // setState-in-effect reset (which cascades renders).
-  const [loaded, setLoaded] = useState<{ key: string; assets: GenAssetRef[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; assets: GenAssetRef[]; error: string | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!enabled || !catalogId || !step) return;
@@ -43,12 +47,14 @@ export function useGeneratedImageAssets(
       // this un-awaited async IIFE — an unhandled rejection, from a step just being opened.
       // A manifest that is not a list is simply no art.
       const icons = res.ok && Array.isArray(res.data?.icons) ? res.data.icons : [];
-      setLoaded({ key, assets: icons.map((i) => ({ name: i.name, url: i.url })) });
+      setLoaded({ key, assets: icons.map((i) => ({ name: i.name, url: i.url })), error: res.ok ? null : res.error });
     })();
     return () => { live = false; };
-  }, [enabled, catalogId, step, key]);
+  }, [enabled, catalogId, step, key, attempt]);
 
-  return loaded?.key === key ? loaded.assets : EMPTY;
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const mine = loaded?.key === key ? loaded : null;
+  return { assets: mine?.assets ?? EMPTY, error: mine?.error ?? null, retry };
 }
 
 const EMPTY: GenAssetRef[] = [];
