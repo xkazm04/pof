@@ -148,7 +148,7 @@ export function RoomBody(p: RoomBodyProps) {
   else if (unmeasured) side = <DecisionMarker text={leadFirst(shown.node, decisionsOf(shown))[0]?.question ?? 'Nothing measures this room yet.'} />;
   else if (shown.cards?.length) {
     const groups = groupBy(shown.cards, (c) => c.state).sort((x, y) => Number(y[0] === 'misses') - Number(x[0] === 'misses'));
-    side = <MastKpis items={groups.map(([st, list]) => ({ key: st, n: String(list.length), label: <StatePill raw={st} /> }))} onPick={(st) => setInfo((v) => (v === st ? 'all' : st))} />;
+    side = <MastKpis items={groups.map(([st, list]) => ({ key: st, n: String(list.length), label: <StatePill raw={st} /> }))} picked={info} onPick={(st) => setInfo((v) => (v === st ? 'all' : st))} />;
   } else if (shown.node !== 'llm-cost') {
     // The spend room draws its own figures, formatted; the mast does not repeat them.
     side = <MastKpis items={(shown.facts ?? []).slice(0, 3).map((f, i) => ({ key: `f${i}`, n: f.value === undefined ? '?' : String(f.value), label: f.label }))} />;

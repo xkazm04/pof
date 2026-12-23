@@ -45,7 +45,7 @@ export function Cards({ rows, ctx, attrs, sel, onRow, onHover }: CardsProps) {
         const face = <Face d={d} ctx={ctx} attrs={attrs} pictured={pictured} linked={href !== null} />;
         return href
           ? <RecordLink key={d.id} {...props} href={href} onOpen={() => onRow(d)}>{face}</RecordLink>
-          : <article key={d.id} {...props}>{face}</article>;
+          : <article key={d.id} {...props} tabIndex={-1}>{face}</article>;
       })}
     </div>
   );

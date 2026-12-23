@@ -26,7 +26,7 @@ export interface ActsOverviewProps {
 
 export function ActsOverview({ idx, acts, ctx, onOpen, onAct, onBeat }: ActsOverviewProps) {
   return (
-    <div className={s.scroll} data-role="l1-scroller">
+    <div className={s.scroll} data-role="l1-scroller" data-count={acts.length}>
       <div className={s.grid}>
         <div className={`${s.line} ${s.heading}`}><span>Act</span><span>Beats and quests, in order</span><span>Done</span></div>
         {acts.map((d, i) => {

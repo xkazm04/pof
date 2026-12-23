@@ -78,7 +78,7 @@ export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: Pic
           const open = () => onRow(d, scroller.current?.scrollTop ?? 0);
           return href
             ? <RecordLink key={d.id} {...props} href={href} onOpen={open}>{body}</RecordLink>
-            : <button key={d.id} type="button" {...props} disabled={!src} onClick={() => onImage(d)}>{body}</button>;
+            : <button key={d.id} type="button" {...props} aria-disabled={!src} onClick={() => { if (src) onImage(d); }}>{body}</button>;
         })}
       </div>
     </div>

@@ -63,11 +63,11 @@ export function RoomMast({ group, eyebrow, title, symbol, figures, sourceLabel, 
 }
 
 /** The right side of a mast without a strip: KPI buttons, or plain figures (the prototype's `kpis`, `eco-kpis`). */
-export function MastKpis({ items, onPick }: { items: readonly { key: string; n: string; of?: string; label: ReactNode }[]; onPick?: (key: string) => void }) {
+export function MastKpis({ items, picked, onPick }: { items: readonly { key: string; n: string; of?: string; label: ReactNode }[]; picked?: string; onPick?: (key: string) => void }) {
   return (
     <div className={s.kpis}>
       {items.map((k) => onPick ? (
-        <button key={k.key} type="button" onClick={() => onPick(k.key)}><b>{k.n}{k.of && <em>{k.of}</em>}</b>{k.label}</button>
+        <button key={k.key} type="button" aria-pressed={k.key === picked} onClick={() => onPick(k.key)}><b>{k.n}{k.of && <em>{k.of}</em>}</b>{k.label}</button>
       ) : (
         <div key={k.key}><b>{k.n}{k.of && <em>{k.of}</em>}</b><span>{k.label}</span></div>
       ))}

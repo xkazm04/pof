@@ -8,7 +8,7 @@
  * drawn. Point to inspect, click to locate; the slider is keyboard reachable (the room's keymap moves it). Rows
  * elsewhere mark their position through the `indicate` handle, without re-rendering the strip.
  */
-import { memo, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import { COVERAGE_STATE } from '@/lib/floor/states';
 import type { Entry, RoomIndex } from '../model/catalog';
 import { nextGap, tallies } from '../model/gap';
@@ -69,6 +69,11 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
   const cursor = useRef<HTMLElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const selected = useRef(0);
+  // Another list (a refresh, a shorter room): the slider starts over instead of standing on a record that left.
+  useEffect(() => {
+    selected.current = 0;
+    slider.current?.setAttribute('aria-valuenow', '1');
+  }, [scan]);
 
   const place = (at: number, width: number, text: string) => {
     const c = cursor.current;
@@ -159,6 +164,7 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
             aria-valuemin={1}
             aria-valuemax={count}
             aria-valuenow={1}
+            aria-valuetext={count ? `${scan[0].name} ${describe(scan[0])}` : undefined}
             data-scan=""
             className={s.slider}
             onPointerMove={(e) => scrub(atPointer(e.clientX), e.clientX, e.clientY)}
