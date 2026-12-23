@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { Open, RecordCore } from '../l2Base';
 import { Count, Id, RawState, ShortText, Text } from '../shared';
+import { ShownSchema } from './pipelineBlocks';
 
 const ShareBox = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 
@@ -54,6 +55,8 @@ export const AssetSchema = Open({
   /** The picture the production names but the game folder does not hold. */
   named: ShortText.optional(),
   sets: z.array(PictureSetSchema).optional(),
+  /** The videos and 3D models filed for it. */
+  show: z.array(ShownSchema).min(1).optional(),
   siblings: z.array(AssetSiblingSchema),
   /** Project files naming the picture; an empty list = searched, none; absent = not searched. */
   uses: z.array(AssetUseSchema).optional(),

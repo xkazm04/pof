@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import { RelPath } from '@pof-std/contracts';
 
-export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video'] as const;
+export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video', 'model'] as const;
 
 const Text = (max: number) => z.string().min(1).max(max);
 const Id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/, 'must be an id: letters, digits, ":", ".", "_" or "-"');
@@ -45,7 +45,7 @@ export const AssetMediaSchema = z.strictObject({
   durationMs: z.number().min(0).optional(),
   /** Every frame of a GIF stacked top to bottom (a PNG Poof writes at ingest under `~/.pof/games/<id>/strips/`). */
   strip: RelPath.optional(),
-  /** A still for a clip, relative like the file itself. */
+  /** A still for a clip or a 3D model, relative like the file itself. */
   poster: RelPath.optional(),
   /** Audio peaks, 0..1 of full scale (the loudest sample per bucket), computed at ingest (the waveform drawn). */
   peaks: z.array(z.number().min(0).max(1)).max(4096).optional(),

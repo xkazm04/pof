@@ -12,11 +12,13 @@
 import type { ViewImageRef } from '@pof-std/contracts';
 import { AssetMediaSchema, type AssetMedia } from '@/lib/game-status/assetMedia';
 import type { MediaFactsRecord, MediaItem, Stage } from '@/lib/floor/types';
+import { mediaKind, type MediaKind } from '@/lib/floor/mediaKind';
 import { floorRoutes } from '@/lib/floor/routes';
 import { parseJsonWith } from '@/lib/floor/door';
 import { compact, trunc } from '../derive';
 import { hasTable, marks, type FloorGame } from '../game';
 import { namedImagePath } from '../l0/snapshotAreas';
+import { glanceAt } from '../looks';
 import { resolveGameFile } from '../places';
 
 interface AssetMediaRow { id: string; name: string; path: string | null; media_json: string | null }
@@ -60,22 +62,24 @@ export function mediaOf(idx: MediaIndex, node: string, id: string, stage?: strin
   return idx.get(`${node}\u0000${id}`)?.get(stage ?? '') ?? [];
 }
 
+const KIND_OF: Readonly<Record<AssetMedia['type'], MediaKind>> = { image: 'picture', gif: 'picture', audio: 'sound', video: 'video', model: 'model' };
+
 function sizeOf(game: FloorGame, rel: string, given: number | undefined): number | undefined {
   if (given !== undefined) return given;
   const f = resolveGameFile(game.id, rel, { gameRoot: game.root });
   return f.ok ? f.data.size : undefined;
 }
 
-/** A registered file as a page's media item; undefined when it is a video (no L2 player) or not on disk. */
+/** A registered file as a page's media item; undefined when it is not on disk, or named as a type its file is not. */
 export function toMediaItem(game: FloorGame, m: RegisteredMedia): MediaItem | undefined {
   const f = m.media;
-  if (f.type === 'video') return undefined;
+  if (mediaKind(m.path) !== KIND_OF[f.type]) return undefined;
   const bytes = sizeOf(game, m.path, f.bytes);
   if (bytes === undefined) return undefined;
   return compact({
     type: f.type, kind: f.kind, label: trunc(m.name, 600) ?? m.path, path: m.path, basis: f.basis, from: trunc(f.from, 4000) ?? m.path,
     concept: f.concept, cells: f.cells, timing: f.timing, text: f.text, temp: f.temp, note: f.note,
-    bytes, w: f.w, h: f.h, frames: f.frames,
+    bytes, w: f.w, h: f.h, frames: f.frames, poster: f.type === 'video' || f.type === 'model' ? f.poster ?? glanceAt(game, m.path).image : undefined,
   }) as MediaItem;
 }
 

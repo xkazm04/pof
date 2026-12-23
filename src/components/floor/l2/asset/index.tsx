@@ -9,6 +9,7 @@ import { useState } from 'react';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
+import { Show } from '../show';
 import { LinksRow, RecordHead, ScrollBox, Section, StateLine, asRec, type StatItem } from '../parts';
 import { Bench } from './Bench';
 import type { Ground } from './Stage';
@@ -35,7 +36,7 @@ export default function AssetPage({ ctx, item }: { ctx: DeskContext; item: Asset
     <div className={s.page} data-role="asset-page">
       <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note} figures={figures} status={{ state: item.state ?? 'unknown', ...(measured?.why ? { why: measured.why } : {}) }} />
       <div className={s.work}>
-        <Bench ctx={ctx} item={item} ground={ground} onGround={(g) => { lastGround = g; setGround(g); }} />
+        {item.show && !p ? <div className={s.only}><Show ctx={ctx} items={item.show} /></div> : <Bench ctx={ctx} item={item} ground={ground} onGround={(g) => { lastGround = g; setGround(g); }} />}
         <section className={s.facts} aria-label="Facts"><ScrollBox name="What is known about it"><Facts ctx={ctx} item={item} /></ScrollBox></section>
       </div>
     </div>
@@ -54,6 +55,7 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
           {kept ? `The game\u2019s own file was moved or deleted. Poof kept this copy of it${item.picture?.at ? `, dated ${dayWords(item.picture.at)}` : ''}.` : 'The picture this item names was moved or deleted in the game, and Poof kept no copy.'}
         </p>
       ) : null}
+      {item.show && item.picture ? <Section title="In 3D and in motion"><Show ctx={ctx} items={item.show} /></Section> : null}
       <Section title="How far it is">
         {item.checks.map((c) => <StateLine key={c.label} name={c.label} state={c.state}>{checkReason(item, c)}</StateLine>)}
       </Section>

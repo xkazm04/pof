@@ -14,6 +14,7 @@ import { asItem, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { GRAPH_CATALOGS } from './graph';
 import { blocksOf, sayer } from './pipelineBlocks';
+import { assetFileIndex, assetFilePage } from './assetFile';
 import { ownIndex, ownPage } from './ownRecords';
 import { overviewOf } from './pipelineOverview';
 import { firstSentence, linkOf, list, namedIn, readSteps, recordCtx, refTo, rollSteps, sourcesOf, TABLE_CATALOGS, text, type RecordCtx } from './rules/record';
@@ -103,9 +104,9 @@ function build(r: RecordCtx): L2Entry {
 
 export const pipelineFamily: L2Family = {
   kinds: ['pipeline'],
-  index: ({ game }) => [...ownIndex(game), ...pipelineCatalogs(game).flatMap((c) => catalogEntities(c).map((e) => ({ kind: 'pipeline' as const, key: e.id, from: { node: c, id: e.id }, name: e.name })))],
+  index: ({ game }) => [...ownIndex(game), ...assetFileIndex(game), ...pipelineCatalogs(game).flatMap((c) => catalogEntities(c).map((e) => ({ kind: 'pipeline' as const, key: e.id, from: { node: c, id: e.id }, name: e.name })))],
   page: (ctx, _kind, key) => {
-    const { game } = ctx, own = ownPage(ctx, key);
+    const { game } = ctx, own = ownPage(ctx, key) ?? assetFilePage(game, key);
     if (own) return own;
     const c = pipelineCatalogs(game).find((x) => catalogEntities(x).some((e) => e.id === key));
     const r = c ? recordCtx(game, c, key) : null;

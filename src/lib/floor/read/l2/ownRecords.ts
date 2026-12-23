@@ -1,41 +1,25 @@
 /**
  * Server-only: the page of a record of the game's own collections, drawn by the `pipeline` page: the record first, then
  * a step for each part of its collection. Its data is shown as it was written, because the names in it are the game's.
- * Files are listed by whose they are: the game's own, and those Poof keeps to help make it.
+ * What can be looked at stands first; then its files are listed by whose they are (`./recordFiles`).
  */
 import type { PipelineStep } from '@/lib/floor/model/l2/pipeline';
-import type { Block, FileKind } from '@/lib/floor/model/l2/pipelineBlocks';
+import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, JsonObject, RecordFile, StoredPart } from '@/lib/game-status/recordShape';
 import { compact, dayWords, trunc } from '../derive';
 import type { FloorGame } from '../game';
+import { namedImagePath } from '../l0/snapshotAreas';
 import { recordPicture, reportedWords } from '../l1/ownRecords';
 import { ownKey, ownRecords, ownRooms, partCoverage, recordState, type OwnRoom } from '../ownRecords';
-import { homeOf } from '../places';
-import { isPicture } from './assetPictures';
+import { lookAt } from '../looks';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2IndexEntry } from './family';
 import { mediaOf } from './media';
 import { plainBlocks } from './pipelineBlocks';
 import { headline } from './pipelineWords';
-
-const SOUND = /\.(?:mp3|ogg|wav)$/i;
-const kindOf = (p: string): FileKind => (isPicture(p) ? 'picture' : SOUND.test(p) ? 'sound' : 'file');
-
-const HOMES = [
-  { home: 'game', title: 'In the game', note: 'Files the game uses. They live in its own folder; Poof only reads them.' },
-  { home: 'poof', title: 'Kept by Poof', note: 'These help to make it. The game does not use them.' },
-  { home: undefined, title: 'Not found', note: 'The record names them, but they are neither in the game\u2019s folder nor in Poof\u2019s.' },
-] as const;
-
-function fileBlocks(game: FloorGame, files: readonly RecordFile[]): Block[] {
-  const items = files.map((f) => ({ ...f, home: homeOf(game.id, f.path, { gameRoot: game.root }) }));
-  return HOMES.flatMap(({ home, title, note }): Block[] => {
-    const own = items.filter((f) => f.home === home);
-    return own.length ? [{ t: 'files', title, note, wide: own.length > 4, items: own.map((f) => compact({ path: f.path, name: f.path.split('/').pop() ?? f.path, kind: home ? kindOf(f.path) : 'file', what: f.what, lost: home ? undefined : true })) }] : [];
-  });
-}
+import { fileBlocks, looksOf, stageBlock } from './recordFiles';
 
 /** Files registered for the record (`importAssets` with `media.for`), of one part or of none. */
 const filed = ({ media }: L2Ctx, own: OwnRoom, id: string, part?: string): RecordFile[] =>
@@ -44,7 +28,7 @@ const filed = ({ media }: L2Ctx, own: OwnRoom, id: string, part?: string): Recor
 const dataBlocks = (data: JsonObject | undefined): Block[] => (data ? plainBlocks(data) : []);
 
 function stepOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord, part: CollectionPart, p: StoredPart | undefined, extra?: boolean): PipelineStep {
-  const blocks = [...dataBlocks(p?.data), ...fileBlocks(ctx.game, filed(ctx, own, r.id, part.id))];
+  const files = looksOf(ctx.game, filed(ctx, own, r.id, part.id)), blocks = [...stageBlock(files), ...dataBlocks(p?.data), ...fileBlocks(files)];
   const reason = p?.note ?? (!p ? 'Nobody has reported on it yet.' : p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : p.state === 'done' ? 'Done, by its writer\u2019s word.' : 'Started. What is still open is not recorded.');
   return compact({
     name: part.label, state: partCoverage(p), reason, purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
@@ -71,14 +55,14 @@ function linksOf(game: FloorGame, own: OwnRoom, r: GameRecord): L2Link[] {
 
 function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   const { game } = ctx, { collection: c, room } = own, key = ownKey(c.id, r.id);
-  const { image, imageFrom } = recordPicture(game, r), whose = image ? homeOf(game.id, image, { gameRoot: game.root }) : undefined;
-  const caption = imageFrom ?? (whose === 'poof' ? 'Kept by Poof to help make it. It is not from the game.' : 'The game\u2019s own file.');
-  const files = [...new Map([...(r.files ?? []), ...filed(ctx, own, r.id)].map((f) => [f.path, f])).values()];
+  // The picture the record names leads; without one, or when it names a model or a video, those lead themselves.
+  const { image, imageFrom, shows } = r.image ? recordPicture(game, r) : {}, face = shows ? namedImagePath(game, r.image) : undefined;
+  const files = looksOf(game, [...new Map([...(face ? [{ path: face }] : []), ...(r.files ?? []), ...filed(ctx, own, r.id)].map((f) => [f.path, f])).values()]);
+  const stage = stageBlock(files, image && !shows ? lookAt(game, image, files.find((f) => f.path === image)?.what ?? r.name, imageFrom).shown : undefined);
   const lead = headline(r.summary), steps = stepsOf(ctx, own, r), links = linksOf(game, own, r);
   const overview: Block[] = [
-    ...(image ? [{ t: 'picture' as const, path: image, caption }] : []),
-    ...(r.summary && r.summary !== lead ? [{ t: 'prose' as const, text: r.summary, lead: true, wide: !image }] : []),
-    ...dataBlocks(r.data), ...fileBlocks(game, files.filter((f) => f.path !== image || files.length > 1)),
+    ...stage, ...(r.summary && r.summary !== lead ? [{ t: 'prose' as const, text: r.summary, lead: true, wide: !stage.length }] : []),
+    ...dataBlocks(r.data), ...fileBlocks(files.filter((f) => f.path !== image || files.length > 1)),
   ];
   const tags = [r.category, ...(r.tags ?? [])].filter((t): t is string => !!t);
   const item = asItem(`pipeline/${key}`, compact({

@@ -34,6 +34,10 @@ export const RowSchema = z.object({
   /** Relative to the game's media root; only a picture the game itself holds (never generated for the row). */
   image: z.string().min(1).max(400).optional(),
   imageFrom: Text.optional(),
+  /** Its page shows a video or a 3D model: `image` is then a still of it, when there is one. */
+  shows: z.enum(['video', 'model']).optional(),
+  /** A 3D model the page may draw a small picture of, when there is no `image`. */
+  drawFrom: z.string().min(1).max(400).optional(),
   coverage: z.record(z.string(), L1CoverageSchema),
   detail: z.record(z.string(), Text).optional(),
   /** Story rows: `act`, `beat`, `quest`, `quest-beat`. */

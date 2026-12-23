@@ -3,9 +3,9 @@
 /** One block of a production record by its shape, and the runs they are laid out in. */
 import type { ReactNode } from 'react';
 import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
-import { GamePicture } from '../GamePicture';
 import type { DeskContext } from '../L2Page';
 import { StateFlag, StatStrip, plain } from '../parts';
+import { Show } from '../show';
 import { Compass, Gauge, IconSheet, Meters, Timeline } from './Charts';
 import { Files } from './Files';
 import { colour, runs } from './layout';
@@ -33,12 +33,7 @@ function body(ctx: DeskContext, b: Block): ReactNode {
     }
     case 'checks': return <ul className={s.checks}>{b.items.map((x, i) => <li key={`${i}${x.text}`}><b>{plain(x.text)}</b><Mark x={x} />{x.said ? <p>{plain(x.said)}</p> : null}</li>)}</ul>;
     case 'swatches': return <ul className={s.swatches} data-one={b.items.length === 1 || undefined}>{b.items.map((x) => <li key={x.name}><span className={s.chip} style={{ background: colour(x.rgb) }} aria-hidden="true" /><div><b>{x.name}</b>{x.text}</div></li>)}</ul>;
-    case 'picture': return (
-      <figure className={s.picture}>
-        <GamePicture src={ctx.media(b.path)} alt={b.title ?? ''} />
-        <figcaption>{b.caption}</figcaption>
-      </figure>
-    );
+    case 'show': return <Show key={b.items[0].path} ctx={ctx} items={b.items} />;
     case 'files': return <Files ctx={ctx} items={b.items} />;
     case 'cards': {
       const cards = b.items.map((x, i) => (

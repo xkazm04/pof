@@ -33,7 +33,7 @@ describe('a picture that does not load', () => {
     for (const el of [
       <Asset key="s" ctx={ctx()} m={m} w={420} />,
       <AchievementPage key="a" ctx={ctx(first)} item={first} />,
-      <Blocks key="b" ctx={ctx()} blocks={[{ t: 'picture', path: 'art/x.png', caption: 'A picture' }]} />,
+      <Blocks key="b" ctx={ctx()} blocks={[{ t: 'show', items: [{ kind: 'picture', path: 'art/x.png', name: 'A picture', caption: 'Kept by Poof.' }] }]} />,
     ]) {
       const c = lost(el);
       expect(c.querySelector('img')).toBeNull();

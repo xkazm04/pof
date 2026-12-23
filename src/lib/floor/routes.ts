@@ -45,7 +45,7 @@ export const floorRoutes = {
   hall: (gameId: string): string => `${g(gameId)}/floor/hall`,
   /** PofTheme from the game repo's pof.theme.json, or null (universal theme). */
   theme: (gameId: string): string => `${g(gameId)}/floor/theme`,
-  /** A game's media file (image, gif, audio, video) under the game root or Poof's per-game area; Range supported. */
+  /** A game's media file (picture, sound, video, 3D model) under the game root or Poof's per-game area; Range supported. A video with a size answers a still of it. */
   media: (gameId: string, path: string, size: MediaSize = {}): string => {
     const w = mediaRung(size.w);
     return `${g(gameId)}/files/media?path=${encodeURIComponent(path)}${w ? `&w=${w}` : ''}${size.v ? `&v=${encodeURIComponent(size.v)}` : ''}`;

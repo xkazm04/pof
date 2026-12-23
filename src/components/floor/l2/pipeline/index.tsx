@@ -71,6 +71,7 @@ function Unwritten({ ctx, item: { steps, subtitle } }: { ctx: DeskContext; item:
 
 /** Beside the record itself: how far its steps are, or its one state when its collection has no steps. */
 function RecordSide({ item }: { item: PipelineItem }) {
+  if (item.stands) return <div>{item.state ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{item.stands}</p></div>;
   if (!item.steps.length) {
     const said = item.state && item.state !== 'unknown';
     return <div>{said ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{said ? 'As its writer reported it. This collection has no list of parts.' : 'Nobody has said how far it is.'}</p></div>;

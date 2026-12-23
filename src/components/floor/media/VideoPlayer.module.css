@@ -1,0 +1,33 @@
+/* The video player: the video as large as its box allows, one row of controls under it. Tokens only. */
+.player { display: grid; grid-template-rows: var(--stage, minmax(0, 1fr)) auto; min-width: 0; min-height: 0; height: 100%; container: video / inline-size; }
+.screen { position: relative; display: grid; min-height: 0; overflow: hidden; background: var(--softer); }
+.screen video { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; cursor: pointer; }
+.big {
+  position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 68px; height: 68px; padding: 0 0 0 5px; border: 0; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-3); cursor: pointer;
+}
+.big:hover { background: var(--accent-2); }
+.failed { position: absolute; inset: auto 12px 12px; margin: 0; padding: 10px 12px; border-radius: var(--radius-s); background: var(--paper); font: 600 13px/1.4 var(--font-label); color: var(--signal-bad-ink); }
+.transport { display: flex; align-items: center; gap: 4px; padding: 8px 10px; background: var(--paper); color: var(--ink); }
+.transport button {
+  flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-s);
+  background: none; color: inherit; font: 650 13px/1.2 var(--font-label); cursor: pointer;
+}
+.transport button:hover:not(:disabled) { background: var(--tint); }
+.transport button:disabled { opacity: .45; cursor: default; }
+.transport button:focus-visible, .big:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.transport .play { background: var(--accent); color: var(--on-accent); }
+.transport .play:hover:not(:disabled) { background: var(--accent-2); }
+.transport .word { padding: 0 8px; border-color: var(--line-2); }
+.transport .word[aria-pressed='true'] { background: var(--tint); border-color: var(--accent); }
+.transport input { flex: 1 1 60px; min-width: 40px; height: 30px; margin: 0 6px; appearance: none; background: none; cursor: ew-resize; }
+.transport input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--at), var(--line-2) var(--at)); }
+.transport input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--at), var(--line-2) var(--at)); }
+.transport input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -4px; border: 2px solid var(--paper); border-radius: 50%; background: var(--accent); }
+.transport output { flex: none; font: 600 12px var(--font-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A narrow player: the slider takes a line of its own. */
+@container video (max-width: 460px) {
+  .transport { flex-wrap: wrap; }
+  .transport input { order: 9; flex: 1 0 100%; margin: 0; }
+  .transport output { margin: 0 auto; }
+}

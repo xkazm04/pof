@@ -33,6 +33,8 @@ export function basis(m: MediaItem, opts: { short?: boolean; group?: boolean } =
     const base = fromCapture(m) ? (short ? 'Capture cut' : 'Cut from the game\u2019s capture') : (short ? 'Sprite cells' : 'Built from the game\u2019s sprite cells');
     return base + (m.timing && /illustrative/i.test(m.timing) ? ' · illustrative timing' : '');
   }
+  if (m.type === 'model') return isConcept(m) ? 'Concept model' : '3D model';
+  if (m.type === 'video') return isConcept(m) ? 'Concept video' : fromCapture(m) ? 'Game capture' : 'Video';
   if (m.type === 'audio') return m.temp ? 'TEMP · In-game line' : isCasting(m) ? 'Casting preview' : 'Recorded line';
   if (isConcept(m)) return opts.group || /shared (by|with)/i.test(m.label) ? 'Group concept' : 'Concept art';
   if (m.basis === 'derived') return 'Derived · sheet cell';

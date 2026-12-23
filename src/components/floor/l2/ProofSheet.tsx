@@ -46,13 +46,14 @@ function Headline({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   const steps = stepsOf(r.steps);
   const status = steps.length ? stepsStatus(steps) : stagesStatus(item.pipeline, item.kind);
   const files = item.pipeline.flatMap((t) => pictures(t));
-  const clips = files.filter(isGif).length;
+  const clips = files.filter((m) => isGif(m) || m.type === 'video').length, models = files.filter((m) => m.type === 'model').length;
   const takes = files.filter((m) => m.type === 'audio').length;
   const abilities = arr(sheet?.abilities).length;
   const figures: StatItem[] = [];
   if (h?.type === 'boss' && hp !== undefined && hp !== null) figures.push({ label: 'Health', value: String(hp) });
   if (reactions !== undefined && reactions !== null) figures.push({ label: 'Drawn reactions', value: String(reactions) });
   if (clips) figures.push({ label: clips === 1 ? 'Clip' : 'Clips', value: clips });
+  if (models) figures.push({ label: models === 1 ? '3D model' : '3D models', value: models });
   if (takes) figures.push({ label: takes === 1 ? 'Voice take' : 'Voice takes', value: takes });
   if (abilities) figures.push({ label: abilities === 1 ? 'Ability' : 'Abilities', value: abilities });
   return (

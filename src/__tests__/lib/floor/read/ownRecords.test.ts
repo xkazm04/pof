@@ -120,7 +120,8 @@ describe('the page', () => {
   it('shows the record as it was written, and its files by whose they are', () => {
     const p = page('tides.spring');
     expect(p).toMatchObject({ title: 'Spring tide', shelf: 'Tide', state: 'partial', tags: ['High'], subtitle: expect.stringContaining('The bay floods') });
-    expect(p.overview[0]).toMatchObject({ t: 'picture', path: 'concepts/lantern-sketch.png', caption: expect.stringContaining('Kept by Poof') });
+    // Its own picture first, then the other pictures among its files; the one that is gone is only named below.
+    expect(p.overview[0]).toMatchObject({ t: 'show', items: [{ kind: 'picture', path: 'concepts/lantern-sketch.png', caption: expect.stringContaining('Kept by Poof') }, { kind: 'picture', path: 'Assets/Art/lantern.png', caption: 'The game\u2019s own file.' }] });
     const said = JSON.stringify(p.overview);
     for (const word of ['3.4', 'full', 'none', 'Rise', '12']) expect(said).toContain(word);
     const files = p.overview.filter((b) => b.t === 'files');

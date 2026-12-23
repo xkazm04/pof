@@ -9,14 +9,16 @@ import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
 import { assetFiles, ASSET_ROOM, type AssetFile } from '../assetFiles';
 import { compact, dayWords, itemCoverage, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { isPicture } from '../l2/assetPictures';
+import { mediaKind, mediaWord } from '@/lib/floor/mediaKind';
+import { namedImagePath } from '../l0/snapshotAreas';
+import { glanceAt, type Glance } from '../looks';
 import { ownRecords, partCoverage, type OwnRoom } from '../ownRecords';
 import { resolveGameFile } from '../places';
 import { rowPicture, type RowPicture } from './pictures';
 import { F } from './snapshot';
 
 /** Names a room gives its own meaning: a record's data under one of them stays on its page. */
-const OWN_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'code', 'subtitle', 'image', 'imageFrom', 'coverage', 'detail', 'kind', 'act', 'acts', 'beat', 'quest', 'order', 'state', 'origin', 'syn', 'tags', 'category', 'description', 'note', 'steps', 'text', 'key', 'home']);
+const OWN_KEYS: ReadonlySet<string> = new Set(['id', 'name', 'code', 'subtitle', 'image', 'imageFrom', 'coverage', 'detail', 'kind', 'act', 'acts', 'beat', 'quest', 'order', 'state', 'origin', 'syn', 'tags', 'category', 'description', 'note', 'steps', 'text', 'key', 'home', 'shows', 'drawFrom']);
 const COLUMNS_MAX = 8;
 const shown = (v: unknown): v is string | number | boolean => typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length > 0 && v.length <= 60);
 
@@ -33,11 +35,19 @@ export function reportedWords(p: StoredPart): string {
   return `${word} by ${p.by} on ${dayWords(p.at)}.${p.state === 'done' ? (p.proof ? ` Shown by ${p.proof}.` : ' No proof is named.') : ''}`;
 }
 
-/** The picture of a record: the one it names, else the first picture among its files. */
-export function recordPicture(game: FloorGame, r: GameRecord): RowPicture {
-  if (r.image) return rowPicture(game, r.image);
-  const first = r.files?.find((f) => isPicture(f.path));
-  return first ? rowPicture(game, { path: first.path }) : {};
+/**
+ * How a record is drawn in its room. The picture: the one it names, else the first picture among its files, else the
+ * still of its first video or model. The mark: what its page shows beside pictures, a 3D model before a video.
+ */
+export function recordPicture(game: FloorGame, r: GameRecord): RowPicture & Glance {
+  const named = namedImagePath(game, r.image), first = r.files?.find((f) => mediaKind(f.path) === 'picture');
+  const seen = [...(named && mediaKind(named) !== 'picture' ? [named] : []), ...(r.files ?? []).map((f) => f.path)].flatMap((path) => {
+    const x = glanceAt(game, path);
+    return x.shows && resolveGameFile(game.id, path, { gameRoot: game.root }).ok ? [x] : [];
+  });
+  const picture: RowPicture & Glance = named && mediaKind(named) !== 'picture' ? {} : r.image ? rowPicture(game, r.image) : first ? rowPicture(game, { path: first.path }) : {};
+  const still = picture.image ? undefined : seen.find((x) => x.image) ?? seen.find((x) => x.drawFrom);
+  return compact({ image: still?.image, drawFrom: still?.drawFrom, ...picture, shows: seen.find((x) => x.shows === 'model')?.shows ?? seen[0]?.shows });
 }
 
 const written = (r: GameRecord): L1Coverage => (r.summary || r.data || r.files?.length || r.image ? 'done' : 'missing');
@@ -80,9 +90,9 @@ function assetRow(game: FloorGame, f: AssetFile): Row {
   const { row, path } = f, there = resolveGameFile(game.id, path, { gameRoot: game.root }).ok;
   const made = [row.source, row.tool, row.model].some(Boolean);
   return compact({
-    id: f.id, name: row.name, subtitle: path, home: HOME_WORD[f.home ?? 'unknown'], category: row.category ?? undefined, stage: row.stage ?? undefined,
+    id: f.id, name: row.name, subtitle: path, home: HOME_WORD[f.home ?? 'unknown'], type: mediaWord(path), category: row.category ?? undefined, stage: row.stage ?? undefined,
     licence: row.licence ?? undefined, madeWith: [row.tool, row.model].filter(Boolean).join(', ') || undefined, from: row.source ?? undefined,
-    ...(there && isPicture(path) ? { image: path } : {}),
+    ...(there ? glanceAt(game, path) : {}),
     // A help file never ships, so its licence is no question of the game.
     coverage: { file: there ? 'done' : 'missing', licence: f.home === 'poof' ? 'n/a' : row.licence ? 'done' : 'unknown', origin: made ? 'done' : 'unknown' },
     detail: there ? undefined : { file: f.home === 'poof' ? 'It is no longer in Poof\u2019s folder for this game.' : 'It is not in the game\u2019s folder.' },
@@ -95,7 +105,7 @@ export function assetFilesCollection(game: FloorGame, area: FloorL0Area | undefi
   const rows = all.map((f) => assetRow(game, f));
   return {
     gameId: game.id, node: ASSET_ROOM, title: area?.label ?? 'Asset files', source: 'The assets an agent imported, each looked for in the game\u2019s folder and in Poof\u2019s own.',
-    real: true, kindHint: 'library', rows, columns: ['home', 'category', 'stage', 'licence', 'madeWith'],
+    real: true, kindHint: 'library', rows, columns: ['home', 'type', 'category', 'stage', 'licence', 'madeWith'],
     facets: [
       F('file', 'File', 'derived: the file was looked for when this page was read', { measured: true }),
       F('licence', 'Licence', 'real: the licence the import states; one it does not state is unknown', { measured: true }),

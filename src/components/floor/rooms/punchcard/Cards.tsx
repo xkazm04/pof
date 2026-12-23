@@ -12,7 +12,9 @@ import { cssVars } from '../parts/cssVars';
 import { ArtImg } from '../parts/ArtImg';
 import { Icon } from '../parts/Icon';
 import { StateGlyph, StateWord } from '../parts/StateMark';
-import { describeEntry, PICTURE_W, pictureOf, RecordLink, Reference, type RowCtx } from './PunchRow';
+import { SHOWS_WORD, showsOf } from '../parts/Thumb';
+import { ModelStill } from '../../media/ModelStill';
+import { describeEntry, drawFromOf, PICTURE_W, pictureOf, RecordLink, Reference, type RowCtx } from './PunchRow';
 import { StoryCell } from './StoryCells';
 import s from './cards.module.css';
 
@@ -30,7 +32,7 @@ const spell = (t: string | undefined): string => (t ?? '').replace(/; /g, ' \u00
 
 export function Cards({ rows, ctx, attrs, sel, onRow, onHover }: CardsProps) {
   const cols = rows.length <= 4 ? rows.length : 3;
-  const pictured = rows.some((d) => pictureOf(d, ctx) !== null);
+  const pictured = rows.some((d) => pictureOf(d, ctx) !== null || showsOf(d.row.shows) !== undefined);
   /** Nothing but words and states: a list of wide lines reads better than small boxes. */
   const plain = !pictured && !ctx.steps.length;
   return (
@@ -53,7 +55,8 @@ export function Cards({ rows, ctx, attrs, sel, onRow, onHover }: CardsProps) {
 
 function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attrs: readonly AttributeColumn[]; pictured: boolean; linked: boolean }) {
   const src = pictureOf(d, ctx, PICTURE_W.card);
-  const without = (why: string) => <span className={s.none}><Icon name="photo" size={26} />{why}</span>;
+  const shows = showsOf(d.row.shows), model = drawFromOf(d);
+  const without = (why: string) => <span className={s.none}><Icon name={shows ?? 'photo'} size={26} />{shows ? SHOWS_WORD[shows] : why}</span>;
   const facts: [string, string][] = attrs.map((a): [string, string] => [a.label, attributeText(d.row, a.key)]).filter(([, v]) => v !== '');
   const extra = [...ctx.pre, ...ctx.post];
   const open = ctx.steps.filter((f) => normalizeState(d.row.coverage[f.key]) === 'missing');
@@ -61,7 +64,7 @@ function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attr
   return (
     <>
       <header className={s.head}>
-        {pictured && <span className={s.pic}>{src ? <ArtImg src={src} vacant={without('The file could not be read')} /> : without('No picture yet')}</span>}
+        {pictured && <span className={s.pic}>{src ? <ArtImg src={src} vacant={without('The file could not be read')} /> : model ? <ModelStill path={model} urlOf={ctx.imageUrl} className={s.drawn}>{without('')}</ModelStill> : without('No picture yet')}{shows ? <i role="img" aria-label={SHOWS_WORD[shows]}><Icon name={shows} size={17} /></i> : null}</span>}
         <span className={s.title}>
           <h2>{d.name}<Reference d={d} />{linked && <Icon name="right" size={18} className={s.cue} />}</h2>
           <p>{describeEntry(d, ctx)}</p>

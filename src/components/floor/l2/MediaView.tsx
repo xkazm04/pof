@@ -6,6 +6,7 @@
  * `media/ClipPlayer` and `media/AudioPlayer`; frame facts come from `ctx.facts` (ingest), never from the browser.
  */
 import { useState, type Ref } from 'react';
+import type { Shown } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { MediaItem } from '@/lib/floor/types';
 import AudioPlayer from '../media/AudioPlayer';
 import ClipPlayer, { type ClipHandle } from '../media/ClipPlayer';
@@ -13,15 +14,21 @@ import { basis, cap, clipFacts, compact, isGif } from './media';
 import { GamePicture } from './GamePicture';
 import type { DeskContext } from './L2Page';
 import { Fields, Fold, Heading, Note, plain } from './parts';
+import { ShownStill, ShownView } from './show/view';
 import s from './MediaView.module.css';
 import d from './L2Page.module.css';
 
 /** Drawn no wider than this, a picture is a thumbnail. */
 const THUMB = 160;
 
+/** A video or a 3D model as the shared viewer takes it; undefined for a picture, a clip of frames or a sound. */
+const shownOf = (m: MediaItem): Shown | undefined => (m.type !== 'video' && m.type !== 'model' ? undefined
+  : { kind: m.type, path: m.path, name: plain(cap(compact(m.label))), caption: basis(m), bytes: m.bytes, ...(m.poster && m.poster !== m.path ? { poster: m.poster } : {}) });
+
 /** A picture (or, for a clip, its frame strip at `frame` when ingest cut one). */
 export function Still({ ctx, m, frame, w, first }: { ctx: DeskContext; m: MediaItem; frame?: number; /** On the first screen: read before anything below it. */ first?: boolean; /** The width it is drawn at, CSS px (none = the full file). */ w?: number }) {
-  const f = isGif(m) ? clipFacts(m, ctx.facts) : {};
+  const f = isGif(m) ? clipFacts(m, ctx.facts) : {}, shown = shownOf(m);
+  if (shown) return <ShownStill ctx={ctx} x={shown} w={w} />;
   if (f.strip && frame !== undefined) {
     const n = f.strip.count;
     return (
@@ -61,6 +68,8 @@ export function Asset({ ctx, m, credit = true, className, group, w, first }: { c
 export function Player({ ctx, m, compact, dataRole, handle, onFrame, autoPlay }: {
   ctx: DeskContext; m: MediaItem; compact?: boolean; dataRole?: string; handle?: Ref<ClipHandle>; onFrame?: (i: number, playing: boolean) => void; autoPlay?: boolean;
 }) {
+  const shown = shownOf(m);
+  if (shown) return <div className={s.seen} data-role={dataRole}><ShownView ctx={ctx} x={shown} /></div>;
   if (!isGif(m)) return <div className={s.player} data-role={dataRole}><Asset ctx={ctx} m={m} credit={false} /></div>;
   const f = clipFacts(m, ctx.facts);
   return (
@@ -125,6 +134,15 @@ export function MediaNotes({ m }: { m: MediaItem }) {
 
 function Loupe({ ctx, m }: { ctx: DeskContext; m: MediaItem }) {
   const [mag, setMag] = useState(1);
+  const shown = shownOf(m);
+  if (shown) {
+    return (
+      <div className={s.magnified}>
+        <div className={s.blowup}><ShownView ctx={ctx} x={shown} roomy asked /></div>
+        <div className={s.lensSide}><Heading>{basis(m)}</Heading><Note>{m.label}</Note><Note>{m.note}</Note><FileFacts m={m} /></div>
+      </div>
+    );
+  }
   return (
     <div className={s.magnified}>
       <div className={s.blowup} style={{ ['--mag' as string]: String(mag) }}>

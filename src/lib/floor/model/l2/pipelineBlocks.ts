@@ -12,9 +12,21 @@ const Fact = z.strictObject({ label: ShortText, text: Text });
 export const RgbSchema = z.tuple([z.number(), z.number(), z.number()]);
 export type Rgb = z.infer<typeof RgbSchema>;
 
-/** How a file is shown: drawn, played, or named only. */
-const FileKindSchema = z.enum(['picture', 'sound', 'file']);
-export type FileKind = z.infer<typeof FileKindSchema>;
+const Path = z.string().min(1).max(400);
+/** What a file is (`mediaKind`): drawn, played, or named only. */
+const FileKindSchema = z.enum(['picture', 'sound', 'video', 'model', 'file']);
+
+/** Something to look at: a picture, a video or a 3D model, of the game or of Poof's own folder for it. */
+export const ShownSchema = z.strictObject({
+  kind: z.enum(['picture', 'video', 'model']), path: Path, name: ShortText,
+  /** Whose it is, or that it is a preview and from when. */
+  caption: Text, bytes: Count.optional(),
+  /** A picture that stands for it until it is opened. */
+  poster: Path.optional(),
+  /** The file it is a preview of. */
+  of: Path.optional(),
+});
+export type Shown = z.infer<typeof ShownSchema>;
 
 export const BlockSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('prose'), ...head, text: Text, lead: z.boolean().optional() }),
@@ -24,10 +36,12 @@ export const BlockSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('list'), ...head, items: z.array(Text).min(1), ordered: z.boolean().optional(), more: Count.optional() }),
   z.strictObject({ t: z.literal('checks'), ...head, items: z.array(z.strictObject({ text: Text, state: RawState.optional(), word: ShortText.optional(), off: z.boolean().optional(), said: Text.optional() })).min(1), more: Count.optional() }),
   z.strictObject({ t: z.literal('swatches'), ...head, items: z.array(z.strictObject({ name: ShortText, rgb: RgbSchema, text: Text.optional() })).min(1) }),
-  /** A picture file of the game or of Poof's own folder for it; the caption says whose it is. */
-  z.strictObject({ t: z.literal('picture'), ...head, path: z.string().min(1).max(400), caption: Text }),
-  /** Files by name and path. `lost`: named, but in neither folder. */
-  z.strictObject({ t: z.literal('files'), ...head, items: z.array(z.strictObject({ path: z.string().min(1).max(400), name: ShortText, kind: FileKindSchema, what: ShortText.optional(), lost: z.literal(true).optional() })).min(1) }),
+  /** A stage: one of them large, the others a press away, any two side by side. */
+  z.strictObject({ t: z.literal('show'), ...head, items: z.array(ShownSchema).min(1), more: Count.optional() }),
+  /** Files by name and path. `lost`: named, but in neither folder. `cannot`: why it is not shown. */
+  z.strictObject({ t: z.literal('files'), ...head, items: z.array(z.strictObject({
+    path: Path, name: ShortText, kind: FileKindSchema, what: ShortText.optional(), lost: z.literal(true).optional(), shown: ShownSchema.optional(), cannot: Text.optional(),
+  })).min(1) }),
   /** Cards in reading order. `tag` sits above the name; `state` colours nothing alone, its word is shown. */
   z.strictObject({ t: z.literal('cards'), ...head, ordered: z.boolean().optional(), items: z.array(z.strictObject({
     name: ShortText, tag: ShortText.optional(), text: Text.optional(), facts: z.array(Fact).optional(), chips: z.array(ShortText).optional(), state: RawState.optional(), word: ShortText.optional(), off: z.boolean().optional(), rgb: RgbSchema.optional(),

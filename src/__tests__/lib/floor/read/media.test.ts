@@ -8,7 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
-import { MEDIA_MAX_BYTES, parseRange, serveMedia } from '@/lib/floor/read/media';
+import sharp from 'sharp';
+import { MEDIA_LIMIT } from '@/lib/floor/mediaKind';
+import { parseRange, serveMedia } from '@/lib/floor/read/media';
+import { videoStill } from '@/lib/floor/read/videoStill';
 import { GET as mediaGET } from '@/app/api/games/[gameId]/files/media/route';
 
 let tmp: string;
@@ -99,8 +102,47 @@ describe('serveMedia', () => {
     expect((await r.json()).error).toMatch(/link/);
   });
 
-  it('states its size cap', () => {
-    expect(MEDIA_MAX_BYTES).toBe(64 * 1024 * 1024);
+  it('serves a 3D model with its files, and a video piece by piece', async () => {
+    for (const [name, type] of [['lamp.glb', 'model/gltf-binary'], ['lamp.gltf', 'model/gltf+json'], ['lamp.bin', 'application/octet-stream'], ['lamp.fbx', 'application/octet-stream'], ['turn.mp4', 'video/mp4']]) {
+      fs.writeFileSync(path.join(root, 'art', name), BYTES);
+      const r = await serve(`art/${name}`, 'bytes=0-9');
+      expect([name, r.status, r.headers.get('content-type')]).toEqual([name, 206, type]);
+    }
+  });
+
+  it('refuses a file over the limit of its kind before it reads any of it', async () => {
+    const at = path.join(root, 'art', 'huge.glb'), fd = fs.openSync(at, 'w');
+    fs.ftruncateSync(fd, MEDIA_LIMIT.model + 1);
+    fs.closeSync(fd);
+    const r = await serve('art/huge.glb');
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toContain('larger than 128 MB');
+    fs.rmSync(at);
+  });
+
+  it('never answers with a whole video where a small picture was asked for', async () => {
+    fs.writeFileSync(path.join(root, 'art', 'broken.mp4'), 'not a video');
+    const r = await serveMedia('g', 'art/broken.mp4', null, deps(), { w: '96' });
+    expect(r.status).toBe(404);
+    expect((await r.json()).error).toContain('no still');
+  });
+});
+
+describe('the still of a video', () => {
+  const frame = () => sharp({ create: { width: 64, height: 36, channels: 3, background: '#456' } }).jpeg().toBuffer();
+  it('is a WebP of one frame, and nothing when no frame can be read', async () => {
+    const still = await videoStill('a.mp4', 96, frame);
+    expect(await sharp(still as Buffer).metadata()).toMatchObject({ format: 'webp', width: 64 });
+    expect(await videoStill('a.mp4', 96, () => Promise.reject(new Error('ffmpeg is not installed')))).toBeNull();
+    expect(await videoStill('a.mp4', 96, () => Promise.resolve(Buffer.from('no picture')))).toBeNull();
+  });
+  it('is made for two videos at a time, and one that fails does not hold up the rest', async () => {
+    let now = 0, most = 0;
+    const slow = async () => { now++; most = Math.max(most, now); await new Promise((r) => setTimeout(r, 5)); now--; if (most % 2 === 1 && now === 0) throw new Error('unreadable'); return frame(); };
+    const got = await Promise.all(Array.from({ length: 7 }, (_, i) => videoStill(`${i}.mp4`, 96, slow)));
+    expect(got).toHaveLength(7);
+    expect(most).toBe(2);
+    expect(now).toBe(0);
   });
 });
 

@@ -27,7 +27,7 @@ export const L1RefSchema = z.strictObject({ node: Id, id: Id, name: ShortText.op
 
 /** A picture, clip or recording a record carries; `path` is relative to the game's media root. */
 export const MediaItemSchema = z.strictObject({
-  type: z.enum(['image', 'gif', 'audio']),
+  type: z.enum(['image', 'gif', 'audio', 'video', 'model']),
   kind: z.string().min(1).max(40).optional(),
   label: ShortText,
   path: z.string().min(1).max(400),
@@ -48,6 +48,8 @@ export const MediaItemSchema = z.strictObject({
   w: Count.optional(),
   h: Count.optional(),
   frames: z.union([Count, z.array(z.number())]).optional(),
+  /** A picture that stands for a video or a 3D model where it is drawn small. */
+  poster: z.string().min(1).max(400).optional(),
 });
 export type MediaItem = z.infer<typeof MediaItemSchema>;
 

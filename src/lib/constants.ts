@@ -41,6 +41,10 @@ export const UI_TIMEOUTS = {
   devInspectorCopied: 1800,
   /** Dev inspector: how long nav mode waits for a pick before switching itself off (dev-only tool). */
   devInspectorNavIdle: 2000,
+  /** How long ffmpeg may take for the still of a video before the page shows a mark instead. */
+  videoStill: 20_000,
+  /** How long a page keeps the graphics it draws small pictures of 3D models with, after the last one. */
+  modelStillKept: 10_000,
   /** Interval the GTAI Voice room re-reads its queue and the open line while visible, so
    *  takes the `/gta --voice` CLI generates appear without a click. */
   voiceRoomPoll: 5000,

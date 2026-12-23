@@ -2,4 +2,7 @@
 .slot { width: 30px; height: 30px; flex: none; }
 .pic { display: block; object-fit: contain; border-radius: var(--radius-s); background: var(--thumb-bg); box-shadow: inset 0 0 0 1px var(--hairline); }
 .pic[data-strip] { object-fit: cover; object-position: 0 50%; }
+.mark { display: grid; place-items: center; border-radius: var(--radius-s); background: var(--thumb-bg); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-2); }
+.moves { position: relative; flex: none; display: block; }
+.moves i { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; padding: 2px; border-radius: var(--radius-s); background: var(--paper); box-shadow: 0 0 0 1px var(--hairline); color: var(--ink-2); }
 .number { display: grid; place-items: center; font: 550 13px/1 var(--font-label); color: var(--ink-3); font-variant-numeric: tabular-nums; }

@@ -18,6 +18,9 @@ export const ICON_PATHS = {
   book: 'M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   file: 'M6 2h8l5 5v15H6zM14 2v5h5M9 12h7M9 16h6',
   expand: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
+  model: 'M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3zM3.5 7.3L12 12l8.5-4.7M12 12v9.5',
+  video: 'M3 5h18v14H3zM10 9.2v5.6l4.8-2.8z',
+  sides: 'M3 4h18v16H3zM12 4v16',
 } as const;
 export type IconName = keyof typeof ICON_PATHS;
 

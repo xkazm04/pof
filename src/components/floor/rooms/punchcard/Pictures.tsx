@@ -12,7 +12,9 @@ import type { Place } from '../model/listUrl';
 import { progressOf, progressWords, type Progress } from '../model/progress';
 import { Icon } from '../parts/Icon';
 import { StateDot, StateWord } from '../parts/StateMark';
-import { describeEntry, PICTURE_W, pictureOf, RecordLink, type RowCtx } from './PunchRow';
+import { SHOWS_WORD, showsOf, type Shows } from '../parts/Thumb';
+import { ModelStill } from '../../media/ModelStill';
+import { describeEntry, drawFromOf, PICTURE_W, pictureOf, RecordLink, type RowCtx } from './PunchRow';
 import s from './pictures.module.css';
 
 export interface PicturesProps {
@@ -68,7 +70,7 @@ export function Pictures({ rows, ctx, sel, place, turn, onRow, onImage, onHover 
           };
           const body = (
             <>
-              <Frame src={src} />
+              <Frame src={src} shows={showsOf(d.row.shows)} model={drawFromOf(d)} urlOf={ctx.imageUrl} />
               <span className={s.words}>
                 <b data-hint={[d.name, line, d.row.imageFrom].filter(Boolean).join('\n')}>{d.name}</b>
                 <span className={s.states}>
@@ -94,15 +96,21 @@ export function Pictures({ rows, ctx, sel, place, turn, onRow, onImage, onHover 
 }
 
 /** The picture, what replaces it when there is none, and a quiet pulse while a large sheet is on its way. */
-function Frame({ src }: { src: string | null }) {
+function Frame({ src, shows, model, urlOf }: { src: string | null; shows?: Shows; model?: string; urlOf: RowCtx['imageUrl'] }) {
   const [at, setAt] = useState<{ src: string; ok: boolean } | null>(null);
   const seen = at?.src === src ? at : null;
+  if (shows && (!src || seen?.ok === false)) {
+    const mark = <span className={s.none}><Icon name={shows} size={30} />{SHOWS_WORD[shows]}</span>;
+    if (!model) return <span className={s.frame}>{mark}</span>;
+    return <span className={s.frame}><ModelStill path={model} urlOf={urlOf} className={s.drawn}>{mark}</ModelStill><i className={s.shows} aria-hidden="true"><Icon name={shows} size={16} /></i></span>;
+  }
   if (!src || seen?.ok === false) return <span className={s.frame}><span className={s.none}><Icon name="photo" size={22} />{src ? 'The file could not be read' : 'No picture yet'}</span></span>;
   return (
     <span className={s.frame} data-loading={seen ? undefined : ''}>
       {/* A game file served as it is by the media route; next/image would re-encode it. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setAt({ src, ok: true })} onError={() => setAt({ src, ok: false })} />
+      {shows ? <i className={s.shows} aria-label={SHOWS_WORD[shows]} role="img"><Icon name={shows} size={16} /></i> : null}
     </span>
   );
 }

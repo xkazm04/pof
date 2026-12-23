@@ -13,7 +13,7 @@ import { attributeText, lineWithout, type AttributeColumn } from '../model/colum
 import { label, pad2, sentence } from '../model/text';
 import { Icon } from '../parts/Icon';
 import { StateGlyph, StateWord } from '../parts/StateMark';
-import { Thumb } from '../parts/Thumb';
+import { SHOWS_WORD, showsOf, Thumb } from '../parts/Thumb';
 import { StoryCell, type ColumnSpec, type StoryContext } from './StoryCells';
 import t from './table.module.css';
 
@@ -48,6 +48,9 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 /** The widths a row's picture is drawn at: a strip is cropped to its first pose, so a thumbnail asks for more than its slot. */
 export const PICTURE_W = { thumb: 96, tile: 190, card: 380 } as const;
 export const pictureOf = (d: Entry, ctx: Pick<RowCtx, 'imageUrl'>, w?: number): string | null => (str(d.row.image) ? ctx.imageUrl(str(d.row.image), w) : null);
+
+/** The model its picture can be drawn from, when nobody kept one. */
+export const drawFromOf = (d: Entry): string | undefined => (showsOf(d.row.shows) === 'model' && !str(d.row.image) ? str(d.row.drawFrom) || undefined : undefined);
 
 export function describeEntry(d: Entry, ctx: Pick<RowCtx, 'library' | 'storyRoom'>): string {
   const r = d.row;
@@ -102,7 +105,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, com
   const href = ctx.hrefOf(d);
   const beat = ctx.questRoom && r.kind === 'quest-beat';
   const steps = Array.isArray(r.steps) ? r.steps : null;
-  const line = describeEntry(d, ctx);
+  const line = describeEntry(d, ctx), shows = showsOf(r.shows);
   const unshown = lined ? '' : lineWithout(line, r, attrs);
   const chain = steps ? (
     <span className={t.chain} aria-hidden="true">
@@ -118,12 +121,12 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, com
     'data-key': d.index,
     'data-role': 'l1-table-row',
     tabIndex: stop ? 0 : -1,
-    'aria-label': [d.name, line, ...ctx.cols.map((i) => `${ctx.shortLabels[i]}: ${COVERAGE_STATE[normalizeState(d.states[i])].word}`)].filter(Boolean).join(', '),
+    'aria-label': [d.name, shows && SHOWS_WORD[shows], line, ...ctx.cols.map((i) => `${ctx.shortLabels[i]}: ${COVERAGE_STATE[normalizeState(d.states[i])].word}`)].filter(Boolean).join(', '),
   };
   const cells = (
     <>
       <span className={t.item}>
-        <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} number={numberOf(d, ctx)} from={str(r.imageFrom) || undefined} />
+        <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} number={numberOf(d, ctx)} from={str(r.imageFrom) || undefined} shows={shows} />
         <b className={t.ellipsis} data-hint={unshown ? `${d.name}\n${unshown}` : d.name} data-hint-clip={unshown ? undefined : ''}>{d.name}</b>
         <Reference d={d} />
       </span>

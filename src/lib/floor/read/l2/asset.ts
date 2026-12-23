@@ -9,6 +9,7 @@
  */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Facet, L2Kind, Row } from '@/lib/floor/types';
+import type { Shown } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { AssetSibling, AssetUse, Picture, PictureSet } from '@/lib/floor/model/l2/asset';
 import { rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
@@ -19,6 +20,7 @@ import type { L2Family } from './family';
 import { artState, type ArtState } from './artState';
 import { framesOfGrid, sheetGrid } from './assetCells';
 import { resolveGameFile } from '../places';
+import { lookAt } from '../looks';
 import { fileWords, isPicture, keptCopy, pictureFolder, pictureOf } from './assetPictures';
 import { relatedFiles } from './assetRelated';
 import { displayName, plainNote } from './noteWords';
@@ -94,6 +96,12 @@ function framesOf(game: FloorGame, p: Picture): Picture[] | undefined {
   }));
 }
 
+/** The videos and 3D models filed for the item: its picture has the bench, these a stage of their own. */
+function showOf({ game, media }: L2Ctx, node: string, id: string): Shown[] | undefined {
+  const filed = [...(media.get(`${node}\u0000${id}`)?.values() ?? [])].flat();
+  return some(filed.flatMap((m) => { const x = lookAt(game, m.path, m.name).shown; return x && x.kind !== 'picture' ? [x] : []; }));
+}
+
 function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][number], picture: Picture | undefined): PictureSet[] {
   const { game } = ctx;
   const out: PictureSet[] = [];
@@ -122,8 +130,9 @@ function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][n
 }
 
 /** Why the work is where it is: what the files show first, then what the production says. */
-function whyOf(art: ArtState, note: string | undefined): string | undefined {
+function whyOf(art: ArtState, note: string | undefined, filed: boolean): string | undefined {
   if (art.why) return art.why;
+  if (art.state === 'missing' && filed) return 'The production says nothing has been made for it yet, although files are filed for it.';
   if (art.state === 'partial') return plainNote(note) ? 'The production does not call it finished; its note says how far it is.' : 'The production calls it partly done and does not say what is still open.';
   return art.state === 'missing' ? 'Nothing has been made for it yet.' : undefined;
 }
@@ -145,8 +154,8 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   });
   const ownFiles = inv.items.map((x) => namedImagePath(game, x.image)).filter((p): p is string => !!p);
   const uses = named === undefined && picture ? usesOf(game, picture.path, ownFiles) : undefined;
-  const sets = some(setsOf(ctx, inv.id, id, item, picture));
-  const why = whyOf(art, item.note);
+  const sets = some(setsOf(ctx, inv.id, id, item, picture)), show = showOf(ctx, inv.id, id);
+  const why = whyOf(art, item.note, !!show);
   // The measured facet is how far the item is (`artState`, the same answer the room's row gives).
   const checks = l1.facets.map((f: Facet) => (f.measured !== false
     ? { label: f.label, state: art.state, measured: true, ...(why ? { why } : {}) }
@@ -159,7 +168,7 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
       ...(item.act ? { act: actOf(game, item.act) } : {}),
       ...(note ? { note: trunc(note, 4000) } : {}),
       ...(picture ? { picture } : {}), ...(named ? { named } : {}),
-      ...(sets ? { sets } : {}),
+      ...(sets ? { sets } : {}), ...(show ? { show } : {}),
       ...(item.act ? { links: [{ kind: 'questmap', key: rowId.act(item.act), desc: 'The act it belongs to' }] } : {}),
       siblings, ...(uses ? { uses } : {}), checks,
       sources: [l1.source, ...(item.note ? [`The production\u2019s note, word for word: ${trunc(item.note, 3000)}`] : []), ...(uses ? ['the game project, searched for the picture\u2019s file name'] : []), ...(picture?.kept ? ['Poof\u2019s own folder for this game (a kept copy)'] : [])],

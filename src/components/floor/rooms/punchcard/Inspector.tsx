@@ -9,7 +9,7 @@ import { fieldText, fmt, label } from '../model/text';
 import { Icon } from '../parts/Icon';
 import { StateWord } from '../parts/StateMark';
 import { ArtImg } from '../parts/ArtImg';
-import { pictureOf, Reference, type RowCtx } from './PunchRow';
+import { PICTURE_W, pictureOf, Reference, type RowCtx } from './PunchRow';
 import c from './controls.module.css';
 import s from './inspector.module.css';
 
@@ -87,7 +87,7 @@ export function Inspector({ d, idx, ctx, actName, onAct, onPattern, onImage }: I
       <div className={s.about}>
         {str(r.image) && (
           <button type="button" className={s.image} aria-label="Inspect picture" onClick={() => onImage(d)}>
-            <ArtImg src={pictureOf(d, ctx) ?? ''} vacant={<small>The file could not be read</small>} /><Icon name="expand" />
+            <ArtImg src={pictureOf(d, ctx, PICTURE_W.card) ?? ''} vacant={<small>The file could not be read</small>} /><Icon name="expand" />
           </button>
         )}
         <div>

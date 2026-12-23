@@ -5,14 +5,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { mediaKind } from '@/lib/floor/mediaKind';
 import type { Picture } from '@/lib/floor/model/l2/asset';
 import { dependOn, fileStamp } from '../deps';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { pofGameDir, resolveGameFile } from '../places';
 
-const PICTURE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
-export const isPicture = (file: string): boolean => PICTURE_EXT.has(path.posix.extname(file.replace(/\\/g, '/')).toLowerCase());
+export const isPicture = (file: string): boolean => mediaKind(file) === 'picture';
 
 export interface HeaderFacts { format: string; w: number; h: number; alpha?: boolean }
 

@@ -29,6 +29,8 @@ export const PipelineSchema = Open({
   shelf: ShortText, tags: z.array(ShortText).optional(),
   figures: z.array(z.strictObject({ label: ShortText, value: z.union([z.string().min(1).max(40), z.number()]) })).optional(),
   overview: z.array(BlockSchema), steps: z.array(PipelineStepSchema),
+  /** Beside a record without steps: where it stands, in words. */
+  stands: Text.optional(),
   /** Said when the overview rests on something a reader could mistake for more than it is. */
   caveat: Text.optional(),
 });

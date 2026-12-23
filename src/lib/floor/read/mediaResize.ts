@@ -1,6 +1,6 @@
 /**
- * Server-only: small WebP copies of the game's stills for thumbnails (`media.ts`, `?w=`). A 4 MB sheet drawn at 48 px
- * is sent as a few KB. Copies live in memory only, keyed by the file's time and size, so a repainted picture is never
+ * Server-only: small WebP copies of the game's stills for thumbnails (`media.ts`, `?w=`), and the still of a video
+ * (`./videoStill`). A 4 MB sheet drawn at 48 px is sent as a few KB. Copies live in memory only, keyed by the file's time and size, so a repainted picture is never
  * served from an old copy and nothing is written into the game. One conversion per copy however many requests wait.
  */
 import sharp from 'sharp';
@@ -35,12 +35,12 @@ async function make(abs: string, width: number): Promise<Buffer | null> {
   }
 }
 
-/** The picture at `width`, or undefined when the file itself should be served. */
-export async function resized(abs: string, stamp: string, width: number): Promise<Buffer | undefined> {
+/** The picture at `width` (`by`: how it is made), or undefined when there is none: a small picture is then served as it is. */
+export async function resized(abs: string, stamp: string, width: number, by: (abs: string, width: number) => Promise<Buffer | null> = make): Promise<Buffer | undefined> {
   const key = `${abs}\u0000${stamp}\u0000${width}`;
   const hit = held.get(key);
   if (hit !== undefined) { held.delete(key); held.set(key, hit); return hit ?? undefined; }
-  const run = making.get(key) ?? make(abs, width).then((b) => { keep(key, b); return b; }).finally(() => making.delete(key));
+  const run = making.get(key) ?? by(abs, width).then((b) => { keep(key, b); return b; }).finally(() => making.delete(key));
   making.set(key, run);
   return (await run) ?? undefined;
 }

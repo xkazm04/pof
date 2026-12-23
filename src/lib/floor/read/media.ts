@@ -3,8 +3,8 @@
  * two places (`resolveGameFile`: the game root first, then `~/.pof/games/<id>/`), by extension, with Range support so
  * audio and video seek without downloading the whole file.
  *
- * - Types: images (`.png .jpg .jpeg .webp .gif`), audio (`.mp3 .ogg .wav`), video (`.mp4 .webm`); anything else is 400.
- * - Size cap: `MEDIA_MAX_BYTES` (64 MB); a larger file is 400 (the media route serves clips and stills, not builds).
+ * - Types: pictures, sounds, videos and 3D models (`mediaKind.ts` is the table); anything else is 400.
+ * - Size cap: by kind (`MEDIA_LIMIT`); a larger file is 400.
  * - `..`, an absolute path and a link that leaves its root are 400; a file in neither place is 404.
  * - Range: one `bytes=a-b`, `bytes=a-` or `bytes=-n` range answers 206 with `Content-Range`; an unsatisfiable or
  *   malformed range answers 416 with `Content-Range: bytes * /<size>`; several ranges are served whole (200).
@@ -13,28 +13,18 @@
  *   Range whose `If-Range` names another version is served whole.
  * - `?v=` (a content version the page got with the model, `theme.ts` `artHeaders`): the answer is kept for good.
  * - `?w=` (one of `MEDIA_WIDTHS`): a still picture wider than that is served as a WebP of that width (`./mediaResize`),
- *   for thumbnails; a GIF, audio, video or a smaller picture is served as it is.
+ *   for thumbnails; a GIF, a sound, a model or a smaller picture is served as it is. A video answers with a still of it
+ *   (`./videoStill`), never with the video: 404 when no still can be made.
  */
 import fs from 'node:fs';
-import path from 'node:path';
 import { Readable } from 'node:stream';
 import { apiError } from '@/lib/api-utils';
+import { MEDIA_EXTENSIONS, MEDIA_LIMIT, mediaKind, mediaType } from '@/lib/floor/mediaKind';
 import { MEDIA_WIDTHS } from '@/lib/floor/routes';
 import { fileStamp } from './deps';
 import { resized } from './mediaResize';
 import { resolveGameFile, type PlacesDeps } from './places';
-
-export const MEDIA_TYPES: Readonly<Record<string, string>> = {
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
-  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
-  '.mp4': 'video/mp4', '.webm': 'video/webm',
-};
-export const MEDIA_MAX_BYTES = 64 * 1024 * 1024;
-
-/** The type for a path's extension, or undefined when the media route does not serve it. */
-export function mediaTypeOf(rel: string): string | undefined {
-  return MEDIA_TYPES[path.extname(rel).toLowerCase()];
-}
+import { videoStill } from './videoStill';
 
 export type ByteRange = { start: number; end: number };
 
@@ -78,16 +68,17 @@ function unchanged(ask: MediaAsk, tag: string, modified: Date): boolean {
 /** Serve one media file of a game; `rel` is the `?path=` value. */
 export async function serveMedia(gameId: string, rel: string | null, rangeHeader: string | null, deps: PlacesDeps = {}, ask: MediaAsk = {}): Promise<Response> {
   if (rel === null || rel.trim() === '') return apiError('give ?path=<path relative to the game folder or ~/.pof/games/<id>/>', 400);
-  const type = mediaTypeOf(rel);
-  if (!type) return apiError(`only ${Object.keys(MEDIA_TYPES).join(' ')} files are served`, 400);
+  const type = mediaType(rel), kind = mediaKind(rel);
+  if (!type) return apiError(`only ${MEDIA_EXTENSIONS.join(' ')} files are served`, 400);
   const found = resolveGameFile(gameId, rel, deps);
   if (!found.ok) return apiError(found.error.error, found.error.status);
   const { abs, size } = found.data;
-  if (size > MEDIA_MAX_BYTES) return apiError(`${rel} is larger than ${MEDIA_MAX_BYTES / (1024 * 1024)} MB`, 400);
+  if (size > MEDIA_LIMIT[kind]) return apiError(`${rel} is larger than ${MEDIA_LIMIT[kind] / (1024 * 1024)} MB`, 400);
   const stamp = fileStamp(abs);
   const modified = fs.statSync(abs).mtime;
   const width = MEDIA_WIDTHS.find((w) => String(w) === ask.w);
-  const small = width !== undefined && STILL.has(type) ? await resized(abs, stamp, width) : undefined;
+  const small = width === undefined ? undefined : kind === 'video' ? await resized(abs, stamp, width, videoStill) : STILL.has(type) ? await resized(abs, stamp, width) : undefined;
+  if (kind === 'video' && ask.w && !small) return apiError(`no still of ${rel} could be made (ffmpeg makes it)`, 404);
   const tag = `"${Buffer.from(`${stamp}${small ? `w${width}` : ''}`).toString('base64url')}"`;
   const headers: Record<string, string> = {
     'Content-Type': type,

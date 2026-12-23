@@ -16,6 +16,7 @@ import type { PofTheme } from '@pof-std/contracts';
 import type { FloorSource } from '../data/floorSource';
 import { intentProps, prefetchRecord } from '../data/prefetch';
 import { SurfaceBoundary } from '../l2/SurfaceBoundary';
+import { mediaKind } from '@/lib/floor/mediaKind';
 import { artResolver, variantFor } from '../plan/symbols';
 import { listOwner, readPlace } from './model/listUrl';
 import { doorsOf } from './model/doors';
@@ -30,6 +31,9 @@ import type { StripHandle } from './mast/CoverageStrip';
 import { plainNote } from './roomFacts';
 import controls from './punchcard/controls.module.css';
 import s from './room.module.css';
+
+/** The width of a video's still where no width is asked for. */
+const STILL_W = 384;
 
 export interface RoomPageProps {
   source: FloorSource;
@@ -78,7 +82,8 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
     return n && onRoom ? () => onRoom(n.id, { replace: true }) : undefined;
   };
   const lines = view?.room === shown ? view.v : data?.guest && (data.openedAsGuest || guestNamed === data.guest.node) ? 'lines' : 'records';
-  const mediaUrl = useCallback((path: string, w?: number) => source.mediaUrl(gameId, path, w ? { w } : undefined), [source, gameId]);
+  // A room draws pictures only: a video asked for without a size would arrive whole.
+  const mediaUrl = useCallback((path: string, w = mediaKind(path) === 'video' ? STILL_W : undefined) => source.mediaUrl(gameId, path, w ? { w } : undefined), [source, gameId]);
   const onIntent = useCallback((to: { kind: string; key: string } | null) => {
     if (to) intentProps(() => prefetchRecord(source, gameId, shown, to.kind, to.key)).onPointerEnter();
     else intentProps(() => undefined).onPointerLeave();
