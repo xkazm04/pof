@@ -28,7 +28,7 @@ export function PlanPlate({ ref, gameId, title, first, fixture, away, onPoint, o
           {!first.problem && <span>Look first</span>}<b>{first.label}</b>{first.why && <span>{first.why}</span>}
         </button>
       )}
-      {fixture && <div className={p.fixture} title="The server has no Floor Plan read model for this game yet: these are the prototype's staged fixtures (development only).">Fixture data, not live</div>}
+      {fixture && <div className={p.fixture}>Fixture data, not live</div>}
     </div>
   );
 }

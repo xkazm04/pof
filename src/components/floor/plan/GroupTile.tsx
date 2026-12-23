@@ -53,7 +53,7 @@ function GroupTileImpl({ G, info, box, measure, art, flags, tabbable, onOpen, on
           {c.uncounted && <span className={g.none}>{c.uncounted}</span>}
           {c.needs && <span className={g.you}><i>!</i>{c.needs}</span>}
           {c.bar && <span className={g.bar} style={{ width: c.width }}><span>{c.barWords}</span><Meter r={{ steps: f.steps }} /></span>}
-          {c.census && <span className={g.census}>{f.census.map((x) => <span key={x.state} title={`${x.n} ${(AREA_STATE[x.state].short ?? AREA_STATE[x.state].word).toLowerCase()}`}><Swatch state={x.state} className={g.sw} />{AREA_STATE[x.state].glyph} {x.n}</span>)}</span>}
+          {c.census && <span className={g.census}>{f.census.map((x) => <span key={x.state}><Swatch state={x.state} className={g.sw} />{AREA_STATE[x.state].glyph} {x.n}</span>)}</span>}
           {c.held && <span className={g.held}><i>{'\u2192'}</i>{c.held}</span>}
         </span>
       </button>

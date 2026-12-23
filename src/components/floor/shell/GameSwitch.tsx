@@ -8,16 +8,18 @@
 import g from './GameSwitch.module.css';
 import { FLOOR_BINDINGS } from '../keys';
 import { useMenuPopover } from '@/components/layout-lab/hooks/useMenuPopover';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { GameTab } from './Header';
 
 const BOUND: ReadonlySet<string> = new Set(FLOOR_BINDINGS.filter((b) => b.action.startsWith('game.switch.')).map((b) => b.action));
 /** The number key of the nth game, only when the keymap really binds it. */
 const keyOf = (i: number): string | null => (BOUND.has(`game.switch.${i + 1}`) ? String(i + 1) : null);
 
-/** "67" on the tab, "67 things need you" to a screen reader and on hover; nothing at all for none or not counted yet. */
+const needWords = (n: number): string => `${n} ${n === 1 ? 'thing needs' : 'things need'} you`;
+/** "67" on the tab, "67 things need you" to a screen reader; nothing at all for none or not counted yet. */
 const Needs = ({ n }: { n?: number }) => (n ? (
-  <span className={g.needs} data-role="app-game-needs" title={`${n} ${n === 1 ? 'thing needs' : 'things need'} you`}>
-    <span aria-hidden="true">{n}</span><span className={g.said}>{`, ${n} ${n === 1 ? 'thing needs' : 'things need'} you`}</span>
+  <span className={g.needs} data-role="app-game-needs">
+    <span aria-hidden="true">{n}</span><span className={g.said}>{`, ${needWords(n)}`}</span>
   </span>
 ) : null);
 
@@ -30,12 +32,14 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
         {games.map((x, i) => {
           const sel = x.id === gameId, key = keyOf(i);
           return (
-            <button key={x.id} type="button" className={g.tab} data-role="app-game-switch" data-game={x.id} aria-current={sel ? 'page' : undefined}
-              title={`${x.hint}${key ? ` (key ${key})` : ''}`} onClick={() => onGame(x.id)}>
+            <Tooltip key={x.id} content={`${x.hint}${key ? ` (key ${key})` : ''}${x.waiting?.count ? `. ${needWords(x.waiting.count)}` : ''}`} multiline>
+            <button type="button" className={g.tab} data-role="app-game-switch" data-game={x.id} aria-current={sel ? 'page' : undefined}
+              onClick={() => onGame(x.id)}>
               <span className={g.text}><b>{x.title}</b><span className={g.line}>{x.line}</span></span>
               <Needs n={x.waiting?.count} />
               {key && <kbd className={g.kbd}>{key}</kbd>}
             </button>
+            </Tooltip>
           );
         })}
       </nav>

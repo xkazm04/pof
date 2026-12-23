@@ -9,6 +9,7 @@ import { actLabel, facetLong, facetWord, timelineWord } from './words';
 import { EVENT_COL, FACET_COLS, lifeline, type Board, type Row } from './model';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export type RowMark = '' | 'sel' | 'rel' | 'lit';
 
@@ -79,10 +80,12 @@ export const LoreRow = memo(function LoreRow({ b, r, mark, tab }: LoreRowProps) 
   return (
     <div className={cx(s, 'lx-row', `sec-${r.sec}`, mark)} role="row" aria-selected={mark === 'sel'} data-r={r.n} data-role="lore-lifeline-row" data-key={r.key}>
       <div className={s['lx-name']} role="rowheader" aria-colindex={1}>
-        <button type="button" className={cx(s, 'lx-nm', r.docOnly && 'doc-only')} tabIndex={tab === 'n' ? 0 : -1} data-z="n" data-i={0} title={title}>
+        <Tooltip content={title}>
+        <button type="button" className={cx(s, 'lx-nm', r.docOnly && 'doc-only')} tabIndex={tab === 'n' ? 0 : -1} data-z="n" data-i={0}>
           <i className={cx(s, 'lx-dm', `dm-${r.dm.cls}`)} aria-hidden="true">{r.dm.g}</i>
           <span className={s['lx-nt']}>{shortName(r)}</span>
         </button>
+        </Tooltip>
       </div>
       <div className={s['lx-fs']}>{r.keys.map((k, i) => <FacetCell key={k} r={r} k={k} i={i} tab={fTab === i} />)}</div>
       {r.sec === 'factions' ? <FactionLine b={b} r={r} /> : <Timeline b={b} r={r} tabAt={eTab} />}

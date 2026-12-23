@@ -27,6 +27,7 @@ import { useImageState } from './useImageState';
 import { useReducedMotion } from './useReducedMotion';
 import { useShown } from './useShown';
 import styles from './ClipPlayer.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface ClipHandle {
   /** Freeze on frame `i` (pauses). */
@@ -177,12 +178,14 @@ export default function ClipPlayer(props: ClipPlayerProps) {
             </div>
             <span className={styles.count}>{two(shown + 1)} / {two(n)}</span>
           </>
-        ) : kind === 'gif' ? <span className={styles.nostep} title="Frame stepping needs the clip's frames, cut at ingest">GIF · no frames to step</span> : null}
+        ) : kind === 'gif' ? <span className={styles.nostep}>GIF · no frames to step</span> : null}
         {kind === 'gif' && !stepping ? null : (
-          <button type="button" className={styles.speed} aria-label={`Animation speed ${speed}\u00D7, change`} title="Animation speed"
+          <Tooltip content="Animation speed">
+          <button type="button" className={styles.speed} aria-label={`Animation speed ${speed}\u00D7, change`}
             onClick={() => setSpeed((v) => SPEEDS[(SPEEDS.findIndex((x) => x === v) + 1) % SPEEDS.length])}>
             {speed}{'\u00D7'}
           </button>
+          </Tooltip>
         )}
       </div>
     </div>

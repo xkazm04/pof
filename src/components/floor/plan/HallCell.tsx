@@ -18,6 +18,7 @@ import type { Problem } from './blockers';
 import type { Cell } from './draft';
 import type { HallWaiting } from './types';
 import type { FloorL0 } from '@/lib/floor/types';
+import { Noted } from '@/components/ui/Noted';
 
 export type { HallFig } from './hallFit';
 
@@ -62,7 +63,7 @@ function HallCellImpl({ cell, hall, asOf, demo, waiting, asks = NONE, held = 0, 
     <div className={p.hall} style={style} data-ping={ping || undefined}>
       <div className={p.hCard} data-tight={spec.tight || undefined} data-tiny={spec.tiny || undefined} data-role="l0-hall-cell" onClick={(e) => { if (!(e.target as Element).closest('button')) onOpen('decisions'); }}>
         <span className={p.hArt}><ArtImg art={art} symbol="hall" /></span>
-        <div className={p.hEye}><span>The hall</span>{spec.aside && <span className={p.hRead} title={spec.asideHeld ? 'Recorded problems an agent holds that no room shows' : undefined}>{spec.aside}</span>}</div>
+        <div className={p.hEye}><span>The hall</span>{spec.aside && <Noted note={spec.asideHeld ? 'Recorded problems an agent holds that no room shows' : undefined}><span className={p.hRead}>{spec.aside}</span></Noted>}</div>
         <button {...button('waiting')} className={p.hTop} data-some={words.n ? true : undefined} onClick={() => (item && onOpenItem ? onOpenItem(item) : onOpen('waiting'))}>
           {top.num ? <span className={p.hn} style={{ fontSize: top.numPx }}>{top.num}</span> : <span className={p.missing} aria-hidden="true">?</span>}
           <span className={p.hl}>

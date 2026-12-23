@@ -24,7 +24,7 @@ describe('StaleChip', () => {
   it('says it in words, not colour alone', () => {
     const chip = render(<StaleChip />).getByTestId('stale-chip');
     expect(chip.textContent).toContain('Stale');
-    expect(chip.getAttribute('title')).toMatch(/earlier version/);
+    expect(chip.textContent).toMatch(/earlier version/);
   });
 });
 

@@ -14,6 +14,7 @@ import type { HallWaiting } from '../plan/types';
 import { useFloorHost } from './host';
 import { PANEL_KEYS } from '@/components/layout-lab/hooks/useMenuPopover';
 import type { FloorAt } from '@/lib/floor/url';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface GameTab {
   id: string;
@@ -57,14 +58,14 @@ const Sep = () => <span className={h.sep} aria-hidden="true">/</span>;
 
 function Crumbs({ at, crumb, onPlan, onRoom }: Pick<HeaderProps, 'at' | 'crumb' | 'onPlan' | 'onRoom'>) {
   if (at.layer === 'plan') return <><Sep /><span className={h.here} aria-current="page">Floor Plan</span></>;
-  const parts: ReactNode[] = [<Sep key="s0" />, <button key="fp" type="button" className={`${h.link} ${h.root}`} title="Back to the floor plan (Esc)" onClick={onPlan}>Floor Plan</button>];
+  const parts: ReactNode[] = [<Sep key="s0" />, <Tooltip key="fp" content="Back to the floor plan (Esc)"><button type="button" className={`${h.link} ${h.root}`} onClick={onPlan}>Floor Plan</button></Tooltip>];
   if (at.layer === 'hall') parts.push(<Sep key="s1" />, <span key="h" className={h.here} aria-current="page">The Hall</span>);
   else {
     if (crumb.wing) parts.push(<span key="w" className={h.cw}><Sep /><span className={h.wing} data-wing={crumb.wing.id}><i />{crumb.wing.label}</span></span>);
     const label = crumb.room?.label ?? at.room;
     if (at.layer === 'item' && !crumb.selection) {
-      parts.push(<Sep key="s2" />, <button key="r" type="button" className={h.link} title={`Back to ${label}`} aria-label={label} onClick={() => onRoom(at.room)}><span className={h.roomName}>{label}</span></button>);
-      if (crumb.item) parts.push(<Sep key="s3" />, <span key="i" className={h.here} aria-current="page" title={crumb.item}>{crumb.item}</span>);
+      parts.push(<Sep key="s2" />, <Tooltip key="r" content={`Back to ${label}`}><button type="button" className={h.link} aria-label={label} onClick={() => onRoom(at.room)}><span className={h.roomName}>{label}</span></button></Tooltip>);
+      if (crumb.item) parts.push(<Sep key="s3" />, <Tooltip key="i" content={crumb.item}><span className={h.here} aria-current="page">{crumb.item}</span></Tooltip>);
     } else parts.push(<Sep key="s2" />, <span key="r" className={h.here} aria-current="page">{label}</span>);
   }
   return <>{parts}</>;
@@ -94,26 +95,32 @@ export function Header(p: HeaderProps) {
           <>
             <nav className={h.group} aria-label="The game's other views">
               {host.rooms && <span className={h.lab} {...PANEL_KEYS}>{host.rooms}</span>}
-              <button type="button" className={h.quiet} data-testid="lab-view-studio" title="Studio: design the game in conversation with the assistant" onClick={host.openStudio}>Studio</button>
-              <button type="button" className={h.quiet} data-testid="lab-view-production" title="Production: the pipelines that build this game's content" onClick={host.openProduction}>Production</button>
+              <Tooltip content="Studio: design the game in conversation with the assistant" multiline><button type="button" className={h.quiet} data-testid="lab-view-studio" onClick={host.openStudio}>Studio</button></Tooltip>
+              <Tooltip content="Production: the pipelines that build this game's content" multiline><button type="button" className={h.quiet} data-testid="lab-view-production" onClick={host.openProduction}>Production</button></Tooltip>
             </nav>
             <span className={h.div} aria-hidden="true" />
             <span className={h.lab} {...PANEL_KEYS}>{host.activity}</span>
             {host.bridge && <span className={`${h.lab} ${h.bridge}`} {...PANEL_KEYS}>{host.bridge}</span>}
           </>
         )}
-        <button type="button" className={h.find} aria-label="Find anything" aria-haspopup="dialog" title={`Find across rooms and games (${p.at.layer === 'hall' ? 'Ctrl+K' : '/ or Ctrl+K'})`} onClick={p.onFind}>
+        <Tooltip content={`Find across rooms and games (${p.at.layer === 'hall' ? 'Ctrl+K' : '/ or Ctrl+K'})`}>
+        <button type="button" className={h.find} aria-label="Find anything" aria-haspopup="dialog" onClick={p.onFind}>
           <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="m13 13 4.5 4.5" /></svg>
           <span>Find</span><kbd className={h.kbd}>Ctrl K</kbd>
         </button>
+        </Tooltip>
         {!p.theme.hidden && (
+          <Tooltip content={p.theme.reason} multiline>
           <button type="button" className={h.toggle} data-role="app-theme-toggle" aria-label="Game theme" aria-pressed={p.theme.available && p.theme.on} disabled={!p.theme.available}
-            title={p.theme.reason} onClick={p.onTheme}>
+            onClick={p.onTheme}>
             <span className={h.sw} aria-hidden="true"><i /></span><span className={h.maybe}>Theme</span>
           </button>
+          </Tooltip>
         )}
-        <button type="button" className={`${h.quiet} ${h.plus}`} aria-haspopup="dialog" aria-expanded={p.proposeOpen} aria-label="Propose area" title="Propose an area: write the request for your agent"
+        <Tooltip content="Propose an area: write the request for your agent" multiline>
+        <button type="button" className={`${h.quiet} ${h.plus}`} aria-haspopup="dialog" aria-expanded={p.proposeOpen} aria-label="Propose area"
           onClick={(e) => p.onPropose(e.currentTarget.getBoundingClientRect())}><span aria-hidden="true">+</span></button>
+        </Tooltip>
         {host && <span className={`${h.lab} ${h.more}`} {...PANEL_KEYS}>{host.more}</span>}
       </div>
     </header>

@@ -164,7 +164,7 @@ function ProofAct({ p, act }: { p: Proof; act: string }) {
               <li key={t.id}>
                 <button type="button" onClick={() => p.a.go(`event:${t.id}`)}>
                   <i className={cx(g, 'k', `t-${t.state}`)} /><span className={s['lx-eo']}>#{t.order}</span><span>{t.label}</span>
-                  {t.open ? <b className={g['fg-open']} title="Open question">◆</b> : <span />}
+                  {t.open ? <b className={g['fg-open']} role="img" aria-label="Open question">◆</b> : <span />}
                 </button>
               </li>
             );

@@ -15,6 +15,7 @@ import { ArtImg } from '../plan/pictures';
 import { LEVELS, LEVEL, type Level } from '../plan/geometry';
 import { AREA_STATE, AREA_STATES, COVERAGE_STATE, type AreaState } from '@/lib/floor/states';
 import { SHARED_WORD } from '@/lib/floor/sharedNote';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { useZoom, type ZoomStore } from './zoomStore';
 import type { StepRung } from '../plan/summary';
 import type { ArtResolver } from '../plan/symbols';
@@ -96,19 +97,25 @@ function ZoomControl({ store, onLevel, onZoom }: { store: ZoomStore; onLevel: (l
   const { level, ratio } = useZoom(store);
   return (
     <div className={f.zoom} role="group" aria-label="Zoom">
-      <button type="button" className={f.zbtn} aria-label="Zoom out" title={'Zoom out (\u2212)'} onClick={() => onZoom('out')}>
+      <Tooltip content={'Zoom out (\u2212)'}>
+      <button type="button" className={f.zbtn} aria-label="Zoom out" onClick={() => onZoom('out')}>
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
       </button>
+      </Tooltip>
       <div className={f.zseg} role="group" aria-label="Zoom level" data-role="app-zoom-segment">
-        {LEVELS.map((l) => <button key={l} type="button" data-level={l} aria-pressed={level === l} title={LEVEL_TITLE[l]} onClick={() => onLevel(l)}>{ICO[l]}<span className={f.zw}>{LEVEL.word[l]}</span></button>)}
+        {LEVELS.map((l) => <Tooltip key={l} content={LEVEL_TITLE[l]}><button type="button" data-level={l} aria-pressed={level === l} onClick={() => onLevel(l)}>{ICO[l]}<span className={f.zw}>{LEVEL.word[l]}</span></button></Tooltip>)}
       </div>
-      <button type="button" className={f.zbtn} aria-label="Zoom in" title="Zoom in (+)" onClick={() => onZoom('in')}>
+      <Tooltip content="Zoom in (+)">
+      <button type="button" className={f.zbtn} aria-label="Zoom in" onClick={() => onZoom('in')}>
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M8 3v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
       </button>
+      </Tooltip>
       <span className={f.zread} aria-live="off">{Math.abs(ratio - 1) < 0.03 ? 'Fit' : `${Math.round(ratio * 100)}%`}</span>
-      <button type="button" className={`${f.zbtn} ${f.zfit}`} aria-label="Fit the whole building" title="Fit (0)" onClick={() => onZoom('fit')}>
+      <Tooltip content="Fit (0)">
+      <button type="button" className={`${f.zbtn} ${f.zfit}`} aria-label="Fit the whole building" onClick={() => onZoom('fit')}>
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
+      </Tooltip>
     </div>
   );
 }
@@ -167,34 +174,40 @@ export const Footer = memo(function Footer(p: FooterProps) {
         <div className={`${f.group} ${f.wings}`} role="group" aria-label="Wings: press one to frame it">
           <span className={f.h}>Wings</span>
           {p.wings.map((w) => (
-            <button key={w.id} type="button" className={`${f.chip} ${f.wing}`} data-wing={w.id} aria-pressed={p.wingFocus === w.id} title={`Frame the ${w.long} wing`} onClick={() => p.onWing(w.id)}>
+            <Tooltip key={w.id} content={`Frame the ${w.long} wing`} multiline>
+            <button type="button" className={`${f.chip} ${f.wing}`} data-wing={w.id} aria-pressed={p.wingFocus === w.id} onClick={() => p.onWing(w.id)}>
               <i aria-hidden="true">{w.label.charAt(0)}</i><span className={f.wl}>{w.label}</span><b>{w.count}</b>
             </button>
+            </Tooltip>
           ))}
         </div>
         <div className={f.group} role="group" aria-label="Honesty states: press one to show only those rooms">
           <span className={f.h}>Rooms</span>
           {AREA_STATES.filter((k) => p.census[k]).map((k) => (
-            <button key={k} type="button" className={f.chip} aria-pressed={p.lens === k} title={`${AREA_STATE[k].word}: ${STATE_MEANS[k]}`} onClick={() => p.onLens(p.lens === k ? null : k)}>
+            <Tooltip key={k} content={`${AREA_STATE[k].word}: ${STATE_MEANS[k]}`} multiline>
+            <button type="button" className={f.chip} aria-pressed={p.lens === k} onClick={() => p.onLens(p.lens === k ? null : k)}>
               <Swatch state={k} className={f.sw} /><span className={f.g} aria-hidden="true">{AREA_STATE[k].glyph}</span>{AREA_STATE[k].short}<b>{p.census[k]}</b>
             </button>
+            </Tooltip>
           ))}
         </div>
         {(at.blocked > 0 || at.needs > 0 || at.held > 0 || at.shared > 0) && (
           <div className={f.group} role="group" aria-label="Attention">
-            {at.blocked > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'blocked'} title={`${at.steps} ${at.steps === 1 ? 'step' : 'steps'} in ${at.blocked} ${at.blocked === 1 ? 'room' : 'rooms'} did not pass a check or review`} onClick={() => p.onLens(p.lens === 'blocked' ? null : 'blocked')}><Swatch state="blocked" className={f.sw} /><RoomsWord full="Rooms with steps not passed" short="Rooms not passed" /><b>{at.blocked}</b></button>}
-            {at.needs > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'needs'} title="Rooms with a problem only you can move" onClick={() => p.onLens(p.lens === 'needs' ? null : 'needs')}><Swatch state="needs" className={f.sw} /><span className={f.g} aria-hidden="true">!</span><RoomsWord full="Rooms that need you" short="Need you" /><b>{at.needs}</b></button>}
-            {at.held > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'held'} title="Rooms with a recorded problem an agent owns" onClick={() => p.onLens(p.lens === 'held' ? null : 'held')}><Swatch state="held" className={f.sw} /><RoomsWord full="Rooms an agent holds" short="Held rooms" /><b>{at.held}</b></button>}
-            {at.shared > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'shared'} title={'Rooms that show a catalog another game made. Their counts and steps are not this game\u2019s progress'} onClick={() => p.onLens(p.lens === 'shared' ? null : 'shared')}>{ICO.shared}{SHARED_WORD}<b>{at.shared}</b></button>}
+            {at.blocked > 0 && <Tooltip content={`${at.steps} ${at.steps === 1 ? 'step' : 'steps'} in ${at.blocked} ${at.blocked === 1 ? 'room' : 'rooms'} did not pass a check or review`} multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'blocked'} onClick={() => p.onLens(p.lens === 'blocked' ? null : 'blocked')}><Swatch state="blocked" className={f.sw} /><RoomsWord full="Rooms with steps not passed" short="Rooms not passed" /><b>{at.blocked}</b></button></Tooltip>}
+            {at.needs > 0 && <Tooltip content="Rooms with a problem only you can move" multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'needs'} onClick={() => p.onLens(p.lens === 'needs' ? null : 'needs')}><Swatch state="needs" className={f.sw} /><span className={f.g} aria-hidden="true">!</span><RoomsWord full="Rooms that need you" short="Need you" /><b>{at.needs}</b></button></Tooltip>}
+            {at.held > 0 && <Tooltip content="Rooms with a recorded problem an agent owns" multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'held'} onClick={() => p.onLens(p.lens === 'held' ? null : 'held')}><Swatch state="held" className={f.sw} /><RoomsWord full="Rooms an agent holds" short="Held rooms" /><b>{at.held}</b></button></Tooltip>}
+            {at.shared > 0 && <Tooltip content={'Rooms that show a catalog another game made. Their counts and steps are not this game\u2019s progress'} multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'shared'} onClick={() => p.onLens(p.lens === 'shared' ? null : 'shared')}>{ICO.shared}{SHARED_WORD}<b>{at.shared}</b></button></Tooltip>}
           </div>
         )}
       </div>
       <div className={f.end}>
         <PlanKey />
         {p.demoAvailable && (
-          <button type="button" className={f.toggle} aria-pressed={p.demo} title="Show invented agents at work, labelled demo (D)" onClick={p.onDemo}>
+          <Tooltip content="Show invented agents at work, labelled demo (D)" multiline>
+          <button type="button" className={f.toggle} aria-pressed={p.demo} onClick={p.onDemo}>
             <span className={f.tsw} aria-hidden="true"><i /></span><span className={f.dl}>Demo agents</span><span className={f.dlS}>Demo</span>
           </button>
+          </Tooltip>
         )}
         <ZoomControl store={p.zoom} onLevel={p.onLevel} onZoom={p.onZoom} />
         {keyBtn}

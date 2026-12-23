@@ -4,6 +4,7 @@ import type { Show } from './model';
 import { Icon } from './Icon';
 import { plural } from './words';
 import s from './LoreBoard.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface LoreToolsProps {
   q: string;
@@ -43,18 +44,22 @@ export function LoreTools({ q, onQ, onSubmit, inputRef, show, counts, onShow, or
       </form>
       <div className={s['lx-seg']} role="group" aria-label="Show rows">
         {SHOWS.map(({ k, label, hint }) => (
-          <button key={k} type="button" data-show={k} aria-pressed={show === k} title={hint} onClick={() => onShow(k)}>
+          <Tooltip key={k} content={hint} multiline>
+          <button type="button" data-show={k} aria-pressed={show === k} onClick={() => onShow(k)}>
             {label} <b>{counts[k]}{k === 'all' ? ' rows' : ''}</b>
           </button>
+          </Tooltip>
         ))}
       </div>
       <div className={s['lx-seg']} role="group" aria-label="Order rows">
         <button type="button" data-ord="story" aria-pressed={ord === 'story' && !sorted} onClick={() => onOrd('story')}>Story order</button>
-        <button type="button" data-ord="holes" aria-pressed={ord === 'holes' && !sorted} title="Rows with the most missing and started cells first" onClick={() => onOrd('holes')}>Least finished</button>
+        <Tooltip content="Rows with the most missing and started cells first" multiline><button type="button" data-ord="holes" aria-pressed={ord === 'holes' && !sorted} onClick={() => onOrd('holes')}>Least finished</button></Tooltip>
       </div>
-      <button type="button" className={s['lx-next']} data-next="" disabled={!total} title="Walk the missing events and the missing cells of the rows in view (Shift goes back)" onClick={(e) => onNext(e.shiftKey ? -1 : 1)}>
+      <Tooltip content="Walk the missing events and the missing cells of the rows in view (Shift goes back)" multiline>
+      <button type="button" className={s['lx-next']} data-next="" disabled={!total} onClick={(e) => onNext(e.shiftKey ? -1 : 1)}>
         <i className={`${s.k} ${s['f-missing']}`} aria-hidden="true" />Next missing <span>{at ? `${at} of ${total}` : what || 'none'}</span><kbd>N</kbd>
       </button>
+      </Tooltip>
     </div>
   );
 }

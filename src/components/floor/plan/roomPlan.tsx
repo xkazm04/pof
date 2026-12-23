@@ -35,7 +35,7 @@ export function ActBars({ s, labels, counts }: { s: RoomSummary; labels: readonl
       {acts.map((a, i) => {
         const beats = a.beats || 1, done = a.byState.done ?? 0, part = a.byState.partial ?? 0;
         return (
-          <span key={a.id} title={`${a.label}: ${done} built, ${part} partial, ${a.byState.todo ?? 0} missing`}>
+          <span key={a.id}>
             <span className={r.col}>
               <i style={{ height: `${((100 * a.beats) / max).toFixed(1)}%` }}>
                 <b style={{ height: `${((100 * done) / beats).toFixed(1)}%` }} />

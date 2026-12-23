@@ -27,7 +27,7 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
         <Head title={x.title} aside={x.aside} />
         <span className={d.pics} style={{ gridTemplateColumns: `repeat(${x.cols}, ${x.size}px)`, gridAutoRows: x.size }}>
           {s.images.slice(0, x.show).map((im, i) => (
-            <span key={`${im.path}-${i}`} title={`${readable(im.name)}${im.role ? `, ${im.role}` : ''}`}>
+            <span key={`${im.path}-${i}`}>
               <GameImg src={img(im.path)} alt={readable(im.name)} vacantClass={r.vacant} />
               {x.caps[i] && <span className={d.cap}><Lines t={x.caps[i] ?? []} /></span>}
             </span>
