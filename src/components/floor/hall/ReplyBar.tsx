@@ -54,7 +54,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
   const dismiss = plan.write?.door === 'status/actions' && plan.write.body.kind === 'dismiss';
   const modes = modesOf(e);
   const current = modes.find(([k]) => k === q.mode) ?? modes[0];
-  const placeholder = q.mode === 'own' ? 'Write your answer…' : q.mode === 'ask' ? 'What should change?' : q.mode === 'park' ? 'Optional note…' : e.kind === 'voice' ? 'Add a casting note…' : e.kind === 'op' ? 'Optional note, sent with your answer…' : 'Optional direction for the agent…';
+  const placeholder = plan.placeholder ?? (q.mode === 'own' ? 'Write your answer…' : q.mode === 'ask' ? 'What should change?' : q.mode === 'park' ? 'Optional note…' : e.kind === 'voice' ? 'Add a casting note…' : e.kind === 'op' ? 'Optional note, sent with your answer…' : 'Optional direction for the agent…');
   return (
     <div className={w.dock} data-role="hall-reply-bar">
       <div className={w.dockRow}>
@@ -68,8 +68,12 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
                 </select>
               </label>
             ) : <span className={w.mode}><Icon name="note" size={16} /> {current[1]}</span>}
-            <textarea ref={noteRef} className={w.note} rows={1} aria-label={placeholder} placeholder={placeholder} value={q.note} onChange={(ev) => onNote(ev.target.value)} />
-            <Tooltip content="Expand editor"><button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Expand editor" onClick={onExpand}><Icon name="expand" size={16} /></button></Tooltip>
+            {plan.noWords ? <span className={ui.spacer} /> : (
+              <>
+                <textarea ref={noteRef} className={w.note} rows={1} aria-label={placeholder} placeholder={placeholder} value={q.note} onChange={(ev) => onNote(ev.target.value)} />
+                <Tooltip content="Expand editor"><button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Expand editor" onClick={onExpand}><Icon name="expand" size={16} /></button></Tooltip>
+              </>
+            )}
           </div>
         )}
         <Tooltip content="Skip for now (J)"><button type="button" className={`${ui.btn} ${ui.skip}`} onClick={onSkip}>Skip</button></Tooltip>

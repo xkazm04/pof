@@ -25,6 +25,8 @@ export interface MatterProps {
   q: Draft;
   /** The session already recorded a write for this matter (its words), so it is read, not answered. */
   recorded?: string;
+  /** What did not work beside the last write on this matter. */
+  warning?: string;
   update: (patch: Partial<Draft>) => void;
   /** `w` = the CSS width a thumbnail is drawn at; leave it out for the full picture. */
   media: (path: string, w?: number) => string;

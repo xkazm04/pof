@@ -5,12 +5,14 @@
  *   - an answer, a confirm, a move or a problem choice  -> `POST .../status/actions`  (`recordOwnerAction`)
  *   - a variant pick, an override, verdicts, a new round -> `POST .../studio/submit`   (`submit`)
  *   - the move from onboarding to production             -> `POST .../studio/handoff`  (idempotent)
+ *   - a thought's review, resume or cancel               -> `POST .../thoughts/[id]/{review,resume,cancel}`
  *
  * Neither door has an undo: a recorded write is recorded (a later answer supersedes a pending one). Every call answers
  * a `Result`, never throws and never waits longer than `UI_TIMEOUTS.floorWriteReply`; a write whose reply was lost
  * answers `UNANSWERED`, because it may have been recorded.
  * Client-safe: wire types only.
  */
+import type { ReviewThoughtBody } from '@pof-std/contracts';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { err, ok, type Result } from '@/types/result';
@@ -22,9 +24,11 @@ export const hallDoors = {
   actions: (id: string) => `${g(id)}/status/actions`,
   submit: (id: string) => `${g(id)}/studio/submit`,
   handoff: (id: string) => `${g(id)}/studio/handoff`,
+  thought: (id: string, thought: string, move: ThoughtMove) => `${g(id)}/thoughts/${encodeURIComponent(thought)}/${move}`,
 } as const;
 
-export type HallDoor = 'status/actions' | 'studio/submit' | 'studio/handoff';
+export type HallDoor = 'status/actions' | 'studio/submit' | 'studio/handoff' | 'thoughts';
+export type ThoughtMove = 'review' | 'resume' | 'cancel';
 
 /** `POST .../status/actions` body (`OwnerAction`): exactly one of `dimension`, `problemId`, `gate` (a failed check) or `inboxId` (dismiss). */
 export interface StatusActionBody {
@@ -60,17 +64,26 @@ export interface StudioSubmitBody {
 export type HallWrite =
   | { door: 'status/actions'; body: StatusActionBody; says: string }
   | { door: 'studio/submit'; body: StudioSubmitBody; says: string }
-  | { door: 'studio/handoff'; says: string };
+  | { door: 'studio/handoff'; says: string }
+  | { door: 'thoughts'; id: string; move: 'review'; body: ReviewThoughtBody; says: string }
+  | { door: 'thoughts'; id: string; move: 'resume' | 'cancel'; says: string };
 
 /** What the door answered, in words for the session log. */
-export interface WriteReceipt { door: HallDoor; summary: string; refs: Record<string, string> }
+export interface WriteReceipt {
+  door: HallDoor; summary: string; refs: Record<string, string>;
+  /** Recorded, but something beside it did not work: the owner is told. */
+  warning?: string;
+}
+
+/** The error of a write refused because the matter is no longer what the page showed: the page is read again. */
+export const CHANGED = 'Poof refused it, and the page is read again.';
 
 /** The error of a write that left and got no reply: nobody here can say whether the door recorded it. */
 export const UNANSWERED = 'No reply came back, so this may have been recorded. Look at the item before you send it again.';
 
 type Envelope<T> = { success?: boolean; data?: T; error?: string };
 
-async function call<T>(url: string, init?: RequestInit): Promise<Result<T, string>> {
+async function call<T>(url: string, init?: RequestInit, conflict?: string): Promise<Result<T, string>> {
   // The Hall sends one answer at a time, so a reply that never comes would lock every later one.
   const wait = new AbortController();
   const timer = setTimeout(() => wait.abort(), UI_TIMEOUTS.floorWriteReply);
@@ -79,6 +92,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<Result<T, strin
     let body: Envelope<T> | null = null;
     try { body = (await res.json()) as Envelope<T>; } catch { /* reported with the HTTP status below */ }
     if (body?.success) return ok(body.data as T);
+    if (res.status === 409 && conflict) return err(`${conflict} ${body?.error ?? ''}`.trim());
     return err(body?.error || `Request failed (HTTP ${res.status})`);
   } catch {
     if (init?.method === 'POST') return err(UNANSWERED);
@@ -128,8 +142,20 @@ export async function sendHallWrite(gameId: string, w: HallWrite): Promise<Resul
       : refs.requestId ? 'Recorded as a request to the agent' : 'Recorded in the Studio';
     return ok({ door: w.door, refs, summary });
   }
+  if (w.door === 'thoughts') return sendThought(gameId, w, t.data);
   const r = await call<unknown>(hallDoors.handoff(gameId), post({}, t.data));
   if (!r.ok) return r;
   const already = !!r.data && typeof r.data === 'object' && (r.data as Record<string, unknown>).already === true;
   return ok({ door: w.door, refs: pick(r.data, ['workId', 'requestId', 'phase']), summary: already ? 'Already handed off; nothing new was written' : 'Handed off to the agent' });
+}
+
+/** A thought move. A hidden run that refused to start does not undo the owner's answer; its words come back as `warning`. */
+async function sendThought(gameId: string, w: Extract<HallWrite, { door: 'thoughts' }>, token: string): Promise<Result<WriteReceipt, string>> {
+  const r = await call<unknown>(hallDoors.thought(gameId, w.id, w.move), post(w.move === 'review' ? w.body : {}, token), CHANGED);
+  if (!r.ok) return r;
+  const runner = str((r.data as { runner?: unknown } | undefined)?.runner);
+  const done = w.move === 'review' ? { approve: 'Approved', 'send-back': 'Sent back', pick: 'Variant picked' }[w.body.action]
+    : w.move === 'resume' ? 'Resumed' : 'Cancelled';
+  const warning = runner ? `${done}, but the run did not start: ${runner}` : undefined;
+  return ok({ door: w.door, refs: { thoughtId: w.id }, summary: warning ?? done, ...(warning ? { warning } : {}) });
 }

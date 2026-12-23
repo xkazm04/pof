@@ -214,7 +214,7 @@ What a file can be shown as, and in whose words, comes from `lookAt` in `read/lo
 
 ## The Hall
 
-The Hall writes the owner's decisions, and no door it writes through has an undo. Six rules keep an answer with its question:
+The Hall writes the owner's decisions (through the status, Studio and thought doors, `hallWrites.ts`), and no door it writes through has an undo. Six rules keep an answer with its question:
 
 - **The item on the page stays until the owner leaves it.** A refresh can reorder the queue or settle the item; it never puts
   another one under the note field and Enter (`useHallController.ts`, `held`).
@@ -232,8 +232,13 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
 - **Typed words are never lost unsent.** A note beside a conflict choice, a recheck, a review or a draft confirmation
   goes with the answer, and the reply bar says so; an ask without choices is answered in the owner's words. A write that
   did not carry some words leaves them in the draft (`reply.ts`, `unsentOf`).
-- **A thought's matter shows its parts** (title, state and gate in plain words, with or without a recipe), names the part
-  that waits for the owner, and shows the stored reason of a failed or cancelled thought; no reason is made up.
+- **A thought is reviewed in its matter** (`hall/ThoughtMatter.tsx`, `thoughtReply.ts`): the owner's words, the parts
+  (title, state, gate), who works it, and what the part under review handed in. The reader sends items only for a part
+  that can be answered now, and keeps the owner's send-back note apart from the failure Poof added under it. The reply
+  bar offers what the state allows (approve, pick, send back with a note, resume, cancel with a second press); each
+  write names the part the owner saw, and a 409 reads the game again. A note written for an earlier part is not sent
+  until it is read on the new one. A session thought whose inbox item is unread says so, and an expired or failed item
+  never asks beside the thought it left waiting.
 - **On a phone the Hall shows one pane** (`hall/onePane.ts`, 720 px and under): `hall` or a section is the list,
   `hall/<kind>:<id>` is that item over the whole width. Opening one adds a history entry, so Back finds the list.
 - **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game. The log ends with the page; the

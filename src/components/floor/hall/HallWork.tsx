@@ -126,6 +126,7 @@ export function HallWork(props: HallWorkProps) {
             </div>
           </div>
           {p.recorded ? <div className={ui.local}><Icon name="check" /> Recorded · {p.recorded}</div> : null}
+          {p.warning ? <div className={ui.local} role="alert">{p.warning}</div> : null}
           <Matter p={p} />
         </div>
       </div>

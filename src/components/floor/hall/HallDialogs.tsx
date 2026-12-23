@@ -21,6 +21,10 @@ import { PickStamp } from '@/components/floor/provenance/PickStamp';
 export interface LogEntry extends Recorded {
   key: number; name: string; says: string;
   status: 'sending' | 'recorded' | 'refused' | 'unanswered'; result?: string;
+  /** What did not work beside a recorded write. */
+  warning?: string;
+  /** The matter is still the owner's: it does not leave their list. */
+  stays?: boolean;
 }
 
 export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Docket; hall: FloorHall; onJump: (id: string) => void; onClose: () => void }) {

@@ -8,6 +8,8 @@ import type { HallDecision } from '@/lib/floor/types';
 import type { VariantVerdict } from '@/lib/decision-studio/types';
 import type { Entry } from './docket';
 import { atArr } from './json';
+import { isThought, thoughtView } from './thoughtModel';
+import { thoughtModes, thoughtPlan } from './thoughtReply';
 
 export type ReplyMode = 'pick' | 'own' | 'ask' | 'park';
 
@@ -18,6 +20,8 @@ export interface Draft {
   hold: string; blind: boolean; link: boolean; speed: number;
   /** The owner is answering again what was already recorded. */
   again?: boolean;
+  /** The first of two presses was made (a cancel). Held by the page only, never stored. */
+  armed?: boolean;
 }
 
 export const newDraftAt = (round: number): Draft => ({
@@ -26,7 +30,9 @@ export const newDraftAt = (round: number): Draft => ({
 /** An ask the owner answers in their own words: it offers no choices. */
 export const isOpenAsk = (e: Entry) => e.kind === 'op' && !e.choices.length && e.op?.kind === 'ask' && e.op.open && e.op.needs === 'answer';
 export const newDraft = (e: Entry): Draft => ({
-  ...newDraftAt(e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0), ...(isOpenAsk(e) ? { mode: 'own' as const } : {}),
+  // A thought's draft is written for one part: `round` keeps which.
+  ...newDraftAt(isThought(e) ? thoughtView(e).partIndex : e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0),
+  ...(isOpenAsk(e) ? { mode: 'own' as const } : {}),
 });
 
 /**
@@ -34,7 +40,7 @@ export const newDraft = (e: Entry): Draft => ({
  * ever takes the owner's words away unsent.
  */
 export function unsentOf(q: Draft, w: HallWrite): Draft | undefined {
-  const sent = w.door === 'studio/handoff' ? [] : w.door === 'status/actions'
+  const sent = w.door === 'studio/handoff' ? [] : w.door === 'thoughts' ? [w.move === 'review' ? w.body.note : undefined] : w.door === 'status/actions'
     ? [w.body.note, w.body.kind === 'answer' ? w.body.value : undefined]
     : [w.body.note, w.body.override, w.body.more?.direction];
   const note = sent.includes(q.note.trim()) ? '' : q.note;
@@ -51,6 +57,11 @@ export interface ReplyPlan {
   write: HallWrite | null;
   /** What Enter will do, or why it cannot. */
   says: string;
+  /** Enter writes nothing yet: it changes the draft, and the next Enter goes on from there. */
+  arm?: Partial<Draft>;
+  /** No answer here carries words. */
+  noWords?: boolean;
+  placeholder?: string;
 }
 
 /** The agent's draft that waits for the owner. A decision answered before keeps that answer beside its new draft. */
@@ -65,13 +76,15 @@ export const isPlainAnswer = (e: Entry) =>
 
 /** Nothing to reply: a closed or agent-side operation, or a settled decision being read. */
 export const isReadOnly = (e: Entry, q: Draft) =>
-  (e.kind === 'op' && !e.waiting && !(e.answered && q.again)) || (e.kind === 'decision' && !e.exploration && !!e.decision?.settled && q.mode === 'pick');
+  // A live thought can always be cancelled, also while the agent works on it.
+  (e.kind === 'op' && !e.waiting && !(e.answered && q.again) && !(isThought(e) && e.op?.open)) || (e.kind === 'decision' && !e.exploration && !!e.decision?.settled && q.mode === 'pick');
 
 /** The matter's Studio question while it still takes a pick, an own answer or a new round (the door refuses all three after). */
 const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.exploration : undefined);
 
 /** The modes the reply bar offers for a matter (only those some door can record, plus the note). */
 export function modesOf(e: Entry): [ReplyMode, string][] {
+  if (isThought(e)) return thoughtModes(e);
   if (e.kind === 'decision' && openStudio(e)) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
   if (e.kind === 'decision' && e.exploration?.state === 'parked') return [['pick', 'Note'], ['own', 'My answer'], ['park', 'Take up again']];
   if (isOpenAsk(e)) return [['own', 'My answer']];
@@ -108,6 +121,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
     return none(e.voiceRounds.length ? 'Cast voice' : 'Request audition',
       `A voice cannot be cast from the Hall yet.${e.castIn ? ' Cast it in the Voice room.' : ''}`);
   }
+  if (isThought(e)) return thoughtPlan(e, q);
   if (e.kind === 'op') {
     if (e.op?.kind === 'inbox' && e.op.needs === 'acknowledge') {
       return { label: 'Dismiss', valid: true, write: { door: 'status/actions', body: { kind: 'dismiss', inboxId: problemIdOf(e) }, says: '' },

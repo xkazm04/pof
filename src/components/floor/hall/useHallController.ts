@@ -18,6 +18,7 @@ import type { CompareState } from './MatchCompare';
 import type { HallSession } from './useHall';
 import { hallMemory, useHallMemory } from './hallMemory';
 import { count } from './format';
+import { isThought, thoughtSeen } from './thoughtModel';
 
 export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' | 'match' | 'edit' | 'rechecks';
 export interface HallItem { kind: HallKind; id: string }
@@ -33,7 +34,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const d = useMemo(() => buildDocket(hall, l0), [hall, l0]);
   const { log } = session;
   const { done, doneSet, decided } = useMemo(() => {
-    const now = recordedNow(d, log.filter((l) => l.status === 'recorded'));
+    const now = recordedNow(d, log.filter((l) => l.status === 'recorded' && !l.stays));
     return {
       done: new Map([...now].map(([id, l]) => [id, l.action] as const)), doneSet: new Set(now.keys()),
       decided: new Set([...now].filter(([, l]) => l.decides).map(([id]) => id)),
@@ -53,7 +54,10 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   // of the view, must not put another item under the owner's note and Enter.
   const held = view.id && (!done.has(view.id) || drafts[view.id]?.again) ? d.byId.get(view.id) : undefined;
   const active = rail.visible.find((e) => e.id === view.id) ?? held ?? rail.visible[0];
-  const q = active ? drafts[active.id] ?? newDraft(active) : null;
+  // The first of two presses, held only while this matter stays on the page.
+  const [armed, setArmed] = useState('');
+  if (armed && armed !== active?.id) setArmed('');
+  const q = active ? { ...(drafts[active.id] ?? newDraft(active)), ...(armed === active.id ? { armed: true } : {}) } : null;
   const plan = active && q ? finalPlan(active, q) : null;
   /** What this session recorded on the item, unless the owner is answering it again. */
   const recorded = active && !q?.again ? done.get(active.id) : undefined;
@@ -128,6 +132,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
 
   const update = (patch: Partial<Draft>) => {
     if (!active) return;
+    setArmed('');
     hallMemory.change(hall.gameId, (k) => ({ ...k, drafts: { ...k.drafts, [active.id]: { ...(k.drafts[active.id] ?? newDraft(active)), ...patch } } }));
   };
   const pick = (id: string) => {
@@ -146,24 +151,36 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   /** When a recorded write last brought up the next item by itself. */
   const brought = useRef({ id: '', at: 0 });
   // The agent replaced the draft while it was on the page: say so, and do not take an Enter meant for the old words.
-  const waitingDraft = draftOf(active?.decision), activeId = active?.id ?? '';
+  const waitingDraft = draftOf(active?.decision) ?? thoughtSeen(active), activeId = active?.id ?? '';
   const read = useRef({ id: '', draft: waitingDraft });
+  const onThought = !!active && isThought(active);
   const { flash } = session;
   useEffect(() => {
     const was = read.current;
     read.current = { id: activeId, draft: waitingDraft };
     if (was.id !== activeId || !was.draft || !waitingDraft || was.draft === waitingDraft) return;
     brought.current = { id: activeId, at: clockNow() };
-    flash('The agent changed this draft. Read it again before you confirm.');
-  }, [activeId, waitingDraft, flash]);
+    flash(onThought ? 'This thought changed while you were reading. Read it again before you confirm.' : 'The agent changed this draft. Read it again before you confirm.');
+  }, [activeId, waitingDraft, onThought, flash]);
   const confirm = async () => {
     if (!active || !plan || !q || recorded || isReadOnly(active, q) || session.sending) return;
     // The second click of a double click was meant for the item before: this one was not read yet.
     if (brought.current.id === active.id && clockNow() - brought.current.at < UI_TIMEOUTS.arrivalGuard) return;
+    if (plan.arm) {
+      const { armed: arms, ...patch } = plan.arm;
+      if (Object.keys(patch).length) update(patch);
+      if (arms) setArmed(active.id);
+      // A double click is one press.
+      brought.current = { id: active.id, at: clockNow() };
+      return;
+    }
     if (!plan.valid || !plan.write) { session.flash(plan.says); return; }
     const next = rail.visible[(rail.visible.indexOf(active) + 1) % rail.visible.length];
     const from = moves.current;
+    setArmed('');
     const ok = await session.send(active.id, active.name, plan.label, plan.write);
+    // A warning is read on the matter it is about, and a pick leaves the part to approve.
+    if (hallMemory.of(hall.gameId).log[0]?.stays) return;
     if (ok && next && next !== active && moves.current === from) { brought.current = { id: next.id, at: clockNow() }; select(next.id); }
   };
 

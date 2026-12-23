@@ -1,0 +1,227 @@
+/**
+ * Reviewing a thought in the Hall, drawn from what `buildOperations` really returns (a seeded database): every body
+ * sent is checked against the route's schema and, where the store can, applied to the same database.
+ */
+import Database from 'better-sqlite3';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { ReviewThoughtBodySchema, runParse, type ReviewThoughtBody } from '@pof-std/contracts';
+import HallApp from '@/components/floor/hall/HallApp';
+import { apiSource, fixtureSource, subscribeFloor } from '@/components/floor/data/floorSource';
+import { hallMemory } from '@/components/floor/hall/hallMemory';
+import { floorFixture } from '@/lib/floor/fixtures';
+import { floorGame } from '@/lib/floor/read/game';
+import { buildOperations } from '@/lib/floor/read/hall/operations';
+import { buildSnapshot } from '@/lib/game-status/snapshot';
+import { logWork } from '@/lib/game-status/productionWrites';
+import { ensureStatusTables } from '@/lib/game-status/statusDb';
+import { setMeta } from '@/lib/game-status/writes';
+import { reviewThought } from '@/lib/dispatch/thoughtStore';
+import { APPLY_FAILED_MARK } from '@/lib/dispatch/apply';
+import { UI_TIMEOUTS } from '@/lib/constants';
+
+const NOW = new Date('2026-12-21T12:00:00.000Z');
+const AT = NOW.toISOString();
+const G = 'gtai';
+const T = 't-0000000a';
+let db: Database.Database;
+let posts: { url: string; body: unknown }[];
+let answer: { status: number; body: unknown };
+const heard = vi.fn();
+let off = () => {};
+
+beforeAll(() => { Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}); });
+beforeEach(() => {
+  db = new Database(':memory:');
+  ensureStatusTables(db);
+  expect(setMeta(G, { pitch: 'A robot city' }, { db, now: NOW }).ok).toBe(true);
+  posts = [];
+  answer = { status: 200, body: { success: true, data: { next: 'continue' } } };
+  off = subscribeFloor(G, heard);
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method !== 'POST') return new Response(JSON.stringify({ success: true, data: { token: 't' } }));
+    posts.push({ url, body: JSON.parse(String(init.body)) });
+    return new Response(JSON.stringify(answer.body), { status: answer.status });
+  }));
+});
+afterEach(() => { off(); heard.mockClear(); cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); vi.restoreAllMocks(); db.close(); });
+
+interface Part { title: string; state: string; items?: object[]; note?: string }
+function seed(state: string, partIndex: number, parts: Part[], reason: string | null = null) {
+  const run = logWork(G, { title: 'Sir Aldric', state: 'paused', by: 'agent' }, { db, now: NOW });
+  if (!run.ok) throw new Error(run.error);
+  db.prepare(`INSERT INTO gs_thoughts (game_id, id, kind, text, title, room, state, part_index, reason, branch, work_run_id, fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at)
+    VALUES (?, ?, 'character', 'A turncoat knight who sells the gate', 'Sir Aldric', 'characters', ?, ?, ?, 'thought/t-0000000a', ?, 0, NULL, NULL, NULL, 0, ?, ?, NULL)`)
+    .run(G, T, state, partIndex, reason, run.data.id, AT, AT);
+  const put = db.prepare(`INSERT INTO gs_thought_parts (game_id, thought_id, idx, part_id, title, gate, state, items_json, note, updated_at)
+    VALUES (?, ?, ?, ?, ?, 'review', ?, ?, ?, ?)`);
+  parts.forEach((p, i) => put.run(G, T, i, `part-${i}`, p.title, p.state, JSON.stringify(p.items ?? []), p.note ?? null, AT));
+}
+
+function operations() {
+  const g = floorGame(G, { db, now: NOW, root: null, snapshot: buildSnapshot(G, NOW, { db }) });
+  if (!g.ok) throw new Error('no game');
+  return buildOperations(g.data).operations;
+}
+const sent = () => operations().find((o) => o.id.endsWith(T)) as unknown as Record<string, unknown> & { parts: Record<string, unknown>[] };
+
+async function open() {
+  const hall = { ...floorFixture('rtai').hall, gameId: G, decisions: [], explorations: [], voice: [], operations: operations() };
+  const source = { ...fixtureSource, hall: async () => ({ ok: true as const, data: hall }) };
+  const view = render(<HallApp source={source} gameId={G} item={{ kind: 'operation', id: `${G}:thought:${T}` }} onSelect={vi.fn()} onExit={vi.fn()} onOpen={vi.fn()} />);
+  await waitFor(() => expect(view.container.querySelector('[data-testid="hall-confirm"]')).not.toBeNull());
+  return view.container;
+}
+const key = (k: string) => act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
+const confirmBtn = (c: HTMLElement) => c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement;
+const says = (c: HTMLElement) => c.querySelector('[data-testid="hall-says"]')?.textContent ?? '';
+const press = (c: HTMLElement) => act(async () => { fireEvent.click(confirmBtn(c)); });
+const mode = (c: HTMLElement, value: string) => act(async () => { fireEvent.change(c.querySelector('select[aria-label="Response type"]') as HTMLSelectElement, { target: { value } }); });
+const write = (c: HTMLElement, value: string) => act(async () => { fireEvent.change(c.querySelector('[data-role="hall-reply-bar"] textarea') as HTMLTextAreaElement, { target: { value } }); });
+function body(i = 0): ReviewThoughtBody {
+  const r = runParse(ReviewThoughtBodySchema, posts[i].body);
+  if (!r.ok) throw new Error('the route would refuse this body');
+  return r.value;
+}
+
+const ITEMS = [
+  { id: 'lore', label: 'Lore idea', type: 'text', text: '**Sold** the east gate.' },
+  { id: 'voice', label: 'Voice line', type: 'audio', audio: 'art/line.mp3' },
+  { id: 'art', label: 'Art concept', type: 'image', variants: [{ id: 'a', label: 'Tabard', image: { path: 'art/a.png' } }, { id: 'b', label: 'Hood' }] },
+  { id: 'pack', label: 'Files', type: 'file', files: ['game/aldric.tscn'] },
+];
+const reviewing = () => seed('review', 0, [{ title: 'Concept', state: 'review', items: ITEMS }, { title: 'Package', state: 'todo' }]);
+
+it('sends the items of the part under review and nothing of the others', () => {
+  seed('review', 1, [
+    { title: 'Concept', state: 'approved', items: [{ id: 'lore', label: 'Lore', type: 'text', text: 'x'.repeat(5000) }] },
+    { title: 'Package', state: 'review', items: ITEMS },
+  ]);
+  const op = sent();
+  expect(op).toMatchObject({ subKind: 'character', partIndex: 1, worker: 'poof', branch: 'thought/t-0000000a', updatedAt: AT, canSendBack: false });
+  expect(op.parts[0].items).toBeUndefined();
+  expect(op.parts[1].items).toHaveLength(4);
+  expect(JSON.stringify(op)).not.toContain('xxxxxxxxxx');
+});
+
+it('shows the owner\'s words and the items, and approving waits for the pick', async () => {
+  reviewing();
+  const c = await open();
+  expect(c.textContent).toContain('A turncoat knight who sells the gate');
+  expect(c.textContent).toContain("Worked by Poof's agent");
+  expect(c.querySelector('[data-item="lore"] strong')?.textContent).toBe('Sold');
+  expect(c.textContent).toContain('game/aldric.tscn');
+  expect(c.querySelector('[data-option="art/a"] img')?.getAttribute('src')).toBe(`/api/games/gtai/thoughts/${T}/file?path=art%2Fa.png`);
+  expect(says(c)).toContain('Pick a variant first for: Art concept');
+  expect(confirmBtn(c).disabled).toBe(true);
+
+  await key('2');
+  expect(says(c)).toContain('Enter picks "Hood" for Art concept');
+  answer = { status: 200, body: { success: true, data: { next: 'wait' } } };
+  await key('Enter');
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].url).toBe(`/api/games/gtai/thoughts/${T}/review`);
+  expect(body()).toEqual({ action: 'pick', partIndex: 0, itemId: 'art', variantId: 'b' });
+  expect(reviewThought(G, T, body(), { db }).ok).toBe(true);
+});
+
+it('once picked, Enter approves the part the owner saw', async () => {
+  seed('review', 0, [{ title: 'Concept', state: 'review', items: [{ ...ITEMS[2], picked: 'b' }] }, { title: 'Package', state: 'todo' }]);
+  const c = await open();
+  expect(says(c)).toBe('Enter approves "Concept". Poof\'s agent starts "Package" next.');
+  await press(c);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(body()).toEqual({ action: 'approve', partIndex: 0 });
+  expect(reviewThought(G, T, body(), { db }).ok).toBe(true);
+});
+
+it('a send-back needs a note, and a run that did not start is said', async () => {
+  reviewing();
+  const c = await open();
+  await mode(c, 'own');
+  expect(confirmBtn(c).disabled).toBe(true);
+  expect(says(c)).toContain('needs a note');
+  await write(c, 'Make him older');
+  answer = { status: 200, body: { success: true, data: { next: 'continue', runner: 'a turn is already running' } } };
+  await press(c);
+  await waitFor(() => expect(c.querySelector('[role="alert"]')?.textContent).toBe('Sent back, but the run did not start: a turn is already running'));
+  expect(body()).toEqual({ action: 'send-back', partIndex: 0, note: 'Make him older' });
+  expect(reviewThought(G, T, body(), { db }).ok).toBe(true);
+});
+
+it('a thought stuck in apply can be sent back, with the failure kept apart from the owner\'s note', async () => {
+  const reason = 'gate `npm test` failed: 2 tests. Resume runs the checks again, or send the last part back with a note';
+  seed('stuck', 0, [{ title: 'Final', state: 'approved', items: [ITEMS[0]], note: `Darker\n\n${APPLY_FAILED_MARK} old failure` }], reason);
+  const op = sent();
+  expect(op.canSendBack).toBe(true);
+  expect(op.parts[0]).toMatchObject({ note: 'Darker', applyFailed: 'old failure' });
+  const c = await open();
+  expect(c.textContent).toContain('Applying the approved work failed');
+  expect(c.textContent).not.toContain('[Poof]');
+  expect(confirmBtn(c).textContent).toContain('Resume');
+  await mode(c, 'own');
+  await write(c, 'Fix the test');
+  await press(c);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(body()).toEqual({ action: 'send-back', partIndex: 0, note: 'Fix the test' });
+  expect(reviewThought(G, T, body(), { db }).ok).toBe(true);
+});
+
+it('a stuck thought whose reason a send-back does not help offers Resume and Cancel only', async () => {
+  seed('stuck', 0, [{ title: 'Concept', state: 'running' }], 'turn budget reached');
+  const c = await open();
+  expect([...c.querySelectorAll('select[aria-label="Response type"] option')].map((o) => o.textContent)).toEqual(['Resume', 'Cancel thought']);
+  expect(c.querySelector('[data-role="hall-reply-bar"] textarea')).toBeNull();
+  await press(c);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ url: `/api/games/gtai/thoughts/${T}/resume`, body: {} });
+});
+
+it('cancelling a running thought takes two presses, and a double click is one', async () => {
+  seed('running', 0, [{ title: 'Concept', state: 'running' }]);
+  let now = NOW.getTime();
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const c = await open();
+  expect(says(c)).toContain('Nothing waits for you');
+  await mode(c, 'park');
+  expect(says(c)).toContain('ends the thought for good');
+  await press(c);
+  expect(confirmBtn(c).textContent).toContain('Cancel it for good');
+  await press(c);
+  expect(posts).toHaveLength(0);
+  now += UI_TIMEOUTS.arrivalGuard + 1;
+  await press(c);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].url).toBe(`/api/games/gtai/thoughts/${T}/cancel`);
+});
+
+it('a refusal because the part changed is told and the game is read again', async () => {
+  seed('review', 0, [{ title: 'Concept', state: 'review', items: [ITEMS[0]] }]);
+  const c = await open();
+  await apiSource.theme(G); // the session holds something of the game
+  answer = { status: 409, body: { success: false, error: 'part 0 is not waiting for your review' } };
+  await press(c);
+  await waitFor(() => expect(c.textContent).toContain('Poof refused it, and the page is read again. part 0 is not waiting for your review'));
+  expect(heard).toHaveBeenCalled();
+});
+
+it('a note written for an earlier part is not sent to the next one unread', async () => {
+  seed('review', 1, [{ title: 'Concept', state: 'approved' }, { title: 'Package', state: 'review', items: [ITEMS[0]] }]);
+  hallMemory.change(G, (k) => ({ ...k, drafts: { [`${G}:thought:${T}`]: { round: 0, pick: '', note: 'Older', mode: 'own', marks: {}, notes: {}, hold: '', blind: false, link: false, speed: 1 } } }));
+  const c = await open();
+  expect(confirmBtn(c).textContent).toContain('Use it for this part');
+  await press(c);
+  expect(posts).toHaveLength(0);
+  expect(confirmBtn(c).textContent).toContain('Send back');
+});
+
+it('a session thought says who works it and that the item is unread', async () => {
+  seed('running', 0, [{ title: 'Concept', state: 'running' }]);
+  db.prepare("UPDATE gs_thoughts SET worker = 'session'").run();
+  db.prepare("INSERT INTO gs_inbox (game_id, id, kind, payload_json, state, created_at, expires_at) VALUES (?, 'ib-1', 'thought', ?, 'pending', ?, ?)")
+    .run(G, JSON.stringify({ thoughtId: T, event: 'sent', applied: 'Sent' }), AT, '2026-12-28T12:00:00.000Z');
+  const c = await open();
+  expect(c.textContent).toContain('Worked by your own session');
+  expect(c.textContent).toContain('Sent to your session; it has not read it yet.');
+  expect(says(c)).toContain('Your session has not read it yet.');
+});

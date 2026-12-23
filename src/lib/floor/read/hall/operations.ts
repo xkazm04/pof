@@ -6,7 +6,8 @@
  * for the game that owns every catalog pipeline (`GameDef.records === 'all'`), the judge's latest verdicts per
  * catalog step (`judge_verdicts`).
  */
-import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtState, type WorkState } from '@pof-std/contracts';
+import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
+import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import { INBOX_TTL_MS, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
 import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
@@ -38,6 +39,49 @@ function thoughtWait(state: string, reason: string | null, parts: readonly Thoug
   return part ? { needs: 'approve', waitingOn: trunc(`The part "${part.title}" waits for your approval.`, 4000) } : { needs: 'none' };
 }
 
+/** A part's note holds at most this much (`ThoughtPartSchema`), the failure Poof adds under it included. */
+const NOTE_MAX = 2000;
+
+/** The items of the part under review, each field bounded by the contract's own limit. */
+function reviewItems(json: string): Record<string, unknown>[] {
+  const raw = jsonOf(json);
+  const list = raw.ok && Array.isArray(raw.data) ? raw.data as Partial<ThoughtItem>[] : [];
+  const picture = (v: unknown) => str((v as { path?: unknown } | undefined)?.path);
+  return list.slice(0, 12).map((i) => compact({
+    id: str(i.id), label: trunc(i.label, 60), type: str(i.type), text: trunc(i.text, 8000),
+    image: picture(i.image), audio: trunc(i.audio, 400),
+    files: i.files?.slice(0, 60).map((f) => trunc(f, 400)),
+    variants: i.variants?.slice(0, 6).map((v) => compact({ id: str(v.id), label: trunc(v.label, 60), text: trunc(v.text, 2000), image: picture(v.image) })),
+    explorationId: str(i.explorationId), picked: str(i.picked),
+  }));
+}
+
+/**
+ * What the owner's review of a thought needs. Items are sent only for a part that can be answered now (waiting for
+ * review, or approved and stopped in apply), so the text of the other parts does not travel with the Hall.
+ */
+function thoughtReview(t: ThoughtRow, parts: readonly ThoughtPartRow[], unread: boolean): Record<string, unknown> {
+  const current = parts.find((x) => x.idx === t.part_index);
+  const canSendBack = t.state === 'stuck' && current?.state === 'approved' && current.idx === parts.at(-1)?.idx && applyStopOf(t.reason) !== null;
+  // Poof adds the failure under the owner's words on such a send-back; both count against one limit.
+  const noteMax = canSendBack ? NOTE_MAX - `\n\n${APPLY_FAILED_MARK} ${t.reason}`.length : NOTE_MAX;
+  return {
+    subKind: t.kind, partIndex: t.part_index, updatedAt: t.updated_at, branch: trunc(t.branch, 120), canSendBack, noteMax,
+    worker: t.worker === 'session' ? 'session' : 'poof',
+    // A session thought's worker learns of it from the inbox; until it reads the item, nobody is on it.
+    unread: unread || undefined,
+    parts: parts.map((x) => {
+      const [own, failed] = (x.note ?? '').split(APPLY_FAILED_MARK);
+      const answerable = x === current && (t.state === 'review' || canSendBack);
+      return compact({
+        id: x.part_id, index: x.idx, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state,
+        note: trunc(str(own?.trim()), NOTE_MAX), applyFailed: trunc(str(failed?.trim()), NOTE_MAX),
+        items: answerable ? reviewItems(x.items_json) : undefined,
+      });
+    }),
+  };
+}
+
 type GateAnswer = Pick<InboxRow, 'kind' | 'state' | 'created_at'>;
 
 /** The owner's last answer to each failed check (`payload.gate`), the replaced ones left out. */
@@ -65,12 +109,37 @@ function gateState(a: GateAnswer | undefined, resultAt: string): Record<string, 
   return { needs: 'review', open: true, status: 'failing' };
 }
 
+/** The thought an inbox item of kind `thought` is about. */
+const thoughtOf = (q: InboxRow) => (q.kind === 'thought' ? str(looseObject(q.payload_json)?.thoughtId) : undefined);
+
+/** Each thought's state, for what its inbox items still ask of anyone. */
+function thoughtStates(db: FloorGame['db'], g: string): Map<string, string> {
+  if (!hasTable(db, 'gs_thoughts')) return new Map();
+  const rows = db.prepare('SELECT id, state FROM gs_thoughts WHERE game_id = ?').all(g) as { id: string; state: string }[];
+  return new Map(rows.map((r) => [r.id, r.state]));
+}
+
+/**
+ * What an expired or failed thought item says. It never asks the owner by itself: a thought it left stuck or
+ * interrupted waits for them on its own page, so they are asked once.
+ */
+function thoughtItemNote(q: InboxRow, state: string | undefined, replaced: boolean): string | undefined {
+  if (q.state !== 'failed' && q.state !== 'expired') return undefined;
+  const why = q.state === 'failed' ? 'Your session could not work it' : `No session read it within ${INBOX_TTL_MS / 86_400_000} days`;
+  if (replaced) return 'replaced by a newer item of this thought; nothing to do';
+  if (state === 'interrupted') return `${why}. The thought is interrupted and waits for Resume; open it.`;
+  if (state === 'stuck') return `${why}. The thought is stuck and waits for you; open it.`;
+  return `${why}. The thought has moved on; nothing to do.`;
+}
+
 /** What a click was aimed at, matched as `recordOwnerAction` and `recordGateAction` replace pending clicks. */
 function targetOf(q: InboxRow): string | undefined {
   if (q.kind === 'recheck' || q.kind === 'reviewed') {
     const gate = str(looseObject(q.payload_json)?.gate);
     return gate ? `gate:${gate}` : undefined;
   }
+  const thought = thoughtOf(q);
+  if (thought) return `thought:${thought}`;
   if (q.problem_id) return `problem:${q.problem_id}`;
   return q.dimension ? `decision:${wireDimension(q.dimension)}` : undefined;
 }
@@ -110,14 +179,19 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       used.add('db:gs_problems');
     }
   }
+  const unread = new Set<string>();
   if (hasTable(db, 'gs_inbox')) {
+    const states = thoughtStates(db, g);
     const clicks = db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(g) as InboxRow[];
     const latest = new Map<string, string>();
     for (const q of clicks) { const target = targetOf(q); if (target) latest.set(target, q.id); }
     for (const q of clicks) {
       const pl = looseObject(q.payload_json) ?? {};
       const pending = q.state === 'pending';
-      const done = q.state === 'failed' ? dealtWith(q, latest) : undefined;
+      const thought = thoughtOf(q);
+      if (thought && pending) unread.add(thought);
+      const replaced = q.settled_note === SUPERSEDED_NOTE || latest.get(`thought:${thought}`) !== q.id;
+      const done = thought ? thoughtItemNote(q, states.get(thought), replaced) : q.state === 'failed' ? dealtWith(q, latest) : undefined;
       const failedLive = q.state === 'failed' && !done;
       const dim = q.dimension ? wireDimension(q.dimension) : undefined;
       ops.push(op({
@@ -127,7 +201,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         waitingOn: pending ? 'the agent has not applied it yet' : undefined,
         open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,
         at: q.created_at, settledAt: q.settled_at ?? undefined,
-        links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, gate: str(pl.gate) ? `${g}:gate:${str(pl.gate)}` : undefined, area: dim?.split('.')[0] }),
+        links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, gate: str(pl.gate) ? `${g}:gate:${str(pl.gate)}` : undefined, thought: thought ? `${g}:thought:${thought}` : undefined, area: dim?.split('.')[0] }),
         note: done ?? (q.state === 'expired' ? EXPIRED_NOTE : undefined),
         yourNote: trunc(str(pl.note), 4000),
         src: ['db:gs_inbox'],
@@ -176,7 +250,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         ...(open ? thoughtWait(t.state, t.reason, parts) : { needs: 'none' }), open, status: t.state,
         reason: t.state === 'failed' || t.state === 'cancelled' ? trunc(str(t.reason), 4000) : undefined,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
-        parts: parts.map((x) => compact({ id: x.part_id, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state })),
+        ...thoughtReview(t, parts, unread.has(t.id)),
         at: t.created_at, settledAt: t.ended_at ?? undefined,
         links: compact({ room: t.room, work: t.work_run_id ? `${g}:work:${t.work_run_id}` : undefined }),
         src: ['db:gs_thoughts'],

@@ -2,6 +2,7 @@
 import type { Entry } from './docket';
 import type { Draft } from './reply';
 import { opponentOf, type CompareItem, type CompareState } from './MatchCompare';
+import { isThought, thoughtPickOrder } from './thoughtModel';
 
 export function compareItems(e: Entry): CompareItem[] {
   if (e.choices.length) {
@@ -28,6 +29,7 @@ export function openCompare(e: Entry, q: Draft, items: CompareItem[], focusId: s
 /** The ids 1-9 choose on a matter, in screen order. */
 export function pickOrder(e: Entry, q: Draft): string[] {
   if (e.choices.length) return e.choices.map((c) => c.id);
+  if (isThought(e)) return thoughtPickOrder(e);
   if (e.kind === 'op' && (e.gate || e.stale) && e.op?.open) return ['recheck', 'review'];
   if (e.kind === 'voice') {
     const rd = e.voiceRounds.find((r) => r.n === q.round);

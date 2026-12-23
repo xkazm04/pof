@@ -28,6 +28,7 @@ import { AgentsDialog, BriefDialog, EditDialog, RechecksDialog, RecordDialog, Se
 import type { Entry } from './docket';
 import type { MatterProps } from './parts';
 import { isPlainAnswer } from './reply';
+import { isThought } from './thoughtModel';
 import { useFloorKeys } from '../keys';
 import { paneOf, usePane } from './onePane';
 import css from './HallApp.module.css';
@@ -102,7 +103,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
   const e = c.active;
   const q = c.q;
   const p: MatterProps | null = e && q ? {
-    e, d: c.d, q, recorded: c.recorded, update: c.update, media, art, pick: c.pick, jump: c.jump,
+    e, d: c.d, q, recorded: c.recorded, warning: session.log.find((l) => l.entryId === e.id)?.warning, update: c.update, media, art, pick: c.pick, jump: c.jump,
     // Compare opens at the instant the clips reached (they pause there).
     openRoom: onOpen, compare: (focusId, pair) => { clips.toggle(false); c.openMatch(focusId, pair); }, record: () => c.setDialog({ kind: 'record' }), brief: () => c.setDialog({ kind: 'brief' }),
     edit: (variantId) => c.setDialog({ kind: 'edit', variantId }), clips, listening: c.listening, onListen: setListening, play: playTake,
@@ -147,7 +148,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
       {dlg?.kind === 'keys' ? <ShortcutsDialog onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'edit' && e && q ? (
         <EditDialog
-          title={dlg.variantId ? `Note on ${e.variants.find((v) => v.id === dlg.variantId)?.ref ?? ''}` : q.mode === 'own' || isPlainAnswer(e) ? 'Your answer' : 'Your direction'}
+          title={dlg.variantId ? `Note on ${e.variants.find((v) => v.id === dlg.variantId)?.ref ?? ''}` : isThought(e) ? 'What should change' : q.mode === 'own' || isPlainAnswer(e) ? 'Your answer' : 'Your direction'}
           initial={dlg.variantId ? q.notes[dlg.variantId] ?? '' : q.note} saveLabel="Keep draft"
           onSave={(text) => { if (dlg.variantId) c.update({ notes: { ...q.notes, [dlg.variantId]: text.trim() } }); else c.update({ note: text }); c.setDialog(null); }}
           onClose={() => c.setDialog(null)} />

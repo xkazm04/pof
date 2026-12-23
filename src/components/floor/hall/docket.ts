@@ -43,6 +43,8 @@ export interface Entry {
   /** This part on the game's Voice page (`/voice?...&cast=`); absent when the game has none. */
   castIn?: string;
   op?: HallOperation; linkedId?: string; otherId?: string; choices: Choice[];
+  /** A thought's variant choices made in the Decision Studio: exploration id -> the newest round's variants. */
+  studies?: Record<string, Variant[]>;
   /** What the owner already answered here, in the door's words: a choice the agent has not applied yet, or a failed check. */
   answered?: string;
 }
@@ -224,7 +226,12 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const click = conflict ? hall.operations.find((x) => x.kind === 'inbox' && x.status === 'pending' && atStr(x.links, 'problem') === o.id) : undefined;
     const failing = atArr(o, 'failing');
     // An ask that offers nothing to choose between is a question, not two answers that disagree.
-    const word = o.kind === 'ask' && !atArr(at(o, 'action'), 'choices').length ? 'Question' : OPERATION_KIND[o.kind].word;
+    const thought = o.kind === 'thought-recipe';
+    const word = thought ? 'Thought' : o.kind === 'ask' && !atArr(at(o, 'action'), 'choices').length ? 'Question' : OPERATION_KIND[o.kind].word;
+    const studies = thought ? Object.fromEntries(atArr(o, 'parts').flatMap((p) => atArr(p, 'items')).flatMap((i) => {
+      const ex = hall.explorations.find((x) => x.id === atStr(i, 'explorationId'));
+      return ex ? [[ex.id, roundsOf(ex).at(-1)?.variants ?? []] as const] : [];
+    })) : undefined;
     // A judge review names its catalog, which is the area id on a pipeline game's plan.
     const named = atArr(links, 'l0').map(str).filter((x): x is string => !!x);
     const l0Links = named.length ? named : [str(links.catalog), str(links.room)].filter((x): x is string => !!x);
@@ -242,7 +249,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       rank: conflict ? (atNum(at(o, 'urgency'), 'rank') ?? 10) / 10 : 1,
       waiting: o.open && o.needs !== 'none' && !click, answered: click?.title ?? atStr(o, 'ownerAnswer'), pic: conflict ? coverOf(choices[0]?.study)?.path : linked?.pic,
       symbol: (() => { const a = l0Links[0] ? roomOf(c, l0Links[0]) : undefined; return a ? symbolFor(a) : linked?.symbol ?? 'agent'; })(),
-      op: o, linkedId, otherId: other?.id, choices,
+      op: o, linkedId, otherId: other?.id, choices, studies,
     }, l0Links, o);
   }
 
@@ -279,6 +286,8 @@ const resultTime = (e: Entry) => {
 
 /** The game moved past what was sent: a newer round or draft to look at, or a click the agent could not apply. */
 function cameBack(d: Docket, e: Entry, sentAt: number): boolean {
+  // A thought that changed since the send is read as it is now, with what its new state allows.
+  if (e.op?.kind === 'thought-recipe' && Date.parse(atStr(e.op, 'updatedAt') ?? '') >= sentAt) return true;
   if (e.fresh && Date.parse(e.rounds.at(-1)?.createdAt ?? '') > sentAt) return true;
   if (e.decision?.proposal && !e.decision.settled && Date.parse(atStr(e.decision, 'updatedAt') ?? '') > sentAt) return true;
   // The agent closed what was asked, with or without a new round.
