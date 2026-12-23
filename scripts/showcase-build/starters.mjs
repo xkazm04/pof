@@ -6,12 +6,13 @@
  * Prep per genre (idempotent): <root>/<genre>/ with poof/ (a light copy of THIS repo's HEAD: sparse standard +
  * docs/knowledge, npm install in standard/), game/ (empty git repo the lane fills), tools/ (shot, check, slots),
  * BRIEF.md and AGENTS.md (the filled brief). Then lane.mjs runs each genre for --hours, --parallel at a time.
- * Status: <root>/status.json. The Director reviews and imports finished starters into standard/starters/.
+ * Status: <root>/status.json; exit 1 when a lane ended with an error. The Director reviews and imports finished starters into standard/starters/.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { cloneFolders } from './clone.mjs';
 import { SHOWCASE, writeKitHome } from './roots.mjs';
 import { writeMarker } from '../storage/scratch.mjs';
 
@@ -59,8 +60,7 @@ function prep(s, i) {
   const poof = path.join(dir, 'poof');
   if (!fs.existsSync(path.join(poof, 'standard', 'node_modules'))) {
     fs.rmSync(poof, { recursive: true, force: true });
-    sh('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--sparse', `file:///${REPO.replace(/\\/g, '/')}`, 'poof'], dir);
-    sh('git', ['sparse-checkout', 'set', 'standard', 'docs/knowledge'], poof);
+    cloneFolders(REPO, poof, ['standard', 'docs/knowledge']);
     sh('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], path.join(poof, 'standard'));
   }
   const game = path.join(dir, 'game');
@@ -82,7 +82,7 @@ function run(s, dir) {
       '--tag', 'starter', '--deliver', 'game/README.md', '--continue', path.join(KIT, 'continue.md'), '--finish', path.join(KIT, 'finish.md')],
     { cwd: dir, stdio: ['ignore', log, log], windowsHide: true });
     status[s.genre] = { state: 'running', pid: p.pid, started: new Date().toISOString() }; save();
-    p.on('close', (code) => { status[s.genre] = { ...status[s.genre], state: 'done', code, ended: new Date().toISOString() }; save(); resolve(); });
+    p.on('close', (code) => { status[s.genre] = { ...status[s.genre], state: code === 0 ? 'done' : 'failed', code, ended: new Date().toISOString() }; save(); resolve(); });
   });
 }
 
@@ -93,4 +93,6 @@ const dirs = starters.map((s) => { const i = index.starters.indexOf(s); console.
 if (a.includes('--prep-only')) process.exit(0);
 const queue = starters.map((s, k) => [s, dirs[k]]);
 await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, async () => { while (queue.length) { const [s, d] = queue.shift(); console.log(`lane ${s.genre} start`); await run(s, d); console.log(`lane ${s.genre} done`); } }));
-console.log('all lanes done');
+const failed = Object.keys(status).filter((g) => status[g].state === 'failed');
+console.log(failed.length ? `lanes ended with an error: ${failed.join(', ')}` : 'all lanes done');
+if (failed.length) process.exitCode = 1;

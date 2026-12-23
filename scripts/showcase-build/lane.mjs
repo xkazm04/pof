@@ -65,4 +65,7 @@ if (thread) {
   r = await turn(finishTpl ? fill(finishTpl) : `FINISH. Time now ${clock(Date.now())}. Render the final film to ${deliver} exactly as the brief specifies, check its duration and audio, update ${notes} (scenes, techniques, what you would do next), commit, stop any server you started. Then answer in 5 lines.`, deadline + 25 * 60_000);
   log(`finish turn ended code ${r.code} after ${r.min} min`);
 }
-log('done');
+// No session means Codex never answered the brief; a failed finish turn means the deliverable was not checked.
+const ok = Boolean(thread) && r.code === 0;
+log(ok ? 'done' : `stopped: ${thread ? `the finish turn ended with code ${r.code}` : 'no Codex session was started'}`);
+if (!ok) process.exitCode = 1;
