@@ -6,10 +6,9 @@ import { seededLinkContext } from '@/lib/one-shot/proposal-link-context';
 import { startExecution, awaitCallback } from '@/lib/claude-terminal/cli-service';
 import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { UI_TIMEOUTS } from '@/lib/constants';
+import { oneShotProjectDir } from '@/lib/one-shot/projectDir';
 import type { CatalogDistribution } from '@/lib/catalog/gap-analysis';
 import type { OneShotProposal } from '@/stores/oneShotJobStore';
-
-const PROJECT_PATH = process.env.POF_UE_UPROJECT ?? process.cwd();
 
 /**
  * POST /api/one-shot/refine
@@ -35,7 +34,7 @@ export async function POST(req: NextRequest) {
     // is governed — it was previously unpinned, spawning on whatever model the CLI
     // session defaulted to.
     const { model, effort } = resolveDispatchModelChoice({ taskType: 'one-shot-refine' });
-    const executionId = startExecution(PROJECT_PATH, prompt, undefined, undefined, {
+    const executionId = startExecution(oneShotProjectDir(), prompt, undefined, undefined, {
       enableMcp: true,
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),

@@ -16,6 +16,7 @@ import { startExecution, awaitCallback } from '@/lib/claude-terminal/cli-service
 import { resolveDispatchModelChoice, claudeProvenance } from '@/lib/model-policy';
 import { ONE_SHOT_STEP_TASK_TYPE } from '@/lib/cli-spend/dispatchPlan';
 import { UI_TIMEOUTS } from '@/lib/constants';
+import { oneShotProjectDir } from '@/lib/one-shot/projectDir';
 import { itemsStepSpec } from '@/components/layout-lab/itemsLabelOwner';
 import type { LabEntity } from '@/components/layout-lab/useLabCatalogData';
 import { labIdentityOf } from '@/lib/games/canonProfiles';
@@ -23,8 +24,6 @@ import type { StepEvidence } from '@/components/layout-lab/steps/shared/stepEvid
 import type { LibraryAsset } from '@/types/asset-library';
 import type { AcceptanceStatus, AcceptanceTier } from '@/lib/catalog/acceptance/types';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
-
-const PROJECT_PATH = process.env.POF_UE_UPROJECT ?? process.cwd();
 
 /** Cap on any single client-supplied prompt string, so an input cannot bloat a dispatch. */
 const MAX_INPUT_CHARS = 400;
@@ -272,7 +271,7 @@ export async function POST(req: NextRequest) {
     // It was previously the sole CLI produce in the app that spawned unpinned, because
     // `one-shot-step` had no entry in `taskClassForDispatchType`.
     const { model, effort } = resolveDispatchModelChoice({ taskType: ONE_SHOT_STEP_TASK_TYPE });
-    const executionId = startExecution(PROJECT_PATH, promptText, undefined, undefined, {
+    const executionId = startExecution(oneShotProjectDir(), promptText, undefined, undefined, {
       enableMcp: true,
       ...(model ? { model } : {}),
       ...(effort ? { effort } : {}),
