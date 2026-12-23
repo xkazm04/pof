@@ -12,7 +12,7 @@
 import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
-import { exec, spawn, type ChildProcess } from 'child_process';
+import { spawn, type ChildProcess } from 'child_process';
 import type { ProjectContext } from '@/lib/prompt-context';
 import type {
   GamePlan,
@@ -35,6 +35,7 @@ import {
 import { spawnClaudeSession, wrapHarnessResult, killProcessTree, type TreeKillOutcome } from './claude-session';
 import { verify, formatVerificationSummary, detectGates, checkSuccessReachable } from './verifier';
 import { resolveUeEnv } from './ue-gates';
+import { GATE_MAX_BUFFER_BYTES, gateTimeoutMs, runGateCommand } from './gate-command';
 import { formatChangeRoutingLines, visualSpecDiscoverable, type RouterEnv } from './change-router';
 import {
   createEmptyGuide,
@@ -393,17 +394,24 @@ export function killDevServer(handle: DevServerHandle): Promise<TreeKillOutcome 
  * rather optimistically advance than silently fail a successful repair).
  */
 export function pickHealVerifyCommand(
-  failingGates: Array<{ name?: string; command?: string }>,
-  allGates: Array<{ name?: string; type?: string; command?: string }>,
+  failingGates: HealGate[],
+  allGates: HealGate[],
 ): string | null {
-  for (const g of failingGates) {
-    if (g.command) return g.command;
-  }
-  const tc = allGates.find((g) => g.type === 'typecheck' && g.command);
-  if (tc?.command) return tc.command;
-  const build = allGates.find((g) => g.type === 'build' && g.command);
-  if (build?.command) return build.command;
-  return null;
+  return pickHealVerifyGate(failingGates, allGates)?.command ?? null;
+}
+
+type HealGate = { name?: string; type?: string; command?: string; required?: boolean };
+
+/**
+ * The gate whose command confirms a repair. A failing REQUIRED gate comes first: judged by an
+ * advisory one that was red anyway, a repair that landed was thrown away with its session.
+ */
+export function pickHealVerifyGate<T extends HealGate>(failingGates: T[], allGates: T[]): T | null {
+  return failingGates.find((g) => g.command && g.required)
+    ?? failingGates.find((g) => g.command)
+    ?? allGates.find((g) => g.type === 'typecheck' && g.command)
+    ?? allGates.find((g) => g.type === 'build' && g.command)
+    ?? null;
 }
 
 /**
@@ -417,7 +425,7 @@ export function pickHealVerifyCommand(
  * verifier's own `runCommand` (10 MB) so the confirmation of a repair is never
  * stricter than the gate that demanded it.
  */
-export const HEAL_VERIFY_MAX_BUFFER_BYTES = 10 * 1024 * 1024;
+export const HEAL_VERIFY_MAX_BUFFER_BYTES = GATE_MAX_BUFFER_BYTES;
 
 export interface SelfHealResult {
   healed: boolean;
@@ -441,7 +449,12 @@ export async function attemptSelfHeal(
   projectPath: string,
   errors: string[],
   verifyCommand: string | null,
-  config: { sessionTimeoutMs: number; skipPermissions: boolean },
+  config: {
+    sessionTimeoutMs: number;
+    skipPermissions: boolean;
+    /** How long the confirming re-run may take: the limit of the gate it re-runs. */
+    verifyTimeoutMs?: number;
+  },
 ): Promise<SelfHealResult> {
   if (!verifyCommand) {
     // No reliable command to re-run means no way to CONFIRM a repair. We refuse
@@ -481,26 +494,18 @@ ${wrapHarnessResult('{"areaId":"self-heal","completed":true,"features":[],"files
   });
   const costUsd = typeof session.costUsd === 'number' ? session.costUsd : undefined;
 
-  return new Promise<SelfHealResult>((resolve) => {
-    // Same output budget the verifier gives every gate (`runCommand`'s 10 MB).
-    // Node's `exec` defaults to 1 MB and, on overflow, KILLS the child and hands
-    // back an ENOBUFS error — indistinguishable here from a failing command. A
-    // typecheck or UBT re-run that prints more than 1 MB therefore reported
-    // "verify command still failing after the fix session" for a repair that had
-    // actually landed, burning the area's next retry (another full session) on a
-    // measurement artefact. The gate that judges the area already tolerates 10 MB;
-    // the re-run of that same command must not be stricter than the gate.
-    exec(verifyCommand, { cwd: projectPath, timeout: 60_000, maxBuffer: HEAL_VERIFY_MAX_BUFFER_BYTES }, (err) => {
-      resolve(err === null
-        ? { healed: true, sessionSpawned: true, ...(costUsd != null ? { costUsd } : {}) }
-        : {
-            healed: false,
-            sessionSpawned: true,
-            reason: 'verify command still failing after the fix session',
-            ...(costUsd != null ? { costUsd } : {}),
-          });
-    });
-  });
+  // The same runner, output budget and time limit as the gate that asked for the repair: a stricter
+  // re-run (Node's 1 MB default once, 60 s later) reports a repair that landed as "still failing"
+  // and burns the area's next retry, another full session, on a measurement artefact.
+  const run = await runGateCommand(verifyCommand, projectPath, config.verifyTimeoutMs ?? gateTimeoutMs(undefined));
+  return {
+    healed: run.exitCode === 0,
+    sessionSpawned: true,
+    ...(run.exitCode === 0 ? {} : {
+      reason: run.timedOut ? 'verify command timed out after the fix session' : 'verify command still failing after the fix session',
+    }),
+    ...(costUsd != null ? { costUsd } : {}),
+  };
 }
 
 /**
@@ -967,17 +972,30 @@ export function createHarnessOrchestrator(
       // Only CODE failures are self-healable. An UNVERIFIABLE gate (e.g. no UE
       // env for the compile gate) has no code error to fix — exclude it so we
       // never burn a heal session trying to "fix" a missing environment.
-      const healableFailures = verification.gates.filter(g => !g.passed && !g.unverifiable);
-      const gateErrors = healableFailures
-        .flatMap(g => g.errors?.map(e => e.message) ?? [g.output.slice(0, 500)]);
+      const isRequired = (name: string) => gates.some(g => g.name === name && g.required);
+      // Required gates first: the heal prompt carries the first 20 errors, and only these block the area.
+      const healableFailures = verification.gates
+        .filter(g => !g.passed && !g.unverifiable)
+        .sort((a, b) => Number(isRequired(b.gate)) - Number(isRequired(a.gate)));
+      // A gate can fail without a line the error parser recognises: its list is then empty, not absent.
+      const gateErrors = healableFailures.flatMap(g => (g.errors?.length
+        ? g.errors.map(e => e.message)
+        : [g.output.trim().slice(0, 500) || `gate "${g.gate}" failed and printed nothing`]));
 
       // Map failing VerificationResults back to their gate configs (with .command/.type).
       const failingGateConfigs = healableFailures
         .map(r => gates.find(g => g.name === r.gate))
         .filter((g): g is NonNullable<typeof g> => !!g);
-      const verifyCommand = pickHealVerifyCommand(failingGateConfigs, gates);
+      const verifyGate = pickHealVerifyGate(failingGateConfigs, gates);
+      const verifyCommand = verifyGate?.command ?? null;
 
-      if (gateErrors.length > 0 && wouldOverflowNow()) {
+      if (gateErrors.length > 0 && paused) {
+        // A pause stops NEW sessions, and a heal is one. The area is retried after a resume.
+        emit({
+          type: 'harness:learning',
+          learning: `Skipping self-heal for ${area.id}: a pause was requested. The area is tried again after a resume.`,
+        });
+      } else if (gateErrors.length > 0 && wouldOverflowNow()) {
         // A heal is a full second session. Counting its spend is necessary but not
         // sufficient: without this admission check the ceiling could still be
         // crossed by an unbounded number of heals, since heals fire from inside
@@ -1002,6 +1020,7 @@ export function createHarnessOrchestrator(
           heal = await attemptSelfHeal(config.projectPath, gateErrors, verifyCommand, {
             sessionTimeoutMs: config.executor.sessionTimeoutMs,
             skipPermissions: config.executor.skipPermissions,
+            verifyTimeoutMs: gateTimeoutMs(verifyGate?.type),
           });
         } catch (err) {
           // A throw after the session spawned still spent money — book the estimate

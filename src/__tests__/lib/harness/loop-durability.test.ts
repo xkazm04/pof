@@ -16,7 +16,7 @@ type Exec = { completed: boolean; assistantOutput: string; costUsd?: number; dur
 const hooks = vi.hoisted(() => ({
   runs: [] as string[],
   heals: 0,
-  healVerify: [] as Array<string | null>,
+  healVerify: [] as Array<{ command: string; ms: number }>,
   execute: null as null | ((areaId: string, n: number) => unknown),
   parse: null as null | (() => unknown),
   verify: null as null | ((areaId: string) => unknown),
@@ -35,6 +35,13 @@ vi.mock('@/lib/harness/executor', () => ({
 vi.mock('@/lib/harness/claude-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/harness/claude-session')>()),
   spawnClaudeSession: async () => { hooks.heals += 1; return { output: 'fixed', exitCode: 0, errors: [], costUsd: 0.1 }; },
+}));
+vi.mock('@/lib/harness/gate-command', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/harness/gate-command')>()),
+  runGateCommand: async (command: string, _cwd: string, ms: number) => {
+    hooks.healVerify.push({ command, ms });
+    return { stdout: '', stderr: '', exitCode: 0, timedOut: false };
+  },
 }));
 vi.mock('@/lib/harness/verifier', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/harness/verifier')>()),
@@ -141,5 +148,37 @@ describe('a pause is a pause, whenever it lands', () => {
     await orch.start();
     expect(hooks.runs).toEqual(['a', 'b']);
     expect(liveAtPause).toEqual([0]);
+  });
+});
+
+describe('self-heal', () => {
+  const LINT = { name: 'lint', type: 'lint' as const, required: false, command: 'lint-cmd' };
+  const UE = { name: 'ue-compile', type: 'ue-compile' as const, required: true, command: 'ubt-cmd' };
+  const red = (gate: string, errors: Array<{ message: string }> = [{ message: `${gate} broke` }], output = `${gate} output`) =>
+    ({ gate, passed: false, output, durationMs: 1, errors });
+  const failing = (...gates: ReturnType<typeof red>[]) => ({ gates, allPassed: false, requiredFailures: 1 });
+
+  it('confirms the repair with the required gate, and gives it that gate\'s own time', async () => {
+    const { config } = seed([area('a')], { gates: [LINT, UE], maxIterations: 1 });
+    hooks.verify = () => failing(red('lint'), red('ue-compile'));
+    await createHarnessOrchestrator(config).start();
+    expect(hooks.healVerify).toEqual([{ command: 'ubt-cmd', ms: 30 * 60 * 1000 }]);
+  });
+
+  it('runs when the gate failed without a readable error line', async () => {
+    const { config } = seed([area('a')], { gates: [UE], maxIterations: 1 });
+    hooks.verify = () => failing(red('ue-compile', [], 'exit 1'));
+    await createHarnessOrchestrator(config).start();
+    expect(hooks.heals).toBe(1);
+  });
+
+  it('is not started after a pause', async () => {
+    const { config } = seed([area('a')], { gates: [UE], maxIterations: 1 });
+    const orch = createHarnessOrchestrator(config);
+    const events = collect(orch);
+    hooks.verify = () => { orch.pause(); return failing(red('ue-compile')); };
+    await orch.start();
+    expect(hooks.heals).toBe(0);
+    expect(events.some((e) => e.type === 'harness:learning' && /Skipping self-heal for a.*pause/.test(e.learning))).toBe(true);
   });
 });
