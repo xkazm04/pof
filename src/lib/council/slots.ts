@@ -14,6 +14,9 @@ export const SLOT_POLL_MS = 1000;
 /** A slot file older than this is reclaimed even if its PID looks alive (PID reuse guard). */
 export const SLOT_STALE_MS = 2 * 60 * 60 * 1000;
 
+/** An empty slot file younger than this is one its owner is just writing its id into. */
+export const SLOT_WRITE_MS = 10_000;
+
 export function defaultSlotDir(): string {
   return path.join(os.tmpdir(), 'poof-council-slots');
 }
@@ -31,7 +34,9 @@ export function pidAlive(pid: number): boolean {
 function reclaimIfStale(file: string): void {
   try {
     const st = fs.statSync(file);
-    const pid = Number(fs.readFileSync(file, 'utf8').trim());
+    const text = fs.readFileSync(file, 'utf8').trim();
+    const pid = Number(text);
+    if (!text && Date.now() - st.mtimeMs < SLOT_WRITE_MS) return;
     if (Date.now() - st.mtimeMs > SLOT_STALE_MS || !pidAlive(pid)) fs.rmSync(file, { force: true });
   } catch {
     /* gone already */
