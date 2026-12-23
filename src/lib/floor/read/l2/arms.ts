@@ -60,7 +60,8 @@ function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<stri
   // A registered copy of the snapshot's own file is the same picture: it is shown once.
   const extra = pic && !ingame.some((m) => m.from.replace(/\\/g, '/').endsWith(pic.path)) ? pic : undefined;
   const ingameStage = ingame.length || pic
-    ? undefined
+    // A picture that shows the look does not prove a report: the stage says what the item's row says.
+    ? art.state === 'reported' ? stage('ingame', 'Look in game', art.state, { media: [...ingame, ...(extra ? [extra] : [])], note: art.why, source: `status snapshot production.inventory[${g.id}].items[${i}].state = ${it.state}` }) : undefined
     : stage('ingame', 'Look in game', art.state, { note: trunc(`${art.why ?? 'No picture is attached yet.'}${note ? ` ${note}` : ''}`, 4000), source: `status snapshot production.inventory[${g.id}].items[${i}].state = ${it.state}` });
   const about = words.about('What it is', str(w?.doc));
   const pipeline = words.stages([statsStage, ...mediaStages(ctx, g.id, id, ingameStage ? { ingame: ingameStage } : {}, { ingame: [extra] })]);

@@ -82,7 +82,7 @@ export function silence(item: AudioItem): { title: string; text: string } {
   const state = normalizeState(item.state);
   if (state === 'unknown') return { title: 'No sound file is listed', text: 'Nothing says whether it was made.' };
   if (state === 'n/a') return { title: 'No sound', text: 'It is not needed in this game.' };
-  if (state === 'done' || state === 'partial') return { title: 'No sound file is listed', text: 'The production says work was done here, but names no file to play.' };
+  if (state === 'done' || state === 'reported' || state === 'partial') return { title: 'No sound file is listed', text: 'The production says work was done here, but names no file to play.' };
   return { title: 'No sound yet', text: 'The production lists it as work still to do.' };
 }
 

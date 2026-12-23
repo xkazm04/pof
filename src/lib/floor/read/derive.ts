@@ -6,9 +6,9 @@
 import type { L1Coverage } from '@/lib/floor/types';
 import { finished } from '@/lib/floor/states';
 
-/** Snapshot item states (`done | partial | todo | na`) as coverage. */
+/** Item states (`done | partial | todo | na`, and `reported`: `./claims`) as coverage. */
 export function itemCoverage(state: string | undefined): L1Coverage {
-  return state === 'done' ? 'done' : state === 'partial' ? 'partial' : state === 'todo' ? 'missing' : state === 'na' ? 'n/a' : 'unknown';
+  return state === 'done' || state === 'reported' ? state : state === 'partial' ? 'partial' : state === 'todo' ? 'missing' : state === 'na' ? 'n/a' : 'unknown';
 }
 
 /**

@@ -104,6 +104,7 @@
 .col i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--line) 55%, var(--paper)); position: relative; overflow: hidden; }
 .col b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); }
 .col u { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(-45deg, var(--accent-3) 0 2px, var(--hatch-acc-2) 2px 4px); }
+.col s { position: absolute; left: 0; right: 0; background: linear-gradient(var(--ink-2) 0 2px, transparent 2px calc(100% - 2px), var(--ink-2) calc(100% - 2px)); }
 .acts small { font-size: 12px; line-height: 15px; color: var(--ink-3); white-space: nowrap; }
 .acts small b { color: var(--ink); font-weight: 650; }
 

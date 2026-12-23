@@ -70,9 +70,9 @@ describe('an item that does not apply', () => {
     const facet = (...states: string[]) => ({ items: states.map((state, i) => ({ label: `Item ${i + 1}`, state })) });
     const g = game({ characters: [{ id: 'dent', name: 'Dent', role: 'Playable', acts: [], facets: { visual: facet('done', 'na'), animation: facet('na'), sound: facet('todo', 'na') } }] });
     const at = page(g, 'character', 'dent')?.coverageL1 as Record<string, string>;
-    expect(at).toEqual({ art: 'done', animations: 'n/a', audio: 'missing' });
+    expect(at).toEqual({ art: 'reported', animations: 'n/a', audio: 'missing' });
     expect(row(g, 'characters', 'dent')?.coverage).toMatchObject(at);
-    expect(row(g, 'characters', 'dent')?.detail).toMatchObject({ art: 'Item 1: done; Item 2: n/a' });
+    expect(row(g, 'characters', 'dent')?.detail).toMatchObject({ art: 'Item 1: reported done, no proof is named; Item 2: n/a' });
   });
 });
 

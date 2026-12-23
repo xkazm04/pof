@@ -103,7 +103,7 @@ function standing(item: Zone): HeadStatus | null {
   if (steps.length) return stepsStatus(steps);
   const why = text((item as R).stateWhy) ?? text(item.meta.lore);
   if (!item.state) return null;
-  const open = normalizeState(item.state) === 'partial' || normalizeState(item.state) === 'missing';
+  const open = ['partial', 'missing', 'reported'].includes(normalizeState(item.state));
   return { state: item.state, ...(open ? { why: why ?? (normalizeState(item.state) === 'partial' ? 'Started. What is still open is not recorded.' : undefined) } : {}) };
 }
 
@@ -182,7 +182,7 @@ function Blank({ item }: { item: Zone }) {
     <div className={s.blank} data-role="l2-map-blank">
       <div>
         <h2>Not mapped or filmed yet</h2>
-        <p>{text((item as R).stateWhy) ? 'The picture that showed this place is gone from the game folder, and Poof has no other.' : item.state === 'done' ? 'The game\u2019s record marks this place done, but holds no survey capture, plan or picture that shows it.' : 'Nothing shows this place yet.'}</p>
+        <p>{item.state === 'reported' ? 'The game\u2019s record reports this place done, but holds no survey capture, plan or picture that shows it.' : text((item as R).stateWhy) ? 'The picture that showed this place is gone from the game folder, and Poof has no other.' : item.state === 'done' ? 'The game\u2019s record marks this place done, but holds no survey capture, plan or picture that shows it.' : 'Nothing shows this place yet.'}</p>
         <p className={s.quiet}>A survey capture from above, a plan, or a picture from the running game appears here as soon as one is handed in.</p>
       </div>
     </div>

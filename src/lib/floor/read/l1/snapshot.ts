@@ -6,12 +6,13 @@
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Facet, FloorL0Area, FloorL1, Row } from '@/lib/floor/types';
 import { meetsTarget } from '@/lib/floor/model/target';
+import { claimClause, claimState, claimWords, proofReader } from '../claims';
 import { compact, dayWords, itemCoverage, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { goneNote, rowPicture } from './pictures';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
 import { noteWords, questDocs } from '../l2/quest';
-import { artState } from '../l2/artState';
+import { artState, itemState } from '../l2/artState';
 import { displayName, plainNote } from '../l2/noteWords';
 
 type Snap = StatusSnapshot;
@@ -47,10 +48,10 @@ export function inventoryCollection(game: FloorGame, inv: Inventory, area: Floor
     : F(k, l, 'unknown: the game\'s status record does not say this per item', { measured: false })));
   const docs = questDocs(game);
   const rows: Row[] = inv.items.map((it, i) => compact({
-    id: rowId.inventory(inv.id, i), name: displayName(it.name), ...(displayName(it.name) === it.name ? {} : { code: it.name }), ...noteOf(it.note, docs), act: it.act, state: it.state,
+    id: rowId.inventory(inv.id, i), name: displayName(it.name), ...(displayName(it.name) === it.name ? {} : { code: it.name }), ...noteOf(it.note, docs), act: it.act, state: itemState(game, it),
     ...rowPicture(game, it.image),
     coverage: Object.fromEntries(facets.map((f, j) => [f.key, j === 0 ? artState(game, it).state : 'unknown'])),
-    detail: artState(game, it).why ? { [facets[0].key]: artState(game, it).why } : undefined,
+    detail: said(game, it) ? { [facets[0].key]: said(game, it) } : undefined,
   }) as Row);
   const note = goneNote(game, inv.items.map((x) => x.image), rows);
   return {
@@ -59,6 +60,11 @@ export function inventoryCollection(game: FloorGame, inv: Inventory, area: Floor
     facts: [{ label: inv.label, value: rows.length, source: 'The game\'s status record' }],
     ...(note ? { note } : {}),
   };
+}
+
+/** What stands beside an item's state: why it is not done, else the proof it names. */
+function said(game: FloorGame, it: Inventory['items'][number]): string | undefined {
+  return artState(game, it).why ?? (it.proof ? claimWords(it, proofReader(game)) : undefined);
 }
 
 /** A record's note for a reader; the note as written stays with the row for search and Sources. */
@@ -85,20 +91,22 @@ export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0A
     F('moveset', 'Moveset', 'unknown: nobody records a moveset per character; enemy kinds have theirs in the Enemies room', { measured: false }),
     F('ai', 'AI designed', 'unknown: nobody records behaviour per character', { measured: false }),
   ];
+  const read = proofReader(game);
   const rows: Row[] = cs.map((c) => {
-    const items = (k: string) => (c.facets as Record<string, { items?: { label: string; state: string; note?: string }[] } | undefined> | undefined)?.[k]?.items ?? [];
+    const items = (k: string) => (c.facets as Record<string, { items?: { label: string; state: string; note?: string; proof?: string }[] } | undefined> | undefined)?.[k]?.items ?? [];
+    const rolled = (k: string) => roll(items(k).map((i) => claimState(i, read)));
     const l = loreById.get(c.id);
     const loreStates = l ? Object.values(l.facets).map((f) => f.state) : [];
     const cov: Record<string, ReturnType<typeof roll>> = {
       lore: l ? roll(loreStates) : 'unknown',
-      art: roll(items('visual').map((i) => i.state)),
-      animations: roll(items('animation').map((i) => i.state)),
-      audio: roll(items('sound').map((i) => i.state)),
+      art: rolled('visual'),
+      animations: rolled('animation'),
+      audio: rolled('sound'),
       moveset: 'unknown', ai: 'unknown',
     };
     if (hasVoice) cov.voice = voiceCoverage(voices.get(c.id));
     // Keyed by the coverage column it explains, so a cell can show what stands behind its state.
-    const detail = compact(Object.fromEntries(([['art', 'visual'], ['animations', 'animation'], ['audio', 'sound']] as const).map(([col, k]) => [col, trunc(items(k).map((i) => `${i.label.replace(/ \([A-Z][a-z]+[A-Z]\w*\)$/, '')}: ${itemCoverage(i.state)}`).join('; '), 4000)])));
+    const detail = compact(Object.fromEntries(([['art', 'visual'], ['animations', 'animation'], ['audio', 'sound']] as const).map(([col, k]) => [col, trunc(items(k).map((i) => `${i.label.replace(/ \([A-Z][a-z]+[A-Z]\w*\)$/, '')}: ${claimClause(i, read)}`).join('; '), 4000)])));
     return compact({ id: c.id, name: c.name, subtitle: trunc(c.role, 4000), role: trunc(c.role, 4000), acts: c.acts, ...rowPicture(game, c.image), coverage: cov, detail }) as Row;
   });
   const note = goneNote(game, cs.map((c) => c.image), rows);
@@ -112,17 +120,20 @@ export function actsCollection(game: FloorGame, snap: Snap, area: FloorL0Area | 
   const rows: Row[] = [];
   const hasQuests = quests.length > 0;
   const docs = questDocs(game);
+  const read = proofReader(game);
   for (const a of acts) {
     const beats = a.beats ?? [];
+    const states = beats.map((b) => claimState(b, read));
     const byState: Record<string, number> = {};
-    for (const b of beats) byState[b.state] = (byState[b.state] ?? 0) + 1;
+    for (const s of states) byState[s] = (byState[s] ?? 0) + 1;
     rows.push(compact({
       id: rowId.act(a.id), kind: 'act', name: a.label, subtitle: trunc(plainNote(noteWords(a.summary)), 4000), act: a.id, minutes: a.minutes, beats: beats.length, byState,
-      coverage: { beats: roll(beats.map((b) => itemCoverage(b.state))), ...(hasQuests ? { quest: 'n/a' } : {}) },
+      coverage: { beats: roll(states.map(itemCoverage)), ...(hasQuests ? { quest: 'n/a' } : {}) },
     }) as Row);
     beats.forEach((b, i) => rows.push(compact({
-      id: rowId.beat(a.id, i), kind: 'beat', name: b.label, ...noteOf(b.note, docs), act: a.id, order: i + 1, state: b.state,
-      coverage: { beats: itemCoverage(b.state), ...(hasQuests ? { quest: 'n/a' } : {}) },
+      id: rowId.beat(a.id, i), kind: 'beat', name: b.label, ...noteOf(b.note, docs), act: a.id, order: i + 1, state: states[i],
+      coverage: { beats: itemCoverage(states[i]), ...(hasQuests ? { quest: 'n/a' } : {}) },
+      detail: claimWords(b, read) && (states[i] === 'reported' || b.proof) ? { beats: claimWords(b, read) } : undefined,
     }) as Row));
   }
   // An act beat and the quest beat its note names are one moment: the act beat's row stands for both.

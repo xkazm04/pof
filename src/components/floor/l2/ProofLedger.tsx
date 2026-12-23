@@ -11,7 +11,7 @@ import { Icon } from '../media/Icon';
 import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
 import { connections } from './connections';
-import { checklistOf, doneOf, isGap } from './facets';
+import { checklistOf, doneOf, isGap, saidOf } from './facets';
 import { stageName } from './media';
 import { Chips, Disagree, Fields, LinksRow, Section, StatStrip, StateFlag, arr, asRec, human, obj, plain, sourceWords, str } from './parts';
 import { Checklist, Lines, LoreBullets, gapReason } from './StageBits';
@@ -48,7 +48,7 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
   for (const t of stages) {
     if (t.key === 'lore' || t.key === 'stats') continue;
     const checks = checklistOf(t);
-    if (checks.length) blocks.push(<Section key={t.key} title={stageName(t, item.kind)} count={`${doneOf(checks) ?? 0} done`}><Checklist checks={checks} notes /></Section>);
+    if (checks.length) blocks.push(<Section key={t.key} title={stageName(t, item.kind)} count={`${doneOf(checks) ?? 0} done${saidOf(checks)}`}><Checklist checks={checks} notes /></Section>);
     else if (t.key === 'voice' && t.bullets?.length) blocks.push(<Section key={t.key} title="Written lines" count={t.bullets.length}><Lines t={t} /></Section>);
   }
   if (abilities) blocks.push(<Section key="ab" title="Abilities" count={abilities.length}><Chips items={abilities} /></Section>);
@@ -65,7 +65,7 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
             <li key={t.key} data-slot={t.key} data-role="l2-pipeline-stage" data-step={t.key} data-s={t.state}>
               <button type="button" onClick={() => inspectStage(ctx, item, t)} data-role="l2-stage-head">
                 <span className={s.head}><i>{two(i + 1)}</i><b>{stageName(t, item.kind)}</b><Icon name="right" size={14} /></span>
-                <span className={s.state}><StateFlag state={t.state} />{checklistOf(t).length > 1 ? <i>{doneOf(checklistOf(t))} done</i> : null}</span>
+                <span className={s.state}><StateFlag state={t.state} />{checklistOf(t).length > 1 ? <i>{doneOf(checklistOf(t))} done{saidOf(checklistOf(t))}</i> : null}</span>
                 <span className={s.why}>{t.note ? gapReason(t) : t.key === 'lore' && t.bullets?.length ? 'Written; read it below.' : t.key === 'stats' && pairs.length ? 'Its numbers are set; they are listed below.' : gapReason(t)}</span>
               </button>
             </li>

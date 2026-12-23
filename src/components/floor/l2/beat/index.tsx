@@ -18,7 +18,7 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
   const p = item.parent;
   const places = connections(ctx.dir, asRec(item), ctx.page.key).filter((l) => l.entry.kind === 'zone');
   const marked = p.kind === 'questmap' || item.twins.length > 0;
-  const status = { state: item.state, why: marked ? `As marked in the act plan.${item.state === 'partial' && !item.evidence ? ' It does not say what is still open.' : ''}` : 'No beat of the act plan names it, so nothing says how far it is.' };
+  const status = { state: item.state, why: marked ? `As marked in the act plan.${item.state === 'partial' && !item.evidence ? ' It does not say what is still open.' : ''}${item.why ? ` ${item.why}` : ''}` : 'No beat of the act plan names it, so nothing says how far it is.' };
   const people = item.cast.length ? <Section title={item.scene ? 'Who speaks' : 'Named in it'} count={item.cast.length}><CastList ctx={ctx} cast={item.cast} /></Section> : null;
   const where = places.length ? <Section title="Places"><LinksRow links={places} onOpen={ctx.open} /></Section> : null;
   const about = p.summary ? <Section title={`About the ${kindWord[p.kind]}`}><p>{p.summary}</p></Section> : null;

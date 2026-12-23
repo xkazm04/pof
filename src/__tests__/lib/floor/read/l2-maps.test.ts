@@ -225,7 +225,7 @@ describe('conditions of a designed quest', () => {
 describe('act maps', () => {
   it('name every act with its progress, carry the lines the quest states, and draw no edge', () => {
     const m = page('questmap', 'act:act1') as unknown as Record<string, unknown> & { nodes: Record<string, unknown>[]; edges: unknown[] };
-    expect(m.acts).toEqual([{ key: 'act:act1', title: 'Act 1', beats: 2, done: 1, partial: 1, todo: 0 }, { key: 'act:act2', title: 'Act 2', beats: 1, done: 0, partial: 0, todo: 1 }]);
+    expect(m.acts).toEqual([{ key: 'act:act1', title: 'Act 1', beats: 2, done: 0, reported: 1, partial: 1, todo: 0 }, { key: 'act:act2', title: 'Act 2', beats: 1, done: 0, reported: 0, partial: 0, todo: 1 }]);
     expect(m.edges).toEqual([]);
     expect(Array.isArray(m.nodes[0].lines)).toBe(true);
     expect(m.nodes[1].lines).toBeUndefined();

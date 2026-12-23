@@ -55,3 +55,4 @@
   .board { min-height: 0; }
   .cards { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); max-height: none; }
 }
+.bar [data-s=reported] { background: linear-gradient(var(--ink-2) 0 2px, transparent 2px calc(100% - 2px), var(--ink-2) calc(100% - 2px)); }

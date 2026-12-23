@@ -13,7 +13,7 @@ import { symbolFor } from './symbols';
 
 /** `unknown`: parts nobody has looked at yet; never counted as to do. `reported`: neither done nor to do (`states.ts`). */
 export interface Progress { done: number; partial: number; todo: number; words: readonly [string, string, string]; missed?: boolean; unknown?: number; reported?: number }
-export interface RoomImage { path: string; name: string; state?: 'done' | 'partial' | 'todo'; role?: string }
+export interface RoomImage { path: string; name: string; state?: 'done' | 'reported' | 'partial' | 'todo'; role?: string }
 
 export interface RoomSummary {
   id: string;
@@ -174,17 +174,20 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
       const b = beats.breakdown;
       const av = num(acts?.value);
       s.value = bv; s.unit = 'beats'; s.size = bv;
-      s.sub = `${av !== undefined ? `${av} ${av === 1 ? 'act' : 'acts'} \u00B7 ` : ''}${bd(b, 'done')} built`;
-      s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['built', 'partial', 'missing'] };
+      const said = bd(b, 'reported');
+      s.sub = [`${av !== undefined ? `${av} ${av === 1 ? 'act' : 'acts'} \u00B7 ` : ''}${bd(b, 'done')} built`, reportedCount(said)].filter(Boolean).join(' \u00B7 ');
+      s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['built', 'partial', 'missing'], ...(said ? { reported: said } : {}) };
+      if (said) s.short = [reportedCount(said)];
       s.perAct = a.perAct;
     }
   } else if (a.roster && num(m[0]?.value) !== undefined) {
-    let d = 0, p = 0, td = 0;
-    for (const x of m.slice(1)) { d += bd(x.breakdown, 'done'); p += bd(x.breakdown, 'partial'); td += bd(x.breakdown, 'todo'); }
+    let d = 0, p = 0, td = 0, said = 0;
+    for (const x of m.slice(1)) { d += bd(x.breakdown, 'done'); p += bd(x.breakdown, 'partial'); td += bd(x.breakdown, 'todo'); said += bd(x.breakdown, 'reported'); }
     const v = num(m[0].value) ?? 0;
     s.value = v; s.unit = 'characters'; s.size = v;
-    s.progress = { done: d, partial: p, todo: td, words: ['done', 'partial', 'missing'] };
-    s.sub = `${d} of ${d + p + td} art, motion and sound items done`;
+    s.progress = { done: d, partial: p, todo: td, words: ['done', 'partial', 'missing'], ...(said ? { reported: said } : {}) };
+    s.sub = [`${d} of ${d + p + td + said} art, motion and sound items done`, reportedCount(said)].filter(Boolean).join(' \u00B7 ');
+    if (said) s.short = [reportedCount(said)];
   } else if (m[0]?.label === 'achievements authored' && m[0].breakdown && num(m[0].value) !== undefined) {
     // Only a proven one is done; a report of built is reported done, and a wired one is under way.
     const b = m[0].breakdown, v = num(m[0].value) ?? 0, proven = bd(b, 'proven'), todo = bd(b, 'not built'), said = bd(b, 'reported built');

@@ -49,6 +49,7 @@ export function absence(item: Pick<AssetItem, 'state' | 'named'>): { title: stri
   const state = normalizeState(item.state), filed = 'No picture is filed';
   if (item.named) return { title: state === 'done' ? filed : 'No picture yet', text: 'The production names a picture that is no longer in the game folder, and Poof kept no copy of it.' };
   if (state === 'done') return { title: filed, text: 'The production calls it done, but names no picture to show here.' };
+  if (state === 'reported') return { title: filed, text: 'The production reports it done, but names no picture to show here.' };
   if (state === 'partial') return { title: filed, text: 'The production calls it partly done, but names no picture to show here.' };
   if (state === 'unknown') return { title: filed, text: 'Nothing says whether it was made.' };
   if (state === 'n/a') return { title: 'No picture', text: 'It is not needed in this game.' };

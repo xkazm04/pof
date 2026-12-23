@@ -8,6 +8,7 @@
  */
 import { proofFile, NAMES_NO_FILE, type ProofFile } from '@/lib/floor/read/proofFile';
 import { placesOf, type PlacesDeps } from '@/lib/floor/read/places';
+import { inherit, tracked, type Deps } from '@/lib/floor/read/deps';
 import { contentSince, READ_BUDGET_BYTES, type Content } from '@/lib/floor/read/fingerprint';
 import { DIMENSION_RENAMES, RETIRED_DIMENSIONS } from '@pof-std/contracts';
 import type { EvidenceRow } from './statusDb';
@@ -43,8 +44,17 @@ export function fileReader(gameId: string, places?: PlacesDeps) {
   let at = places?.pofDir ? places : undefined;
   const where = () => (at ??= { ...placesOf(gameId), ...places });
   const budget = { left: READ_BUDGET_BYTES };
+  // A file named twice is looked for once. What the look depended on is told again each time, so a part of the read
+  // that is kept across requests (`@/lib/floor/read/keep`) still sees the file come and go.
+  const found = new Map<string, { value: ProofFile; deps: Deps }>();
   return {
-    file: (ref: string | null | undefined): ProofFile => proofFile(gameId, ref, where()),
+    file: (ref: string | null | undefined): ProofFile => {
+      const hit = found.get(ref ?? '');
+      if (hit) { inherit(hit.deps); return hit.value; }
+      const looked = tracked(() => proofFile(gameId, ref, where()));
+      found.set(ref ?? '', looked);
+      return looked.value;
+    },
     /** Absent for a check that names no file: there is no content to ask about. */
     content: (e: EvidenceRow): Content | undefined => {
       const stored = e.file_size != null;
@@ -84,7 +94,10 @@ export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean
   return [...failing, ...gaps, ...(passing.length || failing.length ? [] : ['No passing check is recorded.'])];
 }
 
-/** How a game's own record part stands as proof: only a part reported done can be proven. */
+/**
+ * How a claim stands as proof: a record's part, a story beat, a character's coverage item, an inventory item. Only one
+ * reported done can be proven.
+ */
 export function partProof(part: { state: string; proof?: string }, read: ProofRead): { proven: boolean; why?: string } {
   if (part.state !== 'done') return { proven: false };
   const f = read.file(part.proof);

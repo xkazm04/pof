@@ -7,6 +7,7 @@
  */
 import type { QuestBeat, QuestPackage } from '@/lib/games/gtai-quest/types';
 import type { Scene, StoryCast, StoryLine, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
+import { claimState, claimWords, proofReader } from '../claims';
 import { compact, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { normalizeState, rollupCoverage } from '@/lib/floor/states';
@@ -87,11 +88,12 @@ export function castOf(game: FloorGame, q: QuestPackage, store: StoryStore, line
 const voiced = (s: Scene): number => s.lines.filter((l) => l.voice !== 'none' && l.voice !== 'unknown').length;
 
 /** The act beats that name this quest beat: the proof of whether it is in the game. */
-export function twinsOf(docs: readonly QuestPackage[], acts: readonly ActBeat[], questId: string, beatId: string): Twin[] {
+export function twinsOf(game: FloorGame, docs: readonly QuestPackage[], acts: readonly ActBeat[], questId: string, beatId: string): Twin[] {
+  const read = proofReader(game);
   return acts.flatMap((a) => {
     const c = citedBeat(docs, a);
     return c && c.quest.id === questId && c.beat.id === beatId
-      ? [compact({ kind: 'beat' as const, key: a.id, title: a.beat.label, where: a.act.label, state: a.beat.state, note: trunc(noteWords(a.beat.note, docs), 4000) }) as Twin] : [];
+      ? [compact({ kind: 'beat' as const, key: a.id, title: a.beat.label, where: a.act.label, state: claimState(a.beat, read), why: claimState(a.beat, read) === 'reported' ? claimWords(a.beat, read) : undefined, note: trunc(noteWords(a.beat.note, docs), 4000) }) as Twin] : [];
   });
 }
 
@@ -99,7 +101,7 @@ export function twinsOf(docs: readonly QuestPackage[], acts: readonly ActBeat[],
 export function questSteps(game: FloorGame, q: QuestPackage, docs: readonly QuestPackage[], acts: readonly ActBeat[], store: StoryStore): { step: StoryStep; scene: Scene; twins: Twin[] }[] {
   return q.beats.map((b) => {
     const scene = sceneOf(game, q, b, store);
-    const twins = twinsOf(docs, acts, q.id, b.id);
+    const twins = twinsOf(game, docs, acts, q.id, b.id);
     const step = compact({ key: rowId.questBeat(q.id, b.id), title: b.title, state: twins[0]?.state ?? 'unknown', lines: scene.lines.length, voiced: voiced(scene), place: scene.objective?.location }) as StoryStep;
     return { step, scene, twins };
   });
@@ -109,7 +111,7 @@ export function questSteps(game: FloorGame, q: QuestPackage, docs: readonly Ques
  *  the page says both. */
 function playedConflict(beats: ReturnType<typeof questSteps>, production: readonly QuestStep[]): string | undefined {
   const played = production.find((s) => s.key === 'inGame');
-  if (!played || played.state === 'done' || !beats.length || !beats.every((b) => b.step.state === 'done')) return undefined;
+  if (!played || played.state === 'done' || !beats.length || !beats.every((b) => b.step.state === 'done' || b.step.state === 'reported')) return undefined;
   const tested = beats.some((b) => /test of the whole quest reached/.test(b.twins[0]?.note ?? ''));
   return `The act plan marks all ${beats.length} beats done${tested ? ' and notes a test that reached them all' : ''}. The quest's own check has no recording or test of it running in the game.`;
 }

@@ -6,9 +6,9 @@
 import { DEFAULT_GROUPS, storedStructure } from './l0/structure';
 import type { L1Coverage } from '@/lib/floor/types';
 import { listCollections, listGameRecords, type Collection, type GameRecord } from '@/lib/game-status/records';
-import type { StoredPart } from '@/lib/game-status/recordShape';
-import { partProof, type ProofRead } from '@/lib/game-status/proof';
-import { itemCoverage, roll } from './derive';
+import type { ProofRead } from '@/lib/game-status/proof';
+import { partCoverage } from './claims';
+import { roll } from './derive';
 import { perRead, type FloorGame } from './game';
 import { gameCatalogs } from './l2/catalog';
 import { combatTables, questLedgerId } from './sources';
@@ -44,8 +44,7 @@ export const ownRecords = (game: FloorGame, collection: string): GameRecord[] =>
 /** The address of a record's page: collection ids hold no dot, so it splits one way. */
 export const ownKey = (collection: string, id: string): string => `${collection}.${id}`;
 
-export const partCoverage = (p: Pick<StoredPart, 'state' | 'proof'> | undefined, read: ProofRead): L1Coverage =>
-  (p?.state === 'done' && !partProof(p, read).proven ? 'reported' : itemCoverage(p?.state));
+export { partCoverage };
 
 /** A record without parts has no place to name a proof, so done is its writer's word. */
 export const statedCoverage = (r: GameRecord, read: ProofRead): L1Coverage => partCoverage(r.state ? { state: r.state } : undefined, read);

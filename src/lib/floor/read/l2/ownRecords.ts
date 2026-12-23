@@ -9,7 +9,8 @@ import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, JsonObject, RecordFile, StoredPart } from '@/lib/game-status/recordShape';
 import { cannotRead } from '@/lib/game-status/damaged';
-import { fileReader, partProof } from '@/lib/game-status/proof';
+import { partProof } from '@/lib/game-status/proof';
+import { proofReader } from '../claims';
 import { compact, dayWords, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { namedImagePath } from '../l0/snapshotAreas';
@@ -30,7 +31,7 @@ const filed = ({ media }: L2Ctx, own: OwnRoom, id: string, part?: string): Recor
 const dataBlocks = (data: JsonObject | undefined): Block[] => (data ? plainBlocks(data) : []);
 
 function stepOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord, part: CollectionPart, p: StoredPart | undefined, extra?: boolean): PipelineStep {
-  const file = fileReader(ctx.game.id, { gameRoot: ctx.game.root });
+  const file = proofReader(ctx.game);
   const files = looksOf(ctx.game, filed(ctx, own, r.id, part.id)), blocks = [...stageBlock(files), ...dataBlocks(p?.data), ...fileBlocks(files)];
   const reason = r.unreadable ? 'This record can not be read.' : p?.note ?? (!p ? 'Nobody has reported on it yet.' : p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : p.state === 'done' ? 'Done, by its writer\u2019s word.' : 'Started. What is still open is not recorded.');
   return compact({
@@ -69,7 +70,7 @@ function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   ];
   const tags = [r.category, ...(r.tags ?? [])].filter((t): t is string => !!t);
   const item = asItem(`pipeline/${key}`, compact({
-    kind: 'pipeline', l1: { node: room, id: r.id, name: r.name }, title: r.name, subtitle: lead, state: recordState(c, r, fileReader(game.id, { gameRoot: game.root })), shelf: c.one ?? c.label, tags: tags.length ? tags : undefined,
+    kind: 'pipeline', l1: { node: room, id: r.id, name: r.name }, title: r.name, subtitle: lead, state: recordState(c, r, proofReader(game)), shelf: c.one ?? c.label, tags: tags.length ? tags : undefined,
     overview, steps, links: links.length ? links : undefined,
     sources: [...(r.source ? [`Read from ${r.source}`] : []), `Written by ${r.by} on ${dayWords(r.updatedAt)}`, `Record "${r.id}" of the collection "${c.id}"`].map((x) => trunc(x, 4000) ?? ''),
   }));

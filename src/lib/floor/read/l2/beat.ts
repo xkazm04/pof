@@ -5,6 +5,7 @@
  * the records its own words name, and says what is not written.
  */
 import type { StoryCast, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
+import { claimState, claimWords, proofReader } from '../claims';
 import { compact, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { faceOf } from './face';
@@ -35,13 +36,14 @@ function actBeatPage(ctx: L2Ctx, a: ActBeat, all: readonly ActBeat[]): L2Entry {
   const store = storyStore(game);
   const cited = citedBeat(docs, a);
   const scene = cited ? sceneOf(game, cited.quest, cited.beat, store) : undefined;
-  const steps = all.filter((x) => x.act.id === a.act.id).map((x): StoryStep => compact({ key: x.id, title: x.beat.label, state: x.beat.state, note: trunc(noteWords(x.beat.note, docs), 220) }) as StoryStep);
+  const read = proofReader(game), state = claimState(a.beat, read);
+  const steps = all.filter((x) => x.act.id === a.act.id).map((x): StoryStep => compact({ key: x.id, title: x.beat.label, state: claimState(x.beat, read), note: trunc(noteWords(x.beat.note, docs), 220) }) as StoryStep);
   const twins: Twin[] = cited ? [
     { kind: 'quest', key: cited.quest.id, title: cited.quest.title, where: 'Quest' },
     { kind: 'beat', key: rowId.questBeat(cited.quest.id, cited.beat.id), title: cited.beat.title, where: `Beat ${cited.quest.beats.indexOf(cited.beat) + 1} of ${cited.quest.title}` },
   ] : [];
   const item = asItem(`beat ${a.id}`, compact({
-    kind: 'beat', l1: { node: 'acts', id: a.id, name: a.beat.label }, title: a.beat.label, state: a.beat.state, position: a.index + 1,
+    kind: 'beat', l1: { node: 'acts', id: a.id, name: a.beat.label }, title: a.beat.label, state, why: state === 'reported' ? claimWords(a.beat, read) : undefined, position: a.index + 1,
     parent: compact({ kind: 'questmap', key: rowId.act(a.act.id), title: a.act.label, word: 'Act', summary: trunc(noteWords(a.act.summary), 4000) }),
     steps, evidence: trunc(noteWords(a.beat.note, docs), 4000), recordNote: trunc(a.beat.note, 4000), scene,
     cast: cited ? castOf(game, cited.quest, store, cited.beat.lineIds) : namedIn(game, `${a.beat.label}. ${a.beat.note ?? ''}`), twins,
@@ -62,7 +64,7 @@ function questBeatPage(ctx: L2Ctx, key: string): L2Entry | null {
   const at = q.beats.indexOf(b);
   const { step, scene, twins } = beats[at];
   const item = asItem(`beat ${key}`, compact({
-    kind: 'beat', l1: { node: 'quests', id: key, name: b.title }, title: b.title, state: step.state, position: at + 1,
+    kind: 'beat', l1: { node: 'quests', id: key, name: b.title }, title: b.title, state: step.state, why: twins[0]?.why, position: at + 1,
     parent: compact({ kind: 'quest', key: q.id, title: q.title, word: 'Quest', summary: trunc(q.logline, 4000) }),
     steps: beats.map((x) => x.step), evidence: twins[0]?.note, scene, cast: castOf(game, q, store, b.lineIds), twins,
     gaps: twins.length ? [] : [GAP.test],

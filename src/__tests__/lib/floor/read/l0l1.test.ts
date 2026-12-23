@@ -168,10 +168,10 @@ describe('L1 rooms', () => {
     seed();
     const g = game();
     const districts = buildL1(g, 'districts');
-    expect(districts?.rows.map((r) => [r.id, r.coverage.art])).toEqual([['districts-1', 'done'], ['districts-2', 'missing']]);
+    expect(districts?.rows.map((r) => [r.id, r.coverage.art])).toEqual([['districts-1', 'reported'], ['districts-2', 'missing']]);
     expect(districts?.rows[0].coverage.inEngine).toBe('unknown');
     const chars = buildL1(g, 'characters');
-    expect(chars?.rows[0].coverage).toMatchObject({ art: 'done', animations: 'missing', audio: 'unknown', lore: 'unknown' });
+    expect(chars?.rows[0].coverage).toMatchObject({ art: 'reported', animations: 'missing', audio: 'unknown', lore: 'unknown' });
     const acts = buildL1(g, 'acts');
     expect(acts?.rows.map((r) => r.id)).toEqual(['act:prologue', 'beat:prologue:1', 'beat:prologue:2']);
     expect(acts?.rows[0].coverage.beats).toBe('partial');

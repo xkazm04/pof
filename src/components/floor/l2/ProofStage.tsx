@@ -15,7 +15,7 @@ import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
 import { recordTitle } from './L2Page';
 import { Asset, MediaNotes, Player, Still, Voice } from './MediaView';
-import { checklistOf, doneOf } from './facets';
+import { checklistOf, doneOf, saidOf } from './facets';
 import { basis, cap, compact, isCasting, isGif, pictures, stageName } from './media';
 import { ScrollBox, StateFlag, StateLine, asRec, plain } from './parts';
 import { Checklist, LoreBullets, StageText, gapReason } from './StageBits';
@@ -112,13 +112,13 @@ export default function ProofStage(props: ProofStageProps) {
   return (
     <article className={[s.stage, vacant ? s.vacancy : ''].join(' ')} data-slot={t.key} data-role={t.key === 'impact' ? 'l2-impact-stage' : 'l2-pipeline-stage'} data-step={t.key}>
       <h2 className={s.band}>
-        <button type="button" className={s.bandHead} data-hollow={vacant && t.state !== 'done' && t.state !== 'partial' ? '' : undefined} onClick={() => inspectStage(ctx, item, t)} aria-label={`Inspect ${name}`} data-role="l2-stage-head">
+        <button type="button" className={s.bandHead} data-hollow={vacant && !['done', 'reported', 'partial'].includes(t.state) ? '' : undefined} onClick={() => inspectStage(ctx, item, t)} aria-label={`Inspect ${name}`} data-role="l2-stage-head">
           <span>{two(i + 1)}</span><b>{name}</b><Icon name="right" size={15} />
         </button>
       </h2>
       <div className={s.stageState}>
         <StateFlag state={t.state} />
-        {count ? <span className={s.count}>{count} done</span> : null}
+        {count ? <span className={s.count}>{count} done{saidOf(checks)}</span> : null}
         {t.scope === 'group' ? <Noted note={t.stateNote ?? ''}><span className={s.scope}>group sheet</span></Noted> : null}
         {n > 1 ? <span className={s.shots}>{two(shot + 1)}/{two(n)}</span> : null}
       </div>

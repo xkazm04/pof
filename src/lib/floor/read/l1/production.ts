@@ -19,8 +19,8 @@ import { compact, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { goneNote, rowPicture } from './pictures';
 import { questVoices, type VoiceState } from '../l2/questVoice';
-import { proofWords } from './ownRecords';
-import { achievementProof, fileReader } from '@/lib/game-status/proof';
+import { proofReader, proofWords } from '../claims';
+import { achievementProof } from '@/lib/game-status/proof';
 import { voiceCoverage, voiceLines, voicesByCharacter } from '../sources';
 import { F } from './snapshot';
 
@@ -70,7 +70,7 @@ const COV: Readonly<Record<CoverageState, L1Coverage>> = { done: 'done', partial
 export function achievementsCollection(game: FloorGame, part: AchievementsPart | undefined, area: FloorL0Area | undefined): L1 | null {
   if (!part) return null;
   const b = part.basis;
-  const file = fileReader(game.id, { gameRoot: game.root });
+  const file = proofReader(game);
   // Built reads done only when proven; a report without its file is reported done, and the row says why.
   const built = (a: AchievementsPart['items'][number]): L1Coverage => (a.stages.implemented === 'done' && !achievementProof(a, file).proven ? 'reported' : COV[a.stages.implemented]);
   const rows = part.items.map((a) => compact({

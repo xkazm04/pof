@@ -173,6 +173,7 @@ export default function QuestDetail({ ctx, item, g, n, maps, dialogue, room, onP
         {name.rest ? <Note>{name.rest.charAt(0).toUpperCase() + name.rest.slice(1)}</Note> : null}
         {objective ? <Note>{goalWords(objective)}</Note> : null}
         <Note>{n.summary ?? (!prev.length && !next.length ? item.unlinkedNote : null) ?? null}</Note>
+        {typeof n.why === 'string' ? <Note>{n.why}</Note> : null}
       </section>
       {g.design ? <section><Note>{'This is the quest\u2019s design. Nothing records which of its beats are built in the game.'}</Note></section> : <section className={s.qChecks}><Checklist items={items} onPick={onPick} /></section>}
       <section>
@@ -192,7 +193,8 @@ function nodeInfo(ctx: DeskContext, item: QuestMapItem, g: QGraph, n: QNode, onP
     <>
       {g.design ? null : <StateFlag state={n.state} />}
       <Note>{n.summary ?? null}</Note>
-      <Fields value={asRec(n)} skip={['id', 'title', 'summary', 'kind', 'state', 'source', 'l1Id', 'alsoL1Id', 'syn', 'order', 'parent', 'characters', 'act', 'zone']} />
+      {typeof n.why === 'string' ? <Note>{n.why}</Note> : null}
+      <Fields value={asRec(n)} skip={['id', 'title', 'summary', 'why', 'kind', 'state', 'source', 'l1Id', 'alsoL1Id', 'syn', 'order', 'parent', 'characters', 'act', 'zone']} />
       <Heading>Relationships</Heading>
       {g.unlinked.includes(n.id) ? <Note>{item.unlinkedNote ?? 'No recorded link'}</Note> : null}
       {rel.map((a, i) => <div key={i}><EdgeRow g={g} a={a} out={a.from === n.id} onPick={pick} /><Note>{a.source}</Note></div>)}

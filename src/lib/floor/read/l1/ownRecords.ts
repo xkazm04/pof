@@ -7,8 +7,8 @@ import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/t
 import type { Collection, GameRecord } from '@/lib/game-status/records';
 import { cannotRead } from '@/lib/game-status/damaged';
 import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
-import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
-import { NAMES_NO_FILE } from '../proofFile';
+import type { ProofRead } from '@/lib/game-status/proof';
+import { proofReader, proofWords } from '../claims';
 import { assetContents, assetFiles, ASSET_ROOM, type AssetFile } from '../assetFiles';
 import { compact, dayWords, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
@@ -30,13 +30,6 @@ export function dataColumns(records: readonly GameRecord[]): string[] {
   const n = new Map<string, number>();
   for (const r of records) for (const [k, v] of Object.entries(r.data ?? {})) if (!OWN_KEYS.has(k) && shown(v)) n.set(k, (n.get(k) ?? 0) + 1);
   return [...n].filter(([, c]) => c >= records.length * 0.5).sort((a, b) => b[1] - a[1]).slice(0, COLUMNS_MAX).map(([k]) => k);
-}
-
-/** What a done part's proof amounts to: the file that shows it, or why the report is all there is. */
-export function proofWords(p: { state: string; proof?: string }, file: ProofRead): string {
-  if (!p.proof) return 'No proof is named.';
-  const { proven, why } = partProof(p, file);
-  return proven ? `Shown by ${p.proof}.` : why === NAMES_NO_FILE ? `Not proven: "${p.proof}" names no file.` : `Not proven: ${why}.`;
 }
 
 /** Who said it, when, and what shows it. */
@@ -87,7 +80,7 @@ export function damagedWords(c: Collection, records: readonly GameRecord[]): str
 
 export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area | undefined): FloorL1 {
   const { collection: c, room } = own, records = ownRecords(game, c.id);
-  const file = fileReader(game.id, { gameRoot: game.root });
+  const file = proofReader(game);
   const { facets, cover } = facetsOf(c.parts, records, file), columns = dataColumns(records);
   const rows = records.map((r): Row => {
     const detail = Object.fromEntries(c.parts.flatMap((p) => { const x = r.parts?.[p.id]; return x ? [[p.id, trunc([x.note, reportedWords(x, file)].filter(Boolean).join(' '), 4000) ?? '']] : []; }));

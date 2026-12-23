@@ -32,17 +32,18 @@ export function ActBars({ s, labels, counts }: { s: RoomSummary; labels: readonl
   return (
     <span className={r.acts}>
       {acts.map((a, i) => {
-        const beats = a.beats || 1, done = a.byState.done ?? 0, part = a.byState.partial ?? 0;
+        const beats = a.beats || 1, done = a.byState.done ?? 0, said = a.byState.reported ?? 0, part = a.byState.partial ?? 0;
         return (
           <span key={a.id}>
             <span className={r.col}>
               <i style={{ height: `${((100 * a.beats) / max).toFixed(1)}%` }}>
                 <b style={{ height: `${((100 * done) / beats).toFixed(1)}%` }} />
-                <u style={{ bottom: `${((100 * done) / beats).toFixed(1)}%`, height: `${((100 * part) / beats).toFixed(1)}%` }} />
+                {said > 0 && <s style={{ bottom: `${((100 * done) / beats).toFixed(1)}%`, height: `${((100 * said) / beats).toFixed(1)}%` }} />}
+                <u style={{ bottom: `${((100 * (done + said)) / beats).toFixed(1)}%`, height: `${((100 * part) / beats).toFixed(1)}%` }} />
               </i>
             </span>
             {labels && <small>{labels[i]}</small>}
-            {counts && <small><b>{done}</b>/{a.beats}</small>}
+            {counts && <small><b>{done}</b>/{a.beats}{said > 0 && ` \u00B7 ${said} rep.`}</small>}
           </span>
         );
       })}

@@ -162,3 +162,4 @@
   .mapScroll { flex: none; height: 420px; }
   .network { min-width: calc(var(--cols) * 143px * var(--scale)); }
 }
+.chkBar [data-s=reported] { background: linear-gradient(var(--ink-2) 0 2px, transparent 2px calc(100% - 2px), var(--ink-2) calc(100% - 2px)); }

@@ -24,10 +24,10 @@ import type { FloorGame } from '../game';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
-import { fileReader } from '@/lib/game-status/proof';
+import { claimState, proofReader } from '../claims';
 import { isSettled, type DecisionState } from '@/lib/floor/states';
 import { dimensionsOf } from './roomDimensions';
-import { artState } from '../l2/artState';
+import { itemState } from '../l2/artState';
 import { enemyTables } from '../l2/enemyTables';
 import { enemyCoverage } from '../l2/enemyChecks';
 import { questDocs } from '../l2/questDocs';
@@ -85,15 +85,12 @@ export function goneCount(game: FloorGame, images: readonly unknown[]): string |
 const metricValue = (v: unknown): number | string | undefined =>
   typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined;
 
-/** An item as the room and its page grade it: one called done whose picture has left the game folder is partial. */
-const itemState = (game: FloorGame, x: Inventory['items'][number]) => (x.state === 'done' && artState(game, x).state === 'partial' ? 'partial' : x.state);
-
 function inventoryArea(game: FloorGame, inv: Inventory): Area {
   return {
     id: inv.id, group: KIND_GROUP[inv.kind ?? ''] ?? 'assets', label: inv.label, state: 'measured',
     metrics: [{ label: inv.label, value: inv.items.length, breakdown: tally(inv.items, (i) => itemState(game, i)) }],
     // `na` items count in the breakdown but are not listed as work (the plan's items are done / partial / todo).
-    items: inv.items.flatMap((x) => (x.state === 'na' ? [] : [compact({ name: x.name, state: itemState(game, x) as Exclude<typeof x.state, 'na'>, act: x.act, note: trunc(x.note, 4000), image: imagePath(game, x.image) })])),
+    items: inv.items.flatMap((x) => (x.state === 'na' ? [] : [compact({ name: x.name, state: itemState(game, x) as Exclude<ReturnType<typeof itemState>, 'na'>, act: x.act, note: trunc(x.note, 4000), image: imagePath(game, x.image) })])),
     source: `status snapshot production.inventory[${inv.id}]`,
     ...compact({ note: goneCount(game, inv.items.map((x) => x.image)) }),
   };
@@ -144,11 +141,12 @@ export function snapshotAreas(game: FloorGame): Area[] {
   for (const g of ['equipment', 'story', 'assets']) for (const i of inv) if ((KIND_GROUP[i.kind ?? ''] ?? 'assets') === g) out.push(inventoryArea(game, i));
 
   if (prod?.acts.length) {
-    const acts = prod.acts.map((a) => ({ id: a.id, label: a.label, beats: (a.beats ?? []).length, byState: tally(a.beats ?? [], (b) => b.state) }));
+    const read = proofReader(game);
+    const acts = prod.acts.map((a) => ({ id: a.id, label: a.label, beats: (a.beats ?? []).length, byState: tally(a.beats ?? [], (b) => claimState(b, read)) }));
     const all = prod.acts.flatMap((a) => a.beats ?? []);
     out.push({
       id: 'acts', group: 'story', label: 'Story acts and beats', state: 'measured',
-      metrics: [{ label: 'acts', value: acts.length }, { label: 'beats', value: all.length, breakdown: tally(all, (b) => b.state) }],
+      metrics: [{ label: 'acts', value: acts.length }, { label: 'beats', value: all.length, breakdown: tally(all, (b) => claimState(b, read)) }],
       perAct: acts, source: 'status snapshot production.acts',
     });
   }
@@ -198,14 +196,14 @@ export function snapshotAreas(game: FloorGame): Area[] {
   } else if (snap || out.length || loreBroken(game)) {
     out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: loreBroken(game) ? LORE_BROKEN : 'No agent has read this game\u2019s story documents yet' });
   }
-  const achievements = achievementsArea(prod?.achievements, fileReader(game.id, { gameRoot: game.root }));
+  const achievements = achievementsArea(prod?.achievements, proofReader(game));
   if (achievements) out.push(achievements);
 
   if (prod?.characters.length) {
     const cs = prod.characters;
     const facet = (f: string) => {
-      const items = cs.flatMap((c) => (c.facets as Record<string, { items?: { state: string }[] } | undefined> | undefined)?.[f]?.items ?? []);
-      return items.length ? [{ label: `${f} items`, breakdown: tally(items, (i) => i.state) }] : [];
+      const items = cs.flatMap((c) => (c.facets as Record<string, { items?: { state: string; proof?: string }[] } | undefined> | undefined)?.[f]?.items ?? []);
+      return items.length ? [{ label: `${f} items`, breakdown: tally(items, (i) => claimState(i, proofReader(game))) }] : [];
     };
     out.push({
       id: 'characters', group: 'assets', label: 'Characters', state: 'measured',

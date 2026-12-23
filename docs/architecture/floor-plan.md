@@ -68,9 +68,12 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   a row's picture is always `rowPicture`, which falls back to the copy Poof kept.
 - **Reported done is a state of its own** (`reported`, `states.ts`): finished by its writer's word, and not proven. A claim
   never looks like proof, and finished work never looks half done, so it has neither the check of Done nor the half disc of
-  Partial: its mark is a speech bubble with a quote, its piece of a bar is a double line. A record's part, a record without
-  parts (it has no place to name a proof) and an achievement's Implemented stage read it when reported done and
-  `game-status/proof.ts` says not proven. **One counting rule**: never counted as done, never a gap or incomplete, and when
+  Partial: its mark is a speech bubble with a quote, its piece of a bar is a double line. A record's part, a story beat, an
+  item of a character's coverage, an inventory item, a record without parts (it has no place to name a proof) and an
+  achievement's Implemented stage read it when reported done and `game-status/proof.ts` says not proven; `read/claims.ts` is
+  the one place a reader asks. A quest beat takes the state of the act beat that names it. A quest's own steps are graded from
+  its files and reports, so they keep their state. A page's correction of a claim (a picture gone from the game folder, a
+  character's voice with no recording) wins over both Done and Reported done: it reads Partial. **One counting rule**: never counted as done, never a gap or incomplete, and when
   there is any it is its own number (`reportedCount`) and its own piece of the bar, on the tile, the room's figures, strip
   and filters, the sort (between the gaps and Done), Find (`reported`) and the record's heading. A whole whose parts are all
   done or reported is reported when any part is (`finished`). The sentence that names the missing proof stays beside it.

@@ -57,12 +57,18 @@ export const SceneSchema = z.strictObject({
 export type Scene = z.infer<typeof SceneSchema>;
 
 /** Where a beat of an act and a beat of a quest are the same moment, because one names the other. */
-export const TwinSchema = z.strictObject({ kind: z.enum(['quest', 'beat', 'questmap']), key: Id, title: ShortText, where: ShortText, state: RawState.optional(), note: Text.optional() });
+export const TwinSchema = z.strictObject({
+  kind: z.enum(['quest', 'beat', 'questmap']), key: Id, title: ShortText, where: ShortText, state: RawState.optional(), note: Text.optional(),
+  /** Beside a beat reported done: the proof it lacks. */
+  why: Text.optional(),
+});
 export type Twin = z.infer<typeof TwinSchema>;
 
 export const BeatSchema = Open({
   kind: z.literal('beat'), ...RecordCore,
   state: RawState,
+  /** Beside a state reported done: the proof it lacks. */
+  why: Text.optional(),
   position: z.number().int().positive(),
   /** The act or quest it belongs to. */
   parent: z.strictObject({ kind: z.enum(['questmap', 'quest']), key: Id, title: ShortText, word: ShortText, summary: Text.optional() }),

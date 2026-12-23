@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
+import { reportedCount } from '@/lib/floor/states';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { guestOf } from '../rooms/model/story';
 import { count } from '../hall/format';
@@ -84,7 +85,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   const board = !item.edges.length;
   const empty = !item.nodes.length, noun = item.l1.node === 'acts' ? 'act' : 'quest';
   // A board opens on the first beat that is not done: where the work is.
-  const fallback = (item.nodes.find((n) => (board ? stateLook(n.state).key !== 'done' : !g.unlinked.includes(n.id))) ?? item.nodes[0])?.id ?? null;
+  const fallback = (item.nodes.find((n) => (board ? !['done', 'reported'].includes(stateLook(n.state).key) : !g.unlinked.includes(n.id))) ?? item.nodes[0])?.id ?? null;
   const node = chosen && g.at(chosen) ? chosen : fallback;
 
   const step = useCallback((d: 1 | -1 | 0) => setZoom((z) => (d ? Math.min(3, Math.max(1, z + d * 0.35)) : 1)), []);
@@ -96,8 +97,8 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   const at = node ? g.at(node) : undefined;
   const status = mapStatus(item);
   // The record names every act, so the tabs stand before the other maps are read.
-  const named = arr(asRec(item).acts).flatMap((x) => { const a = obj(x); return a ? [{ key: str(a.key) ?? '', title: str(a.title) ?? '', n: Number(a.beats ?? 0), done: Number(a.done ?? 0) }] : []; });
-  const tabs = named.length ? named : siblings.map((m) => ({ key: m.key, title: m.item.title, n: m.item.nodes.length, done: undefined }));
+  const named = arr(asRec(item).acts).flatMap((x) => { const a = obj(x); return a ? [{ key: str(a.key) ?? '', title: str(a.title) ?? '', n: Number(a.beats ?? 0), done: Number(a.done ?? 0), reported: Number(a.reported ?? 0) }] : []; });
+  const tabs = named.length ? named : siblings.map((m) => ({ key: m.key, title: m.item.title, n: m.item.nodes.length, done: undefined, reported: 0 }));
 
   function pick(id: string) {
     const ext = g.external.get(id);
@@ -111,7 +112,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
         <nav className={s.actTabs} aria-label="Story maps">
           {tabs.map((m) => (
             <button key={m.key} type="button" aria-current={m.key === key ? 'page' : undefined} onClick={() => m.key !== key && ctx.open('questmap', m.key)}>
-              {m.title} <span>{m.done === undefined ? m.n : `${m.done} of ${m.n} done`}</span>
+              {m.title} <span>{m.done === undefined ? m.n : [`${m.done} of ${m.n} done`, reportedCount(m.reported)].filter(Boolean).join(', ')}</span>
             </button>
           ))}
         </nav>

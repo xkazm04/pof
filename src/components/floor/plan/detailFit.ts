@@ -3,6 +3,7 @@
  * keeps the name and the figure, and the rest of the box goes to the richest thing the room really holds: the game's own
  * pictures, its acts, its targets, or, for an unmeasured room, the reason it has no number.
  */
+import { reportedCount } from '@/lib/floor/states';
 import { wholeSentences, wrap, type Face, type Measure } from './text';
 import { decisionWords, fmt, STATE_KEYS, type RoomSummary } from './summary';
 import { CHIP, NEEDS, NOTE_FACE, actLabels, nameFace, nameLh, targetRows, type Note } from './planFit';
@@ -30,7 +31,7 @@ export const DETAIL = { padX: 12, top: 23, num: 28, head: 22, row: 23, line: 16,
 const BOLD: Face = { fam: 'ui', px: 12, w: 600 };
 const HEAD: Face = { fam: 'label', px: 12, w: 600, ls: 0.05, caps: true };
 const WORDS: Face = { fam: 'ui', px: 13, w: 400 };
-const STATE_WORD = { done: 'Done', partial: 'Partial', todo: 'Missing' } as const;
+const STATE_WORD = { done: 'Done', reported: 'Reported done', partial: 'Partial', todo: 'Missing' } as const;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** A note that names a file, a route or an internal id is a source line, not a sentence for a reader. */
 const internal = (t: string) => /\/api\/|[a-z]_[a-z]|\b[a-z]+\.[a-z]{2,}\b|\b[A-Z]+_[A-Z]+\b/.test(t);
@@ -106,7 +107,7 @@ function pics(s: RoomSummary, w: number, h: number, m: Measure): Section | null 
 
 function acts(s: RoomSummary, w: number, h: number, m: Measure): Section | null {
   if (!s.perAct || h < 80) return null;
-  const aside = s.progress ? `${s.progress.done} of ${s.value} built` : '';
+  const aside = s.progress ? [`${s.progress.done} of ${s.value} built`, reportedCount(s.progress.reported ?? 0)].filter(Boolean).join(', ') : '';
   const head = headed('Beats per act', aside, w, m);
   return { kind: 'acts', title: head ? 'Beats per act' : '', aside: head ? aside : '', labels: actLabels(s.perAct.map((a) => a.label), w, m), h: Math.min(h - (head ? DETAIL.head : 0), 210) };
 }

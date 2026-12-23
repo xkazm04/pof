@@ -13,6 +13,8 @@
  */
 import type { Lore, ProductionCharacter } from '@pof-std/contracts';
 import type { Stage } from '@/lib/floor/types';
+import type { ProofRead } from '@/lib/game-status/proof';
+import { claimState, proofReader, proofWords } from '../claims';
 import { compact, roll, trunc } from '../derive';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
@@ -27,8 +29,13 @@ type Cited = { text: string; source: string };
 const SCRIPT_DONE = 'The script is done; none of its lines is recorded.';
 const NOT_NEEDED = 'The game\u2019s record says that this does not apply to it.';
 /** A facet's checklist as bullets, `state · thing` (the Desk's `checklistOf` reads it back); its note is the source. */
-function checklist(c: ProductionCharacter, k: 'visual' | 'animation' | 'sound'): Cited[] {
-  return (c.facets[k]?.items ?? []).map((i) => cite(`${i.state === 'na' ? 'n/a' : i.state} \u00b7 ${i.label}`, i.note ?? `status snapshot facets.${k}`));
+function checklist(c: ProductionCharacter, k: 'visual' | 'animation' | 'sound', read: ProofRead): Cited[] {
+  return (c.facets[k]?.items ?? []).map((i) => {
+    const state = claimState(i, read);
+    // A report without its proof says so where its note stands.
+    const note = state === 'reported' ? [i.note?.replace(/[.\s]*$/, '.'), `Reported done. ${proofWords(i, read)}`].filter(Boolean).join(' ') : i.note ?? `status snapshot facets.${k}`;
+    return cite(`${state === 'na' ? 'n/a' : state} \u00b7 ${i.label}`, note);
+  });
 }
 
 /** Two pictures of one file (a registered copy and the snapshot's own path) are one picture. */
@@ -77,6 +84,8 @@ function loreStage(lore: Lore | undefined, c: ReturnType<typeof loreOfRow>, w: W
 }
 
 function voiceStage(ctx: L2Ctx, c: ProductionCharacter, voices: VoiceRow[], lines: LineRow[], soundRoll: string): Stage {
+  const read = proofReader(ctx.game);
+  const finished = soundRoll === 'done' || soundRoll === 'reported';
   const node = 'characters';
   const id = c.id;
   const media = mediaItems(ctx.game, mediaOf(ctx.media, node, id, 'voice'));
@@ -88,6 +97,7 @@ function voiceStage(ctx: L2Ctx, c: ProductionCharacter, voices: VoiceRow[], line
     state = media.some((m) => m.type === 'audio' && !m.temp) ? 'done' : 'partial';
     // A recording exists, but the game's own list says lines are still open: started, not done.
     if (state === 'done' && (soundRoll === 'partial' || soundRoll === 'missing')) { state = 'partial'; note = 'A recording is here; other sounds on this character\u2019s list are still open.'; }
+    else if (state === 'done' && soundRoll === 'reported') { state = 'reported'; note = 'A recording is here; a sound on this character\u2019s list is reported done and not proven.'; }
     else if (state === 'partial') note = 'Only a temporary recording: a stock voice stands in until this one is cast.';
   } else if (cast) {
     state = 'partial';
@@ -96,18 +106,19 @@ function voiceStage(ctx: L2Ctx, c: ProductionCharacter, voices: VoiceRow[], line
     state = 'partial';
     note = `${voices.length} candidate voice${voices.length === 1 ? '' : 's'} designed, none cast yet.`;
   } else {
-    state = soundRoll === 'unknown' ? 'unknown' : soundRoll === 'done' ? 'partial' : soundRoll;
+    state = soundRoll === 'unknown' ? 'unknown' : finished ? 'partial' : soundRoll;
     note = state === 'n/a' ? NOT_NEEDED : state === 'unknown' ? 'No voice is designed or cast, and nothing measures this stage.' : 'No voice is designed or cast yet.';
   }
   return stage('voice', 'Playable voice line', state, {
-    media, bullets: transcript.length ? transcript : checklist(c, 'sound'), note,
+    media, bullets: transcript.length ? transcript : checklist(c, 'sound', read), note,
     source: 'registered recordings (importAssets media) + voice_voices + voice_lines' + (transcript.length ? `; ${lines.length} written line${lines.length === 1 ? '' : 's'}` : ''),
   });
 }
 
 function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | undefined, voices: VoiceRow[], lines: LineRow[]): L2Entry {
   const node = 'characters';
-  const items = (k: 'visual' | 'animation' | 'sound') => (c.facets[k]?.items ?? []).map((i) => i.state);
+  const read = proofReader(ctx.game);
+  const items = (k: 'visual' | 'animation' | 'sound') => (c.facets[k]?.items ?? []).map((i) => claimState(i, read));
   const visual = roll(items('visual'));
   const anim = roll(items('animation'));
   const sound = roll(items('sound'));
@@ -125,10 +136,10 @@ function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | unde
       media: concept, source: concept.length ? 'registered concept art (importAssets media, stage concept)' : 'status snapshot facets.visual',
       note: concept.length ? 'Concept art is not the in-game look.' : visual === 'missing' ? 'No concept art has been made.' : 'No concept art is attached; whether any exists is not recorded.',
     }),
-    stage('ingame', 'In-game look', !ingame.length ? visual : visual === 'done' || visual === 'unknown' || visual === 'n/a' ? 'done' : 'partial', { media: ingame, bullets: checklist(c, 'visual'), note: ingame.length ? undefined : visual === 'n/a' ? NOT_NEEDED : visual === 'unknown' ? 'No picture is attached and nothing measures this stage.' : visual === 'done' ? 'Its look is drawn in the game; no picture of it is attached here yet.' : 'No in-game picture is attached yet.', source: 'status snapshot facets.visual + registered in-game pictures' }),
+    stage('ingame', 'In-game look', !ingame.length ? visual : visual === 'reported' ? 'reported' : visual === 'done' || visual === 'unknown' || visual === 'n/a' ? 'done' : 'partial', { media: ingame, bullets: checklist(c, 'visual', read), note: ingame.length ? undefined : visual === 'n/a' ? NOT_NEEDED : visual === 'unknown' ? 'No picture is attached and nothing measures this stage.' : visual === 'done' ? 'Its look is drawn in the game; no picture of it is attached here yet.' : visual === 'reported' ? 'Its look is reported drawn in the game; no picture of it is attached here yet.' : 'No in-game picture is attached yet.', source: 'status snapshot facets.visual + registered in-game pictures' }),
     stage('animation', 'In-game animation', clips.length ? (anim === 'unknown' || anim === 'n/a' ? 'done' : anim) : anim, {
-      media: clips, bullets: checklist(c, 'animation'),
-      note: clips.length ? undefined : anim === 'n/a' ? NOT_NEEDED : anim === 'unknown' ? 'No clip is attached and nothing measures this stage.' : anim === 'missing' ? 'No animation has been made.' : anim === 'done' ? 'Its moves are done in the game; no clip of them is attached here yet.' : items('animation').includes('done') ? 'Some of its moves are done; no clip of them is attached here yet.' : 'Its moves are started, none is finished; no clip of them is attached here yet.',
+      media: clips, bullets: checklist(c, 'animation', read),
+      note: clips.length ? undefined : anim === 'n/a' ? NOT_NEEDED : anim === 'unknown' ? 'No clip is attached and nothing measures this stage.' : anim === 'missing' ? 'No animation has been made.' : anim === 'done' ? 'Its moves are done in the game; no clip of them is attached here yet.' : anim === 'reported' ? 'Its moves are reported done; no clip of them is attached here yet.' : items('animation').some((x) => x === 'done' || x === 'reported') ? 'Some of its moves are done; no clip of them is attached here yet.' : 'Its moves are started, none is finished; no clip of them is attached here yet.',
       source: 'status snapshot facets.animation + registered clips (stage animation)',
     }),
     voiceStage(ctx, c, voices, lines, sound),

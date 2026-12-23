@@ -11,6 +11,7 @@
  *    graph is a design: nothing records which of its nodes is built, so every node is `unknown`, and how far the quest
  *    is comes from its production steps (`steps`, graded as its row in the Quests room is).
  */
+import { claimState, claimWords, proofReader } from '../claims';
 import { compact, rowId, trunc } from '../derive';
 import { isInternalWording, readable } from '../internalWords';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
@@ -44,16 +45,19 @@ function actPages(ctx: L2Ctx): L2Entry[] {
   const docs = questDocs(game);
   const store = storyStore(game);
   const placed = actBeats(game);
+  const read = proofReader(game);
   // Every act page names all the acts with their progress, so the act tabs stand from the first paint.
   const nav = acts.map((a) => {
-    const n = (s: string) => (a.beats ?? []).filter((b) => b.state === s).length;
-    return { key: rowId.act(a.id), title: a.label, beats: a.beats?.length ?? 0, done: n('done'), partial: n('partial'), todo: n('todo') };
+    const states = (a.beats ?? []).map((b) => claimState(b, read));
+    const n = (s: string) => states.filter((x) => x === s).length;
+    return { key: rowId.act(a.id), title: a.label, beats: states.length, done: n('done'), reported: n('reported'), partial: n('partial'), todo: n('todo') };
   });
   const zones = (game.snapshot?.production?.inventory ?? []).filter((g) => g.kind === 'environments')
     .flatMap((g) => g.items.map((it, i) => ({ act: it.act, id: rowId.inventory(g.id, i), name: it.name })));
   return acts.map((a, ai) => {
     const nodes = placed.filter((x) => x.act.id === a.id).map((x) => compact({
-      id: x.id, l1Id: x.id, title: x.beat.label, kind: 'beat', act: a.id, order: x.index + 1, state: x.beat.state,
+      id: x.id, l1Id: x.id, title: x.beat.label, kind: 'beat', act: a.id, order: x.index + 1, state: claimState(x.beat, read),
+      why: claimState(x.beat, read) === 'reported' ? claimWords(x.beat, read) : undefined,
       summary: trunc(noteWords(x.beat.note, docs), 4000), note: trunc(x.beat.note, 4000), source: `status snapshot production.acts[${a.id}].beats[${x.index}]`, ...sceneFields(ctx, docs, store, x),
     }));
     const id = rowId.act(a.id);

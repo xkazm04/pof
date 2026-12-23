@@ -6,7 +6,8 @@
  *  - `setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, by? }`: each part given
  *    replaces that part whole; parts left out keep what is stored (`economy`: the ledger's items beside the decision
  *    cards, each quoting its sentence; `achievements`: the game's achievements with their stages). The result is validated as one (every act a character or an item names must exist). Writing
- *    the same production again changes nothing and appends no history.
+ *    the same production again changes nothing and appends no history. The answer's `notProven` lists what the given
+ *    parts report done (beats, coverage items, inventory items, achievements built) with no `proof` that stands.
  *  - `logWork { id?, title?, state, room?, note?, by?, thoughtId? }`: start or plan a run (no id: a new one, `title`
  *    required) or move one (`id`); `thoughtId` links the run to the owner's thought it works (`writeWork` is the same
  *    body for a caller already in a transaction, the thoughts store). A run that reaches `done` or `failed` gets its end time; a history line is written when a run
@@ -19,12 +20,12 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import {
-  METRIC_HISTORY_MAX, PLAN_ROOM_IDS, ProductionBodySchema, WorkStateSchema, refineProduction, runParse,
+  FACETS, METRIC_HISTORY_MAX, PLAN_ROOM_IDS, ProductionBodySchema, WorkStateSchema, refineProduction, runParse,
   type AchievementsPart, type EconomyEntry, type InventoryGroup, type ProductionAct, type ProductionCharacter, type TechMetric,
   type WorkState,
 } from '@pof-std/contracts';
 import { PRODUCTION_PARTS as PARTS, PRODUCTION_REQUIRED, readStoredProduction, type StoredProduction } from './productionRead';
-import { achievementProof, fileReader, type ProofRead } from './proof';
+import { achievementProof, fileReader, partProof, type ProofRead } from './proof';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 import type { ProductionRow, WorkRow } from './statusDb';
 
@@ -94,18 +95,33 @@ function storeBody(db: Database.Database, gameId: string, json: string, who: str
 
 export interface ProductionWriteResult {
   changed: string[]; historyId?: number;
-  /** Said when this write reports achievements built that no readable file shows. */
+  /** What the parts given here report done, or built, that no readable file shows. */
   notProven?: string;
 }
 
 const NOT_PROVEN_SHOWN = 8;
 
-function achievementsNotProven(given: readonly string[], body: Body, file: ProofRead): { notProven?: string } {
+const listed = (gaps: readonly string[]): string =>
+  `${gaps.slice(0, NOT_PROVEN_SHOWN).join('; ')}${gaps.length > NOT_PROVEN_SHOWN ? ` (and ${gaps.length - NOT_PROVEN_SHOWN} more)` : ''}`;
+
+/** Each claim of the given parts, named as the writer can find it again. */
+function claims(given: readonly string[], body: Body): [string, { state: string; proof?: string }][] {
+  return [
+    ...(given.includes('acts') ? body.acts.flatMap((a) => (a.beats ?? []).map((b): [string, typeof b] => [`act "${a.id}" beat "${b.label}"`, b])) : []),
+    ...(given.includes('characters') ? body.characters.flatMap((c) => FACETS.flatMap((f) => (c.facets[f]?.items ?? []).map((i): [string, typeof i] => [`character "${c.id}" ${f} "${i.label}"`, i]))) : []),
+    ...(given.includes('inventory') ? body.inventory.flatMap((g) => g.items.map((i): [string, typeof i] => [`"${g.id}" item "${i.name}"`, i])) : []),
+  ];
+}
+
+function notProven(given: readonly string[], body: Body, file: ProofRead): { notProven?: string } {
+  const items = claims(given, body).flatMap(([name, claim]) => { const { why } = partProof(claim, file); return why ? [`${name}: ${why}`] : []; });
   const built = given.includes('achievements') ? body.achievements?.items.filter((a) => a.stages.implemented === 'done') ?? [] : [];
-  const gaps = built.flatMap((a) => { const { why } = achievementProof(a, file); return why ? [`"${a.id}": ${why}`] : []; });
-  if (!gaps.length) return {};
-  const more = gaps.length - NOT_PROVEN_SHOWN;
-  return { notProven: `Recorded, but ${gaps.length} of the achievements reported built are not proven: ${gaps.slice(0, NOT_PROVEN_SHOWN).join('; ')}${more > 0 ? ` (and ${more} more)` : ''}. Name a file in the game's folder or Poof's in each one's proof.` };
+  const achievements = built.flatMap((a) => { const { why } = achievementProof(a, file); return why ? [`"${a.id}": ${why}`] : []; });
+  const said = [
+    items.length ? `Recorded, but ${items.length} reported done ${items.length === 1 ? 'is' : 'are'} not proven: ${listed(items)}.` : '',
+    achievements.length ? `Recorded, but ${achievements.length} of the achievements reported built are not proven: ${listed(achievements)}.` : '',
+  ].filter(Boolean);
+  return said.length ? { notProven: `${said.join(' ')} Name a file in the game's folder or Poof's in each one's proof.` } : {};
 }
 
 export function setProduction(gameId: string, input: ProductionInput, opts: WriteOpts = {}): WriteResult<ProductionWriteResult> {
@@ -118,7 +134,8 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const next = { ...base, ...Object.fromEntries(given.map((k) => [k, input[k]])) };
     const { body, json } = validated(read, next, given);
     checkAssets(db, gameId, body);
-    if (old && old.body_json === json && old.by === who) return { value: { changed: [] }, changed: false };
+    const gaps = () => notProven(given, body, fileReader(gameId, opts.places));
+    if (old && old.body_json === json && old.by === who) return { value: { changed: [], ...gaps() }, changed: false };
     const before = read.stored.raw;
     const changed = PARTS.filter((k) => partJson(before, k) !== partJson(body, k));
     storeBody(db, gameId, json, who, at);
@@ -130,7 +147,7 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'production-set', what: `Production set: ${changed.length ? changed.join(', ') : 'unchanged parts rewritten'} (${counts})`,
     });
-    return { value: { changed, historyId, ...achievementsNotProven(given, body, fileReader(gameId, opts.places)) }, changed: true };
+    return { value: { changed, historyId, ...gaps() }, changed: true };
   });
 }
 

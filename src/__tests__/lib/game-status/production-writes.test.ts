@@ -56,7 +56,9 @@ describe('setProduction', () => {
     onboard();
     must(setProduction(G, { acts, characters: [ines], inventory }, { db, now: at(1) }));
     const again = must(setProduction(G, { acts, characters: [ines], inventory }, { db, now: at(2) }));
-    expect(again).toEqual({ changed: [] });
+    expect(again.changed).toEqual([]);
+    // Nothing is stored twice, and the answer still says what has no proof.
+    expect(again.notProven).toContain('not proven');
     expect(history('production-set')).toHaveLength(1);
   });
 

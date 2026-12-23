@@ -30,6 +30,8 @@ export const QuestNodeSchema = Open({
   act: Id.optional(),
   order: z.number().optional(),
   state: RawState,
+  /** Beside a beat reported done: the proof it lacks. */
+  why: Text.optional(),
   summary: Text.optional(),
   l1Id: Id.optional(),
   alsoL1Id: Id.optional(),

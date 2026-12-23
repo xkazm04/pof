@@ -26,7 +26,7 @@ export const MetricSchema = z.strictObject({
 
 const StepItemSchema = z.strictObject({
   name: ShortText,
-  state: z.enum(['done', 'partial', 'todo']),
+  state: z.enum(['done', 'reported', 'partial', 'todo']),
   act: Id.optional(),
   note: Text.optional(),
   /** A path in the game repo; `FloorL0.images` maps it to a served picture. */

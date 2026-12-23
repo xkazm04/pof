@@ -4,6 +4,7 @@
  * never the first word a reader sees.
  */
 import { readable } from '@/lib/floor/read/internalWords';
+import { reportedCount } from '@/lib/floor/states';
 import type { Stage } from '@/lib/floor/types';
 import { isGif, pictures } from './media';
 
@@ -29,7 +30,7 @@ export interface Check { state: string; label: string; note?: string }
 export function checklistOf(t: Stage): Check[] {
   const out: Check[] = [];
   for (const b of t.bullets ?? []) {
-    const m = /^(done|partial|missing|proposed|todo|n\/a|unknown) \u00b7 (.+)$/.exec(b.text);
+    const m = /^(done|reported|partial|missing|proposed|todo|n\/a|unknown) \u00b7 (.+)$/.exec(b.text);
     if (!m) return [];
     const note = m[1] === 'done' || m[1] === 'n/a' || /^status snapshot/.test(b.source) ? undefined : readable(b.source);
     out.push({ state: m[1], label: m[2], ...(note ? { note } : {}) });
@@ -41,6 +42,12 @@ export function checklistOf(t: Stage): Check[] {
 export function doneOf(checks: readonly Check[]): string | undefined {
   const n = checks.filter((c) => c.state !== 'n/a');
   return n.length ? `${n.filter((c) => c.state === 'done').length} of ${n.length}` : undefined;
+}
+
+/** What stands after a checklist's count, so reported work is never read as done; nothing when there is none. */
+export function saidOf(checks: readonly Check[]): string {
+  const said = reportedCount(checks.filter((c) => c.state === 'reported').length);
+  return said ? `, ${said}` : '';
 }
 
 /** A stage with nothing to look at, listen to or read. */

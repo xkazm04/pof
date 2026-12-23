@@ -90,12 +90,19 @@ export type CoverageState = z.infer<typeof CoverageStateSchema>;
 
 const ItemId = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/, 'must be a lowercase id: letters, digits and "-", starting with a letter');
 
+/**
+ * What shows that something reported done is done: the path of a file in the game's folder or in Poof's folder for the
+ * game, as a record part's `proof`. Without one that Poof can read, `done` reads as Reported done.
+ */
+const Proof = Short(400).optional();
+
 /** One quest or story beat of an act, as far as it is built. */
 export const StoryBeatSchema = z.strictObject({
   label: Short(80),
   /** Built and playable (`done`), exists but incomplete (`partial`), only written (`todo`), cut (`na`). */
   state: CoverageStateSchema,
   note: Short(120).optional(),
+  proof: Proof,
 });
 export type StoryBeat = z.infer<typeof StoryBeatSchema>;
 
@@ -115,6 +122,7 @@ export const CoverageItemSchema = z.strictObject({
   label: Short(60), state: CoverageStateSchema,
   /** The proof or the gap, in one line: "8 facings, project/actors/rivet/", "23 lines, TEMP". */
   note: Short(120).optional(),
+  proof: Proof,
 });
 export type CoverageItem = z.infer<typeof CoverageItemSchema>;
 
@@ -141,6 +149,7 @@ export const InventoryItemSchema = z.strictObject({
   /** The act the piece belongs to, when it belongs to one. */
   act: ItemId.optional(),
   note: Short(120).optional(),
+  proof: Proof,
   /** What the piece looks like: the Art room is a gallery, so every art item should carry one. */
   image: ViewImageRefSchema.optional(),
 });

@@ -21,7 +21,7 @@ import { F } from './snapshot';
 
 type L1 = FloorL1;
 
-const COV: Readonly<Record<string, L1Coverage>> = { done: 'done', partial: 'partial', missing: 'missing', todo: 'missing', 'n/a': 'n/a' };
+const COV: Readonly<Record<string, L1Coverage>> = { done: 'done', reported: 'reported', partial: 'partial', missing: 'missing', todo: 'missing', 'n/a': 'n/a' };
 const cov = (state: string | undefined): L1Coverage => COV[state ?? ''] ?? 'unknown';
 
 type SaidVoice = { state: VoiceState; unsearched?: string };
@@ -40,7 +40,7 @@ export function questRows(game: FloorGame): Row[] {
     const doc = docs.find((d) => d.id === q.questId);
     const beatsOf = (line: string) => (doc?.beats ?? []).filter((b) => b.lineIds.includes(line)).map((b) => b.id);
     const said = (doc?.lines ?? []).map((l) => ({ beats: beatsOf(l.id), ...pickVoice(voices.line(q.questId, l.id)) }));
-    return rowsOfQuest(q, said, written, (beat) => twinsOf(docs, acts, q.questId, beat)[0]);
+    return rowsOfQuest(q, said, written, (beat) => twinsOf(game, docs, acts, q.questId, beat)[0]);
   });
 }
 
@@ -62,7 +62,7 @@ function rowsOfQuest(q: LedgerQuest, said: readonly ({ beats: readonly string[] 
     return compact({
       id: rowId.questBeat(q.questId, b.id), kind: 'quest-beat', quest: q.questId, name: b.title, subtitle: trunc(b.summary, 4000),
       act: q.act || undefined, order: i + 1, actBeat: t?.key, coverage: { quest: cov(t?.state), ...(hasLines ? { voice: cov(v.state) } : {}) },
-      detail: { quest: t ? `As marked in the act plan, under "${t.title}".` : 'No beat of the act plan names it, so nothing says how far it is.', ...(hasLines ? { voice: v.text } : {}) },
+      detail: { quest: t ? [`As marked in the act plan, under "${t.title}".`, t.why].filter(Boolean).join(' ') : 'No beat of the act plan names it, so nothing says how far it is.', ...(hasLines ? { voice: v.text } : {}) },
     }) as Row;
   });
   return [quest, ...beats];

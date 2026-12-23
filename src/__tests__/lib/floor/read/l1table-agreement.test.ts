@@ -123,7 +123,7 @@ describe('a game with its own records', () => {
     const props = buildL1(game, 'props');
     const wrong = props ? disagreements(game, props, index.props ?? {}) : null;
     expect(wrong).toEqual({ compared: 4, wrong: [] });
-    expect(props?.rows.map((r) => r.coverage.art)).toEqual(['done', 'partial', 'missing', 'partial']);
+    expect(props?.rows.map((r) => r.coverage.art)).toEqual(['reported', 'partial', 'missing', 'partial']);
   });
 
   it('an enemy page lists the checks its row is rolled from', () => {
