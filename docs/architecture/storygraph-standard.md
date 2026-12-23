@@ -380,7 +380,8 @@ checked together, the check is an *input* to the verdict and never the verdict.
 ```
 
 `cohorts` are the producer's own segmentation (personas, difficulties, classes) — opaque to
-validation, carried through for display. **`graphHash` pins which graph produced the numbers.**
+validation, carried through for display. The walker's own run names its seed and sample size in `runId`
+and its cohort weights in `config`, so two different walks are never one run. **`graphHash` pins which graph produced the numbers.**
 A reach row whose `graphHash` differs from the current graph is **stale** and renders as stale; it
 is never a pass.
 

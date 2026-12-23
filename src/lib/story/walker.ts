@@ -33,6 +33,12 @@ import { createSink, type WalkContext } from '@/lib/story/walker-sink';
 export const WALKER_ENGINE = 'pof-walker@1';
 export const DEFAULT_COHORTS: readonly WalkerCohort[] = [{ id: 'uniform', policy: 'uniform' }];
 
+/** One cohort's settings in the run record: its policy and, when weighted, its weights in a fixed order. */
+function cohortConfig(co: WalkerCohort): string {
+  const weights = Object.entries(co.policy === 'weighted' ? co.weights ?? {} : {}).sort(([a], [b]) => (a < b ? -1 : 1));
+  return `${co.id}=${co.policy}${weights.length > 0 ? `(${weights.map(([k, v]) => `${k}:${v}`).join(' ')})` : ''}`;
+}
+
 /** Default step cap: twice the walkable positions (nodes + container exits), at least 1,000. */
 export const defaultMaxSteps = (model: WalkModel): number => Math.max(1000, 2 * (model.topo.nodeById.size + model.topo.children.size));
 
@@ -124,9 +130,9 @@ export function createWalker(graph: StoryGraph, opts: WalkerOptions): Walker {
         cohorts,
         evidence: {
           runs: [{
-            runId: `${WALKER_ENGINE}:${graph.project}/${graph.graphId}@r${graph.revision}:seed-${seed}`,
+            runId: `${WALKER_ENGINE}:${graph.project}/${graph.graphId}@r${graph.revision}:seed-${seed}:samples-${samples}`,
             engine: WALKER_ENGINE,
-            config: cohorts.map((co) => `${co.id}=${co.policy}`).join(','),
+            config: cohorts.map(cohortConfig).join(','),
             seeds: String(seed),
             n: total,
             graphHash: opts.graphHash ?? null,
