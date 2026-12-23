@@ -27,8 +27,8 @@ import {
 import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { openProblem, type ProblemInput, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
 import { checkThoughtFence, snapshotThoughtFence } from '@/lib/dispatch/thoughtFence';
-import { studioMcpConfigForTurn } from '@/lib/studio/studioMcp';
-import { runGit, type GitRun } from '@/lib/studio/worktree';
+import { runGit, type GitRun } from '@/lib/dispatch/git';
+import { pofMcpConfigForTurn } from '@/lib/dispatch/pofMcpConfig';
 import { resolveDbPath } from '@/lib/db';
 import { resolveGame, listRegisteredGames } from '@/lib/games/registered/registeredGames';
 import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
@@ -92,7 +92,7 @@ function defaultDeps(): RunnerDeps {
     thoughtPaths: (g) => thoughtPathsFor(g),
     git: runGit,
     runGate: runGateCommand,
-    mcpConfigPath: () => studioMcpConfigForTurn(),
+    mcpConfigPath: () => pofMcpConfigForTurn(),
     logDir: () => dispatchLogDir(),
     modelChoice: () => resolveDispatchModelChoice({ taskType: 'thought-part' }),
     gameTitle: (g) => { const r = resolveGame(g); return r.ok ? r.data.title : g; },

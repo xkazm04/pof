@@ -17,6 +17,7 @@ import { publishStudioEvent } from '@/lib/studio/studioEvents';
 import { getExecution } from '@/lib/claude-terminal/cli-service';
 import { decisionsRootFor } from '@/lib/games/decisions/decisionsConfig';
 import { readAnswers, readAsks } from '@/lib/games/decisions/readDecisions';
+import type { GitRun } from '@/lib/dispatch/git';
 import { isGameId } from '@/lib/games/registry';
 import type { GameId } from '@/lib/games/types';
 import {
@@ -24,7 +25,7 @@ import {
   type StudioMessage, type StudioThread, type StudioThreadState,
 } from '@/lib/studio/studioTypes';
 import {
-  clearHalfMade, prepareWorktree, removeWorktree, studioBranch, studioPathsFor, type GitRun, type PreparedWorktree, type StudioPaths,
+  clearHalfMade, prepareWorktree, removeWorktree, studioBranch, studioPathsFor, type PreparedWorktree, type StudioPaths,
 } from '@/lib/studio/worktree';
 import { ok, err, type Result } from '@/types/result';
 import { logger } from '@/lib/logger';

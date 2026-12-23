@@ -8,8 +8,8 @@
  * path. Honest limits: the check runs AFTER the turn (it detects, it does not prevent), and a change another
  * process makes to either tree during the turn reads as a breach too; the owner judges it and clears the breach.
  */
-import type { GitRun } from '@/lib/studio/worktree';
-import { runGit } from '@/lib/studio/worktree';
+import type { GitRun } from '@/lib/dispatch/git';
+import { runGit } from '@/lib/dispatch/git';
 import { ok, err, type Result } from '@/types/result';
 
 export interface TreeState {

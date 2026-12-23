@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { continueThought, setRunnerDeps, stopThought, thoughtRunSettled } from '@/lib/dispatch/runner';
-import { runGit } from '@/lib/studio/worktree';
+import { runGit } from '@/lib/dispatch/git';
 import { boundedReason, runGateCommand } from '@/lib/dispatch/apply';
 import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos } from './dispatchFixture';

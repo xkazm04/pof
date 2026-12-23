@@ -2,9 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeStudioFixture, type StudioFixture } from '@/__tests__/studio/threads/studioFixture';
-import { prepareWorktree, removeWorktree, runGit, studioPathsFor, type StudioPaths } from '@/lib/studio/worktree';
+import { runGit } from '@/lib/dispatch/git';
+import { prepareWorktree, removeWorktree, studioPathsFor, type StudioPaths } from '@/lib/studio/worktree';
 import { snapshotFence, checkFence } from '@/lib/studio/fence';
-import { ensureStudioMcpConfig, studioMcpConfigPath } from '@/lib/studio/studioMcp';
 
 let fx: StudioFixture;
 let paths: StudioPaths;
@@ -167,31 +167,5 @@ describe('fence', () => {
     fx.git(fx.gtai, 'commit', '-q', '--allow-empty', '-m', 'on main');
     const breaches = await checkFence(roots, snap.data, 'studio/wt-head');
     expect(breaches.some((b) => b.includes('HEAD moved'))).toBe(true);
-  });
-});
-
-describe('studio MCP config', () => {
-  it('writes only pof-mcp with the request origin, and rewrites only when the origin changes', () => {
-    const a = ensureStudioMcpConfig('http://127.0.0.1:3001');
-    expect(a.ok && a.data.changed).toBe(true);
-    const file = studioMcpConfigPath();
-    expect(file.startsWith(fx.studioDir)).toBe(true);
-    const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(Object.keys(doc.mcpServers)).toEqual(['pof-mcp']);
-    expect(doc.mcpServers['pof-mcp'].env.POF_APP_ORIGIN).toBe('http://127.0.0.1:3001');
-    expect(doc.mcpServers['pof-mcp'].env.POF_OPERATOR_TOKEN).toBeUndefined();
-    const same = ensureStudioMcpConfig('http://127.0.0.1:3001');
-    expect(same.ok && same.data.changed).toBe(false);
-    process.env.POF_OPERATOR_TOKEN = 'tok';
-    const moved = ensureStudioMcpConfig('http://localhost:3005');
-    delete process.env.POF_OPERATOR_TOKEN;
-    expect(moved.ok && moved.data.changed).toBe(true);
-    const doc2 = JSON.parse(fs.readFileSync(file, 'utf8'));
-    expect(doc2.mcpServers['pof-mcp'].env).toEqual({ POF_APP_ORIGIN: 'http://localhost:3005', POF_OPERATOR_TOKEN: 'tok' });
-  });
-
-  it('refuses an origin that is not http(s)://host[:port]', () => {
-    expect(ensureStudioMcpConfig('http://x.test/path?q=1').ok).toBe(false);
-    expect(ensureStudioMcpConfig('file:///etc').ok).toBe(false);
   });
 });

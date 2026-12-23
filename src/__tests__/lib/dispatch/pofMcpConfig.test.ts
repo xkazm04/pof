@@ -1,0 +1,51 @@
+/**
+ * The MCP config a session Poof starts is spawned with (`dispatch/pofMcpConfig.ts`): pof-mcp and nothing else, in the
+ * folder it has always been in (`~/.pof/studio`, here a temp folder).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { makeTempDir } from '@/__tests__/helpers/temp-dirs';
+import { ensurePofMcpConfig, pofMcpConfigForTurn, pofMcpConfigPath } from '@/lib/dispatch/pofMcpConfig';
+
+let env: Record<string, string>;
+beforeEach(() => {
+  const root = makeTempDir('pof-mcp-config-');
+  fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({
+    mcpServers: { 'pof-mcp': { command: 'node', args: ['server.js'] }, 'unreal-official': { url: 'http://127.0.0.1:1/mcp' } },
+  }));
+  env = { POF_GAMES_ROOT: root, POF_DB_PATH: path.join(root, 'home', 'pof.db') };
+});
+const read = () => JSON.parse(fs.readFileSync(pofMcpConfigPath(env), 'utf8')).mcpServers;
+
+describe('the MCP config of a session Poof starts', () => {
+  it('lies in the studio folder beside the database, unless POF_STUDIO_DIR names another', () => {
+    expect(pofMcpConfigPath(env)).toBe(path.join(path.dirname(env.POF_DB_PATH), 'studio', 'mcp.json'));
+    expect(pofMcpConfigPath({ ...env, POF_STUDIO_DIR: 'X:/own' })).toBe(path.join('X:/own', 'mcp.json'));
+  });
+
+  it('writes only pof-mcp with the request origin, and rewrites only when the origin changes', () => {
+    const a = ensurePofMcpConfig('http://127.0.0.1:3001', { env });
+    expect(a).toEqual({ ok: true, data: { path: pofMcpConfigPath(env), changed: true } });
+    expect(read()).toEqual({ 'pof-mcp': { command: 'node', args: ['server.js'], env: { POF_APP_ORIGIN: 'http://127.0.0.1:3001' } } });
+    const same = ensurePofMcpConfig('http://127.0.0.1:3001', { env });
+    expect(same.ok && same.data.changed).toBe(false);
+    const moved = ensurePofMcpConfig('http://localhost:3005', { env: { ...env, POF_OPERATOR_TOKEN: 'tok' } });
+    expect(moved.ok && moved.data.changed).toBe(true);
+    expect(read()['pof-mcp'].env).toEqual({ POF_APP_ORIGIN: 'http://localhost:3005', POF_OPERATOR_TOKEN: 'tok' });
+  });
+
+  it('refuses an origin that is not http(s)://host[:port]', () => {
+    expect(ensurePofMcpConfig('http://x.test/path?q=1', { env }).ok).toBe(false);
+    expect(ensurePofMcpConfig('file:///etc', { env }).ok).toBe(false);
+  });
+
+  it('a turn uses the file that is there, and writes one for this server when there is none', () => {
+    const first = pofMcpConfigForTurn({ env });
+    expect(first).toEqual({ ok: true, data: pofMcpConfigPath(env) });
+    expect(read()['pof-mcp'].env.POF_APP_ORIGIN).toMatch(/^http:/);
+    ensurePofMcpConfig('http://localhost:3005', { env });
+    expect(pofMcpConfigForTurn({ env })).toEqual(first);
+    expect(read()['pof-mcp'].env.POF_APP_ORIGIN).toBe('http://localhost:3005');
+  });
+});

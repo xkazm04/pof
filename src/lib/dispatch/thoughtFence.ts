@@ -1,6 +1,5 @@
 /**
- * Server-only (git): the fence around a thought's turn. Narrower than the Studio fence (`src/lib/studio/fence.ts`),
- * on purpose:
+ * Server-only (git): the fence around a thought's turn. What it watches, and what it leaves alone on purpose:
  *  - the game's main checkout is checked for UNCOMMITTED changes only (`git status --porcelain`, against the snapshot
  *    taken before the turn). Its HEAD is not: thoughts run without a cap, and another thought's apply merges into
  *    the main branch while this one works, which is not a breach;
@@ -9,13 +8,12 @@
  *  - a recipe Poof itself saved in the game folder (the owner approved a fit meanwhile) is not a breach while the file
  *    holds exactly what Poof wrote;
  *  - the worktree must still be on `thought/<id>`.
- * Honest limit, as for the Studio: the check runs AFTER the turn (it detects, it does not prevent), and a person
+ * Honest limit: the check runs AFTER the turn (it detects, it does not prevent), and a person
  * editing the game's main checkout during the turn reads as a breach; the owner judges it and presses Resume.
  */
 import path from 'node:path';
 import { isSavedRecipe } from '@/lib/dispatch/recipes';
-import type { GitRun } from '@/lib/studio/worktree';
-import { runGit } from '@/lib/studio/worktree';
+import { runGit, type GitRun } from '@/lib/dispatch/git';
 import { ok, err, type Result } from '@/types/result';
 
 export interface ThoughtFenceRoots { gameRoot: string; worktree: string }

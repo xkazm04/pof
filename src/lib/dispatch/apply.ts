@@ -12,7 +12,7 @@
  */
 import { exec } from 'node:child_process';
 import { killProcessTree } from '@/lib/process-tree-kill';
-import { runGit, type GitRun } from '@/lib/studio/worktree';
+import { runGit, type GitRun } from '@/lib/dispatch/git';
 import { thoughtBranch, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { ok, type Result } from '@/types/result';
 

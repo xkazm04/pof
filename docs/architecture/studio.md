@@ -162,7 +162,7 @@ media and verdict writes work as for any night. "Where it stands" skips it when 
   contains `..` is refused as a warning. If anything fails after the add, the half-made worktree and its new branch
   are removed. A branch `studio/<slug>` that is already there (a closed thread keeps its work on it) is refused before
   the add, by name, and never deleted.
-- Every git call uses `execFile` with no shell, a 60 s timeout (10 min for the submodule init) and
+- Every git call goes through `src/lib/dispatch/git.ts`: `execFile` with no shell, a 60 s timeout (10 min for the submodule init) and
   `GIT_TERMINAL_PROMPT=0`. Each failure returns git's own stderr as the reason.
 
 ### The runner (`src/lib/studio/threadRunner.ts`)
@@ -215,7 +215,7 @@ media and verdict writes work as for any night. "Where it stands" skips it when 
     clears it.
   - Refs other than the main checkout's HEAD are not compared: night lanes may share the repo's refs.
 
-### MCP config and logs (`src/lib/studio/studioMcp.ts`, cli-service)
+### MCP config and logs (`src/lib/dispatch/pofMcpConfig.ts`, cli-service)
 - `<studioDir>/mcp.json` holds ONLY the `pof-mcp` entry from the PoF repo's `.mcp.json`. Its `POF_APP_ORIGIN` is the
   request's origin (`getOriginFromRequest`), and `POF_OPERATOR_TOKEN` is passed through when it is set (the file is
   written mode 0600). The file is rewritten only when its content would change.

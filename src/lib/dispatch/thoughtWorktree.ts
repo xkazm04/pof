@@ -6,8 +6,8 @@
  * code-registered game and a `pof.game.json` game resolve the same way. The main branch is the game's Studio `base`
  * when it declares one, else `main`, else `master`, else whatever the main checkout is on.
  *
- * Built by COMPOSITION over the Studio helpers (`runGit`, the Studio timeouts, a Studio game's `prep` list); no Studio
- * file is changed. Every git call is `execFile` (no shell) and every failure returns its reason.
+ * Every git call goes through `dispatch/git.ts` and every failure returns its reason. A game that declares `studio.prep`
+ * (gitignored files a checkout needs) gets them copied into each new worktree.
  *
  * Removal unlinks top-level links (junctions, symlinks) before `git worktree remove --force` (fleet CONVENTION
  * 2026-09-29: `--force` must never meet a node_modules junction into the shared checkout; submodules need the flag).
@@ -17,7 +17,7 @@ import path from 'node:path';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import { builtInGame } from '@/lib/games/registry';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
-import { runGit, SUBMODULE_TIMEOUT_MS, WORKTREE_ADD_TIMEOUT_MS, type GitRun } from '@/lib/studio/worktree';
+import { runGit, SUBMODULE_TIMEOUT_MS, WORKTREE_ADD_TIMEOUT_MS, type GitRun } from '@/lib/dispatch/git';
 import { ok, err, type Result } from '@/types/result';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -178,7 +178,7 @@ export async function removeThoughtWorktree(paths: ThoughtPaths, worktree: strin
   try { unlinkTopLevelLinks(worktree); } catch (e) {
     return err(`cannot read ${worktree}: ${e instanceof Error ? e.message : 'readdir failed'}`);
   }
-  // Uncommitted work would be lost with the folder: refuse, as the Studio does (links are gone by now, so a
+  // Uncommitted work would be lost with the folder: refuse (links are gone by now, so a
   // junctioned node_modules does not count as a change).
   const status = await git(worktree, ['status', '--porcelain']);
   if (!status.ok) return status;

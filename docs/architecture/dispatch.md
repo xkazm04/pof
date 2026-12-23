@@ -119,7 +119,7 @@ current part, the reason), never their items.
   `base`, else `main`, else `master`, else the main checkout's branch). Any game: `gameRootFor` covers built-in and
   `pof.game.json` games. A kept branch with no worktree gets one again; an existing worktree is reused.
 - **A turn.** Prepare the worktree, snapshot the fence (`thoughtFence.ts`: the game's main checkout's uncommitted changes and the worktree's branch only; not the Poof repo, which parallel sessions edit, and not the game's HEAD, which other thoughts' merges move), build the brief, spawn with cli-service
-  `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the Studio MCP config (pof-mcp only,
+  `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only,
   `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
   `resolveDispatchModelChoice({ taskType: 'thought-part' })` (task class `agent-session`, opus/medium; Studio's
   `studio-turn` maps there too). The session id is saved on `init`; `turns + 1` before each spawn.
