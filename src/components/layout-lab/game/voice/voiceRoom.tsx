@@ -87,6 +87,7 @@ export function VoiceRoom({ t }: { t: LabTheme }) {
       </div>
       {read.kind === 'loading' && <LoadingRow variant="inline" label="Reading the line queue…" />}
       {read.kind === 'error' && <InlineErrorRetry message={`voice room unavailable (${read.reason})`} onRetry={reload} />}
+      {read.kind === 'ready' && read.stale && <InlineErrorRetry dense message={`This list may be out of date (${read.stale})`} onRetry={reload} />}
       {data && tab === 'queue' && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s4)', alignItems: 'start' }}>
           <div style={{ flex: '1 1 300px', minWidth: 0 }}>

@@ -16,7 +16,7 @@ import type { CastingDemand } from '@/lib/voice/types';
 import type { Result } from '@/types/result';
 import { VOICE_API, VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from './voiceGateClient';
 
-export type Read<T> = { kind: 'loading' } | { kind: 'error'; reason: string } | { kind: 'ready'; data: T };
+export type Read<T> = { kind: 'loading' } | { kind: 'error'; reason: string } | { kind: 'ready'; data: T; /** Why the last re-read failed: `data` is from before it. */ stale?: string };
 
 export function useKeyedRead<T>(url: string | null, pollMs = 0): { read: Read<T>; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
@@ -33,7 +33,13 @@ export function useKeyedRead<T>(url: string | null, pollMs = 0): { read: Read<T>
     let cancelled = false;
     void tryApiFetch<T>(url).then((r) => {
       if (cancelled) return;
-      setState({ key, read: r.ok ? { kind: 'ready', data: r.data } : { kind: 'error', reason: r.error } });
+      // A failed re-read of the same address keeps what is on screen: the open line, its form and the words being typed.
+      setState((prev) => ({
+        key,
+        read: r.ok ? { kind: 'ready', data: r.data }
+          : prev.read.kind === 'ready' && prev.key.startsWith(`${url}#`) ? { ...prev.read, stale: r.error }
+            : { kind: 'error', reason: r.error },
+      }));
     });
     return () => { cancelled = true; };
   }, [url, key]);

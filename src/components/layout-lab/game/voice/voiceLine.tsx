@@ -25,6 +25,7 @@ export function VoiceLine({ t, sel, gate, onChanged }: {
   const changed = () => { reload(); onChanged(); };
   return (
     <section data-testid="voice-line" data-line={d.line.lineId} style={{ display: 'grid', gap: 'var(--lab-s3)', alignContent: 'start', minWidth: 0 }}>
+      {read.stale && <InlineErrorRetry dense message={`This line may be out of date (${read.stale})`} onRetry={reload} />}
       <header style={{ display: 'grid', gap: 'var(--lab-s1)' }}>
         <div style={{ display: 'flex', gap: 'var(--lab-s2)', alignItems: 'center', flexWrap: 'wrap' }}>
           <MicroLabel mono uppercase tone="muted">{d.line.questId} · {d.line.lineId}</MicroLabel>

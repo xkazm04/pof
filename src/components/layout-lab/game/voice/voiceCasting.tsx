@@ -25,6 +25,7 @@ export function VoiceCasting({ t, character, gate }: { t: LabTheme; character: s
       <span style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>{NO_CLONE_NOTE}</span>
       {read.kind === 'loading' && <LoadingRow variant="inline" label="Reading the casting rounds…" />}
       {read.kind === 'error' && <InlineErrorRetry message={`casting unavailable (${read.reason})`} onRetry={reload} />}
+      {read.kind === 'ready' && read.stale && <InlineErrorRetry dense message={`These rounds may be out of date (${read.stale})`} onRetry={reload} />}
       {data && (
         <CastingRoster t={t} v={isView(data) ? data : null} characters={data.characters} current={character || null} gate={gate} onChanged={reload} />
       )}
