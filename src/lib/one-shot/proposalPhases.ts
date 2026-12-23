@@ -120,6 +120,7 @@ export function createProposalPhases(postJson: PostJson, session: RunSession = c
           distribution: s.distribution,
           prior: s.proposal,
           userInput,
+          userHint: s.userHint,
           ...(s.target ? { target: s.target } : {}),
         }, signal),
         () => store().setPhase('proposing'),

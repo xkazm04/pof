@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/one-shot/refine/route';
+import { buildRefinePrompt } from '@/lib/one-shot/design-prompts';
+import { startExecution } from '@/lib/claude-terminal/cli-service';
 
 const MOCK_DISTRIBUTION = {
   catalogId: 'items',
@@ -60,5 +62,16 @@ describe('POST /api/one-shot/refine', () => {
     expect(body.success).toBe(true);
     expect(body.data.name).toBe('Silver Sword');
     expect(Array.isArray(body.data.issues)).toBe(true);
+  });
+
+  it('passes the picked gap and the first direction on to the prompt, like /propose', async () => {
+    const target = { catalogId: 'items', attribute: 'rarity', value: 'Common', count: 34, expected: 57, deficit: 23 };
+    const base = { catalogId: 'items', distribution: MOCK_DISTRIBUTION, prior: MOCK_PRIOR, userInput: 'rarer', userHint: 'swamp' };
+    expect((await POST(makePost({ ...base, target }))).status).toBe(200);
+    expect(vi.mocked(buildRefinePrompt).mock.calls.at(-1)![4]).toEqual({ target, userHint: 'swamp' });
+
+    const started = vi.mocked(startExecution).mock.calls.length;
+    expect((await POST(makePost({ ...base, target: { ...target, catalogId: 'bestiary' } }))).status).toBe(400);
+    expect(vi.mocked(startExecution).mock.calls.length).toBe(started);
   });
 });

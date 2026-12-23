@@ -44,6 +44,33 @@ describe('buildProposalPrompt', () => {
   });
 });
 
+/** The JSON template inside the prompt's callback block: only its fields come back to the app. */
+const callbackTemplate = (p: string) => p.slice(p.indexOf('@@CALLBACK:'), p.indexOf('@@END_CALLBACK'));
+
+describe('what the callback carries', () => {
+  it('asks for the rationale inside the block, the only part that is read', () => {
+    expect(callbackTemplate(buildProposalPrompt('items', dist))).toMatch(/"rationale":/);
+    const prior = { name: 'Iron Axe', data: {}, rationale: 'fills the gap' };
+    expect(callbackTemplate(buildRefinePrompt('items', dist, prior, 'heavier'))).toMatch(/"rationale":/);
+  });
+});
+
+describe('buildRefinePrompt keeps what the operator chose', () => {
+  const prior = { name: 'Iron Axe', data: {}, rationale: 'fills the gap' };
+  const target = { attribute: 'type', value: 'Accessory', count: 0, expected: 2 };
+
+  it('stays on the picked gap', () => {
+    const p = buildRefinePrompt('items', dist, prior, 'heavier', { target });
+    expect(p).toMatch(/## Target gap/);
+    expect(p).toMatch(/fills the Target gap/);
+    expect(p).not.toMatch(/Identify the most valuable gap/);
+  });
+
+  it('keeps the first direction beside the adjustment', () => {
+    expect(buildRefinePrompt('items', dist, prior, 'heavier', { userHint: 'for the swamp zone' })).toMatch(/for the swamp zone/);
+  });
+});
+
 describe('buildRefinePrompt', () => {
   it('embeds the prior proposal + user input', () => {
     const proposal = { name: 'Iron Axe', data: { type: 'Weapon', subtype: 'Axe' }, rationale: 'fills the gap' };

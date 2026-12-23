@@ -8,12 +8,14 @@ import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { oneShotProjectDir } from '@/lib/one-shot/projectDir';
 import type { CatalogDistribution } from '@/lib/catalog/gap-analysis';
+import { asGapTarget } from '@/lib/catalog/gap-analysis/rankGaps';
 import type { OneShotProposal } from '@/stores/oneShotJobStore';
 
 /**
  * POST /api/one-shot/refine
- * Body: { catalogId: string; distribution: CatalogDistribution; prior: OneShotProposal; userInput: string }
- * Mirrors /propose but uses buildRefinePrompt + a prior proposal.
+ * Body: { catalogId: string; distribution: CatalogDistribution; prior: OneShotProposal; userInput: string;
+ *         userHint?: string; target?: GapTarget }
+ * Mirrors /propose (same target rules) but uses buildRefinePrompt + a prior proposal.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -28,7 +30,14 @@ export async function POST(req: NextRequest) {
     if (!prior || typeof prior !== 'object') return apiError('prior is required', 400);
     if (!userInput) return apiError('userInput is required', 400);
 
-    const prompt = buildRefinePrompt(catalogId, distribution, prior, userInput);
+    const userHint = typeof body.userHint === 'string' ? body.userHint : undefined;
+    const target = body.target == null ? undefined : asGapTarget(body.target);
+    if (target === null) return apiError('target is malformed', 400);
+    if (target && target.catalogId !== catalogId) {
+      return apiError(`target is for '${target.catalogId}', not '${catalogId}'`, 400);
+    }
+
+    const prompt = buildRefinePrompt(catalogId, distribution, prior, userInput, { target, userHint });
 
     // Quality Program: govern this dispatch the same way one-shot-step's CLI produce
     // is governed — it was previously unpinned, spawning on whatever model the CLI

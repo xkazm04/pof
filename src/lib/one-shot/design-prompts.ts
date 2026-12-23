@@ -118,13 +118,13 @@ HARD RULES:
 3. Non-derivative — not a near-clone of any sample entity.
 4. The entity is a draft; do not invent UE assets, only their planned names per \`proj-naming\`.
 
-## Output (BOTH required)
-1. A markdown **Rationale** (≤220 words): the gap, why this fills it, the design tradeoffs.
-2. The structured proposal via:
+## Output (required)
+Exactly one callback block of valid JSON. Nothing outside the block is read, so the rationale goes inside it.
 @@CALLBACK:${callbackId}
 {
   "name": "<display name>",
-  "data": { /* matches the per-catalog schema above */ }
+  "rationale": "<up to 220 words: the gap, why this fills it, the design tradeoffs>",
+  "data": { "<field>": "<value, matching the per-catalog schema above>" }
 }
 @@END_CALLBACK
 `;
@@ -135,8 +135,10 @@ export function buildRefinePrompt(
   dist: CatalogDistribution,
   prior: OneShotProposal,
   userInput: string,
+  /** What the operator chose for the first proposal; a refine must not reopen either choice. */
+  chosen: { target?: GapTargetSpec; userHint?: string } = {},
 ): string {
-  const base = buildProposalPrompt(catalogId, dist);
+  const base = buildProposalPrompt(catalogId, dist, chosen.userHint, chosen.target);
   return `${base}
 
 ## Prior proposal
@@ -148,6 +150,6 @@ ${prior.rationale}
 ## User adjustment
 ${userInput}
 
-Apply the adjustment, keeping HARD RULES 1–4. Output a revised Rationale + revised @@CALLBACK block.
+Apply the adjustment, keeping HARD RULES 1–4. Output the callback block above once, with a revised rationale.
 `;
 }
