@@ -26,7 +26,7 @@ import { CONTROL_FILE, TIMES_FILE, holdForReserve, retireControl, lanesToKill, r
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readMarker, writeMarker } from '../../../scripts/storage/scratch.mjs';
-import { CODEX_DEFAULT_MODEL, codexArgs, parseCodexEvents, CONFIG_TEMPLATE, API_REPROBE_MIN, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, isApi, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, ts } from './lib.mjs';
+import { CODEX_DEFAULT_MODEL, claudeErrors, codexArgs, parseCodexEvents, CONFIG_TEMPLATE, API_REPROBE_MIN, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, isApi, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, ts } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [cmd, ...rest] = process.argv.slice(2);
@@ -123,7 +123,7 @@ function runClaude(lane, text, timeoutMs, n, mode) {
       const errText = readIf(errFile);
       // The stream's system/init event names the credential the CLI actually used: proof of the billing mode.
       const keySource = (head.match(/"apiKeySource"\s*:\s*"([^"]*)"/) ?? [])[1] ?? null;
-      const errSurface = `${result?.is_error ? result?.result ?? '' : ''}\n${errText}\n${tail.split('\n').filter((l) => /API Error|"type":"error"|"error":\{/.test(l)).join('\n').slice(-4000)}`;
+      const errSurface = `${result?.is_error ? result?.result ?? '' : ''}\n${errText}\n${claudeErrors(tail).slice(-4000)}`;
       resolve({
         n, code, timedOut, wallS: Math.round((Date.now() - started) / 1000), billing: mode, keySource,
         costUsd: result?.total_cost_usd ?? null, turns: result?.num_turns ?? null, isError: result?.is_error ?? (code !== 0 && !timedOut),

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { holdForReserve, laneHealth, lastActivity, readControl, runnerStart, scheduleWith, stopNow, stopRequested, writeControl } from './control.mjs';
-import { CODEX_DEFAULT_MODEL, codexArgs, parseCodexEvents, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, nextAt, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, resetAt, ts } from './lib.mjs';
+import { CODEX_DEFAULT_MODEL, claudeErrors, codexArgs, parseCodexEvents, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, nextAt, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, resetAt, ts } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve('C:/night-root');
@@ -151,6 +151,20 @@ test('billing: failure classification uses the error surface; drained only on ap
   assert.equal(classifyFailure({ mode: 'api', timedOut: true, errSurface: '429 rate limit' }).limited, false, 'a timeout is not a limit');
   assert.equal(resetAt('Claude AI usage limit reached|1793000000', now), 1793000000 * 1000 + 60_000);
   assert.equal(resetAt('overloaded', now), now + 15 * 60_000);
+});
+
+test('claudeErrors reads the errors of a session, never the words of the agent or a file it read', () => {
+  const line = (o) => JSON.stringify(o);
+  const said = line({ type: 'assistant', message: { model: 'claude-opus-5-5', content: [{ type: 'text', text: 'The log says "API Error: 402"; next I build the boss Triage & Billing.' }] } });
+  const read = line({ type: 'user', message: { content: [{ type: 'tool_result', content: 'if (/authentication_error/) // API Error: credit balance is too low' }] } });
+  const retry = line({ type: 'system', subtype: 'api_retry', attempt: 1, error: 'rate_limit' });
+  const done = line({ type: 'result', is_error: false, result: 'Handled the API Error: billing path.' });
+  assert.equal(claudeErrors([said, read, retry, done].join('\n')), '');
+  const synthetic = line({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text: 'API Error: 400 credit balance is too low' }] } });
+  const failed = line({ type: 'result', is_error: true, result: 'Credit balance is too low' });
+  assert.equal(claudeErrors([said, synthetic, failed].join('\n')), [synthetic, failed].join('\n'));
+  assert.equal(claudeErrors('API Error: 529 overloaded'), 'API Error: 529 overloaded');
+  assert.equal(classifyFailure({ mode: 'api', timedOut: false, errSurface: claudeErrors([said, synthetic].join('\n')) }).drained, true);
 });
 
 test('billing: .env key spellings', () => {

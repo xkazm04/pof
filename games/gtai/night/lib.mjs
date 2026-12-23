@@ -155,6 +155,19 @@ export function resetAt(text, nowMs = Date.now()) {
   return nowMs + 15 * 60_000;
 }
 
+/**
+ * The error lines of a Claude stream-json session: an error event, the message the CLI writes in the model's place
+ * (model `<synthetic>`), a failed result, or a plain `API Error` line. Text the agent wrote or read is never one.
+ */
+export function claudeErrors(stream) {
+  return String(stream ?? '').split('\n').filter((l) => {
+    let ev;
+    try { ev = JSON.parse(l); } catch { return /^\s*API Error/.test(l); }
+    if (ev?.type === 'assistant') return !!ev.error || ev.message?.model === '<synthetic>';
+    return ev?.type === 'error' || (ev?.type === 'result' && ev.is_error === true);
+  }).join('\n');
+}
+
 /** Judge drainage on error surfaces only, never on what the agent wrote (the game has a boss "Triage & Billing"). */
 export function classifyFailure({ mode, timedOut, errSurface, nowMs = Date.now() }) {
   const drained = isApi(mode) &&!timedOut && API_DRAINED.test(errSurface);
