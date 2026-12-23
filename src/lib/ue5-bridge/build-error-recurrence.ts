@@ -130,9 +130,10 @@ export function deriveRecurringErrors(builds: RecurrenceBuild[], limit = 8): Rec
   for (const b of chronological) {
     const key = laneKey(b);
     const fps = b.errorCount > 0 ? fingerprintErrors(parseErrorDiagnostics(b.diagnosticsJson)) : [];
-    // A build testifies about its lane only if it finished (not aborted) and, when it
-    // counted errors, they parsed — otherwise it can neither fix nor keep an error.
-    const testifies = b.status !== 'aborted' && (b.errorCount <= 0 || fps.length > 0);
+    // A build testifies about its lane only when it says something about the code: it succeeded, or it
+    // failed with errors that parsed. An abort, a time limit, a crash or a build that never started
+    // (failed, no readable error) can neither fix nor keep an error.
+    const testifies = b.status !== 'aborted' && (fps.length > 0 || (b.status === 'success' && b.errorCount <= 0));
     if (testifies) latestInLane.set(key, b.buildId);
     if (fps.length === 0) continue;
     fingerprintsByBuild.set(b.buildId, new Set(fps.map((f) => f.fingerprint)));
