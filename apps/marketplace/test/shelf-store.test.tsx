@@ -73,6 +73,18 @@ describe('the address', () => {
   });
 });
 
+describe('clearing the filters', () => {
+  it('keeps the focus in the results: the button that was pressed is gone', async () => {
+    act(() => host.querySelector<HTMLButtonElement>('.duo .p1')!.click());
+    const reset = host.querySelector<HTMLButtonElement>('.reset')!;
+    reset.focus();
+    act(() => reset.click());
+    await frame();
+    expect(host.querySelector('.reset')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('#results'));
+  });
+});
+
 describe('what the store says out loud', () => {
   it('speaks the count as one sentence, outside the digits that roll', () => {
     expect(host.querySelector('.count b')?.closest(LIVE)).toBeNull();

@@ -287,7 +287,11 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
               setView(v);
               requestAnimationFrame(() => button.focus({ preventScroll: true }));
             }}
-            onReset={() => apply({ sort: filters.sort })}
+            onReset={() => {
+              apply({ sort: filters.sort });
+              // The pressed button goes with the filters: the results take the focus, or a keyboard would start over at the top.
+              requestAnimationFrame(() => document.getElementById('results')?.focus({ preventScroll: true }));
+            }}
             onMore={() => {
               const from = shown;
               setShown((s) => s + PAGE);

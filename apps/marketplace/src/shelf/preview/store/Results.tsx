@@ -109,7 +109,7 @@ export function Results({ list, shown, view, filters, adult, catalog, picked, op
     );
   };
   return (
-    <div id="results">
+    <div id="results" role="region" aria-label="Games" tabIndex={-1}>
       <div className="countbar">
         {/* The digits roll for the eye; a screen reader gets the settled sentence once. */}
         <span className="count" aria-hidden="true">
