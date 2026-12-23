@@ -22,6 +22,8 @@ vi.mock('@/lib/one-shot/design-prompts', () => ({
   buildRefinePrompt: vi.fn().mockReturnValue('mock refine prompt'),
 }));
 
+vi.mock('@/lib/project-rules-db', () => ({ listRules: () => [] }));
+
 vi.mock('@/lib/claude-terminal/cli-service', () => ({
   startExecution: vi.fn().mockReturnValue('exec-456'),
   awaitCallback: vi.fn().mockResolvedValue({ name: 'Silver Sword', data: { type: 'Weapon', rarity: 'Uncommon' }, rationale: 'improved design' }),
@@ -68,7 +70,7 @@ describe('POST /api/one-shot/refine', () => {
     const target = { catalogId: 'items', attribute: 'rarity', value: 'Common', count: 34, expected: 57, deficit: 23 };
     const base = { catalogId: 'items', distribution: MOCK_DISTRIBUTION, prior: MOCK_PRIOR, userInput: 'rarer', userHint: 'swamp' };
     expect((await POST(makePost({ ...base, target }))).status).toBe(200);
-    expect(vi.mocked(buildRefinePrompt).mock.calls.at(-1)![4]).toEqual({ target, userHint: 'swamp' });
+    expect(vi.mocked(buildRefinePrompt).mock.calls.at(-1)![5]).toEqual({ target, userHint: 'swamp' });
 
     const started = vi.mocked(startExecution).mock.calls.length;
     expect((await POST(makePost({ ...base, target: { ...target, catalogId: 'bestiary' } }))).status).toBe(400);

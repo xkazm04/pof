@@ -5,6 +5,7 @@ import { buildRefinePrompt } from '@/lib/one-shot/design-prompts';
 import { proposalEnvelope } from '@/lib/one-shot/proposal-issues';
 import { seededLinkContext } from '@/lib/one-shot/proposal-link-context';
 import { startExecution, awaitCallback } from '@/lib/claude-terminal/cli-service';
+import { listRules } from '@/lib/project-rules-db';
 import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { oneShotProjectDir } from '@/lib/one-shot/projectDir';
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
       return apiError(`target is for '${target.catalogId}', not '${catalogId}'`, 400);
     }
 
-    const prompt = buildRefinePrompt(catalogId, distribution, prior, userInput, { target, userHint });
+    const prompt = buildRefinePrompt(catalogId, distribution, listRules(), prior, userInput, { target, userHint });
 
     // Quality Program: govern this dispatch the same way one-shot-step's CLI produce
     // is governed — it was previously unpinned, spawning on whatever model the CLI

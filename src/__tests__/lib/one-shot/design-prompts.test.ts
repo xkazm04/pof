@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { buildProposalPrompt, buildRefinePrompt } from '@/lib/one-shot/design-prompts';
 import type { CatalogDistribution } from '@/lib/catalog/gap-analysis';
+import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
+
+const rules = CANON_SEED;
 
 const dist: CatalogDistribution = {
   catalogId: 'items',
@@ -14,7 +17,7 @@ const dist: CatalogDistribution = {
 
 describe('buildProposalPrompt', () => {
   it('contains the catalog id + total + a histogram', () => {
-    const p = buildProposalPrompt('items', dist);
+    const p = buildProposalPrompt('items', dist, rules);
     expect(p).toMatch(/items/i);
     expect(p).toMatch(/Total entities: 7/);
     expect(p).toMatch(/rarity/);
@@ -22,24 +25,24 @@ describe('buildProposalPrompt', () => {
   });
 
   it('cites the under-represented niches', () => {
-    const p = buildProposalPrompt('items', dist);
+    const p = buildProposalPrompt('items', dist, rules);
     expect(p).toMatch(/Accessory/);
   });
 
   it('includes the per-catalog data schema clause', () => {
-    const p = buildProposalPrompt('items', dist);
+    const p = buildProposalPrompt('items', dist, rules);
     expect(p).toMatch(/schema/i);
     expect(p).toMatch(/rarity/);
   });
 
   it('embeds the @@CALLBACK marker', () => {
-    const p = buildProposalPrompt('items', dist);
+    const p = buildProposalPrompt('items', dist, rules);
     expect(p).toMatch(/@@CALLBACK:[^\s]+/);
     expect(p).toMatch(/@@END_CALLBACK/);
   });
 
   it('respects the userHint', () => {
-    const p = buildProposalPrompt('items', dist, 'a melee weapon at tier 4');
+    const p = buildProposalPrompt('items', dist, rules, 'a melee weapon at tier 4');
     expect(p).toMatch(/melee weapon at tier 4/);
   });
 });
@@ -49,9 +52,9 @@ const callbackTemplate = (p: string) => p.slice(p.indexOf('@@CALLBACK:'), p.inde
 
 describe('what the callback carries', () => {
   it('asks for the rationale inside the block, the only part that is read', () => {
-    expect(callbackTemplate(buildProposalPrompt('items', dist))).toMatch(/"rationale":/);
+    expect(callbackTemplate(buildProposalPrompt('items', dist, rules))).toMatch(/"rationale":/);
     const prior = { name: 'Iron Axe', data: {}, rationale: 'fills the gap' };
-    expect(callbackTemplate(buildRefinePrompt('items', dist, prior, 'heavier'))).toMatch(/"rationale":/);
+    expect(callbackTemplate(buildRefinePrompt('items', dist, rules, prior, 'heavier'))).toMatch(/"rationale":/);
   });
 });
 
@@ -60,21 +63,21 @@ describe('buildRefinePrompt keeps what the operator chose', () => {
   const target = { attribute: 'type', value: 'Accessory', count: 0, expected: 2 };
 
   it('stays on the picked gap', () => {
-    const p = buildRefinePrompt('items', dist, prior, 'heavier', { target });
+    const p = buildRefinePrompt('items', dist, rules, prior, 'heavier', { target });
     expect(p).toMatch(/## Target gap/);
     expect(p).toMatch(/fills the Target gap/);
     expect(p).not.toMatch(/Identify the most valuable gap/);
   });
 
   it('keeps the first direction beside the adjustment', () => {
-    expect(buildRefinePrompt('items', dist, prior, 'heavier', { userHint: 'for the swamp zone' })).toMatch(/for the swamp zone/);
+    expect(buildRefinePrompt('items', dist, rules, prior, 'heavier', { userHint: 'for the swamp zone' })).toMatch(/for the swamp zone/);
   });
 });
 
 describe('buildRefinePrompt', () => {
   it('embeds the prior proposal + user input', () => {
     const proposal = { name: 'Iron Axe', data: { type: 'Weapon', subtype: 'Axe' }, rationale: 'fills the gap' };
-    const p = buildRefinePrompt('items', dist, proposal, 'make it heavier');
+    const p = buildRefinePrompt('items', dist, rules, proposal, 'make it heavier');
     expect(p).toMatch(/Iron Axe/);
     expect(p).toMatch(/make it heavier/);
   });
@@ -88,7 +91,7 @@ describe('buildProposalPrompt — coverage honesty', () => {
       gapBasis: 'none', unmeasured: ['status', 'area'],
       coverage: { status: { covered: 0, of: 3 }, area: { covered: 0, of: 3 } },
     };
-    const p = buildProposalPrompt('quests', quests);
+    const p = buildProposalPrompt('quests', quests, rules);
     expect(p).toContain('not measured');
     expect(p).not.toContain('distribution looks balanced');
   });
@@ -99,12 +102,12 @@ describe('buildProposalPrompt — coverage honesty', () => {
       underrepresented: [{ attribute: 'rarity', value: 'Common', count: 34, expected: 57 }],
       gapBasis: 'expected-share',
     };
-    expect(buildProposalPrompt('items', items)).toContain('rarity=Common: expected ~57, have 34');
+    expect(buildProposalPrompt('items', items, rules)).toContain('rarity=Common: expected ~57, have 34');
   });
 
   it('an old persisted distribution (no gapBasis) with no rows is not called balanced', () => {
     const old: CatalogDistribution = { ...dist, underrepresented: [] };
-    expect(buildProposalPrompt('items', old)).not.toContain('distribution looks balanced');
+    expect(buildProposalPrompt('items', old, rules)).not.toContain('distribution looks balanced');
   });
 });
 
@@ -113,13 +116,13 @@ describe('buildProposalPrompt — target gap', () => {
   const target = { attribute: 'rarity', value: 'Common', count: 34, expected: 57 };
 
   it('renders the picked gap as a Target gap section and stops delegating the pick', () => {
-    const p = buildProposalPrompt('items', dist, undefined, target);
+    const p = buildProposalPrompt('items', dist, rules, undefined, target);
     expect(p).toContain('## Target gap');
     expect(p).toContain('rarity=Common: expected ~57, have 34');
     expect(p).not.toContain("designer's call");
   });
 
   it('[guard] without a target the prompt is unchanged: no Target gap section', () => {
-    expect(buildProposalPrompt('items', dist)).not.toContain('## Target gap');
+    expect(buildProposalPrompt('items', dist, rules)).not.toContain('## Target gap');
   });
 });

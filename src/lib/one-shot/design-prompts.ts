@@ -4,7 +4,7 @@ import { gapTargetLine, type GapTargetSpec } from '@/lib/catalog/gap-analysis/ra
 import { arpgLawsRelevantTo } from './arpg-laws-map';
 import { canonContextFor } from '@/lib/catalog/canon/canonContext';
 import { DEFAULT_CANON_PROFILE, rulesForProfile } from '@/lib/games/canonProfiles';
-import { useCanonStore } from '@/components/layout-lab/canonStore';
+import type { ProjectRule } from '@/lib/catalog/canon/types';
 import type { OneShotProposal } from '@/stores/oneShotJobStore';
 
 function nextCallbackId(): string {
@@ -77,13 +77,15 @@ The operator picked this gap to fill — design for it, do not choose another:
 export function buildProposalPrompt(
   catalogId: string,
   dist: CatalogDistribution,
+  /** The canon as stored (`listRules()`). The browser's canon store is never filled on the server. */
+  rules: ProjectRule[],
   userHint?: string,
   target?: GapTargetSpec,
 ): string {
   const callbackId = nextCallbackId();
   // A NEW entity designed here is PoF's own, so its canon is the `pof` profile — never another
   // profile's world (the store holds every profile's rules).
-  const canon = canonContextFor(rulesForProfile(useCanonStore.getState().rules, DEFAULT_CANON_PROFILE), catalogId, ['game', 'project', 'art']);
+  const canon = canonContextFor(rulesForProfile(rules, DEFAULT_CANON_PROFILE), catalogId, ['game', 'project', 'art']);
   const laws = arpgLawsRelevantTo(catalogId).join(', ');
   const schema = dataSchemaFor(catalogId);
   return `# DESIGN PROPOSAL — Catalog '${catalogId}'
@@ -133,12 +135,13 @@ Exactly one callback block of valid JSON. Nothing outside the block is read, so 
 export function buildRefinePrompt(
   catalogId: string,
   dist: CatalogDistribution,
+  rules: ProjectRule[],
   prior: OneShotProposal,
   userInput: string,
   /** What the operator chose for the first proposal; a refine must not reopen either choice. */
   chosen: { target?: GapTargetSpec; userHint?: string } = {},
 ): string {
-  const base = buildProposalPrompt(catalogId, dist, chosen.userHint, chosen.target);
+  const base = buildProposalPrompt(catalogId, dist, rules, chosen.userHint, chosen.target);
   return `${base}
 
 ## Prior proposal

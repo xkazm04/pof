@@ -22,6 +22,8 @@ vi.mock('@/lib/one-shot/design-prompts', () => ({
   buildProposalPrompt: vi.fn().mockReturnValue('mock prompt'),
 }));
 
+vi.mock('@/lib/project-rules-db', () => ({ listRules: () => [] }));
+
 vi.mock('@/lib/claude-terminal/cli-service', () => ({
   startExecution: vi.fn().mockReturnValue('exec-123'),
   awaitCallback: vi.fn().mockResolvedValue({ name: 'Void Staff', data: { type: 'Weapon', rarity: 'Rare' }, rationale: 'fills a gap' }),
@@ -73,7 +75,7 @@ describe('POST /api/one-shot/propose', () => {
     const target = { catalogId: 'items', attribute: 'rarity', value: 'Common', count: 34, expected: 57, deficit: 23 };
     const res = await POST(makePost({ catalogId: 'items', distribution: MOCK_DISTRIBUTION, target }));
     expect(res.status).toBe(200);
-    expect(vi.mocked(buildProposalPrompt).mock.calls.at(-1)![3]).toEqual(target);
+    expect(vi.mocked(buildProposalPrompt).mock.calls.at(-1)![4]).toEqual(target);
   });
 
   it('refuses a target for another catalog before spawning a CLI run', async () => {
