@@ -93,7 +93,7 @@ Renders a `100vh` flex column:
 - **Header bar**: two zones. Left (WHERE): `GameSelector` (its "All pipelines" toggle only on
   Production — `hideShowAll={view !== 'production'}`), a rule, then the three view buttons
   (`role="group"` "View", `Button current`). Right: **Search** (⌘K), `<ActivityChip t={theme} />` (the
-  ONE "what is running right now" affordance), `<LabBridgeStrip t={theme} />`, the single-icon **theme
+  ONE "what is running right now" affordance), `<LabBridgeStrip t={theme} />` (Unreal games only, as on the Floor Plan), the single-icon **theme
   toggle** (`ThemeToggle`), and **More** — `LabOverflowMenu.tsx`, the ONE overflow holding **+ One-shot**
   and `<LabRouteLinks />` (the full-page `/status`, `/3d`, `/experiment`, `/story`
   jumps, still dashed + `↗`). It is a `useHeaderPopover` panel (`role="dialog"` "More"): the trigger
@@ -345,7 +345,9 @@ shell starts wide and collapses only once a narrow viewport is confirmed. Below 
 framer-motion, backdrop + Escape to close) toggled by persistent header buttons (`DrawerToggle`),
 keeping the canvas full-width. Both column bodies (`treeBody`, `pipelineBody`) are factored so they
 render identically inline (wide) or inside a drawer (narrow); picking a catalog/entity/step closes
-the drawer.
+the drawer. In the collapsed layout the entity header wraps, the canvas keeps at least 60vh and the screen
+scrolls to it. The two zones of the lab header wrap inside themselves, and `useHeaderPopover` moves an open
+panel back inside the window. `/3d` stacks its two rails around the viewport below 760 px.
 
 **Step source**: `getCatalogPipeline(detail.catalog.catalogId)` wins if the registry has a pipeline;
 otherwise falls back to `detail.steps` (line 47–48). The `live` flag on each step button is set when
@@ -902,7 +904,8 @@ StrictMode-safe, no `useEffect` state mutation).
 **`useRovingFocus`** (`src/components/layout-lab/hooks/useRovingFocus.ts`):
 Implements roving tabindex for ordered lists of interactive elements (the nav rail and pipeline
 rail). Manages a single `tabIndex={0}` among siblings; Arrow Down/Up (and j/k vim keys), Home/End
-move focus; Enter activates. Used by `PipelineRail` (step timeline) and `CatalogTree` (catalog
+move the DOM focus with the cursor, starting from the focused row; Enter activates that row; Ctrl, Cmd and Alt
+combinations are left to the page. Used by `PipelineRail` (step timeline) and `CatalogTree` (catalog
 rows).
 
 ### Chrome
