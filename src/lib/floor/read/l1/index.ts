@@ -62,9 +62,9 @@ export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefin
   if (room === 'quests') { const c = questsCollection(game, title ?? 'Quests'); if (c) return c; }
   if (room === 'dialogue') { const c = dialogueCollection(game, title); if (c) return c; }
   if (room === 'achievements') { const c = achievementsCollection(game, snap?.production?.achievements, area); if (c) return c; }
-  if (room === 'enemies') { const c = enemiesCollection(game); if (c) return c; }
-  if (room === 'abilities') { const c = abilitiesCollection(game); if (c) return c; }
-  if (room === 'llm-cost') return llmCostCollection(game);
+  if (room === 'enemies') { const c = enemiesCollection(game, title); if (c) return c; }
+  if (room === 'abilities') { const c = abilitiesCollection(game, title); if (c) return c; }
+  if (room === 'llm-cost') return llmCostCollection(game, title);
 
   const cat = catalogsOf(game).find((c) => c.catalogId === room);
   if (cat) { const c = catalogCollection(game, cat, area); return c && { ...c, ...sharedLine(game, room) }; }

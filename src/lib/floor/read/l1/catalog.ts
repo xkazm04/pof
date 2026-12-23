@@ -234,12 +234,12 @@ export function economyFlowsCollection(game: FloorGame, area: FloorL0Area | unde
 export const MODEL_DECISIONS = ['ship.agents', 'ship.budget', 'tech.playtimeAi'] as const;
 
 /** The whole studio's model spend (partial: not this game's cost). */
-export function llmCostCollection(game: FloorGame): L1 {
+export function llmCostCollection(game: FloorGame, title = 'LLM involvement'): L1 {
   const s = getSpendDashboard();
   const cards = game.snapshot ? decisionCards(game, game.snapshot, MODEL_DECISIONS) : [];
   const usd = (n: number) => Math.round(n * 100) / 100;
   return compact({
-    gameId: game.id, node: 'llm-cost', title: 'LLM involvement', real: true, kindHint: 'info', source: 'Poof\'s own log of model runs.',
+    gameId: game.id, node: 'llm-cost', title, real: true, kindHint: 'info', source: 'Poof\'s own log of model runs.',
     partial: 'This is what the whole studio has spent on models, for every game together. Runs are not recorded per game, so this game\u2019s share is unknown.',
     rows: [], facets: [],
     facts: [

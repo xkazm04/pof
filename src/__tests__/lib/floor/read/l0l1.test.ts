@@ -148,6 +148,12 @@ describe('L1 rooms', () => {
     expect(buildL1(g, 'nowhere')).toBeUndefined();
   });
 
+  it('opens a room under the name the agent gave it on the plan', () => {
+    seed();
+    must(setStructure(G, { groups: [{ id: 'all', label: 'All', order: 0 }], areas: [{ id: 'llm-cost', group: 'all', label: 'AI spend', state: 'partial' }], reason: 'Plain names.', by: 'Claude Code' }, o()));
+    expect(buildL1(game(), 'llm-cost')?.title).toBe('AI spend');
+  });
+
   it('derives rows and coverage from the snapshot', () => {
     seed();
     const g = game();

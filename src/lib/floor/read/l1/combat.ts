@@ -33,7 +33,7 @@ function sum(states: readonly L1Coverage[]): L1Coverage {
   return states.includes('missing') ? 'missing' : 'unknown';
 }
 
-export function enemiesCollection(game: FloorGame): FloorL1 | null {
+export function enemiesCollection(game: FloorGame, title = 'Enemies'): FloorL1 | null {
   const rows = combatTables(game)?.tables.enemies ?? [];
   if (!rows.length) return null;
   const reg = enemyTables(game)?.sibling('enemy_register');
@@ -52,7 +52,7 @@ export function enemiesCollection(game: FloorGame): FloorL1 | null {
     ...[...steps].map(([id, title]) => F(`step:${id}`, title, 'real: this check in the game\'s enemy register', { group: 'step', measured: true })),
   ] : [F('data', 'Numbers', 'real: a row in the game\'s enemies table', { measured: true })];
   return {
-    gameId: game.id, node: 'enemies', title: 'Enemies', real: true, kindHint: 'library',
+    gameId: game.id, node: 'enemies', title, real: true, kindHint: 'library',
     source: steps.size ? 'The game\'s own enemies table and its enemy register (one list of checks per enemy).' : 'The game\'s own enemies table.',
     rows: rows.map((r, i) => {
       const v = r.values;
@@ -85,13 +85,13 @@ const plain = (v: unknown): string | undefined => {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : undefined;
 };
 
-export function abilitiesCollection(game: FloorGame): FloorL1 | null {
+export function abilitiesCollection(game: FloorGame, title = 'Abilities'): FloorL1 | null {
   const combat = combatTables(game);
   const pw = combat?.tables.powers ?? [];
   const ml = combat?.tables.melee ?? [];
   if (!combat || pw.length + ml.length === 0) return null;
   return {
-    gameId: game.id, node: 'abilities', title: 'Abilities', real: true, kindHint: 'library',
+    gameId: game.id, node: 'abilities', title, real: true, kindHint: 'library',
     source: 'The game\'s own tables of ghost powers and close-combat moves.',
     facets: [
       F('data', 'Numbers', 'real: a row in the game\'s powers or close-combat table', { measured: true }),
