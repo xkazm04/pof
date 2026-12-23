@@ -47,7 +47,7 @@ export function ActivityChip({ t, onOpenDrain }: { t: LabTheme; onOpenDrain?: (c
 
   return (
     <span {...wrapperProps} style={{ position: 'relative', display: 'inline-flex' }}>
-      <Tooltip content={open ? null : summary.detail} placement="bottom" multiline>
+      <Tooltip content={open ? null : summary.lanes.map((l) => <span key={l.id} className="block">{l.title}: {l.label}</span>)} placement="bottom" multiline>
       <Button
         onClick={toggle}
         mono

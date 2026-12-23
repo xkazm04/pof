@@ -119,6 +119,16 @@ describe('ActivityChip — one place to see what is running', () => {
     expect(useOneShotLabStore.getState().panelOpen).toBe(true);
   });
 
+  it('the hint of the chip puts each lane on its own line', async () => {
+    fetchDrainLease.mockResolvedValue(FREE);
+    render(<ActivityChip t={LIGHT} />);
+    await waitFor(() => expect(chip().getAttribute('data-state')).toBe('idle'));
+    fireEvent.pointerEnter(chip(), { pointerType: 'mouse' });
+    const lines = [...screen.getByRole('tooltip').querySelectorAll('span.block')].map((l) => l.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toMatch(/^One-shot: /);
+  });
+
   it('states its blind spots instead of implying it sees everything', async () => {
     fetchDrainLease.mockResolvedValue(FREE);
     render(<ActivityChip t={LIGHT} />);
