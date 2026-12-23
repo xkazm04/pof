@@ -327,9 +327,13 @@ function riverAnchors({ recipe, fn, layout }: AnchorWorld): Map<string, Pose> {
   const offBridge = (p: Vec2): boolean => p[0] < b.min[0] || p[0] > b.max[0] || p[1] < b.min[2] || p[1] > b.max[2];
   const [tx, tz] = recipe.town.centre;
   const W = river.waterHalfWidth;
-  // The river's stretch inside the grid, every metre along it.
+  // The river's stretch inside the grid, every metre along it. Far from the bridge the ground's river runs on straight
+  // while `centre` keeps bending, up to 39 m away from it: only where the two agree is there a bend to stand at.
   const along: number[] = [];
-  for (let s = -L; s <= L; s += 1) if (inGrid(river.centre(s), 0)) along.push(s);
+  for (let s = -L; s <= L; s += 1) {
+    const c = river.centre(s);
+    if (inGrid(c, 0) && Math.abs(river.across(c[0], c[1])) < 0.5) along.push(s);
+  }
 
   /* -- bridge-approach */
   const [west, east] = recipe.bridge.a[0] <= recipe.bridge.b[0] ? [recipe.bridge.a, recipe.bridge.b] : [recipe.bridge.b, recipe.bridge.a];

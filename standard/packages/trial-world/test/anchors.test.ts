@@ -95,6 +95,16 @@ describe('resolveAnchors on the r2 recipe', () => {
     expect([...v.anchors.keys()].sort()).toEqual([...anchors.keys()].sort());
   });
 
+  it('stands river-bend-1 at a bend the ground has, also where the bridge is far from the middle of the world', () => {
+    // From a bridge near a corner the river runs on past the stretch the height function bends; there it is straight.
+    const v = world({ ...R2, bridge: { a: [380, 300], b: [420, 250] } });
+    const river = v.fn.river;
+    const bend = v.anchors.get('river-bend-1')!;
+    const s = river.along(bend.x, bend.z);
+    const c = river.centre(s);
+    expect(Math.abs(river.across(c[0], c[1]))).toBeLessThan(0.5);
+  });
+
   it('places the river anchors as their words say', () => {
     const river = fn.river;
     const W = river.waterHalfWidth;
