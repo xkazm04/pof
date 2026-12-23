@@ -61,6 +61,13 @@ function onto(to: PlayScreen, before: Step, sets: readonly Assign[] | undefined,
   return moves === undefined ? st : { ...st, flags: applySets(st.flags, moves, bounds) };
 }
 
+/** What the way `via` writes as it leaves `screen`: a failed roll writes its own, never the success's. */
+function setsOf(screen: DivertGame["screens"][number], via: NonNullable<Step["via"]>): readonly Assign[] | undefined {
+  if (!("choice" in via)) return screen.next?.find((r) => r.id === via.route)?.sets;
+  const c = screen.choices.find((x) => x.id === via.choice);
+  return via.roll?.ok === false ? c?.check?.fail.sets : c?.sets;
+}
+
 /**
  * The play after a way on was taken from `from`. `next` is where the engine took it (`from` itself when the way named a
  * screen the game lacks); `ahead` is the screen written ahead for `from`'s step; `choiceId` and `moves` are the choice
@@ -76,7 +83,7 @@ export function divert(g: DivertGame, from: Play, next: Play, ahead: string | un
     const to = find(ahead);
     if (to === undefined || took.via === undefined || LIVE_SCREEN_RE.test(here.screen) || to.id === took.screen || to.id === here.screen || find(took.screen)?.ending !== undefined) return next;
     const via = took.via;
-    const sets = "choice" in via ? screen.choices.find((c) => c.id === via.choice)?.sets : screen.next?.find((r) => r.id === via.route)?.sets;
+    const sets = setsOf(screen, via);
     return arrive([...from.walk, onto(to, here, sets, via, g)]);
   }
   if (next !== from) return next;
