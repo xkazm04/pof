@@ -240,6 +240,11 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   until it is read on the new one. A session thought whose inbox item is unread says so; once read, a `running` or
   `applying` one offers **Tell my session again** (the resume route, `canTellSessionAgain`), which waits for nobody, and an expired or failed item
   never asks beside the thought it left waiting.
+- **A voice is cast from the Hall** (`hall/voiceReply.ts`): every voice of the open round is marked cast, iterate or
+  decline, with a note per voice and one for the round, and sent once through the Voice room's door with its own page
+  token, under the round's game. With a cast, unmarked voices go as declined and the bar says how many; without one
+  every voice must be marked. A closed round, no round, or a game whose voices cannot be written says why and offers
+  no Confirm.
 - **On a phone the Hall shows one pane** (`hall/onePane.ts`, 720 px and under): `hall` or a section is the list,
   `hall/<kind>:<id>` is that item over the whole width. Opening one adds a history entry, so Back finds the list.
 - **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game. The log ends with the page; the

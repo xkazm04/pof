@@ -1,7 +1,8 @@
 /**
  * The reply bar's logic (prototype `hall.js` `changes` / `readonly` / `submitLabel`), pure: from the matter and the
  * owner's draft it decides the action, whether Confirm is enabled, and the ONE write it will send through which door,
- * with a sentence saying what that write does (shown before Enter). Where no door records an action (casting) the plan says so and Confirm stays off: nothing is pretended.
+ * with a sentence saying what that write does (shown before Enter). Where nothing can be sent the plan says why and no
+ * Confirm is offered: nothing is pretended.
  */
 import type { HallWrite, StatusActionBody, StudioSubmitBody } from '@/lib/floor/hallWrites';
 import type { HallDecision } from '@/lib/floor/types';
@@ -10,12 +11,14 @@ import type { Entry } from './docket';
 import { atArr } from './json';
 import { isThought, thoughtView } from './thoughtModel';
 import { thoughtModes, thoughtPlan } from './thoughtReply';
+import { voicePlan, type VoiceMark } from './voiceReply';
 
 export type ReplyMode = 'pick' | 'own' | 'ask' | 'park';
 
 export interface Draft {
   round: number; pick: string; note: string; mode: ReplyMode;
-  marks: Record<string, VariantVerdict>; notes: Record<string, string>;
+  /** Keep / drop on a Studio variant, or the verdict on a voice. */
+  marks: Record<string, VariantVerdict | VoiceMark>; notes: Record<string, string>;
   /** The take or variant held across rounds. */
   hold: string; blind: boolean; link: boolean; speed: number;
   /** The owner is answering again what was already recorded. */
@@ -40,12 +43,13 @@ export const newDraft = (e: Entry): Draft => ({
  * ever takes the owner's words away unsent.
  */
 export function unsentOf(q: Draft, w: HallWrite): Draft | undefined {
-  const sent = w.door === 'studio/handoff' ? [] : w.door === 'thoughts' ? [w.move === 'review' ? w.body.note : undefined] : w.door === 'status/actions'
+  const sent = w.door === 'studio/handoff' ? [] : w.door === 'voice/casting' ? [w.body.note] : w.door === 'thoughts' ? [w.move === 'review' ? w.body.note : undefined] : w.door === 'status/actions'
     ? [w.body.note, w.body.kind === 'answer' ? w.body.value : undefined]
     : [w.body.note, w.body.override, w.body.more?.direction];
   const note = sent.includes(q.note.trim()) ? '' : q.note;
   // Only the Studio door takes the notes on single options.
-  const carried = new Set(w.door === 'studio/submit' ? w.body.verdicts.map((v) => v.variantId) : []);
+  const carried = new Set(w.door === 'studio/submit' ? w.body.verdicts.map((v) => v.variantId)
+    : w.door === 'voice/casting' ? w.body.verdicts.map((v) => v.voiceId) : []);
   const notes = Object.fromEntries(Object.entries(q.notes).filter(([id, n]) => n.trim() && !carried.has(id)));
   return note.trim() || Object.keys(notes).length ? { ...newDraftAt(q.round), note, notes } : undefined;
 }
@@ -62,6 +66,8 @@ export interface ReplyPlan {
   /** No answer here carries words. */
   noWords?: boolean;
   placeholder?: string;
+  /** Nothing can ever be sent from this matter as it is: no Confirm is offered. */
+  closed?: boolean;
 }
 
 /** The agent's draft that waits for the owner. A decision answered before keeps that answer beside its new draft. */
@@ -101,7 +107,7 @@ function submitBody(e: Entry, q: Draft, extra: Partial<StudioSubmitBody>): Studi
   const verdicts = [...ids].map((id) => {
     const v = e.variants.find((b) => b.id === id);
     const note = q.notes[id]?.trim();
-    return { variantId: id, verdict: q.marks[id] ?? v?.verdict ?? 'none', ...(note ? { note } : {}) };
+    return { variantId: id, verdict: (q.marks[id] as VariantVerdict | undefined) ?? v?.verdict ?? 'none', ...(note ? { note } : {}) };
   });
   const note = q.note.trim();
   return { explorationId: e.exploration?.id ?? '', verdicts, ...extra, ...(note && !extra.override && !extra.more ? { note } : {}) };
@@ -117,10 +123,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
   const marked = Object.keys(q.marks).length > 0 || Object.values(q.notes).some((n) => n.trim());
   const none = (lbl: string, why: string): ReplyPlan => ({ label: lbl, valid: false, write: null, says: why });
 
-  if (e.kind === 'voice') {
-    return none(e.voiceRounds.length ? 'Cast voice' : 'Request audition',
-      `A voice cannot be cast from the Hall yet.${e.castIn ? ' Cast it in the Voice room.' : ''}`);
-  }
+  if (e.kind === 'voice') return voicePlan(e, q);
   if (isThought(e)) return thoughtPlan(e, q);
   if (e.kind === 'op') {
     if (e.op?.kind === 'inbox' && e.op.needs === 'acknowledge') {

@@ -49,6 +49,18 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
       </div>
     );
   }
+  if (plan.closed) {
+    return (
+      <div className={w.dock} data-role="hall-reply-bar">
+        <div className={w.dockRow}>
+          <span className={ui.by} data-testid="hall-says">{plan.says}</span>
+          <span className={ui.spacer} />
+          {e.castIn ? <a className={`${ui.btn} ${ui.bordered}`} href={e.castIn}>Voice room <Icon name="ext" size={14} /></a> : null}
+          <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={onSkip}>Next <Icon name="arrow" /></button>
+        </div>
+      </div>
+    );
+  }
   const plain = isPlainAnswer(e);
   /** Dismissing sends no words, so there is no field to type into. */
   const dismiss = plan.write?.door === 'status/actions' && plan.write.body.kind === 'dismiss';

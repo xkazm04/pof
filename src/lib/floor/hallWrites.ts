@@ -5,6 +5,7 @@
  *   - an answer, a confirm, a move or a problem choice  -> `POST .../status/actions`  (`recordOwnerAction`)
  *   - a variant pick, an override, verdicts, a new round -> `POST .../studio/submit`   (`submit`)
  *   - the move from onboarding to production             -> `POST .../studio/handoff`  (idempotent)
+ *   - a whole casting round's verdicts                   -> `POST .../voice/casting/submit` (the Voice room's token)
  *   - a thought's review, resume or cancel               -> `POST .../thoughts/[id]/{review,resume,cancel}`
  *
  * Neither door has an undo: a recorded write is recorded (a later answer supersedes a pending one). Every call answers
@@ -13,6 +14,7 @@
  * Client-safe: wire types only.
  */
 import type { ReviewThoughtBody } from '@pof-std/contracts';
+import { VOICE_GATE_HEADER } from '@/components/workroom/gate';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { err, ok, type Result } from '@/types/result';
@@ -24,10 +26,12 @@ export const hallDoors = {
   actions: (id: string) => `${g(id)}/status/actions`,
   submit: (id: string) => `${g(id)}/studio/submit`,
   handoff: (id: string) => `${g(id)}/studio/handoff`,
+  voiceGate: (id: string) => `${g(id)}/voice/gate`,
+  casting: (id: string) => `${g(id)}/voice/casting/submit`,
   thought: (id: string, thought: string, move: ThoughtMove) => `${g(id)}/thoughts/${encodeURIComponent(thought)}/${move}`,
 } as const;
 
-export type HallDoor = 'status/actions' | 'studio/submit' | 'studio/handoff' | 'thoughts';
+export type HallDoor = 'status/actions' | 'studio/submit' | 'studio/handoff' | 'thoughts' | 'voice/casting';
 export type ThoughtMove = 'review' | 'resume' | 'cancel';
 
 /** `POST .../status/actions` body (`OwnerAction`): exactly one of `dimension`, `problemId`, `gate` (a failed check) or `inboxId` (dismiss). */
@@ -60,11 +64,20 @@ export interface StudioSubmitBody {
   note?: string;
 }
 
+/** `POST .../voice/casting/submit` body: a verdict on every voice of the open round, at most one of them `cast`. */
+export interface CastingBody {
+  roundId: string;
+  verdicts: { voiceId: string; verdict: 'cast' | 'iterate' | 'decline'; note?: string }[];
+  note?: string;
+}
+
 /** What one write will do, decided before Enter and shown to the owner as `says`. */
 export type HallWrite =
   | { door: 'status/actions'; body: StatusActionBody; says: string }
   | { door: 'studio/submit'; body: StudioSubmitBody; says: string }
   | { door: 'studio/handoff'; says: string }
+  /** `gameId`: the ROUND's game, which may differ from the Hall's. */
+  | { door: 'voice/casting'; gameId: string; body: CastingBody; says: string }
   | { door: 'thoughts'; id: string; move: 'review'; body: ReviewThoughtBody; says: string }
   /** `again`: the thought was not stopped; the owner only sends its message to their session once more. */
   | { door: 'thoughts'; id: string; move: 'resume' | 'cancel'; again?: boolean; says: string };
@@ -105,15 +118,15 @@ async function call<T>(url: string, init?: RequestInit, conflict?: string): Prom
 }
 
 /** A page token minted for this click (cheap, never cached across clicks). */
-async function gateToken(gameId: string): Promise<Result<string, string>> {
-  const r = await call<{ token?: unknown }>(hallDoors.gate(gameId));
+async function gateToken(url: string): Promise<Result<string, string>> {
+  const r = await call<{ token?: unknown }>(url);
   if (r.ok && typeof r.data?.token === 'string') return ok(r.data.token);
   return err(`${r.ok ? 'Poof gave this page no permission to answer' : r.error.replace(/[.\s]+$/, '')}. Nothing was sent; your answer is still here.`);
 }
 
-const post = (body: unknown, token: string): RequestInit => ({
+const post = (body: unknown, token: string, header: string = STATUS_GATE_HEADER): RequestInit => ({
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', [STATUS_GATE_HEADER]: token },
+  headers: { 'Content-Type': 'application/json', [header]: token },
   body: JSON.stringify(body),
 });
 
@@ -126,7 +139,8 @@ const pick = (o: unknown, keys: string[]): Record<string, string> => {
 
 /** Sends one write through its door. The receipt names what the server recorded (inbox id, request id, ...). */
 export async function sendHallWrite(gameId: string, w: HallWrite): Promise<Result<WriteReceipt, string>> {
-  const t = await gateToken(gameId);
+  if (w.door === 'voice/casting') return sendCasting(w);
+  const t = await gateToken(hallDoors.gate(gameId));
   if (!t.ok) return t;
   if (w.door === 'status/actions') {
     const r = await call<unknown>(hallDoors.actions(gameId), post(w.body, t.data));
@@ -159,4 +173,15 @@ async function sendThought(gameId: string, w: Extract<HallWrite, { door: 'though
     : w.move === 'cancel' ? 'Cancelled' : w.again ? 'Sent to your session again' : 'Resumed';
   const warning = runner ? `${done}, but the run did not start: ${runner}` : undefined;
   return ok({ door: w.door, refs: { thoughtId: w.id }, summary: warning ?? done, ...(warning ? { warning } : {}) });
+}
+
+/** The owner's round. A cast also saves the voice at the provider; when that fails the route says so in `warning`. */
+async function sendCasting(w: Extract<HallWrite, { door: 'voice/casting' }>): Promise<Result<WriteReceipt, string>> {
+  const t = await gateToken(hallDoors.voiceGate(w.gameId));
+  if (!t.ok) return t;
+  const r = await call<unknown>(hallDoors.casting(w.gameId), post(w.body, t.data, VOICE_GATE_HEADER), CHANGED);
+  if (!r.ok) return r;
+  const warning = str((r.data as { warning?: unknown } | undefined)?.warning);
+  const done = w.body.verdicts.some((v) => v.verdict === 'cast') ? 'Voice cast' : 'Round closed with nobody cast';
+  return ok({ door: w.door, refs: { roundId: w.body.roundId }, summary: warning ? `${done}. ${warning}` : done, ...(warning ? { warning } : {}) });
 }

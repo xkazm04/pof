@@ -66,3 +66,7 @@
 [data-pane] .take { flex-wrap: wrap; row-gap: 6px; }
 [data-pane] .main { flex: 1 1 70%; }
 [data-pane] .act { margin-left: auto; }
+/* the verdict on one voice of the open round (VoiceVerdict.tsx) */
+.verdicts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.verdicts button[aria-pressed='true'] { background: var(--a); border-color: var(--a); color: var(--ai); }
+.vnote { flex: 1 1 100%; min-width: 0; resize: vertical; padding: 6px 10px; background: var(--base); border: 1px solid var(--line-2); border-radius: var(--r); font-size: 14px; }

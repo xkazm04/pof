@@ -30,7 +30,7 @@ export interface Take {
   /** A TEMP stock line (not a candidate, never cast). */
   line?: { lineId: string; beat: string; text: string; quest?: string };
 }
-export interface VoiceRound { n: number; status: string; brief?: string; sampleText?: string; ownerNote?: string; createdAt?: string; takes: Take[] }
+export interface VoiceRound { n: number; status: string; id?: string; gameId?: string; writable?: boolean; brief?: string; sampleText?: string; ownerNote?: string; createdAt?: string; takes: Take[] }
 /** One side of a conflict: the choice, and the real study that shows it. */
 export interface Choice { id: string; label: string; title: string; then?: string; study?: Variant; studyOf?: string; baseId?: string }
 
@@ -180,7 +180,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     // The staged model carries `links.l1.rowId`; the live one `l1.id`.
     const rowId = atStr(at(at(v, 'links'), 'l1'), 'rowId') ?? atStr(at(v, 'l1'), 'id') ?? v.characterId;
     const voiceRounds: VoiceRound[] = v.rounds.map((r) => ({
-      n: r.n, status: r.status, brief: atStr(r, 'brief'), sampleText: atStr(r, 'sampleText'), ownerNote: atStr(r, 'ownerNote'), createdAt: atStr(r, 'createdAt'),
+      n: r.n, status: r.status, id: atStr(r, 'id'), gameId: atStr(r, 'gameId'), writable: bool(at(r, 'writable')), brief: atStr(r, 'brief'), sampleText: atStr(r, 'sampleText'), ownerNote: atStr(r, 'ownerNote'), createdAt: atStr(r, 'createdAt'),
       takes: r.candidates.map((x, i) => takeOf(x, r.n, i)).filter((t): t is Take => t !== null),
     }));
     const inGame = obj(at(v, 'inGame'));
@@ -290,6 +290,7 @@ function cameBack(d: Docket, e: Entry, sentAt: number): boolean {
   if (e.op?.kind === 'thought-recipe' && Date.parse(atStr(e.op, 'updatedAt') ?? '') >= sentAt) return true;
   if (e.fresh && Date.parse(e.rounds.at(-1)?.createdAt ?? '') > sentAt) return true;
   if (e.decision?.proposal && !e.decision.settled && Date.parse(atStr(e.decision, 'updatedAt') ?? '') > sentAt) return true;
+  if (e.voiceRounds.some((r) => r.status === 'open' && Date.parse(r.createdAt ?? '') > sentAt)) return true;
   // The agent closed what was asked, with or without a new round.
   if (e.waiting && e.exploration?.requests?.some((r) => Date.parse(r.settledAt ?? '') > sentAt)) return true;
   // A failed check waits again: its answer ran out, or a newer failure came in.

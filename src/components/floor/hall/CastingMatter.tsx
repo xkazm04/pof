@@ -2,7 +2,7 @@
  * Voice casting (prototype `audition.js` `view` / `row`): the character beside its candidates, one shared
  * `AudioPlayer` per take; 1-9 listen, P picks the voice playing, Linked time keeps the position when switching
  * voices, a take can be held across rounds, Blind listen hides names and verdicts. TEMP stock lines stay apart from
- * cast candidates and can never be cast.
+ * cast candidates and can never be cast. The open round takes the owner's verdicts (`VoiceVerdict.tsx`).
  */
 import { useId, useState } from 'react';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -10,6 +10,8 @@ import AudioPlayer from '../media/AudioPlayer';
 import type { Take } from './docket';
 import { Icon } from './Icon';
 import { RoundBar } from './StudioMatter';
+import { VoiceVerdict } from './VoiceVerdict';
+import { markOf, openRound } from './voiceReply';
 import { Question, Tag, type MatterProps } from './parts';
 import { count, cap, hallDate } from './format';
 import { at, atStr, num } from './json';
@@ -17,14 +19,16 @@ import c from './Casting.module.css';
 import ui from './ui.module.css';
 
 function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
-  const { q, update, pick, media, onListen, listening } = p;
+  const { q, update, media, onListen, listening } = p;
   const [about, setAbout] = useState(false);
   const aboutId = useId();
   const temp = !!t.line;
   const hide = q.blind && !temp;
   const held = q.hold === t.id;
   const name = temp ? t.line?.beat ?? t.label : hide ? `Take ${t.ref}` : `${i < 0 ? `${t.ref} · ` : ''}${t.label}`;
-  const chosen = q.mode === 'pick' && q.pick === t.id;
+  const round = openRound(p.e);
+  const judged = !!round?.writable && round.takes.includes(t);
+  const chosen = judged && markOf(q, t) === 'cast';
   const cls = [c.take, temp ? c.temp : '', held ? c.held : '', listening === t.id ? c.active : '', chosen ? c.chosen : ''].filter(Boolean).join(' ');
   return (
     <div className={cls} data-option={t.id} data-sample={t.id} data-role="hall-audition-take">
@@ -42,6 +46,7 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
               linkedTime={q.link ? { t: p.clips.t, onSeek: p.clips.seek } : undefined} onPlay={() => onListen(t.id)} />
           ) : <span className={c.blank}>No sample recorded</span>}
         </div>
+        {judged ? <VoiceVerdict t={t} name={name} p={p} /> : null}
         {about && !hide ? <p id={aboutId} className={c.about}>{t.note ?? t.description}</p> : null}
       </div>
       <div className={c.act}>
@@ -52,9 +57,6 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
             <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={held} aria-label={held ? 'Release reference' : 'Hold across rounds'}
               onClick={() => update({ hold: held ? '' : t.id })}><Icon name="hold" size={18} /></button>
             </Tooltip>
-            <button type="button" className={`${ui.btn} ${ui.pick} ${c.castBtn}`} aria-pressed={chosen} aria-label={`Cast ${name}`} data-pick={t.id} onClick={() => pick(t.id)}>
-              <span>{chosen ? 'Selected' : 'Cast'}</span>
-            </button>
           </>
         )}
       </div>
@@ -74,7 +76,8 @@ export function CastingMatter(p: MatterProps) {
   const castId = atStr(cast, 'voiceId');
   const castRound = num(at(cast, 'round')) ?? e.voiceRounds.find((r) => r.takes.some((t) => t.id === castId))?.n ?? 0;
   const inGame = at(v, 'inGame');
-  const rowId = atStr(at(at(v, 'links'), 'l1'), 'rowId');
+  // The staged model carries `links.l1.rowId`; the live one `l1.id`.
+  const rowId = atStr(at(at(v, 'links'), 'l1'), 'rowId') ?? atStr(at(v, 'l1'), 'id');
   const chips = e.voiceRounds.map((r) => ({ n: r.n, title: [hallDate(r.createdAt), r.brief ?? ''].filter(Boolean).join(' · ') }));
   const title = rd ? v.question : cast ? `TEMP lines · ${v.name}` : v.name;
   return (

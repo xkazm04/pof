@@ -118,7 +118,7 @@ describe('HallApp', () => {
     expect(c.querySelector('[data-role="hall-audition-take"] audio')).not.toBeNull();
     key('p');
     expect(c.textContent).toContain('Play a candidate to select a voice.');
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/A voice cannot be cast from the Hall yet\.$/); // this game has no Voice room
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/is closed, so there is nothing to send\.$/); // this game has no Voice room
     expect([...c.querySelectorAll('button, a')].some((b) => b.textContent?.includes('Voice room'))).toBe(false);
   });
 
@@ -127,7 +127,7 @@ describe('HallApp', () => {
     const source: FloorSource = { ...fixtureSource, l0: async () => ({ ok: true, data: l0 }) };
     const { container: c } = mount('rtai', { source, item: { kind: 'voice', id: 'rtai:voice:dent' } });
     await ready(c);
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/A voice cannot be cast from the Hall yet\. Cast it in the Voice room\.$/);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/A new round is asked for in the Voice room\.$/);
     const link = [...c.querySelectorAll('a')].find((a) => a.textContent?.includes('Voice room'))!;
     const to = new URL(link.getAttribute('href')!, 'http://poof.test');
     expect(to.pathname).toBe('/voice');

@@ -19,6 +19,7 @@ import type { HallSession } from './useHall';
 import { hallMemory, useHallMemory } from './hallMemory';
 import { count } from './format';
 import { isThought, thoughtSeen } from './thoughtModel';
+import { toggleVoiceMark } from './voiceReply';
 
 export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' | 'match' | 'edit' | 'rechecks';
 export interface HallItem { kind: HallKind; id: string }
@@ -138,6 +139,8 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const pick = (id: string) => {
     if (!active || !q) return;
     if (recorded || (active.answered && !q.again)) { session.flash('Already recorded. Press Answer again to change it.'); return; }
+    // Choosing a voice casts it (or takes that back); the other verdicts are beside it.
+    if (active.kind === 'voice') { update({ marks: toggleVoiceMark(active, q, id, 'cast') }); return; }
     const marks = { ...q.marks }, off = q.mode === 'pick' && q.pick === id;
     // A picked option is not a dropped one: the drop goes, also one recorded before.
     const recordedDrop = active.variants.find((v) => v.id === id)?.verdict === 'drop';

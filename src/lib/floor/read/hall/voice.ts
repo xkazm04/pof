@@ -18,6 +18,7 @@ import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
 import { takeKey, voiceLines, voiceTakes, type VoiceLineRow } from '@/lib/floor/read/sources';
 import type { HallVoice } from '@/lib/floor/types';
+import { VOICE_GAMES } from '@/lib/voice/conn';
 
 interface VoiceRow { id: string; gameId: string; characterId: string; name: string; designPrompt: string | null; previews: string; status: string }
 interface RoundRow { id: string; gameId: string; characterId: string; roundNo: number; status: string; brief: string; sampleText: string; ownerNote: string | null; createdAt: number; closedAt: number | null }
@@ -79,6 +80,9 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
     const myRounds = rounds.filter((r) => r.characterId === cid).map((r) => ({
       n: r.roundNo,
       status: r.status,
+      // The casting door serves only these ids, under the round's own game (it may differ from the Hall's).
+      gameId: r.gameId,
+      writable: VOICE_GAMES.includes(r.gameId),
       ...compact({ id: r.id, brief: trunc(r.brief, 4000), sampleText: trunc(r.sampleText, 4000), ownerNote: trunc(r.ownerNote, 4000), createdAt: iso(r.createdAt), closedAt: iso(r.closedAt) }),
       candidates: cands.filter((c) => c.roundId === r.id).map((c) => {
         const v = voiceById.get(c.voiceId);
