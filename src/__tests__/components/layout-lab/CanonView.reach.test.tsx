@@ -37,7 +37,7 @@ beforeEach(() => {
   useCanonStore.setState({ rules: [...BASE] });
 });
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); window.sessionStorage.clear(); vi.unstubAllGlobals(); });
 
 describe('canonStore.upsert', () => {
   it('a refused POST leaves the rules unchanged and returns the server reason', async () => {
@@ -91,5 +91,51 @@ describe('CanonView editor', () => {
     await waitFor(() => expect(within(editor).getByRole('alert').textContent).toContain(REFUSAL));
     expect(posts()).toHaveLength(1);
     expect(useCanonStore.getState().rules).toEqual(BASE);
+  });
+});
+
+describe('CanonView keeps what is typed', () => {
+  const title = () => screen.queryByPlaceholderText('Rule title') as HTMLInputElement | null;
+
+  it('the form takes the focus, and Esc closes it without losing the text or the way back', () => {
+    render(<CanonView t={LIGHT} />);
+    const add = screen.getAllByText('+ Add rule')[0];
+    fireEvent.click(add);
+    expect(document.activeElement).toBe(title());
+    fireEvent.change(title()!, { target: { value: 'Half a law' } });
+    fireEvent.keyDown(title()!, { key: 'Escape' });
+    expect(title()).toBeNull();
+    expect(document.activeElement).toBe(add);
+    expect(add.textContent).toBe('+ Add rule · unsaved text');
+    fireEvent.click(add);
+    expect(title()!.value).toBe('Half a law');
+    expect(screen.getByText('Your unsaved text is back. Cancel drops it.')).toBeTruthy();
+  });
+
+  it('Edit on another rule, or another screen, does not throw a half-written rule away; Cancel does', () => {
+    const { unmount } = render(<CanonView t={LIGHT} />);
+    fireEvent.click(screen.getAllByText('+ Add rule')[0]);
+    fireEvent.change(title()!, { target: { value: 'Half a law' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(title()!.value).toBe('PoF own rule');
+    fireEvent.change(title()!, { target: { value: 'PoF own rule, sharper' } });
+    unmount();
+    render(<CanonView t={LIGHT} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit · unsaved text' }));
+    expect(title()!.value).toBe('PoF own rule, sharper');
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(screen.getByRole('button', { name: 'Edit' })).toBe(document.activeElement);
+    fireEvent.click(screen.getByText('+ Add rule · unsaved text'));
+    expect(title()!.value).toBe('Half a law');
+  });
+
+  it('a saved rule leaves no copy behind', async () => {
+    render(<CanonView t={LIGHT} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(title()!, { target: { value: 'Better' } });
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() => expect(title()).toBeNull());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy());
+    expect(window.sessionStorage.length).toBe(0);
   });
 });

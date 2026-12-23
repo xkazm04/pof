@@ -96,7 +96,7 @@ describe('CliProduce — the Produce input of every step', () => {
 
 describe('lab consumers name their controls', () => {
   it('case 6a: CanonRuleEditor Title and Body are labelled', () => {
-    render(<CanonRuleEditor t={LIGHT} rule={RULE} onSave={async (r) => ({ ok: true, data: r })} onCancel={noop} />);
+    render(<CanonRuleEditor t={LIGHT} rule={RULE} onSave={async (r) => ({ ok: true, data: r })} keepAs="canon:test" onClose={noop} />);
     expect(screen.getByLabelText('Title')).toBe(screen.getByPlaceholderText('Rule title'));
     expect(screen.getByLabelText('Body')).toBe(screen.getByPlaceholderText('Rule body / guidance'));
   });

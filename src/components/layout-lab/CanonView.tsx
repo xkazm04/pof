@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LabTheme } from './theme';
 import type { ProjectRule, RuleCategory } from '@/lib/catalog/canon/types';
 import { CANON_PROFILES, DEFAULT_CANON_PROFILE, profileOfRule } from '@/lib/games/canonProfiles';
@@ -13,12 +13,19 @@ import { LabButton } from '@/components/layout-lab/ui/controls';
 import { CANON_CATEGORIES as CATEGORIES, CanonRuleEditor } from './CanonRuleEditor';
 import { CanonIntakePanel } from './canon/canonIntakePanel';
 import { useActiveGameStore } from '@/stores/activeGameStore';
+import { useHasUnsent } from '@/hooks/useUnsent';
 import { GAMES, authoringProfileOrNull, isBuiltInGameId } from '@/lib/games/registry';
 const PROFILE_TABS = Object.values(CANON_PROFILES).map((profile) => ({ id: profile.id, label: profile.title }));
 
-function CanonRuleCard({ t, rule, onEdit, onDelete }: {
+/** Where the unsaved text of a rule is kept, and of a new one: one for each profile and category. */
+const keptRule = (rule: ProjectRule) => `canon:${profileOfRule(rule)}:${rule.id}`;
+const keptNew = (profile: string, category: RuleCategory) => `canon-new:${profile}:${category}`;
+
+function CanonRuleCard({ t, rule, unsaved, onEdit, onDelete }: {
   t: LabTheme;
   rule: ProjectRule;
+  /** The owner typed into this rule and has not saved it. */
+  unsaved?: boolean;
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
@@ -28,7 +35,7 @@ function CanonRuleCard({ t, rule, onEdit, onDelete }: {
       <div data-testid="canon-rule-head" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, marginBottom: 6 }}>
         <span className={t.fontBody} style={{ fontSize: 15, fontWeight: 600, color: t.inkDeep, flex: '1 1 220px', minWidth: 0 }}>{rule.title || <em style={{ color: t.muted }}>Untitled</em>}</span>
         <span className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', padding: '2px 8px', border: `1px solid ${t.line}`, color: t.muted, borderRadius: t.glass ? 4 : 0 }}>{rule.scope}</span>
-        {onEdit && <button onClick={onEdit} className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', cursor: 'pointer', background: 'transparent', border: `1px solid ${t.line}`, color: t.text, padding: '3px 10px', borderRadius: t.glass ? 6 : 0 }}>Edit</button>}
+        {onEdit && <button onClick={onEdit} data-canon-open={keptRule(rule)} className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', cursor: 'pointer', background: 'transparent', border: `1px solid ${t.line}`, color: t.text, padding: '3px 10px', borderRadius: t.glass ? 6 : 0 }}>{unsaved ? 'Edit · unsaved text' : 'Edit'}</button>}
         {onDelete && <button onClick={onDelete} className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', cursor: 'pointer', background: 'transparent', border: `1px solid ${t.bad}`, color: t.bad, padding: '3px 10px', borderRadius: t.glass ? 6 : 0 }}>Delete</button>}
       </div>
       <p className={t.fontBody} style={{ fontSize: 14, color: t.text, margin: 0, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{rule.body}</p>
@@ -59,6 +66,15 @@ export function CanonView({ t }: { t: LabTheme }) {
   // Deleting a law takes it out of every produce prompt for this profile; it is confirmed
   // through the shared ConfirmDialog (as entity Reset is), never fired on one click.
   const [pendingDelete, setPendingDelete] = useState<ProjectRule | null>(null);
+  const hasUnsaved = useHasUnsent();
+  // The editor takes the focus when it opens; closed, the focus goes back to the button that opened it.
+  const view = useRef<HTMLDivElement>(null);
+  const opener = useRef<string | null>(null);
+  useEffect(() => {
+    if (editingId !== null || !opener.current) return;
+    [...(view.current?.querySelectorAll<HTMLElement>('[data-canon-open]') ?? [])].find((el) => el.dataset.canonOpen === opener.current)?.focus();
+    opener.current = null;
+  }, [editingId]);
   const selectedProfile = CANON_PROFILES[selectedProfileId];
   const drifted = driftCount(drift?.byProfile[selectedProfileId]);
   const undoable = (drift?.adopted ?? []).filter((a) => a.profile === selectedProfileId).length;
@@ -74,6 +90,7 @@ export function CanonView({ t }: { t: LabTheme }) {
       ...(selectedProfileId === DEFAULT_CANON_PROFILE ? {} : { profile: selectedProfileId }),
     });
     setEditingId(id);
+    opener.current = keptNew(selectedProfileId, category);
   };
 
   const closeEditor = () => { setEditingId(null); setDraft(null); };
@@ -93,7 +110,7 @@ export function CanonView({ t }: { t: LabTheme }) {
   };
 
   return (
-    <div style={{ overflow: 'auto', flex: 1, padding: '28px 36px' }}>
+    <div ref={view} style={{ overflow: 'auto', flex: 1, padding: '28px 36px' }}>
       <div style={{ maxWidth: 820 }}>
         <h2 className={t.fontBody} style={{ fontSize: 22, fontWeight: 700, color: t.inkDeep, margin: '0 0 4px' }}>{selectedProfile.title} Canon</h2>
         <p className={t.fontBody} style={{ fontSize: 14, color: t.muted, marginBottom: 28 }}>
@@ -102,7 +119,7 @@ export function CanonView({ t }: { t: LabTheme }) {
         <div style={LAB_TABBAR_SCOPE}><TabBar
           tabs={PROFILE_TABS}
           activeId={selectedProfileId}
-          onChange={(profileId) => { setSelectedProfileId(profileId); closeEditor(); setReviewOpen(false); }}
+          onChange={(profileId) => { setSelectedProfileId(profileId); opener.current = null; closeEditor(); setReviewOpen(false); }}
           layoutId="canon-profile-tab"
           accent={t.ink}
           ariaLabel="Canon profile"
@@ -141,23 +158,24 @@ export function CanonView({ t }: { t: LabTheme }) {
                 <span style={{ flex: 1, height: 1, background: t.line }} />
                 <button
                   onClick={() => handleAdd(cat)}
+                  data-canon-open={keptNew(selectedProfileId, cat)}
                   className={t.fontMono}
                   style={{ fontSize: 'var(--lab-fs-xs)', cursor: 'pointer', background: 'transparent', border: `1px solid ${t.line}`, color: t.muted, padding: '4px 12px', borderRadius: t.glass ? 6 : 0 }}
                 >
-                  + Add rule
+                  {hasUnsaved(keptNew(selectedProfileId, cat)) ? '+ Add rule · unsaved text' : '+ Add rule'}
                 </button>
               </div>
               {draft?.category === cat && editingId === draft.id && (
-                <CanonRuleEditor key={draft.id} t={t} rule={draft} onSave={handleSave} onCancel={closeEditor} />
+                <CanonRuleEditor key={draft.id} t={t} rule={draft} keepAs={keptNew(selectedProfileId, cat)} onSave={handleSave} onClose={closeEditor} />
               )}
               {catRules.length === 0 && !(draft?.category === cat) && (
                 <p className={t.fontBody} style={{ fontSize: 14, color: t.muted, fontStyle: 'italic' }}>No {cat} rules yet.</p>
               )}
               {catRules.map((rule) =>
                 editingId === rule.id ? (
-                  <CanonRuleEditor key={rule.id} t={t} rule={rule} onSave={handleSave} onCancel={closeEditor} />
+                  <CanonRuleEditor key={rule.id} t={t} rule={rule} keepAs={keptRule(rule)} onSave={handleSave} onClose={closeEditor} />
                 ) : (
-                  <CanonRuleCard key={rule.id} t={t} rule={rule} onEdit={() => { setDraft(null); setEditingId(rule.id); }} onDelete={() => setPendingDelete(rule)} />
+                  <CanonRuleCard key={rule.id} t={t} rule={rule} unsaved={hasUnsaved(keptRule(rule))} onEdit={() => { setDraft(null); setEditingId(rule.id); opener.current = keptRule(rule); }} onDelete={() => setPendingDelete(rule)} />
                 )
               )}
             </section>

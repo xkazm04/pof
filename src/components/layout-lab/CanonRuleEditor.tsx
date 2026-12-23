@@ -7,7 +7,7 @@
  * Scope is a picker of `global` + the registered catalogs (a typo can no longer be typed), and a
  * refused save keeps the editor open with the server's reason instead of vanishing.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '@/lib/catalog/pipelines/registry.generated';
 import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
 import { reachSummary, ruleReach } from '@/lib/catalog/canon/ruleReach';
@@ -16,20 +16,25 @@ import type { ProjectRule, RuleCategory } from '@/lib/catalog/canon/types';
 import type { Result } from '@/types/result';
 import type { LabTheme } from './theme';
 import { Lbl, LabButton, LabInput, LabTextarea } from '@/components/layout-lab/ui/controls';
+import { useUnsent } from '@/hooks/useUnsent';
 
 export const CANON_CATEGORIES: RuleCategory[] = ['game', 'art', 'project'];
 
-export function CanonRuleEditor({ t, rule, onSave, onCancel }: {
+export function CanonRuleEditor({ t, rule, keepAs, onSave, onClose }: {
   t: LabTheme;
   rule: ProjectRule;
+  /** Where the unsaved text is kept: the rule, or the place a new one is added (its id changes each time). */
+  keepAs: string;
   /** Resolves with the server's verdict; the editor closes only via the parent on success. */
   onSave: (r: ProjectRule) => Promise<Result<ProjectRule, string>>;
-  onCancel: () => void;
+  onClose: () => void;
 }) {
-  const [title, setTitle] = useState(rule.title);
-  const [body, setBody] = useState(rule.body);
-  const [scope, setScope] = useState(rule.scope);
-  const [category, setCategory] = useState<RuleCategory>(rule.category);
+  // What is typed outlives the editor: another rule, tab or screen, or Esc, does not lose it. Cancel and Save let it go.
+  const [{ title, body, scope, category }, setFields, forget] = useUnsent(keepAs, { title: rule.title, body: rule.body, scope: rule.scope, category: rule.category });
+  const set = (patch: Partial<Pick<ProjectRule, 'title' | 'body' | 'scope' | 'category'>>) => setFields({ title, body, scope, category, ...patch });
+  const [cameBack] = useState(() => title !== rule.title || body !== rule.body || scope !== rule.scope || category !== rule.category);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.querySelector('input')?.focus(); }, []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,23 +57,27 @@ export function CanonRuleEditor({ t, rule, onSave, onCancel }: {
     setError(null);
     const r = await onSave(draft);
     setSaving(false);
-    if (!r.ok) setError(`Not saved — ${r.error}`);
+    if (r.ok) forget();
+    else setError(`Not saved — ${r.error}`);
   };
 
   const selectStyle = { width: '100%', background: t.bg, color: t.text, border: `1px solid ${t.line}`, borderRadius: t.glass ? 8 : 0, padding: '9px 12px', fontSize: 15 } as const;
   return (
-    <div role="group" aria-label="Canon rule editor" style={{ border: `1px solid ${t.ink}`, borderRadius: t.glass ? 10 : 0, padding: '14px 16px', background: t.panel, marginBottom: 10 }}>
+    <div ref={box} role="group" aria-label="Canon rule editor" onKeyDown={(e) => { if (e.key === 'Escape' && !saving) { e.stopPropagation(); onClose(); } }} style={{ border: `1px solid ${t.ink}`, borderRadius: t.glass ? 10 : 0, padding: '14px 16px', background: t.panel, marginBottom: 10 }}>
+      {cameBack && (
+        <p role="status" className={t.fontBody} style={{ fontSize: 14, margin: '0 0 10px', color: t.muted }}>Your unsaved text is back. Cancel drops it.</p>
+      )}
       <div style={{ marginBottom: 8, display: 'grid', gap: 4 }}>
-        <LabInput t={t} label="Title" value={title} onChange={setTitle} placeholder="Rule title" />
+        <LabInput t={t} label="Title" value={title} onChange={(v) => set({ title: v })} placeholder="Rule title" />
       </div>
       <div style={{ marginBottom: 8, display: 'grid', gap: 4 }}>
-        <LabTextarea t={t} label="Body" value={body} onChange={setBody} rows={3} placeholder="Rule body / guidance" />
+        <LabTextarea t={t} label="Body" value={body} onChange={(v) => set({ body: v })} rows={3} placeholder="Rule body / guidance" />
       </div>
       <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
         <div style={{ flex: 1 }}>
           <Lbl t={t}>Scope</Lbl>
           <div style={{ marginTop: 4 }}>
-            <select aria-label="Scope" value={scope} onChange={(e) => setScope(e.target.value)} className={`focus-ring-inset ${t.fontBody}`} style={selectStyle}>
+            <select aria-label="Scope" value={scope} onChange={(e) => set({ scope: e.target.value })} className={`focus-ring-inset ${t.fontBody}`} style={selectStyle}>
               {scopes.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
@@ -76,7 +85,7 @@ export function CanonRuleEditor({ t, rule, onSave, onCancel }: {
         <div style={{ flex: 1 }}>
           <Lbl t={t}>Category</Lbl>
           <div style={{ marginTop: 4 }}>
-            <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as RuleCategory)} className={`focus-ring-inset ${t.fontBody}`} style={selectStyle}>
+            <select aria-label="Category" value={category} onChange={(e) => set({ category: e.target.value as RuleCategory })} className={`focus-ring-inset ${t.fontBody}`} style={selectStyle}>
               {CANON_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
@@ -91,7 +100,7 @@ export function CanonRuleEditor({ t, rule, onSave, onCancel }: {
       )}
       <div style={{ display: 'flex', gap: 8 }}>
         <LabButton t={t} onClick={() => { void save(); }} disabled={saving}>{saving ? 'Saving…' : 'Save'}</LabButton>
-        <button onClick={onCancel} className={t.fontMono} style={{ fontSize: 14, cursor: 'pointer', background: 'transparent', border: `1px solid ${t.line}`, color: t.muted, padding: '10px 16px', borderRadius: t.glass ? 8 : 0 }}>Cancel</button>
+        <button onClick={() => { forget(); onClose(); }} className={t.fontMono} style={{ fontSize: 14, cursor: 'pointer', background: 'transparent', border: `1px solid ${t.line}`, color: t.muted, padding: '10px 16px', borderRadius: t.glass ? 8 : 0 }}>Cancel</button>
       </div>
     </div>
   );
