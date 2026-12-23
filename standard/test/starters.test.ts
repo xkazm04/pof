@@ -47,6 +47,12 @@ describe.each(folders)('starter %s', (id) => {
     expect(['palette', 'names', 'tuning', 'variants'].filter((k) => typeof theme[k] !== 'object')).toEqual([]);
   });
 
+  it('goes by one name in its manifest, its page and its theme', () => {
+    const { game } = (JSON.parse(read(join(dir, 'theme.json'))) as { names: { game: string } }).names;
+    const { title } = JSON.parse(read(join(dir, 'game.poof.json'))) as { title: string };
+    expect({ manifest: title, page: /<title>([^<]*)<\/title>/.exec(read(join(dir, 'index.html')))?.[1] }).toEqual({ manifest: game, page: game });
+  });
+
   it('keeps its pictures as webp and under 1.5 MB', () => {
     const art = walkFiles(join(dir, 'art'));
     expect(art.filter((f) => !f.endsWith('.webp')).map(name)).toEqual([]);
