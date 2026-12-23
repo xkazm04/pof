@@ -28,6 +28,17 @@ export interface IngestedEntity extends CatalogEntityBase {
   provenance: IngestProvenance;
 }
 
+/**
+ * One cell its mapping's decoder (or one row its derivation) can not read. It names the table, the row and the
+ * column, because a decoder only knows the value: `integer decoder received "x"` says nothing about where to look.
+ */
+export class IngestCellError extends Error {
+  constructor(file: string, row: string, column: string, cause: unknown) {
+    super(`${file}, ${row}, column "${column}": ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    this.name = 'IngestCellError';
+  }
+}
+
 export interface TableIngestResult {
   catalogId: string;
   sourceFile: string;
@@ -216,7 +227,13 @@ export function ingestRecords(table: TsvTable, opts: IngestTableOptions): TableI
     for (const column of audit.mapped) {
       const rule = opts.map[column];
       if (rule.kind !== 'mapped') continue;
-      for (const value of applyDecode(row[column], rule.decode)) applyTo(entity, rule.to, value);
+      let values: DecodedValue[];
+      try {
+        values = applyDecode(row[column], rule.decode);
+      } catch (e) {
+        throw new IngestCellError(opts.sourceFile, keyLabel, column, e);
+      }
+      for (const value of values) applyTo(entity, rule.to, value);
     }
 
     // Indexed power slots are sparse when an upstream row leaves an earlier slot empty.

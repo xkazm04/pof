@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type Database from 'better-sqlite3';
 import { auditColumns, type FieldMap } from '@/lib/catalog/ingest/fieldMap';
+import { IngestCellError } from '@/lib/catalog/ingest/run';
 import type { TsvRefusal } from '@/lib/catalog/ingest/tsv';
 import { resolveLinks, type LinkReport } from './links';
 import { getReferenceSource, type ReferenceSource, type ReferenceTableSpec } from './sources';
@@ -18,6 +19,9 @@ import { recordRun, upsertWrappers, type StoreReport } from './wrappers-db';
 import { getTechnique } from '@/lib/catalog/reference/techniques';
 import { censusTable } from './census';
 import { expandGlob, isGlobPattern } from './pathCoverage';
+
+/** Why a table yielded nothing: a parser limit, or a cell its mapping can not decode (message only). */
+export type TableRefusal = Pick<TsvRefusal, 'message'> & Partial<TsvRefusal>;
 
 export interface TableRunSummary {
   file: string;
@@ -36,7 +40,7 @@ export interface TableRunSummary {
   /** Mapped columns holding sentinel-looking values their mapping does NOT drop — decode them or explain. */
   sentinelColumns: { column: string; values: string[] }[];
   mappingVersion: string;
-  refusal?: TsvRefusal;
+  refusal?: TableRefusal;
   /**
    * Present only for a GLOB spec: how many files it matched, how many of them yielded no record
    * (read fine, nothing to wrap — spelled apart from a failure), and which were refused.
@@ -121,6 +125,19 @@ const MISSING_SUMMARY = {
 } as const;
 
 /**
+ * `wrapTable`, with an unreadable cell answered as a REFUSED table instead of a throw: one bad cell in one file used to
+ * abort the whole run, so none of the source's other tables were stored and no run was recorded.
+ */
+function wrapOrRefuse(source: ReferenceSource, spec: ReferenceTableSpec, text: string, now?: string): TableWrapResult | TableRefusal {
+  try {
+    return wrapTable(source, spec, text, now);
+  } catch (e) {
+    if (e instanceof IngestCellError) return { message: e.message };
+    throw e;
+  }
+}
+
+/**
  * A GLOB spec: every matching file is wrapped on its own (its path is its wrappers' identity),
  * then the spec is summarised ONCE. The audit is read from the first wrapped file — a glob spec
  * reads one technique whose column set is fixed by the reader — with unjudged columns unioned
@@ -141,8 +158,9 @@ function wrapGlobSpec(
   const results: TableWrapResult[] = [];
   const refused: string[] = [];
   for (const file of matched) {
-    const result = wrapTable(source, { ...spec, file }, read(join(dataRoot, file)), now);
-    if (result.refusal) refused.push(file);
+    const result = wrapOrRefuse(source, { ...spec, file }, read(join(dataRoot, file)), now);
+    if ('message' in result) refused.push(`${file} (${result.message})`);
+    else if (result.refusal) refused.push(`${file} (${result.refusal.message})`);
     else results.push(result);
   }
   const wrappers = results.flatMap((r) => r.wrappers);
@@ -200,7 +218,14 @@ export function ingestSourceFromDir(sourceId: string, dataRoot: string, deps: In
       });
       continue;
     }
-    const result = wrapTable(source, spec, text, deps.now);
+    const result = wrapOrRefuse(source, spec, text, deps.now);
+    if ('message' in result) {
+      tables.push({
+        ...MISSING_SUMMARY, file: spec.file, catalogId: spec.catalogId, status: 'refused',
+        unclassified: [], declaredButAbsent: [], sentinelColumns: [], refusal: result,
+      });
+      continue;
+    }
     tables.push(summarizeTable(result, spec.map));
     all = all.concat(result.wrappers);
   }
