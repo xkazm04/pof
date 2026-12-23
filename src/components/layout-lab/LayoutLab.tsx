@@ -83,7 +83,6 @@ export function LayoutLab() {
 
   const workQueue = useLabWorkQueue(catalogId, entityId, nav.open); // Matrix queue: Next opens each stop like a cell
 
-  // Names this entry as the lab (legacy=0) before pushing legacy=1, so Back returns here.
   // The skip link's target: Baseline's <main id="lab-canvas"> exists only on the composed Catalogs
   // screen; every other screen (Cockpit, Studio, Matrix, Canon, the empty-game board) is reached at the
   // view wrapper.
@@ -167,7 +166,7 @@ export function LayoutLab() {
               one-shot orchestrator in one vocabulary.
               (Replaces the old RunnerChip + LabJobsChip pair, which shared nothing.) */}
           <ActivityChip t={theme} onOpenDrain={openDrain} />
-          <LabBridgeStrip t={theme} />
+          {ue && <LabBridgeStrip t={theme} />}
           <ThemeToggle themeId={themeId} onToggle={() => setPrefs({ themeId: themeId === 'light' ? 'dark' : 'light' })} />
           <LabOverflowMenu>
             <Button onClick={() => setPanelOpen(true)}>+ One-shot</Button>
