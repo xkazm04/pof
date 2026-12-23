@@ -68,7 +68,7 @@ export const EXAMPLE_SKIP: Record<string, string> = {
  */
 export const READ_ONLY_POST: Record<string, string> = {
   '/api/combat-simulator': 'runCombatSimulationBatched over the posted scenario — pure Monte-Carlo, nothing persisted',
-  '/api/economy-simulator/sweep': 'runSensitivitySweep over the posted config — pure compute (the plain /economy-simulator simulate DOES saveRun, and its tool is annotated as a write)',
+  '/api/economy-simulator/sweep': 'runSensitivitySweep over the posted config — pure compute (the plain /economy-simulator route also serves save-run, so its tool is annotated as a write although the simulate action it sends stores nothing)',
   '/api/project-health': 'computeProjectHealth fuses the posted checklist/perf/crash inputs — reads no table, writes none',
   '/api/asset-code-oracle': 'analyzeConsistency over the posted classes/assets/dependencies — pure analysis',
   '/api/filesystem/scan-project': 'walks Source/ + .uproject on disk with fs reads only; the result is returned, not stored',
