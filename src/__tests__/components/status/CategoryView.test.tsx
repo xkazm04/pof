@@ -50,6 +50,14 @@ vi.mock('@/lib/catalog/pipeline-registry', async (importOriginal) => {
   };
 });
 
+describe('CategoryView, an address that names no catalog', () => {
+  it('says the catalog does not exist, not that it is empty', async () => {
+    const { container } = render(<CategoryView catalogId="no-such-catalog" onFocusEntity={vi.fn()} onPickCatalog={vi.fn()} />);
+    await waitFor(() => expect(container.textContent).toContain('There is no catalog called no-such-catalog'));
+    expect(container.textContent).not.toContain('No entities seeded');
+  });
+});
+
 function ent(id: string, name: string): CatalogEntityBase {
   return { id, catalogId: 'items', name, categoryPath: [], tags: [], lifecycle: 'planned', links: [] };
 }

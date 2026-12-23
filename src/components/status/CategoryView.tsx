@@ -17,6 +17,7 @@
  */
 import { useMemo, useState } from 'react';
 import '@/lib/catalog/pipelines/registry.generated';
+import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
 import { buildCategoryNodes } from '@/lib/status/itemFocusModel';
 import { swimlaneCtxFromReads, readNotices } from '@/lib/status/statusReads';
@@ -159,7 +160,9 @@ export function CategoryView({
       {/* Live region so the load/empty transition is announced, not just drawn. */}
       <div role="status" aria-live="polite" style={{ fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-muted)' }}>
         {loading && 'Loading gate evidence — the grades below are not final yet…'}
-        {!loading && nodes.length === 0 && 'No entities seeded in this catalog — nothing to rank yet.'}
+        {!loading && nodes.length === 0 && (getCatalogPipeline(catalogId)
+          ? 'No entities seeded in this catalog — nothing to rank yet.'
+          : `There is no catalog called ${catalogId}. Go back to all catalogs to pick one.`)}
       </div>
 
       {/* A failed read is SAID, never graded around (same wording family as Pipelines). */}
