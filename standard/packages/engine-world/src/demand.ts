@@ -60,8 +60,8 @@ function addLayer(into: Needs, layer: LayerEntry, table: readonly ResourceDescri
   }
 }
 
-/** Positions every metre from the start, plus the last point. */
-function* walk(points: readonly (readonly [number, number])[]): Generator<[number, number]> {
+/** Positions every metre along a route from its start, plus its last point: the steps every measure of a route is taken at. */
+export function* metresAlong(points: readonly (readonly [number, number])[]): Generator<[number, number]> {
   let travelled = 0;
   let next = 0;
   for (let i = 1; i < points.length; i++) {
@@ -139,7 +139,7 @@ export function routeDemand(world: World, catalog: Catalog, shards: CatalogShard
   let peakBytes = 0;
   let first = true;
   let current = '';
-  for (const [wx, wz] of walk(route.points)) {
+  for (const [wx, wz] of metresAlong(route.points)) {
     const [cx, cz] = cellOf(wx, wz);
     const key = `${cx},${cz}`;
     cells.add(key);

@@ -3,7 +3,7 @@
  * recomputes the wanted set at each cell change and counts what stays resident, what has to be brought in and the peak.
  */
 import type { Catalog, CatalogShard, World } from '@pof-std/contracts';
-import { residentBytes } from './demand.ts';
+import { metresAlong, residentBytes } from './demand.ts';
 import { wantedResources, type LevelPolicy, type WantedResource } from './levels.ts';
 import { residentTextureBytes } from './textureLevels.ts';
 
@@ -19,24 +19,6 @@ export interface Forecast {
   turnovers: number;
   /** Cell changes along the walk. */
   transitions: number;
-}
-
-function* walk(points: readonly (readonly [number, number])[]): Generator<[number, number]> {
-  let travelled = 0;
-  let next = 0;
-  for (let i = 1; i < points.length; i++) {
-    const [ax, az] = points[i - 1];
-    const [bx, bz] = points[i];
-    const len = Math.hypot(bx - ax, bz - az);
-    while (next <= travelled + len) {
-      const t = len === 0 ? 0 : (next - travelled) / len;
-      yield [ax + (bx - ax) * t, az + (bz - az) * t];
-      next += 1;
-    }
-    travelled += len;
-  }
-  const last = points[points.length - 1];
-  if (next - 1 < travelled) yield [last[0], last[1]];
 }
 
 function bytesOf(w: WantedResource, blockTarget: boolean): number {
@@ -69,7 +51,7 @@ export function forecastRoute(
   let first = true;
   let current = '';
   let entered = 0;
-  for (const [wx, wz] of walk(route.points)) {
+  for (const [wx, wz] of metresAlong(route.points)) {
     const fx = (wx - g.originX) / g.cellSize;
     const fz = (wz - g.originZ) / g.cellSize;
     if (!(fx >= 0 && fz >= 0 && fx <= g.cellsX && fz <= g.cellsZ)) throw new RangeError(`route ${routeId} leaves the grid at (${wx}, ${wz})`);
