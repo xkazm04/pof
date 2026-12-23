@@ -433,7 +433,11 @@ export function createOrreryEngine(
     setProps(next) {
       const prev = props;
       props = next;
-      if (prev.model !== next.model) {
+      // A finished walk rebuilds the model over the SAME nodes with new evidence. The layout is a pure
+      // function of the nodes, so the rings stand and only the paint changes: keep the user's camera.
+      const sameStory = prev.model.key === next.model.key && prev.model.raw.nodes === next.model.raw.nodes;
+      if (prev.model !== next.model && sameStory) needBake = true;
+      else if (prev.model !== next.model) {
         root = displayRoot(next.model);
         focus = next.focus >= 0 ? next.focus : root;
         vs = viewStateFor(next.model, focus);

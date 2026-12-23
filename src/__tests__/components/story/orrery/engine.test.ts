@@ -69,6 +69,30 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('new props', () => {
+  it('new evidence over the same story keeps the zoom and pan, and repaints', () => {
+    const g = graph();
+    const { engine, props } = mountEngine(buildOrreryModel(g, 'engine'));
+    engine.wheelZoom(300, 300, -200, 0);
+    vi.advanceTimersByTime(400);
+    const before = { ...engine.camera() };
+    const bakes = engine.stats().bakes;
+    engine.setProps({ ...props, model: buildOrreryModel({ ...g, evidence: { runs: [], reach: {} } }, 'engine') });
+    vi.advanceTimersByTime(100);
+    expect(engine.camera()).toEqual(before);
+    expect(engine.stats().bakes).toBe(bakes + 1);
+  });
+
+  it('another story starts at fit', () => {
+    const { engine, props } = mountEngine();
+    const fit = engine.camera().scale;
+    engine.wheelZoom(300, 300, -200, 0);
+    vi.advanceTimersByTime(400);
+    engine.setProps({ ...props, model: buildOrreryModel(graph(), 'other') });
+    expect(engine.camera().scale).toBeCloseTo(fit, 9);
+  });
+});
+
 describe('a wheel that was hidden', () => {
   it('paints again when it is shown, on the act it was diving into', () => {
     const { engine, model, props } = mountEngine();
