@@ -316,7 +316,7 @@ scripts/, shots/) plus `src/lib/preview/realization-facts.json`.
 - **B2 · Malgrave has no gate of his own (`char-darth-malgrave`): UE-GATED.** *Real state:
   seeded and browser-realized, ungated.* `src/lib/catalog/seed-characters.ts` seeds
   `char-darth-malgrave` deliberately thin on numbers: his attributes (50 hp / 12 attackPower)
-  MIRROR `bestiary-sith-lord`, linked as `role: 'archetype'`, so the two rows cannot drift
+  MIRROR `bestiary-sith-lord`, linked as `role: 'archetype'`, a hand copy that nothing compares, so the two rows can drift
   (§3 row 31). `src/lib/catalog/new-catalogs.ts` carries him in the quest and dialogue starters
   (`quest-lords-challenge`, `dialog-duel-intro`). The only gate in the repo is Vael's:
   `CHARACTER_GATE_TEST_BY_ENTITY` in `src/lib/catalog/pipelines/characters.ts` maps just
