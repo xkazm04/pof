@@ -111,6 +111,8 @@ export function taskClassForDispatchType(taskType: string | undefined | null): T
       return 'fix-content';
     case 'module-scan':
     case 'feature-review':
+    // The same review, run for every module in turn (POST /api/feature-matrix/batch-review).
+    case 'batch-review':
     case 'evaluate-track':
       return 'judge-content';
     case 'generate':

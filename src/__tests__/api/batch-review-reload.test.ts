@@ -4,6 +4,7 @@
  * be polled or stopped, and a second start spawned the same modules again.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { NextRequest } from 'next/server';
 
 const startExecution = vi.fn<(...args: unknown[]) => string>(() => 'exec-1');
@@ -28,6 +29,9 @@ describe('a batch review across a reload of its route', () => {
     const before = await load();
     expect((await before.POST(post({ projectPath: 'C:/p', moduleIds: ['arpg-combat'] }))).status).toBe(200);
     expect(startExecution).toHaveBeenCalledTimes(1);
+    // The model policy picks the model, as for the review of one feature.
+    expect(startExecution.mock.calls[0][4]).toMatchObject(resolveDispatchModelChoice({ taskType: 'feature-review' }));
+    expect(startExecution.mock.calls[0][4]).toHaveProperty('model');
 
     const after = await load();
     expect((await (await after.GET()).json()).data.batch?.status).toBe('running');

@@ -6,6 +6,7 @@ import { TaskFactory, buildTaskPrompt, resolveCallback } from '@/lib/cli-task';
 import { MODULE_LABELS } from '@/lib/module-registry';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { DEFAULT_UE_VERSION } from '@/lib/engine-facts';
 import { getOriginFromRequest, UI_TIMEOUTS } from '@/lib/constants';
 import type { SubModuleId } from '@/types/modules';
@@ -58,7 +59,11 @@ async function runBatchReview(activeBatch: BatchReviewState, projectPath: string
       const ctx = { projectName, projectPath, ueVersion };
       const prompt = buildTaskPrompt(task, ctx);
 
+      // Governed like a single feature review: the model policy picks the model and the effort.
+      const { model, effort } = resolveDispatchModelChoice({ taskType: 'batch-review' });
       const executionId = startExecution(projectPath, prompt, undefined, undefined, {
+        ...(model ? { model } : {}),
+        ...(effort ? { effort } : {}),
         enableMcp: true,
         attribution: { moduleId: mod.moduleId, taskType: 'batch-review', taskLabel: `${mod.label} Review` },
       });

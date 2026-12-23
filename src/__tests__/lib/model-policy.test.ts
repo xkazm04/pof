@@ -116,6 +116,10 @@ describe('live-dispatch model wiring (WS0)', () => {
     expect(taskClassForDispatchType('one-shot-refine')).toBe('produce-text');
   });
 
+  it('governs a review of all modules like the review of one', () => {
+    expect(taskClassForDispatchType('batch-review')).toBe(taskClassForDispatchType('feature-review'));
+  });
+
   it('unpinned resolution appends no model/effort args', () => {
     const choice = resolveDispatchModelChoice({ taskType: 'checklist' });
     const args = buildCliArgs(choice);
