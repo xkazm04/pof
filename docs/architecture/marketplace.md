@@ -36,7 +36,7 @@ apps/marketplace/
   vitest.config.ts      @m alias; environment node; caches in the root node_modules
   AGENTS.md             written by `next dev` (Next's "this is not the Next.js you know" block)
   README.md, PROVENANCE.md
-  app/                  routes (layout, globals.css, not-found, one page.tsx per route)
+  app/                  routes (layout, globals.css, not-found, error + global-error, one page.tsx per route)
   src/
     tokens.css          the ONLY file with hex colours; tokens.ts mirrors it for canvas/WebGL
     fonts.ts, fonts/    Anton + Space Grotesk via next/font/local (OFL, licences beside the files)

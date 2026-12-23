@@ -19,7 +19,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* The house frame for the not-found page and the route stubs: paper, ink, Anton display line. */
+/* The house frame for the not-found and error pages: paper, ink, Anton display line. */
 .house {
   min-height: 100svh;
   display: grid;
@@ -49,18 +49,20 @@ body {
   color: var(--muted);
 }
 
-.house a {
+.house :is(a, button) {
   justify-self: center;
   padding: 0.55em 1.1em;
   border: var(--rule) solid var(--ink);
   box-shadow: 4px 5px var(--ink);
   background: var(--yellow);
   color: var(--ink);
+  font: inherit;
   font-weight: 700;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.house a:focus-visible {
+.house :is(a, button):focus-visible {
   outline: var(--rule) solid var(--red);
   outline-offset: 4px;
 }
