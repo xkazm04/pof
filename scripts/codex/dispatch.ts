@@ -233,12 +233,14 @@ function discard(id: string) {
   const st = loadState(id);
   if (st.task.access === 'write-verified' && existsSync(st.cwd)) {
     // rmdir removes the JUNCTION only; a recursive delete would follow it into the real node_modules.
-    const nm = join(st.cwd, 'node_modules');
-    if (existsSync(nm)) spawnSync('cmd', ['/c', 'rmdir', nm]);
-    const ref = join(st.cwd, '.reference');
-    if (existsSync(ref)) spawnSync('cmd', ['/c', 'rmdir', ref]);
-    git(repoOf(st.task), 'worktree', 'remove', '--force', st.cwd);
-    git(repoOf(st.task), 'branch', '-D', `codex/${id}`);
+    for (const link of ['node_modules', '.reference'].map((n) => join(st.cwd, n)).filter((p) => existsSync(p))) {
+      spawnSync('cmd', ['/c', 'rmdir', link]);
+      if (existsSync(link)) throw new Error(`${link} is still linked, so the worktree was left alone: removing it could reach through the link`);
+    }
+    const gone = git(repoOf(st.task), 'worktree', 'remove', '--force', st.cwd);
+    if (gone.status !== 0) throw new Error(`the worktree ${st.cwd} is still there: ${gone.stderr.trim()}`);
+    const branch = git(repoOf(st.task), 'branch', '-D', `codex/${id}`);
+    if (branch.status !== 0) console.error(`branch codex/${id} was not removed: ${branch.stderr.trim()}`);
   }
   st.status = 'discarded'; saveState(id, st);
   console.log(`discarded ${id} (run records kept in ${runDir(id)})`);
