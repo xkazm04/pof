@@ -10,6 +10,7 @@
  * The caller (the runner) moves the thought and removes the worktree; this module never touches the store.
  */
 import { exec } from 'node:child_process';
+import { killProcessTree } from '@/lib/process-tree-kill';
 import { runGit, type GitRun } from '@/lib/studio/worktree';
 import { thoughtBranch, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { ok, type Result } from '@/types/result';
@@ -21,14 +22,20 @@ export const REASON_MAX = 400;
 export interface GateOutcome { code: number; output: string; timedOut: boolean }
 export type GateRun = (command: string, cwd: string, timeoutMs: number) => Promise<GateOutcome>;
 
-/** One gate through the platform shell; stdout and stderr together. */
+/**
+ * One gate through the platform shell; stdout and stderr together. The time limit is kept here, not by `exec`: its own
+ * `timeout` ends only the shell on Windows, and the test runner under it would go on writing in the worktree.
+ */
 export const runGateCommand: GateRun = (command, cwd, timeoutMs) => new Promise((resolve) => {
-  exec(command, { cwd, timeout: timeoutMs, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, CI: '1' } }, (e, stdout, stderr) => {
+  let timedOut = false;
+  const child = exec(command, { cwd, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, CI: '1' } }, (e, stdout, stderr) => {
+    clearTimeout(timer);
     const output = `${stdout ?? ''}${stderr ? `\n${stderr}` : ''}`;
-    if (!e) return resolve({ code: 0, output, timedOut: false });
-    const code = typeof (e as { code?: unknown }).code === 'number' ? (e as { code: number }).code : 1;
-    resolve({ code: code === 0 ? 1 : code, output: output || e.message, timedOut: e.killed === true });
+    if (!e && !timedOut) return resolve({ code: 0, output, timedOut });
+    const code = typeof e?.code === 'number' ? e.code : 1;
+    resolve({ code: code === 0 ? 1 : code, output: output || (e?.message ?? ''), timedOut });
   });
+  const timer = setTimeout(() => { timedOut = true; killProcessTree(child); }, timeoutMs);
 });
 
 /** `<head>: <tail of the output>`, cut to the contract's 400 characters. */

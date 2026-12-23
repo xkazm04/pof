@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { continueThought, setRunnerDeps, thoughtRunSettled } from '@/lib/dispatch/runner';
-import { boundedReason } from '@/lib/dispatch/apply';
+import { boundedReason, runGateCommand } from '@/lib/dispatch/apply';
 import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos } from './dispatchFixture';
 
@@ -103,6 +103,33 @@ describe('apply', () => {
     restoreDeps = setRunnerDeps({ ...store.deps(), ...pathsDeps(repos) });
     const r = continueThought(GAME, t.id, 'apply');
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('runGateCommand', () => {
+  it('a check that times out leaves no process of its own running', async () => {
+    const dir = fs.mkdtempSync(path.join(repos.root, 'gate-'));
+    const beat = path.join(dir, 'beat.txt');
+    // A child of the shell that writes every 50 ms and gives up by itself after 20 s.
+    fs.writeFileSync(path.join(dir, 'beat.mjs'), [
+      "import fs from 'node:fs';",
+      `setInterval(() => fs.appendFileSync(${JSON.stringify(beat)}, '.'), 50);`,
+      'setTimeout(() => process.exit(0), 20_000);',
+    ].join('\n'));
+    const r = await runGateCommand('node beat.mjs', dir, 2_500);
+    expect(r).toMatchObject({ timedOut: true });
+    expect(r.code).not.toBe(0);
+    await new Promise((ok) => setTimeout(ok, 700)); // let the kill land
+    const at = fs.statSync(beat).size;
+    await new Promise((ok) => setTimeout(ok, 700));
+    expect(fs.statSync(beat).size).toBe(at);
+  });
+
+  it('reports the exit code and both streams of a check that ends by itself', async () => {
+    const r = await runGateCommand(`node -e "console.log('out');console.error('err');process.exit(4)"`, repos.root, 60_000);
+    expect(r).toMatchObject({ code: 4, timedOut: false });
+    expect(r.output).toContain('out');
+    expect(r.output).toContain('err');
   });
 });
 
