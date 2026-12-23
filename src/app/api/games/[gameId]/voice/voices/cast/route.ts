@@ -4,7 +4,8 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
-import { getVoiceDb, VOICE_GAMES } from '@/lib/voice/conn';
+import { writeCastingLog } from '@/lib/voice/castingView';
+import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
 import { castVoice, getVoice } from '@/lib/voice/voice-db';
 
@@ -21,7 +22,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const db = getVoiceDb();
     const v = getVoice(db, b.voiceId);
     if (!v || v.gameId !== gameId) return apiError(`no voice ${b.voiceId}`, 404);
-    return apiSuccess({ voice: castVoice(db, v.id) });
+    const voice = castVoice(db, v.id);
+    // The log names the cast voice, also one cast outside a round (null when the character has no rounds).
+    return apiSuccess({ voice, log: writeCastingLog(db, questRoot(), gameId, v.characterId) });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'voice cast POST failed', 500);
   }

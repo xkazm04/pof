@@ -16,9 +16,13 @@ type Ctx = { params: Promise<{ gameId: string }> };
 const ID = /^[a-z0-9-]+$/;
 
 export async function GET(_req: NextRequest, ctx: Ctx) {
-  const { gameId } = await ctx.params;
-  if (!VOICE_GAMES.includes(gameId)) return apiError(`No voice room for ${gameId}`, 404);
-  return apiSuccess({ voices: listVoices(getVoiceDb(), gameId) });
+  try {
+    const { gameId } = await ctx.params;
+    if (!VOICE_GAMES.includes(gameId)) return apiError(`No voice room for ${gameId}`, 404);
+    return apiSuccess({ voices: listVoices(getVoiceDb(), gameId) });
+  } catch (e) {
+    return apiError(e instanceof Error ? e.message : 'voice voices GET failed', 500);
+  }
 }
 
 export async function POST(req: NextRequest, ctx: Ctx) {
