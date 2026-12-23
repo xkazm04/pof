@@ -32,7 +32,6 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createServer as netServer } from 'node:net';
 import { dirname, extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -82,19 +81,6 @@ export interface TrialServer {
   /** Ends with `/`. */
   url: string;
   close(): Promise<void>;
-}
-
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = netServer();
-    s.unref();
-    s.on('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      const port = typeof addr === 'object' && addr ? addr.port : 0;
-      s.close(() => resolve(port));
-    });
-  });
 }
 
 /** Windows paths compare without case; elsewhere they compare as written. */
@@ -285,7 +271,6 @@ function kernelFiles(): Plugin {
 }
 
 export async function startTrialServer(o: TrialServerOptions = {}): Promise<TrialServer> {
-  const port = await freePort();
   const server = await createServer({
     configFile: false,
     root: HARNESS,
@@ -295,8 +280,8 @@ export async function startTrialServer(o: TrialServerOptions = {}): Promise<Tria
     clearScreen: false,
     server: {
       host: '127.0.0.1',
-      port,
-      strictPort: true,
+      // The system gives a free port as the server takes it: one looked up before could be gone by now.
+      port: 0,
       cors: false,
       hmr: false,
       ws: false,
@@ -312,5 +297,10 @@ export async function startTrialServer(o: TrialServerOptions = {}): Promise<Tria
     await server.close();
     throw e;
   }
-  return { url: `http://127.0.0.1:${port}/`, close: () => server.close() };
+  const address = server.httpServer?.address();
+  if (typeof address !== 'object' || address === null) {
+    await server.close();
+    throw new Error('the trial server listens on no port');
+  }
+  return { url: `http://127.0.0.1:${address.port}/`, close: () => server.close() };
 }
