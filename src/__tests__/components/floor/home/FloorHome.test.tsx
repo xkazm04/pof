@@ -43,6 +43,14 @@ describe('which game / opens', () => {
     expect(window.location.search).toBe('?g=beta&at=quests/quest:a');
   });
 
+  it('sample data that the address asks for, though no such game is in the list', async () => {
+    window.history.replaceState(null, '', '/?g=rtai&sample=1');
+    render(<FloorHome />);
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await new Promise((r) => { setTimeout(r, 20); });
+    expect(screen.getByTestId('plan').textContent).toBe('rtai|');
+  });
+
   it('without one: the game opened last, and the address then names it', async () => {
     localStorage.setItem('poof.floor.game', 'beta');
     render(<FloorHome />);

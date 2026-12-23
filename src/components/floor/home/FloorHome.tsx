@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import FloorApp from '../FloorApp';
 import { FloorBoot } from '../shell/Boot';
 import { chooseGame, useCurrentGame } from '../shell/currentGame';
+import { sampleAsked } from '../shell/sample';
 import { useGamesList } from '@/stores/gamesListStore';
 import { HomeNotice } from './HomeNotice';
 
@@ -24,6 +25,7 @@ export function FloorHome() {
   useEffect(() => { if (known) chooseGame(known); }, [known]);
 
   if (named === undefined || (!id && !listed && status !== 'error')) return <FloorBoot />;
-  if (id && (!listed || (game && !game.problem))) return <FloorApp gameId={id} title={game?.title ?? ''} />;
+  // Sample data belongs to no game of this Poof, so its game need not be in the list.
+  if (id && (!listed || (game && !game.problem) || sampleAsked())) return <FloorApp gameId={id} title={game?.title ?? ''} />;
   return <HomeNotice asked={id} game={game} games={games} unread={status === 'error'} onRetry={() => { void load({ force: true }); }} />;
 }
