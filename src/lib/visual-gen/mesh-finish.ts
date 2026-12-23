@@ -16,7 +16,8 @@ import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { bakeSizeForExtent } from './texel-density';
 import { blenderNotFound, fixedBlenderCandidates, locateBlender, type BlenderSeams } from './blender-locate';
-import { processFailureReason, runLocalProcess, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import { runBlenderProcess } from '@/lib/visual-gen/blender-process';
+import { processFailureReason, type ProcessOutcome } from '@/lib/visual-gen/local-process';
 import { readMarkerBlock } from '@/lib/visual-gen/script-markers';
 import { channelSpec, type MaterialChannel } from '@/lib/visual-gen/material-boundary';
 
@@ -681,4 +682,4 @@ export async function runMeshFinish(spec: MeshFinishSpec, deps: MeshFinishDeps =
 }
 
 // ── default spawn seam: the shared local-process seam (tested in local-process.test.ts) ──
-const defaultRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });
+const defaultRun: RunFn = runBlenderProcess;

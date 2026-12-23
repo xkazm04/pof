@@ -22,7 +22,8 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { blenderNotFound, locateBlender, type BlenderSeams } from './blender-locate';
-import { processFailureReason, runLocalProcess, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import { runBlenderProcess } from '@/lib/visual-gen/blender-process';
+import { processFailureReason, type ProcessOutcome } from '@/lib/visual-gen/local-process';
 import { readMarkerBlock } from '@/lib/visual-gen/script-markers';
 
 /** Yaws rendered by default — enough that no side of a prop goes unseen. */
@@ -184,7 +185,7 @@ export interface MeshViewsDeps extends BlenderSeams {
 }
 
 // ── default spawn seam: the shared local-process seam (tested in local-process.test.ts) ──
-const defaultRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });
+const defaultRun: RunFn = runBlenderProcess;
 
 /** Render a mesh from N yaws. A marker without a file on disk is not a view. */
 export async function runMeshViews(spec: MeshViewsSpec, deps: MeshViewsDeps = {}): Promise<MeshViewsResult> {

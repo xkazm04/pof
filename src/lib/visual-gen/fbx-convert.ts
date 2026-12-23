@@ -16,7 +16,8 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { blenderNotFound, locateBlender, type BlenderSeams } from './blender-locate';
-import { processFailureReason, runLocalProcess, type ProcessOutcome } from './local-process';
+import { runBlenderProcess } from './blender-process';
+import { processFailureReason, type ProcessOutcome } from './local-process';
 
 export interface FbxConvertSpec {
   /** Absolute path of the .fbx to convert. */
@@ -108,7 +109,7 @@ export async function runFbxConvert(spec: FbxConvertSpec, deps: FbxConvertDeps =
   const fileExists = deps.fileExists ?? existsSync;
   const statFile = deps.statFile ?? defaultStat;
   const now = deps.now ?? (() => Date.now());
-  const run: RunFn = deps.run ?? ((cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs }));
+  const run: RunFn = deps.run ?? runBlenderProcess;
 
   const located = locateBlender({ ...deps, explicit: spec.blenderPath, env, exists: fileExists });
   if (!located.path) return fail(blenderNotFound(located.probed));
@@ -137,5 +138,6 @@ export async function runFbxConvert(spec: FbxConvertSpec, deps: FbxConvertDeps =
   if (!fileExists(spec.outputPath) || (stat && stat.mtimeMs < start - MTIME_SLACK_MS)) {
     return fail(`Blender reported the GLB but it was not written at ${spec.outputPath}`, durationMs);
   }
+  if (stat?.size === 0) return fail(`Blender wrote an empty GLB at ${spec.outputPath}`, durationMs);
   return { ...parsed, output: spec.outputPath, bytes: stat?.size, durationMs };
 }
