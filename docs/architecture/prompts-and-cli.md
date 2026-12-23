@@ -301,7 +301,7 @@ draft-spec callback schema and `buildGenerateAbilityBundlePrompt` (which reads
 only `targetTag`) all speak.
 
 **One cooldown rule.** `buildGenerateAbilityBundlePrompt` resolves the ability cooldown through
-`resolveGenerateCooldown` (`@/lib/ability/generate-preflight`). An effect named "Cooldown" that
+`resolveGenerateCooldown` (`@/lib/ability/effect-codegen-prompt`). An effect named "Cooldown" that
 disagrees with it is dropped and never becomes a GE Period.
 
 Tasks whose `prompt` is empty (e.g. `featureReview`, `moduleScan`) rely entirely on
@@ -501,8 +501,8 @@ a cancel kills every in-flight pass. The runaway guard's error event carries
 | `/api/evaluator/deep-eval` | a deep-eval job |
 | `POST /api/claude-terminal/query` | any prompt a client sends. No screen of the app calls it today |
 
-Of the `TaskFactory` methods, only `featureReview` is dispatched by the app (batch review); `postProcess` serves the
-presets route. The other task types and their handlers are kept, pinned by the golden rail.
+Of the `TaskFactory` methods, only `featureReview` is dispatched by the app (batch review). `askClaude` builds the tasks
+`/api/ue-test-scaffold` returns, which it does not start. The other task types and their handlers are kept, pinned by the golden rail.
 
 ### 4.5 Prompt-evolution A/B loop (serve → record → conclude)
 
