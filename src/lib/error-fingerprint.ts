@@ -21,7 +21,14 @@ const CATEGORY_PATTERNS: { pattern: RegExp; category: ErrorCategory; extractPatt
     extractFix: (m) => `Always include ${m[1]} when using its types`,
   },
   {
-    pattern: /(?:undeclared identifier|use of undeclared identifier|is not a member of|no type named)\s*['"]?(\w+)['"]?/i,
+    // C2039 / "no member named": the class is known, the member is not. No include brings it in.
+    pattern: /'([\w~]+)'(?::)? is not a member of '(?:class |struct )?([\w:]+)|no member named '([\w~]+)' in '([\w:]+)/i,
+    category: 'other',
+    extractPattern: (m) => `${m[2] ?? m[4]}::${m[1] ?? m[3]}`,
+    extractFix: (m) => `"${m[1] ?? m[3]}" does not exist on ${m[2] ?? m[4]}: check the class header of the installed engine for its current name`,
+  },
+  {
+    pattern: /(?:undeclared identifier|use of undeclared identifier|no type named)\s*['"]?(\w+)['"]?/i,
     category: 'missing-include',
     extractPattern: (m) => m[1],
     extractFix: (m) => `Include the header that declares "${m[1]}"`,
@@ -90,14 +97,15 @@ const CATEGORY_PATTERNS: { pattern: RegExp; category: ErrorCategory; extractPatt
   },
   // Type mismatch
   {
-    pattern: /cannot convert from ['"]?(\w+)['"]? to ['"]?(\w+)['"]?/i,
+    pattern: /cannot convert(?: argument \d+)? from '?([^']+?)'? to '?([^']+?)(?:'|$)/i,
     category: 'type-mismatch',
     extractPattern: (m) => `${m[1]} → ${m[2]}`,
     extractFix: (m) => `Cast or convert from ${m[1]} to ${m[2]} explicitly`,
   },
   // Forward declaration
   {
-    pattern: /incomplete type ['"]?(\w+)['"]?/i,
+    // MSVC says "use of undefined type" (C2027), Clang "incomplete type".
+    pattern: /(?:incomplete|undefined) type ['"]?(\w+)['"]?/i,
     category: 'forward-declaration',
     extractPattern: (m) => m[1],
     extractFix: (m) => `Include the full header for "${m[1]}" instead of just forward-declaring it`,
@@ -114,7 +122,7 @@ const CATEGORY_PATTERNS: { pattern: RegExp; category: ErrorCategory; extractPatt
   },
   // Access specifier
   {
-    pattern: /(?:cannot access|is (?:a )?private|is (?:a )?protected) member/i,
+    pattern: /cannot access (?:(?:private|protected|inaccessible) )?member|is (?:a )?(?:private|protected) member/i,
     category: 'access-specifier',
     extractPattern: (_m, msg) => msg.slice(0, 60),
     extractFix: () => 'Check access specifiers — use public/protected as needed or add friend/getter',
@@ -155,12 +163,16 @@ export function fingerprintError(
   errorCode: string | null,
   file: string | null,
 ): FingerprintedError {
+  // A symbol of a module that is not linked is printed as `__declspec(dllimport) ...`.
+  // The symbol rules took `__declspec` for the function name, so every such error
+  // was one fingerprint with advice about nothing.
+  const text = message.replace(/__declspec\(\w+\)\s*/g, '');
   // Try each category pattern
   for (const rule of CATEGORY_PATTERNS) {
-    const match = message.match(rule.pattern);
+    const match = text.match(rule.pattern);
     if (match) {
-      const pattern = rule.extractPattern(match, message);
-      const fix = rule.extractFix(match, message);
+      const pattern = rule.extractPattern(match, text);
+      const fix = rule.extractFix(match, text);
       const normalized = normalizeForFingerprint(`${rule.category}:${pattern}`);
       const fingerprint = `${rule.category}-${simpleHash(normalized)}`;
 
