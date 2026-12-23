@@ -106,6 +106,9 @@ img { display: block }
 .corner[data-c=br] { right: -2cqh; bottom: -2cqh; transform: scale(-1) }
 .frame[data-orn-plate] .choice { border-style: solid; border-width: 0; border-image-source: var(--hud-orn-plate); border-image-slice: 30%; border-image-width: 1.1cqh; border-image-repeat: stretch }
 
+/* A finger needs 44 px, however small the page's own measure comes out. */
+@media (pointer: coarse) { .frame[data-form=portrait] .choice { min-height: max(5.2cqh, 44px) } }
+
 .frame[data-still] .more { animation: none }
 @media (prefers-reduced-motion: reduce) { .choice { transition: none } .more, .end { animation: none } }
 `;

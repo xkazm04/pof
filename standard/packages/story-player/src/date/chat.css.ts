@@ -51,6 +51,7 @@ export const CHAT_CSS = `
 .own input::placeholder { color: color-mix(in srgb, var(--paper) 40%, transparent) }
 .own button { appearance: none; width: 5cqh; height: 5cqh; border: 0; border-radius: 50%; background: var(--lamp); color: var(--ink); font-weight: 700; font-size: 3cqh; line-height: 1; cursor: pointer }
 .own button:disabled { opacity: .35 }
+@media (pointer: coarse) { .own button { width: max(5cqh, 44px); height: max(5cqh, 44px) } }
 .end { padding: 2.4cqh 1.8cqw 3cqh; display: grid; gap: 1.6cqh; justify-items: start; border-top: .15cqh solid color-mix(in srgb, var(--paper) 10%, transparent); animation: pop .6s .3s var(--ease) both }
 .card { font-size: 3.4cqh; line-height: 1.2; font-weight: 600 }
 .chat[data-end="yes"] .card { color: var(--lamp) }

@@ -26,6 +26,7 @@ button:focus-visible, .ask button:focus { outline: calc(.5 * var(--u)) solid var
 .tools svg { width: 54%; height: 54%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .engine[data-form=portrait] .tools { top: 6.8cqh }
 .engine[data-form=portrait] .tools button { width: min(calc(11 * var(--u)), 12.4cqw); height: calc(11 * var(--u)) }
+@media (pointer: coarse) { .engine[data-form=portrait] .tools button { width: min(max(calc(11 * var(--u)), 44px), 12.4cqw); height: max(calc(11 * var(--u)), 44px) } }
 .engine[data-device=tv] .tools:not(:focus-within):not([data-near]), .engine[data-device=desktop] .tools:not(:focus-within):not([data-near]) { opacity: 0 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .engine[data-still] * { animation-duration: .001s; transition: none }
