@@ -22,10 +22,10 @@ export const MOVES: readonly Move[] = [
   },
   {
     img: 'handoff',
-    title: 'Hand over the brief',
-    body: 'One file for Claude Code, one for OpenAI Codex, one prompt for any other agent. It carries your genre and your first direction.',
+    title: 'Paste one sentence',
+    body: 'One sentence for your AI coding agent, such as Claude Code or OpenAI Codex. It sets Poof up on your computer and opens a first game to play. Copied from a genre page, it names that genre.',
     to: 'agent',
-    label: 'Preview the handoff',
+    label: 'See the sentence',
   },
   {
     img: 'loop',
