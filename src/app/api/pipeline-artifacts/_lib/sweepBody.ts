@@ -4,7 +4,8 @@ import type { Result } from '@/types/result';
 /**
  * Why a sweep's scope must be refused, or null. `parseSweepFilter` keeps only non-empty strings, so
  * a scope id that was SENT but is not one (`42`, `""`) would widen the sweep to the whole catalog, or
- * to every catalog. `null`/absent is "not sent". Used by the sweeps and settle, GET and POST. Pure.
+ * to every catalog. `null`/absent is "not sent". Used by the sweeps, settle, the lifecycle route and
+ * the artifact reads, where a widened answer shows other entities' work as this one's. Pure.
  */
 export function sweepScopeProblem(input: URLSearchParams | Record<string, unknown>): string | null {
   const read = (k: string): unknown => (input instanceof URLSearchParams ? input.get(k) : input[k]);
@@ -12,7 +13,7 @@ export function sweepScopeProblem(input: URLSearchParams | Record<string, unknow
     const v = read(k);
     return v !== undefined && v !== null && (typeof v !== 'string' || !v);
   });
-  return bad.length ? `scope id(s) ${bad.join(', ')} must be a non-empty string when given — refusing rather than widening the sweep` : null;
+  return bad.length ? `scope id(s) ${bad.join(', ')} must be a non-empty string when given — refusing rather than widening the scope` : null;
 }
 
 /**

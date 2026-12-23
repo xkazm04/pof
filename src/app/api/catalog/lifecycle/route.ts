@@ -28,6 +28,8 @@ export async function GET(req: NextRequest) {
     const catalogId = req.nextUrl.searchParams.get('catalogId');
     const entityId = req.nextUrl.searchParams.get('entityId') ?? undefined;
     if (!catalogId) return apiError('catalogId is required', 400);
+    const problem = sweepScopeProblem(req.nextUrl.searchParams);
+    if (problem) return apiError(problem, 400);
     assertLifecycleScope(catalogId, entityId);
     return apiSuccess(deriveCatalogLifecycle(catalogId, entityId));
   } catch (e) {

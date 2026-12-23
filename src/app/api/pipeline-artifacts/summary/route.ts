@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 import { listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
 import { toStepSummary } from '@/components/layout-lab/stepSummary';
 
@@ -28,6 +29,8 @@ export async function GET(req: NextRequest) {
     const catalogId = req.nextUrl.searchParams.get('catalogId');
     const entityId = req.nextUrl.searchParams.get('entityId') ?? undefined;
     if (!catalogId) return apiError('catalogId is required', 400);
+    const problem = sweepScopeProblem(req.nextUrl.searchParams);
+    if (problem) return apiError(problem, 400);
     return apiSuccess(listArtifactVerdicts(catalogId, entityId).map(toStepSummary));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Artifact summary GET failed', 500);
