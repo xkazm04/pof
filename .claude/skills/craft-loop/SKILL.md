@@ -35,7 +35,7 @@ The R-ladder (readiness.ts) measures automation honesty; the **A-axis** (craft.t
 - Per catalog, one **production-process scorecard**: entity `__catalog__`, step `__process__`, lens `production-process` — gauges the pipeline's shape (stage gates, human-review surfaces) not any step's content. Missing review surfaces are `ux`-classed findings.
 - **Gauge against the ceiling honestly**: a 3D mesh judged A2 is AT ROOF — say so in the findings tone; do not manufacture A3 criteria a generative pipeline cannot meet (that is what the ceiling file records).
 - **Cost shape**: single Opus draw per step (A-levels are coarse 5-buckets). Then the driver spot-checks: re-draw 10% of cells per catalog (min 3) with a fresh agent; any disagreement > 1 level voids and re-audits that catalog.
-- The staleness anchor is stamped server-side (artifact `updatedAt` at write time) — never post a gauge for content you did not just read.
+- Send the `contentHash` of the content you read (`GET /api/pipeline-artifacts/summary?catalogId=&entityId=` gives it per step). Without it the server binds the gauge to whatever is on record when the POST arrives — never post a gauge for content you did not just read.
 
 ## ROUTE — findings go to their owners; this loop fixes nothing
 

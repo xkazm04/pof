@@ -192,3 +192,30 @@ describe('rowToCraftVerdict', () => {
     expect(v.findings).toEqual([]);
   });
 });
+
+describe('POST /api/craft-verdicts, the content the auditor read', () => {
+  const CELL = { ...BASE, entityId: 'read-then-replaced' };
+  const put = (brief: string) => upsertArtifact({ catalogId: CELL.catalogId, entityId: CELL.entityId, step: CELL.step, status: 'pass', tier: 'L0', data: { brief }, ueAssets: [] });
+  const gauge = async (contentHash?: string) => {
+    const res = await POST(post({ ...CELL, aLevel: 'A2', findings: [{ criterion: 'systemic-depth', detail: 'no interlocking systems named', class: 'content' }], ...(contentHash ? { contentHash } : {}) }));
+    return ((await res.json()) as { data: CraftVerdict }).data;
+  };
+
+  it('a gauge of content that was replaced meanwhile is bound to what was read, not to the new row', async () => {
+    const read = stepContentHash({ brief: 'as audited' });
+    put('replaced while the audit ran');
+    const stored = await gauge(read);
+    expect(stored.contentHash).toBe(read);
+    expect(stored.artifactUpdatedAt, 'the new row is no anchor for the old content').toBeUndefined();
+  });
+
+  it('a gauge that names the content on record, or names nothing, binds to that row as before', async () => {
+    put('still here');
+    const now = stepContentHash({ brief: 'still here' });
+    for (const sent of [now, undefined]) {
+      const stored = await gauge(sent);
+      expect(stored.contentHash).toBe(now);
+      expect(stored.artifactUpdatedAt).toBeTruthy();
+    }
+  });
+});

@@ -129,6 +129,8 @@ const craftVerdictSchema = z.object({
   coverageGaps: z.array(coverageGapSchema).max(10).optional(),
   model: z.string().min(1),
   effort: z.string().optional(),
+  /** The hash of the content the auditor READ (`contentHash` on the summary read). Absent: the row on record. */
+  contentHash: z.string().min(1).optional(),
   cost: craftCostSchema.optional(),
 });
 
@@ -140,6 +142,7 @@ const craftVerdictSchema = z.object({
  * `stepContentHash` of the artifact on record for the same (catalog, entity, step), plus its
  * `artifactUpdatedAt` (the anchor a hash-less reader still needs). Every producer binds
  * without opting in, and a drain re-upserting identical data no longer reads the gauge stale.
+ * An auditor that sends the `contentHash` it read is bound to THAT content, as a judge verdict is.
  * A row with no artifact (the `__process__` scorecard) carries neither — staleness unknown,
  * never fabricated.
  *
@@ -166,7 +169,10 @@ export async function POST(req: NextRequest) {
     const isProcess = v.step === PROCESS_STEP || v.entityId === PROCESS_ENTITY;
     const admitted = admitCraftGauge(v, { isProcess });
     if (!admitted.ok) return apiError(admitted.error.join('; '), 400, admitted.error);
-    const binding = isProcess ? null : currentStepBinding(v.catalogId, v.entityId, v.step);
+    const onRecord = isProcess ? null : currentStepBinding(v.catalogId, v.entityId, v.step);
+    // A gauge of content the step no longer holds keeps ITS hash and takes no time anchor from the
+    // row that replaced it, so it reads stale instead of current.
+    const binding = !isProcess && v.contentHash && v.contentHash !== onRecord?.contentHash ? { contentHash: v.contentHash, updatedAt: undefined } : onRecord;
     const stored = (
       upsertCraftVerdict(
         {
