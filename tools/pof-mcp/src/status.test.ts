@@ -419,7 +419,7 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   // and the Hall URL that replaced /decide (~45 tokens).
   assert.ok(words <= 2400, `the guide is ${words} words`);
   for (const t of ['economy?, achievements?', '`economy` (after reading', '`achievements` (when the game has']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
-  assert.doesNotMatch(STATUS_GUIDE, /\/decide\b/, 'the guide must link the Hall, never the deleted /decide page');
+  assert.doesNotMatch(STATUS_GUIDE, /\/decide\b|\/layout\b/, 'the guide must link the Hall at its own address, never a page that is gone');
   for (const t of ['parts?', 'wasOn', 'estimate?', 'unlocks', 'Never restate what Poof derives', 'Ask, never invent']) {
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   }

@@ -2155,11 +2155,11 @@ Cancel ONE seat of a running council run (the owner descopes it, e.g. "drop the 
 
 ## Group `decide`
 
-Decision Studio (answered in the Floor Plan's Hall, /layout?v=cockpit&g=<gameId>&at=hall) — open an exploration of a design decision, add rounds of variants (text, images, runnable spike pages via copyFrom), and serve the owner's "more" requests. The owner picks in the Hall; a pick becomes the decision's answer in the status inbox.
+Decision Studio (answered in the Floor Plan's Hall, /?g=<gameId>&at=hall) — open an exploration of a design decision, add rounds of variants (text, images, runnable spike pages via copyFrom), and serve the owner's "more" requests. The owner picks in the Hall; a pick becomes the decision's answer in the status inbox.
 
 ### `pof_decide_list`
 
-The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /layout?v=cockpit&g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner's verdict and note). Also counts the owner's pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, or `dimension` to filter. Seat identity stays hidden on blind rounds until the owner picks.
+The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner's verdict and note). Also counts the owner's pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, or `dimension` to filter. Seat identity stays hidden on blind rounds until the owner picks.
 
 **Annotations:** read-only · idempotent
 
@@ -2180,7 +2180,7 @@ The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /
 
 ### `pof_decide_open`
 
-Open an exploration of one design decision so the owner can compare variants in the Hall (/layout?v=cockpit&g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game's status set (poof_status_get lists them); `question` is the question in plain words. One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. Then add round 1 with pof_decide_add_round.
+Open an exploration of one design decision so the owner can compare variants in the Hall (/?g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game's status set (poof_status_get lists them); `question` is the question in plain words. One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. Then add round 1 with pof_decide_add_round.
 
 **Annotations:** write
 

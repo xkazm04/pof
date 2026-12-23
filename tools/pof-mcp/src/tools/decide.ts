@@ -2,7 +2,7 @@ import { type ToolDef, reqStr, optStr, gameIdArg, obj, STR, BOOL, readOnly, writ
 
 /**
  * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's Hall in the Floor Plan
- * (`/layout?v=cockpit&g=<gameId>&at=hall`, which replaced the `/decide` page on 2026-12-21). A thin adapter
+ * (`/?g=<gameId>&at=hall`, which replaced the `/decide` page on 2026-12-21). A thin adapter
  * over `/api/games/[gameId]/studio/*` (`src/lib/decision-studio/studio.ts`; wire types
  * `src/lib/decision-studio/types.ts`, format `pof.studio/1`).
  *
@@ -103,7 +103,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_list',
     annotations: readOnly('Decision Studio: list'),
     description:
-      'The Decision Studio of a game (answered by the owner in the Floor Plan\'s Hall, /layout?v=cockpit&g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner\'s verdict and note). '
+      'The Decision Studio of a game (answered by the owner in the Floor Plan\'s Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner\'s verdict and note). '
       + 'Also counts the owner\'s pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, or `dimension` to filter. '
       + 'Seat identity stays hidden on blind rounds until the owner picks.',
     inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'Only explorations of this decision id (e.g. "look.animation").' }, explorationId: EXPLORATION_ID }, ['gameId']),
@@ -118,7 +118,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_open',
     annotations: writes('Decision Studio: open an exploration'),
     description:
-      'Open an exploration of one design decision so the owner can compare variants in the Hall (/layout?v=cockpit&g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game\'s status set (poof_status_get lists them); `question` is the question in plain words. '
+      'Open an exploration of one design decision so the owner can compare variants in the Hall (/?g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game\'s status set (poof_status_get lists them); `question` is the question in plain words. '
       + 'One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. Then add round 1 with pof_decide_add_round.',
     inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'A decision id, e.g. "look.animation".' }, question: STR }, ['gameId', 'dimension', 'question']),
     handler: async (args, pof) => {
