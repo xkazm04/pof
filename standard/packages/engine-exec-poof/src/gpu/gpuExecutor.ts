@@ -812,7 +812,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
       const ctx = canvasContext;
       let error: Promise<string | undefined>;
       try {
-        ({ error } = scoped(dev, ['validation'], () => {
+        ({ error } = scoped(dev, ['out-of-memory', 'validation'], () => {
           const out = ctx.getCurrentTexture();
           if (!presentDepth || presentDepth.width !== w || presentDepth.height !== h) {
             presentDepth?.texture.destroy();

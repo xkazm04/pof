@@ -1065,6 +1065,28 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     ex.destroy();
   });
 
+  it('a render the device had no memory for says so under its frame number, as a capture does', async () => {
+    const fake = fakeDevice();
+    const scopes: GPUErrorFilter[] = [];
+    let starved = false;
+    fake.device.pushErrorScope = (filter: GPUErrorFilter) => scopes.push(filter);
+    // An out-of-memory error reaches only a scope opened for it; no other scope sees it.
+    fake.device.popErrorScope = async () => (scopes.pop() === 'out-of-memory' && starved ? ({ message: 'not enough memory' } as GPUError) : null);
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect((await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).ok).toBe(true);
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    starved = true;
+    ex.render({ ...s.frame, frame: 12 });
+    await tick();
+    expect(ex.stats().lastRenderError).toEqual({ frame: 12, message: 'render: not enough memory' });
+    await expect(ex.capture(s.frame)).rejects.toThrow('capture failed: not enough memory');
+    expect(scopes).toEqual([]);
+    ex.destroy();
+  });
+
   it('requests each compressed feature the adapter offers and reports a target only when the device has it', async () => {
     const fake = fakeDevice({ features: ['texture-compression-bc'] });
     let asked: GPUDeviceDescriptor | undefined;
@@ -1440,7 +1462,8 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     const s = buildProbeScene();
     await ex.applyResources(s.resources);
     ex.applyWorld(s.world);
-    const late = (message: string) => pending.shift()!({ message } as GPUError);
+    // A frame has two scopes (memory and validation): one catches the error, the other nothing.
+    const late = (message: string) => pending.splice(0).forEach((settle, i) => settle(i === 0 ? ({ message } as GPUError) : null));
     // Frame 12's error arrives after frame 13 rendered cleanly: it does not reappear.
     hold = true;
     expect(ex.render({ ...s.frame, frame: 12 })).toEqual({ drawn: true });

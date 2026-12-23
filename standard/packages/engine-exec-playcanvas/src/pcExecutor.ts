@@ -1027,6 +1027,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       if (g.canvas.width !== w) g.canvas.width = w;
       if (g.canvas.height !== h) g.canvas.height = h;
       const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
+      gpuDevice?.pushErrorScope('out-of-memory');
       gpuDevice?.pushErrorScope('validation');
       let error: Promise<string | undefined> | undefined;
       try {
@@ -1037,9 +1038,9 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         glErrorOf(g.glContext); // leave the flag clean for the next operation
         return notDrawn(f.frame, `PlayCanvas failed to draw the frame: ${message(e)}`);
       } finally {
-        if (gpuDevice) error = popScopes(gpuDevice, 1);
+        if (gpuDevice) error = popScopes(gpuDevice, 2);
       }
-      // A WebGPU validation error surfaces after this call returns: it is kept for stats().lastRenderError under the
+      // A WebGPU error (no memory, or a call it refused) surfaces after this call returns: it is kept for stats().lastRenderError under the
       // number of the frame that was submitted, and only while no newer render has been issued.
       const submitted = f.frame;
       void error?.then((e) => {
