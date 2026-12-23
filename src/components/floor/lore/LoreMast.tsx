@@ -40,7 +40,7 @@ function TimelineGauge({ b, onJump }: { b: Board; onJump: (sec: string) => void 
   const t = b.tally.tl;
   return (
     <div className={s['lx-g']} data-gauge="timeline">
-      <button type="button" className={s['lx-gt']} onClick={() => onJump('top')}><b>Story line</b><span>{b.ev.length} events in {b.runs.length} parts</span></button>
+      <button type="button" className={s['lx-gt']} onClick={() => onJump('top')}><b>Story line</b><span>{plural(b.ev.length, 'event')} in {plural(b.runs.length, 'part')}</span></button>
       <div className={s['lx-gb']} role="img" aria-label={`Story line: ${t.written} events written, ${t.outlined} only outlined, ${t.missing} missing`}>
         <span className={s['lx-gm']} style={{ flex: 1 }}>
           {b.ev.map((x) => <i key={x.id} className={s[`g-${x.state}`]} style={{ flex: 1 }} />)}
@@ -80,12 +80,12 @@ export const LoreMast = memo(function LoreMast({ b, heroSrc, onJump, onMissing, 
         <div className={s['lx-idt']}>
           <div className={s['lx-eye']}><i />How much of the story is written</div>
           <h1 tabIndex={-1}>Codex / lore</h1>
-          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />Read from {b.lore.sources.length} documents</button>
+          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />Read from {plural(b.lore.sources.length, 'document')}</button>
         </div>
       </div>
       <div className={s['lx-gauges']} data-role="lore-gauges">
-        <Gauge label="Cast" sub={`${ch.total} characters`} t={b.tally.cast} jump="cast" onJump={onJump} onMissing={onMissing} />
-        <Gauge label="Places" sub={`${pl.total} places`} t={b.tally.places} jump="places" onJump={onJump} onMissing={onMissing} />
+        <Gauge label="Cast" sub={plural(ch.total, 'character')} t={b.tally.cast} jump="cast" onJump={onJump} onMissing={onMissing} />
+        <Gauge label="Places" sub={plural(pl.total, 'place')} t={b.tally.places} jump="places" onJump={onJump} onMissing={onMissing} />
         <TimelineGauge b={b} onJump={onJump} />
       </div>
     </header>

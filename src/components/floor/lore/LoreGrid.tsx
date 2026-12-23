@@ -53,10 +53,11 @@ function ReadOut({ b, cap, hot }: { b: Board; cap: number; hot: HotStore }) {
   const i = h.col >= 0 ? h.col : cap;
   if (i < 0) {
     if (b.ink < 0) return <span className={s['lx-ctext']}>No event has scene text yet.</span>;
-    const t = b.ev[b.ink], after = b.ev.slice(b.ink + 1), miss = after.filter((x) => x.state === 'missing').length;
+    const t = b.ev[b.ink], after = b.ev.slice(b.ink + 1), miss = after.filter((x) => x.state === 'missing').length, plan = after.length - miss;
+    if (!after.length) return <span className={s['lx-ctext']}>The writing reaches the last event, <b>#{t.order} {t.label.split(':')[0]}</b>.</span>;
     return (
       <span className={s['lx-ctext']}>
-        The writing stops at <b>#{t.order} {t.label.split(':')[0]}</b>. Of the {after.length} events after it, <b>{after.length - miss}</b> are only outlined{miss ? <> and <b className={s.m}>{miss}</b> {miss === 1 ? 'is' : 'are'} missing</> : null}.
+        The writing stops at <b>#{t.order} {t.label.split(':')[0]}</b>. Of the {plural(after.length, 'event')} after it, <b>{plan}</b> {plan === 1 ? 'is' : 'are'} only outlined{miss ? <> and <b className={s.m}>{miss}</b> {miss === 1 ? 'is' : 'are'} missing</> : null}.
       </span>
     );
   }
