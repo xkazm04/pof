@@ -212,7 +212,7 @@ export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast:
         lods[i] = Math.min(models[i].model.mesh.lods.length-1,level);
       }
       const result = ex.render(frame);
-      if (!result.drawn) throw new Error(JSON.stringify(result));
+      if (!result.drawn) throw new Error(ex.stats().lastRenderError?.message ?? 'the frame could not be drawn');
       return lods;
     };
   }

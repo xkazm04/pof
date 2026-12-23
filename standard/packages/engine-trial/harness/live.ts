@@ -4,6 +4,7 @@ import { castFrom, type PackedCast } from '../src/kestrelPack.ts';
 import { rowan, type Character } from '../src/liveRowan.ts';
 import { player, record } from '../src/liveMotion.ts';
 import { makeStage } from '../src/liveStage.ts';
+import { reasonOf, runFrames, showProblem } from '../src/liveLoop.ts';
 import type { Body, Input, PoofTest, Setup } from '../src/liveContract.ts';
 
 interface PlayCourse extends Course {
@@ -116,8 +117,8 @@ function controls() {
   window.addEventListener('resize',clearAim);
   const held = (a: string, b: string) => +(down.has(a) || down.has(b));
   let then = performance.now(), budget = 1;
-  function play(now: number) {
-    if (!manual) return;
+  const play = runFrames(now => {
+    if (!manual) return false;
     budget += Math.min(5, (now-then)*(slow ? 0.03 : 0.06));
     then = now;
     while (budget >= 1) {
@@ -130,8 +131,12 @@ function controls() {
       roll = hit = false;
       budget--;
     }
-    requestAnimationFrame(play);
-  }
+    return true;
+  }, why => {
+    // The keys must not restart a course nothing can draw.
+    manual = false;
+    showProblem('The picture stopped: '+why+'. Reload the page to start again.');
+  });
   play(then);
 }
 
@@ -145,7 +150,7 @@ async function begin() {
 
 window.poofTest = {
   ready: begin().catch(error => {
-    help.textContent = String(error);
+    showProblem('The course could not start: '+reasonOf(error));
     throw error;
   }),
   info: () => ({ runtime:'Poof', renderer:'webgl2', bodies:['A','B'], fixedHz:60 }),
