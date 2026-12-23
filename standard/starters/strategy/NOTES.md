@@ -1,5 +1,7 @@
 # Build notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 Bramblekeep is a single-player decision story for the `strategy` starter. It opens at the first ruling. Each of four visitors comes twice. Your first audience with each visitor changes the second one. A cracked bell, an early frost and the last boat out of Lowbank connect the home front to the rescue.
 
 ## Implementation

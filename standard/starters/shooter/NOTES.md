@@ -1,5 +1,7 @@
 # Jackshot development notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## The game
 
 This is one Poof `web-action` arena shooter. The opening is playable as soon as the characters appear. Movement starts automatic fire. Holding aim gives a 22% rate bonus. All hazards have visual warnings, including expanding circles, muzzle lights and striped charge lanes.

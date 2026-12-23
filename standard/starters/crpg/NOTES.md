@@ -1,5 +1,7 @@
 # Bellwatch development notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## The encounter
 
 Lark reaches Bellwatch Keep at sunset. The warden counted ninety-nine riders home. The missing rider is standing guard.

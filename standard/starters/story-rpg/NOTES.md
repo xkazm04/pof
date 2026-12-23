@@ -1,5 +1,7 @@
 # Build notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## The game
 
 The Ember Trail is the `story-rpg` starter for `decision-story`. One evening, a keeper must guide a ferry through river fog. A spark buys a guide at the pass or thaws a guard at the bridge. Bring both friends to the top, barter for their gear or leave a signal along the way.
@@ -8,7 +10,7 @@ There are six decisions. The first is live as soon as the opening scene appears.
 
 `story.ts` builds one engine document with bounded sparks and five finite status flags. The game uses `parseGame`, `startWalk`, `offered`, `chooseOnWalk`, `follow` and `historyOf` from `@pof-std/story-engine`. The two shore outcomes share one descent. An engine route reads the signals left on the way up. The same walk drives the party display, the story, projected spark changes and the journal. Portraits show any items that companions lend you. Listen for the exchange at the lake if you bring both friends. A polished shield can do more than stop wind.
 
-The host keeps a collection of discovered endings in `auto-1` under the copied game's manifest ID. Its revision follows the story document. The game opens at the pass on every reload and also works without storage.
+The host keeps a collection of discovered endings in `auto-1` under the copied game's manifest ID. An edited theme or story keeps every ending that still exists. The game opens at the pass on every reload and also works without storage.
 
 ## Player checks
 

@@ -1,5 +1,7 @@
 # Development notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## The run
 
 Foxfire Shrine is a `roguelite` starter for `web-action`. The first screen is playable. The first movement or dash starts the action, so a player can read the controls safely. Aiming is automatic to keep movement, positioning and timing usable with one thumb. A second thumb can trigger the sword.

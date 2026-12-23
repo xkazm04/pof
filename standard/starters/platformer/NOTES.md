@@ -1,5 +1,7 @@
 # Implementation and checks
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 **Lantern Leap** is one side-scrolling level with 31 platforms, seven checkpoint lanterns, two wind crossings and a gate. The default run allows four hearts and 115 seconds of active play. The game waits on the opening platform until the first action. The valley darkens with progress and paper lanterns rise when the fox reaches the gate.
 
 ## Engine use and gaps

@@ -1,5 +1,7 @@
 # Implementation and checks
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## What runs
 
 Call Me Sunday is a single-player `dating-sim` starter using the `decision-story` framework. Six days of conversations feed a Sunday call. The default game has 31 screens, eight decisions per run and five endings. A typical run has about 300 words including the selected replies.

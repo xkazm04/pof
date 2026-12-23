@@ -1,5 +1,7 @@
 # Implementation and playtests
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## What ships
 
 Heatbreak is a single `mech` duel using Poof's `web-action` framework. The first shot, step, jump or reload starts the clock. Fire is aimed for the player so they can watch the next threat and manage the magazine. Pressing Reload while hot turns the remaining ammunition into a stronger attack. A clean dodge extends the critical window, so there's a reason to dodge even at full health.

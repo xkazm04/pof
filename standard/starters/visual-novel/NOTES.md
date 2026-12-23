@@ -1,5 +1,7 @@
 # Starfall Express development notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## What’s here
 
 A silent visual novel for Poof’s decision-story framework. Six replies and two turns of a ticket lead to three illustrated endings. The opening changes a question at the bell. The passenger’s plans change both Mira’s recollection and what happens after the ride. The shared ride requires trust and a deliberate invitation. Trading places and boarding alone remain available.

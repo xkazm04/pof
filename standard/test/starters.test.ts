@@ -84,6 +84,12 @@ describe.each(folders)('starter %s', (id) => {
     expect(wrong).toEqual([]);
   });
 
+  it('says that the commands in its notes are not for a copied game', () => {
+    const notes = read(join(dir, 'NOTES.md'));
+    const authorOnly = /\b(?:tools|poof|game)\/[\w./-]+/.test(notes);
+    expect(authorOnly && !notes.includes("These are the author's notes.")).toBe(false);
+  });
+
   it('asks for nothing from the web, and every file its page and styles name exists', () => {
     const missing: string[] = [];
     for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {

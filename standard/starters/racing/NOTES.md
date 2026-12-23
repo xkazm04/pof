@@ -1,5 +1,7 @@
 # Development notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## Course and controls
 
 Coast Rush is a one-track arcade race. The circuit is 1,560 m long. The player starts on the last grid slot, with a full nitro tank, nine metres before the timing line. Seven optional pads per lap reward choosing a line. Each gives a brief surge even when the tank is full. A tow from a rival works within 3.5–32 m on approximately the same line. The final lap doubles pad charge.

@@ -1,5 +1,7 @@
 # Implementation and checks
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 Dawnchord is one deterministic encounter. There is no start screen or save requirement. Aria and Lyra turn MP into damage, Fen can recover a lost member, and their combined specials can stop a telegraphed attack. The second sky arrives between rounds so the forecast never changes mid-turn.
 
 ## What lives where

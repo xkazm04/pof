@@ -1,5 +1,7 @@
 # Build and verification notes
 
+These are the author's notes. Their commands ran in the author's workspace, where `game/` was this folder and `poof/` was Poof, and the `tools/` scripts are not part of Poof or of this game. To play, use the command in [README.md](README.md).
+
 ## Acorn Guard
 
 This is one short, deterministic capture game for the Poof `tactics` starter. It starts on a live board with Pip selected. The central thicket splits the squad into two routes. Landing on a golden acorn gives another move, so a player can turn a detour into a flanking attack. Changing the objective, map and pickup rules in the same engine produces Night watch.
