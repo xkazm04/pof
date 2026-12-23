@@ -8,7 +8,7 @@ export { MODULE_COLORS } from './chart-colors';
 
 /** Standardized z-index scale — prevents stacking-context collisions across components. */
 export const Z_INDEX = {
-  /** Inline overlays: tooltips on hover, sticky headers, playhead cursors */
+  /** Inline overlays: sticky headers, playhead cursors */
   overlay: 20,
   /** Backdrop layers: modal backdrops, side-panel scrims */
   backdrop: 30,
@@ -16,8 +16,10 @@ export const Z_INDEX = {
   panel: 40,
   /** Toast / snackbar: always above panels */
   toast: 50,
-  /** Modal: highest standard layer */
+  /** Modal: above everything a page can hold */
   modal: 60,
+  /** The shared Tooltip: a control inside a modal can have one */
+  tooltip: 70,
 } as const;
 
 /** Safe window.location.origin accessor for SSR / client contexts. */
@@ -60,6 +62,8 @@ export const CLI_ANIM = {
 
 /** Standardized UI timing constants (ms). */
 export const UI_TIMEOUTS = {
+  /** How long an outbound notification webhook may take to answer before it counts as failed. */
+  webhookReply: 10_000,
   /** Duration to show "Copied!" feedback before resetting. */
   copyFeedback: 1500,
   /** Toast / snackbar auto-dismiss duration. */

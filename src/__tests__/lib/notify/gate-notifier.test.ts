@@ -9,7 +9,8 @@ vi.mock('@/lib/notify/gate-notify-store', () => ({
 }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-import { dispatchGateNotification } from '@/lib/notify/gate-notifier';
+import { dispatchGateNotification, recordGateNotifyOutcome } from '@/lib/notify/gate-notifier';
+import { getGateNotifyState, setGateNotifyState } from '@/lib/notify/gate-notify-store';
 import type { GateNotifyConfig } from '@/lib/notify/gate-notify-store';
 import type { GateVerdictChangedPayload } from '@/lib/notify/webhook-payload';
 
@@ -26,6 +27,32 @@ const cfg = (over: Partial<GateNotifyConfig> = {}): GateNotifyConfig => ({
 function okFetch() {
   return vi.fn<typeof fetch>(async () => new Response('ok', { status: 200 }));
 }
+
+describe('what the last notification says', () => {
+  const state = (lastStatus: 'sent' | 'error') => ({ lastSentAt: '2026-12-23T00:00:00.000Z', lastStatus, lastDetail: 'webhook returned HTTP 500', sentCount: 1 });
+
+  it('a failed webhook stays visible when the next change is only skipped, until one is delivered', () => {
+    vi.mocked(setGateNotifyState).mockClear();
+    vi.mocked(getGateNotifyState).mockReturnValue(state('error'));
+    recordGateNotifyOutcome({ status: 'skipped', detail: 'below threshold' });
+    expect(setGateNotifyState).not.toHaveBeenCalled();
+    recordGateNotifyOutcome({ status: 'sent', detail: 'notified slack' });
+    expect(setGateNotifyState).toHaveBeenCalledWith(expect.objectContaining({ lastStatus: 'sent', sentCount: 2 }));
+    vi.mocked(getGateNotifyState).mockReturnValue(state('sent'));
+    recordGateNotifyOutcome({ status: 'skipped', detail: 'below threshold' });
+    expect(setGateNotifyState).toHaveBeenLastCalledWith(expect.objectContaining({ lastStatus: 'skipped' }));
+  });
+
+  it('a webhook that never answers is an error after a while, not a request that hangs', async () => {
+    vi.useFakeTimers();
+    try {
+      const silent = vi.fn<typeof fetch>((_url, init) => new Promise((_, reject) => { init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))); }));
+      const out = Promise.race([dispatchGateNotification(REGRESSION, cfg(), silent), new Promise((r) => setTimeout(() => r('still waiting'), 60_000))]);
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(await out).toEqual({ status: 'error', detail: 'the webhook did not answer within 10 seconds' });
+    } finally { vi.useRealTimers(); }
+  });
+});
 
 describe('dispatchGateNotification', () => {
   it('skips when disabled (no fetch)', async () => {

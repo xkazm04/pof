@@ -8,6 +8,7 @@
 // cron registers.
 
 import { eventBus } from '@/lib/event-bus';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { logger } from '@/lib/logger';
 import type { EventPayload } from '@/types/event-bus';
 import { classifyVerdictChange, shouldNotify } from './verdict-change';
@@ -45,22 +46,32 @@ export async function dispatchGateNotification(
     return { status: 'skipped', detail: `change below '${config.mode}' threshold` };
   }
 
+  const wait = new AbortController();
+  const timer = setTimeout(() => wait.abort(), UI_TIMEOUTS.webhookReply);
   try {
     const res = await fetchImpl(config.webhookUrl, {
       method: 'POST',
+      signal: wait.signal,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildWebhookBody(config.target, payload)),
     });
     if (!res.ok) return { status: 'error', detail: `webhook returned HTTP ${res.status}` };
     return { status: 'sent', detail: `notified ${config.target}` };
   } catch (e) {
+    if (wait.signal.aborted) return { status: 'error', detail: `the webhook did not answer within ${UI_TIMEOUTS.webhookReply / 1000} seconds` };
     return { status: 'error', detail: e instanceof Error ? e.message : 'webhook request failed' };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-/** Persist the outcome of a dispatch into the notify state (for the UI). */
+/**
+ * Persist the outcome of a dispatch into the notify state (for the UI). A skipped change was never sent, so it does
+ * not clear a failure: a broken webhook stays visible until one is delivered.
+ */
 export function recordGateNotifyOutcome(outcome: DispatchOutcome): void {
   const prev = getGateNotifyState();
+  if (outcome.status === 'skipped' && prev.lastStatus === 'error') return;
   setGateNotifyState({
     lastSentAt: new Date().toISOString(),
     lastStatus: outcome.status,
