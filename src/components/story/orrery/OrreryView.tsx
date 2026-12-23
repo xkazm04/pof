@@ -63,6 +63,8 @@ export interface OrreryExtraContext {
 
 export interface OrreryViewProps {
   datasets: OrreryDataset[];
+  /** Every story the picker offers, when `datasets` holds only the ones already read. */
+  options?: { key: string; label: string }[];
   /** Which dataset to show. Uncontrolled when omitted. */
   activeKey?: string;
   onActiveKeyChange?: (key: string) => void;
@@ -88,6 +90,7 @@ const DEFAULT_LAYERS: OrreryLayerToggles = {
 
 export function OrreryView({
   datasets,
+  options,
   activeKey,
   onActiveKeyChange,
   theme = 'blueprint',
@@ -192,8 +195,8 @@ export function OrreryView({
   }, []);
 
   const datasetOptions = useMemo(
-    () => datasets.map((d) => ({ key: d.key, label: d.label })),
-    [datasets],
+    () => options ?? datasets.map((d) => ({ key: d.key, label: d.label })),
+    [options, datasets],
   );
 
   if (!dataset || !model) return null;

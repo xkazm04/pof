@@ -304,7 +304,7 @@ reachable (node, state) pair from which no guard evaluates true.**
 | `UNDECLARED_TERMINAL` | A node with no outgoing traversal edge that is not in `endings`. A set difference, not a heuristic. |
 | `VAR_UNDECLARED` | A name read or written with no declaration. |
 | `VAR_NO_REACHING_WRITE` | Definite assignment: a read on some path to which no write reaches, where the variable has no initial value. **Reports the path, not just the node.** Fails at joins, which is why per-node review never finds it. |
-| `VAR_DOMAIN_VIOLATION` | A write outside the declared domain — the enum value a generator invented, so the branch it was meant to open never opens. |
+| `VAR_DOMAIN_VIOLATION` | A write outside the declared domain — the enum value a generator invented, so the branch it was meant to open never opens. A write no walk could apply counts too: `add` / `sub` / `min` / `max` on anything but a number, a fraction into an `int`, a non-string into a `string`. |
 | `VAR_WRITER_NOT_OWNER` | A write from a node absent from that variable's `writers`. |
 | `VAR_SINGLETON` | A name occurring exactly once in a graph that uses forty — in practice a misspelling or dead state. Ten lines of code; finds the bug otherwise found in play. |
 | `FALSE_CHOICE` | Two options of one `choice` whose `(writes, target)` pairs are identical. Convergence is craft; an identical rejoin means the branch was decoration. |
@@ -465,7 +465,8 @@ report), `walker-walk.ts` (one walk: threads, scheduling, merging), `walker-sink
 - **Bounded by the declared domains only** (§3). A walk starts at every variable's `initial`; a
   set (a variable some edge writes with `push`) starting `null` is the empty set; an `external`
   variable is **sampled from its declared domain** (another system owns it). A write that would
-  leave the domain is **clamped** (numbers) or **rejected** (a value outside the value list) and
+  leave the domain is **clamped** (numbers) or **rejected** (a value outside the value list, a
+  fraction into an `int`) and
   every such write is **recorded** in `domainEvents` — never silently absorbed. A write to an
   undeclared name is recorded and ignored; the walker never invents a variable.
 - **Guards** are the edge's `when`, AND the landing ending's own `when` (an ending fires only when
@@ -476,7 +477,9 @@ report), `walker-walk.ts` (one walk: threads, scheduling, merging), `walker-sink
 - **Which way on.** A `choice` offers each option whose guard can hold; the cohort's policy picks
   among the **offered** options (default `uniform`); inside one option a guarded edge that holds
   outranks an unguarded one (the unguarded edge is the "else"). A `gate` is deterministic: lowest
-  ending `precedence` first, then document order. Any other node picks uniformly among the edges
+  ending `precedence` first, then document order; its unguarded edges are the "else" (§4) wherever
+  they are written, so none is taken (or started, with `mode: "all"`) while a guard definitely
+  holds, and several of them are one-of. Any other node picks uniformly among the edges
   that hold. A miss caused only by `chance` rolls is not a stall.
 - **Parallel threads (`mode: "all"`).** Several `then` edges out of one non-choice node are ONE-OF
   by default (`mode` omitted or `"any"`: the walk takes one). Edges marked `mode: "all"` make the
@@ -488,7 +491,8 @@ report), `walker-walk.ts` (one walk: threads, scheduling, merging), `walker-sink
   - *Scheduling.* Each step advances one ready thread, picked uniformly with the walk's own seeded
     stream (no draw while only one thread is ready). A fork, with all its spawns, is one step.
   - *A guard is a join.* A thread whose guards all fail is **blocked**, not stalled: another
-    thread's writes may open its way, and it is ready again after any move that writes. The walk
+    thread may open its way, and it is ready again after any move that writes, or that reaches a
+    node or takes an option for the first time when some guard reads `visited` / `flag`. The walk
     **stalls** only when every live thread is blocked (recorded at the lowest-numbered one).
   - *Threads merge.* A thread arriving at a node another thread has already visited joins that
     story and completes — unless it is the only live thread. An unguarded convergence node is
@@ -500,10 +504,14 @@ report), `walker-walk.ts` (one walk: threads, scheduling, merging), `walker-sink
     ending is counted once per walk), a stall, a dead end, a truncation or a livelock.
   - Reach counts a node once per walk, however many threads pass it. Without any `mode: "all"`
     edge a walk is the single-cursor walk, step for step and draw for draw.
-- **Containers.** An edge into a container enters its entry children. A node with **no** authored
+- **Containers.** An edge into a container enters its entry children: those no other child points
+  at. When every child is pointed at by another one (a hub its spokes return to), it enters each
+  loop nothing outside the loop points at, at the loop's first child in document order; the
+  structural pass enters the same places. A node with **no** authored
   way on falls through to its container's exit. On a **last line** — a non-gate position whose
   every authored edge leaves the container — the container's own continuation (when it has one)
-  is one more way on beside the line's own edges. Mid-container lines do not see it.
+  is one more way on beside the line's own edges. Mid-container lines do not see it. A container
+  entered at a loop and holding no last line may be left from the line that returns to the start.
 - **Endings.** A walk ends at an ending with no way on (or none that holds). An ending *with* a
   way on is a sub-graph outcome (a conversation that ends "turned away" and returns to its quest)
   and the walk continues.
@@ -553,7 +561,7 @@ wrapper.
 | `GUARD_UNSATISFIABLE` | no state within the declared domains satisfies a guard (interval, value-list and subset reasoning over DNF; `unknown` past 512 terms or on an unreadable atom — never a guess) | `{}` (domain-wide) / a structural witness to the guard |
 | `OPTION_NEVER_OFFERED` | a choice the walks reached offered an option at none of its visits | the first visit where it was not offered |
 | `NODE_NEVER_REACHED` | samples > 0, the run covers the node, and no walk of any cohort reached it (its reach row is the explicit 0; orphans and unreachable endings stay the structural pass's) | the declared start / a structural witness |
-| `ENDING_BELOW_FLOOR` | an ending's arrivals in a cohort are under its floor for that cohort: the `floors` option (by ending id) overrides `endings[].floor`; a numeric floor applies to every cohort, a record only to the cohorts it names (an omitted cohort has no floor); arrivals exactly at the floor are not under it | `{}` / a structural witness |
+| `ENDING_BELOW_FLOOR` | an ending's arrivals in a cohort (its reach, so a walk that arrives and goes on counts) are under its floor for that cohort: the `floors` option (by ending id) overrides `endings[].floor`; a numeric floor applies to every cohort, a record only to the cohorts it names (an omitted cohort has no floor); arrivals exactly at the floor are not under it | `{}` / a structural witness |
 | `LIVELOCK_LEAD` | walks were still moving at the step cap inside a closed loop from which no ending is reachable (the livelock decision above); one lead per loop, `nodes` = the loop's nodes | the first walk's state on first entering the loop / its route there |
 
 **Falsifiable.** `replayLead(graph, lead, budget, claim)` (or `replayFinding(graph, finding)`, which
@@ -672,6 +680,8 @@ operator-guarded; an unreadable `variables` block refuses the whole document; un
 and listed in `unknownKinds`; a declared `contentHash` that does not match is refused; `revision` is
 monotonic per `(project, graphId)`). Storage: one `story_graphs` table (`src/lib/story/story-db-conn.ts`),
 the full document as JSON. Read: `GET /api/story/graphs[/:graphId]`, drawn by the Orrery at `/story`.
+`/story` reads the list and the body of one story (the active game's own when it has one, else the newest);
+another body is read when it is picked, and a story that cannot be read is named beside the one drawn.
 `/story` follows the active game: with GTAI active it draws the derived GTAI campaign instead
 (`GET /api/games/gtai/story`, not stored; see game-workspaces.md, "Quest loop (GTAI)").
 Validate: `GET /api/story/findings` (every §8 structural code, `src/lib/story/validate.ts`). Walk:

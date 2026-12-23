@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GitBranch } from 'lucide-react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { LoadingRow } from '@/components/ui/LoadingRow';
@@ -12,37 +12,53 @@ import type { WalkResult } from '@/components/story/useStoryWalk';
 import { mergeWalkEvidence } from '@/lib/story/orrery/walk';
 import { arrivalGame, useActiveGame, useActiveGameUrlSync } from '@/stores/activeGameStore';
 import { GtaiCampaignMap } from '@/components/story/GtaiCampaignMap';
+import { ok, type Result } from '@/types/result';
 import type { StoredStoryGraph, StoryGraphSummary } from '@/lib/story/story-db-conn';
+
+const keyOf = (s: StoryGraphSummary) => s.id;
+const labelOf = (s: StoryGraphSummary) => `${s.name} · ${s.nodeCount.toLocaleString()} nodes`;
+
+/** A stored story that could not be read: which one, and the server's reason. */
+interface FailedStory {
+  summary: StoryGraphSummary;
+  error: string;
+}
 
 type LoadState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; datasets: OrreryDataset[] };
+  | { kind: 'empty' }
+  | { kind: 'ready'; summaries: StoryGraphSummary[]; first: OrreryDataset; failed: FailedStory | null };
 
-/** Fetch every stored graph with its body. Pure async: returns the next state, never sets it. */
-async function fetchStoryDatasets(): Promise<LoadState> {
+/** One stored story with its body, ready to draw. */
+async function fetchStory(s: StoryGraphSummary): Promise<Result<OrreryDataset, string>> {
+  const body = await tryApiFetch<StoredStoryGraph>(
+    `/api/story/graphs/${encodeURIComponent(s.graphId)}?project=${encodeURIComponent(s.project)}`,
+  );
+  if (!body.ok) return body;
+  const d = body.data;
+  return ok({ key: keyOf(s), label: labelOf(s), graph: d.graph, project: d.project, graphId: d.graphId, hash: d.hash });
+}
+
+/**
+ * The list of stored stories and the body of ONE of them: the active game's own story when it has
+ * one, else the newest. The other bodies are read when they are picked, because a story can be
+ * thousands of nodes and only one is drawn. A story that cannot be read is named and the next one is
+ * drawn. Pure async: returns the next state, never sets it.
+ */
+async function fetchStories(gameId: string): Promise<LoadState> {
   const list = await tryApiFetch<StoryGraphSummary[]>('/api/story/graphs');
   if (!list.ok) return { kind: 'error', message: list.error };
-  const bodies = await Promise.all(
-    list.data.map((s) =>
-      tryApiFetch<StoredStoryGraph>(
-        `/api/story/graphs/${encodeURIComponent(s.graphId)}?project=${encodeURIComponent(s.project)}`,
-      ),
-    ),
-  );
-  const datasets: OrreryDataset[] = [];
-  for (const b of bodies) {
-    if (!b.ok) return { kind: 'error', message: b.error };
-    datasets.push({
-      key: b.data.id,
-      label: `${b.data.name} · ${b.data.nodeCount.toLocaleString()} nodes`,
-      graph: b.data.graph,
-      project: b.data.project,
-      graphId: b.data.graphId,
-      hash: b.data.hash,
-    });
+  const summaries = list.data;
+  if (summaries.length === 0) return { kind: 'empty' };
+  const own = summaries.filter((s) => s.project === gameId);
+  let failed: FailedStory | null = null;
+  for (const s of [...own, ...summaries.filter((x) => x.project !== gameId)]) {
+    const story = await fetchStory(s);
+    if (story.ok) return { kind: 'ready', summaries, first: story.data, failed };
+    failed ??= { summary: s, error: story.error };
   }
-  return { kind: 'ready', datasets };
+  return { kind: 'error', message: failed?.error ?? 'no story could be read' };
 }
 
 /**
@@ -58,7 +74,7 @@ export function StoryMap() {
   // The URL sync adopts `?g=` in an effect, AFTER this render; reading the arrival game here keeps
   // `/story?g=gtai` from first mounting (and fetching) the remembered game's map.
   const gameId = arrivalGame(window.location.search, stored);
-  return gameId === 'gtai' ? <GtaiCampaignMap /> : <StoredStoryMap />;
+  return gameId === 'gtai' ? <GtaiCampaignMap /> : <StoredStoryMap gameId={gameId} />;
 }
 
 /**
@@ -71,23 +87,23 @@ export function StoryMap() {
  * SAMPLED evidence is merged under the document's imported evidence for the lens, and its findings
  * show as leads.
  */
-function StoredStoryMap() {
+function StoredStoryMap({ gameId }: { gameId: string }) {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
 
   useEffect(() => {
     let cancelled = false;
-    void fetchStoryDatasets().then((next) => {
+    void fetchStories(gameId).then((next) => {
       if (!cancelled) setState(next);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [gameId]);
 
   const retry = useCallback(() => {
     setState({ kind: 'loading' });
-    void fetchStoryDatasets().then(setState);
-  }, []);
+    void fetchStories(gameId).then(setState);
+  }, [gameId]);
 
   if (state.kind === 'loading') return <LoadingRow label="Loading story graphs…" />;
   if (state.kind === 'error') {
@@ -97,7 +113,7 @@ function StoredStoryMap() {
       </div>
     );
   }
-  if (state.datasets.length === 0) {
+  if (state.kind === 'empty') {
     return (
       <EmptyState
         icon={GitBranch}
@@ -106,12 +122,42 @@ function StoredStoryMap() {
       />
     );
   }
-  return <StoryOrrery datasets={state.datasets} />;
+  return <StoryOrrery key={state.first.key} summaries={state.summaries} first={state.first} failed={state.failed} />;
 }
 
-/** The Orrery plus the per-dataset walk results it reads. */
-function StoryOrrery({ datasets }: { datasets: OrreryDataset[] }) {
-  const [activeKey, setActiveKey] = useState(() => datasets[0].key);
+/** The Orrery, the stories read so far, and the per-story walk results it reads. */
+function StoryOrrery({ summaries, first, failed }: { summaries: StoryGraphSummary[]; first: OrreryDataset; failed: FailedStory | null }) {
+  const [loaded, setLoaded] = useState<OrreryDataset[]>(() => [first]);
+  const [activeKey, setActiveKey] = useState(first.key);
+  const [reading, setReading] = useState<StoryGraphSummary | null>(null);
+  const [problem, setProblem] = useState<FailedStory | null>(failed);
+  /** The latest pick. An answer for an earlier one is kept but does not take the wheel. */
+  const wanted = useRef(first.key);
+  const options = useMemo(() => summaries.map((s) => ({ key: keyOf(s), label: labelOf(s) })), [summaries]);
+
+  const pick = useCallback(
+    (key: string) => {
+      wanted.current = key;
+      setProblem(null);
+      const summary = summaries.find((s) => keyOf(s) === key);
+      if (!summary || loaded.some((d) => d.key === key)) {
+        setReading(null);
+        setActiveKey(key);
+        return;
+      }
+      setReading(summary);
+      void fetchStory(summary).then((story) => {
+        if (story.ok) setLoaded((prev) => (prev.some((d) => d.key === key) ? prev : [...prev, story.data]));
+        if (wanted.current !== key) return;
+        setReading(null);
+        if (story.ok) setActiveKey(key);
+        else setProblem({ summary, error: story.error });
+      });
+    },
+    [summaries, loaded],
+  );
+
+  const datasets = loaded;
   const [walks, setWalks] = useState<Record<string, WalkResult>>({});
   const dataset = datasets.find((d) => d.key === activeKey) ?? datasets[0];
   const walk = walks[dataset.key] ?? null;
@@ -150,14 +196,29 @@ function StoryOrrery({ datasets }: { datasets: OrreryDataset[] }) {
   );
 
   return (
-    <OrreryView
-      datasets={datasets}
-      activeKey={dataset.key}
-      onActiveKeyChange={setActiveKey}
-      evidence={merged}
-      leads={walk?.report.findings ?? null}
-      renderExtra={renderExtra}
-      className="h-full"
-    />
+    <div className="flex h-full flex-col">
+      {reading ? <LoadingRow variant="inline" className="px-6 pb-2" label={`Loading ${reading.name}…`} /> : null}
+      {problem ? (
+        <div className="px-6 pb-2">
+          <InlineErrorRetry
+            message={`Could not load ${problem.summary.name}: ${problem.error}`}
+            onRetry={() => pick(keyOf(problem.summary))}
+            onDismiss={() => setProblem(null)}
+          />
+        </div>
+      ) : null}
+      <div className="min-h-0 flex-1">
+        <OrreryView
+          datasets={datasets}
+          options={options}
+          activeKey={dataset.key}
+          onActiveKeyChange={pick}
+          evidence={merged}
+          leads={walk?.report.findings ?? null}
+          renderExtra={renderExtra}
+          className="h-full"
+        />
+      </div>
+    </div>
   );
 }
