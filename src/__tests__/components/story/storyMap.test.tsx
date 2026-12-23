@@ -49,6 +49,17 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+describe('the /story page', () => {
+  it('has a tab title and one page heading', async () => {
+    serve({ alpha: 'ok' });
+    const page = await import('@/app/story/page');
+    expect((page as { metadata?: { title?: string } }).metadata?.title).toBe('Story map · PoF');
+    render(<page.default />);
+    await screen.findByTestId('drawn');
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Story map']);
+  });
+});
+
 describe('/story over stored stories', () => {
   it('reads one body to draw the page, offers every story, and reads another only when it is picked', async () => {
     const bodies = serve({ alpha: 'ok', beta: 'ok', gamma: 'ok' });

@@ -197,6 +197,7 @@ function StoryOrrery({ summaries, first, failed }: { summaries: StoryGraphSummar
 
   return (
     <div className="flex h-full flex-col">
+      <h1 className="sr-only">Story map</h1>
       {reading ? <LoadingRow variant="inline" className="px-6 pb-2" label={`Loading ${reading.name}…`} /> : null}
       {problem ? (
         <div className="px-6 pb-2">

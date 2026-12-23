@@ -1,5 +1,11 @@
+import type { Metadata } from 'next';
 import { StoryMap } from '@/components/story/StoryMap';
 import { LAB_RETURN } from '@/lib/shell/surfaces';
+
+export const metadata: Metadata = {
+  title: 'Story map · PoF',
+  description: 'Every act, quest, choice and ending of a story on one wheel, with what each choice changes.',
+};
 
 /**
  * /story — the story map: imported `pof.storygraph/1` graphs drawn in the Orrery.
