@@ -5,6 +5,7 @@
 
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { getLibraryDb } from '@/lib/visual-gen/library-db-conn';
 import { setAssetFavorite, deleteLibraryAsset } from '@/lib/visual-gen/asset-library-db';
@@ -12,6 +13,8 @@ import { setAssetFavorite, deleteLibraryAsset } from '@/lib/visual-gen/asset-lib
 interface RouteCtx { params: Promise<{ id: string }> }
 
 export const PATCH = withRoute(async (request: NextRequest, ctx: RouteCtx) => {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   const { id } = await ctx.params;
   const body = await readJsonObject(request);
   if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
@@ -23,7 +26,9 @@ export const PATCH = withRoute(async (request: NextRequest, ctx: RouteCtx) => {
   return apiSuccess(asset);
 }, 'Failed to update asset');
 
-export const DELETE = withRoute(async (_request: NextRequest, ctx: RouteCtx) => {
+export const DELETE = withRoute(async (request: NextRequest, ctx: RouteCtx) => {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   const { id } = await ctx.params;
   const removed = deleteLibraryAsset(getLibraryDb(), id);
   if (!removed) return apiError(`Asset not found: ${id}`, 404);

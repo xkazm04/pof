@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { listMaterials, createMaterial, updateMaterial, deleteMaterial } from '@/lib/visual-gen/material-db';
 
@@ -40,6 +41,8 @@ export async function GET() {
  * Body: { id, name, params }
  */
 export async function POST(request: NextRequest) {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   try {
     const body = await readJsonObject(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
@@ -68,6 +71,8 @@ export async function POST(request: NextRequest) {
  * Body: { id, name?, params? }
  */
 export async function PUT(request: NextRequest) {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   try {
     const body = await readJsonObject(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
@@ -100,6 +105,8 @@ export async function PUT(request: NextRequest) {
  * Body: { id }
  */
 export async function DELETE(request: NextRequest) {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   try {
     const body = await readJsonObject(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);

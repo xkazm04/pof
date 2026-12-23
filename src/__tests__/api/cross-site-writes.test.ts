@@ -28,10 +28,6 @@ const COMPUTES_ONLY = [
 /** Writers still open to any website. This list may only get shorter. */
 const STILL_OPEN = [
   'cli-spend', 'cli-task-registry', 'one-shot/analyze', 'packaging/history', 'prompt-evolution', 'ue-test-scaffold',
-  'visual-gen/fbx-convert', 'visual-gen/generate/recover', 'visual-gen/library', 'visual-gen/library/[id]',
-  'visual-gen/library/collections', 'visual-gen/library/collections/[id]',
-  'visual-gen/library/collections/[id]/items', 'visual-gen/materials', 'visual-gen/rig-check',
-  'visual-gen/style-dna/fork',
 ];
 
 function routes(dir: string): string[] {
@@ -55,19 +51,22 @@ describe('every writing route refuses another website', () => {
     'gdd-compliance', 'level-design/procgen-result', 'level-design/scatter-result', 'level-design/sync-result',
     'model-policy', 'module-scan/import', 'project-progress', 'project-rules', 'recent-projects',
     'regression-tracker', 'session-analytics', 'session-log', 'telemetry', 'texture-maps', 'ue5-source/parse',
+    'visual-gen/fbx-convert', 'visual-gen/generate/recover', 'visual-gen/library', 'visual-gen/library/[id]',
+    'visual-gen/library/collections', 'visual-gen/library/collections/[id]', 'visual-gen/library/collections/[id]/items',
+    'visual-gen/materials', 'visual-gen/rig-check', 'visual-gen/style-dna/fork',
   ];
 
   it.each(SHARED)('%s answers a foreign Origin with 403 on every writing verb', async (name) => {
     const route = writers.find((r) => r.name === name)!;
     const verbs = [...route.text.matchAll(VERB)].map((m) => m[1]);
     expect(verbs.length).toBeGreaterThan(0);
-    const mod = (await import(/* @vite-ignore */ route.file)) as Record<string, (r: NextRequest) => Promise<Response>>;
+    const mod = (await import(/* @vite-ignore */ route.file)) as Record<string, (r: NextRequest, ctx: unknown) => Promise<Response>>;
     for (const method of verbs) {
       const send = (origin?: string) => mod[method](new NextRequest(`http://localhost:3001/api/${name}?id=x`, {
         method,
         headers: { host: 'localhost:3001', 'Content-Type': 'text/plain', ...(origin ? { origin } : {}) },
         ...(method === 'DELETE' ? {} : { body: '[]' }),
-      }));
+      }), { params: Promise.resolve({ id: 'x' }) });
       expect((await send('https://evil.example')).status, method).toBe(403);
       expect((await send('null')).status, method).toBe(403);
       // The app's own page and a callback that is no page still get past the guard.

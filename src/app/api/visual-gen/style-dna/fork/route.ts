@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { getDb } from '@/lib/db';
 import { forkStyleDna, getStyleDna } from '@/lib/visual-gen/style-dna-db';
@@ -18,6 +19,8 @@ const MAX_NAME_CHARS = 80;
  *   409 — the parent is bound to a canon profile (bound styles are edited in the canon)
  */
 export async function POST(request: NextRequest) {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   try {
     const body = await readJsonObject(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);

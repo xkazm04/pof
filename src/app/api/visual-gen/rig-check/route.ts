@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { safeAssetDir, safeAssetName } from '@/lib/visual-gen/generated-assets';
 import { gateRig } from '@/lib/visual-gen/rig-gate';
 import { RIG_PRESETS } from '@/lib/visual-gen/rig-presets';
@@ -29,6 +30,8 @@ import {
  * an error.
  */
 export async function POST(request: NextRequest) {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   try {
     const body = (await request.json()) as { name?: unknown; dir?: unknown; morphology?: unknown };
     const rawName = typeof body.name === 'string' ? body.name.trim() : '';

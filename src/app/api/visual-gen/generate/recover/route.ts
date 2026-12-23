@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { runnerDispatchFor, recoverRefusal } from '@/lib/visual-gen/runner-dispatch';
 
 /**
@@ -13,6 +14,9 @@ import { runnerDispatchFor, recoverRefusal } from '@/lib/visual-gen/runner-dispa
  * the class face budget). Only a dispatch entry with `recover` (cloud Tripo) can serve it.
  */
 export async function POST(request: NextRequest) {
+  // Starts a provider job with the account key, like POST /generate.
+  const denied = requireOperator(request);
+  if (denied) return denied;
   try {
     const body = (await request.json().catch(() => ({}))) as {
       providerId?: unknown; taskId?: unknown; assetClass?: unknown;

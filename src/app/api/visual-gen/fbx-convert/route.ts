@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { runFbxConvert, type FbxConvertResponse } from '@/lib/visual-gen/fbx-convert';
 import { assetUrl, safeAssetName } from '@/lib/visual-gen/generated-assets';
 
@@ -34,6 +35,9 @@ function outputNameFor(inputPath: string): string {
  * is an error.
  */
 export async function POST(request: NextRequest) {
+  // Starts a Blender process, like mesh-split.
+  const denied = requireOperator(request);
+  if (denied) return denied;
   try {
     const body = (await request.json()) as { inputPath?: unknown; draco?: unknown };
     const inputPath = typeof body.inputPath === 'string' ? body.inputPath.trim().replace(/\\/g, '/') : '';
