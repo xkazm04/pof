@@ -155,7 +155,8 @@ make their own dream game; it does not sell the ten. Built on prototype "A. The 
   Exit game; Escape outside the iframe exits (inside it the keys are the game's). One game runs at a time: picking another card or
   Exit unmounts the iframe. Each game sets `window.__game.ready` in its frame (the headless check waits on it).
 - **Absent builds**: `src/shelf/showcase/playable.ts` `playableIds()` reads `public/play/<id>/index.html` at build time (per request
-  under `next dev`). A game without its build shows no Play: the clip and a note that the playable build is not in this copy. On
+  under `next dev`). A game without its build shows no Play: the clip and a note that it cannot be played here yet, and the page's other
+  sentences (`src/shelf/showcase/words.ts`) invite the visitor to play only when at least one build is offered. On
   phones (max-width 760 px) Play is hidden by CSS and a note asks for a computer (the games need keyboard and mouse).
 - **Motion**: no clip autoplays from markup; the client starts the header clip only without `prefers-reduced-motion`, and the
   visitor's Pause/Play clip choice wins (WCAG 2.2.2).

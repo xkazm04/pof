@@ -7,11 +7,12 @@ import { Headline } from '@m/shelf/parts';
 import { genreHandoff } from '@m/shelf/agent/handoff';
 import { catalog, ShelfPage } from '@m/shelf/ShelfPage';
 import { playableIds } from '@m/shelf/showcase/playable';
+import { showcaseWords } from '@m/shelf/showcase/words';
 import { Showcase } from '@m/shelf/showcase/Showcase';
 
 export const metadata: Metadata = {
   title: { absolute: 'Poof! — Made with Poof' },
-  description: 'Ten playable games, each made by one AI agent from one approved picture. Play one here, then make your own with Poof.',
+  description: 'Ten real browser games, each made by one AI agent from one approved picture. See them being played, then make your own with Poof.',
 };
 
 export default function ShowcasePage() {
@@ -26,8 +27,7 @@ export default function ShowcasePage() {
       <div className="sc-intro">
         <Headline lead="Make your" word="dream game" />
         <p>
-          Each of these ten games was made by one AI agent from one approved picture, in about {hours} hours. Pick one, play it right here, then
-          start your own.
+          Each of these ten games was made by one AI agent from one approved picture, in about {hours} hours. {showcaseWords(playable.length > 0).invite}
         </p>
       </div>
       <Showcase

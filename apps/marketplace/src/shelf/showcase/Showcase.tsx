@@ -13,6 +13,7 @@ import { Icon } from '@m/shelf/icons';
 import { Starlets } from '@m/shelf/parts';
 import { ShelfLink } from '@m/shelf/runtime/ShelfLink';
 import { CONCEPT_SIZE, COVER_SIZE, FRAME_SIZE, showcaseMedia as media } from './media';
+import { showcaseWords } from './words';
 import '@m/shelf/styles/showcase.css';
 
 export interface ShowcaseProps {
@@ -62,6 +63,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
 
   const game = games.find((g) => g.id === id) ?? games[0];
   const canPlay = game ? playable.includes(game.id) : false;
+  const words = showcaseWords(playable.length > 0);
 
   // The header clip follows the visitor's choice (or reduced motion); it never runs under the game.
   useEffect(() => {
@@ -255,7 +257,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
           {canPlay ? (
             <p className="sc-note sc-phone">On a phone, watch the clip. This game wants a keyboard and a mouse, so play it on a computer.</p>
           ) : (
-            <p className="sc-note">The playable build is not in this copy of the site, so the clip shows the game being played.</p>
+            <p className="sc-note">You cannot play this game here yet. The clip is recorded from the game itself.</p>
           )}
           {playing && (
             <div className="sc-controls">
@@ -275,7 +277,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
           <h2 id="sc-ten-h">Ten games, ten genres</h2>
           <Starlets />
         </div>
-        <p className="sc-ten-lead">Each one began as a single approved picture. Pick one to see it up top, and play it there.</p>
+        <p className="sc-ten-lead">Each one began as a single approved picture. {words.pick}</p>
         <ul className="sc-grid">
           {games.map((g) => {
             const on = g.id === game.id;
@@ -332,8 +334,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
           </ShelfLink>
         </div>
         <p className="sc-fine">
-          The ten games are real: the clips are recorded from them and the playable builds are the games themselves. Your agent sets Poof up on your
-          computer from its GitHub repository; this page installs nothing by itself.
+          {words.real} Your agent sets Poof up on your computer from its GitHub repository; this page installs nothing by itself.
         </p>
       </section>
     </>

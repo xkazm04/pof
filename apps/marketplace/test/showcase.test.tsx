@@ -12,6 +12,7 @@ import { showcaseMedia } from '@m/shelf/showcase/media';
 import { Masthead } from '@m/shelf/Masthead';
 import { playEnabled, playableIds } from '@m/shelf/showcase/playable';
 import { Showcase } from '@m/shelf/showcase/Showcase';
+import { showcaseWords } from '@m/shelf/showcase/words';
 
 // The island's one router dependency (ShelfLink: next/link + prefetch on intent) needs a mounted app router.
 vi.mock('@m/shelf/runtime/ShelfLink', () => ({
@@ -153,7 +154,9 @@ describe('the showcase header', () => {
     expect(html).not.toContain('sc-play');
     expect(html).not.toContain('<iframe');
     expect(html).toContain(`src="${showcaseMedia.clip('browser-strategy')}"`);
-    expect(html).toContain('The playable build is not in this copy of the site');
+    expect(html).toContain('You cannot play this game here yet.');
+    // Nothing else on the page may invite the visitor to play here: a public build offers no Play.
+    expect(html).not.toMatch(/play it (?:there|here|right here)|playable build/i);
   });
 
   it('with the build: Play for the featured game, the phone note, and still no game loaded', () => {
@@ -161,7 +164,16 @@ describe('the showcase header', () => {
     expect(html).toMatch(/class="primary sc-play"[^>]*>.*Play Driftmarket/);
     expect(html).toContain('On a phone, watch the clip');
     expect(html).not.toContain('<iframe');
-    expect(html).not.toContain('The playable build is not in this copy');
+    expect(html).not.toContain('You cannot play this game here yet.');
+    expect(html).toContain('and play it there');
+  });
+
+  it('the page intro and its search description promise play only where play is offered', () => {
+    expect(showcaseWords(true).invite).toMatch(/play it right here/);
+    expect(showcaseWords(false).invite).not.toMatch(/play it/);
+    const page = fs.readFileSync(path.join(APP, 'app/showcase/page.tsx'), 'utf8');
+    expect(page).toContain('showcaseWords(playable.length > 0).invite');
+    expect(page).not.toMatch(/play it right here|Play one here|playable games/i);
   });
 
   it('says who made the game, how long it took and where it started, and leads to making your own', () => {
