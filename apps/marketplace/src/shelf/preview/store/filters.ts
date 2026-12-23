@@ -81,6 +81,15 @@ export const SORT_CHOICES: Choices = [
   ['new', 'Latest added'],
 ];
 
+/**
+ * The filters after a framework is chosen. A genre belongs to one framework, so a genre of the other one is dropped:
+ * keeping it would always leave nothing on the shelf.
+ */
+export function withFramework(f: Filters, type: FrameworkId | '', c: Catalog): Filters {
+  const genre = f.genre ? c.genres.find((k) => k.id === f.genre) : undefined;
+  return { ...f, type, genre: genre && type && genre.framework !== type ? '' : f.genre };
+}
+
 /** Filters that count as "set" for Clear filters (not the extra row's toggle, not the order). */
 export function anyActive(f: Filters): boolean {
   return Object.entries(f).some(([k, v]) => v && k !== 'open' && k !== 'sort');

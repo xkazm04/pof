@@ -15,7 +15,7 @@ import { Duo, Headline, type DuoPanel } from '../../parts';
 import { useShelf } from '../../runtime/context';
 import { prefersReducedMotion } from '../../runtime/motion';
 import type { ShelfGame } from '../../types';
-import { available, genreChoices, matched, tagChoices, type FilterKey, type Filters } from './filters';
+import { available, genreChoices, matched, tagChoices, withFramework, type FilterKey, type Filters } from './filters';
 import { Reader, Results } from './Results';
 import { Tools } from './Tools';
 
@@ -204,7 +204,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
             ]}
             onPick={(i) => {
               const f = catalog.frameworks[i];
-              if (f) setFilter('type', f.id);
+              if (f) apply(withFramework(filters, f.id, catalog));
               scrollToLibrary();
             }}
           />
@@ -263,8 +263,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
           stuck={stuck}
           onQuery={(q) => setFilter('query', q)}
           onFramework={(type, button) => {
-            const g = filters.genre ? catalog.genres.find((k) => k.id === filters.genre) : undefined;
-            apply({ ...filters, type, genre: g && type && g.framework !== type ? '' : filters.genre });
+            apply(withFramework(filters, type, catalog));
             requestAnimationFrame(() => button.focus({ preventScroll: true }));
           }}
           onSelect={onSelect}
