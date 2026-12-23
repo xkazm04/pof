@@ -12,6 +12,8 @@ export type CockpitTab = 'overview' | RoomId;
 export const LAB_TABBAR_SCOPE: Record<string, string> = {
   '--text': 'var(--lab-ink-deep)', '--text-muted': 'var(--lab-muted)',
   '--color-text': 'var(--lab-ink-deep)', '--color-text-muted': 'var(--lab-muted)',
+  // The count chip fills with the border token; the app's dark one hid the number on the light lab floor.
+  '--border': 'var(--lab-accent-bg)',
 };
 
 export function cockpitTabs(game: GameDef): { id: CockpitTab; label: string }[] {

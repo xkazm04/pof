@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { render, screen, cleanup } from '@testing-library/react';
 import { Stat } from '@/components/layout-lab/ui/Stat';
 import { Field } from '@/components/layout-lab/ui/Field';
+import { LAB_TABBAR_SCOPE } from '@/components/layout-lab/game/cockpit/cockpitTabs';
 import { blendOver, contrastRatio, WCAG_AA_TEXT } from '@/lib/contrast';
 
 afterEach(cleanup);
@@ -71,6 +72,14 @@ describe('lab primitive captions meet the AA text floor in both themes', () => {
   it('--lab-muted (the shared muted text token) clears the floor in both themes on both surfaces', () => {
     const w = worstContrast('--lab-muted');
     expect(w.ratio, `${w.theme} ${w.ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
+  });
+  it('a tab count (muted text on the shared border fill) clears the floor inside the lab', () => {
+    const token = (LAB_TABBAR_SCOPE['--border'] ?? '').match(/var\((--[\w-]+)\)/)?.[1];
+    expect(token, 'the lab must set --border; the app shell value is a dark fill').toBeDefined();
+    for (const [theme, t] of Object.entries(THEMES)) {
+      const r = contrastRatio(t['--lab-muted'], opaque(t[token!], t['--lab-bg']));
+      expect(r, `${theme} ${r.toFixed(2)}:1`).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
+    }
   });
   it('[seeded control] the instrument bites: the old Blueprint grey #647488 measures under the floor', () => {
     expect(contrastRatio('#647488', THEMES.blueprint['--lab-bg'])).toBeLessThan(WCAG_AA_TEXT); // eslint-disable-line no-restricted-syntax -- the retired sub-floor grey, a literal on purpose
