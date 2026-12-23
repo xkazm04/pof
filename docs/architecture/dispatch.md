@@ -1,7 +1,7 @@
 # Thoughts: the owner's directions, worked by an agent
 
-> **No page sends or reviews a thought today.** The routes, the store and the runner below work and are tested; the owner's
-> side of them in the Hall is feature B2 of [floor-first-scope.md](floor-first-scope.md).
+> **The Hall reviews, resumes and cancels thoughts; no page sends one yet** (the next wave, feature B2 of
+> [floor-first-scope.md](floor-first-scope.md)). The routes, the store and the runner below work and are tested.
 
 The owner sends a **thought** (a character, quest, gameplay idea, device or other). It is driven by a **recipe** (data,
 `pof.recipe/1`): ordered parts, each ending in the owner's review (`gate: review`) or running on by itself
@@ -93,7 +93,10 @@ Answers: `{ thought, next?, runner? }`.
 
 For a `session` thought the "Then the runner" column does not happen (no `runner` in the answer): the store has queued
 the news in the inbox, and Resume sets the thought `running` again, or `applying` when its last part is approved
-(`resumeSessionThought`).
+(`resumeSessionThought`). A `running` or `applying` session thought resumes too once the session has read every message
+(no pending item; `canTellSessionAgain` in `thoughtPending.ts`), for a session that read one and vanished: its state and
+parts stay as they are, `resumed` is queued ("Told your session again: ...") and the history gets a line. With a message
+still pending: 409 "your session has not read the last message yet".
 
 ## A session thought
 
@@ -130,9 +133,9 @@ same transaction** as the thought's change (`thoughtInbox.ts`), so `poof_inbox` 
     missing ones); a failed one makes the thought `stuck` with a reason that starts like a red gate, so the owner can
     send the last part back;
   - all passed: the commit must exist in the game's repository and be reachable from its current HEAD, looked up with
-    read-only git calls (else 409). A game folder that is no git repository names no commit, and the history says so;
+    read-only git calls, and its committer date must not be before the thought was created (else 409). A game folder that is no git repository names no commit, and the history says so;
   - then `done`. The history says the checks are the session's own report. **Nothing is written as evidence**: the
-    agent that made a thing does not mark it proven. A commit older than the thought also passes the lookup.
+    agent that made a thing does not mark it proven.
 
 ## Agent ops
 

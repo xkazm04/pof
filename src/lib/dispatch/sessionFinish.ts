@@ -1,7 +1,7 @@
 /**
  * Server-only (git, read-only): the agent op `finishThought`. Poof merges nothing for a session thought; it only checks
- * that the commit the session names is in the game's repository and reachable from its current HEAD. The check results
- * are the session's own report (`finishSessionThought` says so in the history and writes no evidence).
+ * that the commit the session names is in the game's repository, reachable from its current HEAD and not older than the
+ * thought (committer date). The check results are the session's own report (`finishSessionThought` says so in the history and writes no evidence).
  */
 import { FinishThoughtBodySchema, runParse, type FinishThoughtBody, type Thought } from '@pof-std/contracts';
 import { runGit, type GitRun } from '@/lib/dispatch/git';
@@ -10,7 +10,7 @@ import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import { issuesText, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
 import { ok, err, type Result } from '@/types/result';
 
-async function lookUp(gameId: string, commit: string | undefined, git: GitRun): Promise<Result<FinishedCommit, string>> {
+async function lookUp(gameId: string, commit: string | undefined, createdAt: string, git: GitRun): Promise<Result<FinishedCommit, string>> {
   const root = gameRootFor(gameId);
   if (!root) return err(noGameRootReason(gameId));
   const inside = await git(root, ['rev-parse', '--is-inside-work-tree']);
@@ -24,6 +24,12 @@ async function lookUp(gameId: string, commit: string | undefined, git: GitRun): 
   const sha = full.data.trim();
   const reachable = await git(root, ['merge-base', '--is-ancestor', sha, 'HEAD']);
   if (!reachable.ok) return err(`commit ${commit} is not part of the game's current branch (not reachable from HEAD)`);
+  const stamp = await git(root, ['show', '-s', '--format=%ct', sha]);
+  if (!stamp.ok) return err(`the date of commit ${commit} could not be read: ${stamp.error}`);
+  // Git keeps whole seconds: a commit of the thought's own second is not older than it.
+  if (!(Number(stamp.data.trim()) >= Math.floor(Date.parse(createdAt) / 1000))) {
+    return err(`commit ${commit} is older than this thought; name the commit that holds its work`);
+  }
   return ok({ commit: sha });
 }
 
@@ -34,7 +40,7 @@ export async function finishThought(gameId: string, body: FinishThoughtBody, opt
   if (!open.ok) return open;
   // A failed check needs no commit: the work is not finished.
   if (open.data.failed) return finishSessionThought(gameId, parsed.value, { commit: null }, opts);
-  const found = await lookUp(gameId, parsed.value.commit, opts.git ?? runGit);
+  const found = await lookUp(gameId, parsed.value.commit, open.data.createdAt, opts.git ?? runGit);
   if (!found.ok) return { ok: false, error: found.error, status: 409 };
   return finishSessionThought(gameId, parsed.value, found.data, opts);
 }

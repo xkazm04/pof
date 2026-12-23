@@ -11,9 +11,12 @@ vi.mock('@/lib/dispatch/recipes', () => ({
   saveGameRecipe: () => ({ ok: true, data: { path: 'x' } }),
 }));
 
-import { cancelThought, createThought, getThought, patchThought, thoughtProgress } from '@/lib/dispatch/thoughtStore';
+import {
+  cancelThought, createThought, getThought, patchThought, resumeSessionThought, reviewThought, setRecipe, submitPart, thoughtProgress,
+} from '@/lib/dispatch/thoughtStore';
+import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
 import { markInterruptedThoughts, setRunnerDeps, startThought } from '@/lib/dispatch/runner';
-import { ensureStatusTables } from '@/lib/game-status/statusDb';
+import { ensureStatusTables, type ThoughtRow } from '@/lib/game-status/statusDb';
 import { ackInbox, expireInbox, INBOX_TTL_MS, listInbox, recordOwnerAction, setMeta, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
 
 const G = 'lanternfall';
@@ -76,6 +79,41 @@ describe('the inbox of a session thought', () => {
     must(ackInbox(G, { id: ib.id, state: 'failed', note: 'no editor here' }, o(1)));
     expect(getThought(G, a.id, { db })?.state).toBe('running');
     expect(getThought(G, b.id, { db })).toMatchObject({ state: 'stuck', parts: [{ state: 'stuck' }] });
+  });
+});
+
+describe('telling a session again', () => {
+  const row = (id: string) => db.prepare('SELECT * FROM gs_thoughts WHERE id = ?').get(id) as ThoughtRow;
+  const read = (min: number) => must(ackInbox(G, { id: items('pending')[0].id, state: 'applied' }, o(min)));
+
+  it('is offered only when nothing is pending, and keeps a sent-back part and its note', () => {
+    const t = send();
+    // The game has no recipe, so part 0 is the fit: it is handed in only once a recipe is stored.
+    must(setRecipe(G, { thoughtId: t.id, recipe: { format: 'pof.recipe/1', kind: 'quest', title: 'Q', room: 'story', parts: [{ id: 'beats', title: 'Beats', gate: 'review', produces: [{ id: 'outline', label: 'Outline', type: 'text' }] }], apply: { gates: [] } } }, o(1)));
+    must(submitPart(G, { thoughtId: t.id, partIndex: 0, items: [{ id: 'recipe', label: 'Recipe for this game', type: 'text', text: 'x' }] }, o(1)));
+    expect(canTellSessionAgain(db, row(t.id))).toBe(false); // in review
+    must(reviewThought(G, t.id, { action: 'send-back', partIndex: 0, note: 'shorter' }, o(2)));
+    expect(canTellSessionAgain(db, row(t.id))).toBe(false);
+    expect(resumeSessionThought(G, t.id, o(3))).toMatchObject({ ok: false, status: 409, error: 'your session has not read the last message yet' });
+    read(4);
+    expect(canTellSessionAgain(db, row(t.id))).toBe(true);
+    const again = must(resumeSessionThought(G, t.id, o(5))).thought;
+    expect(again).toMatchObject({ state: 'running', parts: [{ state: 'sent-back', note: 'shorter' }] });
+    expect(items('pending')).toHaveLength(1);
+  });
+
+  it('a `resumed` item nobody reads interrupts the thought', () => {
+    const t = send();
+    read(1);
+    must(resumeSessionThought(G, t.id, o(2)));
+    must(expireInbox(late, { db }));
+    expect(getThought(G, t.id, { db })?.state).toBe('interrupted');
+  });
+
+  it('a `poof` thought is never offered it', () => {
+    const t = send('poof');
+    expect(canTellSessionAgain(db, row(t.id))).toBe(false);
+    expect(resumeSessionThought(G, t.id, o(1))).toMatchObject({ ok: false, status: 409 });
   });
 });
 

@@ -10,6 +10,7 @@
 import type Database from 'better-sqlite3';
 import type { ThoughtClick, ThoughtEvent, ThoughtWorker } from '@pof-std/contracts';
 import { queueClick } from '@/lib/game-status/writes';
+import { pendingThoughtItems } from '@/lib/dispatch/thoughtPending';
 
 /** Queue one item for a `session` thought, inside the caller's transaction; a `poof` thought gets none. */
 export function queueThought(
@@ -17,8 +18,6 @@ export function queueThought(
   event: ThoughtEvent, applied: string, note?: string,
 ): void {
   if (row.worker !== 'session') return;
-  const pending = db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND kind = 'thought'
-    AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.thoughtId') END = ?`).all(row.game_id, row.id) as { id: string }[];
   const payload: ThoughtClick = { thoughtId: row.id, event, applied: applied.slice(0, 400), ...(note ? { note } : {}) };
-  queueClick(db, row.game_id, at, { kind: 'thought', payload: { ...payload }, superseded: pending.map((p) => p.id) });
+  queueClick(db, row.game_id, at, { kind: 'thought', payload: { ...payload }, superseded: pendingThoughtItems(db, row.game_id, row.id) });
 }

@@ -141,6 +141,11 @@ describe("a thought worked by the owner's own session", () => {
     const sha = commit('quest.txt');
     const noCheck = await write({ op: 'finishThought', thoughtId: id, commit: sha });
     expect([noCheck.status, noCheck.error]).toEqual([400, expect.stringContaining('npm test')]);
+    process.env.GIT_COMMITTER_DATE = '2020-01-01T00:00:00Z';
+    const old = commit('old.txt');
+    delete process.env.GIT_COMMITTER_DATE;
+    const stale = await write({ op: 'finishThought', thoughtId: id, commit: old, checks });
+    expect([stale.status, stale.error]).toEqual([409, expect.stringContaining('older than this thought')]);
     const unknown = await write({ op: 'finishThought', thoughtId: id, commit: 'deadbeef', checks });
     expect([unknown.status, unknown.error]).toEqual([409, expect.stringContaining('no commit deadbeef')]);
     expect((await write({ op: 'finishThought', thoughtId: id, checks })).status).toBe(409);
@@ -186,6 +191,24 @@ describe("a thought worked by the owner's own session", () => {
     expect(cancelled.data).toMatchObject({ thought: { state: 'cancelled' } });
     expect((await itemOf(id)).payload).toMatchObject({ event: 'cancelled' });
     expect(await brief(id)).toContain('Stop working on it');
+    expect(runner.calls).toEqual([]);
+  });
+
+  it('Resume tells the session again once it has read everything, and not before', async () => {
+    const id = (await send('A heist nobody finished')).thought.id as string;
+    const resume = async () => {
+      const r = await resumePOST(req(`/thoughts/${id}/resume`, {}, gated()), ctx(id));
+      return { status: r.status, ...(await json(r)) };
+    };
+    const early = await resume();
+    expect([early.status, early.error]).toEqual([409, 'your session has not read the last message yet']);
+
+    await ack((await itemOf(id)).id);
+    const again = await resume();
+    expect(again.data).toMatchObject({ thought: { state: 'running' } });
+    expect((await itemOf(id)).payload).toMatchObject({ event: 'resumed', applied: expect.stringContaining('Told your session again: ') });
+    const line = getStatusDb().prepare('SELECT what FROM gs_history WHERE game_id = ? ORDER BY id DESC LIMIT 1').get(GAME) as { what: string };
+    expect(line.what).toContain('Told your session again: ');
     expect(runner.calls).toEqual([]);
   });
 

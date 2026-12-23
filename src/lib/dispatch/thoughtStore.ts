@@ -28,13 +28,14 @@ import {
   type SubmitPartBody, type Thought, type ThoughtItem, type ThoughtPart, type ThoughtProgressBody, type ThoughtState,
   type WorkState,
 } from '@pof-std/contracts';
-import { appendHistory, byOf, issuesText, refuse, run, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
+import { appendHistory, byOf, expireInbox, issuesText, refuse, run, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
 import { writeWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables, getStatusDb, type ThoughtPartRow, type ThoughtRow } from '@/lib/game-status/statusDb';
 import { gameRecipe, saveGameRecipe } from '@/lib/dispatch/recipes';
 import type { RunProcess } from '@/lib/dispatch/leftover';
 import { APPLY_FAILED_MARK, applyStopOf, boundedReason } from '@/lib/dispatch/apply';
 import { queueThought } from '@/lib/dispatch/thoughtInbox';
+import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
 
 /** What happens after a write, for the caller to hand to the runner. */
 export type NextStep = 'wait' | 'continue' | 'apply' | 'none';
@@ -352,13 +353,25 @@ export function cancelThought(gameId: string, id: string, opts: WriteOpts = {}):
 }
 
 /**
- * Resume on a stuck or interrupted SESSION thought: running again, or applying when its last part is approved, and the
- * session is told. A `poof` thought resumes through the runner.
+ * Resume on a SESSION thought. Stuck or interrupted: running again, or applying when its last part is approved, and the
+ * session is told. Running or applying with every message read (`canTellSessionAgain`): told again, nothing else moves,
+ * so a sent-back part keeps its note. A `poof` thought resumes through the runner.
  */
 export function resumeSessionThought(gameId: string, id: string, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  // Overdue items expire first (its own write): a message nobody will read does not count as waiting.
+  const exp = expireInbox(opts.now ?? new Date(), { ...opts, gameId });
+  if (!exp.ok) return exp;
   return run(gameId, opts, (db, at) => {
     const row = mustRow(db, gameId, id);
     if (row.worker !== 'session') refuse(`thought ${row.id} is worked by Poof's own run`, 409);
+    if (row.state === 'running' || row.state === 'applying') {
+      if (!canTellSessionAgain(db, row)) refuse('your session has not read the last message yet', 409);
+      const applied = `Told your session again: ${row.title}`;
+      setRow(db, row, {}, at);
+      appendHistory(db, gameId, at, { who: DECIDED_BY_OWNER, kind: 'thought-reviewed', what: applied });
+      queueThought(db, row, at, 'resumed', applied);
+      return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+    }
     if (row.state !== 'stuck' && row.state !== 'interrupted') refuse(`only a stuck or interrupted thought can be resumed (this one is ${row.state})`, 409);
     const parts = partRows(db, gameId, row.id);
     const part = parts.find((p) => p.idx === row.part_index);
@@ -422,7 +435,7 @@ function finishableRow(db: Database.Database, gameId: string, thoughtId: string)
 }
 
 /** A read before the git look: refuses what no commit could make finishable, and names the checks still unreported. */
-export function finishRefusal(gameId: string, body: FinishThoughtBody, opts: WriteOpts = {}): WriteResult<{ failed: boolean }> {
+export function finishRefusal(gameId: string, body: FinishThoughtBody, opts: WriteOpts = {}): WriteResult<{ failed: boolean; createdAt: string }> {
   return run(gameId, opts, (db) => {
     const b = parsed(FinishThoughtBodySchema, body);
     byOf(b.by);
@@ -431,7 +444,7 @@ export function finishRefusal(gameId: string, body: FinishThoughtBody, opts: Wri
     const missing = (storedRecipe(row)?.apply.gates ?? []).filter((g) => !reported.has(g.trim()));
     const failed = (b.checks ?? []).some((c) => !c.passed);
     if (missing.length && !failed) refuse(`report every check of the recipe; missing: ${missing.map((g) => `\`${g}\``).join(', ')}`);
-    return { value: { failed }, changed: false };
+    return { value: { failed, createdAt: row.created_at }, changed: false };
   });
 }
 

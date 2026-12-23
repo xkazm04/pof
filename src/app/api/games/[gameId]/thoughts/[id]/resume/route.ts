@@ -3,7 +3,8 @@
  * thought that is `stuck` (its part ran out of turns) or `interrupted` (the server restarted under it). The runner
  * runs it on (`continueThought(..., 'resume')`) and moves its state. Answers `{ thought, runner? }`: a runner that
  * refuses leaves the thought as it was and says why. Any other state is a 409. A `session` thought is not run: it is
- * set going again and the session is told in the inbox.
+ * set going again and the session is told in the inbox; a `running` or `applying` one is told again once the session has
+ * read every message, else 409 (`resumeSessionThought`).
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
@@ -24,12 +25,12 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (refusal) return apiError(refusal, 403);
     const cur = getThought(gameId, id);
     if (!cur) return apiError(`no thought ${JSON.stringify(id)} for ${gameId}`, 404);
-    if (cur.state !== 'stuck' && cur.state !== 'interrupted') {
-      return apiError(`only a stuck or interrupted thought can be resumed (this one is ${cur.state})`, 409);
-    }
     if (cur.worker === 'session') {
       const r = resumeSessionThought(gameId, id);
       return r.ok ? apiSuccess({ thought: r.data.thought }) : apiError(r.error, r.status);
+    }
+    if (cur.state !== 'stuck' && cur.state !== 'interrupted') {
+      return apiError(`only a stuck or interrupted thought can be resumed (this one is ${cur.state})`, 409);
     }
     ensurePofMcpConfig(getOriginFromRequest(req)); // the run's tools call back to the address the owner is on
     const c = continueThought(gameId, id, 'resume');
