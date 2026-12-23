@@ -44,10 +44,11 @@ describe('aggregatePackaging', () => {
     expect(r.reason).toContain('/Game/Items/MI_Ghost');
   });
 
-  it('unchecked declarations (no UE root) keep the Tier 1 verdict and say so', () => {
+  it('declarations nobody could look up (no UE root) defer the step, whatever files are staged', () => {
     const r = aggregatePackaging(manifest({ files: [file], ueDeclarations: [unchecked('/Game/A')] }), 'UE Packaging');
-    expect(r.status).toBe('pass');
+    expect(r.status).toBe('deferred');
     expect(r.detail).toMatch(/unchecked/i);
+    expect(r.reason).toMatch(/1 UE declaration.*cannot be looked up: no Unreal project folder/);
   });
 
   it('missing references → deferred with the missing paths as the reason (never fail)', () => {

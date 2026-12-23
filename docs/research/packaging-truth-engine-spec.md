@@ -40,7 +40,7 @@ the UNPOWERED packaging block on /status is retired.
   included declarations-only via `siblingsForPackaging` (its declared list IS its claim;
   its hand-typed data never feeds the file collector). Verdict: files + declarations all
   realized → pass; anything missing → deferred with reasons; unchecked (no UE root) →
-  Tier 1 files-only verdict, saying so.
+  deferred too, saying so (until 2026-12-23 it kept the Tier 1 files-only verdict).
 - **Rung B (L3 live probe):** `scripts/ue/verify_package_declarations.py` — headless
   `-run=pythonscript` commandlet, `does_asset_exist` per declaration from a manifest
   (path via `POF_PKG_MANIFEST` env), `POF_PKG_DECL/SUMMARY/DONE` markers in the abslog.

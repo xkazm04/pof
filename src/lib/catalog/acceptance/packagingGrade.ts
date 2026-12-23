@@ -12,9 +12,9 @@ import { worstOf } from './combineVerdicts';
 /** Grade a rebuilt manifest into the step's L2 verdict. Pure.
  *  Files and declarations are graded together (Tier 2 rung A): a step passes only when
  *  every referenced output exists on disk AND every checked `/Game/...` declaration is
- *  realized as a `.uasset`/`.umap` under the UE root. Unchecked declarations (no UE
- *  root) fall back to the Tier 1 files-only verdict, saying so, unless the entity's game has no
- *  Unreal project at all (`declarationsUnchecked`): nothing can ever realize them, so it defers. Never 'fail'. */
+ *  realized as a `.uasset`/`.umap` under the UE root. Declarations nobody could look up (no UE
+ *  root here, or a game with no Unreal project: `declarationsUnchecked`) defer the step: staged files do
+ *  not vouch for them. Never 'fail'. */
 export function aggregatePackaging(manifest: PackageManifest, label: string): AcceptanceResult {
   const staged = manifest.files.length;
   const decls = manifest.ueDeclarations;
@@ -37,8 +37,10 @@ export function aggregatePackaging(manifest: PackageManifest, label: string): Ac
     reasons.push(`${unrealized.length} UE declaration(s) not realized in Content/: ${head}${unrealized.length > 6 ? ', …' : ''}`);
   }
 
-  if (manifest.declarationsUnchecked && checked.length < decls.length) {
-    reasons.push(`${decls.length - checked.length} UE declaration(s) cannot be looked up: ${manifest.declarationsUnchecked}`);
+  const hasSubstance = staged > 0 || realized.length > 0;
+  if (checked.length < decls.length && (manifest.declarationsUnchecked || hasSubstance)) {
+    const why = manifest.declarationsUnchecked ?? 'no Unreal project folder is known on this machine';
+    reasons.push(`${decls.length - checked.length} UE declaration(s) cannot be looked up: ${why}`);
   }
 
   if (reasons.length > 0) {
@@ -49,7 +51,6 @@ export function aggregatePackaging(manifest: PackageManifest, label: string): Ac
     };
   }
 
-  const hasSubstance = staged > 0 || realized.length > 0;
   if (hasSubstance) {
     return {
       label, tier: 'L2', status: 'pass',
