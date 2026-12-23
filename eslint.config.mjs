@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import noGluedAlpha from "./scripts/eslint/noGluedAlpha.mjs";
 
 // The hex-colour selector and the 12px legibility-floor selectors, shared by the app-wide rule (warn) and the
 // Floor Plan v2 override (error, below).
@@ -48,7 +49,10 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    // An error from the start: no file had one left when the rule came (2026-12-23).
+    plugins: { poof: { rules: { "no-glued-alpha": noGluedAlpha } } },
     rules: {
+      "poof/no-glued-alpha": "error",
       // Warn on raw console usage — use src/lib/logger.ts instead.
       // console.error is allowed since it's the standard error-reporting path.
       "no-console": ["warn", { allow: ["error"] }],
@@ -71,6 +75,11 @@ const eslintConfig = defineConfig([
   {
     files: ["src/components/floor/tokens/tokens.ts"],
     rules: { "no-restricted-syntax": ["error", ...LEGIBILITY_FLOOR, NO_DOUBLE_CAST] },
+  },
+  // The test of withOpacity writes out the exact strings it returns for a hex colour.
+  {
+    files: ["src/__tests__/lib/chart-colors-opacity.test.ts"],
+    rules: { "poof/no-glued-alpha": "off" },
   },
   // A .cjs file is CommonJS by its extension: `require` is its import syntax, not a legacy habit to fix.
   {

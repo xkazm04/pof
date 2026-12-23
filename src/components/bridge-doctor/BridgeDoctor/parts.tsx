@@ -7,6 +7,7 @@ import {
   STATUS_SUCCESS,
   STATUS_ERROR,
   ACCENT_ORANGE,
+  withOpacity,
 } from '@/lib/chart-colors';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { MicroLabel } from '@/components/ui/MicroLabel';
@@ -28,7 +29,7 @@ export function OverallPill({ report }: { report: { allGreen: boolean; channels:
     // reliably announced.
     <span
       className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ml-1"
-      style={{ backgroundColor: `${color}1f`, color }}
+      style={{ backgroundColor: withOpacity(color, '1f'), color }}
     >
       <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: color }} />
       {label}

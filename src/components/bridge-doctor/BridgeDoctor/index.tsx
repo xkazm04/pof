@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   ACCENT_CYAN,
+  withOpacity,
 } from '@/lib/chart-colors';
 import { usePofBridgeStore } from '@/stores/pofBridgeStore';
 import { useUE5BridgeStore } from '@/stores/ue5BridgeStore';
@@ -141,20 +142,20 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
       style={{
         ...DARK_INKS,
         backgroundColor: 'var(--surface-card)',
-        border: `1px solid ${ACCENT_CYAN}30`,
-        boxShadow: `0 10px 20px -10px rgba(0,0,0,0.5), inset 0 0 10px -5px ${ACCENT_CYAN}1f`,
+        border: `1px solid ${withOpacity(ACCENT_CYAN, '30')}`,
+        boxShadow: `0 10px 20px -10px rgba(0,0,0,0.5), inset 0 0 10px -5px ${withOpacity(ACCENT_CYAN, '1f')}`,
       }}
     >
       <div
         aria-hidden="true"
         className="absolute -top-10 -right-10 w-32 h-32 blur-3xl rounded-full pointer-events-none opacity-40"
-        style={{ backgroundColor: `${ACCENT_CYAN}30` }}
+        style={{ backgroundColor: withOpacity(ACCENT_CYAN, '30') }}
       />
 
       {/* Header */}
       <header
         className="relative z-10 flex items-center justify-between gap-3 px-3 py-2"
-        style={{ borderBottom: `1px solid ${ACCENT_CYAN}1a` }}
+        style={{ borderBottom: `1px solid ${withOpacity(ACCENT_CYAN, '1a')}` }}
       >
         <div className="flex items-center gap-2 min-w-0">
           <Stethoscope className="w-4 h-4 text-text-muted" aria-hidden="true" />
@@ -206,7 +207,7 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
       />
 
       {/* Settings strip */}
-      <div className="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-2 px-3 py-2 text-[12px]" style={{ borderBottom: `1px solid ${ACCENT_CYAN}1a` }}>
+      <div className="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-2 px-3 py-2 text-[12px]" style={{ borderBottom: `1px solid ${withOpacity(ACCENT_CYAN, '1a')}` }}>
         <SettingInput label="Host" value={host} onChange={setHost} ariaLabel="UE host" />
         <PortInput
           label="PoF Bridge port"

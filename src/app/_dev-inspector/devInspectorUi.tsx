@@ -11,6 +11,7 @@
 
 import { useState, type CSSProperties } from "react";
 
+import { withOpacity } from "@/lib/chart-colors";
 import { isLibraryPath, type LocEntry } from "./devLocate";
 
 export const Z = 2147483646;
@@ -35,7 +36,7 @@ function boxStyle(rect: DOMRect, color: string, dashed: boolean): CSSProperties 
     height: rect.height,
     border: `${dashed ? 1 : 2}px ${dashed ? "dashed" : "solid"} ${color}`,
     borderRadius: 3,
-    background: dashed ? "transparent" : `${color}1f`,
+    background: dashed ? "transparent" : withOpacity(color, "1f"),
     pointerEvents: "none",
     boxSizing: "border-box",
     zIndex: Z,
@@ -140,7 +141,7 @@ const PANEL: CSSProperties = {
   font: "12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace",
   color: "#e5e7eb",
   background: "rgba(17,24,39,0.94)",
-  border: `1px solid ${ACCENT}66`,
+  border: `1px solid ${withOpacity(ACCENT, "66")}`,
   borderRadius: 8,
   boxShadow: "0 8px 28px rgba(0,0,0,0.5)",
   padding: "8px 10px",
