@@ -25,7 +25,7 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
 
 ## The Studio
 
-- One `exploring` exploration per (game, decision). An exploration has rounds; a round has 1-8
+- One `exploring` exploration per (game, decision). An exploration has rounds; a round has 1-12
   variants labelled A, B, ...; a round may be blind (seat identity hidden until the pick).
 - **Submit** (`POST /api/games/[gameId]/studio/submit`, human-gated with the `x-poof-gate` page
   token like the Floor Plan) carries verdicts (keep/drop) and notes plus ONE of: a pick, an
@@ -54,9 +54,10 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   `scripts/decision-studio/import-spike.mjs`.
 - **Spikes are self-contained.** Files are served by `GET .../studio/file/<path>` with
   `Content-Security-Policy: sandbox allow-scripts` and `nosniff`, into `sandbox="allow-scripts"`
-  frames (an opaque origin). Such a frame cannot fetch its own files without CORS, and the route
-  sends none (it would let any sandboxed page on any site read the area), so a spike is one page
-  with classic scripts and inlined assets.
+  frames (an opaque origin). The route also sends `Access-Control-Allow-Origin: *`, because module
+  scripts, `fetch()` and WebGL textures of such a frame are cross-origin loads: a built page (Vite
+  output) can then load its own files. It answers no credentials, so what it opens is reading the
+  Studio file area, nothing else of the app. Byte ranges are honoured, so a clip can be scrubbed.
 
 ## The council (`src/lib/council/`)
 
