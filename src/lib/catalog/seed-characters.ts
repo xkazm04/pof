@@ -66,8 +66,8 @@ const CAPTAIN_VAEL: CharacterEntry = withAbilityLinks({
 /**
  * The duel's named Sith Lord — the browser realization's boss and the target of
  * quests::quest-lords-challenge. Deliberately thin on combat numbers: those belong to
- * the bestiary ARCHETYPE he wears (bestiary-sith-lord), single-sourced so the two rows
- * cannot drift. What lives here is the individual: identity, role, outfit, VO.
+ * the bestiary ARCHETYPE he wears (bestiary-sith-lord). What lives here is the individual:
+ * identity, role, outfit, VO.
  */
 const DARTH_MALGRAVE: CharacterEntry = withAbilityLinks({
   id: 'char-darth-malgrave',
@@ -90,10 +90,11 @@ const DARTH_MALGRAVE: CharacterEntry = withAbilityLinks({
     facePlayerInDialogue: true,
     attributeRowName: 'DarthMalgrave',
     // Every character owns a DT_AttributeDefaults row (canon char-stat-source), so this
-    // block has to exist. It MIRRORS bestiary-sith-lord's Stat Block rather than setting
-    // its own balance: health/attackPower/characterLevel are that archetype's arena-duel
-    // numbers (50 hp against the player's 100, 12 per mid swing, monster level 3). If the
-    // archetype moves, this row is what has to move with it.
+    // block has to exist. health 50, attackPower 12 and characterLevel 3 were copied by hand
+    // from the duel-scale Stat Block written for bestiary-sith-lord on 2026-07-22 (commit
+    // f2b4271ad). That step's content is kept in the app's database, not in this tree, so
+    // nothing here checks the copy; the archetype's seed row (sub_bestiary/data-expanded.ts)
+    // holds other figures, HP 82 and ATK 70. If the Stat Block moves, change this row by hand.
     attributes: {
       health: 50, maxHealth: 50, mana: 100, maxMana: 100,
       strength: 14, dexterity: 12, intelligence: 16,
