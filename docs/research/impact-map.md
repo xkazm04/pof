@@ -1,5 +1,7 @@
 # PoF Research Impact-Map
 
+> **Written mostly before 2026-12-23.** The catalog pipelines, harness, module shell, asset routes and Unreal bridge that many entries name are gone (`docs/architecture/floor-first-scope.md`): check that an anchor exists, and correct the entry you touch.
+
 > **Purpose:** a fast triage index so `/research` (and any contributor) can map an idea to the handful of files it touches **without re-scanning the whole codebase**. Each entry: subsystem → key file anchors → *what kind of idea lands here* → *known gaps* / *already-has* → doc links.
 >
 > **How to use (Phase 6):** find the impacted subsystem here → it names the likely anchors and whether the area already has something → confirm with ONE targeted grep + a short read → land the change. **How to grow (Phase 9):** if a run touches an area that's missing/thin here, or finds a new anchor/gap/structural fact, append it. The map's value compounds — keep entries thin.

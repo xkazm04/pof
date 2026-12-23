@@ -370,3 +370,6 @@
   fine; nothing connected them. Not applied as a method edit: it is the same "check the
   neighbours" muscle, and a third variant of the rule would add words without adding a
   new move.
+
+## 1.17 - 2026-12-23 - pof (no run: the app changed; bumped to 2.0 in the same change)
+- PoF stopped driving Unreal, making assets and grading steps. The homes that entries above name (`UE_GOTCHAS`, `module-eval-prompts.ts`, `module-registry.ts`, `step-facts.json`, the golden prompts, `src/lib/visual-gen`) are gone. Their method lessons stand; findings now land in the agent's tools and guide, the Floor Plan, `docs/knowledge` or the Standard.
