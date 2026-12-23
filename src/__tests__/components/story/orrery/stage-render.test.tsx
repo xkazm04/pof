@@ -452,10 +452,6 @@ describe('the stage component', () => {
       });
       expect(Number(stage.getAttribute('data-bakes'))).toBeGreaterThan(before);
     }
-    act(() => {
-      controls?.focusStage();
-    });
-    expect(document.activeElement).toBe(view.container.querySelector('[data-role="orrery-canvas"]'));
   });
 
   it('shows a hover tip on a sector and hides it again', async () => {

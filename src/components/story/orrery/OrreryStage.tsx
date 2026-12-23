@@ -73,8 +73,6 @@ export interface OrreryStageControls {
   zoomOut: () => void;
   fit: () => void;
   up: () => void;
-  /** Move keyboard focus to the wheel, for a "back to the map" affordance. */
-  focusStage: () => void;
 }
 
 interface Tip {
@@ -337,14 +335,10 @@ export function OrreryStage({
       zoomOut: () => engine()?.zoomBy(1 / KEY_ZOOM_STEP),
       fit: () => engine()?.fit(),
       up: () => intentRef.current.up(),
-      focusStage: () => {
-        const el = overlayRef.current?.parentElement as HTMLElement | null;
-        el?.focus({ preventScroll: true });
-      },
     };
     onControls(controls);
     return () => onControls(null);
-  }, [onControls, engine, overlayRef]);
+  }, [onControls, engine]);
 
   /* ---------------------------------------------------------------- markup */
 
