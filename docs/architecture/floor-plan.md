@@ -237,7 +237,8 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
   that can be answered now, and keeps the owner's send-back note apart from the failure Poof added under it. The reply
   bar offers what the state allows (approve, pick, send back with a note, resume, cancel with a second press); each
   write names the part the owner saw, and a 409 reads the game again. A note written for an earlier part is not sent
-  until it is read on the new one. A session thought whose inbox item is unread says so, and an expired or failed item
+  until it is read on the new one. A session thought whose inbox item is unread says so; once read, a `running` or
+  `applying` one offers **Tell my session again** (the resume route, `canTellSessionAgain`), which waits for nobody, and an expired or failed item
   never asks beside the thought it left waiting.
 - **On a phone the Hall shows one pane** (`hall/onePane.ts`, 720 px and under): `hall` or a section is the list,
   `hall/<kind>:<id>` is that item over the whole width. Opening one adds a history entry, so Back finds the list.

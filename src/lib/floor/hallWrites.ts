@@ -66,7 +66,8 @@ export type HallWrite =
   | { door: 'studio/submit'; body: StudioSubmitBody; says: string }
   | { door: 'studio/handoff'; says: string }
   | { door: 'thoughts'; id: string; move: 'review'; body: ReviewThoughtBody; says: string }
-  | { door: 'thoughts'; id: string; move: 'resume' | 'cancel'; says: string };
+  /** `again`: the thought was not stopped; the owner only sends its message to their session once more. */
+  | { door: 'thoughts'; id: string; move: 'resume' | 'cancel'; again?: boolean; says: string };
 
 /** What the door answered, in words for the session log. */
 export interface WriteReceipt {
@@ -155,7 +156,7 @@ async function sendThought(gameId: string, w: Extract<HallWrite, { door: 'though
   if (!r.ok) return r;
   const runner = str((r.data as { runner?: unknown } | undefined)?.runner);
   const done = w.move === 'review' ? { approve: 'Approved', 'send-back': 'Sent back', pick: 'Variant picked' }[w.body.action]
-    : w.move === 'resume' ? 'Resumed' : 'Cancelled';
+    : w.move === 'cancel' ? 'Cancelled' : w.again ? 'Sent to your session again' : 'Resumed';
   const warning = runner ? `${done}, but the run did not start: ${runner}` : undefined;
   return ok({ door: w.door, refs: { thoughtId: w.id }, summary: warning ?? done, ...(warning ? { warning } : {}) });
 }

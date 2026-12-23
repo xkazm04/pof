@@ -14,6 +14,7 @@ export function thoughtModes(e: Entry): [ReplyMode, string][] {
   const t = thoughtView(e);
   if (t.state === 'review') return [['pick', 'Approve'], ['own', 'Send back'], PARK];
   if (t.canSendBack) return [['pick', 'Resume'], ['own', 'Send back'], PARK];
+  if (t.tellAgain) return [['pick', 'Wait'], ['ask', 'Tell my session again'], PARK];
   return [['pick', stopped(t) ? 'Resume' : 'Wait'], PARK];
 }
 
@@ -40,6 +41,10 @@ export function thoughtPlan(e: Entry, q: Draft): ReplyPlan {
       ? { ...base, label: 'Cancel it for good', valid: true, write: { door: 'thoughts', id: t.id, move: 'cancel', says: '' }, says: `Press again to cancel. ${ends}` }
       : { ...base, label: 'Cancel thought', valid: true, write: null, arm: { armed: true }, says: `${ends} You are asked to press twice.` };
   }
+  if (mode === 'ask') {
+    return { ...base, label: 'Tell my session again', valid: true, write: { door: 'thoughts', id: t.id, move: 'resume', again: true, says: '' },
+      says: 'Enter only sends the message to your session again. Nothing else changes.' };
+  }
   if (mode === 'own') {
     if (!note) return none('Send back', 'Write what should change. A send-back needs a note.');
     // Written for one part and the thought has moved to another: it is read again before it is sent there.
@@ -59,7 +64,8 @@ export function thoughtPlan(e: Entry, q: Draft): ReplyPlan {
   }
   if (t.state !== 'review' || !part) {
     const busy = t.state !== 'applying' ? `${who} is working on it.` : mine ? 'Your session is finishing it: the checks and the commit.' : 'Poof is running the checks and the merge.';
-    return none('Nothing to confirm', `${t.unread ? 'Your session has not read it yet.' : busy} Nothing waits for you.`);
+    const again = t.tellAgain ? ' If your session stopped, choose Tell my session again.' : '';
+    return none('Nothing to confirm', `${t.unread ? 'Your session has not read it yet.' : busy} Nothing waits for you.${again}`);
   }
   for (const item of part.items) {
     const c = item.choices.find((v) => choiceId(item.id, v.id) === q.pick);

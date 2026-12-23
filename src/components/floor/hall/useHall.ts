@@ -104,8 +104,8 @@ export interface HallSession {
 /** Whether a write answers the question (feedback and a request for a new round leave it open). */
 const decides = (w: HallWrite) => w.door === 'status/actions' || (w.door === 'studio/submit' && !!(w.body.pickVariantId || w.body.override));
 
-/** A picked variant leaves its part to approve. */
-const staysOpen = (w: HallWrite) => w.door === 'thoughts' && w.move === 'review' && w.body.action === 'pick';
+/** A picked variant leaves its part to approve; a message sent again leaves the thought as it was. */
+const staysOpen = (w: HallWrite) => w.door === 'thoughts' && (w.move === 'review' ? w.body.action === 'pick' : !!w.again);
 
 export function useHallSession(gameId: string): HallSession {
   const held = useHallMemory(gameId);

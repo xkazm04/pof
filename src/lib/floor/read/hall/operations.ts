@@ -8,6 +8,7 @@
  */
 import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
+import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import { INBOX_TTL_MS, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
 import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
@@ -251,6 +252,8 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         reason: t.state === 'failed' || t.state === 'cancelled' ? trunc(str(t.reason), 4000) : undefined,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
         ...thoughtReview(t, parts, unread.has(t.id)),
+        // The resume route's own rule: a session that read every message and went quiet can be told again.
+        tellAgain: hasTable(db, 'gs_inbox') && canTellSessionAgain(db, t as Parameters<typeof canTellSessionAgain>[1]) || undefined,
         at: t.created_at, settledAt: t.ended_at ?? undefined,
         links: compact({ room: t.room, work: t.work_run_id ? `${g}:work:${t.work_run_id}` : undefined }),
         src: ['db:gs_thoughts'],

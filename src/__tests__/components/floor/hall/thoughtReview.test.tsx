@@ -16,7 +16,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { logWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { setMeta } from '@/lib/game-status/writes';
-import { reviewThought } from '@/lib/dispatch/thoughtStore';
+import { resumeSessionThought, reviewThought } from '@/lib/dispatch/thoughtStore';
 import { APPLY_FAILED_MARK } from '@/lib/dispatch/apply';
 import { UI_TIMEOUTS } from '@/lib/constants';
 
@@ -224,4 +224,22 @@ it('a session thought says who works it and that the item is unread', async () =
   expect(c.textContent).toContain('Worked by your own session');
   expect(c.textContent).toContain('Sent to your session; it has not read it yet.');
   expect(says(c)).toContain('Your session has not read it yet.');
+});
+
+it('a session thought whose messages were all read can be told again, and does not wait for the owner', async () => {
+  seed('running', 0, [{ title: 'Concept', state: 'running' }]);
+  db.prepare("UPDATE gs_thoughts SET worker = 'session'").run();
+  expect(sent()).toMatchObject({ needs: 'none', tellAgain: true });
+  const c = await open();
+  expect(c.querySelector('[data-role="hall-section-bar"]')?.textContent).toContain('For you0');
+  expect([...c.querySelectorAll('select[aria-label="Response type"] option')].map((o) => o.textContent)).toEqual(['Wait', 'Tell my session again', 'Cancel thought']);
+  await mode(c, 'ask');
+  expect(says(c)).toBe('Enter only sends the message to your session again. Nothing else changes.');
+  await press(c);
+  await waitFor(() => expect(c.textContent).toContain('Sent to your session again'));
+  expect(posts[0]).toEqual({ url: `/api/games/gtai/thoughts/${T}/resume`, body: {} });
+  expect(resumeSessionThought(G, T, { db }).ok).toBe(true);
+  // Now a message waits unread: it is not offered twice, and the page says so.
+  expect(sent()).toMatchObject({ unread: true });
+  expect(sent().tellAgain).toBeUndefined();
 });

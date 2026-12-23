@@ -14,7 +14,7 @@ export interface ThoughtItemView {
 export interface ThoughtPartView { index: number; title: string; gate?: string; state: string; note?: string; applyFailed?: string; items: ThoughtItemView[] }
 export interface ThoughtView {
   id: string; state: string; live: boolean; partIndex: number; worker: 'session' | 'poof'; branch?: string;
-  canSendBack: boolean; noteMax: number; unread: boolean; parts: ThoughtPartView[]; current?: ThoughtPartView;
+  canSendBack: boolean; noteMax: number; unread: boolean; tellAgain: boolean; parts: ThoughtPartView[]; current?: ThoughtPartView;
 }
 
 export const isThought = (e: Entry) => e.op?.kind === 'thought-recipe';
@@ -53,7 +53,7 @@ export function thoughtView(e: Entry): ThoughtView {
   return {
     id: e.id.slice(e.id.lastIndexOf(':') + 1), state: String(op?.status ?? ''), live: !!op?.open, partIndex,
     worker: atStr(op, 'worker') === 'session' ? 'session' : 'poof', branch: atStr(op, 'branch'),
-    unread: bool(at(op, 'unread')) ?? false, canSendBack: bool(at(op, 'canSendBack')) ?? false, noteMax: atNum(op, 'noteMax') ?? 2000,
+    unread: bool(at(op, 'unread')) ?? false, tellAgain: bool(at(op, 'tellAgain')) ?? false, canSendBack: bool(at(op, 'canSendBack')) ?? false, noteMax: atNum(op, 'noteMax') ?? 2000,
     parts, current: parts.find((p) => p.index === partIndex),
   };
 }
