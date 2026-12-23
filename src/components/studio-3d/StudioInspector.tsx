@@ -51,7 +51,7 @@ function VerdictRow({ verdict, severity, line }: { verdict: string; severity: Ro
 }
 
 /** Blueprint inspector for /3d — Stat tiles over the loaded mesh's geometry stats. */
-export function StudioInspector({ modelName }: { modelName: string | null }) {
+export function StudioInspector({ modelName, stacked = false }: { modelName: string | null; /** Below the viewport at full width, not beside it. */ stacked?: boolean }) {
   const stats = useViewerStore((s) => s.stats);
   const loadState = useViewerStore((s) => s.loadState);
   const loadError = useViewerStore((s) => s.loadError);
@@ -67,7 +67,7 @@ export function StudioInspector({ modelName }: { modelName: string | null }) {
   );
 
   return (
-    <Rail title="Inspector" style={{ width: 280, flexShrink: 0, borderRight: 'none', borderLeft: '1px solid var(--lab-line)' }}>
+    <Rail title="Inspector" style={{ flexShrink: 0, borderRight: 'none', ...(stacked ? { borderTop: '1px solid var(--lab-line)' } : { width: 280, borderLeft: '1px solid var(--lab-line)' }) }}>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 'var(--lab-s4)', display: 'flex', flexDirection: 'column', gap: 'var(--lab-s3)' }}>
         {/* Order matters: a failure and a load in flight each OUTRANK stale numbers, which
             is the whole point — the panel used to print the previous model's stats through

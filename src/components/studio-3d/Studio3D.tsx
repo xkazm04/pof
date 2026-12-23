@@ -10,6 +10,10 @@ import { StudioToolbar } from './StudioToolbar';
 import { StudioInspector } from './StudioInspector';
 import type { GeneratedAsset } from '@/lib/visual-gen/generated-assets';
 import { LAB_RETURN } from '@/lib/shell/surfaces';
+import { useViewportAtLeast } from '@/hooks/useViewportWidth';
+
+/** The two rails take 520 px. Below this width they go above and below the viewport, and the page scrolls. */
+const SIDE_BY_SIDE_MIN_WIDTH = 760;
 
 // Three.js needs the browser — never SSR the canvas.
 const SceneViewer = dynamic(
@@ -36,6 +40,7 @@ export function Studio3D() {
   const toggleAxes = useViewerStore((s) => s.toggleAxes);
   const toggleAutoRotate = useViewerStore((s) => s.toggleAutoRotate);
 
+  const stacked = !useViewportAtLeast(SIDE_BY_SIDE_MIN_WIDTH);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const onPick = useCallback((a: GeneratedAsset) => setModel(a.url, a.name), [setModel]);
@@ -54,9 +59,9 @@ export function Studio3D() {
       data-theme="blueprint"
       data-lab-root=""
       className={labFontVars}
-      style={{ display: 'flex', height: '100vh', flexDirection: 'column', background: 'var(--lab-bg)', color: 'var(--lab-ink)', fontFamily: 'var(--lab-font-body)' }}
+      style={{ display: 'flex', height: '100vh', overflowY: stacked ? 'auto' : undefined, flexDirection: 'column', background: 'var(--lab-bg)', color: 'var(--lab-ink)', fontFamily: 'var(--lab-font-body)' }}
     >
-      <header style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s3)', height: 44, flexShrink: 0, padding: '0 var(--lab-s4)', borderBottom: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }}>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s1) var(--lab-s3)', flexWrap: 'wrap', minHeight: 44, flexShrink: 0, padding: '0 var(--lab-s4)', borderBottom: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }}>
         <h1 style={{ margin: 0, fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', fontWeight: 400, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--lab-ink)' }}>PoF · 3D Studio</h1>
         <span style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-muted)' }}>preview generated assets before Unreal</span>
         {/* The studio is a full-page jump FROM the lab and had no way back — the only
@@ -70,9 +75,9 @@ export function Studio3D() {
           {LAB_RETURN.label}
         </a>
       </header>
-      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        <AssetGallery activeUrl={modelUrl} onPick={onPick} />
-        <main aria-label="3D viewport" style={{ display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column' }}>
+      <div data-testid="studio-3d-body" style={stacked ? { display: 'flex', flexDirection: 'column', flexShrink: 0 } : { display: 'flex', flex: 1, minHeight: 0 }}>
+        <AssetGallery stacked={stacked} activeUrl={modelUrl} onPick={onPick} />
+        <main aria-label="3D viewport" style={{ display: 'flex', ...(stacked ? { height: '70vh', flexShrink: 0 } : { flex: 1 }), minWidth: 0, flexDirection: 'column' }}>
           <StudioToolbar
             renderMode={renderMode} showGrid={showGrid} showAxes={showAxes} autoRotate={autoRotate}
             modelName={modelName} onFileLoad={onFileLoad} onRenderModeChange={setRenderMode}
@@ -86,7 +91,7 @@ export function Studio3D() {
             />
           </div>
         </main>
-        <StudioInspector modelName={modelName} />
+        <StudioInspector stacked={stacked} modelName={modelName} />
       </div>
     </div>
   );

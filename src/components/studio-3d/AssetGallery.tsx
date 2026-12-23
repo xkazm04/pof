@@ -11,7 +11,11 @@ import { GENERATED_ASSETS_ENDPOINT, type GeneratedAsset } from '@/lib/visual-gen
 
 const mono = { fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)' } as const;
 
-export function AssetGallery({ activeUrl, onPick }: { activeUrl: string | null; onPick: (a: GeneratedAsset) => void }) {
+export function AssetGallery({ activeUrl, onPick, stacked = false }: {
+  activeUrl: string | null; onPick: (a: GeneratedAsset) => void;
+  /** Above the viewport at full width, not beside it. */
+  stacked?: boolean;
+}) {
   const [assets, setAssets] = useState<GeneratedAsset[]>([]);
   const [error, setError] = useState<string | null>(null);
   // Starts true so the first paint reads as "loading", never as the "no assets" lie.
@@ -33,7 +37,7 @@ export function AssetGallery({ activeUrl, onPick }: { activeUrl: string | null; 
   const onRetry = useCallback(() => { setError(null); setLoading(true); setReload((n) => n + 1); }, []);
 
   return (
-    <Rail title={loading ? 'Generated' : `Generated (${assets.length})`} style={{ width: 240, flexShrink: 0 }}>
+    <Rail title={loading ? 'Generated' : `Generated (${assets.length})`} style={stacked ? { maxHeight: '32vh', flexShrink: 0, borderRight: 'none', borderBottom: '1px solid var(--lab-line)' } : { width: 240, flexShrink: 0 }}>
       <div aria-busy={loading || undefined} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 'var(--lab-s2)', display: 'flex', flexDirection: 'column', gap: 'var(--lab-s2)' }}>
         {loading ? (
           <>
