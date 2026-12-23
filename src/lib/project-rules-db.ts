@@ -16,7 +16,7 @@
  * is the explicit, named `restoreCanonSeed()`.
  */
 import { getDb, getSetting, setSetting } from '@/lib/db';
-import { addMissingColumns, parseJsonColumn } from '@/lib/db-utils';
+import { addMissingColumns, parseJsonColumn, readJsonCell } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
@@ -34,7 +34,7 @@ let tableEnsured = false;
  * One transaction, because the seeding is many writes and one marker: a failure halfway used to
  * leave a table without its marker, which the next call read as a canon the owner had curated, so
  * the rules not yet written never came. IMMEDIATE, because another process on the same file (a
- * script, pof-mcp) may be doing the same first read.
+ * script, the command-line harness) may be doing the same first read.
  */
 function ensureTable() {
   if (tableEnsured) return;
@@ -143,20 +143,18 @@ function followShippedCanon(): void {
  */
 function syncProfileSeed(profileId: string, seed: readonly ProjectRule[]): void {
   const marker = `${SEED_MARKER}.${profileId}`;
-  const idsKey = `${marker}.ids`;
   let offered: Set<string>;
   if (!getSetting(marker)) {
     offered = new Set();
     setSetting(marker, new Date().toISOString());
   } else {
-    const recorded = getSetting(idsKey);
     // A marker from before ids were recorded (W01): every rule it seeded is still present.
-    offered = new Set(recorded ? (JSON.parse(recorded) as string[]) : (getDb()
+    offered = new Set(getSetting(offeredKey(profileId)) ? readOffered(profileId) : (getDb()
       .prepare('SELECT id FROM project_rules WHERE profile = ?').all(profileId) as { id: string }[]).map((r) => r.id));
   }
   const fresh = seed.filter((r) => !offered.has(r.id));
   for (const rule of fresh) { writeShipped(rule); offered.add(rule.id); }
-  setSetting(idsKey, JSON.stringify([...offered].sort()));
+  setSetting(offeredKey(profileId), JSON.stringify([...offered].sort()));
   if (fresh.length) logger.info(`[project-rules] canon profile "${profileId}": offered ${fresh.length} newly shipped rule(s).`);
 }
 
@@ -233,7 +231,19 @@ function writeShipped(rule: ProjectRule): void {
 }
 
 const offeredKey = (profile: string) => `${SEED_MARKER}.${profile}.ids`;
-const readOffered = (profile: string): string[] => JSON.parse(getSetting(offeredKey(profile)) ?? '[]') as string[];
+/**
+ * The shipped rule ids a profile has been offered. When the record can not be read, every rule that
+ * ships counts as offered: a missing one can be asked for again, but a rule the operator deleted
+ * must not come back on its own.
+ */
+function readOffered(profile: string): string[] {
+  const recorded = getSetting(offeredKey(profile));
+  if (!recorded) return [];
+  const ids = readJsonCell(recorded, true) as string[] | null;
+  if (ids) return ids;
+  logger.error(`[project-rules] the list of rules offered to profile "${profile}" can not be read; all that ship now count as offered.`);
+  return [...shippedById().values()].filter((r) => (r.profile ?? DEFAULT_CANON_PROFILE) === profile).map((r) => r.id);
+}
 function setOffered(profile: string, id: string, on: boolean): void {
   const ids = new Set(readOffered(profile));
   if (on) ids.add(id); else ids.delete(id);
@@ -252,7 +262,7 @@ export function canonDrift(): CanonDrift {
   ensureTable();
   const adopted = (getDb().prepare('SELECT id, prior, adopted_at FROM project_rules_adopted ORDER BY adopted_at DESC, id').all() as
     { id: string; prior: string | null; adopted_at: string }[]).map((a) => {
-    const prior = a.prior ? (JSON.parse(a.prior) as Record<string, unknown>) : null;
+    const prior = a.prior ? (readJsonCell(a.prior, false) as Record<string, unknown> | null) : null;
     const shipped = shippedById().get(a.id);
     return { id: a.id, profile: (prior?.profile as string) ?? shipped?.profile ?? DEFAULT_CANON_PROFILE, adoptedAt: a.adopted_at, priorBody: (prior?.body as string) ?? null };
   });
@@ -318,7 +328,8 @@ export function undoAdopt(ids: readonly string[]): IdsOutcome {
       if (!rec) { out.skipped.push({ id, reason: 'no adopt to undo' }); continue; }
       const profile = shippedById().get(id)?.profile ?? DEFAULT_CANON_PROFILE;
       if (rec.prior) {
-        const prior = JSON.parse(rec.prior) as Record<string, unknown>;
+        const prior = readJsonCell(rec.prior, false) as Record<string, unknown> | null;
+        if (!prior) { out.skipped.push({ id, reason: 'the text this replaced can not be read' }); continue; }
         const cols = Object.keys(prior).filter((c) => /^[a-z_]+$/.test(c)); // our own SELECT * column names
         getDb().prepare(`INSERT OR REPLACE INTO project_rules (${cols.join(', ')}) VALUES (${cols.map((c) => `@${c}`).join(', ')})`).run(prior);
       } else {
