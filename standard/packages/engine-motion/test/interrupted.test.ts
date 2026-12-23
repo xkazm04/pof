@@ -143,6 +143,57 @@ describe('the pose at the tick a new walk takes over', () => {
   });
 });
 
+describe('an order to stop, given while walking', () => {
+  const stop: MotionInput = { walk: { path: [[0, 0]], body: MILLER } };
+  const stopNow: MotionInput = { walk: { path: [[0, 0]], body: MILLER, stopNow: true } };
+
+  it('slows the body down over about half a metre and brings the feet together, wherever in the stride it comes', () => {
+    const cruise = step(createMotionState({}), walkTo([[0, 0], [0, 8]]), 150);
+    for (const phase of [0, 4, 11, 19, 28]) {
+      const s = step(cruise, {}, phase);
+      let [was, speed, cur] = [s, 1.25, step(s, stop)];
+      for (let i = 0; i < 400 && !cur.gait!.settled; i++) {
+        const v = (cur.root.position[2] - was.root.position[2]) * 60;
+        expect(Math.abs(v - speed), `phase ${phase}, tick ${i}`).toBeLessThan(0.1);
+        // The order may be repeated: it is the stop already under way.
+        [was, speed, cur] = [cur, v, step(cur, i % 5 === 0 ? stop : {})];
+      }
+      const way = cur.root.position[2] - s.root.position[2];
+      expect(way, `phase ${phase}`).toBeGreaterThan(0.4);
+      expect(way, `phase ${phase}`).toBeLessThan(0.7);
+      expect(cur.gait!.settled, `phase ${phase}`).toBeDefined();
+      expect(cur.gait!.diagnostics, `phase ${phase}`).toEqual([]);
+      const feet = cur.gait!.locks.map((l) => l.anchor.position[1] - cur.root.position[2]);
+      expect(Math.max(...feet.map(Math.abs)), `phase ${phase}`).toBeLessThan(0.02);
+    }
+  }, 120_000);
+
+  it('takes the first step to its end when it comes just after setting out, and needs no recovery step', () => {
+    const start = step(createMotionState({}), walkTo([[0, 0], [0, 8]]));
+    for (const after of [18, 24, 30, 34]) {
+      for (const order of [stop, stopNow]) {
+        let s = step(step(start, {}, after), order);
+        for (let i = 0; i < 300 && !s.gait!.settled; i++) s = step(s);
+        expect(s.gait!.settled, `after ${after} ticks`).toBeDefined();
+        expect(s.gait!.diagnostics.length, `recovery steps after ${after} ticks`).toBe(0);
+      }
+    }
+  }, 120_000);
+
+  it('stops on the spot when it is asked to, also in the middle of slowing down', () => {
+    const s = step(createMotionState({}), walkTo([[0, 0], [0, 8]]), 150);
+    expect(step(s, stopNow, 60).root.position).toEqual(s.root.position);
+    const slowing = step(s, stop, 10);
+    expect(slowing.root.position[2]).toBeGreaterThan(s.root.position[2] + 0.1);
+    let halted = step(slowing, stopNow);
+    expect(halted.root.position).toEqual(slowing.root.position);
+    // Repeated, it is the stop already made: the feet still come together.
+    for (let i = 0; i < 300 && !halted.gait!.settled; i++) halted = step(halted, stopNow);
+    expect(halted.gait!.settled).toBeDefined();
+    expect(halted.root.position).toEqual(slowing.root.position);
+  }, 120_000);
+});
+
 describe('a walk another way, ordered while walking', () => {
   const facing = (s: MotionState): number => 2 * Math.atan2(s.root.rotation[1], s.root.rotation[3]);
   const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));

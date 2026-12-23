@@ -201,6 +201,8 @@ const MIN_TURN_STRIDE = 0.8;
 export const MAX_PLANT_REACH = 0.7;
 /** How far from the root a foot already in the air may land, as a share of the leg (design): a cruise step's 0.30 m on the miller and a margin. */
 const LAND_REACH = 0.42;
+/** The same where the body will be standing when it lands: it no longer comes over the foot, so the leg must hold it from there. */
+const LAND_REACH_STANDING = 0.3;
 
 /** Forward acceleration from standing (m/s^2, design): the cruise speed in about 1.25 s, over the first two or three steps (Winter 2009, gait initiation). */
 const ACCELERATION = 1.0;
@@ -367,7 +369,8 @@ function buildLegs(path: readonly Vec2[], speed: number, going?: Going): { legs:
   const corners: number[] = [];
   const opening = going && pts.length > 1 ? openingArc(pts[0], pts[1], going) : undefined;
   // Where no arc leads to the first point, the body slows down on the way it faces, turns where it stands and sets out.
-  const braking = going !== undefined && pts.length > 1 && opening === undefined;
+  // With no point to go to it slows down and stands.
+  const braking = going !== undefined && opening === undefined;
   if (braking) {
     const f = fwd(going.heading);
     const d = going.speed ** 2 / (2 * DECELERATION);
@@ -733,7 +736,9 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
 
   let nextLift: number;
   if (options.inFlight) {
-    const f = landingNear(options.inFlight, rootAt(plan, options.inFlight.land).position, LAND_REACH * plan.legLength);
+    const body = rootAt(plan, options.inFlight.land);
+    const share = LAND_REACH_STANDING + (LAND_REACH - LAND_REACH_STANDING) * Math.min(1, body.speed / t.speed);
+    const f = landingNear(options.inFlight, body.position, share * plan.legLength);
     steps.push(f);
     feet[f.side] = f.to;
     if (!options.recover) side = f.side === 'l' ? 'r' : 'l';

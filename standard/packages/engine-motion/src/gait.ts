@@ -890,13 +890,19 @@ export function gaitPose(plan: WalkPlan, t: number, r: RigInstance, o: GaitOptio
 // ---------------------------------------------------------------------------------------------------------------------
 // The gait in the motion state.
 
-/** A walk command: the path (its first point is replaced by where the root stands), the walk and the body. */
+/** A walk command: the path (its first point is replaced by where the root stands; with no other point it is an order to stop), the walk and the body. */
 export interface WalkCommand {
   readonly path: readonly Vec2[];
   readonly params?: WalkParams;
   readonly body: RigMeasurements;
   /** The upper arm's abduction while walking (degrees), as `armAbductionFor` gives it; default 12. */
   readonly armAbduction?: number;
+  /**
+   * Stop the body on this tick, where it is, and walk the path (if it has more than its first point) as from standing.
+   * Without it a body on the move keeps its speed into the new path, and slows down over about half a metre when the
+   * path has no other point.
+   */
+  readonly stopNow?: boolean;
 }
 
 /**
@@ -1007,7 +1013,8 @@ export function startGait(prev: GaitState | undefined, root: Transform, tick: nu
   const rig = rigOf(cmd.body);
   if (cmd.armAbduction !== undefined && !Number.isFinite(cmd.armAbduction)) throw new RangeError(`startGait: armAbduction ${cmd.armAbduction} must be a finite number of degrees`);
   const here: Vec2 = [root.position[0], root.position[2]];
-  if (prev && walksAlready(prev, tick - prev.startTick, here, params, cmd)) return prev;
+  const moving = prev !== undefined && rootAt(prev.plan, tick - prev.startTick).speed > 0;
+  if (prev && !(cmd.stopNow && moving) && walksAlready(prev, tick - prev.startTick, here, params, cmd)) return prev;
   const path: Vec2[] = [here, ...cmd.path.slice(1)];
   let start: FootState;
   let going: Pick<PlanOptions, 'before' | 'inFlight' | 'speed' | 'heading' | 'first' | 'lead'> = {};
@@ -1018,7 +1025,7 @@ export function startGait(prev: GaitState | undefined, root: Transform, tick: nu
     going = { before: now.before, ...(now.inFlight ? { inFlight: now.inFlight } : {}) };
     // On the move the body keeps its speed and its heading, and the feet their turns.
     const r = rootAt(prev.plan, t);
-    if (r.speed > 0 && path.length > 1) {
+    if (moving && !cmd.stopNow) {
       const due = prev.plan.steps.find((s) => s.lift >= t);
       going = { ...going, speed: r.speed, heading: r.heading, ...(due && !now.inFlight ? { first: due.side, lead: due.lift - t } : {}) };
     }
