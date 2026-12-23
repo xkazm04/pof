@@ -601,6 +601,10 @@ export function PipelinesView({
         <div
           role="status"
           style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 'var(--lab-s3)',
             padding: 'var(--lab-s2) var(--lab-s3)',
             marginBottom: 'var(--lab-s3)',
             fontSize: 'var(--lab-fs-xs)',
@@ -610,8 +614,11 @@ export function PipelinesView({
             borderRadius: 'var(--lab-r-sm)',
           }}
         >
-          <strong style={{ fontFamily: 'var(--lab-font-mono)' }}>PARTIAL</strong> — craft gauges did not load, so the
-          A-axis (chips and roof rollup) is hidden below: absent, not A0.
+          <span style={{ minWidth: 0 }}>
+            <strong style={{ fontFamily: 'var(--lab-font-mono)' }}>PARTIAL</strong> — craft gauges did not load, so the
+            A-axis (chips and roof rollup) is hidden below: absent, not A0.
+          </span>
+          <RetryButton onClick={retry} label="Reload map" />
         </div>
       )}
 
