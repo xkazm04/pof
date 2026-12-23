@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
+import { builtInGame } from '@/lib/games/registry';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
@@ -31,7 +32,7 @@ export function CombatLabRoom({ t, gameId }: { t: LabTheme; gameId: string }) {
       <header style={{ display: 'grid', gap: 'var(--lab-s1)' }}>
         <button type="button" className="focus-ring" onClick={() => openRoom(null)}
           style={{ justifySelf: 'start', background: 'transparent', border: 'none', padding: 0, color: t.muted, cursor: 'pointer', fontSize: 'var(--lab-fs-xs)' }}>← Game home</button>
-        <MicroLabel mono uppercase tone="muted">GTAI · Combat lab</MicroLabel>
+        <MicroLabel mono uppercase tone="muted">{builtInGame(gameId)?.title ?? gameId} · Combat lab</MicroLabel>
         <h2 id="combat-lab-title" style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xl)', color: t.inkDeep, margin: 0 }}>Combat lab</h2>
         {(d ? d.configured : sources !== null) && (
           <label style={{ display: 'flex', gap: 'var(--lab-s2)', alignItems: 'center', flexWrap: 'wrap', fontSize: 'var(--lab-fs-xs)', color: t.muted }}>

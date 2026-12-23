@@ -44,6 +44,21 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
+describe('the tab row on a phone', () => {
+  it('scrolls the open room into the row when it lies past the edge', async () => {
+    window.history.replaceState({}, '', '/?room=combat');
+    stubFetch();
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const at = this.getAttribute('role') === 'tab' ? { left: 420, right: 500 } : { left: 16, right: 374 };
+      return { ...at, x: at.left, y: 0, top: 0, bottom: 30, height: 30, width: at.right - at.left, toJSON: () => at };
+    });
+    render(<GameCockpit t={LIGHT} />);
+    const row = (await screen.findByRole('tablist')).parentElement!;
+    await waitFor(() => expect(row.scrollLeft).toBe(126));
+    vi.restoreAllMocks();
+  });
+});
+
 describe('cockpit tabs — derived from the game', () => {
   it('keeps the existing order; the Cast tab retired with the Blueprint (its characters live in the Floor Plan)', () => {
     expect(cockpitTabs(GAMES.gtai).map((t) => t.id)).toEqual(['overview', ...roomsOf(GAMES.gtai)]);

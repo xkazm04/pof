@@ -73,6 +73,10 @@ describe('lab primitive captions meet the AA text floor in both themes', () => {
     const w = worstContrast('--lab-muted');
     expect(w.ratio, `${w.theme} ${w.ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
   });
+  it.each(['--lab-ok', '--lab-warn', '--lab-bad', '--lab-deferred'])('%s is used as text and clears the floor in both themes', (token) => {
+    const w = worstContrast(token);
+    expect(w.ratio, `${w.theme} ${w.ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(WCAG_AA_TEXT);
+  });
   it('a tab count (muted text on the shared border fill) clears the floor inside the lab', () => {
     const token = (LAB_TABBAR_SCOPE['--border'] ?? '').match(/var\((--[\w-]+)\)/)?.[1];
     expect(token, 'the lab must set --border; the app shell value is a dark fill').toBeDefined();

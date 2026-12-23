@@ -29,7 +29,8 @@
   --lab-accent: #1b4f9c;
   --lab-accent-bg: #d2deef;
   --lab-on-accent: #ffffff;
-  --lab-ok: #2e7d4f; --lab-warn: #b5790f; --lab-bad: #b23b3b; --lab-deferred: #647488;
+  /* used as text too: at least 4.5:1 on the floor, a panel and the accent tint (labLabelLegibility.test.tsx) */
+  --lab-ok: #266b43; --lab-warn: #855709; --lab-bad: #a83535; --lab-deferred: #526174;
   --lab-r-sm: 0px; --lab-r-md: 0px; --lab-r-lg: 0px;
   --lab-elev-1: none; --lab-elev-2: none; --lab-elev-3: none;
   --lab-font-mono: var(--font-ibm-plex), ui-monospace, monospace;

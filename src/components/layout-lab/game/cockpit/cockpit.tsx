@@ -13,7 +13,7 @@
  * On the Overview the Floor Plan's header is the only one on the page (2026-12-21): the lab hides its own
  * (`useFloorPlanShown`), and a game's rooms move from this tab bar into a "Rooms" menu in that header.
  */
-import { lazy, Suspense, useContext, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { TabBar, type TabItem } from '@/components/ui/TabBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import type { LabTheme } from '@/components/layout-lab/theme';
@@ -106,7 +106,17 @@ export function GameCockpit({ t }: { t: LabTheme }) {
       {!summary?.problem && <CockpitWhere read={where.read} onRetry={where.reread} rooms={rooms} onOpenRoom={select} />}
     </>
   );
-  const headStyle: CSSProperties = { flex: '0 0 auto', display: 'grid', gap: 'var(--lab-s2)', padding: 'var(--lab-s4) var(--lab-s6) 0' };
+  // The rooms can be wider than a phone: the row scrolls, and the open room is brought into it.
+  const tabRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = tabRow.current, open = row?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!row || !open) return;
+    const r = row.getBoundingClientRect(), o = open.getBoundingClientRect();
+    if (o.left < r.left) row.scrollLeft -= r.left - o.left;
+    else if (o.right > r.right) row.scrollLeft += o.right - r.right;
+  }, [tab, showTabs]);
+  // minmax(0, 1fr): without it a wide row of tabs widens the column, and the text above it runs off a phone.
+  const headStyle: CSSProperties = { flex: '0 0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--lab-s2)', padding: 'var(--lab-s4) var(--lab-s6) 0' };
 
   return (
     <div data-testid="game-cockpit" data-tab={tab} style={{ ...LAB_TABBAR_SCOPE, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -114,8 +124,8 @@ export function GameCockpit({ t }: { t: LabTheme }) {
         <header style={headStyle}>
           {showIntro && intro}
           {showTabs && (
-            <div>
-              <TabBar tabs={tabs} activeId={tab} onChange={select} layoutId="game-cockpit-tabs" accent="var(--lab-ink)" ariaLabel={`${game.title} cockpit`} />
+            <div ref={tabRow} style={{ overflowX: 'auto' }}>
+              <TabBar className="min-w-max" tabs={tabs} activeId={tab} onChange={select} layoutId="game-cockpit-tabs" accent="var(--lab-ink)" ariaLabel={`${game.title} cockpit`} />
             </div>
           )}
         </header>

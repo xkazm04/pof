@@ -6,6 +6,7 @@
  * Voice room's human gate); the lanes re-read `answers.json` on their own schedule.
  */
 import { MicroLabel } from '@/components/ui/MicroLabel';
+import { builtInGame } from '@/lib/games/registry';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
@@ -23,7 +24,7 @@ export function DecisionsRoom({ t, gameId }: { t: LabTheme; gameId: string }) {
       <header style={{ display: 'grid', gap: 'var(--lab-s1)' }}>
         <button type="button" className="focus-ring" onClick={() => openRoom(null)}
           style={{ justifySelf: 'start', background: 'transparent', border: 'none', padding: 0, color: t.muted, cursor: 'pointer', fontSize: 'var(--lab-fs-xs)' }}>← Game home</button>
-        <MicroLabel mono uppercase tone="muted">GTAI · Decisions</MicroLabel>
+        <MicroLabel mono uppercase tone="muted">{builtInGame(gameId)?.title ?? gameId} · Decisions</MicroLabel>
         <h2 id="decisions-title" style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xl)', color: t.inkDeep, margin: 0 }}>Design decisions</h2>
         {b && (
           <span data-testid="decisions-status" style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, overflowWrap: 'anywhere' }}>
