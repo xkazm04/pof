@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import type {
   AttrRelationship, CodegenReport, EnrichedAbilitySpec, SpecProvenance, SpecWrite,
 } from '@/lib/ability/spec';
@@ -28,27 +29,19 @@ function ensureTable() {
 
   // Additive migration: adoption provenance (raw forged C++ + prompt). Optional
   // column so existing rows/consumers are unaffected.
-  const cols = db.prepare('PRAGMA table_info(ability_specs)').all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'provenance')) {
-    db.exec('ALTER TABLE ability_specs ADD COLUMN provenance TEXT');
-  }
+  const added: Record<string, string> = { provenance: 'TEXT' };
 
   // Additive migration: codegen provenance (what the generate-gas-effects agent
   // actually wrote/built/seeded in UE). Owned solely by the codegen callback —
   // `upsertSpec` never writes this column, so a Save/Adopt cannot clobber it.
-  if (!cols.some((c) => c.name === 'codegen')) {
-    db.exec('ALTER TABLE ability_specs ADD COLUMN codegen TEXT');
-  }
+  added.codegen = 'TEXT';
 
   // Additive migration: the remaining three editor slices (attributes /
   // relationship web / loadout). They are the AttributeSet.h + GameplayTags.h
   // codegen inputs and used to vanish on entity switch or reload. Nullable so
   // legacy rows keep reading back as "not authored".
-  for (const col of ['attributes', 'relationships', 'loadout']) {
-    if (!cols.some((c) => c.name === col)) {
-      db.exec(`ALTER TABLE ability_specs ADD COLUMN ${col} TEXT`);
-    }
-  }
+  for (const col of ['attributes', 'relationships', 'loadout']) added[col] = 'TEXT';
+  addMissingColumns(db, 'ability_specs', added);
 
   abilitySpecBootstrapped = true;
 }

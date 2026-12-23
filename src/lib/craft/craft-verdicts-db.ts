@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import { recordSpend, type RecordSpendInput } from '@/lib/cli-spend-db';
 import type { CliRunMetrics } from '@/lib/judge/spendMeter';
@@ -166,8 +167,7 @@ function ensureHistoryTable() {
  * keep the timestamp rule, and a rollback simply leaves the column unread.
  */
 function ensureContentHashColumn(table: 'craft_verdicts' | 'craft_verdict_history') {
-  const cols = getDb().prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'content_hash')) getDb().exec(`ALTER TABLE ${table} ADD COLUMN content_hash TEXT`);
+  addMissingColumns(getDb(), table, { content_hash: 'TEXT' });
 }
 
 /** Parse stored findings JSON, tolerating malformed rows (yield [] — never throw). */

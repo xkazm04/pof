@@ -15,6 +15,7 @@ import { parseBuildOutput } from '@/components/cli/UE5BuildParser';
 import { fingerprintErrors } from '@/lib/error-fingerprint';
 import { recordError } from '@/lib/error-memory-db';
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { BuildRequest, BuildResult, BuildOptions, BuildStatus } from '@/types/ue5-bridge';
@@ -70,10 +71,7 @@ export function ensureHeadlessBuildsTable(): void {
   `);
 
   // Tables created before `additional_args_json` existed gain it in place.
-  const have = db.prepare('PRAGMA table_info(headless_builds)').all() as { name: string }[];
-  if (!have.some((c) => c.name === 'additional_args_json')) {
-    db.exec('ALTER TABLE headless_builds ADD COLUMN additional_args_json TEXT');
-  }
+  addMissingColumns(db, 'headless_builds', { additional_args_json: 'TEXT' });
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_headless_builds_project

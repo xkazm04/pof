@@ -61,4 +61,24 @@ describe('a column that two processes add at the same moment', () => {
     const m = await import('@/lib/audio-asset-db');
     return () => m.createAudioAssetDb(getDb());
   }));
+  it('council outputs', () => raced('council_outputs', 'log', async () => {
+    const m = await import('@/lib/council/councilDb'); return () => m.getCouncilDb();
+  }));
+  it('judge verdicts', () => raced('judge_verdicts', 'content_hash', async () => {
+    const m = await import('@/lib/status/judge-verdicts-db'); return () => m.listVerdicts('x');
+  }));
+  it('game status', () => raced('gs_meta', 'launch_label', async () => {
+    const m = await import('@/lib/game-status/statusDb'); return () => m.getStatusDb();
+  }));
+  it('story graphs', () => raced('story_graphs', 'unknown_kinds', async () => {
+    const m = await import('@/lib/story/story-db-conn'); return () => m.getStoryDb();
+  }));
+
+  it('no store adds a column by hand: the shared helper looks again under the write lock', () => {
+    // db.ts is the bootstrap: it upgrades the whole file under one lock of its own.
+    const own = new Set(['db.ts', 'db-utils.ts']);
+    const byHand = fs.globSync('**/*.ts', { cwd: 'src/lib' })
+      .filter((f) => !own.has(f) && /ALTER TABLE .+ ADD COLUMN/.test(fs.readFileSync(path.join('src/lib', f), 'utf8').replace(/^\s*(\*|\/\/).*$/gm, '')));
+    expect(byHand).toEqual([]);
+  });
 });

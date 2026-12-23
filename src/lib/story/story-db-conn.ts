@@ -15,6 +15,7 @@
 
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import { err, ok, type Result } from '@/types/result';
 import type { StoryGraph } from '@/lib/story/types';
 import type { UnknownKind } from '@/lib/story/importer';
@@ -23,7 +24,7 @@ import { canonicalStoryGraph } from '@/lib/story/canonical';
 let ready = false;
 
 /** Columns added after the first shape. Each is `name -> DDL type`. */
-const LATER_COLUMNS: Readonly<Record<string, string>> = {
+const LATER_COLUMNS: Record<string, string> = {
   unknown_kinds: "TEXT NOT NULL DEFAULT '[]'",
 };
 
@@ -46,10 +47,7 @@ function ensureStoryTables(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_story_graphs_graph_id ON story_graphs(graph_id);
   `);
-  const have = new Set((db.prepare('PRAGMA table_info(story_graphs)').all() as { name: string }[]).map((c) => c.name));
-  for (const [col, ddl] of Object.entries(LATER_COLUMNS)) {
-    if (!have.has(col)) db.exec(`ALTER TABLE story_graphs ADD COLUMN ${col} ${ddl}`);
-  }
+  addMissingColumns(db, 'story_graphs', LATER_COLUMNS);
 }
 
 export function getStoryDb(): Database.Database {

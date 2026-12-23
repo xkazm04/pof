@@ -1,5 +1,6 @@
 import { VERDICT_HISTORY_LIMIT } from '@/lib/judge/verdictTrend';
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 
 /**
  * Judge verdicts — the content-quality layer the automated checkers cannot provide
@@ -77,14 +78,15 @@ function ensureTable() {
     )
   `);
   // Additive columns (Quality Program WS0/WS2) — safe on existing tables.
-  const cols = new Set((getDb().prepare('PRAGMA table_info(judge_verdicts)').all() as { name: string }[]).map((c) => c.name));
-  if (!cols.has('effort')) getDb().exec("ALTER TABLE judge_verdicts ADD COLUMN effort TEXT NOT NULL DEFAULT ''");
-  if (!cols.has('rubric_version')) getDb().exec('ALTER TABLE judge_verdicts ADD COLUMN rubric_version INTEGER NOT NULL DEFAULT 1');
-  // Nullable JSON (no default) — old rows stay NULL and render exactly as before (WS2).
-  if (!cols.has('dimensions')) getDb().exec('ALTER TABLE judge_verdicts ADD COLUMN dimensions TEXT');
-  // Nullable content binding — legacy rows stay NULL and are reported as unknown-provenance,
-  // never silently upgraded to "judged the current content".
-  if (!cols.has('content_hash')) getDb().exec('ALTER TABLE judge_verdicts ADD COLUMN content_hash TEXT');
+  addMissingColumns(getDb(), 'judge_verdicts', {
+    effort: "TEXT NOT NULL DEFAULT ''",
+    rubric_version: 'INTEGER NOT NULL DEFAULT 1',
+    // Nullable JSON (no default) — old rows stay NULL and render exactly as before (WS2).
+    dimensions: 'TEXT',
+    // Nullable content binding — legacy rows stay NULL and are reported as unknown-provenance,
+    // never silently upgraded to "judged the current content".
+    content_hash: 'TEXT',
+  });
   ensureHistoryTable();
   tableEnsured = true;
 }

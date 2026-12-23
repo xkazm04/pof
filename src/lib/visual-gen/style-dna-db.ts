@@ -5,6 +5,7 @@
  * `getDb()` connection.
  */
 import type Database from 'better-sqlite3';
+import { addMissingColumns } from '@/lib/db-utils';
 import type { StyleDna } from './style-dna';
 import { CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
 import type { SubjectClass } from '@/lib/catalog/canon/subjectClass';
@@ -37,8 +38,7 @@ export function createStyleDnaDb(db: Database.Database): void {
       canon_profile TEXT
     )
   `);
-  const cols = db.prepare('PRAGMA table_info(style_dna)').all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'canon_profile')) db.exec('ALTER TABLE style_dna ADD COLUMN canon_profile TEXT');
+  addMissingColumns(db, 'style_dna', { canon_profile: 'TEXT' });
 }
 
 interface Row {

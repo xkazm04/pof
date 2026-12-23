@@ -4,6 +4,7 @@
  * (history: who was cast, and which take profile a voice had, before each change).
  */
 import type Database from 'better-sqlite3';
+import { addMissingColumns } from '@/lib/db-utils';
 import { readbackStateOf } from '@/lib/voice/readbackState';
 import type { QueueLine, ReadbackStatus, TakeProfile, TakeRow, VerdictEvent, VerdictFeedItem, VoiceChange, VoiceRow } from '@/lib/voice/types';
 
@@ -42,14 +43,11 @@ export function createVoiceDb(db: Db): void {
     CREATE INDEX IF NOT EXISTS idx_voice_changes_char ON voice_changes(gameId, characterId);
   `);
   // A DB created before a column landed lacks it; add each once (silence screen, line class + beat).
-  addMissing(db, 'voice_voices', ['takeProfile TEXT']);
-  addMissing(db, 'voice_takes', ['maxSilenceMs INTEGER', 'readbackText TEXT', 'readbackWer REAL', 'readbackStatus TEXT', 'readbackReason TEXT']);
-  addMissing(db, 'voice_lines', ["lineClass TEXT NOT NULL DEFAULT 'story'", "whenTags TEXT NOT NULL DEFAULT '[]'", 'beatId TEXT', 'beatTitle TEXT', 'beatSummary TEXT']);
-}
-
-function addMissing(db: Db, table: string, defs: readonly string[]): void {
-  const cols = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name));
-  for (const def of defs) if (!cols.has(def.split(' ')[0])) db.exec(`ALTER TABLE ${table} ADD COLUMN ${def}`);
+  addMissingColumns(db, 'voice_voices', { takeProfile: 'TEXT' });
+  addMissingColumns(db, 'voice_takes', { maxSilenceMs: 'INTEGER', readbackText: 'TEXT', readbackWer: 'REAL', readbackStatus: 'TEXT', readbackReason: 'TEXT' });
+  addMissingColumns(db, 'voice_lines', {
+    lineClass: "TEXT NOT NULL DEFAULT 'story'", whenTags: "TEXT NOT NULL DEFAULT '[]'", beatId: 'TEXT', beatTitle: 'TEXT', beatSummary: 'TEXT',
+  });
 }
 
 const voiceOf = (r: Raw): VoiceRow => ({ ...(r as unknown as VoiceRow), previews: JSON.parse(String(r.previews)), takeProfile: r.takeProfile ? JSON.parse(String(r.takeProfile)) : null });

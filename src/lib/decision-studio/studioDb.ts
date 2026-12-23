@@ -20,6 +20,7 @@
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 
 export function ensureStudioTables(db: Database.Database): void {
   db.exec(`
@@ -97,13 +98,8 @@ export function ensureStudioTables(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_studio_notes_exploration ON studio_notes(exploration_id, created_at);
   `);
   // Columns added after the first schema (pof.studio/1 stays: both are optional on the wire).
-  addColumn(db, 'studio_variants', 'recommended', 'INTEGER NOT NULL DEFAULT 0');
-  addColumn(db, 'studio_explorations', 'owner_note', 'TEXT');
-}
-
-function addColumn(db: Database.Database, table: string, column: string, decl: string): void {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${decl}`);
+  addMissingColumns(db, 'studio_variants', { recommended: 'INTEGER NOT NULL DEFAULT 0' });
+  addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT' });
 }
 
 // Keyed on the live handle so a swapped connection re-runs the DDL.

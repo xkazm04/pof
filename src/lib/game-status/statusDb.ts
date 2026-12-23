@@ -23,6 +23,7 @@
 import type Database from 'better-sqlite3';
 import { DIMENSION_RENAMES, RETIRED_DIMENSIONS } from '@pof-std/contracts';
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 
 export function ensureStatusTables(db: Database.Database): void {
   db.exec(`
@@ -212,28 +213,22 @@ export function ensureStatusTables(db: Database.Database): void {
 }
 
 function addMissingMetaColumns(db: Database.Database): void {
-  const cols = new Set((db.prepare('PRAGMA table_info(gs_meta)').all() as { name: string }[]).map((c) => c.name));
-  if (!cols.has('launch_label')) db.exec('ALTER TABLE gs_meta ADD COLUMN launch_label TEXT');
-  if (!cols.has('milestones_json')) db.exec('ALTER TABLE gs_meta ADD COLUMN milestones_json TEXT');
+  addMissingColumns(db, 'gs_meta', { launch_label: 'TEXT', milestones_json: 'TEXT' });
 }
 
 /** `gs_work.thought_id` (spark floor-plan-dispatch, 2026-12-19): the owner's thought a run works, when it is one. */
 function addMissingWorkColumns(db: Database.Database): void {
-  const cols = new Set((db.prepare('PRAGMA table_info(gs_work)').all() as { name: string }[]).map((c) => c.name));
-  if (!cols.has('thought_id')) db.exec('ALTER TABLE gs_work ADD COLUMN thought_id TEXT');
+  addMissingColumns(db, 'gs_work', { thought_id: 'TEXT' });
 }
 
 /** `gs_assets.media_json` (Floor Plan v2, 2026-12-21): a media file's facts (`AssetMediaSchema`), measured at ingest. */
 function addMissingAssetColumns(db: Database.Database): void {
-  const cols = new Set((db.prepare('PRAGMA table_info(gs_assets)').all() as { name: string }[]).map((c) => c.name));
-  if (!cols.has('media_json')) db.exec('ALTER TABLE gs_assets ADD COLUMN media_json TEXT');
+  addMissingColumns(db, 'gs_assets', { media_json: 'TEXT' });
 }
 
 /** `gs_thoughts.pid` + `pid_started_at` (2026-12-23): the live agent session's process, so a restart can stop it. */
 function addMissingThoughtColumns(db: Database.Database): void {
-  const cols = new Set((db.prepare('PRAGMA table_info(gs_thoughts)').all() as { name: string }[]).map((c) => c.name));
-  if (!cols.has('pid')) db.exec('ALTER TABLE gs_thoughts ADD COLUMN pid INTEGER');
-  if (!cols.has('pid_started_at')) db.exec('ALTER TABLE gs_thoughts ADD COLUMN pid_started_at INTEGER');
+  addMissingColumns(db, 'gs_thoughts', { pid: 'INTEGER', pid_started_at: 'INTEGER' });
 }
 
 /** Old id -> current id, for every rename and every retired decision (a retired id goes to its home). */

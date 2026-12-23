@@ -12,26 +12,23 @@
  */
 
 import type { Database } from 'better-sqlite3';
+import { addMissingColumns } from '@/lib/db-utils';
 import type { GenerationRunBase } from '@/types/procgen';
 import { ok, err, type Result } from '@/types/result';
 
-/** Additive columns, `name → DDL`. Applied to both run tables. */
-const LEDGER_COLUMNS: ReadonlyArray<readonly [string, string]> = [
-  ['algorithm', "algorithm TEXT NOT NULL DEFAULT ''"],
-  ['params', "params TEXT NOT NULL DEFAULT '{}'"],
-  ['doc_id', 'doc_id INTEGER'],
-  ['map_path', "map_path TEXT NOT NULL DEFAULT ''"],
-  ['success', 'success INTEGER NOT NULL DEFAULT 1'],
-  ['failure_reason', "failure_reason TEXT NOT NULL DEFAULT ''"],
-];
+/** Additive columns, name → declaration. Applied to both run tables. */
+const LEDGER_COLUMNS: Record<string, string> = {
+  algorithm: "TEXT NOT NULL DEFAULT ''",
+  params: "TEXT NOT NULL DEFAULT '{}'",
+  doc_id: 'INTEGER',
+  map_path: "TEXT NOT NULL DEFAULT ''",
+  success: 'INTEGER NOT NULL DEFAULT 1',
+  failure_reason: "TEXT NOT NULL DEFAULT ''",
+};
 
 /** Add any ledger column the table is missing. Safe to call on every access. */
 export function ensureLedgerColumns(db: Database, table: string): void {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  const have = new Set(cols.map((c) => c.name));
-  for (const [name, ddl] of LEDGER_COLUMNS) {
-    if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
-  }
+  addMissingColumns(db, table, LEDGER_COLUMNS);
 }
 
 /**

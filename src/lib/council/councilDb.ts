@@ -5,6 +5,7 @@
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import type {
   CouncilBrief, CouncilMode, CouncilOutput, CouncilRun, OutputKind, OutputState, RunState, Seat,
 } from '@/lib/council/types';
@@ -46,12 +47,9 @@ function ensureTables(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_council_outputs_run ON council_outputs(run_id, label);
   `);
   // Columns added after the first release (WPf, 2026-12-18): partial outputs and seat transcripts.
-  const cols = new Set((db.prepare('PRAGMA table_info(council_outputs)').all() as { name: string }[]).map((c) => c.name));
-  if (!cols.has('partial')) db.exec('ALTER TABLE council_outputs ADD COLUMN partial INTEGER');
-  if (!cols.has('log')) db.exec('ALTER TABLE council_outputs ADD COLUMN log TEXT');
+  addMissingColumns(db, 'council_outputs', { partial: 'INTEGER', log: 'TEXT' });
   // The server process that works on the run (2026-12-23), so a second server on this database does not call it orphaned.
-  const runCols = new Set((db.prepare('PRAGMA table_info(council_runs)').all() as { name: string }[]).map((c) => c.name));
-  if (!runCols.has('owner_pid')) db.exec('ALTER TABLE council_runs ADD COLUMN owner_pid INTEGER');
+  addMissingColumns(db, 'council_runs', { owner_pid: 'INTEGER' });
 }
 
 export function getCouncilDb(): Database.Database {
