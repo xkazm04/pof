@@ -1113,7 +1113,8 @@ export function createHarnessOrchestrator(
     // UE env). Non-pass features are never verified. This is honest bookkeeping
     // over the gate evidence the loop already produced — no new mechanism.
     // With no required gate configured "none failed" is true of nothing, and proves nothing.
-    const hasEvidence = requiredGatesPassed && gates.some(g => g.required);
+    // Nor is an area its agent left unfinished: counted, it could meet the target and end the run before its retry.
+    const hasEvidence = requiredGatesPassed && parsed.completed !== false && gates.some(g => g.required);
     for (const f of area.features) {
       f.verified = f.status === 'pass' ? hasEvidence : false;
     }

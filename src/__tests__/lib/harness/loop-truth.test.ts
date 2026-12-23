@@ -143,11 +143,11 @@ describe('verified and completed need evidence', () => {
   });
 
   it('an area whose agent says it did not finish is tried again, not completed', async () => {
-    const { statePath, config } = seed(one());
+    const { statePath, config } = seed(one(), {}, { maxRetriesPerArea: 2 });
     hooks.parse = () => ({ ...pass(), completed: hooks.runs.length > 1 });
     await createHarnessOrchestrator(config).start();
-    expect(progressOf(statePath).map((p) => p.outcome)).toEqual(['partial']);
-    expect(readHarnessPlan(statePath)?.areas[0].status).toBe('completed-with-gaps');
+    expect(progressOf(statePath).map((p) => p.outcome)).toEqual(['partial', 'success']);
+    expect(readHarnessPlan(statePath)?.areas[0].status).toBe('completed');
   });
 });
 
