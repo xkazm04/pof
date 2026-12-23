@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, UNSUPPORTED_LAYOUT, buildBoundary3Scene, buildConformanceScene, buildSkinScene, decodeResources, emptyBatch,
+  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DESTROYED_IN_INIT, FRAME_MAGIC, INITIALISING, NOT_INITIALISED, RESOURCES_MAGIC, UNSUPPORTED_LAYOUT, buildBoundary3Scene, buildConformanceScene, buildSkinScene, decodeResources, emptyBatch,
   flatMaterial, frameViolation, zeroTextures,
 } from '@pof-std/engine-render3d';
 import type { FrameRequest } from '@pof-std/engine-render3d';
@@ -99,6 +99,28 @@ describe('engine-exec-wgpu adapter', () => {
       ok: false, reason: 'init-failed',
       detail: `kernel was built for boundary version ${BOUNDARY_VERSION} (its format magics differ), this adapter speaks boundary version ${BOUNDARY_VERSION}; rebuild with npm run trial:kernel`,
     });
+  });
+
+  it('a second init while the first has not settled is refused and makes no kernel; a destroy before it settles ends it and frees the kernel it made', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    const ex = executor();
+    const first = ex.init(INIT);
+    expect(await ex.init(INIT)).toEqual({ ok: false, reason: 'init-failed', detail: INITIALISING });
+    expect((await first).ok).toBe(true);
+    expect(globalThis.__poofFakeKernel.created).toHaveLength(1);
+    ex.destroy();
+    expect(globalThis.__poofFakeKernel.released).toBe(1);
+    const unconfigured: string[] = [];
+    const canvas = { getContext: (kind: string) => ({ unconfigure: () => unconfigured.push(kind) }) } as unknown as HTMLCanvasElement;
+    const pending = ex.init({ ...INIT, canvas });
+    while (globalThis.__poofFakeKernel.created.length < 2) await Promise.resolve();
+    ex.destroy(); // the kernel is being created: nobody else can free it
+    expect(await pending).toEqual({ ok: false, reason: 'init-failed', detail: DESTROYED_IN_INIT });
+    expect(globalThis.__poofFakeKernel.released).toBe(2);
+    expect(unconfigured).toEqual(['webgpu']);
+    expect(() => ex.stats()).toThrow(NOT_INITIALISED);
+    expect((await ex.init(INIT)).ok).toBe(true);
+    ex.destroy();
   });
 
   it('passes the capacity to the kernel, keeps one init per life, and fails every call uninitialised', async () => {

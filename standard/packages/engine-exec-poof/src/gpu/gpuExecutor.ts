@@ -67,7 +67,7 @@ import type {
 } from '@pof-std/engine-render3d';
 import { LOOKS } from '@pof-std/engine-materials';
 import {
-  BUSY_DETAIL, PALETTE_FLOATS, TEXTURE_ROLES, createPoseTable, createResourceLedger, frameViolation, layoutIsQuantised, notInitialised, planDraw, skinJointCount, stageResources,
+  BUSY_DETAIL, DESTROYED_IN_INIT, PALETTE_FLOATS, TEXTURE_ROLES, createPoseTable, createResourceLedger, frameViolation, layoutIsQuantised, notInitialised, planDraw, skinJointCount, stageResources,
 } from '@pof-std/engine-render3d';
 import {
   INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial, type PoofMaterial,
@@ -158,6 +158,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
   const black: [number, number, number, number] = [0, 0, 0, 1];
   const background = (f: FrameRequest) => skyClear && drawsSky(f) ? skyClear : black;
   let device: GPUDevice | undefined;
+  /** Raised by `destroy`, so an `init` still waiting on the browser sees that its life is over. */
+  let destroys = 0;
   let lostMessage: string | undefined;
   /** Rejects once the device is lost; raced against every wait on the GPU so none can hang. */
   let lostRejection: Promise<never> = new Promise<never>(() => {});
@@ -654,6 +656,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
       drew = false;
       const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
       const failed = (detail: string): InitResult => ({ ok: false, reason: 'init-failed', detail });
+      const life = destroys;
+      const over = (): boolean => destroys !== life;
       if (o.api !== 'webgpu') return unavailable(`the WebGPU backend draws api 'webgpu' only, not '${o.api}'`);
       if (!(o.width > 0 && o.height > 0)) return failed('width and height must be positive');
       const gpu = typeof navigator === 'undefined' ? undefined : (navigator as Partial<Navigator>).gpu;
@@ -664,12 +668,17 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
       } catch (e) {
         return failed(`navigator.gpu.requestAdapter threw: ${message(e)}`);
       }
+      if (over()) return failed(DESTROYED_IN_INIT);
       if (!adapter) return unavailable('navigator.gpu.requestAdapter returned no adapter');
       let dev: GPUDevice;
       try {
         dev = await adapter.requestDevice({ label: 'poof', requiredFeatures: gpuFeaturesToRequest(adapter.features ?? new Set()) });
       } catch (e) {
         return failed(`requestDevice failed: ${message(e)}`);
+      }
+      if (over()) {
+        dev.destroy();
+        return failed(DESTROYED_IN_INIT);
       }
       device = dev;
       lostMessage = undefined;
@@ -706,13 +715,16 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
         // A life starts here: what an earlier, failed init built does not count.
         pipelines = createGpuPipelines(dev, l, presentFormat, race, presentSamples, doubleSidedSkin);
         await pipelines.warm();
+        if (over()) throw new Error(DESTROYED_IN_INIT);
         ensureInstances(dev, 0);
         popped = true;
         const error = await race(popScopes(dev, 1));
+        if (over()) throw new Error(DESTROYED_IN_INIT);
         if (error !== undefined) throw new Error(`validation: ${error}`);
         if (lostMessage !== undefined) throw new Error(lostDetail());
       } catch (e) {
         if (!popped) void popScopes(dev, 1);
+        if (over()) return failed(DESTROYED_IN_INIT); // `destroy` released what this init had made
         const detail = lostMessage !== undefined ? `the WebGPU device was lost during init: ${lostMessage}` : message(e);
         releaseAll();
         return failed(detail);
@@ -919,6 +931,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
     },
 
     destroy() {
+      destroys++;
       releaseAll();
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
       lastShadow = undefined;

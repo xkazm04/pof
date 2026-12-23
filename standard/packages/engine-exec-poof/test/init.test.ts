@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  defaultLights, defaultTints, BUSY_DETAIL, NOT_INITIALISED, buildBoundary3Scene, buildProbeScene, buildSkinScene, frameViolation, emptyBatch, flatMaterial, identity, levelBytes, pms1Mesh, probeDestroyStep,
+  defaultLights, defaultTints, BUSY_DETAIL, DESTROYED_IN_INIT, INITIALISING, NOT_INITIALISED, buildBoundary3Scene, buildProbeScene, buildSkinScene, frameViolation, emptyBatch, flatMaterial, identity, levelBytes, pms1Mesh, probeDestroyStep,
 } from '@pof-std/engine-render3d';
 import type { ResourceBatch, ResourceCommand, TextureCommand, TextureTarget, WorldChangeBatch } from '@pof-std/engine-render3d';
 import { createPoofExecutor } from '../src/index.ts';
@@ -705,6 +705,17 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
   });
 
+  it('a destroy in the same turn as init ends it: init answers the destroy, and every GL object and the context are released', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    const pending = ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });
+    ex.destroy();
+    expect(await pending).toEqual({ ok: false, reason: 'init-failed', detail: DESTROYED_IN_INIT });
+    expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
+    expect(f.lost()).toBe(1);
+    expect(() => ex.stats()).toThrow(NOT_INITIALISED);
+  });
+
   it('an init that fails creating its second sampler deletes the first', async () => {
     const f = recordingGl({ failSamplerAt: 2 });
     const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });
@@ -980,6 +991,33 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     await ex.capture(frame);
     expect(made('poof entity ids').map((t) => t.destroyed)).toEqual([true, false]);
     ex.destroy();
+  });
+
+  it('a second init while the first has not settled is refused and makes no device; a destroy before it settles ends it and leaves nothing alive', async () => {
+    for (const during of ['adapter', 'pipelines'] as const) {
+      let settle = (_: unknown): void => {};
+      const held = new Promise((r) => (settle = r));
+      const fake = fakeDevice(during === 'pipelines' ? { pipeline: held } : {});
+      let devices = 0;
+      vi.stubGlobal('navigator', gpuWith(async () => {
+        if (during === 'adapter') await held;
+        return adapterFor(async () => {
+          devices++;
+          return fake.device;
+        });
+      }));
+      const ex = createPoofExecutor();
+      const first = ex.init({ ...WEBGPU, canvas: gpuCanvas() });
+      await tick();
+      expect(await Promise.race([ex.init({ ...WEBGPU, canvas: gpuCanvas() }), tick().then(() => 'still waiting')])).toEqual({ ok: false, reason: 'init-failed', detail: INITIALISING });
+      ex.destroy();
+      settle(anything());
+      expect(await first).toEqual({ ok: false, reason: 'init-failed', detail: DESTROYED_IN_INIT });
+      expect(devices - fake.destroyed()).toBeLessThanOrEqual(0); // every device made was destroyed
+      expect(() => ex.stats()).toThrow(NOT_INITIALISED);
+      expect((await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).ok).toBe(true);
+      ex.destroy();
+    }
   });
 
   it('requests each compressed feature the adapter offers and reports a target only when the device has it', async () => {

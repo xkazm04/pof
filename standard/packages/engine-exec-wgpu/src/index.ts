@@ -46,7 +46,7 @@
  * of a batch or a capture) is thrown at the page, and that call's promise never settles.
  */
 import {
-  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, FRAME_MAGIC, RESOURCES_MAGIC, createResourceLedger, encodeBatch, encodeFrame,
+  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, DESTROYED_IN_INIT, FRAME_MAGIC, INITIALISING, RESOURCES_MAGIC, createResourceLedger, encodeBatch, encodeFrame,
   encodeResources, frameViolation, notInitialised,
 } from '@pof-std/engine-render3d';
 import type {
@@ -132,6 +132,8 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let webgpuCanvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   let width = 1;
   let height = 1;
+  /** The `init` that has not settled: a second one is refused meanwhile, and `destroy` ends it by clearing this. */
+  let starting: object | undefined;
   /** The current life: replaced by every init and every destroy, so a call can tell that its life has ended. */
   let life = { applying: false };
   let ledger: ResourceLedger = createResourceLedger();
@@ -231,71 +233,104 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     return { ok: true, seq };
   }
 
+  /** Unconfigures the canvas's WebGPU context: wgpu leaves it configured on a destroyed device, and Firefox then stops producing animation frames for the whole tab. */
+  function unconfigure(canvas: HTMLCanvasElement | OffscreenCanvas | undefined): void {
+    try {
+      (canvas?.getContext('webgpu') as GPUCanvasContext | null | undefined)?.unconfigure();
+    } catch {
+      // A canvas that cannot be unconfigured is left to the page; nothing else holds it.
+    }
+  }
+
+  /** One `init` that no other overlaps; `alive` answers false once `destroy` ended it. */
+  async function start(i: ExecutorInit, alive: () => boolean): Promise<InitResult> {
+    const ended: InitResult = { ok: false, reason: 'init-failed', detail: DESTROYED_IN_INIT };
+    if (i.api !== 'webgpu' && i.api !== 'webgl2') {
+      return { ok: false, reason: 'api-unavailable', detail: `the wgpu kernel draws api 'webgpu' and 'webgl2', not '${i.api}'` };
+    }
+    let glue: KernelGlue;
+    let mem: WebAssembly.Memory;
+    try {
+      glue = (await import(/* @vite-ignore */ o.glueUrl)) as KernelGlue;
+      mem = (await glue.default({ module_or_path: o.wasmUrl })).memory;
+    } catch (e) {
+      return { ok: false, reason: 'init-failed', detail: `the kernel did not load from ${o.glueUrl}: ${message(e)}` };
+    }
+    if (!alive()) return ended;
+    const mismatch = boundaryMismatch(glue);
+    if (mismatch !== undefined) return { ok: false, reason: 'init-failed', detail: mismatch };
+    // The glue keeps one WebAssembly instance per page: once it has aborted, no executor can start on it.
+    const gone = aborted();
+    if (gone !== undefined) return { ok: false, reason: 'init-failed', detail: gone };
+    let k: KernelHandle;
+    try {
+      k = await glue.Kernel.create(i.canvas, i.api, i.width, i.height, i.capacity ?? DEFAULT_EXECUTOR_CAPACITY, o.maxInstanceBytes ?? 0);
+    } catch (e) {
+      const trap = trapped(e);
+      if (trap !== undefined) return { ok: false, reason: 'init-failed', detail: trap };
+      const [reason, detail] = split(message(e), ': ');
+      return reason === 'api-unavailable'
+        ? { ok: false, reason: 'api-unavailable', detail }
+        : { ok: false, reason: 'init-failed', detail: reason === 'init-failed' ? detail : message(e) };
+    }
+    if (!alive()) {
+      try {
+        k.release();
+        k.free();
+      } catch (e) {
+        trapped(e); // already unusable; nothing else holds it
+      }
+      // Unless a newer init has the canvas by now.
+      if (i.api === 'webgpu' && !starting && !kernel) unconfigure(i.canvas);
+      return ended;
+    }
+    // A kernel whose info lacks the boundary-2 fields is a stale build that passed the handshake: refuse it whole.
+    let got: ExecutorInfo;
+    try {
+      got = JSON.parse(k.info()) as ExecutorInfo;
+      if (!Array.isArray(got.textureTargets) || typeof got.maxTextureSize !== 'number' || !Array.isArray(got.features)) throw new Error('fields missing');
+      // A kernel that names no anisotropy limit applies none.
+      if (typeof got.maxAnisotropy !== 'number') got.maxAnisotropy = 1;
+      // The kernel draws no skin1 mesh, whatever its info says: the ledger here refuses one as unsupported-layout
+      // (the limits passed to it say no skinning), so a skin1 mesh never reaches the kernel's decoder.
+      got.capabilities = { skinning: false };
+    } catch (e) {
+      const trap = trapped(e);
+      try {
+        k.release();
+        k.free();
+      } catch (inner) {
+        // Already unusable; nothing else holds it.
+        trapped(inner);
+      }
+      if (trap !== undefined) return { ok: false, reason: 'init-failed', detail: trap };
+      return { ok: false, reason: 'init-failed', detail: `the kernel's info lacks textureTargets, maxTextureSize or features (${message(e)}); rebuild with npm run trial:kernel` };
+    }
+    kernel = k;
+    memory = mem;
+    webgpuCanvas = i.api === 'webgpu' ? i.canvas : undefined;
+    width = i.width;
+    height = i.height;
+    life = { applying: false };
+    ledger = createResourceLedger();
+    held = emptyHeld();
+    lastStats = undefined;
+    abortedFrame = undefined;
+    frameRefused = undefined;
+    info = got;
+    return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets], capabilities: { ...info.capabilities } } };
+  }
+
   return {
     async init(i: ExecutorInit): Promise<InitResult> {
       if (kernel) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
-      if (i.api !== 'webgpu' && i.api !== 'webgl2') {
-        return { ok: false, reason: 'api-unavailable', detail: `the wgpu kernel draws api 'webgpu' and 'webgl2', not '${i.api}'` };
-      }
-      let glue: KernelGlue;
-      let mem: WebAssembly.Memory;
+      if (starting) return { ok: false, reason: 'init-failed', detail: INITIALISING };
+      const mine = (starting = {});
       try {
-        glue = (await import(/* @vite-ignore */ o.glueUrl)) as KernelGlue;
-        mem = (await glue.default({ module_or_path: o.wasmUrl })).memory;
-      } catch (e) {
-        return { ok: false, reason: 'init-failed', detail: `the kernel did not load from ${o.glueUrl}: ${message(e)}` };
+        return await start(i, () => starting === mine);
+      } finally {
+        if (starting === mine) starting = undefined;
       }
-      const mismatch = boundaryMismatch(glue);
-      if (mismatch !== undefined) return { ok: false, reason: 'init-failed', detail: mismatch };
-      // The glue keeps one WebAssembly instance per page: once it has aborted, no executor can start on it.
-      const gone = aborted();
-      if (gone !== undefined) return { ok: false, reason: 'init-failed', detail: gone };
-      let k: KernelHandle;
-      try {
-        k = await glue.Kernel.create(i.canvas, i.api, i.width, i.height, i.capacity ?? DEFAULT_EXECUTOR_CAPACITY, o.maxInstanceBytes ?? 0);
-      } catch (e) {
-        const trap = trapped(e);
-        if (trap !== undefined) return { ok: false, reason: 'init-failed', detail: trap };
-        const [reason, detail] = split(message(e), ': ');
-        return reason === 'api-unavailable'
-          ? { ok: false, reason: 'api-unavailable', detail }
-          : { ok: false, reason: 'init-failed', detail: reason === 'init-failed' ? detail : message(e) };
-      }
-      // A kernel whose info lacks the boundary-2 fields is a stale build that passed the handshake: refuse it whole.
-      let got: ExecutorInfo;
-      try {
-        got = JSON.parse(k.info()) as ExecutorInfo;
-        if (!Array.isArray(got.textureTargets) || typeof got.maxTextureSize !== 'number' || !Array.isArray(got.features)) throw new Error('fields missing');
-        // A kernel that names no anisotropy limit applies none.
-        if (typeof got.maxAnisotropy !== 'number') got.maxAnisotropy = 1;
-        // The kernel draws no skin1 mesh, whatever its info says: the ledger here refuses one as unsupported-layout
-        // (the limits passed to it say no skinning), so a skin1 mesh never reaches the kernel's decoder.
-        got.capabilities = { skinning: false };
-      } catch (e) {
-        const trap = trapped(e);
-        try {
-          k.release();
-          k.free();
-        } catch (inner) {
-          // Already unusable; nothing else holds it.
-          trapped(inner);
-        }
-        if (trap !== undefined) return { ok: false, reason: 'init-failed', detail: trap };
-        return { ok: false, reason: 'init-failed', detail: `the kernel's info lacks textureTargets, maxTextureSize or features (${message(e)}); rebuild with npm run trial:kernel` };
-      }
-      kernel = k;
-      memory = mem;
-      webgpuCanvas = i.api === 'webgpu' ? i.canvas : undefined;
-      width = i.width;
-      height = i.height;
-      life = { applying: false };
-      ledger = createResourceLedger();
-      held = emptyHeld();
-      lastStats = undefined;
-      abortedFrame = undefined;
-      frameRefused = undefined;
-      info = got;
-      return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets], capabilities: { ...info.capabilities } } };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
@@ -429,6 +464,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     destroy() {
       const k = kernel;
       const canvas = webgpuCanvas;
+      starting = undefined;
       kernel = undefined;
       memory = undefined;
       info = undefined;
@@ -449,13 +485,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
           if (trapped(e) === undefined) throw e;
         }
       }
-      // wgpu leaves the canvas's WebGPU context configured on a destroyed device. Firefox then stops producing
-      // animation frames for the whole tab, so the context is unconfigured here, as every other executor does.
-      try {
-        (canvas?.getContext('webgpu') as GPUCanvasContext | null | undefined)?.unconfigure();
-      } catch {
-        // A canvas that cannot be unconfigured is left to the page; nothing else holds it.
-      }
+      unconfigure(canvas);
     },
   };
 }

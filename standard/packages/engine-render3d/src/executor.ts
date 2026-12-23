@@ -39,6 +39,12 @@ export const NOT_INITIALISED = 'executor is not initialised';
 /** The error for a call before a successful `init` or after `destroy`. */
 export const notInitialised = (): Error => new Error(NOT_INITIALISED);
 
+/** The detail of an `init` made while an earlier `init` of the same executor has not settled. */
+export const INITIALISING = 'another init on this executor has not settled';
+
+/** The detail of an `init` whose executor was destroyed before it settled. */
+export const DESTROYED_IN_INIT = 'the executor was destroyed while it was initialising';
+
 /** The detail of a `busy` answer: `applyResources` while another call on the same executor has not settled. */
 export const BUSY_DETAIL = 'another applyResources on this executor has not settled';
 
@@ -227,7 +233,9 @@ export type ResourceResult =
  *   promise-returning one rejects with it. That covers `applyWorld`, `applyResources`, `render`, `capture`,
  *   `stats`, `isLost`, `forceLoss` and `applyPoses` where there is one.
  * - One init per life. `init` on an initialised executor answers
- *   `{ ok: false, reason: 'init-failed', detail: 'already initialised' }` and changes nothing.
+ *   `{ ok: false, reason: 'init-failed', detail: 'already initialised' }` and changes nothing. One made while an earlier
+ *   `init` has not settled answers `init-failed` with `INITIALISING`; the earlier one goes on. `destroy` while an `init`
+ *   has not settled ends it: it answers `init-failed` with `DESTROYED_IN_INIT` and what it made is released.
  * - `api-unavailable` only for a truly absent API, a canvas the executor needs to create its context and was not given
  *   (the first case of `ExecutorInit.canvas`), or a null adapter or context; any other exception during device creation
  *   answers `init-failed`. A missing canvas is never both: where the context needs it `init` refuses, and where it does

@@ -4,7 +4,7 @@
  * in a real browser by `engine-trial/test/playcanvas.test.ts` and `engine-trial/test/playcanvasWorld.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NOT_INITIALISED, buildProbeScene } from '@pof-std/engine-render3d';
+import { DESTROYED_IN_INIT, INITIALISING, NOT_INITIALISED, buildProbeScene } from '@pof-std/engine-render3d';
 import { RELEASE_SOURCES_FEATURE, createPlayCanvasExecutor } from '../src/index.ts';
 import { featuresOf } from '../src/pcExecutor.ts';
 
@@ -57,6 +57,25 @@ describe('engine-exec-playcanvas init without a GPU', () => {
     const r = await createPlayCanvasExecutor().init({ api: 'webgpu', width: 256, height: 256, canvas: canvasWith(() => null) });
     expect(r).toMatchObject({ ok: false, reason: 'api-unavailable' });
     expect(!r.ok && r.detail).toMatch(/adapter/);
+  });
+
+  it('a second init while the first has not settled is refused; a destroy before it settles ends it, and no PlayCanvas device is made', async () => {
+    let settle = (_: unknown): void => {};
+    let asked = 0;
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: () => (asked++, new Promise((r) => (settle = r))) } });
+    const exec = createPlayCanvasExecutor();
+    const init = { api: 'webgpu', width: 256, height: 256, canvas: canvasWith(() => null) } as const;
+    const first = exec.init(init);
+    const waited = new Promise((r) => setTimeout(() => r('still waiting'), 0));
+    expect(await Promise.race([exec.init(init), waited])).toEqual({ ok: false, reason: 'init-failed', detail: INITIALISING });
+    expect(asked).toBe(1);
+    exec.destroy();
+    settle({ info: {}, features: new Set() });
+    expect(await first).toEqual({ ok: false, reason: 'init-failed', detail: DESTROYED_IN_INIT });
+    expect(() => exec.stats()).toThrow(NOT_INITIALISED);
+    const next = exec.init(init); // the next life may start
+    settle(null);
+    expect(await next).toMatchObject({ ok: false, reason: 'api-unavailable' });
   });
 
   it('answers init-failed for a non-positive size, before touching any context', async () => {

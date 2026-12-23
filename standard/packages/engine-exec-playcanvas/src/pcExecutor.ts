@@ -80,7 +80,7 @@ import {
 } from 'playcanvas';
 import type { CameraComponent, GraphicsDevice, RenderTarget, ScopeId, VertexFormat } from 'playcanvas';
 import {
-  BOUNDARY_2_DRAWING, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_ROLES, createRenderWorld, createResourceLedger, frameViolation, layoutHasTangents, materialReady, needsTangent, notInitialised, planDraw,
+  BOUNDARY_2_DRAWING, DEFAULT_EXECUTOR_CAPACITY, DESTROYED_IN_INIT, INITIALISING, TEXTURE_ROLES, createRenderWorld, createResourceLedger, frameViolation, layoutHasTangents, materialReady, needsTangent, notInitialised, planDraw,
   stageResources,
 } from '@pof-std/engine-render3d';
 import type {
@@ -258,6 +258,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
   /** What the draw groups' instance buffers hold in all, kept as each buffer is made, grown or destroyed. */
   const instances = { gpu: 0, cpu: 0 };
   const lives = createLives();
+  /** The life whose `init` has not settled, or undefined. */
+  let starting: number | undefined;
   const gate = createBatchGate(lives);
 
   const live = (): Gpu => {
@@ -543,7 +545,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     };
   }
 
-  async function createDevice(o: ExecutorInit, canvas: HTMLCanvasElement):
+  /** `alive` answers false once `destroy` ended the life this device is for; the caller checks it again on what is returned. */
+  async function createDevice(o: ExecutorInit, canvas: HTMLCanvasElement, alive: () => boolean):
     Promise<{ ok: true; pcDevice: GraphicsDevice; adapter: string; glContext?: WebGL2RenderingContext } | { ok: false; result: InitResult }> {
     const unavailable = (detail: string) => ({ ok: false as const, result: { ok: false as const, reason: 'api-unavailable' as const, detail } });
     const failed = (detail: string) => ({ ok: false as const, result: { ok: false as const, reason: 'init-failed' as const, detail } });
@@ -577,6 +580,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     } catch (e) {
       return failed(`navigator.gpu.requestAdapter threw: ${message(e)}`);
     }
+    if (!alive()) return failed(DESTROYED_IN_INIT);
     if (!probe) return unavailable('navigator.gpu.requestAdapter returned no adapter');
     // Destructured: `device` is a tagged PlayCanvas member name, and this is the browser's GPUAdapterInfo.
     const { description = '', vendor = '', architecture = '', device: chip = '' } = (probe.info as GPUAdapterInfo | undefined) ?? {};
@@ -927,57 +931,78 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     return { ok: true, seq: ledger.seq() };
   }
 
+  /** One `init` that no other init of this life overlaps; `alive` answers false once `destroy` ended the life. */
+  async function start(i: ExecutorInit, alive: () => boolean): Promise<InitResult> {
+    // Another PlayCanvas than the pinned one is refused before anything is touched: see pcShim.ts.
+    const refusal = versionRefusal(o.loadedVersion ?? version);
+    if (refusal !== undefined) return { ok: false, reason: 'init-failed', detail: refusal };
+    const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
+    if (i.api !== 'webgl2' && i.api !== 'webgpu') return unavailable(`playcanvas draws api 'webgl2' and 'webgpu', not '${i.api}'`);
+    if (!(i.width > 0 && i.height > 0)) return { ok: false, reason: 'init-failed', detail: 'width and height must be positive' };
+    if (!i.canvas) return unavailable(`no canvas was given, so PlayCanvas has no ${i.api === 'webgpu' ? 'WebGPU' : 'WebGL2'} surface to draw with`);
+    let nextWorld: RenderWorld;
+    try {
+      nextWorld = createRenderWorld(i.capacity ?? DEFAULT_EXECUTOR_CAPACITY);
+    } catch (e) {
+      return { ok: false, reason: 'init-failed', detail: `capacity: ${message(e)}` };
+    }
+    const canvas = i.canvas as HTMLCanvasElement;
+    let made: Awaited<ReturnType<typeof createDevice>>;
+    try {
+      made = await createDevice(i, canvas, alive);
+    } catch (e) {
+      return { ok: false, reason: 'init-failed', detail: `creating the graphics device threw: ${message(e)}` };
+    }
+    if (!made.ok) return made.result;
+    if (!alive()) {
+      try {
+        made.pcDevice.destroy();
+      } catch {
+        // a device that cannot be torn down cleanly is held by nothing else
+      }
+      if (made.glContext && !made.glContext.isContextLost()) loseWebglContext(made.glContext);
+      return { ok: false, reason: 'init-failed', detail: DESTROYED_IN_INIT };
+    }
+    let g: Gpu;
+    try {
+      g = build(i.api, made.pcDevice, canvas, made.glContext);
+    } catch (e) {
+      return { ok: false, reason: 'init-failed', detail: `PlayCanvas setup failed: ${message(e)}` };
+    }
+    // stats().drawCalls is PlayCanvas's own measured count: without it this executor does not start.
+    if (layerForwardDrawCalls(g.colourLayer) === undefined) {
+      gpu = g;
+      releaseAll();
+      return { ok: false, reason: 'init-failed', detail: DRAW_COUNTER_UNAVAILABLE };
+    }
+    gpu = g;
+    world = nextWorld;
+    ledger = createResourceLedger();
+    lastRenderError = undefined;
+    last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+    lastId = undefined;
+    drew = false;
+    const info: ExecutorInfo = {
+      executor: 'playcanvas', api: i.api, adapter: made.adapter, features: featuresOf(o), textureTargets: [...g.textureTargets], maxTextureSize: g.maxTextureSize,
+      // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
+      maxAnisotropy: 1,
+      // It draws no skin1 mesh: its ledger refuses one as unsupported-layout (the limits it passes say no skinning).
+      capabilities: { skinning: false },
+    };
+    return { ok: true, info };
+  }
+
   return {
     async init(i: ExecutorInit): Promise<InitResult> {
       if (gpu) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
-      // Another PlayCanvas than the pinned one is refused before anything is touched: see pcShim.ts.
-      const refusal = versionRefusal(o.loadedVersion ?? version);
-      if (refusal !== undefined) return { ok: false, reason: 'init-failed', detail: refusal };
-      const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
-      if (i.api !== 'webgl2' && i.api !== 'webgpu') return unavailable(`playcanvas draws api 'webgl2' and 'webgpu', not '${i.api}'`);
-      if (!(i.width > 0 && i.height > 0)) return { ok: false, reason: 'init-failed', detail: 'width and height must be positive' };
-      if (!i.canvas) return unavailable(`no canvas was given, so PlayCanvas has no ${i.api === 'webgpu' ? 'WebGPU' : 'WebGL2'} surface to draw with`);
-      let nextWorld: RenderWorld;
+      const life = lives.token();
+      if (starting === life) return { ok: false, reason: 'init-failed', detail: INITIALISING };
+      starting = life;
       try {
-        nextWorld = createRenderWorld(i.capacity ?? DEFAULT_EXECUTOR_CAPACITY);
-      } catch (e) {
-        return { ok: false, reason: 'init-failed', detail: `capacity: ${message(e)}` };
+        return await start(i, () => lives.token() === life);
+      } finally {
+        if (starting === life) starting = undefined;
       }
-      const canvas = i.canvas as HTMLCanvasElement;
-      let made: Awaited<ReturnType<typeof createDevice>>;
-      try {
-        made = await createDevice(i, canvas);
-      } catch (e) {
-        return { ok: false, reason: 'init-failed', detail: `creating the graphics device threw: ${message(e)}` };
-      }
-      if (!made.ok) return made.result;
-      let g: Gpu;
-      try {
-        g = build(i.api, made.pcDevice, canvas, made.glContext);
-      } catch (e) {
-        return { ok: false, reason: 'init-failed', detail: `PlayCanvas setup failed: ${message(e)}` };
-      }
-      // stats().drawCalls is PlayCanvas's own measured count: without it this executor does not start.
-      if (layerForwardDrawCalls(g.colourLayer) === undefined) {
-        gpu = g;
-        releaseAll();
-        return { ok: false, reason: 'init-failed', detail: DRAW_COUNTER_UNAVAILABLE };
-      }
-      gpu = g;
-      world = nextWorld;
-      ledger = createResourceLedger();
-      lastRenderError = undefined;
-      last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
-      lastId = undefined;
-      drew = false;
-      const info: ExecutorInfo = {
-        executor: 'playcanvas', api: i.api, adapter: made.adapter, features: featuresOf(o), textureTargets: [...g.textureTargets], maxTextureSize: g.maxTextureSize,
-        // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
-        maxAnisotropy: 1,
-        // It draws no skin1 mesh: its ledger refuses one as unsupported-layout (the limits it passes say no skinning).
-        capabilities: { skinning: false },
-      };
-      return { ok: true, info };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
@@ -1110,7 +1135,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     },
 
     destroy() {
-      lives.end(); // an applyResources still unsettled belongs to the life that ends here
+      lives.end(); // an init or an applyResources still unsettled belongs to the life that ends here
       releaseAll();
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
       lastId = undefined;

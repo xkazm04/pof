@@ -8,7 +8,7 @@
  * on WebGL2 by the context's own `antialias` (the browser picks the count; `info.presentSamples` says what it granted).
  * `capture` is never multisampled (an entity id cannot be resolved).
  */
-import { DEFAULT_EXECUTOR_CAPACITY, createRenderWorld, notInitialised } from '@pof-std/engine-render3d';
+import { DEFAULT_EXECUTOR_CAPACITY, DESTROYED_IN_INIT, INITIALISING, createRenderWorld, notInitialised } from '@pof-std/engine-render3d';
 import type { Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld } from '@pof-std/engine-render3d';
 import { createGlExecutor } from './gl/glExecutor.ts';
 import { createGpuExecutor } from './gpu/gpuExecutor.ts';
@@ -26,6 +26,8 @@ export interface PoofOptions {
 export function createPoofExecutor(options: PoofOptions = {}): Executor {
   const { skyClear, doubleSidedSkin = false } = options;
   let backend: Executor | undefined;
+  /** The backend whose `init` has not settled: a second `init` is refused meanwhile, and `destroy` ends it. */
+  let starting: Executor | undefined;
 
   const live = (): Executor => {
     if (!backend) throw notInitialised();
@@ -35,6 +37,7 @@ export function createPoofExecutor(options: PoofOptions = {}): Executor {
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
       if (backend) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
+      if (starting) return { ok: false, reason: 'init-failed', detail: INITIALISING };
       if (o.api !== 'webgl2' && o.api !== 'webgpu') {
         return { ok: false, reason: 'api-unavailable', detail: `poof draws api 'webgl2' and 'webgpu', not '${o.api}'` };
       }
@@ -52,7 +55,19 @@ export function createPoofExecutor(options: PoofOptions = {}): Executor {
       }
       const clear: [number, number, number, number] | undefined = skyClear ? [skyClear[0], skyClear[1], skyClear[2], 1] : undefined;
       const next = o.api === 'webgpu' ? createGpuExecutor(world, samples, clear, doubleSidedSkin) : createGlExecutor(world, samples, clear, doubleSidedSkin);
-      const r = await next.init(o);
+      starting = next;
+      let ended = true;
+      let r: InitResult;
+      try {
+        r = await next.init(o);
+      } finally {
+        ended = starting !== next;
+        if (!ended) starting = undefined;
+      }
+      if (ended) {
+        next.destroy();
+        return { ok: false, reason: 'init-failed', detail: DESTROYED_IN_INIT };
+      }
       if (r.ok) backend = next;
       return r;
     },
@@ -68,8 +83,9 @@ export function createPoofExecutor(options: PoofOptions = {}): Executor {
     forceLoss: () => live().forceLoss(),
 
     destroy() {
-      const b = backend;
+      const b = backend ?? starting;
       backend = undefined;
+      starting = undefined;
       b?.destroy();
     },
   };
