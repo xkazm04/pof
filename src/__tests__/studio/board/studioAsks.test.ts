@@ -10,7 +10,7 @@ vi.mock('@/lib/studio/threadStore', () => ({
   getThreadRow: (g: string, s: string) => threads.get(`${g}/${s}`),
   ensureInboxThread: () => { throw new Error('not in this suite'); },
 }));
-vi.mock('@/lib/studio/threadRunner', () => ({ startTurn }));
+vi.mock('@/lib/studio/threadRunner', () => ({ turnSettled: () => undefined, startTurn }));
 vi.mock('@/lib/studio/board/bindings', () => ({ GIT_TIMEOUT_MS: 10_000, realBindings: () => { throw new Error('tests pass bindings'); } }));
 
 import { POST as answerPOST } from '@/app/api/games/[gameId]/decisions/route';

@@ -17,7 +17,7 @@ vi.mock('@/lib/studio/boardStore', () => ({ readBoard: vi.fn(() => null), restor
 
 import { makeStudioFixture, uniqueSlug, type StudioFixture } from '@/__tests__/studio/threads/studioFixture';
 import { continueStudioThread } from '@/lib/studio/board/answerHook';
-import { startTurn, turnSettled } from '@/lib/studio/threadRunner';
+import { startTurn, stopTurn, turnSettled } from '@/lib/studio/threadRunner';
 import { createThread, readMessages, updateThread, type ThreadRow } from '@/lib/studio/threadStore';
 
 let fx: StudioFixture;
@@ -75,6 +75,22 @@ describe('the owner answers a Studio ask', () => {
     const third = await turnNo(3);
     expect(third.prompt).toContain('Which size?');
     end(third);
+    await turnSettled('gtai', row.slug);
+  });
+
+  it('Stop also holds the answers that waited for the turn: nothing starts by itself', async () => {
+    const row = await readyThread();
+    const id = ask(row, 1, 'Which style?');
+    startTurn('gtai', row.slug, 'Design the mage', { kind: 'owner' });
+    await turnNo(1);
+    expect(answer(id, 'a')).toEqual({ ok: true, queued: true });
+    expect((await stopTurn('gtai', row.slug)).ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(spawned).toHaveLength(1);
+    expect(lines(row, 'system').at(-1)).toMatch(/Paper dolls.*was not sent to the session: you stopped the thread/);
+    // The next answer is a new act of the owner and goes out at once.
+    expect(answer(ask(row, 2, 'Which size?'), 'b')).toMatchObject({ ok: true, turn: 2 });
+    end(await turnNo(2));
     await turnSettled('gtai', row.slug);
   });
 

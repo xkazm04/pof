@@ -37,6 +37,9 @@ import { ok, err, type Result } from '@/types/result';
 /** Who started the turn: the owner typing, or the owner's answer to one of the thread's asks. */
 export type TurnSource = { kind: 'owner' } | { kind: 'answer'; askId: string; choice: string; note: string };
 
+/** How a turn came to its end: by itself (done, failed or breached), or because the owner stopped it. */
+export type TurnEnd = 'ended' | 'stopped';
+
 interface TurnCtx {
   threadId: number;
   gameId: string;
@@ -52,15 +55,15 @@ interface TurnCtx {
   /** A terminal event (result / error / close) has been taken. */
   terminal: boolean;
   stopping: boolean;
-  settled: Promise<void>;
-  resolveSettled: () => void;
+  settled: Promise<TurnEnd>;
+  resolveSettled: (end: TurnEnd) => void;
 }
 
 const g = globalThis as typeof globalThis & { __pofStudioTurns?: Map<number, TurnCtx> };
 const turns: Map<number, TurnCtx> = (g.__pofStudioTurns ??= new Map());
 
 /** Resolves when the thread's live turn has fully settled (fence checked); undefined when none is live. */
-export function turnSettled(gameId: string, slug: string): Promise<void> | undefined {
+export function turnSettled(gameId: string, slug: string): Promise<TurnEnd> | undefined {
   const row = getThreadRow(gameId, slug);
   return row ? turns.get(row.id)?.settled : undefined;
 }
@@ -102,8 +105,8 @@ export function startTurn(gameId: string, slug: string, text: string, source: Tu
     markTurnDone(row.id);
     return err(`could not start the turn: ${e instanceof Error ? e.message : 'database write failed'}`);
   }
-  let resolveSettled = () => {};
-  const settled = new Promise<void>((r) => { resolveSettled = r; });
+  let resolveSettled: (end: TurnEnd) => void = () => {};
+  const settled = new Promise<TurnEnd>((r) => { resolveSettled = r; });
   const ctx: TurnCtx = {
     threadId: row.id, gameId, slug, turn: locked.turn,
     roots: { engineRoot: paths.data.engineRoot, pofRoot: paths.data.pofRoot, worktree: row.worktree },
@@ -257,7 +260,7 @@ async function finalize(ctx: TurnCtx, okState: 'idle', lines: string[]): Promise
       markTurnDone(ctx.threadId);
       turns.delete(ctx.threadId);
     }
-    ctx.resolveSettled();
+    ctx.resolveSettled(ctx.stopping ? 'stopped' : 'ended');
   }
 }
 

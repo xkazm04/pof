@@ -4,11 +4,12 @@
  * thread's next turn with a text naming the question, the chosen option and the owner's note. An ask is filed in the
  * middle of a turn, so a quick answer often finds that turn still running: it then WAITS (`continued: { ok: true,
  * queued: true }`) and starts the next turn when the running one has settled; a changed answer replaces the waiting one.
+ * When the owner STOPS that turn, the waiting answers are not sent: Stop means nothing runs until they say so.
  * A refused or failed start is REPORTED (`continued: { ok: false, reason }`) and left as a system line in the thread,
  * never swallowed; an ask from any other lane is untouched.
  */
 import { readAsks } from '@/lib/games/decisions/readDecisions';
-import { startTurn, turnSettled, type TurnSource } from '@/lib/studio/threadRunner';
+import { startTurn, turnSettled, type TurnEnd, type TurnSource } from '@/lib/studio/threadRunner';
 import { appendMessage, getThreadRow } from '@/lib/studio/threadStore';
 import { STUDIO_SLUG } from '@/lib/studio/studioTypes';
 import { logger } from '@/lib/logger';
@@ -35,6 +36,10 @@ function tell(gameId: string, slug: string, text: string): void {
   } catch (e) { logger.warn('[studio] could not note the answer in the thread', e); }
 }
 
+function notSent(gameId: string, slug: string, w: Waiting, reason: string): void {
+  tell(gameId, slug, `Your answer to "${w.question}" (${w.label}) is saved but was not sent to the session: ${reason}. Send it as a message when the thread is ready.`);
+}
+
 function start(gameId: string, slug: string, w: Waiting): Continued {
   let reason: string;
   try {
@@ -44,7 +49,7 @@ function start(gameId: string, slug: string, w: Waiting): Continued {
   } catch (e) {
     reason = `the thread could not continue: ${e instanceof Error ? e.message : 'startTurn failed'}`;
   }
-  tell(gameId, slug, `Your answer to "${w.question}" (${w.label}) is saved but was not sent to the session: ${reason}. Send it as a message when the thread is ready.`);
+  notSent(gameId, slug, w, reason);
   return { ok: false, reason };
 }
 
@@ -52,7 +57,13 @@ function start(gameId: string, slug: string, w: Waiting): Continued {
 async function sendWaiting(gameId: string, slug: string, key: string, list: Map<string, Waiting>): Promise<void> {
   try {
     while (list.size) {
-      for (let s = turnSettled(gameId, slug); s; s = turnSettled(gameId, slug)) await s;
+      let end: TurnEnd = 'ended';
+      for (let s = turnSettled(gameId, slug); s; s = turnSettled(gameId, slug)) end = await s;
+      if (end === 'stopped') {
+        for (const w of list.values()) notSent(gameId, slug, w, 'you stopped the thread');
+        list.clear();
+        break;
+      }
       const [askId, w] = [...list][0];
       list.delete(askId);
       start(gameId, slug, w);
