@@ -261,7 +261,9 @@ No art is base64 in code: the boundary test fails on any `data:image/...;base64,
   and a test forbids `next/link` elsewhere in the shelf. Viewport prefetch was tried and dropped: it
   pulled the linked pages' artwork on every load (home 1118 -> 1793 KB first-screen images at 1366).
   A turn that has not committed after 300 ms shows a quiet "Opening the next page…" cue
-  (`runtime/waitCue.ts`); the 3 s `COMMIT_WAIT_MS` cap is unchanged. Measured at 400 kbps / 400 ms RTT:
+  (`runtime/waitCue.ts`). After the 3 s `COMMIT_WAIT_MS` cap the turn stops waiting but the cue stays, and focus and scroll do not
+  move, until the page commits or the visitor leaves with the browser's buttons. An Up link (`data-up`) uses `history.back()` only
+  when `navigate.ts` knows the page it names is the entry behind (its `trail`); otherwise it navigates. Measured at 400 kbps / 400 ms RTT:
   ~1.1 s turn without prefetch, ~130 ms after a hover. A click while the prefetch is still in flight
   can be slower (1.6 s measured once): check on a real slow phone.
 - Looping demo drawings in the shelf (the story walk) pause while off-screen: `runtime/restingLoops.ts`

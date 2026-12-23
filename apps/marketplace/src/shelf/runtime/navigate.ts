@@ -17,48 +17,103 @@ export interface Carry {
   readonly to: () => Element | null;
 }
 
-let pending: { path: string; resolve: () => void } | null = null;
-let previousPath: string | null = null;
-let currentPath: string | null = null;
+/**
+ * The shelf pages behind this one in the browser's history, this one last: only what this visit stepped through and
+ * can be sure of. A browser Back that lands one page down keeps the rest; any other jump starts it afresh.
+ */
+let trail: string[] = [];
+/** The browser moved in history (Back, Forward) and its page has not committed yet. */
+let popped = false;
+let listening = false;
+
+interface Turn {
+  readonly path: string;
+  readonly replace: boolean;
+  readonly back: boolean;
+  /** Resolves the wait: the page is in ('landed'), it is slow ('late') or a newer turn took over ('dropped'). */
+  readonly settle: (outcome: 'landed' | 'late' | 'dropped') => void;
+  late: boolean;
+}
+let pending: Turn | null = null;
 /** How long a turn waits for the next page before it lets the browser finish anyway. */
 const COMMIT_WAIT_MS = 3000;
 
 const norm = (p: string) => (p.endsWith('/') ? p : `${p}/`);
 
+/** The page behind this one, when known. */
+const behind = (): string | undefined => trail.at(-2);
+
+function watchHistory(): void {
+  if (listening) return;
+  listening = true;
+  // A window's own entry (./layerHistory) pops with the same address: not a page change.
+  window.addEventListener('popstate', () => {
+    if (norm(window.location.pathname) !== trail.at(-1)) popped = true;
+  });
+}
+
 /** Called by the page runtime when a route has committed (layout effect on its pathname). */
 export function routeCommitted(path: string): void {
+  watchHistory();
   const p = norm(path);
-  if (currentPath !== p) {
-    previousPath = currentPath;
-    currentPath = p;
+  const turn = pending;
+  if (trail.at(-1) !== p) {
+    if (popped) trail = behind() === p ? trail.slice(0, -1) : [p];
+    else if (turn?.path === p && turn.replace) trail = [...trail.slice(0, -1), p];
+    else trail = [...trail, p];
   }
-  if (pending && pending.path === p) {
-    pending.resolve();
+  const left = popped && !!turn && turn.path !== p;
+  popped = false;
+  if (!turn) return;
+  if (turn.path === p) {
     pending = null;
+    if (turn.late) arrive(turn.back);
+    else turn.settle('landed');
+  } else if (left) {
+    // The visitor went elsewhere with the browser's own buttons instead of waiting.
+    pending = null;
+    hideWaitCue();
+    turn.settle('dropped');
   }
 }
 
-/** Resolves when `path` has committed, or after COMMIT_WAIT_MS. `slow` fires if it has not committed within WAIT_CUE_MS. */
-function waitFor(path: string, slow: () => void): Promise<void> {
-  pending?.resolve();
-  return new Promise<void>((resolve) => {
+/**
+ * Waits for `path` to commit, at most COMMIT_WAIT_MS. `slow` fires if it has not committed within WAIT_CUE_MS. A turn
+ * that times out stays pending: the cue keeps showing and `routeCommitted` finishes the turn when the page is in.
+ */
+function waitFor(path: string, { replace, back, slow }: { replace: boolean; back: boolean; slow: () => void }): Promise<'landed' | 'late' | 'dropped'> {
+  pending?.settle('dropped');
+  return new Promise((resolve) => {
     let slowTimer = 0;
-    const done = () => {
-      window.clearTimeout(slowTimer);
-      resolve();
+    let capTimer = 0;
+    const turn: Turn = {
+      path: norm(path),
+      replace,
+      back,
+      late: false,
+      settle: (outcome) => {
+        window.clearTimeout(slowTimer);
+        window.clearTimeout(capTimer);
+        resolve(outcome);
+      },
     };
-    const entry = { path: norm(path), resolve: done };
-    pending = entry;
+    pending = turn;
     slowTimer = window.setTimeout(() => {
-      if (pending === entry) slow();
+      if (pending === turn) slow();
     }, WAIT_CUE_MS);
-    window.setTimeout(() => {
-      if (pending === entry) {
-        pending = null;
-        done();
-      }
+    capTimer = window.setTimeout(() => {
+      if (pending !== turn) return;
+      turn.late = true;
+      turn.settle('late');
     }, COMMIT_WAIT_MS);
   });
+}
+
+/** The next page is in: the cue goes, the page starts at its top (not on the way back) and takes the focus. */
+function arrive(back: boolean): void {
+  hideWaitCue();
+  if (!back) window.scrollTo(0, 0);
+  focusMain();
 }
 
 function focusMain(): void {
@@ -77,7 +132,7 @@ export interface GoOptions {
 /** Navigates to `href` inside a page turn. */
 export function go(router: Router, href: string, { kind = 'ink', replace = false, origin, carry, up = false }: GoOptions = {}): void {
   const target = norm(new URL(href, location.href).pathname);
-  const back = up && previousPath === target;
+  const back = up && behind() === target;
   clearNames();
   const from = carry?.from as HTMLElement | null | undefined;
   if (from) from.style.viewTransitionName = 'ink';
@@ -86,17 +141,19 @@ export function go(router: Router, href: string, { kind = 'ink', replace = false
   const turn: ViewTransition | null = pageTurn(
     async () => {
       if (from) from.style.removeProperty('view-transition-name');
-      const committed = waitFor(target, () => {
-        turn?.skipTransition();
-        showWaitCue();
+      const wait = waitFor(target, {
+        replace,
+        back,
+        slow: () => {
+          turn?.skipTransition();
+          showWaitCue();
+        },
       });
       if (back) window.history.back();
       else if (replace) router.replace(href);
       else router.push(href);
-      await committed;
-      if (!pending) hideWaitCue();
-      if (!back) window.scrollTo(0, 0);
-      focusMain();
+      if ((await wait) !== 'landed') return;
+      arrive(back);
       const landed = carry?.to() as HTMLElement | null | undefined;
       if (landed) landed.style.viewTransitionName = 'ink';
       if (kind === 'stage') stageBurst();
