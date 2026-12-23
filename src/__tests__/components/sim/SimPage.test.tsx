@@ -92,6 +92,14 @@ describe('/sim page', () => {
     expect(fetch.mock.calls[0][0]).toBe('/api/games/rtai/combat-lab?source=main');
   });
 
+  it('a table that scrolls sideways can be reached and scrolled from the keyboard', () => {
+    stubFetch(() => ({ success: true, data: read() }));
+    render(<SimPage gameId="rtai" from={null} first={read()} />);
+    const wrap = document.querySelector<HTMLElement>('[data-testid^="sim-grid-"]')!;
+    expect(wrap.tabIndex).toBe(0);
+    expect(screen.getAllByRole('region', { name: wrap.querySelector('caption')!.textContent! })).toContain(wrap);
+  });
+
   it('the page hands the first read to the lab', async () => {
     const el = await Sim({ searchParams: Promise.resolve({ g: 'pof', from: 'enemies' }) });
     expect(el.props).toMatchObject({ gameId: 'pof', from: 'enemies', first: { gameId: 'pof', configured: false } });
