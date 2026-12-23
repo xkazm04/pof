@@ -1,0 +1,3 @@
+/* The two faces the tokens name (--font-display, --font-label), for a page outside the Floor Plan's own root (FloorApp.module.css). */
+@font-face { font-family: 'Anton'; src: url('/floor/fonts/anton-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('/floor/fonts/space-grotesk-normal.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }

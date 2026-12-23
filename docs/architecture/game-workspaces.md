@@ -656,7 +656,7 @@ example lines with `audio: null`; the Voice room proves them, line by line, in c
   `readback` (backfill: re-score stored transcripts, then read back takes not heard yet), `takes/verdict` (gated), `voices` (list, design, stock candidate), `voices/cast`
   (gated), `gate`, `audio?takeId|voiceId`, `export`.
 - **Casting rounds** (2026-11-06; `castingDb.ts`, `castingRound.ts`, `castingView.ts`; Voice room tab "Casting
-  rounds", addressable as `?room=voice&cast=<character>`): a main character's voice is found over rounds of 1-5
+  rounds", addressable as `/voice?g=<game>&cast=<character>`): a main character's voice is found over rounds of 1-5
   designed candidates, each from its own description, all speaking the same sample text, on `eleven_ttv_v3`
   with a recorded `seed`. Tables `voice_cast_rounds` (brief, sample, status `open`/`closed`/`cast`, the owner's
   round comment) and `voice_cast_candidates` (a `voice_voices` row plus round, label, seed, `parentVoiceId`,
@@ -696,7 +696,8 @@ example lines with `audio: null`; the Voice room proves them, line by line, in c
   table's optional `voice_treatments: { "<speaker>": "<ffmpeg chain>" }`, applied before loudnorm; only
   tone filters (`TREATMENT_FILTERS`: highpass, lowpass, bandpass, equalizer, acompressor, volume) are
   accepted, anything else is refused, named in the report, and that voice exports untreated.
-- **UI:** `/layout?g=gtai&c=spellbook&v=game&room=voice` (`src/components/layout-lab/game/voice/`): Queue (grouped by quest,
+- **UI:** `/voice?g=<game>` (`src/components/voice/`; its frame, gate token and draft are shared with `/art` in
+  `src/components/workroom/`, see [floor-plan.md](floor-plan.md)): Queue (grouped by quest,
   progress per quest, Export), Line (text, speaker, bible, takes as players, approve or reject with a note,
   generate k takes with a direction; "Next to judge" jumps to the next line whose takes wait for a verdict), Cast
   (voices with previews, cast, design from the bible). Players are native `<audio controls>` (`voiceAudio.tsx`); a

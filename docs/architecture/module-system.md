@@ -2,7 +2,7 @@
 
 A **module** is a game-development domain such as `arpg-combat` or `materials`. Three static registries say what each module contains: its checklist, its features and how to evaluate it. They are data. No screen renders a module any more; prompts, the evaluator, the harness, the GDD tools and pof-mcp read the registries.
 
-> **Removed 2026-12-22.** The module UI (`src/components/modules/`), the shell that hosted it, the Next Best Action engine, the Evaluator, Game Director and Project Setup screens, and the hooks, stores and libs only they used were deleted (steps A3a and A3b of the [descope plan](pipelines-descope-plan.md)). The screens are now the Floor Plan at `/`, plus `/status`, `/story`, `/3d` and `/sim`. UE know-how from the old views was kept in `docs/knowledge/ue5/`. Git history holds the rest.
+> **Removed 2026-12-22.** The module UI (`src/components/modules/`), the shell that hosted it, the Next Best Action engine, the Evaluator, Game Director and Project Setup screens, and the hooks, stores and libs only they used were deleted (steps A3a and A3b of the [descope plan](pipelines-descope-plan.md)). The screens are now the Floor Plan at `/`, plus `/status`, `/story`, `/3d`, `/sim`, `/voice` and `/art`. UE know-how from the old views was kept in `docs/knowledge/ue5/`. Git history holds the rest.
 
 ---
 

@@ -127,7 +127,7 @@ Renders a `100vh` flex column:
     a recorded choice can be changed but not toggled off. ONE submit per night POSTs
     `NightVerdictsSubmit` with only new or changed answers; `ConfirmDialog` appears only when the submit
     changes an already-recorded choice (a note-only edit does not ask).
-  - **Art** (`cockpit/art/`): `GET …/art` → `ArtBoard` roster (title or round, "judged/images"),
+  - **Art** (a page of its own since 2026-12-23: `/art?g=<game>`, `src/components/art/`): `GET …/art` → `ArtBoard` roster (title or round, "judged/images"),
     `GET …/art?round=<r>` → `ArtRound` image grid with Keep / Drop toggles + a comment per image; click
     an image for the large view in `ui/Modal` (same toggles). ONE submit per round POSTs
     `ArtVerdictsSubmit` with only changed images (`artDraft.ts`; a comment without keep/drop is named

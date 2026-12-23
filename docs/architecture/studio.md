@@ -312,7 +312,7 @@ plus `src/components/layout-lab/studio/`.
 | `entity-step` | read-only `ViewPanel` over the stored artifact (`getCatalogPipeline` + `useCachedArtifacts`); "Open in Production" button |
 | `story-map` | `GtaiCampaignMap` in a 480 px box (GTAI only; other games get one line) |
 | `combat-lab` | `CombatLabRoom` |
-| `voice-cast` | LINK card into the Voice room's casting page (GTAI only). Not mounted: `CastingRoster` writes `?room=voice&cast=` on every pick and needs the Voice room's own gate token |
+| `voice-cast` | LINK card into the Voice page's casting tab (GTAI only). Not mounted: `CastingRoster` writes `cast=` on every pick and needs the page's own gate token |
 | `doc` | `MarkdownProse` over `GET file?path=` |
 | `code` | `CodeViewer` over `GET file?path=` (language by extension, `focusLine`) |
 | `diff` | plain unified-diff block over `GET file?diff=1[&path=][&base=]` (not `PromptDiffView`, which diffs two texts itself) |

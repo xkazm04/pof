@@ -7,7 +7,7 @@ owner's notes) is in `<character>.md` beside this file, which PoF regenerates on
 ## How a cast runs
 
 1. **Page:** the PoF Voice room, Casting rounds tab:
-   `http://localhost:3001/layout?g=gtai&c=spellbook&v=game&room=voice&cast=<character>`.
+   `http://localhost:3001/voice?g=rtai&cast=<character>`.
    It shows the character's art (`art.json`), the bible sections a voice is designed from, and the rounds.
 2. **Round:** Claude writes 1-5 candidates, each with **its own description**, and runs
    `node games/gtai/voice/voice.mjs round --character <id> --file <round.json>`. Design model:

@@ -208,7 +208,7 @@ guard without a recorded override blocks; a frame or it did not play.
 
 `/gta --voice` turns quest lines into recorded voice, line by line, in chronological play order. Quest mode is
 unchanged: its example lines stay as they are, with `audio: null`, until this mode proves them. The room is
-`/layout?g=gtai&c=spellbook&v=game&room=voice` in PoF (a cold link needs a `c=`, or it lands on Catalogs; the "Voice room" button on the GTAI game home also opens it); the headless side is `games/gtai/voice/voice.mjs` (its header has
+`/voice?g=rtai` in PoF (the Voice door in the Quests, Dialogue, Voice lines and Characters rooms opens it too); the headless side is `games/gtai/voice/voice.mjs` (its header has
 every command). **Voice is human gated, enforced:** a take verdict and a cast are clicks in the Voice room only.
 The routes refuse any other caller (403), and `voice.mjs` has no approve, reject or cast command.
 
@@ -222,7 +222,7 @@ The routes refuse any other caller (403), and `voice.mjs` has no approve, reject
    - **A main character with no voice yet: run casting rounds** (owner, 2026-11-06). First read
      `games/gtai/voice/casting/CASTING.md` and the character's log beside it. Write a round of 5 candidates,
      each with its own description, and run `voice.mjs round --character <id> --file <round.json>`. Give the
-     owner the link `/layout?g=gtai&c=spellbook&v=game&room=voice&cast=<id>`. The owner marks each candidate
+     owner the link `/voice?g=rtai&cast=<id>`. The owner marks each candidate
      cast, iterate or decline, and closes the round with a comment. Read it with `voice.mjs casting
      --character <id>`, then write the next round: every iterate becomes a child with `parentVoiceId` (same
      seed, refined description), and the other slots follow the comment. **After a cast, add a lesson to

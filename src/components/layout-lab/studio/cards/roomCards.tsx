@@ -6,7 +6,6 @@
  * a lane) and the lab theme.
  */
 import { useState } from 'react';
-import { ArtRoom } from '@/components/layout-lab/game/cockpit/art/artRoom';
 import { NightRoom } from '@/components/layout-lab/game/cockpit/night/nightRoom';
 import { CockpitWhere } from '@/components/layout-lab/game/cockpit/cockpitWhere';
 import { cockpitUrls, isWhere, useApiRead } from '@/components/layout-lab/game/cockpit/cockpitData';
@@ -21,7 +20,7 @@ import { cockpitHref, goInLab } from '../labNav';
 import type { CardProps } from './cardTypes';
 
 export function ArtRoundCard({ gameId, params }: CardProps<'art-round'>) {
-  return <ArtRoom gameId={gameId} initialRound={params.round} />;
+  return <a href={`/art?g=${encodeURIComponent(gameId)}`}>Open round {params.round} on the Art page</a>;
 }
 
 export function NightPageCard({ t, gameId, params }: CardProps<'night-page'>) {

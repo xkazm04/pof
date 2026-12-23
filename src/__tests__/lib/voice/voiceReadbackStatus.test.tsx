@@ -23,8 +23,8 @@ import { addStockCandidate } from '@/lib/voice/design';
 import { readbackTakes, type Transcribe } from '@/lib/voice/readback';
 import { LEGACY_REASON } from '@/lib/voice/readbackState';
 import { readbackInBackground, readbackQueued, reapOrphanedPending, singleFlight } from '@/lib/voice/readbackQueue';
-import { VoiceTake } from '@/components/layout-lab/game/voice/voiceTake';
-import { LIGHT } from '@/components/layout-lab/theme';
+import { VoiceTake } from '@/components/voice/voiceTake';
+import { VoiceGame } from '@/components/voice/voiceApi';
 import type { TakeView } from '@/lib/voice/room';
 import { makeFixtureRoot } from './voiceFixture';
 
@@ -171,7 +171,7 @@ describe('the room', () => {
     readbackText: null, readbackWer: null, chars: 1, verdict: 'pending', verdictNote: null, verdictAt: null, createdAt: 1, stale: false, reason: null,
   };
   const show = (over: Partial<TakeView>) => {
-    render(<VoiceTake t={LIGHT} take={{ ...TAKE, ...over }} voiceName="Chris" gate={{ token: 'T', error: null }} onChanged={() => {}} />);
+    render(<VoiceGame gameId="gtai"><VoiceTake take={{ ...TAKE, ...over }} voiceName="Chris" gate={{ token: 'T', error: null }} onChanged={() => {}} /></VoiceGame>);
     const el = screen.getByTestId('voice-readback');
     return { text: el.textContent ?? '', status: el.getAttribute('data-readback') };
   };

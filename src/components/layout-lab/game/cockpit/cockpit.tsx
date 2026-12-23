@@ -27,12 +27,10 @@ import { roomsOf } from '@/lib/games/rooms';
 import { useGamesListStore } from '@/stores/gamesListStore';
 import { RegisteredGameOverview } from './registeredOverview';
 import type { WhereItStands } from '@/lib/games/whereTypes';
-import { VoiceRoom } from '../voice/voiceRoom';
 import { DecisionsRoom } from '../decisions/decisionsRoom';
 import { CombatLabRoom } from '../combat/combatLabRoom';
 import { openRoom, useRoomParam } from '../voice/voiceRoomParam';
 import { NightRoom } from './night/nightRoom';
-import { ArtRoom } from './art/artRoom';
 import { LAB_TABBAR_SCOPE, activeCockpitTab, cockpitTabs, type CockpitTab } from './cockpitTabs';
 import { CockpitWhere } from './cockpitWhere';
 import { cockpitUrls, isWhere, useApiRead, type ApiRead } from './cockpitData';
@@ -147,9 +145,9 @@ export function GameCockpit({ t }: { t: LabTheme }) {
           </FloorHostContext.Provider>
         )}
         {tab === 'night' && <RoomScroll testId="cockpit-night"><NightRoom t={t} gameId={game.id} onChanged={where.reread} /></RoomScroll>}
-        {tab === 'art' && <RoomScroll testId="cockpit-art"><ArtRoom gameId={game.id} onChanged={where.reread} /></RoomScroll>}
+        {tab === 'art' && <RoomScroll testId="cockpit-art"><a href={`/art?g=${encodeURIComponent(game.id)}`}>Open the Art page</a></RoomScroll>}
         {tab === 'decisions' && <DecisionsRoom t={t} gameId={game.id} />}
-        {tab === 'voice' && <VoiceRoom t={t} />}
+        {tab === 'voice' && <RoomScroll testId="cockpit-voice"><a href={`/voice?g=${encodeURIComponent(game.id)}`}>Open the Voice page</a></RoomScroll>}
         {tab === 'combat' && <CombatLabRoom t={t} gameId={game.id} />}
       </div>
     </div>

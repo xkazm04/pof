@@ -1,0 +1,7 @@
+/* The cast stays in view beside the character. Where the two stack (a narrow window) it scrolls away, or it would cover the character. */
+.side { flex: 1 1 200px; max-width: 240px; min-width: 0; position: sticky; top: 0; }
+.list { position: sticky; top: 0; align-self: start; display: grid; gap: 14px; max-height: 80vh; overflow: auto; padding-right: 4px; }
+@media (max-width: 860px) {
+  .side, .list { position: static; }
+  .list { max-height: none; }
+}

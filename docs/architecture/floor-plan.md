@@ -21,7 +21,18 @@ A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat 
 (`src/components/sim/`): the game's own combat tables, time to kill measured in the arena and designed from the weapons
 table, arena stations and sessions. The page renders with its first read already in it (`serveCombatLab`), and the
 client re-reads through `GET /api/games/<g>/combat-lab`, which answers from the same function. Its way back returns to
-the room.
+the room. The other doors (`rooms/model/doors.ts`) are **Story map** (`/story`, from Story acts), **Voice** (from Quests,
+Dialogue, Voice lines, Characters) and **Art rounds** (from the rooms whose records are pictures); the last two show only
+for a game whose plan lists them (`FloorL0.workRooms`, from `src/lib/workroom/workrooms.ts`).
+
+The two rooms where only the owner may write have pages of their own: `/voice?g=<game>&from=<place>` (takes to approve,
+parts to cast; `cast=<character>` opens the Casting page, an empty `cast=` its picker) and `/art?g=<game>&from=<place>`
+(keep or drop for each picture of a round). `from` is any place an `at=` can name, so the Hall's casting matter links to
+`/voice?...&cast=...` and the way back returns to that matter. `src/components/workroom/` holds what they share: the frame
+in the Floor Plan's tokens and the game's own theme, the page token of the human gate, and the unsent draft. The rooms are
+`src/components/voice/` and `src/components/art/`. Their stores and routes are kept under a built-in game's id, so the page
+resolves it on the server (`openWorkroom`: a registered `rtai` in the folder of `gtai` reads `gtai`) and says why when a
+game has no such room.
 
 A decision carries its provenance (`src/lib/floor/provenance.ts`, drawn by `src/components/floor/provenance/`), on the
 Hall's decision card, its Record dialog, an operation's linked decision and the decision page. The **pick stamp** reads

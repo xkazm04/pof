@@ -13,7 +13,7 @@ import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { DecisionsBoard } from '@/lib/games/decisions/decisionTypes';
 import type { Result } from '@/types/result';
-import { VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '../voice/voiceGateClient';
+import { gatedJson, useGateToken, type GateState } from '@/components/workroom/gate';
 
 export const decisionsUrl = (gameId: string) => `/api/games/${encodeURIComponent(gameId)}/decisions`;
 
@@ -48,27 +48,10 @@ export function useDecisionsBoard(gameId: string): { read: BoardRead; reread: ()
 }
 
 /** The page-held gate token (null until minted, or with the refusal reason). */
-export function useDecisionsGate(gameId: string): { token: string | null; error: string | null } {
-  const [s, setS] = useState<{ token: string | null; error: string | null }>({ token: null, error: null });
-  useSuspendableEffect(() => {
-    let cancelled = false;
-    const mint = () => {
-      void tryApiFetch<{ token: string }>(`${decisionsUrl(gameId)}/gate`).then((r) => {
-        if (cancelled) return;
-        setS(r.ok ? { token: r.data.token, error: null } : { token: null, error: r.error });
-      });
-    };
-    mint();
-    const id = setInterval(mint, VOICE_GATE_TTL_MS / 2);
-    return () => { cancelled = true; clearInterval(id); };
-  }, [gameId]);
-  return s;
-}
+export const useDecisionsGate = (gameId: string): GateState => useGateToken(`${decisionsUrl(gameId)}/gate`);
 
 export interface SavedAnswer { answer: { id: string; choice: string; note: string; at: string }; replaced: boolean }
 
 export function postAnswer(gameId: string, body: { id: string; choice: string; note: string }, token: string | null): Promise<Result<SavedAnswer, string>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers[VOICE_GATE_HEADER] = token;
-  return tryApiFetch<SavedAnswer>(decisionsUrl(gameId), { method: 'POST', headers, body: JSON.stringify(body) });
+  return tryApiFetch<SavedAnswer>(decisionsUrl(gameId), { method: 'POST', headers: gatedJson(token), body: JSON.stringify(body) });
 }
