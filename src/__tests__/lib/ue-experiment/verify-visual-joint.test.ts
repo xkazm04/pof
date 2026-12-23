@@ -71,6 +71,18 @@ describe('postVerifyVisual ↔ /api/verify/visual (the joint)', () => {
     expect(verdict.detail).toMatch(/idle pose/);
   });
 
+  it('reaches the judge when an operator token is set, because the runner sends it', async () => {
+    process.env.POF_OPERATOR_TOKEN = 'op-secret';
+    try {
+      geminiReturns({ humanoidVisible: true, tPosed: false, distinct: true, verdict: 'pass', notes: 'idle pose' });
+      const verdict = await postVerifyVisual({ ...ENV, POF_OPERATOR_TOKEN: 'op-secret' }, 'exp-7', routeFetch)(shot, 'character');
+      expect(verdict.status).toBe('pass');
+    } finally {
+      delete process.env.POF_OPERATOR_TOKEN;
+      mockRecognize.mockReset();
+    }
+  });
+
   it('files the verdict under the experiment identity so it is in the eval trail', async () => {
     geminiReturns({ humanoidVisible: true, tPosed: false, distinct: true, verdict: 'pass', notes: '' });
     await postVerifyVisual(ENV, 'exp-42', routeFetch)(shot, 'character');

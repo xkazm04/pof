@@ -445,7 +445,8 @@ export function postVerifyVisual(env: EnvLike, runId: string, fetchImpl: typeof 
     try {
       res = await fetchImpl(`${origin}/api/verify/visual`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The route is operator-guarded; this server-side caller presents the token when one is configured.
+        headers: { 'Content-Type': 'application/json', ...(env.POF_OPERATOR_TOKEN ? { 'x-operator-token': env.POF_OPERATOR_TOKEN } : {}) },
         body: JSON.stringify({
           moduleId: EXPERIMENT_MODULE_ID,
           itemId: runId,
