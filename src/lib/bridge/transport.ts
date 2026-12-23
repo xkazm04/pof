@@ -55,6 +55,11 @@ export interface BridgeFetchOptions {
    * failure (an unparseable one is `malformed-body`). Default: keep the raw snippet only.
    */
   parseErrorBody?: boolean;
+  /**
+   * An empty 2xx body is a success with `data: null`. For calls whose endpoint answers a status
+   * and nothing else (a Remote Control property write); elsewhere an empty body is `malformed-body`.
+   */
+  emptyBodyOk?: boolean;
   /** Who is talking, for failure details (e.g. `PoF Bridge`). Default `Bridge`. */
   label?: string;
 }
@@ -196,6 +201,7 @@ export async function bridgeFetch<T>(url: string, opts: BridgeFetchOptions = {})
       }
     }
 
+    if (opts.emptyBodyOk && raw.trim() === '') return { ok: true, status: res.status, data: null as T };
     try {
       return { ok: true, status: res.status, data: JSON.parse(raw) as T };
     } catch (e) {

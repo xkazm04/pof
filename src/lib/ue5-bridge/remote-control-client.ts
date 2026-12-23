@@ -41,8 +41,10 @@ export class RemoteControlClient {
     method: 'GET' | 'PUT' | 'POST' | 'DELETE',
     path: string,
     body?: unknown,
+    emptyBodyOk?: boolean,
   ): Promise<BridgeRequestResult<T>> {
     return bridgeRequest<T>(this.baseUrl, {
+      emptyBodyOk,
       method,
       path,
       body,
@@ -68,7 +70,7 @@ export class RemoteControlClient {
     });
   }
 
-  /** Write a property value on a UObject. */
+  /** Write a property value on a UObject. Unreal answers an accepted write with 200 and no body. */
   async setProperty(
     objectPath: string,
     propertyName: string,
@@ -79,7 +81,7 @@ export class RemoteControlClient {
       access: 'WRITE_ACCESS',
       propertyName,
       propertyValue: { [propertyName]: value },
-    });
+    }, true);
   }
 
   /** Call a UFUNCTION on a UObject. */

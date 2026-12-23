@@ -32,6 +32,8 @@ export interface BridgeRequestOptions {
   body?: unknown;
   /** Extra headers merged on top of `Content-Type: application/json`. */
   headers?: Record<string, string>;
+  /** The endpoint answers success with no body: read that as `data: null`, not as a broken reply. */
+  emptyBodyOk?: boolean;
 }
 
 /**
@@ -68,7 +70,7 @@ export async function bridgeRequest<T>(
   baseUrl: string,
   opts: BridgeRequestOptions,
 ): Promise<BridgeRequestResult<T>> {
-  const { method, path, timeout, label, logPrefix, body, headers: extraHeaders } = opts;
+  const { method, path, timeout, label, logPrefix, body, headers: extraHeaders, emptyBodyOk } = opts;
   const where = `${label} ${method} ${path}`;
 
   const res = await bridgeFetch<T>(`${baseUrl}${path}`, {
@@ -77,6 +79,7 @@ export async function bridgeRequest<T>(
     timeoutMs: timeout,
     label: where,
     headers: { 'Content-Type': 'application/json', ...extraHeaders },
+    emptyBodyOk,
   });
   if (res.ok) return { ok: true, data: res.data };
 
