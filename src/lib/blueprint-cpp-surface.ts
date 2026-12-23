@@ -281,7 +281,7 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
     if (v.isExposedToEditor) specifiers.push(editSpecifier(v));
     if (v.isReplicated) specifiers.push(replicationSpecifier({ name: cppMemberName(v.name), repNotify: v.isRepNotify }));
     specifiers.push('BlueprintReadWrite');
-    if (v.category) specifiers.push(`Category = "${v.category}"`);
+    if (v.category) specifiers.push(`Category = "${v.category.replace(/[\\"]/g, '\\$&')}"`);
     return { name: cppMemberName(v.name), cppType: blueprintTypeToCpp(v.type), specifiers, tooltip: v.tooltip, defaultValue: v.defaultValue, variable: v };
   });
 

@@ -229,7 +229,7 @@ export function generateCppFromBlueprint(
     headerLines.push('');
     for (const p of surface.properties) {
       if (p.tooltip) {
-        headerLines.push(`\t/** ${p.tooltip} */`);
+        headerLines.push(`\t/** ${p.tooltip.replace(/\*\//g, '* /')} */`);
       }
       // The same typed-literal rule as pin defaults: the raw export string used
       // to be pasted after `=`, so `FString Greeting = Hello;` and
@@ -522,7 +522,8 @@ export function renderPinLiteral(pin: BlueprintPin): PinExpression {
   }
   if (NUMERIC_PIN_TYPES.has(type)) {
     const v = raw.trim();
-    if (NUMERIC_LITERAL.test(v)) return { ok: true, code: v };
+    // `5f` is no C++ literal; the suffix needs a decimal point or an exponent.
+    if (NUMERIC_LITERAL.test(v)) return { ok: true, code: v.replace(/^([+-]?\d+)[fF]$/, '$1.f') };
     return { ok: false, reason: `pin "${pin.name}" default "${raw}" is not a numeric literal` };
   }
   return {
