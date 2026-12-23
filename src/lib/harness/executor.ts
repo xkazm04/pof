@@ -205,15 +205,42 @@ export interface ParsedAreaResult {
   summary: string;
 }
 
-export function parseAreaResult(output: string): ParsedAreaResult | null {
-  const match = output.match(HARNESS_RESULT_REGEX);
-  if (!match) return null;
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
-  try {
-    return JSON.parse(match[1].trim()) as ParsedAreaResult;
-  } catch {
-    return null;
+/** An agent's report is its own text: keep the fields that have the shape the loop reads, drop the rest. */
+function toAreaResult(raw: Record<string, unknown>): ParsedAreaResult {
+  const features = (Array.isArray(raw.features) ? raw.features : [])
+    .filter((f): f is Record<string, unknown> => typeof f === 'object' && f !== null && typeof (f as Record<string, unknown>).name === 'string')
+    .map((f) => ({
+      name: f.name as string,
+      status: f.status === 'pass' ? 'pass' as const : 'fail' as const,
+      quality: typeof f.quality === 'number' ? f.quality : 0,
+      notes: typeof f.notes === 'string' ? f.notes : '',
+    }));
+  return {
+    areaId: typeof raw.areaId === 'string' ? raw.areaId : '',
+    completed: raw.completed !== false,
+    features,
+    filesCreated: strings(raw.filesCreated),
+    filesModified: strings(raw.filesModified),
+    learnings: strings(raw.learnings),
+    summary: typeof raw.summary === 'string' ? raw.summary : '',
+  };
+}
+
+/**
+ * The session's result: the LAST marker block that holds a JSON object. Agents quote the format
+ * before they use it, and the first block is then the template, which does not parse.
+ */
+export function parseAreaResult(output: string): ParsedAreaResult | null {
+  let result: ParsedAreaResult | null = null;
+  for (const match of output.matchAll(new RegExp(HARNESS_RESULT_REGEX, 'g'))) {
+    try {
+      const raw: unknown = JSON.parse(match[1].trim());
+      if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) result = toAreaResult(raw as Record<string, unknown>);
+    } catch { /* a quoted template: look at the next block */ }
   }
+  return result;
 }
 
 // ── CLI Execution ───────────────────────────────────────────────────────────

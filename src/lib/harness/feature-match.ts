@@ -89,7 +89,8 @@ export function reconcileReportedFeatures<T extends ReconcilableFeature>(
       planFeature.status = pf.status === 'pass' ? 'pass' : 'fail';
       planFeature.quality = pf.quality;
       planFeature.lastSession = iteration;
-      if (pf.status === 'fail') planFeature.failReason = pf.notes;
+      // A pass clears the old reason: the next prompt printed "PASS — <why it failed last time>".
+      planFeature.failReason = pf.status === 'pass' ? undefined : pf.notes;
       matched++;
     } else {
       unmatched.push(pf.name);
