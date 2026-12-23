@@ -47,7 +47,7 @@ export class Waits {
       }
       if (w.id !== undefined) clearTimeout(w.id);
       delete w.id;
-      w.left = Math.max(0, w.left - (this.now() - w.since));
+      w.left = Math.max(0, w.left - Math.max(0, this.now() - w.since));
     }
   }
 
