@@ -809,16 +809,17 @@ function buildSupplyDemand(
   const points: SupplyDemandPoint[] = [];
   const categories: readonly ItemCategory[] = ITEM_CATEGORIES;
 
-  const agentCountDivisor = Math.max(agents.length, 1);
-
   for (let level = 1; level <= config.maxLevel; level++) {
-    // Estimate hourly income at this level from metrics — independent of category,
-    // so compute once per level and reuse across all category buckets.
-    let levelGoldSum = 0;
+    // Income per hour played of the players who got this far. It does not depend on the category, so it
+    // is worked out once per level.
+    let goldSum = 0;
+    let hoursSum = 0;
     for (const a of agents) {
-      if (a.level >= level) levelGoldSum += a.totalGoldEarned;
+      if (a.level < level) continue;
+      goldSum += a.totalGoldEarned;
+      hoursSum += a.playTimeHours;
     }
-    const avgGold = levelGoldSum / agentCountDivisor / Math.max(level, 1);
+    const goldPerHour = hoursSum > 0 ? goldSum / hoursSum : 0;
 
     for (const cat of categories) {
       const key = `${level}-${cat}`;
@@ -833,7 +834,7 @@ function buildSupplyDemand(
         supplyRate: Math.round(data.supply * 10) / 10,
         demandRate: Math.round(data.demand * 10) / 10,
         avgPrice: Math.round(avgPrice),
-        affordabilityIndex: avgGold > 0 ? Math.round((avgPrice / avgGold) * 100) / 100 : 999,
+        affordabilityIndex: goldPerHour > 0 ? Math.round((avgPrice / goldPerHour) * 100) / 100 : null,
       });
     }
   }

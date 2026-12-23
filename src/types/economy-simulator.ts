@@ -270,8 +270,8 @@ export interface SupplyDemandPoint {
   demandRate: number;
   /** Average price at this level */
   avgPrice: number;
-  /** Price relative to player income (affordability) */
-  affordabilityIndex: number;
+  /** The price in hours of income of the players at this level or above; null when they earned nothing. */
+  affordabilityIndex: number | null;
 }
 
 /** Full simulation result */
