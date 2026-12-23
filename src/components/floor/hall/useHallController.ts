@@ -42,7 +42,10 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const tabs = tabsOf(d, doneSet);
   const tabIds = tabs.map((t) => t.id);
   const rail = railOf(d, view, doneSet);
-  const active = rail.visible.find((e) => e.id === view.id) ?? rail.visible[0];
+  // The item on the page stays until the owner leaves it: a refresh that brings a more urgent one, or takes this one out
+  // of the view, must not put another item under the owner's note and Enter.
+  const held = view.id && !done.has(view.id) ? d.byId.get(view.id) : undefined;
+  const active = rail.visible.find((e) => e.id === view.id) ?? held ?? rail.visible[0];
   const q = active ? drafts[active.id] ?? newDraft(active) : null;
   const plan = active && q ? finalPlan(active, q) : null;
 
@@ -63,7 +66,10 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
       if (e && !rail.visible.includes(e)) setView({ ...DEFAULT_VIEW, tab: tabFor(e, tabIds), id: e.id });
       else if (e) setView((v) => ({ ...v, id: e.id }));
     }
-  }
+  } else if (active && view.id !== active.id) setView((v) => ({ ...v, id: active.id }));
+
+  /** Counts the owner's own moves, so a write that lands later knows whether they are still where they sent it. */
+  const moves = useRef(0);
 
   const report = (e: Entry | undefined) => {
     const next = e ? `${e.urlKind}:${e.id}` : '';
@@ -71,11 +77,13 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     onSelect(e ? { kind: e.urlKind, id: e.id } : null);
   };
   const select = (id: string) => {
+    moves.current++;
     setView((v) => ({ ...v, id }));
     report(d.byId.get(id));
   };
-  const patchView = (patch: Partial<HallView>) => setView((v) => ({ ...v, ...patch }));
+  const patchView = (patch: Partial<HallView>) => { moves.current++; setView((v) => ({ ...v, ...patch })); };
   const selectTab = (tab: HallTab) => {
+    moves.current++;
     setDialog(null);
     setHistory([]);
     setView({ ...DEFAULT_VIEW, tab });
@@ -83,13 +91,17 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     onSelect({ kind: 'section', id: tab });
   };
   const step = (n: number) => {
-    if (!rail.visible.length || !active) return;
-    const i = rail.visible.indexOf(active);
-    select(rail.visible[(i + n + rail.visible.length) % rail.visible.length].id);
+    if (!active) return;
+    const { visible } = rail;
+    // The last item of the view, taken out of it by a refresh: leaving it shows the empty view.
+    if (!visible.length) { patchView({ id: '' }); return; }
+    const i = visible.indexOf(active);
+    select(visible[i < 0 ? (n > 0 ? 0 : visible.length - 1) : (i + n + visible.length) % visible.length].id);
   };
   const jump = (id: string) => {
     const e = d.byId.get(id);
     if (!e) return;
+    moves.current++;
     setDialog(null);
     setHistory((h) => [...h, view].slice(-HISTORY_CAP));
     if (rail.visible.includes(e)) setView((v) => ({ ...v, id }));
@@ -99,6 +111,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const back = () => {
     const prev = history.at(-1);
     if (!prev) return;
+    moves.current++;
     setHistory((h) => h.slice(0, -1));
     setView(prev);
     report(prev.id ? d.byId.get(prev.id) : undefined);
@@ -124,8 +137,9 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
     if (clockNow() - broughtAt.current < UI_TIMEOUTS.arrivalGuard) return;
     if (!plan.valid || !plan.write) { session.flash(plan.says); return; }
     const next = rail.visible[(rail.visible.indexOf(active) + 1) % rail.visible.length];
+    const from = moves.current;
     const ok = await session.send(active.id, active.name, plan.label, plan.write);
-    if (ok && next && next !== active) { broughtAt.current = clockNow(); select(next.id); }
+    if (ok && next && next !== active && moves.current === from) { broughtAt.current = clockNow(); select(next.id); }
   };
 
   const items = active ? compareItems(active) : [];

@@ -110,9 +110,9 @@ export function HallWork(props: HallWorkProps) {
             <span className={ui.spacer} />
             <button type="button" className={`${ui.btn} ${ui.text}`} onClick={p.record} title="Record, notes and history (H)"><Icon name="clock" size={16} /> Record</button>
             <div className={w.steps}>
-              <span>{index + 1} <span>/</span> {total}</span>
-              <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Previous item (K)" disabled={total < 2} onClick={() => onStep(-1)}><Icon name="up" size={16} /></button>
-              <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Next item (J)" disabled={total < 2} onClick={() => onStep(1)}><Icon name="down" size={16} /></button>
+              <span>{index < 0 ? '–' : index + 1} <span>/</span> {total}</span>
+              <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Previous item (K)" disabled={total < (index < 0 ? 1 : 2)} onClick={() => onStep(-1)}><Icon name="up" size={16} /></button>
+              <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Next item (J)" disabled={total < (index < 0 ? 1 : 2)} onClick={() => onStep(1)}><Icon name="down" size={16} /></button>
             </div>
           </div>
           {p.recorded ? <div className={ui.local}><Icon name="check" /> Recorded · {p.recorded}</div> : null}
