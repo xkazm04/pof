@@ -13,7 +13,7 @@ import { getGame } from '@/lib/games/registry';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
 import { gameRootFor } from '@/lib/games/gameRoot';
-import { readLanesBoard } from '@/lib/games/runners/readRunners';
+import { readLanesBoardLive } from '@/lib/games/runners/liveBoard';
 import { readCombatLab } from '@/lib/games/combatLab/readCombatLab';
 import { resolveSources } from '@/lib/games/combatLab/combatSources';
 import { combatLabGameId } from '@/lib/games/combatLab/combatLabGame';
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       return apiSuccess(none);
     }
     const cfg = getGame(labId).combatLab!;
-    const set = resolveSources(cfg, gameRootFor(labId), readLanesBoard(labId), ask);
+    const set = resolveSources(cfg, gameRootFor(labId), await readLanesBoardLive(labId), ask);
     if (!set) return apiError(`Unknown source "${ask}" (or its folder is not on disk)`, 404);
     return apiSuccess({ ...readCombatLab(labId, cfg, set.selected, set.pickable, ask), gameId });
   } catch (e) {

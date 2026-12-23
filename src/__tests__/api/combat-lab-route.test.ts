@@ -41,6 +41,13 @@ describe('GET /api/games/[gameId]/combat-lab', () => {
     expect(b.data!.telemetry.sessions).toEqual([]);
   });
 
+  it('leaves the server free while git runs', async () => {
+    let others = 0;
+    setImmediate(() => { others++; });
+    expect((await call('gtai')).status).toBe(200);
+    expect(others).toBe(1);
+  });
+
   it('a chosen lane reads only that lane; an unknown source or a path in the query is a 404, never read', async () => {
     const one = await body(await call('gtai', '?source=gunplay'));
     expect(one.data!.tables.map((t) => t.state)).toEqual(['ok', 'missing', 'missing', 'missing']);

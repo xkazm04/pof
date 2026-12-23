@@ -52,6 +52,12 @@ describe('GET /api/games/[gameId]/lanes', () => {
     expect(lane).toMatchObject({ id: 'lane-a', state: 'pending', iterations: 0, cwdExists: true });
     expect(lane.frames).toEqual([expect.objectContaining({ file: 'ok.png', title: 'OK', url: '/api/games/gtai/lanes/frame?lane=lane-a&file=ok.png' })]);
   });
+  it('leaves the server free while git runs', async () => {
+    let others = 0;
+    setImmediate(() => { others++; });
+    expect((await get(LANES, 'gtai')).status).toBe(200);
+    expect(others).toBe(1);
+  });
   it('an unknown game is 404; a game with no runners is a configured:false payload', async () => {
     expect((await get(LANES, 'nope')).status).toBe(404);
     const pof = await (await get(LANES, 'pof')).json();

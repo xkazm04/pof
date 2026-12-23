@@ -8,7 +8,7 @@
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { isGameId } from '@/lib/games/registry';
-import { readLanesBoard } from '@/lib/games/runners/readRunners';
+import { readLanesBoardLive } from '@/lib/games/runners/liveBoard';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
@@ -16,7 +16,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   try {
     const { gameId } = await ctx.params;
     if (!isGameId(gameId)) return apiError('Unknown game', 404);
-    return apiSuccess(readLanesBoard(gameId));
+    return apiSuccess(await readLanesBoardLive(gameId));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'lanes GET failed', 500);
   }

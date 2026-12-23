@@ -246,7 +246,8 @@ the routes `src/app/api/games/[gameId]/lanes/` (`route.ts`, `frame/route.ts`), t
   `night.mjs`. Reads `night.json`, the schedule from the root's `launch.cmd` (`--until/--freeze/--report-at`, else the
   runner defaults, labelled), `logs/<lane>/state.json` (iterations, cost, API-key cost, `reportedFor`), `billing.json`,
   the lane worktree's `JOURNAL.md` last line, `REPORT.md` (a 6000-character excerpt), `git log -1` + branch (the only
-  subprocess, 4 s ceiling), and whether `build/evidence/` exists. Nothing is written in any root. A missing root, an
+  subprocess, 4 s ceiling; `readLanesBoardLive` asks it in the background, four at once, so the lanes and combat lab
+  routes do not hold the server), and whether `build/evidence/` exists. Nothing is written in any root. A missing root, an
   invalid `night.json` or a lane with no state is an honest row with its reason. A `state.json` that exists but can not be
   read is named (`stateUnreadable`): that lane's sessions and cost read "unknown", never "no session has run yet".
 - **State** (`LaneState`, `deriveLaneState`): `done` (reported for this or the previous deadline) > `running` (a

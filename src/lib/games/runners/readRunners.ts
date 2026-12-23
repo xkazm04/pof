@@ -28,7 +28,8 @@ export interface ReadRunnersDeps {
   config?: RunnersConfig | null;
   /** Default `new Date()`. */
   now?: () => Date;
-  /** Default: `git -C <cwd> <args>` (4 s ceiling); '' when it fails. */
+  /** Default: `git -C <cwd> <args>` (4 s ceiling); '' when it fails. It blocks: a route reads the board through
+   *  `readLanesBoardLive` (`liveBoard.ts`). */
   git?: (cwd: string, args: string[]) => string;
 }
 
