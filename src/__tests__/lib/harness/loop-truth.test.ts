@@ -120,4 +120,34 @@ describe('a resumed fork', () => {
     expect(before.parentRunId).toBe('run_parent');
   });
 });
+
+describe('verified and completed need evidence', () => {
+  const pass = () => ({ completed: true, features: [{ name: 'Attack', status: 'pass', quality: 4, notes: '' }], learnings: [], summary: '' });
+  const one = () => [area('a', { features: [feature('Attack')] })];
+
+  it('with only advisory gates a reported pass is not verified', async () => {
+    const { statePath, config } = seed(one(), { gates: [{ ...GREEN, required: false }] });
+    hooks.parse = pass;
+    const orch = createHarnessOrchestrator(config);
+    const events = collect(orch);
+    await orch.start();
+    expect(readHarnessPlan(statePath)).toMatchObject({ passingFeatures: 1, verifiedFeatures: 0 });
+    expect(events.some((e) => e.type === 'harness:error' && !e.fatal && /no required gate/i.test(e.error))).toBe(true);
+  });
+
+  it('with a green required gate it is', async () => {
+    const { statePath, config } = seed(one());
+    hooks.parse = pass;
+    await createHarnessOrchestrator(config).start();
+    expect(readHarnessPlan(statePath)).toMatchObject({ passingFeatures: 1, verifiedFeatures: 1 });
+  });
+
+  it('an area whose agent says it did not finish is tried again, not completed', async () => {
+    const { statePath, config } = seed(one());
+    hooks.parse = () => ({ ...pass(), completed: hooks.runs.length > 1 });
+    await createHarnessOrchestrator(config).start();
+    expect(progressOf(statePath).map((p) => p.outcome)).toEqual(['partial']);
+    expect(readHarnessPlan(statePath)?.areas[0].status).toBe('completed-with-gaps');
+  });
+});
 void [getRun, readHarnessCost, readHarnessPlan, collect, progressOf, feature];

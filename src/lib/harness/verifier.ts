@@ -305,6 +305,16 @@ export function checkSuccessReachable(
   opts: { hasUeEnv?: boolean; godotReady?: (gate: VerificationGate) => boolean } = {},
 ): SuccessReachability {
   if (passRateBasis !== 'verified') return { reachable: true, blockingGates: [] };
+  if (!gates.some(g => g.required)) {
+    return {
+      reachable: false,
+      blockingGates: [],
+      reason:
+        "Success is UNREACHABLE as configured: passRateBasis 'verified' only counts a feature that a required gate "
+        + 'has passed, and no required gate is configured. The verified pass-rate will stay at 0%. Fix: mark a gate '
+        + "`required`, or set passRateBasis:'self-reported' to score on the executor's own reports.",
+    };
+  }
   const hasUeEnv = opts.hasUeEnv ?? resolveUeEnv() !== null;
   const godotReady = opts.godotReady ?? ((g: VerificationGate) => planGodotGate(g).ok);
   const blockingGates = gates

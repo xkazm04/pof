@@ -1096,7 +1096,8 @@ export function createHarnessOrchestrator(
     const totalCount = area.features.length;
     const featurePassRate = computeFeaturePassRate(passingCount, totalCount);
     const requiredGatesPassed = verification.requiredFailures === 0;
-    const areaSuccess = requiredGatesPassed && featurePassRate >= areaPassThreshold;
+    // The agent's own "I did not finish" counts: green gates only say that what is there compiles.
+    const areaSuccess = requiredGatesPassed && parsed.completed !== false && featurePassRate >= areaPassThreshold;
 
     // ── Verified-truth bookkeeping ───────────────────────────────────────────
     // A feature's `pass` is VERIFIED only when the area's required gates passed
@@ -1104,8 +1105,10 @@ export function createHarnessOrchestrator(
     // `requiredFailures > 0`, so `requiredGatesPassed` is already false without a
     // UE env). Non-pass features are never verified. This is honest bookkeeping
     // over the gate evidence the loop already produced — no new mechanism.
+    // With no required gate configured "none failed" is true of nothing, and proves nothing.
+    const hasEvidence = requiredGatesPassed && gates.some(g => g.required);
     for (const f of area.features) {
-      f.verified = f.status === 'pass' ? requiredGatesPassed : false;
+      f.verified = f.status === 'pass' ? hasEvidence : false;
     }
 
     // Verification outcome for the run history: a required gate that could not be
@@ -1178,7 +1181,8 @@ export function createHarnessOrchestrator(
         type: 'harness:area-failed',
         areaId: area.id,
         iteration: plan.iteration,
-        reason: `Features: ${passingCount}/${totalCount} (need ${Math.round(areaPassThreshold * 100)}%). Gates: ${verification.requiredFailures} required failures`,
+        reason: `Features: ${passingCount}/${totalCount} (need ${Math.round(areaPassThreshold * 100)}%). Gates: ${verification.requiredFailures} required failures`
+          + (parsed.completed === false ? '. The agent reported the area as not finished' : ''),
       });
       return 'partial';
     }
