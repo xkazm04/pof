@@ -93,7 +93,7 @@ This convention applies once, everywhere in the games layer.
 
 | Game | Returns |
 |------|---------|
-| `pof` | `resolveUeRoot()`, the existing chain: `POF_UE_ROOT`, else the default PoF UE project. |
+| `pof` | `resolveUeRoot()`, the existing chain: `POF_UE_ROOT`, else the default PoF UE project. A set `POF_UE_ROOT` that is not on disk is unbound, never the default. |
 | engine `undecided` | `null` |
 | engine `godot` (gtai, locked 2026-11-02) | `null`; a godot game's L2 reads its own repo through `gameRootFor` instead (next section), and `unboundReason` names the runtime tiers that still have no Godot adapter |
 | `ue5` with `root: null` (other than pof) | `null` |

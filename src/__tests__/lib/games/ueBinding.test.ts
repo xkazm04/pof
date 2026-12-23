@@ -4,7 +4,7 @@
  * with a root returns it only when it exists on disk.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GameDef } from '@/lib/games/types';
@@ -42,6 +42,15 @@ describe('ueRootForGame', () => {
     fake.gtaiEngine = null;
     expect(ueRootForGame('pof')).toBe(resolveUeRoot());
     expect(ueRootForGame('pof')).toBe(dir);
+  });
+
+  it('a POF_UE_ROOT that is not on disk → null, never the default project (a typo must not grade another tree)', () => {
+    const home = join(dir, 'home');
+    mkdirSync(join(home, 'Documents', 'Unreal Projects', 'PoF'), { recursive: true });
+    vi.stubEnv('USERPROFILE', home);
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('POF_UE_ROOT', join(dir, 'typo'));
+    try { expect(ueRootForGame('pof')).toBeNull(); } finally { vi.unstubAllEnvs(); }
   });
 
   it('gtai (engine godot, no adapter) → null, never PoF’s root', () => {

@@ -17,11 +17,14 @@ import type { GameId } from './types';
 import { DEFAULT_GAME, getGame } from './registry';
 import { serverModules } from '@/lib/server-node-modules';
 
-/** PoF's own UE project root: `POF_UE_ROOT` env, else the Unreal Launcher default folder (server-only, lazy fs). */
+/**
+ * PoF's own UE project root: `POF_UE_ROOT` env, else the Unreal Launcher default folder (server-only, lazy fs). A set
+ * value that is not on disk is null, never the default: a typo must not grade a different tree (the `gameRootFor` rule).
+ */
 export function resolveUeRoot(): string | null {
   const { fs } = serverModules();
-  const env = process.env.POF_UE_ROOT;
-  if (env && fs.existsSync(env)) return env;
+  const env = process.env.POF_UE_ROOT?.trim();
+  if (env) return fs.existsSync(env) ? env : null;
   // No per-user literal: the Unreal Launcher's default project folder under the CURRENT user's home.
   // Anywhere else, set POF_UE_ROOT (a null here is reported by the callers as "UE root not found").
   const { path } = serverModules();
