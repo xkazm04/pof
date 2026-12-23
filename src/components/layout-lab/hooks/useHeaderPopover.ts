@@ -3,9 +3,12 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** The least space, in px, between an open panel and the window's left edge. */
+const EDGE_GAP = 8;
+
 /**
  * Shared behaviour of the lab header's `role="dialog"` popovers (ActivityChip, LabBridgeStrip):
- * open/close state, outside-click close, Escape scoped to the popover (so it cannot also close a
+ * open/close state, a panel that stays inside the window, outside-click close, Escape scoped to the popover (so it cannot also close a
  * Modal that owns the key elsewhere), focus entry on open and focus restore to the trigger.
  *
  * Spread `wrapperProps` on the element wrapping trigger + panel, put `panelRef` and tabIndex={-1}
@@ -43,6 +46,10 @@ export function useHeaderPopover() {
     if (!open) return;
     const panel = panelRef.current;
     if (!panel) return;
+    // A panel hangs from its trigger's right edge. On a phone that edge is mid-screen, so a wide panel would
+    // start left of the window, where nothing can scroll to it.
+    const { left, width } = panel.getBoundingClientRect();
+    if (width > 0 && left < EDGE_GAP) panel.style.right = `${left - EDGE_GAP}px`;
     (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
   }, [open]);
 
