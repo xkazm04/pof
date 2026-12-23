@@ -119,6 +119,14 @@ describe.each<Format>(['pof.evidence/1', 'pof.godot-evidence/1'])('readGameEvide
     expect(v.detail).toBe('unit-tests: 2 tests failed (10 passed, 2 failed, 0 skipped)');
   });
 
+  it('reads a file PowerShell saved: UTF-8 with a byte order mark, or UTF-16', () => {
+    const text = JSON.stringify(env());
+    write('lint', `\uFEFF${text}`);
+    expect(read().status).toBe('pass');
+    writeFileSync(gameEvidencePath(root, 'lint', 'build/evidence'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]));
+    expect(read().status).toBe('pass');
+  });
+
   it('status pass with failed counts → fail: the file contradicts itself, so it certifies nothing', () => {
     write('unit-tests', env({ kind: 'unit-tests', summary: 'done', counts: { passed: 10, failed: 3, skipped: 0 } }));
     const v = read('unit-tests');

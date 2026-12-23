@@ -60,7 +60,7 @@ describe('loaders (temp dir)', () => {
     write(g('voices', 'don-fax.md'), '# Don Fax');
     write(g('voices', 'rivet.md'), '# Rivet');
     write(g('voices', 'notes.txt'), 'ignored');
-    write(g('balance', 'quest-economy.json'), JSON.stringify(ECONOMY));
+    write(g('balance', 'quest-economy.json'), `\uFEFF${JSON.stringify(ECONOMY)}`);
     run = path.join(root, 'run');
     write(path.join(run, 'proposals.claude.json'), JSON.stringify([{ pathId: 'claude-A' }, { pathId: 'claude-B' }]));
   });

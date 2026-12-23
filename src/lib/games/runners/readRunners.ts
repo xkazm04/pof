@@ -16,7 +16,7 @@ import type { GameId } from '@/lib/games/types';
 import { API_PATHS, isApi, parseConfig, phaseAt, planTimes } from '@/../games/gtai/night/lib.mjs';
 import { countFailedSessions, deriveLaneState, lastJournalLine } from '@/lib/games/runners/laneState';
 import { readFrames } from '@/lib/games/runners/frames';
-import { readLaneJsonFile } from '@/lib/games/laneJson';
+import { decodeLaneText, readLaneJsonFile } from '@/lib/games/laneJson';
 import { runnersConfigFor, type RunnersConfig } from '@/lib/games/runners/runnersConfig';
 import {
   REPORT_EXCERPT_CHARS,
@@ -38,8 +38,8 @@ const defaultGit = (cwd: string, args: string[]): string => {
   } catch { return ''; }
 };
 
-const readText = (f: string): string => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
-const readJson = <T,>(f: string): T | undefined => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) as T; } catch { return undefined; } };
+const readText = (f: string): string => { try { return decodeLaneText(fs.readFileSync(f)); } catch { return ''; } };
+const readJson = <T,>(f: string): T | undefined => { try { return readLaneJsonFile(f) as T; } catch { return undefined; } };
 const hhmm = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 
 /** `--until 18:00 --freeze 17:00 --report-at 17:30` from the root's launch.cmd; night.mjs defaults otherwise. */

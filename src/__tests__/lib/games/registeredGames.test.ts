@@ -66,6 +66,10 @@ describe('registerGame', () => {
     expect(resolveGame('gtai')).toEqual({ ok: true, data: getGame('gtai') });
   });
 
+  it('registers a folder whose manifest was saved with a byte order mark', () => {
+    expect(registerGame(gameFolder('bom', `\uFEFF${JSON.stringify(manifest())}`))).toMatchObject({ ok: true, data: { game: { id: 'neon-run' } } });
+  });
+
   it('re-reads the manifest on every resolve: the game repo owns the truth', () => {
     const root = gameFolder('neon', manifest());
     registerGame(root);

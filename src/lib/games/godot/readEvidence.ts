@@ -13,10 +13,10 @@
  * The game writes the file; PoF never observes the run. Rule 4 is what keeps a green file from an
  * older commit from certifying today's tree.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { Result } from '@/types/result';
+import { readLaneTextOrNull } from '@/lib/games/laneJson';
 import {
   GODOT_EVIDENCE_DIR, GODOT_EVIDENCE_SCHEMA,
   type GodotEvidence, type GodotEvidenceKind, type GodotEvidenceVerdict,
@@ -46,14 +46,6 @@ export function gitHeadOf(root: string): string | null {
   }
 }
 
-function readFileOrNull(p: string): string | null {
-  try {
-    return fs.readFileSync(p, 'utf8');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw e;
-  }
-}
 
 const sha7 = (s: string): string => s.slice(0, 7);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -102,7 +94,7 @@ export function readGodotEvidence(root: string, kind: GodotEvidenceKind, deps: R
   const file = godotEvidencePath(root, kind);
   let text: string | null;
   try {
-    text = (deps.readFile ?? readFileOrNull)(file);
+    text = (deps.readFile ?? readLaneTextOrNull)(file);
   } catch (e) {
     return { status: 'fail', detail: `${kind}: evidence unreadable`, reason: `${file}: ${(e as Error).message}` };
   }

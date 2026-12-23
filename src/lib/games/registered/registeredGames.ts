@@ -22,6 +22,7 @@ import { builtInGame, isBuiltInGameId } from '@/lib/games/registry';
 import { BUILT_IN_GAME_IDS, isWellFormedGameId, type GameDef, type GameId } from '@/lib/games/types';
 import { builtInSummaries, summaryOf, type GameSummary } from '@/lib/games/gameSummary';
 import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { readLaneTextOrNull } from '@/lib/games/laneJson';
 import { toGameDef } from './toGameDef';
 import {
   getRegisteredGamesDb, insertRegisteredRow, listRegisteredRows, registeredRowById, type RegisteredGameRow,
@@ -72,14 +73,6 @@ function isDirDefault(p: string): boolean {
   }
 }
 
-function readFileDefault(p: string): string | null {
-  try {
-    return fs.readFileSync(p, 'utf8');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw e;
-  }
-}
 
 /** A comparison key for a folder: resolved, and case-folded where the file system folds case. */
 function rootKey(p: string): string {
@@ -99,7 +92,7 @@ export function readGameManifestAt(root: string, deps: RegisteredGamesDeps = {})
   const file = path.join(root, GAME_MANIFEST_FILE);
   let text: string | null;
   try {
-    text = (deps.readFile ?? readFileDefault)(file);
+    text = (deps.readFile ?? readLaneTextOrNull)(file);
   } catch (e) {
     return { ok: false, error: `${file} is unreadable: ${(e as Error).message}` };
   }

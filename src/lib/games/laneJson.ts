@@ -5,11 +5,23 @@
  */
 import fs from 'node:fs';
 
+/** The text of a file another lane wrote: UTF-8 with or without a byte order mark, or UTF-16. */
+export function decodeLaneText(buf: Buffer): string {
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString('utf16le');
+  if (buf[0] === 0xfe && buf[1] === 0xff) return Buffer.from(buf.subarray(2)).swap16().toString('utf16le');
+  return buf.toString('utf8').replace(/^\uFEFF/, '');
+}
+
+/** `decodeLaneText` of a file; null when it is absent. Any other refusal throws, so a caller can name it. */
+export function readLaneTextOrNull(file: string): string | null {
+  try { return decodeLaneText(fs.readFileSync(file)); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
 export function decodeLaneJson(buf: Buffer): unknown {
-  let text: string;
-  if (buf[0] === 0xff && buf[1] === 0xfe) text = buf.subarray(2).toString('utf16le');
-  else if (buf[0] === 0xfe && buf[1] === 0xff) text = Buffer.from(buf.subarray(2)).swap16().toString('utf16le');
-  else text = buf.toString('utf8').replace(/^﻿/, '');
+  const text = decodeLaneText(buf);
   try {
     return JSON.parse(text);
   } catch (err) {

@@ -19,7 +19,6 @@
  * `godot/` stays in place as the legacy adapter for the Build-health panel; this reader is what the static-verify
  * branch uses for `web` / `story` games.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import {
   EVIDENCE_DIR, EVIDENCE_FORMAT, LEGACY_GODOT_EVIDENCE_FORMAT, parseAnyEvidence,
@@ -27,6 +26,7 @@ import {
 } from '@pof-std/contracts';
 import type { Result } from '@/types/result';
 import { gitHeadOf } from '@/lib/games/godot/readEvidence';
+import { readLaneTextOrNull } from '@/lib/games/laneJson';
 
 export { gitHeadOf };
 
@@ -56,14 +56,6 @@ export function gameEvidencePath(root: string, kind: string, evidenceDir: string
   return path.join(root, ...evidenceDir.split('/'), `${kind}.json`);
 }
 
-function readFileOrNull(p: string): string | null {
-  try {
-    return fs.readFileSync(p, 'utf8');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw e;
-  }
-}
 
 const sha7 = (s: string): string => s.slice(0, 7);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -109,7 +101,7 @@ export function readGameEvidence(root: string, kind: string, deps: ReadGameEvide
   const file = gameEvidencePath(root, kind, deps.evidenceDir);
   let text: string | null;
   try {
-    text = (deps.readFile ?? readFileOrNull)(file);
+    text = (deps.readFile ?? readLaneTextOrNull)(file);
   } catch (e) {
     return { status: 'fail', detail: `${kind}: evidence unreadable`, reason: `${file}: ${(e as Error).message}` };
   }

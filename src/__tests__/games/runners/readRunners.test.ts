@@ -178,6 +178,19 @@ describe('readRunnerRoot', () => {
   });
 });
 
+describe('files saved with a byte order mark', () => {
+  it('night.json, billing.json and frames.json are read like any other', () => {
+    const { root } = fixture();
+    for (const f of ['night.json', 'billing.json']) w(`runner/${f}`, `\uFEFF${fs.readFileSync(path.join(root, f), 'utf8')}`);
+    w('masters/n1/lane-a/shot.png', 'png');
+    w('masters/n1/lane-a/frames.json', `\uFEFF${JSON.stringify([{ file: 'shot.png', title: 'Shot' }])}`);
+    const v = readRunnerRoot(root, 'gtai', path.join(tmp, 'masters'), { now: () => NOW, git });
+    expect(v.error).toBeUndefined();
+    expect(v.billing?.line).toContain('API key blocked until');
+    expect(v.lanes[0].frames).toHaveLength(1);
+  });
+});
+
 describe('laneFramesDir', () => {
   it('takes the newest group by number, so night 100 is newer than night 99', () => {
     for (const g of ['n9', 'n99', 'n100']) w(`masters/${g}/lane-a/frames.json`, '[]');

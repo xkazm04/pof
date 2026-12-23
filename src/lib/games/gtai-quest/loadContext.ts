@@ -5,6 +5,7 @@ import { GTAI_CAST } from '@/lib/games/gtai-quest/campaignBaseline';
 import { parseQuestRules } from '@/lib/games/gtai-quest/questRules';
 import { parseQuestPlaces } from '@/lib/games/gtai-quest/questPlaces';
 import { gameRootFor } from '@/lib/games/gameRoot';
+import { readLaneJsonFile } from '@/lib/games/laneJson';
 import { parseQuestPackage } from '@/lib/catalog/pipelines/contracts/contractsParse';
 import { QUEST_ECONOMY_SCHEMA } from '@/lib/games/gtai-quest/types';
 import type {
@@ -32,7 +33,7 @@ const gtai = (root: string, ...parts: string[]): string => path.join(root, 'game
 
 function readJson(file: string): { ok: true; value: unknown } | { ok: false; error: string } {
   try {
-    return { ok: true, value: JSON.parse(fs.readFileSync(file, 'utf8')) };
+    return { ok: true, value: readLaneJsonFile(file) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

@@ -187,6 +187,12 @@ describe('versioned design files', () => {
     expect(out.ok && out.data.map((e) => `${e.catalogId}/${e.id}`)).toEqual(['bestiary/gtai-x', 'quests/gtai-x']);
   });
 
+  it('reads a canon.json saved with a byte order mark', () => {
+    fs.mkdirSync(path.join(root, 'games/gtai'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'games/gtai/canon.json'), `\uFEFF${JSON.stringify([rule('gtai-a')])}`);
+    expect(readGameCanon('gtai', root)).toMatchObject({ ok: true, data: [{ id: 'gtai-a' }] });
+  });
+
   it('refuses to rewrite a file it cannot read, leaving it untouched', () => {
     fs.mkdirSync(path.join(root, 'games/gtai'), { recursive: true });
     const file = path.join(root, 'games/gtai/canon.json');

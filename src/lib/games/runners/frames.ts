@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { readLaneJsonFile } from '@/lib/games/laneJson';
 import type { LaneFrame } from '@/lib/games/runners/runnerTypes';
 
 export const MAX_FRAMES = 15;
@@ -38,7 +39,7 @@ interface RawFrame { file?: unknown; title?: unknown; source?: unknown; note?: u
 
 function listed(dir: string): RawFrame[] {
   try {
-    const raw: unknown = JSON.parse(fs.readFileSync(path.join(dir, 'frames.json'), 'utf8'));
+    const raw: unknown = readLaneJsonFile(path.join(dir, 'frames.json'));
     const arr = Array.isArray(raw) ? raw : (raw as { frames?: unknown } | null)?.frames;
     return Array.isArray(arr) ? arr.filter((x): x is RawFrame => typeof x === 'object' && x !== null) : [];
   } catch { return []; }

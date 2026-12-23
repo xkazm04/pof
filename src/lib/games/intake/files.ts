@@ -16,6 +16,7 @@
 import fs from 'fs';
 import path from 'path';
 import { writeTextAtomicSync } from '@/lib/games/atomicJson';
+import { readLaneJsonFile } from '@/lib/games/laneJson';
 import { builtInGame } from '@/lib/games/registry';
 import type { GameId } from '@/lib/games/types';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
@@ -60,7 +61,7 @@ function readArray<T>(gameId: GameId, file: DesignFile, root: string): Result<T[
   const full = path.join(dir, file);
   if (!fs.existsSync(full)) return { ok: true, data: [] };
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(full, 'utf8'));
+    const parsed: unknown = readLaneJsonFile(full);
     if (!Array.isArray(parsed)) return { ok: false, error: `${full}: expected a JSON array` };
     return { ok: true, data: parsed as T[] };
   } catch (e) {
