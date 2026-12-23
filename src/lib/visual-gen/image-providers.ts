@@ -218,6 +218,17 @@ export function sniffImageExt(bytes: Uint8Array): 'png' | 'jpg' | 'webp' | null 
   return null;
 }
 
+/**
+ * Why downloaded bytes are not a picture, or null. Only the two cases that are certain: nothing
+ * at all, and text (an error page or a JSON error served with a 200). An unknown binary format
+ * is kept, because the picture is paid for. Pure.
+ */
+export function notAnImageReason(bytes: Uint8Array): string | null {
+  if (bytes.length === 0) return 'the file was empty';
+  const first = bytes.find((b) => b !== 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d);
+  return first === undefined || first === 0x3c || first === 0x7b ? 'the server answered with text, not a picture' : null;
+}
+
 // ---------------------------------------------------------------------------
 // The one prompt → image orchestration.
 // ---------------------------------------------------------------------------
@@ -369,6 +380,8 @@ export async function generateTwoDImage(
       });
     }
     const bytes = new Uint8Array(Buffer.from(res.imageBase64, 'base64'));
+    const refused = notAnImageReason(bytes);
+    if (refused) return done({ ok: false, sourceUrl: res.imageUrl, error: `image download failed: ${refused}` });
     const name = generatedImageName(provider.id, stamp, sniffImageExt(bytes) ?? 'png');
     try {
       await write(`${deps.outDir}/${name}`, bytes);

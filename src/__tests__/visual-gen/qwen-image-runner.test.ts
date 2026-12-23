@@ -93,7 +93,7 @@ describe('runQwenImage', () => {
       .fn()
       .mockResolvedValueOnce(httpErr(429, 'Throttling: free allocated quota exceeded'))
       .mockResolvedValueOnce(genOk('https://x/b.png'))
-      .mockResolvedValueOnce(download([9]));
+      .mockResolvedValueOnce(download([9, 9, 1]));
     const res = await runQwenImage(
       { prompt: 'p', outputPath: 'o.png', apiKey: 'k', fallbackModels: ['qwen-image-plus'] },
       deps(fetchMock),

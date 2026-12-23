@@ -27,7 +27,8 @@
  * orchestration is unit-tested without the network, credits, or disk.
  */
 import { isQuotaError } from '@/lib/anim-critique/qwen';
-import { sniffImageExt } from '@/lib/visual-gen/image-providers';
+import { notAnImageReason, sniffImageExt } from '@/lib/visual-gen/image-providers';
+import { downloadPaidBytes } from '@/lib/visual-gen/paid-download';
 
 export const QWEN_IMAGE_BASE = 'https://dashscope-intl.aliyuncs.com/api/v1';
 export const QWEN_IMAGE_ENDPOINT = `${QWEN_IMAGE_BASE}/services/aigc/multimodal-generation/generation`;
@@ -83,6 +84,8 @@ export interface QwenImageDeps {
   writeFile: (path: string, data: Uint8Array) => Promise<void>;
   now: () => number;
   env?: Record<string, string | undefined>;
+  /** Waits between download tries. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 interface QwenImageBody {
@@ -174,11 +177,14 @@ export async function runQwenImage(spec: QwenImageSpec, deps?: Partial<QwenImage
       if (!url) return done({ ok: false, error: `no image in the ${model} response`, model });
 
       at = { model, imageUrl: url };
-      const img = await d.fetch(url);
-      if (!img.ok) {
-        return done({ ok: false, error: `image download failed: HTTP ${img.status}`, imageUrl: url, model });
+      let bytes: Uint8Array;
+      try {
+        bytes = await downloadPaidBytes(url, {
+          label: 'image download', fetchFn: d.fetch, refuse: notAnImageReason, ...(deps?.sleep ? { sleep: deps.sleep } : {}),
+        });
+      } catch (e) {
+        return done({ ok: false, error: e instanceof Error ? e.message : String(e), imageUrl: url, model });
       }
-      const bytes = new Uint8Array(await img.arrayBuffer());
       // Name the file after what was downloaded, never after what DashScope is assumed to send.
       const ext = sniffImageExt(bytes);
       const outPath = ext ? spec.outputPath.replace(/\.[A-Za-z0-9]+$/, '') + `.${ext}` : spec.outputPath;
