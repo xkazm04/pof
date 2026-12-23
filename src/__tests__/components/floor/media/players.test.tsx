@@ -112,3 +112,24 @@ describe('ClipPlayer', () => {
     expect(container.textContent).toContain('Game file');
   });
 });
+
+describe('players the page drives', () => {
+  it("a clip's own play button starts and stops its group", () => {
+    const onPlay = vi.fn();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const { getByRole, rerender } = render(<ClipPlayer src="/a.webm" kind="video" label="A" syncGroup={{ t: 0, playing: false, onSeek: vi.fn(), onPlay }} />);
+    fireEvent.click(getByRole('button', { name: 'Play animation' }));
+    expect(onPlay).toHaveBeenLastCalledWith(true);
+    rerender(<ClipPlayer src="/a.webm" kind="video" label="A" syncGroup={{ t: 0, playing: true, onSeek: vi.fn(), onPlay }} />);
+    fireEvent.click(getByRole('button', { name: 'Pause animation' }));
+    expect(onPlay).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a recording plays at the speed it is given, also after its file is loaded', () => {
+    const { container, rerender } = render(<AudioPlayer src="/a.ogg" label="Line" rate={1.5} />);
+    const a = container.querySelector('audio') as HTMLAudioElement;
+    expect([a.playbackRate, a.defaultPlaybackRate]).toEqual([1.5, 1.5]);
+    rerender(<AudioPlayer src="/a.ogg" label="Line" />);
+    expect(a.playbackRate).toBe(1);
+  });
+});

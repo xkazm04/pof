@@ -15,7 +15,7 @@ import ui from './ui.module.css';
 export interface ClipClock {
   t: number; playing: boolean; seek: (t: number) => void; toggle: (force?: boolean) => void;
   /** The `ClipPlayer` sync group: one object while nothing changes, so playing clips are never re-seeked. */
-  group: { t: number; playing: boolean; onSeek: (t: number) => void };
+  group: { t: number; playing: boolean; onSeek: (t: number) => void; onPlay: (playing: boolean) => void };
 }
 
 export interface MatterProps {

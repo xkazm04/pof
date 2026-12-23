@@ -4,6 +4,7 @@
  * voices, a take can be held across rounds, Blind listen hides names and verdicts. TEMP stock lines stay apart from
  * cast candidates and can never be cast.
  */
+import { useId, useState } from 'react';
 import AudioPlayer from '../media/AudioPlayer';
 import type { Take } from './docket';
 import { Icon } from './Icon';
@@ -16,6 +17,8 @@ import ui from './ui.module.css';
 
 function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
   const { q, update, pick, media, onListen, listening } = p;
+  const [about, setAbout] = useState(false);
+  const aboutId = useId();
   const temp = !!t.line;
   const hide = q.blind && !temp;
   const held = q.hold === t.id;
@@ -34,13 +37,14 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
         <div className={c.track} data-role="hall-waveform">
           {t.audio ? (
             <AudioPlayer src={media(t.audio.path)} label={name} tag={temp ? 'TEMP' : undefined}
-              peaks={t.audio.peaks} durationS={t.audio.seconds}
+              peaks={t.audio.peaks} durationS={t.audio.seconds} rate={q.speed}
               linkedTime={q.link ? { t: p.clips.t, onSeek: p.clips.seek } : undefined} onPlay={() => onListen(t.id)} />
           ) : <span className={c.blank}>No sample recorded</span>}
         </div>
+        {about && !hide ? <p id={aboutId} className={c.about}>{t.note ?? t.description}</p> : null}
       </div>
       <div className={c.act}>
-        {!hide && (t.note || t.description) ? <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`About ${name}`} title={t.note ?? t.description}><Icon name="info" size={17} /></button> : null}
+        {!hide && (t.note || t.description) ? <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`About ${name}`} aria-expanded={about} aria-controls={about ? aboutId : undefined} onClick={() => setAbout(!about)}><Icon name="info" size={17} /></button> : null}
         {temp ? null : (
           <>
             <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={held} aria-label={held ? 'Release reference' : 'Hold across rounds'} title={held ? 'Release reference' : 'Hold across rounds'}
@@ -89,7 +93,7 @@ export function CastingMatter(p: MatterProps) {
         {takes.length ? (
           <div className={c.buttons}>
             {rd ? <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.blind} title="Hide names and verdicts" onClick={() => update({ blind: !q.blind })}><Icon name="wave" /> {q.blind ? 'Reveal names' : 'Blind listen'}</button> : null}
-            <button type="button" className={`${ui.btn} ${ui.bordered}`} title="Playback speed" onClick={() => update({ speed: q.speed === 1 ? 1.2 : q.speed === 1.2 ? 1.5 : 1 })}>{q.speed}×</button>
+            <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-label={`Playback speed ${q.speed}×, change`} onClick={() => update({ speed: q.speed === 1 ? 1.2 : q.speed === 1.2 ? 1.5 : 1 })}>{q.speed}×</button>
             <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.link} title="Switch voices at the same elapsed time" onClick={() => update({ link: !q.link })}>
               <Icon name="link" /> {q.link ? 'Linked time' : 'From start'}
             </button>

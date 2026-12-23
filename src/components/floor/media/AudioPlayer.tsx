@@ -37,6 +37,8 @@ export interface AudioPlayerProps {
   /** `large`: the sound is what the page is about. */
   size?: 'large';
   autoPlay?: boolean;
+  /** Playback speed (1 = as recorded). */
+  rate?: number;
   ref?: Ref<AudioHandle>;
 }
 
@@ -46,7 +48,7 @@ export interface AudioHandle { toggle: () => void }
 const BARS = 72;
 const BARS_LARGE = 144;
 
-export default function AudioPlayer({ src, label, tag, transcript, peaks, durationS, linkedTime, onPlay, onInfo, dataRole, size, autoPlay, ref }: AudioPlayerProps) {
+export default function AudioPlayer({ src, label, tag, transcript, peaks, durationS, linkedTime, onPlay, onInfo, dataRole, size, autoPlay, rate = 1, ref }: AudioPlayerProps) {
   const audio = useRef<HTMLAudioElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -70,6 +72,11 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
     if (box.current) ro?.observe(box.current);
     return () => { document.removeEventListener('visibilitychange', onTab); ro?.disconnect(); stop(); releaseSound(a); };
   }, []);
+
+  useEffect(() => {
+    // The default as well: loading the file sets the speed back to it.
+    if (audio.current) { audio.current.defaultPlaybackRate = rate; audio.current.playbackRate = rate; }
+  }, [rate]);
 
   const bars = useMemo(() => fitPeaks(peaks ?? [], size === 'large' ? BARS_LARGE : BARS), [peaks, size]);
 

@@ -96,6 +96,18 @@ describe('HallApp', () => {
     expect(text(c, '[data-testid="hall-says"]')).toMatch(/no casting door/);
   });
 
+  it('casting: the speed button changes how the takes play, and About shows the note on the take', async () => {
+    const { container: c } = mount('rtai', { item: { kind: 'voice', id: 'rtai:voice:dent' } });
+    await ready(c);
+    const rate = () => c.querySelector<HTMLAudioElement>('[data-role="hall-audition-take"] audio')?.playbackRate;
+    fireEvent.click(c.querySelector('[aria-label^="Playback speed"]') as HTMLElement);
+    expect(rate()).toBe(1.2);
+    const about = c.querySelector('[aria-label^="About "]') as HTMLElement;
+    fireEvent.click(about);
+    expect(about.getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(about.getAttribute('aria-controls') ?? '')?.textContent).toBeTruthy();
+  });
+
   it('search (/) filters across the Hall; the record dialog opens with H and closes with Esc', async () => {
     const { container: c } = mount('rtai');
     await ready(c);

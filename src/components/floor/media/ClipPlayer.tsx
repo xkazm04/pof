@@ -41,7 +41,8 @@ export interface ClipPlayerProps {
   provenance?: string;
   poster?: string;
   frames?: { src: string; ms: number }[];
-  syncGroup?: { t: number; playing: boolean; onSeek: (t: number) => void };
+  /** `onPlay`: the clip's own play button starts or stops the whole group. */
+  syncGroup?: { t: number; playing: boolean; onSeek: (t: number) => void; onPlay?: (playing: boolean) => void };
   /** A vertical strip of `count` frames (the clip's frames, cut at ingest). */
   strip?: { src: string; count: number };
   /** Per-frame durations in ms (with `strip`, or a GIF's known timing). */
@@ -108,7 +109,8 @@ export default function ClipPlayer(props: ClipPlayerProps) {
 
   function run(yes: boolean) {
     setTouched(true);
-    if (syncGroup) syncGroup.onSeek(syncGroup.t);
+    if (syncGroup?.onPlay) syncGroup.onPlay(yes);
+    else if (syncGroup) syncGroup.onSeek(syncGroup.t);
     setRunning(yes);
   }
   function show(j: number) {

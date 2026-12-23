@@ -86,7 +86,7 @@ export function useClipClock(resetKey: string, host: RefObject<HTMLElement | nul
     const t = was.playing && !playing ? instant() ?? was.t : was.t;
     return { key: resetKey, t, playing };
   }), [resetKey, instant]);
-  const group = useMemo(() => ({ t: cur.t, playing: cur.playing, onSeek: seek }), [cur.t, cur.playing, seek]);
+  const group = useMemo(() => ({ t: cur.t, playing: cur.playing, onSeek: seek, onPlay: toggle }), [cur.t, cur.playing, seek, toggle]);
   return { t: cur.t, playing: cur.playing, seek, toggle, group };
 }
 
