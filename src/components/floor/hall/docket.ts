@@ -227,7 +227,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const failing = atArr(o, 'failing');
     // An ask that offers nothing to choose between is a question, not two answers that disagree.
     const thought = o.kind === 'thought-recipe';
-    const word = thought ? 'Thought' : o.kind === 'ask' && !atArr(at(o, 'action'), 'choices').length ? 'Question' : OPERATION_KIND[o.kind].word;
+    const word = o.kind === 'ask' && !atArr(at(o, 'action'), 'choices').length ? 'Question' : OPERATION_KIND[o.kind].word;
     const studies = thought ? Object.fromEntries(atArr(o, 'parts').flatMap((p) => atArr(p, 'items')).flatMap((i) => {
       const ex = hall.explorations.find((x) => x.id === atStr(i, 'explorationId'));
       return ex ? [[ex.id, roundsOf(ex).at(-1)?.variants ?? []] as const] : [];

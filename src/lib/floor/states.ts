@@ -152,7 +152,7 @@ export const OPERATION_KIND: Readonly<Record<OperationKind, StateLook>> = {
   'failing-gate': { glyph: '\u00D7', word: 'Failed check', role: 'signal-bad-ink' },
   'agent-request': { glyph: '\u2192', word: 'Agent request', role: 'ink-2' },
   'work-run': { glyph: '\u25B6', word: 'Work run', role: 'ink-2' },
-  'thought-recipe': { glyph: '\u25C7', word: 'Recipe', role: 'ink-2' },
+  'thought-recipe': { glyph: '\u25C7', word: 'Thought', role: 'ink-2' },
   handoff: { glyph: '\u21C4', word: 'Hand-off', role: 'ink-2' },
 };
 
