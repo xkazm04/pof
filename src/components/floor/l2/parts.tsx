@@ -20,6 +20,7 @@ import { GamePicture } from './GamePicture';
 import { ScrollBox } from './ScrollBox';
 import { COVERAGE_STATE, normalizeState, type StateLook } from '@/lib/floor/states';
 import type { JsonValue } from '@/lib/floor/types';
+import { Noted } from '@/components/ui/Noted';
 import { Icon } from '../media/Icon';
 import { countWords, type HeadStatus } from './recordStatus';
 import s from './L2Page.module.css';
@@ -157,7 +158,7 @@ export function StatStrip({ items }: { items: readonly StatItem[] }) {
   return (
     <>
       <Tiles items={items.filter((x) => !long.includes(x))} />
-      {long.length ? <dl className={r.said}>{long.map((x) => <div key={x.label} title={x.note}><dt>{x.label}</dt><dd>{x.value}{x.unit ? ` ${x.unit}` : ''}</dd></div>)}</dl> : null}
+      {long.length ? <dl className={r.said}>{long.map((x) => <Noted key={x.label} note={x.note}><div><dt>{x.label}</dt><dd>{x.value}{x.unit ? ` ${x.unit}` : ''}</dd></div></Noted>)}</dl> : null}
     </>
   );
 }
@@ -169,10 +170,12 @@ function Tiles({ items }: { items: readonly StatItem[] }) {
   return (
     <dl className={r.stats} style={even ? { ['--even' as string]: even } : undefined}>
       {items.map((x) => (
-        <div key={x.label} title={x.note}>
+        <Noted key={x.label} note={x.note}>
+        <div>
           <dt>{x.label}</dt>
           <dd data-words={(typeof x.value === 'string' && x.value.length > 14) || undefined}>{x.value}{x.unit ? <i>{x.unit}</i> : null}</dd>
         </div>
+        </Noted>
       ))}
     </dl>
   );
@@ -199,7 +202,7 @@ export function RecordHead({ stamp, meta, title, intro, status, figures = [], ch
           {intro ? <Intro key={intro} text={plain(intro)} /> : null}
           {children}
         </div>
-        {figures.length ? <div className={r.figures}>{figures.map((f) => <div key={f.label} title={f.note}><b>{f.value}</b><small>{f.label}</small></div>)}</div> : null}
+        {figures.length ? <div className={r.figures}>{figures.map((f) => <Noted key={f.label} note={f.note}><div><b>{f.value}</b><small>{f.label}</small></div></Noted>)}</div> : null}
       </div>
       {status ? <StatusLine x={status} /> : null}
     </header>

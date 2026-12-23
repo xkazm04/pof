@@ -7,6 +7,7 @@
  */
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { GraphItem } from '@/lib/floor/model/l2/graph';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { LinksUnread } from '../LinksUnread';
@@ -77,7 +78,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
     <>
       {views.length > 1 ? <Tabs label="View" items={views} value={view} onChange={setView} /> : null}
       {marks && view !== 'clip' ? <MarkKey marks={marks} /> : g?.about ? <p className={s.about}>{RELATION[g.relation] ? <b>{RELATION[g.relation]}</b> : null}{g.about}</p> : <span className={s.about} />}
-      {view === 'diagram' && g ? <button type="button" className={`${d.action} ${s.wide}`} aria-pressed={roomy} onClick={widen} title={roomy ? 'Bring back the column with the checks and the production steps' : 'Give the diagram the whole width'}><Icon name="expand" size={14} /> Wide</button> : null}
+      {view === 'diagram' && g ? <Tooltip content={roomy ? 'Bring back the column with the checks and the production steps' : 'Give the diagram the whole width'} multiline><button type="button" className={`${d.action} ${s.wide}`} aria-pressed={roomy} onClick={widen}><Icon name="expand" size={14} /> Wide</button></Tooltip> : null}
     </>
   );
 

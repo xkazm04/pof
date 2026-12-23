@@ -7,6 +7,8 @@
 import { useState } from 'react';
 import type { SurveyItem } from '@pof-std/contracts';
 import type { JsonValue } from '@/lib/floor/types';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
@@ -43,32 +45,34 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
   const legend = [...new Set(scene.marks.map((m) => (m.kind === 'van' ? 'sedan' : m.kind)))];
   const day = sv?.capturedAt ? String(sv.capturedAt).slice(0, 10) : '';
   const about = (m: Mark) => ctx.dialog(m.label ?? human(m.id), <><Fields value={m.raw} skip={['id', 'label', 'kind']} /><Note>{typeof map.origin === 'string' ? map.origin : null}</Note></>);
-  const chip = own.length && sv ? <span title={SURVEY_WORDS.says}><b>{SURVEY_WORDS.label}</b>{` from above, no combat${day ? `, ${day}` : ''}`}</span>
+  const chip = own.length && sv ? <span><b>{SURVEY_WORDS.label}</b>{` from above, no combat${day ? `, ${day}` : ''}`}</span>
     : scene.shots.length ? <span><b>City survey</b> from above. This place has no capture of its own yet.</span>
       : scene.kind === 'world' ? <span><b>World map</b>. Pick a zone to open it.</span>
         : typeof other === 'string' ? <span><b>{`${other}\u2019s layout`}</b>, drawn from data. It is filed under this zone.</span>
-          : <span title={SURVEY_WORDS.noneWhy}><b>Drawn from data</b>. {SURVEY_WORDS.none}.</span>;
+          : <Noted note={SURVEY_WORDS.noneWhy}><span><b>Drawn from data</b>. {SURVEY_WORDS.none}.</span></Noted>;
   return (
     <div className={s.mapPanel} data-role="l2-map-piece">
       <MapPieceStage
         ctx={ctx} scene={scene} name={name} showShots={showShots} chip={chip}
         marks={showMarks && scene.marks.length ? (at, k, reach) => (
           <>
-            {scene.gap ? <span className={s.gapLabel} style={at([(scene.gap.a[0] + scene.gap.b[0]) / 2, (scene.gap.a[1] + scene.gap.b[1]) / 2])} title="Straight-line distance between the two start points, computed from them.">{metres(scene.gap.dist)} apart</span> : null}
+            {scene.gap ? <Noted note="Straight-line distance between the two start points, computed from them."><span className={s.gapLabel} style={at([(scene.gap.a[0] + scene.gap.b[0]) / 2, (scene.gap.a[1] + scene.gap.b[1]) / 2])}>{metres(scene.gap.dist)} apart</span></Noted> : null}
             {scene.marks.map((m) => {
               const big = m.kind === 'boss' || m.kind === 'spawn' || m.kind === 'payphone';
               const words = m.label ?? human(m.id);
               const text = markText(m, bossName, !!scene.disc);
               const [w, h] = m.size ? [m.size[0] * k, m.size[1] * k] : [0, 0];
               return (
+                <Tooltip key={m.i} content={`${MARKER_WORDS[m.kind] ? `${MARKER_WORDS[m.kind]}: ` : ''}${words}${m.size ? `, ${m.size.map(num).join(' \u00D7 ')} m` : ''}`}>
                 <button
-                  key={m.i} type="button" className={[s.marker, s[`mk-${m.kind}`] ?? '', scene.shots.length ? s.onShot : '', lit === m.i ? s.lit : ''].join(' ')}
+                  type="button" className={[s.marker, s[`mk-${m.kind}`] ?? '', scene.shots.length ? s.onShot : '', lit === m.i ? s.lit : ''].join(' ')}
                   style={{ ...at(m.pos), ...(m.size ? { width: Math.max(4, w), height: Math.max(4, h) } : {}) }}
-                  aria-label={`${MARKER_WORDS[m.kind] ?? human(m.kind)}: ${words}`} title={`${MARKER_WORDS[m.kind] ? `${MARKER_WORDS[m.kind]}: ` : ''}${words}${m.size ? `, ${m.size.map(num).join(' \u00D7 ')} m` : ''}`}
+                  aria-label={`${MARKER_WORDS[m.kind] ?? human(m.kind)}: ${words}`}
                   onClick={() => about(m)} onFocus={reach(m.pos)}
                 >
                   {big ? <><i /><b>{text}</b></> : m.size && (w < 20 || h < 14) ? '' : text}
                 </button>
+                </Tooltip>
               );
             })}
           </>

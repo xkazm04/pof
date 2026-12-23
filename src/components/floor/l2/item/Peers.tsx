@@ -16,7 +16,7 @@ const rankWords = (p: PeerStat): string =>
 
 function Strip({ p, me }: { p: PeerStat; me: string }) {
   const at = (v: number) => `${p.max > p.min ? ((v - p.min) / (p.max - p.min)) * 100 : 50}%`;
-  return <span className={s.strip} aria-hidden="true">{p.points.map((x) => <i key={x.key} data-me={x.key === me || undefined} style={{ left: at(x.value) }} title={`${x.name}: ${fmt(x.value)}`} />)}</span>;
+  return <span className={s.strip} aria-hidden="true">{p.points.map((x) => <i key={x.key} data-me={x.key === me || undefined} style={{ left: at(x.value) }} />)}</span>;
 }
 
 export function Peers({ item, me, onOpen }: { item: ItemItem; me: string; onOpen: (kind: string, key: string) => void }) {

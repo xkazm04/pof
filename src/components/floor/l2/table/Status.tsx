@@ -11,7 +11,7 @@ function Curve({ t, period, duration }: { t: NonNullable<StatusSheet['tick']>; p
   return (
     <Section title="Damage over time" count={`${fmt(t.amount, 3)} every ${fmt(period)} s for ${fmt(duration)} s`} dataRole="curve">
       <div className={s.ticks} role="img" aria-label={`${count(t.count, 'tick')} of ${fmt(t.amount, 3)} damage, ${fmt(t.total)} in all`}>
-        {ticks.map((k) => <div key={k.at} title={`${fmt(k.at)} s: ${fmt(k.sum)} damage so far`}><span>{fmt(k.sum, 1)}</span><i style={{ height: `${(k.sum / t.total) * 84}%` }} /></div>)}
+        {ticks.map((k) => <div key={k.at}><span>{fmt(k.sum, 1)}</span><i style={{ height: `${(k.sum / t.total) * 84}%` }} /></div>)}
       </div>
       <div className={s.times} aria-hidden="true">{ticks.map((k) => <span key={k.at}>{fmt(k.at)} s</span>)}</div>
       <p className={c.small} style={{ marginTop: 10 }}>Damage dealt so far after each tick: {fmt(t.total)} in all, {fmt(t.perSecond)} a second. {t.basis}</p>

@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore, type ReactNode } from 'react';
 import type { JsonValue, MediaItem, Stage } from '@/lib/floor/types';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
@@ -111,7 +112,7 @@ function combat(r: Rec): ReactNode {
 
 function Cell({ bus, path, i, children, onClick }: { bus: FrameBus; path: string; i: number; children: ReactNode; onClick: () => void }) {
   const here = useSyncExternalStore(bus.subscribe, () => bus.get(path) === i, () => false);
-  return <button type="button" className={here ? s.here : undefined} onClick={onClick} title={`Pause on frame ${i + 1}`}>{children}</button>;
+  return <Tooltip content={`Pause on frame ${i + 1}`}><button type="button" className={here ? s.here : undefined} onClick={onClick}>{children}</button></Tooltip>;
 }
 
 function FrameSheet({ ctx, item, bus, freezeOn }: { ctx: DeskContext; item: { pipeline: Stage[] }; bus: FrameBus; freezeOn: (stage: string, clip: number, frame: number) => void }) {

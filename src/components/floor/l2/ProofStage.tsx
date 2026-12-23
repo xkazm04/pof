@@ -7,6 +7,8 @@
  */
 import type { CSSProperties } from 'react';
 import type { FloorL2Item, MediaItem, Stage } from '@/lib/floor/types';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Icon } from '../media/Icon';
 import type { ClipHandle } from '../media/ClipPlayer';
 import { two } from '../media/format';
@@ -41,7 +43,7 @@ function StageBody({ ctx, item, t, shot, setShot, handle, bus, onStats }: Omit<P
       if (!pairs.length) return <p className={s.none}>{t.note ? plain(t.note) : 'No values recorded.'}</p>;
       return (
         <ScrollBox label="More values">
-          <dl className={s.statSpine}>{pairs.map((f) => <div key={f.label} title={f.note}><dt>{f.label}</dt><dd>{f.value}{f.unit ? <i>{f.unit}</i> : null}</dd></div>)}</dl>
+          <dl className={s.statSpine}>{pairs.map((f) => <Noted key={f.label} note={f.note}><div><dt>{f.label}</dt><dd>{f.value}{f.unit ? <i>{f.unit}</i> : null}</dd></div></Noted>)}</dl>
           <button type="button" className={d.textBtn} onClick={onStats}>All values <Icon name="open" /></button>
         </ScrollBox>
       );
@@ -52,9 +54,11 @@ function StageBody({ ctx, item, t, shot, setShot, handle, bus, onStats }: Omit<P
   const prints = ms.length > 1 ? (
     <div className={s.thumbLine} role="group" aria-label="Other shots">
       {ms.map((a, j) => (
-        <button key={a.path} type="button" aria-pressed={j === shot} onClick={() => setShot(j)} title={caption(a)} aria-label={caption(a)}>
+        <Tooltip key={a.path} content={caption(a)}>
+        <button type="button" aria-pressed={j === shot} onClick={() => setShot(j)} aria-label={caption(a)}>
           {a.type === 'audio' ? (a.temp ? 'TEMP' : isCasting(a) ? 'Cast' : 'Line') : <Still ctx={ctx} m={a} frame={0} w={120} first />}
         </button>
+        </Tooltip>
       ))}
     </div>
   ) : null;
@@ -73,7 +77,7 @@ function StageBody({ ctx, item, t, shot, setShot, handle, bus, onStats }: Omit<P
         ? <Player key={m.path} ctx={ctx} m={m} compact handle={handle} onFrame={(f) => bus.set(m.path, f)} dataRole={t.key === 'attack' ? 'l2-motion-player' : undefined} />
         : <Asset ctx={ctx} m={m} w={420} first credit={false} group={t.scope === 'group'} />}
       {prints}
-      <div className={s.legend}><span title={caption(m)}>{caption(m)}</span><b>{basis(m, { group: t.scope === 'group' })}</b></div>
+      <div className={s.legend}><span>{caption(m)}</span><b>{basis(m, { group: t.scope === 'group' })}</b></div>
     </div>
   );
 }
@@ -115,7 +119,7 @@ export default function ProofStage(props: ProofStageProps) {
       <div className={s.stageState}>
         <StateFlag state={t.state} />
         {count ? <span className={s.count}>{count} done</span> : null}
-        {t.scope === 'group' ? <span className={s.scope} title={t.stateNote ?? ''}>group sheet</span> : null}
+        {t.scope === 'group' ? <Noted note={t.stateNote ?? ''}><span className={s.scope}>group sheet</span></Noted> : null}
         {n > 1 ? <span className={s.shots}>{two(shot + 1)}/{two(n)}</span> : null}
       </div>
       <div className={s.stageArt}><StageBody {...props} /></div>

@@ -73,7 +73,7 @@ function Pad({ layer, on, onPick }: DrawProps) {
           </svg>
           {calls.map(({ k, b, side, y }) => (
             <button key={k} type="button" className={c.call} style={{ top: y, ...(side === 'left' ? { left: 8 } : { right: 8 }) }} aria-pressed={lights(b, on)} onClick={() => onPick(lights(b, on) ? null : b.actions[0])}>
-              <b title={b.name}>{b.name}</b><span title={b.shown}>{b.shown}</span>
+              <b>{b.name}</b><span>{b.shown}</span>
             </button>
           ))}
         </div>
@@ -108,7 +108,7 @@ function Board({ layer, on, onPick }: DrawProps) {
               key={code} type="button" className={c.call} aria-pressed={lights(b, on)} onClick={() => onPick(lights(b, on) ? null : b.actions[0])}
               style={i < 2 ? { left: 924, top: 14 + i * 62, width: 126, height: 56 } : { left: 842, top: 14 + 124 + (i - 2) * 50, width: 208, height: 46 }}
             >
-              <b title={b.name}>{b.name}</b><span>{part}</span>
+              <b>{b.name}</b><span>{part}</span>
             </button>
           ))}
         </div>

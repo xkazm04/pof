@@ -8,6 +8,7 @@
  */
 import { useState, useSyncExternalStore } from 'react';
 import type { FloorL1, JsonValue, L2Kind, Row } from '@/lib/floor/types';
+import { Noted } from '@/components/ui/Noted';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
 import { connections } from './connections';
@@ -115,14 +116,15 @@ function Checklist({ items: all, onPick }: { items: ReturnType<typeof checks>; o
       <ul className={s.checklist}>
         {items.map((c) => {
           const { key, look } = stateLook(c.state);
-          const plainValue = c.value.map((v) => (typeof v === 'string' ? v : 'pick' in v ? v.label : v.strong)).join('');
           return (
-            <li key={c.key} className={s.chk} data-s={key} title={`${c.label} · ${look.word} · ${plainValue}${c.source ? `\nSource: ${c.source}` : ''}`}>
+            <Noted key={c.key} note={c.source ? `Source: ${c.source}` : undefined}>
+            <li className={s.chk} data-s={key}>
               <span className={s.chkG} aria-hidden="true">{look.glyph}</span>
               <span className={s.chkL}>{c.label}</span>
               <span className={s.chkV}>{c.value.map((v, i) => typeof v === 'string' ? v : 'pick' in v ? <button key={i} type="button" className={d.textBtn} onClick={() => onPick(v.pick)}>{v.label}</button> : <b key={i}>{v.strong}</b>)}</span>
               <span className={s.sr}> · {look.word}</span>
             </li>
+            </Noted>
           );
         })}
       </ul>

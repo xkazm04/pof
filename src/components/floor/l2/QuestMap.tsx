@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { guestOf } from '../rooms/model/story';
 import { count } from '../hall/format';
 import { Icon } from '../media/Icon';
@@ -157,9 +158,11 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
                   {g.unlinked.map((id) => {
                     const n = g.at(id);
                     return n ? (
-                      <button key={id} type="button" className={s.apartNode} aria-pressed={id === node} title={n.title} onClick={() => setChosen(id)}>
+                      <Tooltip key={id} content={n.title}>
+                      <button type="button" className={s.apartNode} aria-pressed={id === node} onClick={() => setChosen(id)}>
                         {g.design ? null : <StateFlag state={n.state} />}<b>{shortTitle(n)}</b>
                       </button>
+                      </Tooltip>
                     ) : null;
                   })}
                 </div>

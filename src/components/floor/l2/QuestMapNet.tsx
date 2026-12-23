@@ -14,6 +14,7 @@ import { count } from '../hall/format';
 import { StateFlag, human, stateLook } from './parts';
 import { nodeMode, reach, roadPath, stopBox, titleParts, type Layout, type QGraph, type QNode, type QuestMapItem } from './questGraph';
 import s from './QuestMap.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 function sub(n: QNode, ext?: { title: string }): string {
   if (ext) return ext.title;
@@ -118,8 +119,8 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
           const st = stats(n), voice = st ? `${count(st.n, 'line')}, ${st.voiced} with a final voice` : '';
           const name = titleParts(n);
           return (
+            <Tooltip key={id} content={[name.name, name.rest].filter(Boolean).join(': ')} multiline>
             <button
-              key={id}
               ref={(el) => { if (el) stops.current.set(id, el); else stops.current.delete(id); }}
               type="button"
               data-role="l2-quest-station"
@@ -128,7 +129,6 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
               tabIndex={id === tabStop ? 0 : -1}
               aria-pressed={id === node}
               aria-label={[name.name, label, g.design ? '' : stateLook(n.state).look.word, voice].filter(Boolean).join(' · ')}
-              title={[name.name, name.rest].filter(Boolean).join(': ')}
               onClick={() => pick(id)}
               onPointerEnter={() => setHover(id)}
               onFocus={() => { setHover(id); setVisited(id); }}
@@ -140,6 +140,7 @@ export default function QuestMapNet({ item, g, lay, node, trace, zoom, stats, on
               {name.rest && mode === 'full' ? <small>{name.rest}</small> : null}
               {voice ? <span className={s.stopLines}><span>{voice}</span></span> : null}
             </button>
+            </Tooltip>
           );
         })}
       </div>

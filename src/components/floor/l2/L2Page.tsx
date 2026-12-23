@@ -20,6 +20,7 @@ import type { FloorSource } from '../data/floorSource';
 import { prefetchRecord } from '../data/prefetch';
 import type { MediaSize } from '@/lib/floor/routes';
 import type { FloorL1, FloorL2 } from '@/lib/floor/types';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { useFloorKeys } from '../keys';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
@@ -213,14 +214,16 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
         <div className={s.spacer} />
         {peers.length > 1 ? (
           <div className={s.pager}>
-            <button type="button" onClick={() => step(-1)} aria-label="Previous record" aria-keyshortcuts="[" title={before ? `Previous: ${before.name}` : undefined}><kbd>[</kbd><Icon name="left" /></button>
-            <button type="button" onClick={() => setDialog({ browse: true })} aria-label={`Record ${at + 1} of ${peers.length} in the list, browse records`} title={`In the order ${backTitle} lists them`}>{two(at + 1)} / {two(peers.length)}</button>
-            <button type="button" onClick={() => step(1)} aria-label="Next record" aria-keyshortcuts="]" title={after ? `Next: ${after.name}` : undefined}><Icon name="right" /><kbd>]</kbd></button>
+            <Tooltip content={before ? `Previous: ${before.name}` : undefined}><button type="button" onClick={() => step(-1)} aria-label="Previous record" aria-keyshortcuts="["><kbd>[</kbd><Icon name="left" /></button></Tooltip>
+            <Tooltip content={`In the order ${backTitle} lists them`}><button type="button" onClick={() => setDialog({ browse: true })} aria-label={`Record ${at + 1} of ${peers.length} in the list, browse records`}>{two(at + 1)} / {two(peers.length)}</button></Tooltip>
+            <Tooltip content={after ? `Next: ${after.name}` : undefined}><button type="button" onClick={() => step(1)} aria-label="Next record" aria-keyshortcuts="]"><Icon name="right" /><kbd>]</kbd></button></Tooltip>
           </div>
         ) : null}
-        <button type="button" className={s.plain} onClick={() => ctx?.sources()} title="Sources and record details" aria-label="Sources and record details" disabled={!ctx}>
+        <Tooltip content="Sources and record details">
+        <button type="button" className={s.plain} onClick={() => ctx?.sources()} aria-label="Sources and record details" disabled={!ctx}>
           <Icon name="file" size={16} /> <span>Sources</span>
         </button>
+        </Tooltip>
       </nav>
       {body}
       {dialog && 'browse' in dialog

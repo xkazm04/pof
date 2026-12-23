@@ -3,6 +3,7 @@
 /** A loot table: the chance a kill drops something, the odds per rarity, what drops, and the table among all others. */
 import { useState } from 'react';
 import type { LootSheet } from '@/lib/floor/model/l2/tableSheets';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { count } from '../../hall/format';
 import { Section, StatStrip } from '../parts';
 import { Bars, Choices, fmt, some } from './common/Bars';
@@ -77,9 +78,11 @@ function AllTables({ x, me, onOpen }: { x: LootSheet; me: string; onOpen: (kind:
           <div key={g.r} className={s.group}>
             <div className={s.columns}>
               {g.rows.map((t) => (
-                <button key={t.key} type="button" aria-current={t.key === me ? 'true' : undefined} title={`${t.name}: ${fmt(t.dropChance)}% drop chance, ${fmt(t.top)}% epic or legendary`} aria-label={`${t.name}, ${fmt(t.dropChance)}% drop chance`} onClick={() => { if (t.key !== me) onOpen('table', t.key); }}>
+                <Tooltip key={t.key} content={`${t.name}: ${fmt(t.dropChance)}% drop chance, ${fmt(t.top)}% epic or legendary`}>
+                <button type="button" aria-current={t.key === me ? 'true' : undefined} aria-label={`${t.name}, ${fmt(t.dropChance)}% drop chance`} onClick={() => { if (t.key !== me) onOpen('table', t.key); }}>
                   <i style={{ height: `${t.dropChance}%` }} />
                 </button>
+                </Tooltip>
               ))}
             </div>
             <small>{g.r}<br />{g.rows.length > 1 && g.rows[0].dropChance !== g.rows[g.rows.length - 1].dropChance ? `${fmt(g.rows[0].dropChance)} to ${fmt(g.rows[g.rows.length - 1].dropChance)}%` : `${fmt(g.rows[0].dropChance)}%`}</small>

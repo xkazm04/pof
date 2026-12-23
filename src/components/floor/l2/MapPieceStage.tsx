@@ -13,6 +13,7 @@ import { metres, scaleLength, type Pt } from './mapGeometry';
 import { clampView, fitView, homeView, showsAll, zoomAt, type Bounds, type Scene, type Shot, type View } from './MapPieceScene';
 import { human } from './parts';
 import s from './MapPieceStage.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LOCATOR = 132;
@@ -242,8 +243,9 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
       </div>
       {scene.unit ? <div className={s.scale} data-still="" style={{ ['--len' as string]: `${len * k}px` }} role="img" aria-label={`Scale bar ${metres(len)}`}><i /><span>{metres(len)}</span></div> : null}
       {showsAll(view, scene, size) ? null : (
+        <Tooltip content="Where you are on the whole map. Click to move there." multiline>
         <button
-          type="button" className={s.locator} data-still="" data-role="l2-map-locator" style={{ width: lw, height: lh }} title="Where you are on the whole map. Click to move there."
+          type="button" className={s.locator} data-still="" data-role="l2-map-locator" style={{ width: lw, height: lh }}
           aria-label="Locator: the part on screen within the whole map. Press Enter to show everything."
           onClick={(e) => {
             if (!e.detail) { whole(); return; }
@@ -259,6 +261,7 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
             <rect className={s.here} x={view.x - size.w / 2 / k} y={view.y - size.h / 2 / k} width={size.w / k} height={size.h / k} />
           </svg>
         </button>
+        </Tooltip>
       )}
     </div>
   );

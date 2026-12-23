@@ -60,7 +60,7 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
       {item.uses ? (
         <Section title="Named in the project" count={uses.length || undefined} dataRole="asset-uses">
           {uses.length ? (
-            <ul className={s.uses}>{uses.slice(0, USES).map((u) => <li key={u.path} title={u.path}>{u.name}<span>{USE_WORD[u.kind]}</span></li>)}</ul>
+            <ul className={s.uses}>{uses.slice(0, USES).map((u) => <li key={u.path}>{u.name}<span>{USE_WORD[u.kind]}</span></li>)}</ul>
           ) : <p className={s.quiet}>No project file writes this file name out. The game may build the name while it runs, so this does not prove the picture is unused.</p>}
           {uses.length > USES ? <p className={s.quiet}>{uses.length - USES} more under Sources.</p> : null}
         </Section>

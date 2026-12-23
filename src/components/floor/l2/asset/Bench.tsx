@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { AssetItem, Picture, PictureSet } from '@/lib/floor/model/l2/asset';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { useFloorKeys } from '../../keys';
 import ClipPlayer from '../../media/ClipPlayer';
 import type { DeskContext } from '../L2Page';
@@ -27,9 +28,11 @@ function Thumb({ p, src, on, ground, label, onPick }: { p: Picture; src: string;
   // eslint-disable-next-line @next/next/no-img-element
   const img = <img src={src} alt="" loading="lazy" draggable={false} style={cropStyle(p.cell)} />;
   return (
-    <button type="button" className={s.thumb} data-ground={ground} aria-pressed={on} aria-label={label ?? p.name} title={label ?? p.name} onClick={onPick}>
+    <Tooltip content={label ?? p.name}>
+    <button type="button" className={s.thumb} data-ground={ground} aria-pressed={on} aria-label={label ?? p.name} onClick={onPick}>
       {p.cell && p.w && p.h ? <span className={s.crop} style={{ aspectRatio: `${p.w} / ${p.h}` }}>{img}</span> : img}
     </button>
+    </Tooltip>
   );
 }
 
@@ -92,7 +95,7 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
             <output aria-live="off">{percent(scale)}</output>
             <button type="button" aria-label="Zoom in" onClick={() => setZoom(stepZoom(scale, 1))}>+</button>
             <button type="button" aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')}>Fit</button>
-            <button type="button" aria-pressed={zoom === 1} onClick={() => setZoom(1)} title="One picture pixel per screen pixel">True pixels</button>
+            <Tooltip content="One picture pixel per screen pixel"><button type="button" aria-pressed={zoom === 1} onClick={() => setZoom(1)}>True pixels</button></Tooltip>
           </div>
         )}
         {numbered || canLine ? (
@@ -105,7 +108,7 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
         {drawings && mode === 'one' ? (
           <div className={s.group}><button type="button" aria-pressed={playing} onClick={() => { if (!playing) { setZoom('fit'); if (!picked?.cell) setPicked(drawings[0]); } setPlaying(!playing); }}>{playing ? 'Stop' : `Play the ${drawings.length} drawings`}</button></div>
         ) : null}
-        {mode === 'flip' || playing ? <div className={s.caption} title="The files carry no timing; the speed is only for looking.">Poof{'\u2019'}s speed, not the game{'\u2019'}s</div> : null}
+        {mode === 'flip' || playing ? <div className={s.caption}>Poof{'\u2019'}s speed, not the game{'\u2019'}s</div> : null}
         {mode === 'lineup' && absent ? <div className={s.caption}>{absent}</div> : null}
         {mode === 'one' && picked && !playing ? <div className={s.caption}><b>{picked.name}</b></div> : null}
       </div>

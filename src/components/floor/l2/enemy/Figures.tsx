@@ -32,8 +32,8 @@ export function Figures({ id, name, figures, one = 'enemy', many = 'enemies', sh
               <header><h3>{f.label}</h3><b>{f.value}{f.unit ? <i>{f.value === 1 ? f.unit.replace(/^hits$/, 'hit') : f.unit}</i> : null}</b></header>
               {f.note ? <p className={s.note} data-warn={short && f.key === 'reach' ? '' : undefined}>{f.note}</p> : null}
               {alone ? <div className={s.versus}>No other {one} has this figure.</div> : <div className={s.track} role="img" aria-label={`${name}: ${val(f, f.value)}. ${rankWords(f.value, f.others, one)}.`}>
-                {f.others.filter((o) => o.id !== id).map((o) => <span key={o.id} style={at(o.value)} title={`${o.name}: ${val(f, o.value)}`} />)}
-                {them ? <span className={s.them} style={at(them.value)} title={`${them.name}: ${val(f, them.value)}`} /> : null}
+                {f.others.filter((o) => o.id !== id).map((o) => <span key={o.id} style={at(o.value)} />)}
+                {them ? <span className={s.them} style={at(them.value)} /> : null}
                 <span className={s.me} style={at(f.value)} />
               </div>}
               {alone ? null : them

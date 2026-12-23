@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { GraphDoc } from '@/lib/floor/model/l2/graph';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { focusNear, useFloorKeys } from '../../keys';
 import { nearest, type Way } from './move';
 import { buildScene, estimate, fitZoom, stepZoom, twoWay, type Measure, type Scene } from './scene';
@@ -168,9 +169,9 @@ export default function Diagram({ doc, pick, onPick, warn, marks, now, been, bar
     <div className={s.bar}>
       {bar}
       <div className={s.zoom} role="group" aria-label="Zoom">
-        <button type="button" disabled={stepZoom(zoom, -1) === zoom} onClick={() => setOwn(stepZoom(zoom, -1))} aria-label="Zoom out" title="Zoom out (-)">{'\u2212'}</button>
-        <button type="button" onClick={() => setOwn(null)} aria-label="Fit the diagram" title="Fit (0)">Fit</button>
-        <button type="button" disabled={stepZoom(zoom, 1) === zoom} onClick={() => setOwn(stepZoom(zoom, 1))} aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <Tooltip content="Zoom out (-)"><button type="button" disabled={stepZoom(zoom, -1) === zoom} onClick={() => setOwn(stepZoom(zoom, -1))} aria-label="Zoom out">{'\u2212'}</button></Tooltip>
+        <Tooltip content="Fit (0)"><button type="button" onClick={() => setOwn(null)} aria-label="Fit the diagram">Fit</button></Tooltip>
+        <Tooltip content="Zoom in (+)"><button type="button" disabled={stepZoom(zoom, 1) === zoom} onClick={() => setOwn(stepZoom(zoom, 1))} aria-label="Zoom in">+</button></Tooltip>
       </div>
     </div>
     <div className={s.stage}>
@@ -189,12 +190,12 @@ export default function Diagram({ doc, pick, onPick, warn, marks, now, been, bar
 
 /** The sign a marked link carries, with its words for a reader who does not see it. */
 export function Sign({ m }: { m: { say: string; grave: boolean } }) {
-  return <i className={s.sign} data-mark={m.grave ? 'grave' : 'light'} role="img" aria-label={m.say} title={m.say}>{m.grave ? '!' : '\u2013'}</i>;
+  return <i className={s.sign} data-mark={m.grave ? 'grave' : 'light'} role="img" aria-label={m.say}>{m.grave ? '!' : '\u2013'}</i>;
 }
 
 function FoldedSign({ say, grave, n }: { say: string; grave: boolean; n: number }) {
   const words = `${n} of the ways here: ${say.charAt(0).toLowerCase()}${say.slice(1)}`;
-  return <i className={s.sign} data-folded="" data-mark={grave ? 'grave' : 'light'} role="img" aria-label={words} title={words}>{grave ? '!' : '\u2013'} {n}</i>;
+  return <i className={s.sign} data-folded="" data-mark={grave ? 'grave' : 'light'} role="img" aria-label={words}>{grave ? '!' : '\u2013'} {n}</i>;
 }
 
 function Sheet({ doc, scene, zoom, pick, onPick, warn, marks, now, been, stop, onVisit }: Omit<DiagramProps, 'bar'> & { scene: Scene; zoom: number; stop?: string; onVisit: (id: string) => void }) {

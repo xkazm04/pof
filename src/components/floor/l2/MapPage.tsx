@@ -11,6 +11,8 @@ import type { FloorL2Item, JsonValue, MediaItem } from '@/lib/floor/types';
 import { groundOf } from '@/lib/floor/read/l2/ground';
 import { normalizeState } from '@/lib/floor/states';
 import { Markdown } from '@/components/floor/md/Markdown';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
 import { recordTitle } from './L2Page';
@@ -62,7 +64,7 @@ function Census({ ctx, item }: { ctx: DeskContext; item: Zone }) {
   return (
     <div className={s.surveyCensus} data-role="l2-map-census">
       {other && known.length ? <span className={s.quiet}>{`Planned for ${other.name}:`}</span> : null}
-      {known.map(([k, o]) => <span key={k} className={s.counted} title={o.note}><b>{String(o.value)}</b><span>{o.value === 1 ? one(noun(k, o.unit)) : noun(k, o.unit)}</span></span>)}
+      {known.map(([k, o]) => <Noted key={k} note={o.note}><span className={s.counted}><b>{String(o.value)}</b><span>{o.value === 1 ? one(noun(k, o.unit)) : noun(k, o.unit)}</span></span></Noted>)}
       {none.length ? <span className={s.quiet}>{`None recorded: ${none.map(([k, o]) => noun(k, o.unit)).join(', ')}`}</span> : null}
       {open.length ? (
         <button type="button" onClick={() => ctx.dialog(`Not counted in ${recordTitle(ctx.page)}`, <>{open.map(([k, o]) => <Section key={k} title={human(k)}><Note>{o.note ?? 'No source counts them.'}</Note></Section>)}</>)}>
@@ -223,9 +225,11 @@ export default function MapPage({ ctx, item }: { ctx: DeskContext; item: Zone })
               {med.length ? (
                 <span className={s.thumbs}>
                   {med.map((m, i) => (
-                    <button key={m.path} type="button" className={s.thumb} aria-pressed={show === i} title={basis(m)} onClick={() => setShow(i)}>
+                    <Tooltip key={m.path} content={basis(m)}>
+                    <button type="button" className={s.thumb} aria-pressed={show === i} onClick={() => setShow(i)}>
                       <Still ctx={ctx} m={m} /><span>{word(m, med)}</span>
                     </button>
+                    </Tooltip>
                   ))}
                 </span>
               ) : null}

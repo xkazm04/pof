@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import type { EnemyAppearance, EnemyItem } from '@/lib/floor/model/l2/enemy';
 import type { MediaItem } from '@/lib/floor/types';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { count } from '../../hall/format';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
@@ -36,7 +37,7 @@ function Look({ ctx, item }: { ctx: DeskContext; item: EnemyItem }) {
           <div className={s.caption}><b>{basis(m)}</b>{item.mediaNote ? plain(item.mediaNote) : isGif(m) ? 'Its attack, as drawn for the game' : null}</div>
           {media.length > 1 ? (
             <div className={s.thumbs}>
-              {media.map((x, i) => <button key={x.path} type="button" aria-pressed={i === at} aria-label={`Show ${plain(cap(compact(x.label)))}`} title={plain(cap(compact(x.label)))} onClick={() => setAt(i)}><Still ctx={ctx} m={x} frame={0} w={120} /></button>)}
+              {media.map((x, i) => <Tooltip key={x.path} content={plain(cap(compact(x.label)))}><button type="button" aria-pressed={i === at} aria-label={`Show ${plain(cap(compact(x.label)))}`} onClick={() => setAt(i)}><Still ctx={ctx} m={x} frame={0} w={120} /></button></Tooltip>)}
             </div>
           ) : null}
         </>

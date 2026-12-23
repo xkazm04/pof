@@ -44,7 +44,7 @@ export function Checklist({ checks, notes }: { checks: readonly Check[]; notes?:
       {checks.map((c, i) => {
         const { key, look } = stateLook(c.state);
         return (
-          <li key={i} data-s={key} title={look.word}>
+          <li key={i} data-s={key}>
             <i aria-hidden="true">{look.glyph}</i>
             <span>{plain(c.label)}<span className={s.word}>, {look.word}</span>{notes && c.note && !/^none\.?$/i.test(c.note) ? <small>{plain(c.note)}</small> : null}</span>
           </li>

@@ -2,6 +2,7 @@
 
 /** The reading column of a graph page: what the checks found, and the chosen state, screen, line or rule in full. */
 import type { GraphCheck, GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Icon } from '../../media/Icon';
 import { count } from '../../hall/format';
 import { Section, plain } from '../parts';
@@ -33,7 +34,7 @@ export function Checks({ checks, onShow, marking }: { checks: readonly GraphChec
       <ul className={s.checks}>
         {[...checks].sort((a, b) => 'warn good note'.indexOf(a.tone) - 'warn good note'.indexOf(b.tone)).map((c) => (
           <li key={c.key} data-tone={c.tone}>
-            <i title={TONE[c.tone]} aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i>
+            <i aria-label={TONE[c.tone]} role="img">{GLYPH[c.tone]}</i>
             <b>{c.title}</b>
             <p>{c.text}</p>
             {onShow && c.tone === 'warn' && c.nodes.length ? <button type="button" onClick={() => onShow(c.nodes[0])}>Show on the diagram</button> : null}
@@ -86,7 +87,7 @@ function Ways({ doc, edges, to, onPick }: { doc: GraphDoc; edges: readonly Graph
             {e.label || e.kind === 'influence' ? <span>{[e.label, sway(e)].filter(Boolean).join(' ')}</span> : null}
             <Icon name={to ? 'open' : 'back'} size={15} />
           </button>
-          {(e.condition && e.condition !== e.label) || e.facts?.length ? <button type="button" className={s.rulePage} title={`Read this ${doc.words.edge} in full`} aria-label={`Read this ${doc.words.edge} in full: ${e.label ?? nameOf(doc, to ? e.to : e.from)}`} onClick={() => onPick({ edge: e.id })}><Icon name="file" size={15} /></button> : null}
+          {(e.condition && e.condition !== e.label) || e.facts?.length ? <Tooltip content={`Read this ${doc.words.edge} in full`}><button type="button" className={s.rulePage} aria-label={`Read this ${doc.words.edge} in full: ${e.label ?? nameOf(doc, to ? e.to : e.from)}`} onClick={() => onPick({ edge: e.id })}><Icon name="file" size={15} /></button></Tooltip> : null}
         </div>
       ))}
     </div>

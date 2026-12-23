@@ -6,6 +6,7 @@
  * its lines and people, and in one sentence what is not recorded.
  */
 import type { JsonValue } from '@/lib/floor/types';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { DeskContext } from './L2Page';
 import type { LineStats } from './checklist';
 import { count } from '../hall/format';
@@ -34,9 +35,11 @@ export function Progress({ nodes, only, onOnly }: { nodes: readonly QNode[]; onl
     <div className={s.progress} role="group" aria-label="Progress of this act">
       <div className={s.bar} aria-hidden="true">{BOARD_STATES.map((k) => (n(k) ? <i key={k} data-s={stateLook(k).key} style={{ flex: n(k) }} /> : null))}</div>
       {BOARD_STATES.filter(n).map((k) => (
-        <button key={k} type="button" className={s.chip} aria-pressed={only === k} onClick={() => onOnly(only === k ? null : k)} title={only === k ? 'Show all beats' : `Point at the ${stateLook(k).look.word.toLowerCase()} beats`}>
+        <Tooltip key={k} content={only === k ? 'Show all beats' : `Point at the ${stateLook(k).look.word.toLowerCase()} beats`}>
+        <button type="button" className={s.chip} aria-pressed={only === k} onClick={() => onOnly(only === k ? null : k)}>
           <StateFlag state={k} label={`${n(k)} ${stateLook(k).look.word.toLowerCase()}`} />
         </button>
+        </Tooltip>
       ))}
     </div>
   );
@@ -65,7 +68,7 @@ export default function QuestMapBoard({ ctx, item, node, only, stats, onPick }: 
                   {faces.length ? (
                     // Game pictures served as-is (thumbnails of a record); next/image would re-encode them.
                     // eslint-disable-next-line @next/next/no-img-element
-                    <span className={s.faces}>{faces.map((f) => <img key={f.key} src={f.image} alt={f.name} title={f.name} loading="lazy" />)}</span>
+                    <span className={s.faces}>{faces.map((f) => <img key={f.key} src={f.image} alt={f.name} loading="lazy" />)}</span>
                   ) : null}
                 </button>
               </li>
