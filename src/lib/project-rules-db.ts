@@ -359,9 +359,10 @@ export function upsertRule(rule: ProjectRule): ProjectRule {
   );
 }
 
-export function deleteRule(id: string): void {
+/** @returns false when no rule has that id. */
+export function deleteRule(id: string): boolean {
   ensureTable();
-  getDb().prepare('DELETE FROM project_rules WHERE id = ?').run(id);
+  return getDb().prepare('DELETE FROM project_rules WHERE id = ?').run(id).changes > 0;
 }
 
 /**

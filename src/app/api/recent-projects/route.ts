@@ -4,6 +4,7 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { countAllChecklists } from '@/lib/checklist-progress';
 import { progressRowId, readProgress } from '@/lib/project-progress-db';
+import { DEFAULT_UE_VERSION } from '@/lib/engine-facts';
 
 interface RecentProjectRow {
   id: string;
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
           ue_version = excluded.ue_version,
           checklist_json = excluded.checklist_json,
           last_opened_at = datetime('now')
-      `).run(id, projectName, projectPath, ueVersion ?? '5.5', checklistJson);
+      `).run(id, projectName, projectPath, ueVersion ?? DEFAULT_UE_VERSION, checklistJson);
 
       // Return the freshened list so the client can update state without a follow-up GET.
       return apiSuccess({ id, projects: loadRecentProjects(db) });
@@ -109,16 +110,16 @@ export async function POST(req: NextRequest) {
     if (action === 'touch') {
       const { projectId: pid } = body;
       if (typeof pid !== 'string' || !pid) return apiError('projectId required', 400);
-      db.prepare("UPDATE recent_projects SET last_opened_at = datetime('now') WHERE id = ?").run(pid);
+      const { changes } = db.prepare("UPDATE recent_projects SET last_opened_at = datetime('now') WHERE id = ?").run(pid);
       // Return the freshened list so the client can update state without a follow-up GET.
-      return apiSuccess({ touched: true, projects: loadRecentProjects(db) });
+      return apiSuccess({ touched: changes > 0, projects: loadRecentProjects(db) });
     }
 
     if (action === 'remove') {
       const { projectId: pid } = body;
       if (typeof pid !== 'string' || !pid) return apiError('projectId required', 400);
-      db.prepare('DELETE FROM recent_projects WHERE id = ?').run(pid);
-      return apiSuccess({ removed: true });
+      const { changes } = db.prepare('DELETE FROM recent_projects WHERE id = ?').run(pid);
+      return apiSuccess({ removed: changes > 0 });
     }
 
     return apiError(`Unknown action: ${action}`, 400);

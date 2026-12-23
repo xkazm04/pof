@@ -97,7 +97,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const id = req.nextUrl.searchParams.get('id');
     if (!id) return apiError('id is required', 400);
-    deleteRule(id);
+    if (!deleteRule(id)) return apiError('No rule has that id', 404);
     return apiSuccess({ id });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'project-rules DELETE failed', 500);
