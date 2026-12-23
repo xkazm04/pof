@@ -63,6 +63,13 @@ test('pof_decide_list reads the studio route and keeps the latest round only; ex
   const one = summarizeStudio(STUDIO, 'ex-1') as Record<string, any>;
   assert.equal(one.exploration.allRounds.length, 2);
   assert.equal(one.exploration.allRounds[0].variants[0].files, 2);
+  assert.match(one.exploration.allRounds[0].variants[0].paths, /restart or update Poof/);
+  const withPaths = structuredClone(STUDIO) as Record<string, any>;
+  Object.assign(withPaths.explorations[0].rounds[0].variants[0], { body: 'Trade-offs', fileList: [{ path: 'C:/p/a.png', folder: 'Poof' }, { path: 'C:/p/b.png', folder: 'Poof', gone: true }] });
+  const full = (summarizeStudio(withPaths, 'ex-1') as Record<string, any>).exploration.allRounds[0].variants[0];
+  assert.equal(full.body, 'Trade-offs');
+  assert.deepEqual(full.files, [{ path: 'C:/p/a.png', folder: "Poof's folder" }, { path: 'C:/p/b.png', folder: "Poof's folder", gone: 'the file is gone' }]);
+  assert.equal((summarizeStudio(withPaths) as Record<string, any>).explorations[0].latestRound[0].variants[0].body, undefined, 'the overview stays short');
   assert.throws(() => summarizeStudio(STUDIO, 'ex-nope'), /no exploration/);
 });
 

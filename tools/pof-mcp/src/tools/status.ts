@@ -1,5 +1,5 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
-import { emptyNote, ownerInbox, phraseStudioItem } from './waiting.js';
+import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
 
 /**
  * The status family (Floor Plan WP2, 2026-12-17): the tools the owner's own LLM agent uses to onboard a game into
@@ -250,6 +250,11 @@ function phraseClick(item: Rec, snap?: unknown): Rec {
   const name = view?.label ? `"${String(view.label)}" (${dimension})` : `${dimension ?? 'a decision'}`;
   const target = { dimension, ...(view?.label ? { label: view.label } : {}), ...(view?.question ? { question: view.question } : {}) };
   const moved = p.from !== undefined && p.to !== undefined ? ` It went from ${String(p.from)} to ${String(p.to)}.` : '';
+
+  const pick = item.kind === 'answer' ? phrasePick(p.pick, str(item.gameId) ?? str(s.gameId) ?? '') : null;
+  if (pick) {
+    return { ...base, target, ...pick.fields, said: pick.said, todo: `That is the owner's pick and it is written as the answer; do not re-ask it. Open its files before you build from it. ${ALIGN}; ${ack}` };
+  }
 
   if (item.kind === 'answer') {
     return {

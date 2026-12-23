@@ -114,7 +114,7 @@ export function ensureStudioTables(db: Database.Database): void {
   `);
   // Columns added after the first schema (pof.studio/1 stays: both are optional on the wire).
   addMissingColumns(db, 'studio_variants', { recommended: 'INTEGER NOT NULL DEFAULT 0' });
-  addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT' });
+  addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT', pick_inbox_id: 'TEXT' });
 }
 
 // Keyed on the live handle so a swapped connection re-runs the DDL.
@@ -139,6 +139,8 @@ export interface ExplorationRow {
   created_at: string;
   updated_at: string;
   owner_note: string | null;
+  /** The status inbox item the pick wrote: how the inbox read finds what was picked. */
+  pick_inbox_id?: string | null;
 }
 
 export interface RoundRow {

@@ -69,6 +69,38 @@ export function phraseStudioItem(item: Rec, gameId: string): Rec {
     moved || `Read the earlier rounds (${read}), make the variants and add them with pof_decide_add_round.`);
 }
 
+/** The most files of one option an item names; the rest are counted and read with pof_decide_list. */
+const PICK_FILES = 40;
+const PICK_BODY = 600;
+
+const fileLine = (f: Rec) => ({ path: f.path, folder: `${String(f.folder)}'s folder`, ...(f.gone ? { gone: 'the file is gone' } : {}) });
+
+/**
+ * A click that was a pick in the Hall (`payload.pick`, `ownerPick.ts`): the option, the owner's notes and its files, so
+ * the agent can open what was picked. Null for any other click.
+ */
+export function phrasePick(pick: unknown, gameId: string): { said: string; fields: Rec } | null {
+  if (!isObj(pick)) return null;
+  const files = arr(pick.files).filter(isObj).map(fileLine);
+  const others = arr(pick.others).filter(isObj).map(markLine);
+  const body = str(pick.body);
+  const full = `pof_decide_list { gameId: "${gameId}", explorationId: "${String(pick.explorationId)}" }`;
+  const notes = [str(pick.note) ? `On it they wrote: "${String(pick.note)}".` : '', str(pick.ownerNote) ? `On the question: "${String(pick.ownerNote)}".` : '',
+    others.length ? `On the other options: ${others.join('; ')}.` : ''].filter(Boolean).join(' ');
+  return {
+    said: `The owner picked option ${String(pick.label)} of round ${String(pick.round)} for "${String(pick.question)}" (${String(pick.dimension)}): "${String(pick.summary)}".${notes ? ` ${notes}` : ''}`,
+    fields: {
+      pick: {
+        dimension: pick.dimension, explorationId: pick.explorationId, round: pick.round, option: pick.label, variantId: pick.variantId,
+        ...(str(pick.note) ? { ownerNote: pick.note } : {}), ...(others.length ? { otherOptions: others } : {}),
+        ...(body ? { body: body.length > PICK_BODY ? `${body.slice(0, PICK_BODY)}… (${body.length - PICK_BODY} more characters: ${full})` : body } : {}),
+        ...(files.length ? { files: files.slice(0, PICK_FILES) } : {}),
+        ...(files.length > PICK_FILES ? { moreFiles: `${files.length - PICK_FILES} more: ${full}` } : {}),
+      },
+    },
+  };
+}
+
 /** The inbox read: clicks and Studio items. `missing` says why the Studio half is absent (an older Poof). */
 export function ownerInbox(res: unknown): { clicks: Rec[]; studio: Rec[]; hasStatus: boolean; missing?: string } {
   const r = isObj(res) ? res : {};

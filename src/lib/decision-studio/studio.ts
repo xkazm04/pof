@@ -487,6 +487,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         const r = recordOwnerAction(gameId, { kind: 'answer', dimension: ex.dimension, value }, { now: new Date(at) });
         if (!r.ok) refuse(`the pick was not recorded: ${r.error}`, r.status);
         out.inboxId = r.data.inboxId;
+        db.prepare('UPDATE studio_explorations SET pick_inbox_id = ? WHERE id = ?').run(r.data.inboxId, ex.id);
         // The decision is made: a run still working on it could only bring a round that is refused, so it is stopped.
         stop = runningCouncilRuns(db, ex.id);
         db.prepare(`UPDATE studio_council_runs SET state = 'failed', note = 'stopped: the decision was made', settled_at = ? WHERE exploration_id = ? AND state = 'running'`).run(at, ex.id);

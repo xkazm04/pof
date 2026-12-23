@@ -436,6 +436,20 @@ test('poof_inbox holds the Hall items too, oldest first, and never says nothing 
   assert.match(bare.note, /registered and has no project status yet/);
 });
 
+test('a pick item names the decision, exploration, round, option, the notes and each file with its folder', () => {
+  const pick = {
+    explorationId: 'ex-1', dimension: 'look.animation', question: 'Rig or sprites?', round: 2, variantId: 'v-b', label: 'B', summary: 'Sprites',
+    body: 'b'.repeat(700), note: 'darker', others: [{ round: 2, label: 'A', verdict: 'drop', note: 'stiff' }],
+    files: [{ path: 'C:/p/walk.png', folder: 'Poof' }, { path: 'C:/p/idle.png', folder: 'Poof', gone: true }],
+  };
+  const out = phraseInboxItem({ id: 'ib-1', gameId: 'demo', kind: 'answer', dimension: 'look.animation', payload: { value: 'Sprites (picked ...)', pick } }) as Record<string, any>;
+  assert.match(out.said, /picked option B of round 2 for "Rig or sprites\?" \(look\.animation\): "Sprites"\. On it they wrote: "darker"\. On the other options: round 2 A dropped: "stiff"/);
+  assert.equal(out.pick.explorationId, 'ex-1');
+  assert.deepEqual(out.pick.files, [{ path: 'C:/p/walk.png', folder: "Poof's folder" }, { path: 'C:/p/idle.png', folder: "Poof's folder", gone: 'the file is gone' }]);
+  assert.match(out.pick.body, /100 more characters: pof_decide_list/);
+  assert.match(out.todo, /poof_inbox_ack \{ gameId: "demo", id: "ib-1"/);
+});
+
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('the guide covers (a)-(j), the records and whose a file is, stays under ~1500 words and names no game', async () => {

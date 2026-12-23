@@ -1,5 +1,5 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
-import { ownerInbox, phraseStudioItem } from './waiting.js';
+import { POOF_IS_OLDER, ownerInbox, phraseStudioItem } from './waiting.js';
 
 /**
  * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's Hall in the Floor Plan
@@ -22,7 +22,7 @@ export const REQUEST_SETTLE_STATES = ['done', 'failed'] as const;
 export const DECIDE_LIST_CAP = 20;
 
 export const decidePaths = {
-  studio: (g: string, dimension?: string) => `/api/games/${g}/studio${qs({ dimension })}`,
+  studio: (g: string, dimension?: string, explorationId?: string) => `/api/games/${g}/studio${qs({ dimension, explorationId })}`,
   open: (g: string) => `/api/games/${g}/studio/explorations`,
   rounds: (g: string, explorationId: string) => `/api/games/${g}/studio/explorations/${encodeURIComponent(explorationId)}/rounds`,
   requests: (g: string) => `/api/games/${g}/studio/requests`,
@@ -35,13 +35,21 @@ const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !A
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 
-/** One variant, short: what it answers, its verdict and note, how many files. */
-function variantLine(v: Rec): Rec {
+/**
+ * One variant: what it answers, its verdict and note. In the overview only a count of its files; in the exploration read
+ * in full its body and each file's whole path, folder and whether it is gone.
+ */
+function variantLine(v: Rec, full: boolean): Rec {
   const files = arr(v.files);
+  const paths = arr(v.fileList).filter(isObj);
   return {
     id: v.id, label: v.label, kind: v.kind, summary: v.summary, verdict: v.verdict,
     ...(v.note ? { note: v.note } : {}),
-    ...(files.length ? { files: files.length } : {}),
+    ...(full && v.body ? { body: v.body } : {}),
+    ...(files.length ? { files: full && paths.length
+      ? paths.map((f) => ({ path: f.path, folder: `${String(f.folder)}'s folder`, ...(f.gone ? { gone: 'the file is gone' } : {}) }))
+      : files.length } : {}),
+    ...(full && files.length && !paths.length ? { paths: POOF_IS_OLDER } : {}),
     ...(isObj(v.source) ? { source: v.source } : {}),
   };
 }
@@ -57,7 +65,7 @@ function explorationView(e: Rec, full: boolean): Rec {
     [full ? 'allRounds' : 'latestRound']: shownRounds.map((r) => ({
       id: r.id, n: r.n, by: r.by, blind: r.blind, direction: r.direction,
       ...(r.councilRunId ? { councilRunId: r.councilRunId } : {}),
-      variants: arr(r.variants).filter(isObj).map(variantLine),
+      variants: arr(r.variants).filter(isObj).map((v) => variantLine(v, full)),
     })),
   };
 }
@@ -106,14 +114,15 @@ export const DECIDE_TOOLS: ToolDef[] = [
     annotations: readOnly('Decision Studio: list'),
     description:
       'The Decision Studio of a game (answered by the owner in the Floor Plan\'s Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner\'s verdict and note). '
-      + 'Also counts the owner\'s pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, or `dimension` to filter. '
+      + 'Also counts the owner\'s pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, with each option\'s body and the path of each of its files, or `dimension` to filter. '
       + 'Seat identity stays hidden on blind rounds until the owner picks.',
     inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'Only explorations of this decision id (e.g. "look.animation").' }, explorationId: EXPLORATION_ID }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game with no explorations answers an empty list.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
-      const res = await pof.get(decidePaths.studio(gameId, optStr(args, 'dimension')));
-      return summarizeStudio(res, optStr(args, 'explorationId'));
+      const explorationId = optStr(args, 'explorationId');
+      const res = await pof.get(decidePaths.studio(gameId, optStr(args, 'dimension'), explorationId));
+      return summarizeStudio(res, explorationId);
     },
   },
   {

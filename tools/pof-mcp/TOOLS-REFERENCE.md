@@ -247,7 +247,7 @@ Decision Studio (answered in the Floor Plan's Hall, /?g=<gameId>&at=hall) — op
 
 ### `pof_decide_list`
 
-The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner's verdict and note). Also counts the owner's pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, or `dimension` to filter. Seat identity stays hidden on blind rounds until the owner picks.
+The Decision Studio of a game (answered by the owner in the Floor Plan's Hall, /?g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner's verdict and note). Also counts the owner's pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, with each option's body and the path of each of its files, or `dimension` to filter. Seat identity stays hidden on blind rounds until the owner picks.
 
 **Annotations:** read-only · idempotent
 

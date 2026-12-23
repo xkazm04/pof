@@ -4,7 +4,11 @@ vi.hoisted(() => {
   const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
   process.env.POF_DB_PATH = `${dir}/pof-vitest/owner-inbox-${process.pid}-${Date.now()}/pof.db`;
 });
+import fs from 'node:fs';
+import path from 'node:path';
 import { NextRequest } from 'next/server';
+import { GET as studioGET } from '@/app/api/games/[gameId]/studio/route';
+import { exploreRoot } from '@/lib/decision-studio/fileArea';
 import { GET as inboxGET } from '@/app/api/games/[gameId]/status/inbox/route';
 import { POST as ackPOST } from '@/app/api/games/[gameId]/status/inbox/ack/route';
 import { GET as statusGET } from '@/app/api/games/[gameId]/status/route';
@@ -108,6 +112,33 @@ describe('the one inbox', () => {
     expect(after.items.filter((i) => i.kind === 'answer')).toHaveLength(1);
     send({ explorationId: q.id, note: 'and keep the hat' });
     expect((await read()).studio).toMatchObject([{ kind: 'feedback', state: 'picked', words: ['and keep the hat'] }]);
+  });
+
+  it('a pick names the option, the notes and each file, and says which one is gone', async () => {
+    const ex = openExploration(GAME, 'look.ui', 'Which style?');
+    if (!ex.ok) throw new Error(ex.error);
+    const dir = path.join(exploreRoot(GAME), '_in', 'style');
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of ['a.png', 'b.png']) fs.writeFileSync(path.join(dir, f), f);
+    const round = addRound(GAME, ex.data.id, { direction: 'two', by: 'agent', variants: [{ kind: 'image', summary: 'Riso', body: 'Flat inks', copyFrom: [dir] }, { kind: 'text', summary: 'Oil' }] });
+    if (!round.ok) throw new Error(round.error);
+    const [a, b] = round.data.rounds[0].variants;
+    send({ explorationId: ex.data.id, pickVariantId: a.id, note: 'warmer', verdicts: [{ variantId: b.id, verdict: 'drop', note: 'heavy' }] });
+    const roundAt = path.join(exploreRoot(GAME), ex.data.id, round.data.rounds[0].id);
+    fs.rmSync(path.join(roundAt, 'A', 'b.png'));
+
+    const item = (await read()).items.find((i) => (i as { payload?: { pick?: unknown } }).payload?.pick && (i as { dimension?: string }).dimension === 'look.ui') as unknown as { payload: { pick: Record<string, unknown> } };
+    expect(item.payload.pick).toMatchObject({
+      explorationId: ex.data.id, dimension: 'look.ui', round: 1, label: 'A', body: 'Flat inks', ownerNote: 'warmer',
+      others: [{ round: 1, label: 'B', verdict: 'drop', note: 'heavy' }],
+      files: [{ path: path.join(roundAt, 'A', 'a.png'), folder: 'Poof' }, { path: path.join(roundAt, 'A', 'b.png'), folder: 'Poof', gone: true }],
+    });
+
+    const full = await json(await studioGET(req(`/studio?explorationId=${ex.data.id}`), ctx()));
+    const found = (full.data!.explorations as { id: string; rounds: { variants: { fileList?: unknown[] }[] }[] }[]).find((e) => e.id === ex.data!.id)!;
+    expect(found.rounds[0].variants[0].fileList).toHaveLength(2);
+    const overview = await json(await studioGET(req('/studio'), ctx()));
+    expect(JSON.stringify(overview.data)).not.toContain('fileList');
   });
 
   it('refuses an unknown id and names the one it may have meant', async () => {

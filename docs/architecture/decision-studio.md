@@ -54,6 +54,10 @@ Studio always agree.
   replaces it too. A council preset run is Poof's own work and queues nothing.
 - **Settling.** `POST .../status/inbox/ack` takes any of the inbox's ids (`rq-` and `nt-` too: `applied` = done), and a
   request is also settled by `POST .../studio/requests`; either way once. A read settles nothing.
+- **A pick names its files.** The exploration keeps the id of the inbox item its pick wrote (`pick_inbox_id`), so the
+  read adds `payload.pick` (`ownerPick.ts`): the option, the owner's notes, and each file's whole path with whose folder
+  it is in (a variant's files live in Poof's) and `gone` when it is no longer there. `GET /studio?explorationId=` adds the
+  same `fileList` to that one exploration for `pof_decide_list`.
 - An id Poof does not know is refused by these routes and names the close one (`game-status/gameRefusal.ts`).
 - Agent side: pof-mcp `decide` group (`pof_decide_list`, `pof_decide_open`, `pof_decide_add_round`
   with `copyFrom`, `pof_decide_requests`, `pof_decide_answers`, `pof_decide_request_done`); seed script
