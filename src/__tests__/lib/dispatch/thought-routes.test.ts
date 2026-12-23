@@ -4,6 +4,7 @@
  * pattern, built-in game `gtai`, the per-worker test DB). The runner is a double that refuses like its stub: the
  * store write must stand and the answer carry `runner`. `recipes.ts` is a double with no game recipe.
  */
+import fs from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -28,6 +29,7 @@ import { GET as statusGET } from '@/app/api/games/[gameId]/status/route';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
 import { getThought, patchThought } from '@/lib/dispatch/thoughtStore';
 import { mintGateToken } from '@/lib/voice/gate';
+import { pofMcpConfigPath } from '@/lib/dispatch/pofMcpConfig';
 
 const GAME = 'gtai';
 const BROWSER = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors' };
@@ -36,7 +38,7 @@ const ctx = (id?: string) => ({ params: Promise.resolve(id ? { gameId: GAME, id 
 const req = (url: string, body?: unknown, headers: Record<string, string> = {}) =>
   new NextRequest(`http://localhost/api/games/${GAME}${url}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers: { 'Content-Type': 'application/json', host: 'localhost:3007', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 type Env = { success: boolean; data?: Record<string, unknown>; error?: string };
@@ -66,6 +68,8 @@ describe('thoughts routes', () => {
     expect(id).toMatch(/^t-[0-9a-f]{8}$/);
     expect(body.data).toMatchObject({ runner: 'the thought runner is not built yet', thought: { state: 'running', parts: [{ id: 'fit' }] } });
     expect(runner.calls.at(-1)).toEqual(['start', GAME, id]);
+    // The run's tools call back to the address the owner sent it from.
+    expect(JSON.parse(fs.readFileSync(pofMcpConfigPath(), 'utf8')).mcpServers['pof-mcp'].env.POF_APP_ORIGIN).toBe('http://localhost:3007');
     const snap = await json(await statusGET(req('/status'), ctx()));
     expect((snap.data?.thoughts as { id: string }[]).map((t) => t.id)).toContain(id);
     expect((snap.data?.work as { thoughtId?: string }[]).some((w) => w.thoughtId === id)).toBe(true);

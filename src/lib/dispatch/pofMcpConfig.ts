@@ -1,5 +1,5 @@
 /**
- * Server-only (fs): the MCP config a Claude session Poof starts is spawned with (a thought's turn, a Studio thread).
+ * Server-only (fs): the MCP config a Claude session Poof starts is spawned with (a thought's turn).
  *
  * `<dir>/mcp.json` holds ONLY the pof-mcp server, copied from the PoF repo's `.mcp.json` entry, with
  * `POF_APP_ORIGIN` set to the origin the owner reached PoF on (so the tools call back into THIS server, on its
@@ -82,13 +82,23 @@ export function ensurePofMcpConfig(origin: string, deps: PofMcpDeps = {}): Resul
   }
 }
 
+/** The origin the file on disk was written for, or null (no file, or one that cannot be read). */
+function originOnDisk(env: Env): string | null {
+  try {
+    const doc = JSON.parse(fs.readFileSync(pofMcpConfigPath(env), 'utf8')) as { mcpServers?: Record<string, { env?: Record<string, unknown> }> };
+    const origin = doc.mcpServers?.[POF_MCP_SERVER]?.env?.POF_APP_ORIGIN;
+    return typeof origin === 'string' && ORIGIN.test(origin) ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The config path a turn spawns with: the file that is there (a Studio request writes it for the origin the owner is
- * on), or, when there is none, one written for the server's own origin.
+ * The config path a turn spawns with. The routes that send, resume or review a thought write it for the origin the
+ * owner is on (`ensurePofMcpConfig`); a turn the runner starts by itself keeps that origin, or takes the server's own.
+ * Written again each time, so a new operator token or server entry reaches the next turn.
  */
 export function pofMcpConfigForTurn(deps: PofMcpDeps = {}): Result<string, string> {
-  const file = pofMcpConfigPath(deps.env ?? process.env);
-  if (fs.existsSync(file)) return ok(file);
-  const r = ensurePofMcpConfig(getAppOrigin(), deps);
+  const r = ensurePofMcpConfig(originOnDisk(deps.env ?? process.env) ?? getAppOrigin(), deps);
   return r.ok ? ok(r.data.path) : r;
 }

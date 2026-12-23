@@ -8,6 +8,8 @@
 import type { NextRequest } from 'next/server';
 import { ReviewThoughtBodySchema, runParse } from '@pof-std/contracts';
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { getOriginFromRequest } from '@/lib/constants';
+import { ensurePofMcpConfig } from '@/lib/dispatch/pofMcpConfig';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { issuesText } from '@/lib/game-status/writes';
@@ -29,6 +31,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const { thought, next } = r.data;
     let runner: string | undefined;
     if (next === 'continue' || next === 'apply') {
+      ensurePofMcpConfig(getOriginFromRequest(req)); // the run's tools call back to the address the owner is on
       const why = next === 'apply' ? 'apply' : body.value.action === 'send-back' ? 'sent-back' : 'approved';
       const c = continueThought(gameId, thought.id, why);
       if (!c.ok) runner = c.error;

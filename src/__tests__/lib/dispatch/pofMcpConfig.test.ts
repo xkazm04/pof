@@ -48,4 +48,14 @@ describe('the MCP config of a session Poof starts', () => {
     expect(pofMcpConfigForTurn({ env })).toEqual(first);
     expect(read()['pof-mcp'].env.POF_APP_ORIGIN).toBe('http://localhost:3005');
   });
+
+  it('a turn gets the token and the server entry of today, at the address the owner was last on', () => {
+    ensurePofMcpConfig('http://localhost:3005', { env: { ...env, POF_OPERATOR_TOKEN: 'old' } });
+    fs.writeFileSync(path.join(env.POF_GAMES_ROOT, '.mcp.json'), JSON.stringify({ mcpServers: { 'pof-mcp': { command: 'node', args: ['moved.js'] } } }));
+    expect(pofMcpConfigForTurn({ env: { ...env, POF_OPERATOR_TOKEN: 'new' } }).ok).toBe(true);
+    expect(read()['pof-mcp']).toEqual({ command: 'node', args: ['moved.js'], env: { POF_APP_ORIGIN: 'http://localhost:3005', POF_OPERATOR_TOKEN: 'new' } });
+    fs.writeFileSync(pofMcpConfigPath(env), 'half written');
+    expect(pofMcpConfigForTurn({ env }).ok).toBe(true);
+    expect(read()['pof-mcp'].args).toEqual(['moved.js']);
+  });
 });

@@ -6,6 +6,8 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { getOriginFromRequest } from '@/lib/constants';
+import { ensurePofMcpConfig } from '@/lib/dispatch/pofMcpConfig';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { statusGateRefusal } from '@/lib/game-status/gate';
 import { getThought } from '@/lib/dispatch/thoughtStore';
@@ -24,6 +26,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (cur.state !== 'stuck' && cur.state !== 'interrupted') {
       return apiError(`only a stuck or interrupted thought can be resumed (this one is ${cur.state})`, 409);
     }
+    ensurePofMcpConfig(getOriginFromRequest(req)); // the run's tools call back to the address the owner is on
     const c = continueThought(gameId, id, 'resume');
     const thought = getThought(gameId, id) ?? cur;
     return apiSuccess({ thought, ...(c.ok ? {} : { runner: c.error }) });
