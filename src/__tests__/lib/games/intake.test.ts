@@ -4,7 +4,7 @@
  * prefix / usable-vs-planned catalogs and ends in one callback block, and the versioned files are
  * read leniently and written atomically, sorted and only under a POF_GAMES_ROOT override.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -189,6 +189,21 @@ describe('versioned design files', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe('{ not json');
     fs.writeFileSync(file, '{"a":1}');
     expect(readGameCanon('gtai', root)).toMatchObject({ ok: false, error: expect.stringMatching(/expected a JSON array/) });
+  });
+
+  it('waits out a reader that holds the file, and refuses with a reason and no leftover when it never lets go', () => {
+    upsertGameRuleFile('gtai', rule('gtai-a'), root);
+    const dir = path.join(root, 'games/gtai');
+    const real = fs.renameSync.bind(fs);
+    const busy = () => { throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }); };
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementationOnce(busy);
+    try {
+      expect(upsertGameRuleFile('gtai', rule('gtai-b'), root)).toMatchObject({ ok: true });
+      spy.mockImplementation(busy);
+      expect(upsertGameRuleFile('gtai', rule('gtai-c'), root)).toMatchObject({ ok: false, error: expect.stringContaining('EPERM') });
+    } finally { spy.mockImplementation(real); spy.mockRestore(); }
+    expect(fs.readdirSync(dir)).toEqual(['canon.json']);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'canon.json'), 'utf8')).map((r: { id: string }) => r.id)).toEqual(['gtai-a', 'gtai-b']);
   });
 
   it('refuses a write under vitest without POF_GAMES_ROOT', () => {

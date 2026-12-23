@@ -15,6 +15,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { writeTextAtomicSync } from '@/lib/games/atomicJson';
 import { builtInGame } from '@/lib/games/registry';
 import type { GameId } from '@/lib/games/types';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
@@ -75,20 +76,22 @@ export const readGameEntities = (gameId: GameId, root = resolveGamesRoot()) =>
 const ruleKey = (r: ProjectRule) => r.id;
 const entityKey = (e: StoredCatalogEntity) => `${e.catalogId}/${e.id}`;
 
-/** Write the rows sorted by key; returns them in the order written. */
-function writeArray<T>(gameId: GameId, file: DesignFile, rows: readonly T[], key: (row: T) => string, root: string): T[] {
+/** Write the rows sorted by key; returns them in the order written, or why the disk refused. A caller's mistake (no designDir) throws. */
+function writeArray<T>(gameId: GameId, file: DesignFile, rows: readonly T[], key: (row: T) => string, root: string): Result<T[], string> {
   if (process.env.VITEST && !process.env.POF_GAMES_ROOT) {
     throw new Error(`refusing to write games/${gameId}/${file} from a test without POF_GAMES_ROOT`);
   }
   const dir = gameDesignDir(gameId, root);
   if (!dir) throw new Error(`game "${gameId}" has no designDir — it keeps no design truth on disk`);
-  fs.mkdirSync(dir, { recursive: true });
   const sorted = [...rows].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   const full = path.join(dir, file);
-  const tmp = `${full}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(sorted, null, 2)}\n`, 'utf8');
-  fs.renameSync(tmp, full);
-  return sorted;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    writeTextAtomicSync(full, `${JSON.stringify(sorted, null, 2)}\n`);
+  } catch (e) {
+    return { ok: false, error: `${full}: ${e instanceof Error ? e.message : 'write failed'}` };
+  }
+  return { ok: true, data: sorted };
 }
 
 /** Insert or replace one record by key, then write the whole file atomically. */
@@ -97,7 +100,7 @@ function upsertInFile<T>(gameId: GameId, file: DesignFile, row: T, key: (row: T)
   // Never rewrite a file we could not read: that would replace the operator's truth with one row.
   if (!current.ok) return current;
   const next = [...current.data.filter((r) => key(r) !== key(row)), row];
-  return { ok: true, data: writeArray(gameId, file, next, key, root) };
+  return writeArray(gameId, file, next, key, root);
 }
 
 export const upsertGameRuleFile = (gameId: GameId, rule: ProjectRule, root = resolveGamesRoot()) =>
