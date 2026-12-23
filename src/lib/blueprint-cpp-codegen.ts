@@ -64,6 +64,24 @@ export function apiMacroFor(moduleName: string): string {
 export { resolveEventOverride, deriveFunctionSignature, parentIncludeFor } from '@/lib/blueprint-cpp-surface';
 export type { EventOverride } from '@/lib/blueprint-cpp-surface';
 
+/** Static function libraries of the engine module; each lives in `Kismet/<name>.h` (UE 5.8). */
+const FUNCTION_LIBRARIES = [
+  'KismetMathLibrary', 'KismetSystemLibrary', 'GameplayStatics', 'KismetStringLibrary', 'KismetTextLibrary',
+  'KismetArrayLibrary', 'KismetMaterialLibrary', 'KismetRenderingLibrary', 'KismetInputLibrary', 'KismetGuidLibrary',
+] as const;
+
+/** The C++ class of a library named as a path, bare or prefixed; undefined for any other call target. */
+function libraryClass(parent: string | undefined): string | undefined {
+  const bare = parent?.replace(/^.*[./]/, '').replace(/^U(?=[A-Z])/, '');
+  return FUNCTION_LIBRARIES.some((l) => l === bare) ? `U${bare}` : undefined;
+}
+
+/** Calls that return at once and let the graph continue later. */
+const LATENT_CALLS = new Set([
+  'Delay', 'DelayUntilNextTick', 'DelayUntilNextFrame', 'RetriggerableDelay', 'MoveComponentTo',
+  'LoadStreamLevel', 'UnloadStreamLevel', 'LoadAsset', 'LoadAssetClass',
+]);
+
 export function overrideDeclaration(o: EventOverride): string {
   return `virtual void ${o.name}(${o.params}) override;`;
 }
@@ -354,6 +372,11 @@ export function generateCppFromBlueprint(
       sourceLines.push('');
     }
   }
+
+  // The walker names a library class where it calls one; its header goes under our own.
+  const body = sourceLines.join('\n');
+  const libraries = FUNCTION_LIBRARIES.filter((l) => body.includes(`U${l}::`)).map((l) => `#include "Kismet/${l}.h"`);
+  sourceLines.splice(1, 0, ...libraries);
 
   return {
     headerCode: headerLines.join('\n'),
@@ -831,7 +854,12 @@ export function generateNodeLogic(
       // A wired target needs no scope: the call goes through the object.
       const target = resolveTarget(node, endpointIndex, scope);
       const fnName = memberIdentifier(node.memberName);
-      const parent = target.ok && target.prefix ? undefined : node.memberParent;
+      const parent = target.ok && target.prefix ? undefined : libraryClass(node.memberParent) ?? node.memberParent;
+      if (LATENT_CALLS.has(node.memberName) || node.pins.some((p) => p.name === 'LatentInfo')) {
+        // C++ would run the rest of the chain in the same frame.
+        untranslated(node, indent, 'the graph continues after it finishes; move what follows into a function and start it with a timer or a callback');
+        return;
+      }
       if (!target.ok) {
         untranslated(node, indent, target.reason);
       } else if (parent !== undefined && !CPP_IDENTIFIER.test(parent)) {
@@ -839,7 +867,9 @@ export function generateNodeLogic(
       } else if (!fnName) {
         untranslated(node, indent, `function name "${node.memberName}" is not a C++ identifier`);
       } else {
-        const exprs = valueInputPins(node).map((p) => resolveInputExpression(p, endpointIndex, scope));
+        const exprs = valueInputPins(node).map((p): PinExpression =>
+          // Unreal hides this pin and passes the calling object.
+          p.name === 'WorldContextObject' && !p.linkedTo?.length ? { ok: true, code: 'this' } : resolveInputExpression(p, endpointIndex, scope));
         const unresolved = exprs.find((e) => !e.ok);
         if (unresolved && !unresolved.ok) {
           // Emitting the call with a hole (or with the pin's own name in the
