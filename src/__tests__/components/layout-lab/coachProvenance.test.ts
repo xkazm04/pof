@@ -169,6 +169,7 @@ describe('doneHeadline', () => {
 
   it('says nothing about provenance for an empty pipeline', () => {
     const h = doneHeadline(p({ total: 0, solid: 0 }));
-    expect(h.verified).toBe(true);
+    expect(h.detail).toBe('');
+    expect(h.verified).toBe(false); // nothing was checked, so nothing is "All done."
   });
 });

@@ -131,6 +131,7 @@ export interface DoneHeadline {
  * operator has somewhere to go.
  */
 export function doneHeadline(p: DoneProvenance): DoneHeadline {
+  if (p.total === 0) return { verified: false, headline: 'No steps to check here.', detail: '' };
   if (p.weak === 0) {
     return { verified: true, headline: 'All done.', detail: '' };
   }
