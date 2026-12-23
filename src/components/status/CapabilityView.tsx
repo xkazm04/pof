@@ -36,8 +36,10 @@ const mono = 'var(--lab-font-mono)';
 
 /** Shared track list for the column legend AND every row, so the three columns line up
  *  down the whole list. The gap column is a capped track (not `auto` + an inner maxWidth)
- *  — an `auto` track resolves per-row, which let short/long gap statements drift apart. */
-const GRID_COLUMNS = 'minmax(150px, 1.2fr) minmax(120px, 1fr) minmax(0, 420px)';
+ *  — an `auto` track resolves per-row, which let short/long gap statements drift apart.
+ *  Below `md` the three parts stack: the first two tracks alone fill a phone, which left the
+ *  third one word wide and pushed the page 62px sideways. The legend heads columns, so it goes. */
+const GRID_COLUMNS = 'md:grid-cols-[minmax(150px,1.2fr)_minmax(120px,1fr)_minmax(0,420px)]';
 
 /** Provenance sub-label: which project-derived evidence stream fed the grade. */
 const STREAM_LABEL: Record<CapabilityRow['stream'], string> = {
@@ -82,12 +84,10 @@ function Row({ row, onFilter }: { row: CapabilityRow; onFilter: (klass: string) 
     <li>
       <button
         type="button"
-        className="focus-ring"
+        className={`focus-ring grid ${GRID_COLUMNS}`}
         onClick={() => onFilter(row.klass)}
         title={`Open the Pipelines map filtered to ${row.label} steps`}
         style={{
-          display: 'grid',
-          gridTemplateColumns: GRID_COLUMNS,
           gap: 'var(--lab-s3)',
           alignItems: 'start',
           width: '100%',
@@ -274,9 +274,8 @@ export function CapabilityView({ onFilterClass }: { onFilterClass: (klass: strin
         <>
           {/* Column legend — the third column is an unlabeled prose block otherwise. */}
           <div
+            className={`hidden md:grid ${GRID_COLUMNS}`}
             style={{
-              display: 'grid',
-              gridTemplateColumns: GRID_COLUMNS,
               gap: 'var(--lab-s3)',
               // +1px absorbs the rows' border so the legend's tracks land on the rows'.
               padding: '0 calc(var(--lab-s3) + 1px) var(--lab-s1)',
