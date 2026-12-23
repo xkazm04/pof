@@ -1,7 +1,7 @@
 /** A window over the page that closes gives the focus back to the control it was opened from. */
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { createRef, useState, type ReactNode } from 'react';
+import { createRef, StrictMode, useState, type ReactNode } from 'react';
 import { floorFixture } from '@/lib/floor/fixtures';
 
 vi.mock('@/components/floor/shell/sources', () => ({
@@ -24,8 +24,8 @@ function Host({ children }: { children: (close: () => void) => ReactNode }) {
   const [on, setOn] = useState(false);
   return <><button type="button" data-testid="opener" onClick={() => setOn(true)}>Open</button>{on ? children(() => setOn(false)) : null}</>;
 }
-const opened = (children: (close: () => void) => ReactNode) => {
-  const r = render(<Host>{children}</Host>);
+const opened = (children: (close: () => void) => ReactNode, strict = false) => {
+  const r = render(<Host>{children}</Host>, strict ? { wrapper: StrictMode } : undefined);
   const opener = r.getByTestId('opener');
   opener.focus();
   fireEvent.click(opener);
@@ -58,4 +58,11 @@ it('Find, when it is closed; a result that opens takes the focus itself', async 
   fireEvent.click(b.container.querySelectorAll('[role="option"]')[0]);
   await waitFor(() => expect(b.container.querySelector('dialog')).toBeNull());
   expect(document.activeElement).not.toBe(b.opener);
+});
+
+// `next dev` runs every effect twice: the second run must not take the window's own control for the opener.
+it('Propose an area, with every effect run twice', () => {
+  const { opener, getByRole } = opened((close) => <ProposeMenu at={{ left: 0, top: 0 }} game={{ id: 'rtai', title: 'RTAI' }} onClose={close} onCopied={close} />, true);
+  fireEvent.click(getByRole('button', { name: 'Cancel' }));
+  expect(document.activeElement).toBe(opener);
 });

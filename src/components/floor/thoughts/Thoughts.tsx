@@ -2,7 +2,7 @@
 
 /**
  * The plan's way to send a thought: the composer (opened through `handle`) and, after a send, the notice with the link
- * to the thought in the Hall. Its own state, so opening it never re-renders the plan or an open room.
+ * to the thought in the Hall. The notice is a band in the page's flow, so it goes where the shell's layers begin. Its own state, so opening it never re-renders the plan or an open room.
  */
 import { useImperativeHandle, useState, type MouseEvent, type Ref } from 'react';
 import s from './Thoughts.module.css';
@@ -39,7 +39,7 @@ function Notice({ gameId }: { gameId: string }) {
     navigate(at);
   };
   return (
-    <div className={s.notice} role="status">
+    <div className={s.notice} role="status" data-role="thought-notice">
       <p>{sent.runner ? `The thought is recorded, but the hidden run did not start: ${sent.runner}`
         : sent.worker === 'session' ? 'Sent. Your session reads it on its next turn.' : 'Sent. The hidden run has started.'}</p>
       <a href={hrefWithAt(at)} onClick={go}>Open it in the Hall</a>

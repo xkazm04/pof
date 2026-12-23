@@ -9,7 +9,7 @@ import { THOUGHT_KINDS, THOUGHT_KIND_LABEL, THOUGHT_WORKERS, type ThoughtWorker 
 import s from './Thoughts.module.css';
 import { kindOfRoom, thoughtMemory, useThoughtMemory } from './thoughtMemory';
 import { useFloorKeys } from '../keys';
-import { focusBack } from '../shell/focusBack';
+import { useFocusBack } from '../shell/focusBack';
 
 /** The contract's limit, and how close to it the count appears. */
 export const THOUGHT_LIMIT = 4000;
@@ -34,12 +34,13 @@ export function ThoughtComposer({ gameId, title, room, demo, onClose }: { gameId
   const id = useId();
   const k = useThoughtMemory(gameId);
   const kind = k.kind ?? kindOfRoom(room) ?? 'other';
+  const focusBack = useFocusBack();
   useEffect(() => {
     const d = dlg.current, back = focusBack();
     if (d && !d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
     field.current?.focus();
     return () => { if (d?.open && typeof d.close === 'function') d.close(); back(); };
-  }, []);
+  }, [focusBack]);
   useFloorKeys({ scopes: ['dialog'] }, { 'dialog.close': onClose });
   const send = async () => { if (await thoughtMemory.send(gameId, kind)) onClose(); };
   return (

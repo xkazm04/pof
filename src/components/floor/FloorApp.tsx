@@ -307,41 +307,45 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
         crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
         theme={{ available: !!theme, on: themeOn, hidden: loaded && !theme, label: theme?.label ?? '', reason: !theme ? 'Reading the game\u2026' : themeOn ? `Showing the game\u2019s own look${theme.label ? ` (${theme.label})` : ''}. Switch off to compare with Poof\u2019s.` : 'Showing Poof\u2019s own look. Switch on for the game\u2019s.' }}
         onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onAdd={onAdd} />
-      <div className={styles.main}>
-        {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}
-        {picked && !picked.ok && <FloorError title={title} error={picked.error} onRetry={onRetry} />}
-        {ok && model && planSeen && (
-          <div className={styles.plan} data-away={at.layer !== 'plan' || undefined} inert={at.layer !== 'plan'}>
-            <PlanView handle={plan} gameId={gameId} l0={ok.l0} model={model} art={art} img={img} demo={demo} lens={lens} wingFocus={wingFocus}
-              fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null}
-              waiting={games.find((g) => g.id === gameId)?.waiting} proposing={!!propose}
-              onOpenRoom={openRoom} onOpenHall={openHall} onLot={onLot} onIntent={onIntent} onLevel={onLevel} onZoom={onRatio} onWingFocus={setWingFocus} onDemoOff={demoOff} />
-          </div>
-        )}
-        {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
-        {surfaceProps && inLore && (
-          <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} tabIndex={-1} data-current-layer data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>
-            <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
-          </div>
-        )}
-        {surfaceProps && kept && (
-          <Activity key={`${gameId}:${kept}`} mode={roomId === kept ? 'visible' : 'hidden'}>
-            <div className={styles.layer} tabIndex={-1} data-current-layer={roomId === kept || undefined} data-reveal={reveal?.room === kept || undefined} style={reveal?.room === kept ? reveal.style : undefined}>
-              <RoomPage {...surfaceProps} room={kept} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={toDecisions} onFind={openFind}
-                theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />
+      <div className={styles.body}>
+        <Thoughts key={gameId} handle={thoughts} gameId={gameId} title={ok?.l0.meta.title ?? title} demo={ok?.mode === 'fixture'}
+          room={at.layer === 'room' || at.layer === 'item' ? at.room : undefined} />
+        <div className={styles.main}>
+          {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}
+          {picked && !picked.ok && <FloorError title={title} error={picked.error} onRetry={onRetry} />}
+          {ok && model && planSeen && (
+            <div className={styles.plan} data-away={at.layer !== 'plan' || undefined} inert={at.layer !== 'plan'}>
+              <PlanView handle={plan} gameId={gameId} l0={ok.l0} model={model} art={art} img={img} demo={demo} lens={lens} wingFocus={wingFocus}
+                fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null}
+                waiting={games.find((g) => g.id === gameId)?.waiting} proposing={!!propose}
+                onOpenRoom={openRoom} onOpenHall={openHall} onLot={onLot} onIntent={onIntent} onLevel={onLevel} onZoom={onRatio} onWingFocus={setWingFocus} onDemoOff={demoOff} />
             </div>
-          </Activity>
-        )}
-        {surfaceProps && at.layer === 'item' && !inLore && (
-          <div className={styles.layer} tabIndex={-1} data-current-layer>
-            <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
-          </div>
-        )}
-        {surfaceProps && at.layer === 'hall' && (
-          <div className={styles.layer} tabIndex={-1} data-current-layer>
-            <HallApp {...surfaceProps} item={hallItem} artUrl={artUrl} onSelect={onHallItem} onExit={back} onOpen={onOpen} />
-          </div>
-        )}
+          )}
+          {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
+          {surfaceProps && inLore && (
+            <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} tabIndex={-1} data-current-layer data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>
+              <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
+            </div>
+          )}
+          {surfaceProps && kept && (
+            <Activity key={`${gameId}:${kept}`} mode={roomId === kept ? 'visible' : 'hidden'}>
+              <div className={styles.layer} tabIndex={-1} data-current-layer={roomId === kept || undefined} data-reveal={reveal?.room === kept || undefined} style={reveal?.room === kept ? reveal.style : undefined}>
+                <RoomPage {...surfaceProps} room={kept} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={toDecisions} onFind={openFind}
+                  theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />
+              </div>
+            </Activity>
+          )}
+          {surfaceProps && at.layer === 'item' && !inLore && (
+            <div className={styles.layer} tabIndex={-1} data-current-layer>
+              <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
+            </div>
+          )}
+          {surfaceProps && at.layer === 'hall' && (
+            <div className={styles.layer} tabIndex={-1} data-current-layer>
+              <HallApp {...surfaceProps} item={hallItem} artUrl={artUrl} onSelect={onHallItem} onExit={back} onOpen={onOpen} />
+            </div>
+          )}
+        </div>
       </div>
       {at.layer === 'plan' && planCensus && (
         <Footer mode="plan" keysOpen={keysOpen} onKeys={toggleKeys} wings={wings} census={planCensus} attention={attention}
@@ -357,8 +361,6 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
       {adding && (
         <AddMenu anchor={adding} onClose={() => setAdding(null)} onThought={sendThought} onPropose={() => onPropose(adding)} />
       )}
-      <Thoughts key={gameId} handle={thoughts} gameId={gameId} title={ok?.l0.meta.title ?? title} demo={ok?.mode === 'fixture'}
-        room={at.layer === 'room' || at.layer === 'item' ? at.room : undefined} />
       {propose && (
         <ProposeMenu at={propose} game={{ id: gameId, title: ok?.l0.meta.title ?? title }} onClose={() => setPropose(null)}
           onCopied={() => { setPropose(null); say('Copied. Paste it to the agent that works on this game.'); }} />

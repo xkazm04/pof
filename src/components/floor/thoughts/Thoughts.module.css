@@ -35,12 +35,11 @@
 .solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .solid:disabled { opacity: .5; cursor: default; }
 
-.notice { position: absolute; left: 50%; top: 66px; z-index: 89; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100% - 20px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
-  padding: 10px 14px; background: var(--surface); border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-3); font: 500 13px/1.4 var(--font-ui); }
-.notice p { margin: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.notice { flex: none; max-height: 30vh; overflow: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 14px;
+  padding: 8px 14px; background: var(--surface); border-bottom: var(--edge); font: 500 13px/1.4 var(--font-ui); }
+.notice p { margin: 0; flex: 0 1 auto; overflow-wrap: anywhere; }
 .notice a { display: inline-flex; align-items: center; min-height: 36px; color: var(--accent-2); font-weight: 700; }
 
 @media (max-width: 720px) {
   .chip span, .quiet, .solid, .notice a { min-height: 44px; }
-  .notice { top: 98px; }
 }

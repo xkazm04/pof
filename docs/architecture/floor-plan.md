@@ -266,7 +266,9 @@ The owner says what to make or change from any place of a game (`floor/thoughts/
   lost reply says the thought may have been recorded.
 - **After a send** the game is read again and a notice links to the thought in the Hall
   (`hall/operation:<game>:thought:<id>`). It stays until it is followed or dismissed, and it shows why a hidden run
-  did not start.
+  did not start. It is a band under the header that pushes the page down, so it covers nothing: the plan has no ground
+  that is always empty, so on the plan too it takes its own height (a resting plan refits as it does for a smaller
+  window; a zoom the owner chose is kept).
 
 ## The plan
 

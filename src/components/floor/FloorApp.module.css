@@ -12,8 +12,10 @@
 :where(.root) :where(button, input, select, textarea) { font: inherit; color: inherit; }
 /* the shared Tooltip in the look of a room's hint (`rooms/parts/hint.module.css`) */
 .root [role='tooltip'][id] { background: var(--ink); color: var(--paper); border-color: transparent; border-radius: var(--radius-s); box-shadow: var(--shadow-2); font: 13px/1.4 var(--font-ui); letter-spacing: normal; text-transform: none; }
-.main { position: relative; min-height: 0; min-width: 0; overflow: hidden; grid-row: 2; }
-.root:not([data-foot]) .main { grid-row: 2 / 4; }
+/* a band (the notice after a thought is sent) takes its height here, so it never lies over the layer */
+.body { display: flex; flex-direction: column; min-height: 0; min-width: 0; grid-row: 2; }
+.root:not([data-foot]) .body { grid-row: 2 / 4; }
+.main { position: relative; flex: 1 1 0; min-height: 0; min-width: 0; overflow: hidden; }
 .plan { position: absolute; inset: 0; transition: opacity .2s var(--ease), transform .28s var(--ease-out); transform-origin: 50% 50%; }
 .plan[data-away] { opacity: 0; transform: scale(1.02); visibility: hidden; transition: opacity .2s var(--ease), transform .28s var(--ease-out), visibility 0s .28s; }
 .layer { position: absolute; inset: 0; z-index: 30; background: var(--ground); overflow: hidden; display: flex; flex-direction: column; animation: layerIn .07s ease-out; }

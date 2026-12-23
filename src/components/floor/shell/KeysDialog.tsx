@@ -12,7 +12,7 @@ import { liveKeys, shortcutsFor, useFloorKeys } from '../keys';
 import { DemoTag, Meter, Swatch } from '../plan/bars';
 import { STATE_MEANS } from './Footer';
 import { LoreMarks } from './LoreMarks';
-import { focusBack } from './focusBack';
+import { useFocusBack } from './focusBack';
 import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES, type CoverageState } from '@/lib/floor/states';
 import { useGamesList } from '@/stores/gamesListStore';
 
@@ -68,11 +68,12 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
   // O waits for a selected row; the list names it from the start, since its line says so.
   const has = (action: string) => view.has(action) || (board && action === 'lore.open' && view.has('lore.search'));
   const groups = shortcutsFor(view, { games: games.length, mac, has });
+  const focusBack = useFocusBack();
   useEffect(() => {
     const d = dlg.current, back = focusBack();
     if (d && !d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
     return () => { if (d?.open && typeof d.close === 'function') d.close(); back(); };
-  }, []);
+  }, [focusBack]);
   useFloorKeys({ scopes: [...view.scopes, 'dialog'], surfaces: { dialog: 'keys' } }, { 'dialog.close': onClose });
   return (
     <dialog ref={dlg} className={k.dialog} aria-labelledby="floor-keys-title" data-single={top === 'hall' || undefined} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === dlg.current) onClose(); }}>

@@ -1,4 +1,5 @@
 /** Send a thought from the Floor Plan: reachable from the shell, one press one write, words never lost. */
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CreateThoughtBodySchema } from '@pof-std/contracts';
@@ -8,7 +9,7 @@ import { Thoughts, type ThoughtsHandle } from '@/components/floor/thoughts/Thoug
 import { kindOfRoom, thoughtMemory } from '@/components/floor/thoughts/thoughtMemory';
 import { THOUGHT_UNANSWERED } from '@/lib/floor/hallWrites';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
-import { createRef } from 'react';
+import { createRef, StrictMode } from 'react';
 
 type Reply = { thought?: { id: string }; runner?: string };
 let posts: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
@@ -140,6 +141,18 @@ describe('the composer', () => {
 });
 
 describe('the notice', () => {
+  it('is a band under the header that the page makes room for, never a layer over it', async () => {
+    const { container } = render(<FloorApp gameId="rtai" title="RTAI" />);
+    press('t');
+    type('A boat');
+    await act(async () => { fireEvent.click(sendButton()); });
+    const band = container.querySelector('[data-role="thought-notice"]') as HTMLElement;
+    expect(band.previousElementSibling).toBeNull();
+    expect(band.parentElement?.previousElementSibling?.getAttribute('data-role')).toBe('app-header');
+    const css = readFileSync('src/components/floor/thoughts/Thoughts.module.css', 'utf8');
+    expect(css.match(/\.notice \{[^}]*\}/)?.[0]).not.toMatch(/position:\s*(absolute|fixed|sticky)/);
+  });
+
   it('links to the thought in the Hall and opens it', async () => {
     shell();
     type('A boat');
@@ -184,8 +197,19 @@ describe('from the shell', () => {
     expect(composer()).toBeNull();
   });
 
-  it('"+" offers it beside Propose, and the focus comes back to "+"', () => {
-    app();
+  // `next dev` runs every effect twice, which the owner's Poof does.
+  it.each([false, true])('"+" alone, then "+" to the composer: the focus comes back to "+" (effects twice: %s)', (strict) => {
+    render(<FloorApp gameId="rtai" title="RTAI" />, strict ? { wrapper: StrictMode } : undefined);
+    const plus = screen.getByRole('button', { name: 'Add' });
+    plus.focus();
+    fireEvent.click(plus);
+    press('Escape', document.activeElement ?? window);
+    expect(screen.queryByRole('dialog', { name: 'Add' })).toBeNull();
+    expect(document.activeElement).toBe(plus);
+  });
+
+  it.each([false, true])('"+" offers it beside Propose, and the focus comes back to "+" (effects twice: %s)', (strict) => {
+    render(<FloorApp gameId="rtai" title="RTAI" />, strict ? { wrapper: StrictMode } : undefined);
     const add = screen.getByRole('button', { name: 'Add' });
     add.focus();
     fireEvent.click(add);

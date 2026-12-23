@@ -5,16 +5,17 @@ import { useEffect, useRef } from 'react';
 import m from '../shell/Popover.module.css';
 import s from './Thoughts.module.css';
 import { useFloorKeys } from '../keys';
-import { focusBack } from '../shell/focusBack';
+import { useFocusBack } from '../shell/focusBack';
 
 export function AddMenu({ anchor, onClose, onThought, onPropose }: { anchor: DOMRect; onClose: () => void; onThought: () => void; onPropose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
+  const focusBack = useFocusBack();
   useEffect(() => {
     const back = focusBack();
     first.current?.focus();
     return back;
-  }, []);
+  }, [focusBack]);
   // A press anywhere else closes it; the "+" itself toggles.
   useEffect(() => {
     const out = (e: Event) => { const t = e.target as Element; if (!box.current?.contains(t) && !t.closest?.('[data-role="app-add"]')) onClose(); };
