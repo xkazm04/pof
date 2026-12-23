@@ -44,8 +44,6 @@ interface BridgeStatusIndicatorProps {
   label?: string;
   /** Optional metric count rendered after the label (panel only). */
   count?: number;
-  /** Native title attribute (tooltip) — usually topbar/strip. */
-  title?: string;
   /**
    * Per-status color override for surfaces with a non-chart-color palette
    * (e.g. the /layout lab uses Blueprint/Studio theme tokens by design).
@@ -75,7 +73,6 @@ export function BridgeStatusIndicator({
   variant = 'panel',
   label,
   count,
-  title,
   paletteOverride,
   className,
 }: BridgeStatusIndicatorProps) {
@@ -96,7 +93,6 @@ export function BridgeStatusIndicator({
           border: `1px solid ${withOpacity(color, OPACITY_20)}`,
           color,
         }}
-        title={title}
         role="status"
         aria-live="polite"
       >
@@ -115,7 +111,6 @@ export function BridgeStatusIndicator({
       <span
         className={`inline-flex items-center gap-1.5 text-sm font-mono${className ? ` ${className}` : ''}`}
         style={{ color, userSelect: 'none' }}
-        title={title}
         role="status"
         aria-live="polite"
       >
@@ -138,7 +133,6 @@ export function BridgeStatusIndicator({
       role="status"
       aria-live="polite"
       style={{ color }}
-      title={title}
     >
       <motion.span
         className={`${DOT_SIZES.panel} rounded-full`}

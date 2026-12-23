@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
 import { OVERLAY_WHITE } from '@/lib/chart-colors';
 import { TEXT_SCALE } from '@/lib/typography-scale';
+import { Tooltip } from './Tooltip';
 
 /**
  * Underline-style tab bar — one reusable primitive for the bottom-border tab
@@ -138,6 +139,7 @@ const Tab = forwardRef<HTMLButtonElement, TabProps>(function Tab(
   const pad = density === 'compact' ? 'py-1.5' : 'py-2';
 
   return (
+    <Tooltip content={badge && badge.count > 0 ? badge.label : null} placement="bottom">
     <button
       ref={ref}
       role="tab"
@@ -161,6 +163,7 @@ const Tab = forwardRef<HTMLButtonElement, TabProps>(function Tab(
         />
       )}
     </button>
+    </Tooltip>
   );
 });
 
@@ -177,7 +180,6 @@ function TabBadgePill({ badge }: { badge: TabBadge }) {
         className={`inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full ${TEXT_SCALE.meta} font-bold`}
         style={{ backgroundColor: badge.color, color: OVERLAY_WHITE }}
         aria-label={badge.label}
-        title={badge.label}
       >
         {badge.count}
       </span>

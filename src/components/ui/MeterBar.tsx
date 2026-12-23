@@ -3,6 +3,7 @@
 import type { CSSProperties } from 'react';
 import { STATUS_TOKENS } from '@/lib/status-token';
 import { OVERLAY_WHITE, OPACITY_60, withOpacity } from '@/lib/chart-colors';
+import { Tooltip } from './Tooltip';
 
 /**
  * Fill color: either a static token / CSS variable, or a `(pct) => color`
@@ -190,11 +191,10 @@ export function MeterBar({
       {marks?.map((m, i) => {
         const pos = Math.max(0, Math.min(100, m.at * scale.limitPct));
         return (
+          <Tooltip key={`${m.at}-${i}`} content={m.label}>
           <div
-            key={`${m.at}-${i}`}
             data-meter-mark
             aria-hidden
-            title={m.label}
             className="absolute inset-y-0"
             style={{
               left: `${pos}%`,
@@ -203,6 +203,7 @@ export function MeterBar({
               transform: pos >= 100 ? 'translateX(-100%)' : undefined,
             }}
           />
+          </Tooltip>
         );
       })}
     </div>

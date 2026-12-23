@@ -7,6 +7,7 @@ import { downloadBlob } from '@/lib/download';
 import { getCachedHighlight, highlight } from '@/lib/shiki-highlighter';
 import { STATUS_SUCCESS } from '@/lib/chart-colors';
 import { UI_TIMEOUTS } from '@/lib/constants';
+import { Tooltip } from './Tooltip';
 
 interface CodeViewerProps {
   /** Source code to render. */
@@ -114,10 +115,10 @@ export function CodeViewer({
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-3 py-1.5 bg-surface-deep/95 backdrop-blur-sm border-b border-border">
         <span className="font-mono text-xs text-text-muted truncate">{fileName}</span>
         <div className="flex items-center gap-1">
+          <Tooltip content={copied ? 'Copied' : 'Copy code'}>
           <button
             type="button"
             onClick={handleCopy}
-            title={copied ? 'Copied!' : 'Copy code'}
             aria-label={copied ? 'Copied to clipboard' : 'Copy code'}
             className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-bright"
           >
@@ -127,15 +128,17 @@ export function CodeViewer({
               <Copy className="w-3.5 h-3.5" aria-hidden />
             )}
           </button>
+          </Tooltip>
+          <Tooltip content={`Download ${fileName}`}>
           <button
             type="button"
             onClick={handleDownload}
-            title={`Download ${fileName}`}
             aria-label={`Download ${fileName}`}
             className="p-1 rounded-md text-text-muted hover:text-text hover:bg-surface-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-bright"
           >
             <Download className="w-3.5 h-3.5" aria-hidden />
           </button>
+          </Tooltip>
           {/* Language badge — top-right corner */}
           <span className="ml-1 px-1.5 py-0.5 rounded bg-cyan-400/10 border border-cyan-400/20 text-xs font-medium text-cyan-400 select-none">
             {badge}

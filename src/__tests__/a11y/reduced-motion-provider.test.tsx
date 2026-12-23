@@ -87,7 +87,7 @@ describe('TabBar under the reduced-motion policy', () => {
   });
 
   it('keeps the badge pill at the sanctioned metadata tier, not a raw sub-floor size', () => {
-    const { getByTitle } = render(
+    const { getByLabelText } = render(
       <AppMotionProvider>
         <TabBar
           tabs={[{ id: 'a', label: 'Alpha', badge: { count: 3, color: PROBE_ACCENT, label: '3 open' } }]}
@@ -98,7 +98,7 @@ describe('TabBar under the reduced-motion policy', () => {
         />
       </AppMotionProvider>,
     );
-    const pill = getByTitle('3 open');
+    const pill = getByLabelText('3 open');
     expect(pill.className).toContain(TEXT_SCALE.meta);
     expect(pill.className).not.toMatch(/text-\[\d+px\]/);
   });

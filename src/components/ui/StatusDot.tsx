@@ -35,10 +35,8 @@ interface StatusDotProps {
    *  - 'halo': boxShadow `0 0 6px ${color}99` — soft glow
    */
   emphasis?: StatusDotEmphasis;
-  /** Override the auto-derived aria-label (defaults to state label or title). */
+  /** Override the auto-derived aria-label (defaults to state label). */
   label?: string;
-  /** Optional native title tooltip. */
-  title?: string;
   className?: string;
 }
 
@@ -89,7 +87,6 @@ export function StatusDot({
   size = 'sm',
   emphasis = 'none',
   label,
-  title,
   className = '',
 }: StatusDotProps) {
   const config = state ? stateConfig[state] : null;
@@ -97,7 +94,7 @@ export function StatusDot({
   const Glyph = config?.Glyph ?? null;
   const showGlyph = Glyph !== null && (size === 'md' || size === 'lg');
   const pulse = config?.pulse ?? false;
-  const ariaLabel = label ?? title ?? config?.label;
+  const ariaLabel = label ?? config?.label;
 
   const style: CSSProperties = { backgroundColor: color };
   if (emphasis === 'ring') {
@@ -113,7 +110,6 @@ export function StatusDot({
     <span
       role="img"
       aria-label={ariaLabel}
-      title={title}
       className={`relative inline-flex items-center justify-center flex-shrink-0 rounded-full ${sizeClass[size]} ${pulse ? 'animate-pulse' : ''} ${className}`}
       style={style}
     >
