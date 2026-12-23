@@ -18,7 +18,7 @@ export function defaultSlotDir(): string {
   return path.join(os.tmpdir(), 'poof-council-slots');
 }
 
-function pidAlive(pid: number): boolean {
+export function pidAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);

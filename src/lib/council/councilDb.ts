@@ -49,6 +49,9 @@ function ensureTables(db: Database.Database): void {
   const cols = new Set((db.prepare('PRAGMA table_info(council_outputs)').all() as { name: string }[]).map((c) => c.name));
   if (!cols.has('partial')) db.exec('ALTER TABLE council_outputs ADD COLUMN partial INTEGER');
   if (!cols.has('log')) db.exec('ALTER TABLE council_outputs ADD COLUMN log TEXT');
+  // The server process that works on the run (2026-12-23), so a second server on this database does not call it orphaned.
+  const runCols = new Set((db.prepare('PRAGMA table_info(council_runs)').all() as { name: string }[]).map((c) => c.name));
+  if (!runCols.has('owner_pid')) db.exec('ALTER TABLE council_runs ADD COLUMN owner_pid INTEGER');
 }
 
 export function getCouncilDb(): Database.Database {
@@ -120,20 +123,26 @@ function toRun(r: RunRow, outputs: CouncilOutput[]): CouncilRun {
 }
 
 /** Insert a run and its outputs in one transaction. */
-export function insertRun(run: CouncilRun): void {
+export function insertRun(run: CouncilRun, ownerPid: number = process.pid): void {
   const db = getCouncilDb();
-  const insRun = db.prepare(`INSERT INTO council_runs (id, mode, brief, seats, blind, revealed_at, origin, out_dir, state, created_at, ended_at)
-    VALUES (@id, @mode, @brief, @seats, @blind, @revealed_at, @origin, @out_dir, @state, @created_at, @ended_at)`);
+  const insRun = db.prepare(`INSERT INTO council_runs (id, mode, brief, seats, blind, revealed_at, origin, out_dir, state, created_at, ended_at, owner_pid)
+    VALUES (@id, @mode, @brief, @seats, @blind, @revealed_at, @origin, @out_dir, @state, @created_at, @ended_at, @owner_pid)`);
   const insOut = db.prepare(`INSERT INTO council_outputs (id, run_id, seat_id, label, state, kind, text, files, scores, error, started_at, ended_at, usage)
     VALUES (@id, @run_id, @seat_id, @label, @state, @kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL)`);
   db.transaction(() => {
     insRun.run({
       id: run.id, mode: run.mode, brief: JSON.stringify(run.brief), seats: JSON.stringify(run.seats), blind: run.blind ? 1 : 0,
       revealed_at: run.revealedAt ?? null, origin: run.origin, out_dir: run.outDir, state: run.state, created_at: run.createdAt,
-      ended_at: run.endedAt ?? null,
+      ended_at: run.endedAt ?? null, owner_pid: ownerPid,
     });
     for (const o of run.outputs) insOut.run({ id: o.id, run_id: run.id, seat_id: o.seatId, label: o.label, state: o.state, kind: o.kind });
   })();
+}
+
+/** The process that started a run; null on a run from before it was recorded. */
+export function runOwnerPid(id: string): number | null {
+  const r = getCouncilDb().prepare('SELECT owner_pid FROM council_runs WHERE id = ?').get(id) as { owner_pid: number | null } | undefined;
+  return r?.owner_pid ?? null;
 }
 
 export type OutputPatch = Partial<Pick<CouncilOutput, 'state' | 'text' | 'files' | 'scores' | 'error' | 'partial' | 'log' | 'startedAt' | 'endedAt' | 'usage'>>;

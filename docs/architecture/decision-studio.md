@@ -32,6 +32,8 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   override (written as an `owner` round and picked), or `more` (a direction; with a council preset
   it starts a blind council run whose outputs land as the next round, without one it queues a
   request for the chat agent).
+- **Blind means blind**: the Studio draws the order of a preset's seats for every run, so option A is not always the
+  preset's first model.
 - **One council run per decision at a time**: `more` with a preset is refused (409) while a run still works on it.
   A pick or an override stops such a run (`stopCouncilRun`), since its round could no longer land.
 - **A pick** marks the exploration picked, reveals its council runs, and calls `recordOwnerAction`
@@ -66,7 +68,7 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   seat folder).
 - Blind runs return no seats and no seat ids until `reveal`. At most 3 CLI children run at once
   across the machine (slot files in the temp folder); cancel kills each child by PID; a server
-  restart marks orphaned runs failed. Every run spends the owner's subscriptions.
+  restart marks orphaned runs failed, and leaves a run another live server on the same database works on (`owner_pid`). Every run spends the owner's subscriptions.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
   (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`).

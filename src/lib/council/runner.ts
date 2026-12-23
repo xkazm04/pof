@@ -22,11 +22,11 @@ import { logger } from '@/lib/logger';
 import { listGameSummaries } from '@/lib/games/registered/registeredGames';
 import { checkOutDir, checkRefs, fileAreaRoot } from '@/lib/council/area';
 import {
-  failOpenOutputs, insertRun, readRun, readRuns, setRevealed, updateOutput, updateRunState, type OutputPatch,
+  failOpenOutputs, insertRun, readRun, readRuns, runOwnerPid, setRevealed, updateOutput, updateRunState, type OutputPatch,
 } from '@/lib/council/councilDb';
 import { SEAT_EFFORTS, SUPPORTED_CLIS, labelFor } from '@/lib/council/presets';
 import { attemptJob, judgeJob, parseScores, sourceItem, synthesisJob, type SourceItem } from '@/lib/council/prompts';
-import { acquireSlot } from '@/lib/council/slots';
+import { acquireSlot, pidAlive } from '@/lib/council/slots';
 import { defaultSeatAdapters } from '@/lib/council/seats';
 import { IMAGE_FILE, SPIKE_ENTRY, listOutputFiles } from '@/lib/council/seats/common';
 import { finishSeatLog, noteSeatLog, seatLogRel, startSeatLog } from '@/lib/council/seatLog';
@@ -407,9 +407,19 @@ async function execute(plan: Plan, run: CouncilRun, active: ActiveRun): Promise<
 
 // ── the read path ────────────────────────────────────────────────────────────────────────────────
 
-/** A run still `running` in the DB with no job in this process was orphaned by a restart. */
+/**
+ * True when a run is being worked on by another live server on this database. A run can last `MAX_RUN_TIMEOUT_MS` at
+ * most, so past that a process id that looks alive is one used again by something else.
+ */
+function ownedElsewhere(run: CouncilRun): boolean {
+  if ((run.state !== 'running' && run.state !== 'queued') || registry().has(run.id)) return false;
+  const pid = runOwnerPid(run.id);
+  return pid !== null && pid !== process.pid && Date.now() - Date.parse(run.createdAt) < MAX_RUN_TIMEOUT_MS + 60_000 && pidAlive(pid);
+}
+
+/** A run still `running` in the DB with no job in this process, nor in another live server, was orphaned by a restart. */
 function settleOrphan(run: CouncilRun): CouncilRun {
-  if ((run.state !== 'running' && run.state !== 'queued') || registry().has(run.id)) return run;
+  if ((run.state !== 'running' && run.state !== 'queued') || registry().has(run.id) || ownedElsewhere(run)) return run;
   const end = nowIso();
   failOpenOutputs(run.id, 'server restarted', end);
   updateRunState(run.id, 'failed', end);
@@ -511,6 +521,7 @@ export async function cancelRun(id: string): Promise<Result<CouncilRun, string>>
     await active.done;
   }
   const run = getRun(id);
+  if (run && ownedElsewhere(run)) return { ok: false, error: `council run ${id} is worked on by another Poof server on this machine; cancel it there` };
   return run ? { ok: true, data: run } : { ok: false, error: `no council run ${id}` };
 }
 

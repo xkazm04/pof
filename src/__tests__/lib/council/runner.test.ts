@@ -255,6 +255,26 @@ describe('council runner: timeouts and restarts', () => {
     expect(run.state).toBe('failed');
     expect(run.outputs[0].error).toBe('server restarted');
   });
+
+  it('a run another live server works on is left alone, and is not said to be cancelled from here', async () => {
+    const add = (name: string, ownerPid: number, createdAt = new Date().toISOString()) => {
+      const id = `cr-${name}-${Date.now()}`;
+      insertRun({
+        id, mode: 'attempts', brief: { prompt: 'p', kind: 'text' }, seats: SEATS, blind: false, origin: 'test', outDir: outDir(),
+        state: 'running', createdAt, outputs: [{ id: `${id}-o`, runId: id, seatId: 's1', label: 'A', state: 'running', kind: 'text' }],
+      }, ownerPid);
+      return id;
+    };
+    // The test's parent process is alive and is not this one: it stands in for the second server.
+    const other = add('other', process.ppid);
+    expect(getRun(other)?.state).toBe('running');
+    const stop = await cancelRun(other);
+    expect(stop.ok).toBe(false);
+    if (!stop.ok) expect(stop.error).toMatch(/another Poof server/);
+    // A process id used again by something else does not keep a run alive for ever.
+    expect(getRun(add('old', process.ppid, new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()))?.state).toBe('failed');
+    expect(getRun(add('mine', process.pid))?.state).toBe('failed');
+  });
 });
 
 /** A fake seat that spawns a real, idle child (so cancel must kill it by PID) and waits for its abort. */
