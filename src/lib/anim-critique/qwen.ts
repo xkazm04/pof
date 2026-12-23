@@ -70,6 +70,9 @@ export interface QwenVisionOptions {
   baseUrl?: string;
 }
 
+/** How long ONE model may take to answer. Generous: a slow answer is still an answer. */
+const MODEL_REPLY_MAX_MS = 180_000;
+
 const DEFAULT_BASE = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
 /**
  * Ranked by MEASURED false-pass count then cost (see the header table). Each model
@@ -151,21 +154,24 @@ export function makeQwenVisionAttributed(opts: QwenVisionOptions = {}) {
       // blip on ONE model while five healthy ones sat behind it. Measured 2026-08-22:
       // qwen3.7-flash returned `TypeError: fetch failed` on a specific image 5/5
       // times while every other model graded it fine.
+      // The time limit and the body read belong to the same rule: a model that accepts the
+      // request and never answers, or answers with a broken body, is that model's failure.
       let res: Response;
+      let text: string | undefined;
       try {
         res = await fetch(`${baseUrl}/chat/completions`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ model, messages: [{ role: 'user', content }], temperature: 0.2, max_tokens: 4096 }),
+          signal: AbortSignal.timeout(MODEL_REPLY_MAX_MS),
         });
+        if (res.ok) text = ((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content;
       } catch (e) {
         lastErr = `Qwen ${model} transport failure: ${e instanceof Error ? e.message : String(e)}`;
         fellBackFrom.push(model);
         continue; // next model — a different endpoint/route may well be reachable
       }
       if (res.ok) {
-        const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-        const text = json.choices?.[0]?.message?.content;
         if (text) return { text, model, attribution: 'answered', fellBackFrom };
         lastErr = `empty response from ${model}`;
         fellBackFrom.push(model);
