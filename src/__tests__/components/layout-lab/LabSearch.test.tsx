@@ -132,7 +132,7 @@ describe('<SearchCombobox /> — the extracted primitive', () => {
     expect(screen.getByTestId('u-empty').textContent).toMatch(/Nothing is loaded yet/i);
   });
 
-  it('Home/End jump to the ends of the hit list', () => {
+  it('Home and End edit the text; the arrows reach both ends of the hit list', () => {
     render(
       <SearchCombobox<number>
         search={() => hits.slice(0, 4)}
@@ -144,9 +144,13 @@ describe('<SearchCombobox /> — the extracted primitive', () => {
     );
     const input = screen.getByTestId('v-input');
     fireEvent.change(input, { target: { value: 'row' } });
-    fireEvent.keyDown(input, { key: 'End' });
+    // fireEvent answers false when the handler prevented the key's own work (here: moving the text cursor).
+    expect(fireEvent.keyDown(input, { key: 'End' })).toBe(true);
+    expect(fireEvent.keyDown(input, { key: 'Home' })).toBe(true);
+    expect(input.getAttribute('aria-activedescendant')).toBe('v-option-0');
+    expect(fireEvent.keyDown(input, { key: 'ArrowUp' })).toBe(false);
     expect(input.getAttribute('aria-activedescendant')).toBe('v-option-3');
-    fireEvent.keyDown(input, { key: 'Home' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
     expect(input.getAttribute('aria-activedescendant')).toBe('v-option-0');
   });
 });

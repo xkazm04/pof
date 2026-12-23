@@ -9,8 +9,8 @@
  *
  * - WAI-ARIA combobox wiring: input `role="combobox"` + `aria-activedescendant` over
  *   non-focusable `role="option"` rows, so it is keyboard- AND screen-reader-operable.
- * - Keys: ↓/↑ walk the hits (wrapping), Home/End jump to the ends, Enter selects,
- *   Escape clears the query (and calls `onDismiss` when it is already empty).
+ * - Keys: ↓/↑ walk the hits (wrapping), Enter selects, Escape clears the query (and calls
+ *   `onDismiss` when it is already empty). Home/End stay with the text field: they edit the query.
  * - Honest empty states: "no match" vs "nothing loaded yet" are different situations
  *   and are worded differently; the hit count is announced through a live region.
  * - The `maxHits` cap is never silent — the footer states "Showing N of M".
@@ -179,12 +179,6 @@ export function SearchCombobox<P>({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveRaw((i) => (Math.min(i, hits.length - 1) + hits.length - 1) % hits.length);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      setActiveRaw(0);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      setActiveRaw(hits.length - 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       select(hits[active]);
