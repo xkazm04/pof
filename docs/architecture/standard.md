@@ -737,8 +737,8 @@ a free-string grade in this version, and how far it was verified).
 
 | Gate | Command | Covers |
 |------|---------|--------|
-| Typecheck | `node node_modules/@typescript/native/bin/tsc -p standard/tsconfig.json --noEmit` | every package's `src` and `test`, and `standard/test` |
-| Tests | `vitest run --config standard/vitest.config.ts` | contract fixtures and rules, the boundary test, the engine and player suites, the know-how gate |
+| Typecheck | `node node_modules/@typescript/native/bin/tsc -p standard/tsconfig.json --noEmit` | every package's `src` and `test`, `standard/test`, and the starter games in `standard/starters` |
+| Tests | `vitest run --config standard/vitest.config.ts` | contract fixtures and rules, the boundary test, the engine and player suites, the know-how gate, the starter games (`standard/test/starter*.test.ts`: contract, shipped checks, stories, pages, sound, page roles) |
 | Both | `npm run check:standard` (repo root) or `npm run validate` in `standard/` | the two above, in order |
 
 The Standard has no lint gate yet: `eslint.config.mjs` ignores `standard/**`. The root
