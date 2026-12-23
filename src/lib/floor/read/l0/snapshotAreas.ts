@@ -1,5 +1,5 @@
 /**
- * L0 areas of a game with a status snapshot (registered games: RTAI, Castra Clausa), ported from the L0 stager
+ * L0 areas of a registered game (RTAI, Castra Clausa) from its status snapshot and its own files, ported from the L0 stager
  * (`.contest/staging/floorplan-l0-map/stage.mjs`: `invNode`, `actsNode`, `charsNode`, `techNode`, `dimOnly`) and made
  * generic: every rule reads a data shape, never a game id.
  *
@@ -13,6 +13,9 @@
  *  - `production.achievements` -> `achievements` (`./productionAreas`), and the economy area's note counts the items
  *    written in `production.economy`. Voice lines are no area of their own: they are the Quests area's figures
  *    (Dialogue merged into Quests, owner 2026-12-21; `foldMergedAreas` in `./index` folds any other source's dialogue).
+ *
+ * A game nobody has reported on yet has no snapshot: it still shows what Poof reads itself (quests, enemies, abilities,
+ * lore). Only its decisions are left out, because nothing says what they are.
  */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { FloorL0Area } from '@/lib/floor/types';
@@ -133,8 +136,7 @@ function decisionArea(snap: StatusSnapshot, d: (typeof DECISION_AREAS)[number]):
 
 export function snapshotAreas(game: FloorGame): Area[] {
   const snap = game.snapshot;
-  if (!snap) return [];
-  const prod = snap.production;
+  const prod = snap?.production;
   const out: Area[] = [];
   const inv = prod?.inventory ?? [];
   // equipment first, then story, then the rest (the stager's order within groups follows the snapshot's).
@@ -192,7 +194,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       ],
       source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
     });
-  } else {
+  } else if (snap || out.length || loreBroken(game)) {
     out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: loreBroken(game) ? LORE_BROKEN : 'No agent has read this game\u2019s story documents yet' });
   }
   const achievements = achievementsArea(prod?.achievements);
@@ -227,6 +229,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
     }
   }
 
+  if (!snap) return out;
   for (const d of DECISION_AREAS) {
     if (out.some((a) => a.id === d.id)) continue;
     const a = decisionArea(snap, d);

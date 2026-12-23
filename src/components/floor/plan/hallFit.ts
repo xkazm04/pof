@@ -78,7 +78,7 @@ export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m }: Hal
   const rows = [
     pd.state === 'measured'
       ? row('decisions', nums[0], [pd.value === 1 ? 'pending decision' : 'pending decisions', 'decisions'], pd.of !== undefined ? [`of ${pd.of}`] : [], 0)
-      : row('decisions', nums[0], ['No decision snapshot', 'No snapshot'], ['missing, not zero'], 0),
+      : row('decisions', nums[0], ['No decisions recorded', 'Decisions'], ['not the same as none', 'not known'], 0),
     row('agents', nums[1], [n === 1 ? 'agent working' : 'agents working', n === 1 ? 'agent' : 'agents'], agents !== null ? ['invented, not live'] : wa.value === 0 ? ['all idle'] : [], agents !== null ? 46 : 0),
   ];
   const words = waitingWords(waiting, asks), topH = body - (tight ? 1 : 2) * rowH - HALL.gap;

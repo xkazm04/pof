@@ -145,12 +145,12 @@ describe('Hall cell honesty', () => {
   const art = artResolver(null, (p) => p);
   const props = { cell: { x: 0, y: 0, w: 2, h: 2 }, asOf: '2026-12-19T18:36:49Z', tier: 1 as const, narrow: false, art, focusFig: 'decisions' as const, ping: false, onOpen: () => {}, onFocusFig: () => {} };
 
-  it('a game with no decision snapshot shows "no snapshot", never 0', () => {
+  it('a game whose decisions nobody recorded says so, never 0', () => {
     const hall: FloorL0['hall'] = { ...floorFixture('pof').l0.hall };
     const { container } = render(<HallCell {...props} hall={hall} demo={false} />);
     const fig = container.querySelector('[data-fig="decisions"]');
-    expect(fig?.textContent).toMatch(/No (decision ?)?snapshot/);
-    expect(fig?.textContent).toContain('missing, not zero');
+    expect(fig?.textContent).toMatch(/^\?.*decisions/i);
+    expect(fig?.textContent).toMatch(/not the same as none|not known/);
   });
 
   it('invented agents appear only with Demo on, and say Demo', () => {
