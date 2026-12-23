@@ -6,7 +6,7 @@
  * for the game that owns every catalog pipeline (`GameDef.manifest === 'all'`), the judge's latest verdicts per
  * catalog step (`judge_verdicts`).
  */
-import { ProblemActionSchema } from '@pof-std/contracts';
+import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
 import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
@@ -23,7 +23,15 @@ const action = (json: string | null) => {
 };
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined);
 const op = (o: Record<string, unknown>): HallOperation => compact(o) as HallOperation;
-const OPEN_THOUGHT = (s: string) => !['cancelled', 'done', 'merged', 'failed'].includes(s);
+/** Work that has not ended. A paused run is one of them: every thought that waits for the owner mirrors to `paused`. */
+const OPEN_WORK: ReadonlySet<string> = new Set<WorkState>(['planned', 'running', 'paused']);
+
+/** What a thought waits for the owner with: a part to approve, or a stop only the owner can end (with its reason). */
+function thoughtWait(state: string, reason: string | null, parts: readonly ThoughtPartRow[]): { needs: string; waitingOn?: string } {
+  if (state === 'stuck') return { needs: 'review', waitingOn: trunc(`It is stuck and needs you${reason ? `: ${reason}` : '.'}`, 4000) };
+  if (state === 'interrupted') return { needs: 'review', waitingOn: trunc(`It was interrupted and waits to be resumed${reason ? `: ${reason}` : '.'}`, 4000) };
+  return { needs: parts.some((x) => x.state === 'review') ? 'approve' : 'none' };
+}
 
 export function buildOperations(game: FloorGame): { operations: HallOperation[]; used: Set<string> } {
   const used = new Set<string>();
@@ -93,7 +101,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
     for (const w of db.prepare('SELECT * FROM gs_work WHERE game_id = ? ORDER BY started_at, id').all(g) as WorkRow[]) {
       ops.push(op({
         id: `${g}:work:${w.id}`, kind: 'work-run', title: trunc(w.title, 4000), detail: trunc(w.note, 4000),
-        needs: w.state === 'review' ? 'review' : 'none', by: w.by, open: ['running', 'planned', 'review'].includes(w.state),
+        needs: 'none', by: w.by, open: OPEN_WORK.has(w.state),
         status: w.state, at: w.started_at, settledAt: w.ended_at ?? undefined,
         links: compact({ room: w.room ?? undefined, thought: w.thought_id ? `${g}:thought:${w.thought_id}` : undefined }),
         src: ['db:gs_work'],
@@ -105,11 +113,11 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
     const partsQ = hasTable(db, 'gs_thought_parts') ? db.prepare('SELECT * FROM gs_thought_parts WHERE game_id = ? AND thought_id = ? ORDER BY idx') : null;
     for (const t of db.prepare('SELECT * FROM gs_thoughts WHERE game_id = ? ORDER BY created_at, id').all(g) as ThoughtRow[]) {
       const parts = partsQ ? partsQ.all(g, t.id) as ThoughtPartRow[] : [];
-      const open = OPEN_THOUGHT(t.state);
+      const open = !THOUGHT_ENDED.has(t.state as ThoughtState);
       const recipe = looseObject(t.recipe_json);
       ops.push(op({
         id: `${g}:thought:${t.id}`, kind: 'thought-recipe', title: trunc(t.title, 4000), detail: trunc(t.text, 4000),
-        needs: open && parts.some((x) => x.state === 'review') ? 'approve' : 'none', open, status: t.state,
+        ...(open ? thoughtWait(t.state, t.reason, parts) : { needs: 'none' }), open, status: t.state,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
         parts: parts.map((x) => compact({ id: x.part_id, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state })),
         at: t.created_at, settledAt: t.ended_at ?? undefined,
