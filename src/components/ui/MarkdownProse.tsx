@@ -16,17 +16,25 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** Stands in for one code span while the other marks are read (a private-use character, so no text holds it). */
+const HELD = '\uE000';
+
 function renderInline(text: string): string {
-  let out = escapeHtml(text);
-  // Inline code: `code`
-  out = out.replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>');
+  let out = escapeHtml(text.replaceAll(HELD, ''));
+  // Inline code: `code`. Held out until the end, so `__init__` and `*args` stay as written.
+  const code: string[] = [];
+  out = out.replace(/`([^`]+)`/g, (_all, inner: string) => {
+    code.push(`<code class="md-inline-code">${inner}</code>`);
+    return HELD;
+  });
   // Bold: **text** or __text__
   out = out.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/__(.+?)__/g, '<strong>$1</strong>');
   // Italic: *text* or _text_ (but not inside words for _)
   out = out.replace(/(?<!\w)\*([^*]+)\*(?!\w)/g, '<em>$1</em>');
   out = out.replace(/(?<!\w)_([^_]+)_(?!\w)/g, '<em>$1</em>');
-  return out;
+  let next = 0;
+  return out.replaceAll(HELD, () => code[next++]);
 }
 
 function markdownToHtml(md: string): string {
@@ -73,11 +81,13 @@ function markdownToHtml(md: string): string {
     // Numbered list: 1. 2. etc.
     if (/^\s*\d+[.)]\s+/.test(line)) {
       const items: string[] = [];
+      // A gap or a detail under a step ends the list; the next one counts on from its own number.
+      const from = Number.parseInt(line.trim(), 10);
       while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
         items.push(renderInline(lines[i].replace(/^\s*\d+[.)]\s+/, '')));
         i++;
       }
-      htmlParts.push(`<ol class="md-list md-list-ordered">${items.map(item => `<li>${item}</li>`).join('')}</ol>`);
+      htmlParts.push(`<ol class="md-list md-list-ordered"${from === 1 ? '' : ` start="${from}"`}>${items.map(item => `<li>${item}</li>`).join('')}</ol>`);
       continue;
     }
 
