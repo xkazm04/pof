@@ -11,11 +11,11 @@ The whole-app architecture, one doc per subsystem:
 | Doc | Covers |
 |-----|--------|
 | [architecture/overview.md](architecture/overview.md) | System map, the app↔SQLite↔UE contract, subsystem index, a catalog row's lifecycle |
-| [architecture/ui-shell.md](architecture/ui-shell.md) | The `/layout` homepage, Category→Catalog→Entity tree, the Baseline composition screen, the server-backed produce→persist→rollup loop, §8 One-Shot Authoring |
-| [architecture/module-system.md](architecture/module-system.md) | Sub-module registry (checklists/quick-actions), the feature dependency graph + NBA engine, the per-module evaluator passes |
-| [architecture/prompts-and-cli.md](architecture/prompts-and-cli.md) | The 6-section prompt builder, the `CLITask`/`TaskFactory` abstraction, the `@@CALLBACK` result-capture flow, skills packs |
+| [architecture/ui-shell.md](architecture/ui-shell.md) | The page at `/` and its lab shell: views, Category→Catalog→Entity tree, the Baseline composition screen, the server-backed produce→persist→rollup loop, §8 One-Shot Authoring |
+| [architecture/module-system.md](architecture/module-system.md) | The module data that stayed after the module screens were deleted: the sub-module registry (checklists, knowledge tips), the feature dependency graph, the per-module evaluator passes |
+| [architecture/prompts-and-cli.md](architecture/prompts-and-cli.md) | The prompt builder, the `CLITask`/`TaskFactory` abstraction, the `@@CALLBACK` result-capture flow, where Claude runs start, skills packs |
 | [architecture/state-and-persistence.md](architecture/state-and-persistence.md) | Zustand v5 stores (+ persist gotchas), the SQLite `*-db.ts` layer, the `{success,data}` API envelope |
-| [architecture/runtime-patterns.md](architecture/runtime-patterns.md) | The typed event bus, the `Lifecycle` protocol, the suspend/LRU pattern, and the enforced coding conventions |
+| [architecture/runtime-patterns.md](architecture/runtime-patterns.md) | The typed event bus, the `Lifecycle` protocol, server jobs and schedules, and the enforced coding conventions |
 | [architecture/storage-retention.md](architecture/storage-retention.md) | Scratch-folder retention across the workspace: the `.poof-scratch.json` marker every created folder carries (owner, purpose, ttl after the newest file, `.keep` pins), `scripts/storage/sweep.mjs` (scratch / repo / unclaimed / loose, dry run, budget warning) and the `capRuns` ring buffer for capture tools |
 | [architecture/procgen-contract.md](architecture/procgen-contract.md) | The `ProcgenSpec` model: the per-engine ignored-field matrix, the seed/RNG determinism contract, the connectivity repair pass, and the rung each cross-engine parity claim is made at |
 | [architecture/storygraph-standard.md](architecture/storygraph-standard.md) | The `pof.storygraph/1` interchange standard: the closed 7-kind node vocabulary + per-project profile, the state-variable declaration contract, the typed `Cond` grammar, the two validation altitudes (structural findings vs state *leads*), the text/localization budget, and the revision-change classes |
@@ -59,7 +59,7 @@ The system that turns a catalog "row" (item, monster, quest, material, …) into
 
 | Doc | Covers |
 |-----|--------|
-| [features/README.md](features/README.md) | Going-forward (Blueprint) capability map: all 31 catalog pipelines (one folder each) + the LLM↔Unreal harness, with the shared [pipeline architecture](features/pipeline-architecture.md) reference |
+| [features/README.md](features/README.md) | Going-forward (Blueprint) capability map: 31 of the 34 registered catalog pipelines, one folder each (`affixes`, `character-pipeline` and `story-arcs` have none yet), + the LLM↔Unreal harness, with the shared [pipeline architecture](features/pipeline-architecture.md) reference |
 
 ## UE integration & generation
 
