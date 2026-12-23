@@ -9,7 +9,7 @@
  * Reads the PNGs on the same machine, like the visual route. Standard { success, data } envelope.
  */
 import { NextRequest } from 'next/server';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
@@ -21,6 +21,18 @@ import { recognize, type VisionSteer } from '@/lib/vision/router';
 import { defaultProviders } from '@/lib/vision/providers';
 import type { RoutedVisionAnswer } from '@/lib/vision/types';
 import type { LoopIntent } from '@/lib/motion-gate';
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function isPng(file: string): boolean {
+  const head = Buffer.alloc(PNG_SIGNATURE.length);
+  const fd = openSync(file, 'r');
+  try {
+    return readSync(fd, head, 0, head.length, 0) === head.length && head.equals(PNG_SIGNATURE);
+  } finally {
+    closeSync(fd);
+  }
+}
 
 export async function POST(request: NextRequest) {
   // Sends local files to a metered model: no cross-site page, and no caller without the token when one is set.
@@ -119,6 +131,7 @@ export async function POST(request: NextRequest) {
     sampled = { kept: frames.length, available: null, uniform: null, stride: null, source: 'framePaths' };
   } else if (frameDir) {
     if (!existsSync(frameDir)) return apiError(`frameDir not found: ${frameDir}`, 404);
+    if (!statSync(frameDir).isDirectory()) return apiError(`frameDir is not a folder: ${frameDir}`, 400);
     const cam = body.cam === 'side' ? 'side' : 'main';
     const maxFrames = typeof body.maxFrames === 'number' && body.maxFrames > 0 ? body.maxFrames : 10;
     const strip = sampleFilmstrip(readdirSync(frameDir), { cam, maxFrames });
@@ -133,6 +146,11 @@ export async function POST(request: NextRequest) {
   }
   const missing = frames.find((f) => !existsSync(f));
   if (missing) return apiError(`Frame not found: ${missing}`, 404);
+  // The model is told every frame is image/png: anything else is refused before it leaves the machine.
+  for (const f of frames) {
+    if (!statSync(f).isFile()) return apiError(`Frame is not a file: ${f}`, 400);
+    if (!isPng(f)) return apiError(`Frame is not a PNG, or the capture is still writing it: ${f}`, 422);
+  }
 
   // THE CHOKEPOINT. This route no longer names an eye.
   //

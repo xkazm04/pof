@@ -75,7 +75,7 @@ let dir: string;
 function makeDir(frames: number): string {
   const d = mkdtempSync(join(tmpdir(), 'lot-a-anim-'));
   for (let i = 0; i < frames; i++) {
-    writeFileSync(join(d, `frame_${String(i).padStart(2, '0')}.png`), Buffer.from(`PNG${i}`));
+    writeFileSync(join(d, `frame_${String(i).padStart(2, '0')}.png`), Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`PNG${i}`)]));
   }
   return d;
 }
