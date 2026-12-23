@@ -25,7 +25,7 @@ vi.mock('@/lib/catalog/packaging/packageArtifacts', () => ({
   defaultPackagingFsDeps: () => ({}),
 }));
 vi.mock('@/lib/catalog/acceptance/staticVerify', () => ({
-  staticVerdictFor: m.staticVerdictFor, contentVerdictFor: m.contentVerdictFor,
+  staticVerdictFor: m.staticVerdictFor, contentVerdictFor: m.contentVerdictFor, entityGameFor: () => 'pof',
 }));
 vi.mock('@/lib/catalog/headless', () => ({ gradeArtifact: m.gradeArtifact }));
 vi.mock('@/lib/status/judge-verdicts-db', () => ({ listVerdicts: () => [] }));

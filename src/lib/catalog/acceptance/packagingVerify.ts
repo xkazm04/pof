@@ -21,7 +21,9 @@ import { allCatalogPipelines } from '../pipeline-registry';
 // returns null for every step and the sweep reports an empty success (verify-static: verified 0).
 import '@/lib/catalog/pipelines/registry.generated';
 import { isPackagingStep, isPackagingLabel } from './packagingStep';
-import { staticVerdictFor } from './staticVerify';
+import { entityGameFor, staticVerdictFor } from './staticVerify';
+import { DEFAULT_GAME } from '@/lib/games/registry';
+import { ueRootForGame } from '@/lib/games/ueBinding';
 import { realArtifactIO, createTouched, sweepRow, sweepIODeps, type ArtifactIO, type SweepFilter } from './regrade';
 import { foldContentHold, foldRuntimeGate } from './combineVerdicts';
 import { aggregatePackaging, combinePackagingVerdict, siblingsForPackaging } from './packagingGrade';
@@ -158,6 +160,14 @@ function defaultListExemptions(filter: PackagingVerifyFilter): PackagingExemptio
     );
 }
 
+/** The fs deps for ONE entity's package: its `/Game` declarations are looked up in the Unreal project of
+ *  the game it belongs to, as its static checks are. A game with none leaves them unchecked; PoF's
+ *  project can hold a file of the same name, and that file says nothing about another game. */
+export function packagingFsForEntity(fsDeps: PackagingFsDeps, catalogId: string, entityId: string): PackagingFsDeps {
+  const game = entityGameFor(catalogId, entityId);
+  return game === DEFAULT_GAME ? fsDeps : { ...fsDeps, ueRoot: () => ueRootForGame(game) };
+}
+
 /** The server deps over one store — the real db, or the settle preview's stage (`stagedIO`),
  *  whose siblings then carry an earlier pass's staged writes. */
 export function defaultPackagingVerifyDeps(
@@ -170,7 +180,7 @@ export function defaultPackagingVerifyDeps(
     listExemptions: defaultListExemptions,
     getSiblings: (catalogId, entityId, packagingStep): SiblingArtifact[] =>
       siblingsForPackaging(io.list({ catalogId, entityId }), packagingStep),
-    build: (catalogId, entityId, siblings) => buildPackage(catalogId, entityId, siblings, fsDeps),
+    build: (catalogId, entityId, siblings) => buildPackage(catalogId, entityId, siblings, packagingFsForEntity(fsDeps, catalogId, entityId)),
     getStaticVerdict: staticVerdictFor,
   };
 }
