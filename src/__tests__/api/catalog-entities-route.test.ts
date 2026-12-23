@@ -13,7 +13,7 @@ vi.hoisted(() => {
 });
 
 import { GET, POST, DELETE } from '@/app/api/catalog-entities/route';
-import { listEntities, deleteEntity } from '@/lib/catalog-db';
+import { listEntities, deleteEntity, upsertEntity } from '@/lib/catalog-db';
 import { seededEntities, codeSeededEntities } from '@/lib/catalog/seed';
 
 const CATALOG = 'bestiary';
@@ -48,6 +48,31 @@ describe('POST /api/catalog-entities', () => {
     const rows = listEntities(CATALOG);
     expect(rows).toHaveLength(1);
     expect(rows[0].entity.name).toBe('B');
+  });
+
+  it('a re-POST keeps what it does not mention: a rename does not erase the design', async () => {
+    upsertEntity({
+      catalogId: CATALOG, entityId: 'd1-MT_KEEP', source: 'ingest',
+      entity: {
+        id: 'd1-MT_KEEP', catalogId: CATALOG, name: 'Zombie', categoryPath: ['Undead'], tags: ['undead'], lifecycle: 'planned',
+        data: { hp: 12 }, links: [{ catalogId: 'loot-tables', entityId: 'lt-Brute', role: 'loot' }],
+      },
+    });
+    expect((await post({ catalogId: CATALOG, entityId: 'd1-MT_KEEP', name: 'Rotting Zombie' })).status).toBe(200);
+    const row = listEntities(CATALOG).find((r) => r.entityId === 'd1-MT_KEEP')!;
+    expect(row.source).toBe('ingest');
+    expect(row.entity).toMatchObject({
+      name: 'Rotting Zombie', data: { hp: 12 }, tags: ['undead'], categoryPath: ['Undead'],
+      links: [{ catalogId: 'loot-tables', entityId: 'lt-Brute', role: 'loot' }],
+    });
+  });
+
+  it('a re-POST replaces what it does send, empty lists included', async () => {
+    await post({ catalogId: CATALOG, entityId: 'user-wight', name: 'A', tags: ['x'], data: { hp: 1 } });
+    await post({ catalogId: CATALOG, entityId: 'user-wight', name: 'A', tags: [], data: { hp: 2 } });
+    const row = listEntities(CATALOG).find((r) => r.entityId === 'user-wight')!;
+    expect(row.entity.tags).toEqual([]);
+    expect(row.entity.data).toEqual({ hp: 2 });
   });
 
   it('refuses an id that a code seed already owns, naming the collision', async () => {

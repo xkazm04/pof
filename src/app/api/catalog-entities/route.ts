@@ -107,7 +107,8 @@ export async function GET(req: NextRequest) {
  * body: { catalogId, entityId, name, source?, tags?, categoryPath?, data?, provenance? }
  *
  * Idempotent on `(catalogId, entityId)`. `provenance` (optional) must be authored with a registered
- * canon profile (400 otherwise). A re-POST WITHOUT provenance keeps the stored one: an edit from a
+ * canon profile (400 otherwise). A re-POST keeps every stored field it does not send (data, links,
+ * tags, categoryPath, source, provenance): a rename must not erase the design, and an edit from a
  * client that does not know about games must not silently move the entity back to PoF's world.
  */
 export async function POST(req: NextRequest) {
@@ -147,7 +148,8 @@ export async function POST(req: NextRequest) {
         return apiError(`${key} must be an array of strings`, 400);
       }
     }
-    const source = (body.source ?? 'user') as CatalogEntitySource;
+    const stored = getEntity(catalogId, entityId);
+    const source = (body.source ?? stored?.source ?? 'user') as CatalogEntitySource;
     if (!SOURCES.includes(source)) {
       return apiError(`Unknown source "${body.source}" — expected one of ${SOURCES.join(', ')}`, 400);
     }
@@ -157,7 +159,7 @@ export async function POST(req: NextRequest) {
       if (!parsed.ok) return apiError(parsed.error, 400);
       provenance = parsed.data;
     } else {
-      provenance = getEntity(catalogId, entityId)?.entity.provenance;
+      provenance = stored?.entity.provenance;
     }
     const shadowed = codeSeededEntities(catalogId).find((e) => e.id === entityId);
     if (shadowed) {
@@ -168,14 +170,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // What the body does not mention stays: a rename used to erase the entity's design data and links.
     const entity: StoredCatalogEntity = {
+      ...stored?.entity,
       id: entityId,
       catalogId,
       name,
-      categoryPath: body.categoryPath ?? [],
-      tags: body.tags ?? [],
+      categoryPath: body.categoryPath ?? stored?.entity.categoryPath ?? [],
+      tags: body.tags ?? stored?.entity.tags ?? [],
       lifecycle: 'planned',
-      data: body.data,
+      data: body.data !== undefined ? body.data : stored?.entity.data,
       ...(provenance ? { provenance } : {}),
     };
     return apiSuccess(upsertEntity({ catalogId, entityId, source, entity }));
