@@ -1,8 +1,9 @@
 /**
  * The WebGPU error scopes of one operation. WebGPU hands an error to the innermost open scope of its kind and to no
  * other. PlayCanvas's development build (what a bundler picks in development) opens its own around every buffer,
- * texture and pass and only prints what they catch, so an executor that asked its own two scopes would hear nothing and
- * call a failed batch built. While an operation is open, the scopes closed inside it are therefore listened to as well.
+ * texture and pass and only prints what they catch, so an executor that asked its own two scopes would call a refused
+ * texture built and a refused submission drawn, and would hear of a refused buffer only through the write that follows
+ * it. While an operation is open, the scopes closed inside it are therefore listened to as well.
  */
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
