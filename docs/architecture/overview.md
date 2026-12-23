@@ -6,8 +6,8 @@ PoF (Pillars of Fortune) is a **Next.js 16 / React 19 web app that drives UE5 AR
 
 ```
 ┌──────────────────────── PoF app — Next.js 16 / React 19 / Tailwind 4 ────────────────────────┐
-│  UI shell (/layout)   │  Module system   │  Prompt + CLI/Task system   │  Zustand stores       │
-│            └──────────────── event bus · Lifecycle · suspend/LRU ────────────────┘             │
+│  UI: Floor Plan + lab │  Module data     │  Prompt + CLI/Task system   │  Zustand stores       │
+│            └──────────────── event bus · Lifecycle · server jobs ────────────────┘             │
 └──────────────┬──────────────────────────────────────────────────────────┬─────────────────────┘
                │ better-sqlite3 (server)                                    │ Claude Code CLI (stream-json)
        ┌───────▼────────┐                                          ┌────────▼─────────┐
@@ -24,17 +24,17 @@ PoF (Pillars of Fortune) is a **Next.js 16 / React 19 web app that drives UE5 AR
 
 | Subsystem | Doc | What it owns |
 |-----------|-----|--------------|
-| **UI shell** | [ui-shell.md](ui-shell.md) | The `/layout` homepage (Category→Catalog→Entity tree + the Baseline composition screen + step rendering + the server-backed produce→persist→rollup loop + the UE bridge strip). |
-| **Module system** | [module-system.md](module-system.md) | The game-dev domains: sub-module registry (checklists/quick-actions/knowledge-tips), the feature dependency graph + NBA engine, and the per-module evaluator passes. |
-| **Prompts + CLI/tasks** | [prompts-and-cli.md](prompts-and-cli.md) | The composable 6-section prompt builder, the unified `CLITask`/`TaskFactory` abstraction, the `@@CALLBACK` result-capture flow, `useModuleCLI`, and skills packs. |
-| **State + persistence** | [state-and-persistence.md](state-and-persistence.md) | Zustand v5 stores (+ persist gotchas), the SQLite layer (`*-db.ts`), and the `{success,data}` API envelope (`apiFetch`/`tryApiFetch`/`useCRUD`). |
-| **Runtime patterns** | [runtime-patterns.md](runtime-patterns.md) | The typed event bus, the `Lifecycle` protocol, the suspend/LRU pattern, and the enforced coding conventions. |
+| **UI shell** | [ui-shell.md](ui-shell.md) | The page at `/`: the game Cockpit with the Floor Plan ([floor-plan.md](floor-plan.md)) as its Overview, Studio, and Production (Category→Catalog→Entity tree + the Baseline composition screen + step rendering + the server-backed produce→persist→rollup loop + the UE bridge strip). |
+| **Module system** | [module-system.md](module-system.md) | The game-dev domains as data: the sub-module registry (checklists, knowledge tips), the feature dependency graph, and the per-module evaluator passes. Its screens were deleted 2026-12-22. |
+| **Prompts + CLI/tasks** | [prompts-and-cli.md](prompts-and-cli.md) | The composable prompt builder, the unified `CLITask`/`TaskFactory` abstraction, the `@@CALLBACK` result-capture flow, the server doors that start a Claude run, and skills packs. |
+| **State + persistence** | [state-and-persistence.md](state-and-persistence.md) | Zustand v5 stores (+ persist gotchas), the SQLite layer (`*-db.ts`), and the `{success,data}` API envelope (`apiFetch`/`tryApiFetch`). |
+| **Runtime patterns** | [runtime-patterns.md](runtime-patterns.md) | The typed event bus, the `Lifecycle` protocol, server jobs and schedules, and the enforced coding conventions. |
 | **Catalog pipeline** | [../catalog/index.md](../catalog/index.md) | The StepSpec chassis that turns a catalog "row" into a tested, UE-wired pipeline — the bulk of recent work. |
 | **UE integration** | [../ue5-companion-plugin-design.md](../ue5-companion-plugin-design.md) · [../catalog/L3-L4-RUNNER.md](../catalog/L3-L4-RUNNER.md) | The PoF Bridge plugin (HTTP on :30040) and the L3/L4 test-gate runner that drives headless verification. |
 
 ## A catalog row's lifecycle (the spine)
 
-1. **Author** — a row is a `StepSpec[]` in `src/lib/catalog/pipelines/<catalogId>.ts`; it renders in `/layout` through the generic `ArchetypeStep` ([catalog](../catalog/index.md)).
+1. **Author** — a row is a `StepSpec[]` in `src/lib/catalog/pipelines/<catalogId>.ts`; it renders in the lab (Production) through the generic `ArchetypeStep` ([catalog](../catalog/index.md)).
 2. **Produce** — each step's Produce panel dispatches a CLI task (canon-injected prompt) or generator; the output is persisted to the `pipeline_artifacts` SQLite table via the `@@CALLBACK`/API path.
 3. **Accept** — each step derives a verdict on the 4-tier ladder (L0 data · L1 selection · L2 static · L3 runtime · L4 visual). **Config-complete = L0–L2 pass or honest L3/L4 deferral.**
 4. **Verify (L3/L4)** — deferred runtime/visual gates drain through the test-gate runner against the live editor ([runner](../catalog/L3-L4-RUNNER.md)).
@@ -50,18 +50,20 @@ Next.js 16 (App Router) · React 19.2 · Zustand 5 (persist) · better-sqlite3 (
 src/
   app/            Next routes + API handlers ({success,data} envelope)
   components/
-    layout-lab/   the /layout shell (Baseline, CatalogTree, ArchetypeStep, …)
-    modules/      per-domain module UIs (core-engine / content / game-systems / …)
+    floor/        the Floor Plan
+    layout-lab/   the lab shell (cockpit, studio, Baseline, CatalogTree, ArchetypeStep, …)
+    status/ · story/ · studio-3d/ · sim/   the other pages
   lib/
     catalog/      the pipeline chassis: pipelines/, acceptance/, canon/, stepSpec.ts
     test-gate-runner/  the L3/L4 drain runner (bridge / spawn / visual executors)
     prompts/      per-module prompt builders + prompt-builder.ts
-    claude-terminal/   cli-service.ts (spawns Claude Code), skills.ts
+    claude-terminal/   cli-service.ts (spawns Claude Code)
     *-db.ts       SQLite access per domain; db.ts is the singleton
     event-bus.ts · lifecycle.ts · logger.ts · chart-colors.ts · constants.ts
-  stores/         Zustand stores + services/ProjectModuleBridge.ts
-  hooks/          useModuleCLI, useSuspend, useLifecycle, useCRUD
+  stores/         Zustand stores
+  services/       ProjectModuleBridge.ts, projectTransition.ts
+  hooks/          useSuspend, useLeaveGuard, useDynamicTitle, usePofBridge
   types/          api.ts, result.ts, modules.ts, event-bus.ts, pof-bridge.ts
 ```
 
-See [the top-level README](../README.md) for the full document map.
+See [the documentation README](../README.md) for the full document map.
