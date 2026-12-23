@@ -36,7 +36,8 @@ button.gap:hover svg { transform: translateX(2px); }
 .label:empty + .doneHead { margin-left: auto; }
 .doneHead { flex: none; font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .06em; color: var(--on-accent); }
 
-.graph { position: relative; display: grid; gap: 1px; }
+/* 24 px at least: with one lane the scan line would be too low to touch */
+.graph { position: relative; display: grid; gap: 1px; min-height: 24px; align-content: center; }
 .track { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr) var(--num); align-items: center; height: 14px; }
 .track button {
   font: 600 12px/14px var(--font-ui);

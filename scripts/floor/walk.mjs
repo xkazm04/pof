@@ -6,8 +6,8 @@
  *
  *   node scripts/floor/walk.mjs <gameId> [--url http://localhost:3001] [--out <folder for pictures>] [--quick]
  *
- * Prints the owner's numbers first (rooms with a fact, facts with proof, what waits in the Hall and can be answered
- * there), then a line per page: how long it took, console errors, text wider than the screen, accessibility faults.
+ * Prints the owner's numbers first (rooms with a fact, decisions with proof), then a line per page: how long it took, console errors, text wider than the screen, accessibility faults.
+ * After the wide pages: how many things wait in the Hall, and how many of the first 20 can be answered there.
  * `--quick` walks the wide size only. Exit code 1 when a page fails.
  */
 import fs from 'node:fs';
@@ -36,11 +36,11 @@ if (!plan) { console.error(`Poof at ${base} has no plan of "${game}". Is it runn
 const known = plan.areas.filter((a) => a.metrics.some((m) => m.value !== undefined && m.value !== 0) || a.items?.length || a.roster?.length);
 const settled = Object.values(status?.dimensions ?? {}).filter((d) => ['confirmed', 'locked', 'evidenced'].includes(d.state));
 const waiting = [
-  ...(hall?.decisions ?? []).filter((d) => ['asked', 'proposed'].includes(d.state)).map((d) => `decision:${d.id}`),
+  ...(hall?.decisions ?? []).filter((d) => ['open', 'asked', 'proposed'].includes(d.state)).map((d) => `decision:${d.id}`),
   ...(hall?.voice ?? []).filter((v) => v.state !== 'picked').map((v) => `voice:${v.id}`),
   ...(hall?.operations ?? []).map((o) => `operation:${o.id}`),
 ];
-console.log(`${plan.meta.title}: ${known.length} of ${plan.areas.length} rooms show a fact; ${settled.filter((d) => d.state === 'evidenced').length} of ${settled.length} settled decisions carry proof; ${waiting.length} things wait in the Hall`);
+console.log(`${plan.meta.title}: ${known.length} of ${plan.areas.length} rooms show a fact; ${settled.filter((d) => d.state === 'evidenced').length} of ${settled.length} settled decisions carry proof`);
 
 const at = (place) => `/?g=${encodeURIComponent(game)}${place ? `&at=${encodeURIComponent(place).replace(/%2F/g, '/').replace(/%3A/g, ':')}` : ''}`;
 /** The first record of every kind, so each page of layer 2 is opened once. */
@@ -80,6 +80,9 @@ for (const [size, width, height] of args.includes('--quick') ? [['wide', 1440, 9
     if (out) await page.screenshot({ path: path.join(out, `${size}-${name.replace(/[^a-z0-9]+/gi, '-')}.png`) });
   }
   if (size === 'wide') {
+    await page.goto(base + at('hall')); await page.waitForTimeout(1500);
+    const count = /For you\s*(\d+)/.exec(await page.locator('body').innerText().catch(() => ''))?.[1];
+    if (count) console.log(`  the Hall says ${count} wait for the owner`);
     let answered = 0;
     for (const item of waiting.slice(0, 20)) {
       await page.goto(base + at(`hall/${item}`)); await page.waitForTimeout(800);
