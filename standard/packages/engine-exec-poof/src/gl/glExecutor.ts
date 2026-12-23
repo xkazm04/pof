@@ -929,6 +929,10 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
       const c = canvas!;
       if (c.width !== w) c.width = w;
       if (c.height !== h) c.height = h;
+      // The browser may grant a smaller drawing buffer than the canvas asks for: the frame would be cut off at its edge.
+      if (g.drawingBufferWidth < w || g.drawingBufferHeight < h) {
+        return notDrawn(f.frame, `the browser gave the canvas a ${g.drawingBufferWidth}x${g.drawingBufferHeight} drawing buffer for a ${w}x${h} frame`);
+      }
       g.bindFramebuffer(g.FRAMEBUFFER, null);
       fixedState(g);
       g.clearColor(...background(f));

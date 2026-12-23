@@ -733,6 +733,24 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     ex.destroy();
   });
 
+  it('a drawing buffer the browser made smaller than the frame is refused, naming both sizes, and nothing is drawn', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect((await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).ok).toBe(true);
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    f.gl.drawingBufferWidth = 256;
+    f.gl.drawingBufferHeight = 200;
+    expect(ex.render({ ...s.frame, frame: 6 })).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 6, message: 'the browser gave the canvas a 256x200 drawing buffer for a 256x256 frame' });
+    expect(f.calls.filter((x) => x.name === 'drawElementsInstanced')).toEqual([]);
+    expect((await ex.capture(s.frame)).height).toBe(256); // a capture draws to its own target
+    f.gl.drawingBufferHeight = 256;
+    expect(ex.render({ ...s.frame, frame: 7 })).toEqual({ drawn: true });
+    ex.destroy();
+  });
+
   it('an init that fails creating its second sampler deletes the first', async () => {
     const f = recordingGl({ failSamplerAt: 2 });
     const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });

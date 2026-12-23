@@ -1028,6 +1028,9 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       // PlayCanvas sizes its back buffer from the canvas (GraphicsDevice#width is canvas.width).
       if (g.canvas.width !== w) g.canvas.width = w;
       if (g.canvas.height !== h) g.canvas.height = h;
+      // As in Poof's WebGL2 backend: a drawing buffer the browser made smaller would cut the frame off at its edge.
+      const { drawingBufferWidth: bw = w, drawingBufferHeight: bh = h } = g.glContext ?? {};
+      if (bw < w || bh < h) return notDrawn(f.frame, `the browser gave the canvas a ${bw}x${bh} drawing buffer for a ${w}x${h} frame`);
       const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
       gpuDevice?.pushErrorScope('out-of-memory');
       gpuDevice?.pushErrorScope('validation');
