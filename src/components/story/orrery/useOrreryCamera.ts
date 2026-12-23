@@ -134,6 +134,7 @@ export function useOrreryCamera(host: OrreryCameraHost): OrreryCameraBinding {
   useSuspendableEffect(() => {
     const current = engineRef.current;
     if (!current) return;
+    current.resume();
     current.invalidate();
     return () => current.pause();
   }, []);

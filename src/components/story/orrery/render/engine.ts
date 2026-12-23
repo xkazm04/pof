@@ -96,7 +96,10 @@ export interface OrreryEngine {
   camera(): OrreryCamera;
   stats(): DrawStats & { bakes: number };
   setReducedMotion(reduced: boolean): void;
+  /** Stop painting while hidden. {@link resume} is the only way back. */
   pause(): void;
+  /** Paint again after {@link pause}, with a fresh bake. */
+  resume(): void;
   dispose(): void;
 }
 
@@ -152,6 +155,7 @@ export function createOrreryEngine(
   let anim: Animation | null = null;
   let reduced = false;
   let paused = false;
+  let disposed = false;
 
   let needBake = true;
   let needOverlay = true;
@@ -560,7 +564,15 @@ export function createOrreryEngine(
       gesture = false;
       landGlide(false);
     },
+    resume() {
+      if (!paused || disposed) return;
+      paused = false;
+      needBake = true;
+      needOverlay = true;
+      schedule();
+    },
     dispose() {
+      disposed = true;
       paused = true;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;

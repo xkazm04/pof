@@ -69,6 +69,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('a wheel that was hidden', () => {
+  it('paints again when it is shown, on the act it was diving into', () => {
+    const { engine, model, props } = mountEngine();
+    const act = at(model, 'a1');
+    engine.setProps({ ...props, focus: act });
+    vi.advanceTimersByTime(200);
+    engine.pause();
+    vi.advanceTimersByTime(1000);
+    const bakes = engine.stats().bakes;
+    engine.resume();
+    engine.invalidate();
+    vi.advanceTimersByTime(100);
+    expect(engine.stats().bakes).toBe(bakes + 1);
+    expect(engine.view().focus).toBe(act);
+    expect(engine.view().vs).toEqual(viewStateFor(model, act));
+  });
+});
+
 describe('a glide that is interrupted', () => {
   const interruptions: [string, (e: ReturnType<typeof mountEngine>['engine']) => void][] = [
     ['a press', (e) => { e.beginDrag(600, 400); e.endDrag(); }],
