@@ -5,8 +5,9 @@
  * wait on this list; a registered game reaches the client only through it.
  *
  * Nothing here is persisted: the list is server truth, re-read per session (a stale list naming a deleted
- * registration must not outlive a reload). `load()` de-duplicates concurrent calls; `register(root)` POSTs a
- * folder and re-reads the list. A failed read keeps the last good list and names its error.
+ * registration must not outlive a reload). `load()` de-duplicates concurrent calls; a forced one never settles for
+ * a read already on its way, which may predate the change it was forced for. `register(root)` POSTs a folder and
+ * re-reads the list. A failed read keeps the last good list and names its error.
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
@@ -28,13 +29,19 @@ export interface GamesListState {
 }
 
 let inFlight: Promise<void> | null = null;
+/** The one forced read waiting behind `inFlight`; every forced caller in between shares it. */
+let queuedForced: Promise<void> | null = null;
 
 export const useGamesListStore = create<GamesListState>()((set, get) => ({
   status: 'idle',
   registered: [],
   error: null,
   load: (opts) => {
-    if (inFlight) return inFlight;
+    if (inFlight) {
+      if (!opts?.force) return inFlight;
+      queuedForced ??= inFlight.then(() => { queuedForced = null; return get().load(opts); });
+      return queuedForced;
+    }
     if (!opts?.force && get().status === 'ok') return Promise.resolve();
     set({ status: 'loading' });
     inFlight = tryApiFetch<unknown>(GAMES_URL).then((r) => {
