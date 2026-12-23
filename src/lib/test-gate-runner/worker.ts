@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import { collectDeferred, drainJobs, type DrainFilter } from './drain';
 import { acquireLeases, releaseLeases, leaseKeysForFilter, scopeFromKey } from './drain-lease';
 import { buildExecutors, type ExecutorConfig } from './executors';
+import { syncSettledLifecycle } from './settledLifecycle';
 import type { DrainSummary, GateJob } from './types';
 
 /**
@@ -105,6 +106,8 @@ export async function runDrainTick(now: number = Date.now()): Promise<DrainSumma
     const summary = jobs.length
       ? await drainJobs(jobs, executors, { shouldStop: stopped })
       : { ran: 0, passed: 0, failed: 0, deferred: 0, skipped: 0, screenshots: [], results: [] };
+    // As the drain route does: without it an entity this worker verified stayed at its old lifecycle.
+    syncSettledLifecycle(summary.results.filter((r) => r.verdict).map((r) => r.job));
 
     const cooldown = cfg.cooldownMs ?? DEFAULT_COOLDOWN_MS;
     // A worker started meanwhile has its own cooldowns, empty by design.

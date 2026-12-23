@@ -162,7 +162,7 @@ Run it **when no other UE session is busy** (the editor is single-instance; the 
 
 **Scope keys are refused, never dropped.** `tier`, `catalogId`, `entityId` and `entityIds` narrow a drain; one that was sent and does not parse is a 400 on `/drain` (GET and POST), `/drain/worker`, `/drain/settle-test` and `/drain/evidence` (`_lib/drainScope.ts`), and the sweeps and settle hold their `{ catalogId?, entityId? }` to the same rule (`_lib/sweepBody.ts`).
 
-**A run re-derives the lifecycle.** `/drain` and `/drain/settle-test` sync the stored lifecycle of each entity they wrote a verdict to, once per run (`_lib/settledLifecycle.ts`). The always-on worker does not yet: its verdicts reach the stored row at the next submit, sweep or sync.
+**A run re-derives the lifecycle.** `/drain`, `/drain/settle-test` and each tick of the always-on worker sync the stored lifecycle of each entity they wrote a verdict to, once per run (`src/lib/test-gate-runner/settledLifecycle.ts`).
 
 ## Why judged by markers, not exit code
 Headless `UnrealEditor-Cmd` exits non-zero on a benign shutdown null-deref (`PillarsOfFortuneBridge` teardown) — see [`WIRING-AND-ACCEPTANCE.md`](WIRING-AND-ACCEPTANCE.md) §L3. The spawn executor parses the abslog; the bridge executor reads the plugin's structured result and sidesteps the issue entirely.

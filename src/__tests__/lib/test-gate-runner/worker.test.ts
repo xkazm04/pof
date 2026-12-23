@@ -2,10 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { DrainSummary, GateJob } from '@/lib/test-gate-runner/types';
 
 // vi.mock is hoisted — define the mock fns via vi.hoisted so the factory can see them.
-const { collectDeferred, drainJobs } = vi.hoisted(() => ({ collectDeferred: vi.fn(), drainJobs: vi.fn() }));
+const { collectDeferred, drainJobs, sync } = vi.hoisted(() => ({ collectDeferred: vi.fn(), drainJobs: vi.fn(), sync: vi.fn() }));
 
 vi.mock('@/lib/test-gate-runner/drain', () => ({ collectDeferred, drainJobs }));
 vi.mock('@/lib/test-gate-runner/executors', () => ({ buildExecutors: () => [] }));
+vi.mock('@/lib/catalog/acceptance/regrade', async (orig) => ({
+  ...(await orig<typeof import('@/lib/catalog/acceptance/regrade')>()), realArtifactIO: { syncLifecycle: sync },
+}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { startDrainWorker, stopDrainWorker, getWorkerStatus, runDrainTick } from '@/lib/test-gate-runner/worker';
@@ -26,6 +29,7 @@ const summary = (results: DrainSummary['results']): DrainSummary => ({
 beforeEach(() => {
   collectDeferred.mockReset();
   drainJobs.mockReset();
+  sync.mockReset();
   collectDeferred.mockReturnValue([]);
   drainJobs.mockResolvedValue(summary([]));
   __resetLeases();
@@ -41,6 +45,25 @@ describe('drain worker', () => {
     expect(getWorkerStatus().running).toBe(true);
     expect(stopDrainWorker().running).toBe(false);
     expect(getWorkerStatus().running).toBe(false);
+  });
+
+  it('a tick re-derives the lifecycle of each entity it wrote a verdict to, once', async () => {
+    const [a, b, c] = [job('a'), job('b'), job('c')];
+    collectDeferred.mockReturnValue([a, b, c]);
+    const verdict = { status: 'pass' as const, detail: 'ok', evidence: EV };
+    drainJobs.mockResolvedValue(summary([{ job: a, verdict }, { job: { ...a, step: 'Other Gate' }, verdict }, { job: b, verdict: { ...verdict, status: 'fail' } }, { job: c, skipped: 'unavailable' }]));
+    startDrainWorker({ intervalMs: 999_999 });
+    await runDrainTick(1_000);
+    expect(sync.mock.calls).toEqual([['items', 'a'], ['items', 'b']]);
+  });
+
+  it('a lifecycle that cannot be written does not lose the tick', async () => {
+    sync.mockImplementation(() => { throw new Error('db busy'); });
+    collectDeferred.mockReturnValue([job('a')]);
+    drainJobs.mockResolvedValue(summary([{ job: job('a'), verdict: { status: 'pass', detail: 'ok', evidence: EV } }]));
+    startDrainWorker({ intervalMs: 999_999 });
+    expect(await runDrainTick(1_000)).toMatchObject({ passed: 1 });
+    expect(getWorkerStatus().ticks).toBe(1);
   });
 
   it('a tick drains the collected jobs and records the summary', async () => {

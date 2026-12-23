@@ -24,7 +24,7 @@ import { parseDrainFilter, type DrainFilter } from '@/lib/test-gate-runner';
 import { settleGatesFromTestRun } from '@/lib/test-gate-runner/settleFromTest';
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter } from '@/lib/test-gate-runner/drain-lease';
 import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
-import { syncSettledLifecycle } from '@/app/api/pipeline-artifacts/_lib/settledLifecycle';
+import { syncSettledLifecycle } from '@/lib/test-gate-runner/settledLifecycle';
 
 export async function POST(req: NextRequest) {
   try {

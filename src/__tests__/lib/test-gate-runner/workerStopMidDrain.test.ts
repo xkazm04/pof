@@ -7,6 +7,7 @@ vi.mock('@/lib/pipeline-artifacts-db', () => ({
   listDeferredArtifacts: () => [...rows.values()],
   upsertArtifact: (a: PipelineArtifact) => { rows.set(a.entityId, a); return a; },
 }));
+vi.mock('@/lib/test-gate-runner/settledLifecycle', () => ({ syncSettledLifecycle: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() } }));
 const executor = vi.hoisted(() => ({ id: 'fake', tier: 'L3', available: async () => true, run: vi.fn() }));
 vi.mock('@/lib/test-gate-runner/executors', () => ({ buildExecutors: () => [executor] }));
