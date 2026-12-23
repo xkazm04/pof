@@ -13,6 +13,7 @@ import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { Button } from '@/components/layout-lab/ui/Button';
 import { Textarea } from '@/components/layout-lab/ui/Field';
+import { useHeaderPopover } from '@/components/layout-lab/hooks/useHeaderPopover';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { Result } from '@/types/result';
 import { STUDIO_MESSAGE_MAX, type StudioControl, type StudioThread } from '@/lib/studio/studioTypes';
@@ -30,7 +31,7 @@ function Notice({ t, tone, testId, children }: { t: LabTheme; tone: 'bad' | 'war
   );
 }
 
-function StateNotice({ t, th, offReason, onClear }: { t: LabTheme; th: StudioThread; offReason: string | null; onClear: () => void }) {
+function StateNotice({ t, th, offReason, busy, onClear }: { t: LabTheme; th: StudioThread; offReason: string | null; busy: boolean; onClear: () => void }) {
   switch (th.state) {
     case 'preparing': return <LoadingRow variant="inline" label="Preparing the workspace…" />;
     case 'failed': return <Notice t={t} tone="bad" testId="studio-failed"><strong>✕ The workspace could not be prepared.</strong><span>{th.reason ?? 'No reason was recorded.'}</span></Notice>;
@@ -38,7 +39,7 @@ function StateNotice({ t, th, offReason, onClear }: { t: LabTheme; th: StudioThr
       <Notice t={t} tone="bad" testId="studio-breached">
         <strong>✕ Stopped: the last turn changed something outside its branch.</strong>
         <span>{th.reason ?? 'No reason was recorded.'} The check runs after each turn, so look at what changed before continuing.</span>
-        <Button data-testid="studio-clear-breach" variant="solid" disabled={offReason !== null} title={offReason ?? undefined} onClick={onClear} style={{ justifySelf: 'start' }}>Clear and continue</Button>
+        <Button data-testid="studio-clear-breach" variant="solid" disabled={offReason !== null || busy} title={offReason ?? undefined} onClick={onClear} style={{ justifySelf: 'start' }}>Clear and continue</Button>
       </Notice>
     );
     case 'interrupted': return <Notice t={t} tone="warn" testId="studio-interrupted"><span>⚠ The server lost this turn{th.reason ? ` (${th.reason})` : ''}. Send a message to continue.</span></Notice>;
@@ -58,7 +59,7 @@ export function StudioChat({ t, session, connected, gateReason, send, control }:
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [menu, setMenu] = useState(false);
+  const { open: menu, toggle, close, panelRef, wrapperProps } = useHeaderPopover();
   const [confirmClose, setConfirmClose] = useState(false);
   const th = session.thread;
   if (!th) return <LoadingRow variant="inline" label="Reading the thread…" />;
@@ -84,24 +85,26 @@ export function StudioChat({ t, session, connected, gateReason, send, control }:
 
   return (
     <section data-testid="studio-chat" aria-label="Conversation" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lab-s3)', minHeight: 0, height: '100%' }}>
-      <header style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--lab-s2)', position: 'relative' }}>
+      <header style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--lab-s2)' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 2 }}>
           <h2 style={{ margin: 0, fontSize: 'var(--lab-fs-md, 16px)', color: t.inkDeep, overflowWrap: 'anywhere' }}>{th.title}</h2>
           <MicroLabel mono tone="muted">{th.branch} · {st?.word ?? th.state}{running && !connected ? ' · reconnecting to the live stream…' : ''}</MicroLabel>
         </div>
         {th.state !== 'closed' && (
-          <Button data-testid="studio-thread-menu" aria-label="Thread actions" aria-expanded={menu} onClick={() => setMenu((m) => !m)} style={{ padding: 'var(--lab-s1)' }}>
-            <MoreHorizontal size={16} aria-hidden />
-          </Button>
-        )}
-        {menu && (
-          <div role="menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 2, background: t.panel, border: `1px solid ${t.line}`, borderRadius: 'var(--lab-r-sm)', padding: 'var(--lab-s1)' }}>
-            <Button role="menuitem" data-testid="studio-close-thread" disabled={running || gateReason !== null}
-              title={running ? 'Stop the turn first' : gateReason ?? undefined} onClick={() => { setMenu(false); setConfirmClose(true); }}>Close thread…</Button>
-          </div>
+          <span {...wrapperProps} style={{ position: 'relative', flexShrink: 0 }}>
+            <Button data-testid="studio-thread-menu" aria-label="Thread actions" aria-haspopup="menu" aria-expanded={menu} onClick={toggle} style={{ padding: 'var(--lab-s1)' }}>
+              <MoreHorizontal size={16} aria-hidden />
+            </Button>
+            {menu && (
+              <div ref={panelRef} tabIndex={-1} role="menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 2, background: t.panel, border: `1px solid ${t.line}`, borderRadius: 'var(--lab-r-sm)', padding: 'var(--lab-s1)' }}>
+                <Button role="menuitem" data-testid="studio-close-thread" disabled={running || gateReason !== null}
+                  title={running ? 'Stop the turn first' : gateReason ?? undefined} onClick={() => { close(); setConfirmClose(true); }}>Close thread…</Button>
+              </div>
+            )}
+          </span>
         )}
       </header>
-      <StateNotice t={t} th={th} offReason={gateReason} onClear={() => void act(control({ action: 'clear-breach' }))} />
+      <StateNotice t={t} th={th} offReason={gateReason} busy={busy} onClear={() => void act(control({ action: 'clear-breach' }))} />
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
         <StudioTranscript t={t} messages={session.messages} live={session.live} refused={session.refused} running={running} />
       </div>

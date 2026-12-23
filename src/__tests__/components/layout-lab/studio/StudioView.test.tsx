@@ -161,6 +161,30 @@ describe('StudioView', () => {
     expect((posts(fn)[0][1].headers as Record<string, string>)['x-voice-gate']).toBe('tok');
   });
 
+  it('a second click on Undo while the first runs sends nothing (it would undo another change)', async () => {
+    const ops: StudioBoard['ops'] = [2, 1].map((id) => ({ id, kind: 'show', line: `Change ${id}`, turn: 1, by: 'assistant', at: 'x', undone: false }));
+    const fn = stubFetch({ threads: [thread()], board: board([card()], ops) });
+    render(<StudioView t={LIGHT} gameId="gtai" />);
+    const undo = (await screen.findByTestId('studio-undo')) as HTMLButtonElement;
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    await waitFor(() => expect(undo.disabled).toBe(false));
+    expect(posts(fn)).toHaveLength(1);
+  });
+
+  it('the thread menu closes on Escape, with the focus back on its button, and on a press outside', async () => {
+    stubFetch({ threads: [thread()] });
+    render(<StudioView t={LIGHT} gameId="gtai" />);
+    const trigger = await screen.findByTestId('studio-thread-menu');
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('a breached thread shows the reason and "Clear and continue"; a closed one has no composer', async () => {
     const fn = stubFetch({ threads: [thread({ state: 'breached', reason: 'main checkout changed' }), thread({ slug: 'old', title: 'Old', state: 'closed' })] });
     render(<StudioView t={LIGHT} gameId="gtai" />);
