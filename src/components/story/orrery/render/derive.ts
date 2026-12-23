@@ -60,6 +60,19 @@ export function displayRoot(model: OrreryModel): NodeIx {
   return of(model).root;
 }
 
+/**
+ * The deepest level that holds both the current centre and node `i`: `focus` itself while `i` is
+ * inside it. Selecting a node from the search box, the panel or the keyboard goes through this, so
+ * the wheel always shows the node the panel is about. The dial never re-roots, so there it is a no-op.
+ */
+export function sharedLevel(model: OrreryModel, focus: NodeIx, i: NodeIx): NodeIx {
+  if (model.flat || !model.R[i]) return focus;
+  const line = new Set<NodeIx>();
+  for (let p = i; p >= 0; p = model.R[p].par) line.add(p);
+  for (let p = focus; p >= 0; p = model.R[p].par) if (line.has(p)) return p;
+  return displayRoot(model);
+}
+
 /** Lane label for a lane id, falling back to the id when the profile declares none. */
 export function laneLabel(model: OrreryModel, id: string): string {
   return of(model).laneLabels.get(id) ?? id;

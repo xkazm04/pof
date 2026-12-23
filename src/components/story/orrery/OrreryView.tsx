@@ -23,6 +23,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { OrreryChrome } from './OrreryChrome';
 import { OrreryPanel } from './OrreryPanel';
 import { OrreryStage, type OrreryStageControls } from './OrreryStage';
+import { sharedLevel } from './render/derive';
 import './themes/orrery.css';
 import './themes/blueprint.css';
 
@@ -142,11 +143,17 @@ export function OrreryView({
     [onActiveKeyChange],
   );
 
-  const handleSelect = useCallback((i: NodeIx) => {
-    setSelected(i);
-    // Selecting anything else leaves the detail ring; the panel reopens it on request.
-    setDetail(null);
-  }, []);
+  const handleSelect = useCallback(
+    (i: NodeIx) => {
+      setSelected(i);
+      // Selecting anything else leaves the detail ring; the panel reopens it on request.
+      setDetail(null);
+      // A search result or a panel row can name a node outside the current centre: climb to the level
+      // that holds both, so the wheel marks it and the breadcrumbs stay true.
+      if (model && i >= 0) setFocus((f) => sharedLevel(model, f >= 0 ? f : model.root, i));
+    },
+    [model],
+  );
 
   const handleFocus = useCallback((i: NodeIx) => {
     setFocus(i);

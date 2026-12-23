@@ -1,0 +1,74 @@
+/**
+ * The composed surface: what one part does to the others. The wheel, the breadcrumbs and the panel
+ * read one selection and one centre, so a move made in any of them has to leave the other two true.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { OrreryView } from '@/components/story/orrery/OrreryView';
+import { installCanvasStub, stubElementBox } from '@/__tests__/components/story/orrery/_canvas';
+import type { StoryGraph, StoryNode } from '@/lib/story/types';
+
+function graph(): StoryGraph {
+  const nodes: StoryNode[] = [{ id: 'root', kind: 'container', class: 'arc', title: 'The Arc' }];
+  for (let a = 1; a <= 3; a++) {
+    nodes.push({ id: `a${a}`, kind: 'container', class: 'act', title: `Act ${a}`, parent: 'root' });
+    for (let l = 1; l <= 3; l++) nodes.push({ id: `a${a}.l${l}`, kind: 'event', title: `Line ${a}.${l}`, parent: `a${a}` });
+  }
+  return {
+    format: 'pof.storygraph/1', project: 'View', graphId: 'view', revision: 1, profile: { nodeClasses: [] }, variables: [],
+    entries: ['a1.l1'], nodes, edges: [{ id: 'e1', from: 'a1.l1', to: 'a3.l1', kind: 'then' }], endings: [],
+    budgets: { unit: 'words', basis: 'none', perClass: {} },
+  } as StoryGraph;
+}
+
+function mount() {
+  const { container } = render(<OrreryView datasets={[{ key: 'v', label: 'View · 13 nodes', graph: graph() }]} />);
+  const q = (sel: string) => container.querySelector(sel) as HTMLElement;
+  const key = (k: string) => act(() => { fireEvent.keyDown(q('[data-role=orrery-canvas]'), { key: k }); });
+  const crumbs = () => [...q('[data-role=orrery-crumbs]').querySelectorAll('button, span')].map((c) => c.textContent);
+  const search = (text: string) => act(() => {
+    fireEvent.change(q('[data-role=orrery-search]'), { target: { value: text } });
+    fireEvent.keyDown(q('[data-role=orrery-search]'), { key: 'Enter' });
+  });
+  return { container, q, key, crumbs, search };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+  installCanvasStub();
+  stubElementBox(1200, 760);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('selecting a node that is outside the current centre', () => {
+  it('a search result climbs to the level that holds it, and the breadcrumbs stay true', () => {
+    const { key, crumbs, search, q } = mount();
+    key('ArrowRight');
+    key('Enter');
+    expect(crumbs()).toEqual(['The Arc', 'Act 1']);
+    search('a3.l2');
+    expect(q('[data-role=orrery-panel-title]').textContent).toBe('Line 3.2');
+    expect(crumbs()).toEqual(['The Arc', 'Line 3.2']);
+  });
+
+  it('a result inside the current act does not move the wheel', () => {
+    const { key, crumbs, search } = mount();
+    key('ArrowRight');
+    key('Enter');
+    search('a1.l3');
+    expect(crumbs()).toEqual(['The Arc', 'Act 1', 'Line 1.3']);
+  });
+
+  it('Right after a dive walks to the next act and shows it', () => {
+    const { key, crumbs } = mount();
+    key('ArrowRight');
+    key('Enter');
+    key('ArrowRight');
+    // Story order: act 1 leads to act 3.
+    expect(crumbs()).toEqual(['The Arc', 'Act 3']);
+  });
+});
