@@ -15,7 +15,7 @@
  * it costs the control, not the map; the fetches already never throw (`tryApiFetch`).
  */
 
-import { Component, type ReactNode } from 'react';
+import { Component, useEffect, useRef, type ReactNode } from 'react';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -67,6 +67,13 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
   const shown = phase.kind === 'done' ? phase.result : last;
   const run = () => void start();
 
+  /** Stop goes away with the walk it ended, and would take the keyboard's place on the page with it. */
+  const walkBtn = useRef<HTMLButtonElement>(null);
+  const stopped = phase.kind === 'stopped';
+  useEffect(() => {
+    if (stopped && document.activeElement === document.body) walkBtn.current?.focus();
+  }, [stopped]);
+
   return (
     <section data-role="orrery-walk" aria-label="Sampled walk" data-phase={phase.kind}>
       <div role="status" className="sr-only">
@@ -78,7 +85,7 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
           placement="bottom"
           content="Sample walks through this graph with the bounded walker (pof-walker@1). Its reach is SAMPLED, its findings are leads to reproduce, and imported evidence always outranks it."
         >
-          <button type="button" data-role="orrery-walk-btn" onClick={run} disabled={busy || !target}>
+          <button ref={walkBtn} type="button" data-role="orrery-walk-btn" onClick={run} disabled={busy || !target}>
             {shown ? 'Walk again' : 'Walk'}
           </button>
         </Tooltip>

@@ -317,8 +317,11 @@ describe('Walk control', () => {
     await flush(POLL);
     const stop = container.querySelector('[data-role=orrery-walk-stop]') as HTMLButtonElement;
     expect(stop?.textContent).toBe('Stop');
+    stop.focus();
     fireEvent.click(stop);
     await flush();
+    // The button it was pressed on is gone: the keyboard goes on from Walk, not from the top of the page.
+    expect(document.activeElement).toBe(btn());
     expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.url)).toEqual(['/api/story/walk/walk-1']);
     expect(container.querySelector('[data-role=orrery-walk]')?.getAttribute('data-phase')).toBe('stopped');
     expect(container.querySelector('[data-role=orrery-walk]')?.textContent).toContain('Walk stopped. Nothing was sampled.');
