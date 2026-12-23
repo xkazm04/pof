@@ -20,8 +20,8 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { exec } from 'child_process';
 import { VISUAL_GATE_MODULES, HARNESS_LAB_READY_TESTID } from './visual-modules';
+import { runGateCommand } from './gate-command';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -294,12 +294,15 @@ export function runVisualGate(
   return run;
 }
 
+/** The browser walk's own limit is 180 s; this also covers the runner's start. */
+const VISUAL_GATE_TIMEOUT_MS = 240_000;
+
 /**
  * Actually spawn Playwright and produce the gate result. Not memoised — callers
  * go through {@link runVisualGate}. Exported only for tests / advanced callers
  * that need to force a fresh run.
  */
-export function executeVisualGate(
+export async function executeVisualGate(
   projectPath: string,
   statePath: string,
   iteration: number,
@@ -321,48 +324,43 @@ export function executeVisualGate(
     generateVisualCheckScript(screenshotDir, baselineDir, VISUAL_GATE_MODULES, cfg),
   );
 
-  return new Promise((resolve) => {
-    const proc = exec(
-      `npx playwright test "${scriptPath}" --reporter=line --timeout=180000`,
-      { cwd: projectPath, timeout: 240_000, maxBuffer: 5 * 1024 * 1024 },
-      (error, stdout, stderr) => {
-        const durationMs = Date.now() - start;
-        const combinedOutput = [stdout, stderr].filter(Boolean).join('\n');
+  const run = await runGateCommand(
+    `npx playwright test "${scriptPath}" --reporter=line --timeout=180000`,
+    projectPath,
+    VISUAL_GATE_TIMEOUT_MS,
+  );
+  const durationMs = Date.now() - start;
+  const combinedOutput = [run.stdout, run.stderr].filter(Boolean).join('\n');
 
-        const resultPath = path.join(screenshotDir, 'result.json');
-        let parsed: VisualGateResult | null = null;
-        try {
-          if (fs.existsSync(resultPath)) parsed = JSON.parse(fs.readFileSync(resultPath, 'utf-8'));
-        } catch { /* parse error → fall through */ }
+  const resultPath = path.join(screenshotDir, 'result.json');
+  let parsed: VisualGateResult | null = null;
+  try {
+    if (fs.existsSync(resultPath)) parsed = JSON.parse(fs.readFileSync(resultPath, 'utf-8'));
+  } catch { /* parse error → fall through */ }
 
-        if (parsed) {
-          const regressed = parsed.modules.filter((m) => m.changePct != null && m.changePct > cfg.changeThreshold);
-          const a11y = parsed.a11yViolations;
-          const summary = `Visual gate: ${parsed.modulesChecked} modules, ${parsed.errors.length} errors`
-            + (regressed.length ? `, ${regressed.length} regressions` : '')
-            + (a11y ? `, ${a11y} a11y violations` : '');
-          resolve({
-            passed: parsed.passed,
-            output: summary + ` (screenshots: ${screenshotDir})`,
-            durationMs,
-            errors: parsed.errors.length > 0 ? parsed.errors.map((e) => ({ message: e })) : undefined,
-            result: parsed,
-          });
-        } else {
-          const passed = error === null;
-          resolve({
-            passed,
-            output: passed
-              ? `Visual gate passed (no result file). ${combinedOutput.slice(0, 500)}`
-              : `Visual gate failed to run: ${combinedOutput.slice(0, 1000)}`,
-            durationMs,
-            errors: error ? [{ message: combinedOutput.slice(0, 500) }] : undefined,
-          });
-        }
-      },
-    );
-    setTimeout(() => { try { proc.kill('SIGTERM'); } catch { /* */ } }, 241_000);
-  });
+  if (parsed) {
+    const regressed = parsed.modules.filter((m) => m.changePct != null && m.changePct > cfg.changeThreshold);
+    const a11y = parsed.a11yViolations;
+    const summary = `Visual gate: ${parsed.modulesChecked} modules, ${parsed.errors.length} errors`
+      + (regressed.length ? `, ${regressed.length} regressions` : '')
+      + (a11y ? `, ${a11y} a11y violations` : '');
+    return {
+      passed: parsed.passed,
+      output: summary + ` (screenshots: ${screenshotDir})`,
+      durationMs,
+      errors: parsed.errors.length > 0 ? parsed.errors.map((e) => ({ message: e })) : undefined,
+      result: parsed,
+    };
+  }
+  const passed = run.exitCode === 0;
+  return {
+    passed,
+    output: passed
+      ? `Visual gate passed (no result file). ${combinedOutput.slice(0, 500)}`
+      : `Visual gate failed to run: ${combinedOutput.slice(0, 1000)}`,
+    durationMs,
+    errors: passed ? undefined : [{ message: combinedOutput.slice(0, 500) }],
+  };
 }
 
 /**

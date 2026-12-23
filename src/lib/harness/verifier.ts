@@ -18,7 +18,6 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { exec } from 'child_process';
 import type {
   VerificationGate,
   VerificationResult,
@@ -29,37 +28,9 @@ import { runVisualGate, createVisualGate } from './visual-gate';
 import { detectUeGates, deriveUeTestCommand, parseAutomationLog, resolveUeEnv, type UeGateOptions } from './ue-gates';
 import { runUeVisualGate, createUeVisualGate } from './ue-visual-gate';
 import { isGodotGate, planGodotGate, runGodotGate } from './godot-gates';
+import { runGateCommand, gateTimeoutMs } from './gate-command';
 
 // ── Gate Execution ──────────────────────────────────────────────────────────
-
-function runCommand(
-  command: string,
-  cwd: string,
-  timeoutMs: number = 120_000,
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  return new Promise((resolve) => {
-    const proc = exec(command, { cwd, timeout: timeoutMs, maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
-      // Command settled normally — cancel the pending fallback kill timer.
-      // (fallbackKill is initialized synchronously below, before any async
-      // exec callback can fire, so it is always defined here.)
-      clearTimeout(fallbackKill);
-      resolve({
-        stdout: stdout ?? '',
-        stderr: stderr ?? '',
-        // A spawn failure carries a string code ('ETIMEDOUT'); only a numeric code is an exit status.
-        exitCode: typeof error?.code === 'number' ? error.code : (error ? 1 : 0),
-      });
-    });
-
-    // Fallback kill if the command genuinely hangs past exec's own `timeout`
-    // (belt-and-suspenders). unref'd so an armed-but-unfired timer can never
-    // hold the event loop open after the gate completes.
-    const fallbackKill = setTimeout(() => {
-      try { proc.kill('SIGTERM'); } catch { /* already dead */ }
-    }, timeoutMs + 1000);
-    fallbackKill.unref?.();
-  });
-}
 
 function parseErrors(output: string): Array<{ file?: string; line?: number; message: string }> {
   const errors: Array<{ file?: string; line?: number; message: string }> = [];
@@ -86,7 +57,7 @@ function parseErrors(output: string): Array<{ file?: string; line?: number; mess
   // If no structured errors found, add the raw output as a single error
   if (errors.length === 0 && output.trim()) {
     const lines = output.trim().split('\n');
-    const relevant = lines.filter(l => /error|fail|fatal/i.test(l)).slice(0, 5);
+    const relevant = lines.filter(l => /error|fail|fatal|timed out/i.test(l)).slice(0, 5);
     if (relevant.length > 0) {
       errors.push(...relevant.map(l => ({ message: l.trim() })));
     }
@@ -123,7 +94,7 @@ async function runGate(
     };
   }
 
-  const result = await runCommand(gate.command, cwd);
+  const result = await runGateCommand(gate.command, cwd, gateTimeoutMs(gate.type));
   const passed = result.exitCode === 0;
   const combinedOutput = [result.stdout, result.stderr].filter(Boolean).join('\n');
 
@@ -234,7 +205,7 @@ async function runUeCompileGate(gate: VerificationGate, cwd: string): Promise<Ve
     };
   }
   const start = Date.now();
-  const result = await runCommand(gate.command, cwd, 30 * 60 * 1000); // UBT can take a while
+  const result = await runGateCommand(gate.command, cwd, gateTimeoutMs(gate.type));
   const combined = [result.stdout, result.stderr].filter(Boolean).join('\n');
   const passed = result.exitCode === 0;
   return {
@@ -273,7 +244,7 @@ async function runUeTestGate(
   const start = Date.now();
   const abslog = path.join(statePath, `ue-tests-${iteration}.log`);
   const command = deriveUeTestCommand(env, gate.filter ?? 'Project', abslog);
-  await runCommand(command, cwd, 30 * 60 * 1000);
+  await runGateCommand(command, cwd, gateTimeoutMs(gate.type));
   // Judge by the abslog UE wrote, NOT the exec exit code.
   let logContent = '';
   try { logContent = fs.readFileSync(abslog, 'utf-8'); } catch { /* missing log → unverifiable below */ }
@@ -398,7 +369,7 @@ export async function verify(
       results.push(await runUeTestGate(gate, projectPath, statePath, iteration));
     } else if (isGodotGate(gate)) {
       // Runs in the GAME's repo (gameRootFor), not projectPath; judged by the evidence file it wrote.
-      results.push(await runGodotGate(gate, { run: (command, cwd) => runCommand(command, cwd, 30 * 60 * 1000) }));
+      results.push(await runGodotGate(gate, { run: (command, cwd) => runGateCommand(command, cwd, gateTimeoutMs(gate.type)) }));
     } else if (gate.type === 'ue-visual') {
       if (!statePath) {
         // No statePath → nowhere to store the frame; report unverifiable, never a pass.
