@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   created: 0,
   identity: (() => ({ mode: 'new' })) as () => unknown,
   deleted: [] as string[],
+  rehydrate: (() => null) as (p: string) => unknown,
 }));
 
 vi.mock('@/lib/harness', () => ({
@@ -18,7 +19,7 @@ vi.mock('@/lib/harness', () => ({
     h.created += 1;
     return { on: () => undefined, start: async () => undefined, pause: () => undefined, resume: async () => undefined, getRunId: () => 'r1' };
   },
-  rehydrateHarnessOrchestrator: () => null,
+  rehydrateHarnessOrchestrator: (p: string) => h.rehydrate(p),
   resolveRunIdentity: () => h.identity(),
 }));
 vi.mock('@/lib/harness/guide-generator', () => ({ renderGuideMarkdown: () => '', loadGuide: () => null }));
@@ -55,6 +56,7 @@ function post(body: unknown, headers: Record<string, string> = {}) {
 beforeEach(() => {
   h.created = 0;
   h.deleted = [];
+  h.rehydrate = () => null;
   h.identity = () => ({ mode: 'new' });
   G.harnessOrchestrator = undefined;
   G.harnessConfig = undefined;
@@ -237,5 +239,55 @@ describe('GET /api/harness', () => {
   it('still answers the bare status read and the known actions', async () => {
     expect((await get('')).status).toBe(200);
     expect((await get('?action=events')).status).toBe(200);
+  });
+});
+
+describe('a resume that names a statePath resumes THAT run', () => {
+  const resumed: string[] = [];
+  const run = (id: string) => ({ getRunId: () => id, on: () => undefined, resume: async () => { resumed.push(id); } });
+  function inMemory(status: string) {
+    resumed.length = 0;
+    G.harnessOrchestrator = run('run-a');
+    G.harnessConfig = { statePath: 'C:/state/a' };
+    G.harnessStatus = status;
+    h.rehydrate = (p) => (p === 'C:/state/b' ? { orchestrator: run('run-b'), runId: 'run-b', config: { statePath: p } } : null);
+  }
+  const resume = (extra: Record<string, unknown> = {}) => post({ action: 'resume', ...extra });
+
+  for (const status of ['completed', 'error']) {
+    it(`rehydrates it although a run that is ${status} is still in memory`, async () => {
+      inMemory(status);
+      const res = await resume({ statePath: 'C:/state/b' });
+      expect(res.status).toBe(200);
+      expect(resumed).toEqual(['run-b']);
+      expect(G.harnessConfig?.statePath).toBe('C:/state/b');
+    });
+  }
+
+  it('refuses to displace a paused run, and never resumes that one in its place', async () => {
+    inMemory('paused');
+    const res = await resume({ statePath: 'C:/state/b' });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toContain('run-a');
+    expect(resumed).toEqual([]);
+    expect((await resume({ statePath: 'C:/state/b', replacePaused: true })).status).toBe(200);
+    expect(resumed).toEqual(['run-b']);
+  });
+
+  it('refuses while another run is running, and leaves the memory alone when the path holds no run', async () => {
+    inMemory('running');
+    expect((await resume({ statePath: 'C:/state/b', replacePaused: true })).status).toBe(409);
+    inMemory('completed');
+    expect((await resume({ statePath: 'C:/state/none' })).status).toBe(404);
+    expect(G.harnessConfig?.statePath).toBe('C:/state/a');
+    expect(resumed).toEqual([]);
+  });
+
+  it('still resumes the paused run by its own path or by none', async () => {
+    for (const extra of [{}, { statePath: 'C:\\state\\a' }]) {
+      inMemory('paused');
+      expect((await resume(extra)).status).toBe(200);
+      expect(resumed).toEqual(['run-a']);
+    }
   });
 });

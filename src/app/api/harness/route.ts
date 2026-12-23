@@ -9,7 +9,7 @@
  *                                              disk (also the default when no in-memory run exists)
  * POST /api/harness  { action: 'start', ... } → start harness
  * POST /api/harness  { action: 'pause' }     → pause harness
- * POST /api/harness  { action: 'resume' }    → resume harness
+ * POST /api/harness  { action: 'resume', statePath? } → resume the paused run, or the run at statePath
  */
 
 import { NextRequest } from 'next/server';
@@ -495,17 +495,32 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'resume') {
+    if (body.statePath != null && typeof body.statePath !== 'string') {
+      return apiError('statePath must be a string', 400);
+    }
     let orchestrator = globalForHarness.harnessOrchestrator;
     let rehydrated = false;
+
+    // A statePath names the run to resume. When another run is in memory it must not be resumed in
+    // its place (it would run on, and spend, unasked): a finished one makes way, a live one does not.
+    const heldPath = globalForHarness.harnessConfig?.statePath;
+    const namesAnotherRun = !!orchestrator && !!body.statePath && !!heldPath && path.resolve(body.statePath) !== path.resolve(heldPath);
+    if (namesAnotherRun) {
+      const heldId = orchestrator?.getRunId?.() ?? 'unknown';
+      if (globalForHarness.harnessStatus === 'running') {
+        return apiError(`Run ${heldId} at ${heldPath} is running. Pause it before resuming the run at ${body.statePath}.`, 409);
+      }
+      if (globalForHarness.harnessStatus === 'paused' && body.replacePaused !== true) {
+        return apiError(`A paused run (${heldId}) at ${heldPath} is in memory. Resume it, or pass replacePaused: true to displace it and resume the run at ${body.statePath}.`, 409);
+      }
+      orchestrator = undefined;
+    }
 
     // DURABLE RESUME: after a process restart the in-memory orchestrator is gone.
     // Rehydrate it from disk (run-meta + config snapshot) so the SAME run
     // continues — this also picks up a reaped 'interrupted' row and makes it live
     // again. The stranded in-progress→pending healing runs inside runLoop.
     if (!orchestrator) {
-      if (body.statePath != null && typeof body.statePath !== 'string') {
-        return apiError('statePath must be a string', 400);
-      }
       const statePath = body.statePath ?? globalForHarness.harnessConfig?.statePath;
       if (!statePath) {
         return apiError('Harness is not running and no statePath was provided to rehydrate a resumable run', 409);
