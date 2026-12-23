@@ -163,18 +163,23 @@ export class Player extends Story {
     this.loose = false;
   }
 
+  /** The player's own saves asked for and not yet kept. */
+  private readonly writing = new Set<GameSave>();
   /** The story into a slot of the player's own, said when it is kept. */
   private async write(slot: string): Promise<void> {
     const p = this.s.play;
     const save = p === undefined || this.s.replay ? undefined : saveOf(this.s.game, p, slot, this.stamp(), this.playMs, this.run?.id);
     if (save === undefined) return;
+    this.writing.add(save);
     const r = await this.store.putSaves([save]);
+    this.writing.delete(save);
     if (!r.ok) return this.set({ trouble: r.error.message });
     if (this.s.play === p) this.loose = false;
     this.set({ saves: withSave(this.s.saves, save), unread: this.s.unread.filter((x) => x !== slot), kept: this.s.kept + 1 }, "trouble");
   }
   quickSave(): Promise<void> {
-    const slot = nextSlot(this.s.saves, "quick", this.s.unread);
+    // A save still on its way to the store holds its slot: two quick saves in a row are two saves.
+    const slot = nextSlot([...this.writing].reduce(withSave, this.s.saves), "quick", this.s.unread);
     return slot === undefined ? Promise.resolve() : this.write(slot);
   }
   private saveTo(slot: string): void {
