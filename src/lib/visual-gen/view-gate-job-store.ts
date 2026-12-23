@@ -52,7 +52,7 @@ export interface ViewGateMemberSpec {
 
 export interface ViewGateSpec {
   members: ViewGateMemberSpec[];
-  /** Root for the rendered PNGs; each member gets `<outDir>/<jobId>/<name>`. */
+  /** Root for the rendered PNGs; each member gets `<outDir>/<jobId>/<folder>` (`memberFolders`). */
   outDir?: string;
   views?: number;
   resolution?: number;
@@ -129,6 +129,21 @@ export function kitPaletteOf(views: RenderedView[]): string[] | undefined {
     .filter((v) => (v.palette ?? []).length > 0)
     .sort((a, b) => a.index - b.index);
   return withPalette[0]?.palette;
+}
+
+/**
+ * One folder name per member, in member order. A name comes from the request, so it may hold a
+ * path (`../../x`) or differ from another only in case, which is the same folder on Windows. Pure.
+ */
+export function memberFolders(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name) => {
+    const slug = name.replace(/[^A-Za-z0-9_#.-]+/g, '-').replace(/\.{2,}/g, '.').replace(/^[.-]+|[.-]+$/g, '') || 'member';
+    let folder = slug;
+    for (let n = 2; used.has(folder.toLowerCase()); n++) folder = `${slug}-${n}`;
+    used.add(folder.toLowerCase());
+    return folder;
+  });
 }
 
 /** Severity order for the aggregate. Higher wins. */
@@ -210,6 +225,7 @@ export function startViewGateJob(spec: ViewGateSpec, deps: ViewGateJobDeps = {})
 
   const id = `viewgate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const names = memberNames(spec.members);
+  const folders = memberFolders(names);
   const outRoot = (spec.outDir ?? defaultOutRoot()).replace(/\\/g, '/');
 
   const job: ViewGateJob = {
@@ -230,7 +246,7 @@ export function startViewGateJob(spec: ViewGateSpec, deps: ViewGateJobDeps = {})
       try {
         const result = await render({
           meshPath: m.meshPath,
-          outDir: `${outRoot}/${id}/${names[i]}`,
+          outDir: `${outRoot}/${id}/${folders[i]}`,
           views: spec.views,
           resolution: spec.resolution,
           blenderPath: spec.blenderPath,
