@@ -117,7 +117,7 @@ export function commitsSince(git: NonNullable<ReadRunnersDeps['git']>, cwd: stri
   return out ? out.split('\n').filter(Boolean).length : 0;
 }
 
-interface StateFile { iterations?: Array<Partial<LaneIteration> & { costUsd?: number }>; reportedFor?: string }
+interface StateFile { iterations?: Array<Partial<Omit<LaneIteration, 'isError'>> & { costUsd?: number; isError?: boolean }>; reportedFor?: string }
 
 function reportOf(cwd: string): LaneReport | undefined {
   const f = path.join(cwd, 'REPORT.md');
@@ -144,7 +144,7 @@ function laneOf(root: string, l: CfgLane, c: RootCtx): LaneView {
   const cwdExists = fs.existsSync(l.cwd);
   const lastIteration: LaneIteration | undefined = last && {
     n: Number(last.n ?? its.length), phase: String(last.phase ?? ''), billing: String(last.billing ?? ''), code: typeof last.code === 'number' ? last.code : null,
-    timedOut: last.timedOut === true, limited: last.limited === true, drained: last.drained === true, wallS: Number(last.wallS ?? 0), start: String(last.start ?? ''),
+    ...(last.isError === true && last.timedOut !== true ? { isError: true as const } : {}), timedOut: last.timedOut === true, limited: last.limited === true, drained: last.drained === true, wallS: Number(last.wallS ?? 0), start: String(last.start ?? ''),
   };
   const apiCostUsd = its.filter((i) => isApi(i.billing)).reduce((s, i) => s + (i.costUsd ?? 0), 0);
   const log = liveLog(path.join(root, 'logs', l.id), c.nowMs);

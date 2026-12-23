@@ -13,6 +13,7 @@ vi.mock('next/font/google', () => {
 
 import { Lanes, scheduleText } from '@/components/layout-lab/game/operations/lanes';
 import { LANE_LEVEL, commitLine, sessionLine } from '@/components/layout-lab/game/operations/laneCard';
+import { laneFacts } from '@/components/layout-lab/game/operations/laneDetail';
 import { isLanesBoard } from '@/components/layout-lab/game/operations/lanesData';
 import { ProjectFacts } from '@/components/layout-lab/game/operations/ProjectFacts';
 import { GAMES } from '@/lib/games/registry';
@@ -192,6 +193,11 @@ describe('helpers', () => {
   it('sessionLine names failed sessions, so a 3-second crash is not a plain "session done"', () => {
     expect(sessionLine(lane({ iterations: 1, failedSessions: 1, costUsd: 0, apiCostUsd: 0 }))).toBe('1 session done (1 failed) · $0.00 ($0.00 API key)');
     expect(sessionLine(lane({ failedSessions: 0 }))).toBe('3 sessions done · $4.50 ($1.00 API key)');
+  });
+  it('the last session says it ended in an error, so "exit 0" does not read as success', () => {
+    const last = { n: 3, phase: 'BUILD', billing: 'subscription', code: 0, timedOut: false, limited: false, drained: false, wallS: 60, start: '' };
+    expect(laneFacts(lane({ lastIteration: { ...last, isError: true } }), READ_AT).last).toBe('#3 BUILD · exit 0 · subscription · ended in an error');
+    expect(laneFacts(lane({ lastIteration: last }), READ_AT).last).toBe('#3 BUILD · exit 0 · subscription');
   });
   it('commitLine and scheduleText never invent a value', () => {
     expect(commitLine(lane({ lastCommit: undefined }), READ_AT)).toBe('no commit read');

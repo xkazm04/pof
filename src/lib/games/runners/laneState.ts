@@ -43,7 +43,11 @@ export function lastJournalLine(text: string, cap = 300): string | undefined {
   return line === undefined ? undefined : line.length > cap ? `${line.slice(0, cap - 1)}…` : line;
 }
 
-/** Sessions that ended in failure: a non-zero exit, or a usage limit. A session stopped at its cap is the design, not a failure; an unknown exit code is not counted. */
-export function countFailedSessions(its: ReadonlyArray<{ code?: number | null; timedOut?: boolean; limited?: boolean }>): number {
-  return its.filter((i) => i.limited === true || (i.timedOut !== true && typeof i.code === 'number' && i.code !== 0)).length;
+/**
+ * Sessions that ended in failure: a non-zero exit, a usage limit, or an error the runner read from the session's own
+ * result (`isError`; the process can still exit 0). A session stopped at its cap is the design, not a failure; an
+ * unknown exit code alone is not counted.
+ */
+export function countFailedSessions(its: ReadonlyArray<{ code?: number | null; timedOut?: boolean; limited?: boolean; isError?: boolean }>): number {
+  return its.filter((i) => i.limited === true || (i.timedOut !== true && (i.isError === true || (typeof i.code === 'number' && i.code !== 0)))).length;
 }

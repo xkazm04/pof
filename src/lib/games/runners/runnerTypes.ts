@@ -33,6 +33,8 @@ export interface LaneIteration {
   billing: 'api' | 'subscription' | string;
   /** Process exit code; `timedOut` iterations are the cap, not a failure. */
   code: number | null;
+  /** The session's own result was an error; the process can still have exited 0. Omitted when it was not. */
+  isError?: true;
   timedOut: boolean;
   limited: boolean;
   drained: boolean;
@@ -85,7 +87,7 @@ export interface LaneView {
   stateNote?: string;
   phase?: LanePhase;
   iterations: number;
-  /** Of `iterations`, how many failed (non-zero exit or usage limit; a session stopped at its cap is not a failure). */
+  /** Of `iterations`, how many failed (non-zero exit, an error result or a usage limit; a session stopped at its cap is not a failure). */
   failedSessions: number;
   /** Session number of the newest `iter-NNN.jsonl` while a session is writing; `state.json` only records finished sessions, so it lags by one. */
   liveSession?: number;

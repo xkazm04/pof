@@ -211,6 +211,14 @@ describe('pure helpers', () => {
     ])).toBe(2);
     expect(countFailedSessions([])).toBe(0);
   });
+  it('counts a session the runner recorded as an error even when the process exited 0; a cap stop still is not one', () => {
+    expect(countFailedSessions([{ code: 0, isError: true }, { code: 0, isError: false }, { code: null, isError: true }, { code: 1, isError: true, timedOut: true }])).toBe(2);
+    const { root } = fixture();
+    w('runner/logs/lane-b/state.json', JSON.stringify({ lane: 'lane-b', iterations: [it0({ isError: true })] }));
+    const b = readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git }).lanes[1];
+    expect(b.failedSessions).toBe(1);
+    expect(b.lastIteration).toMatchObject({ code: 0, isError: true });
+  });
   it('journal line + cost words never read a missing run as free', () => {
     expect(lastJournalLine('a\n\nb  \n\n')).toBe('b');
     expect(lastJournalLine('\n\n')).toBeUndefined();
