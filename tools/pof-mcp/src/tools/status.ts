@@ -30,7 +30,7 @@ export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as cons
 export const FLOOR_AREA_STATES = ['measured', 'partial', 'decision-only', 'no-source', 'not-in-genre', 'proposed'] as const;
 /** Mirrors `AREA_SIZES` and `ASSET_MEDIA_TYPES` (`floor.ts`, `src/lib/game-status/assetMedia.ts`). */
 export const FLOOR_AREA_SIZES = ['S', 'M', 'L'] as const;
-export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video'] as const;
+export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video', 'model'] as const;
 /** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
 export { GAME_ID_PATTERN } from './shared.js';
@@ -305,11 +305,12 @@ Attach machine-written check results (test reports, build logs, evidence JSON) t
 
 ## (f) Import assets
 A file has one of two homes; \`pof_game_where\` names both folders.
-- **The game's own folder**: every asset the game uses. You put it there with the game's own tools; Poof only reads it.
+- **The game's own folder**: every asset the game uses. You put it there; Poof only reads it.
 - **Poof's folder** \`~/.pof/games/<gameId>/\`: what only helps to make the game (concepts, references, captures, derived clips). It never ships, and the game never reads it.
-When a concept becomes an asset, save the asset in the game's folder. Paths are relative to their folder, and Poof tells the home from where the file is.
-Import the files of both with \`{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, media? }] }\`. One record per file, its \`id\` the file's repo-relative path (no \`..\`, at most 256 characters), so a re-import changes nothing.
-A picture, clip or recording a record page shows is registered with \`media\`, its facts measured at ingest (never left to the page): \`{ type: image|gif|audio|video, basis: real|derived, from, for?: { node, id, stage? }, kind?, frames?, durationMs?, poster?, peaks?, w?, h?, bytes?, timing?, text?, temp?, concept? }\`. \`for\` names the room (\`node\`), its row (\`id\`) and the stage it is evidence of (\`concept\`, \`ingame\`, \`animation\`, \`voice\`); \`peaks\` (0..1) are the waveform of a recording. Files you derive (GIF cuts, downscales) go in Poof's folder under \`media/\`.
+A concept that becomes an asset is saved in the game's folder. Paths are relative to their folder.
+Pages play videos (mp4, webm) and turn 3D models (glb, gltf, fbx, obj). For a file only a tool opens (.blend, .uasset, .prefab), keep a preview in Poof's folder at \`previews/<its whole path>.glb\` (or \`.mp4\`, \`.png\`), and renew it when the file changes.
+Import both with \`{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, media? }] }\`. One record per file, its \`id\` the file's repo-relative path (no \`..\`, at most 256 characters).
+A picture, clip, recording or model a record page shows is registered with \`media\`, its facts measured at ingest: \`{ type: image|gif|audio|video|model, basis: real|derived, from, for?: { node, id, stage? }, kind?, frames?, durationMs?, poster?, peaks?, w?, h?, bytes?, timing?, text?, temp?, concept? }\`. \`for\` names the room (\`node\`), its row (\`id\`) and the stage it is evidence of (\`concept\`, \`ingame\`, \`animation\`, \`voice\`); \`peaks\` (0..1) are the waveform of a recording. Derived files (GIF cuts) go in Poof's folder under \`media/\`.
 
 ## (g) Mark what does not apply
 For a decision that does not fit this game, write \`{ op: "writeDecision", dimension, action: "na", reason }\`, the reason in one line.
@@ -326,7 +327,7 @@ Start every turn with \`poof_inbox { gameId }\`. For each click:
 An unacked click expires after 7 days. A 409 on ack means it was already settled (superseded or expired); move on.
 
 ## (j) Tell the user what they will see
-After a pass, say briefly what the Floor Plan now shows: readiness, area states, the top problem and its choices, what waits for them, the next question. Their clicks reach you through the inbox.
+After a pass, say briefly what the Floor Plan now shows: readiness, area states, the top problem and its choices, what waits for them, the next question.
 
 ## Rooms
 The Floor Plan draws one room for each thing that has a source, so fill the source. No page draws a view (\`setView\`): write none.

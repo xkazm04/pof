@@ -426,7 +426,7 @@ test('the guide covers (a)-(j), the records and whose a file is, stays under ~15
   assert.equal(text, STATUS_GUIDE);
   for (const step of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) assert.ok(STATUS_GUIDE.includes(`## (${step})`), `step (${step}) missing`);
   for (const h of ['## Rooms', '## The game\'s records', '## Production', '## Daily run']) assert.ok(STATUS_GUIDE.includes(h), `the ${h} section is missing`);
-  for (const t of ['setRecords', 'removeRecords', 'poof_records_get', 'pof_game_where', 'notFound', 'unity', 'the game never reads it', 'No page draws a view']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  for (const t of ['setRecords', 'removeRecords', 'poof_records_get', 'pof_game_where', 'notFound', 'unity', 'the game never reads it', 'previews/<its whole path>', 'No page draws a view']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const t of ['setProduction', 'logWork', 'facets', 'inventory', 'heartbeat']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const a of AREA_IDS) assert.ok(STATUS_GUIDE.includes(a), `the guide never names the ${a} area`);
   for (const t of ['launchLabel', 'milestones', 'missing', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);

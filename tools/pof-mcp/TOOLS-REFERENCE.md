@@ -65,7 +65,7 @@ Attach machine-written check results (test reports, build logs, evidence JSON) t
 
 ## (f) Import assets
 A file has one of two homes; `pof_game_where` names both folders.
-- **The game's own folder**: every asset the game uses. You put it there with the game's own tools; Poof only reads it.
+- **The game's own folder**: every asset the game uses. You put it there; Poof only reads it.
 …(truncated)
 ```
 
