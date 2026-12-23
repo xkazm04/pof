@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { builtInGame } from '@/lib/games/registry';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
+import { latestChecks, unprovenReasons } from './proof';
 import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
 import { homeOf, placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
 import { AssetMediaSchema } from './assetMedia';
@@ -209,7 +210,25 @@ function evidenceOf(v: unknown): EvidenceInput {
   return { name: text(e.name, 'evidence.name', true), runRef: text(e.runRef, 'evidence.runRef'), checked: text(e.checked, 'evidence.checked'), passed: e.passed };
 }
 
-export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteOpts = {}): WriteResult<{ dimension: string; state: DecisionState; historyId: number }> {
+/** Why the decision's checks do not prove it, as they stand now (`./proof`). */
+function whyUnproven(db: Database.Database, gameId: string, dimension: string): string[] {
+  const rows = db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? AND dimension = ? ORDER BY at, rowid').all(gameId, dimension) as EvidenceRow[];
+  return unprovenReasons(latestChecks(rows, (id) => id).get(dimension) ?? []);
+}
+
+/** What a write tells the agent when its passing check does not make the decision proven. */
+const notProvenYet = (why: readonly string[]) => `Recorded, but not proven yet. ${why.join(' ')}`;
+
+export interface DecisionResult {
+  dimension: string;
+  /** As the owner reads it: an `evidence` pass that does not prove the decision answers `confirmed`, not `evidenced`. */
+  state: DecisionState;
+  historyId: number;
+  /** After the `evidence` action: why the decision does not read as proven, to be fixed in the same turn. */
+  notProven?: string;
+}
+
+export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteOpts = {}): WriteResult<DecisionResult> {
   return run(gameId, opts, (db, at) => {
     const dimension = dimensionOf(input?.dimension);
     const op = (DECISION_ACTIONS as readonly string[]).includes(input.action) ? input.action : refuse(`action must be one of: ${DECISION_ACTIONS.join(', ')}`);
@@ -227,6 +246,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
     const label = labelOf(dimension);
     const extra: HistoryLine[] = [];
     let line: HistoryLine;
+    let why: string[] = [];
     switch (op) {
       case 'ask': {
         // One decision is "asked now": asking another returns the previous one to its queue.
@@ -277,9 +297,12 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
         insertEvidence(db, gameId, dimension, ev, at);
         // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
         next.state = cur.state === 'locked' ? 'locked' : ev.passed ? 'evidenced' : 'confirmed';
-        line = ev.passed
-          ? { who, kind: 'proven', dimension, from: cur.state, to: next.state, what: `Proved: ${label} (${ev.name})` }
-          : { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state, what: `Evidence failed: ${label} (${ev.name})` };
+        why = whyUnproven(db, gameId, dimension);
+        line = !ev.passed
+          ? { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state, what: `Evidence failed: ${label} (${ev.name})` }
+          : why.length
+            ? { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state === 'evidenced' ? 'confirmed' : next.state, what: `Passed, not proven yet: ${label} (${ev.name})` }
+            : { who, kind: 'proven', dimension, from: cur.state, to: next.state, what: `Proved: ${label} (${ev.name})` };
         break;
       }
       case 'block': {
@@ -297,7 +320,8 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
     saveDecision(db, next, at);
     for (const h of extra) appendHistory(db, gameId, at, h);
     const historyId = appendHistory(db, gameId, at, line);
-    return { value: { dimension, state: next.state as DecisionState, historyId }, changed: true };
+    const state = (next.state === 'evidenced' && why.length ? 'confirmed' : next.state) as DecisionState;
+    return { value: { dimension, state, historyId, ...(why.length ? { notProven: notProvenYet(why) } : {}) }, changed: true };
   });
 }
 
@@ -654,7 +678,7 @@ function failedCheck(db: Database.Database, gameId: string, gate: string, seen: 
     const e = db.prepare('SELECT rowid AS rid, * FROM gs_evidence WHERE game_id = ? AND rowid = ?').get(gameId, Number(key)) as (EvidenceRow & { rid: number }) | undefined;
     if (!e) refuse(`no check ${JSON.stringify(gate)} for ${gameId}`, 404);
     if (e.passed) refuse('that check passed; there is nothing to review', 409);
-    const newest = db.prepare('SELECT rowid AS rid FROM gs_evidence WHERE game_id = ? AND dimension = ? ORDER BY at DESC, rowid DESC LIMIT 1').get(gameId, e.dimension) as { rid: number };
+    const newest = db.prepare('SELECT rowid AS rid FROM gs_evidence WHERE game_id = ? AND dimension = ? AND name = ? ORDER BY at DESC, rowid DESC LIMIT 1').get(gameId, e.dimension, e.name) as { rid: number };
     if (newest.rid !== e.rid) refuse('there is a newer result for this check; read it first', 409);
     return { title: e.name, dimension: currentDimensionId(e.dimension) };
   }

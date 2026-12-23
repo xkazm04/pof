@@ -30,7 +30,7 @@ export const HALL_SOURCES: Readonly<Record<string, { kind: string; ref: string }
   'db:gs_inbox': { kind: 'db', ref: "gs_inbox: the owner's clicks delivered to the agent (pending, applied, failed, expired)" },
   'db:gs_work': { kind: 'db', ref: 'gs_work: work runs logged by agents or the owner' },
   'db:gs_thoughts': { kind: 'db', ref: 'gs_thoughts + gs_thought_parts: owner thoughts with their fitted recipe' },
-  'db:gs_evidence': { kind: 'db', ref: 'gs_evidence: evidence lines per decision (the latest failing line is a failing gate)' },
+  'db:gs_evidence': { kind: 'db', ref: 'gs_evidence: evidence lines per decision (a check whose newest result fails is a failing gate)' },
   'db:gs_assets': { kind: 'db', ref: 'gs_assets.media_json: registered media facts (audio peaks measured at ingest)' },
   'db:studio': { kind: 'db', ref: 'studio_explorations / studio_rounds / studio_variants / studio_requests (files via GET /api/games/<id>/studio/file)' },
   'db:voice': { kind: 'db', ref: 'voice_voices / voice_cast_rounds / voice_cast_candidates / voice_lines / voice_takes (audio via GET /api/games/<id>/voice/audio)' },

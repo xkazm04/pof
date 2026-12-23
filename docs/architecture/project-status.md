@@ -82,7 +82,7 @@ refused with the reason it left.
 
 | `op` | Input | Effect |
 |------|-------|--------|
-| `writeDecision` | `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }` | `action`: `ask` (one decision is asked at a time; the previous one returns to `proposed` with a draft, else to the state it was asked from), `propose`, `confirm` (value or the proposal), `change`, `lock`, `na` (reason), `evidence` (`{ name, passed, runRef?, checked? }`; only a settled decision; pass -> `evidenced`, fail -> `confirmed`, a lock stays locked), `block` (reason), `reopen`. `source` is kept when omitted. A `locked` decision refuses every action but `evidence` (409). |
+| `writeDecision` | `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }` | `action`: `ask` (one decision is asked at a time; the previous one returns to `proposed` with a draft, else to the state it was asked from), `propose`, `confirm` (value or the proposal), `change`, `lock`, `na` (reason), `evidence` (`{ name, passed, runRef?, checked? }`; only a settled decision; pass -> `evidenced`, fail -> `confirmed`, a lock stays locked; what it reads as is in "The snapshot rules"), `block` (reason), `reopen`. `source` is kept when omitted. A `locked` decision refuses every action but `evidence` (409). |
 | `openProblem` | `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }` | a new open problem (`id` defaults to `p-<8 hex>`; an existing id is 409) |
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
@@ -166,7 +166,7 @@ facts themselves. An agent has no reason to write one today.
    - `recheck` / `reviewed` + `gate` (`evidence-<row>` or `judge-<catalog>`, the tail of the check's Hall id): the
      owner's answer to a failed check. The stored result never changes. The item's `payload.gate` names the check, a
      newer click on the same check replaces a pending one, and an answer on its decision does not. Refused 409 when
-     the check has a newer result (`seen` = the judged time the page showed). In the Hall a recheck is with the agent
+     that check (same name) has a newer result (`seen` = the judged time the page showed). In the Hall a recheck is with the agent
      until it is settled, then the check waits for the owner again; a review closes it until a newer failure.
      The Hall's list asks for all stale reviews at once (after a dialog that names them): one `recheck` for each.
      `poof_inbox` phrases both for the agent.
@@ -196,6 +196,13 @@ facts themselves. An agent has no reason to write one today.
 
 - **Effective state** (derived, never stored): an open `blocked` problem shows its decision as `blocked`; any open
   problem on an `evidenced` decision shows it as `confirmed`. Fixing the problem restores it with no second write.
+- **A check is its name on its decision** (`proof.ts`), and only its newest result speaks. While the newest result of
+  **any** check fails, an `evidenced` decision reads `confirmed`, and `dimensions.<id>.unproven` says which check. A
+  check that passes never hides another that fails. It stays a failing gate in the Hall (`evidence-<row>`, the row of
+  that result) until the same check passes, the owner marks it reviewed, or the decision is "not needed".
+  - **Reviewed** closes the Hall item only. The owner looked, and the check still fails, so the decision stays unproven.
+  - The `evidence` action answers the state as it reads, and `notProven` when its pass does not prove the decision;
+    its history line is then `evidence-added`, not `proven`.
 - **Readiness** over the decisions that apply (every state but `na`): settled = confirmed + locked + evidenced,
   proven = evidenced, `pct = readinessPct(settled, proven, total)` = (settled + proven) / (2 x total), rounded half to even.
 - **Ranking** of open problems: blocked before attention, then `PROBLEM_IMPACT` by kind (a kind not in the table ranks

@@ -43,6 +43,8 @@ export const DimensionSchema = Open({
   /** When the wording last changed (from the history); a check older than this is stale. */
   changedAt: At.optional(),
   origin: ShortText.optional(),
+  /** Why its checks do not let it read as proven, one sentence each. */
+  unproven: z.array(Text).optional(),
   /** The Hall's id for it (`at=hall/decision:<hallId>`). */
   hallId: Id,
   checks: z.array(z.strictObject({ name: Text, passed: z.boolean(), at: At, ref: Text.optional(), /** Ran before the wording last changed. */ stale: z.boolean().optional() })),

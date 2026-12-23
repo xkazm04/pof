@@ -4,8 +4,9 @@
  * It first runs `expireInbox(now)` for the game (a write), then reads. The rules (all from the tested generator,
  * `simulate.py`, so the page shows what the golden-path rounds measured):
  *  - Effective state: an open `blocked` problem shows its decision as `blocked`; any open problem on a `proven`
- *    decision shows it as `confirmed` (the proof no longer stands). Both are derived, never stored, so fixing the
- *    problem restores the decision with no second write.
+ *    decision, or a check of it whose newest result fails (`./proof`), shows it as `confirmed` (the proof does not
+ *    stand). All are derived, never stored, so fixing the problem or passing the check restores the decision with no
+ *    second write. `unproven` says which check fails.
  *  - Readiness over the decisions that apply (every state but `na`): settled = confirmed + locked + evidenced,
  *    proven = evidenced, pct = `readinessPct` = (settled + proven) / (2 x total), rounded half to even.
  *  - Ranking of open problems: blocked before attention, then `PROBLEM_IMPACT` by kind, then oldest first (then id).
@@ -29,6 +30,7 @@ import {
   type AreaRollup, type AreaStatus, type Blocker, type DecisionState, type DecisionView, type Dominant, type HistoryEntry,
   type HistoryKind, type Milestone, type Provenance, type StatusSnapshot, type StatusView,
 } from '@pof-std/contracts';
+import { latestChecks, unprovenReasons } from './proof';
 import { expireInbox, storedAction } from './writes';
 import { readThoughts } from '@/lib/dispatch/thoughtStore';
 import {
@@ -134,9 +136,9 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   const openProblems = (db.prepare(`SELECT * FROM gs_problems WHERE game_id = ? AND status = 'open'`).all(gameId) as ProblemRow[])
     .map((p) => ({ ...p, dimension: wireDimension(p.dimension) }));
   const latestEvidence = new Map<string, EvidenceRow>();
-  for (const e of db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(gameId) as EvidenceRow[]) {
-    latestEvidence.set(wireDimension(e.dimension), e);
-  }
+  const evidence = db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(gameId) as EvidenceRow[];
+  for (const e of evidence) latestEvidence.set(wireDimension(e.dimension), e);
+  const checks = latestChecks(evidence, wireDimension);
 
   // Decisions, in display order, with the derived (effective) state.
   const order = orderedDimensions(DEFAULT_DIMENSIONS);
@@ -147,7 +149,8 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     let state = (row?.state ?? 'open') as DecisionState;
     const onDim = openProblems.filter((p) => p.dimension === d.id);
     if (state !== 'na' && onDim.some((p) => p.severity === 'blocked')) state = 'blocked';
-    else if (state === 'evidenced' && onDim.length > 0) state = 'confirmed';
+    const unproven = state === 'na' ? [] : unprovenReasons(checks.get(d.id) ?? []);
+    if (state === 'evidenced' && (onDim.length > 0 || unproven.length > 0)) state = 'confirmed';
     const ev = latestEvidence.get(d.id);
     const provenance = compact<Provenance>({
       decidedBy: row?.decided_by ?? undefined,
@@ -159,6 +162,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
       area: d.area, label: d.label, question: d.question, who: d.who, state,
       answer: row?.answer ?? undefined, proposal: row?.proposal ?? undefined, reason: row?.reason ?? undefined,
       provenance: Object.keys(provenance).length ? provenance : undefined,
+      unproven: unproven.length ? unproven : undefined,
     });
   }
 

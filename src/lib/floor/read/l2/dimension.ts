@@ -143,6 +143,7 @@ function page(game: FloorGame, id: string): L2Entry | null {
     area: d.area, areaLabel: d.areaLabel, question: d.question, who: typeof d.whoMeaning === 'string' ? d.whoMeaning : d.who,
     state: d.state, settled: d.settled, ...rulingOf(d), reason: d.reason ? words(d.reason) : undefined,
     decidedBy: d.answeredBy, decidedAt: d.answeredAt, updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined, changedAt, origin: originWords(source),
+    unproven: d.unproven,
     hallId: decisionId(game.id, id),
     checks, problems,
     rounds: roundsOf(game, id),

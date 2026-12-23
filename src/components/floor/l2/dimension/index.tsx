@@ -70,6 +70,7 @@ function Ruling({ item, waiting, onHall }: { item: DimensionItem; waiting: boole
       {(item.settled || from) && <p className={s.standing}>{item.settled && <PickStamp who={item.decidedBy} />}{item.settled && from ? ' \u00b7 ' : ''}{from}</p>}
       {item.ownerNote && <div className={s.aside}><b>Your note</b><p><Worded>{item.ownerNote}</Worded></p></div>}
       {item.reason && <div className={s.aside}><b>Why</b><p><Worded>{item.reason}</Worded></p></div>}
+      {item.unproven && <div className={s.aside} data-role="dimension-unproven"><b>Not proven</b>{item.unproven.map((w) => <p key={w}><Worded>{w}</Worded></p>)}</div>}
       {item.newerDraft && <div className={s.aside}><b>A newer draft is waiting</b><p><Worded>{item.newerDraft}</Worded></p></div>}
       <div className={s.acts}>
         <button type="button" className={waiting ? s.primary : s.quiet} onClick={onHall} data-role="dimension-hall">

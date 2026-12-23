@@ -50,22 +50,22 @@ The status has eight areas: vision, play, story, systems, look, tech, ship, righ
 Read the game's files first. Prefer generated sources (status files, evidence JSON, version pins, CI) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
 
 ## (c) Draft decisions from files
-`poof_status_get { gameId }` lists every decision that is open, asked or proposed, by id. For each one a file answers, write `{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }`. `source` is the repo-relative path plus a line or key (`docs/pitch.md:12`). Keep proposals short, in the game's own words.
+`poof_status_get { gameId }` lists each open, asked or proposed decision by id. For each one a file answers, write `{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }`. `source` is the repo-relative path plus a line or key (`docs/pitch.md:12`). Keep proposals short, in the game's own words.
 Never confirm, change or lock a decision on the owner's behalf. Those are the owner's moves; "decide for me" in the inbox is the one exception.
 
 ## (d) Flag problems
 Stale or contradictory facts become problems: `{ op: "openProblem", kind, dimension, severity: "blocked"|"attention", title, detail?, cause, action }`. `kind` is a short slug (`buildfail`, `stale-doc`, ...).
-Every problem gets `action: { who, what, needsHuman, choices }`. Set `needsHuman: true` only when a person must act. When the owner must choose, give 2-3 `choices: [{ label, then }]`, where `then` says in a few words what happens next. Otherwise use `choices: []`. Use `severity: "blocked"` only when the decision cannot move until the problem is solved. Close a problem with `{ op: "fixProblem", id, note }` when it is solved.
+Every problem gets `action: { who, what, needsHuman, choices }`. Set `needsHuman: true` only when a person must act. When the owner must choose, give 2-3 `choices: [{ label, then }]`, where `then` says in a few words what happens next. Otherwise use `choices: []`. Use `severity: "blocked"` only when the decision cannot move until the problem is solved. Close it with `{ op: "fixProblem", id, note }` when solved.
 
 ## (e) Import evidence
-Attach machine-written check results (test reports, build logs, evidence JSON) to the decision they prove.
-- When the decision is settled: `{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }`.
-- When it is not: `{ op: "addEvidence", dimension, name, passed, runRef?, checked? }`.
-`checked` is when the check ran. When the evidence is older than the code or claim it covers, say so in `name` and open a problem.
+Attach machine-written results (test reports, build logs, evidence JSON) to their decision.
+- Settled decision: `{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }`.
+- Otherwise: `{ op: "addEvidence", dimension, name, passed, runRef?, checked? }`.
+`checked` is when the check ran. Older than what it covers: say so in `name` and open a problem.
+Rerun a check under the same `name`: while any check's newest result fails, the decision is not proven.
 
 ## (f) Import assets
 A file has one of two homes; `pof_game_where` names both folders.
-- **The game's own folder**: every asset the game uses. You put it there; Poof only reads it.
 …(truncated)
 ```
 

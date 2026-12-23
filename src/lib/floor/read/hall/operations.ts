@@ -2,13 +2,15 @@
  * The Hall's operations (port of `stage-hall.mjs`, operations section): everything the owner may act on that is not a
  * design decision, each with what it needs (`approve | choose | answer | review | acknowledge | none`) and whose move
  * it is. Sources: `gs_problems` (a problem whose action needs a human is an `ask`), `gs_inbox`, `studio_requests`,
- * `gs_work`, `gs_thoughts` + parts, `gs_evidence` (failing gates: the latest line per decision that did not pass) and,
+ * `gs_work`, `gs_thoughts` + parts, `gs_evidence` (failing gates: per decision and check name, the newest result that
+ * did not pass; another check that passes never closes it) and,
  * for the game that owns every catalog pipeline (`GameDef.records === 'all'`), the judge's latest verdicts per
  * catalog step (`judge_verdicts`).
  */
 import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
+import { checkKey } from '@/lib/game-status/proof';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import { INBOX_TTL_MS, SUPERSEDED_NOTE } from '@/lib/game-status/writes';
 import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
@@ -272,13 +274,13 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
   if (hasTable(db, 'gs_evidence')) {
     const ev = db.prepare('SELECT rowid AS rid, * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(g) as (EvidenceRow & { rid: number })[];
     const latest = new Map<string, number>();
-    for (const e of ev) latest.set(wireDimension(e.dimension), e.rid);
+    for (const e of ev) latest.set(checkKey(wireDimension(e.dimension), e.name), e.rid);
     // A decision the owner marked "not needed" takes no new evidence, so its old failure could never be closed: it is no longer asked for.
     const notNeeded = new Set(Object.entries(game.snapshot?.dimensions ?? {}).filter(([, d]) => d.state === 'na').map(([dim]) => dim));
     for (const e of ev) {
       if (e.passed) continue;
       const dim = wireDimension(e.dimension);
-      const isLatest = latest.get(dim) === e.rid && !notNeeded.has(dim);
+      const isLatest = latest.get(checkKey(dim, e.name)) === e.rid && !notNeeded.has(dim);
       ops.push(op({
         id: `${g}:gate:evidence-${e.rid}`, kind: 'failing-gate', subKind: 'evidence', title: trunc(e.name, 4000),
         ...(isLatest ? gateState(answers.get(`evidence-${e.rid}`), e.at) : { needs: 'none', open: false, status: notNeeded.has(dim) ? 'not needed' : 'superseded' }),

@@ -45,6 +45,8 @@ export const HallDecisionSchema = Open({
   answeredBy: ShortText.optional(),
   answeredAt: At.optional(),
   reason: Text.optional(),
+  /** Why its checks do not let it read as proven, one sentence each (the snapshot's `unproven`). */
+  unproven: z.array(Text).optional(),
   options: z.array(HallOptionSchema),
   dependsOn: z.array(Id),
   blockedBy: z.array(Id),

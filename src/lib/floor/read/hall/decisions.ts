@@ -138,6 +138,7 @@ export function buildDecisions(game: FloorGame, inputs: DecisionInputs): { decis
       answeredBy: trunc(row?.decided_by ?? v?.provenance?.decidedBy, 600),
       answeredAt: row?.decided_at ?? v?.provenance?.decidedAt ?? undefined,
       reason: trunc(v?.reason ?? row?.reason, 4000),
+      unproven: v?.unproven?.map((w) => trunc(w, 4000) ?? w),
       source: trunc(v?.provenance?.source ?? row?.source, 4000),
       updatedAt: row?.updated_at,
       options,
