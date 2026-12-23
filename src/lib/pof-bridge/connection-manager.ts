@@ -126,7 +126,8 @@ class PofBridgeConnectionManager {
 
     const client = new PofBridgeClient(host, port, authToken);
     this.client = client;
-    this.setStatus('connecting', { error: null, reconnectAttempts: 0 });
+    // What the previous editor said about itself is not true of the one being dialled.
+    this.setStatus('connecting', { pluginInfo: null, error: null, reconnectAttempts: 0 });
 
     logger.info('[PoF-CM] Connecting to', `${host}:${port}`);
 

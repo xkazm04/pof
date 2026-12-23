@@ -174,7 +174,8 @@ class UE5ConnectionManager {
 
     const client = new RemoteControlClient(host, httpPort);
     this.client = client;
-    this.setStatus('connecting', { error: null, reconnectAttempts: 0 });
+    // What the previous editor said about itself is not true of the one being dialled.
+    this.setStatus('connecting', { info: null, error: null, reconnectAttempts: 0 });
 
     logger.info('[UE5-CM] Connecting to', `${host}:${httpPort}`);
 
