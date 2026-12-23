@@ -26,6 +26,7 @@ import { applyPaint, rememberPaint, rememberThemeSwitch, themeSwitchedOff } from
 import { placeTitle, usePageTitle } from './shell/pageTitle';
 import { isLoreRecord, useOpenRecord } from './shell/recordName';
 import { useStable } from './shell/useStable';
+import { hostRoom } from './rooms/model/story';
 import { useGameTabs } from './shell/games';
 import { navigate, navigateBack, navigateUp, parentOf, useFloorAt } from './shell/route';
 import { useFloorData } from './shell/sources';
@@ -175,7 +176,8 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   const roomNeighbours = useMemo(() => {
     if (!model || !roomShown || (at.layer !== 'room' && at.layer !== 'item')) return null;
-    const cur = model.plan.rooms.find((r) => r.id === at.room);
+    const here = hostRoom(at.room, (id) => model.plan.rooms.some((r) => r.id === id));
+    const cur = model.plan.rooms.find((r) => r.id === here);
     if (!cur) return null;
     const list = model.plan.rooms.filter((r) => r.group === cur.group).sort((a, b) => a.y - b.y || a.x - b.x);
     const i = list.indexOf(cur);
@@ -239,7 +241,9 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   });
 
   const sums = model?.sums;
-  const crumbRoom = at.layer === 'room' || at.layer === 'item' ? sums?.find((s) => s.id === at.room) : undefined;
+  // A room shown inside another (the dialogue lines in Quests) carries the name its page and the side list carry.
+  const inRoom = at.layer === 'room' || at.layer === 'item' ? hostRoom(at.room, (id) => !!sums?.some((s) => s.id === id)) : null;
+  const crumbRoom = inRoom ? sums?.find((s) => s.id === inRoom) : undefined;
   const wingInfo = crumbRoom ? model?.info.get(crumbRoom.group) : undefined;
   const wings = useMemo(() => (model ? model.order.map((g) => ({ id: g, label: model.info.get(g)?.label ?? g, long: model.info.get(g)?.long ?? g, count: model.sums.filter((s) => s.group === g && s.state !== 'proposed').length })) : []), [model]);
   const failed = useMemo(() => notPassed(sums ?? []), [sums]);
