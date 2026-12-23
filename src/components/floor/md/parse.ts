@@ -16,7 +16,8 @@ export type MdInline =
 export type MdBlock =
   | { t: 'h'; level: number; c: MdInline[] }
   | { t: 'p'; lines: MdInline[][] }
-  | { t: 'ul' | 'ol'; items: MdInline[][] }
+  /** `start`: a numbered list that does not begin at 1. */
+  | { t: 'ul' | 'ol'; items: MdInline[][]; start?: number }
   | { t: 'quote'; c: MdBlock[] }
   | { t: 'table'; head: MdInline[][]; rows: MdInline[][][] }
   | { t: 'hr' };
@@ -81,6 +82,8 @@ const cells = (l: string) => l.trim().replace(/^\|/, '').replace(/\|$/, '').spli
 const isRule = (l: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUM = /^\s*\d+[.)]\s+(.*)$/;
+/** The next line that is not blank, from `i`. */
+const nextLine = (lines: readonly string[], i: number): number => { let j = i; while (j < lines.length && !lines[j].trim()) j++; return j; };
 
 /** Block Markdown as a tree (headings shift down three levels, as the prototype did: a note never outranks its page). */
 export function parseMarkdown(text: string | undefined | null): MdBlock[] {
@@ -110,13 +113,17 @@ export function parseMarkdown(text: string | undefined | null): MdBlock[] {
     }
     if (BULLET.test(l) || NUM.test(l)) {
       const re = BULLET.test(l) ? BULLET : NUM;
-      const items: string[] = [];
-      while (i < lines.length && (re.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && items.length))) {
+      const items: string[] = [], start = re === NUM ? parseInt(l, 10) : 1;
+      // Blank lines between two items leave them in one list, so its numbers run on.
+      for (;;) {
+        const at = nextLine(lines, i);
+        if (at > i && at < lines.length && re.test(lines[at])) i = at;
+        if (i >= lines.length || !(re.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && items.length))) break;
         const m = re.exec(lines[i]);
         if (m) items.push(m[1]); else items[items.length - 1] += ' ' + lines[i].trim();
         i++;
       }
-      out.push({ t: re === BULLET ? 'ul' : 'ol', items: items.map(parseInline) });
+      out.push({ t: re === BULLET ? 'ul' : 'ol', items: items.map(parseInline), ...(start === 1 ? {} : { start }) });
       continue;
     }
     const p: string[] = [];

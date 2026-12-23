@@ -13,6 +13,13 @@ describe('the Floor Plan Markdown reader', () => {
     expect(b[4].t === 'p' && b[4].lines.length).toBe(2);
   });
 
+  it('keeps a numbered list one list over blank lines, and its first number', () => {
+    const { container } = render(<Markdown text={'1. first\n\n2. second\n\n3. third\n\nA line between.\n\n4. fourth'} />);
+    const lists = [...container.querySelectorAll('ol')];
+    expect(lists.map((x) => x.children.length)).toEqual([3, 1]);
+    expect(lists.map((x) => x.start)).toEqual([1, 4]);
+  });
+
   it('keeps data text as text: markup never becomes elements', () => {
     const { container } = render(<Markdown text={'<img src=x onerror=alert(1)> **bold** `<b>`'} />);
     expect(container.querySelector('img')).toBeNull();

@@ -28,7 +28,7 @@ function block(b: MdBlock, i: number): ReactNode {
     }
     case 'p': return <p key={i}>{b.lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l)}</Fragment>)}</p>;
     case 'ul': return <ul key={i}>{b.items.map((it, j) => <li key={j}>{inline(it)}</li>)}</ul>;
-    case 'ol': return <ol key={i}>{b.items.map((it, j) => <li key={j}>{inline(it)}</li>)}</ol>;
+    case 'ol': return <ol key={i} start={b.start}>{b.items.map((it, j) => <li key={j}>{inline(it)}</li>)}</ol>;
     case 'quote': return <blockquote key={i}>{b.c.map(block)}</blockquote>;
     case 'hr': return <hr key={i} />;
     case 'table':
