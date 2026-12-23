@@ -112,6 +112,7 @@ export interface RuntimeStats {
 export interface WantedEntry { kind: WantSpec['kind']; baseLevel: number; priority: number }
 
 export interface WorldRuntime {
+  /** Every number of the pose must be finite: a RangeError names the first that is not, and the camera stays as it was. */
   setCamera(c: CameraPose): void;
   /**
    * The light every later `frame()` is drawn in; undefined (the start) draws unlit, exactly as before the runtime could
@@ -592,6 +593,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
 
   return {
     setCamera(c) {
+      // A camera that is nowhere is near no cell, so it would retire the world around the player without a word.
+      for (const [k, v] of Object.entries(c)) if (!Number.isFinite(v)) throw new RangeError(`setCamera: ${k} ${v} must be a finite number`);
       camera = { ...c };
       const clamp = (v: number, count: number): number => Math.min(count - 1, Math.max(0, v));
       cam = { x: clamp(Math.floor((c.x - g.originX) / g.cellSize), g.cellsX), z: clamp(Math.floor((c.z - g.originZ) / g.cellSize), g.cellsZ) };
