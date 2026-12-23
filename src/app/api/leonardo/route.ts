@@ -28,10 +28,18 @@ export async function POST(request: Request) {
   // Spends Leonardo credit: refuse a cross-site POST (a text/plain form skips CORS preflight).
   const denied = requireOperator(request);
   if (denied) return denied;
+  const t0 = Date.now();
+  let mode: unknown;
+  // One structured line per paid outcome: provider, mode, status, duration. Never the prompt, image or error text.
+  const outcome = (status: number) => ({ provider: 'Leonardo', mode, status, ms: Date.now() - t0 });
+  const paid = (data: unknown) => {
+    logger.info('[api/leonardo] outcome', outcome(200));
+    return apiSuccess(data);
+  };
   try {
     const body = await readJsonObject(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
-    const mode = body.mode ?? 'image';
+    mode = body.mode ?? 'image';
     // Before the key check: a request that could never be served is wrong on every machine.
     if (!isMode(mode)) return apiError(`Unknown mode "${String(mode)}"`, 400);
 
@@ -68,7 +76,7 @@ export async function POST(request: Request) {
       // the material lab renders in BOTH directions (seam found / checked and clean).
       // To bring it back, add a caller that actually requests a seamless tile from
       // Leonardo and restore the branch with it — not before.
-      return apiSuccess({
+      return paid({
         ...result,
         styleDnaApplied: style.styleDnaApplied,
         styleDnaWithheld: style.styleDnaWithheld,
@@ -79,8 +87,7 @@ export async function POST(request: Request) {
     if (mode === 'upscale') {
       const imageId = body?.imageId;
       if (!imageId || typeof imageId !== 'string') return apiError('Missing "imageId" for upscale', 400);
-      const result = await upscaleImage(imageId, typeof body?.style === 'string' ? body.style : 'GENERAL');
-      return apiSuccess(result);
+      return paid(await upscaleImage(imageId, typeof body?.style === 'string' ? body.style : 'GENERAL'));
     }
 
     if (mode === 'unzoom') {
@@ -89,8 +96,7 @@ export async function POST(request: Request) {
       if (typeof body?.prompt === 'string' && body.prompt.length > MAX_PROMPT_LENGTH) {
         return apiError(`Prompt exceeds ${MAX_PROMPT_LENGTH} character limit`, 400);
       }
-      const result = await unzoomImage(imageId, typeof body?.prompt === 'string' ? { prompt: body.prompt } : {});
-      return apiSuccess(result);
+      return paid(await unzoomImage(imageId, typeof body?.prompt === 'string' ? { prompt: body.prompt } : {}));
     }
 
     const { objBase64, prompt, preview } = body;
@@ -98,11 +104,10 @@ export async function POST(request: Request) {
     if (!prompt || typeof prompt !== 'string') return apiError('Missing "prompt" for texture3d', 400);
     if (prompt.length > MAX_PROMPT_LENGTH) return apiError(`Prompt exceeds ${MAX_PROMPT_LENGTH} character limit`, 400);
     const objBytes = new Uint8Array(Buffer.from(objBase64, 'base64'));
-    const result = await generateTextureOn3DModel({ objBytes, prompt, preview: Boolean(preview) });
-    return apiSuccess(result);
+    return paid(await generateTextureOn3DModel({ objBytes, prompt, preview: Boolean(preview) }));
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
-    logger.warn(`[api/leonardo] ${message}`);
+    logger.warn('[api/leonardo] outcome', outcome(500));
     return apiError(message, 500);
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { logger } from '@/lib/logger';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { parseVisionImage, gateInputImage, summarizeInputGate } from '@/lib/visual-gen/input-gate';
 import {
@@ -135,7 +136,14 @@ export async function POST(request: NextRequest) {
       return apiError(`hint exceeds the ${MAX_HINT_CHARS} character ceiling`, 413);
     }
 
+    const t0 = Date.now();
     const decomposed = await decomposeScene(image, { hint: body.hint });
+    // One structured line per outcome: provider, status, duration. Never the image, hint or error text.
+    (decomposed.ran ? logger.info : logger.warn)('[visual-gen/scene-decompose] outcome', {
+      provider: 'vision',
+      status: decomposed.ran ? 200 : 502,
+      ms: Date.now() - t0,
+    });
     // Only a call that never happened is an outage. A scene the model LOOKED at and found
     // no movable props in (terrain, architecture and foliage only — a real case, observed
     // live on the ravaged-courtyard arena art) is an honest empty answer, and returning it

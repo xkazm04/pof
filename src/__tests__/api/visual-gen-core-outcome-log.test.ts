@@ -23,6 +23,9 @@ const h = vi.hoisted(() => ({
   renderIconFromMesh: vi.fn(),
   searchPolyHaven: vi.fn(),
   searchAmbientCG: vi.fn(),
+  decomposeScene: vi.fn(),
+  startStyleDnaJob: vi.fn(),
+  upscaleImage: vi.fn(),
 }));
 
 vi.mock('@/lib/logger', () => ({
@@ -55,6 +58,16 @@ vi.mock('@/lib/visual-gen/asset-sources', () => ({
   searchAmbientCG: h.searchAmbientCG,
 }));
 
+vi.mock('@/lib/visual-gen/generators/scene-decompose', async (orig) => ({
+  ...(await orig<typeof import('@/lib/visual-gen/generators/scene-decompose')>()),
+  decomposeScene: h.decomposeScene,
+}));
+vi.mock('@/lib/visual-gen/style-dna-job-store', () => ({ startStyleDnaJob: h.startStyleDnaJob }));
+vi.mock('@/lib/leonardo', async (orig) => ({
+  ...(await orig<typeof import('@/lib/leonardo')>()),
+  upscaleImage: h.upscaleImage,
+}));
+
 const generate = (await import('@/app/api/visual-gen/generate/route')).POST;
 const generate2d = (await import('@/app/api/visual-gen/generate-2d/route')).POST;
 const contactSheet = (await import('@/app/api/visual-gen/contact-sheet/route')).POST;
@@ -62,6 +75,9 @@ const inputGate = (await import('@/app/api/visual-gen/input-gate/route')).POST;
 const footageGate = (await import('@/app/api/visual-gen/footage-gate/route')).POST;
 const iconFromMesh = (await import('@/app/api/visual-gen/icon-from-mesh/route')).POST;
 const browse = (await import('@/app/api/visual-gen/browse/route')).GET;
+const sceneDecompose = (await import('@/app/api/visual-gen/scene-decompose/route')).POST;
+const styleDna = (await import('@/app/api/visual-gen/style-dna/route')).POST;
+const leonardo = (await import('@/app/api/leonardo/route')).POST;
 
 const PNG = `data:image/png;base64,${Buffer.from('x').toString('base64')}`;
 const post = (body: unknown) =>
@@ -69,9 +85,10 @@ const post = (body: unknown) =>
 
 interface Line { provider: unknown; status: unknown; ms: unknown }
 
-function expectOneWarn(route: string, status: number) {
-  expect(h.warn).toHaveBeenCalledTimes(1);
-  const [msg, fields] = h.warn.mock.calls[0] as [string, Line];
+function expectOne(level: 'warn' | 'info', route: string, status: number) {
+  expect(h[level]).toHaveBeenCalledTimes(1);
+  expect(h[level === 'warn' ? 'info' : 'warn']).not.toHaveBeenCalled();
+  const [msg, fields] = h[level].mock.calls[0] as [string, Line];
   expect(msg).toContain(route);
   expect(typeof fields.provider).toBe('string');
   expect(fields.status).toBe(status);
@@ -79,9 +96,13 @@ function expectOneWarn(route: string, status: number) {
   expect(JSON.stringify([...h.warn.mock.calls, ...h.info.mock.calls])).not.toContain(MARKER);
 }
 
+const expectOneWarn = (route: string, status: number) => expectOne('warn', route, status);
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('LEONARDO_API_KEY', 'k');
 });
+afterEach(() => { vi.unstubAllEnvs(); });
 afterEach(cleanup);
 
 describe('visual-gen-core: one structured server log line per paid outcome', () => {
@@ -134,6 +155,34 @@ describe('visual-gen-core: one structured server log line per paid outcome', () 
     const res = await browse(new NextRequest(`http://localhost/api/visual-gen/browse?source=polyhaven&q=${MARKER}`));
     expect(res.status).toBe(502);
     expectOneWarn('visual-gen/browse', 502);
+  });
+
+  it('scene-decompose: a vision call that could not run, and one that did', async () => {
+    h.decomposeScene.mockResolvedValue({ ran: false, ok: false, error: `vision ${MARKER}` });
+    expect((await sceneDecompose(post({ imageDataUrl: PNG, hint: MARKER }))).status).toBe(502);
+    expectOneWarn('visual-gen/scene-decompose', 502);
+
+    vi.clearAllMocks();
+    h.decomposeScene.mockResolvedValue({ ran: true, ok: false, error: MARKER, props: [], skipped: [] });
+    expect((await sceneDecompose(post({ imageDataUrl: PNG, hint: MARKER }))).status).toBe(200);
+    expectOne('info', 'visual-gen/scene-decompose', 200);
+  });
+
+  it('style-dna: a started distillation', async () => {
+    h.startStyleDnaJob.mockReturnValue('dna-1');
+    expect((await styleDna(post({ images: [PNG], name: MARKER }))).status).toBe(202);
+    expectOne('info', 'visual-gen/style-dna', 202);
+  });
+
+  it('leonardo: a paid success and a failure', async () => {
+    h.upscaleImage.mockResolvedValue({ imageUrl: '/u' });
+    expect((await leonardo(post({ mode: 'upscale', imageId: MARKER }))).status).toBe(200);
+    expectOne('info', 'api/leonardo', 200);
+
+    vi.clearAllMocks();
+    h.upscaleImage.mockRejectedValue(new Error(`refused ${MARKER}`));
+    expect((await leonardo(post({ mode: 'upscale', imageId: MARKER }))).status).toBe(500);
+    expectOneWarn('api/leonardo', 500);
   });
 
   it('a successful outcome logs one info line and no warn', async () => {

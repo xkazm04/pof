@@ -4,6 +4,7 @@ import { requireOperator } from '@/lib/api-auth';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { getDb } from '@/lib/db';
+import { logger } from '@/lib/logger';
 import { parseVisionImage } from '@/lib/visual-gen/input-gate';
 import { getActiveStyleDna, listStyleDna, setActiveStyleDna } from '@/lib/visual-gen/style-dna-db';
 import { startStyleDnaJob } from '@/lib/visual-gen/style-dna-job-store';
@@ -29,6 +30,7 @@ export async function POST(request: NextRequest) {
   // Starts a metered vision job: refuse a cross-site POST.
   const denied = requireOperator(request);
   if (denied) return denied;
+  const t0 = Date.now();
   try {
     const body = await readJsonObject(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
@@ -44,6 +46,8 @@ export async function POST(request: NextRequest) {
       images: parsed.map((p) => p!),
       ...(name?.trim() ? { name: name.trim() } : {}),
     });
+    // The metered call this starts is otherwise unrecorded. Never the images or the name.
+    logger.info('[visual-gen/style-dna] outcome', { provider: 'vision', status: 202, ms: Date.now() - t0, images: parsed.length });
     return apiSuccess({ jobId, images: parsed.length }, 202);
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'failed to start style-dna distillation', 500);
