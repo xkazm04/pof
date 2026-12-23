@@ -190,13 +190,18 @@ export async function POST(request: NextRequest) {
       if (gateInput === false) {
         inputGate = inputGateSkipped();
       } else {
+        const gateStartedAt = Date.now();
         const image = parseVisionImage(gatedImageUrl);
         inputGate = image
           ? summarizeInputGate(await gateInputImage(image, { subject: prompt?.trim().slice(0, 120) || undefined }))
           : inputGateUnavailable('the gated image is not a base64 image data URL the vision seam can read');
         const refusal = inputGateRefusal(inputGate);
         if (refusal) {
-          if (overrideInputGate !== true) return apiError(refusal, 400);
+          if (overrideInputGate !== true) {
+            // The gate's own vision call is metered, so a refused submit leaves its line too.
+            logger.warn('[visual-gen/generate] input gate refused', { provider: 'vision', mode, status: 400, ms: Date.now() - gateStartedAt });
+            return apiError(refusal, 400);
+          }
           inputGate = inputGateOverridden(inputGate);
         }
       }
@@ -219,8 +224,7 @@ export async function POST(request: NextRequest) {
       ms: Date.now() - startedAt,
     });
     if (!started.ok) return apiError(started.error, 400);
-    // `inputGate` is absent on text-to-3d (nothing to gate) and on multiview without a
-    // single `imageDataUrl`; it rides along unchanged otherwise.
+    // `inputGate` is absent when no image was gated: text-to-3d, or a submit that sent none.
     return apiSuccess({ jobId: started.data.jobId, provider: providerId, mode, ...started.data.extras, inputGate, shapeRoute }, 202);
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Failed to process generation request', 500);

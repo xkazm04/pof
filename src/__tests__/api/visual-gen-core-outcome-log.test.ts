@@ -33,7 +33,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/visual-gen/runner-dispatch', async (orig) => ({
   ...(await orig<typeof import('@/lib/visual-gen/runner-dispatch')>()),
-  runnerDispatchFor: () => ({ modes: ['text-to-3d'], start: h.start }),
+  runnerDispatchFor: () => ({ modes: ['text-to-3d', 'image-to-3d'], start: h.start }),
 }));
 vi.mock('@/lib/visual-gen/image-providers', async (orig) => ({
   ...(await orig<typeof import('@/lib/visual-gen/image-providers')>()),
@@ -110,6 +110,14 @@ describe('visual-gen-core: one structured server log line per paid outcome', () 
     h.start.mockReturnValue({ ok: false, error: `boom ${MARKER}` });
     const res = await generate(post({ mode: 'text-to-3d', providerId: 'tripo', prompt: `a sword ${MARKER}` }));
     expect(res.status).toBe(400);
+    expectOneWarn('visual-gen/generate', 400);
+  });
+
+  it('generate: a submit the input gate refused, after its vision call was paid for', async () => {
+    h.gateInputImage.mockResolvedValue({ ok: true, verdict: 'fail', score: 10, reasons: [MARKER], raw: MARKER, thresholdsFrom: 'default' });
+    const res = await generate(post({ mode: 'image-to-3d', providerId: 'tripo', prompt: MARKER, imageDataUrl: PNG }));
+    expect(res.status).toBe(400);
+    expect(h.start).not.toHaveBeenCalled();
     expectOneWarn('visual-gen/generate', 400);
   });
 
