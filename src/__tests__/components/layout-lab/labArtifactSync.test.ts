@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { resolveAccept } from '@/components/layout-lab/labAcceptance';
-import { fetchArtifacts, postArtifact } from '@/components/layout-lab/labArtifactClient';
+import { fetchArtifactsResult, postArtifact } from '@/components/layout-lab/labArtifactClient';
 import { useLabPipelineStore, setLabSync } from '@/components/layout-lab/labPipelineStore';
 
 describe('resolveAccept', () => {
@@ -25,9 +25,9 @@ describe('artifact client', () => {
     vi.unstubAllGlobals();
   });
 
-  it('fetchArtifacts returns [] on failure (non-throwing)', async () => {
+  it('fetchArtifactsResult reports a failure with its reason (non-throwing), never an empty list', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    expect(await fetchArtifacts('items', 'item-1')).toEqual([]);
+    expect(await fetchArtifactsResult('items', 'item-1')).toEqual({ ok: false, error: expect.stringContaining('offline') });
     vi.unstubAllGlobals();
   });
 });

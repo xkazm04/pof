@@ -60,17 +60,6 @@ export async function fetchStepSummaryResult(catalogId: string, entityId?: strin
 }
 
 /**
- * Lossy convenience wrapper over {@link fetchArtifactsResult} → `[]` on failure. Kept
- * for read-only consumers (the /status views) that aggregate many catalogs and have no
- * per-catalog error surface. Anything that RENDERS "not produced" must use the `Result`
- * form instead, or it will report a failed fetch as an empty pipeline.
- */
-export async function fetchArtifacts(catalogId: string, entityId?: string): Promise<PipelineArtifact[]> {
-  const r = await fetchArtifactsResult(catalogId, entityId);
-  return r.ok ? r.data : [];
-}
-
-/**
  * POST one produced step's artifact, keeping the REASON a rejected write gave.
  *
  * This used to collapse to a boolean, which threw away the only information the operator

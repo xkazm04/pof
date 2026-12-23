@@ -168,8 +168,7 @@ export function EvidenceModal({
   const [reload, setReload] = useState(0);
 
   // ONE entity's artifacts (the GET's `entityId` filter), not the whole catalog's full blobs.
-  // Read through `tryApiFetch` rather than `fetchArtifacts` (which folds any failure into
-  // `[]`): a transport error must NOT be rendered as "nothing produced yet" — that's exactly
+  // Read through `tryApiFetch`, which keeps a failure apart from an empty list: a transport error must NOT be rendered as "nothing produced yet" — that's exactly
   // the blind trust this modal exists to break.
   useEffect(() => {
     if (!active) return;
