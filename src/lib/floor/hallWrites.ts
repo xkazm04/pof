@@ -76,10 +76,10 @@ async function call<T>(url: string, init?: RequestInit): Promise<Result<T, strin
     try { body = (await res.json()) as Envelope<T>; } catch { /* reported with the HTTP status below */ }
     if (body?.success) return ok(body.data as T);
     return err(body?.error || `Request failed (HTTP ${res.status})`);
-  } catch (e) {
+  } catch {
     if (init?.method === 'POST') return err(UNANSWERED);
     if (wait.signal.aborted) return err(`Poof did not reply within ${UI_TIMEOUTS.floorWriteReply / 1000} seconds`);
-    return err(e instanceof Error ? e.message : 'Network error');
+    return err('Poof could not be reached');
   } finally {
     clearTimeout(timer);
   }
@@ -89,7 +89,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<Result<T, strin
 async function gateToken(gameId: string): Promise<Result<string, string>> {
   const r = await call<{ token?: unknown }>(hallDoors.gate(gameId));
   if (r.ok && typeof r.data?.token === 'string') return ok(r.data.token);
-  return err(`Human gate: no page token (${r.ok ? 'the answer had no token' : r.error}); nothing was sent.`);
+  return err(`${r.ok ? 'Poof gave this page no permission to answer' : r.error.replace(/[.\s]+$/, '')}. Nothing was sent; your answer is still here.`);
 }
 
 const post = (body: unknown, token: string): RequestInit => ({

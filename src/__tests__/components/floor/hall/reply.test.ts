@@ -85,7 +85,7 @@ describe('hallWrites: the existing doors, human-gated by the one header', () => 
     vi.stubGlobal('fetch', f);
     const r = await sendHallWrite('rtai', { door: 'studio/handoff', says: '' });
     expect(r.ok).toBe(false);
-    expect(!r.ok && r.error).toMatch(/Human gate: no page token \(not a browser\)/);
+    expect(!r.ok && r.error).toBe('not a browser. Nothing was sent; your answer is still here.');
     expect(f).toHaveBeenCalledTimes(1);
   });
 });

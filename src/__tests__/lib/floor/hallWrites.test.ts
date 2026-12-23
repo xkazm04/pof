@@ -25,6 +25,11 @@ it('a write nobody replies to ends as "may have been recorded", so the next answ
 it('a page token nobody hands out ends as "nothing was sent"', async () => {
   const f = vi.fn((_: string, init?: RequestInit) => never(init));
   vi.stubGlobal('fetch', f);
-  expect(await outcome()).toMatchObject({ ok: false, error: expect.stringMatching(/nothing was sent/) });
+  expect(await outcome()).toMatchObject({ ok: false, error: expect.stringMatching(/did not reply within \d+ seconds\. Nothing was sent/) });
   expect(f).toHaveBeenCalledTimes(1);
+});
+
+it('a lost connection says so in words the owner knows', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+  expect(await outcome()).toEqual({ ok: false, error: 'Poof could not be reached. Nothing was sent; your answer is still here.' });
 });
