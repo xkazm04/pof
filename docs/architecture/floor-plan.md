@@ -19,7 +19,9 @@ shows on the other tabs.
 A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat lab's tables built (its L0 area
 `source` starts with `combat lab`: Enemies, Abilities). That door leaves the Floor Plan for `/sim?g=<game>&from=<room>`
 (`src/components/sim/`): the game's own combat tables, time to kill measured in the arena and designed from the weapons
-table, arena stations and sessions, read through `GET /api/games/<g>/combat-lab`. Its way back returns to the room.
+table, arena stations and sessions. The page renders with its first read already in it (`serveCombatLab`), and the
+client re-reads through `GET /api/games/<g>/combat-lab`, which answers from the same function. Its way back returns to
+the room.
 
 A decision carries its provenance (`src/lib/floor/provenance.ts`, drawn by `src/components/floor/provenance/`), on the
 Hall's decision card, its Record dialog, an operation's linked decision and the decision page. The **pick stamp** reads

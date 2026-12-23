@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import Sim from '@/app/sim/page';
 import { SimPage } from '@/components/sim/SimPage';
 import { Tables } from '@/components/sim/SimSections';
 import { designedBars, measuredBars, sessionGrid, stationGrid } from '@/components/sim/simModel';
@@ -79,6 +80,22 @@ describe('/sim page', () => {
     const back = screen.getByText(/Back to the room/) as HTMLAnchorElement;
     expect(back.getAttribute('href')).toContain('g=rtai');
     expect(back.getAttribute('href')).toContain('at=enemies');
+  });
+
+  it('a read made with the page is drawn at once, and not asked for again', () => {
+    const fetch = stubFetch(() => ({ success: true, data: read() }));
+    render(<SimPage gameId="rtai" from={null} first={read()} />);
+    expect(screen.queryByTestId('sim-ttk')).not.toBeNull();
+    expect(screen.queryByText(/Reading the combat tables/)).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId('sim-source'), { target: { value: 'main' } });
+    expect(fetch.mock.calls[0][0]).toBe('/api/games/rtai/combat-lab?source=main');
+  });
+
+  it('the page hands the first read to the lab', async () => {
+    const el = await Sim({ searchParams: Promise.resolve({ g: 'pof', from: 'enemies' }) });
+    expect(el.props).toMatchObject({ gameId: 'pof', from: 'enemies', first: { gameId: 'pof', configured: false } });
+    expect((await Sim({ searchParams: Promise.resolve({ g: 'no-such-game' }) })).props.first).toBeNull();
   });
 
   it('the designed chart follows the target and range picked', async () => {

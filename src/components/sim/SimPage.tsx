@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import '@/components/floor/tokens/tokens.generated.css';
 import { floorHref } from '@/lib/floor/url';
+import type { CombatLabRead } from '@/lib/games/combatLab/combatTypes';
 import { useCombatLab } from './useCombatLab';
 import { DesignedTtk, MeasuredTtk, Sessions, Stations, Tables } from './SimSections';
 import s from './Sim.module.css';
@@ -20,9 +21,11 @@ export interface SimPageProps {
   gameId: string | null;
   /** The Floor Plan room the page was opened from (`enemies`, `abilities`), for the way back. */
   from: string | null;
+  /** The read the server made for the first render; absent or null, the page reads it itself. */
+  first?: CombatLabRead | null;
 }
 
-export function SimPage({ gameId, from }: SimPageProps) {
+export function SimPage({ gameId, from, first = null }: SimPageProps) {
   if (!gameId) {
     return (
       <main className={s.page} data-floor-theme="universal" data-testid="sim-page">
@@ -30,12 +33,12 @@ export function SimPage({ gameId, from }: SimPageProps) {
       </main>
     );
   }
-  return <SimGame gameId={gameId} from={from} />;
+  return <SimGame gameId={gameId} from={from} first={first} />;
 }
 
-function SimGame({ gameId, from }: { gameId: string; from: string | null }) {
+function SimGame({ gameId, from, first }: { gameId: string; from: string | null; first: CombatLabRead | null }) {
   const [source, setSource] = useState('auto');
-  const { read, reread, sources } = useCombatLab(gameId, source);
+  const { read, reread, sources } = useCombatLab(gameId, source, first);
   const d = read.kind === 'ok' ? read.data : null;
   const back = floorHref({ gameId, at: from ? { layer: 'room', room: from } : { layer: 'plan' } });
   const picker = d?.sources.length ? d.sources : sources;
