@@ -953,15 +953,18 @@ function detectAlerts(
   config: CombatSimConfig,
 ): BalanceAlert[] {
   const alerts: BalanceAlert[] = [];
+  // The limits are held against the exact shares: the summary's are rounded for display, and 29.6% read as 30%.
+  const survivalRate = fights.filter((f) => f.won).length / fights.length;
+  const oneShotRate = fights.filter((f) => f.oneShot).length / fights.length;
 
   // One-shot deaths
-  if (summary.oneShotRate > 0.05) {
+  if (oneShotRate > 0.05) {
     alerts.push({
-      severity: summary.oneShotRate > 0.2 ? 'critical' : 'warning',
+      severity: oneShotRate > 0.2 ? 'critical' : 'warning',
       type: 'one-shot',
-      message: `${(summary.oneShotRate * 100).toFixed(1)}% of fights result in one-shot death — player has no chance to react`,
+      message: `${(oneShotRate * 100).toFixed(1)}% of fights result in one-shot death — player has no chance to react`,
       metric: 'oneShotRate',
-      value: summary.oneShotRate,
+      value: oneShotRate,
       threshold: 0.05,
     });
   }
@@ -1027,27 +1030,27 @@ function detectAlerts(
   }
 
   // Low survival
-  if (summary.survivalRate < 0.3) {
+  if (survivalRate < 0.3) {
     alerts.push({
-      severity: summary.survivalRate < 0.1 ? 'critical' : 'warning',
+      severity: survivalRate < 0.1 ? 'critical' : 'warning',
       type: 'survival-low',
       message: timeoutRate > 0
-        ? `${(summary.survivalRate * 100).toFixed(1)}% of fights are won: ${((1 - timeoutRate) * 100 - summary.survivalRate * 100).toFixed(1)}% end in a death and ${(timeoutRate * 100).toFixed(1)}% run out of time at ${limitSec}s`
-        : `${(summary.survivalRate * 100).toFixed(1)}% survival rate — encounter is too punishing`,
+        ? `${(survivalRate * 100).toFixed(1)}% of fights are won: ${((1 - timeoutRate) * 100 - survivalRate * 100).toFixed(1)}% end in a death and ${(timeoutRate * 100).toFixed(1)}% run out of time at ${limitSec}s`
+        : `${(survivalRate * 100).toFixed(1)}% survival rate — encounter is too punishing`,
       metric: 'survivalRate',
-      value: summary.survivalRate,
+      value: survivalRate,
       threshold: 0.3,
     });
   }
 
   // Too easy
-  if (summary.survivalRate > 0.98 && summary.avgFightDurationSec < 10) {
+  if (survivalRate > 0.98 && summary.avgFightDurationSec < 10) {
     alerts.push({
       severity: 'info',
       type: 'survival-high',
-      message: `${(summary.survivalRate * 100).toFixed(1)}% survival with ${summary.avgFightDurationSec.toFixed(1)}s avg — encounter is trivial`,
+      message: `${(survivalRate * 100).toFixed(1)}% survival with ${summary.avgFightDurationSec.toFixed(1)}s avg — encounter is trivial`,
       metric: 'survivalRate',
-      value: summary.survivalRate,
+      value: survivalRate,
       threshold: 0.98,
     });
   }
