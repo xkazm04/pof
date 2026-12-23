@@ -407,13 +407,21 @@ function simulateFight(
       if (player.attrs.health <= 0) break;
       if (time < enemy.nextActionTime || time < enemy.stunUntil) continue;
 
-      // Pick ability (first off cooldown, or first available)
+      // Pick ability (first off cooldown and affordable)
       const ability = enemy.abilities.find((a) =>
         (enemy.cooldowns[a.id] ?? 0) <= time &&
         (a.manaCost <= enemy.attrs.mana),
-      ) ?? enemy.abilities[0];
+      );
+      if (!ability) {
+        // Nothing is off cooldown and affordable: wait a beat, as the player does.
+        enemy.nextActionTime = time + dt;
+        continue;
+      }
+      // An attack the player rolls through is spent all the same.
+      if (ability.cooldownSec > 0) enemy.cooldowns[ability.id] = time + ability.cooldownSec;
+      enemy.attrs.mana -= ability.manaCost;
 
-      if (ability && time >= player.invulnerableUntil) {
+      if (time >= player.invulnerableUntil) {
         const { damage } = calculateDamage(
           ability, enemy.attrs, player.attrs, tuning, rng, false,
         );
@@ -442,18 +450,14 @@ function simulateFight(
           killedByAbilityId = ability.id;
           if (damage >= startHealth * 0.9) oneShot = true;
         }
-
-        if (ability.cooldownSec > 0) {
-          enemy.cooldowns[ability.id] = time + ability.cooldownSec;
-        }
-        enemy.attrs.mana -= ability.manaCost;
       }
 
       enemy.nextActionTime = time + enemy.attackInterval * (0.8 + rng() * 0.4);
     }
 
-    // Mana regen (2 per second for player)
+    // Mana regen (2 per second, the same for both sides)
     player.attrs.mana = Math.min(player.attrs.maxMana, player.attrs.mana + 2 * dt);
+    for (const e of enemies) e.attrs.mana = Math.min(e.attrs.maxMana, e.attrs.mana + 2 * dt);
 
     // Check end conditions
     if (player.attrs.health <= 0) break;
