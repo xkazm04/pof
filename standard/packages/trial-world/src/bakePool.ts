@@ -64,7 +64,7 @@ export async function createBakePool(recipe: Recipe, source: WorkerInit['source'
           busy.delete(w);
           idle.push(w);
           if (p && m.type === 'done') p.resolve(m.maps);
-          else if (p && m.type === 'error') p.reject(new Error(m.error));
+          else if (p && m.type === 'error') p.reject(new Error(`the bake of the ${p.job.size} m region at ${p.job.minX}, ${p.job.minZ} failed: ${m.error}`));
           pump();
         }
       });

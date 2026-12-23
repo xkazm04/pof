@@ -322,7 +322,7 @@ describe('createBakePool', () => {
 
   it('rejects a job the worker cannot bake, and every job after close', async () => {
     pool ??= await createBakePool(MINI, { synthetic: true }, 1);
-    await expect(pool.bake(job(0.01, 0, 32, 64, 8))).rejects.toThrow(/RangeError|lattice/);
+    await expect(pool.bake(job(0.01, 0, 32, 64, 8))).rejects.toThrow(/^the bake of the 32 m region at 0\.01, 0 failed: RangeError/);
     await pool.close();
     await expect(pool.bake(job(0, 0, 32, 64, 8))).rejects.toThrow(/closed/);
     pool = undefined;
