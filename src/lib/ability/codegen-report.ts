@@ -71,7 +71,7 @@ export function parseCodegenReport(
   // Derived status — the agent cannot declare itself confirmed.
   const shortfalls: string[] = [];
   if (files.data.length === 0) shortfalls.push('no files were written');
-  if (!build.data) shortfalls.push('the PoF module did not build');
+  if (!build.data) shortfalls.push('the game module did not build');
   if (!seed.data) shortfalls.push('the DT_GeneratedAbilities seeder did not run');
   if (rows === null) shortfalls.push('no DataTable row count was reported');
   else if (rows === 0) shortfalls.push('the seeder saved 0 rows');

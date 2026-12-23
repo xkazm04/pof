@@ -22,6 +22,11 @@ describe('parseCodegenReport', () => {
     expect(r.data.reason).toBeUndefined();
   });
 
+  it('names no project when the build failed: the run may be for any game', () => {
+    const r = parseCodegenReport({ ...GOOD, buildOk: false }, NOW);
+    expect(r.ok && r.data.reason).toBe('Codegen incomplete — the game module did not build.');
+  });
+
   it('derives failure (with a reason) even when the agent claims nothing is wrong', () => {
     const r = parseCodegenReport({ ...GOOD, seedRan: false, dataTableRows: 0 }, NOW);
     expect(r.ok).toBe(true);
