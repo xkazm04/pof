@@ -22,7 +22,7 @@ const GUARD = /\b(?:requireOperator|refuseCrossSite|statusGateRefusal|gateRefusa
 /** Answers from the body alone: nothing is stored, spent, read from disk or started. */
 const COMPUTES_ONLY = [
   'asset-code-oracle', 'blueprint-transpiler', 'combat-simulator', 'economy-simulator/goal-seek',
-  'economy-simulator/sweep', 'game-design-doc', 'post-process-studio', 'project-health', 'workflow-dag', 'one-shot/analyze',
+  'economy-simulator/sweep', 'game-design-doc', 'post-process-studio', 'project-health', 'one-shot/analyze',
 ];
 
 /** Writers still open to any website. It reached zero on 2026-12-23 and stays there. */
