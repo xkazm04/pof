@@ -23,6 +23,7 @@
  */
 import { critiqueMesh, type CritiqueDeps, type CritiqueResult } from './mesh-critique';
 import { gateRequestFor } from './gate-request';
+import { evictSettledJobs } from './job-retention';
 import type { MeshStage } from './critique-stage';
 import { importGlbToUE, type UeImportResult } from './ue-import';
 import {
@@ -124,6 +125,7 @@ export function startUeImportJob(
   const id = `ueimp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
   const job: UeImportJob = { id, status: 'running', spec, startedAt: Date.now() };
   jobs.set(id, job);
+  evictSettledJobs(jobs);
 
   const gate = gateRequestFor({
     assetClass: spec.assetClass,

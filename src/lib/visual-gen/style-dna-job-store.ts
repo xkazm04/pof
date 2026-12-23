@@ -18,6 +18,7 @@
 import { getDb } from '@/lib/db';
 import { distillStyleDna, type StyleDna } from './style-dna';
 import { saveStyleDna, type SaveStyleDnaInput, type StyleDnaProfile } from './style-dna-db';
+import { evictSettledJobs } from './job-retention';
 import type { VisionImage } from '@/lib/anim-critique/critique';
 
 export interface StyleDnaJobSpec {
@@ -68,6 +69,7 @@ export function startStyleDnaJob(spec: StyleDnaJobSpec, deps: StyleDnaJobDeps = 
     startedAt: Date.now(),
   };
   jobs.set(id, job);
+  evictSettledJobs(jobs);
 
   void (async () => {
     try {

@@ -25,6 +25,7 @@
  *    and never folds it into the pass/fail verdict.
  */
 import { join } from 'node:path';
+import { evictSettledJobs } from './job-retention';
 import { runMeshViews, type MeshViewsSpec, type MeshViewsResult, type RenderedView } from './mesh-views';
 import { critiqueMeshViews, type ViewCritiqueDeps, type ViewGateResult } from './view-critique';
 import { gradeKitCoherence, type KitCoherenceGrade } from './kit-coherence';
@@ -238,6 +239,7 @@ export function startViewGateJob(spec: ViewGateSpec, deps: ViewGateJobDeps = {})
     startedAt: Date.now(),
   };
   jobs.set(id, job);
+  evictSettledJobs(jobs);
 
   void (async () => {
     for (let i = 0; i < spec.members.length; i++) {

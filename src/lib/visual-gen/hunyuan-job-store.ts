@@ -7,6 +7,7 @@
  */
 import { runHunyuan, type HunyuanSpec, type HunyuanResult } from './hunyuan-runner';
 import { critiqueMesh, type CritiqueDeps, type CritiqueResult } from './mesh-critique';
+import { evictSettledJobs } from './job-retention';
 import { settleLocalJob } from './local-job-settle';
 import { localCritiqueDeps } from './polycount-presets';
 
@@ -48,17 +49,6 @@ const g = globalThis as unknown as { pofHunyuanJobs?: Map<string, HunyuanJob> };
 const jobs = g.pofHunyuanJobs ?? new Map<string, HunyuanJob>();
 if (!g.pofHunyuanJobs) g.pofHunyuanJobs = jobs;
 
-/** Finished jobs kept for status polls; the oldest settled job is dropped past this. */
-const MAX_RETAINED_JOBS = 200;
-
-/** Drop the oldest SETTLED jobs until the store is back inside the cap. Running jobs are never evicted. */
-function evictSettledJobs(): void {
-  for (const [id, j] of jobs) {
-    if (jobs.size <= MAX_RETAINED_JOBS) break;
-    if (j.status !== 'running') jobs.delete(id);
-  }
-}
-
 type Runner = (spec: HunyuanSpec) => Promise<HunyuanResult>;
 type Critic = (glbPath: string, deps?: CritiqueDeps) => Promise<CritiqueResult>;
 
@@ -77,7 +67,7 @@ export function startHunyuanJob(
   const gate = localCritiqueDeps(spec.assetClass, spec.targetExtentM);
   const job: HunyuanJob = { id, status: 'running', spec, gradedAs: gate.gradedAs, startedAt: Date.now() };
   jobs.set(id, job);
-  evictSettledJobs();
+  evictSettledJobs(jobs);
   settleLocalJob(job, () => runner(spec), critic, gate.deps, onSettled);
   return id;
 }

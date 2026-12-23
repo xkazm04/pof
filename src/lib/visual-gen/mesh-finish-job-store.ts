@@ -20,6 +20,7 @@ import { runMeshFinish, type MeshFinishSpec, type MeshFinishResult } from './mes
 import { critiqueMesh, type CritiqueDeps, type CritiqueResult } from './mesh-critique';
 import { gateRequestFor, type GateRequest } from './gate-request';
 import type { BudgetRequest } from './face-budget';
+import { evictSettledJobs } from './job-retention';
 import { summarizeRemediation, type RemediationOutcome } from './finish-routing';
 
 export interface MeshFinishJob {
@@ -102,6 +103,7 @@ export function startMeshFinishJob(
     ...(routed ? { beforeCritique: routed.before, planNote: routed.planNote } : {}),
   };
   jobs.set(id, job);
+  evictSettledJobs(jobs);
   runner(spec)
     .then(async (result) => {
       job.result = result;
