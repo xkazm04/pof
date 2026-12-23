@@ -47,3 +47,16 @@ describe('an address that names no room of the game', () => {
     expect(c.querySelector('[data-role="copy-agent-request"]')).toBeNull();
   });
 });
+
+describe('the request for the agent when the browser refuses the copy', () => {
+  it('stands on the page to be copied by hand', async () => {
+    const { container: c } = render(page(fixtureSource, 'controls'));
+    await waitFor(() => expect(c.querySelector('[data-role="copy-agent-request"]')).not.toBeNull());
+    expect(c.querySelector('textarea')).toBeNull();
+    vi.stubGlobal('navigator', { ...window.navigator, clipboard: { writeText: () => Promise.reject(new Error('denied')) } });
+    fireEvent.click(c.querySelector('[data-role="copy-agent-request"]') as HTMLElement);
+    await waitFor(() => expect(c.querySelector('textarea')).not.toBeNull());
+    expect(c.querySelector('textarea')?.value).toContain('for the game "rtai", fill the room');
+    vi.unstubAllGlobals();
+  });
+});

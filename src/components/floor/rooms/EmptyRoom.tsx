@@ -68,6 +68,8 @@ export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, 
 
 function CopyRequest({ text }: { text: string }) {
   const [said, setSaid] = useState<'idle' | 'copied' | 'failed'>('idle');
+  /** The browser refused once: the text stays on the page to be copied by hand. */
+  const [byHand, setByHand] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const copy = async () => {
@@ -76,14 +78,18 @@ function CopyRequest({ text }: { text: string }) {
       setSaid('copied');
     } catch {
       setSaid('failed');
+      setByHand(true);
     }
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setSaid('idle'), UI_TIMEOUTS.copyFeedback);
   };
   return (
-    <button type="button" className={s.solid} onClick={copy} data-role="copy-agent-request">
-      <Icon name={said === 'copied' ? 'check' : 'file'} size={15} />
-      <span aria-live="polite">{said === 'copied' ? 'Copied' : said === 'failed' ? 'The browser refused the copy' : 'Copy the request for your agent'}</span>
-    </button>
+    <>
+      <button type="button" className={s.solid} onClick={copy} data-role="copy-agent-request">
+        <Icon name={said === 'copied' ? 'check' : 'file'} size={15} />
+        <span aria-live="polite">{said === 'copied' ? 'Copied' : said === 'failed' ? 'The browser refused the copy' : 'Copy the request for your agent'}</span>
+      </button>
+      {byHand && <textarea className={s.byHand} readOnly rows={4} aria-label="The request, to copy by hand" value={text} onFocus={(e) => e.currentTarget.select()} />}
+    </>
   );
 }
