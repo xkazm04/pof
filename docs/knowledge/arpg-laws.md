@@ -1,21 +1,21 @@
-# ARPG Systems Laws — the Diablo/PoE-grade rules catalog generation must obey
+# ARPG systems laws
 
-This is the **systems reference** for PoF: the real ARPG design laws (rarity, affixes, damage math, ailments, loot, defenses, progression, crafting, endgame) that make catalog-pipeline output *faithful to the genre* instead of generic. Catalog rows generate game content; these laws define the shape, the numbers, and the wiring each system carries.
+How the systems of a Diablo or Path of Exile style ARPG fit together: rarity, affixes, damage math, ailments, monsters, loot, defences,
+progression, crafting and endgame, with numbers you can start from. Use it when you design or check such a system, in any engine.
 
-**Read alongside (source of truth for their own topic — not duplicated here):**
-- [`WIRING-AND-ACCEPTANCE.md`](WIRING-AND-ACCEPTANCE.md) — the data contract (UE ↔ SQLite, schema-down/content-up) + the acceptance ladder, L0 to L4 (L0 data · L1 selection · L2 static · L3 runtime · L4 visual). **Where an artifact's truth lives and how it's proven.**
-- [`AUTHORING.md`](AUTHORING.md) — *how* to build a catalog row (the StepSpec chassis recipe + the loop). **How to wire these laws into a pipeline.**
-- The Project Canon (`src/lib/catalog/canon/canon-seed.ts`) — the distilled, prompt-injected subset of these laws (scoped by catalogId). **This doc is the long form; the canon is the in-prompt cheat sheet.**
+The PoF sample game was built to these laws in Unreal, so the "Where it lives" lines name its record kinds (`items`, `status-effects`, ...) and its C++
+types (`UARPGAttributeSet`, `ARPGDamageExecution`, `F*Row`, `GE_*`). In another game read them as "the attribute set", "the damage
+calculation", "the data row" and "the effect". The damage and mitigation math of §3 and §4 is also code: `src/lib/combat/canon-kernel.ts`.
 
-**Anchoring numbers.** All envelopes extend the existing canon `proj-balance` rule: *tier power target ≈ 100 (±10%); price/power ratio 0.8–1.2×*. ARPG-specific envelopes below are concrete so a generator can act on them; document any intentional outlier.
+**Anchoring numbers.** All envelopes extend one rule: *tier power target ≈ 100 (±10%); price/power ratio 0.8–1.2×*. ARPG-specific envelopes below are concrete so a generator can act on them; document any intentional outlier.
 
-**Direction of truth (from WIRING-AND-ACCEPTANCE §1).** Schema + math flow **UE → app** (the app validates, never re-authors): attributes live in `UARPGAttributeSet`, row shapes in the `F*Row` structs, damage math in `ARPGDamageExecution`. Content/spec flows **app → UE** via seed scripts / generated C++. Every "UE mapping" below names the struct/GE/DataTable the artifact realizes against.
+**Direction of truth.** The engine owns the shape and the math: attributes live in one attribute set, row shapes in the data structs, damage in one calculation. Content is written against them and never defines its own copy.
 
 ---
 
 ## 1. Item Rarity & Item Level
 
-**(a) Rule / intent.** Every item is one base type carrying an implicit, plus 0–N explicit affixes whose budget scales with **rarity**. Power is *earned* (canon `game-pillars`) — higher rarity = more affixes, not bigger raw numbers on the same affix. Rarity is a budget tier, not a quality multiplier on a single stat.
+**(a) Rule / intent.** Every item is one base type carrying an implicit, plus 0–N explicit affixes whose budget scales with **rarity**. Power is *earned* — higher rarity = more affixes, not bigger raw numbers on the same affix. Rarity is a budget tier, not a quality multiplier on a single stat.
 
 Rarity ladder (maps the existing `ItemData.rarity` strings):
 
@@ -35,7 +35,7 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **Armour/evasion/ES base rolls** scale with ilvl and slot; a chest carries ~the defence of 2–3 small slots. Sockets: gear holds **1–6** sockets (weapons/chests up to 6, gloves/boots/helms up to 4, rings/amulets 1); links group sockets that power a skill+supports.
 - **Implicit** is base-type identity (e.g. a ruby ring's implicit = fire resist); explicit budget is the rarity table above. Total item power still targets the tier ≈100 (±10%) envelope — rarity spends that budget across *more* affixes, not a larger sum.
 
-**(d) Catalog + UE mapping.** Owner: **`items`** (`ItemEntry` / `ItemData`, slot via `type`+`subtype`). Realizes to `DT_Items` row + `SM_`/`MI_` mesh/material + equip GE. The base type's stat block validates against `UARPGAttributeSet` (Armour, AttackSpeed, etc.). Each explicit affix is a `GE_` (see §2). Drop ilvl is set by area/monster level (§7, §11), never by the item itself.
+**(d) Where it lives.** Owner: **`items`** (`ItemEntry` / `ItemData`, slot via `type`+`subtype`). Realizes to `DT_Items` row + `SM_`/`MI_` mesh/material + equip GE. The base type's stat block validates against `UARPGAttributeSet` (Armour, AttackSpeed, etc.). Each explicit affix is a `GE_` (see §2). Drop ilvl is set by area/monster level (§7, §11), never by the item itself.
 
 ---
 
@@ -52,13 +52,13 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **Weighting:** rarer/stronger mods carry lower `weight` (the relative pick chance within the pool). High-tier mods are weighted lower than low-tier so good rolls stay scarce.
 - **Affix pool per base/slot:** the pool is gated by base type + slot (a wand can roll spell mods a sword can't; boots roll move-speed, weapons don't).
 
-**(d) Catalog + UE mapping.** Affix *catalogue* is content owned by **`items`** (the affix pool that bases draw from). Each affix → a `GE_` GameplayEffect (e.g. `GE_Affix_AddedFireDamage`) that modifies a `UARPGAttributeSet` attribute or grants a `Stat.*`/`Keyword.*` tag; magnitude is the rolled value. Meta/crafted mods come from the crafting bench (§10). **Wiring law: an affix IS a GameplayEffect** — granted while equipped, never an inert tooltip string.
+**(d) Where it lives.** Affix *catalogue* is content owned by **`items`** (the affix pool that bases draw from). Each affix → a `GE_` GameplayEffect (e.g. `GE_Affix_AddedFireDamage`) that modifies a `UARPGAttributeSet` attribute or grants a `Stat.*`/`Keyword.*` tag; magnitude is the rolled value. Meta/crafted mods come from the crafting bench (§10). **Wiring law: an affix IS a GameplayEffect** — granted while equipped, never an inert tooltip string.
 
 ---
 
 ## 3. Damage & Combat Math
 
-**(a) Rule / intent.** All offensive numbers route through one pipeline so cross-catalog content composes predictably. Damage types: **Physical, Fire, Cold, Lightning, Chaos** (Chaos/Poison = the armour-bypassing, DoT-leaning type). The stacking model is the genre invariant — **added → increased (additive %) → more (multiplicative %)** — and it must be respected by every generator that touches a number.
+**(a) Rule / intent.** All offensive numbers route through one pipeline so that content composes predictably. Damage types: **Physical, Fire, Cold, Lightning, Chaos** (Chaos/Poison = the armour-bypassing, DoT-leaning type). The stacking model is the genre invariant — **added → increased (additive %) → more (multiplicative %)** — and it must be respected by every generator that touches a number.
 
 **(b) Data shape.** Hit = `{ baseDamage per type, addedFlat[], increasedPct (sum), morePct[] (each its own multiplier), conversionPct?, critChance, critMulti, accuracy }`. Defender side: `{ resists per type, armour, evasion, block, maxResist }`.
 
@@ -74,7 +74,7 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 
 **(d) Balance envelopes.** A baseline player hit at the tier-100 power target deals ≈100 effective DPS into an unmitigated target; "more" multipliers stay ≤ +50% each so two stacking is not a one-shot. Crit multi above +250% must be an outlier (documented). Conversion cannot exceed 100%.
 
-**(e) Catalog + UE mapping.** The formula is UE-owned (`ARPGDamageExecution`, an `UGameplayEffectExecutionCalculation`); the app **validates** content against it (canon `proj-sot`). Owners: **`spellbook`** abilities and **`items`** affixes feed added/increased/more and damage type; **`status-effects`** feed ailments (§5). A generated ability's damage number is meaningless unless it declares its **damage type** and which stacking bucket it adds to.
+**(e) Where it lives.** One class owns the formula (`ARPGDamageExecution`, a `UGameplayEffectExecutionCalculation`); content is checked against it. Owners: **`spellbook`** abilities and **`items`** affixes feed added/increased/more and damage type; **`status-effects`** feed ailments (§5). A generated ability's damage number is meaningless unless it declares its **damage type** and which stacking bucket it adds to.
 
 ---
 
@@ -92,15 +92,15 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **The "−60% all res" map-mod analog:** an area/encounter modifier `playerResAll: -30..-60` — the canonical reason players overcap. Generators authoring area modifiers (§11) should use this band.
 - **Monster vs player asymmetry:** monsters have **no 75% cap** and scale resist with area level (often 0–40% normal, with specific high resists or immunities on themed packs); players are hard-capped at 75%. Never give a monster a player-style cap or a player a monster-style uncapped resist.
 
-**(d) Catalog + UE mapping.** Resist attributes live in `UARPGAttributeSet`; the cap and the resist→damage reduction are applied in `ARPGDamageExecution` (§3). Owners: **`status-effects`** for curse/exposure (resist reduction), **`spellbook`** for penetration, **`combat-map`** for the area resist-mod. A penetration/reduction value is inert unless it names the type and goes through the damage execution.
+**(d) Where it lives.** Resist attributes live in `UARPGAttributeSet`; the cap and the resist→damage reduction are applied in `ARPGDamageExecution` (§3). Owners: **`status-effects`** for curse/exposure (resist reduction), **`spellbook`** for penetration, **`combat-map`** for the area resist-mod. A penetration/reduction value is inert unless it names the type and goes through the damage execution.
 
 ---
 
 ## 5. Ailments / Status Effects
 
-**(a) Rule / intent.** Damage types seed **ailments** — secondary effects that out-live the hit. The identity of a status effect **is its granted `State.*` gameplay tag** (canon-aligned with the `status-effects` pipeline). Ailments split into *damaging* (ignite, bleed, poison) and *non-damaging / control* (chill, freeze, shock). Magnitude scales off the hit that applied it.
+**(a) Rule / intent.** Damage types seed **ailments** — secondary effects that out-live the hit. The identity of a status effect **is its granted `State.*` gameplay tag** (record kind `status-effects`). Ailments split into *damaging* (ignite, bleed, poison) and *non-damaging / control* (chill, freeze, shock). Magnitude scales off the hit that applied it.
 
-**(b) Data shape (matches the `status-effects` pipeline `effect` field).** `{ tag: 'State.<Name>', magnitude (per-tick signed; negative = damage), period (s), duration (s), stacking: 'refresh'|'stack'|'highest', maxStacks?, sourceDamageType, dispellable: bool }`.
+**(b) Data shape (the `effect` field of a `status-effects` record).** `{ tag: 'State.<Name>', magnitude (per-tick signed; negative = damage), period (s), duration (s), stacking: 'refresh'|'stack'|'highest', maxStacks?, sourceDamageType, dispellable: bool }`.
 
 **(c) The ailments (formulas + envelopes).**
 - **Ignite** (Fire DoT): deals **fire damage over time** = a fraction of the triggering hit per second. Envelope: total ignite ≈ 90% of the base hit spread over **4 s** (so ~22%/tick at 0.5 s period, or ~90%/s style — pick one and be consistent). Stacking: **highest** by default (strongest ignite only); refresh on reapply.
@@ -112,13 +112,13 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 
 **(d) Stacking / refresh / dispel laws.** Declare exactly one of *refresh* (reset duration), *stack* (independent instances summed), or *highest* (only strongest active). Dispel/cleanse removes the tag and ends the GE; bosses may be immune to control ailments but not to damaging ones.
 
-**(e) Catalog + UE mapping.** Owner: **`status-effects`** (the pipeline's `effect` step). Each ailment → a `GE_Gen_<Name>` (`UGE_Gen_<Name>`) GameplayEffect that **grants `State.<Name>`** and applies the periodic magnitude; packaged into `DT_GeneratedAbilities`. **Wiring law: the granted `State.*` tag IS the status effect's identity** — VFX, AI, and the buff bar all key off the tag, not the source ability.
+**(e) Where it lives.** Owner: **`status-effects`** (its `effect` step). Each ailment → a `GE_Gen_<Name>` (`UGE_Gen_<Name>`) GameplayEffect that **grants `State.<Name>`** and applies the periodic magnitude; packaged into `DT_GeneratedAbilities`. **Wiring law: the granted `State.*` tag IS the status effect's identity** — VFX, AI, and the buff bar all key off the tag, not the source ability.
 
 ---
 
 ## 6. Monsters / Bestiary
 
-**(a) Rule / intent.** Monsters scale by **area level** (the master scalar, §11) and gain power from **rarity** + rolled **modifiers** — never from hand-tuned stat inflation (canon `game-creature-design`). A pack reads by archetype (tank/skirmisher/caster/boss) with telegraphed, counterable patterns.
+**(a) Rule / intent.** Monsters scale by **area level** (the master scalar, §11) and gain power from **rarity** + rolled **modifiers** — never from hand-tuned stat inflation. A pack reads by archetype (tank/skirmisher/caster/boss) with telegraphed, counterable patterns.
 
 **(b) Data shape (extends `BestiaryEntry` / `ArchetypeConfig`).** `{ archetype: 'tank'|'skirmisher'|'caster'|'boss', rarity: 'Normal'|'Magic'|'Rare'|'Unique'|'Boss', monsterLevel (= areaLevel), baseLife, baseDamage, resists, abilities: CatalogLink[] (→ spellbook), modifiers: MonsterMod[], packSize, onDeath?: Effect[], dangerRank, loot: CatalogLink (→ loot-tables) }`.
 
@@ -129,7 +129,7 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **Pack size:** trash packs 4–12; Magic packs add 2–4; a Rare leads a small pack; Bosses solo or with adds.
 - **Danger rank** is a derived legibility metric (telegraph clarity + burst potential), not a stat.
 
-**(d) Catalog + UE mapping.** Owner: **`bestiary`** (BP child of `AARPGNPCActor` + one `DT_AttributeDefaults` stat row per canon `char-stat-source`; never a new C++ class per canon `char-config-not-cpp`). Abilities link to **`spellbook`**; loot links to **`loot-tables`**; stats validate against `UARPGAttributeSet`. **Wiring law: a monster modifier IS a GE/aura** granted at spawn, not a description.
+**(d) Where it lives.** Owner: **`bestiary`** (BP child of `AARPGNPCActor` + one `DT_AttributeDefaults` stat row; never a new C++ class). Abilities link to **`spellbook`**; loot links to **`loot-tables`**; stats validate against `UARPGAttributeSet`. **Wiring law: a monster modifier IS a GE/aura** granted at spawn, not a description.
 
 ---
 
@@ -143,10 +143,10 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **Drop roll** weighted by monster rarity: a Normal monster has a low base drop chance; **Magic ~×2, Rare ~×4–8, Unique/Boss guaranteed drops + a chance at the named/unique pool.** Bosses pull from a curated unique/set pool.
 - **Rarity weights** (per dropped item, before magic-find): Normal ~75%, Magic ~20%, Rare ~4.5%, Unique ~0.5% as a *baseline* — area level and source rarity shift this toward Rare/Unique.
 - **Magic-find:** **IIQ** (Increased Item Quantity) multiplies the *number* of drops; **IIR** (Increased Item Rarity) shifts the rarity roll upward. Envelope: player IIR/IIQ stacks into the hundreds of % at endgame; apply as a `more`-style multiplier on the rarity/quantity roll.
-- **Smart-loot / pity:** optional bad-luck protection — after `pity.threshold` drops without a Rare+, guarantee one. Smart-loot biases the base-type/affix pool toward the player's class. Use sparingly; default off for a grounded feel (canon `game-tone`).
+- **Smart-loot / pity:** optional bad-luck protection — after `pity.threshold` drops without a Rare+, guarantee one. Smart-loot biases the base-type/affix pool toward the player's class. Use sparingly; default off for a grounded feel.
 - **ilvl law:** a dropped item's ilvl **= the monster/area level** that dropped it. This is what makes §11 (area level) drive gear power.
 
-**(d) Catalog + UE mapping.** Owner: **`loot-tables`**. References item **bases** and unique/set pools in **`items`** (CatalogLink); currency drops link to **`currencies`** (§10). Realizes to a loot DataTable + the drop roll in the loot system. **Wiring law: loot references item bases, it never re-authors them** (canon `proj-links`).
+**(d) Where it lives.** Owner: **`loot-tables`**. References item **bases** and unique/set pools in **`items`** (CatalogLink); currency drops link to **`currencies`** (§10). Realizes to a loot DataTable + the drop roll in the loot system. **Wiring law: loot references item bases, it never re-authors them**.
 
 ---
 
@@ -160,16 +160,16 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **Life** is the base buffer; **Energy Shield** is a rechargeable second pool (recharges after a delay out of damage, big bursty buffer); **Ward** is a per-hit buffer that resets quickly (good vs many small hits, bad vs DoT). A build picks one primary pool.
 - **Resists** capped 75% (§4) is assumed *baseline* — EHP math presumes capped resists. Uncapped resists ≈ a failed build, not a balance lever.
 - **Armour** uses the soft-cap formula (§3); **block** caps at 75% chance; **evasion** is entropy-smoothed (the displayed % is the real long-run avoid rate).
-- **EHP floor:** the biggest single non-boss hit at area level L should deal **< 33% of a capped-resist character's EHP** (no 3-hit-without-counterplay deaths). Boss telegraphed slams may exceed this *only* with a clear, dodgeable tell (canon `game-pillars`).
+- **EHP floor:** the biggest single non-boss hit at area level L should deal **< 33% of a capped-resist character's EHP** (no 3-hit-without-counterplay deaths). Boss telegraphed slams may exceed this *only* with a clear, dodgeable tell.
 - **Recovery:** regen ~2–8% life/s on a regen build; leech caps at a %/s rate (instant-leech-to-full is an outlier); flasks are burst recovery on a charge economy.
 
-**(d) Catalog + UE mapping.** All defensive stats are `UARPGAttributeSet` attributes; layering is applied in `ARPGDamageExecution` mitigation order (§3). Owners: **`characters`** (base class defences), **`items`** (defensive affixes §2), **`status-effects`** (guard/fortify buffs). The EHP floor is a `combat-map`/encounter balance check (§11).
+**(d) Where it lives.** All defensive stats are `UARPGAttributeSet` attributes; layering is applied in `ARPGDamageExecution` mitigation order (§3). Owners: **`characters`** (base class defences), **`items`** (defensive affixes §2), **`status-effects`** (guard/fortify buffs). The EHP floor is a `combat-map`/encounter balance check (§11).
 
 ---
 
 ## 9. Classes, Attributes & Progression
 
-**(a) Rule / intent.** A character is a **class** (starting position + identity) + three **primary attributes** + a **passive tree** of allocated nodes + an **ascendancy** (a chosen specialization) + **active skills** powered by **support** (the skill+support model). Power is allocated over levels — never auto-granted (canon `game-pillars`).
+**(a) Rule / intent.** A character is a **class** (starting position + identity) + three **primary attributes** + a **passive tree** of allocated nodes + an **ascendancy** (a chosen specialization) + **active skills** powered by **support** (the skill+support model). Power is allocated over levels — never auto-granted.
 
 **(b) Data shape (extends `CharacterData` / `CharacterAttributeRow`).** `{ class, strength, dexterity, intelligence, level, xp, passivePointsSpent: NodeId[], ascendancy?: {id, nodes}, skills: {active: CatalogLink (→ spellbook), supports: CatalogLink[]}[] }`.
 
@@ -178,15 +178,15 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **Passive tree** nodes come in three weights: **small** (a minor numeric, ~+1 attribute or +8–12% of a stat), **notable** (a themed cluster of bonuses or a small unique behavior), **keystone** (a build-defining trade-off — a big upside with a real downside, e.g. "cannot regen life, but…"). One point per node; ~1 point/level + quest grants.
 - **Ascendancy** is a small, dense specialization tree (a handful of strong notables + one ascendancy keystone) chosen mid-game — the "what kind of X am I" lever.
 - **Skill + support model:** an active skill's behavior is modified by attached **support gems** (or skill ranks) — each support is a `more`/added/keyword modifier (§3), gated by attribute/level. A skill alone is weak; supports are where build power compounds.
-- **XP / leveling curve:** XP-to-next grows roughly geometrically (e.g. `xpToNext(L) ≈ base × 1.08^L`), with a soft level cap ~90–100 where each level is a long grind. There is an XP-loss-on-death or diminishing-return penalty band at high levels (a sink, canon `proj-economy` spirit).
+- **XP / leveling curve:** XP-to-next grows roughly geometrically (e.g. `xpToNext(L) ≈ base × 1.08^L`), with a soft level cap ~90–100 where each level is a long grind. There is an XP-loss-on-death or diminishing-return penalty band at high levels (a sink spirit).
 
-**(d) Catalog + UE mapping.** Owners: **`characters`** (class + attributes + tree, BP child of the character/NPC actor per canon `char-config-not-cpp`; stats in `DT_AttributeDefaults` per `char-stat-source`); **`progression-curves`** (the XP curve, point-grant schedule, caps, catch-up). Active skills link to **`spellbook`**; supports are skill modifiers feeding §3. Attributes validate against `UARPGAttributeSet`.
+**(d) Where it lives.** Owners: **`characters`** (class + attributes + tree, BP child of the character/NPC actor; stats in `DT_AttributeDefaults` per `char-stat-source`); **`progression-curves`** (the XP curve, point-grant schedule, caps, catch-up). Active skills link to **`spellbook`**; supports are skill modifiers feeding §3. Attributes validate against `UARPGAttributeSet`.
 
 ---
 
 ## 10. Economy & Crafting
 
-**(a) Rule / intent.** The core ARPG economy is **currency-as-crafting**: currencies aren't just gold — they're consumable **orbs that mutate items** deterministically-ish, each with a defined transformation. This makes the currency sink *be* the crafting system. Layered on top: **vendor recipes** (deterministic outputs from input combos) and a **crafting bench** (deterministic, chosen mods). Every currency declares a sink (canon `proj-economy`).
+**(a) Rule / intent.** The core ARPG economy is **currency-as-crafting**: currencies aren't just gold — they're consumable **orbs that mutate items** deterministically-ish, each with a defined transformation. This makes the currency sink *be* the crafting system. Layered on top: **vendor recipes** (deterministic outputs from input combos) and a **crafting bench** (deterministic, chosen mods). Every currency declares a sink.
 
 **(b) Data shape (extends `CurrencyDef` / `CraftRecipe`).** Currency: `{ id, name, kind: 'craft-orb'|'soft'|'premium', effect: ItemMutation, cap?, sinks: string[], faucetPerHour?, sinkPerHour? }`. Crafting recipe: `{ inputs: CatalogLink[] (→ items/currencies), output: ItemMutation|CatalogLink, station?, requiredLevel?, deterministic: bool }`.
 
@@ -202,13 +202,13 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - (Optional: **scour** = strip to Normal; **vaal/corrupt** = high-risk irreversible modification.)
 
 **(d) Balance / sink laws.**
-- **Rarity = scarcity:** Exalt/Divine are orders of magnitude rarer than Transmute/Alteration; their drop weight (in §7) and vendor cost reflect that. Price/power stays in the 0.8–1.2× canon band (`proj-balance`).
+- **Rarity = scarcity:** Exalt/Divine are orders of magnitude rarer than Transmute/Alteration; their drop weight (in §7) and vendor cost reflect that. Price/power stays in the 0.8–1.2× band.
 - **Vendor recipes** are deterministic (fixed input set → fixed output, e.g. a full set of one base → a currency shard); a documented sink.
 - **Crafting bench** offers **deterministic** chosen mods (you pay currency to apply a *specific* known mod, vs an orb's random roll) — the counterweight to gambling. A bench mod still occupies an affix slot (§2) and can block via `group`.
-- **Sinks:** every currency must have ≥1 sink (canon `proj-economy`); faucet vs sink balanced within ±15%. Soft and premium currencies never inter-convert freely (canon `proj-economy`).
-- **Node kinds before rates.** Every node in an economy is named as exactly one of **source / drain / converter / trader / pool** (`EconomyNodeKind`; `nodeKindOf()` in `src/lib/economy/node-audit.ts` — `faucet`/`sink` are the legacy spellings of source/drain). A **converter** (vendor sale: items in, gold out) declares BOTH legs — its `input` leg is required, and the simulation consumes it, so an empty pool means no conversion. A converter recorded on one side only is an unfunded faucet: inflation with no author. **The band is not the verdict:** `runSimulation` returns `audit` + `balance`, and an unclassified node, an unfunded converter, an undeclared source (a clamp that mints) or a declared frequency the structure cannot supply makes the verdict `unclassified` / `unspecified` / `not-measured` — never `pass`. The feedback loops are declared in `DECLARED_LOOPS` with polarity, latency and a gain that reads `uncharacterised` until somebody estimates it.
+- **Sinks:** every currency must have ≥1 sink; faucet vs sink balanced within ±15%. Soft and premium currencies never inter-convert freely.
+- **Node kinds before rates.** Name every node of an economy as exactly one of **source, drain, converter, trader or pool**. A **converter** (a vendor sale: items in, gold out) declares BOTH legs, and its input is really consumed, so an empty pool means no conversion. A converter recorded on one side only is an unfunded faucet: inflation with no author. A simulation that lands inside the band proves nothing while a node is unclassified or a source is undeclared: call that "not measured", never "pass". Name each feedback loop with its direction, its delay and its gain, and say so when nobody has estimated the gain.
 
-**(e) Catalog + UE mapping.** Owners: **`currencies`** (the orb defs + caps + sinks), **`crafting-recipes`** (the deterministic recipes + bench), **`vendors`** (buy/sell/repair + recipes, canon `vendor-laws`). Currency mutations operate on **`items`** (and re-roll their affix GEs from §2). Realizes to `FARPGCurrencyDef` + the crafting/vendor systems. **Wiring law: an orb's effect is an item mutation referencing the affix pool — not a free-form text outcome.**
+**(e) Where it lives.** Owners: **`currencies`** (the orb defs + caps + sinks), **`crafting-recipes`** (the deterministic recipes + bench), **`vendors`** (buy/sell/repair + recipes). Currency mutations operate on **`items`** (and re-roll their affix GEs from §2). Realizes to `FARPGCurrencyDef` + the crafting/vendor systems. **Wiring law: an orb's effect is an item mutation referencing the affix pool — not a free-form text outcome.**
 
 ---
 
@@ -222,15 +222,15 @@ Rarity ladder (maps the existing `ItemData.rarity` strings):
 - **Area level** 1–~85+ (endgame areas cluster at the top, e.g. 80–84+). It is the *only* knob that should change between two copies of the same encounter at different difficulty.
 - **Area modifiers** (rolled, stack for risk/reward): `playerResAll: -30..-60` (§4), `monsterDamage: +X%`, `monsterLife: +X%`, *extra-fast monsters*, *added elemental damage*, *players take chaos/area DoT*, *reduced recovery*, *no leech/regen*. Each adds a `rewardScalar` bump (more IIQ/IIR, §7). Modifiers are the area-level analog of monster mods (§6).
 - **Reward scaling:** higher area level + heavier mods → higher item ilvl (better affix tiers, §2) + more/rarer drops (§7). Risk and reward scale together; never reward without added risk.
-- **Boss progression:** each tier's boss gates the next; bosses are bespoke multi-phase (§6) with telegraphed mechanics (canon `game-pillars`), not stat-inflated trash.
+- **Boss progression:** each tier's boss gates the next; bosses are bespoke multi-phase (§6) with telegraphed mechanics, not stat-inflated trash.
 
-**(d) Catalog + UE mapping.** Owner: **`combat-map`** (the arena/encounter, `ArenaSliceSpec` + spawn/rules graph). Bosses link to **`bestiary`**; rewards flow through **`loot-tables`** (ilvl = areaLevel). Realizes to the encounter map + spawn logic. **Wiring law: area level is the master scalar** — a generated encounter sets *areaLevel*, and monster level + loot ilvl derive from it. Don't hand-tune monster/loot numbers per area; tune the area level + mods.
+**(d) Where it lives.** Owner: **`combat-map`** (the arena/encounter, `ArenaSliceSpec` + spawn/rules graph). Bosses link to **`bestiary`**; rewards flow through **`loot-tables`** (ilvl = areaLevel). Realizes to the encounter map + spawn logic. **Wiring law: area level is the master scalar** — a generated encounter sets *areaLevel*, and monster level + loot ilvl derive from it. Don't hand-tune monster/loot numbers per area; tune the area level + mods.
 
 ---
 
 ## 12. Wiring Laws (cross-cutting)
 
-These connect the systems so cross-catalog generation is faithful. They are the contract every generated artifact obeys.
+These connect the systems so that pieces made separately still fit. Every item, ability, monster and encounter obeys them.
 
 **The composable invariants (restating the per-section wiring laws):**
 - **An item affix IS a GameplayEffect** (§2) — granted while equipped, modifying a `UARPGAttributeSet` attribute or a tag. Not a tooltip string.
@@ -240,15 +240,15 @@ These connect the systems so cross-catalog generation is faithful. They are the 
 - **A currency's effect IS an item mutation** (§10) referencing the affix pool (§2) — not free-form text.
 - **Ability damage routes through the damage-type → stacking → resist → mitigation pipeline** (§3, §4) — a damage number is meaningless without its type and bucket.
 - **Area level is the master scalar** (§11) — monster level (§6) and loot ilvl (§7) derive from it.
-- **Schema-down/content-up** (WIRING-AND-ACCEPTANCE §1) — stats validate against `UARPGAttributeSet`, math against `ARPGDamageExecution`; the app never re-authors schema.
+- **Shape comes from the engine, content goes into it** — stats use the attribute set, damage uses the one calculation; content never redefines either.
 
-**The declaration contract (every generated artifact must declare these four):**
+**The declaration contract (every piece of content declares these four):**
 
 | Field | Meaning | Example |
 |-------|---------|---------|
 | **Granted by** | what produces/applies it | "equipping the item (an equip GE)"; "the ability's apply-GE"; "spawn aura" |
 | **Activated by** | the trigger | "on-equip"; "on-hit"; "on-kill drop roll"; "BeginPlay spawn" |
 | **Dependencies** | upstream CatalogLinks it needs | "→ items (base type)"; "→ spellbook (ability)"; "→ currencies" |
-| **Verification** | how acceptance proves it (the ladder, WIRING-AND-ACCEPTANCE §2) | "L2: `UGE_*` compiled + seed row present; L3: GE applies and moves the attribute (`VS*Test`, deferred)" |
+| **Verification** | how it is proven, from "it exists" to "it happens in the running game" | "the effect class compiles and its row is present; applied in play, it moves the attribute" |
 
-**The no-gray-box rule (from WIRING-AND-ACCEPTANCE §2):** an artifact that *compiles* but is never *granted/activated* is **not** config-complete. A step's L2 must check it's registered + triggered; its `Verification` line becomes the acceptance `reason`/`detail`. A faithful artifact is wired end-to-end, not an orphaned struct.
+**Compiled is not finished.** Something that compiles and is never granted or activated is not done. Check that it is registered and that something triggers it. How to prove that in Unreal: [ue5/headless-and-tests.md](ue5/headless-and-tests.md).

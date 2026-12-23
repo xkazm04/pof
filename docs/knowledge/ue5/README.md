@@ -28,6 +28,14 @@ Poof stopped driving Unreal on 2026-12-23 ([floor-first-scope.md](../../architec
 | `src/lib/blueprint-cpp-codegen*`, `src/lib/blueprint-transpiler/`, `src/lib/replication-scaffolder.ts` | The Blueprint to C++ node mapping and replication emission. |
 | `src/lib/catalog/canon/canon-seed.ts` | The art, game and project rules of the PoF ARPG sample. |
 
+## Working with the engine
+
+| Page | Covers |
+|---|---|
+| [headless-and-tests.md](headless-and-tests.md) | Launching the editor without hands, automation tests in one boot, the five levels of proof, several sessions on one project |
+| [editor-mcp.md](editor-mcp.md) | Epic's MCP server in 5.8: connect, call, what it covers, the gaps `ue/PoFToolset` fills |
+| [video-to-animation.md](video-to-animation.md) | Prompt to video to motion on Manny, with the five fixes that made it run |
+
 ## Area pages (harvested from code that is being deleted)
 
 | Page | Covers | Entries | UE-specific / neutral |
