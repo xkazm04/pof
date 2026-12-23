@@ -1,0 +1,177 @@
+[
+  {
+    "id": "affixes", "label": "Affixes", "section": "Core / Existing", "area": { "group": "equipment", "label": "Affixes" },
+    "description": "Prefix and suffix families, tier ranges, item-level unlocks, and roll weights.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Affix Definition", "field": "affix" }, { "label": "Tiers & Item Level", "field": "tiers" }, { "label": "Spawn Rules", "field": "spawn" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "crafting-recipes", "label": "Crafting Recipes", "section": "Systems", "area": { "group": "equipment", "label": "Crafting recipes" },
+    "description": "Combine inputs into output items with conditions.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Inputs & Output", "field": "io" }, { "label": "Station & Skill", "field": "stationSkill" }, { "label": "Cost & Yield", "field": "costYield" }, { "label": "Discovery / Unlock", "field": "discovery" }, { "label": "Craft FX / Audio", "field": "craftFx" }, { "label": "Recipe UI", "field": "recipeUi" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Localization", "field": "keys" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "items", "label": "Items", "section": "Core / Existing", "area": { "group": "equipment", "label": "Items" },
+    "description": "Equippable, consumable, or quest items.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Base Type & Rarity", "field": "baseType" }, { "label": "Affixes", "field": "affixes" }, { "label": "Damage / Implicit", "field": "damage" }, { "label": "Economy", "field": "economy" }, { "label": "Material", "field": "material" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "3D Mesh", "field": "mesh3dSelected" }, { "label": "Tooltip / Compare", "field": "tooltip" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "loot-tables", "label": "Loot Tables", "section": "Core / Existing", "area": { "group": "equipment", "label": "Loot tables" },
+    "description": "Drop distributions for enemies, containers, quests, vendors.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Drop Generation", "field": "dropGen" }, { "label": "Rarity Odds", "field": "rarityOdds" }, { "label": "Magic Find & Smart Loot", "field": "magicFind" }, { "label": "Currency & Unique Pools", "field": "pools" }, { "label": "Item Base Links", "field": "bases" }, { "label": "Balance / Drop Sim", "field": "balance" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "currencies", "label": "Currencies", "section": "Economy / Meta", "area": { "group": "equipment", "label": "Currencies" },
+    "description": "Spendable resource types in the economy.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Economy Rules", "field": "rules" }, { "label": "Balance", "field": "balance" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Wallet UI Integration", "field": "ui" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "vendors", "label": "Vendors", "section": "Systems", "area": { "group": "equipment", "label": "Vendors" },
+    "description": "NPC merchants with inventory, pricing, and restock rules.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Inventory Pool", "field": "stock" }, { "label": "Pricing & Restock", "field": "pricing" }, { "label": "Reputation Modifiers", "field": "repMods" }, { "label": "Buy/Sell/Repair", "field": "services" }, { "label": "Economy Sim", "field": "economySim" }, { "label": "Shop UI", "field": "shopUi" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Localization", "field": "keys" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "quests", "label": "Quests", "section": "Quests & Narrative", "area": { "group": "story", "label": "Quests", "note": "Quests are not sorted into acts in this game" },
+    "description": "Structured player objectives with stages, rewards, and narrative beats.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Objective Graph", "field": "graph" }, { "label": "Triggers & World-State", "field": "triggers" }, { "label": "Rewards", "field": "rewards" }, { "label": "NPC & Dialog Binding", "field": "npcs" }, { "label": "Marker / Tracker UI", "field": "tracker" }, { "label": "Journal / Lore", "field": "journal" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Localization", "field": "keys" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "codex", "label": "Codex", "section": "Quests & Narrative", "area": { "group": "story", "label": "Codex / lore" },
+    "description": "In-game encyclopedia entries unlocked by play.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Lore Body", "field": "loreBody" }, { "label": "Cross-References", "field": "graph" }, { "label": "Unlock Rules", "field": "unlockRules" }, { "label": "Spoiler Tagging", "field": "spoilerRules" }, { "label": "Illustration", "field": "selected" }, { "label": "Audio Sting", "field": "audioSting" }, { "label": "Accessibility", "field": "a11yChecks" }, { "label": "Localization", "field": "locKeys" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "achievements", "label": "Achievements", "section": "Systems", "area": { "group": "story", "label": "Achievements" },
+    "description": "Player accomplishments tracked across sessions.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Trigger & Progress", "field": "triggerProgress" }, { "label": "Hidden / Visible", "field": "visibility" }, { "label": "Reward Binding", "field": "reward" }, { "label": "Platform Spec", "field": "platform" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Unlock Toast", "field": "toast" }, { "label": "Anti-Cheat / Validation", "field": "antiCheat" }, { "label": "Telemetry", "field": "telemetry" }, { "label": "Localization", "field": "keys" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "zone-map", "label": "Zone Map", "section": "Core / Existing", "area": { "group": "story", "label": "Zones" },
+    "description": "Explorable regions with POIs, navigation, ambient systems.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Macro Layout & POIs", "field": "layout" }, { "label": "Area Level & Density", "field": "density" }, { "label": "Encounter Placement", "field": "encounters" }, { "label": "Streaming / LOD", "field": "streaming" }, { "label": "3D / Biome", "field": "biome" }, { "label": "Material", "field": "materials" }, { "label": "Ambient & Music", "field": "audio" }, { "label": "Minimap UI", "field": "minimap" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "dialog-trees", "label": "Dialog Trees", "section": "Quests & Narrative", "area": { "group": "story", "label": "Dialogue", "note": "Nothing measures voice coverage in this game yet" },
+    "description": "Branching conversations with conditions, effects, and voice.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Branch Graph", "field": "graph" }, { "label": "Conditions & Effects", "field": "conditionsEffects" }, { "label": "Skill Checks", "field": "skillChecks" }, { "label": "VO Script", "field": "voLines" }, { "label": "Camera", "field": "camera" }, { "label": "Subtitles & Choices UI", "field": "subtitleUI" }, { "label": "Localization", "field": "locKeys" }, { "label": "Accessibility", "field": "a11yChecks" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "factions", "label": "Factions", "section": "Quests & Narrative", "area": { "group": "story", "label": "Factions" },
+    "description": "Group affiliations with standings, rewards, and consequences.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Standing & Rep Tiers", "field": "tiers" }, { "label": "Action → Reputation", "field": "actionDeltas" }, { "label": "Tier Rewards", "field": "tierRewards" }, { "label": "NPC Members", "field": "members" }, { "label": "Greeting & Disposition Hooks", "field": "greetingHooks" }, { "label": "Standing UI", "field": "standingUi" }, { "label": "Heraldry Icon", "field": "selected" }, { "label": "Localization", "field": "keys" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "story-arcs", "label": "Story Arcs", "section": "Quests & Narrative", "area": { "group": "story", "label": "Story arcs" },
+    "description": "Branching storylines as pof.storygraph/1 documents: decisions, consequences and the state they gate, proven structurally and sampled by the walker.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Story Graph", "field": "storyGraph" }, { "label": "Impact Walk", "field": "walk" }]
+  },
+  {
+    "id": "bestiary", "label": "Bestiary", "section": "Core / Existing", "area": { "group": "assets", "label": "Bestiary" },
+    "description": "Creature/NPC archetypes with stats, AI, and presentation.",
+    "steps": [{ "label": "Concept & Role", "field": "brief" }, { "label": "Lore / Codex", "field": "lore" }, { "label": "Stat Block", "field": "stats" }, { "label": "Resistances", "field": "resists" }, { "label": "Monster Rarity", "field": "rarity" }, { "label": "Abilities", "field": "abilities" }, { "label": "AI Behavior", "field": "behavior" }, { "label": "Encounter Balance", "field": "balance" }, { "label": "Concept 2D Art", "field": "selected" }, { "label": "3D & Rig", "field": "mesh" }, { "label": "Sprite Render", "field": "sprites" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "characters", "label": "Characters", "section": "Game Assets", "area": { "group": "assets", "label": "Characters" },
+    "description": "Playable or named NPCs with full presentation and behavior.",
+    "steps": [{ "label": "Concept & Role", "field": "brief" }, { "label": "Concept 2D Art", "field": "selected" }, { "label": "Stat Block", "field": "stats" }, { "label": "3D & Rig", "field": "mesh" }, { "label": "Material / Outfit", "field": "material" }, { "label": "Locomotion Anim", "field": "clips" }, { "label": "Combat Anim", "field": "clips" }, { "label": "VO", "field": "lines" }, { "label": "Behavior (NPC)", "field": "behavior" }, { "label": "Icon 2D Art (portrait)", "field": "portrait" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "music", "label": "Music", "section": "Audio & FX", "area": { "group": "assets", "label": "Music" },
+    "description": "Adaptive or linear music assets.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Stems & Layers", "field": "stemsLayers" }, { "label": "Transitions", "field": "transitions" }, { "label": "Loop & Markers", "field": "loopMarkers" }, { "label": "Mix & Loudness", "field": "loudness" }, { "label": "Trigger Binding", "field": "triggerBinding" }, { "label": "Streaming Budget", "field": "streamingBudget" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "ambient", "label": "Ambient", "section": "Audio & FX", "area": { "group": "assets", "label": "Ambience" },
+    "description": "Layered environmental audio for a zone or scene.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Layers", "field": "layers" }, { "label": "Spatialization", "field": "spatialization" }, { "label": "Variants & Randomization", "field": "variants" }, { "label": "Occlusion", "field": "occlusion" }, { "label": "Memory Budget", "field": "memoryBudget" }, { "label": "Zone Binding", "field": "zoneBinding" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "cutscenes", "label": "Cutscenes", "section": "Quests & Narrative", "area": { "group": "assets", "label": "Cutscenes" },
+    "description": "Scripted in-engine sequences for story moments.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Beat Sheet & Shot List", "field": "beats" }, { "label": "Blocking / Body Anim", "field": "blockingChecks" }, { "label": "Facial / Lipsync", "field": "facialChecks" }, { "label": "Lighting", "field": "lighting" }, { "label": "VFX", "field": "vfx" }, { "label": "Music & SFX", "field": "musicSfx" }, { "label": "VO", "field": "voChecks" }, { "label": "Subtitles & Loc", "field": "subtitleChecks" }, { "label": "Skip / Replay Rules", "field": "skipReplay" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "vfx", "label": "VFX Assets", "section": "Audio & FX", "area": { "group": "assets", "label": "VFX" },
+    "description": "Reusable particle/Niagara effects.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Behavior", "field": "behavior" }, { "label": "Mesh / Sprite", "field": "selectedAsset" }, { "label": "Material", "field": "selectedMaterial" }, { "label": "Sound Hook", "field": "soundHook" }, { "label": "GPU / LOD Budget", "field": "gpuBudget" }, { "label": "Variants", "field": "selectedVariant" }, { "label": "Icon 2D Art", "field": "selectedIcon" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "hud-elements", "label": "HUD Elements", "section": "UI", "area": { "group": "assets", "label": "HUD" },
+    "description": "Persistent in-game UI widgets.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Data Binding", "field": "dataBinding" }, { "label": "State Logic", "field": "stateLogic" }, { "label": "Wireframe", "field": "selected" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Animation", "field": "animChecks" }, { "label": "Accessibility", "field": "a11yChecks" }, { "label": "Localization", "field": "l10nChecks" }, { "label": "Test Gate", "field": "testChecks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "icon-sets", "label": "Icon Sets", "section": "UI", "area": { "group": "assets", "label": "Icon sets" },
+    "description": "Coherent icon families (items, abilities, statuses).",
+    "steps": [{ "label": "Family Brief", "field": "brief" }, { "label": "Taxonomy", "field": "taxonomy" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Accessibility", "field": "checks" }, { "label": "Atlas", "field": "atlas" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "materials", "label": "Materials", "section": "Core / Existing", "area": { "group": "assets", "label": "Materials" },
+    "description": "Shader/material definitions with parameters and variants.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Surface Type", "field": "surfaceType" }, { "label": "Shader Graph", "field": "shaderGraph" }, { "label": "Parameters", "field": "params" }, { "label": "Maps", "field": "selected" }, { "label": "LOD/Perf Budget", "field": "perfBudget" }, { "label": "Instance Library", "field": "instanceLibrary" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "spellbook", "label": "Spellbook", "section": "Game Assets", "area": { "group": "gameplay", "label": "Abilities / spellbook" },
+    "description": "Active/passive abilities used by characters and enemies.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Effect Logic", "field": "effects" }, { "label": "Targeting", "field": "targeting" }, { "label": "Balance", "field": "balance" }, { "label": "Combo / Synergy", "field": "combos" }, { "label": "Animation", "field": "checks" }, { "label": "VFX", "field": "vfx" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Applies Status", "field": "appliedStatus" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "status-effects", "label": "Status Effects", "section": "Game Assets", "area": { "group": "gameplay", "label": "Status effects" },
+    "description": "Temporary or persistent modifiers applied to an actor.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Effect Logic", "field": "effect" }, { "label": "Balance", "field": "balance" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "input-schemes", "label": "Input Schemes", "section": "Input & Platform", "area": { "group": "gameplay", "label": "Movement / controls", "note": "Counts control schemes, not single key bindings" },
+    "description": "Bindings and feel for one input device family.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Action Mapping", "field": "mapping" }, { "label": "Context Stack", "field": "contexts" }, { "label": "Rebinding UI", "field": "rebinding" }, { "label": "Deadzone & Haptics", "field": "feel" }, { "label": "Accessibility", "field": "checks" }, { "label": "Input Glyphs", "field": "glyphSet" }, { "label": "Tutorial Prompts", "field": "tutorial" }, { "label": "Localization", "field": "keys" }, { "label": "Platform Cert", "field": "checks" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "player-movement", "label": "Player Movement", "section": "Game Assets", "area": { "group": "gameplay", "label": "Player movement" },
+    "description": "Tier-2 player locomotion: Mixamo→Manny retarget → blend space → AnimBP → roll montage → playable gate.",
+    "steps": [{ "label": "Mesh + Skeleton", "field": "issues" }, { "label": "Mixamo Source", "field": "confirmed" }, { "label": "Import Mixamo Clips", "field": "created" }, { "label": "IK Rigs", "field": "created" }, { "label": "Retarget Clips", "field": "created" }, { "label": "Blend Space Grid", "field": "created" }, { "label": "PoFEditor Build", "field": "lib_present" }, { "label": "ABP_VSPlayer", "field": "created" }, { "label": "AM_Roll Montage", "field": "created" }, { "label": "Playable Gate", "field": "frames" }]
+  },
+  {
+    "id": "combat-map", "label": "Combat Map", "section": "Core / Existing", "area": { "group": "gameplay", "label": "Combat map" },
+    "description": "Tactical encounter arenas with rules and spawn logic.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Encounter Layout", "field": "layout" }, { "label": "Waves & Spawns", "field": "waves" }, { "label": "Win/Loss Rules", "field": "winLoss" }, { "label": "Hazards", "field": "hazards" }, { "label": "Balance", "field": "balance" }, { "label": "3D / Terrain", "field": "mesh" }, { "label": "Material", "field": "materials" }, { "label": "Ambient / Audio", "field": "audio" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "state-graph", "label": "State Graph", "section": "Core / Existing", "area": { "group": "gameplay", "label": "State graphs" },
+    "description": "Generic finite state machines used across systems.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "State Graph", "field": "graph" }, { "label": "Blackboard Schema", "field": "blackboard" }, { "label": "Transition Rules", "field": "transitions" }, { "label": "Hook Points", "field": "hooks" }, { "label": "Persistence", "field": "persistence" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "save-points", "label": "Save / Checkpoint", "section": "Systems", "area": { "group": "gameplay", "label": "Saving" },
+    "description": "Persistence points capturing player and world state.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "State Schema", "field": "stateSchema" }, { "label": "Versioning & Migration", "field": "versioning" }, { "label": "Save Triggers", "field": "triggers" }, { "label": "Cloud / Local Storage", "field": "storage" }, { "label": "Conflict Resolution", "field": "conflict" }, { "label": "Corruption Recovery", "field": "corruption" }, { "label": "Slots UI", "field": "slotsUI" }, { "label": "Load-Time Budget", "field": "loadBudget" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "screen-flow", "label": "Screen Flow", "section": "Core / Existing", "area": { "group": "core", "label": "Screen flow" },
+    "description": "UI navigation graph between screens/menus.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Navigation Graph", "field": "graph" }, { "label": "Input Mapping", "field": "inputMapping" }, { "label": "Component Inventory", "field": "componentInventory" }, { "label": "Transitions / Animation", "field": "transitionChecks" }, { "label": "VFX / SFX Juice", "field": "juiceRules" }, { "label": "Accessibility", "field": "a11yChecks" }, { "label": "Localization", "field": "locChecks" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "tutorial-beats", "label": "Tutorial Beats", "section": "Onboarding", "area": { "group": "core", "label": "Onboarding" },
+    "description": "Single scripted teaching moments.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Trigger", "field": "trigger" }, { "label": "Lock / Sandbox", "field": "sandbox" }, { "label": "Step Sequence", "field": "sequence" }, { "label": "Success / Skip / Fail", "field": "outcomes" }, { "label": "Pointer / Highlight 2D", "field": "pointer" }, { "label": "VFX / Audio Cue", "field": "cues" }, { "label": "VO", "field": "lines" }, { "label": "Telemetry", "field": "telemetry" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Localization", "field": "keys" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "contracts", "label": "Contracts", "section": "Quests & Narrative", "area": { "group": "assets", "label": "Contracts" },
+    "description": "GTAI quests, one row per quest package (games/gtai/quests/<id>/quest.json): council run, fused plan, guards + line judge, package assets, Godot runtime evidence.",
+    "steps": [{ "label": "Council", "field": "council" }, { "label": "Plan", "field": "plan" }, { "label": "Guards", "field": "guards" }, { "label": "Package", "field": "package" }, { "label": "In-game", "field": "inGame" }]
+  },
+  {
+    "id": "props", "label": "Props", "section": "Game Assets", "area": { "group": "assets", "label": "Props" },
+    "description": "Static or interactable world objects.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Interaction", "field": "interaction" }, { "label": "3D & LODs", "field": "selected" }, { "label": "Collision & Physics", "field": "physics" }, { "label": "Material", "field": "material" }, { "label": "Destruction States", "field": "destructionStates" }, { "label": "Loot on Destroy", "field": "lootOnDestroy" }, { "label": "VFX / Audio", "field": "vfxAudio" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  },
+  {
+    "id": "character-pipeline", "label": "Character Pipeline", "section": "Game Assets", "area": { "group": "assets", "label": "Character Pipeline" },
+    "description": "Idea→playable hero: gated 2D concept → Tripo v3.1 image-to-3D → auto-rig + preset clips → UE import → playable wire → game-tier convert.",
+    "steps": [{ "label": "Concept 2D", "field": "selected" }, { "label": "Face Gate 2D", "field": "gate" }, { "label": "3D Generation", "field": "selected" }, { "label": "Face Gate 3D", "field": "gate" }, { "label": "Rig & Clips", "field": "created" }, { "label": "UE Import", "field": "created" }, { "label": "Apparel", "field": "cloth" }, { "label": "Playable Wire", "field": "features" }, { "label": "Game-Tier Convert", "field": "gameTier" }, { "label": "Skins", "field": "skinSet" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Visual Gate", "field": "checks" }]
+  },
+  {
+    "id": "progression-curves", "label": "Progression curves", "section": "Systems", "partOf": "economy",
+    "description": "XP, level, or mastery curves driving advancement.",
+    "steps": [{ "label": "Concept Brief", "field": "brief" }, { "label": "Curve Formula", "field": "curveFormula" }, { "label": "XP Sources", "field": "xpSources" }, { "label": "Reward Schedule", "field": "rewards" }, { "label": "Caps & Catch-up", "field": "capsAndCatchup" }, { "label": "Death Penalty", "field": "deathPenalty" }, { "label": "Balance", "field": "balance" }, { "label": "Telemetry", "field": "telemetry" }, { "label": "XP Bar UI", "field": "xpBarUI" }, { "label": "Icon 2D Art", "field": "selected" }, { "label": "Test Gate", "field": "checks" }, { "label": "UE Packaging", "field": "assets" }]
+  }
+]
