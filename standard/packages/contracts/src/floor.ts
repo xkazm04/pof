@@ -176,21 +176,44 @@ export const FLOOR_THEME_TOKEN_NAMES = [
 export type FloorThemeTokenName = (typeof FLOOR_THEME_TOKEN_NAMES)[number];
 const TOKEN_NAMES: ReadonlySet<string> = new Set(FLOOR_THEME_TOKEN_NAMES);
 
+/** Functions that take a picture's address as a plain string, with no `url(...)` around it. */
+const LOADERS = /^(?:-webkit-)?(?:image-set|image|cross-fade|src)$/i;
+
+/**
+ * Whether a value names something to load other than an inline `data:` image, outside `url(...)`: a string argument
+ * of a loader function (`image-set("https://...")`).
+ */
+function loadsByString(v: string): boolean {
+  const open: string[] = [];
+  for (const m of v.matchAll(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)|"([^"]*)"|'([^']*)'|([\w-]*)\(|\)/gi)) {
+    if (m[3] !== undefined) open.push(m[3]);
+    else if (m[0] === ')') open.pop();
+    else {
+      const text = m[1] ?? m[2];
+      if (text !== undefined && open.some((f) => LOADERS.test(f)) && !/^type$/i.test(open.at(-1) ?? '') && !/^\s*data:image\//i.test(text)) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Why a token value is refused, or null. A value is one CSS value: no declaration or block breaks, no markup, and
- * the only `url(...)` allowed is an inline `data:` image (a theme never makes the page fetch from elsewhere).
+ * the only picture allowed is an inline `data:` image (a theme never makes the page fetch from elsewhere), whether
+ * it is named by `url(...)` or as a string (`image-set("...")`). An escape is refused: `\75rl(` is `url(` to a browser.
  */
 export function themeValueProblem(v: string): string | null {
   if (v.length === 0 || v.length > 1200) return 'must be 1-1200 characters';
   // Outside quoted strings and url(...) arguments (a data: URL carries `;base64`); markup is refused everywhere.
   const bare = v.replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi, 'url()').replace(/"[^"]*"|'[^']*'/g, '""');
   if (/[;{}<>]/.test(bare) || /[<>]/.test(v)) return 'must be one CSS value (no ; { } < >)';
+  if (v.includes('\\')) return 'must not use a backslash';
   // A quoted argument is consumed whole, so a `url(#id)` inside an inline SVG is not read as a second url().
   for (const m of v.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi)) {
     const target = (m[1] ?? m[2] ?? m[3] ?? '').trim();
     if (!/^data:image\//i.test(target)) return 'url() must be an inline data:image';
   }
   if (/url\(/i.test(v.replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi, ''))) return 'url() must be closed';
+  if (loadsByString(v)) return 'image-set(), image(), cross-fade() and src() must name an inline data:image';
   return null;
 }
 

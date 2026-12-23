@@ -152,6 +152,21 @@ describe('pof.theme/1 (pof.theme.json)', () => {
     expect(pathsOf(parsePofTheme({ ...theme, tokens: { 'paper-dark': '#000000' } }))).toContain('tokens.paper-dark');
   });
 
+  it('refuses every other way a value can load something from elsewhere', () => {
+    for (const v of [
+      'image-set("https://example.com/x.png" 1x)',
+      '-webkit-image-set("//example.com/x.png" 1x)',
+      'IMAGE("https://example.com/x.png")',
+      'cross-fade("https://example.com/x.png", red)',
+      'src("https://example.com/x.png")',
+      '\\75rl(https://example.com/x.png)',
+      'u\\72l("https://example.com/x.png")',
+    ]) expect(themeValueProblem(v), v).not.toBeNull();
+    for (const v of ['image-set("data:image/png;base64,AAAA" 1x)', "'Bahnschrift', 'Segoe UI'", '0 0 0 2px rgba(0, 0, 0, .4)', 'var(--ink)', 'calc((1px + 2px) * 3)']) {
+      expect(themeValueProblem(v), v).toBeNull();
+    }
+  });
+
   it('refuses a remote url(), declaration breaks, another base theme and duplicate art keys', () => {
     expect(themeValueProblem('url(https://example.com/x.png)')).not.toBeNull();
     expect(themeValueProblem('red; background: blue')).not.toBeNull();
