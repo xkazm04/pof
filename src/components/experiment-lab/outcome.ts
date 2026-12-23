@@ -29,13 +29,15 @@ export interface OutcomeChip {
 const VERDICT_LEVEL: Record<'pass' | 'fail' | 'deferred', StatusLevel> = { pass: 'ok', fail: 'bad', deferred: 'warn' };
 
 /** A scenario run is the one that carries observations; a python probe never does. */
-function isScenario(r: ExperimentResult): boolean {
+function isScenario(r: Pick<ExperimentResult, 'observationSummary'>): boolean {
   return r.observationSummary !== undefined;
 }
 
-export function experimentChips(r: ExperimentResult): OutcomeChip[] {
+/** The fields a verdict is read from: a live result, or a stored run mapped onto the same names. */
+export type ChipSource = Pick<ExperimentResult, 'ok' | 'error' | 'observationSummary' | 'behavioralVerdict' | 'verdict'>;
+
+export function experimentChips(r: ChipSource, scenario: boolean = isScenario(r)): OutcomeChip[] {
   const chips: OutcomeChip[] = [];
-  const scenario = isScenario(r);
 
   // Any observed defect for THIS run. A `deferred` verdict is not one — nothing was judged.
   const contradicted = r.behavioralVerdict?.status === 'fail' || r.verdict?.status === 'fail';

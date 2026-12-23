@@ -7,10 +7,8 @@ import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { fetchHistory, fetchRun, deleteRun } from './client';
+import { experimentChips } from './outcome';
 import type { ExperimentRunSummary, ExperimentRunDetail } from '@/lib/ue-experiment/experiment-db';
-
-/** A judge that could not run is WARN (deferred), never the red an observed defect earns. */
-const VERDICT_LEVEL = { pass: 'ok', fail: 'bad', deferred: 'warn' } as const;
 
 /** History list + A-B compare for past experiment runs. Re-fetches when refreshKey changes. */
 export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
@@ -153,31 +151,34 @@ function MissingCaptureNote({ judged }: { judged: boolean }) {
   );
 }
 
+/** A stored run under the names the live result uses, so both views derive one set of chips. */
+function runChips(run: ExperimentRunDetail) {
+  const behavioral = run.behavioralVerdict;
+  return experimentChips({
+    ok: run.ok,
+    error: run.error ?? undefined,
+    observationSummary: run.observationSummary ?? undefined,
+    behavioralVerdict: behavioral ? { status: behavioral.status === 'pass' ? 'pass' : 'fail', detail: behavioral.detail } : undefined,
+    verdict: run.verdict ?? undefined,
+  }, run.mode === 'scenario');
+}
+
 function CompareColumn({ run, slot }: { run: ExperimentRunDetail; slot: string }) {
   const s = run.observationSummary;
   return (
     <div className="space-y-2 rounded border border-border p-3 text-xs">
       <div className="flex items-center gap-2">
         <span className="rounded bg-surface px-1.5 py-0.5 font-semibold">{slot}</span>
-        <span className={run.ok ? 'text-emerald-500' : 'text-red-500'}>{run.ok ? '✓ ran' : '✗ failed'}</span>
         <span className="text-text-muted">{Math.round(run.durationMs / 1000)}s</span>
       </div>
       <div className="truncate font-mono text-2xs text-text-muted" title={run.label}>{run.label}</div>
-      {run.behavioralVerdict && (
-        <div className="flex items-center gap-1.5">
-          <span className="text-text-muted">behavior</span>
-          <StatusTag level={run.behavioralVerdict.status === 'pass' ? 'ok' : 'bad'} word={run.behavioralVerdict.status} />
-          <span className="truncate text-text-muted" title={run.behavioralVerdict.detail}>{run.behavioralVerdict.detail}</span>
+      {runChips(run).map((c) => (
+        <div key={c.key} className="flex flex-wrap items-center gap-1.5">
+          {c.label && <span className="text-text-muted">{c.label}</span>}
+          <StatusTag level={c.level} word={c.word} />
+          <span className="text-text-muted">{c.detail}</span>
         </div>
-      )}
-      {run.verdict && (
-        <div className="flex items-center gap-1.5">
-          <span className="text-text-muted">visual</span>
-          {/* deferred = the judge never ran; it must not read as either a pass or a fail. */}
-          <StatusTag level={VERDICT_LEVEL[run.verdict.status]} word={run.verdict.status} />
-        </div>
-      )}
-      {run.verdict?.status === 'deferred' && <div className="text-2xs text-text-muted">{run.verdict.detail}</div>}
+      ))}
       {s && (
         <div className="text-2xs text-text-muted">samples {s.sampleCount} · maxSpeed {s.maxSpeed.toFixed(0)} · disp {s.displacement.toFixed(0)} · montage {s.montagePlayed ? 'yes' : 'no'}</div>
       )}
