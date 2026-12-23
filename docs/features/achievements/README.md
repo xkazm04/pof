@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **First Blood** (`achievement-first-blood`, Combat) — Defeat your first enemy. Unlock condition: a single enemy kill (killCount ≥ 1) from `Event.Combat.EnemyKilled`.
+- Also seeded: Arena Victor (`achievement-arena-victor`), Trophy Taker (`achievement-trophy-taker`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

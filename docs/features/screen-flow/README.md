@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Main Menu Flow** (`screen-HUD` / a real seeded screen entity from `FLOW_NODES`) — the navigation state machine rooted at the main menu, embedding the HUD vitals bar when in combat.
+- Also seeded: Inventory (`screen-Inventory`), CharStats (`screen-CharStats`), Pause (`screen-Pause`), EnemyBars (`screen-EnemyBars`), DamageNumbers (`screen-DamageNumbers`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

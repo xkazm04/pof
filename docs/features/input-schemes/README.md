@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Gamepad Default** (`input-gamepad`, Gamepad) — the default gamepad binding scheme.
+- Also seeded: Keyboard & Mouse Default (`input-kbm`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

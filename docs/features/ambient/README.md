@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Forest Day** (`ambient-forest-day`, Outdoor) — A daytime forest soundscape (bed + one-shots); the Ashen Forest day variant consumed by `zone-map::zone-z-ashen`.
+- Also seeded: Galactic Arena (`ambient-galactic-arena`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

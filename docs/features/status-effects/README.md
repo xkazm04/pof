@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Burning** (`status-burning`) — Fire damage-over-time; pairs with Fireball, grants `State.Burning`. (Sibling starter **Chilled** `status-chilled`, an ice movement-speed slow, also seeds the catalog.)
+- Also seeded: Knockback (`status-knockback`), Dazed (`status-dazed`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

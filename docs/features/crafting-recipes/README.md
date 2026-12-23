@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Health Potion** (`recipe-health-potion`) — Combine herb + vial into a healing potion: two gathered reagents + 8g at the Alchemist's Bench yield one consumable that restores 50 Life, the same as a bought one. Requires Crafting Skill Level 1.
+- Also seeded: Custom Lightsaber (`recipe-custom-saber`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

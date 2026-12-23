@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Captain Vael** (`char-captain-vael`) — A named quest-giver NPC: a plate-armored, level-5 human officer who anchors the early-game hub. Designed end-to-end in the dedicated seed (`seed-characters.ts`), where the design `data` is the single source the UE artifacts mirror.
+- Also seeded: Darth Malgrave (`char-darth-malgrave`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

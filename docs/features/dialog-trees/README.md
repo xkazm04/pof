@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Gatekeeper Greeting** (`dialog-gatekeeper`) — A gate-NPC opening conversation for Captain Vael. The player can greet, threaten, or attempt a Persuasion skill-check (Intelligence ≥ 14) that unlocks the Ember Pact quest branch. A HOSTILE terminal is reachable by threatening without passing the skill gate.
+- Also seeded: Duel Challenge (`dialog-duel-intro`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

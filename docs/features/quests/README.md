@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **The Ember Pact** (`quest-ember-pact`) — A 3-stage introductory fetch-and-choice quest: discover the Ashen Order's pact ritual north of the Ashen Forest, forge (or refuse) the pact, and face the consequences. Two success terminals (PACT / REFUSE) and one failure terminal (BETRAYED, if Captain Vael is killed before stage 2 completes).
+- Also seeded: The Lord's Challenge (`quest-lords-challenge`), Echoes of the Order (`quest-echoes-order`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |

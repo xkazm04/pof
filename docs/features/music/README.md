@@ -6,6 +6,7 @@
 
 ## Target / starter entity
 - **Combat Theme A** (`music-combat-a`, Combat) — An adaptive combat music track with stems (6 shared stems → 4 intensity layers).
+- Also seeded: Galactic Duel Theme (`music-galactic-duel`).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
