@@ -275,11 +275,16 @@ export function reopenRun(runId: string): boolean {
   return true;
 }
 
-/** Run the reaper at most once per process, on the first read/status access. */
+/** Run the reaper once per process, on the first read/status access where it succeeds. */
 function maybeReapOnce(): void {
   if (reapedOnce) return;
-  reapedOnce = true;
-  try { reapStrandedRuns(); } catch { /* reaping is best-effort */ }
+  try {
+    reapStrandedRuns();
+    reapedOnce = true;
+  } catch (e) {
+    // The history can still be read; the next look tries again.
+    logger.warn(`[harness-runs] runs left by a dead process are not marked yet: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 function deriveStats(plan: GamePlan | null, cost: HarnessCostTotals | null) {
