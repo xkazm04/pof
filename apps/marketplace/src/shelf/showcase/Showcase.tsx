@@ -69,8 +69,15 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (clipOn) v.play().catch(() => {});
-    else v.pause();
+    if (!clipOn) {
+      v.pause();
+      return;
+    }
+    // A browser may refuse to start it (Low Power Mode, data saver): the button then offers Play. An interrupted start
+    // (the visitor moved to another game) is not a refusal.
+    v.play().catch((e: unknown) => {
+      if ((e as { name?: string } | null)?.name === 'NotAllowedError') setClipChoice(false);
+    });
   }, [id, playing, clipOn]);
 
   // Focus moves after the header re-renders: to the title after a pick, back to Play after Exit.
