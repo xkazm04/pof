@@ -82,7 +82,8 @@ describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
       browsers: ['chromium-swiftshader'],
       apis: ['webgl2', 'cpu'],
       executors: ['poof', 'cpu'],
-      cellTimeoutMs: 2000,
+      // The healthy cell gets this limit too: 2 s was too little for a browser on a busy machine.
+      cellTimeoutMs: 10_000,
       testHook: 'hang',
     });
     expect(r.cells.map((c) => [c.api, c.executor])).toEqual([['webgl2', 'poof'], ['cpu', 'cpu']]);

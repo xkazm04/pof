@@ -34,7 +34,7 @@ export default defineConfig({
     // test gets jsdom, and a .ts test runs in Node unless it starts with `// @vitest-environment jsdom`.
     projects: [
       { extends: true, test: { name: 'node', environment: 'node', include: ['src/**/*.test.ts', 'e2e/**/*.test.ts'] } },
-      { extends: true, test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.tsx'] } },
+      { extends: true, test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.tsx'], setupFiles: ['src/__tests__/setup.dom.ts'] } },
     ],
     // THE containment floor: `src/lib/db.ts` reads `POF_DB_PATH || ~/.pof/pof.db`, so a suite
     // that touches SQLite without opting into an override wrote into the operator's real

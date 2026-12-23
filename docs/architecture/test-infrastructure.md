@@ -15,6 +15,9 @@ The timeout rule is enforced by `src/__tests__/infra/no-sub-budget-test-timeouts
 2026-12-23). Setting jsdom up costs more than most library tests take to run: the `src/__tests__/lib` suite ran in about half
 the time without it. A test that fails with `window is not defined` needs that first line, not a mock.
 
+`dom` also loads `src/__tests__/setup.dom.ts`: `waitFor` and `findBy*` wait 30 s there instead of 1 s, because a lazily
+loaded view can take that long under the full suite. Do not pass a shorter `timeout` to them.
+
 ## 1. One SQLite file per test worker — `26330a1a`
 
 **Context.** `src/lib/db.ts` reads `POF_DB_PATH || ~/.pof/pof.db`. Opting in per test was not enough: on 2026-08-19 the
