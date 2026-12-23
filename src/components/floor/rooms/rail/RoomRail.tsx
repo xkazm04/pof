@@ -36,7 +36,7 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
   const onRail = rooms.some((r) => r.id === current);
   return (
     <section className={s.rail} aria-label="Where you are" data-role="l1-rail">
-      <button type="button" className={s.back} onClick={onBack} data-hint="Back to the floor plan (Esc)">
+      <button type="button" className={s.back} onClick={onBack} aria-label="Back to the Floor Plan" data-hint="Back to the floor plan (Esc)">
         <Chevron dir="left" size={18} />
         <span>Floor Plan</span>
         <kbd className={s.kbd}>Esc</kbd>

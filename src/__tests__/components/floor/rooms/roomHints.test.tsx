@@ -1,4 +1,5 @@
 /** A room explains itself through its own pointer hint, once. */
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import RoomPage from '@/components/floor/rooms/RoomPage';
@@ -16,6 +17,13 @@ describe('hints', () => {
       expect([...c.querySelectorAll('[title]')].map((x) => `${g}/${room}: ${x.getAttribute('title')}`)).toEqual([]);
       cleanup();
     }
+  });
+
+  it('the way back keeps its name on a phone, where its words are hidden', async () => {
+    const { container: c } = render(<RoomPage source={fixtureSource} gameId="rtai" room="characters" onOpen={vi.fn()} onBack={vi.fn()} onRoom={vi.fn()} theme={null} />);
+    await waitFor(() => expect(c.querySelector('[data-role="l1-rail"]')).not.toBeNull());
+    expect(readFileSync('src/components/floor/rooms/rail/rail.module.css', 'utf8')).toMatch(/\.back span \{ display: none; \}/);
+    expect(c.querySelector('[data-role="l1-rail"] button')?.getAttribute('aria-label')).toBe('Back to the Floor Plan');
   });
 
   it('comes to the keyboard as it comes to the pointer, and leaves with the focus', async () => {
