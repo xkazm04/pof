@@ -32,6 +32,8 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   override (written as an `owner` round and picked), or `more` (a direction; with a council preset
   it starts a blind council run whose outputs land as the next round, without one it queues a
   request for the chat agent).
+- **One council run per decision at a time**: `more` with a preset is refused (409) while a run still works on it.
+  A pick or an override stops such a run (`stopCouncilRun`), since its round could no longer land.
 - **A pick** marks the exploration picked, reveals its council runs, and calls `recordOwnerAction`
   (kind `answer`) in the same transaction: the decision's answer becomes the variant's summary plus
   "(picked in Decision Studio: <dimension> round <n> <label>)", with a history line and an inbox

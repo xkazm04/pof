@@ -26,7 +26,7 @@ import { labelFor } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, OutputKind } from '@/lib/council/types';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { TEXT_MAX, isKnownDimension, recordOwnerAction } from '@/lib/game-status/writes';
-import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun } from './councilPort';
+import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun, stopCouncilRun } from './councilPort';
 import { copyInto, copySourceRoots, fileInsideDir, roundDir } from './fileArea';
 import {
   getStudioDb, type CouncilRunRow, type ExplorationRow, type NoteRow, type RequestRow, type RoundRow, type VariantRow,
@@ -375,6 +375,7 @@ function runningCouncilRuns(db: ReturnType<typeof getStudioDb>, explorationId: s
 
 export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {}): StudioResult<SubmitResult> {
   let reveal: string[] = [];
+  let stop: string[] = [];
   let council: CouncilPlan | null = null;
   const at = (opts.now ?? new Date()).toISOString();
   const res = guard((): SubmitResult => {
@@ -415,6 +416,8 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       return v;
     });
     if (pick) variantOf(pick);
+    // A run that already finished keeps its round; only one that is still working is stopped by the pick below.
+    if (pick || override) syncRounds(gameId, opts.now);
 
     let presetSeatList: ReturnType<typeof presetSeats> = null;
     if (more?.preset) {
@@ -459,6 +462,9 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         const r = recordOwnerAction(gameId, { kind: 'answer', dimension: ex.dimension, value }, { now: new Date(at) });
         if (!r.ok) refuse(`the pick was not recorded: ${r.error}`, r.status);
         out.inboxId = r.data.inboxId;
+        // The decision is made: a run still working on it could only bring a round that is refused, so it is stopped.
+        stop = runningCouncilRuns(db, ex.id);
+        db.prepare(`UPDATE studio_council_runs SET state = 'failed', note = 'stopped: the decision was made', settled_at = ? WHERE exploration_id = ? AND state = 'running'`).run(at, ex.id);
         reveal = (db.prepare('SELECT council_run_id FROM studio_rounds WHERE exploration_id = ? AND council_run_id IS NOT NULL').all(ex.id) as { council_run_id: string }[])
           .map((x) => x.council_run_id);
       } else if (more && !more.preset) {
@@ -496,6 +502,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
   });
   if (!res.ok) return res;
 
+  for (const runId of stop) stopCouncilRun(runId);
   for (const runId of reveal) {
     try { revealCouncilRun(runId); } catch (e) { logger.warn(`[decision-studio] reveal of council run ${runId} failed: ${e instanceof Error ? e.message : String(e)}`); }
   }

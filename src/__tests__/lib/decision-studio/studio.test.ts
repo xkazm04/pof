@@ -11,6 +11,7 @@ const port = vi.hoisted(() => ({
   startCouncilRun: vi.fn(),
   readCouncilRun: vi.fn(),
   revealCouncilRun: vi.fn(),
+  stopCouncilRun: vi.fn(),
   presetSeats: vi.fn(),
 }));
 vi.mock('@/lib/decision-studio/councilPort', () => port);
@@ -19,7 +20,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setMeta } from '@/lib/game-status/writes';
 import { exploreRoot, isInside } from '@/lib/decision-studio/fileArea';
 import {
-  addRound, listAnswers, listExplorations, listRequests, openExploration, settleRequest, submit,
+  addRound, listAnswers, listCouncilRuns, listExplorations, listRequests, openExploration, settleRequest, submit,
 } from '@/lib/decision-studio/studio';
 import type { Exploration } from '@/lib/decision-studio/types';
 
@@ -270,6 +271,30 @@ describe('submit', () => {
     must(ask());
     expect(port.startCouncilRun).toHaveBeenCalledTimes(2);
     expect(listExplorations(g)[0].rounds.map((r) => r.id)).toContain(first.roundId);
+  });
+
+  it('a pick stops the council run still working on that decision; its late round can never land', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    runningRuns();
+    const { councilRunId } = must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'More', preset: PRESET, kind: 'text' } }));
+    must(submit(g, { explorationId: ex.id, pickVariantId: ex.rounds[0].variants[0].id, verdicts: [] }));
+    expect(port.stopCouncilRun.mock.calls).toEqual([[councilRunId]]);
+    expect(listCouncilRuns(g)).toEqual([expect.objectContaining({ runId: councilRunId, state: 'failed', note: 'stopped: the decision was made' })]);
+  });
+
+  it('a pick lands a run that had already finished, and stops nothing', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const runs = runningRuns();
+    const { councilRunId, roundId } = must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'More', preset: PRESET, kind: 'text' } }));
+    const run = runs.get(councilRunId as string) as CouncilRun;
+    runs.set(run.id, { ...run, state: 'done', outputs: [{ id: 'o1', runId: run.id, seatId: 's1', label: 'A', state: 'done', kind: 'text', text: 'Paper dolls' }] });
+    must(submit(g, { explorationId: ex.id, pickVariantId: ex.rounds[0].variants[0].id, verdicts: [] }));
+    expect(port.stopCouncilRun).not.toHaveBeenCalled();
+    expect(listExplorations(g)[0].rounds.map((r) => r.id)).toContain(roundId);
   });
 
   it('a note travels with a pick: stored on the exploration and appended to the decision answer', () => {
