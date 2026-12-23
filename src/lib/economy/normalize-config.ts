@@ -1,5 +1,12 @@
 import type { SimulationConfig } from '@/types/economy-simulator';
 
+/** A finite number from a client value; undefined for an empty one, which `Number()` alone reads as 0. */
+export function configNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 /**
  * Coerce a client-supplied numeric config field to a finite integer within [min, max].
  * The server is the real trust boundary: the UI's `min=` attrs are bypassable (curl,
@@ -8,9 +15,8 @@ import type { SimulationConfig } from '@/types/economy-simulator';
  * `0/0`, poisoning every metric and the emitted UE5 C++ with NaN/undefined.
  */
 export function clampConfigInt(value: unknown, min: number, max: number, fallback: number): number {
-  const n = Math.floor(Number(value));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(Math.max(n, min), max);
+  const n = configNumber(value);
+  return n === undefined ? fallback : Math.min(Math.max(Math.floor(n), min), max);
 }
 
 const PHILOSOPHIES: readonly SimulationConfig['philosophy'][] = ['loot-driven', 'scarcity-based', 'balanced'];

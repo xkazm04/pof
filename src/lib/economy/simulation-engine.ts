@@ -22,6 +22,7 @@ import {
   auditEconomyNodes, evaluateBalanceBand, nodeKindOf, STARVATION_TOLERANCE,
 } from './node-audit';
 import { createRNG } from '@/lib/seeded-rng';
+import { configNumber } from '@/lib/economy/normalize-config';
 import { logger } from '@/lib/logger';
 import {
   readCanonThresholds,
@@ -417,8 +418,8 @@ function simulateAgentHour(
 function sanitizeFlowOverride(base: EconomyFlow, ov: Partial<EconomyFlow>): EconomyFlow {
   const next = { ...base };
   const num = (raw: unknown): number | undefined => {
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(0, n) : undefined;
+    const n = configNumber(raw);
+    return n === undefined ? undefined : Math.max(0, n);
   };
   const baseAmount = num(ov.baseAmount); if (baseAmount !== undefined) next.baseAmount = baseAmount;
   const levelScaling = num(ov.levelScaling); if (levelScaling !== undefined) next.levelScaling = levelScaling;
