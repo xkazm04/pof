@@ -54,10 +54,13 @@ export async function POST(req: NextRequest) {
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {
       return apiError('Request body must be a JSON object', 400);
     }
-    const revisionId = Number(body.revisionId);
-    if (!Number.isInteger(revisionId) || revisionId <= 0) {
+    // Only a number names a revision: `Number(true)` is 1, which restored revision 1.
+    const revisionId = body.revisionId;
+    if (typeof revisionId !== 'number' || !Number.isInteger(revisionId) || revisionId <= 0) {
       return apiError('revisionId (a positive integer) is required', 400);
     }
+    // `dryRun: "true"` is a caller asking NOT to write; it used to fall through to the live restore.
+    if (body.dryRun !== undefined && typeof body.dryRun !== 'boolean') return apiError('dryRun must be a boolean', 400);
 
     const rev = getRevision(revisionId);
     if (!rev) return apiError(`revision ${revisionId} not found`, 404);
