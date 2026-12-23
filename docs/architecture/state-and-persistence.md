@@ -161,7 +161,7 @@ copy reads `edited` until the code moves again). **Persist version stays 0** —
 and zustand 5 discards a version-mismatched blob that has no `migrate`, so a bump would make a
 revert silently drop local rows and browser-only drafts.
 
-## Text the owner has not sent
+#### Text the owner has not sent
 
 `src/hooks/useUnsent.ts` is `useState` for something typed and not sent. The value is kept in sessionStorage under a name
 the caller gives, so another screen, a reload or a crash does not lose it, and it is dropped when it is changed back,

@@ -10,9 +10,12 @@ import type { FloorAt } from '@/lib/floor/url';
 
 const PREFIX = /^\([^)]*\) /;
 
+/** "<place> · <where it is> · Poof", without the parts that are not known. */
+export const poofTitle = (...parts: readonly (string | null | undefined)[]): string => [...parts, 'Poof'].filter(Boolean).join(' \u00B7 ');
+
 export function placeTitle(at: FloorAt, game: string, room?: string, item?: string): string {
   const place = at.layer === 'plan' ? ['Floor Plan'] : at.layer === 'hall' ? ['The Hall'] : [at.layer === 'item' ? item : undefined, room ?? at.room];
-  return [...place, game, 'Poof'].filter(Boolean).join(' \u00B7 ');
+  return poofTitle(...place, game);
 }
 
 export function usePageTitle(title: string | null): void {

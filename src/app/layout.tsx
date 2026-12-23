@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "POF - Game Development Assistant",
-  description: "Power of Fun - UE5 C++ game development assistant powered by Claude",
+  title: "Poof",
+  description: "Design, produce and check your games together with Claude.",
 };
 
 /**

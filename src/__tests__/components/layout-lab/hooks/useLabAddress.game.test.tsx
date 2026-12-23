@@ -7,10 +7,15 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, cleanup, act } from '@testing-library/react';
+vi.mock('next/font/google', () => { const f = () => ({ className: 'm', variable: 'v' }); return { Geist: f, Geist_Mono: f, IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f }; });
 import { useLabAddress } from '@/components/layout-lab/hooks/useLabRouteSync';
 import { resolveCatalogSteps } from '@/components/layout-lab/catalogManifest';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { useActiveGameStore } from '@/stores/activeGameStore';
+import type { LabDetail } from '@/components/layout-lab/useLabCatalogData';
+import { metadata as rootPage } from '@/app/layout';
+import { metadata as statusPage } from '@/app/status/page';
+import { metadata as experimentPage } from '@/app/experiment/page';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import type { LabLocation } from '@/components/layout-lab/labLocation';
 
@@ -42,5 +47,26 @@ describe('useLabAddress — an address resolves inside the active game', () => {
     renderHook(() => useLabAddress(HERE, null, nav));
     expect(nav.open).toHaveBeenCalledTimes(1);
     expect(nav.open.mock.calls[0][1]).toBe('gtai-first-hit');
+  });
+});
+
+describe('the browser tab names the screen', () => {
+  const detail = { catalog: { catalogId: 'items', label: 'Items' }, entities: [{ id: 'item-2', name: "Ranger's Bow" }], steps: [] } as unknown as LabDetail;
+  const titleAt = (loc: Partial<LabLocation>) => {
+    document.title = 'Poof';
+    const h = renderHook(() => useLabAddress({ ...HERE, entityId: 'item-2', ...loc }, detail, nav));
+    const t = document.title;
+    h.unmount();
+    return t;
+  };
+
+  it('each view and each page has a title of its own', () => {
+    const game = 'GTAI: Uprising';
+    expect(titleAt({ view: 'studio' })).toBe(`Studio · ${game} · Poof`);
+    expect(titleAt({ tab: 'catalogs' })).toBe(`Ranger's Bow · Items · ${game} · Poof`);
+    expect(titleAt({ tab: 'matrix' })).toBe(`Matrix · Items · ${game} · Poof`);
+    expect(titleAt({ tab: 'canon' })).toBe(`Canon · ${game} · Poof`);
+    expect(titleAt({ view: 'cockpit' })).toBe('Poof'); // the Floor Plan names its own places
+    expect([rootPage.title, statusPage.title, experimentPage.title]).toEqual(['Poof', 'Pipeline status · Poof', 'UE Experiment Lab · Poof']);
   });
 });

@@ -4,7 +4,7 @@ import { LAB_RETURN } from '@/lib/shell/surfaces';
 import styles from '@/components/story/StoryPage.module.css';
 
 export const metadata: Metadata = {
-  title: 'Story map · PoF',
+  title: 'Story map · Poof',
   description: 'Every act, quest, choice and ending of a story on one wheel, with what each choice changes.',
 };
 

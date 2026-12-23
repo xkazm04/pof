@@ -113,7 +113,7 @@ describe('/sim page', () => {
   });
 
   it('the browser tab names the page', () => {
-    expect((simRoute as { metadata?: { title?: string } }).metadata?.title).toBe('Combat lab · PoF');
+    expect((simRoute as { metadata?: { title?: string } }).metadata?.title).toBe('Combat lab · Poof');
   });
 
   it('the page hands the first read to the lab', async () => {

@@ -21,6 +21,7 @@ import { pendingGameParam, useActiveGame, useActiveGameStore } from '@/stores/ac
 import { isBuiltInGameId } from '@/lib/games/registry';
 import { FloorBoot } from '@/components/floor/shell/Boot';
 import { FloorHostContext } from '@/components/floor/shell/host';
+import { poofTitle, usePageTitle } from '@/components/floor/shell/pageTitle';
 import { RoomsMenu } from './roomsMenu';
 import { roomsOf } from '@/lib/games/rooms';
 import { useGamesListStore } from '@/stores/gamesListStore';
@@ -93,6 +94,8 @@ export function GameCockpit({ t }: { t: LabTheme }) {
   const showIntro = broken || (!summary && tab !== 'overview');
   const floorId = useFloorGameId();
   const planShown = tab === 'overview' && !broken;
+  // The Floor Plan names its own places in the browser tab.
+  usePageTitle(planShown ? null : poofTitle(tabs.find((x) => x.id === tab)?.label, game.title));
   const host = useContext(FloorHostContext);
   const floorHost = host && rooms.length > 0 ? { ...host, rooms: <RoomsMenu tabs={tabs.filter((x) => x.id !== 'overview')} onOpen={select} /> } : host;
   // Without a lab around there is no header to hold the rooms, so the tab bar stays.

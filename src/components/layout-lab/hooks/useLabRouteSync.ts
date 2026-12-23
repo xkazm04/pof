@@ -6,7 +6,8 @@ import { entityStepList, resolveStepJump, toLabEntity } from '@/components/layou
 import { useLabPrefs } from '@/components/layout-lab/hooks/useLabPrefs';
 import type { LabLocation } from '@/components/layout-lab/labLocation';
 import { labEntitiesOf, type LabDetail } from '@/components/layout-lab/useLabCatalogData';
-import { useActiveGameStore } from '@/stores/activeGameStore';
+import { useActiveGame, useActiveGameStore } from '@/stores/activeGameStore';
+import { poofTitle, usePageTitle } from '@/components/floor/shell/pageTitle';
 import type { useLabLocation } from '@/components/layout-lab/hooks/useLabLocation';
 
 type LabNav = ReturnType<typeof useLabLocation>['nav'];
@@ -112,12 +113,24 @@ export function useLabRouteSync(location: LabRoute | null, apply: (route: LabRou
   }, []);
 }
 
+/** The browser tab names Studio or the Production screen on show. The Cockpit names its own places (`null`). */
+function labTitle(loc: LabLocation, detail: LabDetail | null, game: string): string | null {
+  if (loc.view === 'cockpit') return null;
+  if (loc.view === 'studio') return poofTitle('Studio', game);
+  if (loc.tab === 'canon') return poofTitle('Canon', game);
+  const catalog = detail?.catalog.label;
+  if (loc.tab === 'matrix') return poofTitle('Matrix', catalog, game);
+  return poofTitle(detail?.entities.find((e) => e.id === loc.entityId)?.name ?? 'Catalogs', catalog, game);
+}
+
 /**
  * LayoutLab's binding: derives the on-screen address from the resolved location (step index →
  * the entity's own step LABEL) and applies an address through `nav` — the one navigate door.
  */
 export function useLabAddress(loc: LabLocation, detail: LabDetail | null, nav: LabNav, scope?: string): void {
   const { hydrated } = useLabPrefs();
+  const { game } = useActiveGame();
+  usePageTitle(hydrated ? labTitle(loc, detail, game.title) : null);
   const route = useMemo<LabRoute | null>(() => {
     if (!hydrated) return null;
     const entity = detail?.entities.find((e) => e.id === loc.entityId);

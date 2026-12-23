@@ -1,5 +1,8 @@
 import { ExperimentLab } from '@/components/experiment-lab/ExperimentLab';
 import { LAB_RETURN } from '@/lib/shell/surfaces';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'UE Experiment Lab · Poof' };
 
 /**
  * /experiment — the UE Experiment Lab (run a concept on UE 5.8, see the output).

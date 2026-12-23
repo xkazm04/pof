@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Studio3D } from '@/components/studio-3d/Studio3D';
 
 export const metadata: Metadata = {
-  title: '3D Studio · PoF',
+  title: '3D Studio · Poof',
   description: 'Preview, rotate and inspect generated 3D assets before they go into Unreal.',
 };
 

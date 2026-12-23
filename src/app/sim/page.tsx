@@ -6,7 +6,7 @@ import type { CombatLabRead } from '@/lib/games/combatLab/combatTypes';
 import { logger } from '@/lib/logger';
 
 export const metadata: Metadata = {
-  title: 'Combat lab · PoF',
+  title: 'Combat lab · Poof',
   description: 'A game\'s combat tables, time to kill, arena stations and play sessions.',
 };
 
