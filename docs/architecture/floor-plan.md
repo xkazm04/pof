@@ -145,6 +145,18 @@ On the page `useDirectory` and the story pages' `useRoom` keep the list they hav
 which says in words when it does not load. A page that throws is held by `SurfaceBoundary`: the Desk says the record could not
 be drawn, and its bar, pager and the plan go on working. A dialog of a record closes with it.
 
+## The Hall
+
+The Hall writes the owner's decisions, and no door it writes through has an undo. Four rules keep an answer with its question:
+
+- **The item on the page stays until the owner leaves it.** A refresh can reorder the queue or settle the item; it never puts
+  another one under the note field and Enter (`useHallController.ts`, `held`).
+- **One press, one write.** A held Enter is ignored, Confirm waits `UI_TIMEOUTS.arrivalGuard` after the Hall moved on by
+  itself, and a write that lands after the owner moved leaves them where they are.
+- **A decision is answered through its open Studio question.** It can have several; closed ones take no pick, and an own
+  answer then goes to the decision itself (`reply.ts`).
+- **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game, until the page is reloaded.
+
 ## The plan
 
 Tiles are fitted by the measured width of their words (`plan/planFit.ts`, `plan/detailFit.ts`): a part that does not fit

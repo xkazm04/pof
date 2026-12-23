@@ -13,6 +13,7 @@ import { FLOOR_THEME_ATTR } from '../tokens/tokens';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { invalidateFloor, type FloorSource } from '../data/floorSource';
 import type { LogEntry } from './HallDialogs';
+import { hallMemory, isSending, useHallMemory } from './hallMemory';
 import type { ClipClock } from './parts';
 
 export type HallRead =
@@ -90,7 +91,7 @@ export function useClipClock(resetKey: string, host: RefObject<HTMLElement | nul
 }
 
 export interface HallSession {
-  log: LogEntry[];
+  log: readonly LogEntry[];
   /** Matter id -> what was recorded, for the matters this session wrote. */
   done: ReadonlyMap<string, string>;
   sending: boolean;
@@ -100,10 +101,9 @@ export interface HallSession {
 }
 
 export function useHallSession(gameId: string): HallSession {
-  const [log, setLog] = useState<LogEntry[]>([]);
-  const [sending, setSending] = useState(false);
+  const held = useHallMemory(gameId);
+  const { log } = held;
   const [notice, setNotice] = useState<string | null>(null);
-  const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const flash = useCallback((msg: string) => {
@@ -112,17 +112,24 @@ export function useHallSession(gameId: string): HallSession {
     timer.current = setTimeout(() => setNotice(null), UI_TIMEOUTS.toast);
   }, []);
   const send = useCallback(async (entryId: string, name: string, action: string, w: HallWrite) => {
-    const key = ++seq.current;
-    setSending(true);
-    setLog((l) => [{ key, entryId, name, action, says: w.says, status: 'sending', at: new Date().toISOString() }, ...l]);
+    const was = hallMemory.of(gameId);
+    if (isSending(was)) return false;
+    const key = was.log.length + 1;
+    const sent = was.drafts[entryId];
+    hallMemory.change(gameId, (k) => ({ ...k, log: [{ key, entryId, name, action, says: w.says, status: 'sending', at: new Date().toISOString() }, ...k.log] }));
     const r = await sendHallWrite(gameId, w);
-    setSending(false);
-    setLog((l) => l.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' : 'refused', result: r.ok ? r.data.summary : r.error } : x)));
+    hallMemory.change(gameId, (k) => {
+      const drafts = { ...k.drafts };
+      // What was sent is no draft any more; words added while it was on its way still are.
+      if (r.ok && drafts[entryId] === sent) delete drafts[entryId];
+      return { drafts, log: k.log.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' as const : 'refused' as const, result: r.ok ? r.data.summary : r.error } : x)) };
+    });
     // The door changed the game: what the session holds of it is read again (the Hall, the plan's figures, the rooms).
     if (r.ok) invalidateFloor(gameId);
     flash(r.ok ? `Recorded · ${name} · ${r.data.summary}` : `Not recorded · ${r.error}`);
     return r.ok;
   }, [gameId, flash]);
-  const done = new Map(log.filter((l) => l.status === 'recorded').map((l) => [l.entryId, l.action] as const));
-  return { log, done, sending, notice, flash, send };
+  // The log is newest first: the last thing recorded on an item is what it says.
+  const done = useMemo(() => new Map([...log].reverse().filter((l) => l.status === 'recorded').map((l) => [l.entryId, l.action] as const)), [log]);
+  return { log, done, sending: isSending(held), notice, flash, send };
 }

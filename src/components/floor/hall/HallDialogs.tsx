@@ -118,7 +118,7 @@ export function AgentsDialog({ hall, d, agentArt, onJump, onClose }: { hall: Flo
   );
 }
 
-export function SessionDialog({ log, title, onJump, onClose }: { log: LogEntry[]; title: string; onJump: (id: string) => void; onClose: () => void }) {
+export function SessionDialog({ log, title, onJump, onClose }: { log: readonly LogEntry[]; title: string; onJump: (id: string) => void; onClose: () => void }) {
   return (
     <HallDialog title="This session" onClose={onClose} testId="hall-session">
       <p>What you sent from the Hall of {title} since the page opened. Each write went through its door and is recorded there; the doors keep no undo, so answer again to change one.</p>

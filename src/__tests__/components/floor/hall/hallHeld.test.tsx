@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import HallApp, { type HallAppProps } from '@/components/floor/hall/HallApp';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
+import { hallMemory } from '@/components/floor/hall/hallMemory';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorHall, HallOperation } from '@/lib/floor/types';
 
@@ -22,7 +23,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({ success: true, data: url.endsWith('/gate') ? { token: 't' } : { inboxId: 'ib-1' } }), { status: 200 });
   }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); });
 
 const key = (k: string) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
 const current = (c: HTMLElement) => c.querySelector('[data-role="hall-docket-item"][aria-current="true"]')?.getAttribute('data-entry');

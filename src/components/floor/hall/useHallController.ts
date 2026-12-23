@@ -16,6 +16,7 @@ import { finalPlan, newDraft, type Draft } from './reply';
 import { compareItems, openCompare } from './compare';
 import type { CompareState } from './MatchCompare';
 import type { HallSession } from './useHall';
+import { hallMemory, useHallMemory } from './hallMemory';
 import { count } from './format';
 
 export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' | 'match' | 'edit';
@@ -34,7 +35,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const doneSet = useMemo(() => new Set(done.keys()), [done]);
   const [view, setView] = useState<HallView>(DEFAULT_VIEW);
   const [history, setHistory] = useState<HallView[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const { drafts } = useHallMemory(hall.gameId);
   const [dialog, setDialog] = useState<{ kind: HallDialogKind; variantId?: string; proposal?: boolean } | null>(null);
   const [compare, setCompare] = useState<CompareState>({ left: '', right: '', pair: false, wipe: false });
   const [listening, setListening] = useState('');
@@ -119,7 +120,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
 
   const update = (patch: Partial<Draft>) => {
     if (!active) return;
-    setDrafts((all) => ({ ...all, [active.id]: { ...(all[active.id] ?? newDraft(active)), ...patch } }));
+    hallMemory.change(hall.gameId, (k) => ({ ...k, drafts: { ...k.drafts, [active.id]: { ...(k.drafts[active.id] ?? newDraft(active)), ...patch } } }));
   };
   const pick = (id: string) => {
     if (!active || !q) return;

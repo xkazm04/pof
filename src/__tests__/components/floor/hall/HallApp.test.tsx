@@ -2,8 +2,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import HallApp, { type HallAppProps } from '@/components/floor/hall/HallApp';
 import { fixtureSource } from '@/components/floor/data/floorSource';
+import { hallMemory } from '@/components/floor/hall/hallMemory';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); });
 beforeAll(() => {
   Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 });

@@ -1,8 +1,10 @@
 /** A recorded answer makes the page read the game again; a refused one, or a failed re-read, changes nothing on it. */
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import HallApp, { type HallAppProps } from '@/components/floor/hall/HallApp';
 import { apiSource, fixtureSource, subscribeFloor, type FloorSource } from '@/components/floor/data/floorSource';
+
+import { hallMemory } from '@/components/floor/hall/hallMemory';
 
 const G = 'castra-clausa';
 let accept = true;
@@ -19,7 +21,7 @@ beforeEach(async () => {
   ), { status: accept || url.endsWith('/gate') ? 200 : 409 })));
   await apiSource.theme(G); // the session holds something of the game
 });
-afterEach(() => { off(); cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { off(); cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); });
 
 const props = (source: FloorSource): HallAppProps => ({ source, gameId: G, onSelect: vi.fn(), onExit: vi.fn(), onOpen: vi.fn() });
 const key = (k: string) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
@@ -47,6 +49,19 @@ it('a refused answer renews nothing', async () => {
   await answer(c);
   await waitFor(() => expect(c.textContent).toMatch(/Not recorded/));
   expect(heard).not.toHaveBeenCalled();
+});
+
+it('a look at the plan and back keeps the session log and the answer not sent yet', async () => {
+  const first = render(<HallApp {...props(fixtureSource)} />);
+  await answer(first.container);
+  await waitFor(() => expect(first.container.textContent).toMatch(/Session · 1 write recorded/));
+  const box = () => document.querySelector('[data-role="hall-reply-bar"] textarea') as HTMLTextAreaElement;
+  fireEvent.change(box(), { target: { value: 'A long answer, half written' } });
+  first.unmount();
+  const { container: c } = render(<HallApp {...props(fixtureSource)} />);
+  await waitFor(() => expect(c.querySelector('[data-role="hall-section-bar"]')).not.toBeNull());
+  expect(c.textContent).toMatch(/Session · 1 write recorded/);
+  expect(box().value).toBe('A long answer, half written');
 });
 
 it('the re-read keeps the session log, also when it fails', async () => {
