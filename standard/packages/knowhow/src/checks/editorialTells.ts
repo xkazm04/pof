@@ -38,8 +38,10 @@ export type TellHit = { textId: string; tellId: string; message: string };
 export function findEditorialTells(text: readonly { id: string; text: string }[]): TellHit[] {
   const hits: TellHit[] = [];
   for (const t of text) {
+    // The patterns spell an apostrophe as '; most finished copy carries the curly one.
+    const plain = t.text.replace(/[\u2018\u2019]/g, "'");
     for (const tell of EDITORIAL_TELLS) {
-      if (tell.re.test(t.text)) {
+      if (tell.re.test(plain)) {
         hits.push({ textId: t.id, tellId: tell.id, message: `${EDITORIAL_PREFIX} ${t.id}: ${tell.what} [${tell.id}]` });
       }
     }
