@@ -110,7 +110,6 @@ const PRESENT_DEPTH_BYTES_PER_PIXEL = 4;
 /** float bits of 1.0: the cleared depth. */
 const DEPTH_ONE_BITS = 0x3f800000;
 const LOST = 'the WebGL2 context is lost';
-const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
 
 /**
  * One LOD on the GPU: its index buffer, the vertex array that binds it, the index type and its parts (first, count
