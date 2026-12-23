@@ -83,6 +83,7 @@ export interface OrreryEngine {
   invalidateOverlay(): void;
   beginDrag(x: number, y: number): void;
   dragTo(x: number, y: number): boolean;
+  /** True when the press was not a click: it dragged, or it landed a running dive. */
   endDrag(): boolean;
   wheelZoom(x: number, y: number, deltaY: number, deltaMode: number): void;
   zoomBy(factor: number): void;
@@ -154,7 +155,7 @@ export function createOrreryEngine(
 
   let needBake = true;
   let needOverlay = true;
-  let drag: { x: number; y: number; cx: number; cy: number; moved: number } | null = null;
+  let drag: { x: number; y: number; cx: number; cy: number; moved: number; landed: boolean } | null = null;
   let hover: Hit | null = null;
   let stats: DrawStats & { bakes: number } = { ...emptyStats(), bakes: 0 };
 
@@ -268,6 +269,25 @@ export function createOrreryEngine(
     raf = requestAnimationFrame(frame);
   }
 
+  /**
+   * End the running glide because something else is about to move the camera. A camera glide may stop
+   * where it is. A focus glide may not: it owns the rings and the engine's focus, so dropping it
+   * would leave the wheel between two levels. It lands at once instead. Returns whether it did.
+   */
+  function landGlide(bakeNow = true): boolean {
+    const a = anim;
+    anim = null;
+    if (a?.kind !== 'focus' || !a.toVs) return false;
+    vs = a.toVs;
+    cam = a.to;
+    if (a.focus !== undefined) focus = a.focus;
+    needBake = !bakeNow;
+    needOverlay = true;
+    // Baked now, not next frame: the caller may hit-test or blit before a frame runs.
+    if (bakeNow) renderBake(true);
+    return true;
+  }
+
   function startAnim(a: Omit<Animation, 'start'>): void {
     anim = { ...a, duration: reduced ? 0 : a.duration, start: now() };
     schedule();
@@ -314,6 +334,7 @@ export function createOrreryEngine(
   }
 
   function refit(animate: boolean): void {
+    landGlide();
     const target = fitCamera(sceneExtent(props.model, vs), width, height, focus, cam.rot);
     fitScale = target.scale;
     atFit = true;
@@ -368,6 +389,7 @@ export function createOrreryEngine(
       const nextH = Math.max(260, Math.round(h));
       const nextDpr = Math.min(2, ratio || 1);
       if (nextW === width && nextH === height && nextDpr === dpr) return;
+      landGlide(false);
       const hadSize = width > 0;
       const wasAtFit = atFit;
       width = nextW;
@@ -418,7 +440,9 @@ export function createOrreryEngine(
         refit(false);
         return;
       }
-      if (next.focus !== focus && next.focus >= 0) {
+      // Mid-glide the focus we are heading for is the current one: do not start the same glide again.
+      const heading = anim?.kind === 'focus' && anim.focus !== undefined ? anim.focus : focus;
+      if (next.focus !== heading && next.focus >= 0) {
         if (next.model.flat) focus = next.focus;
         else {
           reroot(next.focus);
@@ -448,8 +472,10 @@ export function createOrreryEngine(
       schedule();
     },
     beginDrag(x, y) {
-      anim = null;
-      drag = { x, y, cx: cam.cx, cy: cam.cy, moved: 0 };
+      // A press during a dive (the second half of a double-click) lands the dive and is spent on it.
+      const landed = landGlide();
+      if (landed) schedule();
+      drag = { x, y, cx: cam.cx, cy: cam.cy, moved: 0, landed };
     },
     dragTo(x, y) {
       if (!drag) return false;
@@ -463,12 +489,12 @@ export function createOrreryEngine(
       return true;
     },
     endDrag() {
-      const wasDrag = Boolean(drag && drag.moved > DRAG_THRESHOLD);
+      const wasDrag = Boolean(drag && (drag.landed || drag.moved > DRAG_THRESHOLD));
       drag = null;
       return wasDrag;
     },
     wheelZoom(x, y, deltaY, deltaMode) {
-      anim = null;
+      landGlide();
       let dy = deltaY;
       if (deltaMode === 1) dy *= 16;
       else if (deltaMode === 2) dy *= 400;
@@ -477,6 +503,7 @@ export function createOrreryEngine(
       gestureTick();
     },
     zoomBy(factor) {
+      landGlide();
       const target = zoomAtScreenPoint(cam, factor, width / 2, height / 2, limits());
       atFit = false;
       startAnim({ kind: 'camera', from: { ...cam }, to: target, duration: 220 });
@@ -531,7 +558,7 @@ export function createOrreryEngine(
       if (settleTimer) clearTimeout(settleTimer);
       settleTimer = null;
       gesture = false;
-      anim = null;
+      landGlide(false);
     },
     dispose() {
       paused = true;
