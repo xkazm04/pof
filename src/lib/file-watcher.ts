@@ -9,6 +9,7 @@
 import fs from 'fs';
 import fsPromises from 'fs/promises';
 import path from 'path';
+import { logger } from '@/lib/logger';
 import { UE_MACRO_ARGS } from '@/lib/ue-source/macro-args';
 import { clearSelfWrites, consumeSelfWrite } from './self-write-ledger';
 
@@ -127,7 +128,10 @@ async function flushChanges() {
 
   if (events.length > 0) {
     for (const sub of subscribers) {
-      try { sub(events); } catch { /* ignore broken subscribers */ }
+      try { sub(events); } catch (e) {
+        // One broken reader must not cost the others the change.
+        logger.error('[file-watcher] a subscriber failed on a change:', e);
+      }
     }
   }
 }
@@ -158,7 +162,7 @@ export function startWatching(projectPath: string): boolean {
   }
 
   try {
-    activeWatcher = fs.watch(sourceDir, { recursive: true }, (eventType, filename) => {
+    const watcher = fs.watch(sourceDir, { recursive: true }, (eventType, filename) => {
       if (!filename || !isSourceFile(filename)) return;
 
       const normalizedPath = filename.replace(/\\/g, '/');
@@ -166,6 +170,8 @@ export function startWatching(projectPath: string): boolean {
 
       // Determine change type asynchronously
       detectChangeType(absolutePath).then((changeType) => {
+        // Stopped, or watching another project by now: this path is not one of its files.
+        if (activeWatcher !== watcher) return;
         pendingChanges.set(normalizedPath, changeType);
 
         // Debounce: batch rapid changes (e.g., Claude writing multiple files)
@@ -174,6 +180,14 @@ export function startWatching(projectPath: string): boolean {
       });
     });
 
+    // Node throws an 'error' event nobody listens to. Deleting or renaming the watched folder raises one.
+    watcher.on('error', (e) => {
+      logger.warn('[file-watcher] stopped watching', sourceDir, '-', e);
+      if (activeWatcher === watcher) stopWatching();
+      else watcher.close();
+    });
+
+    activeWatcher = watcher;
     activeProjectPath = projectPath;
     return true;
   } catch {
