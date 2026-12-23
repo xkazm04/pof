@@ -2,6 +2,7 @@ import { cookExecutor } from '@/lib/packaging/cook-executor';
 import { getProfile } from '@/lib/packaging/build-profiles-db';
 import { insertBuild, lastGreenBaseline } from '@/lib/packaging/build-history-store';
 import { evaluateBuildSize } from '@/lib/packaging/size-budgets';
+import { uatCommandError } from '@/lib/packaging/uat-command-generator';
 import { autoIncrementOnSuccess } from '@/lib/packaging/version-manager';
 import type { FinalizeDeps } from '@/lib/packaging/finalize-build';
 import { startCookJob, cookJobEventStream, COOK_SSE_HEADERS } from '@/lib/packaging/cook-jobs';
@@ -51,6 +52,8 @@ export async function POST(req: Request): Promise<Response> {
   if (!profile) {
     return apiError('profile not found', 404);
   }
+  const unsafe = uatCommandError(profile, projectPath, projectName, ueVersion);
+  if (unsafe) return apiError(`cook refused: ${unsafe}`, 400);
 
   const started = startCookJob(
     { kind: 'interactive', profile, projectPath, projectName, ueVersion },

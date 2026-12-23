@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BuildProfile } from './build-profiles';
-import { generateUATCommand } from './uat-command-generator';
+import { generateUATCommand, uatCommandError } from './uat-command-generator';
 import type { SpawnFn } from './process-utils';
 import { killProcessTree } from '@/lib/process-tree-kill';
 
@@ -78,6 +78,12 @@ export async function* cookExecutor(opts: CookExecutorOptions): AsyncGenerator<C
   const start = now();
   const t = () => now() - start;
   const spawnImpl = opts.spawnFn ?? (spawn as unknown as SpawnFn);
+
+  const unsafe = uatCommandError(opts.profile, opts.projectPath, opts.projectName, opts.ueVersion);
+  if (unsafe) {
+    yield { type: 'error', message: `cook not started: ${unsafe}`, status: 'failed', t: t() };
+    return;
+  }
 
   const cmdString = generateUATCommand(opts.profile, opts.projectPath, opts.projectName, opts.ueVersion);
   // cmdString embeds quoted paths. Two Windows quirks must both be handled or

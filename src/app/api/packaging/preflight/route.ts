@@ -12,6 +12,7 @@ import {
 } from '@/lib/packaging/preflight';
 import { runFastPreflight } from '@/lib/packaging/preflight-runner';
 import { spawnCapture, type SpawnCaptureResult } from '@/lib/packaging/process-utils';
+import { UE_PROJECT_NAME_RE, UE_VERSION_RE } from '@/lib/packaging/uat-command-generator';
 
 const CHECK_KINDS = ['fast', 'build-verify-editor', 'build-verify-shipping', 'asset-validation'] as const;
 type CheckKind = (typeof CHECK_KINDS)[number];
@@ -39,19 +40,18 @@ interface PreflightRequest {
 }
 
 /**
- * UE project names are letters, digits and underscore. projectName is spliced into
- * the .uproject path and the UBT target argument, so anything else (`..\x`, a leading
+ * projectName is spliced into the .uproject path and the UBT target argument, and ueVersion into
+ * the folder the tool is started from, so anything outside their alphabets (`..\x`, a leading
  * `-` read by UBT as a flag, a path separator) is refused before a process is spawned.
  */
-const PROJECT_NAME_RE = /^[A-Za-z0-9_]+$/;
-
 function isPreflightRequest(v: unknown): v is PreflightRequest {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;
   return typeof o.projectPath === 'string'
     && typeof o.projectName === 'string'
-    && PROJECT_NAME_RE.test(o.projectName)
+    && UE_PROJECT_NAME_RE.test(o.projectName)
     && typeof o.ueVersion === 'string'
+    && UE_VERSION_RE.test(o.ueVersion)
     && (o.mapsToInclude === undefined || (Array.isArray(o.mapsToInclude) && o.mapsToInclude.every((m) => typeof m === 'string')));
 }
 
@@ -107,7 +107,7 @@ export async function POST(req: Request): Promise<Response> {
     return apiError('invalid JSON body', 400);
   }
   if (!isPreflightRequest(body)) {
-    return apiError('missing or invalid fields: projectPath, projectName (letters, digits, underscore), ueVersion', 400);
+    return apiError('missing or invalid fields: projectPath, projectName (letters, digits, underscore), ueVersion (such as 5.8)', 400);
   }
   const request = body as PreflightRequest;
   if (request.check !== undefined && !isCheckKind(request.check)) {

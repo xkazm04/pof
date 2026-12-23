@@ -115,6 +115,43 @@ export function unappliedCookSettings(settings: CookSettings): UnappliedCookSett
     });
 }
 
+/** UE project names are letters, digits and underscore. Shared with the pre-flight route. */
+export const UE_PROJECT_NAME_RE = /^[A-Za-z0-9_]+$/;
+/** `5.8` or `5.7.3`: the value becomes part of the engine folder. */
+export const UE_VERSION_RE = /^\d+\.\d+(\.\d+)?$/;
+
+/** Is there anything in this command line `cmd.exe` would read as more than arguments? */
+function shellHazard(command: string): string | null {
+  if (/[\r\n\0]/.test(command)) return 'a line break';
+  if (/%[^%]*%/.test(command)) return 'a %variable%';
+  let quoted = false;
+  for (const ch of command) {
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && '&|<>^'.includes(ch)) return `the character ${ch} outside quotes`;
+  }
+  return quoted ? 'an unclosed quote' : null;
+}
+
+/**
+ * Why this cook must not start, or null. The command is ONE string handed to `cmd /c`, so a value
+ * that closes its quote or carries `&` would run a second command. Both the executor (before it
+ * spawns) and the route (as a 400) ask here.
+ */
+export function uatCommandError(
+  profile: BuildProfile, projectPath: string, projectName: string, ueVersion: string,
+): string | null {
+  if (!UE_PROJECT_NAME_RE.test(projectName)) return 'the project name must be letters, digits and underscore';
+  if (!UE_VERSION_RE.test(ueVersion)) return 'the engine version must look like 5.8';
+  const folders: Array<[string, string]> = [
+    ['project path', projectPath], ['output folder', profile.outputDir], ['archive folder', profile.archiveDir],
+  ];
+  for (const [what, value] of folders) {
+    if (value && /["\r\n]/.test(value)) return `the ${what} holds a quote or a line break`;
+  }
+  const hazard = shellHazard(generateUATCommand(profile, projectPath, projectName, ueVersion));
+  return hazard ? `the build profile puts ${hazard} in the command` : null;
+}
+
 /**
  * Generate a UAT BuildCookRun command from a build profile.
  */

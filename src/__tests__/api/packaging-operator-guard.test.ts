@@ -27,7 +27,12 @@ vi.mock('@/lib/packaging/cook-jobs', () => ({
   cookJobEventStream: () => null,
   COOK_SSE_HEADERS: {},
 }));
-vi.mock('@/lib/packaging/build-profiles-db', () => ({ getProfile: () => ({ id: 'p1' }) }));
+vi.mock('@/lib/packaging/build-profiles-db', () => ({
+  getProfile: () => ({
+    id: 'p1', platform: 'Win64', config: 'Shipping', outputDir: '', archiveDir: '',
+    cookSettings: { mapsToInclude: [] }, platformSettings: { customFlags: [] },
+  }),
+}));
 vi.mock('@/lib/packaging/preflight-runner', () => ({
   runFastPreflight: async () => { spawned('preflight'); return { results: [] }; },
 }));
