@@ -249,7 +249,7 @@ export function EvidenceModal({
         <EvidenceEntityLedger ledger={ledger} selected={active} onSelect={setPicked} onFocusEntity={onFocusEntity} />
 
         {/* Verdict — the SELECTED entity's own, compare against its proof below */}
-        <EntityVerdict evidence={evidence} ledger={ledger} judgeKind={cell.judge} shapeOnly={cell.checkerMeaningful === false} reason={cell.reason} />
+        <EntityVerdict evidence={evidence} ledger={ledger} judgeKind={cell.judge} shapeOnly={cell.checkerMeaningful === false} reason={evidence ? evidence.row.reason : cell.reason} />
 
         {/* Provenance — who/how produced this output (Quality Program WS0).
             An artifact with NO stamp, or the legacy `engine:'unknown'` placeholder, is not a
