@@ -28,15 +28,19 @@ creation by the script that makes it:
 root defaults to the folder holding `pof`). Each top-level entry is **scratch** (marked), **repo** (`.git`; marked
 folders up to 4 levels inside are judged too, and kept if git tracks a file there), **unclaimed** (neither:
 reported, never removed), or **loose** top-level files. `--apply` removes only `stale` marked folders that pass
-`safeToRemove` (real folder strictly inside the root, valid marker, no link, no `.git`, no `.keep`). All marked
+`safeToRemove` (real folder strictly inside the root, read in full, valid marker, no link, no `.git`, no `.keep`, and
+no marked folder below it that is a keeper or has time left). A folder with a file git tracks is kept, however deep its
+repo sits. Exit 1 when a stale folder could not be removed; exit 2, with nothing removed, when `config.json` is there
+but unusable (the ignore list is in it). All marked
 folders (keepers included: an art lab that only grows is what the budget is for) plus unclaimed above `budgetGb` (`scripts/storage/config.json`, 50 GB) prints `WARN OVER BUDGET`; `--strict` exits 1.
 A full pass over the workspace takes about 4 minutes.
 
 ## Producer caps
 
 Capture tools keep a ring buffer instead of growing forever: `capRuns()` keeps the newest N run folders under a
-`shots/`, `frames/` or `captures/` parent, plus any holding a `.keep` or named as `<parent>/<run>` in the cited
-files; it refuses any other parent. The showcase kits' `tools/shot.mjs` call it after every capture
+`shots/`, `frames/` or `captures/` parent, plus any holding a `.keep` at any depth, marked keep, or named as
+`<parent>/<run>` in the cited files. It refuses any other parent, a parent that is a link, and a number to keep that is
+not a whole number of at least 1; a cited file that exists and cannot be read keeps every run. The showcase kits' `tools/shot.mjs` call it after every capture
 (`POOF_SHOTS_KEEP`, default 12; cited: `STATE.md`, `ASSETS.md`, `KNOWHOW.md`, `REPORT.json`).
 
 ## Who writes markers today
