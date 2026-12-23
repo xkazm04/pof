@@ -21,10 +21,8 @@ weeks after GPT 6.3 Astra shipped). One playbook per showcase genre; every claim
 - **Mining:** `scripts/genre-intel/sweep.mjs` (gh repo search per genre, 1-2 word queries; multi-word queries AND together
   and return nothing) -> `clone.mjs` (shallow clones in a scratch dir outside the repo) -> one Sonnet extractor per genre
   following `scripts/genre-intel/EXTRACT_BRIEF.md`.
-- **Prompt injection:** `scripts/genre-intel/gen-rules.mjs` distils each playbook's "What Poof should do for this genre"
-  bullets into `src/lib/knowledge/genre-playbook.generated.ts`; `buildProjectContextHeader(ctx, { genre })` appends them as
-  a `## Genre Playbook` block (UE and web headers). Re-run the generator after editing a playbook
-  (`--check` is the staleness test).
+- **Reading:** an agent opens the playbook that fits when it agrees on a new game with the owner (`poof_status_guide` and
+  [bring-a-game-into-poof.md](../../agents/bring-a-game-into-poof.md) send it here). Poof puts no playbook into a prompt by itself.
 - **Caveats:** a keyword sweep of a two-week window finds many near-miss repos (ports, mods, tools, lures). Each playbook
   states how many repos were real games; findings backed by 1-2 repos are marked as single instances. Several sampled repos
   reuse third-party IP: playbooks describe patterns, never copy their content.

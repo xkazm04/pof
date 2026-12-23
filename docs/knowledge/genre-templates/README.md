@@ -1,18 +1,16 @@
 # Genre templates: pre-tuned character and weapon genomes
 
 The legacy genome gallery shipped two sets of hand-tuned starting points: **8 sub-genre template sets** (one character
-genome plus one weapon genome each, so 16 templates) and **5 generic character archetypes**. The code goes away with the legacy
-module shell, so this page keeps the numbers.
+genome plus one weapon genome each, so 16 templates) and **5 generic character archetypes**. The code is gone; this page keeps
+the numbers.
 
-Sources at commit `4c2bf1b4f`:
+Sources at commit `4c2bf1b4f` (`git show 4c2bf1b4f:<path>`):
 - `src/lib/genome/genre-genome-templates.ts` (sub-genre sets, lines 75-379)
 - `src/lib/genome/archetype-templates.ts` (archetypes, lines 47-123)
 - `src/lib/genome/defaults.ts:15-39` (the defaults every template overrides)
 
-Only the legacy `GenreTemplateGallery` (`src/components/modules/core-engine/GenreTemplateGallery.tsx`) and its tests import
-either template file. The sub-genre identity lines below come from `src/lib/genre-evolution-engine.ts:23-118`, which stays
-live (`/api/telemetry` and `src/components/cli/skills.ts` import it). For the full description, trigger patterns and extra
-checklist items, read that file.
+The sub-genre identity lines below come from `src/lib/genre-evolution-engine.ts:23-118`. For the full description, trigger
+patterns and extra checklist items, read that file at the same commit.
 
 **How to read this.** Each template overrides a few fields and keeps the default for the rest, so the tables list only the
 overrides. Units follow UE `UCharacterMovementComponent` conventions: speeds in cm/s, acceleration in cm/s², turn rate in

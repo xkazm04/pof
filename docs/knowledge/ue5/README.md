@@ -1,14 +1,12 @@
 # UE5 knowledge: index
 
-Poof is retiring its legacy module shell (`src/components/modules/**`, `src/components/layout/**`) together with the libs and prompt
-builders that only that shell uses. Some of that code holds game-development know-how that exists nowhere else. This folder keeps
-it as prose, with numbers, so the code can be deleted without losing it.
+Poof used to drive Unreal, and the code that did it held know-how that exists nowhere else. This folder keeps it as prose, with
+numbers, for an agent that works in the engine itself.
 
 - **Engine-neutral rules** found during the harvest were also proposed to the ai-registry as leads. The registry's `/intake`
   decides which ones survive there. They stay here too, because a lead is not yet a standard.
 - **Every entry cites its source** as `path:line` at commit **`4c2bf1b4f`**, so `git show 4c2bf1b4f:<path>` recovers the original
-  code after deletion. Some cited files were moving within the tree while this folder was written, and the commit-pinned path
-  still resolves.
+  code.
 
 Tags used on every area page: **[UE]** for UE5-specific facts, **[N]** for engine-neutral facts.
 
@@ -36,7 +34,7 @@ Poof stopped driving Unreal on 2026-12-23 ([floor-first-scope.md](../../architec
 | [editor-mcp.md](editor-mcp.md) | Epic's MCP server in 5.8: connect, call, what it covers, the gaps `ue/PoFToolset` fills |
 | [video-to-animation.md](video-to-animation.md) | Prompt to video to motion on Manny, with the five fixes that made it run |
 
-## Area pages (harvested from code that is being deleted)
+## Area pages
 
 | Page | Covers | Entries | UE-specific / neutral |
 |---|---|---|---|
@@ -66,19 +64,19 @@ The genre genome templates and archetypes are on their own page: [../genre-templ
 - **Codegen scaffolding.** "Create these .h/.cpp files", `GENERATE_ALL_DIRECTLY`, required-files lists. These describe how a
   prompt asked for output, not how UE works. The class shapes that carry a design decision (the audio manager/router split, the
   menu navigation stack, the squad director) were kept.
-- **JSON output schemas and `@@CALLBACK` plumbing.** This is task transport, and the live `cli-task` system owns it.
+- **JSON output schemas and `@@CALLBACK` plumbing.** This is task transport, not knowledge.
 - **UI copy, layout, colours and interaction code.** The React views themselves.
 - **Store, DB, fetch and polling glue** in the libs.
 - **`src/lib/prompts/prompt-knowledge-summary.ts`.** It only inspects a composed prompt for section headers and holds no domain
   knowledge.
 - **Preview-only constants** that have no effect in game, such as slider caps that exist only to fit a drawing, or squad-preview
   rotation steps.
-- **Values already in a live source above.** For example, the `genre-evolution-engine` checklist prompts and the module-registry
+- **Values already in a file of the first table.** For example, the `genre-evolution-engine` checklist prompts and the module-registry
   checklists. They are indexed by pointer, never copied.
 
 ## Known defects found while harvesting
 
-These are bugs in the code being deleted. They are recorded so nobody reuses the pattern:
+These were bugs in the removed code. They are recorded so nobody reuses the pattern:
 
 - **Audio crossfade clamp.** `FAmbientLayerConfig.CrossfadeDuration` has `ClampMax = 1.0` but a default of 1.5
   (`src/lib/audio-codegen.ts:758-759`).
