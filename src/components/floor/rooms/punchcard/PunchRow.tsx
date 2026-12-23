@@ -68,7 +68,7 @@ export function cellDetail(f: Facet, d: Entry): string {
 }
 
 export function Reference({ d }: { d: Entry }) {
-  return d.ref ? <span className={t.ref} title={'Diablo I reference values only \u00B7 Do not ship'}>Diablo I ref</span> : null;
+  return d.ref ? <span className={t.ref} data-hint={'Diablo I reference values only \u00B7 Do not ship'}>Diablo I ref</span> : null;
 }
 
 /** A row that opens its record page: a real link, handled in place on a plain click only. */
@@ -108,7 +108,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, com
     <span className={t.chain} aria-hidden="true">
       {steps.map((x, i) => {
         const o = typeof x === 'object' && x !== null && !Array.isArray(x) ? x : {};
-        return <i key={i} data-state={normalizeState(str(o.status))} title={`${str(o.label)} \u00B7 ${str(o.status)}`} />;
+        return <i key={i} data-state={normalizeState(str(o.status))} data-hint={`${str(o.label)}: ${COVERAGE_STATE[normalizeState(str(o.status))].word}`} />;
       })}
     </span>
   ) : null;

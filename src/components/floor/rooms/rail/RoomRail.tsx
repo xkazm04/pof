@@ -36,7 +36,7 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
   const onRail = rooms.some((r) => r.id === current);
   return (
     <section className={s.rail} aria-label="Where you are" data-role="l1-rail">
-      <button type="button" className={s.back} onClick={onBack} title="Back to the floor plan (Esc)">
+      <button type="button" className={s.back} onClick={onBack} data-hint="Back to the floor plan (Esc)">
         <Chevron dir="left" size={18} />
         <span>Floor Plan</span>
         <kbd className={s.kbd}>Esc</kbd>
@@ -70,7 +70,7 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
               <ArtImg src={a.src} fallback={a.fallback} />
               <span className={s.lsN}>{r.s.label}</span>
               <span className={s.lsV}>
-                {fig ?? <span className={s.gl} title={r.s.honest.word}>{r.s.honest.glyph}</span>}
+                {fig ?? <span className={s.gl} role="img" aria-label={r.s.honest.word} data-hint={r.s.honest.word}>{r.s.honest.glyph}</span>}
               </span>
             </button>
           );
@@ -84,7 +84,7 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
         </button>
       )}
       {combatHref && (
-        <a className={s.door} href={combatHref} data-testid="room-combat-lab" title="Its tables, time to kill and arena sessions">
+        <a className={s.door} href={combatHref} data-testid="room-combat-lab" data-hint="Its tables, time to kill and arena sessions">
           <span>Combat lab</span>
           <Chevron dir="right" size={14} />
         </a>
