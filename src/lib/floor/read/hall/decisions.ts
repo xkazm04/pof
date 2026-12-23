@@ -9,6 +9,7 @@
  * the caller does not know the plan's areas, the links are omitted rather than guessed.
  */
 import { DECISION_STATE_LABELS, DEFAULT_DIMENSIONS, ProblemActionSchema, type DecisionState } from '@pof-std/contracts';
+import { isSettled } from '@/lib/floor/states';
 import { wireDimension } from '@/lib/game-status/snapshot';
 import type { DecisionRow, HistoryRow, ProblemRow } from '@/lib/game-status/statusDb';
 import { jsonOf, parseWith } from '@/lib/floor/door';
@@ -42,7 +43,6 @@ export function areasFor(dimension: string, areaIds: ReadonlySet<string> | undef
   return want.filter((id) => areaIds.has(id));
 }
 
-export const SETTLED_STATES: ReadonlySet<string> = new Set(['confirmed', 'locked', 'evidenced', 'na']);
 const WHO_MEANING: Readonly<Record<string, string>> = {
   ask: 'the owner answers it', propose: 'the agent drafts, the owner confirms', derive: 'the agent works it out, the owner confirms',
 };
@@ -131,7 +131,7 @@ export function buildDecisions(game: FloorGame, inputs: DecisionInputs): { decis
       whoMeaning: WHO_MEANING[dim.who],
       state,
       stateLabel: STATE_LABEL.get(state) ?? state,
-      settled: SETTLED_STATES.has(state),
+      settled: isSettled(state),
       stateBasis: v ? 'status snapshot' : row ? 'gs_decisions row' : 'no stored row: open (unknown is not missing)',
       proposal: trunc(v?.proposal ?? row?.proposal, 4000),
       answer: trunc(v?.answer ?? row?.answer, 4000),
@@ -143,7 +143,7 @@ export function buildDecisions(game: FloorGame, inputs: DecisionInputs): { decis
       options,
       optionsFrom,
       dependsOn: [...dim.dependsOn],
-      blockedBy: dim.dependsOn.filter((dep) => !SETTLED_STATES.has(stateOf(dep))),
+      blockedBy: dim.dependsOn.filter((dep) => !isSettled(stateOf(dep) as DecisionState)),
       unblocks: unblocks.get(dim.id) ?? [],
       explorationIds: inputs.explorationsByDim.get(dim.id) ?? [],
       history: hist.map((h) => compact({ at: h.at, who: h.who, kind: h.kind, from: trunc(h.from_val, 4000), to: trunc(h.to_val, 4000), what: trunc(h.what, 4000) })),

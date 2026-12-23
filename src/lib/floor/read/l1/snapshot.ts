@@ -177,15 +177,8 @@ export function decisionInfo(game: FloorGame, snap: Snap, node: string, title: s
   };
 }
 
-/** Decision prefixes per decision-only area (the stager's `decisionInfo` calls, generic). */
-export const DECISION_ROOMS: Readonly<Record<string, readonly string[]>> = {
-  vision: ['vision', 'ship', 'rights'],
-  controls: ['play.input', 'play.verbs', 'play.camera', 'systems.accessibility'],
-  'ai-difficulty': ['play.difficulty', 'systems.ai', 'play.playtest'],
-  saving: ['systems.save'],
-  combat: ['systems.combat', 'play.verbs', 'play.loop'],
-  economy: ['systems.economy', 'play.progression', 'play.loop'],
-};
+/** The decisions each decision room lists: the same table the plan's tiles are counted from. */
+export { ROOM_DIMENSIONS as DECISION_ROOMS } from '../l0/roomDimensions';
 
 export function visionLists(snap: Snap): NonNullable<L1['lists']> {
   return [{

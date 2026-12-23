@@ -21,6 +21,7 @@ import type { FloorGame } from '../game';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
+import { isSettled } from '@/lib/floor/states';
 import { dimensionsOf } from './roomDimensions';
 import { artState } from '../l2/artState';
 import { enemyTables } from '../l2/enemyTables';
@@ -98,10 +99,9 @@ function inventoryArea(game: FloorGame, inv: Inventory): Area {
 function decisionsOf(snap: StatusSnapshot, room: string, label: string): Area['decisions'] {
   const states = dimensionsOf(room, Object.keys(snap.dimensions)).map((k) => snap.dimensions[k].state);
   if (!states.length) return undefined;
-  const counts = tally(states, (s) => s), settled = states.filter((s) => SETTLED.has(s)).length;
+  const counts = tally(states, (s) => s), settled = states.filter(isSettled).length;
   return { area: label, status: settled === states.length ? 'done' : settled ? 'partial' : 'open', counts, dimensions: states.length };
 }
-const SETTLED: ReadonlySet<string> = new Set(['confirmed', 'locked', 'evidenced', 'na']);
 
 /** Decision-only areas: id, group, label, the dimensions that decide it (first is the home), why it has no number. */
 const DECISION_AREAS: readonly { id: string; group: string; label: string; dims: readonly string[]; note: string }[] = [

@@ -1,8 +1,7 @@
 /**
  * Which decisions a room holds: a decision (`systems.save`) or a whole decision area (`rights`). The plan's tile counts
  * exactly the decisions its room lists, and a recorded problem reaches the room that lists its decision. Pure and free of
- * server imports: the plan reads it in the browser. The room's own list is `DECISION_ROOMS` (`../l1/snapshot.ts`); a test
- * keeps the two equal.
+ * server imports: the plan reads it in the browser. The rooms list from this same table (`DECISION_ROOMS` in `../l1/snapshot.ts`).
  */
 export const ROOM_DIMENSIONS: Readonly<Record<string, readonly string[]>> = {
   vision: ['vision', 'ship', 'rights'],
