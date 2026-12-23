@@ -105,7 +105,7 @@ describe('runTrellis (orchestration, deps-seam)', () => {
       { run, fileExists: () => true, env: { ...ENV, POF_TRELLIS_WSL: 'Ubuntu' }, now: () => 1 },
     );
     expect(seen[0].cmd).toBe('wsl.exe');
-    expect(seen[0].args.slice(0, 3)).toEqual(['-d', 'Ubuntu', '--']);
+    expect(seen[0].args.slice(0, 3)).toEqual(['-d', 'Ubuntu', '--exec']);
     expect(seen[0].args).toContain('/home/u/t2env/bin/python');
     expect(res.ok).toBe(true);
     // Reported as a WSL path, handed back to PoF as a Windows one.
@@ -123,10 +123,31 @@ describe('runTrellis (orchestration, deps-seam)', () => {
       },
     );
     expect(seen[0].args.slice(0, 8)).toEqual(
-      ['-d', 'Ubuntu', '--', 'timeout', '-k', '10', '600', '/home/u/t2env/bin/python'],
+      ['-d', 'Ubuntu', '--exec', 'timeout', '-k', '10', '600', '/home/u/t2env/bin/python'],
     );
     expect(seen[0].timeoutMs).toBeGreaterThan(610_000);
     expect(res.error).toMatch(/timed out after 10 min/);
+  });
+
+  /**
+   * With `--` wsl.exe hands the command line to bash. Measured in Ubuntu-24.04: a path with ', & or ( then ends
+   * in a shell error and $ is expanded. `--exec` has no shell, so nothing expands a ~ either.
+   */
+  it('nothing in a path is read by a shell inside WSL, and a ~ is refused before the run', async () => {
+    const seen: string[][] = [];
+    const run = async (_cmd: string, args: string[]) => { seen.push(args); return { stdout: 'POF_T2_DONE=/mnt/c/x.glb', code: 0 }; };
+    const deps = { run, fileExists: () => true, now: () => 1 };
+    const spec = { imagePath: "C:/it's/a&b (1).png", outputPath: 'C:/out/$x.glb', scriptPath: 'C:/pof/s.py' };
+    await runTrellis(spec, { ...deps, env: { ...ENV, POF_TRELLIS_WSL: 'Ubuntu' } });
+    expect(seen[0]).not.toContain('--');
+    expect(seen[0]).toEqual(expect.arrayContaining(["/mnt/c/it's/a&b (1).png", '/mnt/c/out/$x.glb']));
+
+    for (const key of ['POF_TRELLIS_VENV', 'POF_TRELLIS_ROOT']) {
+      const res = await runTrellis(spec, { ...deps, env: { ...ENV, POF_TRELLIS_WSL: 'Ubuntu', [key]: '~/t2/x' } });
+      expect(res.ok).toBe(false);
+      expect(res.error).toContain(key);
+    }
+    expect(seen).toHaveLength(1);
   });
 
   it('a run killed inside WSL before its limit is not called a timeout', async () => {

@@ -20,7 +20,7 @@
  * TRELLIS.2 is Linux-only upstream ("currently tested only on Linux") and builds five
  * CUDA extensions (flash-attn, nvdiffrast, nvdiffrec, CuMesh, FlexGEMM, o-voxel), so on
  * a Windows workstation it runs inside WSL against the same GPU. Set POF_TRELLIS_WSL to
- * the distro name and the runner spawns `wsl.exe -d <distro> -- timeout … <python> <script> …`,
+ * the distro name and the runner spawns `wsl.exe -d <distro> --exec timeout … <python> <script> …`,
  * translating the paths PoF owns (image, output, script) across the OS boundary and
  * translating the produced mesh path back. Paths that already live inside WSL (the venv
  * python, the checkout root) pass through untouched — see {@link toWslPath}.
@@ -106,10 +106,13 @@ const WSL_OUTER_GRACE_MS = 20_000;
 /**
  * The wsl.exe argv for a run with a time limit. Ending wsl.exe from Windows does not end what it
  * started: that process lives inside the distro and would keep the graphics card. So coreutils
- * `timeout` holds the limit there, and the limit outside comes later, as the fallback. Pure.
+ * `timeout` holds the limit there, and the limit outside comes later, as the fallback.
+ *
+ * `--exec`, not `--`: `--` gives the command line to the distro's shell, which reads a ', an & or a
+ * bracket in a path as its own syntax and expands a $. Pure.
  */
 export function wslArgv(distro: string, command: string[], timeoutMs: number): string[] {
-  return ['-d', distro, '--', 'timeout', '-k', String(WSL_KILL_AFTER_S), String(Math.ceil(timeoutMs / 1000)), ...command];
+  return ['-d', distro, '--exec', 'timeout', '-k', String(WSL_KILL_AFTER_S), String(Math.ceil(timeoutMs / 1000)), ...command];
 }
 
 /** Did `timeout` inside the distro end the run? It exits 124, or 137 when it had to kill; 137 before the limit is someone else's kill. Pure. */
@@ -183,11 +186,14 @@ export async function runTrellis(spec: TrellisSpec, deps: TrellisDeps = {}): Pro
   if (!py) return err('POF_TRELLIS_VENV not set (python with TRELLIS.2 + o_voxel installed)');
 
   const distro = spec.wslDistro ?? env.POF_TRELLIS_WSL;
+  // No shell reads these inside the distro, so a ~ would be taken as a folder of that name.
+  const homed = distro ? ([['POF_TRELLIS_ROOT', root], ['POF_TRELLIS_VENV', py]] as const).find(([, v]) => /^~(\/|$)/.test(v)) : undefined;
+  if (homed) return err(`${homed[0]} starts with ~ (${homed[1]}). Give the full path inside ${distro}, for example /home/you/…`);
   const script = spec.scriptPath ?? join(process.cwd(), 'scripts', 'visual-gen', 'pof_trellis.py');
   if (!fileExists(script)) return err(`pof_trellis.py not found at ${script}`);
   // Only the non-WSL interpreter is stat-able from here. Inside a distro the venv is not
   // on a Windows path, so a missing interpreter surfaces as a failed run whose own output
-  // tail (wsl.exe's or the shell's) becomes the error via processFailureReason — stated,
+  // tail (wsl.exe's or timeout's) becomes the error via processFailureReason — stated,
   // not silently skipped.
   if (!distro && !fileExists(py)) return err(`TRELLIS.2 venv python not found at ${py}`);
 
