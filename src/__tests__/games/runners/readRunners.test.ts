@@ -136,6 +136,15 @@ describe('readRunnerRoot', () => {
     expect(v.lanes.find((l) => l.id === 'lane-a')?.state).toBe('done');
   });
 
+  it('a lane that reported on the eve of a clock change is still done the next day (the day before is not always 24 h ago)', () => {
+    const { root } = fixture();
+    const reported = new Date('2026-10-24T18:00:00').toISOString();
+    w('runner/logs/lane-b/state.json', JSON.stringify({ lane: 'lane-b', reportedFor: reported, iterations: [it0()] }));
+    const v = readRunnerRoot(root, 'gtai', undefined, { now: () => new Date('2026-10-25T12:00:00'), git });
+    expect(v.schedule?.until).toBe(reported);
+    expect(v.lanes[1].state).toBe('done');
+  });
+
   it('falls back to the runner defaults without a launch.cmd, and says so', () => {
     const { root } = fixture();
     fs.rmSync(path.join(root, 'launch.cmd'));

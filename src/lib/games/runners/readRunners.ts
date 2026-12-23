@@ -42,9 +42,9 @@ const readText = (f: string): string => { try { return decodeLaneText(fs.readFil
 const readJson = <T,>(f: string): T | undefined => { try { return readLaneJsonFile(f) as T; } catch { return undefined; } };
 const hhmm = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 
-/** `--until 18:00 --freeze 17:00 --report-at 17:30` from the root's launch.cmd; night.mjs defaults otherwise. */
 /**
- * The root's schedule. `planTimes` always aims at the NEXT deadline, so a root that already reported for the one
+ * The root's schedule: `--until 18:00 --freeze 17:00 --report-at 17:30` from its launch.cmd, night.mjs defaults
+ * otherwise. `planTimes` always aims at the NEXT deadline, so a root that already reported for the one
  * before it (last night's, finished) would read as a fresh BUILD tomorrow: when any lane reported for the previous
  * deadline, the previous cycle is the one shown, and its phase at `now` is REPORT (deadline passed).
  */
@@ -55,7 +55,10 @@ export function scheduleOf(root: string, now: Date, reportedFor: readonly string
   try {
     const args = { ...(given.until ? { until: given.until } : {}), ...(given.freeze ? { freeze: given.freeze } : {}), ...(given.reportAt ? { reportAt: given.reportAt } : {}) };
     const next = planTimes(args, now);
-    const prev = new Date(next.until.getTime() - 24 * 3600_000).toISOString();
+    // The same clock time a day earlier, as the runner plans it: 23 or 25 h ago across a clock change.
+    const before = new Date(next.until);
+    before.setDate(before.getDate() - 1);
+    const prev = before.toISOString();
     const finished = reportedFor.includes(prev) && !reportedFor.includes(next.until.toISOString());
     const t = finished ? planTimes(args, new Date(Date.parse(prev) - 60_000)) : next;
     return {
