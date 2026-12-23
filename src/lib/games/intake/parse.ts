@@ -33,11 +33,20 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 const fail = (error: string): Result<never, string> => ({ ok: false, error });
 
+/** Why `id` can not be a rule or entity id of this game (the prompt states both halves), or null. */
+function idProblem(id: string, gameId: string, what: string): string | null {
+  const prefix = `${gameId}-`;
+  if (!id.startsWith(prefix) || id.length === prefix.length) return `${what} "${id}" must start with "${prefix}" (the key is global across games)`;
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) ? null : `${what} "${id}" may hold only lower case letters, digits and single hyphens`;
+}
+
 function parseRule(raw: unknown, where: string, ctx: IntakeParseContext): Result<ProjectRule, string> {
   if (!isObj(raw)) return fail(`${where}: kind "rule" needs a "rule" object`);
   for (const f of ['id', 'category', 'title', 'body'] as const) {
     if (!nonEmpty(raw[f])) return fail(`${where}: rule is missing "${f}"`);
   }
+  const badId = idProblem(String(raw.id), ctx.gameId, 'rule id');
+  if (badId) return fail(`${where}: ${badId}`);
   // Absent reads as `pof` (the canon convention), so a missing profile is a wrong profile.
   if (raw.profile !== ctx.authoringProfile) {
     const got = raw.profile === undefined ? 'absent (reads as "pof")' : `"${String(raw.profile)}"`;
@@ -54,10 +63,8 @@ function parseRule(raw: unknown, where: string, ctx: IntakeParseContext): Result
 
 function parseEntity(raw: unknown, where: string, ctx: IntakeParseContext): Result<IntakeEntityProposal, string> {
   if (!isObj(raw)) return fail(`${where}: kind "entity" needs an "entity" object`);
-  const prefix = `${ctx.gameId}-`;
-  if (!nonEmpty(raw.entityId) || !raw.entityId.startsWith(prefix) || raw.entityId.length === prefix.length) {
-    return fail(`${where}: entityId "${String(raw.entityId ?? '')}" must start with "${prefix}" (the entity key is global across games)`);
-  }
+  const badId = idProblem(nonEmpty(raw.entityId) ? raw.entityId : '', ctx.gameId, 'entityId');
+  if (badId || !nonEmpty(raw.entityId)) return fail(`${where}: ${badId}`);
   if (!nonEmpty(raw.catalogId) || !ctx.manifestCatalogs.includes(raw.catalogId)) {
     return fail(`${where}: catalogId "${String(raw.catalogId ?? '')}" is not a registered pipeline in ${ctx.gameId}'s manifest`
       + ` (${ctx.manifestCatalogs.length ? ctx.manifestCatalogs.join(', ') : 'the manifest is empty'})`);

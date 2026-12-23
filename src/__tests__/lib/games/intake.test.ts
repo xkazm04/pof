@@ -33,6 +33,13 @@ const parse = (proposals: unknown[], runId: unknown = 'run-1') => parseIntakeCal
 const errorOf = (r: ReturnType<typeof parse>) => (r.ok ? '' : r.error);
 
 describe('parseIntakeCallback', () => {
+  it('refuses a rule or entity id that is not a slug under the game prefix', () => {
+    expect(errorOf(parse([ruleP({}, { id: 'proj-naming' })]))).toMatch(/rule id "proj-naming" must start with "gtai-"/);
+    expect(errorOf(parse([ruleP({}, { id: 'gtai-Dark Tone' })]))).toMatch(/lower case letters, digits and single hyphens/);
+    expect(errorOf(parse([entityP({}, { entityId: 'gtai-../../pof' })]))).toMatch(/lower case letters, digits and single hyphens/);
+    expect(parse([ruleP(), entityP()]).ok).toBe(true);
+  });
+
   it('accepts a rule and an entity, defaulting scope, tags-less data and trimming', () => {
     const r = parse([ruleP(), entityP({ sourceSection: '  ## Cast  ' }, { tags: undefined, name: ' Beat Cop ' })], ' run-1 ');
     expect(r.ok).toBe(true);
