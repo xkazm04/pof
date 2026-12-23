@@ -121,13 +121,17 @@ function addContextHint(prompt: string): string {
 }
 
 function shorten(prompt: string): string {
-  // Remove markdown formatting, redundant whitespace, and parenthetical asides
+  // Only wording goes. Code keeps its arguments (`UPROPERTY(EditAnywhere)`, `if (bReady)`), a fenced
+  // block is left alone, and a clause after a single dash stays: it is often the instruction itself.
   return prompt
-    .replace(/\*\*([^*]+)\*\*/g, '$1')       // Remove bold
-    .replace(/\(.*?\)/g, '')                   // Remove parentheticals
-    .replace(/\s*—\s*[^.\n]*/g, '')           // Remove em-dash asides
-    .replace(/\n{3,}/g, '\n\n')               // Collapse blank lines
-    .replace(/^\s*[-*]\s+/gm, '- ')           // Normalize bullets
+    .split(/(```[\s\S]*?```)/)
+    .map((part, i) => (i % 2 === 1 ? part : part
+      .replace(/\*\*([^*]+)\*\*/g, '$1')       // Remove bold
+      .replace(/(?<!\b(?:if|for|while|switch|return))[ \t]+\([^()\n]*\)/g, '') // Remove spoken asides
+      .replace(/[ \t]+—[ \t]+[^—.\n]*[ \t]+—[ \t]+/g, ' ')                    // Remove paired em-dash asides
+      .replace(/\n{3,}/g, '\n\n')               // Collapse blank lines
+      .replace(/^[ \t]*[-*][ \t]+/gm, '- ')))    // Normalize bullets
+    .join('')
     .trim();
 }
 
@@ -140,22 +144,36 @@ function addVerification(prompt: string): string {
 }
 
 function swapOrdering(prompt: string): string {
-  // Find numbered sections and reverse their order
-  const numbered = prompt.match(/^\d+\.\s+[\s\S]*?(?=^\d+\.\s|$)/gm);
-  if (!numbered || numbered.length <= 1) return prompt;
+  // Reverse the first numbered list. A step is its numbered line plus every line under it; the blank
+  // lines between steps, and whatever follows the list, stay where they are.
+  const lines = prompt.split('\n');
+  const isStep = (l: string | undefined) => l !== undefined && /^\d+\.\s/.test(l);
+  const first = lines.findIndex(isStep);
+  if (first < 0) return prompt;
 
-  const reversed = [...numbered].reverse().map((block, i) => {
-    return block.replace(/^\d+\./, `${i + 1}.`);
+  const steps: { text: string[]; gap: string[] }[] = [];
+  let at = first;
+  // A heading ends the list, and so does a number that starts again at 1.
+  while (isStep(lines[at]) && (steps.length === 0 || !/^1\.\s/.test(lines[at]))) {
+    let stop = at + 1;
+    while (stop < lines.length && !isStep(lines[stop]) && !lines[stop].startsWith('#')) stop++;
+    if (!isStep(lines[stop])) {
+      // The last step ends at a blank line that nothing indented follows.
+      const blank = lines.findIndex((l, k) => k > at && k < stop && l.trim() === '' && !/^\s+\S/.test(lines[k + 1] ?? ''));
+      if (blank > 0) stop = blank;
+    }
+    let bodyEnd = stop;
+    while (bodyEnd > at + 1 && lines[bodyEnd - 1].trim() === '') bodyEnd--;
+    steps.push({ text: lines.slice(at, bodyEnd), gap: lines.slice(bodyEnd, stop) });
+    at = stop;
+  }
+  if (steps.length <= 1) return prompt;
+
+  const reordered = steps.flatMap(({ gap }, i) => {
+    const [head, ...body] = steps[steps.length - 1 - i].text;
+    return [head.replace(/^\d+\./, `${i + 1}.`), ...body, ...gap];
   });
-
-  let result = prompt;
-  for (let i = 0; i < numbered.length; i++) {
-    result = result.replace(numbered[i], `__SWAP_${i}__`);
-  }
-  for (let i = 0; i < reversed.length; i++) {
-    result = result.replace(`__SWAP_${i}__`, reversed[i]);
-  }
-  return result;
+  return [...lines.slice(0, first), ...reordered, ...lines.slice(at)].join('\n');
 }
 
 // ── Style classifier ────────────────────────────────────────────────────────
