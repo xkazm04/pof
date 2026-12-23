@@ -24,6 +24,7 @@ import { parseDrainFilter, type DrainFilter } from '@/lib/test-gate-runner';
 import { settleGatesFromTestRun } from '@/lib/test-gate-runner/settleFromTest';
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter } from '@/lib/test-gate-runner/drain-lease';
 import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
+import { syncSettledLifecycle } from '@/app/api/pipeline-artifacts/_lib/settledLifecycle';
 
 export async function POST(req: NextRequest) {
   try {
@@ -56,7 +57,9 @@ export async function POST(req: NextRequest) {
       return apiError(`drain in flight for ${scopeFromKey(acquired.conflict)} — refusing to settle over it`, 409);
     }
     try {
-      return apiSuccess(settleGatesFromTestRun(testName, body.result, filter));
+      const outcome = settleGatesFromTestRun(testName, body.result, filter);
+      syncSettledLifecycle(outcome.gates.filter((g) => g.status !== null));
+      return apiSuccess(outcome);
     } finally {
       releaseLeases(keys);
     }

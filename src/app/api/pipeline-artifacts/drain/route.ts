@@ -7,6 +7,7 @@ import { invalidRunOptions, parseDrainRequest } from '@/lib/test-gate-runner/dra
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter, __resetLeases } from '@/lib/test-gate-runner/drain-lease';
 import { resolveUprojectPath } from '@/lib/ue5-bridge/build-pipeline';
 import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
+import { syncSettledLifecycle } from '@/app/api/pipeline-artifacts/_lib/settledLifecycle';
 
 // The drain talks to a shared, non-reentrant UE editor — overlapping requests would clobber
 // each other and produce garbage verdicts. The lease (scoped per catalogId|entityId, global
@@ -111,6 +112,7 @@ export async function POST(req: NextRequest) {
         appOrigin: getOriginFromRequest(req),
       });
       const summary = await drainAll(executors, filter, request.limit != null ? { limit: request.limit } : undefined);
+      syncSettledLifecycle(summary.results.filter((r) => r.verdict).map((r) => r.job));
       return apiSuccess(summary);
     } finally {
       releaseLeases(keys);
