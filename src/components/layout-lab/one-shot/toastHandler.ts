@@ -28,8 +28,13 @@ export function setupOneShotToastHandler(): () => void {
 
   unsubs.push(
     eventBus.on('oneshot.failed', ({ payload }) => {
+      const { jobName, stepIndex, totalSteps, error } = payload;
+      // The event always carries a step number, but only a stop happened AT that step: when every
+      // step failed the number is just the last one.
       toast.error(
-        `${payload.jobName}: failed at step ${payload.stepIndex + 1}/${payload.totalSteps} — ${payload.error}`,
+        error === 'all steps failed' ? `${jobName}: all ${totalSteps} steps failed`
+          : error === 'cancelled' ? `${jobName}: cancelled at step ${stepIndex + 1} of ${totalSteps}`
+          : `${jobName}: failed at step ${stepIndex + 1} of ${totalSteps}: ${error}`,
       );
     }),
   );

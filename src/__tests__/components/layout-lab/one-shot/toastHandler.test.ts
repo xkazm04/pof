@@ -25,6 +25,16 @@ describe('one-shot completion toast', () => {
     expect(String(toast.warning.mock.calls[0][0])).toContain('3 failed');
   });
 
+  it('a run where every step failed says so instead of naming the last step', () => {
+    eventBus.emit('oneshot.failed', { jobId: 'j1', jobName: 'items', stepIndex: 11, totalSteps: 12, error: 'all steps failed' });
+    expect(toast.error).toHaveBeenCalledWith('items: all 12 steps failed');
+  });
+
+  it('a cancelled run is not reported as a failed step', () => {
+    eventBus.emit('oneshot.failed', { jobId: 'j1', jobName: 'items', stepIndex: 2, totalSteps: 12, error: 'cancelled' });
+    expect(toast.error).toHaveBeenCalledWith('items: cancelled at step 3 of 12');
+  });
+
   it('a run with no failed step stays a success', () => {
     eventBus.emit('oneshot.completed', { ...base, passed: 12, failed: 0 });
     expect(toast.warning).not.toHaveBeenCalled();
