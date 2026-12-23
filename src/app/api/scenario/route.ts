@@ -1,9 +1,13 @@
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { generateTexture, type ScenarioTextureOptions } from '@/lib/scenario';
 import { detectSeamsFromUrl } from '@/lib/visual-gen/seam-check';
 import { logger } from '@/lib/logger';
 
 export async function POST(request: Request) {
+  // Spends Scenario credit: refuse a cross-site POST (a text/plain form skips CORS preflight).
+  const denied = requireOperator(request);
+  if (denied) return denied;
   try {
     const body = await request.json().catch(() => undefined);
     // A body that is not a JSON object is the caller's error (400), not a server fault.

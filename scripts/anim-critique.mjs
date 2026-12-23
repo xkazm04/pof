@@ -49,7 +49,7 @@ if (npz || loopMarkersFile) body.loopIntent = oneshot ? 'oneshot' : 'loop';
 
 const res = await fetch(`${url}/api/verify/animation`, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', ...(process.env.POF_OPERATOR_TOKEN ? { 'x-operator-token': process.env.POF_OPERATOR_TOKEN } : {}) },
   body: JSON.stringify(body),
 });
 const env = await res.json().catch(() => null);

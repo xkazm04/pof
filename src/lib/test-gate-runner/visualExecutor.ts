@@ -87,7 +87,8 @@ export function makeVisualExecutor(opts: VisualExecutorOptions): GateExecutor {
       }
       const resp = await fetchImpl(`${opts.appOrigin}/api/verify/visual`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The route is operator-guarded; this server-side caller presents the token when one is configured.
+        headers: { 'Content-Type': 'application/json', ...(process.env.POF_OPERATOR_TOKEN ? { 'x-operator-token': process.env.POF_OPERATOR_TOKEN } : {}) },
         body: JSON.stringify({
           moduleId: job.catalogId,
           itemId: job.entityId,

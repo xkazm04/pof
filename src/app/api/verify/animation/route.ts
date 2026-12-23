@@ -12,6 +12,7 @@ import { NextRequest } from 'next/server';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { critiqueAnimation, type VisionImage } from '@/lib/anim-critique/critique';
 import type { VisionAnswer } from '@/lib/anim-critique/vision';
 import { sampleFilmstrip, type FilmstripSampling } from '@/lib/anim-critique/filmstrip';
@@ -21,6 +22,9 @@ import type { RoutedVisionAnswer } from '@/lib/vision/types';
 import type { LoopIntent } from '@/lib/motion-gate';
 
 export async function POST(request: NextRequest) {
+  // Sends local files to a metered model: no cross-site page, and no caller without the token when one is set.
+  const denied = requireOperator(request);
+  if (denied) return denied;
   let body: {
     name?: string;
     intent?: string;

@@ -106,6 +106,7 @@ After you have implemented this item AND confirmed the C++ build compiles, ${int
    \`${screenshotDir}\`
 3. POST that screenshot's absolute path to the app so it can run a Gemini vision check and record the verdict:
    \`POST ${opts.appOrigin}/api/verify/visual\`
+   If the \`POF_OPERATOR_TOKEN\` environment variable is set, send its value in an \`x-operator-token\` header.
    Body: \`{ ${modePrefix}"moduleId": "${opts.moduleId}", "itemId": "${opts.itemId}", "screenshotPath": "<absolute path to the newest png>" }\`${geminiAsk}
 4. Read the JSON response. On \`success\`, report the returned \`verdict\` and \`notes\` in your summary. This check is **advisory**: if \`verdict\` is \`"fail"\` (e.g. ${failExample}), flag it for the operator but do NOT loop trying to fix it unless asked. On \`success:false\`, surface the \`error\` text.
 
@@ -145,6 +146,7 @@ After the texture has been generated/downloaded, verify it is genuinely a seamle
 1. Identify ${pngRef}
 2. POST that PNG's absolute path to the app so it can run a Gemini vision check on the texture itself and record the verdict:
    \`POST ${opts.appOrigin}/api/verify/visual\`
+   If the \`POF_OPERATOR_TOKEN\` environment variable is set, send its value in an \`x-operator-token\` header.
    Body: \`{ "mode": "texture", "moduleId": "${opts.moduleId}", "itemId": "${opts.itemId}", "screenshotPath": "<absolute path to the texture png>" }\`
    Gemini is asked: is this a **seamless, tileable** texture? Note any obvious **seam**, **baked-in lighting/shadow**, or non-tileable feature.
 3. Read the JSON response. On \`success\`, report the returned \`verdict\` (\`pass\`/\`fail\`) and \`notes\`. This check is **advisory**: a \`"fail"\` (e.g. a visible seam or baked lighting) is flagged for the operator but does NOT block completing the item. On \`success:false\`, surface the \`error\` text.

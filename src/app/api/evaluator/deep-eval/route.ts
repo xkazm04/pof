@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { startDeepEvalJob, getDeepEvalJob, cancelDeepEvalJob } from '@/lib/evaluator/deep-eval-job';
 import { getEngineFacts } from '@/lib/engine-facts';
 import { MODULE_LABELS } from '@/lib/module-registry';
@@ -13,8 +14,11 @@ import { resolveBatchModules } from '@/lib/evaluator/stale-review-plan';
  *   Only the tab's Run buttons call it: a reload reattaches through GET and never starts one.
  * GET `?project=<path>` answers `{ job }` (the progress snapshot + result), or `{ job: null }`.
  * DELETE `?project=<path>` cancels, kills every in-flight CLI pass, and answers `{ job }`.
+ * POST and DELETE are operator-guarded: a start spawns the Claude CLI in the body's projectPath.
  */
 export const POST = withRoute(async (req: NextRequest) => {
+  const denied = requireOperator(req);
+  if (denied) return denied;
   const raw: unknown = await req.json().catch(() => undefined);
   // A body that is not a JSON object is the caller's error (400), not a server fault.
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -78,6 +82,8 @@ export const GET = withRoute(async (req: NextRequest) => {
 }, 'Failed to read deep evaluation');
 
 export const DELETE = withRoute(async (req: NextRequest) => {
+  const denied = requireOperator(req);
+  if (denied) return denied;
   const project = new URL(req.url).searchParams.get('project')?.trim();
   if (!project) return apiError('project is required', 400);
   return apiSuccess({ job: await cancelDeepEvalJob(project) });

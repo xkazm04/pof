@@ -18,6 +18,7 @@ import { logger } from '@/lib/logger';
 import { recognize } from '@/lib/vision/router';
 import { EFFORT_ORDER, type VisionEffort } from '@/lib/vision/types';
 import { CHECK_PROMPTS, type CheckMode } from '@/lib/vision/check-prompts';
+import { requireOperator } from '@/lib/api-auth';
 
 /** Normalised verdict written to the (shared) visual_verifications record. */
 interface NormalisedVerdict {
@@ -105,6 +106,9 @@ function normaliseVerdict(mode: CheckMode, raw: AnyVerdict): NormalisedVerdict {
 }
 
 export async function POST(request: NextRequest) {
+  // Sends a local file to a metered model: no cross-site page, and no caller without the token when one is set.
+  const denied = requireOperator(request);
+  if (denied) return denied;
   let body: {
     moduleId?: string; itemId?: string; screenshotPath?: string; projectPath?: string;
     mode?: string; effort?: string;

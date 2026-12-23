@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { apiSuccess, apiError, readJsonObject } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { getAudioDb as db } from '@/lib/audio-db-conn';
 import { getAudioProvider } from '@/lib/audio-gen/registry';
 import { computePromptHash } from '@/lib/audio-gen/prompt-hash';
@@ -75,6 +76,9 @@ interface PostBody {
 }
 
 export async function POST(request: NextRequest) {
+  // Spends provider credit: refuse a cross-site POST (a text/plain form skips CORS preflight).
+  const denied = requireOperator(request);
+  if (denied) return denied;
   const parsedBody = await readJsonObject(request);
   if (!parsedBody.ok) return parsedBody.error;
   const body = parsedBody.data as PostBody;
@@ -188,6 +192,8 @@ export async function GET() {
 interface PatchBody { assetId?: string; favorite?: boolean }
 
 export async function PATCH(request: NextRequest) {
+  const denied = requireOperator(request);
+  if (denied) return denied;
   const parsedBody = await readJsonObject(request);
   if (!parsedBody.ok) return parsedBody.error;
   const body = parsedBody.data as PatchBody;
@@ -210,6 +216,8 @@ export async function PATCH(request: NextRequest) {
  * AUDIO_DIR before anything is unlinked (`resolveAudioPath`).
  */
 export async function DELETE(request: NextRequest) {
+  const denied = requireOperator(request);
+  if (denied) return denied;
   const url = new URL(request.url);
   const assetId = url.searchParams.get('assetId');
   const setId = url.searchParams.get('setId');
