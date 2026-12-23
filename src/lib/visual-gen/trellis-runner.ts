@@ -20,7 +20,7 @@
  * TRELLIS.2 is Linux-only upstream ("currently tested only on Linux") and builds five
  * CUDA extensions (flash-attn, nvdiffrast, nvdiffrec, CuMesh, FlexGEMM, o-voxel), so on
  * a Windows workstation it runs inside WSL against the same GPU. Set POF_TRELLIS_WSL to
- * the distro name and the runner spawns `wsl.exe -d <distro> <python> <script> …`,
+ * the distro name and the runner spawns `wsl.exe -d <distro> -- timeout … <python> <script> …`,
  * translating the paths PoF owns (image, output, script) across the OS boundary and
  * translating the produced mesh path back. Paths that already live inside WSL (the venv
  * python, the checkout root) pass through untouched — see {@link toWslPath}.
@@ -99,6 +99,24 @@ export function fromWslPath(p: string): string {
   return m ? `${m[1].toUpperCase()}:/${m[2]}` : p;
 }
 
+/** How long the distro gives a run that ignores the first stop signal, and how much later Windows gives up. */
+const WSL_KILL_AFTER_S = 10;
+const WSL_OUTER_GRACE_MS = 20_000;
+
+/**
+ * The wsl.exe argv for a run with a time limit. Ending wsl.exe from Windows does not end what it
+ * started: that process lives inside the distro and would keep the graphics card. So coreutils
+ * `timeout` holds the limit there, and the limit outside comes later, as the fallback. Pure.
+ */
+export function wslArgv(distro: string, command: string[], timeoutMs: number): string[] {
+  return ['-d', distro, '--', 'timeout', '-k', String(WSL_KILL_AFTER_S), String(Math.ceil(timeoutMs / 1000)), ...command];
+}
+
+/** Did `timeout` inside the distro end the run? It exits 124, or 137 when it had to kill; 137 before the limit is someone else's kill. Pure. */
+function endedByWslLimit(code: number | null, ranMs: number, timeoutMs: number): boolean {
+  return code === 124 || (code === 137 && ranMs >= timeoutMs);
+}
+
 /** Argv for the inference script (after the interpreter). Pure. */
 export function buildTrellisArgs(script: string, spec: TrellisSpec, root: string, wsl = false): string[] {
   const p = (v: string) => (wsl ? toWslPath(v) : v);
@@ -174,13 +192,17 @@ export async function runTrellis(spec: TrellisSpec, deps: TrellisDeps = {}): Pro
   if (!distro && !fileExists(py)) return err(`TRELLIS.2 venv python not found at ${py}`);
 
   const args = buildTrellisArgs(script, spec, root, !!distro);
-  const [cmd, argv] = distro ? ['wsl.exe', ['-d', distro, '--', py, ...args]] : [py, args];
-
   const start = now();
   // 4B params + a 4096 PBR bake, and the first run also downloads the ~16GB model.
   // Default to a 40-min ceiling — well above Hunyuan's 15.
   const timeoutMs = spec.timeoutMs ?? 2_400_000;
-  const outcome = await run(cmd, argv, timeoutMs);
+  const ran = distro
+    ? await run('wsl.exe', wslArgv(distro, [py, ...args], timeoutMs), timeoutMs + WSL_OUTER_GRACE_MS)
+    : await run(py, args, timeoutMs);
+  const durationMs = now() - start - (ran.waitedMs ?? 0);
+  const outcome: ProcessOutcome = distro && endedByWslLimit(ran.code, durationMs, timeoutMs)
+    ? { ...ran, code: null, timedOut: true }
+    : ran;
   const parsed = parseTrellisOutput(outcome.stdout);
   const tool = distro ? `${basename(script)} (wsl -d ${distro})` : basename(script);
 
@@ -202,6 +224,6 @@ export async function runTrellis(spec: TrellisSpec, deps: TrellisDeps = {}): Pro
     previewPath: back(parsed.previewPath),
     previewError: parsed.previewError,
     diagnostics: parsed.diagnostics,
-    durationMs: now() - start - (outcome.waitedMs ?? 0),
+    durationMs,
   };
 }

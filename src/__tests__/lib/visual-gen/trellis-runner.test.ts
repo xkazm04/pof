@@ -105,10 +105,46 @@ describe('runTrellis (orchestration, deps-seam)', () => {
       { run, fileExists: () => true, env: { ...ENV, POF_TRELLIS_WSL: 'Ubuntu' }, now: () => 1 },
     );
     expect(seen[0].cmd).toBe('wsl.exe');
-    expect(seen[0].args.slice(0, 4)).toEqual(['-d', 'Ubuntu', '--', '/home/u/t2env/bin/python']);
+    expect(seen[0].args.slice(0, 3)).toEqual(['-d', 'Ubuntu', '--']);
+    expect(seen[0].args).toContain('/home/u/t2env/bin/python');
     expect(res.ok).toBe(true);
     // Reported as a WSL path, handed back to PoF as a Windows one.
     expect(res.meshPath).toBe('C:/pof/out.glb');
+  });
+
+  /** Killing wsl.exe from Windows does not reach the Linux process, so the limit has to run inside the distro. */
+  it('a run inside WSL carries its own time limit, which ends before the one outside', async () => {
+    const seen: { args: string[]; timeoutMs: number }[] = [];
+    const res = await runTrellis(
+      { imagePath: 'C:/pof/in.png', outputPath: 'C:/pof/out.glb', scriptPath: 'C:/pof/s.py', timeoutMs: 600_000 },
+      {
+        run: async (_cmd, args, timeoutMs) => { seen.push({ args, timeoutMs }); return { stdout: 'POF_T2_LOAD_S=44', code: 124 }; },
+        fileExists: () => true, env: { ...ENV, POF_TRELLIS_WSL: 'Ubuntu' }, now: () => 1,
+      },
+    );
+    expect(seen[0].args.slice(0, 8)).toEqual(
+      ['-d', 'Ubuntu', '--', 'timeout', '-k', '10', '600', '/home/u/t2env/bin/python'],
+    );
+    expect(seen[0].timeoutMs).toBeGreaterThan(610_000);
+    expect(res.error).toMatch(/timed out after 10 min/);
+  });
+
+  it('a run killed inside WSL before its limit is not called a timeout', async () => {
+    const res = await runTrellis(SPEC, {
+      run: async () => ({ stdout: '', code: 137 }), fileExists: () => true,
+      env: { ...ENV, POF_TRELLIS_WSL: 'Ubuntu' }, now: () => 1,
+    });
+    expect(res.error).toMatch(/exited with code 137/);
+  });
+
+  it('a run outside WSL has one limit, the process seam\'s own', async () => {
+    const seen: { args: string[]; timeoutMs: number }[] = [];
+    await runTrellis({ ...SPEC, timeoutMs: 600_000 }, {
+      run: async (_cmd, args, timeoutMs) => { seen.push({ args, timeoutMs }); return { stdout: '', code: 1 }; },
+      fileExists: () => true, env: ENV, now: () => 1,
+    });
+    expect(seen[0].args).not.toContain('timeout');
+    expect(seen[0].timeoutMs).toBe(600_000);
   });
 
   it('errors when POF_TRELLIS_ROOT is unset', async () => {
