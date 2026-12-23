@@ -1,10 +1,14 @@
 import { isContentInvariant, markContentInvariant } from '@/lib/catalog/acceptance/contentInvariant';
 import { tagRequiredFields } from '@/lib/catalog/acceptance/requiredFields';
+import { isUnset } from '@/lib/catalog/acceptance/markers';
 import type { AcceptanceResult, Checker } from '@/lib/catalog/acceptance/types';
 
 const pass = (label: string, detail: string): AcceptanceResult => ({ label, tier: 'L0', status: 'pass', detail });
 const fail = (label: string, detail: string, reason: string): AcceptanceResult =>
   ({ label, tier: 'L0', status: 'fail', detail, reason });
+
+const pending = (label: string, detail: string, reason: string): AcceptanceResult =>
+  ({ label, tier: 'L0', status: 'pending', detail, reason });
 
 function objectAt(data: Record<string, unknown>, field: string): Record<string, unknown> | null {
   const value = field.split('.').reduce<unknown>(
@@ -43,9 +47,11 @@ export function fieldsRequiredWhen(
       : normalized === value.toLowerCase());
     if (!applies) return pass(label, `${condition} does not apply`);
     const missing = keys.filter((key) => obj[key] == null);
-    return missing.length === 0
-      ? pass(label, `${condition}: ${keys.join(' / ')} populated`)
-      : fail(label, `${missing.join(', ')} missing`, `field "${field}" ${condition} and is missing: ${missing.join(', ')}`);
+    if (missing.length) return fail(label, `${missing.join(', ')} missing`, `field "${field}" ${condition} and is missing: ${missing.join(', ')}`);
+    // A blank text or a declared gap is there but holds no value: unpopulated, as fieldsPopulated reads it.
+    const unset = keys.filter((key) => isUnset(obj[key]));
+    if (unset.length) return pending(label, `${unset.join(', ')} not stated`, `field "${field}" ${condition} and does not state: ${unset.join(', ')} (blank, or a declared gap)`);
+    return pass(label, `${condition}: ${keys.join(' / ')} populated`);
   }, {
     field,
     shape: `${condition}, also include ${keys.join(', ')}`,
@@ -63,6 +69,7 @@ export function entryFieldsRequiredWhen(
   return tagRequiredFields((data) => {
     if (!Array.isArray(data[field])) return fail(label, 'not an array', `field "${field}" must be an array of entries`);
     const entries = data[field] as unknown[];
+    let unstated: string | null = null;
     for (let index = 0; index < entries.length; index++) {
       const entry = entries[index];
       if (entry == null || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -78,7 +85,11 @@ export function entryFieldsRequiredWhen(
       if (missing.length) {
         return fail(label, `entry ${index} incomplete`, `field "${field}"[${index}] declares ${discriminator}="${declared}" and is missing: ${missing.join(', ')}`);
       }
+      const unset = keys.filter((key) => isUnset(obj[key]));
+      if (unset.length) unstated ??= `field "${field}"[${index}] declares ${discriminator}="${declared}" and does not state: ${unset.join(', ')} (blank, or a declared gap)`;
     }
+    // A missing field anywhere fails first; only then does an unstated one hold the step.
+    if (unstated) return pending(label, 'an entry leaves a field unstated', unstated);
     return pass(label, `${entries.length} conditional entr${entries.length === 1 ? 'y' : 'ies'} checked`);
   }, {
     field,
