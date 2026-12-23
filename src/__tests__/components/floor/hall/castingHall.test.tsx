@@ -129,3 +129,16 @@ it('the Character file link works with the live reader\'s l1.id', async () => {
   fireEvent.click(link);
   expect(onOpen).toHaveBeenCalledWith('characters', 'character', 'kerf');
 });
+
+it('blind listening keeps the name out of the reply bar and its button', async () => {
+  seed('open');
+  const c = await open();
+  await click(c, 'Cast Kerf B');
+  await act(async () => { fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Blind listen'))!); });
+  const bar = () => c.querySelector('[data-role="hall-reply-bar"]')!.textContent ?? '';
+  expect(bar()).not.toContain('Kerf B');
+  expect(confirmBtn(c)!.textContent).toContain('Cast Take R1 · 2');
+  expect(says(c)).toContain('Enter casts "Take R1 · 2" for Kerf');
+  await act(async () => { fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Reveal names'))!); });
+  expect(confirmBtn(c)!.textContent).toContain('Cast Kerf B');
+});

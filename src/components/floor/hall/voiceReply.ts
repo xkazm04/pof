@@ -55,13 +55,15 @@ export function voicePlan(e: Entry, q: Draft): ReplyPlan {
     const own = voiceNoteOf(q, t).trim();
     return { voiceId: t.id, verdict: markOf(q, t) ?? 'decline' as const, ...(own ? { note: own } : {}) };
   });
+  // Blind listening hides the name here too, as on its row.
+  const castName = cast ? (q.blind ? `Take ${cast.ref}` : cast.label) : '';
   const again = verdicts.filter((v) => v.verdict === 'iterate').length;
   const says = cast
-    ? `Enter casts "${cast.label}" for ${e.name} and closes round ${round.n}.`
+    ? `Enter casts "${castName}" for ${e.name} and closes round ${round.n}.`
       + (unmarked ? ` The ${voices(unmarked)} you did not mark ${unmarked === 1 ? 'is' : 'are'} sent as declined.` : '')
       + ' Casting also saves the voice at the voice provider.'
     : `Enter closes round ${round.n} with nobody cast: ${again} to iterate, ${verdicts.length - again} declined.`
       + (note ? '' : ' A note for the next round helps.');
-  return { label: cast ? `Cast ${cast.label}` : 'Send verdicts', valid: true, placeholder, says,
+  return { label: cast ? `Cast ${castName}` : 'Send verdicts', valid: true, placeholder, says,
     write: { door: 'voice/casting', gameId: round.gameId, body: { roundId: round.id, verdicts, ...(note ? { note } : {}) }, says: '' } };
 }
