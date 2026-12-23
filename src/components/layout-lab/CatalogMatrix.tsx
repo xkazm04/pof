@@ -1,7 +1,7 @@
 'use client';
 
 import '@/lib/catalog/pipelines/registry.generated';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useCachedArtifacts, retryArtifacts } from './labArtifactCache';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
@@ -29,6 +29,7 @@ import { SavedEntitiesNotice } from './SavedEntitiesNotice';
 import { usePersistedEntityRead } from './hooks/usePersistedEntityHydration';
 import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import type { LabTheme } from './theme';
+import { useUnsent } from '@/hooks/useUnsent';
 import type { LabGroup } from './useLabCatalogData';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -103,10 +104,9 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
   );
 
   // Triage: the board is ranked by the coach ladder then entity id (never storage order) and a
-  // predicate (rung chip / column header) filters it. Keyed by catalog, so a switch clears it.
-  const [triage, setTriage] = useState<{ catalogId: string; p: TriagePredicate | null }>({ catalogId, p: null });
-  const predicate = triage.catalogId === catalogId ? triage.p : null;
-  const setPredicate = (p: TriagePredicate | null) => setTriage({ catalogId, p });
+  // predicate (rung chip / column header) filters it. Each catalog keeps its own for this tab, so the way back
+  // from a cell leads to the board that was left.
+  const [predicate, setPredicate] = useUnsent<TriagePredicate | null>(`matrix-filter:${catalogId}`, null);
   const tally = useMemo(() => tallyRungs(rows), [rows]);
   const shown = useMemo(() => filterMatrixRows(rankMatrixRows(rows), predicate), [rows, predicate]);
   const queue = useMemo(() => (predicate ? buildWorkQueue(shown, predicate, catalogId) : null), [shown, predicate, catalogId]);

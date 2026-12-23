@@ -69,7 +69,7 @@ const rowIds = (c: HTMLElement) => bodyRows(c).map((tr) => tr.querySelector('[da
 const ready = (c: HTMLElement) => waitFor(() => expect(c.querySelector('[data-cell="e3::StepA"]')?.getAttribute('data-status')).toBe('fail'));
 
 afterEach(cleanup);
-beforeEach(() => { vi.clearAllMocks(); _resetArtifactCache(); });
+beforeEach(() => { vi.clearAllMocks(); _resetArtifactCache(); sessionStorage.clear(); });
 
 describe('CatalogMatrix triage', () => {
   it('ranks the board by the coach ladder, then entity id — never storage order', async () => {
@@ -97,6 +97,22 @@ describe('CatalogMatrix triage', () => {
     expect(queue.items).toHaveLength(2);
     expect({ catalogId: queue.catalogId, entityId: queue.items[0].entityId, stepIndex: queue.items[0].stepIndex })
       .toEqual({ catalogId: 'fixtures', entityId: 'e2', stepIndex: 2 });
+  });
+
+  it('keeps the filter while a cell is looked at, until it is taken off', async () => {
+    const chip = (c: HTMLElement) => c.querySelector('[data-testid="triage-chip-deferred"]') as HTMLElement;
+    const first = renderMatrix();
+    await ready(first.container);
+    fireEvent.click(chip(first.container));
+    first.unmount(); // the cell opened its step, the board is gone
+    const back = renderMatrix();
+    await waitFor(() => expect(rowIds(back.container)).toEqual(['e2', 'e5']));
+    fireEvent.click(chip(back.container));
+    expect(bodyRows(back.container)).toHaveLength(5);
+    back.unmount();
+    const again = renderMatrix();
+    await ready(again.container);
+    expect(bodyRows(again.container)).toHaveLength(5);
   });
 
   it('[guard] with no predicate: every row and every cell button, and a cell click opens that step', async () => {
