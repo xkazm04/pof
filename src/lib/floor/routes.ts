@@ -33,7 +33,7 @@ export const floorRoutes = {
   l0: (gameId: string): string => `${g(gameId)}/floor`,
   /** FloorL1: one room's collection (facets, rows with coverage, economy items, facts/lists/cards). */
   l1: (gameId: string, room: string): string => `${g(gameId)}/floor/l1/${seg(room)}`,
-  /** FloorL2: one item page of a kind (questmap, character, zone, weapon, ability, spell, economy, achievement, graphics). */
+  /** FloorL2: one item page of a kind (`L2_KINDS`, `model/l2.ts`). */
   l2: (gameId: string, kind: string, key: string): string => `${g(gameId)}/floor/l2/${seg(kind)}/${seg(key)}`,
   /** FloorL2Index: which L1 rows open which L2 pages, per room. */
   l2Index: (gameId: string): string => `${g(gameId)}/floor/l2`,

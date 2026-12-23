@@ -1,6 +1,6 @@
 /**
- * `GET /api/games/[gameId]/floor/l2/[kind]/[key]` - one `FloorL2` page (the Desk): questmap, character, zone, weapon,
- * ability, spell, economy, achievement or graphics (`_game`). An unknown kind or key is 404. Parsed against
+ * `GET /api/games/[gameId]/floor/l2/[kind]/[key]` - one `FloorL2` page (the Desk) of a kind in `L2_KINDS`
+ * (`model/l2.ts`; the graphics page's key is `_game`). An unknown kind or key is 404. Parsed against
  * `FloorL2Schema` before it leaves (`serveFloor`).
  */
 import type { NextRequest } from 'next/server';

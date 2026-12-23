@@ -4,8 +4,7 @@
  *
  *  - `FloorL0`   one game's plan: meta, groups, areas (figures + honesty state), Hall figures (`model/l0.ts`)
  *  - `FloorL1`   one room's collection: facets, rows with coverage, kind hint, facts/lists/cards, economy (`model/l1.ts`)
- *  - `FloorL2`   one record's page: questmap, character, zone/arena (+ survey), weapon/ability/spell, economy,
- *                achievement, graphics (`model/l2.ts`)
+ *  - `FloorL2`   one record's page; its kinds are `L2_KINDS` (`model/l2.ts`)
  *  - `FloorLore` the story world's coverage: the `pof.lore/1` contract itself (`@pof-std/contracts`)
  *  - `FloorHall` decisions, explorations, voice casting, operations, agents (`model/hall.ts`)
  *
