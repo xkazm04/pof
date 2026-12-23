@@ -13,6 +13,7 @@
  */
 
 import { spawn, exec, type ChildProcess } from 'child_process';
+import { StringDecoder } from 'string_decoder';
 import { resolveAutonomousMcpArgs } from '@/lib/claude-terminal/mcp-config';
 
 // ── Process-tree kill (shared by every harness spawn) ────────────────────────
@@ -268,44 +269,53 @@ export function spawnClaudeSession(
     proc.stdin.write(prompt);
     proc.stdin.end();
 
-    proc.stdout.on('data', (data: Buffer) => {
-      const text = data.toString();
-      fullOutput += text;
+    // A pipe delivers BYTES, not lines: one stream-json message (a long result, the final cost)
+    // regularly spans two chunks. The decoder holds a split character and `pending` holds the
+    // unfinished line, so a message is parsed once it is whole; `settle` flushes the last one.
+    const decoder = new StringDecoder('utf8');
+    let pending = '';
 
-      // Parse stream-json lines to extract assistant text and metadata
-      for (const line of text.split('\n')) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        try {
-          const parsed = JSON.parse(trimmed);
-          if (parsed.type === 'system' && parsed.subtype === 'init' && parsed.session_id) {
-            sessionId = parsed.session_id;
-          }
-          if (parsed.type === 'result') {
-            // Current Claude CLIs report `total_cost_usd`; older ones used `cost_usd`.
-            // Accept either, or the harness budget governor never sees any spend.
-            const reported = parsed.total_cost_usd ?? parsed.cost_usd;
-            if (typeof reported === 'number') costUsd = reported;
-            // The result message may also contain the final text
-            if (parsed.result?.text) assistantText += parsed.result.text;
-          }
-          // Extract text from assistant messages
-          if (parsed.type === 'assistant') {
-            const content = parsed.message?.content;
-            if (Array.isArray(content)) {
-              for (const block of content) {
-                if (block.type === 'text' && block.text) {
-                  assistantText += block.text;
-                  opts.onOutput?.(block.text);
-                }
+    const readLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed.type === 'system' && parsed.subtype === 'init' && parsed.session_id) {
+          sessionId = parsed.session_id;
+        }
+        if (parsed.type === 'result') {
+          // Current Claude CLIs report `total_cost_usd`; older ones used `cost_usd`.
+          // Accept either, or the harness budget governor never sees any spend.
+          const reported = parsed.total_cost_usd ?? parsed.cost_usd;
+          if (typeof reported === 'number') costUsd = reported;
+          // The result message may also contain the final text
+          if (parsed.result?.text) assistantText += parsed.result.text;
+        }
+        // Extract text from assistant messages
+        if (parsed.type === 'assistant') {
+          const content = parsed.message?.content;
+          if (Array.isArray(content)) {
+            for (const block of content) {
+              if (block.type === 'text' && block.text) {
+                assistantText += block.text;
+                opts.onOutput?.(block.text);
               }
             }
           }
-        } catch {
-          // Not JSON, ignore
         }
+      } catch {
+        // Not JSON, ignore
       }
-    });
+    };
+
+    const readText = (text: string) => {
+      fullOutput += text;
+      const lines = (pending + text).split('\n');
+      pending = lines.pop() ?? '';
+      for (const line of lines) readLine(line);
+    };
+
+    proc.stdout.on('data', (data: Buffer) => readText(decoder.write(data)));
 
     proc.stderr.on('data', (data: Buffer) => {
       const text = data.toString().trim();
@@ -329,6 +339,9 @@ export function spawnClaudeSession(
       clearTimeout(timeout);
       // Never let a stuck kill-report stall the loop — the process is already gone.
       if (killReport) await Promise.race([killReport, delay(KILL_CONFIRM_TIMEOUT_MS)]);
+      readText(decoder.end());
+      readLine(pending);
+      pending = '';
       resolve({
         output: assistantText || fullOutput,
         costUsd,
