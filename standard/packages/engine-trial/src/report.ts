@@ -96,7 +96,10 @@ export const ISOLATION_ORDER: readonly EnvIsolation[] = ['none', 'document-isola
 export interface ProbeReport {
   format: 'pof.trial-probe/1';
   at: string;
+  /** HEAD when the run started; with `dirty`, what was measured. */
   commit: string;
+  /** The paths under `standard/` that differed from `commit` then, the evidence folder left out. Absent in reports from before it was recorded. */
+  dirty?: string[] | 'unmeasured';
   machine: { os: string; cpu: string; gpu: string };
   cells: ProbeCell[];
   /** What the sandboxed frame can reach, two records per browser (isolation 'none', then 'document-isolation-policy'). */
@@ -345,6 +348,13 @@ function checksTable(cells: readonly ProbeCell[]): string[] {
   return [...out, ...notRunLines(cells)];
 }
 
+/** The commit, and what of the measured files it does not hold. */
+export function codeText(r: { commit: string; dirty?: string[] | 'unmeasured' }): string {
+  if (r.dirty === undefined || r.dirty.length === 0) return r.commit;
+  if (r.dirty === 'unmeasured') return `${r.commit}, uncommitted paths unmeasured`;
+  return `${r.commit}, with ${r.dirty.length} uncommitted path(s) under standard/ (${esc(r.dirty.slice(0, 3).join(', '))}${r.dirty.length > 3 ? ', ...' : ''})`;
+}
+
 /**
  * One row per browser and api, a column per executor; the browsers with their versions and renderer strings; the
  * kernel's size; the presentation and conformance results; the memory table; then the failures of every non-pass
@@ -360,7 +370,7 @@ export function toMarkdown(r: ProbeReport, o: { partial?: boolean } = {}): strin
     '# Phase 1a probe',
     '',
     `- at: ${r.at}`,
-    `- commit: ${r.commit}`,
+    `- commit: ${codeText(r)}`,
     `- machine: ${esc(r.machine.os)}; cpu ${esc(r.machine.cpu)}; gpu ${esc(r.machine.gpu)}`,
     o.partial
       ? `- phase check: **does not apply** (a partial run: --only or --browsers; ${verdict.blocking.length} blocking of ${r.cells.length} cells)`

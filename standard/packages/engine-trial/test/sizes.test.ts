@@ -81,6 +81,7 @@ describe('sizes', () => {
 
   it('the Markdown says which content the runtime loads, prints both sums and lists what neither contains', () => {
     const md = sizesMarkdown(report());
+    expect(sizesMarkdown(report({ dirty: ['standard/a.ts'] }))).toContain('- at: now; commit: abc, with 1 uncommitted path(s) under standard/ (standard/a.ts)\n');
     expect(md).toContain(`${BUDGET_BYTES.toLocaleString('en-US')}`);
     expect(md).toContain('Which content the runtime loads today: the AS-BUILT first-frame content, the root layer at level 0');
     expect(md).toContain('The D11 bootstrap set (the root with capped textures and the spawn cell\'s coarse layer) is PLANNED');

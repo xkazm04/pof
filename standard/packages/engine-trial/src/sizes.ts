@@ -41,6 +41,7 @@ import { LEVELS_V1, cellAt, shardCounts } from '@pof-std/engine-world';
 import type { Measured } from './phase2.ts';
 import type { Phase2Executor } from './phase2Report.ts';
 import { openReferenceWorld } from './references.ts';
+import { codeText } from './report.ts';
 
 export const BUDGET_BYTES = 4_194_304;
 const PACKAGES = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
@@ -133,6 +134,8 @@ export interface SizesReport {
   format: 'pof.trial-sizes/1';
   at: string;
   commit: string;
+  /** The paths under `standard/` that differ from `commit`: the bundles are built from the working tree. */
+  dirty?: string[] | 'unmeasured';
   executors: { executor: Phase2Executor; bundle: Bundle; contains: string; leavesOut: string }[];
   decodeWorker: ByteSize;
   basisJs: ByteSize;
@@ -266,7 +269,7 @@ async function contentBytes(worldDir: string): Promise<Pick<SizesReport, 'bootst
   };
 }
 
-export async function measureSizes(o: { worldDir: string; at: string; commit: string }): Promise<SizesReport> {
+export async function measureSizes(o: { worldDir: string; at: string; commit: string; dirty?: string[] | 'unmeasured' }): Promise<SizesReport> {
   const executors: SizesReport['executors'] = [];
   for (const executor of ['poof', 'playcanvas', 'wgpu'] as const) {
     const e = EXECUTOR_ENTRIES[executor];
@@ -274,7 +277,7 @@ export async function measureSizes(o: { worldDir: string; at: string; commit: st
   }
   const worker = await bundleEntry(undefined, DECODE_WORKER);
   return {
-    format: 'pof.trial-sizes/1', at: o.at, commit: o.commit, executors,
+    format: 'pof.trial-sizes/1', at: o.at, commit: o.commit, ...(o.dirty === undefined ? {} : { dirty: o.dirty }), executors,
     decodeWorker: { rawBytes: worker.rawBytes, brotliBytes: worker.brotliBytes },
     basisJs: measureBytes(new Uint8Array(readFileSync(join(BASIS_DIR, 'basis_transcoder.js')))),
     basisWasm: measureBytes(new Uint8Array(readFileSync(join(BASIS_DIR, 'basis_transcoder.wasm')))),
@@ -294,7 +297,7 @@ export function sizesMarkdown(r: SizesReport): string {
   const docs = r.bootstrap.documents;
   const out = [
     '# Phase 2: download sizes', '',
-    `- at: ${r.at}; commit: ${r.commit}`,
+    `- at: ${r.at}; commit: ${codeText(r)}`,
     `- budget per executor: ${BUDGET_BYTES.toLocaleString('en-US')} bytes (code and documents as Brotli-11, blobs as stored)`,
     '',
     'Which content the runtime loads today: the AS-BUILT first-frame content, the root layer at level 0, which is what the runtime fetches before it can draw anything. The D11 bootstrap set (the root with capped textures and the spawn cell\'s coarse layer) is PLANNED: no code path asks for the capped root, so it is not what the runtime loads, and its sum says what the plan would cost, not what a first load costs now.',

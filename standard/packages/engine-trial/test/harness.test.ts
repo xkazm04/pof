@@ -23,6 +23,8 @@ describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
     expect(r.cells[0].browserVersion).not.toBe('unmeasured');
     expect(r.cells[0].ms).toBeGreaterThan(0);
     expect(r.commit).toMatch(/^[0-9a-f]{40}$/);
+    // Whatever this checkout holds: the paths are named, or none are.
+    expect(Array.isArray(r.dirty)).toBe(true);
     expect(r.env).toEqual([]);
     expect(r.kernel).toBeUndefined();
     // SwiftShader is a software rasteriser, not the machine's GPU: a SwiftShader-only run leaves it unmeasured.

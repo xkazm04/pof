@@ -258,6 +258,16 @@ describe('toMarkdown: the environment table', () => {
     expect(toMarkdown({ ...r, env: [env({})] })).not.toContain('## Texture targets');
   });
 
+  it('says beside the commit which paths under standard/ it does not hold', () => {
+    const line = (dirty?: string[] | 'unmeasured') => toMarkdown({ ...report([cell({})]), ...(dirty === undefined ? {} : { dirty }) }).split('\n').find((l) => l.startsWith('- commit:'));
+    expect(line(['a', 'b', 'c', 'd'])).toBe('- commit: abc123, with 4 uncommitted path(s) under standard/ (a, b, c, ...)');
+    expect(line(['a'])).toBe('- commit: abc123, with 1 uncommitted path(s) under standard/ (a)');
+    expect(line([])).toBe('- commit: abc123');
+    expect(line('unmeasured')).toBe('- commit: abc123, uncommitted paths unmeasured');
+    // A report from before the paths were recorded says nothing about them.
+    expect(line()).toBe('- commit: abc123');
+  });
+
   it('prints no environment section when there are no records', () => {
     expect(toMarkdown(report([cell({})]))).not.toContain('## Environment');
   });

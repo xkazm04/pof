@@ -31,6 +31,7 @@ export const SWIFTSHADER_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swi
 const GPU_ARGS = ['--use-angle=default', '--ignore-gpu-blocklist', '--enable-gpu'];
 const LOAD_TIMEOUT_MS = 60_000;
 const UNMEASURED = 'unmeasured';
+const REPO = fileURLToPath(new URL('../../../../', import.meta.url));
 /**
  * Browsers whose WebGL renderer names the machine's GPU, first wins. chromium-swiftshader is absent on
  * purpose: a software rasteriser is not the machine's GPU, so a SwiftShader-only run leaves gpu unmeasured.
@@ -72,9 +73,26 @@ const isTimeout = (e: unknown): boolean => e instanceof Error && e.name === 'Tim
 /** The repository's HEAD commit, or 'unmeasured' when git cannot say. */
 export function gitCommit(): string {
   try {
-    const repo = fileURLToPath(new URL('../../../../', import.meta.url));
-    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     return /^[0-9a-f]{40}$/.test(sha) ? sha : UNMEASURED;
+  } catch {
+    return UNMEASURED;
+  }
+}
+
+/** The run's own output folder: a changed file there is the run's evidence, not its code. */
+const EVIDENCE_PATH = 'standard/trials/evidence/';
+
+/** The paths `git status --porcelain` lists, the run's own output folder (`standard/trials/evidence/`) left out. */
+export function dirtyPaths(porcelain: string): string[] {
+  return porcelain.split(/\r?\n/).filter((l) => l.length > 3).map((l) => l.slice(3).replace(/^"|"$/g, ''))
+    .filter((p) => !(p.split(' -> ').pop() ?? p).startsWith(EVIDENCE_PATH));
+}
+
+/** The changed or untracked paths under `standard/`, or 'unmeasured' when git cannot say. */
+function uncommittedPaths(): string[] | 'unmeasured' {
+  try {
+    return dirtyPaths(execFileSync('git', ['status', '--porcelain', '--', 'standard'], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }));
   } catch {
     return UNMEASURED;
   }
@@ -211,6 +229,9 @@ export async function runBrowserCells(browser: Browser, plan: readonly CellPlan[
 
 export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
   const at = new Date().toISOString();
+  // Read before the first page: the server serves the working tree, and other sessions commit while the matrix runs.
+  const commit = gitCommit();
+  const dirty = uncommittedPaths();
   const plan = planCells(o);
   const timeoutMs = o.cellTimeoutMs ?? 30_000;
   const cells: ProbeCell[] = [];
@@ -254,7 +275,8 @@ export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
   return {
     format: 'pof.trial-probe/1',
     at,
-    commit: gitCommit(),
+    commit,
+    dirty,
     machine: { os: `${type()} ${release()} ${arch()}`, cpu: cpus()[0]?.model.trim() || UNMEASURED, gpu },
     cells,
     env: [],

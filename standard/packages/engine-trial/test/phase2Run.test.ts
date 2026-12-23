@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Thresholds } from '../src/compare.ts';
+import { dirtyPaths } from '../src/matrix.ts';
 import { CULL_CHECK_FORMAT, phaseCheck, type CodeState, type CullCheck, type Phase2Report } from '../src/phase2Report.ts';
 import {
-  INTERRUPTED, addHost, commonTarget, conformanceCount, diagnosisText, dirtyPaths, indexDifferences, parsePhase2Args, partialFailed, planPhase2Cells, readCodeState,
+  INTERRUPTED, addHost, commonTarget, conformanceCount, diagnosisText, indexDifferences, parsePhase2Args, partialFailed, planPhase2Cells, readCodeState,
   referenceProblems, runPhase2Command, runPhase2Matrix, targetFor, type DriverBrowser, type OpenedReferences, type PageAnswer, type PageDriver,
 } from '../src/phase2Run.ts';
 import type { ReferenceEntry } from '../src/references.ts';

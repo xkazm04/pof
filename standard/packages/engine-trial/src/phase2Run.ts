@@ -50,7 +50,7 @@ import type { TrialFrameResult } from '../harness/frame.ts';
 import type { TrialHostState } from '../harness/host.ts';
 import type { HostServices, ServiceCounters, TrialWorldResult, ViewsResult } from '../harness/world.ts';
 import { compareCapture, type Comparison, type Thresholds } from './compare.ts';
-import { browserVersion, firstLine, launchBrowser } from './matrix.ts';
+import { browserVersion, dirtyPaths, firstLine, launchBrowser } from './matrix.ts';
 import type { Measured } from './phase2.ts';
 import {
   COMMON_TARGET_ORDER, EXIT_ROUTE, MODE_ORDER, PHASE2_APIS, PHASE2_BROWSERS, PHASE2_EXECUTORS, PHASE2_FORMAT, PHASE2_VIEW_IDS, PROBE_CONFORMANCE_STEPS, cellName, codeStateProblems,
@@ -104,8 +104,6 @@ const REPO = fileURLToPath(new URL('../../../../', import.meta.url));
 const KERNEL_WASM = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/poof_kernel_bg.wasm', import.meta.url));
 /** Its wasm-bindgen glue, served at `/kernel/poof_kernel.js`: the other half of what the kernel's pages execute. */
 const KERNEL_GLUE = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/poof_kernel.js', import.meta.url));
-/** The run's own output folder: a changed file there is the run's evidence, not its code. */
-const EVIDENCE_PATH = 'standard/trials/evidence/';
 /** How long the runner waits for the host page's kept state when a page has answered nothing. */
 const DIAGNOSIS_MS = 5_000;
 const UNMEASURED = 'unmeasured';
@@ -233,12 +231,6 @@ export async function openReferences(worldDir: string, o: { full: boolean; commi
 
 // ---------------------------------------------------------------------------------------------------------------
 // The code and the committed checks
-
-/** The paths `git status --porcelain` lists, the run's own output folder (`standard/trials/evidence/`) left out. */
-export function dirtyPaths(porcelain: string): string[] {
-  return porcelain.split(/\r?\n/).filter((l) => l.length > 3).map((l) => l.slice(3).replace(/^"|"$/g, ''))
-    .filter((p) => !(p.split(' -> ').pop() ?? p).startsWith(EVIDENCE_PATH));
-}
 
 /**
  * The code as it is now (`CodeState`): HEAD, the tree of `standard/` at HEAD, the changed or untracked paths under
@@ -1023,7 +1015,8 @@ export async function runPhase2Command(
   if (!worldDir) return bad('--world expects a folder');
   if (args.cmd === 'sizes') {
     const { measureSizes, sizesMarkdown } = await import('./sizes.ts');
-    const r = await measureSizes({ worldDir, at: new Date().toISOString(), commit: (d.readCode ?? readCodeState)().commit });
+    const { commit, dirty } = (d.readCode ?? readCodeState)();
+    const r = await measureSizes({ worldDir, at: new Date().toISOString(), commit, dirty });
     const md = sizesMarkdown(r);
     io.log(md);
     if (outDir !== undefined) {
