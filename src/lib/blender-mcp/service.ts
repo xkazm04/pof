@@ -106,6 +106,17 @@ function normalizeJobStatus(raw: unknown, provider: GenerationProvider): JobStat
   return 'processing';
 }
 
+/**
+ * The addon answers a command whose handler failed with `status: 'success'` and
+ * `result: { error: '...' }`. That is a failure: read as a result it became an "imported"
+ * object named after the asset id. Null when the result carries no error text.
+ */
+function errorInResult(result: unknown): string | null {
+  if (typeof result !== 'object' || result === null || Array.isArray(result)) return null;
+  const { error } = result as { error?: unknown };
+  return typeof error === 'string' && error.trim() !== '' ? error : null;
+}
+
 /** A finite 0-100 progress; anything non-numeric reads as 0. */
 function normalizeJobProgress(raw: unknown): number {
   const n = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
@@ -434,7 +445,8 @@ class BlenderMCPService {
           if (response.status === 'error') {
             settle(err(response.message));
           } else {
-            settle(ok(response.result));
+            const failure = errorInResult(response.result);
+            settle(failure === null ? ok(response.result) : err(failure));
           }
         } catch {
           // Balanced braces but not yet valid JSON (e.g. trailing bytes still
