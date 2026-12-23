@@ -49,7 +49,6 @@ function l0Of(g) {
   const areas = game.nodes.map((n) => {
     const a = { ...n, metrics: n.metrics || [] };
     for (const k of ['items', 'roster']) if (a[k]) a[k] = take(a[k], 6);
-    if (a.health) a.health = { ...a.health, stepList: take(a.health.stepList, 6) };
     return a;
   });
   const used = new Set(areas.flatMap((a) => [...(a.items || []), ...(a.roster || [])].map((x) => x.image).filter(Boolean)));
@@ -61,7 +60,7 @@ function l0Of(g) {
     areas,
     hall: { pendingDecisions: pd.value == null ? pd : { state: 'measured', ...pd }, workingAgents: game.hall.workingAgents },
     structure: { source: 'derived' },
-    readiness: game.readiness, blockers: game.blockers, decisionAreas: game.decisionAreas, ladder: game.ladder,
+    readiness: game.readiness, blockers: game.blockers, decisionAreas: game.decisionAreas,
     images: Object.keys(images).length ? images : undefined,
   });
 }

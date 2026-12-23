@@ -1,7 +1,7 @@
 /** Draws a room at the Detail zoom from its fitted spec (`detailFit.ts`): exact lines, no symbol, the content first. */
 import r from './Room.module.css';
 import d from './Detail.module.css';
-import { Meter, Pips } from './bars';
+import { Meter } from './bars';
 import { GameImg } from './pictures';
 import { ActBars, Lines, NoteView, SideMark } from './roomPlan';
 import { wholeShared } from '@/lib/floor/sharedNote';
@@ -42,11 +42,10 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
       <Head title={x.title} aside={x.aside} />
       <span className={d.cols}>
         {x.columns.map((rows, c) => (
-          <span key={c} className={d.rows} data-mid={x.mid || undefined}>
+          <span key={c} className={d.rows}>
             {rows.map((q, i) => (
               <span key={i}>
-                <span className={d.k}>{q.pip && <Pips steps={[{ level: q.pip === 'proven' ? 'R4' : q.pip === 'todo' ? 'R0' : 'R2', state: q.pip === 'blocked' ? 'blocked' : q.pip === 'waiting' ? 'waiting' : 'reached' }]} width={12} height={12} />}<span><Lines t={q.lines} /></span></span>
-                {x.mid && <small>{q.mid}</small>}
+                <span className={d.k}><span><Lines t={q.lines} /></span></span>
                 <em data-s={q.tone}>{q.v}</em>
               </span>
             ))}
@@ -68,12 +67,6 @@ export function DetailContent({ s, spec, wing, img }: { s: RoomSummary; wing: st
         {spec.fig && <span className={r.fig} style={{ height: DETAIL.num + 2 }}><b style={{ fontSize: DETAIL.num }}>{spec.fig.num}</b>{spec.fig.unit && <em>{spec.fig.unit}</em>}</span>}
       </span>
       {spec.notes.map((n, i) => <NoteView key={`${n.kind}${i}`} n={n} glyph={s.honest.glyph} />)}
-      {spec.steps && (
-        <span className={r.steps} data-role="l0-room-steps">
-          <span className={r.stepWords}>{spec.steps.words.map((w) => <span key={w.t} data-k={w.k}>{w.t}</span>)}</span>
-          <Pips steps={s.steps ?? []} width={spec.steps.width} height={14} />
-        </span>
-      )}
       <span className={d.body} data-beside={beside || undefined} data-role="l0-room-detail">
         {spec.sections.map((x, i) => <span key={i} className={d.sec} style={beside ? { width: x.w } : undefined}><SectionView s={s} x={x.s} img={img} /></span>)}
       </span>

@@ -35,9 +35,9 @@ describe('plan model (L0)', () => {
     [143, { started: 4, 'not started': 139 }, 'entries', '4 of 143 started'], [2, { started: 2, 'not started': 0 }, 'entries', 'all 2 started'],
     [1, { started: 1, 'not started': 0 }, 'entry', 'started'], [1, { started: 0, 'not started': 1 }, 'entry', 'not started'],
     [0, undefined, 'entries', 'nothing written yet'], [5, undefined, 'entries', 'count only, no status source'],
-  ] as const)('a catalog room of %i says how many of its entries are started, and grades no step', (value, breakdown, unit, sub) => {
+  ] as const)('a catalog room of %i says how many of its entries are started, and draws no bar', (value, breakdown, unit, sub) => {
     const s = summarize({ id: 'items', group: 'equipment', label: 'Items', state: 'measured', metrics: [{ label: 'entities', value, ...(breakdown ? { breakdown } : {}) }] }, undefined);
-    expect([s.valueText, s.unit, s.sub, s.steps, s.progress]).toEqual([String(value), unit, sub, undefined, undefined]);
+    expect([s.valueText, s.unit, s.sub, s.progress]).toEqual([String(value), unit, sub, undefined]);
     const tile = ariaFor(s, 'Equipment');
     expect(tile.split(sub).length, tile).toBe(2);
   });

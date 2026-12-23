@@ -298,7 +298,7 @@ function Stage(props: PlanViewProps) {
         {plan.rooms.map((r) => {
           const f = flags.get(r.id), a = agents.get(r.id), box = cur.rooms[r.id];
           if (!box) return null;
-          const lensOn = !!lens && (lens === 'blocked' ? r.s.blocked > 0 : lens === 'needs' ? !!f?.needs : lens === 'held' ? (f?.held ?? 0) > 0 : lens === 'shared' ? wholeShared(r.s.shared) : r.s.state === lens);
+          const lensOn = !!lens && (lens === 'needs' ? !!f?.needs : lens === 'held' ? (f?.held ?? 0) > 0 : lens === 'shared' ? wholeShared(r.s.shared) : r.s.state === lens);
           return (
             <RoomTile key={`${gameId}:${r.id}`} room={r} box={box} measure={measure} groupLabel={word(r.group)} art={art} img={img} flags={f} agent={a} change={changes.get(r.id)}
               lensOn={lensOn} wingOn={wing === r.group} lit={lit === r.id} tabbable={stop === `room:${r.id}`}

@@ -33,9 +33,8 @@ import { navigate, navigateBack, navigateUp, parentOf, useFloorAt } from './shel
 import { useFloorData } from './shell/sources';
 import { prefetchRoom } from './data/prefetch';
 import { useShellKeys } from './shell/useShellKeys';
-import { BarDefs } from './plan/bars';
 import { buildPlanModel } from './plan/model';
-import { census, notPassed } from './plan/summary';
+import { census } from './plan/summary';
 import { artResolver } from './plan/symbols';
 import PlanSurface, { type PlanHandle } from './plan/PlanView';
 import type { HallFig } from './plan/HallCell';
@@ -246,13 +245,11 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const crumbRoom = inRoom ? sums?.find((s) => s.id === inRoom) : undefined;
   const wingInfo = crumbRoom ? model?.info.get(crumbRoom.group) : undefined;
   const wings = useMemo(() => (model ? model.order.map((g) => ({ id: g, label: model.info.get(g)?.label ?? g, long: model.info.get(g)?.long ?? g, count: model.sums.filter((s) => s.group === g && s.state !== 'proposed').length })) : []), [model]);
-  const failed = useMemo(() => notPassed(sums ?? []), [sums]);
   const attention = useMemo(() => ({
-    blocked: failed.rooms, steps: failed.steps,
     needs: [...(model?.flags.values() ?? [])].filter((f) => f.needs).length,
     held: [...(model?.flags.values() ?? [])].filter((f) => f.held > 0).length,
     shared: model?.sums.filter((s) => wholeShared(s.shared)).length ?? 0,
-  }), [failed, model]);
+  }), [model]);
 
   // Esc walks one step back; a button that names the room goes to that room.
   const recordNav = useMemo(() => ({ onBack: back, onRoom: () => { if (at.layer === 'item') upToRoom(at.room); } }), [back, upToRoom, at]);
@@ -296,7 +293,6 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const hallItem = at.layer === 'hall' ? at.item : undefined;
   return (
     <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-first={at === firstAt || undefined} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
-      <BarDefs />
       <Header at={at} gameId={gameId} games={games} proposeOpen={!!propose}
         crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
         theme={{ available: !!theme, on: themeOn, hidden: loaded && !theme, label: theme?.label ?? '', reason: !theme ? 'Reading the game\u2026' : themeOn ? `Showing the game\u2019s own look${theme.label ? ` (${theme.label})` : ''}. Switch off to compare with Poof\u2019s.` : 'Showing Poof\u2019s own look. Switch on for the game\u2019s.' }}

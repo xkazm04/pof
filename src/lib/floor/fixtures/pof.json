@@ -48,60 +48,6 @@
       "value": 51
      }
     ],
-    "health": {
-     "steps": 6,
-     "rungs": {
-      "R0": 3,
-      "R1": 3,
-      "R2": 0,
-      "R3": 0,
-      "R4": 0,
-      "R5": 0
-     },
-     "waiting": 0,
-     "blocked": 1,
-     "readyPct": 0,
-     "crediblePct": 0,
-     "startedPct": 50,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R0",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Affix Definition",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Tiers & Item Level",
-       "level": "R1",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Spawn Rules",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Test Gate",
-       "level": "R0",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "UE Packaging",
-       "level": "R0",
-       "state": "reached",
-       "engine": "Packaging engine"
-      }
-     ]
-    },
     "source": "catalog affixes"
    },
    {
@@ -115,60 +61,6 @@
       "value": 2
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 1,
-      "R2": 5,
-      "R3": 0,
-      "R4": 4,
-      "R5": 1
-     },
-     "waiting": 4,
-     "blocked": 5,
-     "readyPct": 45,
-     "crediblePct": 45,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Inputs & Output",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Claude"
-      },
-      {
-       "step": "Station & Skill",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Claude"
-      },
-      {
-       "step": "Cost & Yield",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Discovery / Unlock",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Craft FX / Audio",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog crafting-recipes"
    },
    {
@@ -207,60 +99,6 @@
       }
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 8,
-      "R3": 0,
-      "R4": 3,
-      "R5": 0
-     },
-     "waiting": 3,
-     "blocked": 7,
-     "readyPct": 27,
-     "crediblePct": 27,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Base Type & Rarity",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Affixes",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Damage / Implicit",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Economy",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Material",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog items"
    },
    {
@@ -284,60 +122,6 @@
       }
      }
     ],
-    "health": {
-     "steps": 10,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 6,
-      "R3": 1,
-      "R4": 3,
-      "R5": 0
-     },
-     "waiting": 2,
-     "blocked": 6,
-     "readyPct": 30,
-     "crediblePct": 40,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Drop Generation",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Rarity Odds",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Magic Find & Smart Loot",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Currency & Unique Pools",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Claude"
-      },
-      {
-       "step": "Item Base Links",
-       "level": "R3",
-       "state": "blocked",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog loot-tables"
    },
    {
@@ -351,60 +135,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 7,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 5,
-      "R3": 0,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 5,
-     "readyPct": 29,
-     "crediblePct": 29,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Economy Rules",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Balance",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Icon 2D Art",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Wallet UI Integration",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Test Gate",
-       "level": "R5",
-       "state": "reached",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog currencies"
    },
    {
@@ -418,60 +148,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 6,
-      "R3": 2,
-      "R4": 2,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 7,
-     "readyPct": 27,
-     "crediblePct": 45,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Inventory Pool",
-       "level": "R3",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Pricing & Restock",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Reputation Modifiers",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Buy/Sell/Repair",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Claude"
-      },
-      {
-       "step": "Economy Sim",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog vendors"
    },
    {
@@ -485,60 +161,6 @@
       "value": 3
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 8,
-      "R3": 0,
-      "R4": 3,
-      "R5": 0
-     },
-     "waiting": 1,
-     "blocked": 7,
-     "readyPct": 27,
-     "crediblePct": 27,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Objective Graph",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Triggers & World-State",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Rewards",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "NPC & Dialog Binding",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Marker / Tracker UI",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog quests",
     "note": "quests carry no act field in this game"
    },
@@ -553,60 +175,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 7,
-      "R3": 2,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 7,
-     "readyPct": 18,
-     "crediblePct": 36,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Lore Body",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Cross-References",
-       "level": "R3",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Unlock Rules",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Spoiler Tagging",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Illustration",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      }
-     ]
-    },
     "source": "catalog codex"
    },
    {
@@ -620,60 +188,6 @@
       "value": 3
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 3,
-      "R3": 0,
-      "R4": 8,
-      "R5": 1
-     },
-     "waiting": 2,
-     "blocked": 3,
-     "readyPct": 75,
-     "crediblePct": 75,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Trigger & Progress",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Hidden / Visible",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Reward Binding",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Claude"
-      },
-      {
-       "step": "Platform Spec",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Icon 2D Art",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      }
-     ]
-    },
     "source": "catalog achievements"
    },
    {
@@ -691,60 +205,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 7,
-      "R3": 0,
-      "R4": 4,
-      "R5": 1
-     },
-     "waiting": 3,
-     "blocked": 6,
-     "readyPct": 42,
-     "crediblePct": 42,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Curve Formula",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "XP Sources",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Reward Schedule",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Caps & Catch-up",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Death Penalty",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "note": "no stored health score: the simulator runs on demand (POST); flows are its input",
     "source": "GET /api/economy-simulator + catalog progression-curves"
    },
@@ -759,60 +219,6 @@
       "value": 12
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 10,
-      "R3": 0,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 4,
-     "readyPct": 17,
-     "crediblePct": 17,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Macro Layout & POIs",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Area Level & Density",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Encounter Placement",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Streaming / LOD",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "3D / Biome",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Leonardo (Lucid Origin)"
-      }
-     ]
-    },
     "source": "catalog zone-map"
    },
    {
@@ -826,60 +232,6 @@
       "value": 2
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 7,
-      "R3": 3,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 7,
-     "readyPct": 17,
-     "crediblePct": 42,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R3",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Branch Graph",
-       "level": "R3",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Conditions & Effects",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Skill Checks",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "VO Script",
-       "level": "R3",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Camera",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog dialog-trees",
     "note": "no voice coverage source for this game"
    },
@@ -894,60 +246,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 4,
-      "R3": 0,
-      "R4": 6,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 4,
-     "readyPct": 64,
-     "crediblePct": 64,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Standing & Rep Tiers",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Action → Reputation",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Tier Rewards",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "NPC Members",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Greeting & Disposition Hooks",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog factions"
    },
    {
@@ -961,42 +259,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 3,
-     "rungs": {
-      "R0": 3,
-      "R1": 0,
-      "R2": 0,
-      "R3": 0,
-      "R4": 0,
-      "R5": 0
-     },
-     "waiting": 0,
-     "blocked": 0,
-     "readyPct": 0,
-     "crediblePct": 0,
-     "startedPct": 0,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R0",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Story Graph",
-       "level": "R0",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Impact Walk",
-       "level": "R0",
-       "state": "reached",
-       "engine": "Code"
-      }
-     ]
-    },
     "source": "catalog story-arcs"
    },
    {
@@ -1034,60 +296,6 @@
       }
      }
     ],
-    "health": {
-     "steps": 13,
-     "rungs": {
-      "R0": 0,
-      "R1": 1,
-      "R2": 9,
-      "R3": 2,
-      "R4": 0,
-      "R5": 1
-     },
-     "waiting": 0,
-     "blocked": 8,
-     "readyPct": 8,
-     "crediblePct": 23,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept & Role",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Lore / Codex",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Stat Block",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Resistances",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Monster Rarity",
-       "level": "R3",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Abilities",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog bestiary"
    },
    {
@@ -1101,60 +309,6 @@
       "value": 2
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 1,
-      "R2": 8,
-      "R3": 0,
-      "R4": 2,
-      "R5": 1
-     },
-     "waiting": 2,
-     "blocked": 6,
-     "readyPct": 25,
-     "crediblePct": 25,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept & Role",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Concept 2D Art",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Stat Block",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Claude"
-      },
-      {
-       "step": "3D & Rig",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Tripo"
-      },
-      {
-       "step": "Material / Outfit",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Locomotion Anim",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Tripo"
-      }
-     ]
-    },
     "source": "catalog characters"
    },
    {
@@ -1168,60 +322,6 @@
       "value": 2
      }
     ],
-    "health": {
-     "steps": 10,
-     "rungs": {
-      "R0": 0,
-      "R1": 2,
-      "R2": 6,
-      "R3": 0,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 6,
-     "readyPct": 20,
-     "crediblePct": 20,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Stems & Layers",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Transitions",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Loop & Markers",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Mix & Loudness",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Trigger Binding",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog music"
    },
    {
@@ -1235,60 +335,6 @@
       "value": 2
      }
     ],
-    "health": {
-     "steps": 10,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 8,
-      "R3": 0,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 3,
-     "readyPct": 20,
-     "crediblePct": 20,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Layers",
-       "level": "R2",
-       "state": "reached",
-       "engine": "ElevenLabs"
-      },
-      {
-       "step": "Spatialization",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Variants & Randomization",
-       "level": "R2",
-       "state": "reached",
-       "engine": "ElevenLabs"
-      },
-      {
-       "step": "Occlusion",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Memory Budget",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog ambient"
    },
    {
@@ -1302,60 +348,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 13,
-     "rungs": {
-      "R0": 0,
-      "R1": 5,
-      "R2": 5,
-      "R3": 1,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 5,
-     "readyPct": 15,
-     "crediblePct": 23,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Beat Sheet & Shot List",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Blocking / Body Anim",
-       "level": "R1",
-       "state": "reached",
-       "engine": "none"
-      },
-      {
-       "step": "Facial / Lipsync",
-       "level": "R1",
-       "state": "reached",
-       "engine": "none"
-      },
-      {
-       "step": "Lighting",
-       "level": "R3",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "VFX",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog cutscenes"
    },
    {
@@ -1369,60 +361,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 10,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 8,
-      "R3": 0,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 3,
-     "readyPct": 20,
-     "crediblePct": 20,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Behavior",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Mesh / Sprite",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Material",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Sound Hook",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "GPU / LOD Budget",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog vfx"
    },
    {
@@ -1436,60 +374,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 10,
-     "rungs": {
-      "R0": 0,
-      "R1": 1,
-      "R2": 6,
-      "R3": 1,
-      "R4": 2,
-      "R5": 0
-     },
-     "waiting": 1,
-     "blocked": 7,
-     "readyPct": 20,
-     "crediblePct": 30,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Data Binding",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "State Logic",
-       "level": "R3",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Wireframe",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Icon 2D Art",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Animation",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog hud-elements"
    },
    {
@@ -1503,60 +387,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 7,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 5,
-      "R3": 0,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 4,
-     "readyPct": 29,
-     "crediblePct": 29,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Family Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Taxonomy",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Icon 2D Art",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Accessibility",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Atlas",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Test Gate",
-       "level": "R5",
-       "state": "reached",
-       "engine": "UE test"
-      }
-     ]
-    },
     "source": "catalog icon-sets"
    },
    {
@@ -1570,60 +400,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 10,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 8,
-      "R3": 0,
-      "R4": 2,
-      "R5": 0
-     },
-     "waiting": 1,
-     "blocked": 6,
-     "readyPct": 20,
-     "crediblePct": 20,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Surface Type",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Shader Graph",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Parameters",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Maps",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "LOD/Perf Budget",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog materials"
    },
    {
@@ -1662,60 +438,6 @@
       }
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 2,
-      "R2": 7,
-      "R3": 1,
-      "R4": 0,
-      "R5": 1
-     },
-     "waiting": 0,
-     "blocked": 7,
-     "readyPct": 9,
-     "crediblePct": 18,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Effect Logic",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Targeting",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Balance",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Combo / Synergy",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Animation",
-       "level": "R1",
-       "state": "reached",
-       "engine": "none"
-      }
-     ]
-    },
     "source": "catalog spellbook"
    },
    {
@@ -1729,60 +451,6 @@
       "value": 4
      }
     ],
-    "health": {
-     "steps": 6,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 3,
-      "R3": 0,
-      "R4": 1,
-      "R5": 2
-     },
-     "waiting": 1,
-     "blocked": 3,
-     "readyPct": 50,
-     "crediblePct": 50,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Effect Logic",
-       "level": "R5",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Balance",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Icon 2D Art",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      },
-      {
-       "step": "Test Gate",
-       "level": "R5",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "UE Packaging",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Packaging engine"
-      }
-     ]
-    },
     "source": "catalog status-effects"
    },
    {
@@ -1796,60 +464,6 @@
       "value": 2
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 8,
-      "R3": 1,
-      "R4": 2,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 9,
-     "readyPct": 25,
-     "crediblePct": 33,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Action Mapping",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Context Stack",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Rebinding UI",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Deadzone & Haptics",
-       "level": "R3",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Accessibility",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog input-schemes",
     "note": "input schemes, not a key-binding count"
    },
@@ -1864,60 +478,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 10,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 7,
-      "R3": 1,
-      "R4": 2,
-      "R5": 0
-     },
-     "waiting": 2,
-     "blocked": 0,
-     "readyPct": 20,
-     "crediblePct": 30,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Mesh + Skeleton",
-       "level": "R2",
-       "state": "reached",
-       "engine": "UE Python"
-      },
-      {
-       "step": "Mixamo Source",
-       "level": "R4",
-       "state": "waiting",
-       "engine": "Human"
-      },
-      {
-       "step": "Import Mixamo Clips",
-       "level": "R2",
-       "state": "reached",
-       "engine": "UE Python"
-      },
-      {
-       "step": "IK Rigs",
-       "level": "R2",
-       "state": "reached",
-       "engine": "UE Python"
-      },
-      {
-       "step": "Retarget Clips",
-       "level": "R2",
-       "state": "reached",
-       "engine": "UE Python"
-      },
-      {
-       "step": "Blend Space Grid",
-       "level": "R2",
-       "state": "reached",
-       "engine": "UE Python"
-      }
-     ]
-    },
     "source": "catalog player-movement"
    },
    {
@@ -1931,60 +491,6 @@
       "value": 32
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 1,
-      "R2": 8,
-      "R3": 1,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 9,
-     "readyPct": 17,
-     "crediblePct": 25,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Encounter Layout",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Waves & Spawns",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Win/Loss Rules",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Hazards",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Balance",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog combat-map"
    },
    {
@@ -1998,60 +504,6 @@
       "value": 86
      }
     ],
-    "health": {
-     "steps": 9,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 5,
-      "R3": 2,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 5,
-     "readyPct": 22,
-     "crediblePct": 44,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "State Graph",
-       "level": "R3",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Blackboard Schema",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Transition Rules",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Hook Points",
-       "level": "R3",
-       "state": "reached",
-       "engine": "Claude"
-      },
-      {
-       "step": "Persistence",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      }
-     ]
-    },
     "source": "catalog state-graph"
    },
    {
@@ -2088,60 +540,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 12,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 7,
-      "R3": 0,
-      "R4": 3,
-      "R5": 2
-     },
-     "waiting": 1,
-     "blocked": 6,
-     "readyPct": 42,
-     "crediblePct": 42,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "State Schema",
-       "level": "R5",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Versioning & Migration",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Save Triggers",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Cloud / Local Storage",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Conflict Resolution",
-       "level": "R4",
-       "state": "reached",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog save-points"
    },
    {
@@ -2171,60 +569,6 @@
       "value": 6
      }
     ],
-    "health": {
-     "steps": 11,
-     "rungs": {
-      "R0": 0,
-      "R1": 1,
-      "R2": 8,
-      "R3": 0,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 6,
-     "readyPct": 18,
-     "crediblePct": 18,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Navigation Graph",
-       "level": "R2",
-       "state": "reached",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Input Mapping",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Component Inventory",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "Transitions / Animation",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Hand-authored"
-      },
-      {
-       "step": "VFX / SFX Juice",
-       "level": "R1",
-       "state": "reached",
-       "engine": "Hand-authored"
-      }
-     ]
-    },
     "source": "catalog screen-flow"
    },
    {
@@ -2238,60 +582,6 @@
       "value": 1
      }
     ],
-    "health": {
-     "steps": 13,
-     "rungs": {
-      "R0": 0,
-      "R1": 0,
-      "R2": 10,
-      "R3": 1,
-      "R4": 1,
-      "R5": 1
-     },
-     "waiting": 1,
-     "blocked": 9,
-     "readyPct": 15,
-     "crediblePct": 23,
-     "startedPct": 100,
-     "stepList": [
-      {
-       "step": "Concept Brief",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Trigger",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Lock / Sandbox",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Step Sequence",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Success / Skip / Fail",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Claude"
-      },
-      {
-       "step": "Pointer / Highlight 2D",
-       "level": "R2",
-       "state": "blocked",
-       "engine": "Leonardo (Lucid Origin)"
-      }
-     ]
-    },
     "source": "catalog tutorial-beats"
    }
   ],
@@ -2342,16 +632,6 @@
   },
   "structure": {
    "source": "derived"
-  },
-  "ladder": {
-   "R0": "not wired",
-   "R1": "hollow",
-   "R2": "drafted",
-   "R3": "reviewed",
-   "R4": "proven",
-   "R5": "shipped",
-   "waiting": "gate declared, never run",
-   "blocked": "condemned by a checker or judge"
   }
  },
  "l1": [

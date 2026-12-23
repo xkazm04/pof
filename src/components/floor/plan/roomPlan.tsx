@@ -4,9 +4,9 @@
  */
 import type { ReactNode } from 'react';
 import r from './Room.module.css';
-import { Meter, Pips } from './bars';
+import { Meter } from './bars';
 import { GameImg } from './pictures';
-import { PLAN, NEEDS, type Body, type Note, type PlanSpec } from './planFit';
+import { NEEDS, type Body, type Note, type PlanSpec } from './planFit';
 import type { RoomSummary } from './summary';
 
 /** One element per measured line; the space at a line's end keeps the words apart for copy, find and screen readers. */
@@ -16,7 +16,6 @@ export function NoteView({ n, glyph }: { n: Note; glyph: string }) {
   if (n.kind === 'needs') return <span className={r.you}><i aria-hidden="true">!</i>{NEEDS}</span>;
   if (n.kind === 'partial') return <span className={r.isnot}><i aria-hidden="true">{glyph}</i><span><Lines t={n.lines} /></span></span>;
   if (n.kind === 'state') return <span className={r.word}><i aria-hidden="true">{glyph}</i>{n.lines[0]}</span>;
-  if (n.kind === 'blocked') return <span className={r.word}><i className={r.x} aria-hidden="true">{'\u00D7'}</i>{n.lines[0]}</span>;
   return <span className={r.sub}><Lines t={n.lines} /></span>;
 }
 
@@ -51,15 +50,7 @@ export function ActBars({ s, labels, counts }: { s: RoomSummary; labels: readonl
   );
 }
 
-function BodyView({ s, b, width, img }: { s: RoomSummary; b: Body; width: number; img: (p: string) => string }): ReactNode {
-  if (b.kind === 'steps') {
-    return (
-      <span className={r.steps}>
-        <span className={r.stepWords}>{b.words.map((w) => <span key={w.t} data-k={w.k}>{w.t}</span>)}</span>
-        <Pips steps={s.steps ?? []} width={width} height={b.h} />
-      </span>
-    );
-  }
+function BodyView({ s, b, img }: { s: RoomSummary; b: Body; img: (p: string) => string }): ReactNode {
   if (b.kind === 'acts') return <span style={{ height: b.h, display: 'block' }}><ActBars s={s} labels={b.labels} /></span>;
   if (b.kind === 'targets') {
     return <span className={r.rows}>{b.rows.map((x) => <span key={x.k}><span>{x.k}</span><em data-s={x.ok ? 'p' : 'b'}>{x.v}</em></span>)}</span>;
@@ -85,7 +76,7 @@ export function SideMark({ kind, at }: { kind: 'held' | 'shared'; at: string }) 
 }
 
 /** Everything on the card but the symbol. */
-export function PlanContent({ s, spec, W, img }: { s: RoomSummary; spec: PlanSpec; W: number; img: (p: string) => string }) {
+export function PlanContent({ s, spec, img }: { s: RoomSummary; spec: PlanSpec; img: (p: string) => string }) {
   const g = s.honest.glyph;
   return (
     <>
@@ -94,7 +85,7 @@ export function PlanContent({ s, spec, W, img }: { s: RoomSummary; spec: PlanSpe
         {spec.fig && <Figure f={spec.fig} />}
         {spec.notes.map((n) => <NoteView key={n.kind} n={n} glyph={g} />)}
       </span>
-      {spec.body && <span className={r.body}><BodyView s={s} b={spec.body} width={W - 2 * PLAN.padX} img={img} /></span>}
+      {spec.body && <span className={r.body}><BodyView s={s} b={spec.body} img={img} /></span>}
       {spec.bar && <span className={r.bar}><Meter r={s} /></span>}
       {spec.badge && <span className={r.badge}>{spec.badge}</span>}
       {spec.side && <SideMark {...spec.side} />}

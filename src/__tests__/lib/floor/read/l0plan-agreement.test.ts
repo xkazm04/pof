@@ -163,7 +163,7 @@ describe('a stored pass that the room shows as Partial', () => {
     expect(steps.map(after.look)).toEqual(steps.map(() => 'partial'));
     expect(before.started).toBe(1);
     expect([reviewed.started, after.started]).toEqual([1, 1]);
-    for (const x of [before, reviewed, after]) expect([x.tile.steps, x.tile.progress, x.tile.sub]).toEqual([undefined, undefined, 'started']);
+    for (const x of [before, reviewed, after]) expect([x.tile.progress, x.tile.sub]).toEqual([undefined, 'started']);
   });
 });
 

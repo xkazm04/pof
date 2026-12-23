@@ -17,7 +17,6 @@ import { AREA_STATE, AREA_STATES, COVERAGE_STATE, type AreaState } from '@/lib/f
 import { SHARED_WORD } from '@/lib/floor/sharedNote';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useZoom, type ZoomStore } from './zoomStore';
-import type { StepRung } from '../plan/summary';
 import type { ArtResolver } from '../plan/symbols';
 import type { Lens } from '../plan/types';
 
@@ -47,8 +46,8 @@ export type FooterProps = {
     mode: 'plan';
     wings: readonly WingCount[];
     census: Readonly<Record<AreaState, number>>;
-    /** Rooms, not steps or problems; `blocked` = rooms with a step that did not pass, `steps` = those steps. */
-    attention: { blocked: number; steps: number; needs: number; held: number; shared: number };
+    /** Rooms, not problems. */
+    attention: { needs: number; held: number; shared: number };
     lens: Lens;
     wingFocus: string | null;
     demo: boolean;
@@ -77,13 +76,10 @@ export type FooterProps = {
   }
 );
 
-/** One step of each kind, drawn by the bar the rooms on the plan use. */
-const PLAN_BAR: readonly StepRung[] = [
-  { step: 'done', level: 'R5', state: 'reached' }, { step: 'partial', level: 'R2', state: 'reached' },
-  { step: 'not passed', level: 'R1', state: 'blocked' }, { step: 'missing', level: 'R0', state: 'waiting' },
-];
+/** The bar the rooms on the plan use, with one of each part. */
+const PLAN_BAR = { done: 1, partial: 1, todo: 1, words: ['done', 'partial', 'missing'] } as const;
 function PlanKey() {
-  return <span className={f.key}><span className={f.meter}><Meter r={{ steps: [...PLAN_BAR] }} /></span>done {'\u00B7'} partial {'\u00B7'} not passed {'\u00B7'} missing</span>;
+  return <span className={f.key}><span className={f.meter}><Meter r={{ progress: PLAN_BAR }} /></span>done {'\u00B7'} partial {'\u00B7'} missing</span>;
 }
 
 /** A room marks each cell with one of these, in these words. */
@@ -126,7 +122,7 @@ const RoomsWord = ({ full, short }: { full: string; short: string }) => <><span 
 export const Footer = memo(function Footer(p: FooterProps) {
   const ref = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
-  const shape = p.mode === 'plan' ? `${p.wings.length}|${AREA_STATES.map((k) => p.census[k]).join(',')}|${p.attention.blocked}${p.attention.needs}${p.attention.held}|${p.attention.shared}` : 'room';
+  const shape = p.mode === 'plan' ? `${p.wings.length}|${AREA_STATES.map((k) => p.census[k]).join(',')}|${p.attention.needs}${p.attention.held}|${p.attention.shared}` : 'room';
   useLayoutEffect(() => {
     const el = ref.current, sc = scroll.current;
     if (!el || !sc || p.mode !== 'plan') { if (el) el.dataset.fit = ''; return; }
@@ -191,12 +187,11 @@ export const Footer = memo(function Footer(p: FooterProps) {
             </Tooltip>
           ))}
         </div>
-        {(at.blocked > 0 || at.needs > 0 || at.held > 0 || at.shared > 0) && (
+        {(at.needs > 0 || at.held > 0 || at.shared > 0) && (
           <div className={f.group} role="group" aria-label="Attention">
-            {at.blocked > 0 && <Tooltip content={`${at.steps} ${at.steps === 1 ? 'step' : 'steps'} in ${at.blocked} ${at.blocked === 1 ? 'room' : 'rooms'} did not pass a check or review`} multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'blocked'} onClick={() => p.onLens(p.lens === 'blocked' ? null : 'blocked')}><Swatch state="blocked" className={f.sw} /><RoomsWord full="Rooms with steps not passed" short="Rooms not passed" /><b>{at.blocked}</b></button></Tooltip>}
             {at.needs > 0 && <Tooltip content="Rooms with a problem only you can move" multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'needs'} onClick={() => p.onLens(p.lens === 'needs' ? null : 'needs')}><Swatch state="needs" className={f.sw} /><span className={f.g} aria-hidden="true">!</span><RoomsWord full="Rooms that need you" short="Need you" /><b>{at.needs}</b></button></Tooltip>}
             {at.held > 0 && <Tooltip content="Rooms with a recorded problem an agent owns" multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'held'} onClick={() => p.onLens(p.lens === 'held' ? null : 'held')}><Swatch state="held" className={f.sw} /><RoomsWord full="Rooms an agent holds" short="Held rooms" /><b>{at.held}</b></button></Tooltip>}
-            {at.shared > 0 && <Tooltip content={'Rooms that show a catalog another game made. Their counts and steps are not this game\u2019s progress'} multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'shared'} onClick={() => p.onLens(p.lens === 'shared' ? null : 'shared')}>{ICO.shared}{SHARED_WORD}<b>{at.shared}</b></button></Tooltip>}
+            {at.shared > 0 && <Tooltip content={'Rooms that show a catalog another game made. Their counts are not this game\u2019s progress'} multiline><button type="button" className={f.chip} aria-pressed={p.lens === 'shared'} onClick={() => p.onLens(p.lens === 'shared' ? null : 'shared')}>{ICO.shared}{SHARED_WORD}<b>{at.shared}</b></button></Tooltip>}
           </div>
         )}
       </div>

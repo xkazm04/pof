@@ -32,10 +32,8 @@ it('the plan still answers, with no figure it could not read', () => {
   expect(() => { areas = FloorL0Schema.parse(buildL0(pof())).areas; }).not.toThrow();
   const items = areas.find((a) => a.id === 'items');
   expect(items?.metrics[0]).toEqual({ label: 'entities', value: expect.any(Number) });
-  expect(items?.health).toBeUndefined();
   expect(items?.note).toBe('The results of its production steps could not be read');
   const economy = areas.find((a) => a.id === 'economy');
-  expect(economy?.health).toBeUndefined();
   expect(economy?.note).toBe('The results of its production steps could not be read');
   expect(areas.find((a) => a.id === 'llm-cost')).toMatchObject({ state: 'no-source', metrics: [], note: 'What the studio spent on models could not be read' });
 }, 60_000);

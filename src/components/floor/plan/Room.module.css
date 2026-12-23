@@ -39,7 +39,6 @@
 .sub { display: block; font-size: 12px; line-height: 16px; color: var(--ink-3); margin-top: 3px; }
 .word { display: flex; gap: 4px; align-items: center; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-2); white-space: nowrap; margin-top: 3px; }
 .word i { font-style: normal; width: 12px; text-align: center; flex: none; }
-.word i.x { color: var(--signal-bad-ink); font-weight: 700; }
 .isnot { display: flex; gap: 4px; align-self: flex-start; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--signal-attn-ink); background: color-mix(in srgb, var(--signal-partial) 11%, var(--paper));
   border-radius: 6px; padding: 2px 7px 2px 5px; margin-top: 3px; }
 .isnot i { font-style: normal; flex: none; width: 12px; }
@@ -86,10 +85,6 @@
 .body { grid-column: 1 / -1; display: block; padding-bottom: 10px; }
 .room[data-shape="big"][data-bar] .body { padding-bottom: 21px; }
 
-.steps { display: grid; gap: 6px; }
-.stepWords { display: flex; gap: 14px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-.stepWords [data-k="b"] { color: color-mix(in srgb, var(--signal-bad-ink) 82%, var(--ink)); }
-.stepWords [data-k="w"] { color: var(--ink-3); }
 .thumbs { display: grid; gap: 5px; }
 .thumbs > span { position: relative; border-radius: var(--radius-s); overflow: hidden; }
 /* a frame appears with its picture, never before it */

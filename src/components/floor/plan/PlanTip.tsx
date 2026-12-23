@@ -6,12 +6,12 @@
  */
 import { useLayoutEffect, useRef } from 'react';
 import t from './Tip.module.css';
-import { DemoTag, Meter } from './bars';
+import { DemoTag } from './bars';
 import { ArtImg } from './pictures';
 import { variantFor, type ArtResolver } from './symbols';
 import type { Level } from './geometry';
 import { placeTip, type TipSite } from './tipPlace';
-import { startedWords, tally, type RoomSummary } from './summary';
+import { startedWords, type RoomSummary } from './summary';
 import { sharedNote } from '@/lib/floor/sharedNote';
 import type { Change } from './seen';
 import type { DemoAgent, RoomFlags } from './types';
@@ -28,7 +28,7 @@ export interface PlanTipProps {
 }
 
 export function PlanTip({ s, groupLabel, flags, agent, level, art, site, change }: PlanTipProps) {
-  const el = useRef<HTMLDivElement>(null), steps = s.steps?.length ? tally(s.steps) : null;
+  const el = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const tip = el.current;
     if (!tip) return;
@@ -47,9 +47,6 @@ export function PlanTip({ s, groupLabel, flags, agent, level, art, site, change 
       {s.shared && <div className={t.shared}>{sharedNote(s.shared)}</div>}
       {s.state === 'partial' && <div>{'\u25D0'} {s.isNot}</div>}
       {s.state !== 'partial' && s.sub && !startedWords(s).includes(s.sub) && <div>{s.sub}{s.early ? '. One entry only: the count is not coverage' : ''}</div>}
-      {s.steps && s.steps.length > 0 && <div className={t.bar}><Meter r={s} /></div>}
-      {!!steps?.blocked && <div className={t.bad}>{'\u00D7'} {steps.blocked} of {steps.of} steps not passed by a check or review</div>}
-      {!!steps?.waiting && <div>{steps.waiting} not checked yet</div>}
       {flags?.needs && <div className={t.you}>! A problem here needs you</div>}
       {!!flags?.held && <div>{'\u2192'} An agent holds {flags.held} {flags.held === 1 ? 'problem' : 'problems'} here</div>}
       {s.images.length > 0 && <div>{s.images.length} of the game{'\u2019'}s own pictures{level === 'detail' ? '' : ', shown at Detail'}</div>}

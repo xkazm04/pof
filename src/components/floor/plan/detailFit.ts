@@ -1,18 +1,18 @@
 /**
  * What a room shows at the Detail zoom, decided by measured fit (see `planFit.ts`): the symbol is dropped, the head
  * keeps the name and the figure, and the rest of the box goes to the richest thing the room really holds: the game's own
- * pictures, its production steps, its acts, its targets, or, for an unmeasured room, the reason it has no number.
+ * pictures, its acts, its targets, or, for an unmeasured room, the reason it has no number.
  */
 import { wholeSentences, wrap, type Face, type Measure } from './text';
-import { LADDER, decisionWords, fmt, stepLook, tally, type RoomSummary, type StepLook } from './summary';
+import { decisionWords, fmt, type RoomSummary } from './summary';
 import { CHIP, NEEDS, NOTE_FACE, actLabels, nameFace, nameLh, targetRows, type Note } from './planFit';
-import { figureUnits, nameOptions, startedLine, stepLine, type StepWord } from './words';
+import { figureUnits, nameOptions, startedLine } from './words';
 import type { RoomFlags } from './types';
 
-export type Tone = 'p' | 'b' | 'w' | '';
-export interface FitRow { lines: string[]; mid?: string; v: string; tone: Tone; pip?: StepLook }
+export type Tone = 'p' | 'b' | '';
+export interface FitRow { lines: string[]; v: string; tone: Tone }
 export type Section =
-  | { kind: 'rows'; title: string; aside: string; columns: FitRow[][]; more: string; mid: boolean }
+  | { kind: 'rows'; title: string; aside: string; columns: FitRow[][]; more: string }
   | { kind: 'split'; title: string; aside: string; rows: { k: string; n: string; pct: number }[]; keyW: number }
   | { kind: 'pics'; title: string; aside: string; cols: number; size: number; show: number; more: number; caps: (string[] | null)[] }
   | { kind: 'acts'; title: string; aside: string; labels: string[] | null; h: number }
@@ -21,8 +21,6 @@ export interface DetailSpec {
   name: { lines: string[]; px: number; lh: number };
   fig: { num: string; unit: string } | null;
   notes: Note[];
-  /** The step marks under the head, with the tally in words. */
-  steps: { words: StepWord[]; width: number } | null;
   sections: { w: number; s: Section }[];
   bar: boolean;
 }
@@ -39,21 +37,17 @@ const internal = (t: string) => /\/api\/|[a-z]_[a-z]|\b[a-z]+\.[a-z]{2,}\b|\b[A-
 
 const headed = (title: string, aside: string, w: number, m: Measure) => m(title, HEAD) + (aside ? m(aside, BOLD) + 12 : 0) <= w;
 
-interface RawRow { k: string; mid?: string; v: string; short?: string; tone: Tone; pip?: StepLook }
+interface RawRow { k: string; v: string; short?: string; tone: Tone }
 /** Fits rows into a column: a long name takes a second line, a row that still does not fit says less on the right. */
 function fitRows(raw: readonly RawRow[], w: number, h: number, m: Measure): FitRow[] {
   const out: FitRow[] = [];
-  const midW = Math.max(0, ...raw.map((r) => (r.mid ? m(r.mid, NOTE_FACE) + 16 : 0))), valW = Math.max(0, ...raw.map((r) => m(r.v, BOLD)));
-  const longest = Math.max(0, ...raw.map((r) => m(r.k, NOTE_FACE)));
-  const mid = midW > 0 && longest + midW + valW + 46 <= w;
   let left = h;
   for (const r of raw) {
-    const lead = r.pip ? 20 : 0;
     let hit: FitRow | null = null;
     for (const v of [r.v, ...(r.short ? [r.short] : [])]) for (const n of [1, 2]) {
       if (hit) break;
-      const lines = wrap(r.k, NOTE_FACE, w - lead - (mid ? midW + 8 : 0) - m(v, BOLD) - 14, n, m);
-      if (lines) hit = { lines, v, tone: r.tone, ...(mid && r.mid ? { mid: r.mid } : {}), ...(r.pip ? { pip: r.pip } : {}) };
+      const lines = wrap(r.k, NOTE_FACE, w - m(v, BOLD) - 14, n, m);
+      if (lines) hit = { lines, v, tone: r.tone };
     }
     if (!hit) continue;
     const rh = DETAIL.row + (hit.lines.length - 1) * DETAIL.line;
@@ -64,8 +58,8 @@ function fitRows(raw: readonly RawRow[], w: number, h: number, m: Measure): FitR
   return out;
 }
 
-function rowsSection(title: string, aside: string, raw: readonly RawRow[], w: number, h: number, m: Measure, noun = 'more', headless = false): Section | null {
-  const head = headless || !headed(title, aside, w, m) ? 0 : DETAIL.head, room = h - head;
+function rowsSection(title: string, aside: string, raw: readonly RawRow[], w: number, h: number, m: Measure): Section | null {
+  const head = !headed(title, aside, w, m) ? 0 : DETAIL.head, room = h - head;
   if (!raw.length || room < DETAIL.row) return null;
   const cw = (w - DETAIL.gap) / 2;
   const lay = (space: number): FitRow[][] => {
@@ -81,32 +75,9 @@ function rowsSection(title: string, aside: string, raw: readonly RawRow[], w: nu
   };
   const count = (c: FitRow[][]) => c.reduce((n, x) => n + x.length, 0);
   let columns = lay(room), more = '';
-  if (count(columns) < raw.length) { columns = lay(room - 20); more = `+${raw.length - count(columns)} ${noun}`; }
+  if (count(columns) < raw.length) { columns = lay(room - 20); more = `+${raw.length - count(columns)} more`; }
   if (!count(columns)) return null;
-  return { kind: 'rows', title: head ? title : '', aside: head ? aside : '', columns, more, mid: columns.some((c) => c.some((r) => r.mid)) };
-}
-
-function stepRows(s: RoomSummary, w: number, h: number, m: Measure): Section | null {
-  const say = (k: StepLook, level: string) => (k === 'blocked' ? 'Partial, not passed' : k === 'waiting' ? 'Partial, not checked' : k === 'proven' ? '\u2713 Done' : k === 'todo' ? 'Missing' : `Partial, ${LADDER[level] ?? level}`);
-  const tone = (k: StepLook): Tone => (k === 'blocked' ? 'b' : k === 'waiting' ? 'w' : k === 'proven' ? 'p' : '');
-  const raw = (s.steps ?? []).map((x): RawRow => {
-    const k = stepLook(x), engine = s.area.health?.stepList.find((q) => q.step === x.step)?.engine;
-    return { k: x.step, v: say(k, x.level), ...(k === 'proven' || k === 'todo' ? {} : { short: 'Partial' }), tone: tone(k), pip: k, ...(engine ? { mid: engine } : {}) };
-  });
-  const all = rowsSection('Steps', '', raw, w, h, m, 'more steps', true);
-  if (!all) {
-    // Room for one line: the first step a check turned down, or the first nobody has checked.
-    const first = raw.find((r) => r.pip === 'blocked') ?? raw.find((r) => r.pip === 'waiting') ?? raw[0], full = fitRows([first], w, h, m);
-    // Its mark says the state when the word has no room.
-    const one = full.length ? full : fitRows([{ ...first, v: '', short: '' }], w, h, m);
-    return one.length ? { kind: 'rows', title: '', aside: '', columns: [one], more: '', mid: false } : null;
-  }
-  if (all.kind !== 'rows' || !all.more) return all;
-  // Not all of them fit: the ones a check turned down come first, and the heading says so.
-  const bad = raw.filter((r) => r.pip === 'blocked');
-  if (!bad.length || h < DETAIL.head + DETAIL.row + 20) return bad.length ? rowsSection('', '', bad, w, h, m, 'more not passed', true) ?? all : all;
-  const sec = rowsSection('Not passed', '', bad.map((r) => ({ ...r, v: '', pip: 'blocked' as const })), w, h, m, 'more');
-  return sec ?? all;
+  return { kind: 'rows', title: head ? title : '', aside: head ? aside : '', columns, more };
 }
 
 function pics(s: RoomSummary, w: number, h: number, m: Measure): Section | null {
@@ -201,7 +172,7 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
   }
   name ??= { lines: nameOptions(s.label).map((n) => wrap(n, nameFace(12), w, 3, m)).find((l) => l) ?? [], px: 12, lh: 15 };
   // The name's first line stands on the figure's baseline, about 9 px down.
-  let left = H - DETAIL.top - Math.max(name.lines.length * name.lh + (fig ? 9 : 0), fig ? DETAIL.num + 2 : 0) - 4 - (on && !s.steps?.length ? 19 : 10);
+  let left = H - DETAIL.top - Math.max(name.lines.length * name.lh + (fig ? 9 : 0), fig ? DETAIL.num + 2 : 0) - 4 - (on ? 19 : 10);
   const notes: Note[] = [];
   const note = (kind: Note['kind'], texts: readonly string[], maxLines: number, inset: number, extra: number) => {
     for (const t of texts) {
@@ -212,22 +183,15 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
   if (flags?.needs) note('needs', [NEEDS], 1, 30, 9);
   if (s.state === 'partial') note('partial', [s.isNot, s.isNotShort, 'Partial'], 2, CHIP + 14, 9);
   else if (!on) note('state', [s.honest.short ?? s.honest.word], 1, 18, 5);
-  else if (s.steps?.length) note('sub', startedLine(s, fig?.unit), 1, 0, 5);
   else if (!s.started || startedLine(s, fig?.unit).length) note('sub', [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], 2, 0, 5);
-  let steps: DetailSpec['steps'] = null;
-  if (s.steps?.length && left > 40) {
-    steps = { words: stepLine(tally(s.steps), w, BOLD, 14, m), width: Math.min(w, s.steps.length * 38) };
-    left -= 44;
-  }
   left -= 6;
-  return { name, fig, notes, steps, sections: sections(s, w, left, m, on), bar: on && !steps && !!s.progress };
+  return { name, fig, notes, sections: sections(s, w, left, m, on), bar: on && !!s.progress };
 }
 
 function sections(s: RoomSummary, w: number, h: number, m: Measure, on: boolean): DetailSpec['sections'] {
   if (!on) return reason(s, w, h, m).map((x) => ({ w, s: x }));
   const half = (w - DETAIL.gap) / 2, out: DetailSpec['sections'] = [];
   const add = (x: Section | null, width = w) => { if (x) out.push({ w: width, s: x }); return !!x; };
-  if (s.steps?.length) { add(stepRows(s, w, h, m)); return out; }
   if (s.images.length) {
     const rest = entries(s);
     if (w >= 420 && rest.length > 1) {

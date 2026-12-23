@@ -15,7 +15,7 @@ import { detailSpec } from './detailFit';
 import { PlanContent } from './roomPlan';
 import { planSpec, shapeOf } from './planFit';
 import { variantFor, type ArtResolver } from './symbols';
-import { startedWords, tally, type RoomSummary } from './summary';
+import { startedWords, type RoomSummary } from './summary';
 import { sharedNote } from '@/lib/floor/sharedNote';
 import type { Change } from './seen';
 import type { Measure } from './text';
@@ -54,11 +54,6 @@ export function ariaFor(s: RoomSummary, groupLabel: string, flags?: RoomFlags, a
   if (s.shared) say.push(sharedNote(s.shared));
   if (change) say.push(change.words);
   if (s.state !== 'partial' && s.sub && !startedWords(s).includes(s.sub)) say.push(s.sub);
-  if (s.steps?.length) {
-    const t = tally(s.steps);
-    if (t.blocked) say.push(`${t.blocked} ${t.blocked === 1 ? 'step' : 'steps'} not passed`);
-    if (t.waiting) say.push(`${t.waiting} not checked yet`);
-  }
   if (flags?.needs) say.push('A problem here needs you');
   if (flags?.held) say.push(`An agent holds ${flags.held} ${flags.held === 1 ? 'problem' : 'problems'} here`);
   if (agent) say.push(`Demo agent on it: ${agent.agent}, ${agent.role}, invented`);
@@ -82,7 +77,7 @@ function RoomTileImpl(p: RoomTileProps) {
         {plan && plan.art.w > 0 && (
           <span className={r.art} data-role="l0-room-symbol" style={{ width: plan.art.w, height: plan.art.h }}><ArtImg art={p.art} symbol={s.symbol} variant={variantFor(s.state)} /></span>
         )}
-        {plan && <PlanContent s={s} spec={plan} W={box.W} img={img} />}
+        {plan && <PlanContent s={s} spec={plan} img={img} />}
         {deep && <DetailContent s={s} wing={p.groupLabel} spec={deep} img={img} />}
       </span>
       {change && !agent && <span className={r.news} data-dot={!change.more || undefined} aria-hidden="true">{change.more ? `+${change.more}` : ''}</span>}

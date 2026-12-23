@@ -11,8 +11,6 @@ import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { AREA_STATE, isAreaMeasured, type AreaState, type StateLook } from '@/lib/floor/states';
 import { symbolFor } from './symbols';
 
-export type Rung = 'R0' | 'R1' | 'R2' | 'R3' | 'R4' | 'R5';
-export interface StepRung { step: string; level: string; state: 'reached' | 'blocked' | 'waiting' }
 /** `unknown`: parts nobody has looked at yet; never counted as to do. */
 export interface Progress { done: number; partial: number; todo: number; words: readonly [string, string, string]; missed?: boolean; unknown?: number }
 export interface RoomImage { path: string; name: string; state?: 'done' | 'partial' | 'todo'; role?: string }
@@ -32,11 +30,7 @@ export interface RoomSummary {
   isNot: string;
   isNotShort: string;
   progress?: Progress;
-  steps?: StepRung[];
-  blocked: number;
-  waiting: number;
-  readyPct?: number;
-  /** Entries with any production step written, of all entries (a pipeline room; the steps are the pipeline's, not each entry's). */
+  /** Entries with any production step written, of all entries (a room of records). */
   started?: { n: number; of: number };
   images: RoomImage[];
   size: number;
@@ -45,38 +39,18 @@ export interface RoomSummary {
   early: boolean;
   perAct?: NonNullable<FloorL0Area['perAct']>;
   tech?: { met: number; missed: number };
-  /** The room's entries were made for another game: its counts and steps are not this game's progress. */
+  /** The room's entries were made for another game: its counts are not this game's progress. */
   shared?: FloorShared;
   area: FloorL0Area;
 }
 
-export const LADDER: Readonly<Record<string, string>> = { R0: 'not wired', R1: 'hollow', R2: 'drafted', R3: 'reviewed', R4: 'proven', R5: 'shipped' };
-
-/** A room's production steps by what they mean to the owner; the parts always add up to the number of steps. */
-export interface StepTally { proven: number; progress: number; blocked: number; waiting: number; todo: number; of: number }
-export type StepLook = 'proven' | 'progress' | 'blocked' | 'waiting' | 'todo';
-/**
- * How one step reads. `blocked` = its check or judge turned the work down; `waiting` = its check has never run; `proven`
- * needs both the rung (R4, R5) and a clean state; a reached R0 is a step nothing is wired to yet.
- */
-export function stepLook(x: Pick<StepRung, 'level' | 'state'>): StepLook {
-  if (x.state === 'blocked') return 'blocked';
-  if (x.state === 'waiting') return 'waiting';
-  return x.level === 'R4' || x.level === 'R5' ? 'proven' : x.level === 'R0' ? 'todo' : 'progress';
-}
-/** How much of a pipeline room exists at all ("1 of 32 started"); nothing to say for a single entry under way. */
+/** How much of a room of records exists at all ("1 of 32 started"); nothing to say for a single entry under way. */
 export function startedWords(s: Pick<RoomSummary, 'started'>): string[] {
   if (!s.started) return [];
   const { n, of } = s.started;
   if (of === 1) return n ? [] : ['not started'];
   return n === of ? [`all ${of} started`] : n === 0 ? ['none started'] : [`${n} of ${of} started`];
 }
-export function tally(steps: readonly Pick<StepRung, 'level' | 'state'>[]): StepTally {
-  const t: StepTally = { proven: 0, progress: 0, blocked: 0, waiting: 0, todo: 0, of: steps.length };
-  for (const x of steps) t[stepLook(x)]++;
-  return t;
-}
-
 export function fmt(n: number | undefined): string {
   if (n === undefined || Number.isNaN(n)) return '';
   if (Math.abs(n) >= 1000) return Math.round(n).toLocaleString('en-US');
@@ -116,7 +90,7 @@ const firstClause = (t: string) => t.split(/[;:(]/)[0].trim();
 function blank(a: FloorL0Area): RoomSummary {
   return {
     id: a.id, label: a.label, group: a.group, state: a.state, honest: AREA_STATE[a.state], symbol: symbolFor(a),
-    valueText: '', unit: '', money: false, sub: '', isNot: '', isNotShort: '', blocked: 0, waiting: 0, images: [], size: 0,
+    valueText: '', unit: '', money: false, sub: '', isNot: '', isNotShort: '', images: [], size: 0,
     note: a.note ?? '', source: a.source ?? '', early: false, area: a, ...(a.shared ? { shared: a.shared } : {}),
   };
 }
@@ -179,18 +153,6 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const settled = c('confirmed') + c('locked') + c('evidenced') + c('na'), n = a.decisions.dimensions;
     s.value = n; s.unit = n === 1 ? 'decision' : 'decisions'; s.size = n; s.sub = `${settled} of ${n} settled`;
     s.progress = { done: settled, partial: c('proposed'), todo: c('open') + c('asked') + c('blocked'), words: ['settled', 'proposed', 'open'] };
-  } else if (a.health) {
-    const h = a.health, t = tally(h.stepList);
-    const first = m[0];
-    const fv = num(first?.value);
-    if (first && fv !== undefined) { s.value = fv; s.unit = noun(first.label, fv); s.size = fv; }
-    s.steps = h.stepList; s.blocked = h.blocked; s.waiting = h.waiting; s.readyPct = h.readyPct;
-    s.progress = { done: t.proven, partial: t.progress + t.blocked + t.waiting, todo: t.todo, words: ['done', 'partial', 'missing'] };
-    s.sub = `${t.proven} of ${h.steps} steps done`;
-    const second = num(m[1]?.value);
-    if (a.state === 'partial' && second !== undefined) s.unit = `flows \u00B7 ${second} curve`;
-    if (fv === 1) s.early = true;
-    if (first?.breakdown?.started !== undefined && fv) s.started = { n: first.breakdown.started, of: fv };
   } else if (m[0]?.label === 'entities' && num(m[0].value) !== undefined) {
     // A catalog room: its records, and how many of them have any production step written.
     const v = num(m[0].value) ?? 0, started = m[0].breakdown?.started;
@@ -258,12 +220,6 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   if (s.value !== undefined && !/^of /.test(s.unit)) s.unit = one(s.unit, s.value);
   s.valueText = s.value === undefined ? '' : s.money ? `$${Math.round(s.value).toLocaleString('en-US')}` : fmt(s.value);
   return s;
-}
-
-/** Production steps a review or a check did not pass, over the whole plan: in how many rooms, and how many steps. */
-export function notPassed(sums: readonly RoomSummary[]): { rooms: number; steps: number } {
-  const n = sums.map((s) => tally(s.steps ?? []).blocked);
-  return { rooms: n.filter((x) => x > 0).length, steps: n.reduce((a, b) => a + b, 0) };
 }
 
 export function census(sums: readonly RoomSummary[]): Record<AreaState, number> {

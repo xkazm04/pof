@@ -6,11 +6,11 @@
  * or the room keys) writes a new one. Only counts the plan already shows are compared, so a mark never claims more than the two readings say.
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { fmt, tally, type RoomSummary } from './summary';
+import { fmt, type RoomSummary } from './summary';
 
 /** `more`: how many entries were added; absent when something else moved. `words` says which. */
 export interface Change { more?: number; words: string }
-interface Note { n: number | null; unit: string; done: number; bad: number; state: string; at: string }
+interface Note { n: number | null; unit: string; done: number; state: string; at: string }
 
 const KEY = 'poof.floor.seen.1:';
 const EVENT = 'poof:floor-seen';
@@ -20,25 +20,25 @@ const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 /** Money moves on its own with every run in the studio: it is no news about a room. */
 const compared = (s: RoomSummary) => (s.state === 'measured' || s.state === 'partial') && !s.money;
 function noteOf(s: RoomSummary, at: string): Note {
-  return { n: s.value ?? null, unit: s.area.metrics[0]?.label ?? s.unit, done: s.steps?.length ? tally(s.steps).proven : s.progress?.done ?? 0, bad: tally(s.steps ?? []).blocked, state: s.state, at };
+  return { n: s.value ?? null, unit: s.area.metrics[0]?.label ?? s.unit, done: s.progress?.done ?? 0, state: s.state, at };
 }
 
 /** One room per line, tab-separated: the note is plain text, so a damaged line only loses its own room. */
 export function writeNotes(notes: ReadonlyMap<string, Note>): string {
-  return [...notes].map(([id, x]) => [id, x.n ?? '', x.unit.replace(/\s/g, ' '), x.done, x.bad, x.state, x.at].join('\t')).join('\n');
+  return [...notes].map(([id, x]) => [id, x.n ?? '', x.unit.replace(/\s/g, ' '), x.done, x.state, x.at].join('\t')).join('\n');
 }
 export function readNotes(text: string): Map<string, Note> {
   const out = new Map<string, Note>();
   for (const line of text.split('\n')) {
-    const [id, n, unit, done, bad, state, at] = line.split('\t');
-    if (!id || at === undefined || [n, done, bad].some((x) => !Number.isFinite(Number(x)))) continue;
-    out.set(id, { n: n === '' ? null : Number(n), unit, done: Number(done), bad: Number(bad), state, at });
+    // Notes from before 2027 have a seventh column, between `done` and `state`, that nothing reads.
+    const cols = line.split('\t'), [id, n, unit, done] = cols, [state, at] = cols.slice(-2);
+    if (!id || cols.length < 6 || [n, done].some((x) => !Number.isFinite(Number(x)))) continue;
+    out.set(id, { n: n === '' ? null : Number(n), unit, done: Number(done), state, at });
   }
   return out;
 }
 export const firstNotes = (sums: readonly RoomSummary[], now: Date): Map<string, Note> => new Map(sums.filter(compared).map((s) => [s.id, noteOf(s, day(now))]));
 
-const steps = (n: number) => (n === 1 ? 'step' : 'steps');
 const since = (at: string) => { const d = new Date(`${at}T12:00:00`); return Number.isNaN(d.getTime()) ? '' : ` since ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`; };
 /** The rooms that differ from their notes. A room with no note is new since the first visit. */
 export function changesSince(sums: readonly RoomSummary[], notes: ReadonlyMap<string, Note>): Map<string, Change> {
@@ -47,11 +47,10 @@ export function changesSince(sums: readonly RoomSummary[], notes: ReadonlyMap<st
     const old = notes.get(s.id), now = noteOf(s, '');
     if (!old) { out.set(s.id, { words: 'Counted for the first time' }); continue; }
     const from = since(old.at), same = old.unit === now.unit && old.n !== null && now.n !== null, step = same ? Math.round(((now.n ?? 0) - (old.n ?? 0)) * 10) / 10 : 0;
-    const done = Math.abs(now.done - old.done), bad = Math.abs(now.bad - old.bad);
+    const done = Math.abs(now.done - old.done);
     if (step > 0) out.set(s.id, { more: step, words: `${fmt(step)} more${from}` });
     else if (step < 0) out.set(s.id, { words: `${fmt(-step)} fewer${from}` });
-    else if (done) out.set(s.id, { words: `${done} ${now.done > old.done ? 'more' : 'fewer'} ${s.steps?.length ? `${steps(done)} proven` : s.progress?.words[0] ?? 'done'}${from}` });
-    else if (bad) out.set(s.id, { words: `${bad} ${now.bad > old.bad ? 'more' : 'fewer'} ${steps(bad)} not passed${from}` });
+    else if (done) out.set(s.id, { words: `${done} ${now.done > old.done ? 'more' : 'fewer'} ${s.progress?.words[0] ?? 'done'}${from}` });
   }
   return out;
 }

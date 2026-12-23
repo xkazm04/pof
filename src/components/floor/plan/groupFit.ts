@@ -1,7 +1,7 @@
 /** What a group's card shows at the Overview, by measured fit: the name and the area count always, then what fits. */
 import { type Face, type Measure } from './text';
 import { AREA_STATE, AREA_STATES, type AreaState } from '@/lib/floor/states';
-import { tally, type RoomSummary, type StepRung } from './summary';
+import type { RoomSummary } from './summary';
 import { nameOptions } from './words';
 import type { RoomFlags } from './types';
 
@@ -11,23 +11,20 @@ export interface GroupFacts {
   uncounted: string[];
   needs: number; held: number; pics: number;
   census: { state: AreaState; n: number }[];
-  steps: StepRung[]; proven: number; blocked: number; blockedRooms: number;
 }
 export function groupFacts(rooms: readonly { id: string; s: RoomSummary }[], flags: ReadonlyMap<string, RoomFlags>): GroupFacts {
   const n = (k: AreaState) => rooms.filter((r) => r.s.state === k).length;
-  const steps = rooms.flatMap((r) => r.s.steps ?? []), t = tally(steps);
   return {
     areas: rooms.length - n('proposed'), proposed: n('proposed'), counted: n('measured') + n('partial'), uncounted: rooms.filter((r) => !['measured', 'partial', 'proposed'].includes(r.s.state)).map((r) => r.s.label),
     needs: rooms.filter((r) => flags.get(r.id)?.needs).length, held: rooms.filter((r) => flags.get(r.id)?.held).length,
     pics: rooms.reduce((x, r) => x + r.s.images.length, 0),
     census: AREA_STATES.map((state) => ({ state, n: n(state) })).filter((x) => x.n > 0),
-    steps, proven: t.proven, blocked: t.blocked, blockedRooms: rooms.filter((r) => r.s.blocked > 0).length,
   };
 }
 
 export interface GroupSpec {
   row: boolean; pic: number; name: number;
-  sum: string; /** The areas with no count, on their own line when the summary could not name them. */ uncounted: string; needs: string; held: string; census: boolean; bar: boolean; barWords: string; width: number;
+  sum: string; /** The areas with no count, on their own line when the summary could not name them. */ uncounted: string; needs: string; held: string; census: boolean;
   /** A tile too small for the card (the whole building on a phone): the name, or its first letter, close to the edges. */
   tiny?: 'name' | 'letter';
 }
@@ -63,14 +60,9 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
       const fits = (options: readonly string[]) => options.find((x) => m(x, SMALL) <= max - 26) ?? '';
       const needs = f.needs ? fits([`${f.needs} ${f.needs === 1 ? 'room needs' : 'rooms need'} you`, 'Needs you']) : '';
       const showNeeds = !!needs && take(28);
-      // What did not pass is the last thing a narrow card drops.
-      const bad = f.blocked ? `${f.blocked} not passed` : '', done = `${f.proven} of ${f.steps.length}`;
-      const words = !f.steps.length ? [] : bad ? [`${done} steps done \u00B7 ${bad}`, `${done} done \u00B7 ${bad}`, bad] : [`${done} steps done`, `${done} done`];
-      const barWords = words.find((x) => m(x, SMALL) <= max - 1) ?? '';
-      const bar = take(32, !!barWords);
-      const census = take(28, f.census.reduce((x, c) => x + 44 + m(String(c.n), SMALL) + 6, -6) <= max && (f.census.length > 1 || !bar));
+      const census = take(28, f.census.reduce((x, c) => x + 44 + m(String(c.n), SMALL) + 6, -6) <= max);
       const heldText = f.held ? fits([`An agent holds a problem in ${f.held} ${f.held === 1 ? 'room' : 'rooms'}`, `Agent holds ${f.held}`]) : '';
-      return { row, pic, name, sum, uncounted, needs: showNeeds ? needs : '', bar, barWords, census, held: take(20, !!heldText) ? heldText : '', width: Math.floor(Math.min(max, 280)) };
+      return { row, pic, name, sum, uncounted, needs: showNeeds ? needs : '', census, held: take(20, !!heldText) ? heldText : '' };
     }
     if (pic <= 0) break;
   }
@@ -78,15 +70,14 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
     const w = cw - 8, h = ch - 6, size = (t: string) => [20, 18, 16, 14, 12].find((px) => m(t, { fam: 'display', px, w: 400, ls: 0.015 }) <= w && px * 1.05 <= h);
     const px = size(label.toUpperCase());
     const sum = px && m(count, TEXT) <= w && px * 1.05 + 20 <= h ? count : '';
-    return { row, pic: 0, name: px ?? size(label.charAt(0)) ?? 12, sum, uncounted: '', needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(w), tiny: px ? 'name' : 'letter' };
+    return { row, pic: 0, name: px ?? size(label.charAt(0)) ?? 12, sum, uncounted: '', needs: '', held: '', census: false, tiny: px ? 'name' : 'letter' };
   }
-  return { row, pic: 0, name: 20, sum: count, uncounted: '', needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(W) };
+  return { row, pic: 0, name: 20, sum: count, uncounted: '', needs: '', held: '', census: false };
 }
 
 export const groupAria = (long: string, f: GroupFacts): string => [
   `${long} group, ${f.areas} ${f.areas === 1 ? 'area' : 'areas'}, ${f.counted} counted`,
   ...(f.uncounted.length ? [`No count: ${f.uncounted.join(', ')}`] : []),
   f.census.map((c) => `${c.n} ${(AREA_STATE[c.state].short ?? AREA_STATE[c.state].word).toLowerCase()}`).join(', '),
-  ...(f.steps.length ? [`${f.proven} of ${f.steps.length} steps done, ${f.blocked} not passed in ${f.blockedRooms} ${f.blockedRooms === 1 ? 'room' : 'rooms'}`] : []),
   ...(f.needs ? [`${f.needs} ${f.needs === 1 ? 'room needs' : 'rooms need'} you`] : []),
 ].join('. ') + '.';

@@ -26,7 +26,6 @@
 .none { font-size: 12px; font-weight: 600; line-height: 16px; margin-top: 2px; color: var(--ink-3); white-space: nowrap; }
 .you { display: inline-flex; align-items: center; gap: 5px; height: 20px; margin-top: 8px; padding: 0 8px 0 3px; border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--signal-attn-ink); background: var(--signal-attn); }
 .you i { font: 800 12px/1 var(--font-ui); width: 15px; height: 15px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--signal-attn-ink); color: var(--signal-attn); }
-.bar { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--ink-2); max-width: 100%; text-align: left; }
 .census { display: flex; gap: 6px; margin-top: 7px; }
 .census > span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-2); padding: 1px 7px 1px 4px; border-radius: 9px; background: color-mix(in srgb, var(--paper) 75%, transparent); }
 .census .sw { width: 16px; height: 12px; border-radius: 3px; }

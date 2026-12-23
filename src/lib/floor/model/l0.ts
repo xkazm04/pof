@@ -40,17 +40,6 @@ export const DecisionAreaSchema = z.strictObject({
   status: z.string().min(1).max(40),
 });
 
-export const HealthSchema = z.strictObject({
-  steps: Count,
-  rungs: z.record(z.string(), Count),
-  waiting: Count,
-  blocked: Count,
-  readyPct: z.number().min(0).max(100),
-  crediblePct: z.number().min(0).max(100),
-  startedPct: z.number().min(0).max(100),
-  stepList: z.array(z.strictObject({ step: ShortText, level: z.string().regex(/^R[0-5]$/), state: z.enum(['reached', 'blocked', 'waiting']), engine: ShortText })),
-});
-
 export const FloorL0AreaSchema = z.strictObject({
   id: Id,
   group: Id,
@@ -63,8 +52,6 @@ export const FloorL0AreaSchema = z.strictObject({
   symbol: Id.optional(),
   lot: z.strictObject({ x: z.number().int(), y: z.number().int() }).optional(),
   size: AreaSizeSchema.optional(),
-  /** Production health, pipeline catalogs only (R0 not wired ... R5 shipped). */
-  health: HealthSchema.optional(),
   /** Catalog rows made for another game (`read/l0/sharedCatalog.ts`); absent = the rows are this game's own. */
   shared: z.strictObject({ entries: Count, of: Count, madeFor: z.array(ShortText) }).optional(),
   items: z.array(StepItemSchema).optional(),
@@ -136,8 +123,6 @@ export const FloorL0Schema = z.strictObject({
   readiness: z.strictObject({ total: Count, settled: Count, proven: Count, pct: z.number().min(0).max(100) }).optional(),
   blockers: z.array(BlockerSchema).optional(),
   decisionAreas: z.array(DecisionAreaSchema).optional(),
-  /** The readiness rung names (`R0: not wired` ...), pipeline games only. */
-  ladder: z.record(z.string(), ShortText).optional(),
   /** Game path -> served picture path, for `items[].image` and `roster[].image`. */
   images: z.record(z.string(), z.string().max(400)).optional(),
   /** The game's work rooms with a page of their own (`/voice`, `/art`); absent = none. */

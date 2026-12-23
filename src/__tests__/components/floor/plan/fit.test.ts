@@ -10,11 +10,11 @@ import { nextStop, stops } from '@/components/floor/plan/nav';
 import { firstAttention } from '@/components/floor/plan/attention';
 import { covered, placeTip } from '@/components/floor/plan/tipPlace';
 import { HALL, hallSpec, waitingWords } from '@/components/floor/plan/hallFit';
-import { decisionWords, stepLook } from '@/components/floor/plan/summary';
+import { decisionWords } from '@/components/floor/plan/summary';
 import { changesSince, firstNotes, readNotes, writeNotes } from '@/components/floor/plan/seen';
 import { groupFacts, groupSpec } from '@/components/floor/plan/groupFit';
 import { snapshotFor } from '@/components/floor/plan/snapshot';
-import { nameOptions, stepLine } from '@/components/floor/plan/words';
+import { nameOptions } from '@/components/floor/plan/words';
 
 const FACE = { fam: 'ui', px: 13, w: 400 } as const;
 const STAGES = [{ width: 1440, height: 750 }, { width: 1920, height: 930 }];
@@ -86,14 +86,6 @@ describe('a tile holds what it shows', () => {
   });
 });
 
-describe('step words', () => {
-  const t = { proven: 1, progress: 1, blocked: 9, waiting: 1, todo: 0, of: 12 }, face = { fam: 'ui', px: 12, w: 600 } as const;
-  it('what did not pass is the last thing to go', () => {
-    for (let w = 90; w < 400; w += 10) expect(stepLine(t, w, face, 14, m).map((x) => x.k), `${w}`).toContain('b');
-    expect(stepLine(t, 600, face, 14, m).map((x) => x.t)).toEqual(['1 of 12 steps done', '9 not passed', '1 not checked']);
-  });
-});
-
 describe('the building on the stage', () => {
   it.each(games)('$g: rooms and signs fit the stage, signs cover no room, the plate is clear', ({ model: { plan } }) => {
     const plate = { x: 22, y: 16, w: 300, h: 70 };
@@ -156,8 +148,8 @@ describe('what to look at first', () => {
     if (a?.id) expect(model.sums.some((s) => s.id === a.id)).toBe(true);
   });
   it('a room that shows another game\u2019s catalog is never the one to look at', () => {
-    const { sums } = buildPlanModel(floorFixture('pof').l0), a = firstAttention(sums, []);
-    expect(a?.kind).toBe('blocked');
+    const { sums } = buildPlanModel(floorFixture('rtai').l0), a = firstAttention(sums, []);
+    expect(a?.kind).toBe('missed');
     const lent = sums.map((s) => ({ ...s, shared: { entries: 3, of: 3, madeFor: ['Another Game'] } }));
     expect(firstAttention(lent, [])).toBeNull();
     expect(firstAttention(lent.map((s) => (s.id === a?.id ? { ...s, shared: { entries: 1, of: 3, madeFor: ['Another Game'] } } : s)), [])?.id).toBe(a?.id);
@@ -206,7 +198,7 @@ describe('tiles of the whole building on a phone', () => {
       const said = c.tiny === 'name' ? label.toUpperCase() : label.charAt(0);
       expect(m(said, FACE_OF(c.name)), `${label} in ${w} x ${h}`).toBeLessThanOrEqual(w - 8);
       expect(c.name * 1.05 + (c.sum ? 20 : 0)).toBeLessThanOrEqual(h - 6);
-      expect([c.pic, c.needs, c.bar, c.census]).toEqual([0, '', false, false]);
+      expect([c.pic, c.needs, c.census]).toEqual([0, '', false]);
     }
     expect(model.groups.some((G) => groupSpec(model.info.get(G.group)?.label ?? '', groupFacts(G.rooms, model.flags), 46, 34, m).tiny)).toBe(true);
   });
@@ -236,7 +228,7 @@ describe('what the Hall says first', () => {
 
 describe('what changed since the last visit', () => {
   const { sums } = buildPlanModel(floorFixture('pof').l0), day = new Date('2026-12-20T12:00:00Z');
-  const room = sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && s.steps?.length);
+  const room = sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && !s.money);
   if (!room) throw new Error('the fixture has no counted room');
   const now = (v: Partial<typeof room>) => sums.map((s) => (s.id === room.id ? { ...s, ...v } : s));
   it('the first visit marks nothing, and the notes survive storage', () => {
@@ -252,12 +244,14 @@ describe('what changed since the last visit', () => {
     expect(changesSince(now({ value: (room.value ?? 0) + 3, area: other }), notes).size).toBe(0);
   });
   it('one is one, a fraction is short, and the day is the owner\u2019s own', () => {
-    const steps = room.steps ?? [], late = new Date(2026, 11, 20, 0, 30);
-    const flip = steps.findIndex((x) => stepLook(x) === 'progress');
-    expect(flip).toBeGreaterThanOrEqual(0);
-    const one = { steps: steps.map((x, i) => (i === flip ? { ...x, level: 'R4' as const } : x)) };
-    expect(changesSince(now(one), firstNotes(sums, late)).get(room.id)?.words).toBe('1 more step proven since 20 Dec');
+    const late = new Date(2026, 11, 20, 0, 30), built = (done: number) => now({ progress: { done, partial: 0, todo: 9 - done, words: ['built', 'partial', 'missing'] } });
+    expect(changesSince(built(4), firstNotes(built(3), late)).get(room.id)?.words).toBe('1 more built since 20 Dec');
     expect(changesSince(now({ value: 0.3 }), firstNotes(now({ value: 0.1 }), late)).get(room.id)?.words).toBe('0.2 more since 20 Dec');
+  });
+  it('a note this browser kept from before still reads: its seventh column is skipped', () => {
+    const [id, note] = [...firstNotes(sums, day)][0];
+    const old = writeNotes(new Map([[id, note]])).split('\t');
+    expect(readNotes([...old.slice(0, 4), '2', ...old.slice(4)].join('\t'))).toEqual(new Map([[id, note]]));
   });
   it('a damaged note is dropped, not guessed', () => {
     expect(readNotes('items\tabc\tentities\t1\t0\tmeasured\t2026-12-20\nnonsense').size).toBe(0);
