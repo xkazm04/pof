@@ -63,7 +63,7 @@ describe('GET /api/pipeline-artifacts/changes', () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as { success: boolean; data: CatalogChanges };
     const broken = json.data.rows.find((r) => r.entityId === 'broken');
-    expect(broken).toMatchObject({ step: 'S', status: 'fail', reason: 'corrupt', revisionsSince: 0 });
+    expect(broken).toMatchObject({ step: 'S', status: 'fail', reason: 'CORRUPT: data unparseable (stored status fail)', revisionsSince: 0 });
     expect(json.data.rows.find((r) => r.entityId === 'ok')).toMatchObject({ status: 'pass', tier: 'L0' });
   });
 });

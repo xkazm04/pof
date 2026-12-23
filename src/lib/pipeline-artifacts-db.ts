@@ -255,12 +255,32 @@ export function isCorruptArtifact(a: Pick<PipelineArtifact, 'data' | 'reason'>):
   return a.data?.[CORRUPT_KEY] === true || a.reason?.startsWith(CORRUPT_ARTIFACT_PREFIX) === true;
 }
 
-function parseColumn<T>(text: unknown, fallback: string): { ok: true; value: T } | { ok: false } {
+type Parsed<T> = { ok: true; value: T } | { ok: false };
+
+/** JSON of the wrong shape (`null`, a string) is as unusable as broken JSON, and fails the same way. */
+function parseColumn<T>(text: unknown, fallback: string, isShape: (v: unknown) => boolean): Parsed<T> {
   try {
-    return { ok: true, value: JSON.parse((text as string) || fallback) as T };
+    const value: unknown = JSON.parse((text as string) || fallback);
+    return isShape(value) ? { ok: true, value: value as T } : { ok: false };
   } catch {
     return { ok: false };
   }
+}
+const parseData = (text: unknown) =>
+  parseColumn<Record<string, unknown>>(text, '{}', (v) => typeof v === 'object' && v !== null && !Array.isArray(v));
+const parseAssets = (text: unknown) => parseColumn<string[]>(text, '[]', Array.isArray);
+
+/** Status / tier / reason of a row: its own, or a logged `fail` naming the column that can not be read. */
+function verdictOf(row: Record<string, unknown>, damaged: 'data' | 'ue_assets' | null): Pick<PipelineArtifact, 'status' | 'tier' | 'reason'> {
+  if (damaged) {
+    logger.error(`pipeline_artifacts: unparseable ${damaged} for ${String(row.catalog_id)}/${String(row.entity_id)}/${String(row.step)}`);
+    return { status: 'fail', reason: `${CORRUPT_ARTIFACT_PREFIX}${damaged} unparseable (stored status ${String(row.status)})` };
+  }
+  return {
+    status: row.status as AcceptanceStatus,
+    ...(row.tier ? { tier: row.tier as AcceptanceTier } : {}),
+    ...(row.reason ? { reason: row.reason as string } : {}),
+  };
 }
 
 /**
@@ -272,23 +292,15 @@ function parseColumn<T>(text: unknown, fallback: string): { ok: true; value: T }
  * write back over the real blob.
  */
 export function rowToArtifact(row: Record<string, unknown>): PipelineArtifact {
-  const data = parseColumn<Record<string, unknown>>(row.data, '{}');
-  const ue = parseColumn<string[]>(row.ue_assets, '[]');
-  const which = !data.ok ? 'data' : !ue.ok ? 'ue_assets' : null;
-  if (which) {
-    logger.error(`pipeline_artifacts: unparseable ${which} for ${String(row.catalog_id)}/${String(row.entity_id)}/${String(row.step)}`);
-  }
+  const data = parseData(row.data);
+  const ue = parseAssets(row.ue_assets);
   return {
     catalogId: row.catalog_id as string,
     entityId: row.entity_id as string,
     step: row.step as string,
     data: data.ok ? data.value : { [CORRUPT_KEY]: true },
     ueAssets: ue.ok ? ue.value : [],
-    status: (which ? 'fail' : row.status) as AcceptanceStatus,
-    ...(which ? {} : row.tier ? { tier: row.tier as AcceptanceTier } : {}),
-    ...(which
-      ? { reason: `${CORRUPT_ARTIFACT_PREFIX}${which} unparseable (stored status ${String(row.status)})` }
-      : row.reason ? { reason: row.reason as string } : {}),
+    ...verdictOf(row, !data.ok ? 'data' : !ue.ok ? 'ue_assets' : null),
     ...(row.updated_at ? { updatedAt: row.updated_at as string } : {}),
   };
 }
@@ -306,7 +318,8 @@ export function listArtifacts(catalogId: string, entityId?: string): PipelineArt
  * The same rows as {@link listArtifacts}, verdict-shaped: NO `data` is selected or parsed. The
  * content binding comes from the stored `content_hash`; only a row whose hash is missing or of
  * another scheme (a bypass write, a scheme bump) has its blob fetched and hashed, and a blob that
- * is not JSON yields a row WITHOUT `contentHash` — "cannot prove a binding", never a fabricated one.
+ * can not be read yields a row WITHOUT `contentHash` — "cannot prove a binding", never a fabricated one —
+ * whose verdict is the same marked `fail` the full read gives it. So does an unreadable asset list.
  * One read transaction, so a row's hash and verdict come from the same snapshot.
  */
 export function listArtifactVerdicts(catalogId: string, entityId?: string): ArtifactVerdictRead[] {
@@ -319,17 +332,17 @@ export function listArtifactVerdicts(catalogId: string, entityId?: string): Arti
   const blob = db.prepare('SELECT data FROM pipeline_artifacts WHERE catalog_id = ? AND entity_id = ? AND step = ?').pluck();
   return db.transaction(() => (lean.all(...args) as Record<string, unknown>[]).map((row) => {
     const stored = row.content_hash as string | null;
-    const hash = isComparableHash(stored ?? undefined)
-      ? (stored as string)
-      : hashOfBlob(blob.get(row.catalog_id, row.entity_id, row.step) as string | undefined);
+    const proven = isComparableHash(stored ?? undefined);
+    const text = proven ? undefined : (blob.get(row.catalog_id, row.entity_id, row.step) as string | undefined);
+    const dataOk = proven || parseData(text).ok;
+    const hash = proven ? (stored as string) : dataOk ? hashOfBlob(text) : undefined;
+    const ue = parseAssets(row.ue_assets);
     return {
       catalogId: row.catalog_id as string,
       entityId: row.entity_id as string,
       step: row.step as string,
-      ueAssets: JSON.parse((row.ue_assets as string) || '[]'),
-      status: row.status as AcceptanceStatus,
-      ...(row.tier ? { tier: row.tier as AcceptanceTier } : {}),
-      ...(row.reason ? { reason: row.reason as string } : {}),
+      ueAssets: ue.ok ? ue.value : [],
+      ...verdictOf(row, !dataOk ? 'data' : !ue.ok ? 'ue_assets' : null),
       ...(row.updated_at ? { updatedAt: row.updated_at as string } : {}),
       ...(hash ? { contentHash: hash } : {}),
     };
