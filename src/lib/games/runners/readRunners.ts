@@ -111,9 +111,8 @@ export function runStartOf(logDir: string): string | undefined {
   } catch { return undefined; }
 }
 
-/** Commits on HEAD made at or after `sinceIso`; undefined when git could not answer (an empty answer is a real 0 only when git ran). */
-export function commitsSince(git: NonNullable<ReadRunnersDeps['git']>, cwd: string, sinceIso: string): number | undefined {
-  if (!git(cwd, ['rev-parse', 'HEAD'])) return undefined;
+/** Commits on HEAD made at or after `sinceIso`. Ask only when the tip was read: an empty answer is a real 0 only when git works here. */
+export function commitsSince(git: NonNullable<ReadRunnersDeps['git']>, cwd: string, sinceIso: string): number {
   const out = git(cwd, ['log', `--since=${sinceIso}`, '--format=%H']);
   return out ? out.split('\n').filter(Boolean).length : 0;
 }
@@ -142,10 +141,16 @@ function reportOf(cwd: string): LaneReport | undefined {
   } catch { return undefined; }
 }
 
-function commitOf(git: NonNullable<ReadRunnersDeps['git']>, cwd: string): LaneCommit | undefined {
-  const out = git(cwd, ['log', '-1', '--format=%H%x1f%s%x1f%cI']);
-  const [sha, subject, at] = out.split('\x1f');
-  return sha && at ? { sha, subject: subject ?? '', at } : undefined;
+/**
+ * The tip commit and its branch from ONE git call: the reads are synchronous, a git start costs over 100 ms on
+ * Windows, and the board polls every lane. `%D` names the branch ("HEAD -> x"; a bare "HEAD" is detached).
+ */
+function tipOf(git: NonNullable<ReadRunnersDeps['git']>, cwd: string): { commit?: LaneCommit; branch?: string } {
+  const [sha, subject, at, refs] = git(cwd, ['log', '-1', '--format=%H%x1f%s%x1f%cI%x1f%D']).split('\x1f');
+  if (!sha || !at) return {};
+  const head = /(?:^|, )HEAD(?: -> ([^,]+))?/.exec(refs ?? '');
+  const branch = head ? head[1] ?? 'HEAD' : git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  return { commit: { sha, subject: subject ?? '', at }, ...(branch ? { branch } : {}) };
 }
 
 interface RootCtx { name: string; nowMs: number; masters?: string; gameId: string; git: NonNullable<ReadRunnersDeps['git']>; sched: ReturnType<typeof scheduleOf>; billing: ReturnType<typeof billingOf> }
@@ -169,10 +174,10 @@ function laneOf(root: string, l: CfgLane, { state: st, problem }: ReturnType<typ
     ...(lastIteration ? { lastIteration } : {}), billingBlocked: c.billing?.allBlocked === true, nowMs: c.nowMs,
     ...(lastIteration?.start ? { lastStartMs: Date.parse(lastIteration.start) } : {}),
   });
-  const commit = cwdExists ? commitOf(c.git, l.cwd) : undefined;
+  const { commit, branch } = cwdExists ? tipOf(c.git, l.cwd) : {};
   const runStart = runStartOf(path.join(root, 'logs', l.id));
-  const commitsThisRun = cwdExists && runStart ? commitsSince(c.git, l.cwd, runStart) : undefined;
-  const branch = cwdExists ? c.git(l.cwd, ['rev-parse', '--abbrev-ref', 'HEAD']) : '';
+  const commitsThisRun = commit && runStart ? commitsSince(c.git, l.cwd, runStart) : undefined;
+
   const journal = lastJournalLine(readText(path.join(l.cwd, 'JOURNAL.md')));
   const report = cwdExists ? reportOf(l.cwd) : undefined;
   return {

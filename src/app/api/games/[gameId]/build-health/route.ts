@@ -23,7 +23,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (!isGameId(gameId)) return apiError('Unknown game', 404);
     const laneId = req.nextUrl.searchParams.get('lane');
     if (!laneId) return apiSuccess(buildHealthFor(gameId));
-    const cwd = laneCwd(readLanesBoard(gameId), laneId);
+    const cwd = laneCwd(readLanesBoard(gameId, { git: () => '' }), laneId); // only the folder is needed: no git call per lane
     if (!cwd) return apiError(`Unknown lane "${laneId}" (or its worktree is not on disk)`, 404);
     return apiSuccess(buildHealthFor(gameId, { lane: { id: laneId, cwd } }));
   } catch (e) {

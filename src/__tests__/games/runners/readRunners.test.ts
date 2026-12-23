@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -188,6 +189,32 @@ describe('files saved with a byte order mark', () => {
     expect(v.error).toBeUndefined();
     expect(v.billing?.line).toContain('API key blocked until');
     expect(v.lanes[0].frames).toHaveLength(1);
+  });
+});
+
+describe('git calls per lane', () => {
+  it('asks git twice per lane (the tip with its branch, and the commits of this run), not four times', () => {
+    const { root } = fixture();
+    const calls: string[] = [];
+    const counting = (cwd: string, args: string[]) => {
+      if (cwd.endsWith('wt-a')) calls.push(args.join(' '));
+      if (args[0] !== 'log') return 'asked again';
+      return args[1].startsWith('--since=') ? 'aaa\nbbb' : 'abc1234deadbeef\x1ffeat: the thing\x1f2026-11-03T11:50:00+01:00\x1fHEAD -> n-alpha, tag: v1';
+    };
+    const a = readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git: counting }).lanes[0];
+    expect(a).toMatchObject({ branch: 'n-alpha', commitsThisRun: 2, lastCommit: { sha: 'abc1234deadbeef', subject: 'feat: the thing' } });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('reads the branch and the tip of a real repository, and "HEAD" when it is detached', () => {
+    const { root } = fixture();
+    const run = (...args: string[]) => execFileSync('git', ['-C', path.join(tmp, 'wt-a'), '-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { stdio: 'pipe' });
+    run('init', '-q', '-b', 'n-real');
+    run('commit', '-q', '--allow-empty', '-m', 'first, with a comma');
+    const lane = () => readRunnerRoot(root, 'gtai', undefined, { now: () => NOW }).lanes[0];
+    expect(lane()).toMatchObject({ branch: 'n-real', lastCommit: { subject: 'first, with a comma' } });
+    run('checkout', '-q', '--detach');
+    expect(lane().branch).toBe('HEAD');
   });
 });
 

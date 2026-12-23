@@ -16,6 +16,13 @@ vi.mock('@/lib/games/godot/readEvidence', async (orig) => ({
   gitHeadOf: () => HEAD,
 }));
 
+const spawned = vi.hoisted(() => ({ n: 0 }));
+vi.mock('node:child_process', async (orig) => {
+  const real = await orig<typeof import('node:child_process')>();
+  const execFileSync = ((...a: Parameters<typeof real.execFileSync>) => { spawned.n++; return real.execFileSync(...a); }) as typeof real.execFileSync;
+  return { ...real, execFileSync, default: { ...real, execFileSync } };
+});
+
 import { GET } from '@/app/api/games/[gameId]/build-health/route';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-bh-lane-'));
@@ -50,6 +57,11 @@ describe('build-health ?lane=', () => {
     expect(body.data).toMatchObject({ lane: 'lane-a', binding: 'bound', root: path.join(tmp, 'wt'), head: HEAD });
     expect(body.data.rows.find((r) => r.kind === 'lint')).toMatchObject({ status: 'fail', detail: expect.stringContaining('lane lint red') });
     expect(body.data.aggregate.status).toBe('fail');
+  });
+  it('finds the lane folder without asking git about every lane', async () => {
+    spawned.n = 0;
+    expect((await get('?lane=lane-a')).status).toBe(200);
+    expect(spawned.n).toBe(0);
   });
   it('an unknown lane, or one whose worktree is gone, is a 404; a path in the query is just an unknown lane', async () => {
     for (const q of ['?lane=nope', '?lane=lane-gone', `?lane=${encodeURIComponent(path.join(tmp, 'wt'))}`]) {
