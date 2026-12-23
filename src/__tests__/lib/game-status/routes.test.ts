@@ -1,8 +1,13 @@
 /**
  * Envelope smoke tests for the project-status routes (the `decisions-gate.test.ts` pattern: call the handlers
- * with a `NextRequest`). Uses the built-in game `gtai` so `/write` resolves it; the test DB is per worker.
+ * with a `NextRequest`). Uses the built-in game `gtai` so `/write` resolves it, in a DB of its own: the worker's DB
+ * is shared, and another suite in the same worker may have onboarded `gtai` already.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+vi.hoisted(() => {
+  const dir = process.env.TEMP || process.env.TMPDIR || '/tmp';
+  process.env.POF_DB_PATH = `${dir}/pof-vitest/status-routes-${process.pid}-${Date.now()}/pof.db`;
+});
 import { NextRequest } from 'next/server';
 import { GET as statusGET } from '@/app/api/games/[gameId]/status/route';
 import { GET as gateGET } from '@/app/api/games/[gameId]/status/gate/route';
