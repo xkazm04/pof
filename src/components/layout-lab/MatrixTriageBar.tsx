@@ -3,6 +3,7 @@
 import { COACH_HINT } from './coachLadder';
 import { TRIAGE_RUNGS, describePredicate, rungLabel, type TriagePredicate, type TriageRung } from './matrixTriage';
 import { Button } from './ui/Button';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { LabTheme } from './theme';
 
 interface Props {
@@ -52,10 +53,11 @@ export function MatrixTriageBar({ t, tally, total, shown, predicate, onPredicate
       </span>
       {predicate && <Button mono onClick={() => onPredicate(null)} data-testid="matrix-triage-clear">Clear</Button>}
       {predicate && onWork && queueSize > 0 && (
-        <Button mono variant="accent" onClick={onWork} data-testid="matrix-work-queue"
-          title="Open the first one, then walk the rest with Next from the canvas">
-          {`Work these ${queueSize}`}
-        </Button>
+        <Tooltip content="Open the first one, then walk the rest with Next from the canvas">
+          <Button mono variant="accent" onClick={onWork} data-testid="matrix-work-queue">
+            {`Work these ${queueSize}`}
+          </Button>
+        </Tooltip>
       )}
     </div>
   );

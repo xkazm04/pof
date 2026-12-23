@@ -2,6 +2,7 @@
 
 import { Button } from './ui/Button';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { describeCatalogRefresh, type CatalogRefreshOutcome } from './labCatalogRefresh';
 import type { LabTheme } from './theme';
 
@@ -34,15 +35,16 @@ interface Props {
 export function RefreshCatalogFromServer({ t, onRefresh, refreshing, error, outcome, onDismiss }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 'var(--lab-s2)', maxWidth: 460 }}>
+      <Tooltip multiline content="Read every entity in this catalog from the server again and bring the screen in line with it">
       <Button
         mono
         onClick={onRefresh}
         disabled={refreshing}
         data-testid="refresh-catalog-from-server"
-        title="Re-read every entity in this catalog from the server and reconcile it with what is on screen"
       >
         {refreshing ? 'Refreshing…' : '⟳ Refresh catalog'}
       </Button>
+      </Tooltip>
 
       {error && (
         <InlineErrorRetry

@@ -58,6 +58,7 @@ import { CatalogMatrix } from '@/components/layout-lab/CatalogMatrix';
 import { LIGHT } from '@/components/layout-lab/theme';
 import { fetchArtifactsResult } from '@/components/layout-lab/labArtifactClient';
 import { _resetArtifactCache } from '@/components/layout-lab/labArtifactCache';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 const groups = [{ category: 'Test', catalogs: [
   { catalogId: 'fixtures', label: 'Fixtures', description: '', total: 2, verified: 0 },
@@ -107,7 +108,7 @@ describe('CatalogMatrix', () => {
     await waitFor(() => expect(statusOf(container, 'e1::StepB')).toBe('fail'));
     const blocker = container.querySelector('[data-testid="matrix-blocker-e1"]');
     expect(blocker).toBeTruthy();
-    expect(blocker?.getAttribute('title')).toContain('price/power 1.43x out of band');
+    expect(hintOf(blocker!)).toContain('price/power 1.43x out of band');
     // The clean entity (e2) has no blocker badge.
     expect(container.querySelector('[data-testid="matrix-blocker-e2"]')).toBeNull();
   });

@@ -2,6 +2,7 @@
 
 import { Button } from './ui/Button';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { RefreshOutcome } from './labPipelineStore';
 import type { LabTheme } from './theme';
 
@@ -35,16 +36,17 @@ interface RefreshFromServerProps {
 export function RefreshFromServer({ t, onRefresh, refreshing, error, outcome, onDismiss }: RefreshFromServerProps) {
   return (
     <div style={{ padding: '0 var(--lab-s5) var(--lab-s3)', display: 'flex', flexDirection: 'column', gap: 'var(--lab-s2)' }}>
+      <Tooltip multiline content="Read this entity's steps from the server again and bring the screen in line with them">
       <Button
         mono
         onClick={onRefresh}
         disabled={refreshing}
         data-testid="refresh-from-server"
-        title="Re-read this entity's artifacts from the server and reconcile them with what is on screen"
         style={{ width: '100%', justifyContent: 'center' }}
       >
         {refreshing ? 'Refreshing…' : '⟳ Refresh from server'}
       </Button>
+      </Tooltip>
       {error && (
         <InlineErrorRetry
           dense

@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useCachedArtifacts, retryArtifacts } from './labArtifactCache';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { useLabPipelineStore } from './labPipelineStore';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { useLabDetail } from './useLabCatalogData';
@@ -178,10 +180,10 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
           </select>
         </div>
         <div className={t.fontMono} style={{ fontSize: 14, color: t.muted, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          <span title="Entities whose every step is pass (or deferred at L3/L4)"><strong style={{ color: t.ok }} data-testid="matrix-complete-count">{completeCount}</strong> / {rows.length} config-complete</span>
-          <span title="Entities with at least one failed gate">
+          <Noted note="Every step passes, or waits for its L3 or L4 gate"><span><strong style={{ color: t.ok }} data-testid="matrix-complete-count">{completeCount}</strong> / {rows.length} config-complete</span></Noted>
+          <Noted note="At least one failed gate"><span>
             <strong style={{ color: blockedCount ? t.bad : t.muted }} data-testid="matrix-blocked-count">{blockedCount}</strong> blocked
-          </span>
+          </span></Noted>
           <span>{steps.length} steps</span>
         </div>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
@@ -235,12 +237,14 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
                   const colStatus = predicate?.kind === 'column' && predicate.step === s ? predicate.status : null;
                   const on = colStatus !== null;
                   return (
-                    <th key={s} scope="col" style={th} title={`${s} — click to filter by this step's status`}>
+                    <th key={s} scope="col" style={th}>
+                      <Tooltip content={`${s}: click to filter by this step's status`}>
                       <button onClick={() => setPredicate(nextColumnPredicate(rows, s, predicate))} data-testid={`matrix-col-${i}`}
                         aria-pressed={on} aria-label={`${s}: filter by status${on ? ` (showing ${colStatus})` : ''}`}
                         style={{ font: 'inherit', padding: '0 2px', cursor: 'pointer', border: 'none', color: on ? t.inkDeep : 'inherit', background: on ? t.accentBg : 'transparent' }}>
                         {pad2(i + 1)}
                       </button>
+                      </Tooltip>
                     </th>
                   );
                 })}
@@ -250,15 +254,16 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
               {shown.map((r) => (
                 <tr key={r.id} data-draining={drainState.activeEntityIds.has(r.id) || undefined}>
                   <th scope="row" style={drainState.activeEntityIds.has(r.id) ? { ...nameTd, borderLeft: `3px solid ${t.warn}` } : nameTd}>
+                    <Tooltip multiline content={r.blockers.length > 0 ? `Blocked: ${r.blockers.map((b) => `${b.step}: ${b.reason}`).join('; ')}`
+                      : r.rollup.configComplete ? 'Every step passes, or waits for its L3 or L4 gate' : null}>
                     <button onClick={() => onOpenStep(catalogId, r.id, 0)} className={t.fontBody}
                       style={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', textAlign: 'left', cursor: 'pointer', background: 'transparent', border: 'none', color: t.text }}>
                       <span style={{ fontSize: 14, fontWeight: 600, color: t.inkDeep, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
                       <span data-testid={`matrix-progress-${r.id}`} style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ color: r.rollup.configComplete ? t.ok : t.muted }}>{r.rollup.done}/{r.rollup.total} done</span>
-                        {r.rollup.configComplete && <span style={{ color: t.ok }} title="Every step pass / L3-L4 deferred">✓ complete</span>}
+                        {r.rollup.configComplete && <span style={{ color: t.ok }}>✓ complete</span>}
                         {r.blockers.length > 0 && (
-                          <span data-testid={`matrix-blocker-${r.id}`} style={{ color: t.bad, fontWeight: 600 }}
-                            title={`Blocked: ${r.blockers.map((b) => `${b.step} — ${b.reason}`).join('; ')}`}>
+                          <span data-testid={`matrix-blocker-${r.id}`} style={{ color: t.bad, fontWeight: 600 }}>
                             ⚠ {r.blockers.length} blocker{r.blockers.length > 1 ? 's' : ''}
                           </span>
                         )}
@@ -267,6 +272,7 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
                         )}
                       </span>
                     </button>
+                    </Tooltip>
                   </th>
                   {steps.map((s) => {
                     // A step scoped to other canon profiles is not part of this entity's pipeline
@@ -274,26 +280,28 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
                     if (!r.applies(s)) {
                       return (
                         <td key={s} style={stepTd}>
+                          <Tooltip content={`${r.name} · ${s}: not part of this entity's pipeline`}>
                           <span data-cell={`${r.id}::${s}`} data-status="not-applicable"
                             // A generic <span> may not carry aria-label (AT ignores it); role=img
                             // makes the "·" an announced, named glyph like the button cells.
                             role="img"
                             aria-label={`${r.name} · ${s}: not part of this entity's pipeline`}
-                            title={`${r.name} · ${s}: not part of this entity's pipeline (canon profile)`}
                             style={{ color: t.muted }}>·</span>
+                          </Tooltip>
                         </td>
                       );
                     }
                     const status = r.statusByStep(s);
                     return (
                       <td key={s} style={stepTd}>
+                        <Tooltip content={`${r.name} · ${s}: ${wordOf(status)}`}>
                         <button onClick={() => onOpenStep(catalogId, r.id, r.stepIndex(s))}
                           data-cell={`${r.id}::${s}`} data-status={status}
                           aria-label={`${r.name} · ${s}: ${wordOf(status)}`}
-                          title={`${r.name} · ${s}: ${wordOf(status)}`}
                           style={cellStyleFor(status)}>
                           {glyphOf(status)}
                         </button>
+                        </Tooltip>
                       </td>
                     );
                   })}

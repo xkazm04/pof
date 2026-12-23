@@ -3,6 +3,7 @@
 import { usePofBridgeStore } from '@/stores/pofBridgeStore';
 import type { LabTheme } from './theme';
 import { Button } from './ui/Button';
+import { Noted } from '@/components/ui/Noted';
 import type { BatchGateNote } from './batchDrainModel';
 import type { BatchDrainState, BatchEntity } from './hooks/useBatchDrain';
 import { MatrixSettle } from './MatrixSettle';
@@ -76,11 +77,10 @@ export function MatrixBatchDrain({ t, deferredEntities, state, onStart, onCancel
             style={cancelRequested ? { opacity: 0.65, cursor: 'default', color: t.warn } : undefined}
             ariaLabel={cancelRequested
               ? 'Cancel requested — the request already sent to the editor cannot be recalled; the retry will be skipped'
-              : "Cancel batch drain (skips the retry only — the request already sent can't be recalled)"}
-            title="The whole set goes to the editor in one request, which can't be recalled mid-run; this only skips the retry after a lease conflict.">
+              : "Cancel batch drain (skips the retry only — the request already sent can't be recalled)"}>
             {cancelRequested ? '⏳ Cancel requested' : 'Cancel'}
           </Button>
-          {/* What cancel CAN and CANNOT stop, in the open — not only in a hover title. */}
+          {/* What cancel CAN and CANNOT stop, in the open. */}
           <span data-testid="batch-drain-cancel-scope" role="status" aria-live="polite"
             style={{ flexBasis: '100%', fontSize: 'var(--lab-fs-xs)', color: cancelRequested ? t.warn : t.muted }}>
             {cancelRequested
@@ -133,28 +133,27 @@ export function MatrixBatchDrain({ t, deferredEntities, state, onStart, onCancel
               planned but not registered); a SKIPPED gate never ran at all. Labelling skipped
               gates "still deferred" hid both facts behind one wrong word. */}
           {summary.deferred > 0 && (
-            <span style={{ color: t.warn }} title="Ran but could not decide — judge outage, or the test is planned but not registered in UE">
+            <Noted note="Ran but could not decide: the judge was out, or the test is planned but not registered in UE"><span style={{ color: t.warn }}>
               {summary.deferred} deferred
-            </span>
+            </span></Noted>
           )}
           {summary.skipped > 0 && (
-            <span title="Never ran — no available executor, no test name, or the run limit was reached">
+            <Noted note="Never ran: no available executor, no test name, or the run limit was reached"><span>
               {summary.skipped} skipped
-            </span>
+            </span></Noted>
           )}
-          {summary.entitiesLocked > 0 && <span style={{ color: t.warn }} title="Skipped — another drain held the lease after a retry">{summary.entitiesLocked} locked</span>}
+          {summary.entitiesLocked > 0 && <Noted note="Skipped: another drain still held the lease after a retry"><span style={{ color: t.warn }}>{summary.entitiesLocked} locked</span></Noted>}
           {summary.entitiesLocked > 0 && (
             <span data-testid="batch-drain-locked-hint" style={{ color: t.muted, flexBasis: '100%', fontSize: 'var(--lab-fs-xs)' }}>
               Lease held by another session — see the runner chip in the header.
             </span>
           )}
-          {summary.entitiesErrored > 0 && <span style={{ color: t.bad }} title="Drain request errored">{summary.entitiesErrored} errored</span>}
+          {summary.entitiesErrored > 0 && <span style={{ color: t.bad }}>{summary.entitiesErrored} errored</span>}
           {/* Dismiss — a finished run's counters used to pin in the header forever, so a stale
               summary read as the CURRENT state of the catalog. The next run clears it too. */}
           {!running && (
             <Button mono onClick={onDismiss} data-testid="batch-drain-dismiss"
               ariaLabel="Dismiss this drain summary"
-              title="Dismiss this drain summary (the next run clears it too)."
               style={{ padding: '2px 6px', fontSize: 'var(--lab-fs-xs)' }}>
               ✕ Dismiss
             </Button>
