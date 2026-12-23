@@ -34,6 +34,8 @@ interface ViewerState {
   loadState: ViewerLoadState;
   /** Why the load failed, when it did. Null in every other state. */
   loadError: string | null;
+  /** Counts up when the SAME url must be loaded again (a retry after a failed load). */
+  loadAttempt: number;
 
   setModel: (url: string | null, name?: string | null) => void;
   setRenderMode: (mode: RenderMode) => void;
@@ -78,6 +80,7 @@ const INITIAL_STATE = {
   targetExtentM: null as number | null,
   loadState: 'idle' as ViewerLoadState,
   loadError: null as string | null,
+  loadAttempt: 0,
 };
 
 export const useViewerStore = create<ViewerState>((set, get) => ({
@@ -94,14 +97,22 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
    * Revokes the OUTGOING `modelUrl` first (see {@link revokeIfBlobUrl}) — unless it is
    * also the incoming one, which would revoke the URL out from under the load already
    * using it.
+   *
+   * The stated class and size belong to the outgoing model too: kept, they graded a prop
+   * against the character ceiling the user had stated for the model before it.
+   *
+   * Asking for the model already on screen (or on its way) changes nothing. The viewer loads
+   * per url, so a second `loading` would never be answered. After a failure it loads again.
    */
   setModel: (url, name = null) => {
-    const prev = get().modelUrl;
+    const { modelUrl: prev, loadState, loadAttempt } = get();
+    if (url && url === prev && loadState !== 'error') return;
     if (prev !== url) revokeIfBlobUrl(prev);
     set({
       modelUrl: url,
       modelName: name,
       stats: null,
+      ...(prev !== url ? { assetClass: null, targetExtentM: null } : { loadAttempt: loadAttempt + 1 }),
       loadState: url ? 'loading' : 'idle',
       loadError: null,
     });

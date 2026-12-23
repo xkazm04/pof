@@ -223,6 +223,7 @@ export function SceneViewer({
   const loadState = useViewerStore((s) => s.loadState);
   const loadError = useViewerStore((s) => s.loadError);
   const modelName = useViewerStore((s) => s.modelName);
+  const loadAttempt = useViewerStore((s) => s.loadAttempt);
 
   return (
     <div
@@ -252,7 +253,7 @@ export function SceneViewer({
 
           {/* Model or placeholder */}
           {modelUrl ? (
-            <LoadedModel url={modelUrl} renderMode={renderMode} />
+            <LoadedModel key={loadAttempt} url={modelUrl} renderMode={renderMode} />
           ) : (
             <EmptyScene />
           )}
