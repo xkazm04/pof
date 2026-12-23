@@ -328,9 +328,16 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
       return;
     }
     if (ctx.stopping) return;
-    if (!outcome.ok) return stuck(ctx, `the turn failed: ${outcome.error}`);
-
     const after = deps.getThought(ctx.gameId, t.id);
+    if (!outcome.ok) {
+      // A part handed in before the session failed is the owner's to review: the failure must not throw it away.
+      if (after && after.state !== 'running') {
+        logger.warn(`[dispatch] ${t.id}: the turn failed after the thought moved to ${after.state}: ${outcome.error}`);
+        return;
+      }
+      return stuck(ctx, `the turn failed: ${outcome.error}`);
+    }
+
     if (!after || after.state !== 'running') return; // review, cancelled, ...: wait for the owner
     if (after.partIndex !== startIndex) {
       // An auto part was approved inside the turn: the next part, with a fresh budget.

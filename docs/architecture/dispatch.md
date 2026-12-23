@@ -122,7 +122,8 @@ current part, the reason), never their items.
   `resolveDispatchModelChoice({ taskType: 'thought-part' })` (task class `agent-session`, opus/medium; Studio's
   `studio-turn` maps there too). The session id is saved on `init`; `turns + 1` before each spawn.
 - **After a turn.** Fence breach -> `stuck` with the paths named + problem `thought-fence` (dimension `ship.agents`).
-  A turn that errors or ends without a result -> `stuck`. Else read the thought: part in `review` -> wait; the part
+  A turn that errors or ends without a result -> `stuck`, unless the part was already handed in: then it keeps waiting
+  for the owner and the error is logged. Else read the thought: part in `review` -> wait; the part
   index moved (an auto part approved inside the turn) -> next part at once, fresh budget; part still
   `running`/`sent-back` -> another turn with a nudge until the budget, then `stuck` "turn budget reached".
 - **Brief.** First turn: who the agent is, the owner's words, the recipe, the current part with its `produces`

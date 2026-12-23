@@ -125,6 +125,27 @@ describe('thought runner: turns', () => {
     expect(store.problems[0].detail).toContain('STRAY.md');
   });
 
+  it('a part handed in for review keeps waiting for the owner when the session then ends with an error', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    wire(store, () => { store.submit(t.id); return 'error'; });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    const after = store.get(t.id).thought;
+    expect([after.state, after.parts[1].state]).toEqual(['review', 'review']);
+  });
+
+  it('a session that ends with an error and hands nothing in leaves the thought stuck, with the reason', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    wire(store, () => 'error');
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    const after = store.get(t.id).thought;
+    expect([after.state, after.parts[1].state]).toEqual(['stuck', 'stuck']);
+    expect(after.reason).toContain('the session reported an error result');
+  });
+
   it('stopThought aborts the live turn and keeps the worktree', async () => {
     const store = new FakeStore();
     const t = store.add(RECIPE, { partIndex: 1 });

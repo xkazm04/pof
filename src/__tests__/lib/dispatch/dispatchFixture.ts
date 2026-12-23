@@ -152,8 +152,9 @@ export class FakeStore {
 }
 
 export interface Spawn { cwd: string; prompt: string; resume?: string; opts: StartExecutionOptions }
-/** What a turn does before it ends: mutate the store, write files; `hang` = never emit a result. */
-export type TurnScript = (turn: number, spawn: Spawn) => void | 'hang';
+/** Mutate the store, write files; `hang` = never emit a result. */
+/** What a turn does before it ends. `error` = the session ends with an error result. A promise is awaited first. */
+export type TurnScript = (turn: number, spawn: Spawn) => void | 'hang' | 'error' | Promise<void>;
 
 export class FakeExecutor {
   spawns: Spawn[] = [];
@@ -168,10 +169,11 @@ export class FakeExecutor {
         const turn = this.spawns.length;
         const id = `exec-${turn}`;
         const ev = (type: CLIExecutionEvent['type'], data: Record<string, unknown>) => onEvent({ type, data, timestamp: Date.now() });
-        setImmediate(() => {
+        setImmediate(async () => {
           ev('init', { sessionId: 's-1' });
-          if (this.script(turn, spawn) === 'hang') return;
-          ev('result', { sessionId: 's-1' });
+          const end = await this.script(turn, spawn);
+          if (end === 'hang') return;
+          ev('result', { sessionId: 's-1', ...(end === 'error' ? { isError: true } : {}) });
         });
         return id;
       },
