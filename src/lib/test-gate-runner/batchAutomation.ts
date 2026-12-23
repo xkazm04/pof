@@ -49,10 +49,12 @@ export type SpawnFn = (cmd: string, args: string[], timeoutMs: number) => Promis
  */
 export function parseAbslogVerdict(log: string): { status: 'pass' | 'fail' | 'unregistered'; detail: string } {
   const f = readAbslogFacts(log);
-  if (f.gatePass) return { status: 'pass', detail: '[gate] RESULT=PASS' };
+  // Fail markers first: `RunTests <name>` matches by substring, so one name can run several tests,
+  // and one success among them does not make the gate green (the per-test path has the same order).
   if (f.gateFail) return { status: 'fail', detail: '[gate] RESULT=FAIL' };
-  if (f.resultPass > 0) return { status: 'pass', detail: 'Result={Success}' };
   if (f.resultFail > 0) return { status: 'fail', detail: 'Result={Failure}' };
+  if (f.gatePass) return { status: 'pass', detail: '[gate] RESULT=PASS' };
+  if (f.resultPass > 0) return { status: 'pass', detail: 'Result={Success}' };
   // Controller listed its set but nothing matched (and it neither completed a test nor crashed)
   // → PLANNED, not implemented: an honest deferred wait, NOT a red failure.
   if (f.listedTestSet && !f.completed && !f.fatal) {

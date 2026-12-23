@@ -278,3 +278,11 @@ describe('makeSpawnExecutor', () => {
     ).rejects.toThrow(/no abslog produced/);
   });
 });
+
+describe('parseAbslogVerdict: one name can run several tests', () => {
+  it('fails when any of them failed', () => {
+    expect(parseAbslogVerdict('Name={VSLoot} Result={Success}\nName={VSLootDrop} Result={Failure}').status).toBe('fail');
+    expect(parseAbslogVerdict('[gate] RESULT=PASS\n[gate] RESULT=FAIL').status).toBe('fail');
+    expect(parseAbslogVerdict('[gate] RESULT=PASS\nResult={Failure}').status).toBe('fail');
+  });
+});
