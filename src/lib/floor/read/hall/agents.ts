@@ -2,7 +2,7 @@
  * The Hall's agents: the measured count of agents at work, and (development only) the labelled demo set.
  *
  * Measured = work runs in state `running` (`gs_work`) plus lanes the lane runner reads as running or building
- * (`readLanesBoard`, the same reader as `GET /api/games/<id>/lanes`, for every built-in id in `dataIds`; a game
+ * (`readLanesBoard`, for every built-in id in `dataIds`; a game
  * without lane runners contributes none, and says so in `source`). A measured 0 is a real reading.
  *
  * Demo agents are invented to show the Hall alive: never in production, and every row carries `demo: true`.

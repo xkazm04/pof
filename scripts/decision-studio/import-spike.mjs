@@ -24,7 +24,7 @@ import path from 'node:path';
  * runs under plain node and cannot resolve the app's `@/` imports). `/` and `:` stay readable in `at`.
  */
 const hallUrl = (gameId, dimension) =>
-  `/layout?v=cockpit&g=${encodeURIComponent(gameId)}&at=hall/decision:${encodeURIComponent(`${gameId}:${dimension}`).replace(/%3A/gi, ':').replace(/%2F/gi, '/')}`;
+  `/?g=${encodeURIComponent(gameId)}&at=hall/decision:${encodeURIComponent(`${gameId}:${dimension}`).replace(/%3A/gi, ':').replace(/%2F/gi, '/')}`;
 
 function parseArgs(argv) {
   const pos = [];

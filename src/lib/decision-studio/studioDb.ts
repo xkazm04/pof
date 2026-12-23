@@ -1,7 +1,7 @@
 /**
  * Server-only: the Decision Studio tables (`pof.studio/1`, wire types in `./types.ts`).
  *
- * The accessor follows the `audio-db-conn.ts` / `game-status/statusDb.ts` precedent: the shared `getDb()` connection
+ * The accessor follows the `game-status/statusDb.ts` precedent: the shared `getDb()` connection
  * (`src/lib/db.ts` is the only place a connection is made, `db-containment.test.ts`) plus a one-time schema per live
  * handle. The Studio shares that connection with the project status on purpose: a pick writes the decision's answer
  * through `recordOwnerAction` inside the same transaction that marks the variant picked.

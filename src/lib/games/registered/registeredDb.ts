@@ -3,7 +3,7 @@
  * `registered_games(id, root, added_at)`; everything else about the game is read from its `pof.game.json` on every
  * resolve (the game's repo owns the truth, so a renamed title or a new engine version needs no PoF write).
  *
- * The accessor follows the `audio-db-conn.ts` / `library-db-conn.ts` precedent: the shared `getDb()` connection
+ * The accessor follows the `statusDb.ts` precedent: the shared `getDb()` connection
  * (`src/lib/db.ts` is the only place that constructs a connection) plus a one-time schema per live handle. The row functions take
  * the handle explicitly so they stay testable against any connection.
  */
@@ -28,7 +28,7 @@ export function createRegisteredGamesTable(db: Database.Database): void {
   `);
 }
 
-// Keyed on the live handle (the audio-db-conn rule) so a swapped connection re-runs the DDL.
+// Keyed on the live handle (the one-DDL-per-handle rule) so a swapped connection re-runs the DDL.
 let readyDb: Database.Database | null = null;
 
 export function getRegisteredGamesDb(): Database.Database {

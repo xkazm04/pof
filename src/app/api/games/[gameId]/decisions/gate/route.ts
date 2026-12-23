@@ -1,5 +1,5 @@
 /**
- * `GET /api/games/[gameId]/decisions/gate` — mints the Decisions room's short-lived page token (the Voice room's
+ * `GET /api/games/[gameId]/decisions/gate` — mints the Hall's short-lived page token (the Voice page's
  * `@/lib/voice/gate`), ONLY for a same-origin browser fetch. The CLI (Node fetch, no `Sec-Fetch-*` metadata) gets 403.
  */
 import type { NextRequest } from 'next/server';
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const { gameId } = await ctx.params;
   if (!isBuiltInGameId(gameId)) return apiError('Unknown game', 404);
   if (!isBrowserFetch(req.headers)) {
-    return apiError('Human gate: the answer token is issued only to the PoF Decisions room page in a browser.', 403);
+    return apiError('Human gate: the answer token is issued only to the Hall page in a browser.', 403);
   }
   return apiSuccess(mintGateToken());
 }

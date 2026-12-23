@@ -3,9 +3,9 @@
 texture-baking/rendering we don't need). Loads the model on the GPU, removes the
 background, runs the NeRF, extracts a mesh (marching cubes — patched to scikit-image),
 and exports .obj/.glb. Emits POF_TRIPOSR_DONE=<path> on success, POF_TRIPOSR_ERROR=<e>
-on failure, so the TS runner can parse the result from stdout.
+on failure, so the caller can read the result from stdout.
 
-Invoked by src/lib/visual-gen/triposr-runner.ts via the TripoSR venv python:
+Run it with the TripoSR venv python:
   <triposr>/.venv/Scripts/python.exe scripts/visual-gen/pof_triposr.py \
     --image in.png --output out/mesh.glb --triposr-root <triposr>
 """

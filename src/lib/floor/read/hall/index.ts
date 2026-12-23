@@ -35,7 +35,7 @@ export const HALL_SOURCES: Readonly<Record<string, { kind: string; ref: string }
   'db:studio': { kind: 'db', ref: 'studio_explorations / studio_rounds / studio_variants / studio_requests (files via GET /api/games/<id>/studio/file)' },
   'db:voice': { kind: 'db', ref: 'voice_voices / voice_cast_rounds / voice_cast_candidates / voice_lines / voice_takes (audio via GET /api/games/<id>/voice/audio)' },
   'db:judge_verdicts': { kind: 'db', ref: 'judge_verdicts: the latest verdict per catalog entity and step' },
-  'api:lanes': { kind: 'api-get', ref: 'GET /api/games/<id>/lanes (readLanesBoard): lanes running or building' },
+  'api:lanes': { kind: 'file', ref: 'the state files of the night lanes (readLanesBoard): lanes running or building' },
   'derived:links': { kind: 'derived', ref: "decision subject -> plan area ids (the prototype's staging rule), filtered to the plan's areas" },
 };
 

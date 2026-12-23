@@ -106,7 +106,7 @@ export const QUEST_CHECKS: { readonly [K in ContractStepKey]: { label: string; t
   inGame: { label: 'In-game runtime evidence', tier: 'L3', grade: inGameFacts },
 };
 
-/** Check one step of a quest: the ledger, the mirror and the old `contracts` pipeline all grade here. */
+/** Check one step of a quest: the ledger and the mirror grade here. */
 export function checkQuestStep<K extends ContractStepKey>(key: K, facts: ContractSnapshot[K]): QuestCheck {
   const { label, tier, grade } = QUEST_CHECKS[key];
   return { label, tier, ...grade(facts) };

@@ -1,6 +1,6 @@
 /**
  * Server-only accessor binding the voice room's tables to the shared `getDb()` connection (the
- * `audio-db-conn.ts` precedent), plus the repo root the quest packages are read from.
+ * `statusDb.ts` precedent), plus the repo root the quest packages are read from.
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';

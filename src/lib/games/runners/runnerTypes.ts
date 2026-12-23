@@ -68,7 +68,7 @@ export interface LaneFrame {
   note?: string;
   /** The paired "before" frame's file, when the entry names one that is servable. */
   before?: string;
-  /** Served by `GET /api/games/<id>/lanes/frame?lane=&file=`; both files come from the lane's frames.json. */
+  /** Both files come from the lane's frames.json. */
   url: string;
   beforeUrl?: string;
 }

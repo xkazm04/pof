@@ -23,8 +23,8 @@ export default defineConfig({
     // Order matters: the per-worker DB path must be set before anything can import `db.ts`.
     setupFiles: ['vitest.worker-env.ts', 'src/__tests__/setup.ts'],
     // The 5 s default is a laptop-idle number: the full suite runs ~1800 jsdom files on 16
-    // workers, where a slow-but-correct test (a synchronous `src/` walk, a first DB bootstrap, a
-    // LayoutLab Matrix render that takes ~12 s even solo) needs far more under that load and
+    // workers, where a slow-but-correct test (a synchronous `src/` walk, a first DB
+    // bootstrap) needs far more under that load and
     // timed out only there. 60 s still fails a real hang inside a minute. A per-file `timeout`
     // BELOW this overrides it and re-introduces the flake — don't add one under 60 s.
     testTimeout: 60_000,

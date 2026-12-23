@@ -7,12 +7,9 @@ import { apiError } from '@/lib/api-utils';
 type HeaderBearing = { headers: { get(name: string): string | null } };
 
 /**
- * Guard for the privileged catalog→UE control plane: artifact writes and purges
- * (`/api/pipeline-artifacts`), drains (`/api/pipeline-artifacts/drain[/worker]`),
- * and lifecycle transitions (`/api/catalog`). These handlers write the
- * source-of-record SQLite and can spawn headless editors / drive a live UE
- * instance, so they must not be reachable by a drive-by cross-site request or an
- * exposed (non-loopback) deployment.
+ * Guard of every route that writes: decisions, reports, casting and takes, art verdicts, rounds, thoughts. They write
+ * the source-of-record SQLite, spend money at a voice provider or start an agent, so they must not be reachable by a
+ * drive-by cross-site request or an exposed (non-loopback) deployment.
  *
  * Two layers, in order:
  *  1. Explicit operator token — if `POF_OPERATOR_TOKEN` is set, every call MUST

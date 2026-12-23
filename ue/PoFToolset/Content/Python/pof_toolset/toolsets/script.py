@@ -3,7 +3,7 @@
 # PoF's UNSANDBOXED "code mode" — full-access Python exec in the editor. This is
 # the power-tool Epic's first-party MCP omits (its programmatic.execute_tool_script
 # is sandboxed: stdlib-only, read-only FS). Same security posture as PoF's existing
-# :8090 execute_script. Gap-filler — see docs/ue58-mcp-phase2-tool-map.md.
+# :8090 execute_script. Gap-filler — see docs/knowledge/ue5/editor-mcp.md.
 
 import unreal
 

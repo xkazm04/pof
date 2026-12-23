@@ -1,5 +1,5 @@
 /**
- * `GET /api/games/[gameId]/where` — the Cockpit's top strip (`WhereItStands`): the game repo's main tip, the newest
+ * `GET /api/games/[gameId]/where` — where a game stands, for the agent (`pof_where`): the game repo's main tip, the newest
  * night with a page, open decisions and unjudged art, each COUNTED by its reader (`whereItStands.ts`). A reader that
  * fails names itself in `problems` and its figure is omitted. Read-only. A built-in game resolves from code, a
  * registered one (WP-H1) from its `pof.game.json` (`resolveGame`); an unknown or unresolvable game is 404 with the reason.

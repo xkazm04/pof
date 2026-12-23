@@ -10,7 +10,7 @@ Run:
     blender --background --factory-startup --python pof_fbx_convert.py -- \
         --input C:/in/model.fbx --output generated/converted/model.glb [--draco]
 
-Emits POF_FBXCONV_* stdout markers consumed by `src/lib/visual-gen/fbx-convert.ts`
+Emits POF_FBXCONV_* stdout markers for the caller to read
 (never judge by exit code -- Blender's headless shutdown is noisy):
 
     POF_FBXCONV_MESHES=<mesh objects exported>

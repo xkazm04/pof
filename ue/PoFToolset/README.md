@@ -3,8 +3,7 @@
 A content-only UE 5.8 plugin that registers a custom **`PoFSpikeTools`** toolset
 with Epic's first-party **Toolset Registry**, so the official **ModelContextProtocol**
 server exposes it to an MCP client (Claude Code). It is the cheapest proof that
-PoF's tool-authoring approach works on the first-party MCP — the prerequisite for
-[Phase 2](../../docs/ue58-mcp-convergence-plan.md) (porting the 37 `MCPUnreal` ops).
+PoF's tool-authoring approach works on the first-party MCP.
 
 Authored against Epic's shipped pattern (`UE_5.8/Engine/Plugins/Experimental/Toolsets/ConversationToolset`): `@unreal.uclass()` on `unreal.ToolsetDefinition`, tools tagged `@toolset_registry.tool_call @staticmethod`, registered via `toolset_registry.registration.Registration` in `init_unreal.py`.
 
@@ -17,7 +16,7 @@ Authored against Epic's shipped pattern (`UE_5.8/Engine/Plugins/Experimental/Too
 
 ### Phase 2 gap-filler tools (verified autonomously 2026-06-18)
 
-Real PoF capabilities Epic's first-party toolsets don't cover ([tool map](../../docs/ue58-mcp-phase2-tool-map.md)). All registered with the Toolset Registry and executed in a headless 5.8 editor:
+Real PoF capabilities Epic's first-party toolsets don't cover ([what an editor MCP offers](../../docs/knowledge/ue5/editor-mcp.md)). All registered with the Toolset Registry and executed in a headless 5.8 editor:
 
 | Tool | Purpose | Verified |
 |------|---------|----------|

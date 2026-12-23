@@ -12,8 +12,7 @@ Run:
         --mirror x --unwrap --uv-mode pack-existing \
         --bake normal,ao,diffuse,roughness --bake-size 2048
 
-Emits POF_MESHFINISH_* stdout markers consumed by
-`src/lib/visual-gen/mesh-finish.ts` (never judge by exit code — Blender's
+Emits POF_MESHFINISH_* stdout markers for the caller to read (never judge by exit code — Blender's
 headless shutdown is noisy).
 """
 

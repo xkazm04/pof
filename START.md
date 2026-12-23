@@ -160,8 +160,9 @@ If the user says it is good, stop asking. Five questions is a limit, not a goal.
 
 ## 7. When the user wants more
 
-Characters, story, assets, tests and publishing live in the full Poof studio, a local web app. It needs the full
-install (about 1.5 GB). Offer it only when the user asks for more than reshaping. To turn the light copy into a full
+The full Poof is a local web app: the Floor Plan of the game, with its areas, characters, story and assets, what is
+decided and what waits for the user. You go on building the game; Poof shows it and takes the user's decisions. It needs
+the full install (about 1.5 GB). Offer it only when the user asks for more than reshaping. To turn the light copy into a full
 one, from `~/poof`:
 
 ```

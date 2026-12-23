@@ -7,7 +7,7 @@
  * which is why the verdict carries the commit-staleness rule (see `readEvidence.ts`).
  *
  * Absent values: optional keys are OMITTED, never `null`. A `null` optional key is a malformed envelope.
- * See docs/architecture/game-workspaces.md, "Engine evidence (Godot)".
+ * See docs/architecture/game-workspaces.md, "Evidence a game writes".
  */
 
 export const GODOT_EVIDENCE_SCHEMA = 'pof.godot-evidence/1' as const;

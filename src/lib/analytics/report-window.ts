@@ -1,5 +1,5 @@
 /**
- * Reporting-window authority for the session ledger (Weekly Digest, Project Wrapped).
+ * Reporting-window authority for the spend ledger (days and months of `cli_spend`).
  *
  * Every "which day / week / month is this row" decision goes through here, in ONE declared
  * zone, so a period's edges and its bucket keys can never disagree. Rows stay stored as ISO

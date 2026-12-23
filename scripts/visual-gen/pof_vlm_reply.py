@@ -1,8 +1,6 @@
 """PoF VLM reply protocol - the ONE Python parser for `SCORE=<0-10>; DEFECTS=...; VERDICT=...`.
 
-Shared by pof_vlm_critique.py and pof_vlm_batch.py. TS mirror: parseGateReply in
-src/lib/visual-gen/input-gate.ts; src/__tests__/scripts/vlmReplyParity.test.ts pins both to
-one fixture table. Import it from a script with the script directory put on sys.path first:
+Shared by pof_vlm_critique.py and pof_vlm_batch.py. Import it from a script with the script directory put on sys.path first:
 `python -I` drops that directory, so a bare `import pof_vlm_reply` would fail.
 """
 import re

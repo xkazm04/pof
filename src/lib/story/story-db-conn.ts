@@ -1,6 +1,6 @@
 /**
  * Server-only accessor for the storygraph tables, bound to the shared `getDb()` connection (the
- * `audio-db-conn.ts` convention) so `POF_DB_PATH` — and with it the test suite's throwaway DB —
+ * `statusDb.ts` convention) so `POF_DB_PATH` — and with it the test suite's throwaway DB —
  * is always honoured. This file never constructs its own connection: `db-containment.test.ts`
  * enforces that `src/lib/db.ts` is the only place one is opened.
  *

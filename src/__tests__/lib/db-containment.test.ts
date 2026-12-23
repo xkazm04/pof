@@ -68,7 +68,7 @@ describe('test DB containment', () => {
     // `new Database(...)` resolves its own path and walks straight past it — which is how
     // the whole audio stack leaked every fixture into ~/.pof/pof.db (see
     // audio-db-containment.test.ts). A new table goes through `getDb()` plus a schema guard
-    // (`library-db-conn.ts`, `audio-db-conn.ts`), never a second connection.
+    // (`statusDb.ts`, `story-db-conn.ts`), never a second connection.
     const root = path.resolve(__dirname, '..', '..');
     const sites: string[] = [];
     const walk = (dir: string) => {

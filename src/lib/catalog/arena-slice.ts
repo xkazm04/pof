@@ -15,8 +15,7 @@
  *
  * `ArenaSliceSpec` is the missing design layer: a persisted, validatable spec
  * whose every field maps 1:1 onto one of those UE structs/enums, so a catalog
- * Arena Slice can be driven idea → placement → test gate. See `## Session
- * Findings` in docs/catalog/core-existing/combat-map/plan.md.
+ * Arena Slice can be driven idea → placement → test gate.
  */
 
 // ── UE-mapped vocabularies (each mirrors a real UENUM) ──────────────────────

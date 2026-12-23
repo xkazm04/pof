@@ -10,8 +10,7 @@ Run:
         --input props.glb --output-dir generated/mesh-split --prefix props \
         --min-face-share 0.005 --max-parts 24 --center
 
-Emits POF_MESHSPLIT_* stdout markers consumed by
-`src/lib/visual-gen/mesh-split.ts` (never judge by exit code — Blender's
+Emits POF_MESHSPLIT_* stdout markers for the caller to read (never judge by exit code — Blender's
 headless shutdown is noisy).
 
 Two rules this script exists to keep:

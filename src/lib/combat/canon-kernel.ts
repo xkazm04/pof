@@ -1,7 +1,7 @@
 /**
  * Canon damage/mitigation kernel — the ONE typed authority for combat math.
  *
- * Encodes the ARPG-LAWS canon (docs/catalog/ARPG-LAWS.md §3–4, seeded as
+ * Encodes the ARPG-LAWS canon (docs/knowledge/arpg-laws.md §3–4, seeded as
  * `arpg-damage-model` / `arpg-mitigation-order` / `arpg-resists` /
  * `arpg-defenses` in src/lib/catalog/canon/canon-seed.ts):
  *

@@ -324,14 +324,14 @@ An unacked click expires after 7 days. A 409 on ack means it was already settled
 After a pass, tell the user in a few lines what the Floor Plan now shows: readiness, area states, the top problem and its choices, what waits for them, the next question. Their clicks reach you through the inbox.
 
 ## Rooms
-Seven rooms: Vision, Story, Characters, Daily run (top), Art, Sound, Tech (bottom); the hall between them shows the open room or decision. Each room is drawn from ONE general source, so fill the source, not a custom view:
-- **Vision**: the charter (vision, play, systems, ship, rights decisions, which move rarely).
-- **Story**: \`acts\` with their beats. **Characters**: \`characters\`. **Art**, **Sound**: \`inventory\` by kind. **Tech**: indicators (\`recordMetric\`). **Daily run**: work runs (\`logWork\`).
-Decisions: look's sit in Art and Sound, \`story.cast\` and \`look.animation\` in Characters; each room's Review and Decisions buttons list them.
+The Floor Plan draws one room for each thing that has a source, so fill the source, not a custom view:
+- Each \`inventory\` group is a room (weapons in Equipment, environments in Story, the rest in Assets). \`acts\` make Story acts, \`characters\` Characters, \`achievements\` Achievements, indicators (\`recordMetric\`) Tech, lore (\`setLore\`) Codex.
+- Poof reads quests, enemies and abilities from the game's files when it knows them: do not write those again.
+- A subject decided but not counted has a room too (economy, combat, controls, AI, saving). Vision shows how each group of decisions stands; the Hall shows work runs and what waits for the owner.
 Never restate what Poof derives: decisions by state, problems, evidence freshness, recent changes. **Ask, never invent**: every number comes from a file, a count or a check.
 
 ## Views (stored, not drawn)
-No page has drawn a view since 2026-12-21: write none while onboarding, and never tell the owner they will see one. What is stored stays, and the op still works.
+No page draws a view: write none while onboarding, and never tell the owner they will see one. The op still works.
 \`{ op: "setView", target, room?, hall? }\`: \`target\` an area id or a decision id; a room holds at most ${VIEW_ROOM_MAX} blocks, the hall ${VIEW_HALL_MAX}; each write replaces the view, \`clear: true\` deletes it.
 - **vision**: a \`progress\` of playtime toward the estimated whole, \`parts\` per act; when the estimate moves keep the old one as \`was\` + \`wasOn\`.
 - **play, systems, ship, rights**: a short hall each (a core-loop \`steps\` cycle, a systems \`checklist\`, the store \`checklist\`, provenance \`facts\`).
@@ -355,10 +355,10 @@ Each time you measure, \`{ op: "recordMetric", id, label, kind, value, unit?, ta
 ## Daily run
 Plan: \`{ op: "logWork", title, state: "planned", room? }\`. Start: \`{ op: "logWork", title, state: "running", room?, note? }\` (or move a planned id to running); it returns the \`id\`. Update with \`{ op: "logWork", id, state, note }\` (a heartbeat; a run silent for 2 hours is drawn as quiet); finish with \`done\` or \`failed\` and a note on what landed. One run per lane or task.
 
-The launch date and milestones are stored and no page has drawn them since 2026-12-21. Only when the game's own files give dates, set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
+The launch date and milestones are stored, but no page draws them yet. Only when the game's own files give dates, set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
 
 ## Thoughts
-The owner sends thoughts from the Floor Plan; Poof runs each in its own worktree and names the thought and its current recipe part in your prompt. In that run:
+A thought is a piece of work the owner asks for, cut into the parts of a recipe. Your prompt names it and its current part, or \`poof_status_get\` lists it as live. Then:
 1. Work the current part only: what it \`produces\`, each item's \`brief\`. Use subagents for independent items. A \`pick: n\` item carries n \`variants: [{ id, label, text?, image? }]\`.
 2. While you work, \`{ op: "thoughtProgress", thoughtId, note }\` is the heartbeat.
 3. Part 0 "Fit the recipe": adapt Poof's default recipe to this game, store it with \`{ op: "setRecipe", thoughtId, recipe }\`, then submit it as the \`recipe\` text item.

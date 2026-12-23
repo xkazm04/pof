@@ -2,9 +2,8 @@
  * CLI cost & token spend persistence.
  *
  * Every Claude Code CLI run emits a token/cost result event. This module records
- * one row per run and serves the rollups (per module, per task type, per day),
- * the daily/monthly budget guard, and the per-task-type cost estimate the
- * pre-flight guardrail reads. Single SQLite instance via {@link getDb}; tables
+ * one row per run and serves the rollups (per task type, per day) and the daily/monthly
+ * budget guard. Single SQLite instance via {@link getDb}; tables
  * are created lazily on first use (matching the other *-db.ts modules).
  */
 

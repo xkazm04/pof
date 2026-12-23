@@ -123,10 +123,6 @@ async function run(taskPath: string, timeoutMin: number) {
       // The pinned reference clone is a git-EXCLUDED junction in the main tree (/diablo W16), so a fresh worktree lacks it and a
       // delegate cannot check the engine source (cx-b13 had to skip its spot-checks). Mirror it; remove it with rmdir, never recursively.
       if (existsSync(join(REPO, '.reference'))) spawnSync('cmd', ['/c', 'mklink', '/J', join(cwd, '.reference'), join(REPO, '.reference')], { encoding: 'utf8' });
-      // Gitignored GENERATED files are absent from a fresh worktree, and typecheck needs them
-      // (cx-001 had to discover this and run the generator itself).
-      const gen = spawnSync(process.execPath, ['scripts/gen-pipeline-registry.mjs'], { cwd, encoding: 'utf8' });
-      if (gen.status !== 0) throw new Error(`gen:pipelines failed in the worktree: ${gen.stderr || gen.stdout}`);
     }
   }
   const brief = renderBrief(task);

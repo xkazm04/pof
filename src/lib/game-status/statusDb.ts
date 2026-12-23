@@ -1,7 +1,7 @@
 /**
  * Server-only: the project-status tables (the Floor Plan's data plane, `docs/architecture/project-status.md`).
  *
- * The accessor follows the `audio-db-conn.ts` / `registeredDb.ts` precedent: the shared `getDb()` connection
+ * The accessor follows the `registeredDb.ts` precedent: the shared `getDb()` connection
  * (`src/lib/db.ts` is the only place a connection is made, `db-containment.test.ts`) plus a one-time schema per
  * live handle. Every table is keyed by `game_id`; a game "has a status" once its `gs_meta` row exists.
  *
@@ -262,7 +262,7 @@ function migrateDimensionIds(db: Database.Database): void {
   })();
 }
 
-// Keyed on the live handle (the audio-db-conn rule) so a swapped connection re-runs the DDL.
+// Keyed on the live handle (the one-DDL-per-handle rule) so a swapped connection re-runs the DDL.
 let readyDb: Database.Database | null = null;
 
 /** The shared connection with the status tables in place. */

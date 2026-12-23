@@ -12,7 +12,7 @@
  *     when it exists on disk.
  *  4. Otherwise `null` = unbound; callers DEFER with `noGameRootReason(id)`.
  *
- * Built-in UE games keep `ueRootForGame` (`ueBinding.ts`); this resolver is the evidence adapters' binding.
+ * Every reader of a game's own files resolves its folder here.
  */
 import fs from 'node:fs';
 import path from 'node:path';

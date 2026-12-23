@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "sonner";
 import { AppMotionProvider } from "@/components/providers/AppMotionProvider";
 import { DevInspector } from "./_dev-inspector/DevInspector";
 import "./globals.css";
@@ -17,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Poof",
-  description: "Design, produce and check your games together with Claude.",
+  description: "See where your games stand, and decide what your agents do next.",
 };
 
 /**
@@ -44,17 +43,6 @@ export default function RootLayout({
       >
         <AppMotionProvider>{children}</AppMotionProvider>
         {process.env.NODE_ENV === "development" && <DevInspector />}
-        <Toaster
-          theme="dark"
-          position="bottom-right"
-          toastOptions={{
-            style: {
-              background: 'var(--surface-deep)',
-              border: '1px solid var(--surface)',
-              color: 'var(--text)',
-            },
-          }}
-        />
       </body>
     </html>
   );

@@ -1,6 +1,6 @@
 /**
  * Council persistence: `council_runs` and `council_outputs` on the shared `getDb()` connection
- * (the `audio-db-conn.ts` pattern: one accessor, one-time DDL per live handle). Rows hold the
+ * (the `statusDb.ts` pattern: one accessor, one-time DDL per live handle). Rows hold the
  * full truth, seat identity included; blind stripping happens in the runner's read path.
  */
 import type Database from 'better-sqlite3';
