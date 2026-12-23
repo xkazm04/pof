@@ -1,0 +1,40 @@
+/** A room that cannot be read is not an empty room, and a failed check never takes away what is on the page. */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import RoomPage from '@/components/floor/rooms/RoomPage';
+import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
+
+afterEach(() => { cleanup(); window.localStorage.clear(); window.history.replaceState(null, '', '/'); });
+
+const no = async () => ({ ok: false as const, error: 'the server answered 500' });
+const page = (source: FloorSource, room = 'characters') => <RoomPage source={source} gameId="rtai" room={room} onOpen={vi.fn()} onBack={vi.fn()} onRoom={vi.fn()} theme={null} />;
+const rows = (c: HTMLElement) => c.querySelectorAll('[data-role="l1-table-row"]').length;
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+
+describe('a room whose read fails', () => {
+  it('says so with a way to try again, and offers no request to fill it', async () => {
+    let broken = true;
+    const { container: c } = render(page({ ...fixtureSource, l1: (g, r) => (broken && r === 'characters' ? no() : fixtureSource.l1(g, r)) }));
+    await waitFor(() => expect(c.querySelector('[role="alert"], [data-testid="room-empty"]')).not.toBeNull());
+    expect(c.querySelector('[data-testid="room-empty"]')).toBeNull();
+    expect(c.querySelector('[role="alert"]')?.textContent).toContain('the server answered 500');
+    // The plan was read: the rail still leads to the wing's other rooms.
+    expect(c.querySelectorAll('[data-role="l1-rail"] nav button').length).toBeGreaterThan(1);
+    broken = false;
+    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent === 'Try again') as HTMLElement);
+    await waitFor(() => expect(rows(c)).toBe(8));
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('keeps its rows, its links and its rail when a later check fails', async () => {
+    const { container: c, rerender } = render(page({ ...fixtureSource }));
+    await waitFor(() => expect(rows(c)).toBe(8));
+    const links = c.querySelectorAll('a[data-role="l1-table-row"]').length;
+    expect(links).toBeGreaterThan(0);
+    rerender(page({ ...fixtureSource, l0: no, l1: no, l2Index: no, theme: no }));
+    await settle();
+    expect(rows(c)).toBe(8);
+    expect(c.querySelectorAll('a[data-role="l1-table-row"]')).toHaveLength(links);
+    expect(c.querySelectorAll('[data-role="l1-rail"] nav button').length).toBeGreaterThan(1);
+  });
+});

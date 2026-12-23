@@ -72,7 +72,8 @@ of their folders (`l2/assetPictures.ts keptFiles`). The browser checks by ETag (
 `floor/data/floorCache.ts` is one in-memory cache per page load: a held model is shown at once and checked behind it,
 and callers of one key share a request. `data/live.ts` refreshes on the game's status stream and when the tab comes back.
 After a successful write call `invalidateFloor(gameId)`. A surface starts from `source.peek`, does not key on the identity
-of `source`, and keeps what it shows when a background check fails.
+of `source`, and keeps what it shows when a background check fails. A room keeps each part it already has the same way
+(`rooms/useRoomData.ts`); with nothing to keep it says that the read failed, with **Try again**, never that the room is empty.
 
 `data/prefetch.ts` reads a room or a record on intent (70 ms of hover or focus). Pictures are asked for at the width they
 are drawn at: `source.mediaUrl(game, path, { w })`, or `sizedPicture(url, w)` for a URL that came with a model.

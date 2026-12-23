@@ -26,6 +26,7 @@ import { useRoomData } from './useRoomData';
 import { useRoomKeys } from './useRoomKeys';
 import type { StripHandle } from './mast/CoverageStrip';
 import { plainNote } from './roomFacts';
+import controls from './punchcard/controls.module.css';
 import s from './room.module.css';
 
 export interface RoomPageProps {
@@ -51,12 +52,14 @@ function namedList(): string | null {
 export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom, onHall, onFind, theme, gameTitle }: RoomPageProps) {
   const root = useRef<HTMLElement>(null);
   const hint = useHint();
-  const load = useRoomData(source, gameId, room, theme);
+  const [attempt, setAttempt] = useState(0);
+  const load = useRoomData(source, gameId, room, theme, attempt);
   const data = load.status === 'ready' ? load.data : null;
   const [view, setView] = useState<{ room: string; v: 'records' | 'lines' } | null>(null);
   /** The address (or the way back) names the room's second list. */
   const [guestNamed] = useState(namedList);
 
+  const failed = load.status === 'error' ? load.error : data?.failed ?? null;
   const l0 = data?.l0 ?? null;
   const themeOn = data?.theme ?? null;
   const rp = useMemo(() => (l0 ? roomPlan(l0) : null), [l0]);
@@ -103,9 +106,14 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
         />
         <div className={s.main} tabIndex={-1}>
           {load.status === 'loading' && <p className={s.status} role="status">Opening the room…</p>}
-          {load.status === 'error' && <p className={s.status} role="alert">{`This room could not be read: ${load.error}`}</p>}
+          {failed && (
+            <div className={s.status} role="alert">
+              <p>{`This room could not be read: ${failed}`}</p>
+              <button type="button" className={controls.quiet} onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+            </div>
+          )}
           {!body && <RoomKeysOnly root={root} back={onBack} prev={step(-1)} next={step(1)} />}
-          {data && (body && data.collection ? (
+          {data && !data.failed && (body && data.collection ? (
             <RoomBody
               key={`${gameId}/${shown}/${lines}`}
               rootRef={root} gameId={gameId} gameTitle={gameTitle ?? data.l0?.meta.title ?? gameId} room={shown}
