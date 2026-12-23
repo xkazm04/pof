@@ -389,6 +389,10 @@ export function upsertFeatures(
     'SELECT 1 FROM feature_matrix WHERE module_id = ? AND feature_name = ? AND project_id = ?',
   );
 
+  const hasReviewData = features.some(
+    (f) => f.status !== 'unknown' || f.qualityScore != null,
+  );
+
   // Count what the statements ACTUALLY wrote. A seedOnly batch is `DO NOTHING` on
   // every existing row, so the input array says nothing about whether the table
   // changed — and a snapshot taken off the input records a "review" that never
@@ -423,6 +427,10 @@ export function upsertFeatures(
       );
       written += info.changes;
     }
+    // Auto-capture a review snapshot — only when a row actually changed AND the batch
+    // carried a verdict (a seed of `unknown` placeholders is not a review). In the same
+    // transaction as the rows: a review whose history point fails is not half stored.
+    if (written > 0 && hasReviewData) captureReviewSnapshot(moduleId, projectId);
     return { written, adoptedLegacy };
   });
 
@@ -437,15 +445,6 @@ export function upsertFeatures(
         `project "${projectId}" by this write. No row was taken from another project — the UNIQUE ` +
         `key is (project_id, module_id, feature_name), so projects cannot overwrite each other.`,
     );
-  }
-
-  // Auto-capture a review snapshot after upsert — only when a row actually changed
-  // AND the batch carried a verdict (a seed of `unknown` placeholders is not a review).
-  const hasReviewData = features.some(
-    (f) => f.status !== 'unknown' || f.qualityScore != null,
-  );
-  if (writtenRows > 0 && hasReviewData) {
-    captureReviewSnapshot(moduleId, projectId);
   }
 
   // `takenOver: 0` is a fact about the SCHEMA, not an unmeasured default: with the
@@ -538,19 +537,20 @@ export function updateFeatureStatus(
     };
   }
 
-  // Addressed by id: the WHERE that found the row is the WHERE that writes it, so a
-  // sibling project's row for the same feature can never be caught by this UPDATE.
-  db.prepare(
-    `UPDATE feature_matrix
-     SET status = ?, last_reviewed_at = ?, source = ?, project_id = ?, updated_at = datetime('now')
-     WHERE id = ?`,
-  ).run(nextStatus, reviewedAt, source, projectId, existing.id);
-
   const previousStatus = existing.status as FeatureStatus;
   const statusChanged = previousStatus !== nextStatus;
-  // Only a real status move changes the module's counts — re-asserting the same
-  // status is fresh evidence for the row but not a new point on the trend line.
-  if (statusChanged) captureReviewSnapshot(moduleId, projectId);
+  db.transaction(() => {
+    // Addressed by id: the WHERE that found the row is the WHERE that writes it, so a
+    // sibling project's row for the same feature can never be caught by this UPDATE.
+    db.prepare(
+      `UPDATE feature_matrix
+       SET status = ?, last_reviewed_at = ?, source = ?, project_id = ?, updated_at = datetime('now')
+       WHERE id = ?`,
+    ).run(nextStatus, reviewedAt, source, projectId, existing.id);
+    // Only a real status move changes the module's counts — re-asserting the same
+    // status is fresh evidence for the row but not a new point on the trend line.
+    if (statusChanged) captureReviewSnapshot(moduleId, projectId);
+  })();
 
   return { updated: true, previousStatus, statusChanged, reviewedAt, source, foreignOwner: null };
 }
