@@ -34,7 +34,7 @@ export function setupOneShotToastHandler(): () => void {
       toast.error(
         error === 'all steps failed' ? `${jobName}: all ${totalSteps} steps failed`
           : error === 'cancelled' ? `${jobName}: cancelled at step ${stepIndex + 1} of ${totalSteps}`
-          : `${jobName}: failed at step ${stepIndex + 1} of ${totalSteps}: ${error}`,
+          : `${jobName}: ${error}`,
       );
     }),
   );

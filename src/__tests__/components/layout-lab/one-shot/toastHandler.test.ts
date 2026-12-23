@@ -30,6 +30,12 @@ describe('one-shot completion toast', () => {
     expect(toast.error).toHaveBeenCalledWith('items: all 12 steps failed');
   });
 
+  it('a run where nothing passed but steps were skipped gives the counts, not "all steps"', () => {
+    const error = 'no step passed (3 failed, 8 skipped, 1 deferred)';
+    eventBus.emit('oneshot.failed', { jobId: 'j1', jobName: 'items', stepIndex: 11, totalSteps: 12, error });
+    expect(toast.error).toHaveBeenCalledWith(`items: ${error}`);
+  });
+
   it('a cancelled run is not reported as a failed step', () => {
     eventBus.emit('oneshot.failed', { jobId: 'j1', jobName: 'items', stepIndex: 2, totalSteps: 12, error: 'cancelled' });
     expect(toast.error).toHaveBeenCalledWith('items: cancelled at step 3 of 12');

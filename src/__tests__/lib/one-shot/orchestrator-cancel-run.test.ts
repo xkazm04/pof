@@ -96,6 +96,33 @@ describe('one-shot orchestrator - run epoch', () => {
     await run;
   });
 
+  it('names the step that was running when it was cancelled', async () => {
+    seedInterrupted();
+    const h = hangingFetch((label) => label === 'Economy');
+    const orch = createOrchestrator({ fetchImpl: h.fetchImpl, stepsFor: () => STEPS });
+    const failed = vi.fn();
+    const off = eventBus.on('oneshot.failed', (e) => failed(e.payload.stepIndex, e.payload.totalSteps));
+    const run = orch.resume();
+    await vi.waitFor(() => expect(h.pending).toHaveLength(1));
+    orch.cancel();
+    h.pending[0].resolve(envelope({ outcome: 'pass' }));
+    await run;
+    off();
+    expect(failed).toHaveBeenCalledWith(2, 3);
+  });
+
+  it('counts skipped steps apart from failed ones when nothing passed', async () => {
+    seedInterrupted();
+    const art = { ...step('Icon'), archetype: 'gallery' } as OrchestratorStepRef;
+    const fetchImpl = vi.fn(async () => envelope({ outcome: 'fail', reason: 'no' })) as unknown as typeof fetch;
+    const orch = createOrchestrator({ fetchImpl, stepsFor: () => [step('Brief'), art] });
+    const errors: string[] = [];
+    const off = eventBus.on('oneshot.failed', (e) => { errors.push(e.payload.error); });
+    await orch.resume();
+    off();
+    expect(errors).toEqual(['no step passed (1 failed, 1 skipped, 0 deferred)']);
+  });
+
   it('a stale result records nothing and emits no step-completed/completed; failed is emitted once', async () => {
     seedInterrupted();
     const h = hangingFetch((label) => label === 'Brief');

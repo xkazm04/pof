@@ -120,7 +120,10 @@ export function createOrchestrator(opts: OrchestratorOptions = {}): Orchestrator
     useOneShotJobStore.getState().markCompleted();
     const sum = useOneShotJobStore.getState().lastSummary!;
     if (sum.failed > 0 && sum.passed === 0) {
-      eventBus.emit('oneshot.failed', { jobId, jobName: catalogId, stepIndex: steps.length - 1, totalSteps: steps.length, error: 'all steps failed' });
+      // Skipped and deferred steps did not fail: only a run of nothing but failures is "all steps".
+      const error = sum.failed === steps.length ? 'all steps failed'
+        : `no step passed (${sum.failed} failed, ${sum.skipped} skipped, ${sum.deferred} deferred)`;
+      eventBus.emit('oneshot.failed', { jobId, jobName: catalogId, stepIndex: steps.length - 1, totalSteps: steps.length, error });
     } else {
       eventBus.emit('oneshot.completed', { jobId, jobName: catalogId, totalSteps: steps.length, ...sum, catalogId, entityId: draftId });
     }
@@ -227,8 +230,9 @@ export function createOrchestrator(opts: OrchestratorOptions = {}): Orchestrator
       if (cancelStore.phase !== 'running') return;
       session.cancel();
       cancelStore.setPhase('failed', { failureReason: 'cancelled' });
-      const cancelStepIndex = cancelStore.stepResults.length > 0 ? cancelStore.stepResults.length - 1 : 0;
+      // The step in flight is the one after the recorded ones.
       const cancelTotalSteps = cancelStore.totalSteps ?? 0;
+      const cancelStepIndex = Math.max(0, Math.min(cancelStore.stepResults.length, cancelTotalSteps - 1));
       eventBus.emit('oneshot.failed', {
         jobId: cancelStore.jobId ?? '',
         jobName: cancelStore.catalogId ?? '',
