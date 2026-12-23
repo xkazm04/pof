@@ -66,10 +66,12 @@ export function WorkQueueStrip({ q }: { q: LabWorkQueue }) {
       <span style={{ fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
         Queue · <span style={{ color: 'var(--lab-ink)' }}>{queue.label}</span>
       </span>
-      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--lab-ink-deep)', fontWeight: 600 }}>
+      <span aria-hidden="true" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--lab-ink-deep)', fontWeight: 600 }}>
         {item.entityName} — {item.step}
       </span>
-      <span data-testid="work-queue-position" aria-live="polite" style={{ fontFamily: 'var(--lab-font-mono)', fontWeight: 600 }}>
+      {/* One sentence for a screen reader: a move changes the entity and the step, not only the number. */}
+      <span className="sr-only" role="status" aria-live="polite">{`${item.entityName}, ${item.step}, ${queue.cursor + 1} of ${queue.items.length}`}</span>
+      <span data-testid="work-queue-position" aria-hidden="true" style={{ fontFamily: 'var(--lab-font-mono)', fontWeight: 600 }}>
         {`${queue.cursor + 1} of ${queue.items.length}`}
       </span>
       <span style={{ marginLeft: 'auto', display: 'flex', gap: 'var(--lab-s2)' }}>
