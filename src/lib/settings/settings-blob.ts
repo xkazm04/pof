@@ -147,9 +147,13 @@ export function readSettingsBlob<T>(spec: SettingsBlobSpec<T>): SettingsBlobRead
 
 /**
  * Copy unreadable bytes to a timestamped key before anything overwrites them.
- * Never clobbers an earlier quarantine that holds DIFFERENT bytes.
+ * Never clobbers an earlier quarantine that holds DIFFERENT bytes, and never stores the
+ * same bytes twice: a refused write leaves the row unreadable, so every retry comes back here.
  */
 function preserveCorrupt(key: string, raw: string): string {
+  const kept = listQuarantined(key).find((q) => q.value === raw);
+  if (kept) return kept.key;
+
   const base = quarantineKeyFor(key);
   let candidate = base;
   for (let n = 2; n < 100; n++) {
