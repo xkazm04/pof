@@ -42,7 +42,7 @@ Do not propose what Poof stopped doing: driving an engine or Blender, generating
 
 ## What a round is measured by
 
-Commits and closed findings say little. Take these before and after, from a registered game (`node scripts/floor/owner-measure.mjs <game>`
+Commits and closed findings say little. Take these before and after, from a registered game (`node scripts/floor/walk.mjs <game>`
 against a running Poof), and put them in the round's report:
 
 1. rooms that show at least one fact, and how many of those facts carry proof;

@@ -1,6 +1,6 @@
 # Floor first: the next scope of Poof
 
-**Status: accepted by the owner 2026-12-23 (decisions in the last section). Waves run in order; each one is recorded here when it lands.**
+**Status: accepted by the owner 2026-12-23 (decisions in the last section). Waves 0-4 and section C landed the same day; wave 5 and section B are next.**
 It follows the owner's direction of 2026-12-23: a Claude Code agent works in Blender and Unreal by itself, so Poof stops
 connecting to them, and becomes the layer that gathers facts about a game and the place where a person manages it.
 It replaces Track C of [pipelines-descope-plan.md](pipelines-descope-plan.md); that plan's method and its record
@@ -39,6 +39,55 @@ imports from `lib/studio`.
 **Not measured: real usage.** The database on this computer was last written on 2026-10-22 and has no Floor Plan tables. Check
 the rows of the real games on the machine that holds them before wave 5.
 
+## Landed (waves 0-4 and C, 2026-12-23)
+
+| | Before (`a39914c82`) | After |
+|---|---|---|
+| App code (`src/`, no tests) | 2,372 files, 339,000 lines | 1,092 files, 124,000 lines (-64 %) |
+| API routes | 263 | 66 |
+| pof-mcp tools | 86 | 23 |
+| Test files | 2,142 | 485 |
+| Contexts in the map | 180 | 37 (25 of the app, 12 of the separate subprojects) |
+
+29,800 of the remaining lines (116 files) are the `/zelda` learning loop. It waits for the owner, see the open questions.
+
+| Wave | Commits |
+|---|---|
+| 0 | `8b997e06a` to `b28a4d3d8` |
+| 1 | `ec11f64af` |
+| 2 | `8e74e11ed` |
+| 3 | `7a2a580bc` |
+| 4 | `96e7088aa`, then what it left without a caller: `b3b9c6d6a`, `578602283`, `f5e1f2570`, `614aae646`, `c1b7af15a` |
+| C | `ac1c889b2` |
+| B3, first slice | `ade41beca`, `1d900efc6` |
+
+**What is different from the plan**
+
+- **`pof` stays as a small unlisted sample.** The record pages of items, enemies and abilities can only be opened through `pof` and `gtai`, because a
+  registered game has no stored records. The reviews of the old judge exist for it alone.
+- **`GlbViewer` went in wave 1**, although the plan kept it. B1 takes it back from the tag `before-floor-first`. `three` stays installed for it.
+- **The Night room went.** No page takes the owner's verdict on a night's results. The `/gta` skill asks in the chat and writes `verdicts.json`
+  itself. These answers belong in the Hall: part of B2.
+- **`build-health`, `evidence/readEvidence.ts` and `whereItStands.ts` stay** without a page. They are the readers B3 starts from.
+- **No table was dropped.** About 15 tables that `db.ts` creates have no reader and no writer now. They are wave 5.
+
+**Measured on two games** with `node scripts/floor/walk.mjs <game>`, which opens every page at 1440 and 390 px and writes nothing:
+
+- `rtai`, on which no agent has reported: the plan showed 0 rooms, now 5, three of them with facts Poof read itself. Its 8 waiting things are all voices, and
+  none can be answered in the Hall; the Hall sends the owner to `/voice`.
+- A throwaway game reported through the agent routes: 12 rooms, and each of the first 20 waiting things can be answered in the Hall.
+- No page of either game has a console error, text wider than the screen, or an accessibility fault.
+
+**Found, not fixed.** On Windows, a council seat cancelled in the moment its process starts can survive: `killTree` in
+`standard/packages/bridge/src/providers/spawn.ts` ends the shell before the shell's child is listed. The seat then never finishes. Seen once under full
+load, not in 13 later runs. `standard/` is a separate subproject, so it is recorded here only.
+
+### Open questions for the owner
+
+1. Does the `/zelda` learning loop go too?
+2. Should a registered game be able to keep records (items, enemies, abilities)? If not, those record pages and the `pof` sample go.
+3. May the old tool output at the root go (`.harness-*`, `.validate-out.txt`, `lint_output.txt`, `spb-*`, `task.md.resolved`, `.claude/quality-hardening/`)?
+
 ## A. Clean-up, in waves
 
 Each wave is one island: boundary report, delete, full gate, a browser walk of the Floor Plan with a registered game, one commit
@@ -58,14 +107,14 @@ The order is consumers first: the production line calls the other three, so it g
 Wave 1 follows decision 1, which lifts two decisions of 2026-12-19 (the lab retires after the thoughts test; `/status`
 is frozen for its redesign), and ends the loops built on the pipelines: `readiness-loop`, `gap-loop`, `green-loop`, `craft-loop`, `personal-loop`, `diablo`.
 
-**The thoughts test cannot happen today.** The page to send and review a thought was deleted with the old Floor Plan (`c7f5cd764`, 2026-12-21),
+**The thoughts test could not happen.** The page to send and review a thought was deleted with the old Floor Plan (`c7f5cd764`, 2026-12-21),
 so Track C waits for something nobody can do.
 
 ### What stays, found while moving it (2026-12-23)
 
 - **Voice and Art are pages now** (`/voice`, `/art`), with doors in the rooms of the Floor Plan (owner, 2026-12-19: they fold into it).
   Combat is `/sim`, the story map is `/story`.
-- **`gtai` stays as settings** (where its voices, art, nights, combat lab and quests are). Only its production catalogs go. The `pof` sample goes whole.
+- **`gtai` stays as settings** (where its voices, art, nights, combat lab and quests are). Only its production catalogs go.
 - **Quest contracts** (`lib/games/quests`) stay: `/gta --quest` sends them.
 - **Scripts that run without Poof stay**, because they are an agent's own tools: Blender and mesh scripts (`scripts/visual-gen`), the film kit
   (`scripts/showcase-build`), Unreal probes (`shots`), and the Unreal plugin (`ue/PoFToolset`). Scripts that import removed code or call a removed route go.
