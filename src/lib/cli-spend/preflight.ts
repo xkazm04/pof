@@ -56,6 +56,13 @@ export const TASK_TYPE_LABELS: Record<string, string> = {
   'draft-ability-spec': 'Draft ability spec',
   'generate-gas-effects': 'GAS effect codegen',
   'one-shot-step': 'Pipeline step (live CLI produce)',
+  'one-shot-propose': 'One-shot proposal',
+  'one-shot-refine': 'One-shot proposal, refined',
+  'batch-review': 'Feature review (all modules)',
+  'deep-eval': 'Deep evaluation',
+  'game-intake': 'Game pitch intake',
+  'studio-turn': 'Studio chat turn',
+  'thought-part': 'Studio thought part',
   'judge-content': 'Strict content judge',
   'judge-visual': 'Strict visual judge',
   // A-axis (craft) gauging. Deliberately NOT in EXPENSIVE_TASK_TYPES: craft gauging is
