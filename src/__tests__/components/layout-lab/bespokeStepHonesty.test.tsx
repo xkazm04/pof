@@ -167,6 +167,15 @@ describe('bespoke Items steps ride the fleet honesty rails', () => {
   // The bespoke Test Gate (derived 'Checks' panel over sibling verdicts) was retired from the
   // screen on 2026-09-29: 'Test Gate' is registry-owned and grades through the registered
   // entityRuntimeDeferred L3 gate, as the server always did (see itemsUnionSteps.test.tsx).
+  it('the Attributes step does not claim a UE5 sync: nothing reads the UE project', () => {
+    seedAll();
+    const Attributes = getStepComponent('items', 'Attributes')!;
+    const { container } = render(<Attributes t={t} entity={entity} step="Attributes" />);
+    expect(container.textContent).not.toMatch(/synced from UE5|If UE adds a field/);
+    expect(container.textContent).not.toContain('Peers (same tier)');
+    expect(container.textContent).toContain('Nothing here is read from the UE project');
+  });
+
   it('Test Gate is registry-owned — no bespoke component renders it', () => {
     expect(getStepComponent('items', 'Test Gate')).toBeNull();
   });

@@ -9,7 +9,7 @@ import type { StepProps } from './stepProps';
 
 const PEERS = [['Steel Saber', '31'], ['Worn Greatsword', '46'], ['Guard\'s Blade', '29'], ['Iron Mace', '38']];
 
-/** Items · Attributes. View: UE-synced table (persisted) | peers+schema. Produce: CLI fills the mix. */
+/** Items · Attributes. View: the recorded table (persisted) | reference weapons + schema. Produce: CLI fills the mix. */
 export function ItemAttributes({ t, entity, step }: StepProps) {
   return (
     <StaticStepFrame t={t} entity={entity} step={step} panels={({ art, runProduce }) => {
@@ -23,22 +23,22 @@ export function ItemAttributes({ t, entity, step }: StepProps) {
               columns={ITEM_ATTR_SCHEMA.map((a) => ({ key: a.key, unit: a.unit }))}
               values={vals}
               header={['Attribute', 'Value']}
-              caption={<>⟳ synced from UE5 · type <span style={{ color: t.ink }}>Weapon</span></>}
+              caption={<>Recorded by Produce · type <span style={{ color: t.ink }}>Weapon</span></>}
             />
           ),
         },
         {
-          label: 'Similar items · schema',
+          label: 'Reference weapons · schema',
           node: (
             <div style={{ display: 'grid', gap: 12 }}>
-              <Lbl t={t}>Peers (same tier)</Lbl>
+              <Lbl t={t}>Damage of four fixed examples</Lbl>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {PEERS.map(([n, dmg]) => (
                   <span key={n} className={t.fontMono} style={{ fontSize: 14, padding: '5px 10px', border: `1px solid ${t.line}`, borderRadius: t.glass ? 6 : 0, color: t.muted }}>{n} · <span style={{ color: t.text }}>{dmg}</span></span>
                 ))}
               </div>
               <span style={{ fontSize: 14, color: t.muted, lineHeight: 1.55 }}>
-                The schema is sourced from the UE5 row struct for this item type. If UE adds a field, it re-flags here and the CLI backfills every Weapon.
+                The fields are the Weapon schema kept in this app. Nothing here is read from the UE project, so a field added there has to be added here too.
               </span>
             </div>
           ),
