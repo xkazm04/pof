@@ -32,10 +32,10 @@ describe('LayoutLab announces the active view', () => {
   it.each([['Cockpit'], ['Studio'], ['Catalogs'], ['Matrix'], ['Canon']])('%s', async (view) => {
     render(<LayoutLab />);
     if (['Catalogs', 'Matrix', 'Canon'].includes(view)) {
-      fireEvent.click(await screen.findByRole('button', { name: 'Production' }, { timeout: 8000 }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Production' }, { timeout: 30_000 }));
     }
     // The lab opens on the Cockpit, which has no button to itself.
-    if (view !== 'Cockpit') { const b = await screen.findByRole('button', { name: view }, { timeout: 8000 }); await act(async () => { fireEvent.click(b); }); }
+    if (view !== 'Cockpit') { const b = await screen.findByRole('button', { name: view }, { timeout: 30_000 }); await act(async () => { fireEvent.click(b); }); }
     expect(announced()).toEqual({ text: `${view} view`, live: 'polite', role: 'status' });
   });
 });

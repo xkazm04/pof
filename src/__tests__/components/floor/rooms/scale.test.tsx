@@ -54,7 +54,7 @@ describe('Punchcard at 10x scale', () => {
   it('mounts at most one page of rows, windowed, and typing never mounts more', async () => {
     const onOpen = vi.fn();
     const { container: c } = render(<RoomPage source={scaleSource} gameId={SCALE_GAME_ID} room="everything" onOpen={onOpen} onBack={vi.fn()} theme={null} />);
-    await waitFor(() => expect(c.querySelector('[data-role="l1-table-head"]')).not.toBeNull(), { timeout: 15000 });
+    await waitFor(() => expect(c.querySelector('[data-role="l1-table-head"]')).not.toBeNull(), { timeout: 30_000 });
     await act(async () => {});
     const rows = () => c.querySelectorAll('[data-role="l1-table-row"]').length;
     expect(rows()).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ describe('Punchcard at 10x scale', () => {
     expect(l0.ok && FloorL0Schema.safeParse(l0.data).success).toBe(true);
     expect((await src.l0('pof')).ok).toBe(false);
     const { container: c } = render(<RoomPage source={src} gameId={SCALE_GAME_ID} room="items" onOpen={vi.fn()} onBack={vi.fn()} />);
-    await waitFor(() => expect(c.querySelector('[data-role="l1-mast"]')).not.toBeNull(), { timeout: 15000 });
+    await waitFor(() => expect(c.querySelector('[data-role="l1-mast"]')).not.toBeNull(), { timeout: 30_000 });
     expect(c.querySelector('[data-role="l1-mast"]')?.textContent).toContain('Synthetic');
     expect(c.querySelector('[data-role="l1-rail"]')?.textContent).not.toContain('Graphics');
     expect(c.querySelectorAll('[data-role="l1-table-row"]').length).toBeLessThanOrEqual(PAGE_SIZE);

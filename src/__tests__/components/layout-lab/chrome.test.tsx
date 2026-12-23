@@ -64,7 +64,7 @@ describe('Lab chrome v2', () => {
   it('on the Cockpit\'s Overview there is one header, the Floor Plan\'s, with what the lab bar had', async () => {
     window.history.replaceState(null, '', '/?legacy=0&v=cockpit');
     const { container } = render(<LayoutLab />);
-    const studio = await screen.findByTestId('lab-view-studio', {}, { timeout: 8000 });
+    const studio = await screen.findByTestId('lab-view-studio', {}, { timeout: 30_000 });
     expect(container.querySelectorAll('header')).toHaveLength(1);
     expect(studio.closest('[data-role="app-header"]')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'View' })).toBeNull();

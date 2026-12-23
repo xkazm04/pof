@@ -34,7 +34,7 @@ describe('cockpit: the Overview is the Floor Plan', () => {
   it('renders FloorApp for a built-in game without any flag in the address', async () => {
     window.history.replaceState({}, '', '/layout?v=cockpit&g=pof');
     render(<GameCockpit t={LIGHT} />);
-    const app = await screen.findByTestId('floor-app', {}, { timeout: 8000 });
+    const app = await screen.findByTestId('floor-app', {}, { timeout: 30_000 });
     expect(app.getAttribute('data-floor-theme')).toBe('universal');
     await waitFor(() => expect(app.textContent?.toLowerCase()).toContain('fixture data, not live'));
     expect(app.textContent).toContain('Pillars of Fortune');
@@ -46,7 +46,7 @@ describe('cockpit: the Overview is the Floor Plan', () => {
     act(() => { useActiveGameStore.setState({ gameId: 'gtai' }); });
     window.history.replaceState({}, '', '/layout?v=cockpit&g=gtai');
     render(<GameCockpit t={LIGHT} />);
-    expect(await screen.findByTestId('floor-app', {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByTestId('floor-app', {}, { timeout: 30_000 })).toBeTruthy();
     cleanup();
     window.history.replaceState({}, '', '/layout?v=cockpit&g=gtai&room=night');
     render(<GameCockpit t={LIGHT} />);

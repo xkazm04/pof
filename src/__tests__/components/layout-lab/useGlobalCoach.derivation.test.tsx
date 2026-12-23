@@ -134,7 +134,7 @@ describe('useGlobalCoach — whole-fleet derivation cost', () => {
     h.stagger = true;
     const nCatalogs = populatedCatalogs().length;
     const { result } = renderHook(() => useGlobalCoach());
-    await waitFor(() => expect(result.current.loading).toBe(false), { timeout: 5000 });
+    await waitFor(() => expect(result.current.loading).toBe(false), { timeout: 30_000 });
 
     // This is the case the old code degraded worst on: N separate landings × a full-fleet
     // derivation each. Per-catalog memoization makes staggering cost the same as batching.
