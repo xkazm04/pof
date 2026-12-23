@@ -36,7 +36,7 @@ PoF (Pillars of Fortune) is a **Next.js 16 / React 19 web app that drives UE5 AR
 
 1. **Author** — a row is a `StepSpec[]` in `src/lib/catalog/pipelines/<catalogId>.ts`; it renders in the lab (Production) through the generic `ArchetypeStep` ([catalog](../catalog/index.md)).
 2. **Produce** — each step's Produce panel dispatches a CLI task (canon-injected prompt) or generator; the output is persisted to the `pipeline_artifacts` SQLite table via the `@@CALLBACK`/API path.
-3. **Accept** — each step derives a verdict on the 4-tier ladder (L0 data · L1 selection · L2 static · L3 runtime · L4 visual). **Config-complete = L0–L2 pass or honest L3/L4 deferral.**
+3. **Accept** — each step derives a verdict on the acceptance ladder, L0 to L4 (L0 data · L1 selection · L2 static · L3 runtime · L4 visual). **Config-complete = L0–L2 pass or honest L3/L4 deferral.**
 4. **Verify (L3/L4)** — deferred runtime/visual gates drain through the test-gate runner against the live editor ([runner](../catalog/L3-L4-RUNNER.md)).
 5. **Gate** — content fidelity + wiring pass a blocking review ([quality gate](../catalog/QUALITY-GATE.md)) before the row is "done".
 

@@ -54,7 +54,7 @@ pipeline_artifacts (
 - **Do not** duplicate the full typed `data` in both stores. Authoring spec lives in `pipeline_artifacts`; realized values live in UE DataTables; seed files become *initial import* only. `catalog_lifecycle.ue_assets` stays the rolled-up manifest (union of step `ue_assets`).
 - Reuse what exists: GAS specs → `ability_specs`; UE builds → `headless_builds`; visual verdicts → `visual_verifications`. The new table is just the per-step generic artifact + acceptance.
 
-## 2. Acceptance model — three kinds, four tiers
+## 2. Acceptance model: three kinds, and the acceptance ladder, L0 to L4
 
 Acceptance is **derived** (never a manual toggle) but the *source* of the derivation differs by step. Three kinds:
 

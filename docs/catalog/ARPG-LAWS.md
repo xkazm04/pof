@@ -3,7 +3,7 @@
 This is the **systems reference** for PoF: the real ARPG design laws (rarity, affixes, damage math, ailments, loot, defenses, progression, crafting, endgame) that make catalog-pipeline output *faithful to the genre* instead of generic. Catalog rows generate game content; these laws define the shape, the numbers, and the wiring each system carries.
 
 **Read alongside (source of truth for their own topic — not duplicated here):**
-- [`WIRING-AND-ACCEPTANCE.md`](WIRING-AND-ACCEPTANCE.md) — the data contract (UE ↔ SQLite, schema-down/content-up) + the 4-tier acceptance ladder (L0 data · L1 selection · L2 static · L3 runtime · L4 visual). **Where an artifact's truth lives and how it's proven.**
+- [`WIRING-AND-ACCEPTANCE.md`](WIRING-AND-ACCEPTANCE.md) — the data contract (UE ↔ SQLite, schema-down/content-up) + the acceptance ladder, L0 to L4 (L0 data · L1 selection · L2 static · L3 runtime · L4 visual). **Where an artifact's truth lives and how it's proven.**
 - [`AUTHORING.md`](AUTHORING.md) — *how* to build a catalog row (the StepSpec chassis recipe + the loop). **How to wire these laws into a pipeline.**
 - The Project Canon (`src/lib/catalog/canon/canon-seed.ts`) — the distilled, prompt-injected subset of these laws (scoped by catalogId). **This doc is the long form; the canon is the in-prompt cheat sheet.**
 

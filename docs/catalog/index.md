@@ -1,6 +1,6 @@
 # Catalog pipeline
 
-The catalog pipeline turns a **catalog "row"** — an item, monster, quest, material, ability, cutscene, … — into **tested, UE-wired game content**. Each row is a small declarative spec that renders into a per-step authoring UI, persists what it produces to SQLite, and derives an honest acceptance verdict on a 4-tier ladder. All **30 catalogs** are wired this way.
+The catalog pipeline turns a **catalog "row"** — an item, monster, quest, material, ability, cutscene, … — into **tested, UE-wired game content**. Each row is a small declarative spec that renders into a per-step authoring UI, persists what it produces to SQLite, and derives an honest acceptance verdict on the acceptance ladder, L0 to L4. All **35 registered pipelines** are built this way.
 
 This is the catalog section's index; for where it sits in the whole app see [`../architecture/overview.md`](../architecture/overview.md).
 

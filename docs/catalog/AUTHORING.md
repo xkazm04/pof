@@ -26,7 +26,7 @@ Instead of opening a new entity row and driving each step manually, click **`+ O
 
 Read alongside (don't duplicate these — they're the source of truth for their topic):
 - [`PIPELINE_REVIEW.md`](PIPELINE_REVIEW.md) — the ~22 **step archetypes** + each row's recommended archetype sequence.
-- [`WIRING-AND-ACCEPTANCE.md`](WIRING-AND-ACCEPTANCE.md) — the **data contract** + the **4-tier acceptance ladder** (L0 data · L1 selection · L2 static · L3 runtime · L4 visual) + the parallel model.
+- [`WIRING-AND-ACCEPTANCE.md`](WIRING-AND-ACCEPTANCE.md) — the **data contract** + the **acceptance ladder, L0 to L4** (L0 data · L1 selection · L2 static · L3 runtime · L4 visual) + the parallel model.
 - `.claude/CLAUDE.md` → *Catalog Pipeline Step Authoring* — the **coding rules** + shared-component manifest.
 - The **seeded entity** the row drives (`src/lib/catalog/seed-*.ts` / `new-catalogs.ts`) for *what to build*, plus a gate-approved **exemplar pipeline** (`loot-tables.ts`, or `dialog-trees.ts` for a graph row) for *how*.
 

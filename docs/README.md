@@ -46,7 +46,7 @@ The system that turns a catalog "row" (item, monster, quest, material, …) into
 |-----|--------|
 | [catalog/index.md](catalog/index.md) | The StepSpec chassis: catalogs, rows, archetypes, `ArchetypeStep`, config-complete |
 | [catalog/AUTHORING.md](catalog/AUTHORING.md) | How to author a row — the recipe + the per-CLI loop; §Alternative: One-Shot Mode |
-| [catalog/WIRING-AND-ACCEPTANCE.md](catalog/WIRING-AND-ACCEPTANCE.md) | The UE↔SQLite data contract + the 4-tier acceptance ladder + the parallel-dev model |
+| [catalog/WIRING-AND-ACCEPTANCE.md](catalog/WIRING-AND-ACCEPTANCE.md) | The UE↔SQLite data contract + the acceptance ladder, L0 to L4, + the parallel-dev model |
 | [catalog/PIPELINE_REVIEW.md](catalog/PIPELINE_REVIEW.md) | The step-archetype library + per-row archetype sequences |
 | [catalog/ARPG-LAWS.md](catalog/ARPG-LAWS.md) | The Diablo/PoE-grade systems reference content must obey |
 | [catalog/QUALITY-GATE.md](catalog/QUALITY-GATE.md) | The blocking content-fidelity + wiring review |
