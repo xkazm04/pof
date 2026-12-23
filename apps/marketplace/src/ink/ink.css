@@ -652,6 +652,8 @@ html:has(.ink):has(dialog[open]) {
     .thumb img{scale:1.23;translate:0 10%}
     #guide{position:absolute;top:calc(100% + .68em);min-height:0;font-size:13px;line-height:1.2;letter-spacing:.035em;height:2.55svh}
     #guide svg{height:1.28em}
+    /* the row is drawn 15 to 21 px high; the box a finger hits is taller */
+    #guide:after,#inspect:after{content:'';position:absolute;inset:-6px -8px -9px}
     #guide svg:first-child{display:none}
     #guide:not(.finished) #gesture{display:block;width:1em;height:1em;animation:ink-flick 2s infinite ease-out}
     #inspect{position:absolute;bottom:calc(100% + 1.1em);right:0;font-size:13px;min-height:0}
