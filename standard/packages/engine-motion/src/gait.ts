@@ -1023,11 +1023,13 @@ export function startGait(prev: GaitState | undefined, root: Transform, tick: nu
     const now = feetNow(prev, t);
     start = now.feet;
     going = { before: now.before, ...(now.inFlight ? { inFlight: now.inFlight } : {}) };
-    // On the move the body keeps its speed and its heading, and the feet their turns.
     const r = rootAt(prev.plan, t);
+    // Until the body stands it goes on from the way it faces, which is not the feet's while it turns over them.
+    if (t < prev.plan.moveEnd) going = { ...going, heading: r.heading };
+    // On the move it keeps its speed too, and the feet their turns.
     if (moving && !cmd.stopNow) {
       const due = prev.plan.steps.find((s) => s.lift >= t);
-      going = { ...going, speed: r.speed, heading: r.heading, ...(due && !now.inFlight ? { first: due.side, lead: due.lift - t } : {}) };
+      going = { ...going, speed: r.speed, ...(due && !now.inFlight ? { first: due.side, lead: due.lift - t } : {}) };
     }
   } else start = standingFeet(here, headingOf(root.rotation), params.stepWidth);
   const plan = planWalk(path, params, start, { rig, ...going });

@@ -231,6 +231,18 @@ describe('a walk another way, ordered while walking', () => {
     }
   }, 120_000);
 
+  it('goes on from the way the body faces when the order comes while it turns on the spot', () => {
+    const start = step(createMotionState({}), walkTo([[0, 0], [0, -4]]));
+    for (const after of [30, 50, 70, 90, 120]) {
+      const s = step(start, {}, after);
+      for (const walk of [walkTo([[0, 0], [4, 0]]), { walk: { path: [[0, 0]], body: MILLER, stopNow: true } } satisfies MotionInput]) {
+        const on = step(s, walk, 0);
+        const heading = (g: MotionState): number => rootAt(g.gait!.plan, g.tick - g.gait!.startTick).heading;
+        expect(Math.abs(heading(on) - heading(s)) * (180 / Math.PI), `after ${after} ticks`).toBeLessThan(0.01);
+      }
+    }
+  });
+
   it('turns round without a jerk when it had only just set out', () => {
     const start = step(createMotionState({}), walkTo([[0, 0], [0, 6]]));
     for (let after = 0; after <= 24; after += 2) {
