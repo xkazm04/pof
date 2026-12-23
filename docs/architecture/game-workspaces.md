@@ -247,7 +247,8 @@ the routes `src/app/api/games/[gameId]/lanes/` (`route.ts`, `frame/route.ts`), t
   runner defaults, labelled), `logs/<lane>/state.json` (iterations, cost, API-key cost, `reportedFor`), `billing.json`,
   the lane worktree's `JOURNAL.md` last line, `REPORT.md` (a 6000-character excerpt), `git log -1` + branch (the only
   subprocess, 4 s ceiling), and whether `build/evidence/` exists. Nothing is written in any root. A missing root, an
-  invalid `night.json` or a lane with no state is an honest row with its reason.
+  invalid `night.json` or a lane with no state is an honest row with its reason. A `state.json` that exists but can not be
+  read is named (`stateUnreadable`): that lane's sessions and cost read "unknown", never "no session has run yet".
 - **State** (`LaneState`, `deriveLaneState`): `done` (reported for this or the previous deadline) > `running` (a
   session log was written in the last 300 s) > `blocked` (every billing path blocked, or the last session hit a
   usage limit) > `pending` (no session yet, or the worktree is missing) > `report` / `freeze` / `building` by the

@@ -7,6 +7,8 @@ import { LIVE_WINDOW_S, type LaneIteration, type LanePhase, type LaneState } fro
 
 export interface LaneStateInput {
   cwdExists: boolean;
+  /** The lane's state file exists but can not be read: the reason. */
+  stateUnreadable?: string;
   iterations: number;
   /** `state.json` `reportedFor`: the deadline ISO the lane reported for. */
   reportedFor?: string;
@@ -30,6 +32,7 @@ export function deriveLaneState(i: LaneStateInput): { state: LaneState; note?: s
   if (live) return { state: 'running', note: i.phase ? `${i.phase} session writing now` : 'session writing now' };
   if (i.billingBlocked) return { state: 'blocked', note: 'every billing path is blocked; lanes wait for the earliest reset' };
   if (i.lastIteration?.limited) return { state: 'blocked', note: 'the last session hit a usage limit' };
+  if (i.stateUnreadable) return { state: 'pending', note: i.stateUnreadable };
   if (i.iterations === 0) return { state: 'pending', note: 'no session has run yet' };
   const idleMin = i.lastStartMs === undefined ? undefined : Math.round((i.nowMs - i.lastStartMs) / 60_000);
   const idle = idleMin !== undefined && idleMin > 120 ? `last session started ${Math.round(idleMin / 60)} h ago; the runner may be down` : undefined;

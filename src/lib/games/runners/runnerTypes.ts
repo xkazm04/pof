@@ -86,6 +86,8 @@ export interface LaneView {
   /** Why the state is what it is, in words (blocked reason, missing worktree, ...). */
   stateNote?: string;
   phase?: LanePhase;
+  /** Why the lane's `state.json` exists but can not be used: `iterations` and the costs are then unknown, not 0. */
+  stateUnreadable?: string;
   iterations: number;
   /** Of `iterations`, how many failed (non-zero exit, an error result or a usage limit; a session stopped at its cap is not a failure). */
   failedSessions: number;

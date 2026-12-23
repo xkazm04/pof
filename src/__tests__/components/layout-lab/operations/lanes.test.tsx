@@ -199,6 +199,11 @@ describe('helpers', () => {
     expect(laneFacts(lane({ lastIteration: { ...last, isError: true } }), READ_AT).last).toBe('#3 BUILD · exit 0 · subscription · ended in an error');
     expect(laneFacts(lane({ lastIteration: last }), READ_AT).last).toBe('#3 BUILD · exit 0 · subscription');
   });
+  it('a lane whose state can not be read has unknown sessions and cost, not zero', () => {
+    const l = lane({ iterations: 0, costUsd: 0, apiCostUsd: 0, state: 'pending', stateUnreadable: 'state.json can not be read' });
+    expect(sessionLine(l)).toBe('sessions and cost unknown');
+    expect(laneFacts(l, READ_AT)).toMatchObject({ sessions: 'unknown', cost: 'unknown' });
+  });
   it('commitLine and scheduleText never invent a value', () => {
     expect(commitLine(lane({ lastCommit: undefined }), READ_AT)).toBe('no commit read');
     expect(commitLine(lane({ lastCommit: undefined, cwdExists: false }), READ_AT)).toBe('worktree missing');

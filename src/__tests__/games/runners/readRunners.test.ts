@@ -103,6 +103,19 @@ describe('readRunnerRoot', () => {
     expect(v.billing?.line).not.toContain('backup');
   });
 
+  it('a state.json that can not be read is named, never "no session has run yet"', () => {
+    const { root } = fixture();
+    w('runner/logs/lane-b/state.json', '{ "lane": "lane-b", "iterations": [{ "n": 1');
+    const b = readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git }).lanes[1];
+    expect(b.stateUnreadable).toContain('state.json');
+    expect(b.state).toBe('pending');
+    expect(b.stateNote).toContain('can not be read');
+    fs.rmSync(path.join(root, 'logs/lane-b/state.json'));
+    const absent = readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git }).lanes[1];
+    expect(absent.stateUnreadable).toBeUndefined();
+    expect(absent.stateNote).toBe('no session has run yet');
+  });
+
   it('reports an unreadable root, a missing night.json and an invalid one as honest rows', () => {
     expect(readRunnerRoot(path.join(tmp, 'nope'), 'gtai', undefined, { now: () => NOW })).toMatchObject({ ok: false, lanes: [], error: expect.stringContaining('not on disk') });
     fs.mkdirSync(path.join(tmp, 'empty'));

@@ -16,6 +16,7 @@ import type { GameId } from '@/lib/games/types';
 import { API_PATHS, isApi, parseConfig, phaseAt, planTimes } from '@/../games/gtai/night/lib.mjs';
 import { countFailedSessions, deriveLaneState, lastJournalLine } from '@/lib/games/runners/laneState';
 import { readFrames } from '@/lib/games/runners/frames';
+import { readLaneJsonFile } from '@/lib/games/laneJson';
 import { runnersConfigFor, type RunnersConfig } from '@/lib/games/runners/runnersConfig';
 import {
   REPORT_EXCERPT_CHARS,
@@ -119,6 +120,19 @@ export function commitsSince(git: NonNullable<ReadRunnersDeps['git']>, cwd: stri
 
 interface StateFile { iterations?: Array<Partial<Omit<LaneIteration, 'isError'>> & { costUsd?: number; isError?: boolean }>; reportedFor?: string }
 
+/** A lane's `state.json`: absent = no session has run; present but unusable = its sessions are unknown, and `problem` says so. */
+function stateOf(root: string, laneId: string): { state: StateFile; problem?: string } {
+  const file = path.join(root, 'logs', laneId, 'state.json');
+  if (!fs.existsSync(file)) return { state: {} };
+  const bad = (why: string) => ({ state: {}, problem: `logs/${laneId}/state.json can not be read (${why}); its sessions and cost are unknown` });
+  try {
+    const raw = readLaneJsonFile(file) as StateFile | null;
+    if (typeof raw !== 'object' || raw === null) return bad('not a JSON object');
+    if (raw.iterations !== undefined && !Array.isArray(raw.iterations)) return bad('iterations is not a list');
+    return { state: raw };
+  } catch (e) { return bad(e instanceof Error ? e.message : 'read failed'); }
+}
+
 function reportOf(cwd: string): LaneReport | undefined {
   const f = path.join(cwd, 'REPORT.md');
   try {
@@ -137,8 +151,7 @@ function commitOf(git: NonNullable<ReadRunnersDeps['git']>, cwd: string): LaneCo
 interface RootCtx { name: string; nowMs: number; masters?: string; gameId: string; git: NonNullable<ReadRunnersDeps['git']>; sched: ReturnType<typeof scheduleOf>; billing: ReturnType<typeof billingOf> }
 type CfgLane = ReturnType<typeof parseConfig>['lanes'][number];
 
-function laneOf(root: string, l: CfgLane, c: RootCtx): LaneView {
-  const st = readJson<StateFile>(path.join(root, 'logs', l.id, 'state.json')) ?? {};
+function laneOf(root: string, l: CfgLane, { state: st, problem }: ReturnType<typeof stateOf>, c: RootCtx): LaneView {
   const its = st.iterations ?? [];
   const last = its.at(-1);
   const cwdExists = fs.existsSync(l.cwd);
@@ -150,7 +163,7 @@ function laneOf(root: string, l: CfgLane, c: RootCtx): LaneView {
   const log = liveLog(path.join(root, 'logs', l.id), c.nowMs);
   const age = log?.ageS;
   const { state, note } = deriveLaneState({
-    cwdExists, iterations: its.length, ...(st.reportedFor ? { reportedFor: st.reportedFor } : {}), deadlines: c.sched?.deadlines ?? [],
+    cwdExists, iterations: its.length, ...(problem ? { stateUnreadable: problem } : {}), ...(st.reportedFor ? { reportedFor: st.reportedFor } : {}), deadlines: c.sched?.deadlines ?? [],
     ...(c.sched ? { phase: c.sched.phase } : {}), ...(age !== undefined ? { liveAgeS: age } : {}),
     ...(lastIteration ? { lastIteration } : {}), billingBlocked: c.billing?.allBlocked === true, nowMs: c.nowMs,
     ...(lastIteration?.start ? { lastStartMs: Date.parse(lastIteration.start) } : {}),
@@ -164,7 +177,7 @@ function laneOf(root: string, l: CfgLane, c: RootCtx): LaneView {
   return {
     id: l.id, rootName: c.name, model: l.model ?? 'runner default', ...(l.effort ? { effort: l.effort } : {}), cwd: l.cwd, cwdExists,
     ...(branch ? { branch } : {}), state, ...(note ? { stateNote: note } : {}), ...(c.sched ? { phase: c.sched.phase } : {}),
-    iterations: its.length, failedSessions: countFailedSessions(its), ...(state === 'running' && log ? { liveSession: log.n } : {}), ...(runStart ? { runStart } : {}), ...(commitsThisRun !== undefined ? { commitsThisRun } : {}), costUsd: its.reduce((s, i) => s + (i.costUsd ?? 0), 0), apiCostUsd,
+    ...(problem ? { stateUnreadable: problem } : {}), iterations: its.length, failedSessions: countFailedSessions(its), ...(state === 'running' && log ? { liveSession: log.n } : {}), ...(runStart ? { runStart } : {}), ...(commitsThisRun !== undefined ? { commitsThisRun } : {}), costUsd: its.reduce((s, i) => s + (i.costUsd ?? 0), 0), apiCostUsd,
     ...(lastIteration ? { lastIteration } : {}), ...(commit ? { lastCommit: commit } : {}), ...(journal ? { lastJournalLine: journal } : {}),
     ...(report ? { report } : {}),
     frames: readFrames(c.masters, l.id, (file) => `/api/games/${c.gameId}/lanes/frame?lane=${encodeURIComponent(l.id)}&file=${encodeURIComponent(file)}`),
@@ -181,16 +194,16 @@ export function readRunnerRoot(root: string, gameId: string, masters: string | u
   if (!fs.existsSync(configFile)) return bad('no night.json in this root');
   const cfg = parseConfig(readText(configFile), root);
   if (cfg.errors.length) return bad(`night.json is invalid: ${cfg.errors[0]}`);
-  const states = cfg.lanes.map((l: CfgLane) => readJson<StateFile>(path.join(root, 'logs', l.id, 'state.json')));
-  const reported = states.map((s: StateFile | undefined) => s?.reportedFor).filter((x: string | undefined): x is string => !!x);
-  const used = new Set<string>(states.flatMap((s: StateFile | undefined) => (s?.iterations ?? []).map((i) => String(i.billing ?? ''))));
+  const states: Array<ReturnType<typeof stateOf>> = cfg.lanes.map((l: CfgLane) => stateOf(root, l.id));
+  const reported = states.map((s) => s.state.reportedFor).filter((x): x is string => !!x);
+  const used = new Set<string>(states.flatMap((s) => (s.state.iterations ?? []).map((i) => String(i.billing ?? ''))));
   const sched = scheduleOf(root, now, reported);
   const billing = billingOf(root, now.getTime(), used);
   const ctx: RootCtx = { name, nowMs: now.getTime(), ...(masters ? { masters } : {}), gameId, git: deps.git ?? defaultGit, sched, billing };
   return {
     root, name, ok: true, ...(sched ? { schedule: sched.schedule, phase: sched.phase } : {}),
     ...(billing ? { billing: { line: billing.line, ...(billing.apiBlockedUntil ? { apiBlockedUntil: billing.apiBlockedUntil } : {}), ...(billing.subscriptionBlockedUntil ? { subscriptionBlockedUntil: billing.subscriptionBlockedUntil } : {}), ...(billing.apiReason ? { apiReason: billing.apiReason } : {}) } } : {}),
-    lanes: cfg.lanes.map((l: CfgLane) => laneOf(root, l, ctx)),
+    lanes: cfg.lanes.map((l: CfgLane, i: number) => laneOf(root, l, states[i], ctx)),
   };
 }
 

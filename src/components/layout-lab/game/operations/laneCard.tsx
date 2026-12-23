@@ -15,6 +15,7 @@ import { costText, laneStateWord, type LaneState, type LaneView } from '@/lib/ga
 /** "3 sessions done · session 4 running · $4.50 ($1.00 API key)"; a first session still running has no cost yet, which is not "no sessions". */
 export function sessionLine(lane: LaneView): string {
   const live = lane.liveSession !== undefined ? `session ${lane.liveSession} running` : undefined;
+  if (lane.stateUnreadable) return [live, 'sessions and cost unknown'].filter(Boolean).join(' · ');
   if (lane.iterations === 0 && live) return `${live} · cost is recorded when it ends`;
   if (lane.iterations === 0) return costText(0, 0, 0);
   const failed = lane.failedSessions > 0 ? ` (${lane.failedSessions} failed)` : '';
