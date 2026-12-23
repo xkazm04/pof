@@ -758,6 +758,9 @@ function deduplicateAlerts(alerts: InflationAlert[]): InflationAlert[] {
       // Structural findings are distinct per node, not per level bucket — a starved
       // converter and an unaudited map are two findings, not one.
       key = `${alert.type}-${alert.metric}-${alert.message}`;
+    } else if (alert.type === 'price-imbalance') {
+      // One finding per item: the message names it, and several items are checked at one level.
+      key = `${alert.type}-${alert.message}`;
     } else {
       key = `${alert.type}-${bucket}`;
     }
