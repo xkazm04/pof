@@ -85,7 +85,7 @@ export function makeVisualExecutor(opts: VisualExecutorOptions): GateExecutor {
       if (!screenshotPath) {
         throw new Error('no screenshot source for L4 (render gate still manual — supply a screenshotPath/resolver)');
       }
-      const resp = await fetchImpl(`${opts.appOrigin}/api/verify/visual`, {
+      const judgeAnswer = fetchImpl(`${opts.appOrigin}/api/verify/visual`, {
         method: 'POST',
         // The route is operator-guarded; this server-side caller presents the token when one is configured.
         headers: { 'Content-Type': 'application/json', ...(process.env.POF_OPERATOR_TOKEN ? { 'x-operator-token': process.env.POF_OPERATOR_TOKEN } : {}) },
@@ -97,23 +97,28 @@ export function makeVisualExecutor(opts: VisualExecutorOptions): GateExecutor {
           mode,
         }),
       });
-      const env = (await resp.json().catch(() => null)) as { success?: boolean; data?: { verdict?: string; notes?: string }; error?: string } | null;
+      let unreachable: string | undefined;
+      const resp = await judgeAnswer.catch((e: unknown) => { unreachable = e instanceof Error ? e.message : String(e); return null; });
+      const env = (await resp?.json().catch(() => null)) as { success?: boolean; data?: { verdict?: string; notes?: string }; error?: string } | null;
       const at = new Date().toISOString();
       // Frame-context evidence: WHAT was photographed (entity/map/scenario) travels with the verdict.
       const markers = frameMarkers(job, res);
-      if (!resp.ok || !env?.success) {
+      const verdict = env?.data?.verdict;
+      const outage = unreachable ?? (!resp?.ok || !env?.success
+        ? env?.error ?? String(resp?.status)
+        : verdict !== 'pass' && verdict !== 'fail' ? 'the judge gave no verdict' : null);
+      if (outage !== null || (verdict !== 'pass' && verdict !== 'fail')) {
         // The frame WAS captured — the AUTOMATED judge just couldn't run (bad model, no key,
         // network). A judge OUTAGE is not an observed failure, so the gate stays DEFERRED (not a
         // red `fail` that would fire a false regression). The frame is surfaced anyway so the
         // agent can judge it by eye — losing the frame on a judge hiccup defeats the loop.
         return {
           status: 'deferred',
-          detail: `visual ${mode}: auto-judge unavailable (${env?.error ?? resp.status}) — frame captured for review (${screenshotPath})`,
+          detail: `visual ${mode}: auto-judge unavailable (${outage}) — frame captured for review (${screenshotPath})`,
           screenshot: screenshotPath,
-          evidence: { kind: 'visual', at, screenshotPath, markers, judgeText: boundJudgeText(`auto-judge unavailable: ${env?.error ?? resp.status}`) },
+          evidence: { kind: 'visual', at, screenshotPath, markers, judgeText: boundJudgeText(`auto-judge unavailable: ${outage}`) },
         };
       }
-      const verdict = env.data?.verdict === 'pass' ? 'pass' : 'fail';
       // Surface the frame the verdict was judged from so the agent can READ it — the
       // single-frame check is the gross-error floor, not the final word on quality. Evidence
       // carries the frame + the judge's notes so the flip keeps its proof.
@@ -121,8 +126,8 @@ export function makeVisualExecutor(opts: VisualExecutorOptions): GateExecutor {
         status: verdict,
         detail: `visual ${mode}: ${verdict} (frame: ${screenshotPath})`,
         screenshot: screenshotPath,
-        evidence: { kind: 'visual', at, screenshotPath, markers, judgeText: boundJudgeText(env.data?.notes ? `${verdict}: ${env.data.notes}` : verdict) },
-        raw: env.data,
+        evidence: { kind: 'visual', at, screenshotPath, markers, judgeText: boundJudgeText(env?.data?.notes ? `${verdict}: ${env.data.notes}` : verdict) },
+        raw: env?.data,
       };
     },
   };
