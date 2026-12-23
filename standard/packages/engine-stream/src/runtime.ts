@@ -144,7 +144,7 @@ export interface WorldRuntime {
   debug(): { deviceGeneration: number; generations: Generation[] };
   /**
    * Drops the camera, retires everything, and resolves when the runtime holds nothing; it rejects after the same limit
-   * as `settle`. While the executor reports a loss it rejects at once with an Error containing `the executor reports a
+   * as `settle`, and as soon as a camera is set before that: the world is then wanted again. While the executor reports a loss it rejects at once with an Error containing `the executor reports a
    * loss` (nothing can be released through a lost executor): the caller must destroy, init and call `deviceLost()` first.
    */
   releaseAll(): Promise<void>;
@@ -715,6 +715,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
         if (lossReported) throw lossError('releaseAll');
         limit = Math.max(limit, tickLimit());
         if (requests.reservations() === 0 && requests.running() === 0 && held.size === 0 && materials.size === 0 && binder.live().length === 0 && loadingShards().length === 0) return;
+        // What the new camera wants is loaded, not released: ticking on would only run to the limit and blame a leak.
+        if (camera) throw new Error('releaseAll: a camera was set before everything was released, so the world is wanted again');
       }
       throw new Error(`releaseAll: still holding after ${limit} ticks: ${requests.reservations()} reservations, ${held.size} resources, ${binder.live().length} instances`);
     },

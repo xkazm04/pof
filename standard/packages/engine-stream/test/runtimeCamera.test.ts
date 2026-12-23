@@ -28,6 +28,21 @@ async function slowNetwork() {
 /** Enough turns of the event loop for everything that can go on to have gone on. */
 const turns = async (n = 20): Promise<void> => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
 
+describe('a camera set while everything is being released', () => {
+  it('ends the release at once, saying so, and the world for the camera loads', async () => {
+    const sw = await synthetic();
+    const { runtime } = await rig(sw, { deterministic: true });
+    runtime.setCamera(poseAt(sw, 4, 4));
+    await runtime.settle();
+    const from = (await runtime.tick()).tick;
+    const release = runtime.releaseAll().then(() => 'released', (e: unknown) => String(e));
+    runtime.setCamera(poseAt(sw, 2, 2));
+    expect(await release).toBe('Error: releaseAll: a camera was set before everything was released, so the world is wanted again');
+    expect((await runtime.tick()).tick - from).toBeLessThan(5);
+    expect((await runtime.settle()).settled).toBe(true);
+  });
+});
+
 describe('a shard that will not load', () => {
   it('is asked for again after 2, 4, 8, 16 and then every 32 steps, as a resource is, and loads when it can', async () => {
     const sw = await synthetic();
