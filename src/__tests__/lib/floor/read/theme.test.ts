@@ -51,6 +51,13 @@ describe('readGameTheme', () => {
     const r = readGameTheme(root);
     expect(!r.ok && r.error).toMatch(/not in the game folder/);
   });
+
+  it('refuses an art.dir that names a file, with the reason', () => {
+    fs.writeFileSync(path.join(root, 'poof', 'art.webp'), 'x');
+    write({ ...theme(), art: { ...theme().art, dir: 'poof/art.webp' } });
+    const r = readGameTheme(root);
+    expect(!r.ok && r.error).toMatch(/is not a folder/);
+  });
 });
 
 describe('GET /api/games/[gameId]/floor/theme', () => {

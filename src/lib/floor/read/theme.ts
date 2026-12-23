@@ -33,6 +33,7 @@ export function readGameTheme(root: string | null): Result<PofTheme | null, stri
     try {
       const real = fs.realpathSync(lex.data);
       if (!isInside(fs.realpathSync(root), real)) return { ok: false, error: `${THEME_FILE} art.dir leaves the game folder (through a link)` };
+      if (!fs.statSync(real).isDirectory()) return { ok: false, error: `${THEME_FILE} art.dir ${dir} is not a folder` };
     } catch {
       return { ok: false, error: `${THEME_FILE} art.dir ${dir} is not in the game folder` };
     }
