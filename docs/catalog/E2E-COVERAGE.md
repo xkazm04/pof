@@ -28,7 +28,7 @@ reading and writing it.
 | File | Role |
 |------|------|
 | `e2e/catalog-pipeline-walker.spec.ts` | Data-driven walker. Enumerates `allCatalogPipelines()` and, per catalog, opens its first seeded entity and walks every step. |
-| `e2e/catalog-items-reference.spec.ts` | Deep walk of the Items reference pipeline: the 18 labels of both its specs, each checked on screen and in the stored row (verdict and typed direction), like the general walk. |
+| `e2e/catalog-items-reference.spec.ts` | Deep walk of the Items reference pipeline: the 18 labels of both its specs, each checked on screen and in the stored row (verdict and typed direction), like the general walk. The same check on what each step leaves runs without a browser in `itemsStepsStored.test.tsx`. |
 | `e2e/helpers/lab-mode.ts` | Shared helpers: `gotoLab`, `openCatalog`, `selectStep`, `produceStep`, `acceptanceStatus`, `expectPersistedConfigComplete`, `expectPersistedDirection`. |
 | `e2e/helpers/pipeline-coverage.ts` | `WALKER_SKIP` — the single, documented list of pipelines the generic walker skips (and why). |
 | `e2e/helpers/e2e-db.ts` | The hermetic `POF_DB_PATH` seam + per-run reset (above). |

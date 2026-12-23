@@ -6,7 +6,7 @@
  * client-side in the catalog store (seeded from seedAllCatalogs), so this is a pure
  * in-memory filter — no API.
  *
- * The combobox itself (ARIA wiring, ↓/↑/Home/End/Enter/Escape, capped-but-stated hit
+ * The combobox itself (ARIA wiring, ↓/↑/Enter/Escape, capped-but-stated hit
  * list, honest empty states, live region) is the shared
  * {@link SearchCombobox} — the same primitive the lab-wide search uses, so the two
  * search surfaces cannot drift apart. This file supplies only the entity domain.
