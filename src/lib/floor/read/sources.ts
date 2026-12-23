@@ -26,7 +26,7 @@ import { floorDocRow, type FloorDoc } from '@/lib/game-status/floorWrites';
 import { parseJsonWith } from '@/lib/floor/door';
 import fs from 'node:fs';
 import { QUESTS_REL } from '@/lib/games/quests/questSnapshot';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { fileStamp, dependOn, dependOnFile } from './deps';
 import { hasTable, marks, perRead, type FloorGame } from './game';
 import { storeRead } from './storeRead';

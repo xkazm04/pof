@@ -2,7 +2,7 @@
  * Server-only: what `/voice` and `/art` need before they render: the game the address names, the id its room is kept
  * under (`workRoomId`), the place to go back to and the game's own theme. A page with no room to show gets the reason.
  */
-import { themeStyle } from '@/components/workroom/themeStyle';
+import { themeStyle } from './themeStyle';
 import type { WorkroomFrame } from '@/components/workroom/Workroom';
 import { floorGame } from '@/lib/floor/read/game';
 import { readGameTheme } from '@/lib/floor/read/theme';

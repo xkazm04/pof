@@ -8,9 +8,7 @@
  * STATUS_ERROR` picks a private threshold and the same number reads a different
  * band on the next surface — five such ladders disagreed on 45 of 101 scores.
  *
- * The migrated files are held at zero; the rest of `src/components` is a
- * ratchet: BASELINE is today's debt, and the count may only go down. When you
- * burn one down, lower BASELINE in the same change.
+ * `src/components` holds none, and it stays that way.
  *
  * It is a smell test, not a parser: it matches the ternary and `if (...) return`
  * spellings whose first arm is a green token and whose second arm is
@@ -22,9 +20,6 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const COMPONENTS_ROOT = join(process.cwd(), 'src', 'components');
-
-/** Remaining inline ladders under src/components. Lower it as they are migrated; never raise it. */
-const BASELINE = 6;
 
 const GREEN = String.raw`(?:STATUS_SUCCESS|ACCENT_EMERALD|ACCENT_GREEN|STATUS_LIME)`;
 const OPERAND = String.raw`[\w.()[\]?!]+`;
@@ -71,10 +66,7 @@ describe('no inline 0-100 score ladders', () => {
     expect(countLadders('c = r >= 0.7 ? STATUS_SUCCESS : r >= 0.4 ? STATUS_WARNING : STATUS_ERROR;')).toBe(0);
   });
 
-
-  it(`src/components holds at most BASELINE (${BASELINE}) inline ladders — ratchet, fails on increase`, () => {
-    const files = ladderFiles();
-    const total = Object.values(files).reduce((a, b) => a + b, 0);
-    expect(total, `inline score ladders: ${JSON.stringify(files, null, 2)}`).toBeLessThanOrEqual(BASELINE);
+  it('src/components holds no inline ladder', () => {
+    expect(ladderFiles()).toEqual({});
   });
 });

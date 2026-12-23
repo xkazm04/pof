@@ -7,7 +7,7 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import { questDirRel } from '@/lib/games/quests/questSnapshot';
 import { listQuestIds } from '@/lib/games/quests/questRead';
 import { parseQuestPackage } from '@/lib/games/quests/questParse';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { readJsonFile } from '@/lib/floor/door';
 import type { FloorGame } from '../game';

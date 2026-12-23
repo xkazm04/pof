@@ -12,7 +12,7 @@ import { parseJsonWith } from '@/lib/floor/door';
 import { listQuestIds } from '@/lib/games/quests/questRead';
 import { QUESTS_REL, questDirRel } from '@/lib/games/quests/questSnapshot';
 import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
 import { dependOnFile } from '../../deps';
 import { hasTable, type FloorGame } from '../../game';

@@ -1,6 +1,5 @@
 /**
- * Server-only (fs): the one write discipline for the owner's answers: the Cockpit's verdict files (spark
- * game-cockpit, 2026-12-13), `decisions/writeAnswer.ts` and the intake's design files.
+ * Server-only (fs): how an owner's answer is written to a game's folder (art verdicts).
  *
  *  - Atomic: the whole document goes to a unique temp file in the same folder, then is renamed over the target
  *    (a few retries: Windows refuses a rename while a reader holds the target open). A reader sees the old file or

@@ -11,7 +11,7 @@ import '@/components/floor/tokens/fonts.css';
 import { themeSwitchedOff } from '@/components/floor/shell/paint';
 import { pageBack } from '@/lib/floor/pageBack';
 import type { FloorAt } from '@/lib/floor/url';
-import type { ThemeStyle } from './themeStyle';
+import type { ThemeStyle } from '@/lib/workroom/themeStyle';
 import s from './Workroom.module.css';
 
 export interface WorkroomFrame {

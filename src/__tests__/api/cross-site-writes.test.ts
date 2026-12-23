@@ -19,12 +19,6 @@ const API = join(process.cwd(), 'src', 'app', 'api');
 const VERB = /export (?:const|async function|function) (POST|PUT|PATCH|DELETE)\b/g;
 const GUARD = /\b(?:requireOperator|refuseCrossSite|statusGateRefusal|gateRefusal|localOrigin)\(/;
 
-/** Answers from the body alone: nothing is stored, spent, read from disk or started. */
-const COMPUTES_ONLY = ['asset-code-oracle', 'blueprint-transpiler'];
-
-/** Writers still open to any website. It reached zero on 2026-12-23 and stays there. */
-const STILL_OPEN: string[] = [];
-
 function routes(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? routes(join(dir, e.name)) : e.name === 'route.ts' ? [join(dir, e.name)] : []);
@@ -46,17 +40,14 @@ function openVerbs(text: string): string[] {
 }
 
 describe('every writing route refuses another website', () => {
-  it('has a guard on each writing verb, or is on a list that says why not', () => {
-    const listed = new Set([...COMPUTES_ONLY, ...STILL_OPEN]);
+  it('has a guard on each writing verb', () => {
     expect(writers.length).toBeGreaterThan(20);
-    expect(writers.filter((r) => !listed.has(r.name)).flatMap((r) => openVerbs(r.text).map((v) => `${v} ${r.name}`))).toEqual([]);
+    expect(writers.flatMap((r) => openVerbs(r.text).map((v) => `${v} ${r.name}`))).toEqual([]);
   });
 
   /** A guard answers before anything is read, stored or started, so calling the real handlers is safe. */
-  const called = writers.filter((r) => /^(council|games|story)\b/.test(r.name));
-
-  it.each(called.map((r) => r.name))('%s answers a foreign Origin with 403 on every writing verb', async (name) => {
-    const route = called.find((r) => r.name === name)!;
+  it.each(writers.map((r) => r.name))('%s answers a foreign Origin with 403 on every writing verb', async (name) => {
+    const route = writers.find((r) => r.name === name)!;
     const verbs = [...route.text.matchAll(VERB)].map((m) => m[1]);
     const mod = (await import(/* @vite-ignore */ route.file)) as Record<string, (r: NextRequest, ctx: unknown) => Promise<Response>>;
     const params = { gameId: 'gtai', runId: 'x', seatId: 'x', id: 'x', graphId: 'x', jobId: 'x' };
