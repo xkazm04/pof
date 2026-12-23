@@ -30,11 +30,21 @@ const okGit: GitRun = async (_cwd, args) => {
   return { ok: true, out: 'e363c5b\tdebt: fold the boss night\t2026-12-12T10:15:49+01:00\n' };
 };
 
+/** The fixture's third ask can not be read: a question the owner would otherwise never hear about. */
+const BROKEN_ASK = expect.stringContaining('decisions: broken-3.json:');
+
 describe('readWhereItStands', () => {
+  it('an answers.json that can not be read omits the figure and says why, never every ask as open', async () => {
+    fs.writeFileSync(path.join(dec.root, 'answers.json'), '{ nope');
+    const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });
+    expect(w.openDecisions).toBeUndefined();
+    expect(w.problems).toEqual([BROKEN_ASK, expect.stringContaining('decisions: answers.json:')]);
+  });
+
   it('counts every figure from its reader', async () => {
     const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });
     expect(w).toMatchObject({
-      gameId: 'gtai', readAt: NOW.toISOString(), problems: [],
+      gameId: 'gtai', readAt: NOW.toISOString(), problems: [BROKEN_ASK],
       main: { sha: 'e363c5b', subject: 'debt: fold the boss night', at: '2026-12-12T10:15:49+01:00' },
       openDecisions: 2, artUnjudged: 2,
     });
@@ -44,7 +54,7 @@ describe('readWhereItStands', () => {
   it('a failing git is a problem and main is omitted, never faked', async () => {
     const w = await readWhereItStands(gtai, { env, now: () => NOW, git: async () => ({ ok: false, reason: "fatal: ambiguous argument 'main'" }) });
     expect(w.main).toBeUndefined();
-    expect(w.problems).toEqual([expect.stringContaining("git log main in")]);
+    expect(w.problems).toEqual([expect.stringContaining("git log main in"), BROKEN_ASK]);
     expect(w.openDecisions).toBe(2);
   });
 

@@ -82,7 +82,12 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
   // The decisions board is a built-in game's room (a registered game declares no rooms yet, WP-H1).
   const decisions = isBuiltInGameId(game.id) ? decisionsRootFor(game.id, sub) : null;
   if (decisions) {
-    try { out.openDecisions = readDecisionsBoard(decisions, game.id, `/api/games/${game.id}/decisions`, now).open.length; } catch (e) {
+    try {
+      const board = readDecisionsBoard(decisions, game.id, `/api/games/${game.id}/decisions`, now);
+      // Without the answers every ask looks open: the count is unknown, so the figure is left out and the reason is given.
+      if (!board.problems.some((p) => p.file === 'answers.json')) out.openDecisions = board.open.length;
+      problems.push(...board.problems.map((p) => `decisions: ${p.file}: ${p.reason}`));
+    } catch (e) {
       problems.push(`decisions: ${e instanceof Error ? e.message : 'read failed'}`);
     }
   }
