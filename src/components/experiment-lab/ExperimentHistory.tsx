@@ -25,6 +25,9 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
   const [bId, setBId] = useState<string | null>(null);
   const [a, setA] = useState<ExperimentRunDetail | null>(null);
   const [b, setB] = useState<ExperimentRunDetail | null>(null);
+  /** The picked run that could not be loaded, and why. Shown only while that run is still picked. */
+  const [detailError, setDetailError] = useState<{ id: string; message: string } | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   // The empty state ("no past runs") is only honest once a load has actually
@@ -47,8 +50,12 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
 
   // Fetch detail when a slot is assigned (never clears state synchronously — the
   // compare render guards on id match, so a deselected/changed slot just stops matching).
-  useEffect(() => { if (aId) fetchRun(aId).then(setA).catch(() => undefined); }, [aId]);
-  useEffect(() => { if (bId) fetchRun(bId).then(setB).catch(() => undefined); }, [bId]);
+  const detailFailed = useCallback((id: string, e: unknown) => {
+    logger.error('run detail fetch failed', e);
+    setDetailError({ id, message: e instanceof Error ? e.message : 'Could not load this run.' });
+  }, []);
+  useEffect(() => { if (aId) fetchRun(aId).then(setA).catch((e) => detailFailed(aId, e)); }, [aId, detailRetry, detailFailed]);
+  useEffect(() => { if (bId) fetchRun(bId).then(setB).catch((e) => detailFailed(bId, e)); }, [bId, detailRetry, detailFailed]);
 
   const pick = useCallback((slot: 'a' | 'b', id: string) => {
     (slot === 'a' ? setAId : setBId)((cur) => (cur === id ? null : id));
@@ -103,6 +110,14 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
           </div>
         ))}
       </div>
+
+      {detailError && (detailError.id === aId || detailError.id === bId) && (
+        <InlineErrorRetry
+          dense
+          message={`Run ${detailError.id === aId ? 'A' : 'B'} could not be loaded: ${detailError.message}`}
+          onRetry={() => { setDetailError(null); setDetailRetry((k) => k + 1); }}
+        />
+      )}
 
       {showCompare && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="compare">
