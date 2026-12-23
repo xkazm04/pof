@@ -4,9 +4,9 @@
  */
 import path from 'node:path';
 import type { StatusSnapshot } from '@pof-std/contracts';
-import { questDirRel } from '@/lib/catalog/pipelines/contracts/contractsSnapshot';
-import { listQuestIds } from '@/lib/catalog/pipelines/contracts/contractsRead';
-import { parseQuestPackage } from '@/lib/catalog/pipelines/contracts/contractsParse';
+import { questDirRel } from '@/lib/games/quests/questSnapshot';
+import { listQuestIds } from '@/lib/games/quests/questRead';
+import { parseQuestPackage } from '@/lib/games/quests/questParse';
 import { resolveGamesRoot } from '@/lib/games/intake/files';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { readJsonFile } from '@/lib/floor/door';

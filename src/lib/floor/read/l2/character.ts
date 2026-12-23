@@ -7,7 +7,7 @@
  *    facets, quoted with their sources); concept / in game from registered media and the snapshot picture, else the
  *    visual facet; animation from registered clips, else the animation facet; voice from registered recordings, the
  *    voice store's cast (`voice_voices`) and the written lines (`voice_lines`, the transcript);
- *  - catalog games (catalogs `characters`, `bestiary`): the pipeline's steps (`pipeline_artifacts`), the seed's data,
+ *  - catalog games (catalogs `characters`, `bestiary`): the pipeline's steps (`pipeline_artifacts`), the record's data,
  *    and the stat sheet for creatures.
  * `unknown` is never `missing`: a stage nothing measures says so.
  */
@@ -150,13 +150,13 @@ function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | unde
 
 /* ------------------------------------------------------------ catalog games */
 
-/** `QuestGiver` -> `Quest giver`: an id of the seed as words. */
+/** `QuestGiver` -> `Quest giver`: an id of the record as words. */
 const spaced = (t: string | undefined): string | undefined => t?.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);
 
-/** The seed's display ratings (`HP 100`, `Speed 50`): a creature on a scale of 0 to 100, never numbers of a fight. */
+/** The record's display ratings (`HP 100`, `Speed 50`): a creature on a scale of 0 to 100, never numbers of a fight. */
 const RATING = /^(?:HP|ATK|DEF|SPD|INT|Damage|Speed|Range)$/;
 
-function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string; name: string; data?: unknown; categoryPath: string[] }, steps: RecordSteps, ids: ReadonlySet<string>): L2Entry {
+function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string; name: string; data?: unknown; categoryPath?: string[] }, steps: RecordSteps, ids: ReadonlySet<string>): L2Entry {
   const w = writer(ids);
   const d = obj(e.data) ?? {};
   const a = (step: string) => stepArtifact(catalogId, e.id, step);

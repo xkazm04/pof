@@ -11,13 +11,15 @@
  */
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
+import { workRoomsOf } from '@/lib/workroom/workrooms';
 import { found, type FloorBuild } from '../serve';
 import { dependOn } from '../deps';
 import { perRead, type FloorGame } from '../game';
 import { createKeep } from '../keep';
 import { lanesOf, modelSpend } from '../sources';
 import { buildAgents } from '../hall/agents';
-import { catalogAreas, catalogsOf, LADDER_NAMES } from './catalogAreas';
+import { catalogsOf } from '../l2/catalog';
+import { catalogAreas } from './catalogAreas';
 import { snapshotAreas } from './snapshotAreas';
 import { applyStructure, storedStructure } from './structure';
 
@@ -61,7 +63,7 @@ export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
   });
 }
 
-/** Shared by the plan, the Hall and the directory: grading every catalog's steps is the plan's one expensive part. */
+/** Shared by the plan, the Hall and the directory: counting every catalog's records is the plan's one expensive part. */
 const keepAreas = createKeep<FloorL0Area[]>();
 
 /** Derived areas: snapshot areas first, then catalog areas whose id the snapshot did not take, then LLM spend; merged views folded. */
@@ -105,13 +107,12 @@ function maturityOf(game: FloorGame): string | undefined {
   const cats = catalogsOf(game);
   if (!cats.length) return undefined;
   const steps = cats.reduce((n, c) => n + c.steps.length, 0);
-  return `production pipelines: ${cats.length} catalogs, ${steps} graded steps; no decision snapshot`;
+  return `production pipelines: ${cats.length} catalogs, ${steps} steps; no decision snapshot`;
 }
 
 export function buildL0(game: FloorGame): FloorL0 {
   const snap = game.snapshot;
   const { groups, areas, structure } = applyStructure(derivedAreas(game), storedStructure(game));
-  const hasCatalogs = catalogsOf(game).length > 0;
   const meta = {
     title: game.def.title,
     ...(snap?.meta.genre ? { genre: snap.meta.genre.slice(0, 600) } : {}),
@@ -127,6 +128,7 @@ export function buildL0(game: FloorGame): FloorL0 {
     areas,
     hall: hallFigures(game, new Set(areas.map((a) => a.id))),
     structure,
+    ...workRoomsOf(game),
     ...(snap ? {
       readiness: snap.readiness,
       // `FloorL0Schema` requires an action; a problem stored without one says so instead of inventing a move.
@@ -136,7 +138,6 @@ export function buildL0(game: FloorGame): FloorL0 {
       })),
       decisionAreas: snap.areas.map((a) => ({ id: a.id, label: a.label, dimensions: a.dimensions, counts: a.counts, status: a.status })),
     } : {}),
-    ...(hasCatalogs ? { ladder: LADDER_NAMES } : {}),
   };
 }
 

@@ -1,6 +1,6 @@
 /** A `tutorial-beats` row: what starts the lesson, which controls it takes away, its steps and every way it ends. */
 import type { GraphCheck, GraphDoc, GraphEdge, GraphLesson, GraphNode } from '@/lib/floor/model/l2/graph';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { arr, obj, str } from '../catalog';
 import { linkTo, type Built, type StepData } from './built';
 import { graphChecks } from './checks';
@@ -98,7 +98,7 @@ export function endings(graph: GraphDoc, sequence: Record<string, unknown> | und
   return { graph: { ...graph, nodes }, checks };
 }
 
-export function buildLesson(_entity: StoredCatalogEntity, step: StepData): Built {
+export function buildLesson(_entity: StoredRecord, step: StepData): Built {
   const sequence = obj(step('Step Sequence')?.sequence);
   const steps = sequenceGraph(sequence);
   const lesson = lessonOf(step);

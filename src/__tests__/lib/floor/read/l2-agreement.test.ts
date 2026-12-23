@@ -24,8 +24,9 @@ import { createVoiceDb } from '@/lib/voice/voice-db';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
-import { deleteArtifact, upsertArtifact } from '@/lib/pipeline-artifacts-db';
+import { dropStep, putStep, storeRecords } from './recordRows';
 
+storeRecords();
 const G = 'gtai';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 type Production = NonNullable<StatusSnapshot['production']>;
@@ -93,12 +94,12 @@ describe('work made outside the steps of its pipeline', () => {
     const room = buildL1(g, node);
     const id = room?.rows.find((r) => Object.values(r.coverage).every((c) => c === 'missing' || c === 'unknown'))?.id ?? '';
     expect(id).not.toBe('');
-    upsertArtifact({ catalogId: node, entityId: id, step: 'An old step', data: {}, ueAssets: [], status: 'pass', reason: 'test', updatedAt: T0.toISOString() });
+    putStep(node, id, 'An old step', {}, { reason: 'test' });
     try {
       const fresh = { ...g };
       expect(Object.values(row(fresh, node, id)?.coverage ?? {})).toContain('partial');
       expect(page(fresh, kind, id)?.state).toBe('partial');
-    } finally { deleteArtifact(node, id, 'An old step'); }
+    } finally { dropStep(node, id, 'An old step'); }
   });
 });
 
@@ -177,12 +178,12 @@ describe('the script of a character', () => {
     if (!pof.ok) throw new Error(pof.error.error);
     const id = buildL1(pof.data, 'characters')?.rows[0]?.id ?? '';
     const voice = (step: string, status: 'pass' | 'pending') => {
-      upsertArtifact({ catalogId: 'characters', entityId: id, step, data: { lines: ['Who goes there?'] }, ueAssets: [], status, reason: 'waiting for the owner', updatedAt: T0.toISOString() });
+      putStep('characters', id, step, { lines: ['Who goes there?'] }, { status, reason: 'waiting for the owner' });
       try {
         const p = page({ ...pof.data }, 'character', id);
         const said = (p?.steps as { name: string; reason: string }[]).find((s) => s.name === step)?.reason ?? '-';
         return { note: (p?.pipeline as { key: string; note?: string }[]).find((s) => s.key === (step === 'VO' ? 'voice' : 'concept'))?.note, said };
-      } finally { deleteArtifact('characters', id, step); }
+      } finally { dropStep('characters', id, step); }
     };
     expect(voice('VO', 'pass').note).toBe('The script is done; none of its lines is recorded.');
     const open = voice('VO', 'pending');

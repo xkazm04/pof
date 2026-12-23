@@ -3,7 +3,8 @@
  *  - every recorded problem shows once: on the room that lists its decision, on the area it names, or on the Hall;
  *  - for every room where the tile and the room page both state a number (entries, entries started, entries done,
  *    decisions, decisions settled) the numbers are equal;
- *  - a step the tile counts as done is done in at least one row of its room, also when a stored pass says that it never ran;
+ *  - a stored pass that a review sent back, or that says it never ran, is Partial in the room and still counts as started
+ *    on the tile, which claims nothing about single steps;
  *  - the quest tile says how final its voices are in the words of the quest's row;
  *  - a lore facet nobody has read for is not known, never "not written".
  */
@@ -14,7 +15,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { placeBlockers } from '@/components/floor/plan/blockers';
-import { startedWords, stepLook, summarize, type RoomSummary } from '@/components/floor/plan/summary';
+import { startedWords, summarize, type RoomSummary } from '@/components/floor/plan/summary';
 import { decisionsOf } from '@/components/floor/rooms/report/decisionModel';
 import { FIXTURE_GAME_IDS, floorFixture } from '@/lib/floor/fixtures';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
@@ -28,11 +29,10 @@ import { setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { openProblem, setMeta, writeDecision } from '@/lib/game-status/writes';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
-import { upsertArtifact } from '@/lib/pipeline-artifacts-db';
-import { seededEntities } from '@/lib/catalog/seed';
-import { upsertVerdict } from '@/lib/status/judge-verdicts-db';
-import { stepsFor } from '@/lib/status/statusReads';
+import { stepLabels } from '@/lib/records/vocabulary';
+import { putReview, putStep, RECORDS, storeRecords } from './recordRows';
 
+storeRecords();
 const G = 'lanternfall';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 let db: Database.Database;
@@ -124,8 +124,7 @@ describe('a tile and its room state the same numbers', () => {
   });
 
   it('a game with pipelines: entries started are the rows with any step written', () => {
-    const [step] = stepsFor('items'), [e] = seededEntities('items');
-    upsertArtifact({ catalogId: 'items', entityId: e.id, step: step.label, data: {}, ueAssets: [], status: 'pending', reason: 'lane L0 test', updatedAt: T0.toISOString() });
+    putStep('items', RECORDS.items[0].id, stepLabels('items')[0], {}, { status: 'pending', reason: 'lane L0 test' });
     const r = floorGame('pof', { now: T0, root: null, snapshot: null });
     if (!r.ok) throw new Error(r.error.error);
     const sums = sumsOf(buildL0(r.data)).filter((s) => ['items', 'combat-map', 'zone-map'].includes(s.id));
@@ -142,36 +141,30 @@ describe('a tile and its room state the same numbers', () => {
 });
 
 describe('a stored pass that the room shows as Partial', () => {
-  /** The test files share one database: a catalog that no other file writes to. */
-  const QUIET = 'tutorial-beats';
+  const ROOM = 'tutorial-beats', [e] = RECORDS[ROOM], steps = stepLabels(ROOM);
   const pof = () => {
     const r = floorGame('pof', { now: T0, root: null, snapshot: null });
     if (!r.ok) throw new Error(r.error.error);
-    const s = sumsOf(buildL0(r.data)).find((x) => x.id === QUIET), c = buildL1(r.data, QUIET);
-    if (!s?.steps || !c) throw new Error(QUIET);
-    const proven = s.steps.filter((x) => stepLook(x) === 'proven').map((x) => x.step);
-    // One rule for every step of the tile: done there means done in a row of the room.
-    for (const step of proven) expect(c.rows.some((row) => row.coverage[`step:${step}`] === 'done'), step).toBe(true);
-    return { proven, done: s.progress?.done, look: (step: string) => { const x = s.steps?.find((q) => q.step === step); return x && stepLook(x); }, rows: c.rows, started: s.started?.n };
+    const s = sumsOf(buildL0(r.data)).find((x) => x.id === ROOM), row = buildL1(r.data, ROOM)?.rows.find((x) => x.id === e.id);
+    if (!s || !row) throw new Error(ROOM);
+    return { tile: s, look: (step: string) => row.coverage[`step:${step}`], started: s.started?.n };
   };
 
-  it('is done on neither the tile nor the row, and still counts as started', () => {
-    const [e] = seededEntities(QUIET), steps = stepsFor(QUIET);
-    const put = (step: string, data: Record<string, unknown>) => upsertArtifact({ catalogId: QUIET, entityId: e.id, step, data, ueAssets: [], status: 'pass', tier: 'L3', reason: 'lane L0 test', updatedAt: T0.toISOString() });
-    for (const s of steps) put(s.label, { note: 'finished' });
+  it('is not done in the row, still counts as started, and the tile claims no step', () => {
+    const put = (data: Record<string, unknown>) => { for (const s of steps) putStep(ROOM, e.id, s, data, { reason: 'lane L0 test' }); };
+    put({ note: 'finished' });
     const before = pof();
-    // A gate that passed does not outrank a review that failed: the row says Partial, so the tile does not say done.
-    const [reviewed] = before.proven;
-    upsertVerdict({ catalogId: QUIET, entityId: e.id, step: reviewed, judge: 'llm-panel', verdict: 'fail', score: 40, findings: 'Too thin.', model: 'test', judgedAt: T0.toISOString() });
-    expect(pof().look(reviewed)).toBe('blocked');
-    expect(before.proven.length).toBeGreaterThan(0);
-    for (const s of steps) put(s.label, { note: 'finished', status: 'not run' });
+    expect(steps.map(before.look)).toEqual(steps.map(() => 'done'));
+    // A gate that passed does not outrank a review that failed.
+    putReview(ROOM, e.id, steps[0], { verdict: 'fail', score: 40, findings: 'Too thin.' });
+    const reviewed = pof();
+    expect(steps.map(reviewed.look)).toEqual(steps.map((_, i) => (i ? 'done' : 'partial')));
+    put({ note: 'finished', status: 'not run' });
     const after = pof();
-    expect(after.proven).toEqual([]);
-    expect(after.done).toBe(0);
-    for (const step of before.proven.slice(1)) expect(after.look(step), step).toBe('waiting');
-    expect(after.rows.find((x) => x.id === e.id)?.coverage[`step:${before.proven[0]}`]).toBe('partial');
-    expect(after.started).toBe(before.started);
+    expect(steps.map(after.look)).toEqual(steps.map(() => 'partial'));
+    expect(before.started).toBe(1);
+    expect([reviewed.started, after.started]).toEqual([1, 1]);
+    for (const x of [before, reviewed, after]) expect([x.tile.steps, x.tile.progress, x.tile.sub]).toEqual([undefined, undefined, 'started']);
   });
 });
 

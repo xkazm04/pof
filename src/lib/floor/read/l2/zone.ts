@@ -12,9 +12,9 @@
  *    `city`: the survey capture of the whole city and every captured place on it, so its own capture is shown in
  *    place. Any other row: `map` is `none` and
  *    says so; the captures are the map pieces.
- *  - catalog games (catalog `zone-map`): the seed's type, level range and connections (the world graph), the layout
+ *  - catalog games (catalog `zone-map`): the record's type, level range and connections (the world graph), the layout
  *    step's sectors and clearing size, the density step's enemy count. A zone drawn as sectors carries the world graph
- *    too (`map.world`, `worldRef`), so the page can say where it sits; only when every seed has its coordinates.
+ *    too (`map.world`, `worldRef`), so the page can say where it sits; only when every record has its coordinates.
  */
 import type { InventoryGroup, Lore, SurveyItem } from '@pof-std/contracts';
 import type { MediaItem } from '@/lib/floor/types';
@@ -183,7 +183,7 @@ function catalogZones(): L2Entry[] {
       if (to && !edges.some((x) => (x.from === to && x.to === e.id) || (x.from === e.id && x.to === to))) edges.push({ from: e.id, to, type: 'adjacent' });
     }
   }
-  // The world graph a sectors page carries for "where it sits": only when every seed states its coordinates.
+  // The world graph a sectors page carries for "where it sits": only when every record states its coordinates.
   const world = nodes.length > 1 && nodes.every((n) => n.x !== undefined && n.y !== undefined)
     ? { kind: 'graph', nodes, edges, note: 'Each zone sits at its seed (cx, cy); edges are the seeds\' connections (undirected, as listed).', source: 'catalog zone-map seeds: cx, cy, connections' }
     : undefined;

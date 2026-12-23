@@ -5,13 +5,13 @@
  * a reference affix is named by the stat it changes ("ACP (prefix)" -> "Item armour"), a loot table by its enemy
  * ("LT_Grunt" -> "Melee Grunt loot"). The code itself stays on the row (`code`), so Find still finds it.
  */
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { affixTitle } from './l2/rules/affix';
 import { itemName } from './l2/rules/item';
 import { enemyName } from './l2/rules/loot';
 import { graphTitle } from './l2/graph';
 
-export function recordName(catalogId: string, e: StoredCatalogEntity): string {
+export function recordName(catalogId: string, e: StoredRecord): string {
   if (catalogId === 'affixes') return affixTitle(e.name, typeof e.data === 'object' && e.data !== null ? { ...e.data } : {});
   if (catalogId === 'loot-tables') return `${enemyName(e)} loot`;
   if (catalogId === 'items') return itemName(e);

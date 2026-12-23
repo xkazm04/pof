@@ -6,11 +6,11 @@
 import path from 'node:path';
 import { z } from 'zod';
 import type { GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import type { Cond, StoryGraph } from '@/lib/story/types';
 import { parseJsonWith } from '@/lib/floor/door';
-import { listQuestIds } from '@/lib/catalog/pipelines/contracts/contractsRead';
-import { QUESTS_REL, questDirRel } from '@/lib/catalog/pipelines/contracts/contractsSnapshot';
+import { listQuestIds } from '@/lib/games/quests/questRead';
+import { QUESTS_REL, questDirRel } from '@/lib/games/quests/questSnapshot';
 import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
 import { resolveGamesRoot } from '@/lib/games/intake/files';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
@@ -129,7 +129,7 @@ function campaign(): { graph: StoryGraph; quests: number } {
   return { graph: map.graph, quests: map.contractCount };
 }
 
-export function buildStory(game: FloorGame, entity: StoredCatalogEntity): Built {
+export function buildStory(game: FloorGame, entity: StoredRecord): Built {
   const none: Built = { form: 'story', checks: [{ key: 'none', tone: 'note', title: 'No beats written', text: 'Nobody has written what happens in this arc, in what order, or how it can end.', nodes: [] }] };
   const own: Built['checks'][number] = { key: 'own', tone: 'warn', title: 'This arc is not written', text: `Nothing states the beats of \u201C${entity.name}\u201D itself.`, nodes: [] };
   if (game.id === 'gtai') {

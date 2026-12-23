@@ -2,15 +2,14 @@
  * Server-only: the `pipeline` pages. This family is the safety net of the catalogs: it takes every catalog of the game
  * that no other family draws, so a catalog added later has a page from its first day.
  */
-import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
+import { catalogDecl } from '@/lib/records/vocabulary';
 import type { PipelineStep } from '@/lib/floor/model/l2/pipeline';
 import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { L2Link } from '@/lib/floor/model/l2Base';
-import { CATALOG_AREA } from '../l0/catalogAreas';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { soundCatalogs } from './audioCatalog';
-import { catalogEntities, gameCatalogs, obj } from './catalog';
+import { catalogEntities, gameCatalogs } from './catalog';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { GRAPH_CATALOGS } from './graph';
@@ -19,6 +18,7 @@ import { overviewOf } from './pipelineOverview';
 import { firstSentence, linkOf, list, namedIn, readSteps, recordCtx, refTo, rollSteps, sourcesOf, TABLE_CATALOGS, text, type RecordCtx } from './rules/record';
 import { pictureOf } from './pipelineParts';
 import { calm, headline, label, legible } from './pipelineWords';
+import { stepsOfCatalog } from './stepGrade';
 import { purposeOf, stepSaid, withPurpose } from './stepWords';
 
 /** Catalogs whose rows open another kind of page; the level curves have no room of their own (they fold into Economy). */
@@ -34,7 +34,6 @@ const SHELF: Readonly<Record<string, string>> = {
   cutscenes: 'Cutscene', materials: 'Material', 'player-movement': 'Movement', contracts: 'Contract', codex: 'Codex entry', 'hud-elements': 'HUD element', 'icon-sets': 'Icon set',
   vfx: 'Effect', props: 'Prop', 'save-points': 'Save point', 'character-pipeline': 'Generated character',
 };
-const mainField = (view: unknown): string | undefined => { const f = obj(view)?.field; return typeof f === 'string' ? f : undefined; };
 const BRIEFS = ['Concept Brief', 'Family Brief'];
 
 /** Steps whose result the opening view already draws: the same drawing (by title) stands in for the raw fields named beside it. */
@@ -49,11 +48,11 @@ const DRAWN_AS: Readonly<Record<string, { show: readonly string[]; not: readonly
 
 function stepsOf(r: RecordCtx, overview: readonly Block[]): { steps: PipelineStep[]; notes: string[] } {
   const notes: string[] = [];
-  const views = new Map((getCatalogPipeline(r.catalogId)?.steps ?? []).map((s) => [s.label, mainField(s.view)]));
+  const fields = new Map((catalogDecl(r.catalogId)?.steps ?? []).map((s) => [s.label, s.field]));
   const steps = withPurpose(readSteps(r).steps, r.catalogId).map((x) => {
     const data = x.state === 'missing' ? undefined : r.step(x.name), purpose = purposeOf(x.name, r.catalogId);
     if (!data) return purpose ? { ...x, purpose } : x;
-    const raw = blocksOf(r, data, views.get(x.name)), { left } = raw, as = DRAWN_AS[x.name];
+    const raw = blocksOf(r, data, fields.get(x.name)), { left } = raw, as = DRAWN_AS[x.name];
     if (raw.notes.length) notes.push(`${x.name}, written for the engine or the tools: ${trunc(raw.notes.join(' | '), 2500)}`);
     const drawn = as ? overview.filter((b) => b.title && as.show.includes(b.title)) : [], picture = pictureOf(r, x.name, 'What it made');
     const blocks = [...(picture ? [picture] : []), ...drawn, ...(drawn.length ? raw.blocks.filter((b) => !as.not.includes(b.title ?? '') && !(b.t === 'swatches' && drawn.some((d) => d.t === 'swatches'))) : raw.blocks)].map((b) => ({ ...b }));
@@ -70,7 +69,7 @@ function fallback(steps: readonly PipelineStep[]): Block[] {
 
 /** Records the design links to, by the reason it gives. */
 function linksOf(r: RecordCtx, own: readonly L2Link[]): L2Link[] {
-  const labels = getCatalogPipeline(r.catalogId)?.steps.map((s) => s.label) ?? [];
+  const labels = stepsOfCatalog(r.catalogId);
   const out = [...own, ...(r.entity.links ?? []).flatMap((l) => linkOf(refTo(r, l.catalogId, l.entityId), 'Named on its catalog row'))];
   for (const s of labels) {
     const data = r.step(s);
@@ -92,7 +91,7 @@ function build(r: RecordCtx): L2Entry {
   const intro = o.intro ?? firstSentence(say(brief, 700)) ?? (made || !/fixture/i.test(text(r.data.description) ?? '') ? text(r.data.description) : 'A row kept ready for the next contract. Its steps fill when a quest folder is read.');
   const shelf = catalogEntities(catalogId).filter((x) => x.id !== e.id).slice(0, 6).map((x) => ({ kind: 'pipeline' as const, key: x.id, desc: 'On the same shelf' }));
   const links = [...linksOf(r, o.links ?? []), ...shelf];
-  const shelfName = SHELF[catalogId] ?? CATALOG_AREA[catalogId]?.[1] ?? label(catalogId), tags = (e.categoryPath ?? []).map(label).filter((t) => t !== shelfName);
+  const shelfName = SHELF[catalogId] ?? catalogDecl(catalogId)?.area?.label ?? label(catalogId), tags = (e.categoryPath ?? []).map(label).filter((t) => t !== shelfName);
   const item = asItem(`pipeline/${e.id}`, compact({
     kind: 'pipeline', l1: { node: catalogId, id: e.id, name: e.name }, title: e.name, subtitle: headline(intro && legible(calm(intro))), state: rollSteps(steps),
     shelf: shelfName, tags: tags.length ? tags : undefined,

@@ -5,13 +5,15 @@ import { floorGame } from '@/lib/floor/read/game';
 import { buildL0 } from '@/lib/floor/read/l0';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
+import { storeRecords } from './recordRows';
 
 const count = vi.hoisted(() => ({ n: 0 }));
-vi.mock('@/lib/catalog/headless', async (orig) => {
-  const real = await orig<typeof import('@/lib/catalog/headless')>();
-  return { ...real, listCatalogSummaries: () => { count.n++; return real.listCatalogSummaries(); } };
+vi.mock('@/lib/records/store', async (orig) => {
+  const real = await orig<typeof import('@/lib/records/store')>();
+  return { ...real, listCatalogs: () => { count.n++; return real.listCatalogs(); } };
 });
 
+storeRecords();
 const db = new Database(':memory:');
 ensureStatusTables(db);
 afterAll(() => { db.close(); });

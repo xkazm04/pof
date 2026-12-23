@@ -213,7 +213,7 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
   if (s.state === 'partial') note('partial', [s.isNot, s.isNotShort, 'Partial'], 2, CHIP + 14, 9);
   else if (!on) note('state', [s.honest.short ?? s.honest.word], 1, 18, 5);
   else if (s.steps?.length) note('sub', startedLine(s, fig?.unit), 1, 0, 5);
-  else note('sub', [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], 2, 0, 5);
+  else if (!s.started || startedLine(s, fig?.unit).length) note('sub', [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], 2, 0, 5);
   let steps: DetailSpec['steps'] = null;
   if (s.steps?.length && left > 40) {
     steps = { words: stepLine(tally(s.steps), w, BOLD, 14, m), width: Math.min(w, s.steps.length * 38) };

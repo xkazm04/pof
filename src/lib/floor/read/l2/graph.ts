@@ -5,7 +5,7 @@
  * and the wording pass.
  */
 import type { GraphItem } from '@/lib/floor/model/l2/graph';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import type { FloorGame } from '../game';
 import { catalogEntities, gameCatalogs, obj, str } from './catalog';
 import { asItem, type L2Entry } from './entry';
@@ -25,26 +25,26 @@ import { rollSteps } from './rules/record';
 interface Catalog {
   family: string;
   purpose: string;
-  build: (game: FloorGame, entity: StoredCatalogEntity, step: StepData) => Built;
+  build: (game: FloorGame, entity: StoredRecord, step: StepData) => Built;
 }
 
 export const GRAPH_CATALOGS: Readonly<Record<string, Catalog>> = {
   'state-graph': { family: 'State graph', purpose: 'Decides when a character plays this clip: the states it can be in and what moves it from one to the next.', build: (_g, e, s) => buildStates(e, s) },
-  'screen-flow': { family: 'Screen flow', purpose: 'How the player gets to this screen, what it is built from and how they leave it.', build: (_g, e, s) => buildScreens(e, s) },
+  'screen-flow': { family: 'Screen flow', purpose: 'How the player gets to this screen, what it is built from and how they leave it.', build: (_g, _e, s) => buildScreens(s) },
   'dialog-trees': { family: 'Dialogue', purpose: 'A conversation the player steers: who speaks, what can be answered and what each answer changes.', build: (_g, e, s) => buildDialogue(e, s) },
   'story-arcs': { family: 'Story arc', purpose: 'The order of events across quests: decisions, what they change and the endings they open.', build: (g, e) => buildStory(g, e) },
   'tutorial-beats': { family: 'Tutorial', purpose: 'One lesson: what starts it, what it asks for and how it ends.', build: (_g, e, s) => buildLesson(e, s) },
   'input-schemes': { family: 'Controls', purpose: 'Which button does what, in play and in every menu.', build: (_g, e, s) => buildControls(e, s) },
 };
 
-const descOf = (e: StoredCatalogEntity): string | undefined => str(obj(e.data)?.description);
+const descOf = (e: StoredRecord): string | undefined => str(obj(e.data)?.description);
 
 /** The page title of a row: clips and screens carry engine names, the rest are named for people. */
 export function graphTitle(e: { name: string; catalogId: string }): string {
   return e.catalogId === 'screen-flow' && /[a-z][A-Z]/.test(e.name) ? capital(wordsOf(e.name)) : clipName(e.name);
 }
 
-function buildPage(game: FloorGame, node: string, e: StoredCatalogEntity): L2Entry {
+function buildPage(game: FloorGame, node: string, e: StoredRecord): L2Entry {
   const cat = GRAPH_CATALOGS[node];
   const step = stepReader(node, e);
   const built = sayPlainly(cat.build(game, e, step));

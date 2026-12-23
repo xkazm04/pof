@@ -11,9 +11,9 @@ import { dependOnFile } from '../deps';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { catalogCollection } from '../l1/catalog';
-import { CATALOG_AREA, catalogsOf } from '../l0/catalogAreas';
+import { catalogLabel } from '@/lib/records/vocabulary';
 import { stepReader } from './stepGrade';
-import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
+import { arr, catalogEntities, catalogsOf, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { asItem, type L2Entry } from './entry';
 import { some } from './media';
 import { designWords, thingWords } from './noteWords';
@@ -162,7 +162,7 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
   const note = trunc(designWords(typeof row.description === 'string' ? row.description : undefined), 600);
   const takes: Take[] = [];
   for (const d of data.values()) for (const t of storedTakes(d)) if (!takes.some((x) => x.id === t.id)) takes.push(t);
-  const label = CATALOG_AREA[catalogId]?.[1] ?? summary.label;
+  const label = catalogLabel(catalogId);
   const written = design.parts.length || design.brief || design.figures.length;
   return {
     kind: 'audio', key, from: { node: catalogId, id: key },

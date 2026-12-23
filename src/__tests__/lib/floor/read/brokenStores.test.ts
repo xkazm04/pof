@@ -14,8 +14,8 @@ import { setMeta } from '@/lib/game-status/writes';
 import { logger } from '@/lib/logger';
 
 const ledger = vi.hoisted(() => ({ broken: true }));
-vi.mock('@/lib/catalog/pipelines/contracts/contractsSync', async (orig) => {
-  const real = await orig<typeof import('@/lib/catalog/pipelines/contracts/contractsSync')>();
+vi.mock('@/lib/games/quests/questLedger', async (orig) => {
+  const real = await orig<typeof import('@/lib/games/quests/questLedger')>();
   return { ...real, contractsLedger: (...a: Parameters<typeof real.contractsLedger>) => { if (ledger.broken) throw new Error('EPERM: quests'); return real.contractsLedger(...a); } };
 });
 

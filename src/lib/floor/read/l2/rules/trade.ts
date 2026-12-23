@@ -39,7 +39,8 @@ export function recipeSheet(ctx: RecordCtx): RecipeSheet {
 }
 
 const FLOW_WORDS: Readonly<Record<string, string>> = { 'kill-drop': 'Kills', 'quest-reward': 'Quest rewards', 'item-sell-back': 'Selling items', 'vendor-purchase': 'Buying from vendors', repair: 'Repairs', 'craft-fee': 'Crafting fees', 'crafting-fee': 'Crafting fees' };
-const flowName = (s: string): string => FLOW_WORDS[s] ?? s.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+/** What a line of a currency's ledger is, for a reader. */
+export const flowName = (s: string): string => FLOW_WORDS[s] ?? s.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 export function currencySheet(ctx: RecordCtx): CurrencySheet {
   const b = obj(ctx.step('Balance')?.balance);

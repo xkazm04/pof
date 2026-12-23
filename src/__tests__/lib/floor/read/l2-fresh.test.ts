@@ -17,7 +17,7 @@ import { graphicsPages } from '@/lib/floor/read/l2/graphics';
 import { buildStory } from '@/lib/floor/read/l2/graph/story';
 import { filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
 import type { FloorGame } from '@/lib/floor/read/game';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 
 let base: string;
 const write = (rel: string, text = 'x'): string => {
@@ -91,7 +91,7 @@ describe('the campaign on a story page', () => {
     const rel = 'games/gtai/quests/collect-call/quest.json';
     const text = readFileSync(path.resolve(rel), 'utf8');
     const file = write(rel, text);
-    const first = tracked(() => buildStory({ id: 'gtai' } as FloorGame, { id: 'arc', name: 'Arc' } as StoredCatalogEntity));
+    const first = tracked(() => buildStory({ id: 'gtai' } as FloorGame, { id: 'arc', name: 'Arc' } as StoredRecord));
     expect(first.value.graph?.nodes.length).toBeGreaterThan(0);
     expect(unchanged(first.deps)).toBe(true);
     writeFileSync(file, text.replace('"title"', ' "title"'));

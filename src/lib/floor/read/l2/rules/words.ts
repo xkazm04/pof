@@ -3,7 +3,7 @@
  * (`full`) for Sources. What a step's own check said is worded in `read/stepReason.ts`.
  */
 import type { RuleVerdict } from '@/lib/floor/model/l2/rules';
-import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';
+import type { StepReview } from '@/lib/records/types';
 import { trunc } from '../../derive';
 import { readable } from '../../internalWords';
 
@@ -75,7 +75,7 @@ function quoteOf(full: string, whole: boolean): string | undefined {
   return said && !/[.!?\u2026)"'\u201D\u2019]$/.test(said) ? `${said.replace(/\s+\S*$/, '')}\u2026` : said;
 }
 
-export function readVerdict(v: JudgeVerdict, currentHash: string | undefined): RuleVerdict {
+export function readVerdict(v: StepReview, currentHash: string | undefined): RuleVerdict {
   const full = cleanFindings(v.findings ?? '');
   const passed = v.verdict === 'pass';
   const picture = v.judge === 'vlm';

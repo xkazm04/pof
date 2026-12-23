@@ -79,7 +79,7 @@ function wanted(s: RoomSummary, flags: RoomFlags | undefined, steps: boolean, un
     if (started.length) out.push({ kind: 'sub', say: started, lines: 1 });
     if (t.blocked && !steps) out.push({ kind: 'blocked', say: [`${t.blocked} of ${t.of} steps not passed`, `${t.blocked} ${t.blocked === 1 ? 'step' : 'steps'} not passed`, `${t.blocked} not passed`], lines: 1 });
     if (!steps && !started.length) out.push({ kind: 'sub', say: [`${t.proven} of ${t.of} steps done`, `${t.proven} of ${t.of} done`], lines: 1 });
-  } else if (s.state !== 'partial' && s.sub) out.push({ kind: 'sub', say: [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], lines: 2 });
+  } else if (s.state !== 'partial' && s.sub && !(s.started && !startedLine(s, unit).length)) out.push({ kind: 'sub', say: [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], lines: 2 });
   return out;
 }
 const noteH = (n: Note) => (n.kind === 'needs' ? PLAN.needs : n.lines.length * PLAN.note + (n.kind === 'partial' ? 4 : 0));

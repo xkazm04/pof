@@ -1,20 +1,10 @@
 /**
- * The `graph` family over the code seeds and stored rows worded for the engine: every page builds and parses, and no
+ * The `graph` family over stored records and steps worded for the engine: every page builds and parses, and no
  * text on it is internal wording. Ids are not text; originals travel in `asWritten` for Sources.
  */
 import Database from 'better-sqlite3';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GraphSchema, type GraphItem } from '@/lib/floor/model/l2/graph';
-import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
-
-const arts = vi.hoisted(() => ({ rows: [] as unknown[] }));
-vi.mock('@/lib/pipeline-artifacts-db', async (orig) => ({
-  ...(await orig<typeof import('@/lib/pipeline-artifacts-db')>()),
-  getArtifact: (c: string, e: string, s: string) => (arts.rows as PipelineArtifact[]).find((a) => a.catalogId === c && a.entityId === e && a.step === s) ?? null,
-  listArtifactVerdicts: (c: string) => (arts.rows as PipelineArtifact[]).filter((a) => a.catalogId === c),
-}));
-vi.mock('@/lib/status/judge-verdicts-db', async (orig) => ({ ...(await orig<typeof import('@/lib/status/judge-verdicts-db')>()), listVerdicts: () => [] }));
-vi.mock('@/lib/catalog-db', async (orig) => ({ ...(await orig<typeof import('@/lib/catalog-db')>()), listEntities: () => [] }));
 
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { builtInGame } from '@/lib/games/registry';
@@ -22,10 +12,12 @@ import type { FloorGame } from '@/lib/floor/read/game';
 import { l2Ctx } from '@/lib/floor/read/l2/entry';
 import { internalWords } from '@/lib/floor/read/internalWords';
 import { graphFamily } from '@/lib/floor/read/l2/graph';
+import { clearSteps, putStep, storeRecords } from './recordRows';
 
+storeRecords();
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 let db: Database.Database;
-beforeEach(() => { db = new Database(':memory:'); arts.rows = []; });
+beforeEach(() => { db = new Database(':memory:'); clearSteps(); });
 afterEach(() => { db.close(); });
 
 function ctx(id: string) {
@@ -34,7 +26,6 @@ function ctx(id: string) {
   const game: FloorGame = { id, def, root: null, snapshot: buildSnapshot(id, T0, { db }), db, now: T0, dataIds: [id] };
   return l2Ctx(game);
 }
-const art = (catalogId: string, entityId: string, step: string, data: object) => arts.rows.push({ catalogId, entityId, step, data, ueAssets: [], status: 'pass', tier: 'L1' });
 
 /** Fields that hold ids, or text that is read under Sources only. */
 const NOT_TEXT = new Set(['l1', 'sources', 'asWritten', 'raw', 'key', 'id', 'edge', 'from', 'to', 'entry', 'at', 'nodes#checks', 'action', 'controls#bindings', 'control', 'layer']);
@@ -47,9 +38,9 @@ function texts(v: unknown, at: string, parent: string, out: string[]): string[] 
 
 describe('graph pages', () => {
   it('build in both games without a word meant for the engine', () => {
-    art('state-graph', 'anim-atk-combo1', 'State Graph', { graph: { nodes: [{ id: 'idle', label: 'IDLE \u2014 waits while IdleDwellTimer runs; UGA_Wait holds it' }, { id: 'dead', label: 'DEAD', terminal: true }], edges: [{ from: 'idle', to: 'dead', label: 'guard: HealthPct <= 0.0' }] } });
-    art('state-graph', 'anim-atk-combo1', 'Transition Rules', { transitions: [{ from: 'idle', to: 'dead', effects: 'ResetEngagement(): FleeTimer := 0', ueConditionType: 'FStateTreeCompareFloatCondition(HealthPct <= 0.0)' }] });
-    art('state-graph', 'anim-atk-combo1', 'Hook Points', { hooks: [{ state: 'idle', event: 'ENTER', type: 'VFX', binding: 'NS_AMCombo1_Glow spawns on S_TrailOrigin' }] });
+    putStep('state-graph', 'anim-atk-combo1', 'State Graph', { graph: { nodes: [{ id: 'idle', label: 'IDLE \u2014 waits while IdleDwellTimer runs; UGA_Wait holds it' }, { id: 'dead', label: 'DEAD', terminal: true }], edges: [{ from: 'idle', to: 'dead', label: 'guard: HealthPct <= 0.0' }] } });
+    putStep('state-graph', 'anim-atk-combo1', 'Transition Rules', { transitions: [{ from: 'idle', to: 'dead', effects: 'ResetEngagement(): FleeTimer := 0', ueConditionType: 'FStateTreeCompareFloatCondition(HealthPct <= 0.0)' }] });
+    putStep('state-graph', 'anim-atk-combo1', 'Hook Points', { hooks: [{ state: 'idle', event: 'ENTER', type: 'VFX', binding: 'NS_AMCombo1_Glow spawns on S_TrailOrigin' }] });
     let n = 0;
     for (const g of ['pof', 'gtai']) {
       const c = ctx(g);

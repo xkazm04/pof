@@ -53,7 +53,7 @@ export function ariaFor(s: RoomSummary, groupLabel: string, flags?: RoomFlags, a
   say.push(s.state === 'partial' ? `Partial: ${s.isNot}` : s.honest.short ?? s.honest.word);
   if (s.shared) say.push(sharedNote(s.shared));
   if (change) say.push(change.words);
-  if (s.state !== 'partial' && s.sub) say.push(s.sub);
+  if (s.state !== 'partial' && s.sub && !startedWords(s).includes(s.sub)) say.push(s.sub);
   if (s.steps?.length) {
     const t = tally(s.steps);
     if (t.blocked) say.push(`${t.blocked} ${t.blocked === 1 ? 'step' : 'steps'} not passed`);

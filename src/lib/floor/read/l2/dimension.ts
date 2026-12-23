@@ -21,10 +21,10 @@ import { hasTable, type FloorGame } from '../game';
 import { areasFor, buildDecisions, decisionId } from '../hall/decisions';
 import { buildExplorations } from '../hall/explorations';
 import { derivedAreas } from '../l0';
-import { catalogsOf } from '../l0/catalogAreas';
 import { applyStructure, storedStructure } from '../l0/structure';
 import { buildL1 } from '../l1';
-import { MODEL_DECISIONS } from '../l1/catalog';
+import { moneyRows } from '../l1/moneyFlows';
+import { MODEL_DECISIONS } from '../l1/spend';
 import { DECISION_ROOMS } from '../l1/snapshot';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family, L2IndexEntry } from './family';
@@ -35,7 +35,7 @@ const KIND = 'dimension';
 /** The rooms that draw decision cards, with the decision prefixes each shows (the L1 dispatch, `../l1/index`). */
 function cardRooms(game: FloorGame, snap: StatusSnapshot): [string, readonly string[]][] {
   const taken = new Set(snap.production?.inventory.map((i) => i.id) ?? []);
-  const rooms = Object.entries(DECISION_ROOMS).filter(([room]) => !(room === 'economy' && catalogsOf(game).length));
+  const rooms = Object.entries(DECISION_ROOMS).filter(([room]) => !(room === 'economy' && moneyRows(game).length));
   if (snap.production?.metrics.length) rooms.push(['tech', ['tech']]);
   rooms.push(['llm-cost', MODEL_DECISIONS]);
   return rooms.filter(([room]) => !taken.has(room));

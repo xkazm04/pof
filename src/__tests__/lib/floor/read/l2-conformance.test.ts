@@ -3,17 +3,17 @@
  * page's own state is what its row's steps add up to. The steps are given mixed results, because with an empty store
  * every reader says "missing" and two different rules look the same.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import { buildL1 } from '@/lib/floor/read/l1';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { gameCatalogs } from '@/lib/floor/read/l2/catalog';
-import { deleteArtifact, upsertArtifact, type PipelineArtifact } from '@/lib/pipeline-artifacts-db';
+import { stepLabels } from '@/lib/records/vocabulary';
+import { putStep, storeRecords, type StepRow } from './recordRows';
 
-const RESULTS: readonly (PipelineArtifact['status'] | undefined)[] = ['pass', 'pending', undefined, 'pass', 'fail', 'deferred', 'pass'];
+storeRecords();
+const RESULTS: readonly (StepRow['status'])[] = ['pass', 'pending', undefined, 'pass', 'fail', 'deferred', 'pass'];
 const RECORDS = 3;
-const made: [string, string, string][] = [];
 let g: FloorGame;
 let index: ReturnType<typeof buildL2Index>;
 
@@ -27,20 +27,18 @@ beforeAll(() => {
   const before = pof();
   const ids = buildL2Index(before);
   for (const c of gameCatalogs(before)) {
-    const steps = allCatalogPipelines().find((p) => p.catalogId === c)?.steps ?? [];
+    const steps = stepLabels(c);
     Object.keys(ids[c] ?? {}).slice(0, RECORDS).forEach((id, i) => steps.forEach((s, k) => {
       // The first record has every step passed, the next two are mixed, each in its own order.
       const status = i === 0 ? 'pass' : RESULTS[(k * i + i) % RESULTS.length];
       if (!status) return;
       const data = i && k % 5 === 0 ? { note: 'Its test has not been run.' } : {};
-      upsertArtifact({ catalogId: c, entityId: id, step: s.label, data, ueAssets: [], status, reason: 'test', updatedAt: '2026-12-21T10:00:00.000Z' });
-      made.push([c, id, s.label]);
+      putStep(c, id, s, data, { status, reason: 'test' });
     }));
   }
   g = pof();
   index = buildL2Index(g);
 });
-afterAll(() => { for (const [c, id, step] of made) deleteArtifact(c, id, step); });
 
 interface Page { state?: string; title?: string; l1?: { name?: string }; steps?: { name: string; state: string; extra?: boolean }[] }
 

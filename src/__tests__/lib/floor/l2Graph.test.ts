@@ -3,8 +3,8 @@ import type { GraphDoc, GraphEdge, GraphNode } from '@/lib/floor/model/l2/graph'
 import { deadEnds, graphChecks, trapped, unreachable } from '@/lib/floor/read/l2/graph/checks';
 import { plainText, sayPlainly } from '@/lib/floor/read/l2/graph/plain';
 import { keyName } from '@/lib/floor/read/l2/graph/controls';
-import { seedFlow } from '@/lib/floor/read/l2/graph/screens';
-import { sharedState, stateMachine, testedCheck } from '@/lib/floor/read/l2/graph/states';
+import { buildScreens, navigation } from '@/lib/floor/read/l2/graph/screens';
+import { buildStates, stateMachine, testedCheck } from '@/lib/floor/read/l2/graph/states';
 import { branches } from '@/lib/floor/read/l2/graph/dialogue';
 import { endings, sequenceGraph } from '@/lib/floor/read/l2/graph/lesson';
 import { listWords } from '@/lib/floor/read/l2/graph/words';
@@ -49,15 +49,18 @@ describe('graph readers', () => {
     expect(stateMachine(none)).toBeUndefined();
     expect(branches(none)).toBeUndefined();
     expect(sequenceGraph(undefined)).toBeUndefined();
-    expect(sharedState('no such clip')).toBeUndefined();
+    expect(navigation(none)).toBeUndefined();
+    expect(buildScreens(none)).toEqual({ form: 'screens', checks: [expect.objectContaining({ title: 'No flow written' })] });
+    expect(buildStates({ id: 'anim-x', catalogId: 'state-graph', name: 'AM_X' }, none)).toEqual({ form: 'clip', checks: [expect.objectContaining({ title: 'Not placed yet' })] });
   });
 
   it('links only nodes it has', () => {
-    for (const g of [seedFlow('Inventory'), sharedState('AM_Jump')?.graph]) {
-      if (!g) continue;
-      const ids = new Set(g.nodes.map((n) => n.id));
-      expect(g.nodes.length).toBeGreaterThan(1);
-      expect(g.edges.every((e) => ids.has(e.from) && ids.has(e.to))).toBe(true);
+    const graph = { nodes: [{ id: 'hud' }, { id: 'bag' }, { id: 'map' }], edges: [{ from: 'hud', to: 'bag' }, { from: 'bag', to: 'hud' }, { from: 'hud', to: 'nowhere' }, { from: 'gone', to: 'map' }] };
+    for (const g of [navigation(() => ({ graph })), stateMachine(() => ({ graph }))]) {
+      const ids = new Set(g?.nodes.map((n) => n.id));
+      expect(g?.nodes.length).toBeGreaterThan(1);
+      expect(g?.edges).toHaveLength(2);
+      expect(g?.edges.every((e) => ids.has(e.from) && ids.has(e.to))).toBe(true);
     }
   });
 

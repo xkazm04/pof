@@ -46,7 +46,7 @@ export function PlanTip({ s, groupLabel, flags, agent, level, art, site, change 
       {change && <div className={t.news}>{change.words}</div>}
       {s.shared && <div className={t.shared}>{sharedNote(s.shared)}</div>}
       {s.state === 'partial' && <div>{'\u25D0'} {s.isNot}</div>}
-      {s.state !== 'partial' && s.sub && <div>{s.sub}{s.early ? '. One entry only: the count is not coverage' : ''}</div>}
+      {s.state !== 'partial' && s.sub && !startedWords(s).includes(s.sub) && <div>{s.sub}{s.early ? '. One entry only: the count is not coverage' : ''}</div>}
       {s.steps && s.steps.length > 0 && <div className={t.bar}><Meter r={s} /></div>}
       {!!steps?.blocked && <div className={t.bad}>{'\u00D7'} {steps.blocked} of {steps.of} steps not passed by a check or review</div>}
       {!!steps?.waiting && <div>{steps.waiting} not checked yet</div>}

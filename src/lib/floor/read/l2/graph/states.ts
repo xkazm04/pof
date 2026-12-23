@@ -1,15 +1,13 @@
 /**
- * A `state-graph` row: an animation clip from the seed, and (for the rows a pipeline worked on) the state machine that
- * plays it, with its memory, rules and hooks. A row with a clip only shows the shared animation state table where that
- * table names the clip as its reference; no other row is given a state.
+ * A `state-graph` record: an animation clip as its record states it and, where a production step wrote one, the state
+ * machine that plays it, with its memory, rules and hooks. A clip without a written machine is given no state.
  */
 import type { GraphCheck, GraphClip, GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
-import { ALL_MONTAGES, STATE_NODES, type MontageEntry } from '@/lib/seed-data/sub_animation/data';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
-import { arr, obj, str } from '../catalog';
+import type { StoredRecord } from '@/lib/records/types';
+import { arr, catalogEntities, obj, str } from '../catalog';
 import type { Built, StepData } from './built';
-import { graphChecks, unreachable } from './checks';
-import { capital, clipName, firstClause, listWords, plainRule, plural, titleAndBody, wordsOf } from './words';
+import { graphChecks } from './checks';
+import { capital, clipName, firstClause, plainRule, titleAndBody, wordsOf } from './words';
 
 const WORDS: GraphDoc['words'] = { node: 'state', nodes: 'states', edge: 'change', edges: 'changes' };
 
@@ -57,10 +55,11 @@ export function stateMachine(step: StepData): GraphDoc | undefined {
     const facts = [...(mem.length ? [{ label: 'What it checks', items: mem }] : []), ...hooksOf(id, hooks)];
     return [{ id, ...titleAndBody(str(n?.label) ?? id), role: n?.terminal === true ? 'end' : i === 0 ? 'entry' : 'step', ...(facts.length ? { facts } : {}) }];
   });
+  const drawn = new Set(nodes.map((n) => n.id));
   const edges: GraphEdge[] = arr(g.edges).flatMap((x, i): GraphEdge[] => {
     const e = obj(x);
     const from = str(e?.from); const to = str(e?.to);
-    if (!from || !to) return [];
+    if (!from || !to || !drawn.has(from) || !drawn.has(to)) return [];
     const raw = str(e?.label);
     const r = rules.get(`${from}>${to}`);
     const facts: GraphFact[] = [];
@@ -72,62 +71,28 @@ export function stateMachine(step: StepData): GraphDoc | undefined {
   return { entry: nodes[0]?.id, nodes, edges, relation: 'own', words: WORDS, about: 'The enemy state machine written for this clip.' };
 }
 
-const sharedEdges = (from: (typeof STATE_NODES)[number]): GraphEdge[] =>
-  (from.transitions ?? []).map((t, i) => ({ id: `${from.name}${i}`, from: from.name, to: t.to, label: sharedLabel(t.label), condition: t.label, kind: 'go' as const }));
+interface Clip { key: string; name: string; category: string; frames: number; fps: number; blendInS: number; rootMotion: boolean; memoryMB: number }
 
-/** `Input.Attack` -> "Attack pressed", `State.Hit` -> "Hit": the table's tags as words. */
-function sharedLabel(t: string): string {
-  const input = /^Input\.(\w+)$/.exec(t);
-  if (input) return `${capital(wordsOf(input[1]))} pressed`;
-  const tag = /^(?:State|Combo)\.(\w+)$/.exec(t);
-  if (tag) return t.startsWith('Combo') ? `Combo ${wordsOf(tag[1])}` : capital(wordsOf(tag[1]));
-  return /^b[A-Z]/.test(t) ? capital(wordsOf(t.slice(1))) : t;
+/** The clip a record describes; nothing when one of its figures is missing. */
+function clipIn(e: StoredRecord): Clip | undefined {
+  const d = obj(e.data), n = (k: string) => (typeof d?.[k] === 'number' && Number.isFinite(d[k]) ? d[k] : undefined);
+  const category = str(d?.category), [frames, fps, blendInS, memoryMB] = [n('totalFrames'), n('fps'), n('blendInTime'), n('memorySizeMB')];
+  if (!category || frames === undefined || !fps || blendInS === undefined || memoryMB === undefined) return undefined;
+  return { key: e.id, name: str(d?.name) ?? e.name, category, frames, fps, blendInS, rootMotion: d?.hasRootMotion === true, memoryMB };
 }
+const seconds = (m: Clip) => Math.round((m.frames / m.fps) * 100) / 100;
 
-/** The shared table around the state that plays `clip`: that state, what leads into it and what it leads to. */
-export function sharedState(clip: string): { graph: GraphDoc; checks: Built['checks'] } | undefined {
-  const at = STATE_NODES.find((s) => s.ref === clip);
-  if (!at) return undefined;
-  const all = STATE_NODES.flatMap(sharedEdges);
-  const edges = all.filter((e) => e.from === at.name || e.to === at.name);
-  const ids = new Set([at.name, ...edges.flatMap((e) => [e.from, e.to])]);
-  const table = STATE_NODES.filter((s) => ids.has(s.name));
-  const nodes: GraphNode[] = table.map((s) => ({
-    id: s.name, title: capital(wordsOf(s.name)), body: s.featureName, role: 'step', ...(s.name === at.name ? { here: true } : {}),
-  }));
-  const first = STATE_NODES[0];
-  const full = { entry: first.name, nodes: STATE_NODES.map((s) => ({ id: s.name, title: s.name, role: 'step' as const })), edges: all, words: WORDS };
-  const title = capital(wordsOf(at.name));
-  const lost = unreachable(full).includes(at.name);
-  const out = all.filter((e) => e.from === at.name).length;
-  const into = all.filter((e) => e.to === at.name).length;
-  return {
-    graph: {
-      nodes, edges, relation: 'shared', words: WORDS,
-      about: `From the animation state table every character shares (${STATE_NODES.length} states). Only ${title} and its neighbours are drawn: ${title} is the state that plays this clip.`,
-    },
-    checks: [
-      lost ? { key: 'reach', tone: 'warn', title: 'Never reached', text: `In the shared table nobody can get to ${title} from ${capital(wordsOf(first.name))}: ${into ? `only ${listWords(all.filter((e) => e.to === at.name).map((e) => capital(wordsOf(e.from))))} leads into it, and nothing leads there` : 'no state leads into it'}.`, nodes: [at.name] }
-        : { key: 'reach', tone: 'good', title: 'It can be reached', text: `${title} can be reached from ${capital(wordsOf(first.name))}. ${plural(into, 'state leads', 'states lead')} straight into it.`, nodes: [] },
-      out ? { key: 'dead', tone: 'good', title: 'It has a way out', text: `${title} has ${plural(out, 'way', 'ways')} out.`, nodes: [] }
-        : { key: 'dead', tone: 'warn', title: 'Dead end', text: `${title} has no way out in the shared table.`, nodes: [at.name] },
-      { key: 'own', tone: 'note', title: 'No rules of its own', text: 'This clip\u2019s own state machine is not written yet, so nothing says how it differs from the shared table.', nodes: [] },
-    ],
-  };
-}
-
-const seconds = (m: MontageEntry) => Math.round((m.totalFrames / m.fps) * 100) / 100;
-
-function clipOf(m: MontageEntry, step: StepData): GraphClip {
+function clipOf(m: Clip, step: StepData): GraphClip {
   const montage = obj(step('Hook Points')?.montage);
   const marks = arr(montage?.notifies).flatMap((x) => {
     const n = obj(x);
     return typeof n?.frame === 'number' && str(n.name) ? [{ frame: n.frame, label: capital(wordsOf((str(n.name) as string).replace(/^AN_/, ''))), ...(str(n.effect) ? { text: capital(str(n.effect) as string) } : {}) }] : [];
   });
   return {
-    category: m.category, frames: m.totalFrames, fps: m.fps, seconds: seconds(m), blendInS: m.blendInTime, rootMotion: m.hasRootMotion, memoryMB: m.memorySizeMB,
+    category: m.category, frames: m.frames, fps: m.fps, seconds: seconds(m), blendInS: m.blendInS, rootMotion: m.rootMotion, memoryMB: m.memoryMB,
     ...(marks.length ? { marks } : {}),
-    peers: ALL_MONTAGES.filter((p) => p.category === m.category).map((p) => ({ key: `anim-${p.id}`, name: clipName(p.name), seconds: seconds(p), blendInS: p.blendInTime, rootMotion: p.hasRootMotion })),
+    peers: catalogEntities('state-graph').flatMap((e) => clipIn(e) ?? []).filter((p) => p.category === m.category)
+      .map((p) => ({ key: p.key, name: clipName(p.name), seconds: seconds(p), blendInS: p.blendInS, rootMotion: p.rootMotion })),
   };
 }
 
@@ -157,22 +122,15 @@ export function testedCheck(cover: Record<string, unknown> | undefined, edges: r
   };
 }
 
-export function buildStates(entity: StoredCatalogEntity, step: StepData): Built {
-  const m = ALL_MONTAGES.find((x) => `anim-${x.id}` === entity.id);
-  const clip = m ? clipOf(m, step) : undefined;
+export function buildStates(entity: StoredRecord, step: StepData): Built {
+  const m = clipIn(entity);
+  const clip = m ? { clip: clipOf(m, step) } : {};
   const graph = stateMachine(step);
-  if (graph) {
-    const checks = graphChecks(graph);
-    const cover = obj(obj(step('Test Gate')?.gate)?.coverage);
-    const tested = testedCheck(cover, graph.edges);
-    if (tested) checks.push(tested);
-    return { form: 'states', graph, checks, ...(clip ? { clip } : {}) };
+  if (!graph) {
+    return { form: 'clip', checks: [{ key: 'none', tone: 'note', title: 'Not placed yet', text: 'No state machine names this clip, so nothing says when a character plays it.', nodes: [] }], ...clip };
   }
-  const shared = m ? sharedState(m.name) : undefined;
-  return {
-    form: 'clip',
-    ...(shared ? { graph: shared.graph } : {}),
-    checks: shared?.checks ?? [{ key: 'none', tone: 'note', title: 'Not placed yet', text: 'No state machine names this clip, so nothing says when a character plays it.', nodes: [] }],
-    ...(clip ? { clip } : {}),
-  };
+  const checks = graphChecks(graph);
+  const tested = testedCheck(obj(obj(step('Test Gate')?.gate)?.coverage), graph.edges);
+  if (tested) checks.push(tested);
+  return { form: 'states', graph, checks, ...clip };
 }

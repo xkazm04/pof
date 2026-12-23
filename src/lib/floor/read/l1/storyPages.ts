@@ -9,7 +9,6 @@
 import type { FloorL1, FloorL2, FloorL2Index, JsonObject } from '@/lib/floor/types';
 import type { FloorGame } from '../game';
 import { buildL1 } from './index';
-import { getAllFlows } from '@/lib/economy/definitions';
 import { noteWords } from '../l2/recordNote';
 import { stepReader } from '../l2/stepGrade';
 import { economyItems } from './story';
@@ -22,17 +21,14 @@ function record(v: object): JsonObject {
 /** A page per economy row. A decision of the room has one page, its `dimension` page (`../l2/dimension`). */
 export function economyPages(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
   if (!c) return [];
-  const flows = new Map(getAllFlows().map((f) => [f.id, f]));
   return (c.economy ?? economyItems(c)).filter((it) => it.kind !== 'decision').map((it) => {
     const row = c.rows.find((r) => r.id === it.rowId);
-    // A flow that takes a share of the purse states no fixed amount: its base of 0 is not a price of 0.
-    const share = row?.baseAmount !== undefined ? flows.get(it.key)?.percentOfBalance : undefined;
     const said = (v: unknown) => (typeof v === 'string' ? noteWords(v) : undefined);
     return {
       gameId: game.id, key: it.key,
       item: {
         kind: 'economy' as const, l1: { node: 'economy', id: it.rowId, name: it.name }, title: it.name, item: it.kind,
-        record: record({ ...(row ?? it), state: it.state, percentOfBalance: share, why: said(row?.stateNote), valueWhy: said(row?.valueNote) }), sources: [it.source],
+        record: record({ ...(row ?? it), state: it.state, why: said(row?.stateNote), valueWhy: said(row?.valueNote) }), sources: [it.source],
       },
     };
   });

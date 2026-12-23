@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/lib/logger';
 
 const store = vi.hoisted(() => ({ error: 'database disk image is malformed' }));
-vi.mock('@/lib/pipeline-artifacts-db', async (orig) => {
+vi.mock('@/lib/records/store', async (orig) => {
   const fail = () => { throw new Error(store.error); };
-  return { ...(await orig<typeof import('@/lib/pipeline-artifacts-db')>()), getArtifact: fail, listArtifactVerdicts: fail };
+  return { ...(await orig<typeof import('@/lib/records/store')>()), getStepContent: fail, listStepResults: fail };
 });
 
 import { stepArtifact } from '@/lib/floor/read/l2/catalog';

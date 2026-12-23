@@ -5,7 +5,7 @@
  */
 import type { AffixFamily, ItemItem, PeerStat, TooltipLine } from '@/lib/floor/model/l2/item';
 import type { L2Link } from '@/lib/floor/model/l2Base';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { compact } from '../../derive';
 import { arr, catalogEntities, obj, stepArtifact } from '../catalog';
 import { enemyName } from './loot';
@@ -16,7 +16,7 @@ export interface Figure { label: string; shown: string; value?: number }
 const D1_LABELS: Readonly<Record<string, string>> = { 'Armor Min': 'Lowest armour', 'Armor Max': 'Highest armour', 'Damage Min': 'Lowest damage', 'Damage Max': 'Highest damage', Value: 'Price', Armor: 'Armour' };
 
 /** The figures on a row. A zero on a reference row means the field does not apply to that item, so it is left out. */
-export function figures(e: StoredCatalogEntity): Figure[] {
+export function figures(e: StoredRecord): Figure[] {
   const ref = isReference(e);
   return list(obj(e.data)?.stats).flatMap((s) => {
     const label = text(s.label);
@@ -29,17 +29,17 @@ export function figures(e: StoredCatalogEntity): Figure[] {
 }
 
 /** A row's name in lists and on its page: reference rows that share one are told apart by the level they drop from. */
-export function itemName(e: StoredCatalogEntity): string {
+export function itemName(e: StoredRecord): string {
   const from = isReference(e) ? leadingNumber(obj(e.data)?.dropLevel) : undefined;
   const twins = from === undefined ? 0 : catalogEntities('items').filter((x) => x.name === e.name && x.id !== e.id).length;
   return twins ? `${e.name}, drops from level ${from}` : e.name;
 }
 
-export const slotOf = (e: StoredCatalogEntity): string => (text(obj(e.data)?.subtype) ?? text(obj(e.data)?.type) ?? 'Item').replace(/([a-z])([A-Z])/g, '$1 $2');
-const typeOf = (e: StoredCatalogEntity): string => text(obj(e.data)?.type) ?? 'Item';
+export const slotOf = (e: StoredRecord): string => (text(obj(e.data)?.subtype) ?? text(obj(e.data)?.type) ?? 'Item').replace(/([a-z])([A-Z])/g, '$1 $2');
+const typeOf = (e: StoredRecord): string => text(obj(e.data)?.type) ?? 'Item';
 
 /** Items of the same slot and origin (a reference row is only compared with reference rows). */
-export function peersOfSlot(e: StoredCatalogEntity): StoredCatalogEntity[] {
+export function peersOfSlot(e: StoredRecord): StoredRecord[] {
   return catalogEntities('items').filter((x) => typeOf(x) !== 'Weapon' && slotOf(x) === slotOf(e) && isReference(x) === isReference(e));
 }
 
@@ -49,7 +49,7 @@ const median = (xs: number[]): number => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-export function peerStats(e: StoredCatalogEntity): ItemItem['peers'] {
+export function peerStats(e: StoredRecord): ItemItem['peers'] {
   const peers = peersOfSlot(e);
   if (peers.length < 2) return undefined;
   const all = peers.map((p) => ({ p, f: figures(p) }));

@@ -6,7 +6,7 @@
  *    the combat lab's weapons row of the same id (the name lowercased, brackets dropped: `Gloria (nail gun)` ->
  *    `gloria`), read from the game's combat-lab tables when the game (or a built-in game bound to the same folder)
  *    declares one. Abilities are the combat lab's powers (`power:<id>`) and melee moves (`melee:<id>`).
- *  - catalog games: catalog `items` rows whose type is Weapon, and the `spellbook` (step artifacts + seed values).
+ *  - catalog games: catalog `items` rows whose type is Weapon, and the `spellbook` (step artifacts + the record's own values).
  * Pictures and clips are registered files only (stage keys `concept`, `ingame`, `equipped`, `attack`, `impact`); a
  * stage with nothing registered is `unknown` (nothing measures it), never `missing`.
  */

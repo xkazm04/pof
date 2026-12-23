@@ -1,6 +1,6 @@
 /** What each form's reader answers; `graph.ts` adds the record core and the steps. */
 import type { GraphItem } from '@/lib/floor/model/l2/graph';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { obj, stepArtifact } from '../catalog';
 import { isTableCatalog } from '../rules/record';
 
@@ -10,7 +10,7 @@ export type Built = Pick<GraphItem, 'form' | 'checks'> &
 export type StepData = (step: string) => Record<string, unknown> | undefined;
 
 /** One entity's step documents by step name. */
-export const stepReader = (catalogId: string, entity: StoredCatalogEntity): StepData => (step) => obj(stepArtifact(catalogId, entity.id, step)?.data);
+export const stepReader = (catalogId: string, entity: StoredRecord): StepData => (step) => obj(stepArtifact(catalogId, entity.id, step)?.data);
 
 /** The kinds of page a catalog's rows open. One not named here opens a `table` or a `pipeline` page, as the families do. */
 const PAGE_KINDS: Readonly<Record<string, readonly string[]>> = {

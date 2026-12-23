@@ -1,21 +1,11 @@
 /**
- * The `item` and `table` families over the code seeds and an empty studio database: every page is built and parses,
+ * The `item` and `table` families over stored records and no step written: every page is built and parses,
  * the figures are derived the way the page says, and a game sees only the catalogs of its manifest.
  */
 import Database from 'better-sqlite3';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ItemItem } from '@/lib/floor/model/l2/item';
 import type { TableItem } from '@/lib/floor/model/l2/table';
-import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
-
-const arts = vi.hoisted(() => ({ rows: [] as unknown[] }));
-vi.mock('@/lib/pipeline-artifacts-db', async (orig) => ({
-  ...(await orig<typeof import('@/lib/pipeline-artifacts-db')>()),
-  getArtifact: (c: string, e: string, s: string) => (arts.rows as PipelineArtifact[]).find((a) => a.catalogId === c && a.entityId === e && a.step === s) ?? null,
-  listArtifactVerdicts: (c: string) => (arts.rows as PipelineArtifact[]).filter((a) => a.catalogId === c),
-}));
-vi.mock('@/lib/status/judge-verdicts-db', async (orig) => ({ ...(await orig<typeof import('@/lib/status/judge-verdicts-db')>()), listVerdicts: () => [] }));
-vi.mock('@/lib/catalog-db', async (orig) => ({ ...(await orig<typeof import('@/lib/catalog-db')>()), listEntities: () => [] }));
 
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { builtInGame } from '@/lib/games/registry';
@@ -24,10 +14,12 @@ import { l2Ctx } from '@/lib/floor/read/l2/entry';
 import { internalWords } from '@/lib/floor/read/internalWords';
 import { itemFamily } from '@/lib/floor/read/l2/item';
 import { tableFamily } from '@/lib/floor/read/l2/table';
+import { clearSteps, putStep, storeRecords } from './recordRows';
 
+storeRecords();
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 let db: Database.Database;
-beforeEach(() => { db = new Database(':memory:'); arts.rows = []; });
+beforeEach(() => { db = new Database(':memory:'); clearSteps(); });
 afterEach(() => { db.close(); });
 
 function ctx(id: string) {
@@ -38,7 +30,6 @@ function ctx(id: string) {
 }
 const item = (key: string, g = 'pof') => itemFamily.page(ctx(g), 'item', key)?.item as ItemItem;
 const table = (key: string, g = 'pof') => tableFamily.page(ctx(g), 'table', key)?.item as TableItem;
-const art = (catalogId: string, entityId: string, step: string, data: object, o: object = {}) => arts.rows.push({ catalogId, entityId, step, data, ueAssets: [], status: 'pass', tier: 'L1', ...o });
 
 describe('index', () => {
   it('names every page once, leaves weapons out, and every page builds', () => {
@@ -78,9 +69,9 @@ describe('an item nobody has worked on', () => {
 
 describe('an item with a written design', () => {
   it('reads the written tooltip, says where the design and the row disagree, and links who drops it', () => {
-    art('items', 'item-4', 'Tooltip / Compare', { tooltip: { displayName: 'Furnace Plate', typeLine: 'Body Armour', rarity: 'Magic', statBlock: ['Armour 169', '+12 Strength (implicit)'], affixes: [{ slot: 'implicit', text: '+12 to Strength' }, { slot: 'prefix', text: '+41% increased Armour' }] } });
-    art('items', 'item-4', 'Base Type & Rarity', { baseType: { rarity: 'Magic', ilvl: 18 } }, { status: 'deferred', reason: 'SteelChestplate not found in author_items.py' });
-    art('loot-tables', 'lt-MeleeGrunt', 'Item Base Links', { basePool: { rows: [{ itemId: 'item-4', weightOfAllDrops: 18 }, { itemId: 'item-45', weightOfAllDrops: 9 }] } });
+    putStep('items', 'item-4', 'Tooltip / Compare', { tooltip: { displayName: 'Furnace Plate', typeLine: 'Body Armour', rarity: 'Magic', statBlock: ['Armour 169', '+12 Strength (implicit)'], affixes: [{ slot: 'implicit', text: '+12 to Strength' }, { slot: 'prefix', text: '+41% increased Armour' }] } });
+    putStep('items', 'item-4', 'Base Type & Rarity', { baseType: { rarity: 'Magic', ilvl: 18 } }, { status: 'deferred', reason: 'SteelChestplate not found in author_items.py' });
+    putStep('loot-tables', 'lt-MeleeGrunt', 'Item Base Links', { basePool: { rows: [{ itemId: 'item-4', weightOfAllDrops: 18 }, { itemId: 'item-45', weightOfAllDrops: 9 }] } });
     const p = item('item-4');
     expect(p.tooltip).toMatchObject({ basis: 'designed', name: 'Furnace Plate' });
     expect(p.tooltip.lines.map((l) => l.role)).toEqual(['base', 'implicit', 'prefix']);
@@ -95,10 +86,10 @@ describe('an item with a written design', () => {
 
 describe('sources that disagree across a link', () => {
   const potion = () => {
-    art('items', 'item-7', 'Damage / Implicit', { damage: { onUseEffect: { healLife: 50 } } });
-    art('items', 'item-7', 'Economy', { economy: { value: 10, sellValue: 3 } });
-    art('crafting-recipes', 'recipe-health-potion', 'Inputs & Output', { io: { goldFee: 20, output: { itemRef: 'items::item-7', healLife: 120, qualityMultiplier: 2.4 } } });
-    art('crafting-recipes', 'recipe-health-potion', 'Cost & Yield', { costYield: { goldCost: 20, outputValue: 24, rowValueGold: 10 } });
+    putStep('items', 'item-7', 'Damage / Implicit', { damage: { onUseEffect: { healLife: 50 } } });
+    putStep('items', 'item-7', 'Economy', { economy: { value: 10, sellValue: 3 } });
+    putStep('crafting-recipes', 'recipe-health-potion', 'Inputs & Output', { io: { goldFee: 20, output: { itemRef: 'items::item-7', healLife: 120, qualityMultiplier: 2.4 } } });
+    putStep('crafting-recipes', 'recipe-health-potion', 'Cost & Yield', { costYield: { goldCost: 20, outputValue: 24, rowValueGold: 10 } });
   };
   it('says so on both ends, and compares a brew with the real shop price', () => {
     potion();
@@ -108,20 +99,20 @@ describe('sources that disagree across a link', () => {
     expect(r.sheet).toMatchObject({ worth: { cost: 20, life: 120, shopPrice: 10, shopLife: 50 } });
   });
   it('lists the recipe it disagrees with, also when the recipe writes the name beside the address', () => {
-    art('items', 'item-7', 'Damage / Implicit', { damage: { onUseEffect: { healLife: 50 } } });
-    art('crafting-recipes', 'recipe-health-potion', 'Inputs & Output', { io: { output: { itemRef: 'items::item-7 Health Potion', healLife: 120 }, inputs: [{ options: ['items::item-70', 'items::item-4 Plate'] }] } });
+    putStep('items', 'item-7', 'Damage / Implicit', { damage: { onUseEffect: { healLife: 50 } } });
+    putStep('crafting-recipes', 'recipe-health-potion', 'Inputs & Output', { io: { output: { itemRef: 'items::item-7 Health Potion', healLife: 120 }, inputs: [{ options: ['items::item-70', 'items::item-4 Plate'] }] } });
     const recipe = { kind: 'table', key: 'recipe-health-potion' };
     expect(item('item-7').conflicts?.join(' ')).toMatch(/120 life in the recipe/);
     expect(item('item-7').links).toContainEqual({ ...recipe, desc: 'Made by this recipe' });
     expect(item('item-4').links).toContainEqual({ ...recipe, desc: 'Used as an ingredient' });
   });
   it('says nothing where they agree', () => {
-    art('items', 'item-7', 'Economy', { economy: { value: 10, sellValue: 3 } });
-    art('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-7', listGold: 10 }] } });
+    putStep('items', 'item-7', 'Economy', { economy: { value: 10, sellValue: 3 } });
+    putStep('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-7', listGold: 10 }] } });
     expect(item('item-7').conflicts?.some((c) => c.startsWith('Price'))).not.toBe(true);
-    arts.rows = [];
-    art('items', 'item-7', 'Economy', { economy: { value: 12, sellValue: 3 } });
-    art('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-7', listGold: 10 }] } });
+    clearSteps();
+    putStep('items', 'item-7', 'Economy', { economy: { value: 12, sellValue: 3 } });
+    putStep('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-7', listGold: 10 }] } });
     expect(item('item-7').conflicts?.some((c) => c.startsWith('Price: 12 gold'))).toBe(true);
   });
 });
@@ -144,14 +135,14 @@ describe('tables', () => {
     expect(x.tables.filter((t) => t.key === 'lt-MeleeGrunt')).toHaveLength(1);
   });
   it('a signature table turns its weights into odds and says when they contradict the row', () => {
-    art('loot-tables', 'lt-SithAssassin', 'Item Base Links', { itemLinks: { entries: [{ itemId: 'item-saber-crimson', weight: 80 }, { itemId: null, weight: 20 }] } });
+    putStep('loot-tables', 'lt-SithAssassin', 'Item Base Links', { itemLinks: { entries: [{ itemId: 'item-saber-crimson', weight: 80 }, { itemId: null, weight: 20 }] } });
     const p = table('lt-SithAssassin');
     if (p.sheet.type !== 'loot') throw new Error(p.sheet.type);
     expect(p.sheet.drops?.map((d) => [d.name === 'Nothing', d.pct])).toEqual([[false, 80], [true, 20]]);
     expect(p.conflicts?.[0]).toContain('80%');
   });
   it('a burn is worked out tick by tick and set against the engine', () => {
-    art('status-effects', 'status-burning', 'Effect Logic', { effect: { magnitude: -3.9375, period: 0.5, duration: 4, stacking: 'highest', maxStacks: 1, buildState: { delta: ['The compiled CDO holds duration 3.0 s, period 1.0 s and a STATIC Health -5 modifier'] } } });
+    putStep('status-effects', 'status-burning', 'Effect Logic', { effect: { magnitude: -3.9375, period: 0.5, duration: 4, stacking: 'highest', maxStacks: 1, buildState: { delta: ['The compiled CDO holds duration 3.0 s, period 1.0 s and a STATIC Health -5 modifier'] } } });
     const x = table('status-burning').sheet;
     if (x.type !== 'status') throw new Error(x.type);
     expect(x.tick).toMatchObject({ amount: 3.9375, count: 8, perSecond: 7.875, total: 31.5 });
@@ -162,7 +153,7 @@ describe('tables', () => {
     expect(x).toEqual({ type: 'currency' });
   });
   it('a vendor in a game without the item catalog still names its goods, without dead links', () => {
-    art('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-4', name: 'Steel Chestplate', qtyPerCycle: 1, listGold: 194 }] } });
+    putStep('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-4', name: 'Steel Chestplate', qtyPerCycle: 1, listGold: 194 }] } });
     const g = table('vendor-wandering-merchant', 'gtai').sheet;
     const p = table('vendor-wandering-merchant').sheet;
     if (g.type !== 'vendor' || p.type !== 'vendor') throw new Error('vendor');
@@ -183,7 +174,7 @@ describe('no page of these kinds speaks to a programmer', () => {
     expect(found).toEqual([]);
   });
   it('counts the test checks it leaves out', () => {
-    art('status-effects', 'status-chilled', 'Test Gate', { checks: ['C-01 the chill effect CDO resolves and its policy is HasDuration', 'C-02 cleanse removes State.Chilled at once'] });
+    putStep('status-effects', 'status-chilled', 'Test Gate', { checks: ['C-01 the chill effect CDO resolves and its policy is HasDuration', 'C-02 cleanse removes State.Chilled at once'] });
     expect(table('status-chilled').sheet).toMatchObject({ checks: ['cleanse removes the chilled state at once'], checksLeftOut: 1 });
   });
 });

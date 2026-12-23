@@ -9,12 +9,10 @@
  */
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seededEntities } from '@/lib/catalog/seed';
-import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { floorGame, type FloorGame } from '@/lib/floor/read/game';
 import { internalWords } from '@/lib/floor/read/internalWords';
 import { buildL1 } from '@/lib/floor/read/l1';
-import { catalogsOf } from '@/lib/floor/read/l0/catalogAreas';
+import { catalogEntities, catalogsOf } from '@/lib/floor/read/l2/catalog';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import { normalizeState, rollupCoverage } from '@/lib/floor/states';
 import type { FloorL1 } from '@/lib/floor/types';
@@ -22,8 +20,9 @@ import { indexRoom } from '@/components/floor/rooms/model/catalog';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
-import { deleteArtifact, upsertArtifact } from '@/lib/pipeline-artifacts-db';
+import { putStep, storeRecords } from './recordRows';
 
+storeRecords();
 const T0 = new Date('2026-12-21T10:00:00.000Z');
 /** Pages built per room: every row of a room is graded by the same function, so a sample is enough. */
 const SAMPLE = 12;
@@ -77,23 +76,16 @@ function disagreements(game: FloorGame, l1: FloorL1, links: Record<string, { kin
   return { compared, wrong };
 }
 
-/** What this file wrote: the files of one worker share a database, so it is taken out again. */
-const written: [string, string, string][] = [];
-const put = (catalogId: string, entityId: string, step: string, status: 'pass' | 'pending') => {
-  upsertArtifact({ catalogId, entityId, step, data: {}, ueAssets: [], status, reason: 'lane L1-TABLE test', updatedAt: T0.toISOString() });
-  written.push([catalogId, entityId, step]);
-};
-
 beforeAll(() => {
   for (const c of catalogsOf(catalogGame('pof'))) {
-    const steps = getCatalogPipeline(c.catalogId)?.steps ?? [];
-    seededEntities(c.catalogId).slice(0, 3).forEach((e, n) => steps.forEach((s, i) => {
-      if (n < 2 && (i + n) % 3 !== 2) put(c.catalogId, e.id, s.label, (i + n) % 3 === 0 ? 'pass' : 'pending');
-      if (n === 2 && i === 0) put(c.catalogId, e.id, 'Side work', 'pass');
+    const steps = c.steps, put = (id: string, step: string, status: 'pass' | 'pending') => putStep(c.catalogId, id, step, {}, { status, reason: 'lane L1-TABLE test' });
+    catalogEntities(c.catalogId).slice(0, 3).forEach((e, n) => steps.forEach((s, i) => {
+      if (n < 2 && (i + n) % 3 !== 2) put(e.id, s, (i + n) % 3 === 0 ? 'pass' : 'pending');
+      if (n === 2 && i === 0) put(e.id, 'Side work', 'pass');
     }));
   }
 });
-afterAll(() => { for (const w of written) deleteArtifact(...w); db.close(); });
+afterAll(() => { db.close(); });
 
 describe.each(['pof', 'gtai'])('%s: a row and its page', (id) => {
   const game = catalogGame(id);

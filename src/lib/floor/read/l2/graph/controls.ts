@@ -4,7 +4,7 @@
  * pad and keyboard place each binding where the source puts it.
  */
 import type { GraphBinding, GraphControls } from '@/lib/floor/model/l2/graph';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { arr, catalogEntities, obj, str } from '../catalog';
 import { stepReader, type Built, type StepData } from './built';
 import { capital, firstClause, listWords, plural, wordsOf } from './words';
@@ -100,7 +100,7 @@ function controlChecks(c: GraphControls): Built['checks'] {
   return out;
 }
 
-export function buildControls(entity: StoredCatalogEntity, step: StepData): Built {
+export function buildControls(entity: StoredRecord, step: StepData): Built {
   const controls = controlsOf(step, actionNames(entity.catalogId));
   if (!controls) return { form: 'controls', checks: [{ key: 'none', tone: 'note', title: 'No buttons assigned', text: 'Nobody has written which control does what.', nodes: [] }] };
   const gaps = arr(obj(obj(step('Action Mapping')?.mapping)?.realizationGaps)?.open).map(str).filter((t): t is string => !!t).map(capital);

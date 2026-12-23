@@ -191,6 +191,12 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     if (a.state === 'partial' && second !== undefined) s.unit = `flows \u00B7 ${second} curve`;
     if (fv === 1) s.early = true;
     if (first?.breakdown?.started !== undefined && fv) s.started = { n: first.breakdown.started, of: fv };
+  } else if (m[0]?.label === 'entities' && num(m[0].value) !== undefined) {
+    // A catalog room: its records, and how many of them have any production step written.
+    const v = num(m[0].value) ?? 0, started = m[0].breakdown?.started;
+    s.value = v; s.unit = noun(m[0].label, v); s.size = v; s.early = v === 1;
+    if (v && started !== undefined) s.started = { n: started, of: v };
+    s.sub = !v ? 'nothing written yet' : s.started ? startedWords(s)[0] ?? 'started' : 'count only, no status source';
   } else if (a.perAct) {
     const beats = m.find((x) => x.label === 'beats');
     const acts = m.find((x) => x.label === 'acts');

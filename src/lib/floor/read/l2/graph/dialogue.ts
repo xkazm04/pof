@@ -3,7 +3,7 @@
  * changes. A branch the source calls unconditional carries no words.
  */
 import type { GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/model/l2/graph';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { arr, obj, str } from '../catalog';
 import { linkTo, type Built, type StepData } from './built';
 import { graphChecks } from './checks';
@@ -75,7 +75,7 @@ export function branches(step: StepData): GraphDoc | undefined {
   return { entry: nodes[0]?.id, nodes, edges, relation: 'own', words: WORDS, about: 'The whole conversation: every line, every answer and where it leads.' };
 }
 
-export function buildDialogue(entity: StoredCatalogEntity, step: StepData): Built {
+export function buildDialogue(entity: StoredRecord, step: StepData): Built {
   const graph = branches(step);
   if (!graph) return { form: 'dialogue', checks: [{ key: 'none', tone: 'note', title: 'No lines written', text: 'Nobody has written who speaks here or what the player can answer.', nodes: [] }] };
   const doc = step('Branch Graph');

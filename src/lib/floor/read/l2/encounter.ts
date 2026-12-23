@@ -2,8 +2,7 @@
  * Server-only: the `encounter` pages, one per row of the combat catalog. A row is an arena (its written design as a plan,
  * see `encounterArena`) or a chain of weapon strikes, whose figures are compared with every other chain of the catalog.
  */
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
-import { asCombo, comboMetrics, lintCombo, type ComboLike } from '@/lib/combat/combo-analysis';
+import type { StoredRecord } from '@/lib/records/types';
 import type { Combo } from '@/lib/floor/model/l2/encounter';
 import { compact } from '../derive';
 import { catalogEntities, gameCatalogs, obj } from './catalog';
@@ -11,12 +10,13 @@ import { arenaOf, introOf } from './encounterArena';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { withPurpose } from './stepWords';
+import { asCombo, comboMetrics, lintCombo, type ComboLike } from './rules/combo';
 import { linkOf, list, readSteps, recordCtx, refTo, rollSteps, sourcesOf, text, type RecordCtx } from './rules/record';
 
 const CATALOG = 'combat-map';
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-interface Row { entity: StoredCatalogEntity; combo: ComboLike }
+interface Row { entity: StoredRecord; combo: ComboLike }
 const combosOf = (): Row[] => catalogEntities(CATALOG).flatMap((entity) => { const combo = asCombo(entity.data); return combo ? [{ entity, combo: { ...combo, name: entity.name } }] : []; });
 
 /** The chain analysis speaks to a developer; its rules in the reader's words. */

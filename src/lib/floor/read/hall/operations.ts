@@ -13,7 +13,7 @@ import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, Wor
 import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, type FloorGame } from '@/lib/floor/read/game';
-import { CATALOG_AREA } from '@/lib/floor/read/l0/catalogAreas';
+import { catalogLabel } from '@/lib/records/vocabulary';
 import type { HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
 
@@ -185,9 +185,6 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
 
 interface Verdict { catalog_id: string; entity_id: string; step: string; judge: string; verdict: string; score: number; findings: string; model: string; judged_at: string }
 
-/** The name the plan gives a catalog's room; a catalog without one reads as its id in words. */
-const catalogName = (id: string): string => CATALOG_AREA[id]?.[1] ?? id.replace(/-/g, ' ').replace(/^\w/, (m) => m.toUpperCase());
-
 /** One operation per catalog whose latest judge verdicts condemn at least one step; staleness measured from now. */
 function judgeGates(game: FloorGame, used: Set<string>, answers: ReadonlyMap<string, GateAnswer>): HallOperation[] {
   const rows = game.db.prepare(`SELECT j.* FROM judge_verdicts j JOIN (SELECT catalog_id, entity_id, step, max(judged_at) m FROM judge_verdicts GROUP BY 1, 2, 3) x
@@ -211,7 +208,7 @@ function judgeGates(game: FloorGame, used: Set<string>, answers: ReadonlyMap<str
     const worst = fails[0];
     out.push(op({
       id: `${game.id}:gate:judge-${cat}`, kind: 'failing-gate', subKind: 'judge',
-      title: `${catalogName(cat)}: ${fails.length} of ${vs.length} judged steps fail the gate`,
+      title: `${catalogLabel(cat)}: ${fails.length} of ${vs.length} judged steps fail the gate`,
       detail: trunc(`Worst: ${worst.entity_id} / ${worst.step} scored ${worst.score} (${worst.judge}${worst.model ? `, ${worst.model}` : ''}): ${worst.findings}`, 4000),
       failing: fails.slice(0, 200).map((v) => ({ entity: v.entity_id, step: v.step, score: v.score, judgedAt: v.judged_at })),
       passing: vs.length - fails.length,

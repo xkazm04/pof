@@ -4,11 +4,11 @@ import { cleanFindings, keySentence, readVerdict, themeOf } from '@/lib/floor/re
 import { gradedStep, openBecause } from '@/lib/floor/read/l2/stepGrade';
 import { chainReason, stepPurpose } from '@/lib/floor/read/stepPurpose';
 import { stepReason } from '@/lib/floor/read/stepReason';
-import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';
+import type { StepReview } from '@/lib/records/types';
 
-const verdict = (o: Partial<JudgeVerdict>): JudgeVerdict => ({
+const verdict = (o: Partial<StepReview>): StepReview => ({
   catalogId: 'items', entityId: 'x', step: 'Economy', judge: 'llm-panel', verdict: 'fail', score: 80, findings: '', model: 'm', judgedAt: '2026-01-01', ...o,
-}) as JudgeVerdict;
+}) as StepReview;
 
 describe('stepReason', () => {
   it('says what an unstarted step decides, never "missing"', () => {

@@ -1,7 +1,7 @@
 /** Steps whose own result says that they are not finished (`read/l2/stepBlocked`): three signs, and nothing vaguer. */
 import { describe, expect, it } from 'vitest';
 import { blockedBy, blockedSteps } from '@/lib/floor/read/l2/stepBlocked';
-import { deleteArtifact, upsertArtifact } from '@/lib/pipeline-artifacts-db';
+import { emptyRecords, putStep } from './recordRows';
 
 describe('blockedBy', () => {
   it('reads a check marked as blocked, and says why when the check does in plain words', () => {
@@ -24,9 +24,10 @@ describe('blockedBy', () => {
 describe('blockedSteps', () => {
   it('finds every sentence about a test that the rule reads', () => {
     const said = ['VSCombatTest has never run.', 'The gate has never evaluated it.', 'Its tests have not evaluated the clip.', 'The runner has not run.', 'All tests ran.'];
-    said.forEach((note, i) => upsertArtifact({ catalogId: 'props', entityId: `blocked-${i}`, step: 'Plan', data: { note }, ueAssets: [], status: 'pass', reason: 'test', updatedAt: '2026-12-21T10:00:00.000Z' }));
+    emptyRecords();
+    said.forEach((note, i) => putStep('props', `blocked-${i}`, 'Plan', { note }, { reason: 'test' }));
     const why = blockedSteps('props');
     expect(said.map((_, i) => why(`blocked-${i}`, 'Plan') !== undefined)).toEqual([true, true, true, true, false]);
-    said.forEach((_, i) => deleteArtifact('props', `blocked-${i}`, 'Plan'));
+    emptyRecords();
   });
 });

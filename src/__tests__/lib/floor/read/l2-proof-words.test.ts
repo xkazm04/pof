@@ -7,6 +7,9 @@ import { characterPages } from '@/lib/floor/read/l2/character';
 import { l2Ctx } from '@/lib/floor/read/l2/entry';
 import { withRecords } from '@/lib/floor/read/l2/related';
 import { described, valuesAndNotes, writer } from '@/lib/floor/read/l2/written';
+import { storeRecords } from './recordRows';
+
+storeRecords();
 
 /** What only Sources shows: files, raw texts, engine ids and the table a figure was read from. */
 const SOURCES = new Set(['asWritten', 'statsNotes', 'resistanceNotes', 'source', 'sources', 'statsSource', 'ratingsSource', 'typeBasis', 'raw', 'full', 'from', 'path', 'cells', 'timing', 'kind', 'key', 'id', 'node', 'weaponId', 'abilityId', 'stats']);

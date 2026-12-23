@@ -3,19 +3,16 @@
  * verdicts, its generated icon, and references to other records. A reference is minted only for a record
  * the game really has (its catalog is in the manifest and the row exists), so no page offers a dead link.
  */
-import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { RuleStep, RuleVerdict } from '@/lib/floor/model/l2/rules';
-import { listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
-import { listVerdicts } from '@/lib/status/judge-verdicts-db';
-import { asCombo } from '@/lib/combat/combo-analysis';
 import { trunc } from '../../derive';
 import type { FloorGame } from '../../game';
 import { catalogEntities, gameCatalogs, obj, stepArtifact } from '../catalog';
 import { chainReason } from '../../stepPurpose';
 import { blockedSteps } from '../stepBlocked';
-import { gradedStep, newestByStep } from '../stepGrade';
+import { gradedStep, newestByStep, resultsOf, reviewsOf, stepsOfCatalog } from '../stepGrade';
+import { asCombo } from './combo';
 
 export type Json = Record<string, unknown>;
 
@@ -32,12 +29,12 @@ export function leadingNumber(v: unknown): number | undefined {
 }
 export const text = (v: unknown, n = 600): string | undefined => (typeof v === 'string' ? trunc(v, n) : undefined);
 export const list = (v: unknown): Json[] => (Array.isArray(v) ? v.map(obj).filter((x): x is Json => !!x) : []);
-export const isReference = (e: StoredCatalogEntity): boolean => obj(e.provenance)?.kind === 'ingest';
+export const isReference = (e: StoredRecord): boolean => obj(e.provenance)?.kind === 'ingest';
 
 export interface RecordCtx {
   game: FloorGame;
   catalogs: Set<string>;
-  entity: StoredCatalogEntity;
+  entity: StoredRecord;
   catalogId: string;
   data: Json;
   /** One step's artifact body, or undefined. */
@@ -55,7 +52,7 @@ export function recordCtx(game: FloorGame, catalogId: string, key: string): Reco
 export interface Ref { kind: string; key: string }
 
 /** The page a catalog row opens, when this game has the row and its kind has pages. */
-export function refTo(ctx: RecordCtx, catalogId: string, id: string): { ref?: Ref; name?: string; entity?: StoredCatalogEntity } {
+export function refTo(ctx: RecordCtx, catalogId: string, id: string): { ref?: Ref; name?: string; entity?: StoredRecord } {
   if (!ctx.catalogs.has(catalogId)) return {};
   const e = catalogEntities(catalogId).find((x) => x.id === id);
   if (!e) return {};
@@ -70,7 +67,7 @@ export function refTo(ctx: RecordCtx, catalogId: string, id: string): { ref?: Re
 export const pointsAt = (v: unknown, id: string): boolean => typeof v === 'string' && new RegExp(`(^|::)${id}(?![\\w-])`).test(v);
 
 /** `items::item-1 Iron Longsword` (or a bare id of `fallback`) as a reference. */
-export function refOf(ctx: RecordCtx, address: unknown, fallback = 'items'): { ref?: Ref; name?: string; entity?: StoredCatalogEntity } {
+export function refOf(ctx: RecordCtx, address: unknown, fallback = 'items'): { ref?: Ref; name?: string; entity?: StoredRecord } {
   if (typeof address !== 'string') return {};
   const m = /^(?:([a-z-]+)::)?([\w-]+)/.exec(address);
   return m ? refTo(ctx, m[1] ?? fallback, m[2]) : {};
@@ -115,9 +112,9 @@ const ICON_URL = /\/api\/visual-gen\/icon\/[\w.-]+/;
 /** Every pipeline step in order, then any step produced outside the pipeline. Same states as the room's row. */
 export function readSteps(ctx: RecordCtx): { steps: RuleStep[]; icon?: { url: string; verdict?: RuleVerdict } } {
   const { catalogId, entity } = ctx;
-  const labels = getCatalogPipeline(catalogId)?.steps.map((s) => s.label) ?? [];
-  const arts = new Map(listArtifactVerdicts(catalogId).filter((a) => a.entityId === entity.id).map((a) => [a.step, a]));
-  const judged = newestByStep(listVerdicts(catalogId).filter((v) => v.entityId === entity.id));
+  const labels = stepsOfCatalog(catalogId);
+  const arts = new Map(resultsOf(catalogId, entity.id).map((a) => [a.step, a]));
+  const judged = newestByStep(reviewsOf(catalogId, entity.id));
   const all = [...labels, ...[...arts.keys()].filter((s) => !labels.includes(s))];
   const blocked = blockedSteps(catalogId, entity.id);
   const chain = catalogId === 'combat-map' && !!asCombo(entity.data);

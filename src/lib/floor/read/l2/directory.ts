@@ -6,6 +6,7 @@
  */
 import type { DirectoryRow, FloorDirectory } from '@/lib/floor/model/directory';
 import type { FloorL2Index } from '@/lib/floor/types';
+import { catalogLabel } from '@/lib/records/vocabulary';
 import { rowId } from '../derive';
 import type { FloorGame } from '../game';
 import { buildL1 } from '../l1';
@@ -13,11 +14,10 @@ import { displayName } from './noteWords';
 import { l2Ctx, type L2Entry } from './entry';
 import { graphicsPages } from './graphics';
 import { recordName } from '../recordName';
-import { catalogLabel, catalogsOf } from '../l0/catalogAreas';
 import { derivedAreas } from '../l0';
 import { rowPicture } from '../l1/pictures';
 import { applyStructure, storedStructure } from '../l0/structure';
-import { arr, catalogEntities, obj } from './catalog';
+import { arr, catalogEntities, catalogsOf, obj } from './catalog';
 import { l2IndexWithNames } from './index';
 import { questDocs } from './quest';
 
@@ -41,7 +41,7 @@ function cheapRows(game: FloorGame, node: string, catalogs: ReadonlySet<string>)
 
 /** Room titles as the plan labels them; a catalog the plan folds into another room keeps its catalog's label. */
 function titles(game: FloorGame, cats: ReturnType<typeof catalogsOf>): Map<string, string> {
-  const out = new Map(cats.map((c) => [c.catalogId, catalogLabel(c)]));
+  const out = new Map(cats.map((c) => [c.catalogId, catalogLabel(c.catalogId)]));
   for (const a of applyStructure(derivedAreas(game), storedStructure(game)).areas) out.set(a.id, a.label);
   return out;
 }

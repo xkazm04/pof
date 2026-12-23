@@ -1,7 +1,6 @@
 /** A loot table's sheet: the catalog row (chance, rarity odds, bonus gold), the worked design when it is written, what drops. */
 import type { LootSheet } from '@/lib/floor/model/l2/tableSheets';
-import { archetypeIdForLootTable } from '@/lib/loot/enemy-loot-join';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { arr, catalogEntities, obj } from '../catalog';
 import { list, num, refOf, refTo, text, type Json, type RecordCtx } from './record';
 
@@ -16,8 +15,14 @@ const oddsOf = (w: unknown): { name: string; pct: number }[] => {
   const sum = n.reduce((a, b) => a + b, 0);
   return sum > 0 ? RARITIES.map((name, i) => ({ name, pct: pct((n[i] ?? 0) / sum) })) : [];
 };
-const rank = (e: StoredCatalogEntity): string => e.categoryPath?.[1] ?? 'Enemy';
-export const enemyName = (e: StoredCatalogEntity): string => text(obj(e.data)?.archetypeName) ?? e.name;
+const rank = (e: StoredRecord): string => e.categoryPath?.[1] ?? 'Enemy';
+export const enemyName = (e: StoredRecord): string => text(obj(e.data)?.archetypeName) ?? e.name;
+
+/** `lt-MeleeGrunt` and `bestiary-melee-grunt` name one enemy: the same letters, spelled two ways. */
+const enemyKey = (id: string): string => id.replace(/^(?:lt|bestiary)-/, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+/** The enemy a loot table belongs to, when the game has it. */
+const enemyOfTable = (tableId: string): string | undefined =>
+  (tableId.startsWith('lt-') ? catalogEntities('bestiary').find((e) => e.id.startsWith('bestiary-') && enemyKey(e.id) === enemyKey(tableId))?.id : undefined);
 
 function sources(ctx: RecordCtx): LootSheet['sources'] {
   const counts = obj(obj(ctx.step('Drop Generation')?.dropGen)?.dropCount);
@@ -69,8 +74,8 @@ function perHour(ctx: RecordCtx): LootSheet['perHour'] {
 export function lootSheet(ctx: RecordCtx): { sheet: LootSheet; conflicts: string[] } {
   const d = ctx.data;
   const enemy = enemyName(ctx.entity);
-  const arch = archetypeIdForLootTable(ctx.entity.id);
-  const enemyRef = arch ? refTo(ctx, 'bestiary', `bestiary-${arch}`).ref : undefined;
+  const enemyId = enemyOfTable(ctx.entity.id);
+  const enemyRef = enemyId ? refTo(ctx, 'bestiary', enemyId).ref : undefined;
   const chance = pct(num(d.dropChance) ?? 0);
   const src = sources(ctx);
   const classesRaw = obj(obj(ctx.step('Drop Generation')?.dropGen)?.itemClassWeights);

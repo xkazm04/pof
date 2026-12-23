@@ -1,5 +1,5 @@
 /** Server-only: the `table` pages: affixes, loot tables, recipes, currencies, vendors, factions and status effects. */
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import type { Sheet } from '@/lib/floor/model/l2/tableSheets';
 import type { L2Link } from '@/lib/floor/model/l2Base';
 import { compact } from '../derive';
@@ -51,7 +51,7 @@ const BUILD: Readonly<Record<TableCatalog, (r: RecordCtx) => Built>> = {
 };
 
 /** The name in lists: a reference affix by the stat it changes, a loot table by its enemy (their row names are codes). */
-const nameOf = (catalogId: string, e: StoredCatalogEntity): string =>
+const nameOf = (catalogId: string, e: StoredRecord): string =>
   catalogId === 'affixes' ? affixTitle(e.name, obj(e.data) ?? {}) : catalogId === 'loot-tables' ? `${enemyName(e)} loot` : e.name;
 
 export const tableFamily: L2Family = {

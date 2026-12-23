@@ -5,7 +5,7 @@
  * a record the reader cannot open is no witness.
  */
 import { arr, catalogEntities, obj, stepArtifact } from '../catalog';
-import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import type { StoredRecord } from '@/lib/records/types';
 import { economyOf, figures } from './item';
 import { enemyName } from './loot';
 import { leadingNumber, list, num, pointsAt, recordCtx, text, type Json, type RecordCtx } from './record';
@@ -67,12 +67,12 @@ function ownClaims(r: RecordCtx): Claim[] {
   ];
 }
 
-function vendorClaims(v: StoredCatalogEntity, id: string): Claim[] {
+function vendorClaims(v: StoredRecord, id: string): Claim[] {
   const r = list(obj(body('vendors', v.id, 'Inventory Pool')?.board)?.rows).find((x) => pointsAt(x.base, id));
   return r ? say(`at ${v.name}`, [['Price', gold(num(r.listGold))], ['Sells for', gold(num(r.sellInGold))], ['Item level', level(num(r.itemLevel))], ['Needs level', level(num(r.requiredLevel))], ['Rarity', text(r.rarity)]], `vendors::${v.id}`) : [];
 }
 
-function recipeClaims(c: StoredCatalogEntity, id: string): Claim[] {
+function recipeClaims(c: StoredRecord, id: string): Claim[] {
   const out = obj(obj(body('crafting-recipes', c.id, 'Inputs & Output')?.io)?.output);
   if (!pointsAt(out?.itemRef, id)) return [];
   const times = num(out?.qualityMultiplier);
@@ -80,7 +80,7 @@ function recipeClaims(c: StoredCatalogEntity, id: string): Claim[] {
     { Restores: times !== undefined ? `The recipe means it: the bench makes the same flask ${times} times as strong.` : undefined });
 }
 
-function lootClaims(t: StoredCatalogEntity, id: string): Claim[] {
+function lootClaims(t: StoredRecord, id: string): Claim[] {
   const r = list(obj(body('loot-tables', t.id, 'Item Base Links')?.basePool)?.rows).find((x) => pointsAt(x.itemId, id));
   return r ? say(`in ${enemyName(t)} loot`, [['Item level', level(num(r.dropLevel))]], `loot-tables::${t.id}`) : [];
 }

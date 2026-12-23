@@ -10,6 +10,9 @@ import { armsNames, characterNames, questmapNames, zoneNames } from '@/lib/floor
 import { questmapPages } from '@/lib/floor/read/l2/questmap';
 import { zonePages } from '@/lib/floor/read/l2/zone';
 import { FloorDirectorySchema } from '@/lib/floor/model/directory';
+import { storeRecords } from './recordRows';
+
+storeRecords();
 
 const PAIRS = [['character', characterNames, characterPages], ['zone', zoneNames, zonePages], ['arms', armsNames, armsPages], ['questmap', questmapNames, questmapPages]] as const;
 

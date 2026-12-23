@@ -11,27 +11,25 @@
 import type { FloorL0Area, FloorL1 } from '@/lib/floor/types';
 import { found, type FloorBuild } from '../serve';
 import type { FloorGame } from '../game';
-import { allCatalogs, CATALOG_AREA, catalogsOf, laneHealth } from '../l0/catalogAreas';
+import { roomOfCatalog } from '../l0/catalogAreas';
+import { catalogsOf } from '../l2/catalog';
 import { derivedAreas } from '../l0';
 import { sharedRows } from '../l0/sharedCatalog';
 import { SHARED_WORD, sharedNote } from '@/lib/floor/sharedNote';
 import { applyStructure, storedStructure } from '../l0/structure';
 import { abilitiesCollection, enemiesCollection } from './combat';
 import { economyItems, questRows, questsCollection } from './story';
-import { catalogCollection, economyFlowsCollection, llmCostCollection } from './catalog';
+import { catalogCollection } from './catalog';
+import { economyFlowsCollection } from './moneyFlows';
+import { llmCostCollection } from './spend';
 import { achievementsCollection, dialogueCollection, withEconomyRows } from './production';
 import { actsCollection, charactersCollection, DECISION_ROOMS, decisionInfo, inventoryCollection, techInfo, visionLists } from './snapshot';
 
-/** The room as the plan draws it (label, state), without grading every catalog: catalog health only for this room. */
+/** The room as the plan draws it (label, state), without counting every catalog's records. */
 function planArea(game: FloorGame, room: string): FloorL0Area | undefined {
   const stored = storedStructure(game);
-  const cats = catalogsOf(game);
-  // Catalog areas are cheap to name; their health is computed for this room only.
-  const cat = cats.find((c) => c.catalogId === room);
-  if (cat) {
-    const [group, label] = CATALOG_AREA[room] ?? ['assets', cat.label];
-    const health = laneHealth(room, cat.label);
-    const base: FloorL0Area = { id: room, group, label, state: 'measured', metrics: [], ...(health ? { health } : {}) };
+  if (catalogsOf(game).some((c) => c.catalogId === room)) {
+    const base: FloorL0Area = { id: room, ...roomOfCatalog(room), state: 'measured', metrics: [] };
     return applyStructure([base], stored).areas.find((a) => a.id === room);
   }
   return applyStructure(derivedAreas(game), stored).areas.find((a) => a.id === room);
@@ -67,11 +65,9 @@ export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefin
 
   const cat = catalogsOf(game).find((c) => c.catalogId === room);
   if (cat) { const c = catalogCollection(game, cat, area); return c && { ...c, ...sharedLine(game, room) }; }
-  if (room === 'economy' && catalogsOf(game).length) {
-    const curves = allCatalogs(game).find((c) => c.catalogId === 'progression-curves')?.entityCount;
-    // The simulator's flows are one set for every game, like the curves beside them.
-    return withEconomy({ ...economyFlowsCollection(game, area, curves), ...sharedLine(game, 'progression-curves') });
-  }
+  // The flows its currencies have written; without any, a game with decisions shows those about money.
+  const money = room === 'economy' && catalogsOf(game).length ? economyFlowsCollection(game, area, catalogsOf(game).find((c) => c.catalogId === 'progression-curves')?.entityCount) : null;
+  if (money && (money.rows.length || !snap)) return withEconomy({ ...money, ...sharedLine(game, 'progression-curves') });
   if (snap && DECISION_ROOMS[room]) {
     const extra = room === 'vision' ? { lists: visionLists(snap) } : {};
     const c = decisionInfo(game, snap, room, title ?? room, DECISION_ROOMS[room], extra);

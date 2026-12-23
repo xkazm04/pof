@@ -31,13 +31,20 @@ wording last changed (`wordingChangedAt` over the append-only `gs_history`: a dr
 with new words, or "not needed"); the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
 legend** folds the ladder (Not started, Asked now, Proposed, Confirmed, Locked, Proven) and the two states that are not
 rungs (Blocked, Not needed) in the Hall's own words, with the current state marked. The R0-R5 pipeline ladder of
-`lib/status/readiness` stays on `/status`: no registered game has pipeline catalogs.
+`lib/status/readiness` is not part of the Floor Plan: a catalog's tile counts records, the steps are graded in its room.
 
 ## Data: one direction
 
-`game sources (status snapshot, catalogs, artifacts, game files) -> read model -> zod schema -> route -> FloorSource -> surface`
+`game sources (status snapshot, stored records, game files) -> read model -> zod schema -> route -> FloorSource -> surface`
 
 - Schemas: `src/lib/floor/model/`. Routes: `src/lib/floor/routes.ts` names them, `/api/games/[gameId]/floor/**` serves them.
+- **Records are stored data** (`src/lib/records/`). A game that keeps records in catalogs (items, enemies, zones, screens, ...)
+  has them in three tables: `catalog_entities` (the record), `pipeline_artifacts` (what each production step made, and its
+  result) and `judge_verdicts` (the reviews). `store.ts` is the one reader: a table nobody has made is empty, one that fails
+  throws for `storeRead` to say so, a damaged row stays in its list by its id. `catalogs.json` is the vocabulary: 35 catalogs with
+  their section, their room on the plan and their ordered step labels; the main field of each step's content is `field`. A
+  catalog with rows that the file does not name still gets a room, under its id in words. Nothing in code adds a record: where
+  nobody has written a screen's flow, a clip's state machine or a currency's money flows, the page says that.
 - **Honest states.** `missing`, `unknown` and `not applicable` are three things. A number with no source is absent, never 0.
 - **A step's reason has one author.** `read/stepReason.ts` words why a production step stands where it does, for rooms and
   records alike. The check's original text stays with the record and is read under Sources only.
@@ -62,11 +69,16 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
   A stored lore document or a quest folder that can not be read keeps its room on the plan with that reason, and
   `/floor/lore` answers an error instead of `null`; every 500 of a read route is one line in the server's log (`read/serve.ts`).
   The plan follows the same rule: a catalog room whose step results can not be read keeps its entry count, draws no
-  progress and says so, and the model spend room is `no-source` with that reason (`planStores.test.ts`).
+  progress and says so, one whose records can not be read is `no-source`, and so is the model spend room (`planStores.test.ts`).
+- **A catalog's tile counts, it does not grade.** It says how many records there are and how many have any step written
+  ("4 of 143 started", `l0/catalogAreas.ts`). Done, Partial and Missing of a step are given in the room and on the page
+  (`l2/stepGrade.ts`).
+- **Money flows are the design's.** The Economy room of such a game lists the ledgers that the step "Balance" of each currency
+  wrote (`l1/moneyFlows.ts`). Without any, a game with decisions shows those about money.
 - **A stored pass can still be blocked.** `read/l2/stepBlocked.ts` finds steps whose own text says they were blocked or
   not run; they read Partial with that reason. The stored verdict is not touched.
 - **Reader text holds no code names.** `read/internalWords.ts` finds them; the original text goes under Sources.
-- **Shared catalogs.** Catalog rows carry no game, so a game whose manifest names a catalog shows the common rows.
+- **Shared catalogs.** A stored record belongs to the game its provenance names (none = the sample game), but a catalog is one list, so a game whose manifest names it shows every row.
   `lib/floor/sharedNote.ts` words that for the room, the plan's mark and the footer's chip.
 
 ### What the server keeps
@@ -146,7 +158,7 @@ Every row of every room opens a record. A kind is four files:
 | `zone` | a place on its map |
 | `encounter`, `enemy` | an arena to scale with its waves on one clock; an enemy against all the others |
 | `item`, `table` | an item; a rules table (affix, loot, recipe, vendor, currency, faction, status effect) |
-| `graph` | state machines, screen flow, dialogue, tutorials, controls (`read/l2/graph/`, pure layout in `l2/graph/layout.ts` and `scene.ts`) |
+| `graph` | state machines, screen flow, dialogue, tutorials, controls, each from its written step (`read/l2/graph/`, pure layout in `l2/graph/layout.ts` and `scene.ts`) |
 | `asset`, `audio` | a picture or sound of the inventory. When the game lost the file, Poof's kept copy is shown and says so |
 | `economy`, `achievement`, `graphics` | a currency, source or sink; an achievement; the game's look, its variants laid over each other |
 | `dimension` | one design decision, read from the Hall's builders. A decision has this page only |

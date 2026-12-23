@@ -6,7 +6,7 @@
  *  - Quests (the quest ledger): one row per quest (acceptance rolled up from its steps) and one per quest beat, with
  *    the Dialogue and voice column merged in (owner, 2026-12-21). A quest beat names the act beat that is the same
  *    moment (`actBeat`) and takes its state.
- *  - Economy items: each decision card is an item, and each economy row (the simulator's flows) is one; items read out
+ *  - Economy items: each decision card is an item, and each economy row (written by an agent, or a flow from a currency's design) is one; items read out
  *    of the decisions' sentences by an agent are not derived here (they would arrive as agent data).
  */
 import type { FloorL1, L1Coverage, Row } from '@/lib/floor/types';
