@@ -46,8 +46,4 @@ export function ueRootForGame(id: GameId): string | null {
   return ueRootExists(engine.root) ? engine.root : null;
 }
 
-export function unboundReason(id: GameId): string {
-  const { engine } = getGame(id);
-  if (engine.kind === 'godot') return `game ${id} runs on Godot ${engine.version}: PoF's engine bridge is UE-only (no Godot adapter yet for the runtime tiers; L2 reads the game's build/evidence)`;
-  return `no engine project bound for game ${id}`;
-}
+export { unboundReason } from './registry';

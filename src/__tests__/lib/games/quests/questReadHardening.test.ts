@@ -1,5 +1,5 @@
 /**
- * Hardening of the `contracts` row's folder read (`contracts/contractsRead.ts`, `contractsReadCouncil.ts`).
+ * Hardening of the quest folder read (`questRead.ts`, `questReadCouncil.ts`).
  *
  * - A DECLARED `provenance.runId` must name one run folder UNDER `games/gtai/quests/_council/`. Before,
  *   `..` / `.` / `../<anything>` was path-joined as-is, the joined folder existed, and Council passed with
@@ -19,9 +19,9 @@ vi.mock('@/lib/games/gtai-quest/loadContext', () => ({
   loadLedger: () => [],
 }));
 
-import { readQuestSnapshot } from '@/lib/catalog/pipelines/contracts/contractsRead';
-import { ledgerRow } from '@/lib/catalog/pipelines/contracts/contractsSync';
-import { questPackage, writeQuest } from './contractsFixture';
+import { readQuestSnapshot } from '@/lib/games/quests/questRead';
+import { ledgerRow } from '@/lib/games/quests/questLedger';
+import { questPackage, writeQuest } from './questFixture';
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-contracts-hard-'));
 afterAll(() => fs.rmSync(ROOT, { recursive: true, force: true }));

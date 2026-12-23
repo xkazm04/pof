@@ -163,7 +163,7 @@ Optional keys are omitted, never `null`; a `null` optional key is a malformed en
 **L2 for a godot game.** `staticVerdictForGame` reads the `lint` and `unit-tests` evidence for any step
 that declares static checks: both pass → `pass`; either fails → `fail`; otherwise `deferred`, the reason
 naming each kind that is not a pass (`lint: no evidence yet; unit-tests: ...`). A sweep resolves the root
-once per game and reads each kind once. `contractsCheckers.ts` (the contracts `In-game` step's selftest
+once per game and reads each kind once. `questChecks.ts` (the contracts `In-game` step's selftest
 file evidence) is a separate reader and is unchanged.
 
 **Harness gates.** `VerificationGate.type` gains `'godot-test'` (judged by `unit-tests` evidence) and

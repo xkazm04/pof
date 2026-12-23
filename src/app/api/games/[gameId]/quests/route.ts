@@ -2,13 +2,13 @@
  * `GET /api/games/[gameId]/quests` — the GTAI quest ledger (spark gta-quest-loop, WP2).
  *
  * Every quest folder under `games/gtai/quests/` (not `_council`), derived from disk on THIS read: the
- * snapshot, the guard verdict (`assessQuest` over `loadQuestContext()`) and each `contracts` step's
- * acceptance, graded by the same checkers the registered pipeline uses. Read-only: it never writes the
- * catalog mirror — `./sync` does. A package that does not parse is listed with its parse error, not hidden.
+ * snapshot, the guard verdict (`assessQuest` over `loadQuestContext()`) and each step's check
+ * (`lib/games/quests/questChecks.ts`). Read-only: it never writes the
+ * mirror — `./sync` does. A package that does not parse is listed with its parse error, not hidden.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
-import { contractsLedger } from '@/lib/catalog/pipelines/contracts/contractsSync';
+import { contractsLedger } from '@/lib/games/quests/questLedger';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 

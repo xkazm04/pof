@@ -88,6 +88,13 @@ export function authoringProfileOf(id: GameId): string {
   return profile;
 }
 
+/** Why nothing of `id` (a built-in game) can be run by Poof, in words a check can show. */
+export function unboundReason(id: GameId): string {
+  const { engine } = getGame(id);
+  if (engine.kind === 'godot') return `game ${id} runs on Godot ${engine.version}: PoF's engine bridge is UE-only (no Godot adapter yet for the runtime tiers; L2 reads the game's build/evidence)`;
+  return `no engine project bound for game ${id}`;
+}
+
 /** Split the registered pipelines by a game's manifest. A registered game (empty manifest) uses none of them. */
 export function catalogsForGame(id: GameId, registered: readonly string[]): GameCatalogSplit {
   const game = gameShapeOf(id);

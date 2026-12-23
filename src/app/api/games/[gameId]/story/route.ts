@@ -10,7 +10,7 @@ import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
-import { listQuestIds } from '@/lib/catalog/pipelines/contracts/contractsRead';
+import { listQuestIds } from '@/lib/games/quests/questRead';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
 import { storyContentHash } from '@/lib/story/canonical';
 

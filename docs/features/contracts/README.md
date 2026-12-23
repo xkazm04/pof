@@ -16,7 +16,7 @@
 | 4 | Package | manifest | — | L2 · art for every new character, and an `audio` field reserved on every line |
 | 5 | In-game | manifest | — | L3 · `evidence/selftest.json` says `succeeded` and the PNG frame exists |
 
-The checks are `CONTRACT_CHECKERS` in `src/lib/catalog/acceptance/contractsCheckers.ts`. The three answers short of a pass mean different things:
+The checks are in `src/lib/games/quests/questChecks.ts`. The three answers short of a pass mean different things:
 - **deferred**: no quest folder was synced into the step, or the game has not been run yet.
 - **pending**: work is still to do, for example an unmeasured guard, a missing judge report or missing art.
 - **fail**: the folder proves a fault, for example no source path, a file that does not parse, a blocked guard or a failed selftest.
@@ -27,7 +27,7 @@ A red guard passes only with the owner's override and its reason, and the verdic
 | Route | What it does |
 |-------|--------------|
 | `GET /api/games/gtai/quests` | reads the folders and grades them, on every call; writes nothing |
-| `POST /api/games/gtai/quests/sync` `{ questId? }` | writes the rows and submits each step through the normal write door, which grades it again; needs the operator token when one is set |
+| `POST /api/games/gtai/quests/sync` `{ questId? }` | writes the rows with the verdicts read from the folder; needs the operator token when one is set |
 
 Another game id gets a 404 from the sync route.
 

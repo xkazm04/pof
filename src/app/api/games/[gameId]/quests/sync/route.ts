@@ -1,17 +1,17 @@
 /**
- * `POST /api/games/[gameId]/quests/sync` — mirror GTAI quest folders into the `contracts` catalog
+ * `POST /api/games/[gameId]/quests/sync` — mirror GTAI quest folders into the stored `contracts` rows
  * (spark gta-quest-loop, WP2). Called by the `/gta --quest` CLI after it writes or changes a package.
  *
  * Body (optional): `{ questId?: string }` — one quest, else every folder. For each quest it upserts the
- * entity `gtai-<id>` (profile `gtai`, `data.snapshot` = the folder read) and submits each step's slice
- * through the one write door, which re-grades it server-side. Operator-guarded like the intake callback.
+ * entity `gtai-<id>` (profile `gtai`, `data.snapshot` = the folder read) and one row per step with the
+ * verdict the server read from the folder (`lib/games/quests/questMirror.ts`). Operator-guarded.
  * It never writes under `games/`.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { syncContracts } from '@/lib/catalog/pipelines/contracts/contractsSync';
-import { listQuestIds } from '@/lib/catalog/pipelines/contracts/contractsRead';
+import { syncContracts } from '@/lib/games/quests/questMirror';
+import { listQuestIds } from '@/lib/games/quests/questRead';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 
 type Ctx = { params: Promise<{ gameId: string }> };

@@ -1,0 +1,55 @@
+/**
+ * SERVER-ONLY (fs). The quest ledger: every quest folder under `games/gtai/quests/`, read and checked on this call.
+ * It writes nothing, so a page that shows it is always current; `questMirror.ts` is what stores rows.
+ */
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
+import type { QuestVerdict } from '@/lib/games/gtai-quest/types';
+import { checkQuestStep, type QuestCheck } from '@/lib/games/quests/questChecks';
+import { listQuestIds, readQuestSnapshot } from '@/lib/games/quests/questRead';
+import {
+  CONTRACT_STEPS, contractEntityId, stepData, type ContractSnapshot, type ContractStepKey,
+} from '@/lib/games/quests/questSnapshot';
+
+export interface ContractStepRow {
+  key: ContractStepKey;
+  label: string;
+  /** Exactly the `data` the sync stores for this step. */
+  data: Record<string, unknown>;
+  acceptance: QuestCheck;
+}
+
+export interface ContractLedgerRow {
+  questId: string;
+  entityId: string;
+  title: string;
+  act: string;
+  status: string;
+  /** The guard verdict (null when the package does not parse). */
+  verdict: QuestVerdict | null;
+  blocked: boolean;
+  steps: ContractStepRow[];
+  snapshot: ContractSnapshot;
+}
+
+/** Check one snapshot, step by step. Pure over the snapshot. */
+export function ledgerRow(snapshot: ContractSnapshot): ContractLedgerRow {
+  const verdict = snapshot.guards.verdict;
+  return {
+    questId: snapshot.questId,
+    entityId: contractEntityId(snapshot.questId),
+    title: snapshot.plan.title || snapshot.questId,
+    act: snapshot.plan.act,
+    status: snapshot.plan.status,
+    verdict,
+    blocked: verdict?.blocked ?? false,
+    steps: CONTRACT_STEPS.map(({ key, label }) => ({
+      key, label, data: stepData(snapshot, key), acceptance: checkQuestStep(key, snapshot[key]),
+    })),
+    snapshot,
+  };
+}
+
+/** Every quest folder, derived from disk now. */
+export function contractsLedger(root: string = resolveGamesRoot(), now: Date = new Date()): ContractLedgerRow[] {
+  return listQuestIds(root).map((id) => ledgerRow(readQuestSnapshot(root, id, now)));
+}

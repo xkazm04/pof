@@ -1,5 +1,5 @@
 /**
- * Fixture quest folders for the `contracts` row tests (spark gta-quest-loop, WP2). Writes ONLY under the
+ * Fixture quest folders for the quest tests (spark gta-quest-loop, WP2). Writes ONLY under the
  * temp root a test passes in — never the real `games/` folder.
  */
 import fs from 'fs';

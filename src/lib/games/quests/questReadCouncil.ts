@@ -1,6 +1,6 @@
 /**
  * SERVER-ONLY (fs). The Council slice of a quest's snapshot: which council run produced it, which seats
- * ran, and the paths it offered. Never imported by the pipeline file (it would drag fs into the lab bundle).
+ * ran, and the paths it offered. Never imported by a client file (it reads fs).
  *
  * `gtai.quest/1` records the fused paths (`provenance.sources[].pathId`) but NOT the run id, and path ids
  * (`claude-A`) repeat across runs. So the run is `declared` when the package carries `provenance.runId`
@@ -10,8 +10,8 @@
 import fs from 'fs';
 import path from 'path';
 import { loadProposals } from '@/lib/games/gtai-quest/loadContext';
-import { COUNCIL_REL, type CouncilFacts } from '@/lib/catalog/pipelines/contracts/contractsSnapshot';
-import { parseSeats } from '@/lib/catalog/pipelines/contracts/contractsParse';
+import { COUNCIL_REL, type CouncilFacts } from '@/lib/games/quests/questSnapshot';
+import { parseSeats } from '@/lib/games/quests/questParse';
 import { logger } from '@/lib/logger';
 
 const seatOf = (pathId: string) => pathId.split('-')[0];

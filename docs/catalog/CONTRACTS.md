@@ -21,10 +21,10 @@ The entity is `gtai-<id>` in catalog `contracts`, with canon profile `gtai`. Tha
 
 | Route | Does |
 |-------|------|
-| `GET /api/games/gtai/quests` | Derives the ledger from disk on every read. Each quest comes with its snapshot, its guard verdict (`assessQuest` over `loadQuestContext()`), and each step's acceptance, graded by the same checkers the pipeline registers. It is read-only. A package that does not parse is still listed, with its parse error. |
-| `POST /api/games/gtai/quests/sync` `{ questId? }` | Operator-guarded (`requireOperator`, like the intake callback). The CLI calls it after it writes or changes a package. It upserts the mirror entity and submits each step's slice through the one write door (`submitStepArtifact` → `commitArtifact`). There the server re-grades the slice. It reports `orphans`: mirror entities whose folder is gone. It never deletes them, and it never writes under `games/`. |
+| `GET /api/games/gtai/quests` | Derives the ledger from disk on every read. Each quest comes with its snapshot, its guard verdict (`assessQuest` over `loadQuestContext()`), and each step's check. It is read-only. A package that does not parse is still listed, with its parse error. |
+| `POST /api/games/gtai/quests/sync` `{ questId? }` | Operator-guarded (`requireOperator`, like the intake callback). The CLI calls it after it writes or changes a package. It upserts the mirror entity and one row per step with the verdict the server read from the folder, keeps what a changed step held before (newest 20), and sums the steps up in `catalog_lifecycle`. It writes those rows itself (`questMirrorDb.ts`), not through the pipelines' write door. It reports `orphans`: mirror entities whose folder is gone. It never deletes them, and it never writes under `games/`. |
 
-Code: `src/lib/catalog/pipelines/contracts.ts` (registration) and `contracts/` (`contractsSnapshot` pure model, `contractsParse` pure parsers, `contractsRead` + `contractsReadCouncil` server fs reads, `contractsSync` ledger + mirror). The checkers are in `src/lib/catalog/acceptance/contractsCheckers.ts`.
+Code: `src/lib/games/quests/` (`questSnapshot` pure model, `questParse` pure parsers, `questRead` + `questReadCouncil` server fs reads, `questChecks` the five checks, `questLedger` the ledger, `questMirror` + `questMirrorDb` the stored rows). It imports nothing from the catalog. The pipeline on top of it: `src/lib/catalog/pipelines/contracts.ts` (registration, the unsynced-entity marker) and `src/lib/catalog/acceptance/contractsCheckers.ts` (the same checks over a stored artifact).
 
 ## Steps
 
@@ -40,7 +40,7 @@ The labels are DB keys. Never rename one.
 
 **Council run id.** `gtai.quest/1` records the fused path ids but not the run. Path ids (`claude-A`) repeat across runs. So the run is `declared` when the package carries `provenance.runId`, which is read leniently because the type does not have it yet. Otherwise the run is `inferred` only when exactly one run under `_council/` holds every source path.
 
-**In-game deferral.** PoF's engine bridge is UE-only. With no evidence, or with a selftest that is not yet `succeeded`, or with no frame, the step DEFERS. Its reason is `unboundReason('gtai')` (`src/lib/games/ueBinding.ts`), plus what is missing. When the file evidence is present it is graded: a registered checker reads the snapshot, so the four-state contract has this as `registered`. Positive evidence passes at L3, and the detail says PoF did not observe the run itself.
+**In-game deferral.** PoF's engine bridge is UE-only. With no evidence, or with a selftest that is not yet `succeeded`, or with no frame, the step DEFERS. Its reason is `unboundReason('gtai')` (`src/lib/games/registry.ts`), plus what is missing. When the file evidence is present it is graded: a registered checker reads the snapshot, so the four-state contract has this as `registered`. Positive evidence passes at L3, and the detail says PoF did not observe the run itself.
 
 **Unsynced entity.** A stub Produce in the lab re-projects the entity's mirrored snapshot. It never invents a quest. On an entity the sync never wrote, which is the walker's starter `contract-awaiting-sync` in `new-catalogs.ts`, Produce writes `{ source: 'awaiting-sync' }`. Every checker DEFERS that at L3 ("awaiting quest sync"), because the truth is produced out of band by the protocol plus the sync, like the L3 drain. So the walker reaches config-complete without a fabricated pass.
 
@@ -58,5 +58,5 @@ The CLI authors the package, never the step data.
 
 ## Tests
 
-- `src/__tests__/catalog/contracts-pipeline.test.ts`: registration, gradability, the stub produce, and every derivation over temp-dir fixture folders, with the guard verdict injected.
-- `src/__tests__/games/contracts-quests-route.test.ts`: the ledger route and the sync route, against a temp DB.
+- `src/__tests__/lib/games/quests/`: every derivation over temp-dir fixture folders with the guard verdict injected (`questRead`, `questReadHardening`), and the ledger and sync routes against a temp DB (`questRoutes`).
+- `src/__tests__/catalog/contracts-pipeline.test.ts`: registration, gradability and the stub produce.

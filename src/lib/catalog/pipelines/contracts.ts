@@ -2,7 +2,9 @@ import { registerCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import type { LabEntity } from '@/components/layout-lab/useLabCatalogData';
 import type { StepSpec } from '@/lib/catalog/stepSpec';
 import { CONTRACT_CHECKERS } from '@/lib/catalog/acceptance/contractsCheckers';
-import { snapshotOf, stepData, type ContractStepKey } from '@/lib/catalog/pipelines/contracts/contractsSnapshot';
+import {
+  CONTRACT_SNAPSHOT_SCHEMA, QUESTS_REL, stepData, type ContractSnapshot, type ContractStepKey,
+} from '@/lib/games/quests/questSnapshot';
 
 /**
  * Contracts pipeline (catalogId: 'contracts') — GTAI: Uprising's quests, one row per quest
@@ -10,8 +12,8 @@ import { snapshotOf, stepData, type ContractStepKey } from '@/lib/catalog/pipeli
  *
  * The SOURCE OF TRUTH is the quest package folder `games/gtai/quests/<id>/` (`quest.json`, `gtai.quest/1`).
  * The entity `gtai-<id>` (profile `gtai`) is a mirror the server writes: `POST /api/games/gtai/quests/sync`
- * reads each folder into a `ContractSnapshot` (`contracts/contractsRead.ts`), stores it on the entity's
- * `data.snapshot`, and submits each step's slice through the one write door, where the server re-grades it.
+ * reads each folder into a `ContractSnapshot` (`lib/games/quests/questRead.ts`), stores it on the entity's
+ * `data.snapshot`, and stores each step's slice with the verdict of the same checks (`questMirror.ts`).
  * `GET /api/games/gtai/quests` re-derives the same ledger from disk on every read.
  *
  * Produce in the lab never invents a quest: it re-projects the entity's mirrored snapshot into the step
@@ -30,8 +32,25 @@ const SYNC_REPLY =
   'Do NOT author this step\'s data yourself. After the protocol step, POST /api/games/gtai/quests/sync, then GET /api/games/gtai/quests ' +
   'and reply with this step\'s object exactly as the ledger returns it for this quest (`steps[].data`).';
 
-/** Produce = the mirrored folder read for this step (or the awaiting-sync marker), plus the operator's direction. */
-const project = (key: ContractStepKey) => (e: LabEntity, direction?: string) => ({ data: stepData(snapshotOf(e.data), key, direction) });
+const AWAITING_SYNC_NOTE =
+  'no quest package mirrored: contracts rows are written by POST /api/games/gtai/quests/sync from ' +
+  `${QUESTS_REL}/<id>/quest.json (run the /gta --quest protocol, then sync)`;
+
+/** The snapshot an entity carries, or null (a starter, or a hand-made entity the sync never wrote). */
+function snapshotOf(entityData: unknown): ContractSnapshot | null {
+  const s = (entityData as { snapshot?: unknown } | null | undefined)?.snapshot as Partial<ContractSnapshot> | undefined;
+  return s && s.schema === CONTRACT_SNAPSHOT_SCHEMA && s.source === 'quest-folder' && typeof s.questId === 'string'
+    ? (s as ContractSnapshot)
+    : null;
+}
+
+/** Produce = the mirrored folder read for this step, or the awaiting-sync marker with the operator's direction. */
+const project = (key: ContractStepKey) => (e: LabEntity, direction?: string) => {
+  const snapshot = snapshotOf(e.data);
+  if (snapshot) return { data: stepData(snapshot, key) };
+  const dir = direction?.trim();
+  return { data: { [key]: { source: 'awaiting-sync', note: AWAITING_SYNC_NOTE, ...(dir ? { direction: dir } : {}) } } };
+};
 
 const step = (
   key: ContractStepKey, label: string, archetype: StepSpec['archetype'], engine: string, criteria: string[], produceNote: string,

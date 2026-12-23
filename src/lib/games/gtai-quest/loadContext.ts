@@ -6,7 +6,7 @@ import { parseQuestRules } from '@/lib/games/gtai-quest/questRules';
 import { parseQuestPlaces } from '@/lib/games/gtai-quest/questPlaces';
 import { gameRootFor } from '@/lib/games/gameRoot';
 import { readLaneJsonFile } from '@/lib/games/laneJson';
-import { parseQuestPackage } from '@/lib/catalog/pipelines/contracts/contractsParse';
+import { parseQuestPackage } from '@/lib/games/quests/questParse';
 import { QUEST_ECONOMY_SCHEMA } from '@/lib/games/gtai-quest/types';
 import type {
   CouncilSeat,
