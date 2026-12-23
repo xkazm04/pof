@@ -55,7 +55,7 @@ describe('the /story page', () => {
   it('has a tab title and one page heading', async () => {
     serve({ alpha: 'ok' });
     const page = await import('@/app/story/page');
-    expect((page as { metadata?: { title?: string } }).metadata?.title).toBe('Story map · PoF');
+    expect((page as { metadata?: { title?: string } }).metadata?.title).toBe('Story map · Poof');
     render(<page.default />);
     await screen.findByTestId('drawn');
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Story map']);
