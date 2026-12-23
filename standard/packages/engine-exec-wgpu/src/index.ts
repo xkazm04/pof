@@ -303,6 +303,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
         // Already unusable; nothing else holds it.
         trapped(inner);
       }
+      if (i.api === 'webgpu') unconfigure(i.canvas);
       if (trap !== undefined) return { ok: false, reason: 'init-failed', detail: trap };
       return { ok: false, reason: 'init-failed', detail: `the kernel's info lacks textureTargets, maxTextureSize or features (${message(e)}); rebuild with npm run trial:kernel` };
     }

@@ -454,8 +454,11 @@ describe('engine-exec-wgpu adapter', () => {
       boundary: CURRENT, created: [], applied: [], seq: 0, info: JSON.stringify({ executor: 'wgpu', api: 'webgpu', adapter: 'fake', features: [] }),
     };
     const ex = executor();
-    expect(await ex.init(INIT)).toMatchObject({ ok: false, reason: 'init-failed', detail: expect.stringMatching(/textureTargets.*rebuild with npm run trial:kernel/) });
+    let unconfigured = 0;
+    const canvas = { getContext: () => ({ unconfigure: () => unconfigured++ }) } as unknown as HTMLCanvasElement;
+    expect(await ex.init({ ...INIT, canvas })).toMatchObject({ ok: false, reason: 'init-failed', detail: expect.stringMatching(/textureTargets.*rebuild with npm run trial:kernel/) });
     expect(globalThis.__poofFakeKernel.released).toBe(1);
+    expect(unconfigured).toBe(1); // the kernel had configured it on a device that is now destroyed
     expect(() => ex.stats()).toThrow(NOT_INITIALISED); // no half-initialised kernel
     globalThis.__poofFakeKernel.info = 'not json';
     expect(await ex.init(INIT)).toMatchObject({ ok: false, reason: 'init-failed' });
