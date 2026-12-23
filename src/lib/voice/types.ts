@@ -153,6 +153,17 @@ export const SILENCE_FLAG_MS = 1500;
  *  (a stray TTS syllable) stood out; number words vs digits and names can cost a few points on clean takes. */
 export const READBACK_FLAG_WER = 0.15;
 
+export interface VoiceChange {
+  gameId: string;
+  characterId: string;
+  voiceId: string;
+  /** `cast`: `before` and `after` are voice ids. `profile`: they are the voice's take profile. Null: there was none. */
+  kind: 'cast' | 'profile';
+  before: string | TakeProfile | null;
+  after: string | TakeProfile | null;
+  at: number;
+}
+
 export interface VerdictEvent {
   takeId: string;
   verdict: TakeVerdict;

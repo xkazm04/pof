@@ -7,7 +7,7 @@ vi.hoisted(() => {
 });
 import fs from 'node:fs';
 import Database from 'better-sqlite3';
-import { castVoice, createVoiceDb, getLine, getVoice, listTakes, listVoices, setVerdict } from '@/lib/voice/voice-db';
+import { castVoice, createVoiceDb, getLine, getVoice, listTakes, listVoiceChanges, listVoices, setVerdict } from '@/lib/voice/voice-db';
 import { queueEntries, syncQueue, voiceCtx } from '@/lib/voice/lineQueue';
 import { approvalRefusal } from '@/lib/voice/approval';
 import { editTakeProfile } from '@/lib/voice/profileEdit';
@@ -79,6 +79,18 @@ describe('profile defaults', () => {
     expect(a.settings).toMatchObject({ model: 'eleven_v3', speed: 1, stability: 0.5, style: 0 });
     setVerdict(db, a.id, 'approved', null);
     expect(states().r1).toBe('proven');
+  });
+});
+
+describe('a replaced take profile is kept', () => {
+  it('records the profile before and after each change, and nothing when it stays the same', () => {
+    const v = addStockCandidate(db, 'gtai', 'kerf', 'stock-k', 'Kerf', null);
+    castVoice(db, v.id, 1000);
+    const slow = { model: 'eleven_v3', speed: 0.9, stability: 0.5, style: 0 };
+    const fast = { ...slow, speed: 1.2 };
+    for (const [i, profile] of [slow, fast, fast, null].entries()) expect(editTakeProfile(db, 'gtai', root, v.id, profile, 2000 + i).ok).toBe(true);
+    const changes = listVoiceChanges(db, 'gtai', 'kerf').filter((c) => c.kind === 'profile');
+    expect(changes.map((c) => [c.before, c.after, c.at])).toEqual([[fast, null, 2003], [slow, fast, 2001], [null, slow, 2000]]);
   });
 });
 

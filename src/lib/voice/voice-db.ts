@@ -1,10 +1,11 @@
 /**
  * Voice room persistence (pure: every function takes the `db`, so tests run on `:memory:`).
- * Tables: `voice_voices`, `voice_lines` (the queue), `voice_takes`, `voice_verdicts` (history).
+ * Tables: `voice_voices`, `voice_lines` (the queue), `voice_takes`, `voice_verdicts` (history), `voice_changes`
+ * (history: who was cast, and which take profile a voice had, before each change).
  */
 import type Database from 'better-sqlite3';
 import { readbackStateOf } from '@/lib/voice/readbackState';
-import type { QueueLine, ReadbackStatus, TakeProfile, TakeRow, VerdictEvent, VerdictFeedItem, VoiceRow } from '@/lib/voice/types';
+import type { QueueLine, ReadbackStatus, TakeProfile, TakeRow, VerdictEvent, VerdictFeedItem, VoiceChange, VoiceRow } from '@/lib/voice/types';
 
 type Db = Database.Database;
 type Raw = Record<string, unknown>;
@@ -34,6 +35,11 @@ export function createVoiceDb(db: Db): void {
     CREATE TABLE IF NOT EXISTS voice_verdicts (
       id INTEGER PRIMARY KEY AUTOINCREMENT, takeId TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT, at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS voice_changes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, gameId TEXT NOT NULL, characterId TEXT NOT NULL, voiceId TEXT NOT NULL,
+      kind TEXT NOT NULL, before TEXT, after TEXT, at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_voice_changes_char ON voice_changes(gameId, characterId);
   `);
   // A DB created before a column landed lacks it; add each once (silence screen, line class + beat).
   addMissing(db, 'voice_voices', ['takeProfile TEXT']);
@@ -72,15 +78,33 @@ export function getVoice(db: Db, id: string): VoiceRow | null {
 export function setProviderVoiceId(db: Db, id: string, providerVoiceId: string, at = Date.now()): void {
   db.prepare('UPDATE voice_voices SET providerVoiceId=?, updatedAt=? WHERE id=?').run(providerVoiceId, at, id);
 }
+/** One line of history; a write that changes nothing leaves none. Values are stored as JSON. */
+function recordChange(db: Db, v: VoiceRow, kind: VoiceChange['kind'], before: unknown, after: unknown, at: number): void {
+  const [b, a] = [before, after].map((x) => (x === null ? null : JSON.stringify(x)));
+  if (b === a) return;
+  db.prepare('INSERT INTO voice_changes (gameId,characterId,voiceId,kind,before,after,at) VALUES (?,?,?,?,?,?,?)').run(v.gameId, v.characterId, v.id, kind, b, a, at);
+}
+/** A character's casts and take profile changes, newest first. */
+export function listVoiceChanges(db: Db, gameId: string, characterId: string): VoiceChange[] {
+  const rows = db.prepare('SELECT gameId, characterId, voiceId, kind, before, after, at FROM voice_changes WHERE gameId=? AND characterId=? ORDER BY at DESC, id DESC').all(gameId, characterId) as Raw[];
+  const value = (x: unknown) => (typeof x === 'string' ? JSON.parse(x) : null);
+  return rows.map((r) => ({ ...r, before: value(r.before), after: value(r.after) }) as unknown as VoiceChange);
+}
 /** Set (or, with null, clear) a voice's take profile. The caller has passed the human gate and validated it. */
 export function setTakeProfile(db: Db, id: string, profile: TakeProfile | null, at = Date.now()): void {
-  db.prepare('UPDATE voice_voices SET takeProfile=?, updatedAt=? WHERE id=?').run(profile ? JSON.stringify(profile) : null, at, id);
+  db.transaction(() => {
+    const v = getVoice(db, id);
+    if (v) recordChange(db, v, 'profile', v.takeProfile, profile, at);
+    db.prepare('UPDATE voice_voices SET takeProfile=?, updatedAt=? WHERE id=?').run(profile ? JSON.stringify(profile) : null, at, id);
+  })();
 }
 /** Cast `id` for its character; a previously cast voice of that character returns to candidate. */
 export function castVoice(db: Db, id: string, at = Date.now()): VoiceRow | null {
   const v = getVoice(db, id);
   if (!v) return null;
   db.transaction(() => {
+    const was = db.prepare("SELECT id FROM voice_voices WHERE gameId=? AND characterId=? AND status='cast'").get(v.gameId, v.characterId) as { id: string } | undefined;
+    recordChange(db, v, 'cast', was?.id ?? null, id, at);
     db.prepare("UPDATE voice_voices SET status='candidate', updatedAt=? WHERE gameId=? AND characterId=? AND status='cast'").run(at, v.gameId, v.characterId);
     db.prepare("UPDATE voice_voices SET status='cast', updatedAt=? WHERE id=?").run(at, id);
   })();

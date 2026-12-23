@@ -11,9 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { readBible } from '@/lib/voice/design';
-import { listVoices } from '@/lib/voice/voice-db';
+import { listVoiceChanges, listVoices } from '@/lib/voice/voice-db';
 import { roundViews, type RoundView } from '@/lib/voice/castingDb';
-import type { VoiceRow } from '@/lib/voice/types';
+import type { VoiceChange, VoiceRow } from '@/lib/voice/types';
 
 export interface CastingArt { file: string; label: string }
 import { CASTING_GROUPS, type CastingCharacter, type CastingGroup } from '@/lib/voice/castingTypes';
@@ -42,6 +42,10 @@ export interface CastingView {
   art: Array<{ n: number; label: string }>;
   rounds: RoundView[];
   cast: VoiceRow | null;
+  /** Who was cast and which take profile was set before, newest first. */
+  changes: VoiceChange[];
+  /** The character's voices by id. */
+  voiceNames: Record<string, string>;
   characters: CastingCharacter[];
 }
 
@@ -115,6 +119,7 @@ export function castingCharacters(db: Database.Database, root: string, gameId: s
 
 export function castingView(db: Database.Database, root: string, gameId: string, characterId: string): CastingView {
   const bible = readBible(root, characterId);
+  const voices = listVoices(db, gameId).filter((v) => v.characterId === characterId);
   return {
     characterId,
     title: titleOf(bible, characterId),
@@ -122,13 +127,24 @@ export function castingView(db: Database.Database, root: string, gameId: string,
     bibleExcerpt: bible ? bibleExcerpt(bible) : null,
     art: (readArtMap(root)[characterId] ?? []).map((a, n) => ({ n, label: a.label })),
     rounds: roundViews(db, gameId, characterId),
-    cast: listVoices(db, gameId).find((v) => v.characterId === characterId && v.status === 'cast') ?? null,
+    cast: voices.find((v) => v.status === 'cast') ?? null,
+    changes: listVoiceChanges(db, gameId, characterId),
+    voiceNames: Object.fromEntries(voices.map((v) => [v.id, v.name])),
     characters: castingCharacters(db, root, gameId),
   };
 }
 
 const day = (ms: number) => `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 const cell = (s: string | null | undefined) => (s ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+
+/** One change in words: the new cast or profile, then what it replaced. */
+function changeLine(c: VoiceChange, names: Record<string, string>): string {
+  const voice = (id: string) => `"${cell(names[id] ?? 'a removed voice')}" (\`${id}\`)`;
+  const value = (x: VoiceChange['before']) => (typeof x === 'string' ? voice(x) : x ? `\`${JSON.stringify(x)}\`` : 'none');
+  return c.kind === 'cast'
+    ? `- ${day(c.at)}: cast ${value(c.after)}, before ${value(c.before)}`
+    : `- ${day(c.at)}: take profile of ${voice(c.voiceId)} set to ${value(c.after)}, before ${value(c.before)}`;
+}
 
 export function renderCastingLog(v: CastingView): string {
   // The voice cast NOW: after a re-cast an earlier round still says `cast`, but its voice no longer speaks the character.
@@ -153,6 +169,7 @@ export function renderCastingLog(v: CastingView): string {
     candidates.forEach((c, i) => lines.push(`${i + 1}. ${cell(c.voice.designPrompt)}`));
     if (round.ownerNote) lines.push('', `**Owner's comment for the next round:** ${round.ownerNote}`);
   }
+  if (v.changes.length) lines.push('', '## Changes', '', ...v.changes.map((c) => changeLine(c, v.voiceNames)));
   return `${lines.join('\n')}\n`;
 }
 

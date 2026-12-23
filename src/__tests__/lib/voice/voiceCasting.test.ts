@@ -7,7 +7,7 @@ vi.hoisted(() => {
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { castVoice, createVoiceDb, listVoices } from '@/lib/voice/voice-db';
+import { castVoice, createVoiceDb, listVoiceChanges, listVoices } from '@/lib/voice/voice-db';
 import { addStockCandidate } from '@/lib/voice/design';
 import { syncQueue } from '@/lib/voice/lineQueue';
 import { createCastingDb, openRound, roundViews, submitRound } from '@/lib/voice/castingDb';
@@ -94,6 +94,23 @@ describe('casting rounds', () => {
     expect(head()).toContain('"second pick"');
     castVoice(db, addStockCandidate(db, 'gtai', 'dock-guard', 'stock-9', 'Chris', null).id);
     expect(head()).toContain('**Cast** outside the rounds: "Chris"');
+  });
+
+  it('a re-cast keeps who was cast before, and the casting log names each', async () => {
+    const r = await designRound(db, { gameId: 'gtai', characterId: 'dock-guard', brief: 'b', candidates: [cand('first pick')] }, deps);
+    if (!r.ok) throw new Error(r.error);
+    const first = r.data.voices[0];
+    expect(submitRound(db, r.data.round.id, [{ voiceId: first.id, verdict: 'cast', note: null }], null, 6000).ok).toBe(true);
+    const chris = addStockCandidate(db, 'gtai', 'dock-guard', 'stock-9', 'Chris', null);
+    castVoice(db, chris.id, 7000);
+    castVoice(db, chris.id, 8000); // the same voice again is no change
+    expect(listVoiceChanges(db, 'gtai', 'dock-guard')).toEqual([
+      { gameId: 'gtai', characterId: 'dock-guard', voiceId: chris.id, kind: 'cast', before: first.id, after: chris.id, at: 7000 },
+      { gameId: 'gtai', characterId: 'dock-guard', voiceId: first.id, kind: 'cast', before: null, after: first.id, at: 6000 },
+    ]);
+    const md = renderCastingLog(castingView(db, root, 'gtai', 'dock-guard'));
+    expect(md).toContain('## Changes');
+    expect(md).toContain(`cast "Chris" (\`${chris.id}\`), before "${first.name}" (\`${first.id}\`)`);
   });
 
   it('a cast verdict casts the voice, closes the round and is written into the casting log', async () => {

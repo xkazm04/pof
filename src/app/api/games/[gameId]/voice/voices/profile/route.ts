@@ -6,6 +6,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { writeCastingLog } from '@/lib/voice/castingView';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { gateRefusal } from '@/lib/voice/gate';
 import { editTakeProfile } from '@/lib/voice/profileEdit';
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!b || typeof b.voiceId !== 'string' || !('profile' in b)) return apiError('voiceId and profile (an object, or null to clear) are required', 400);
     const r = editTakeProfile(getVoiceDb(), gameId, questRoot(), b.voiceId, b.profile);
+    if (r.ok) writeCastingLog(getVoiceDb(), questRoot(), gameId, r.voice.characterId); // it lists the profile changes
     return r.ok ? apiSuccess({ voice: r.voice, unproven: r.unproven }) : apiError(r.error, r.status);
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'voice profile POST failed', 500);

@@ -591,6 +591,8 @@ example lines with `audio: null`; the Voice room proves them, line by line, in c
 - **Objects** (`src/lib/voice/`, tables created by `getVoiceDb()` on the shared connection):
   - `voice_voices`: a voice per character. The provider voice id, `source` (`designed` from a text description,
     or `stock`), the design prompt, the preview takes, and `status` (`candidate | cast`, one cast per character).
+  - `voice_changes`: append-only history. Each cast and each take profile change keeps the value before and after;
+    the casting log lists them under "Changes".
   - `voice_lines`: the line queue, a mirror of every ledger quest's `lines[]`. **Re-synced from the quest package
     on every read** (`syncQueue`); the package is the source of truth for the text. Play order is the act, then
     `provenance.fusedAt`, then the id; inside a quest, the order of `lines[]`. A line gone from its package
