@@ -281,3 +281,18 @@ describe('POST settle body parsing', () => {
     expect(((await arr.json()) as { error: string }).error).toMatch(/JSON object/);
   });
 });
+
+describe('settle: a sent scope id that does not parse', () => {
+  it.each([{ catalogId: 'bestiary', entityId: 42 }, { catalogId: 'bestiary', entityId: '' }])(
+    'POST %o is refused instead of settling the whole catalog', async (scope) => {
+      const before = statuses();
+      const res = await POST(post({ ...scope, confirmDrops: 8 }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('entityId');
+      expect(statuses()).toEqual(before);
+    });
+
+  it('GET ?entityId= is refused instead of previewing the whole catalog', async () => {
+    expect((await GET(get('?catalogId=bestiary&entityId='))).status).toBe(400);
+  });
+});

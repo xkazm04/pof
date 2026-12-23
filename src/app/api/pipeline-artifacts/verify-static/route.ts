@@ -3,7 +3,7 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { verifyStaticAll, defaultStaticVerifyDeps } from '@/lib/catalog/acceptance/staticVerify';
 import { parseSweepFilter } from '@/lib/catalog/acceptance/regrade';
-import { readSweepBody } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
+import { readSweepBody, sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 
 /**
  * L2 static-verify pass — runs the catalog pipelines' `staticChecks` against the REAL UE
@@ -19,6 +19,8 @@ import { readSweepBody } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
+    const problem = sweepScopeProblem(sp);
+    if (problem) return apiError(problem, 400);
     const summary = verifyStaticAll(parseSweepFilter(sp), defaultStaticVerifyDeps, { apply: false });
     return apiSuccess(summary);
   } catch (e) {

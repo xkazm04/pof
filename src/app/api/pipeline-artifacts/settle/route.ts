@@ -11,6 +11,7 @@ import { readDispatch, hasResult } from '@/lib/catalog/acceptance/pythonDrain';
 import { realArtifactIO, stagedIO, parseSweepFilter, sweepIODeps, type ArtifactIO } from '@/lib/catalog/acceptance/regrade';
 import { listAllArtifacts } from '@/lib/pipeline-artifacts-db';
 import { collectDeferred } from '@/lib/test-gate-runner';
+import { sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 import '@/lib/catalog/pipelines/registry.generated';
 
 /**
@@ -82,6 +83,8 @@ function settleFilter(input: URLSearchParams | Record<string, unknown>): Filter 
 }
 
 export async function GET(req: NextRequest) {
+  const problem = sweepScopeProblem(req.nextUrl.searchParams);
+  if (problem) return apiError(problem, 400);
   const filter = settleFilter(req.nextUrl.searchParams);
   if (!filter) return apiError('catalogId is required — a settle is scoped to one catalog', 400);
   try {
@@ -111,6 +114,9 @@ export async function POST(req: NextRequest) {
       }
       body = parsed as Record<string, unknown>;
     }
+    // `{ catalogId, entityId: 42 }` named one entity; dropping the id would settle the whole catalog.
+    const problem = sweepScopeProblem(body);
+    if (problem) return apiError(problem, 400);
     const filter = settleFilter(body);
     if (!filter) return apiError('catalogId is required — a settle is scoped to one catalog', 400);
 

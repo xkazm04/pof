@@ -7,7 +7,7 @@ import { persistRegrade, realArtifactIO, createTouched, parseSweepFilter } from 
 import { gradeArtifact } from '@/lib/catalog/headless';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { runPython } from '@/lib/bridge/run-python';
-import { readSweepBody } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
+import { readSweepBody, sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter } from '@/lib/test-gate-runner/drain-lease';
 import '@/lib/catalog/pipelines/registry.generated';
 
@@ -83,6 +83,8 @@ function makeDeps(bridgeUrl?: string): PythonDrainDeps & { flushLifecycle: () =>
 export async function GET(req: NextRequest) {
   try {
     const sp = req.nextUrl.searchParams;
+    const problem = sweepScopeProblem(sp);
+    if (problem) return apiError(problem, 400);
     const filter = parseSweepFilter(sp);
     const rows = listAllArtifacts(filter)
       .map((a) => {

@@ -87,3 +87,27 @@ describe.each(ROUTES)('POST /api/pipeline-artifacts/$name — body scope', ({ na
     expect(sweep.mock.calls[1][0]).toEqual({ catalogId: 'items', entityId: 'sword' });
   });
 });
+
+/**
+ * One level down from the malformed body: a well-formed object whose scope VALUE does not parse
+ * (`{"catalogId":42}`, `{"entityId":""}`) was dropped by `parseSweepFilter`, so a one-entity
+ * re-grade rewrote the whole catalog, or every catalog. Parity with the drain's scope keys.
+ */
+describe.each(ROUTES)('POST /api/pipeline-artifacts/$name: a sent scope id never widens the sweep', ({ name, post, sweep }) => {
+  it.each([
+    ['catalogId', { catalogId: 42 }],
+    ['catalogId', { catalogId: '' }],
+    ['entityId', { catalogId: 'items', entityId: ['sword'] }],
+    ['entityId', { catalogId: 'items', entityId: '' }],
+  ])('refuses an unparsed %s with 400 (%o)', async (key, body) => {
+    const res = await post(req(name, JSON.stringify(body)));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain(key);
+    expect(sweep).not.toHaveBeenCalled();
+  });
+
+  it('reads null as not sent', async () => {
+    expect((await post(req(name, '{"catalogId":"items","entityId":null}'))).status).toBe(200);
+    expect(sweep.mock.calls[0][0]).toEqual({ catalogId: 'items' });
+  });
+});

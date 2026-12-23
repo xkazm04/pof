@@ -4,7 +4,7 @@ import { requireOperator } from '@/lib/api-auth';
 import { bindIconsAll } from '@/lib/catalog/acceptance/bindIconsAll';
 import { listIconLibrary, makeBindIconsDeps } from '@/lib/catalog/acceptance/bindIconsDeps';
 import { parseSweepFilter } from '@/lib/catalog/acceptance/regrade';
-import { readSweepBody } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
+import { readSweepBody, sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 import '@/lib/catalog/pipelines/registry.generated';
 
 /**
@@ -30,6 +30,8 @@ export async function GET(req: NextRequest) {
   try {
     const icons = listIconLibrary();
     const sp = req.nextUrl.searchParams;
+    const problem = sweepScopeProblem(sp);
+    if (problem) return apiError(problem, 400);
     return apiSuccess(bindIconsAll(parseSweepFilter(sp), makeBindIconsDeps(icons), { apply: false, library: icons.length }));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'bind-icons GET failed', 500);
