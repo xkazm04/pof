@@ -88,7 +88,7 @@ the agent's settings now (...)`).
 
 | `op` | Input | Effect |
 |------|-------|--------|
-| `writeDecision` | `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }` | `action`: `ask` (one decision is asked at a time; the previous one returns to `proposed`/`open`), `propose`, `confirm` (value or the proposal), `change`, `lock`, `na` (reason), `evidence` (`{ name, passed, runRef?, checked? }`; only a settled decision; pass -> `evidenced`, fail -> `confirmed`, a lock stays locked), `block` (reason), `reopen`. `source` is kept when omitted. A `locked` decision refuses every action but `evidence` (409). |
+| `writeDecision` | `{ dimension, action, value?, proposal?, reason?, source?, by?, evidence? }` | `action`: `ask` (one decision is asked at a time; the previous one returns to `proposed` with a draft, else to the state it was asked from), `propose`, `confirm` (value or the proposal), `change`, `lock`, `na` (reason), `evidence` (`{ name, passed, runRef?, checked? }`; only a settled decision; pass -> `evidenced`, fail -> `confirmed`, a lock stays locked), `block` (reason), `reopen`. `source` is kept when omitted. A `locked` decision refuses every action but `evidence` (409). |
 | `openProblem` | `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }` | a new open problem (`id` defaults to `p-<8 hex>`; an existing id is 409) |
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |

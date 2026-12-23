@@ -39,7 +39,7 @@ beforeAll(async () => {
   fs.mkdirSync(path.join(pofDir, 'media'), { recursive: true });
   const frame = (r: number) => sharp({ create: { width: 4, height: 3, channels: 4, background: { r, g: 0, b: 0, alpha: 1 } } }).png().toBuffer();
   const frames = [await frame(255), await frame(0), await frame(128)];
-  await sharp(frames, { join: { animated: true } }).gif({ delay: [50, 100, 150], loop: 0 }).toFile(path.join(root, 'clips', 'swing.gif'));
+  fs.writeFileSync(path.join(root, 'clips', 'swing.gif'), await sharp(frames, { join: { animated: true } }).gif({ delay: [50, 100, 150], loop: 0 }).toBuffer());
   // One second at 8 kHz: silent first half, a 0.5 square second half.
   fs.writeFileSync(path.join(pofDir, 'media', 'line.wav'), wav(Array.from({ length: 8000 }, (_, i) => (i < 4000 ? 0 : i % 2 ? 0.5 : -0.5))));
 });
@@ -59,9 +59,15 @@ describe('measureGif', () => {
   it('reads frame times and size from the file and writes the frame strip into the Poof area', async () => {
     const g = await measureGif(path.join(root, 'clips', 'swing.gif'), 'clips/swing.gif', pofDir);
     expect(g).toMatchObject({ frames: [50, 100, 150], durationMs: 300, w: 4, h: 3, strip: 'strips/clips/swing.strip.png' });
-    const strip = await sharp(path.join(pofDir, 'strips', 'clips', 'swing.strip.png')).metadata();
+    const strip = await sharp(fs.readFileSync(path.join(pofDir, 'strips', 'clips', 'swing.strip.png'))).metadata();
     expect([strip.width, strip.height]).toEqual([4, 9]);
     expect(fs.existsSync(path.join(root, 'strips'))).toBe(false);
+  });
+  it('lets go of the game file: it can be replaced and deleted right after', async () => {
+    const clip = path.join(root, 'clips', 'free.gif');
+    fs.copyFileSync(path.join(root, 'clips', 'swing.gif'), clip);
+    await measureGif(clip, 'clips/free.gif', pofDir);
+    expect(() => fs.rmSync(clip)).not.toThrow();
   });
   it('names the strip after the path', () => {
     expect(stripRelOf('media\\a\\b.GIF')).toBe('strips/media/a/b.strip.png');

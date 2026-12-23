@@ -47,7 +47,9 @@ export const stripRelOf = (rel: string): string => `strips/${rel.replace(/\\/g, 
 export interface GifFacts { frames: number[] | number; durationMs?: number; w: number; h: number; strip: string }
 
 export async function measureGif(abs: string, rel: string, pofDir: string): Promise<GifFacts> {
-  const meta = await sharp(abs, { animated: true }).metadata();
+  // Read into memory: given a path, sharp keeps the game's file open after it is done (Windows then refuses to replace it).
+  const gif = fs.readFileSync(abs);
+  const meta = await sharp(gif, { animated: true }).metadata();
   const pages = meta.pages ?? 1;
   const h = meta.pageHeight ?? meta.height;
   if (!meta.width || !h) throw new Error('no frame size in the file');
@@ -58,7 +60,9 @@ export async function measureGif(abs: string, rel: string, pofDir: string): Prom
   const fresh = fs.existsSync(stripAbs) && fs.statSync(stripAbs).mtimeMs >= fs.statSync(abs).mtimeMs;
   if (!fresh) {
     fs.mkdirSync(path.dirname(stripAbs), { recursive: true });
-    await sharp(abs, { animated: true }).png({ compressionLevel: 9, palette: true }).toFile(stripAbs);
+    const tmp = `${stripAbs}.${process.pid}.tmp`; // a half-written strip would count as fresh from then on
+    fs.writeFileSync(tmp, await sharp(gif, { animated: true }).png({ compressionLevel: 9, palette: true }).toBuffer());
+    fs.renameSync(tmp, stripAbs);
   }
   return delay
     ? { frames: delay, durationMs: delay.reduce((s, d) => s + d, 0), w: meta.width, h, strip }
