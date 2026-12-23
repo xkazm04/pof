@@ -137,7 +137,7 @@ function Stage(props: PlanViewProps) {
     const tries = [0.7, 0, -0.7].map((side) => { const signs = signSpots(plan, SLAB, side, name); return { signs, fit: fitView(plan, signs, stage, plate) }; });
     const best = tries.reduce((a, b) => (b.fit.k > a.fit.k * 1.03 ? b : a));
     // A lot under a sign, under the plate or cut by the stage's edge is not offered.
-    // (Not on a phone: the plan rests inside the building there, and the edges are a drag away.)
+    // A phone is judged by the same whole-building fit, though it rests closer.
     const taken = [...best.signs.map((s) => signRect(s, best.fit)), ...(plate ? [plate] : [])];
     const open = lots.filter((l) => {
       const q = cellRect({ x: l.x, y: l.y, w: 1, h: 1 }, best.fit);
