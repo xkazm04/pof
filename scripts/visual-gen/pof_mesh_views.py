@@ -46,7 +46,7 @@ ALPHA_FLOOR = 0.5
 
 def fail(message):
     print("POF_VIEWS_ERROR=%s" % message)
-    sys.exit(0)
+    sys.exit(1)  # the app reads the marker; a person or a shell script reads this
 
 
 def parse_args():

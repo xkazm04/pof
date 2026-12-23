@@ -49,7 +49,7 @@ def marker(key, value):
 
 def fail(message):
     marker("ERROR", message)
-    sys.exit(0)  # markers are the contract; a non-zero exit adds nothing
+    sys.exit(1)  # the app reads the marker; a person or a shell script reads this
 
 
 def parse_args():
