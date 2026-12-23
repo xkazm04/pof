@@ -85,21 +85,20 @@ export function cancelOpenSessions(projectPath: string): number {
   ensureTables();
   const db = getDb();
 
-  const openRows = db.prepare(`
+  // The last end of every tab is worked out once and joined. Asked per started session, it read the
+  // whole log each time: a quarter of a second at 2,000 sessions, growing with their square.
+  const findOpen = db.prepare(`
     SELECT s.* FROM session_log s
-    WHERE s.project_path = ? AND s.event = 'started'
-      AND s.id > COALESCE(
-        (SELECT MAX(s2.id) FROM session_log s2
-         WHERE s2.tab_id = s.tab_id AND s2.event IN ('completed', 'cancelled')),
-        0
-      )
-  `).all(projectPath) as Record<string, unknown>[];
-
-  if (openRows.length === 0) return 0;
-
+    LEFT JOIN (
+      SELECT tab_id, MAX(id) AS id FROM session_log
+      WHERE event IN ('completed', 'cancelled') GROUP BY tab_id
+    ) ended ON ended.tab_id = s.tab_id
+    WHERE s.project_path = ? AND s.event = 'started' AND s.id > COALESCE(ended.id, 0)
+  `);
   const insert = db.prepare(INSERT_SESSION_LOG);
 
-  const batch = db.transaction(() => {
+  const cancelOpen = db.transaction(() => {
+    const openRows = findOpen.all(projectPath) as Record<string, unknown>[];
     for (const row of openRows) {
       insert.run(
         row.tab_id,
@@ -112,8 +111,7 @@ export function cancelOpenSessions(projectPath: string): number {
         null,
       );
     }
+    return openRows.length;
   });
-  batch();
-
-  return openRows.length;
+  return cancelOpen.immediate();
 }
