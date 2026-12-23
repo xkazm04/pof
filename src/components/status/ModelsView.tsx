@@ -78,8 +78,8 @@ export function ModelsView() {
   return (
     <div style={{ maxWidth: 900 }}>
       <p style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-muted)', marginBottom: 'var(--lab-s3)', maxWidth: 720 }}>
-        Which Claude model + thinking effort powers each task class. Seed defaults until the WS3
-        benchmark writes a data-driven winner. Judging runs strongest (opus/high) on purpose.
+        Which Claude model + thinking effort powers each task class. Each one is a starting default until
+        a benchmark picks a winner. Judging runs strongest (opus/high) on purpose.
       </p>
 
       {policyError && (
