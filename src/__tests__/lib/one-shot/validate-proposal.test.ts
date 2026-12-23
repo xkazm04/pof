@@ -22,6 +22,15 @@ describe('validate-proposal', () => {
     expect(issues.some((i) => /off-fire-999/.test(i.message))).toBe(true);
   });
 
+  it('flags a value the prompt never offered, in every closed field', () => {
+    const fields = (catalogId: string, data: Record<string, unknown>) =>
+      validateProposal(catalogId, { name: 'Xy', data }, {}).map((i) => i.field);
+    expect(fields('items', { type: 'Spaceship', rarity: 'Common' })).toEqual(['type']);
+    expect(fields('bestiary', { tier: 'boss', role: 'dancer' })).toEqual(['role']);
+    expect(fields('items', { type: 'Weapon', rarity: 5 })).toEqual(['rarity']);
+    expect(fields('bestiary', { tier: 'boss', role: 'healer' })).toEqual([]);
+  });
+
   it('flags a numeric out of band', () => {
     const proposal = { name: 'X', data: { type: 'Weapon', rarity: 'Common', level: 9999 } };
     const issues = validateProposal('items', proposal, { seededIds: new Set(), bands: { level: { min: 1, max: 20 } } });

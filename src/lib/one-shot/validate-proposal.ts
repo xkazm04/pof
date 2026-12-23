@@ -18,9 +18,22 @@ interface SchemaRule {
   enumLike?: Record<string, string[]>;
 }
 
+/** The closed lists the proposal prompt offers (`dataSchemaFor` in design-prompts.ts): keep the two the same. */
 const SCHEMAS: Record<string, SchemaRule> = {
-  items:     { required: ['type', 'rarity'], enumLike: { rarity: ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'] } },
-  bestiary:  { required: ['tier', 'role'],   enumLike: { tier: ['minion', 'standard', 'elite', 'boss', 'raid-boss'] } },
+  items: {
+    required: ['type', 'rarity'],
+    enumLike: {
+      type: ['Weapon', 'Armor', 'Accessory', 'Consumable', 'Quest', 'Material'],
+      rarity: ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'],
+    },
+  },
+  bestiary: {
+    required: ['tier', 'role'],
+    enumLike: {
+      tier: ['minion', 'standard', 'elite', 'boss', 'raid-boss'],
+      role: ['melee', 'ranged', 'tank', 'caster', 'healer', 'swarm'],
+    },
+  },
 };
 
 export function validateProposal(
@@ -44,8 +57,10 @@ export function validateProposal(
     }
     for (const [f, allowed] of Object.entries(schema.enumLike ?? {})) {
       const v = data[f];
-      if (v !== undefined && typeof v === 'string' && !allowed.includes(v)) {
-        issues.push({ field: f, message: `${f} must be one of ${allowed.join(', ')} (got '${v}')` });
+      // Missing values are the required check's business; anything else must be on the list, text or not.
+      if (v === undefined || v === null || v === '') continue;
+      if (typeof v !== 'string' || !allowed.includes(v)) {
+        issues.push({ field: f, message: `${f} must be one of ${allowed.join(', ')} (got '${typeof v === 'string' ? v : JSON.stringify(v)}')` });
       }
     }
   }
