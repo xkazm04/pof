@@ -117,7 +117,7 @@ html.calm :where(.crate) #track{height:1700vh}
 :where(.crate) .pick [aria-checked=true]{background:var(--ink);color:var(--yellow)}
 :where(.crate) .answer{font-size:max(13.5px,.88em);margin-top:.55em;font-weight:500}
 :where(.crate) .pick .st{display:inline-flex;margin:0 .6em 0 0;vertical-align:-.1em}
-:where(.crate) #listen{min-height:36px;padding:0 1em;margin-right:.6em;border:2.5px solid var(--yellow);background:none;color:var(--yellow);font:700 1em var(--body);letter-spacing:-.02em;cursor:pointer}:where(.crate) #listen:hover,:where(.crate) #listen[aria-pressed=true]{background:var(--yellow);color:var(--ink)}
+:where(.crate) #listen{min-height:36px;padding:0 1em;margin-right:.6em;border:2.5px solid var(--yellow);background:none;color:var(--yellow);font:700 1em var(--body);letter-spacing:-.02em;cursor:pointer}:where(.crate) #listen:hover,:where(.crate) #listen.playing{background:var(--yellow);color:var(--ink)}
 /* small sets of links inside a chapter: where you are, and a way to the others */
 :where(.crate) .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 clamp(10px,1.5vh,16px)}
 :where(.crate) .tabs a,:where(.crate) .stages a{display:inline-flex;align-items:center;min-height:36px;padding:.2em .7em .26em;border:2.5px solid var(--ink);background:var(--paper);color:var(--ink);font-weight:700;font-size:clamp(14px,calc(var(--u)*.9),20px);text-decoration:none;letter-spacing:-.02em;transition:transform .2s var(--ease)}

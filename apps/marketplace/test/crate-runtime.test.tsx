@@ -63,6 +63,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('what a screen reader hears', () => {
+  it('a jump says the heading it leads to; scrolling there says nothing', async () => {
+    open('here');
+    await ready();
+    const place = $('#place');
+    expect(place.getAttribute('role')).toBe('status');
+    expect(place.textContent).toBe('');
+    $('.rail a[data-go="4"]').click();
+    const heading = caption('4').querySelector('h1,h2,h3')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(heading.length).toBeGreaterThan(3);
+    expect(place.textContent).toBe(heading);
+    window.scrollTo(0, 0);
+    expect(place.textContent).toBe(heading);
+  });
+
+  it('a button changes its name or its pressed state, never both', async () => {
+    open('here');
+    await ready();
+    const name = (el: Element) => { const c = el.cloneNode(true) as Element; c.querySelectorAll('[aria-hidden="true"]').forEach((x) => x.remove()); return c.textContent!.trim(); };
+    const motion = $('#motion');
+    const was = motion.getAttribute('aria-pressed');
+    expect(name(motion)).toBe('Motion');
+    motion.click();
+    expect(name(motion)).toBe('Motion');
+    expect(motion.getAttribute('aria-pressed')).not.toBe(was);
+    expect(motion.textContent).toMatch(/Motion on$/);
+    expect($('#listen').hasAttribute('aria-pressed')).toBe(false);
+  });
+});
+
 describe('while the art is on its way', () => {
   it('shows the opening words and says it is loading, and the main button already works', async () => {
     open('stalled');

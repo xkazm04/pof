@@ -71,10 +71,11 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
           </a>
           <Link prefetch={false} className="phonev" href="/">Poof home</Link>
           <a className="phonev" href={PHONE_PATH}>Phone version</a>
-          <button id="motion" type="button" aria-pressed="true"><i aria-hidden="true" /><span>Motion on</span></button>
+          <button id="motion" type="button" aria-pressed="true"><i aria-hidden="true" /><span>Motion <span id="motion-is" aria-hidden="true">on</span></span></button>
           <a className="btn small" href="#agent">Start with an agent</a>
         </header>
 
+        <p id="place" className="vh" role="status" />
         <main>
           <section className="cap title on" data-cap="title">
             <h1 className="vh">What Poof does</h1>
@@ -156,7 +157,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
               <li data-at="114"><St s={STATUS.elevenLabs} />Speech, sound effects and tools for music.</li>
               <li data-at="116.5"><St s={STATUS.voiceCast} />A cast voice for every character.</li>
             </ul>
-            <p className="fine"><button type="button" id="listen" aria-pressed="false">Play the tune</button> Written in code for this page.</p>
+            <p className="fine"><button type="button" id="listen">Play the tune</button> Written in code for this page.</p>
           </article>
           <article className="cap f2" data-cap="sys">
             <Count n="2">Understanding the game</Count>

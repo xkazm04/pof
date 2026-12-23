@@ -289,8 +289,11 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   }
 
   let tween = 0;
+  /** Says where a jump leads: the picture and the words change without the focus moving, so nothing else would. */
+  const place = $('#place');
+  const announce = (T: number) => { const c = caps.find(({ id }) => T >= CUES[id][0] && T < CUES[id][1]), h = c && $('h1,h2,h3', c.el); if (place && h) place.textContent = (h.textContent || '').replace(/\s+/g, ' ').trim(); };
   function go(T: number) {
-    const y = toF(T) * track(); want(wantedChapter(T));
+    const y = toF(T) * track(); want(wantedChapter(T)); announce(T);
     if (S.calm) { scrollTo(0, y); return; }
     const from = scrollY, t0 = performance.now(), dur = 650 + Math.min(3400, Math.abs(y - from) / innerHeight * 330), id = ++tween;
     const step = (n: number) => { if (id !== tween || dead) return; const k = cl((n - t0) / dur); scrollTo(0, lerp(from, y, k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2)); if (k < 1) requestAnimationFrame(step); };
@@ -299,7 +302,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   const stopTween = () => { tween++; };
 
   const motion = $<HTMLButtonElement>('#motion');
-  function setCalm(v: boolean) { poke(); const T = S.T; S.calm = v; root.classList.toggle('calm', v); if (motion) { motion.setAttribute('aria-pressed', String(!v)); const s = motion.querySelector('span'); if (s) s.textContent = v ? 'Motion off' : 'Motion on'; } caps.forEach((c) => { c.on = undefined; (c.at || []).forEach((e) => (e.v = undefined)); }); if (root.classList.contains('ready')) scrollTo(0, toF(T) * track()); read(); }
+  function setCalm(v: boolean) { poke(); const T = S.T; S.calm = v; root.classList.toggle('calm', v); if (motion) { motion.setAttribute('aria-pressed', String(!v)); const s = $('#motion-is'); if (s) s.textContent = v ? 'off' : 'on'; } caps.forEach((c) => { c.on = undefined; (c.at || []).forEach((e) => (e.v = undefined)); }); if (root.classList.contains('ready')) scrollTo(0, toF(T) * track()); read(); }
 
   const ANSWER: Record<PickKind, (i: number) => string> = { hero: (i) => `The ${HEROES[i]} is in. Look out for them in every chapter.`, art: (i) => `${['Codex', 'Higgsfield', 'Leonardo AI'][i]} stays. The others wait in the drawer.`, aud: (i) => `${['ElevenLabs', 'Codex'][i]} stays. Mix in the other any time.` };
   const picks = Object.fromEntries($$('.pick').map((p) => [p.dataset.kind || '', { b: $$('[role=radio]', p), a: $('.answer', p) }])) as Record<PickKind, { b: HTMLElement[]; a: HTMLElement | null }>;
@@ -311,7 +314,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     if (kind === 'hero') { S.tap = 0; if (S.T > 91) S.hop = 0; }
     if (kind === 'aud' && tune.playing) tune.play(i);
   }
-  function listen() { const b = $<HTMLButtonElement>('#listen'); if (!b) return; const set = (v: boolean) => { b.setAttribute('aria-pressed', String(v)); b.textContent = v ? 'Stop the tune' : 'Play the tune'; }; tune.onstop = () => set(false); on(b, 'click', () => { if (tune.playing) tune.stop(); else { tune.play(S.sel.aud); set(true); } }); }
+  function listen() { const b = $<HTMLButtonElement>('#listen'); if (!b) return; const set = (v: boolean) => { b.classList.toggle('playing', v); b.textContent = v ? 'Stop the tune' : 'Play the tune'; }; tune.onstop = () => set(false); on(b, 'click', () => { if (tune.playing) tune.stop(); else { tune.play(S.sel.aud); set(true); } }); }
 
   function wire() {
     ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown', 'pointermove'].forEach((e) => on(window, e, poke, { passive: true }));
