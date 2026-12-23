@@ -325,6 +325,10 @@ writes checks where the request came from, first thing. Three checks exist:
   drives the engine. Refuses another website, and any caller without `POF_OPERATOR_TOKEN` when it is set.
 - `refuseCrossSite` (`src/app/api/_lib/crossSite.ts`): the route keeps the app's own records (progress, canon, ledgers).
   Refuses another website only, so the app's own pages keep saving when a token is set.
+- Both, and the page-token gates below, also refuse a request whose `Host` is not a name of this machine: a page can
+  point its own DNS name here, and then its `Origin` and `Host` agree. `localhost`, IP addresses and the machine's own
+  name (with or without `.local`) pass; list any other name in `POF_ALLOWED_HOSTS` (comma separated). A caller with
+  the operator token is not asked.
 - The page-token gates (`@/lib/game-status/gate`, `@/lib/voice/gate`): only the owner's click may do it.
 
 A folder or file a request asks a visual-gen route to WRITE goes through `writeTargetRefusal`

@@ -1,7 +1,10 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { requireOperator } from '@/lib/api-auth';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
+import { isBrowserFetch } from '@/lib/voice/gate';
 
 /** Minimal stand-in for NextRequest — the guard only reads headers. */
 function req(headers: Record<string, string>) {
@@ -98,6 +101,40 @@ describe('requireOperator — local-dev mode (no token configured)', () => {
     delete process.env.POF_OPERATOR_TOKEN;
     const denied = requireOperator(req({ origin: 'http://localhost:3000' }));
     expect(denied!.status).toBe(403);
+  });
+});
+
+describe('a page that points its own name at this machine', () => {
+  const at = (host: string) => req({ origin: `http://${host}`, host });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is refused by both origin checks and by the page gates, with the setting named', async () => {
+    delete process.env.POF_OPERATOR_TOKEN;
+    for (const host of ['evil.test:3000', 'localhost.evil.test', '127.0.0.1.evil.test', 'notlocalhost']) {
+      for (const denied of [requireOperator(at(host)), refuseCrossSite(at(host)), requireOperator(req({ host }))]) {
+        expect(denied?.status, host).toBe(403);
+        expect((await denied!.json()).error).toContain('POF_ALLOWED_HOSTS');
+      }
+    }
+    const page = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors' };
+    expect(isBrowserFetch(req({ ...page, host: 'evil.test:3000' }).headers)).toBe(false);
+    expect(isBrowserFetch(req({ ...page, host: 'localhost:3000' }).headers)).toBe(true);
+  });
+
+  it('every name of this machine passes, and so does a name the owner lists', () => {
+    delete process.env.POF_OPERATOR_TOKEN;
+    vi.stubEnv('POF_ALLOWED_HOSTS', 'poof.example, Studio.Lan');
+    const own = hostname().toLowerCase().replace(/\.local$/, '');
+    for (const host of ['localhost:3000', 'app.localhost:3000', 'LOCALHOST', '127.0.0.1:3000', '192.168.1.20:3000', '[::1]:3000', `${own}:3000`, `${own}.local:3000`, 'poof.example', 'studio.lan:3000']) {
+      const same = req({ origin: new URL(`http://${host}`).origin, host: new URL(`http://${host}`).host });
+      expect(requireOperator(same), host).toBeNull();
+      expect(refuseCrossSite(same), host).toBeNull();
+    }
+  });
+
+  it('a caller with the operator token is let in at any name', () => {
+    vi.stubEnv('POF_OPERATOR_TOKEN', 'tok');
+    expect(requireOperator(req({ 'x-operator-token': 'tok', host: 'poof.example' }))).toBeNull();
   });
 });
 

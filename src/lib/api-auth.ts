@@ -1,4 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
+import { hostname } from 'node:os';
 import { apiError } from '@/lib/api-utils';
 
 /** Minimal shape this guard needs — satisfied by both NextRequest and the Web `Request`. */
@@ -29,6 +31,10 @@ type HeaderBearing = { headers: { get(name: string): string | null } };
  * therefore stops the cross-site-browser vector and nothing else; anything
  * reachable beyond loopback needs `POF_OPERATOR_TOKEN`.
  *
+ * The same-origin check also passes a page that points its OWN DNS name at this machine: its
+ * `Origin` and its `Host` are both that name. So the `Host` must be a name this machine is known by
+ * (`unknownHostReason`); `refuseCrossSite` and the page-token gates ask the same.
+ *
  * Read handlers (`GET`) are intentionally NOT guarded — they neither mutate the
  * database nor start a process.
  *
@@ -48,11 +54,34 @@ export function requireOperator(req: HeaderBearing): ReturnType<typeof apiError>
 
   // No token configured → local-dev mode. Block only cross-site browser requests;
   // allow same-origin and header-less server-to-server calls.
+  const unknownHost = unknownHostReason(req);
+  if (unknownHost) return apiError(unknownHost, 403);
   const origin = req.headers.get('origin');
   if (origin && !isSameOrigin(origin, req)) {
     return apiError('Forbidden: cross-origin request to a privileged endpoint', 403);
   }
   return null;
+}
+
+/**
+ * Why the address this request was sent to is refused, or null when it is a name of this machine:
+ * localhost and names under it, an IP address, the machine's own name (with or without `.local`), or a
+ * name listed in `POF_ALLOWED_HOSTS` (comma separated). A request without a `Host` was sent by no browser.
+ */
+export function unknownHostReason(req: HeaderBearing): string | null {
+  const host = req.headers.get('host');
+  if (host === null) return null;
+  const url = `http://${host}`;
+  const name = URL.canParse(url) ? plainName(new URL(url).hostname) : '';
+  if (name && (name === 'localhost' || name.endsWith('.localhost') || isIP(name.replace(/^\[|\]$/g, '')) !== 0)) return null;
+  const own = plainName(hostname()).replace(/\.local$/, '');
+  const listed = (process.env.POF_ALLOWED_HOSTS ?? '').split(',').map(plainName).filter(Boolean);
+  if (name && [own, `${own}.local`, ...listed].includes(name)) return null;
+  return `Forbidden: "${name || host}" is not a known name of this machine. Open the app at localhost, or add the name to POF_ALLOWED_HOSTS and restart it.`;
+}
+
+function plainName(name: string): string {
+  return name.trim().toLowerCase().replace(/\.$/, '');
 }
 
 /** Constant-time token compare: a length mismatch is rejected up front (lengths are not secret). */

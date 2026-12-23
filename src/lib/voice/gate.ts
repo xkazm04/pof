@@ -17,6 +17,7 @@
  * against an adversarial process on the owner's machine, and the `/gta --voice` skill forbids that path.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { unknownHostReason } from '@/lib/api-auth';
 
 export const GATE_HEADER = 'x-voice-gate';
 /** A page token lives 10 minutes; the room refreshes it at half-life. */
@@ -31,11 +32,11 @@ type Headers = { get(name: string): string | null };
 
 const sign = (payload: string): string => createHmac('sha256', SECRET).update(payload).digest('base64url');
 
-/** True only for a request a browser page made with fetch() on this origin. */
+/** True only for a request a browser page made with fetch() on this origin, at a name of this machine. */
 export function isBrowserFetch(h: Headers): boolean {
   const site = h.get('sec-fetch-site');
   const mode = h.get('sec-fetch-mode');
-  return site === 'same-origin' && (mode === 'cors' || mode === 'same-origin');
+  return site === 'same-origin' && (mode === 'cors' || mode === 'same-origin') && unknownHostReason({ headers: h }) === null;
 }
 
 export function mintGateToken(now = Date.now()): { token: string; expiresAt: number } {
