@@ -302,6 +302,9 @@ ordered list, `TEARDOWN_STEPS`, run by `transitionProject({ kind, from })`:
 is module-scoped (`let db: Database.Database | null`). On first call it: creates the `.pof/`
 directory if missing, opens the database, sets `PRAGMA journal_mode = WAL`, then runs all `CREATE
 TABLE IF NOT EXISTS` DDL (plus inline column-migration `ALTER TABLE` guards for schema evolution).
+A database behind `SCHEMA_VERSION` is upgraded in one `BEGIN IMMEDIATE` transaction that re-reads
+`user_version` under the lock, so two processes that open it at once upgrade it once and a failed
+upgrade leaves the file as it was.
 
 **Two migration shapes, in this order.** Prefer **additive**: a `PRAGMA table_info(...)` probe plus
 `ALTER TABLE ... ADD COLUMN` for a new nullable column (the pattern used throughout `*-db.ts`).

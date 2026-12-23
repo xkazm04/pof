@@ -82,9 +82,19 @@ function bootstrap(conn: Database.Database): void {
   // current schema version — they are idempotent guards whose only job is the initial
   // upgrade, so re-running the PRAGMA table_info / sqlite_master scans on every cold
   // start is pure waste.
-  const schemaVersion = conn.pragma('user_version', { simple: true }) as number;
-  const needsMigrations = schemaVersion < SCHEMA_VERSION;
+  const isBehind = () => (conn.pragma('user_version', { simple: true }) as number) < SCHEMA_VERSION;
+  if (!isBehind()) {
+    applySchema(conn, false);
+    return;
+  }
+  // An upgrade looks at the columns and then adds the missing ones. Scripts and pof-mcp open this
+  // file too, so it holds the write lock from the first look to the version stamp, and asks for the
+  // version again once it has the lock: whoever came second finds the work done. The migrations'
+  // own transactions become savepoints inside this one.
+  conn.transaction(() => applySchema(conn, isBehind())).immediate();
+}
 
+function applySchema(conn: Database.Database, needsMigrations: boolean): void {
   conn.exec(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
