@@ -13,8 +13,10 @@
  *   #           --force-rig (skip the anatomy gate — a wrong rig SUCCEEDS, so opt in only)
  *   #           --rig-model <version> (override the pin; normally leave it to the pin)
  *   #           --anim-task <id> (COLLECT an already-bought retarget: polls + downloads, issues
- *   #           no POST. Needs only --output. A poll timeout or failed download prints
- *   #           POF_TRIPO_RESUME=<the exact flags>, mirroring pof_tripo.mjs.)
+ *   #           no POST. Needs only --output.)
+ *   # Every failure that leaves a paid task usable (poll window spent, dropped connection,
+ *   # failed or empty download, a retarget Tripo would not start) prints
+ *   # POF_TRIPO_RESUME=<the exact flags>, mirroring pof_tripo.mjs. --rig-task waits for the rig.
  *   # POF_TRIPO_ANIM_POLL_MS overrides the 600000 ms poll window (tests, short probes).
  *
  * THE RIG MODEL IS PINNED, NOT INHERITED. This script used to send `animate_rig` with no
@@ -56,14 +58,21 @@ async function post(body) {
 }
 async function get(id) {
   const res = await fetch(`${BASE}/task/${id}`, { headers: { ...auth() } });
+  // A key or id Tripo rejects will be rejected for the whole window; a 429 or 5xx passes.
+  if (res.status >= 400 && res.status < 500 && res.status !== 429) throw recoverable(new Error(`poll ${res.status}`));
   return res.json().catch(() => ({}));
+}
+/** Mark an error whose paid task can still be collected. */
+function recoverable(e) {
+  e.recoverable = true;
+  return e;
 }
 
 /**
  * Create a task (or, with `existingId`, adopt one already paid for), poll to success, return
  * the full output object. A poll timeout is `recoverable`: the task id is still good.
  */
-async function runTask(label, body, maxMs = 600000, existingId = undefined) {
+async function runTask(label, body, maxMs, existingId = undefined) {
   let id = existingId;
   if (!id) {
     const created = await post(body);
@@ -76,7 +85,16 @@ async function runTask(label, body, maxMs = 600000, existingId = undefined) {
   taskIds[label] = id;
   const deadline = Date.now() + maxMs;
   while (Date.now() < deadline) {
-    const s = await get(id);
+    let s;
+    try {
+      s = await get(id);
+    } catch (e) {
+      if (e.recoverable) throw e;
+      // A dropped connection says nothing about the task: it is paid for and still running.
+      console.log(`POF_TRIPO_STATUS=${label}:unreadable progress=?`);
+      await sleep(4000);
+      continue;
+    }
     const d = s.data || {};
     const status = String(d.status || '').toLowerCase();
     console.log(`POF_TRIPO_STATUS=${label}:${status} progress=${d.progress ?? '?'}`);
@@ -84,16 +102,16 @@ async function runTask(label, body, maxMs = 600000, existingId = undefined) {
     if (['failed', 'cancelled', 'banned', 'expired', 'unknown'].includes(status)) throw new Error(`${label} task ${status}`);
     await sleep(4000);
   }
-  const err = new Error(`${label} timed out`);
-  err.recoverable = true;
-  throw err;
+  throw recoverable(new Error(`${label} timed out`));
 }
 
-/** The retarget is paid for once its id exists; print the flags that collect it without a POST. */
+/** Print the flags that carry on from the last task paid for: the retarget, else the rig. */
 function printResume(a) {
-  if (!taskIds.anim) return;
-  const fmt = a.format ? ` --format ${a.format}` : '';
-  console.log(`POF_TRIPO_RESUME=--anim-task ${taskIds.anim} --output ${JSON.stringify(resolve(a.output))}${fmt}`);
+  const tail = ` --output ${JSON.stringify(resolve(a.output))}${a.format ? ` --format ${a.format}` : ''}`;
+  if (taskIds.anim) console.log(`POF_TRIPO_RESUME=--anim-task ${taskIds.anim}${tail}`);
+  else if (taskIds.rig) {
+    console.log(`POF_TRIPO_RESUME=--rig-task ${taskIds.rig} --animation ${a.animation || 'preset:run'}${tail}${a['no-geometry'] ? ' --no-geometry' : ''}`);
+  }
 }
 
 async function main() {
@@ -106,6 +124,7 @@ async function main() {
   }
   const format = a.format || 'fbx';
   const animation = a.animation || 'preset:run';
+  const pollMs = Number(process.env.POF_TRIPO_ANIM_POLL_MS) || 600000;
 
   try {
     // 1. Rig (unless a rig task id was supplied).
@@ -136,7 +155,7 @@ async function main() {
       const pre = await runTask('prerigcheck', {
         type: 'animate_prerigcheck',
         original_model_task_id: a['model-task'],
-      });
+      }, pollMs);
       const riggable = pre.output.riggable;
       const detected = pre.output.rig_type;
       console.log(`POF_TRIPO_PRERIG=riggable=${riggable} rig_type=${detected ?? 'unknown'}`);
@@ -165,8 +184,11 @@ async function main() {
         rig_type: wantRig,
         spec: a.spec || 'tripo',
       };
-      const rig = await runTask('rig', rigBody);
+      const rig = await runTask('rig', rigBody, pollMs);
       rigTaskId = rig.id;
+    } else if (rigTaskId && !given('anim-task')) {
+      // A resumed rig may still be running, and a failed one must not buy a retarget.
+      await runTask('rig', undefined, pollMs, rigTaskId);
     }
 
     // 2. Retarget a preset animation onto the rigged model, baked, with geometry.
@@ -178,16 +200,22 @@ async function main() {
       bake_animation: true,
       export_with_geometry: a['no-geometry'] ? false : true,
     };
-    const pollMs = Number(process.env.POF_TRIPO_ANIM_POLL_MS) || 600000;
-    const ret = await runTask('anim', retBody, pollMs, given('anim-task') ? a['anim-task'] : undefined);
+    const ret = await runTask('anim', retBody, pollMs, given('anim-task') ? a['anim-task'] : undefined)
+      .catch((e) => { throw taskIds.anim ? e : recoverable(e); }); // no retarget was bought: the rig is still good
 
     const url = ret.output.model || ret.output.pbr_model || ret.output.base_model || ret.output.rigged_model;
     if (!url) { console.log(`POF_TRIPO_ERROR=no model url in retarget output: ${JSON.stringify(ret.output).slice(0, 300)}`); process.exitCode = 1; return; }
-    const dl = await fetch(url);
-    if (!dl.ok) { console.log(`POF_TRIPO_ERROR=download ${dl.status}`); printResume(a); process.exitCode = 1; return; }
     const outPath = resolve(a.output);
-    mkdirSync(dirname(outPath), { recursive: true });
-    writeFileSync(outPath, Buffer.from(await dl.arrayBuffer()));
+    try {
+      const dl = await fetch(url);
+      if (!dl.ok) throw new Error(`download ${dl.status}`);
+      const bytes = Buffer.from(await dl.arrayBuffer());
+      if (bytes.length === 0) throw new Error('download was empty');
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, bytes);
+    } catch (e) {
+      throw recoverable(e); // the task succeeded: a fresh poll hands out the URL again
+    }
     console.log(`POF_TRIPO_BYTES=${statSync(outPath).size}`);
     console.log(`POF_TRIPO_DONE=${outPath}`);
   } catch (e) {

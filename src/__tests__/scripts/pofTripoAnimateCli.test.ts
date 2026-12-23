@@ -3,6 +3,8 @@
  * scripts/visual-gen/pof_tripo_animate.mjs, driven in a real child with a stubbed fetch.
  * FAKES ONLY: nothing here reaches Tripo.
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { runVisualGenCli, type StubRule } from '@/__tests__/scripts/visualGenCliHarness';
 
@@ -70,6 +72,52 @@ describe('pof_tripo_animate.mjs', () => {
       const r = run(OK, [...rules({ riggable: true, rig_type: 'biped' }).slice(0, 4), { method: 'GET', match: 'cdn.test', responses: [{ status: 500, body: 'x' }] }]);
       expect(r.stdout).toContain('POF_TRIPO_ERROR=download 500');
       expect(resumeFlags(r.stdout)).toContain('--anim-task anim');
+    });
+
+    it('one dropped poll does not end a run whose retarget is paid for', () => {
+      const r = rules({ riggable: true, rig_type: 'biped' });
+      r[3].responses.unshift({ drop: 'fetch failed' });
+      const out = run(OK, r);
+      expect(out.stdout).toContain('POF_TRIPO_DONE=');
+      expect(out.calls.filter((c) => c.startsWith('POST'))).toHaveLength(3);
+    });
+
+    it.each([
+      ['a dropped download', { drop: 'fetch failed' }],
+      ['an empty download', { body: '' }],
+    ])('%s prints the resume flags and writes no file', (_name, answer) => {
+      const r = run(OK, [...rules({ riggable: true, rig_type: 'biped' }).slice(0, 4), { method: 'GET', match: 'cdn.test', responses: [answer] }]);
+      expect(r.stdout).not.toContain('POF_TRIPO_DONE=');
+      expect(r.status).toBe(1);
+      expect(resumeFlags(r.stdout)).toContain('--anim-task anim');
+      expect(existsSync(join(r.dir, 'o.fbx'))).toBe(false);
+    });
+
+    it('a rig that outlives its poll window can be collected, with 1 POST left to pay', () => {
+      const waiting = stuck();
+      waiting[2].responses = [{ body: { code: 0, data: { status: 'running', progress: 10 } } }];
+      const first = runEnv([...OK, '--animation', 'preset:walk'], waiting);
+      expect(first.stdout).toContain('POF_TRIPO_ERROR=rig timed out');
+      const [head, outJson] = resumeFlags(first.stdout).split(' --output ');
+      expect(head).toBe('--rig-task rig --animation preset:walk');
+      const later = rules({});
+      later[0].responses = [task('anim')];
+      const again = run([...head.split(' '), '--output', JSON.parse(outJson) as string], later);
+      expect(again.stdout).toContain('POF_TRIPO_DONE=');
+      expect(again.calls.filter((c) => c.startsWith('POST'))).toHaveLength(1);
+      expect(again.calls.findIndex((c) => c.includes('/task/rig'))).toBe(0); // waits for the rig before paying
+    });
+
+    it('a retarget Tripo refuses to start keeps the paid rig', () => {
+      const r = rules({ riggable: true, rig_type: 'biped' });
+      r[0].responses = [task('pre'), task('rig'), { body: { code: 2010, message: 'not enough credit' } }];
+      expect(resumeFlags(run(OK, r).stdout)).toContain('--rig-task rig');
+    });
+
+    it('control: a rig that failed has nothing to resume', () => {
+      const r = rules({ riggable: true, rig_type: 'biped' });
+      r[2].responses = [{ body: { code: 0, data: { status: 'failed' } } }];
+      expect(run(OK, r).stdout).not.toContain('POF_TRIPO_RESUME=');
     });
 
     it('--anim-task collects the file with 0 POST', () => {
