@@ -122,7 +122,8 @@ export function buildStepProducePrompt(
   const canon = canonContextFor(inForce, catalogId, canonCategoriesForStep(spec));
   // Quality Program WS1: the professional-grade pack for this deliverable class (the judge's
   // own craft checklist), so production aims at the bar the judge enforces.
-  const cls = catalogId ? deliverableClassOf(getStepFact(catalogId, spec.label)?.deliverable ?? '', catalogId) : null;
+  // Routed by the step too, as the judge routes it: without the label a wireframe was asked for as a glyph.
+  const cls = catalogId ? deliverableClassOf(getStepFact(catalogId, spec.label)?.deliverable ?? '', catalogId, spec.label) : null;
   const pack = cls && catalogId ? qualityPack(cls, catalogId) : '';
   // The step's OWN authored wiring contract + criteria — the thing its L2 checker grades.
   const contract = stepContractBlock(spec, entity);
