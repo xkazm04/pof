@@ -597,8 +597,10 @@ export function deriveCell(
   const strictPass = !!bindingPass && bindingPass.v.score >= BANDS.shippable;
 
   let grade: CellGrade;
-  if (counts.pass > 0 && bestPassTier && GATE_TIERS.has(bestPassTier)) grade = 'verified';
-  else if (judgedFail && counts.pass > 0) grade = 'attention';
+  // A binding judge fail is read FIRST. An L3/L4 pass proves the step runs, not that what the judge
+  // read is any good, and the step's own banner (`bridgeJudgeVerdict`) answers `fail` for it.
+  if (judgedFail && counts.pass > 0) grade = 'attention';
+  else if (counts.pass > 0 && bestPassTier && GATE_TIERS.has(bestPassTier)) grade = 'verified';
   else if (unpowered) grade = 'unpowered';
   // A strict judge (Opus, reading the actual content) scoring >=90 under rubric v2+ is stronger
   // proof than a shape-only checker — so it verifies the cell as long as SOMETHING was produced
