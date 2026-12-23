@@ -1,5 +1,7 @@
 # UE concepts & followups
 
+> **A record, not a description of the app.** Poof no longer drives Unreal. The code these pages name (`src/lib/ue-launch`, the test gate runner, the bridge) and the three plans under "Related" are in git only: `git show before-floor-first:<path>`. What still helps in Unreal is in [the UE5 knowledge pages](../../knowledge/ue5/README.md).
+
 Durable, future-session-oriented notes for PoF's **Unreal Engine integration** —
 the autonomy/tooling work that turns UE into something PoF can drive headlessly and
 verify. Unlike `docs/superpowers/specs/` (per-change design artifacts) these are the
