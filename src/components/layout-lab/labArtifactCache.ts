@@ -223,7 +223,8 @@ export function retryArtifacts(catalogId: string, entityId?: string): void {
  * — no second fetch, and no race with whichever effect happens to re-`ensure` first.
  *
  * A per-entity refresh also drops the whole-catalog key, so the matrix and the coach
- * re-read that catalog rather than keeping a snapshot this refresh has just disproved.
+ * re-read that catalog rather than keeping a snapshot this refresh has just disproved. A
+ * whole-catalog refresh drops every entity key for the same reason, once its rows have landed.
  * Stale-response handling matches `ensureArtifacts`: a superseded result is returned to
  * the caller but never written to the cache.
  */
@@ -241,6 +242,13 @@ export async function refreshArtifacts(catalogId: string, entityId?: string): Pr
   if (entityId && store.has(catalogId)) {
     seqByKey.set(catalogId, (seqByKey.get(catalogId) ?? 0) + 1);
     store.delete(catalogId);
+  }
+  if (!entityId && res.ok) {
+    for (const k of [...store.keys()]) {
+      if (!k.startsWith(`${catalogId}|`)) continue;
+      seqByKey.set(k, (seqByKey.get(k) ?? 0) + 1);
+      store.delete(k);
+    }
   }
   if (res.ok) bumpEpoch(catalogId);
   // A refresh has just PROVED the server moved, so the catalog's blob-free projection of the

@@ -17,6 +17,29 @@ beforeEach(() => { _resetArtifactCache(); full.mockReset(); summary.mockReset();
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
+describe('refreshArtifacts for a whole catalog', () => {
+  it('drops the entity copies, so an entity opened earlier is read again', async () => {
+    full.mockResolvedValueOnce({ ok: true, data: [row('e1', 'deferred')] });
+    ensureArtifacts('items', 'e1');
+    await settle();
+    expect(getCachedArtifacts('items', 'e1').loaded).toBe(true);
+
+    full.mockResolvedValueOnce({ ok: true, data: [row('e1', 'pass')] });
+    await act(async () => { await refreshArtifacts('items'); });
+    expect(getCachedArtifacts('items').arts[0].status).toBe('pass');
+    expect(getCachedArtifacts('items', 'e1').loaded).toBe(false);
+  });
+
+  it('keeps the entity copies when the refresh failed: they are still the last known truth', async () => {
+    full.mockResolvedValueOnce({ ok: true, data: [row('e1', 'pass')] });
+    ensureArtifacts('items', 'e1');
+    await settle();
+    full.mockResolvedValueOnce({ ok: false, error: 'HTTP 500' });
+    await act(async () => { await refreshArtifacts('items'); });
+    expect(getCachedArtifacts('items', 'e1').loaded).toBe(true);
+  });
+});
+
 describe('useDerivedLifecycle', () => {
   it('asks again when the catalog it shows has moved, and not when another one has', async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: [] }) }) as unknown as Response);
