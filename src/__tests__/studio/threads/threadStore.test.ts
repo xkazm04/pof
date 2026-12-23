@@ -12,7 +12,7 @@ vi.mock('@/lib/claude-terminal/cli-service', () => ({
 
 import { makeStudioFixture, uniqueSlug, type StudioFixture } from '@/__tests__/studio/threads/studioFixture';
 import {
-  closeThread, createThread, ensureInboxThread, getThreadRow, listThreadRows, markTurnDone, markTurnLive, readMessages,
+  closeThread, createThread, ensureInboxThread, getThreadRow, getThreadRowById, listThreadRows, markTurnDone, markTurnLive, readMessages,
   toThreadView, updateThread, validateCreate,
 } from '@/lib/studio/threadStore';
 import { subscribeStudio } from '@/lib/studio/studioEvents';
@@ -79,6 +79,57 @@ describe('createThread', () => {
     if (!b.ok) throw new Error(b.error.reason);
     expect(b.data.row.id).toBe(failed.id);
     expect((await b.data.prepared).state).toBe('idle');
+  });
+
+  describe('a preparation the server did not live to finish', () => {
+    /** The row and the disk as a restart in the middle leaves them: `preparing`, a checkout, its branch, no job. */
+    const cutShort = async (stem: string) => {
+      const slug = uniqueSlug(stem);
+      const made = createThread('gtai', { slug, title: 'Cut short' });
+      if (!made.ok) throw new Error(made.error.reason);
+      expect(toThreadView(getThreadRowById(made.data.row.id)!).state).toBe('preparing');
+      const row = await made.data.prepared;
+      updateThread(row.id, { state: 'preparing', worktree: null });
+      return { slug, id: row.id, folder: path.join(fx.worktrees, `studio-${slug}`), branch: `studio/${slug}` };
+    };
+    const branchTip = (b: string) => fx.git(fx.gtai, 'branch', '--list', b, '--format=%(objectname)').trim();
+
+    it('reads as failed with the reason, and creating it again clears the leftovers and works', async () => {
+      const t = await cutShort('cut-retry');
+      const view = toThreadView(getThreadRowById(t.id)!);
+      expect(view.state).toBe('failed');
+      expect(view.reason).toMatch(/server restarted while the workspace was being made/);
+      fs.writeFileSync(path.join(t.folder, 'half-written.bin'), 'x');
+      const again = createThread('gtai', { slug: t.slug, title: 'Again' });
+      if (!again.ok) throw new Error(again.error.reason);
+      const row = await again.data.prepared;
+      expect(row).toMatchObject({ id: t.id, state: 'idle', worktree: t.folder });
+      expect(fs.existsSync(path.join(t.folder, 'half-written.bin'))).toBe(false);
+    });
+
+    it('can be closed: the half-made workspace and its empty branch go', async () => {
+      const t = await cutShort('cut-close');
+      const closed = await closeThread('gtai', t.slug);
+      if (!closed.ok) throw new Error(closed.error.reason);
+      expect(closed.data.state).toBe('closed');
+      expect(fs.existsSync(t.folder)).toBe(false);
+      expect(branchTip(t.branch)).toBe('');
+    });
+
+    it('a branch that holds commits is never cleared', async () => {
+      const t = await cutShort('cut-commits');
+      fs.writeFileSync(path.join(t.folder, 'work.md'), 'work');
+      fx.git(t.folder, 'add', 'work.md');
+      fx.git(t.folder, 'commit', '-q', '-m', 'work');
+      const tip = branchTip(t.branch);
+      const again = createThread('gtai', { slug: t.slug, title: 'Again' });
+      if (!again.ok) throw new Error(again.error.reason);
+      const row = await again.data.prepared;
+      expect(row.state).toBe('failed');
+      expect(row.reason).toMatch(/holds 1 commit/);
+      expect(branchTip(t.branch)).toBe(tip);
+      expect(fs.existsSync(path.join(t.folder, 'work.md'))).toBe(true);
+    });
   });
 
   it('refuses a game without Studio', () => {

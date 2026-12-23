@@ -100,6 +100,33 @@ export interface PreparedWorktree {
 const hasBranch = async (paths: Pick<StudioPaths, 'engineRoot'>, branch: string, git: GitRun) =>
   (await git(paths.engineRoot, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])).ok;
 
+/** Take away a worktree that was never finished and the branch made for it. Best effort: the caller reports why. */
+async function dropHalfMade(paths: StudioPaths, worktree: string, branch: string, git: GitRun): Promise<void> {
+  // A killed checkout leaves the worktree LOCKED ("initializing"): unlock first, remove, prune the record.
+  await git(paths.engineRoot, ['worktree', 'unlock', worktree]);
+  await git(paths.engineRoot, ['worktree', 'remove', '--force', '--force', worktree]);
+  await git(paths.engineRoot, ['worktree', 'prune']);
+  await git(paths.engineRoot, ['branch', '-D', branch]);
+  try { if (fs.existsSync(worktree)) fs.rmSync(worktree, { recursive: true, force: true }); } catch { /* the caller's next step names what is left */ }
+}
+
+/**
+ * Clear what a preparation left when the server stopped in the middle of it: the thread never became ready, so nobody
+ * worked there. A branch that holds a commit is refused all the same, and then nothing is removed.
+ */
+export async function clearHalfMade(paths: StudioPaths, slug: string, git: GitRun = runGit): Promise<Result<void, string>> {
+  if (!STUDIO_SLUG.test(slug)) return err(`slug ${JSON.stringify(slug)} is not a Studio slug`);
+  const branch = studioBranch(slug);
+  if (await hasBranch(paths, branch, git)) {
+    const ahead = await git(paths.engineRoot, ['rev-list', '--count', `${paths.base}..refs/heads/${branch}`]);
+    if (!ahead.ok) return ahead;
+    const n = Number(ahead.data.trim());
+    if (n !== 0) return err(`branch ${branch} holds ${n} commit${n === 1 ? '' : 's'}; it was left as it is, pick another slug`);
+  }
+  await dropHalfMade(paths, worktreePathFor(paths, slug), branch, git);
+  return ok(undefined);
+}
+
 /**
  * Make the thread's worktree. On a failure after `worktree add`, the half-made worktree and its fresh branch are removed.
  * A branch that is already there holds a closed thread's work: it is refused before anything runs, so the undo only ever
@@ -115,12 +142,7 @@ export async function prepareWorktree(paths: StudioPaths, slug: string, git: Git
     return err(`cannot create ${paths.worktreesDir}: ${e instanceof Error ? e.message : 'mkdir failed'}`);
   }
   const undo = async (reason: string): Promise<Result<never, string>> => {
-    // A killed checkout leaves the worktree LOCKED ("initializing"): unlock first, remove, prune the record.
-    await git(paths.engineRoot, ['worktree', 'unlock', worktree]);
-    await git(paths.engineRoot, ['worktree', 'remove', '--force', '--force', worktree]);
-    await git(paths.engineRoot, ['worktree', 'prune']);
-    await git(paths.engineRoot, ['branch', '-D', branch]);
-    try { if (fs.existsSync(worktree)) fs.rmSync(worktree, { recursive: true, force: true }); } catch { /* reported by the reason */ }
+    await dropHalfMade(paths, worktree, branch, git);
     return err(reason);
   };
 

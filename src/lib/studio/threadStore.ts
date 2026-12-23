@@ -8,8 +8,9 @@
  * removes the worktree, keeps the branch, and is refused while a turn runs. The inbox (`inbox`) has no worktree.
  *
  * Process-local truth (on `globalThis`, so a hot reload keeps it and a restart loses it, exactly like cli-service's
- * executions): which threads have a LIVE turn in this process, and which are busy closing. `interrupted` is derived
- * from it: a row stored `running` whose turn is not live here and whose execution cli-service does not know.
+ * executions): which threads have a LIVE turn in this process, which are being prepared, and which are busy closing.
+ * `interrupted` is derived from it: a row stored `running` whose turn is not live here and whose execution cli-service
+ * does not know. So is a preparation the server did not live to finish: it reads `failed`, and can be retried or closed.
  */
 import { getStudioDb } from '@/lib/studio/studioDb';
 import { publishStudioEvent } from '@/lib/studio/studioEvents';
@@ -23,7 +24,7 @@ import {
   type StudioMessage, type StudioThread, type StudioThreadState,
 } from '@/lib/studio/studioTypes';
 import {
-  prepareWorktree, removeWorktree, studioBranch, studioPathsFor, type GitRun, type PreparedWorktree, type StudioPaths,
+  clearHalfMade, prepareWorktree, removeWorktree, studioBranch, studioPathsFor, type GitRun, type PreparedWorktree, type StudioPaths,
 } from '@/lib/studio/worktree';
 import { ok, err, type Result } from '@/types/result';
 import { logger } from '@/lib/logger';
@@ -66,9 +67,10 @@ const nowIso = () => new Date().toISOString();
 
 // ── Process-local turn registry ───────────────────────────────────────────────────────────────────────────
 
-interface Live { turns: Set<number>; busy: Map<number, string> }
+interface Live { turns: Set<number>; busy: Map<number, string>; preparing?: Set<number> }
 const g = globalThis as typeof globalThis & { __pofStudioLive?: Live };
 const live: Live = (g.__pofStudioLive ??= { turns: new Set(), busy: new Map() });
+const preparing = (live.preparing ??= new Set<number>());
 
 /** The runner holds this from the lock until the turn is fully settled (fence checked). */
 export function markTurnLive(threadId: number): void { live.turns.add(threadId); }
@@ -130,13 +132,18 @@ export function isInterrupted(row: ThreadRow): boolean {
   return !row.executionId || getExecution(row.executionId) === undefined;
 }
 
-/** The wire view: derives `interrupted`, counts open asks (pass `asks` when mapping many rows of one game). */
+/** True when the stored `preparing` row has no preparation in this process (a restart cut it short). */
+const isPreparationLost = (row: ThreadRow): boolean => row.state === 'preparing' && !preparing.has(row.id);
+
+/** The wire view: derives `interrupted` and a lost preparation, counts open asks (pass `asks` when mapping many rows of one game). */
 export function toThreadView(row: ThreadRow, asks?: Map<string, number>): StudioThread {
   const interrupted = isInterrupted(row);
-  const reason = interrupted ? 'The server lost this turn (it restarted while the turn ran). Send a message to continue.' : row.reason;
+  const lost = isPreparationLost(row);
+  const reason = interrupted ? 'The server lost this turn (it restarted while the turn ran). Send a message to continue.'
+    : lost ? 'The server restarted while the workspace was being made. Create the thread again to retry, or close it.' : row.reason;
   return {
     gameId: row.gameId, slug: row.slug, title: row.title,
-    state: interrupted ? 'interrupted' : row.state,
+    state: interrupted ? 'interrupted' : lost ? 'failed' : row.state,
     ...(reason ? { reason } : {}),
     branch: row.branch,
     ...(row.worktree ? { worktree: row.worktree } : {}),
@@ -232,7 +239,8 @@ export function createThread(
   const paths = studioPathsFor(gameId, { env: deps.env });
   if (!paths.ok) return err({ status: 409, reason: paths.error });
   const existing = getThreadRow(gameId, slug);
-  if (existing && existing.state !== 'failed') {
+  const lost = existing !== undefined && isPreparationLost(existing);
+  if (existing && existing.state !== 'failed' && !lost) {
     return err({ status: 409, reason: `a thread named ${slug} already exists for ${gameId} (${existing.state})` });
   }
   const at = nowIso();
@@ -250,15 +258,19 @@ export function createThread(
     ).run(gameId, slug, title, studioBranch(slug), at, at);
     id = Number(info.lastInsertRowid);
   }
+  preparing.add(id);
   const row = getThreadRowById(id)!;
   publishStudioEvent(gameId, slug, { type: 'thread', thread: toThreadView(row) });
-  const prepared = runPreparation(row, paths.data, deps.git);
+  const prepared = runPreparation(row, paths.data, lost, deps.git).finally(() => preparing.delete(id));
   return ok({ row, prepared });
 }
 
-async function runPreparation(row: ThreadRow, paths: StudioPaths, git?: GitRun): Promise<ThreadRow> {
+async function runPreparation(row: ThreadRow, paths: StudioPaths, leftovers: boolean, git?: GitRun): Promise<ThreadRow> {
   let r: Result<PreparedWorktree, string>;
-  try { r = await prepareWorktree(paths, row.slug, git); } catch (e) {
+  try {
+    const cleared = leftovers ? await clearHalfMade(paths, row.slug, git) : ok(undefined);
+    r = cleared.ok ? await prepareWorktree(paths, row.slug, git) : cleared;
+  } catch (e) {
     r = err(e instanceof Error ? e.message : 'worktree preparation threw');
   }
   if (!r.ok) {
@@ -278,7 +290,8 @@ export async function closeThread(gameId: GameId, slug: string, deps: StoreDeps 
   if (!row) return err({ status: 404, reason: `no thread ${slug} for ${gameId}` });
   if (slug === INBOX_SLUG) return err({ status: 409, reason: 'the inbox cannot be closed' });
   if (row.state === 'closed') return err({ status: 409, reason: 'the thread is already closed' });
-  if (row.state === 'preparing') return err({ status: 409, reason: 'the workspace is still being prepared' });
+  const lost = isPreparationLost(row);
+  if (row.state === 'preparing' && !lost) return err({ status: 409, reason: 'the workspace is still being prepared' });
   if (isTurnLive(row.id)) return err({ status: 409, reason: 'a turn is running; stop it first' });
   const busy = threadBusy(row.id);
   if (busy) return err({ status: 409, reason: `the thread is busy (${busy})` });
@@ -290,8 +303,16 @@ export async function closeThread(gameId: GameId, slug: string, deps: StoreDeps 
       const removed = await removeWorktree(paths.data, row.worktree, deps.git);
       if (!removed.ok) return err({ status: 409, reason: removed.error });
     }
+    if (lost) {
+      const paths = studioPathsFor(gameId, { env: deps.env });
+      if (!paths.ok) return err({ status: 409, reason: paths.error });
+      const cleared = await clearHalfMade(paths.data, slug, deps.git);
+      if (!cleared.ok) return err({ status: 409, reason: cleared.error });
+    }
     const closed = updateThread(row.id, { state: 'closed', reason: null, worktree: null, executionId: null });
-    appendMessage(closed, 'system', `Closed. The workspace was removed; the work stays on branch ${row.branch}.`);
+    appendMessage(closed, 'system', lost
+      ? 'Closed. The workspace was never finished; what was left of it was removed.'
+      : `Closed. The workspace was removed; the work stays on branch ${row.branch}.`);
     return ok(closed);
   } finally {
     live.busy.delete(row.id);

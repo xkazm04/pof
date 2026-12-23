@@ -140,6 +140,9 @@ media and verdict writes work as for any night. "Where it stands" skips it when 
 - **Interrupted** is derived at read time (`toThreadView`). A row stored `running` reads `interrupted` when no turn is
   live in this process and cli-service does not know its `executionId`, which is what happens after a server restart.
   An interrupted thread can start a new turn.
+- **A preparation cut short** is derived the same way. A row stored `preparing` with no preparation in this process
+  (a restart in the middle of a checkout) reads `failed`. Creating the slug again, or closing the thread, first clears
+  the half-made worktree and its branch (`clearHalfMade`), and refuses when that branch holds a commit.
 - **openAsks** counts the unanswered asks on the decisions lane `studio-<slug>` (from the asks and answers files).
 - **Close** (`closeThread`) is refused while a turn runs, while the thread is preparing, and for the inbox. It is also
   refused when the worktree holds uncommitted work, because that work would be lost; the refusal says so. Otherwise
