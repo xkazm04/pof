@@ -100,6 +100,17 @@ it('says a stream that stays broken, and opens a refused one again', async () =>
   stop();
 });
 
+it('asks once when the stream opens: a write announced before that was not heard', async () => {
+  const p = await page();
+  const refresh = vi.fn(), stop = p.watchGame('g1', refresh);
+  await tick(5000);
+  expect(refresh).not.toHaveBeenCalled();
+  act(() => { Stream.all[0].readyState = 1; Stream.all[0].onopen?.(); });
+  await tick(5000);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  stop();
+});
+
 it('names a broken theme file, apart from old facts, until it reads again', async () => {
   themeBroken = true;
   const p = await page();

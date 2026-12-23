@@ -2,8 +2,8 @@
 
 /**
  * When the open game may have moved on, and the page should ask: the game's status stream (one `status.changed` per
- * committed write), and the tab or window coming back after a while. A broken stream is reported (`./health`). The stream is held only while the tab is
- * visible: a browser allows six connections to one server, and a stream keeps one of them.
+ * committed write), and the tab or window coming back after a while. A broken stream is reported (`./health`). The
+ * stream is held only while the tab is visible: a browser allows six connections to one server, and a stream keeps one.
  */
 
 import { lineBack, lineBroke, offerReopen } from './health';
@@ -12,12 +12,11 @@ import { lineBack, lineBroke, offerReopen } from './health';
 const SETTLE_MS = 2000;
 /** Away for less than this is not worth asking about. */
 const AWAY_MS = 10_000;
-/** Follow from now on: the page has just read the state the buffered events would announce. */
+/** Follow from now on: opening the stream asks once, which covers what the buffered events would announce. */
 const NO_REPLAY = Number.MAX_SAFE_INTEGER;
 
 export function watchGame(gameId: string, refresh: () => void): () => void {
   let es: EventSource | null = null;
-  let opened = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last = Date.now();
   let left = Date.now();
@@ -31,16 +30,14 @@ export function watchGame(gameId: string, refresh: () => void): () => void {
     es = line;
     es.onerror = () => {
       lineBroke(gameId);
-      // What was written while it was down is read when it opens again.
-      opened = true;
       // A refused stream is closed for good: the next retry opens a new one.
       if (line.readyState === 2 && es === line) es = null;
     };
     es.onmessage = (m) => { if (String(m.data).includes('"status.changed"')) soon(); };
-    // A stream that broke and came back may have missed a write.
-    es.onopen = () => { lineBack(gameId); if (opened) soon(); opened = true; };
+    // What was written before it opened, or while it was broken, was not announced here.
+    es.onopen = () => { lineBack(gameId); soon(); };
   };
-  const close = () => { es?.close(); es = null; opened = false; lineBack(gameId); };
+  const close = () => { es?.close(); es = null; lineBack(gameId); };
   const unoffer = offerReopen(gameId, () => {
     if (es?.readyState === 1 || document.visibilityState === 'hidden') return;
     es?.close();
