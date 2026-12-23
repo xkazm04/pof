@@ -36,6 +36,7 @@ export function ArtRoom({ gameId, onChanged, initialRound }: { gameId: string; o
         items={rounds.map((r) => ({ id: r.round, title: r.title ?? r.round, line: r.title ? r.round : undefined, meta: `${r.judged ?? '?'}/${r.images}` }))}>
         {detail.read.kind === 'loading' && <LoadingRow variant="inline" label={`Reading ${round}…`} />}
         {detail.read.kind === 'error' && <InlineErrorRetry message={`round ${round} unavailable (${detail.read.message})`} onRetry={detail.reread} />}
+        {detail.read.kind === 'ok' && detail.read.stale && <InlineErrorRetry dense message={`This round may be out of date (${detail.read.stale})`} onRetry={detail.reread} />}
         {detail.read.kind === 'ok' && (
           <ArtRoundView key={`${detail.read.data.round}@${detail.read.data.readAt}`} gameId={gameId} round={detail.read.data} gate={gate}
             onSubmitted={() => { detail.reread(); board.reread(); onChanged?.(); }} />

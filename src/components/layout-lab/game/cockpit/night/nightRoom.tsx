@@ -62,6 +62,7 @@ export function NightRoom({ t, gameId, onChanged, initialNight, initialLane }: {
       {night === null && <p style={{ margin: 0, fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-muted)' }}>No night has a morning page yet; the runner writes one when a night ends.</p>}
       {night !== null && page.read.kind === 'loading' && <LoadingRow variant="inline" label={`Reading night ${night}…`} />}
       {page.read.kind === 'error' && <InlineErrorRetry message={`night ${night} unavailable (${page.read.message})`} onRetry={page.reread} />}
+      {page.read.kind === 'ok' && page.read.stale && <InlineErrorRetry dense message={`This night may be out of date (${page.read.stale})`} onRetry={page.reread} />}
       {page.read.kind === 'ok' && (
         // Keyed on the read: a fresh read (after a submit) restarts the draft from what is now recorded.
         <NightPageView key={`${page.read.data.night}@${page.read.data.readAt}`} t={t} gameId={gameId} page={page.read.data} gate={gate}

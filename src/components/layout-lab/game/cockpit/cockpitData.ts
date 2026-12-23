@@ -33,7 +33,7 @@ export const cockpitUrls = {
 export type ApiRead<T> =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ok'; data: T };
+  | { kind: 'ok'; data: T; /** Why the last re-read failed: `data` is from before it. */ stale?: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object';
 
@@ -56,7 +56,8 @@ export function isArtRound(v: unknown): v is ArtRound {
 
 /**
  * GET `url` (null = nothing to read yet) and keep the answer. A failed re-read after a good one keeps the
- * good data on screen rather than blanking the room; the first failure is an error with its reason.
+ * good data on screen rather than blanking the room, and names the reason in `stale` so the room can say the data
+ * is old; the first failure is an error with its reason.
  */
 export function useApiRead<T>(url: string | null, guard: (v: unknown) => v is T): { read: ApiRead<T>; reread: () => void } {
   const [state, setState] = useState<{ url: string | null; read: ApiRead<T> }>({ url, read: { kind: 'loading' } });
@@ -70,7 +71,7 @@ export function useApiRead<T>(url: string | null, guard: (v: unknown) => v is T)
       if (cancelled) return;
       if (r.ok && guard(r.data)) { setState({ url, read: { kind: 'ok', data: r.data } }); return; }
       const message = r.ok ? 'unexpected response shape' : r.error;
-      setState((prev) => (prev.url === url && prev.read.kind === 'ok' ? prev : { url, read: { kind: 'error', message } }));
+      setState((prev) => (prev.url === url && prev.read.kind === 'ok' ? { url, read: { ...prev.read, stale: message } } : { url, read: { kind: 'error', message } }));
     });
     return () => { cancelled = true; };
   }, [url, attempt]);
