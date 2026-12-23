@@ -297,7 +297,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
               }
             }}
           />
-          <aside className="game-reader" id="reader" aria-live="polite">
+          <aside className="game-reader" id="reader" aria-label="About the game in focus">
             <Reader game={reader} catalog={catalog} open={open} animate={animateReader} />
           </aside>
         </div>

@@ -111,10 +111,12 @@ export function Results({ list, shown, view, filters, adult, catalog, picked, op
   return (
     <div id="results">
       <div className="countbar">
-        <span className="count" aria-live="polite">
+        {/* The digits roll for the eye; a screen reader gets the settled sentence once. */}
+        <span className="count" aria-hidden="true">
           <Count n={list.length} /> sample game{list.length === 1 ? '' : 's'}
           {adult ? '' : ' · 18+ hidden'}
         </span>
+        <span className="spoken" role="status">{`${list.length} sample game${list.length === 1 ? '' : 's'}${adult ? '' : ', 18+ hidden'}`}</span>
         {anyActive(filters) && (
           <button type="button" className="reset" onClick={onReset}>
             Clear filters <Icon name="close" size={15} />
