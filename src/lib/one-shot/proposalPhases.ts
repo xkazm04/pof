@@ -50,6 +50,9 @@ export function createPostJson(fetchImpl: typeof fetch): PostJson {
 
 const store = () => useOneShotJobStore.getState();
 
+/** The refine budget counts answers: a refine that failed or was cancelled gives its turn back. */
+const returnRefineTurn = () => useOneShotJobStore.setState((s) => ({ refinementTurns: Math.max(0, s.refinementTurns - 1) }));
+
 export function createProposalPhases(postJson: PostJson, session: RunSession = createRunSession()): ProposalPhases {
   /** Run `send` as the newest run; a superseded/cancelled one rejects and runs no `onFail`. */
   async function current<T>(send: (signal: AbortSignal) => Promise<T>, onFail: (e: unknown) => void): Promise<T> {
@@ -124,7 +127,7 @@ export function createProposalPhases(postJson: PostJson, session: RunSession = c
           userHint: s.userHint,
           ...(s.target ? { target: s.target } : {}),
         }, signal),
-        () => store().setPhase('proposing'),
+        () => { returnRefineTurn(); store().setPhase('proposing'); },
       );
       store().setProposal(proposal);
       store().setPhase('proposing');
@@ -134,7 +137,7 @@ export function createProposalPhases(postJson: PostJson, session: RunSession = c
       const s = store();
       const reason = { failureReason: 'cancelled' };
       if (s.phase === 'analyzing') s.setPhase('idle', reason);
-      else if (s.phase === 'refining') s.setPhase('proposing', reason); // the prior proposal stands
+      else if (s.phase === 'refining') { returnRefineTurn(); s.setPhase('proposing', reason); } // the prior proposal stands
       else if (s.phase === 'proposing' || s.phase === 'awaitingRun') {
         s.setProposal(null);
         s.setTarget(null);
