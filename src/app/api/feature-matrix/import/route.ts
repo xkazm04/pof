@@ -199,7 +199,8 @@ export const POST = withRoute(async (request: NextRequest) => {
     return apiError('Provide either features array (direct mode) or projectPath (disk mode)', 400);
   }
 
-  if (!report.features || !Array.isArray(report.features)) {
+  // `null` is valid JSON, so the file can hold it.
+  if (!report || !Array.isArray(report.features)) {
     return apiError('Missing features array in report', 400);
   }
 
