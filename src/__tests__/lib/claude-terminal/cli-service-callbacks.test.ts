@@ -29,7 +29,7 @@ function makeFakeProc() {
 }
 
 import { startExecution, getExecutionStatus, type CLIExecutionEvent } from '@/lib/claude-terminal/cli-service';
-import type { TaskCallback } from '@/lib/cli-task';
+import type { TaskCallback } from '@/lib/claude-terminal/callbacks';
 import { getAppOrigin } from '@/lib/constants';
 
 const TMP = makeTempDir('pof-cb-settle-');

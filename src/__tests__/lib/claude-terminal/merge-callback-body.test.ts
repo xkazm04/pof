@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeCallbackBody } from '@/lib/cli-task';
+import { mergeCallbackBody } from '@/lib/claude-terminal/callbacks';
 
 /**
  * The callback contract asks Claude for a JSON OBJECT between the markers. A body

@@ -10,8 +10,7 @@
  * to its `/api/…` path resolved against the app's OWN origin. A descriptor naming
  * another host, or a path outside `/api/`, is `failed` and never fetched.
  *
- * Server-only. The client registry (`cli-task.ts`) keeps each entry, so a failed
- * payload stays re-POSTable by the host's Resubmit.
+ * Server-only. A failed payload is kept in the settlement, so the caller can POST it again.
  */
 
 import {
@@ -22,7 +21,7 @@ import {
   type CallbackStatus,
   type CallbackPostResult,
   type ParsedCallbackMarker,
-} from '@/lib/cli-task';
+} from '@/lib/claude-terminal/callbacks';
 import { UI_TIMEOUTS } from '@/lib/constants';
 
 /** One outbound callback request (already merged and own-origin resolved). */

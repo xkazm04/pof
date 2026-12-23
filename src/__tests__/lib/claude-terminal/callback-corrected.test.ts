@@ -3,7 +3,7 @@
  * The first VALID block per id counts; a body wrapped in a code fence is still the body.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { parseAllCallbackMarkers, parseCallbackMarker, mergeCallbackBody, type TaskCallback } from '@/lib/cli-task';
+import { parseAllCallbackMarkers, parseCallbackMarker, mergeCallbackBody, type TaskCallback } from '@/lib/claude-terminal/callbacks';
 import { settleRunCallbacks } from '@/lib/claude-terminal/run-callbacks';
 
 const BAD = '@@CALLBACK:cb-1\n{ "completed": <true or false>, }\n@@END_CALLBACK';

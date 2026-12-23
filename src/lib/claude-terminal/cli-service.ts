@@ -10,7 +10,7 @@ import { StringDecoder } from 'string_decoder';
 import { UI_TIMEOUTS, getAppOrigin } from '@/lib/constants';
 import { settleExecution } from '@/lib/claude-terminal/run-settle';
 import { settleRunCallbacks, type RunCallbackSettlement } from '@/lib/claude-terminal/run-callbacks';
-import type { TaskCallback, CallbackStatus } from '@/lib/cli-task';
+import type { TaskCallback, CallbackStatus } from '@/lib/claude-terminal/callbacks';
 import { extractResultMetrics, type NormalizedUsage } from '@/lib/claude-terminal/result-metrics';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { resolveAutonomousMcpArgs } from '@/lib/claude-terminal/mcp-config';

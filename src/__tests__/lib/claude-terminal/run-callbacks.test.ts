@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { settleRunCallbacks, sanitizeCallbackDescriptors, type CallbackPost } from '@/lib/claude-terminal/run-callbacks';
-import type { TaskCallback } from '@/lib/cli-task';
+import type { TaskCallback } from '@/lib/claude-terminal/callbacks';
 
 // scan-sweep --challenge cli-terminal-system/A — the server settles a terminal run's
 // @@CALLBACKs; the browser tab no longer POSTs them.

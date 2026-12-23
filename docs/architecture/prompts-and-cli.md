@@ -23,6 +23,7 @@ calls in strings.
 | `src/lib/prompts/material-configurator.ts` | Per-module builder (materials); illustrates `.withBestPractices()` |
 | `src/lib/cli-task.ts` | `CLITask` type hierarchy, `TaskFactory`, `buildTaskPrompt()`, callback registry (`registerCallback` / `extractCallbackPayload` / `resolveCallback`) |
 | `src/lib/claude-terminal/cli-service.ts` | `startExecution()` — spawns Claude Code CLI, stream-json parsing, `CLIExecution` lifecycle, `buildCliArgs()` (model/effort pinning) |
+| `src/lib/claude-terminal/callbacks.ts` | the `@@CALLBACK` format: `TaskCallback`, `parseCallbackMarker()` / `parseAllCallbackMarkers()`, `mergeCallbackBody()`, `postCallbackBody()` (`cli-task.ts` re-exports them) |
 | `src/lib/claude-terminal/run-callbacks.ts` | `settleRunCallbacks()` — the server settles a terminal run's declared `@@CALLBACK`s once each, POSTing only to their `/api/` path on the app's own origin; `sanitizeCallbackDescriptors()` for the query POST |
 | `src/lib/model-policy.ts` | Model-policy registry (WS0): `getModelPolicy(taskClass)`, `taskClassForDispatchType()`, `resolveDispatchModelChoice()` — the single source of truth for which model + effort powers each task class |
 | `src/lib/prompt-evolution/dispatch-resolve.ts` | `composeTaskDispatch()` / `resolveActivePrompt()` — swaps the served prompt-evolution variant in before the prompt is built; `STATIC_VARIANT_ID` sentinel |
@@ -377,7 +378,7 @@ commit — an unexplained golden update is a silent prompt regression.
 ### 3. `@@CALLBACK` flow (numbered sequence)
 
 The callback system replaces embedded `curl` calls. One shared parser owns the
-marker format — `parseCallbackMarker(text)` in `cli-task.ts` (regex + `JSON.parse`).
+marker format — `parseCallbackMarker(text)` in `claude-terminal/callbacks.ts` (regex + `JSON.parse`).
 `extractCallbackPayload` (`{ callbackId, payload }`) and the server-side `awaitCallback`
 (`cli-service.ts`, which wants the parsed object) both go through it, so the wire format can never drift between the two paths. The regex:
 

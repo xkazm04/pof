@@ -30,8 +30,7 @@
 
 import { getExecution, abortExecution } from '@/lib/claude-terminal/cli-service';
 import type { CLIExecutionEvent } from '@/lib/claude-terminal/cli-service';
-import { parseCallbackMarker } from '@/lib/cli-task';
-import type { ParsedCallbackMarker } from '@/lib/cli-task';
+import { parseCallbackMarker, type ParsedCallbackMarker } from '@/lib/claude-terminal/callbacks';
 import { ok, err } from '@/types/result';
 import type { Result } from '@/types/result';
 
