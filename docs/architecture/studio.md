@@ -155,7 +155,8 @@ media and verdict writes work as for any night. "Where it stands" skips it when 
   `git submodule update --init` (skipped when there is no `.gitmodules`). It then copies each `prep` path (files and
   folders) from `prepFrom`. A missing source becomes a named warning rather than a failure, and a prep path that
   contains `..` is refused as a warning. If anything fails after the add, the half-made worktree and its new branch
-  are removed.
+  are removed. A branch `studio/<slug>` that is already there (a closed thread keeps its work on it) is refused before
+  the add, by name, and never deleted.
 - Every git call uses `execFile` with no shell, a 60 s timeout (10 min for the submodule init) and
   `GIT_TERMINAL_PROMPT=0`. Each failure returns git's own stderr as the reason.
 

@@ -97,12 +97,20 @@ export interface PreparedWorktree {
   warnings: string[];
 }
 
-/** Make the thread's worktree. On a failure after `worktree add`, the half-made worktree and its fresh branch are removed. */
+const hasBranch = async (paths: Pick<StudioPaths, 'engineRoot'>, branch: string, git: GitRun) =>
+  (await git(paths.engineRoot, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])).ok;
+
+/**
+ * Make the thread's worktree. On a failure after `worktree add`, the half-made worktree and its fresh branch are removed.
+ * A branch that is already there holds a closed thread's work: it is refused before anything runs, so the undo only ever
+ * deletes a branch this call made.
+ */
 export async function prepareWorktree(paths: StudioPaths, slug: string, git: GitRun = runGit): Promise<Result<PreparedWorktree, string>> {
   if (!STUDIO_SLUG.test(slug)) return err(`slug ${JSON.stringify(slug)} is not a Studio slug`);
   const worktree = worktreePathFor(paths, slug);
   const branch = studioBranch(slug);
   if (fs.existsSync(worktree)) return err(`${worktree} already exists; remove it or pick another slug`);
+  if (await hasBranch(paths, branch, git)) return err(`branch ${branch} already exists in the game repo and may hold earlier work; pick another slug`);
   try { fs.mkdirSync(paths.worktreesDir, { recursive: true }); } catch (e) {
     return err(`cannot create ${paths.worktreesDir}: ${e instanceof Error ? e.message : 'mkdir failed'}`);
   }

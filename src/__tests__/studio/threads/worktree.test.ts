@@ -87,6 +87,22 @@ describe('prepareWorktree / removeWorktree on a temp repo', () => {
     expect(branches.ok && branches.data.trim()).toBe('');
   });
 
+  it('a branch that is already there is refused by name and keeps its commits (a new database, the same slug)', async () => {
+    const first = await prepareWorktree(paths, 'wt-kept');
+    if (!first.ok) throw new Error(first.error);
+    fs.writeFileSync(path.join(first.data.worktree, 'design.md'), 'the earlier work');
+    fx.git(first.data.worktree, 'add', 'design.md');
+    fx.git(first.data.worktree, 'commit', '-q', '-m', 'earlier work');
+    const tip = fx.git(fx.gtai, 'rev-parse', 'studio/wt-kept').trim();
+    expect((await removeWorktree(paths, first.data.worktree)).ok).toBe(true);
+
+    const again = await prepareWorktree(paths, 'wt-kept');
+    expect(again.ok).toBe(false);
+    expect(fx.git(fx.gtai, 'branch', '--list', 'studio/wt-kept', '--format=%(objectname)').trim()).toBe(tip);
+    if (!again.ok) expect(again.error).toContain('branch studio/wt-kept already exists');
+    expect(fs.existsSync(path.join(fx.worktrees, 'studio-wt-kept'))).toBe(false);
+  });
+
   it('remove keeps the branch; a dirty worktree is refused with the reason', async () => {
     const r = await prepareWorktree(paths, 'wt-remove');
     if (!r.ok) throw new Error(r.error);
