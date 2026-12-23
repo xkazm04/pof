@@ -132,7 +132,11 @@ export function resolveRunIdentity(
   statePath: string,
   opts: { forceFork?: boolean; projectPath?: string } = {},
 ): RunIdentity {
-  const meta = readRunMeta(statePath);
+  // Missing means no run here yet. Damaged means a run whose id can not be read: starting fresh over
+  // it would put a second run on the first one's plan, so the caller is told instead.
+  const read = readJsonFileState<RunMeta | null>(runMetaPath(statePath), null);
+  if (read.state === 'corrupt') throw new StateFileCorruptError(runMetaPath(statePath), read.error ?? 'unparseable');
+  const meta = read.value;
   if (!meta) return { mode: 'fresh' };
   // A start that supplies a DIFFERENT projectPath than the one this statePath's
   // run belongs to must never silently continue the prior run — the plan/progress
@@ -1373,6 +1377,10 @@ export function createHarnessOrchestrator(
       ?? buildGamePlan(config);
     // Same rule for the spend ledger: read as $0 it would silently un-cap the
     // run, since committed spend is the budget governor's only durable input.
+    // And for the log and the guide: read as empty, the next save replaced them, and with the log
+    // went the retry counts.
+    requireRunState<ProgressEntry[] | null>(progressPath(config.statePath), 'progress log');
+    requireRunState<GameBuildGuide | null>(path.join(config.statePath, 'guide.json'), 'guide');
     // Only a ledger that passed the check is written back: saving the in-memory totals first put
     // $0 over a damaged file and restarted the cap.
     requireRunState<HarnessCostTotals | null>(costPath(config.statePath), 'cost ledger');
@@ -1455,8 +1463,13 @@ export function createHarnessOrchestrator(
           });
         } catch { /* best-effort */ }
       }
+      // The same run goes on: its start time and the run it was forked from stay what they were.
+      const known = readRunMeta(config.statePath);
+      const parent = parentRunId ?? (known?.runId === runId ? known.parentRunId : undefined);
       saveRunMeta(config.statePath, {
-        runId, projectPath: config.projectPath, statePath: config.statePath, startedAt,
+        runId, projectPath: config.projectPath, statePath: config.statePath,
+        startedAt: known?.runId === runId ? known.startedAt : startedAt,
+        ...(parent ? { parentRunId: parent } : {}),
       });
     } else {
       runId = newRunId();
