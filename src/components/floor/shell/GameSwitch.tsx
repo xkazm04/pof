@@ -7,7 +7,7 @@
  */
 import g from './GameSwitch.module.css';
 import { FLOOR_BINDINGS } from '../keys';
-import { useMenuPopover } from '@/components/layout-lab/hooks/useMenuPopover';
+import { useMenuPopover } from '@/components/ui/useMenuPopover';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type { GameTab } from './Header';
 

@@ -59,14 +59,11 @@ describe('app/error.tsx names the surface it is actually on', () => {
   });
 
 
-  it('PRESERVED: the lab surfaces keep the lab copy and the artifact reassurance', () => {
-    for (const path of ['/', '/layout']) {
-      const { text, container } = renderAt(path);
-      expect(container.querySelector('h1')?.textContent).toBe('The lab shell crashed');
-      expect(text).toContain('catalog tree');
-      expect(text).toContain(ARTIFACT_CLAIM);
-      cleanup();
-    }
+  it('names the Floor Plan on /, and promises only what was sent', () => {
+    const { text, container } = renderAt('/');
+    expect(container.querySelector('h1')?.textContent).toBe('The Floor Plan crashed');
+    expect(text).toContain('Answers and requests you had already sent are saved');
+    expect(text).not.toContain(ARTIFACT_CLAIM);
   });
 
   it('guesses nothing on an undeclared path — no subject, no state claim', () => {

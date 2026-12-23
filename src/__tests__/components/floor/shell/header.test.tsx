@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Header, type HeaderProps } from '@/components/floor/shell/Header';
-import { FloorHostContext, type FloorHost } from '@/components/floor/shell/host';
 import { ProposeMenu, proposeRequest } from '@/components/floor/shell/ProposeMenu';
 import { placeTitle, usePageTitle } from '@/components/floor/shell/pageTitle';
 import { applyPaint, rememberPaint, rememberThemeSwitch } from '@/components/floor/shell/paint';
@@ -19,7 +18,6 @@ const props: HeaderProps = {
   at: { layer: 'plan' }, crumb: {}, games, gameId: 'g0', theme: { available: false, on: true, label: '', reason: '' }, proposeOpen: false,
   onPlan: no, onRoom: no, onGame: no, onFind: no, onTheme: no, onPropose: no,
 };
-const host: FloorHost = { openStudio: vi.fn(), openProduction: vi.fn(), activity: <i data-testid="activity" />, bridge: null, more: <i data-testid="more" /> };
 
 describe('header', () => {
   it('names the open record, and every place above it is a way back', () => {
@@ -27,19 +25,6 @@ describe('header', () => {
     const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Act 1');
     expect([...nav.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Floor Plan', 'Story acts and beats']);
-  });
-
-  it('shows what the lab lends, and no engine bridge for a game that has none', () => {
-    const { rerender } = render(<FloorHostContext.Provider value={host}><Header {...props} /></FloorHostContext.Provider>);
-    fireEvent.click(screen.getByTestId('lab-view-studio'));
-    expect(host.openStudio).toHaveBeenCalledOnce();
-    expect(screen.getByTestId('activity')).toBeTruthy();
-    expect(screen.queryByTestId('bridge')).toBeNull();
-    rerender(<FloorHostContext.Provider value={{ ...host, bridge: <i data-testid="bridge" /> }}><Header {...props} /></FloorHostContext.Provider>);
-    expect(screen.getByTestId('bridge')).toBeTruthy();
-    cleanup();
-    render(<Header {...props} />);
-    expect(screen.queryByTestId('lab-view-studio')).toBeNull();
   });
 
   it('every game is one Tab stop, and the open one is marked as the current page', () => {

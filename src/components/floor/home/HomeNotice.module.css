@@ -1,0 +1,19 @@
+/* `/` without a plan to open. Tokens only. */
+.root { min-height: 100dvh; display: grid; justify-items: center; align-content: start; padding: clamp(28px, 12vh, 120px) 20px 40px; background: var(--ground); color: var(--ink); font: 15px/1.5 var(--font-ui); }
+.root :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+.page { width: min(100%, 620px); display: grid; gap: 14px; }
+.page h1 { margin: 0; font: 400 38px/1.1 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.page h2 { margin: 14px 0 6px; font: 700 13px/1.3 var(--font-label); color: var(--ink-2); }
+.page p { margin: 0 0 8px; color: var(--ink-2); }
+.page ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.page label { display: block; margin-bottom: 6px; color: var(--ink-2); }
+.path, .request { overflow-wrap: anywhere; user-select: text; }
+.request { padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); color: var(--ink) !important; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.field { flex: 1 1 260px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--radius-m); background: var(--paper); color: var(--ink); font: 400 14px/1.4 var(--font-ui); }
+.solid, .quiet { min-height: 40px; padding: 0 16px; border-radius: var(--radius-m); font: 650 14px var(--font-label); cursor: pointer; }
+.solid { background: var(--accent); border: 1px solid var(--accent); color: var(--on-accent); }
+.quiet { background: var(--surface); border: 1px solid var(--line-2); color: var(--ink); }
+.quiet:hover { border-color: var(--accent); }
+.quiet:disabled { opacity: .55; cursor: default; }
+.error { margin-top: 8px !important; color: var(--signal-bad-ink) !important; }

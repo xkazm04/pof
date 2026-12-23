@@ -18,7 +18,9 @@ import type { PofTheme } from '@pof-std/contracts';
 import { apiSource, fixtureSource, refreshFloor, subscribeFloor, type FloorSource } from '../data/floorSource';
 import { watchGame } from '../data/live';
 import { modelsOf, placeInAddress, prefetchPlace } from '../data/prefetch';
+import { FLOOR_PATH, gameInAddress } from '@/lib/floor/url';
 import type { FloorL0 } from '@/lib/floor/types';
+import { rememberedGame } from './paint';
 
 /** A game's plan and where it was read from (what the switcher and Find need). */
 export type PickedPlan =
@@ -64,10 +66,9 @@ let opening: Promise<unknown> = Promise.resolve();
 
 /** Reads the address's game before React has mounted anything. */
 function warm(): void {
-  if (typeof window === 'undefined' || !/^\/(layout\/?)?$/.test(window.location.pathname)) return;
-  const q = new URLSearchParams(window.location.search);
-  const view = q.get('v'), gameId = q.get('g');
-  if (!gameId || (view && view !== 'cockpit' && view !== 'game')) return;
+  if (typeof window === 'undefined' || window.location.pathname !== FLOOR_PATH) return;
+  const gameId = gameInAddress(window.location.search) ?? rememberedGame();
+  if (!gameId) return;
   opening = Promise.all([apiSource.l0(gameId), apiSource.theme(gameId)]);
   prefetchPlace(apiSource, gameId, placeInAddress(window.location.search));
 }

@@ -50,7 +50,7 @@ describe('RoomPage: the Punchcard (RTAI characters)', () => {
     const rows = all(c, '[data-role="l1-table-row"]');
     const cued = rows.filter((r) => r.querySelector('[data-role="l1-open-cue"]'));
     expect(cued.map((r) => r.querySelector('b')?.textContent)).toEqual(['Rivet', 'Dent']);
-    expect(cued[0].getAttribute('href')).toBe('/layout?v=cockpit&g=rtai&at=characters/character:rivet');
+    expect(cued[0].getAttribute('href')).toBe('/?g=rtai&at=characters/character:rivet');
     fireEvent.click(cued[0], { ctrlKey: true });
     expect(props.onOpen).not.toHaveBeenCalled();
     fireEvent.click(cued[0]);

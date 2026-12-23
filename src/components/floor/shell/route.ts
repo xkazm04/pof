@@ -5,7 +5,7 @@
  * `@/lib/floor/url` (never parsed here). Opening a deeper layer PUSHES one entry; Esc and the browser's Back both walk
  * back one layer: Back pops the entry; Esc pops it when this session pushed it, else REPLACES it with the parent layer
  * (a deep link arrival has nothing of ours to pop). Going sideways to another room by a click pushes too, so Back returns to
- * the room before; `[` and `]` replace, being one place however many steps they take. Every other parameter of the cockpit address is kept.
+ * the room before; `[` and `]` replace, being one place however many steps they take. Every other parameter of the address is kept.
  */
 import { useMemo, useSyncExternalStore } from 'react';
 import { STEP_PARAM, decodeAt, encodeAt, type FloorAt } from '@/lib/floor/url';
@@ -17,7 +17,8 @@ const DEPTH = 'floorDepth';
 /** The place the entry was pushed from (`''` = the plan), so a named way back knows whether Back leads there. */
 const FROM = 'floorFrom';
 
-function subscribe(cb: () => void): () => void {
+/** Calls back when the address changes: Back, Forward, or a move of our own. */
+export function subscribePlace(cb: () => void): () => void {
   window.addEventListener('popstate', cb);
   window.addEventListener(NAV_EVENT, cb);
   return () => { window.removeEventListener('popstate', cb); window.removeEventListener(NAV_EVENT, cb); };
@@ -26,7 +27,7 @@ const readAt = () => new URLSearchParams(window.location.search).get('at') ?? ''
 
 /** The layer the address names (`plan` for none or for an `at` that does not parse). */
 export function useFloorAt(): FloorAt {
-  const raw = useSyncExternalStore(subscribe, readAt, () => '');
+  const raw = useSyncExternalStore(subscribePlace, readAt, () => '');
   return useMemo(() => {
     const r = decodeAt(raw || null);
     return r.ok ? r.data : { layer: 'plan' };

@@ -27,6 +27,7 @@ import { placeTitle, usePageTitle } from './shell/pageTitle';
 import { isLoreRecord, useOpenRecord } from './shell/recordName';
 import { useStable } from './shell/useStable';
 import { hostRoom } from './rooms/model/story';
+import { chooseGame } from './shell/currentGame';
 import { useGameTabs } from './shell/games';
 import { navigate, navigateBack, navigateUp, parentOf, useFloorAt } from './shell/route';
 import { useFloorData } from './shell/sources';
@@ -51,7 +52,6 @@ import { isMatter, onePaneNow } from './hall/onePane';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
-import { useActiveGameStore } from '@/stores/activeGameStore';
 
 export interface FloorAppProps {
   /** `null` = not known yet (the server's render, or a link whose game is still being looked up). */
@@ -171,7 +171,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     setLens(null); setWingFocus(null); setDemo(false); setKeysOpen(false); setPropose(null); setKept(null); opener.current = null;
     if (at.layer !== 'hall' && at.layer !== 'plan') navigate({ layer: 'plan' }, 'replace');
     else if (at.layer === 'hall' && at.item) navigate({ layer: 'hall' }, 'replace');
-    useActiveGameStore.getState().setGame(id);
+    chooseGame(id);
   });
 
   const roomNeighbours = useMemo(() => {
@@ -203,7 +203,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const onFound = useStable((d: FindDoc) => {
     setFindOpen(false);
     setReveal(null);
-    if (d.g !== gameId) { navigate(d.at, 'replace'); useActiveGameStore.getState().setGame(d.g); return; }
+    if (d.g !== gameId) { navigate(d.at, 'replace'); chooseGame(d.g); return; }
     navigate(d.at, at.layer === 'plan' ? 'push' : 'replace');
   });
   const onPropose = useCallback((rect: DOMRect, lot?: Lot) => {

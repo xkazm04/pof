@@ -47,35 +47,19 @@ export interface ShellSurface {
   crash: SurfaceCrashCopy;
 }
 
-/** The reassurance the lab surfaces — and only they — may make. */
-const LAB_STATE_CLAIM =
-  'Nothing was written or deleted. Your produced artifacts are on the server and in this browser exactly as they were.';
-
-const LAB_CRASH: SurfaceCrashCopy = {
-  headline: 'The lab shell crashed',
-  body:
-    'Something above the step canvas threw while rendering — the catalog tree, the pipeline rail, the header, or the data they derive from. A crash inside a single step is contained to that panel; this one was not, so the page could not be drawn.',
-  stateClaim: LAB_STATE_CLAIM,
-};
-
 export const SHELL_SURFACES: readonly ShellSurface[] = [
   {
     route: '/',
-    name: 'Blueprint lab',
-    detail: 'catalog pipelines, entities and steps',
+    name: 'Floor Plan',
+    detail: 'what a game is made of, what is done and what waits for you',
     isLab: true,
     navigable: false,
-    unlistedReason: 'this IS the lab shell — the surface the jump targets are listed on',
-    crash: LAB_CRASH,
-  },
-  {
-    route: '/layout',
-    name: 'Blueprint lab',
-    detail: 'catalog pipelines, entities and steps',
-    isLab: true,
-    navigable: false,
-    unlistedReason: 'the lab shell under its own path — the surface the jump targets are listed on',
-    crash: LAB_CRASH,
+    unlistedReason: 'every other page leads back to it',
+    crash: {
+      headline: 'The Floor Plan crashed',
+      body: 'Something on the plan, in a room, on a record or in the Hall threw while rendering.',
+      stateClaim: 'Answers and requests you had already sent are saved; a text that was not sent may be gone.',
+    },
   },
   {
     route: '/status',
@@ -129,6 +113,32 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
       body:
         'Something in the combat lab threw while rendering: a time-to-kill chart, a game table, or the arena sessions they are read from.',
       stateClaim: "Nothing was written or deleted: the combat lab only reads the game's tables and telemetry files.",
+    },
+  },
+  {
+    route: '/voice',
+    name: 'Voice',
+    detail: "a game's takes to approve and its parts to cast",
+    isLab: false,
+    navigable: false,
+    unlistedReason: "it belongs to one game: the Floor Plan's rooms and the Hall open it with ?g=",
+    crash: {
+      headline: 'The voice page crashed',
+      body: 'Something in the voice page threw while rendering: the lines, a take, the voices or the casting.',
+      stateClaim: 'Verdicts you had already sent are saved.',
+    },
+  },
+  {
+    route: '/art',
+    name: 'Art',
+    detail: "a game's art rounds waiting for a verdict",
+    isLab: false,
+    navigable: false,
+    unlistedReason: "it belongs to one game: the Floor Plan's rooms open it with ?g=",
+    crash: {
+      headline: 'The art page crashed',
+      body: 'Something in the art page threw while rendering: a round, a picture or its verdict.',
+      stateClaim: 'Verdicts you had already sent are saved.',
     },
   },
   {
@@ -191,7 +201,7 @@ export function resolveSurface(pathname: string | null | undefined): ShellSurfac
  * instead of inventing a second wording for the same act.
  */
 export const LAB_RETURN = {
-  href: '/layout',
+  href: '/',
   label: '← Back to Poof',
   ariaLabel: 'Back to Poof',
 } as const;

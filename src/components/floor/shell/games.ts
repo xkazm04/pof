@@ -1,13 +1,12 @@
 'use client';
 
 /**
- * The switcher's games: the cockpit's games (built-ins in code, then the registered ones the server lists), each with
+ * The switcher's games, as the server lists them, each with
  * its genre, engine, area count and maturity read from its own plan. A game whose plan could not be read says so instead
  * of a count: every game has a plan (it is derived), so a missing one is a failed read, asked again by `useFloorSummaries`.
  */
 import { useEffect, useMemo } from 'react';
-import { GAMES } from '@/lib/games/registry';
-import { BUILT_IN_GAME_IDS, type GameEngine } from '@/lib/games/types';
+import type { GameEngine } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
 import { useFloorSummaries } from './sources';
 import { rememberLine, rememberedLine } from './paint';
@@ -24,11 +23,8 @@ export function genreWord(g: string | undefined): string {
 }
 
 export function useGameTabs(): GameTab[] {
-  const { registered } = useGamesList();
-  const base = useMemo(() => [
-    ...BUILT_IN_GAME_IDS.map((id) => ({ id, title: GAMES[id].title, engine: GAMES[id].engine.kind })),
-    ...registered.map((g) => ({ id: g.id, title: g.title, engine: g.engine.kind })),
-  ], [registered]);
+  const { games } = useGamesList();
+  const base = useMemo(() => games.map((g) => ({ id: g.id, title: g.title, engine: g.engine.kind })), [games]);
   const ids = base.map((g) => g.id);
   const plans = useFloorSummaries(ids);
   const needs = useNeedsYou(ids, plans);

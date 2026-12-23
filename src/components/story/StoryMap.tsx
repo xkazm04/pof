@@ -9,7 +9,7 @@ import { StoryImport } from '@/components/story/StoryImport';
 import { WalkControl } from '@/components/story/WalkControl';
 import type { WalkResult, WalkStart } from '@/components/story/useStoryWalk';
 import { mergeWalkEvidence } from '@/lib/story/orrery/walk';
-import { arrivalGame, useActiveGame, useActiveGameUrlSync } from '@/stores/activeGameStore';
+import { useCurrentGame } from '@/components/floor/shell/currentGame';
 import { GtaiCampaignMap } from '@/components/story/GtaiCampaignMap';
 import { ok, type Result } from '@/types/result';
 import type { StoredStoryGraph, StoryGraphSummary } from '@/lib/story/story-db-conn';
@@ -61,19 +61,14 @@ async function fetchStories(gameId: string): Promise<LoadState> {
 }
 
 /**
- * /story — the story map, for the ACTIVE game (`?g=` wins on arrival, the store remembers, as on
- * /status). GTAI shows its campaign, composed from its quest packages (`GtaiCampaignMap`, ticket
+ * /story — the story map, for the game the address names (`?g=`), or the one opened last. GTAI shows its campaign, composed from its quest packages (`GtaiCampaignMap`, ticket
  * F-11); every other game shows the stored graphs below. Rendered only after hydration, so the
  * first frame never fetches the wrong game's map.
  */
 export function StoryMap() {
-  useActiveGameUrlSync();
-  const { gameId: stored, hydrated } = useActiveGame();
-  if (!hydrated) return <LoadingRow label="Loading story map…" />;
-  // The URL sync adopts `?g=` in an effect, AFTER this render; reading the arrival game here keeps
-  // `/story?g=gtai` from first mounting (and fetching) the remembered game's map.
-  const gameId = arrivalGame(window.location.search, stored);
-  return gameId === 'gtai' ? <GtaiCampaignMap /> : <StoredStoryMap gameId={gameId} />;
+  const gameId = useCurrentGame();
+  if (gameId === undefined) return <LoadingRow label="Loading story map…" />;
+  return gameId === 'gtai' ? <GtaiCampaignMap /> : <StoredStoryMap gameId={gameId ?? ''} />;
 }
 
 /**

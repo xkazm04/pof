@@ -2,7 +2,7 @@
  * The Floor Plan's ONE URL encoder/decoder (port WP0; Q0 section 5: the prototype's hash grammar drifted from its
  * notes, the Desk stack disagreed with history, Hall and L1 state never reached the URL).
  *
- *   /layout?v=cockpit&g=<gameId>                            the plan (owner decision 1: the cockpit URL stays)
+ *   /?g=<gameId>                                            the plan (until 2026-12-23 `/layout?v=cockpit&g=<gameId>`, which redirects here)
  *   ...&at=<roomId>                                         a room (L1)
  *   ...&at=<roomId>/<kind>:<key>                            a record in that room (L2, or a lore selection)
  *   ...&at=<roomId>/<kind>:<key>&step=<step>                one production step of that record (`stepSlug` of its name)
@@ -20,7 +20,11 @@ import { err, ok, type Result } from '@/types/result';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { L2_KINDS } from './model/l2';
 
-export const FLOOR_PATH = '/layout';
+export const FLOOR_PATH = '/';
+/** The parameter that names the game. */
+export const GAME_PARAM = 'g';
+/** What the old lab wrote beside the game; no page reads it any more. */
+const OLD_VIEW = 'v';
 /** Lore Stripboard selections (the prototype's in-memory `cast:`/`place:`/... links; `ev:<index>` became `event:<id>`). */
 export const LORE_SELECTION_KINDS = ['cast', 'place', 'thread', 'faction', 'event', 'hole', 'act'] as const;
 export const ITEM_KINDS: readonly string[] = [...L2_KINDS, ...LORE_SELECTION_KINDS];
@@ -85,16 +89,28 @@ export function withStep(search: string, step: string | null): string {
   return `?${[...kept, ...(step === null ? [] : [`${STEP_PARAM}=${stepSlug(step)}`])].join('&')}`;
 }
 
-/** The cockpit URL for a place in a game's Floor Plan. */
+/** The address with its game named (first, so a copied link starts with it). Every other parameter stays as it was written. */
+export function withGame(search: string, gameId: string): string {
+  const kept = search.replace(/^\?/, '').split('&').filter((x) => x && ![GAME_PARAM, OLD_VIEW].includes(x.split('=')[0]));
+  return `?${[`${GAME_PARAM}=${encodeURIComponent(gameId)}`, ...kept].join('&')}`;
+}
+
+/** The game an address names, or null for none or for one that is no game id. */
+export function gameInAddress(search: string): string | null {
+  const g = new URLSearchParams(search).get(GAME_PARAM);
+  return isWellFormedGameId(g) ? g : null;
+}
+
+/** The address of a place in a game's Floor Plan. */
 export function floorHref(addr: FloorAddress): string {
   const at = encodeAt(addr.at);
-  return `${FLOOR_PATH}?v=cockpit&g=${encodeURIComponent(addr.gameId)}${at === null ? '' : `&at=${at}`}`;
+  return `${FLOOR_PATH}?${GAME_PARAM}=${encodeURIComponent(addr.gameId)}${at === null ? '' : `&at=${at}`}`;
 }
 
 /** Reads a Floor Plan address from a query string (other parameters are ignored). */
 export function parseFloorAddress(search: string | URLSearchParams): Result<FloorAddress> {
   const q = typeof search === 'string' ? new URLSearchParams(search.startsWith('?') ? search.slice(1) : search) : search;
-  const gameId = q.get('g');
+  const gameId = q.get(GAME_PARAM);
   if (!isWellFormedGameId(gameId)) return err('g: missing or not a game id');
   const at = decodeAt(q.get('at'));
   if (!at.ok) return at;

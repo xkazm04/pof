@@ -222,9 +222,9 @@ describe('POST /studio/handoff', () => {
 
 describe('the Studio links into the Floor Plan (/decide was deleted, 2026-12-21)', () => {
   it('the Floor Plan and the Hall come from the Floor Plan encoder, never /decide', () => {
-    expect(floorPlanUrl('castra-clausa')).toBe('/layout?v=cockpit&g=castra-clausa');
-    expect(hallUrl('castra-clausa')).toBe('/layout?v=cockpit&g=castra-clausa&at=hall');
-    expect(hallUrl('castra-clausa', 'play.genre')).toBe('/layout?v=cockpit&g=castra-clausa&at=hall/decision:castra-clausa:play.genre');
+    expect(floorPlanUrl('castra-clausa')).toBe('/?g=castra-clausa');
+    expect(hallUrl('castra-clausa')).toBe('/?g=castra-clausa&at=hall');
+    expect(hallUrl('castra-clausa', 'play.genre')).toBe('/?g=castra-clausa&at=hall/decision:castra-clausa:play.genre');
     expect(hallUrl('rtai', 'look.art')).not.toContain('/decide');
   });
 });

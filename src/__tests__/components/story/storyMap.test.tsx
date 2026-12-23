@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { OrreryViewProps } from '@/components/story/orrery/OrreryView';
-import { useActiveGameStore } from '@/stores/activeGameStore';
+import { chooseGame } from '@/components/floor/shell/currentGame';
 import { useGamesListStore } from '@/stores/gamesListStore';
 
 vi.mock('@/components/story/orrery/OrreryView', () => ({
@@ -46,7 +46,7 @@ beforeEach(() => window.history.replaceState(null, '', '/story?g=pof'));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  useActiveGameStore.getState().setGame('pof');
+  chooseGame('pof');
   useGamesListStore.setState({ status: 'idle', registered: [], error: null });
   window.history.replaceState(null, '', '/');
 });
@@ -129,11 +129,11 @@ describe('/story over stored stories', () => {
     const listed = (id: string) => ({ id, title: id, engine: { kind: 'web' as const }, builtIn: false, root: `D:/games/${id}` });
     useGamesListStore.setState({ status: 'ok', registered: [listed('alpha'), listed('beta')], error: null });
     window.history.replaceState(null, '', '/story?g=alpha');
-    useActiveGameStore.getState().setGame('alpha');
+    chooseGame('alpha');
     render(<StoryMap />);
     const retry = await screen.findByRole('button', { name: /Retry/ });
     await act(async () => { fireEvent.click(retry); });
-    await act(async () => { useActiveGameStore.getState().setGame('beta'); });
+    await act(async () => { chooseGame('beta'); });
     expect((await screen.findByTestId('drawn')).textContent).toBe('beta::main');
     await act(async () => { letGo(); await new Promise((r) => setTimeout(r, 20)); });
     expect(screen.getByTestId('drawn').textContent).toBe('beta::main');

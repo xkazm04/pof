@@ -1,14 +1,7 @@
-'use client';
+import { FloorHome } from '@/components/floor/home/FloorHome';
+import s from '@/components/floor/home/Home.module.css';
 
-import { NewHome } from '@/components/layout-lab/NewHome';
-import { useLeaveGuard } from '@/hooks/useLeaveGuard';
-
-/**
- * Root page: the lab, whose Cockpit Overview is the Floor Plan. The legacy shell
- * (`?legacy=1`) was deleted 2026-12-22 (docs/architecture/pipelines-descope-plan.md, A3a).
- * The leave guard lives here, above the lab.
- */
+/** `/`: the Floor Plan (`docs/architecture/floor-plan.md`). The server's part is the first paint; the game is read in the browser. */
 export default function Home() {
-  useLeaveGuard();
-  return <NewHome />;
+  return <div className={s.page}><FloorHome /></div>;
 }

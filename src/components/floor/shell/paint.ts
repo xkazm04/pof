@@ -11,6 +11,7 @@ import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem, type PofTheme } from '@pof-
 const KEY = 'poof.floor.paint.';
 const LINE = 'poof.floor.line.';
 const OFF = 'poof.floor.theme-off';
+const GAME = 'poof.floor.game';
 const KNOWN: ReadonlySet<string> = new Set(FLOOR_THEME_TOKEN_NAMES);
 
 const read = (key: string): string | null => { try { return window.localStorage.getItem(key); } catch { return null; } };
@@ -27,6 +28,10 @@ export function rememberPaint(gameId: string, theme: PofTheme | null): void {
 export const rememberedLine = (gameId: string): string | null => (typeof window === 'undefined' ? null : read(LINE + gameId));
 export const rememberLine = (gameId: string, line: string): void => { if (read(LINE + gameId) !== line) write(LINE + gameId, line); };
 
+/** The game that was open last in this browser. */
+export const rememberedGame = (): string | null => (typeof window === 'undefined' ? null : read(GAME));
+export const rememberGame = (gameId: string | null): void => { if (read(GAME) !== gameId) write(GAME, gameId); };
+
 /** Whether the owner left the game theme switched off. */
 export const themeSwitchedOff = (): boolean => typeof window !== 'undefined' && read(OFF) === '1';
 export const rememberThemeSwitch = (on: boolean): void => write(OFF, on ? null : '1');
@@ -41,6 +46,6 @@ export function applyPaint(gameId: string, el: HTMLElement): () => void {
 
 /**
  * Runs while the server's HTML is parsed, before the first paint: the element before the script takes the game's
- * remembered look, and the skeleton of the layer the address names. An address of another view hides the frame.
+ * remembered look, and the skeleton of the layer the address names.
  */
-export const PAINT_SCRIPT = `(function(){try{var e=document.currentScript.parentElement,q=new URLSearchParams(location.search),v=q.get('v');if(v&&v!=='cockpit'&&v!=='game'){e.style.visibility='hidden';return}var a=q.get('at')||'';e.dataset.layer=!a?'plan':a.split('/')[0]==='hall'?'hall':a.indexOf('/')>0?'item':'room';var g=q.get('g')||'pof';var c=localStorage.getItem('${OFF}')==='1'?null:localStorage.getItem('${KEY}'+g);if(c)e.style.cssText=c}catch(x){}})()`;
+export const PAINT_SCRIPT = `(function(){try{var e=document.currentScript.parentElement,q=new URLSearchParams(location.search),a=q.get('at')||'';e.dataset.layer=!a?'plan':a.split('/')[0]==='hall'?'hall':a.indexOf('/')>0?'item':'room';var g=q.get('g')||localStorage.getItem('${GAME}');var c=!g||localStorage.getItem('${OFF}')==='1'?null:localStorage.getItem('${KEY}'+g);if(c)e.style.cssText=c}catch(x){}})()`;

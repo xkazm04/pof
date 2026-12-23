@@ -7,7 +7,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { readRefusal } from '@/components/story/importRefusal';
 import { importStoryGraph } from '@/lib/story/importer';
 import { generateStoryGraph } from '@/lib/story/fixtures';
-import { useActiveGameStore } from '@/stores/activeGameStore';
+import { chooseGame } from '@/components/floor/shell/currentGame';
 
 vi.mock('@/components/story/orrery/OrreryView', () => ({ OrreryView: ({ activeKey }: { activeKey?: string }) => <p data-testid="drawn">{activeKey}</p> }));
 
@@ -48,7 +48,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  useActiveGameStore.getState().setGame('pof');
+  chooseGame('pof');
   window.history.replaceState(null, '', '/');
 });
 

@@ -4,7 +4,7 @@ import { cleanup, render } from '@testing-library/react';
 import { KeysDialog } from '@/components/floor/shell/KeysDialog';
 import { useFloorKeys, type KeyHandlers } from '@/components/floor/keys';
 
-vi.mock('@/stores/gamesListStore', () => ({ useGamesList: () => ({ registered: [] }) }));
+vi.mock('@/stores/gamesListStore', () => ({ useGamesList: () => ({ games: [] }) }));
 afterEach(cleanup);
 
 const no = () => {};

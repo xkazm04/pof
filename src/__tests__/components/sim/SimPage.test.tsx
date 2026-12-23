@@ -142,7 +142,7 @@ describe('/sim page', () => {
     expect(screen.getByRole('alert').textContent).toContain('Enemies or Abilities room');
     // Not a dead end: the page names itself and leads back.
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Combat lab');
-    expect(screen.getByRole('link', { name: /Floor Plan/ }).getAttribute('href')).toBe('/layout');
+    expect(screen.getByRole('link', { name: /Floor Plan/ }).getAttribute('href')).toBe('/');
   });
 
   it('a failed read says why and offers a retry', async () => {

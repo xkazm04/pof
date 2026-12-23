@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: process.env.POF_TURBOPACK_ROOT || __dirname },
   outputFileTracingRoot: process.env.POF_TURBOPACK_ROOT || __dirname,
   serverExternalPackages: ['better-sqlite3'],
+  // The Floor Plan lived at /layout until 2026-12-23; links to a room or a matter keep their query (`?g=&at=`).
+  redirects: async () => [{ source: '/layout', destination: '/', permanent: false }],
   // The dev badge sits on the Floor Plan's footer (bottom left); build errors still open their overlay.
   devIndicators: false,
   // `npm run build` has just type-checked with TypeScript 7; Next would repeat it with v6, which took over half the build.

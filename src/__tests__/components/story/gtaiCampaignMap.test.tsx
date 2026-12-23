@@ -11,7 +11,7 @@ import type { OrreryDataset } from '@/components/story/orrery/OrreryView';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
 import { OPEN_CANON_BEATS } from '@/lib/games/gtai-quest/storyGuard';
 import { LEDGER_QUEST } from '@/__tests__/games/gtai-quest/fixtures';
-import { useActiveGameStore } from '@/stores/activeGameStore';
+import { chooseGame } from '@/components/floor/shell/currentGame';
 
 const seen = vi.hoisted(() => ({ datasets: [] as OrreryDataset[] }));
 vi.mock('@/components/story/orrery/OrreryView', () => ({
@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  useActiveGameStore.getState().setGame('pof');
+  chooseGame('pof');
   window.history.replaceState(null, '', '/');
 });
 

@@ -21,7 +21,9 @@ export type GamesListStatus = 'idle' | 'loading' | 'ok' | 'error';
 
 export interface GamesListState {
   status: GamesListStatus;
-  /** Registered (non-built-in) games, in registration order; a broken one carries `problem`. */
+  /** Every game, as the server lists them; a broken one carries `problem`. */
+  games: GameSummary[];
+  /** Those that are not built in, in registration order. */
   registered: GameSummary[];
   error: string | null;
   load: (opts?: { force?: boolean }) => Promise<void>;
@@ -34,6 +36,7 @@ let queuedForced: Promise<void> | null = null;
 
 export const useGamesListStore = create<GamesListState>()((set, get) => ({
   status: 'idle',
+  games: [],
   registered: [],
   error: null,
   load: (opts) => {
@@ -43,10 +46,11 @@ export const useGamesListStore = create<GamesListState>()((set, get) => ({
       return queuedForced;
     }
     if (!opts?.force && get().status === 'ok') return Promise.resolve();
-    set({ status: 'loading' });
+    // A list that was read stays read while it is read again: the page under it does not start over.
+    if (get().status !== 'ok') set({ status: 'loading' });
     inFlight = tryApiFetch<unknown>(GAMES_URL).then((r) => {
       if (r.ok && isGamesList(r.data)) {
-        set({ status: 'ok', registered: r.data.games.filter((g) => !g.builtIn), error: null });
+        set({ status: 'ok', games: r.data.games, registered: r.data.games.filter((g) => !g.builtIn), error: null });
       } else {
         set({ status: 'error', error: r.ok ? 'unexpected response shape from /api/games' : r.error });
       }
@@ -66,11 +70,12 @@ export const useGamesListStore = create<GamesListState>()((set, get) => ({
 }));
 
 /** Read the registered-games list, loading it once per session on first use. */
-export function useGamesList(): Pick<GamesListState, 'status' | 'registered' | 'error' | 'load'> {
+export function useGamesList(): Pick<GamesListState, 'status' | 'games' | 'registered' | 'error' | 'load'> {
   const status = useGamesListStore((s) => s.status);
+  const games = useGamesListStore((s) => s.games);
   const registered = useGamesListStore((s) => s.registered);
   const error = useGamesListStore((s) => s.error);
   const load = useGamesListStore((s) => s.load);
   useEffect(() => { void load(); }, [load]);
-  return { status, registered, error, load };
+  return { status, games, registered, error, load };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeAt, encodeAt, floorHref, parseFloorAddress, type FloorAddress } from '@/lib/floor/url';
+import { decodeAt, encodeAt, floorHref, gameInAddress, parseFloorAddress, withGame, type FloorAddress } from '@/lib/floor/url';
 
 const round = (a: FloorAddress) => {
   const href = floorHref(a);
@@ -8,14 +8,14 @@ const round = (a: FloorAddress) => {
 };
 
 describe('Floor Plan URL contract', () => {
-  it('encodes the cockpit URL for every layer', () => {
-    expect(floorHref({ gameId: 'rtai', at: { layer: 'plan' } })).toBe('/layout?v=cockpit&g=rtai');
-    expect(floorHref({ gameId: 'rtai', at: { layer: 'room', room: 'characters' } })).toBe('/layout?v=cockpit&g=rtai&at=characters');
+  it('encodes the address of every layer', () => {
+    expect(floorHref({ gameId: 'rtai', at: { layer: 'plan' } })).toBe('/?g=rtai');
+    expect(floorHref({ gameId: 'rtai', at: { layer: 'room', room: 'characters' } })).toBe('/?g=rtai&at=characters');
     expect(floorHref({ gameId: 'rtai', at: { layer: 'item', room: 'characters', kind: 'character', key: 'rivet' } }))
-      .toBe('/layout?v=cockpit&g=rtai&at=characters/character:rivet');
-    expect(floorHref({ gameId: 'rtai', at: { layer: 'hall' } })).toBe('/layout?v=cockpit&g=rtai&at=hall');
+      .toBe('/?g=rtai&at=characters/character:rivet');
+    expect(floorHref({ gameId: 'rtai', at: { layer: 'hall' } })).toBe('/?g=rtai&at=hall');
     expect(floorHref({ gameId: 'castra-clausa', at: { layer: 'hall', item: { kind: 'decision', id: 'castra-clausa:play.genre' } } }))
-      .toBe('/layout?v=cockpit&g=castra-clausa&at=hall/decision:castra-clausa:play.genre');
+      .toBe('/?g=castra-clausa&at=hall/decision:castra-clausa:play.genre');
   });
 
   it('round-trips keys that contain / and : and characters that need encoding', () => {
@@ -44,7 +44,13 @@ describe('Floor Plan URL contract', () => {
     }
   });
 
-  it('has no Floor Plan flag: the cockpit URL is the Floor Plan, an old fp=2 is an ignored parameter', () => {
+  it('names a game in an address and leaves the place, its step and the list as they were written', () => {
+    expect(withGame('', 'rtai')).toBe('?g=rtai');
+    expect(withGame('?v=cockpit&g=pof&at=quests/quest:a%20b&step=voice&f=art:done&f=audio:done', 'rtai')).toBe('?g=rtai&at=quests/quest:a%20b&step=voice&f=art:done&f=audio:done');
+    expect([gameInAddress('?g=rtai&at=hall'), gameInAddress('?at=hall'), gameInAddress('?g=Bad%20Id')]).toEqual(['rtai', null, null]);
+  });
+
+  it('an address of the old cockpit still reads, and what it carried beside the place is ignored', () => {
     expect(parseFloorAddress('?v=cockpit&g=rtai&fp=2')).toEqual({ ok: true, data: { gameId: 'rtai', at: { layer: 'plan' } } });
     expect(floorHref({ gameId: 'rtai', at: { layer: 'room', room: 'quests' } })).not.toContain('fp=');
     expect(encodeAt({ layer: 'plan' })).toBeNull();

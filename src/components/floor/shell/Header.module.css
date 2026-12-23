@@ -1,4 +1,4 @@
-/* The page header (prototype C/1), and the only one on the Floor Plan: the lab's few controls sit in it, quiet. Tokens only. */
+/* The page header (prototype C/1). Tokens only. */
 .top {
   position: relative; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 0 14px; min-width: 0;
   background: var(--surface); border-bottom: var(--edge); background-image: var(--grain);
@@ -32,8 +32,6 @@
 [data-crumbs="noroot"] .here { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 16px; }
 
 .tools { flex: none; display: flex; align-items: center; gap: 6px; }
-.group { display: flex; align-items: center; gap: 2px; }
-.div { width: 1px; height: 22px; background: var(--line); margin: 0 4px; flex: none; }
 .quiet { height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid transparent; border-radius: var(--radius-m); background: none; cursor: pointer;
   color: var(--ink-2); font: 600 13px/1 var(--font-label); white-space: nowrap; }
 .quiet:hover, .quiet[aria-expanded="true"] { background: var(--sky-2); color: var(--ink); }
@@ -50,36 +48,14 @@
 .toggle[aria-pressed="true"] .sw { background: var(--accent); }
 .toggle[aria-pressed="true"] .sw i { transform: translateX(12px); }
 
-/* The lab's own components, in this header's tokens: they read `--lab-*`, so the wrapper answers those from the theme. */
-.lab {
-  display: inline-flex; align-items: center; position: relative;
-  --lab-bg: var(--ground); --lab-panel: var(--surface); --lab-line: var(--line); --lab-ink: var(--ink-2); --lab-ink-deep: var(--ink); --lab-text: var(--ink-2); --lab-muted: var(--ink-3);
-  --lab-accent: var(--accent); --lab-on-accent: var(--on-accent); --lab-accent-bg: var(--sky-2); --lab-ok: var(--signal-ok); --lab-warn: var(--partial-ink); --lab-bad: var(--signal-bad-ink);
-  --lab-r-sm: var(--radius-s); --lab-r-md: var(--radius-l); --lab-r-lg: var(--radius-l); --lab-elev-2: var(--shadow-3); --lab-fs-xs: 13px; --lab-fs-sm: 14px; --lab-fs-md: 15px;
-  --lab-font-mono: var(--font-ui); --lab-font-body: var(--font-ui);
-}
-.lab > span > button:first-child { height: 36px; min-width: 36px; padding: 0 9px !important; justify-content: center; border-color: transparent !important; }
-.lab > span > button:first-child:hover, .lab > span > button[aria-expanded="true"] { background: var(--sky-2) !important; }
-.lab > span > button:first-child [role="status"] { font-family: var(--font-ui); font-size: 13px; font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.lab [role="dialog"] { z-index: 60 !important; border-radius: var(--radius-l) !important; box-shadow: var(--shadow-3); backdrop-filter: none !important; }
-/* nothing running, or not known yet, is a mark and not a sentence; the words are in its panel and still read out */
-.lab > span > button:is([data-state="idle"], [data-state="unknown"]) [role="status"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* the bridge's diagnosis is the app's own dark panel (its texts and status colours are made for that ground) */
-.bridge [role="dialog"] { background: var(--background); color: var(--text); padding: 8px; max-height: calc(100vh - 90px); overflow: auto; }
-.more > span > button:first-child { font-size: 0 !important; width: 36px; padding: 0 !important; }
-
-@media (max-width: 1719px) { .bridge > span > button [role="status"] > span:last-child { display: none; } .bridge > span > button [role="status"]::after { content: 'UE'; } }
 @media (max-width: 1599px) { .find { min-width: 0; } .find .kbd { display: none; } }
 @media (max-width: 1319px) { .top { gap: 8px; padding: 0 10px; } .find { min-width: 36px; width: 36px; padding: 0; justify-content: center; } .find span, .find .kbd { display: none; } .quiet { padding: 0 7px; } .maybe { display: none; } .toggle { padding: 0 8px; } }
-/* a phone: the switcher and the tools keep the first line, the breadcrumb and the game's other views get a line of their own */
+/* a phone: the switcher and the tools keep the first line, the breadcrumb gets a line of its own */
 @media (max-width: 720px) {
   .top { align-items: flex-start; padding: 9px 10px 0; }
   .tools { margin-left: auto; gap: 4px; }
-  .div, .logo, .crumbs > .sep:first-child { display: none; }
-  .brand, .group { position: absolute; bottom: 0; height: 38px; }
-  .brand { left: 12px; right: 12px; }
-  .top:has(.group) .brand { right: 172px; }
+  .logo, .crumbs > .sep:first-child { display: none; }
+  .brand { position: absolute; left: 12px; right: 12px; bottom: 0; height: 38px; }
   .crumbs { margin-left: 0; }
-  .group { right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .sw, .sw i { transition: none; } }

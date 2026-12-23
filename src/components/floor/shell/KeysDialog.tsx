@@ -14,7 +14,6 @@ import { STATE_MEANS } from './Footer';
 import { LoreMarks } from './LoreMarks';
 import { focusBack } from './focusBack';
 import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES, type CoverageState } from '@/lib/floor/states';
-import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
 
 /** The bar of a room with a bit of everything, from the same steps the row of boxes shows. */
@@ -63,14 +62,14 @@ function CoverageMarks() {
 export function KeysDialog({ onClose }: { onClose: () => void }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const [view] = useState(liveKeys); // read once, before this dialog takes the keys
-  const { registered } = useGamesList();
+  const { games } = useGamesList();
   const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
   const top = view.scopes[view.scopes.length - 1];
   const lore = top === 'room' ? view.surfaces?.room : undefined;
   const board = lore === 'lore';
   // O waits for a selected row; the list names it from the start, since its line says so.
   const has = (action: string) => view.has(action) || (board && action === 'lore.open' && view.has('lore.search'));
-  const groups = shortcutsFor(view, { games: BUILT_IN_GAME_IDS.length + registered.length, mac, has });
+  const groups = shortcutsFor(view, { games: games.length, mac, has });
   useEffect(() => {
     const d = dlg.current, back = focusBack();
     if (d && !d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }

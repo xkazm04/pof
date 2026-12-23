@@ -1,55 +1,35 @@
-/**
- * `register()` arms three independent server-startup hooks. The gate-notifier
- * hook used to run unguarded, so a throw there rejected register() before the
- * nightly-build interval was armed (and the started flag blocked any retry).
- */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+/** `register()`: thoughts a dead process left running become interrupted, once per process; a failure is tried again. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const tickScheduler = vi.fn(() => ({ ran: false, reason: 'idle' }));
-const tickPurgeExpiredKeys = vi.fn(() => 0);
-const registerGateNotifier = vi.fn();
+const mark = vi.fn(() => 0);
 const warn = vi.fn();
-
-vi.mock('@/lib/packaging/scheduled-build-runner', () => ({ tickScheduler: () => tickScheduler() }));
-vi.mock('@/lib/request-log', () => ({ tickPurgeExpiredKeys: () => tickPurgeExpiredKeys() }));
-vi.mock('@/lib/notify/gate-notifier', () => ({ registerGateNotifier: () => registerGateNotifier() }));
+vi.mock('@/lib/dispatch/runner', () => ({ markInterruptedThoughts: () => mark() }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: (...a: unknown[]) => warn(...a), error: vi.fn() } }));
 
-type G = typeof globalThis & { __pofSchedulerStarted?: boolean };
+type G = typeof globalThis & { __pofStarted?: boolean };
+beforeEach(() => { vi.stubEnv('NEXT_RUNTIME', 'nodejs'); delete (globalThis as G).__pofStarted; mark.mockReset().mockReturnValue(0); warn.mockClear(); });
+afterEach(() => { vi.unstubAllEnvs(); delete (globalThis as G).__pofStarted; });
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.stubEnv('NEXT_RUNTIME', 'nodejs');
-  vi.stubEnv('POF_DRAIN_WORKER_AUTOSTART', '');
-  (globalThis as G).__pofSchedulerStarted = undefined;
-  tickScheduler.mockClear();
-  tickPurgeExpiredKeys.mockClear();
-  registerGateNotifier.mockReset();
-  warn.mockClear();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllEnvs();
-  (globalThis as G).__pofSchedulerStarted = undefined;
-});
-
-describe('instrumentation register() - hooks fail independently', () => {
-  it('still arms the nightly cron when the gate notifier throws', async () => {
-    registerGateNotifier.mockImplementation(() => { throw new Error('listener broke'); });
+describe('server start', () => {
+  it('marks interrupted thoughts once, however often the dev server registers', async () => {
     const { register } = await import('@/instrumentation');
-    await expect(register()).resolves.toBeUndefined();
-    vi.advanceTimersByTime(60_000);
-    expect(tickScheduler).toHaveBeenCalledTimes(1);
-    expect(tickPurgeExpiredKeys).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls.some((c) => String(c[0]).includes('listener broke'))).toBe(true);
+    await register(); await register();
+    expect(mark).toHaveBeenCalledTimes(1);
   });
 
-  it('arms the cron on a healthy boot', async () => {
+  it('a database that cannot be read does not stop the server, and the next registration tries again', async () => {
+    mark.mockImplementationOnce(() => { throw new Error('database is locked'); });
+    const { register } = await import('@/instrumentation');
+    await expect(register()).resolves.toBeUndefined();
+    expect(String(warn.mock.calls[0]?.[0])).toContain('database is locked');
+    await register();
+    expect(mark).toHaveBeenCalledTimes(2);
+  });
+
+  it('does nothing outside the Node runtime', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'edge');
     const { register } = await import('@/instrumentation');
     await register();
-    vi.advanceTimersByTime(60_000);
-    expect(registerGateNotifier).toHaveBeenCalledTimes(1);
-    expect(tickScheduler).toHaveBeenCalledTimes(1);
+    expect(mark).not.toHaveBeenCalled();
   });
 });
