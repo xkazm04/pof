@@ -11,11 +11,11 @@
  * targets.json = [{catalogId, entityId, step, scope?}, ...]
  *   scope: 'entity' names the output for THAT entity (catalog__entity__step); omitted /
  *   'step' keeps the catalog-wide per-step name.
- * env: POF_ORIGIN (default http://localhost:3001), POF_STYLE_DNA=off
+ * env: POF_ORIGIN (default http://localhost:3001), POF_OPERATOR_TOKEN (sent when set), POF_STYLE_DNA=off
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { iconFileBase } from './power-icon-payload.mjs';
+import { iconFileBase, writeHeaders } from './power-icon-payload.mjs';
 
 const ORIGIN = process.env.POF_ORIGIN || 'http://localhost:3001';
 const APPLY_STYLE = process.env.POF_STYLE_DNA !== 'off';
@@ -71,7 +71,7 @@ const WHAT = {
 let styleApplied = null;
 
 async function gen(prompt, w = 512, h = 512) {
-  const r = await fetch(`${ORIGIN}/api/leonardo`, { method: 'POST', headers: { 'content-type': 'application/json' },
+  const r = await fetch(`${ORIGIN}/api/leonardo`, { method: 'POST', headers: writeHeaders(),
     body: JSON.stringify({ mode: 'image', prompt, opts: { width: w, height: h }, applyStyleDna: APPLY_STYLE }) });
   const j = await r.json();
   if (j.success === false) throw new Error(j.error);

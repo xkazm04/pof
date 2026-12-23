@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   buildIconList as libBuildIconList,
@@ -16,7 +17,22 @@ import {
   buildVerdictPayload,
   reachableIconSlugs,
   unreachableIconNames,
+  writeHeaders,
 } from '../../../../scripts/gap-loop/power-icon-payload.mjs';
+
+describe('the operator token on the writes of the gap-loop scripts', () => {
+  it('is sent when it is set, and only then', () => {
+    expect(writeHeaders({ POF_OPERATOR_TOKEN: 'tok' })).toEqual({ 'content-type': 'application/json', 'x-operator-token': 'tok' });
+    expect(writeHeaders({})).toEqual({ 'content-type': 'application/json' });
+  });
+
+  it.each(['power-icon', 'batch-generate', 'batch-inject'])('%s sends it on every write', (name) => {
+    const src = readFileSync(`scripts/gap-loop/${name}.mjs`, 'utf8');
+    const writes = src.match(/method: 'POST',.*/g) ?? [];
+    expect(writes.length).toBeGreaterThan(0);
+    expect(writes.filter((l) => !l.includes('headers: writeHeaders()'))).toEqual([]);
+  });
+});
 
 /**
  * `scripts/gap-loop/power-icon.mjs` used to hardcode `status: 'pass'` on its artifact POST

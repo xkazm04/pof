@@ -16,6 +16,14 @@
  *   defaulting to either `pass` or `fail`.
  */
 
+/**
+ * Headers of a write to the app. The guarded routes answer 401 without the token once one is set.
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function writeHeaders(env = process.env) {
+  return { 'content-type': 'application/json', ...(env.POF_OPERATOR_TOKEN ? { 'x-operator-token': env.POF_OPERATOR_TOKEN } : {}) };
+}
+
 /** score >= PASS_AT → pass. 7 is the proven gap-loop VLM gate line (mirrors input-gate.ts). */
 export const PASS_AT = 7;
 

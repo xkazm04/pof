@@ -27,7 +27,7 @@
  * spec = {catalogId, entityId, step, name, prompt, subject, width?, height?, tier?, scope?}
  *        scope: 'entity' names the file for THIS entity (catalog__entity__step); default
  *        'step' keeps the catalog-wide per-step name every existing library file uses.
- * env: POF_ORIGIN (default http://localhost:3001), POF_TRIPOSR_ROOT (venv for the gate),
+ * env: POF_ORIGIN (default http://localhost:3001), POF_OPERATOR_TOKEN (sent when set), POF_TRIPOSR_ROOT (venv for the gate),
  *      POF_STYLE_DNA=off (skip style injection)
  */
 import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -42,6 +42,7 @@ import {
   buildVerdictPayload,
   reachableIconSlugs,
   unreachableIconNames,
+  writeHeaders,
 } from './power-icon-payload.mjs';
 
 const ORIGIN = process.env.POF_ORIGIN || 'http://localhost:3001';
@@ -63,7 +64,7 @@ let styleApplied = null;
 
 async function genImage(prompt) {
   const r = await fetch(`${ORIGIN}/api/leonardo`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST', headers: writeHeaders(),
     body: JSON.stringify({ mode: 'image', prompt, opts: { width, height }, applyStyleDna: APPLY_STYLE }),
   });
   const j = await r.json();
@@ -163,7 +164,7 @@ async function main() {
   };
   const data = { selected: 0, selectedId: candId, genHistory };
   const ar = await fetch(`${ORIGIN}/api/pipeline-artifacts`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST', headers: writeHeaders(),
     body: JSON.stringify(buildArtifactPayload({ catalogId, entityId, step, data, gate, tier: spec.tier || 'L1' })),
   });
   const aj = await ar.json();
@@ -177,7 +178,7 @@ async function main() {
   const verdictBody = buildVerdictPayload({ catalogId, entityId, step, gate, findings });
   if (verdictBody) {
     const vr = await fetch(`${ORIGIN}/api/judge-verdicts`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: writeHeaders(),
       body: JSON.stringify(verdictBody),
     });
     const vj = await vr.json();

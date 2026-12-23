@@ -7,10 +7,11 @@
  * (the Style DNA profile batch-generate recorded) into the injected payload/direction.
  *
  *   node scripts/gap-loop/batch-inject.mjs <gate-manifest.json> <gate-raw.txt>
- * env: POF_ORIGIN (default http://localhost:3001)
+ * env: POF_ORIGIN (default http://localhost:3001), POF_OPERATOR_TOKEN (sent when set)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { writeHeaders } from './power-icon-payload.mjs';
 
 const ORIGIN = process.env.POF_ORIGIN || 'http://localhost:3001';
 const manifestPath = process.argv[2];
@@ -49,7 +50,7 @@ for (const m of manifest) {
   if ('selected' in base || base.selected === undefined) data.selected = base.selected ?? 0; // keep gallery selection valid
   data.selectedId = candId;
 
-  const ar = await fetch(`${ORIGIN}/api/pipeline-artifacts`, { method: 'POST', headers: { 'content-type': 'application/json' },
+  const ar = await fetch(`${ORIGIN}/api/pipeline-artifacts`, { method: 'POST', headers: writeHeaders(),
     body: JSON.stringify({ catalogId: m.catalogId, entityId: m.entityId, step: m.step, data, status: 'pass', tier: 'L1' }) });
   const aj = await ar.json();
   const artStatus = aj.data?.status ?? aj.data?.artifact?.status ?? (aj.success === false ? 'ERR:' + aj.error : '?');
@@ -58,7 +59,7 @@ for (const m of manifest) {
   const findings = (`Qwen3-VL-4B scored ${g.score}/10 the Lucid Origin render for ${m.catalogId}::${m.step}. ` +
     (m.styleDna ? `Project style "${m.styleDna}" applied. ` : '') +
     `Defects: ${g.defects || 'none noted'}. Verdict: ${g.verdict || ''}`).slice(0, 1500);
-  const vr = await fetch(`${ORIGIN}/api/judge-verdicts`, { method: 'POST', headers: { 'content-type': 'application/json' },
+  const vr = await fetch(`${ORIGIN}/api/judge-verdicts`, { method: 'POST', headers: writeHeaders(),
     body: JSON.stringify({ catalogId: m.catalogId, entityId: m.entityId, step: m.step, judge: 'vlm', verdict, score: g.score * 10, findings, model: 'qwen3-vl-4b' }) });
   const vj = await vr.json();
   out.push({ id: m.id, catalogId: m.catalogId, step: m.step, score: g.score, verdict, artStatus, verdictOk: vj.success !== false });
