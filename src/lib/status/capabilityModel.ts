@@ -29,7 +29,7 @@ import capabilityBenchmarksJson from './capability-benchmarks.json';
 import { deliverableClassOf } from '@/lib/judge/dimensions';
 import { getHeadlessFact, getStepFact, isSyntheticEntity, judgedContentOfRow, type FactAddress, type HeadlessLookup, type StepFact } from './statusModel';
 import { verdictProvenance, type JudgedContent } from '@/lib/catalog/acceptance/judgeBridge';
-import { RUBRIC_VERSION } from '@/lib/judge/rubrics';
+import { RUBRIC_VERSION, rubricOf } from '@/lib/judge/rubrics';
 import type { JudgeVerdict } from './judge-verdicts-db';
 import type { ArtifactVerdictRow } from '@/lib/pipeline-artifacts-db';
 
@@ -74,11 +74,11 @@ function modeOfJudge(judge: string): EvidenceMode {
 
 /** Historical Qwen-VL verdicts recorded 2D/3D/icon craft on the raw 0-10 scale before the
  *  scores were moved onto the 0-100 axis the llm-panel ladder uses. Current stored rows are
- *  already 0-100 (their values are not all multiples of 10), so this only rescues a genuinely
- *  legacy 0-10 row; the `<=10` boundary is the conservative cut (a true 10/100 vlm pass — a
- *  near-worst image — is implausible, so treating <=10 as the 0-10 scale is safe). */
-function normalizeVlmScore(score: number): number {
-  return score <= 10 ? score * 10 : score;
+ *  already 0-100, so this only rescues a genuinely legacy 0-10 row. Those rows predate the
+ *  rubric column; every stamped rubric asks for 0-100, where 9 IS a near-worst image, so a
+ *  stamped verdict is never rescaled (a 9 read as 90 would lift the class to `proven`). */
+function normalizeVlmScore(v: JudgeVerdict): number {
+  return rubricOf(v) < 2 && v.score <= 10 ? v.score * 10 : v.score;
 }
 
 export interface CeilingFact {
@@ -450,7 +450,7 @@ export function buildCapabilityRows(
       continue;
     }
     const e = get(klass);
-    e.score.push(v.judge === 'vlm' ? normalizeVlmScore(v.score) : v.score);
+    e.score.push(v.judge === 'vlm' ? normalizeVlmScore(v) : v.score);
     e.scoreStreams.add(v.judge);
   }
 

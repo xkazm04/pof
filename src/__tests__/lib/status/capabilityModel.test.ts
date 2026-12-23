@@ -3,6 +3,7 @@ import { buildCapabilityRows, capabilityClassOf, type CapabilityBenchmarkRow } f
 import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';
 import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import { stepContentHash } from '@/lib/judge/contentHash';
+import { RUBRIC_VERSION } from '@/lib/judge/rubrics';
 
 /** Instance-path builder: no benchmark overlay, so these assert PURE project-instance grading
  *  independent of the real capability-benchmarks.json. The benchmark overlay is covered in its
@@ -74,6 +75,12 @@ describe('vlm-stream aggregation (2d-art)', () => {
     // A legacy 8/10 stored as 8 must count as 80, not 8, so it does not tank the median.
     const rows = build([vlm('items', 'e1', ICON, 8), vlm('items', 'e2', ICON, 80)]);
     expect(row(rows, '2d-art').median).toBe(80); // (80 + 80) / 2, not (8 + 80)/2
+  });
+
+  it('a low score under a 0-100 rubric stays low: 9 of 100 is not 90', () => {
+    const at = (score: number) => vlm('items', `e${score}`, ICON, score, { rubricVersion: RUBRIC_VERSION });
+    expect(row(build([at(9)]), '2d-art').median).toBe(9);
+    expect(row(build([at(10)]), '2d-art').median).toBe(10);
   });
 
   it('an llm-panel verdict on a vlm-judged step does NOT count (cell scored by its own judge)', () => {
