@@ -109,7 +109,7 @@ Call `poof_status_guide`. It is the authoritative procedure. It covers:
 - flagging stale or conflicting facts as problems with a cause;
 - importing evidence and assets;
 - asking the user, one question at a time, about what no file answers;
-- processing the inbox every turn.
+- starting every turn with `poof_status_get` (what to do next) and processing the inbox.
 
 Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (the guide string), and make each call over HTTP as in step 2.
 
@@ -141,7 +141,7 @@ The hook adds the user's pending Floor Plan clicks to their next message, so the
 
 **Show the user the snippet and let them save it**, with the absolute path to their Poof checkout filled in. Claude Code does not let you write its settings files without a permission prompt, and a headless session refuses outright. If they prefer, try the write once so they can approve the prompt. Do not work around a refusal.
 
-Until the hook's text reaches you, which may not happen before the user's next session, check the inbox yourself at the start of each turn.
+Until the hook's text reaches you, which may not happen before the user's next session, call `poof_status_get` yourself at the start of each turn.
 
 ### 5. Show the user their Floor Plan
 

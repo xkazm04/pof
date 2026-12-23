@@ -1,5 +1,6 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
+import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead } from './turn.js';
 
 /**
  * The status family (Floor Plan WP2, 2026-12-17): the tools the owner's own LLM agent uses to onboard a game into
@@ -16,8 +17,8 @@ import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.j
  * 1. **One validation door, and it is the app's.** Handlers check only what keeps a URL well-formed (the game id)
  *    and the closed enums an agent can get wrong before a round trip. Everything else is judged by the write
  *    route, and a refusal comes back as a tool error carrying the route's own message, word for word.
- * 2. **Bounded reads.** `poof_status_get` never dumps all 65 decisions with their history (or the views' blocks); it
- *    lists what needs work (asked, proposed, open) by id, and one decision in full only when asked for it.
+ * 2. **Bounded reads.** `poof_status_get` never dumps all 65 decisions with their history (or the views' blocks); its
+ *    turn read (`turn.ts`) names every decision by id with a short answer, and says how to read the rest.
  * 3. **The agent acks; nothing acks for it.** An owner's click stays pending until `poof_inbox_ack` settles it.
  */
 
@@ -47,8 +48,7 @@ export const VIEW_BLOCK_TYPES = ['figure', 'text', 'facts', 'chips', 'steps', 'c
 /** The Floor Plan's rooms (`PLAN_ROOM_IDS`, `@pof-std/contracts` `production.ts`) and the work states. */
 export const PLAN_ROOM_IDS = ['vision', 'story', 'characters', 'run', 'art', 'sound', 'tech'] as const;
 export const WORK_STATES = ['planned', 'running', 'paused', 'done', 'failed'] as const;
-/** Mirrors `THOUGHT_ENDED` in `dispatch.ts`: a thought in one of these states is finished. */
-export const THOUGHT_ENDED = ['done', 'failed', 'cancelled'] as const;
+export { THOUGHT_ENDED } from './turn.js';
 /** Mirrors `ART_KINDS`, `SOUND_KINDS` and `METRIC_KINDS` in `production.ts`. */
 export const ART_KINDS = ['environments', 'props', 'weapons', 'hud', 'marketing', 'effects', 'other'] as const;
 export const SOUND_KINDS = ['music', 'sfx', 'ambience', 'voice', 'other'] as const;
@@ -89,66 +89,7 @@ function capped<T>(items: T[]): { items: T[]; more?: number } {
   return items.length > LIST_CAP ? { items: items.slice(0, LIST_CAP), more: items.length - LIST_CAP } : { items };
 }
 
-// ── the bounded summary ──────────────────────────────────────────────────────────────────────────────────────
-
-/** Reduce a `pof.status-snapshot/4` to what an agent acts on. Tolerates a partial snapshot (never throws). */
-export function summarizeSnapshot(snap: unknown): Rec {
-  const s = isObj(snap) ? snap : {};
-  const dims = isObj(s.dimensions) ? s.dimensions : {};
-  const byState: Record<string, number> = {};
-  const asked: Rec[] = [];
-  const proposed: Rec[] = [];
-  const open: Rec[] = [];
-  for (const [id, raw] of Object.entries(dims)) {
-    if (!isObj(raw)) continue;
-    const state = str(raw.state) ?? 'open';
-    byState[state] = (byState[state] ?? 0) + 1;
-    const prov = isObj(raw.provenance) ? raw.provenance : {};
-    if (state === 'asked') asked.push({ id, label: raw.label, question: raw.question, ...(raw.proposal ? { proposal: raw.proposal } : {}) });
-    else if (state === 'proposed') proposed.push({ id, label: raw.label, proposal: raw.proposal, ...(prov.source ? { source: prov.source } : {}) });
-    else if (state === 'open') open.push({ id, label: raw.label, who: raw.who });
-  }
-  const blockers = arr(s.blockers).filter(isObj).map((b) => {
-    const action = isObj(b.action) ? b.action : undefined;
-    return {
-      rank: b.rank, id: b.id, kind: b.kind, dimension: b.dimension, severity: b.severity, title: b.title,
-      ...(b.cause ? { cause: b.cause } : {}),
-      ...(action ? { needsHuman: action.needsHuman, choices: arr(action.choices).filter(isObj).map((c) => c.label) } : {}),
-    };
-  });
-  const areas = arr(s.areas).filter(isObj).map((a) => ({ id: a.id, label: a.label, status: a.status, dimensions: a.dimensions, counts: a.counts }));
-  const assets = isObj(s.assets) ? s.assets : undefined;
-  const inbox = isObj(s.inbox) ? s.inbox : { pending: 0 };
-  // Which targets have a view (ids only, never the blocks), and which areas still show no room.
-  const views = isObj(s.views) ? s.views : {};
-  const viewTargets = Object.keys(views).sort();
-  const roomsMissing = areas.map((a) => String(a.id)).filter((id) => !(isObj(views[id]) && Array.isArray(views[id].room)));
-  return {
-    gameId: s.gameId,
-    asOf: s.asOf,
-    // Stored data that can not be read: what it is, and the write that repairs it.
-    ...(arr(s.unreadable).length ? { unreadable: capped(arr(s.unreadable)) } : {}),
-    ...(isObj(s.meta) ? { meta: s.meta } : {}),
-    ...(isObj(s.readiness) ? { readiness: s.readiness } : {}),
-    decisions: { total: Object.keys(dims).length, byState },
-    areas,
-    ...(s.dominant ? { dominant: s.dominant } : {}),
-    asked: capped(asked),
-    proposed: capped(proposed),
-    open: capped(open),
-    problems: { ...capped(blockers), ranking: s.ranking },
-    inbox,
-    ...(assets ? { assets: { total: assets.total } } : {}),
-    views: { targets: viewTargets, roomsMissing },
-    production: productionSummary(s.production),
-    work: arr(s.work).filter(isObj).filter((w) => w.state === 'running' || w.state === 'paused')
-      .map((w) => ({ id: w.id, title: w.title, by: w.by, state: w.state, updatedAt: w.updatedAt })),
-    thoughts: thoughtsSummary(s.thoughts),
-    note:
-      (typeof inbox.pending === 'number' && inbox.pending > 0 ? `${inbox.pending} owner click(s) are pending: call poof_inbox first. ` : '')
-      + 'Pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and history).',
-  };
-}
+// ── one decision ─────────────────────────────────────────────────────────────────────────────────────────────
 
 /** One decision in full: its view, the open problems on it, and its own history lines (newest first, capped). */
 export function decisionDetail(snap: unknown, dimension: string): Rec {
@@ -331,7 +272,7 @@ The status has eight areas: vision, play, story, systems, look, tech, ship, righ
 Read the game's files first. Prefer generated sources (status files, evidence JSON, version pins, CI) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
 
 ## (c) Draft decisions from files
-\`poof_status_get { gameId }\` lists each open, asked or proposed decision by id. For each one a file answers, write \`{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }\`. \`source\` is the repo-relative path plus a line or key (\`docs/pitch.md:12\`). Keep proposals short, in the game's own words.
+\`poof_status_get { gameId, state: "open" }\` lists the open decisions with their questions. For each one a file answers, write \`{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }\`. \`source\` is the repo-relative path plus a line or key (\`docs/pitch.md:12\`). Keep proposals short, in the game's own words.
 Never confirm, change or lock a decision on the owner's behalf. Those are the owner's moves; "decide for me" in the inbox is the one exception.
 
 ## (d) Flag problems
@@ -358,15 +299,11 @@ A picture, clip, recording or model a record page shows is registered with \`med
 For a decision that does not fit this game, write \`{ op: "writeDecision", dimension, action: "na", reason }\`.
 
 ## (h) Ask in chat, one question at a time
-After drafting, ask in chat about decisions no file answers, one question per message, starting with the dominant item \`poof_status_get\` names. Mark the one you are asking with \`action: "ask"\`. When they answer, write \`action: "confirm"\` with \`value\` and \`source: "chat"\`. Never ask what a file already answers; propose it instead.
+After drafting, ask in chat about decisions no file answers, one question per message, in the order of \`next\` in \`poof_status_get\`. Mark the one you are asking with \`action: "ask"\`. When they answer, write \`action: "confirm"\` with \`value\` and \`source: "chat"\`. Never ask what a file already answers; propose it instead.
 If the user answers in batches, ask several related questions at once and write every answer they give. A decision worth comparing goes to the Decision Studio instead: the \`decide\` tools (\`pof_decide_open\`, \`pof_decide_add_round\`; \`council\` tools make variants) and the Hall, \`/?g=<gameId>&at=hall\` (one decision: \`&at=hall/decision:<gameId>:<dimension>\`). The owner's pick comes back as an answer in the inbox (i).
 
-## (i) Every turn: the inbox first
-Start every turn with \`poof_inbox { gameId }\`: clicks and Hall items. For each:
-1. Do what its \`todo\` says: bring the decisions that depend on it, the problems about it and the game's files into line.
-2. Settle it with \`poof_inbox_ack { gameId, id, state: "applied", note }\`, where the note says in one line what you changed.
-3. If you cannot apply it, use \`state: "failed"\` and give the reason.
-An unacked click expires after 7 days. A 409 on ack means it was settled or replaced: read again.
+## (i) Every turn: read first
+Start every turn with \`poof_status_get { gameId }\` and take its \`next\` in order. When it names owner items, read them with \`poof_inbox { gameId }\`, do each \`todo\`, then settle it with \`poof_inbox_ack { gameId, id, state: "applied", note }\` (\`failed\` and the reason if you cannot). An unacked click expires after 7 days. A 409 means it was settled or replaced: read again.
 
 ## (j) Tell the user what they will see
 After a pass, say briefly what the Floor Plan now shows: readiness, area states, the top problem and its choices, what waits for them, the next question.
@@ -422,32 +359,6 @@ After capturing top-down maps of zones and arenas, copy the images into the game
 - Errors from a write come back word for word. Fix the call; do not retry it unchanged. A locked decision refuses every action but \`evidence\` (409).
 - Every write lands in the game's history: write only what you can cite.
 `;
-
-/** Live thoughts only (not done, failed or cancelled): id, title, state and the current part, never the items. */
-function thoughtsSummary(t: unknown) {
-  return arr(t).filter(isObj).filter((x) => !(THOUGHT_ENDED as readonly unknown[]).includes(x.state)).map((x) => {
-    const part = arr(x.parts).filter(isObj).find((p) => p.index === x.partIndex);
-    return {
-      id: x.id, kind: x.kind, title: x.title, state: x.state, ...(x.worker ? { worker: x.worker } : {}),
-      part: part ? { index: part.index, id: part.id, title: part.title, state: part.state } : { index: x.partIndex },
-      ...(x.reason ? { reason: x.reason } : {}),
-    };
-  });
-}
-
-/** Counts only: acts (with beats), characters (complete when every item of every facet is done or na), inventory groups, indicators. */
-function productionSummary(p: unknown) {
-  if (!isObj(p)) return { written: false };
-  const chars = arr(p.characters).filter(isObj);
-  const items = (c: Rec) => Object.values(isObj(c.facets) ? c.facets : {}).filter(isObj).flatMap((f) => arr(f.items).filter(isObj));
-  const complete = chars.filter((c) => { const it = items(c); return it.length > 0 && it.every((i) => i.state === 'done' || i.state === 'na'); }).length;
-  return {
-    written: true, updatedAt: p.updatedAt, acts: arr(p.acts).length, characters: chars.length, charactersComplete: complete,
-    beats: arr(p.acts).filter(isObj).reduce((n, a) => n + arr(a.beats).length, 0),
-    inventory: arr(p.inventory).filter(isObj).map((g) => ({ id: g.id, room: g.room, kind: g.kind, items: arr(g.items).length })),
-    metrics: arr(p.metrics).filter(isObj).map((m) => ({ id: m.id, value: m.value, unit: m.unit, at: m.at })),
-  };
-}
 
 // ── schemas ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -632,11 +543,16 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_status_get',
     annotations: readOnly('Poof status: read'),
     description:
-      'A bounded summary of a game\'s project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, which view targets are set (and which areas still show no room), and the owner\'s live thoughts (id, title, state, current part). '
-      + 'Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). '
-      + 'Pass `thought` to read one thought in full instead: the owner\'s words, its parts and the brief to work it by. '
-      + 'A game with nothing written yet answers an error "<id> has no project status yet".',
-    inputSchema: obj({ gameId: GAME_ID, dimension: DIMENSION, thought: { type: 'string', description: 'A thought id (t-<8 hex>), from the inbox or the summary.' } }, ['gameId']),
+      'Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), '
+      + 'every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. '
+      + 'Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; '
+      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
+    inputSchema: obj({
+      gameId: GAME_ID, dimension: DIMENSION, thought: { type: 'string', description: 'A thought id (t-<8 hex>).' },
+      state: { type: 'string', enum: [...DECISION_STATES], description: 'Only decisions in this state.' },
+      area: { type: 'string', enum: [...AREA_IDS], description: 'Only decisions of this area.' },
+      part: { type: 'string', enum: [...STATUS_PARTS] },
+    }, ['gameId']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
       const thought = optStr(args, 'thought');
@@ -646,8 +562,27 @@ export const STATUS_TOOLS: ToolDef[] = [
       }
       const dimension = optStr(args, 'dimension');
       if (dimension !== undefined && !DIMENSION_ID.test(dimension)) throw new Error(`"dimension" must be a decision id like "vision.pitch"; got "${dimension}"`);
+      const state = optStr(args, 'state');
+      const area = optStr(args, 'area');
+      const part = args.part === undefined ? undefined : oneOf(args, 'part', STATUS_PARTS);
       const snap = await pof.get(statusPaths.snapshot(gameId));
-      return dimension ? decisionDetail(snap, dimension) : summarizeSnapshot(snap);
+      if (dimension) return decisionDetail(snap, dimension);
+      if (part) return statusPart(snap, part);
+      if (state || area) return decisionRows(snap, { ...(state ? { state } : {}), ...(area ? { area } : {}) });
+      // The turn read says what the owner did; a failed read is a line of `next`, not a failed turn.
+      let owner: { items: { id: unknown; said: unknown }[]; unread?: string };
+      try {
+        const inbox = ownerInbox(await pof.get(statusPaths.inbox(gameId)));
+        const items = [
+          ...inbox.clicks.map((it) => phraseInboxItem({ ...it, gameId }, snap)),
+          ...inbox.studio.map((it) => phraseStudioItem(it, gameId)),
+        ] as { id: unknown; said: unknown; createdAt?: unknown }[];
+        items.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+        owner = { items, ...(inbox.missing ? { unread: inbox.missing } : {}) };
+      } catch (e) {
+        owner = { items: [], unread: e instanceof Error ? e.message : String(e) };
+      }
+      return turnRead(snap, gameId, owner);
     },
   },
   {

@@ -93,6 +93,13 @@ test('another app on the port is named as such, with the address asked and the v
   }
 });
 
+test('a route the running Poof lacks says to restart or update it', async () => {
+  await withServer((_q, r) => html(r, 404), async (origin) => {
+    const e = await failure(createPofClient(origin, {}).get('/api/games/demo/records'));
+    assert.match(e.message, /lacks that route \(restart or update Poof\)/);
+  });
+});
+
 test('an error page from the app itself points at its own log', async () => {
   await withServer((_q, res) => html(res, 500), async (origin) => {
     const e = await failure(createPofClient(origin).get('/api/x'));

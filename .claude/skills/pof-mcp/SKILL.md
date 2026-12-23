@@ -11,10 +11,12 @@ work with your own tools and report it as facts. Arguments and example answers: 
 
 ## Every turn in a game's folder
 
-1. **`poof_inbox {gameId}` first** (the id in `pof.game.json`). It holds everything the owner did that waits for you:
-   clicks, thoughts, and from the Hall requests, notes, set-aside questions and saved marks. The `UserPromptSubmit` hook
-   in `tools/pof-mcp/hooks/` may already have listed them in the message.
-2. Do each item's `todo`, then `poof_inbox_ack {gameId, id, state, note}`. Nothing acks for you.
+1. **`poof_status_get {gameId}` first** (the id in `pof.game.json`). Its `next` says what to do in order and who must
+   act.
+2. When the owner did something (`owner`), read it in full with `poof_inbox {gameId}`: clicks, thoughts, and from the
+   Hall requests, notes, set-aside questions and saved marks. Do each item's `todo`, then
+   `poof_inbox_ack {gameId, id, state, note}`. Nothing acks for you. The `UserPromptSubmit` hook in
+   `tools/pof-mcp/hooks/` may already have listed the items in the message.
 3. `pof_decide_requests` lists the requests alone, and `pof_decide_answers {gameId, since}` every question's history of
    picks and notes.
 
@@ -22,8 +24,8 @@ work with your own tools and report it as facts. Arguments and example answers: 
 
 - `poof_status_guide` once per session: the full procedure. `poof_game_register {root}` adds a folder that holds a
   `pof.game.json`; show the owner the manifest before you write it.
-- Read before you write. `poof_status_get {gameId}` is bounded (40 per list, the rest counted); `dimension` reads one
-  decision in full. `pof_game_where {game}` counts where the game stands; a figure it omits is unknown, not 0.
+- Read before you write. `poof_status_get {gameId}` shortens answers; `dimension` reads one decision in full, `state`
+  or `area` a group of them, `part` the problems, work runs or room data. `pof_game_where {game}` counts where the game stands; a figure it omits is unknown, not 0.
 - `poof_status_write {gameId, op, ...}` is the one write door. **Every fact names its `source`**: the file, the run or
   the owner's words. Propose decisions, never confirm them for the owner.
 - What the game is made of goes into collections you name in the game's own words: `setRecords`, after `poof_records_get`. **An

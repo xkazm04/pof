@@ -136,7 +136,7 @@ function strangerError(status: number, origin: string, path: string): PofApiErro
     return new PofApiError(`${asked} with an error page and no reason. If Poof runs there, its terminal shows what broke (often a compile error).`, status);
   }
   return new PofApiError(
-    `${asked}, which is not a Poof answer: another app is on that port, or the running Poof is older than this tool. ` +
+    `${asked}, which is not a Poof answer: another app is on that port, or the running Poof is older than this tool${status === 404 ? ' and lacks that route (restart or update Poof)' : ''}. ` +
       'Check the address where Poof runs and set it as POF_APP_ORIGIN in this MCP server\'s env.',
     status,
   );

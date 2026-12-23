@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE, AREA_IDS, VIEW_BLOCK_TYPES, PLAN_ROOM_IDS, WORK_STATES,
   ART_KINDS, SOUND_KINDS, METRIC_KINDS, THOUGHT_ENDED, FLOOR_AREA_STATES, FLOOR_AREA_SIZES, ASSET_MEDIA_TYPES,
-  VIEW_ROOM_MAX, VIEW_HALL_MAX, summarizeSnapshot, phraseInboxItem,
+  VIEW_ROOM_MAX, VIEW_HALL_MAX, phraseInboxItem,
 } from './tools/status.js';
 import { TOOLS, groupOf } from './tools/index.js';
 import type { ToolDef } from './tools/shared.js';
@@ -295,31 +295,78 @@ test('pof_game_where reads the game\'s where route and passes its answer through
 
 // ── the bounded read ─────────────────────────────────────────────────────────────────────────────────────────
 
-test('poof_status_get is bounded: no full decision dump, no history, capped lists with counts', async () => {
-  const snap = snapshot();
-  const { pof, calls } = mock(() => snap);
-  const out = await tool('poof_status_get').handler({ gameId: 'demo' }, pof) as Record<string, any>;
-  assert.deepEqual(calls, [{ method: 'get', path: '/api/games/demo/status' }]);
-  assert.equal(out.dimensions, undefined, 'the full decision map must not be returned');
-  assert.equal(out.history, undefined, 'history must not be returned in the summary');
-  assert.deepEqual(out.readiness, snap.readiness);
-  assert.equal(out.areas.length, 8);
-  assert.deepEqual(out.decisions, { total: 65, byState: { asked: 1, proposed: 4, confirmed: 5, na: 2, open: 53 } });
-  assert.deepEqual(out.asked.items, [{ id: 'vision.item0', label: 'Item 0', question: 'What about item 0?' }]);
-  assert.deepEqual(out.proposed.items[0], { id: 'play.item1', label: 'Item 1', proposal: 'draft 1', source: 'docs/design.md:1' });
-  assert.equal(out.open.items.length, LIST_CAP);
-  assert.equal(out.open.more, 53 - LIST_CAP, 'what the cap left out is counted');
-  assert.deepEqual(out.views, { targets: ['story.cast', 'tech'], roomsMissing: ['vision', 'play', 'story', 'systems', 'look', 'ship', 'rights'] });
-  assert.ok(!JSON.stringify(out).includes('x'.repeat(100)), 'view blocks must not be returned in the summary');
-  assert.deepEqual(Object.keys(out.open.items[0]).sort(), ['id', 'label', 'who']);
-  assert.equal(out.problems.items[0].id, 'p-build');
-  assert.deepEqual(out.problems.items[0].choices, ['Revert', 'Patch']);
-  assert.equal(out.problems.items[0].needsHuman, true);
-  assert.deepEqual(out.inbox, snap.inbox);
-  assert.match(out.note, /2 owner click\(s\) are pending: call poof_inbox first/);
+/** The snapshot and the inbox the turn read asks for. */
+const turnMock = (snap: unknown, inbox: unknown = { items: [], studio: [], hasStatus: true }) =>
+  mock((c) => (c.path.includes('/status/inbox') ? inbox : snap));
+const turn = async (snap: unknown, inbox?: unknown) =>
+  await tool('poof_status_get').handler({ gameId: 'demo' }, turnMock(snap, inbox).pof) as Record<string, any>;
+
+test('poof_status_get names every decision by id with its state, short answers, and no history or views', async () => {
+  const snap = snapshot() as Record<string, any>;
+  snap.dimensions['play.item9'].answer = 'z'.repeat(200);
+  const out = await turn(snap);
+  const d = out.decisions;
+  const named = [...d.open, ...d.na, ...Object.keys(d.asked), ...Object.keys(d.proposed), ...Object.keys(d.confirmed)];
+  assert.deepEqual([...named].sort(), Object.keys(snap.dimensions).sort(), 'all 65, none left out');
+  assert.equal(d.proposed['play.item1'], 'draft 1');
+  assert.equal(d.confirmed['play.item9'].length, 40);
+  assert.match(out.more, /cut at 40 characters.*dimension.*state or area.*part \(problems, work, rooms\)/);
   const size = JSON.stringify(out).length;
-  assert.ok(size < JSON.stringify(snap).length / 3, `the summary (${size} chars) is not much smaller than the snapshot`);
-  assert.ok(size < 12000, `the summary is ${size} chars`);
+  assert.ok(size < 6000, `the turn read of a full status is ${size} characters`);
+  assert.ok(!JSON.stringify(out).includes('yyyy'), 'no history line leaked');
+});
+
+test('state and area give those decisions in full, and part gives what the turn read leaves out', async () => {
+  const snap = snapshot();
+  const open = await tool('poof_status_get').handler({ gameId: 'demo', state: 'open' }, turnMock(snap).pof) as Record<string, any>;
+  assert.equal(open.total, 53);
+  assert.equal(open.decisions.length, 53);
+  assert.equal(open.decisions[0].question, 'What about item 12?');
+  const story = await tool('poof_status_get').handler({ gameId: 'demo', area: 'story', state: 'proposed' }, turnMock(snap).pof) as Record<string, any>;
+  assert.deepEqual(story.decisions.map((x: Record<string, any>) => [x.id, x.proposal, x.source]), [['story.item2', 'draft 2', 'docs/design.md:2']]);
+  const problems = await tool('poof_status_get').handler({ gameId: 'demo', part: 'problems' }, turnMock(snap).pof) as Record<string, any>;
+  assert.equal(problems.total, 2);
+  assert.equal(problems.problems[0].action.choices[0].label, 'Revert');
+  const rooms = await tool('poof_status_get').handler({ gameId: 'demo', part: 'rooms' }, turnMock(snap).pof) as Record<string, any>;
+  assert.equal(rooms.areas.length, 8);
+  assert.deepEqual(rooms.assets, { total: 3 });
+  assert.deepEqual(rooms.production, { written: false });
+  await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', part: 'all' }, turnMock(snap).pof), /"part" must be one of/);
+});
+
+test('next: owner answers, then what is broken, then decided and not built, then planned; each says who acts', async () => {
+  const snap = snapshot() as Record<string, any>;
+  snap.dimensions['look.item4'].unproven = ['The check "suite" fails.'];
+  snap.unreadable = [{ what: 'view', id: 'tech', words: 'x', repair: 'setView' }];
+  snap.work = [{ id: 'w-2', title: 'Act two', state: 'planned' }, { id: 'w-1', title: 'Night wave', state: 'running' }, { id: 'w-0', title: 'Old', state: 'done' }];
+  const out = await turn(snap, { items: [item({ kind: 'answer', dimension: 'vision.item0', payload: { value: 'v' } })], studio: [], hasStatus: true });
+  const at = (re: RegExp) => { const i = out.next.findIndex((l: string) => re.test(l)); assert.ok(i >= 0, `no line ${re}: ${out.next.join('\n')}`); return i; };
+  const order = [/owner did 1 thing/, /view "tech" can not be read/, /look\.item4 is not proven/, /Owner: blocked problem p-build .*choose Revert or Patch/,
+    /Agent: attention problem p-doc .*fixProblem/, /decided and nothing shows them built/, /running work w-1/, /planned work w-2/, /Owner: answer 1 asked/, /Owner: confirm or change 4 draft/, /53 decision\(s\) are open/].map(at);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.ok(out.next.every((l: string) => /^(Agent|Owner|Poof)[: ]|^\d+ more/.test(l)), out.next.join('\n'));
+  assert.deepEqual(out.unproven, { 'look.item4': 'The check "suite" fails.' });
+  assert.deepEqual(out.work.map((w: Record<string, any>) => w.id), ['w-2', 'w-1']);
+  assert.equal(out.owner.length, 1);
+  assert.match(out.owner[0].what, /The owner answered/);
+});
+
+test('next counts what a rule leaves out and names the call that reads it', async () => {
+  const snap = snapshot() as Record<string, any>;
+  snap.blockers = Array.from({ length: 12 }, (_, i) => ({ id: `p-${i}`, severity: 'attention', dimension: 'vision.item0', title: `T${i}` }));
+  const studio = Array.from({ length: 11 }, (_, i) => ({ id: `nt-${i}`, kind: 'feedback', createdAt: '2026-12-17T10:00:00.000Z' }));
+  const out = await turn(snap, { items: [], studio, hasStatus: true });
+  assert.ok(out.next.some((l: string) => /^7 more open problems: poof_status_get \{ gameId: "demo", part: "problems" \}/.test(l)), out.next.join('\n'));
+  assert.equal(out.owner.length, 8);
+  assert.equal(out.ownerMore, '3 more: poof_inbox');
+});
+
+test('an inbox that cannot be read is the first line of next, never silence', async () => {
+  const older = await turn(snapshot(), { items: [] });
+  assert.match(older.next[0], /could not be read \(The running Poof is older.*poof_inbox/);
+  const down = mock((c) => { if (c.path.includes('/inbox')) throw new PofApiError('down', 500); return snapshot(); });
+  const out = await tool('poof_status_get').handler({ gameId: 'demo' }, down.pof) as Record<string, any>;
+  assert.match(out.next[0], /could not be read \(down\)/);
 });
 
 test('poof_status_get with a dimension returns that decision in full, its problems and its own history', async () => {
@@ -332,25 +379,17 @@ test('poof_status_get with a dimension returns that decision in full, its proble
   await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', dimension: 'vision.nope' }, pof), /not a decision of this game's set/);
 });
 
-test('poof_status_get lists live thoughts with their current part, never the items or ended ones', () => {
-  const part = (index: number, state: string) => ({ index, id: `p${index}`, title: `Part ${index}`, gate: 'review', state, items: [{ id: 'x', label: 'X', type: 'text', text: 'z'.repeat(300) }], updatedAt: 'T' });
-  const out = summarizeSnapshot({ ...snapshot(), thoughts: [
-    { id: 't-00000001', kind: 'character', title: 'Sir Aldric', state: 'review', partIndex: 1, parts: [part(0, 'approved'), part(1, 'review')] },
-    { id: 't-00000002', kind: 'quest', title: 'Old', state: 'done', partIndex: 0, parts: [part(0, 'approved')] },
-    { id: 't-00000003', kind: 'device', title: 'Stuck one', state: 'stuck', reason: 'ran out of turns', partIndex: 0, parts: [part(0, 'stuck')] },
-  ] }) as Record<string, any>;
-  assert.deepEqual(out.thoughts, [
-    { id: 't-00000001', kind: 'character', title: 'Sir Aldric', state: 'review', part: { index: 1, id: 'p1', title: 'Part 1', state: 'review' } },
-    { id: 't-00000003', kind: 'device', title: 'Stuck one', state: 'stuck', part: { index: 0, id: 'p0', title: 'Part 0', state: 'stuck' }, reason: 'ran out of turns' },
-  ]);
-  assert.ok(!JSON.stringify(out).includes('z'.repeat(100)), 'thought items must not be returned in the summary');
-  assert.deepEqual((summarizeSnapshot(snapshot()) as Record<string, any>).thoughts, []);
-});
-
-test('a partial or odd snapshot never crashes the summary', () => {
-  const out = summarizeSnapshot([]) as Record<string, any>;
-  assert.deepEqual(out.decisions, { total: 0, byState: {} });
-  assert.deepEqual(out.open.items, []);
+test('poof_status_get lists live thoughts with their current part, never the items or ended ones', async () => {
+  const out = await turn({ ...snapshot(), thoughts: [
+    { id: 't-0000aaaa', kind: 'quest', title: 'A heist', state: 'review', worker: 'session', partIndex: 1,
+      parts: [{ index: 0, id: 'outline', title: 'Outline', state: 'approved', items: [] }, { index: 1, id: 'build', title: 'Build', state: 'review', items: [{ id: 'f' }] }] },
+    { id: 't-0000bbbb', kind: 'quest', title: 'Done one', state: 'done', partIndex: 0, parts: [] },
+  ] });
+  assert.deepEqual(out.thoughts, [{ id: 't-0000aaaa', kind: 'quest', title: 'A heist', state: 'review', worker: 'session', part: { index: 1, id: 'build', title: 'Build', state: 'review' } }]);
+  assert.ok(out.next.some((l: string) => /^Owner: thought t-0000aaaa "A heist" is review/.test(l)));
+  assert.equal('thoughts' in await turn(snapshot()), false);
+  const empty = await turn([]);
+  assert.deepEqual(empty.decisions, {}, 'a partial payload does not throw');
 });
 
 // ── inbox phrasing ───────────────────────────────────────────────────────────────────────────────────────────
@@ -541,8 +580,8 @@ test('a thought click sends the session to its full brief; finish and cancel say
   await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', thought: '../x' }, pof), /"thought" must be a thought id/);
 });
 
-test('the digest passes on what can not be read, with the write that repairs it', () => {
+test('the digest passes on what can not be read, with the write that repairs it', async () => {
   const lost = { what: 'record', id: 'boats', name: 'ferry', words: '1 record can not be read: Ferry.', repair: 'setRecords' };
-  assert.deepEqual(summarizeSnapshot({ gameId: 'g', unreadable: [lost] }).unreadable, { items: [lost] });
-  assert.equal('unreadable' in summarizeSnapshot({ gameId: 'g' }), false);
+  assert.deepEqual((await turn({ gameId: 'g', unreadable: [lost] })).unreadable, [lost]);
+  assert.equal('unreadable' in await turn({ gameId: 'g' }), false);
 });

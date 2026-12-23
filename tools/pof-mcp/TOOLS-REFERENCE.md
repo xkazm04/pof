@@ -50,7 +50,7 @@ The status has eight areas: vision, play, story, systems, look, tech, ship, righ
 Read the game's files first. Prefer generated sources (status files, evidence JSON, version pins, CI) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
 
 ## (c) Draft decisions from files
-`poof_status_get { gameId }` lists each open, asked or proposed decision by id. For each one a file answers, write `{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }`. `source` is the repo-relative path plus a line or key (`docs/pitch.md:12`). Keep proposals short, in the game's own words.
+`poof_status_get { gameId, state: "open" }` lists the open decisions with their questions. For each one a file answers, write `{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }`. `source` is the repo-relative path plus a line or key (`docs/pitch.md:12`). Keep proposals short, in the game's own words.
 Never confirm, change or lock a decision on the owner's behalf. Those are the owner's moves; "decide for me" in the inbox is the one exception.
 
 ## (d) Flag problems
@@ -71,14 +71,17 @@ A file has one of two homes; `pof_game_where` names both folders.
 
 ### `poof_status_get`
 
-A bounded summary of a game's project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, which view targets are set (and which areas still show no room), and the owner's live thoughts (id, title, state, current part). Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). Pass `thought` to read one thought in full instead: the owner's words, its parts and the brief to work it by. A game with nothing written yet answers an error "<id> has no project status yet".
+Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; `part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts); `thought` for one thought: the owner's words, its parts and the brief to work it by.
 
 **Annotations:** read-only · idempotent
 
 **Arguments:**
 - `gameId` **(required)**: string — The game id: the `id` in the game folder's pof.game.json (a registered game, e.g. "my-game").
 - `dimension`: string — A decision id, `<area>.<camelCaseKey>` (e.g. "vision.pitch"), as poof_status_get lists them.
-- `thought`: string — A thought id (t-<8 hex>), from the inbox or the summary.
+- `thought`: string — A thought id (t-<8 hex>).
+- `state`: `open` \| `asked` \| `proposed` \| `confirmed` \| `locked` \| `evidenced` \| `blocked` \| `na` — Only decisions in this state.
+- `area`: `vision` \| `play` \| `story` \| `systems` \| `look` \| `tech` \| `ship` \| `rights` — Only decisions of this area.
+- `part`: `problems` \| `work` \| `rooms`
 
 > No static example — needs a game with a project status — a fresh DB has none (the route answers 404 until the first write), so a static example would fail; covered by status.test.ts with a stubbed client and the WP2 live smoke
 

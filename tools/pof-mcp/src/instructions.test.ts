@@ -18,7 +18,7 @@ async function told(groups: string | undefined) {
 test('a session in a game folder is told where to start and to read the inbox every turn', async () => {
   const { text } = await told(undefined);
   assert.match(text, /poof_status_guide/);
-  assert.match(text, /every turn with poof_inbox/);
+  assert.match(text, /every turn with poof_status_get/);
   assert.match(text, /never mark your own work proven/);
   assert.ok(text.split(/\s+/).length <= 170, `${text.split(/\s+/).length} words, paid for in every session`);
 });

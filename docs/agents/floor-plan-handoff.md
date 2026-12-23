@@ -17,7 +17,7 @@ in and the sources to read for a game that came through the Studio.
 
 ## 1. Read, do not invent
 Open, in this order:
-1. The answers: `poof_status_get` (every dimension's `answer`) and `pof_decide_answers` (what was picked, per round).
+1. The answers: `poof_status_get { gameId, state: "confirmed" }` (and `"locked"`, `"evidenced"`: each decision's whole `answer`) and `pof_decide_answers` (what was picked, per round).
 2. The Studio's picks with their pictures: `GET /api/games/<id>/studio/media` (`pof.studio-media/1`: `picked.thumb`
    per dimension).
 3. The game folder: `pof.game.json`, the concept or design doc, the asset provenance file (for example `ASSETS.md`),

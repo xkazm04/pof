@@ -8,7 +8,7 @@ import { unknownGroupsText } from './removed.js';
  */
 
 const BY_GROUP: Array<{ group: string; text: string }> = [
-  { group: 'status', text: 'Working in a game\'s folder: call poof_status_guide once, then start every turn with poof_inbox { gameId } (the id in pof.game.json). It holds what the owner clicked in Poof since your last turn. Every fact you write names the file it comes from, and you never mark your own work proven: a check needs a report or log it wrote.' },
+  { group: 'status', text: 'Working in a game\'s folder: call poof_status_guide once, then start every turn with poof_status_get { gameId } (the id in pof.game.json): what to do next, with who must act. What the owner did in Poof is in poof_inbox. Every fact you write names the file it comes from, and you never mark your own work proven: a check needs a report or log it wrote.' },
   { group: 'decide', text: 'A design decision worth comparing: pof_decide_open, then pof_decide_add_round with the variants. The owner picks in Poof and the pick comes back to you; never pick for them.' },
   { group: 'council', text: 'pof_council_run spends one model call per seat: start one only when the owner asked for it.' },
 ];
