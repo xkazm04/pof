@@ -30,6 +30,13 @@
 .lede { font-size: clamp(16px, 1.15vw, 19px); color: var(--sub); line-height: 1.5; margin-top: 10px; max-width: 90ch; text-wrap: pretty; }
 .dense .lede { margin-top: 4px; }
 
+.reply { position: relative; min-width: 0; }
+/* In the Hall itself (a list, an empty queue) it stands above the footer; with a reply bar, above the bar. */
+.notice {
+  position: absolute; z-index: 10; bottom: 58px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(720px, calc(100% - 28px)); border-radius: var(--r);
+  padding: 11px 16px; background: var(--t); color: var(--base); font: 650 14px/1.35 var(--lab); box-shadow: var(--shadow-3); overflow-wrap: anywhere;
+}
+.reply .notice { bottom: calc(100% + 10px); }
 .dock { padding: 15px var(--pad) 12px; background: var(--base); background-image: var(--grain); border-top: var(--edge); box-shadow: 0 -4px 18px color-mix(in srgb, var(--ink) 3%, transparent); min-width: 0; }
 .dockRow { display: flex; align-items: center; gap: 12px; max-width: 1630px; margin: 0 auto; }
 .says { max-width: 1630px; margin: 7px auto 0; font: 500 13px/1.35 var(--lab); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

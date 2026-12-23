@@ -21,7 +21,7 @@ import { useHallController } from './useHallController';
 import { useHallKeys } from './useHallKeys';
 import { HallHeader } from './HallHeader';
 import { HallRail } from './HallRail';
-import { HallWork } from './HallWork';
+import { HallNotice, HallWork } from './HallWork';
 import { HallFooter } from './HallFooter';
 import { MatchCompare } from './MatchCompare';
 import { AgentsDialog, BriefDialog, EditDialog, RechecksDialog, RecordDialog, SessionDialog, ShortcutsDialog } from './HallDialogs';
@@ -110,6 +110,8 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
   const backName = c.history.at(-1)?.id ? c.d.byId.get(c.history.at(-1)?.id ?? '')?.name ?? null : c.history.length ? 'the previous view' : null;
   const queueLeft = c.queueSize > 0;
   const dlg = c.dialog;
+  /** The reply bar is on the page: a notice stands above it. In a list or an empty queue it stands above the footer. */
+  const replying = !!p && !!c.plan && pane !== 'list';
 
   return (
     <>
@@ -132,10 +134,10 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
         onBack={c.back} onList={toList} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
         onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent.' }); }}
         onAgain={c.again} onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
-        onExpand={() => c.setDialog({ kind: 'edit' })} onConfirm={() => { void c.confirm(); }} />
+        onExpand={() => c.setDialog({ kind: 'edit' })} onConfirm={() => { void c.confirm(); }} notice={replying ? session.notice : null} />
       <HallFooter voice={e?.kind === 'voice'} recorded={session.log.filter((l) => l.status === 'recorded').length}
         onPlan={onExit} onKeys={() => c.setDialog({ kind: 'keys' })} onSession={() => c.setDialog({ kind: 'session' })} />
-      {session.notice ? <div className={css.notice} role="status"><span>{session.notice}</span></div> : null}
+      {session.notice && !replying ? <HallNotice text={session.notice} /> : null}
 
       {dlg?.kind === 'record' && e ? <RecordDialog e={e} d={c.d} hall={hall} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'brief' && e && q ? <BriefDialog e={e} q={q} onRecord={() => c.setDialog({ kind: 'record' })} onClose={() => c.setDialog(null)} /> : null}

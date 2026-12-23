@@ -41,7 +41,11 @@ export interface HallWorkProps {
   onMode: (m: ReplyMode) => void;
   onExpand: () => void;
   onConfirm: () => void;
+  /** What just happened to an answer: over the reply bar, never on it. */
+  notice: string | null;
 }
+
+export const HallNotice = ({ text }: { text: string }) => <div className={w.notice} data-role="hall-notice" role="status"><span>{text}</span></div>;
 
 function metaOf(e: Entry): { text: string; icon: IconName; tone?: 'danger' | 'fresh' } {
   const conflict = e.choices.length > 0;
@@ -125,9 +129,12 @@ export function HallWork(props: HallWorkProps) {
           <Matter p={p} />
         </div>
       </div>
-      <ReplyBar ref={noteRef} e={e} q={p.q} plan={plan} recorded={p.recorded} sending={sending}
-        onAgain={props.onAgain} onNote={props.onNote} onMode={props.onMode} onExpand={props.onExpand} onSkip={() => onStep(1)} onConfirm={props.onConfirm}
-        onRecord={p.record} onJump={p.jump} />
+      <div className={w.reply} data-role="hall-reply">
+        {props.notice ? <HallNotice text={props.notice} /> : null}
+        <ReplyBar ref={noteRef} e={e} q={p.q} plan={plan} recorded={p.recorded} sending={sending}
+          onAgain={props.onAgain} onNote={props.onNote} onMode={props.onMode} onExpand={props.onExpand} onSkip={() => onStep(1)} onConfirm={props.onConfirm}
+          onRecord={p.record} onJump={p.jump} />
+      </div>
     </main>
   );
 }

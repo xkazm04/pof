@@ -66,12 +66,6 @@
 .keys kbd + kbd { margin-left: -3px; }
 .session { color: var(--sub); }
 
-.notice {
-  position: absolute; z-index: 10; bottom: 98px; left: calc(50% + var(--rail) / 2); transform: translateX(-50%); border-radius: var(--r);
-  display: flex; align-items: center; padding: 11px 16px; gap: 12px; background: var(--t); color: var(--base); font: 650 14px var(--lab);
-  box-shadow: var(--shadow-3); max-width: 65vw;
-}
-.notice span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status { display: grid; place-items: center; place-content: center; gap: 12px; grid-column: 1 / -1; grid-row: 1 / -1; color: var(--muted); font: 600 15px var(--lab); }
 
 @media (max-height: 840px) {
@@ -102,8 +96,6 @@
 .root[data-pane] .tab > svg { display: none; }
 .root[data-pane] .return { min-width: 0; }
 .root[data-pane] .return kbd, .root[data-pane] .foot .keys, .root[data-pane] .foot .keys + button { display: none; }
-.root[data-pane] .notice { left: 14px; right: 14px; bottom: 172px; transform: none; max-width: none; justify-content: center; }
-.root[data-pane] .notice span { white-space: normal; }
 @media (prefers-reduced-motion: reduce) {
   .root, .root *, .root *::before, .root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
