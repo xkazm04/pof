@@ -110,6 +110,12 @@ export interface RigFacts {
    */
   ungradedMeshes?: number;
   /**
+   * Meshes with no skin and no weights that do not hang from a bone either: they stay where they
+   * are when the skeleton moves. A mesh under a bone (a sword in a hand) follows it and is not
+   * counted. `undefined` means NOT READ.
+   */
+  looseMeshes?: number;
+  /**
    * Largest quantization step of the weight accessors read: 1/255 for 8-bit, 1/65535 for
    * 16-bit, 0 for float. `undefined` means NOT READ and is treated as float (strict).
    */
@@ -157,7 +163,7 @@ interface Gltf {
     primitives: { attributes: Record<string, number>; targets?: Record<string, number>[] }[];
     extras?: { targetNames?: unknown };
   }[];
-  nodes?: { name?: string; mesh?: number; skin?: number }[];
+  nodes?: { name?: string; mesh?: number; skin?: number; children?: number[] }[];
   skins?: { joints: number[]; inverseBindMatrices?: number }[];
   accessors?: { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string; normalized?: boolean }[];
   bufferViews?: { byteOffset?: number; byteLength: number; byteStride?: number }[];
@@ -228,6 +234,16 @@ export function parseGlbRig(buffer: Buffer): RigFacts {
     return bound !== undefined && bound !== 0;
   }).length;
   empty.ungradedMeshes = ungradedMeshes;
+  const underBone = new Set<number>();
+  const walk = [...(json.skins?.[0]?.joints ?? [])];
+  for (let at = walk.pop(); at !== undefined; at = walk.pop()) {
+    if (underBone.has(at)) continue;
+    underBone.add(at);
+    walk.push(...(json.nodes?.[at]?.children ?? []));
+  }
+  const looseMeshes = (json.nodes ?? []).filter((node, i) =>
+    node.mesh !== undefined && node.skin === undefined && !underBone.has(i)
+    && (json.meshes?.[node.mesh]?.primitives ?? []).every((p) => p.attributes.WEIGHTS_0 === undefined)).length;
   if (primitives.length === 0) return empty;
 
   const readAccessor = (index: number | undefined): number[][] | null => {
@@ -340,6 +356,7 @@ export function parseGlbRig(buffer: Buffer): RigFacts {
     morphTargetCount,
     morphTargetNames,
     ungradedMeshes,
+    looseMeshes,
     weightQuantStep: weightQuantStep === 1 ? 0 : weightQuantStep,
   };
 }
@@ -417,6 +434,10 @@ export function scoreRig(facts: RigFacts, expect?: RigExpectation): RigVerdict {
       `${facts.ungradedMeshes} mesh(es) bound to a skin other than the first were not graded — ` +
         'this verdict covers the first skin only',
     );
+  }
+
+  if ((facts.looseMeshes ?? 0) > 0) {
+    warnings.push(`${facts.looseMeshes} mesh(es) in the file follow no bone: they carry no weights and hang from no joint, so they stay behind when the character moves`);
   }
 
   const orphans = facts.jointCount - facts.referencedJoints;
