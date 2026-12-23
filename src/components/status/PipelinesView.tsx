@@ -563,7 +563,7 @@ export function PipelinesView({
           }}
         >
           <span style={{ minWidth: 0 }}>
-            <strong style={{ fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-bad)' }}>LOAD FAILED</strong>{' '}
+            <strong style={{ fontFamily: 'var(--lab-font-mono)', color: 'var(--on-floor-bad, var(--lab-bad))' }}>LOAD FAILED</strong>{' '}
             — the map below is missing, not empty: {error}
           </span>
           <RetryButton onClick={retry} />
@@ -724,7 +724,7 @@ export function PipelinesView({
               role="img"
               aria-label={`${lane.readyPct}% of ${lane.label} steps are production-ready (R4 or above)`}
               title="production-ready steps (R4+)"
-              style={{ width: 44, flexShrink: 0, textAlign: 'right', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: lane.readyPct > 0 ? 'var(--lab-ok)' : 'var(--lab-muted)' }}
+              style={{ width: 44, flexShrink: 0, textAlign: 'right', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: lane.readyPct > 0 ? 'var(--on-floor-ok, var(--lab-ok))' : 'var(--lab-muted)' }}
             >
               {lane.readyPct}%
             </span>
@@ -769,7 +769,7 @@ export function PipelinesView({
               —
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s2)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-text)' }}>
-              <strong style={{ fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-warn)' }}>UNKNOWN</strong>
+              <strong style={{ fontFamily: 'var(--lab-font-mono)', color: 'var(--on-floor-warn, var(--lab-warn))' }}>UNKNOWN</strong>
               <span style={{ color: 'var(--lab-muted)' }}>could not read this pipeline&apos;s artifacts: {u.error}</span>
               {/* Targeted: issues a read for THIS catalog only — the ones that answered are
                   still served from the shared cache and are never re-fetched. (The map does

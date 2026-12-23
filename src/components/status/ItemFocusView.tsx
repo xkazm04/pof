@@ -104,7 +104,7 @@ export function ItemFocusView({
       {/* Load / not-found transitions are announced, not just drawn. */}
       <div role="status" aria-live="polite">
         {focus && !result && (
-          <div style={{ fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-bad)', maxWidth: 620 }}>
+          <div style={{ fontSize: 'var(--lab-fs-sm)', color: 'var(--on-floor-bad, var(--lab-bad))', maxWidth: 620 }}>
             Entity <code>{focus.catalogId}:{focus.entityId}</code> is not in the catalog store — it may
             have been renamed or removed. Search for another entity above.
           </div>

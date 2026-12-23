@@ -84,7 +84,7 @@ export function MiniSwimlane({
           overflow: 'hidden',
         }}
       >
-        <span style={{ fontSize: emphasis ? 'var(--lab-fs-sm)' : 'var(--lab-fs-xs)', fontWeight: 700, fontFamily: 'var(--lab-font-mono)', color: node.missing ? 'var(--lab-bad)' : 'var(--lab-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: emphasis ? 'var(--lab-fs-sm)' : 'var(--lab-fs-xs)', fontWeight: 700, fontFamily: 'var(--lab-font-mono)', color: node.missing ? 'var(--on-floor-bad, var(--lab-bad))' : 'var(--lab-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {arrow && <span aria-hidden="true" style={{ marginRight: 4, color: 'var(--lab-muted)' }}>{arrow}</span>}
           {node.name}
           {node.missing && <span style={{ marginLeft: 6, fontWeight: 400, fontSize: 12 }}>(missing)</span>}
@@ -99,13 +99,13 @@ export function MiniSwimlane({
         role="img"
         aria-label={pctLabel}
         title={pctLabel}
-        style={{ width: 44, flexShrink: 0, textAlign: 'right', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: graded && swimlane.readyPct > 0 ? 'var(--lab-ok)' : graded ? 'var(--lab-muted)' : 'var(--text-subtle)' }}
+        style={{ width: 44, flexShrink: 0, textAlign: 'right', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: graded && swimlane.readyPct > 0 ? 'var(--on-floor-ok, var(--lab-ok))' : graded ? 'var(--lab-muted)' : 'var(--text-subtle)' }}
       >
         {graded ? `${swimlane.readyPct}%` : '—'}
       </span>
       <div style={{ display: 'flex', gap: 'var(--lab-s1)' }}>
         {!swimlane ? (
-          <span style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-warn)', alignSelf: 'center' }}>
+          <span style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--on-floor-warn, var(--lab-warn))', alignSelf: 'center' }}>
             <strong style={{ fontFamily: 'var(--lab-font-mono)' }}>UNKNOWN</strong> — not graded: {node.unknownReason ?? 'no reason given'}
           </span>
         ) : !graded && (

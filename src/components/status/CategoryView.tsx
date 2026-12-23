@@ -87,7 +87,7 @@ function CatalogPicker({ onPick }: { onPick: (catalogId: string) => void }) {
                 {/* Lab type floor is 14px (`--lab-fs-2xs` is not a defined token, so its
                     10px fallback rendered below the floor). An unseeded catalog says so
                     instead of showing a bare "0" that looks like a broken count. */}
-                <span style={{ fontSize: 'var(--lab-fs-xs)', color: count === 0 ? 'var(--lab-warn)' : 'var(--lab-muted)' }}>
+                <span style={{ fontSize: 'var(--lab-fs-xs)', color: count === 0 ? 'var(--on-floor-warn, var(--lab-warn))' : 'var(--lab-muted)' }}>
                   {count === 0 ? 'no entities seeded' : `${count} ${count === 1 ? 'entity' : 'entities'}`}
                 </span>
               </button>

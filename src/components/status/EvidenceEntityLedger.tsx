@@ -24,10 +24,10 @@ const surface = { background: 'var(--lab-panel)', border: '1px solid var(--lab-l
 function verdictText(r: LedgerRow): { text: string; color: string } {
   const j = r.cell.judged;
   switch (r.verdict) {
-    case 'judge-blocked': return { text: `✕ judge FAIL ${j?.score ?? ''}`, color: 'var(--lab-bad)' };
-    case 'judge-passed': return { text: `✓ judge PASS ${j?.score ?? ''}`, color: 'var(--lab-ok)' };
+    case 'judge-blocked': return { text: `✕ judge FAIL ${j?.score ?? ''}`, color: 'var(--on-floor-bad, var(--lab-bad))' };
+    case 'judge-passed': return { text: `✓ judge PASS ${j?.score ?? ''}`, color: 'var(--on-floor-ok, var(--lab-ok))' };
     case 'not-applied': return { text: `○ judge ${j?.verdict.toUpperCase() ?? ''} ${j?.score ?? ''} · not applied`, color: 'var(--lab-muted)' };
-    case 'unavailable': return { text: '? verdict unknown', color: 'var(--lab-warn)' };
+    case 'unavailable': return { text: '? verdict unknown', color: 'var(--on-floor-warn, var(--lab-warn))' };
     default: return { text: '— unjudged', color: 'var(--lab-muted)' };
   }
 }
@@ -71,7 +71,7 @@ export function EvidenceEntityLedger({
                 className="focus-ring-inset"
                 style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '3.2em minmax(0, 1fr) auto', gap: 10, alignItems: 'baseline', textAlign: 'left', padding: '5px 10px', fontSize: 12, fontFamily: mono, color: 'var(--lab-text)', background: 'transparent', border: 0, borderLeft: `3px solid ${on ? 'var(--lab-ink)' : 'transparent'}`, cursor: 'pointer' }}
               >
-                <span style={{ fontWeight: 700, color: blocked ? 'var(--lab-bad)' : 'var(--lab-ink-deep)' }}>{readinessCode(r.readiness)}</span>
+                <span style={{ fontWeight: 700, color: blocked ? 'var(--on-floor-bad, var(--lab-bad))' : 'var(--lab-ink-deep)' }}>{readinessCode(r.readiness)}</span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: on ? 700 : 400 }}>{r.entityId}</span>
                 <span style={{ whiteSpace: 'nowrap' }}>
                   <span style={{ color: v.color }}>{v.text}</span>
@@ -142,12 +142,13 @@ export function EntityVerdict({
     );
   }
   const tone = j.verdict === 'pass' ? 'var(--lab-ok)' : 'var(--lab-bad)';
+  const ink = j.verdict === 'pass' ? 'var(--on-floor-ok, var(--lab-ok))' : 'var(--on-floor-bad, var(--lab-bad))';
   const a = evidence?.attribution;
   return (
     <>
       <div data-testid="evidence-verdict" style={{ fontSize: 13, borderLeft: `3px solid ${a && !a.applied ? 'var(--lab-line)' : tone}`, padding: '8px 12px', marginBottom: 14, ...surface }}>
         <span style={{ fontFamily: mono, fontSize: 12, color: 'var(--lab-muted)' }}>{who} · </span>
-        <span style={{ fontFamily: mono, fontWeight: 700, color: tone }}>{j.verdict.toUpperCase()} {j.score}/100</span>
+        <span style={{ fontFamily: mono, fontWeight: 700, color: ink }}>{j.verdict.toUpperCase()} {j.score}/100</span>
         <span style={{ color: 'var(--lab-muted)', fontFamily: mono, fontSize: 12 }}> · {j.model}{j.effort ? `/${j.effort}` : ''}{j.rubricVersion != null ? ` · rubric v${j.rubricVersion}` : ''}</span>
         <div style={{ marginTop: 5, color: 'var(--lab-text)', lineHeight: 1.5 }}>{j.findings}</div>
         {a && a.provenance !== 'current' && (

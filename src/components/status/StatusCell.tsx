@@ -184,7 +184,7 @@ export function StatusCell({
                 lineHeight: '11px',
                 fontWeight: 700,
                 opacity: known ? 0.55 : 1,
-                color: known ? 'var(--lab-muted)' : 'var(--lab-warn)',
+                color: known ? 'var(--lab-muted)' : 'var(--on-floor-warn, var(--lab-warn))',
               }}
             >
               {src.glyph}
@@ -220,7 +220,7 @@ export function StatusCell({
             lineHeight: '11px',
             fontWeight: 700,
             letterSpacing: '0.02em',
-            color: blocked ? 'var(--lab-bad)' : unwired ? 'var(--text-subtle)' : 'var(--lab-text)',
+            color: blocked ? 'var(--on-floor-bad, var(--lab-bad))' : unwired ? 'var(--text-subtle)' : 'var(--lab-text)',
           }}
         >
           {readinessCode(readiness)}

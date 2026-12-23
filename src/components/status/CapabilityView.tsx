@@ -181,7 +181,7 @@ export function CapabilityView({ onFilterClass }: { onFilterClass: (klass: strin
             padding: 'var(--lab-s3)',
             border: '1px solid var(--lab-bad)',
             borderRadius: 'var(--lab-r-sm)',
-            color: 'var(--lab-bad)',
+            color: 'var(--on-floor-bad, var(--lab-bad))',
             fontSize: 'var(--lab-fs-sm)',
             lineHeight: 1.5,
           }}

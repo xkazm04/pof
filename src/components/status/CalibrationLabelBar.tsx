@@ -105,7 +105,7 @@ export function CalibrationLabelBar({ catalogId, entityId, step, data }: {
       </div>
 
       {cell?.judge && current && (
-        <div data-testid="calibration-judge" style={{ fontFamily: mono, color: cell.judge.band === current ? 'var(--lab-ok)' : 'var(--lab-bad)' }}>
+        <div data-testid="calibration-judge" style={{ fontFamily: mono, color: cell.judge.band === current ? 'var(--on-floor-ok, var(--lab-ok))' : 'var(--on-floor-bad, var(--lab-bad))' }}>
           judge (last --calibrate run): {cell.judge.band} ({cell.judge.score}) — {cell.judge.band === current ? 'agrees' : 'disagrees with your label'}
         </div>
       )}
@@ -114,12 +114,12 @@ export function CalibrationLabelBar({ catalogId, entityId, step, data }: {
         <div data-testid="calibration-progress" style={{ fontFamily: mono, color: 'var(--lab-text)' }}>
           {p.confirmed} of {p.needed} confirmed — {BAND_ORDER.map((b) => `${b} ${p.byBand[b]}`).join(' / ')}
           {emptyBands.length > 0 && (
-            <span style={{ color: 'var(--lab-warn)' }}> · no {emptyBands.join(' / ')} label yet — the set is lopsided</span>
+            <span style={{ color: 'var(--on-floor-warn, var(--lab-warn))' }}> · no {emptyBands.join(' / ')} label yet — the set is lopsided</span>
           )}
         </div>
       )}
 
-      {error && <div role="alert" style={{ color: 'var(--lab-bad)' }}>Calibration label: {error}</div>}
+      {error && <div role="alert" style={{ color: 'var(--on-floor-bad, var(--lab-bad))' }}>Calibration label: {error}</div>}
     </section>
   );
 }

@@ -269,7 +269,7 @@ export function EvidenceModal({
           <span style={{ fontSize: 12, color: 'var(--lab-muted)' }}>what the grade above was based on</span>
         </div>
         {loadError ? (
-          <div role="alert" style={{ ...stateBox, color: 'var(--lab-bad)', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div role="alert" style={{ ...stateBox, color: 'var(--on-floor-bad, var(--lab-bad))', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
             <span>Couldn’t load the stored output — {loadError}. This is a fetch failure, not proof that the step is empty.</span>
             <button type="button" onClick={retry} className="focus-ring"
               style={{ flexShrink: 0, fontFamily: mono, fontSize: 12, color: 'var(--lab-ink)', background: 'var(--lab-panel)', border: '1px solid var(--lab-line)', borderRadius: 0, padding: '3px 10px', cursor: 'pointer' }}>

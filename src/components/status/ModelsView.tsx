@@ -125,7 +125,7 @@ export function ModelsView() {
                   <td style={{ ...cell, fontFamily: mono, fontWeight: 600, color: 'var(--lab-ink)' }}>{p.model}</td>
                   <td style={{ ...cell, fontFamily: mono, color: 'var(--lab-text)' }}>{p.effort}</td>
                   {/* The word carries the provenance; colour only reinforces it (never hue alone). */}
-                  <td style={{ ...cell, color: p.source === 'benchmark' ? 'var(--lab-ok)' : 'var(--lab-muted)' }}>
+                  <td style={{ ...cell, color: p.source === 'benchmark' ? 'var(--on-floor-ok, var(--lab-ok))' : 'var(--lab-muted)' }}>
                     {SOURCE_LABEL[p.source]}{p.benchmarkScore != null ? ` · score ${p.benchmarkScore}` : ''}
                   </td>
                   <td style={{ ...cell, color: 'var(--lab-muted)', fontFamily: mono, fontSize: 12 }}>
