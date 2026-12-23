@@ -52,13 +52,14 @@ export function parseAutomationLog(log: string): FunctionalResult {
 }
 
 /** Return the newest `*.png` in `dir` by mtime, or null if none / dir absent. */
-export function pickNewestScreenshot(dir: string): string | null {
+export function pickNewestScreenshot(dir: string, sinceMs = 0): string | null {
   if (!existsSync(dir)) return null;
   let newest: { path: string; mtimeMs: number } | null = null;
   for (const name of readdirSync(dir)) {
     if (!/\.png$/i.test(name)) continue;
     const path = join(dir, name);
     const mtimeMs = statSync(path).mtimeMs;
+    if (mtimeMs < sinceMs) continue;
     if (!newest || mtimeMs > newest.mtimeMs) newest = { path, mtimeMs };
   }
   return newest ? newest.path : null;

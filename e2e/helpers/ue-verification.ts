@@ -85,17 +85,19 @@ export async function launchAndScreenshot(opts: LaunchScreenshotOptions = {}): P
   const resX = opts.resX ?? 1280;
   const resY = opts.resY ?? 720;
   const settleSec = opts.settleSec ?? 25;
+  const startedAt = Date.now();
   const child = spawn(UE_EDITOR, [
     UPROJECT, map, '-game', '-windowed', `-ResX=${resX}`, `-ResY=${resY}`,
     `-ExecCmds=HighResShot ${resX}x${resY}`,
   ], { stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, settleSec * 1000));
+  // By PID and its tree only: ending editors by image name would close the one the operator is working in, unsaved.
   try {
     if (child.pid) execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   } catch { /* already gone */ }
-  try { execFileSync('taskkill', ['/IM', 'UnrealEditor.exe', '/F'], { stdio: 'ignore' }); } catch { /* noop */ }
   await new Promise((r) => setTimeout(r, 1500));
-  return pickNewestScreenshot(SCREENSHOT_DIR);
+  // Only a picture this launch took: an editor that failed to start must not pass on yesterday's screenshot.
+  return pickNewestScreenshot(SCREENSHOT_DIR, startedAt);
 }
 
 /**

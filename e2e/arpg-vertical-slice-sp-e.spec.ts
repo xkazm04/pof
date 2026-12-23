@@ -38,6 +38,9 @@ test.describe('ARPG vertical slice — SP-E packaged-build smoke-test', () => {
       throw new Error(`SP-E: staged exe not found at ${BOOTSTRAP_EXE} — run the SP-C cook first.`);
     }
 
+    // A copy that is already running would read as "alive" below, and the clean-up ends the game by name.
+    expect(imageRunning(GAME_IMAGE), `SP-E: ${GAME_IMAGE} is already running; close it first`).toBe(false);
+
     // 2. Launch the build the way a player would — the staged PoF.exe bootstrap.
     const child = spawn(BOOTSTRAP_EXE, ['-windowed', '-ResX=1280', '-ResY=720', '-log'], {
       cwd: STAGE_DIR,
