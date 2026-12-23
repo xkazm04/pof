@@ -5,15 +5,7 @@
  * then suggests sub-genre template transitions with checklist reordering.
  */
 
-import type {
-  TelemetrySignals,
-  PatternDetection,
-  GameplayPattern,
-  SubGenreTemplate,
-  SubGenreId,
-  GenreEvolutionSuggestion,
-  GenreChecklistItem,
-} from '@/types/telemetry';
+import type { TelemetrySignals, PatternDetection, GameplayPattern, SubGenreTemplate, SubGenreId, GenreEvolutionSuggestion } from '@/types/telemetry';
 import type { DynamicProjectContext } from '@/lib/prompt-context';
 
 // ─── Sub-Genre Template Definitions ──────────────────────────────────────────
@@ -117,10 +109,6 @@ export const SUB_GENRE_TEMPLATES: SubGenreTemplate[] = [
     ],
   },
 ];
-
-export const SUB_GENRE_MAP = new Map(
-  SUB_GENRE_TEMPLATES.map(t => [t.id, t])
-);
 
 // ─── Signal Extraction ───────────────────────────────────────────────────────
 // In production, this scans actual UE5 project files. For now, we extract

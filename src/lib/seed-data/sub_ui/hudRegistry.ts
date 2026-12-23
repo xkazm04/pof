@@ -193,12 +193,6 @@ export function placementsForContext(name: string, reg: HudRegistry = HUD_REGIST
   return ctx ? placementsOf(resolvedWidgets(ctx.visible, reg)) : [];
 }
 
-/** Every rect any context draws (visible or hidden), in registry order. */
-export function contextPlacements(reg: HudRegistry = HUD_REGISTRY): WidgetPlacement[] {
-  const named = new Set(reg.contexts.flatMap(c => resolvedWidgets([...c.visible, ...c.hidden], reg)));
-  return placementsOf(reg.widgets.filter(w => named.has(w)));
-}
-
 /** Contexts with every name resolved to its canonical id (an unknown name is kept verbatim). */
 export function canonicalContexts(reg: HudRegistry = HUD_REGISTRY): HudContext[] {
   const idx = indexFor(reg);

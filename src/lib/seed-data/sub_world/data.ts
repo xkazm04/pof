@@ -1,11 +1,5 @@
-import {
-  Coins, ScrollText, Skull, Star, Gem, Flame,
-} from 'lucide-react';
-import {
-  STATUS_WARNING, STATUS_ERROR, STATUS_SUCCESS, STATUS_INFO, STATUS_LOCKED,
-  ACCENT_CYAN, ACCENT_VIOLET, ACCENT_ORANGE, ACCENT_EMERALD,
-} from '@/lib/chart-colors';
-import type { GraphNode, HeatmapConfig, BudgetBar } from '@/types/unique-tab-improvements';
+import { STATUS_WARNING, STATUS_ERROR, STATUS_SUCCESS, STATUS_LOCKED, ACCENT_CYAN, ACCENT_VIOLET, ACCENT_ORANGE, ACCENT_EMERALD } from '@/lib/chart-colors';
+import type { HeatmapConfig, BudgetBar } from '@/types/unique-tab-improvements';
 import type { WorldModel } from '@/lib/world/world-model';
 
 /* ── Canonical Zone Names ──────────────────────────────────────────────────── */
@@ -106,79 +100,6 @@ export const ZONE_EDGES: ZoneEdge[] = [
   { fromId: 'z-malachor', toId: 'z-nar-shaddaa', edgeType: 'portal', locked: true, criticalPath: false, transitionType: 'Portal', estTime: '2.5s', navMeshContinuity: false },
   { fromId: 'z-nar-shaddaa', toId: 'z-malachor', edgeType: 'portal', locked: true, criticalPath: false, transitionType: 'Portal', estTime: '2.5s', navMeshContinuity: false },
 ];
-
-/* ── Derived: Topology Graph ───────────────────────────────────────────────── */
-
-export const TOPOLOGY_NODES: GraphNode[] = ZONES.map(z => ({
-  id: z.id, label: z.name, group: z.group, color: z.color,
-  size: z.topoSize, x: z.topoX, y: z.topoY,
-}));
-
-export interface TopologyEdge {
-  from: string;
-  to: string;
-  type: 'door' | 'portal' | 'seamless';
-  locked: boolean;
-  criticalPath: boolean;
-}
-
-export const TOPOLOGY_EDGES: TopologyEdge[] = ZONE_EDGES.map(e => ({
-  from: e.fromId, to: e.toId, type: e.edgeType,
-  locked: e.locked, criticalPath: e.criticalPath,
-}));
-
-export const EDGE_STYLE_MAP: Record<TopologyEdge['type'], { dash: string; label: string; color: string }> = {
-  door: { dash: '0', label: 'Door', color: ACCENT_CYAN },
-  portal: { dash: '4 4', label: 'Portal', color: ACCENT_VIOLET },
-  seamless: { dash: '8 3', label: 'Seamless', color: ACCENT_EMERALD },
-};
-
-/** Node id -> level range string for topology tooltips */
-export const TOPO_LEVEL_RANGES: Record<string, string> = Object.fromEntries(
-  ZONES.map(z => [z.id, z.levelRange]),
-);
-
-/* ── Derived: Zone Connections ─────────────────────────────────────────────── */
-
-export interface ZoneConnection {
-  from: string;
-  to: string;
-  transitionType: 'Loading' | 'Seamless' | 'Portal';
-  estTime: string;
-  navMeshContinuity: boolean;
-}
-
-const zoneById = new Map(ZONES.map(z => [z.id, z]));
-
-export const ZONE_CONNECTIONS: ZoneConnection[] = ZONE_EDGES.map(e => ({
-  from: zoneById.get(e.fromId)!.name,
-  to: zoneById.get(e.toId)!.name,
-  transitionType: e.transitionType,
-  estTime: e.estTime,
-  navMeshContinuity: e.navMeshContinuity,
-}));
-
-export const TRANSITION_COLORS: Record<ZoneConnection['transitionType'], string> = {
-  Loading: STATUS_WARNING,
-  Seamless: ACCENT_EMERALD,
-  Portal: ACCENT_VIOLET,
-};
-
-/* ── Derived: Level Range Bars ─────────────────────────────────────────────── */
-
-export interface LevelRangeBar {
-  id: string;
-  zone: string;
-  min: number;
-  max: number;
-  color: string;
-}
-
-export const LEVEL_RANGE_BARS: LevelRangeBar[] = ZONES.map(z => ({
-  id: z.id, zone: z.name, min: z.levelMin, max: z.levelMax, color: z.color,
-}));
-
-export const PLAYER_LEVEL = 3;
 export const MAX_LEVEL = 7;
 
 /* ── Asset list ────────────────────────────────────────────────────────────── */
@@ -253,15 +174,6 @@ export interface ZonePoi {
   pois: PointOfInterest[];
   discoveryPct: number;
 }
-
-export const POI_ICONS: Record<PoiType, { icon: typeof Coins; label: string; color: string }> = {
-  vendor: { icon: Coins, label: 'Vendor', color: STATUS_WARNING },
-  quest: { icon: ScrollText, label: 'Quest', color: STATUS_INFO },
-  boss: { icon: Skull, label: 'Boss', color: STATUS_ERROR },
-  shrine: { icon: Star, label: 'Shrine', color: ACCENT_VIOLET },
-  treasure: { icon: Gem, label: 'Treasure', color: ACCENT_EMERALD },
-  bonfire: { icon: Flame, label: 'Bonfire', color: ACCENT_ORANGE },
-};
 
 export const ZONE_POIS: ZonePoi[] = [
   { zone: ZONE_NAMES.SANCTUARY, pois: [{ type: 'vendor', count: 3 }, { type: 'bonfire', count: 1 }, { type: 'quest', count: 2 }], discoveryPct: 100 },
@@ -342,53 +254,6 @@ export const BOSS_ARENAS: BossArena[] = [
   },
 ];
 
-/* ── 10.8 Environmental Hazard Map Data ────────────────────────────────────── */
-
-export interface EnvHazard {
-  zone: string;
-  type: 'Lava' | 'Poison' | 'Trap' | 'Falling';
-  damagePerSec: number;
-  affectedArea: string;
-  warningLevel: 'Low' | 'Medium' | 'High' | 'Critical';
-}
-
-export const ENV_HAZARDS: EnvHazard[] = [
-  { zone: ZONE_NAMES.CRYSTAL_CAVES, type: 'Falling', damagePerSec: 15, affectedArea: '12%', warningLevel: 'Medium' },
-  { zone: ZONE_NAMES.CRYSTAL_CAVES, type: 'Trap', damagePerSec: 25, affectedArea: '5%', warningLevel: 'High' },
-  { zone: ZONE_NAMES.BANDIT_CAMP, type: 'Trap', damagePerSec: 30, affectedArea: '8%', warningLevel: 'High' },
-  { zone: ZONE_NAMES.DEEP_CORE, type: 'Lava', damagePerSec: 40, affectedArea: '20%', warningLevel: 'Critical' },
-  { zone: ZONE_NAMES.DEEP_CORE, type: 'Poison', damagePerSec: 10, affectedArea: '15%', warningLevel: 'Medium' },
-  { zone: ZONE_NAMES.RUINED_KEEP, type: 'Trap', damagePerSec: 35, affectedArea: '10%', warningLevel: 'High' },
-  { zone: ZONE_NAMES.RUINED_KEEP, type: 'Falling', damagePerSec: 50, affectedArea: '18%', warningLevel: 'Critical' },
-  // Ashen Forest: smoldering ember pits (fire-as-Lava — enum lacks a 'Fire' type) + collapsing charred deadfall
-  { zone: ZONE_NAMES.ASHEN_FOREST, type: 'Lava', damagePerSec: 18, affectedArea: '8%', warningLevel: 'Medium' },
-  { zone: ZONE_NAMES.ASHEN_FOREST, type: 'Falling', damagePerSec: 20, affectedArea: '10%', warningLevel: 'Medium' },
-];
-
-export const HAZARD_TYPE_COLORS: Record<EnvHazard['type'], string> = {
-  Lava: STATUS_ERROR,
-  Poison: ACCENT_EMERALD,
-  Trap: STATUS_WARNING,
-  Falling: ACCENT_VIOLET,
-};
-
-export const HAZARD_WARNING_COLORS: Record<EnvHazard['warningLevel'], string> = {
-  Low: STATUS_SUCCESS,
-  Medium: STATUS_WARNING,
-  High: ACCENT_ORANGE,
-  Critical: STATUS_ERROR,
-};
-
-// Derived: Danger score per zone from ENV_HAZARDS — sum(dps * area fraction)
-export const ZONE_DANGER_SCORES: { zone: string; score: number }[] = (() => {
-  const scores = new Map<string, number>();
-  for (const z of ZONES) scores.set(z.name, 0);
-  for (const h of ENV_HAZARDS) {
-    scores.set(h.zone, (scores.get(h.zone) ?? 0) + h.damagePerSec * parseFloat(h.affectedArea) / 100);
-  }
-  return Array.from(scores, ([zone, score]) => ({ zone, score: Math.round(score * 100) / 100 }));
-})();
-
 /* ── 10.9 Fast Travel Network Data ─────────────────────────────────────────── */
 
 export interface FastTravelNode {
@@ -414,29 +279,6 @@ export const FAST_TRAVEL_COVERAGE: { zone: string; pct: number }[] = ZONES.flatM
   const node = FAST_TRAVEL_NODES.find(n => n.zone === z.name);
   return node ? [{ zone: z.name, pct: node.discovered ? 100 : 0 }] : [];
 });
-
-/* ── 10.10 Zone Progression Timeline Data ──────────────────────────────────── */
-
-export interface ZoneProgressionBar {
-  zone: string;
-  firstVisitDay: number;
-  completionDay: number | null; // null = not yet completed
-  completionPct: number;
-  color: string;
-}
-
-export const ZONE_PROGRESSION: ZoneProgressionBar[] = [
-  { zone: ZONE_NAMES.SANCTUARY, firstVisitDay: 0, completionDay: 1, completionPct: 100, color: STATUS_SUCCESS },
-  { zone: ZONE_NAMES.WHISPER_WOODS, firstVisitDay: 1, completionDay: 4, completionPct: 100, color: STATUS_SUCCESS },
-  { zone: ZONE_NAMES.CRYSTAL_CAVES, firstVisitDay: 3, completionDay: null, completionPct: 40, color: STATUS_WARNING },
-  { zone: ZONE_NAMES.BANDIT_CAMP, firstVisitDay: -1, completionDay: null, completionPct: 0, color: STATUS_LOCKED },
-  { zone: ZONE_NAMES.DEEP_CORE, firstVisitDay: -1, completionDay: null, completionPct: 0, color: STATUS_LOCKED },
-  { zone: ZONE_NAMES.RUINED_KEEP, firstVisitDay: -1, completionDay: null, completionPct: 0, color: STATUS_LOCKED },
-  { zone: ZONE_NAMES.ASHEN_FOREST, firstVisitDay: 2, completionDay: null, completionPct: 15, color: STATUS_WARNING },
-];
-
-export const TOTAL_ESTIMATED_DAYS = 14;
-export const CURRENT_DAY = 5;
 
 /* ── 10.11 Critical Path Playtime Estimator Data ──────────────────────────── */
 

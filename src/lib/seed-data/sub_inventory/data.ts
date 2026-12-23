@@ -1,9 +1,7 @@
 import {
   STATUS_ERROR, ACCENT_EMERALD, ACCENT_PURPLE, RARITY_COLORS,
 } from '@/lib/chart-colors';
-import { Package, FlaskConical, TrendingUp, ListFilter, Activity, Dna } from 'lucide-react';
 import type { LoadoutSlot } from '@/types/unique-tab-improvements';
-import type { EntityMetadata } from '@/types/game-metadata';
 import { EXPANDED_ITEMS } from '@/lib/seed-data/sub_inventory/data-items';
 
 /* ── Re-exports from split data files ─────────────────────────────────── */
@@ -26,60 +24,6 @@ export { RARITY_ORDER } from '@/lib/seed-data/sub_inventory/data-items';
 /* ── Accent ────────────────────────────────────────────────────────────── */
 
 export const ACCENT = ACCENT_EMERALD;
-
-/* ── Subtab types & definitions ──────────────────────────────────────── */
-
-export type ItemCatalogSubtab = 'features' | 'catalog-gear' | 'economy-sourcing' | 'mechanics-scaling' | 'economy-sim' | 'loot-filter' | 'item-dna';
-
-export interface ItemCatalogSubtabDef {
-  key: ItemCatalogSubtab;
-  label: string;
-  icon: typeof Package;
-  narrative: string;
-  subtitle: string;
-}
-
-export const SUBTABS: ItemCatalogSubtabDef[] = [
-  { key: 'catalog-gear', label: 'Catalog & Gear', icon: Package, narrative: 'Browse Items', subtitle: 'Item grid, gear loadout, affix slots & trading card preview' },
-  { key: 'economy-sourcing', label: 'Economy & Sourcing', icon: FlaskConical, narrative: 'Track Economy', subtitle: 'Crafting recipes, drop sources, inventory breakdown & rarity distribution' },
-  { key: 'mechanics-scaling', label: 'Mechanics & Scaling', icon: TrendingUp, narrative: 'Understand Scaling', subtitle: 'Power budgets, affix probability trees & stat scaling curves' },
-  { key: 'economy-sim', label: 'Economy Sim', icon: Activity, narrative: 'Stress-test Loot', subtitle: 'Monte Carlo loot economy: power, rarity, affix-pool and upgrade verdicts with endgame coverage' },
-  { key: 'loot-filter', label: 'Loot Filter', icon: ListFilter, narrative: 'Filter Drops', subtitle: 'Author Show/Hide/Highlight rules, preview them live, and export to a UE DataTable' },
-  { key: 'item-dna', label: 'Item DNA', icon: Dna, narrative: 'Breed DNA', subtitle: 'Genome editor, DNA-biased affix roller, breeding lab with preview, evolution & UE struct export' },
-];
-
-/* ── Equipment slot layout ─────────────────────────────────────────────── */
-
-export interface SlotConfig { id: string; label: string; featureName: string }
-
-export const EQUIPMENT_SLOTS: SlotConfig[] = [
-  { id: 'Head', label: 'Head', featureName: 'Equipment slot system' },
-  { id: 'Chest', label: 'Chest', featureName: 'Equipment slot system' },
-  { id: 'Legs', label: 'Legs', featureName: 'Equipment slot system' },
-  { id: 'Feet', label: 'Feet', featureName: 'Equipment slot system' },
-  { id: 'MainHand', label: 'Main Hand', featureName: 'Equipment slot system' },
-  { id: 'OffHand', label: 'Off Hand', featureName: 'Equipment slot system' },
-];
-
-/* ── Affix examples ────────────────────────────────────────────────────── */
-
-export const AFFIX_EXAMPLES = [
-  { name: 'of Power', stat: '+15% Atk Power', tier: 'Prefix', rarity: 'Uncommon' },
-  { name: 'of Fortitude', stat: '+200 Max HP', tier: 'Prefix', rarity: 'Rare' },
-  { name: 'Blazing', stat: '+Fire Damage', tier: 'Suffix', rarity: 'Rare' },
-  { name: 'Vampiric', stat: '+8% Life Steal', tier: 'Prefix', rarity: 'Epic' },
-  { name: 'of Legends', stat: '+2 All Skills', tier: 'Suffix', rarity: 'Legendary' },
-];
-
-/* ── System pipeline nodes ─────────────────────────────────────────────── */
-
-export const SYSTEM_PIPELINE = [
-  { label: 'ItemDefinition', featureName: 'UARPGItemDefinition' },
-  { label: 'ItemInstance', featureName: 'UARPGItemInstance' },
-  { label: 'InventoryComponent', featureName: 'UARPGInventoryComponent' },
-  { label: 'EquipmentSlot', featureName: 'Equipment slot system' },
-  { label: 'GAS Effect', featureName: 'Equip/unequip GAS flow' },
-];
 
 /* ── Item types ────────────────────────────────────────────────────────── */
 
@@ -295,10 +239,6 @@ export const SLOT_SUBTYPES: Record<string, string[]> = {
   Back: ['Cape'], Trinket: ['Trinket'],
 };
 
-/* ── All item types (for dynamic filters) ────────────────────────────────── */
-
-export const ALL_ITEM_TYPES: ItemData['type'][] = ['Weapon', 'Armor', 'Accessory', 'Consumable', 'Quest', 'Material'];
-
 /* ── 6.3 Equipment Loadout Data ──────────────────────────────────────── */
 
 export const LOADOUT_SLOTS: LoadoutSlot[] = [
@@ -391,21 +331,3 @@ export const ITEM_SETS: ItemSet[] = [
     ],
   },
 ];
-
-/* ── Entity Metadata ─────────────────────────────────────────────────────── */
-
-export const ITEM_METADATA: EntityMetadata[] = DUMMY_ITEMS.map(item => ({
-  id: item.id,
-  name: item.name,
-  category: item.type,
-  subcategory: item.subtype,
-  tags: [...new Set([
-    item.rarity.toLowerCase(),
-    item.type.toLowerCase(),
-    item.subtype.toLowerCase().replace(/\s+/g, '-'),
-    ...(item.affixes?.map(a => a.category) ?? []),
-    ...(item.effect ? ['has-effect'] : []),
-    ...(item.rarity === 'Legendary' || item.rarity === 'Epic' ? ['high-value'] : []),
-  ])],
-  tier: item.rarity,
-}));

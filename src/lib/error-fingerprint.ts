@@ -227,56 +227,6 @@ export function fingerprintErrors(
   return results;
 }
 
-/**
- * Extract task-relevant keywords from a prompt or task description.
- * Used for matching errors to the current task context.
- */
-export function extractTaskKeywords(prompt: string): string[] {
-  // UE5-specific keywords worth matching
-  const ueKeywords = new Set([
-    'gas', 'ability', 'attribute', 'gameplay', 'effect', 'tag',
-    'character', 'controller', 'component', 'actor', 'pawn',
-    'animation', 'montage', 'anim', 'blueprint', 'notify',
-    'widget', 'umg', 'hud', 'slate', 'ui',
-    'input', 'enhanced', 'action', 'mapping',
-    'navigation', 'eqs', 'behavior', 'tree', 'perception',
-    'replication', 'rpc', 'server', 'client', 'multicast',
-    'save', 'load', 'serialize',
-    'collision', 'physics', 'trace', 'overlap',
-    'inventory', 'item', 'loot', 'equipment',
-    'combat', 'damage', 'health', 'attack',
-    'spawn', 'pool', 'level', 'streaming',
-  ]);
-
-  const words = prompt.toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 2);
-
-  // Return UE keywords found + any PascalCase/CamelCase identifiers
-  const found: string[] = [];
-  const seen = new Set<string>();
-
-  for (const w of words) {
-    if (ueKeywords.has(w) && !seen.has(w)) {
-      seen.add(w);
-      found.push(w);
-    }
-  }
-
-  // Also extract PascalCase class names from original prompt
-  const classNames = prompt.match(/\b[A-Z][a-z]+(?:[A-Z][a-z]+)+\b/g) ?? [];
-  for (const cn of classNames) {
-    const lower = cn.toLowerCase();
-    if (!seen.has(lower)) {
-      seen.add(lower);
-      found.push(lower);
-    }
-  }
-
-  return found.slice(0, 15); // Cap at 15 keywords
-}
-
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function normalizeFilePath(file: string): string {

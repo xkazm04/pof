@@ -1,16 +1,6 @@
-import {
-  AlertOctagon, AlertTriangle, Info, ArrowDown, CheckCircle2,
-  Settings, Play, Activity, Search,
-  ShieldCheck, BellOff, EyeOff, Clock, SearchX, FlaskConical, Satellite, type LucideIcon,
-} from 'lucide-react';
-import type {
-  FindingSeverity, FindingCategory, PlaytestStatus, TriageStatus, SessionSource,
-} from '@/types/game-director';
-import type { RegressionStatus } from '@/types/regression-tracker';
-import {
-  STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR, STATUS_INFO, STATUS_BLOCKER, ACCENT_PURPLE,
-  OPACITY_8, OPACITY_12, OPACITY_20,
-} from '@/lib/chart-colors';
+import { AlertOctagon, AlertTriangle, Info, ArrowDown, CheckCircle2, Activity, ShieldCheck, BellOff, EyeOff, Clock, SearchX, type LucideIcon } from 'lucide-react';
+import type { FindingSeverity, FindingCategory, TriageStatus, SessionSource } from '@/types/game-director';
+import { STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR, STATUS_INFO, STATUS_BLOCKER, ACCENT_PURPLE } from '@/lib/chart-colors';
 
 /** Shared shape for severity, session status, and regression status tokens. */
 export interface SemanticToken {
@@ -18,8 +8,6 @@ export interface SemanticToken {
   color: string;
   label: string;
 }
-
-export type SemanticDensity = 'default' | 'dense';
 
 // Each severity carries a DISTINCT icon — never color alone — so the level is
 // legible to colorblind users (WCAG 1.4.1). `medium` (Info, amber) and `low`
@@ -48,38 +36,6 @@ export const SEVERITY_DESCRIPTIONS: Record<FindingSeverity, string> = {
   positive: 'Something that works well',
 };
 
-export const SESSION_STATUS_TOKENS: Record<PlaytestStatus, SemanticToken> = {
-  configuring: { icon: Settings, color: 'var(--text-muted)', label: 'Configuring' },
-  launching: { icon: Play, color: STATUS_WARNING, label: 'Launching' },
-  playing: { icon: Activity, color: STATUS_INFO, label: 'Playing' },
-  analyzing: { icon: Search, color: ACCENT_PURPLE, label: 'Analyzing' },
-  complete: { icon: CheckCircle2, color: STATUS_SUCCESS, label: 'Complete' },
-  failed: { icon: AlertOctagon, color: STATUS_ERROR, label: 'Failed' },
-};
-
-export const REGRESSION_STATUS_TOKENS: Record<RegressionStatus, SemanticToken> = {
-  open: { icon: AlertTriangle, color: STATUS_BLOCKER, label: 'Open' },
-  fixed: { icon: CheckCircle2, color: STATUS_SUCCESS, label: 'Fixed' },
-  regressed: { icon: AlertOctagon, color: STATUS_ERROR, label: 'Regressed' },
-  resolved: { icon: CheckCircle2, color: STATUS_INFO, label: 'Resolved' },
-};
-
-/**
- * Card-level surface styling derived from a severity color. Density `default`
- * yields a subtle bg + a colored border (for finding cards / breakdown tiles);
- * `dense` yields a stronger bg with no border (for inline icon wrappers).
- */
-export function severitySurface(
-  severity: FindingSeverity,
-  density: SemanticDensity = 'default',
-): { backgroundColor: string; borderColor: string } {
-  const color = SEVERITY_TOKENS[severity].color;
-  if (density === 'dense') {
-    return { backgroundColor: `${color}${OPACITY_12}`, borderColor: 'transparent' };
-  }
-  return { backgroundColor: `${color}${OPACITY_8}`, borderColor: `${color}${OPACITY_20}` };
-}
-
 export const TRIAGE_TOKENS: Record<TriageStatus, SemanticToken> = {
   active: { icon: Activity, color: 'var(--text-muted)', label: 'Active' },
   confirmed: { icon: ShieldCheck, color: STATUS_BLOCKER, label: 'Confirmed' },
@@ -98,13 +54,6 @@ export {
   resolveConfidence, confidenceLabel, confidenceTitle, type ConfidenceReading,
 } from '@/types/game-director';
 
-/** Triage states that dismiss a finding — dimmed in lists. `unreproducible` is NOT one. */
-export const TRIAGE_DISMISSED: readonly TriageStatus[] = ['false-positive', 'ignore'] as const;
-
-export function isTriageDismissed(status: TriageStatus): boolean {
-  return (TRIAGE_DISMISSED as readonly string[]).includes(status);
-}
-
 // ─── Provenance ──────────────────────────────────────────────────────────────
 
 /**
@@ -120,16 +69,6 @@ export function resolveSessionSource(
   return session?.source === 'external' ? 'external' : 'simulated';
 }
 
-export function isSimulatedSession(session: { source?: SessionSource } | null | undefined): boolean {
-  return resolveSessionSource(session) === 'simulated';
-}
-
-/** Tokens for the session-provenance chip (icon + word, never colour alone). */
-export const SOURCE_TOKENS: Record<SessionSource, SemanticToken> = {
-  simulated: { icon: FlaskConical, color: ACCENT_PURPLE, label: 'Simulated' },
-  external: { icon: Satellite, color: STATUS_SUCCESS, label: 'Measured' },
-};
-
 /** One-line explanation of what each provenance means, in plain language. */
 export const SOURCE_DESCRIPTIONS: Record<SessionSource, string> = {
   simulated:
@@ -137,9 +76,6 @@ export const SOURCE_DESCRIPTIONS: Record<SessionSource, string> = {
   external:
     'Written by a real playtest harness through the Game Director writer API.',
 };
-
-/** Text for "this figure was never measured", used wherever a null stands in. */
-export const NOT_MEASURED = 'Not measured';
 
 export const CATEGORY_LABELS: Record<FindingCategory, string> = {
   'visual-glitch': 'Visual Glitch',

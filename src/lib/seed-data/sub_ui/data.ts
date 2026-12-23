@@ -1,9 +1,5 @@
-import {
-  MODULE_COLORS, STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR,
-  ACCENT_PINK, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ORANGE, ACCENT_VIOLET,
-} from '@/lib/chart-colors';
+import { STATUS_ERROR, ACCENT_PINK, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ORANGE, ACCENT_VIOLET } from '@/lib/chart-colors';
 import type { GraphNode, GraphEdge, BudgetBar } from '@/types/unique-tab-improvements';
-import type { PillItem } from '@/components/ui/InteractivePill';
 import {
   SCREEN_TRIGGERS, triggerLabel, screenTrigger, performanceBudgets, breakpointWidgets, widgetBindings,
   animCatalog, zLayers, canonicalContexts, widgetPlacements, widgetZColor, zDepthLabels,
@@ -42,14 +38,6 @@ export interface WidgetBinding {
   updateMethod: string;
   frequency: string;
   isStale: boolean;
-}
-
-export interface AccessibilityCategory {
-  name: string;
-  grade: string;
-  score: number;
-  issues: number;
-  color: string;
 }
 
 export interface AnimTransition {
@@ -92,20 +80,6 @@ export interface WidgetPlacement {
   zDepth: number;
 }
 
-export interface StateMachineEdge {
-  from: InputMode;
-  to: InputMode;
-  trigger: string;
-}
-
-/* ── Constants ─────────────────────────────────────────────────────────────── */
-
-export const INPUT_MODE_COLORS: Record<InputMode, string> = {
-  Game: MODULE_COLORS.core,
-  UI: ACCENT_PINK,
-  GameAndUI: MODULE_COLORS.systems,
-};
-
 /* ── Screen node definitions ───────────────────────────────────────────────── */
 
 export const HUD_CHILDREN: ScreenNode[] = [
@@ -147,61 +121,15 @@ export const FLOW_EDGES: GraphEdge[] = [
   ...SCREEN_TRIGGERS.filter(t => t.action).map(t => ({ source: t.flowNode, target: 'HUD', label: triggerLabel(t), style: 'dashed' as const })),
 ];
 
-export const FLOW_GROUP_COLORS: Record<string, string> = {
-  Core: ACCENT_PINK,
-  Overlay: ACCENT_CYAN,
-  Floating: ACCENT_VIOLET,
-};
-
 /* ── Performance Budget ────────────────────────────────────────────────────── */
 
 export const PERFORMANCE_BUDGETS: BudgetBar[] = performanceBudgets();
 
-/* ── Breakpoints ───────────────────────────────────────────────────────────── */
-
-export const BREAKPOINTS: { label: string; width: number }[] = [
-  { label: '720p', width: 1280 },
-  { label: '1080p', width: 1920 },
-  { label: '1440p', width: 2560 },
-  { label: '4K', width: 3840 },
-];
-
-export const BREAKPOINT_PILLS: PillItem[] = BREAKPOINTS.map(bp => ({ id: bp.label, label: bp.label }));
-
 export const BREAKPOINT_WIDGETS: BreakpointWidget[] = breakpointWidgets();
-
-/* ── Input Mode State Machine ──────────────────────────────────────────────── */
-
-export const SM_NODES: { id: InputMode; label: string }[] = [
-  { id: 'Game', label: 'Game' },
-  { id: 'UI', label: 'UI' },
-  { id: 'GameAndUI', label: 'GameAndUI' },
-];
-
-export const SM_EDGES: StateMachineEdge[] = [
-  { from: 'Game', to: 'UI', trigger: 'Open Menu' },
-  { from: 'UI', to: 'Game', trigger: 'Close Menu' },
-  { from: 'Game', to: 'GameAndUI', trigger: 'Show Cursor' },
-  { from: 'GameAndUI', to: 'Game', trigger: 'Hide Cursor' },
-  { from: 'GameAndUI', to: 'UI', trigger: 'Pause' },
-  { from: 'UI', to: 'GameAndUI', trigger: 'Unpause' },
-];
 
 /* ── Widget Bindings ───────────────────────────────────────────────────────── */
 
 export const WIDGET_BINDINGS: WidgetBinding[] = widgetBindings();
-
-/* ── Accessibility ─────────────────────────────────────────────────────────── */
-
-export const A11Y_OVERALL_GRADE = 'B+';
-export const A11Y_OVERALL_SCORE = 82;
-
-export const A11Y_CATEGORIES: AccessibilityCategory[] = [
-  { name: 'Text Readability', grade: 'A', score: 92, issues: 1, color: STATUS_SUCCESS },
-  { name: 'Color Contrast', grade: 'B', score: 78, issues: 4, color: ACCENT_CYAN },
-  { name: 'Input Accessibility', grade: 'C', score: 65, issues: 7, color: STATUS_WARNING },
-  { name: 'Motion Sensitivity', grade: 'A', score: 95, issues: 0, color: ACCENT_EMERALD },
-];
 
 /* ── Animation Catalog ─────────────────────────────────────────────────────── */
 
@@ -220,8 +148,6 @@ export const LANGUAGES: LangExpansion[] = [
   { code: 'JA', label: 'Japanese', expansion: 90, overflowWidgets: [] },
   { code: 'ZH', label: 'Chinese', expansion: 85, overflowWidgets: [] },
 ];
-
-export const LANGUAGE_PILLS: PillItem[] = LANGUAGES.map(l => ({ id: l.code, label: l.code }));
 
 /* ── HUD Context Modes ─────────────────────────────────────────────────────── */
 
