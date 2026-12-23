@@ -12,6 +12,8 @@
 import fs from 'fs/promises';
 import path from 'path';
 
+import { stripComments } from '@/lib/cpp-semantic-parser';
+
 // The cppName ↔ tagString dialect. Declared once in `@/lib/ability/tag-dialect`
 // (pure, importable from the client too) and re-exported here so server code
 // that already has the parser in hand never grows a second mapper.
@@ -24,7 +26,7 @@ export interface ParsedTag {
   cppName: string;
   /** Tag string, e.g. "Ability.Melee.LightAttack" */
   tagString: string;
-  /** Comment from UE_DEFINE_GAMEPLAY_TAG_COMMENT */
+  /** Comment from UE_DEFINE_GAMEPLAY_TAG_COMMENT; '' for the macros that take none. */
   comment: string;
   /** Top-level category, e.g. "Ability" */
   category: string;
@@ -65,18 +67,20 @@ export interface ParsedUE5Data {
 /* ── Tag Parsing ────────────────────────────────────────────────────────── */
 
 function parseTags(cppContent: string): ParsedTag[] {
+  // The three macros of NativeGameplayTags.h; only _COMMENT takes a third argument.
   const TAG_DEFINE_RE =
-    /UE_DEFINE_GAMEPLAY_TAG_COMMENT\(\s*(\w+)\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)/g;
+    /UE_DEFINE_GAMEPLAY_TAG(?:_COMMENT|_STATIC)?\(\s*(\w+)\s*,\s*"([^"]+)"\s*(?:,\s*"((?:\\.|[^"\\])*)"\s*)?\)/g;
+  const code = stripComments(cppContent);
   const tags: ParsedTag[] = [];
   let match: RegExpExecArray | null;
 
-  while ((match = TAG_DEFINE_RE.exec(cppContent)) !== null) {
+  while ((match = TAG_DEFINE_RE.exec(code)) !== null) {
     const tagString = match[2];
     const category = tagString.split('.')[0];
     tags.push({
       cppName: match[1],
       tagString,
-      comment: match[3],
+      comment: (match[3] ?? '').replace(/\\(.)/g, '$1'),
       category,
     });
   }
@@ -91,9 +95,10 @@ function parseHeaderDefaults(headerContent: string): Record<string, number> {
   const defaults: Record<string, number> = {};
 
   // Match patterns like: float BaseDamage = 35.f;
-  const propRe = /(?:float|int32)\s+(\w+)\s*=\s*([\d.]+)f?\s*;/g;
+  const propRe = /(?:float|int32)\s+(\w+)\s*=\s*(-?[\d.]+)f?\s*;/g;
+  const code = stripComments(headerContent);
   let m: RegExpExecArray | null;
-  while ((m = propRe.exec(headerContent)) !== null) {
+  while ((m = propRe.exec(code)) !== null) {
     defaults[m[1]] = parseFloat(m[2]);
   }
 
@@ -116,7 +121,8 @@ function parseClassDescription(headerContent: string): string {
 
 /** Extract class name from header */
 function parseClassName(headerContent: string): string | null {
-  const m = headerContent.match(/class\s+\w+\s+(U\w+)\s*:/);
+  // The module API macro is optional: a class used only inside its module has none.
+  const m = stripComments(headerContent).match(/\bclass\s+(?:\w+_API\s+)?(U\w+)(?:\s+final)?\s*:/);
   return m ? m[1] : null;
 }
 
@@ -138,7 +144,8 @@ function resolveTagRef(ref: string, tagMap: Map<string, string>): string | null 
   return tagMap.get(cppName) ?? null;
 }
 
-function parseConstructor(cppContent: string, tagMap: Map<string, string>): ConstructorData {
+function parseConstructor(source: string, tagMap: Map<string, string>): ConstructorData {
+  const cppContent = stripComments(source);
   const data: ConstructorData = {
     manaCost: 0,
     cooldownTag: null,
