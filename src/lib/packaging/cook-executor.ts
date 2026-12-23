@@ -58,6 +58,8 @@ export interface CookExecutorOptions {
   signal?: AbortSignal;
   spawnFn?: SpawnFn;
   now?: () => number;
+  /** Bytes under the stage folder, or null when it cannot be read. Injectable for tests. */
+  measureStage?: (dir: string) => Promise<number | null>;
 }
 
 const PHASE_MARKERS: ReadonlyArray<{ pattern: RegExp; phase: CookPhase }> = [
@@ -94,6 +96,13 @@ export async function* cookExecutor(opts: CookExecutorOptions): AsyncGenerator<C
   const child = spawnImpl('cmd.exe', ['/c', `"${cmdString}"`], {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsVerbatimArguments: true,
+  });
+
+  // Listened to from the start: an `error` nobody hears would end the whole server.
+  const launch: { error?: string } = {};
+  const ended = new Promise<number>((resolve) => {
+    child.once('exit', (code) => resolve(code ?? -1));
+    child.once('error', (e: Error) => { launch.error = e.message; resolve(-1); });
   });
 
   if (opts.signal) {
@@ -166,15 +175,22 @@ export async function* cookExecutor(opts: CookExecutorOptions): AsyncGenerator<C
     yield { type: 'log', line: buffer, t: t() };
   }
 
-  const exit = await new Promise<number>((resolve) => {
-    if (child.exitCode !== null) { resolve(child.exitCode); return; }
-    child.once('exit', (code) => resolve(code ?? -1));
-  });
+  const exit = child.exitCode !== null ? child.exitCode : await ended;
 
   if (exit === 0) {
     // Measure the staged build on disk. RunUAT never prints the size, so without this
     // the size-budget gate, trend chart, and stats are blind on every real cook.
-    const sizeBytes = stageDir ? await dirSizeBytes(stageDir) : null;
+    const sizeBytes = stageDir ? await (opts.measureStage ?? dirSizeBytes)(stageDir) : null;
+    if (opts.profile.stage && stageDir && !sizeBytes) {
+      const state = sizeBytes === null ? 'missing or cannot be read' : 'empty';
+      yield {
+        type: 'error',
+        message: `the cook reported success, but its stage folder ${stageDir} is ${state}: there is no build to run`,
+        status: 'failed',
+        t: t(),
+      };
+      return;
+    }
     yield {
       type: 'done',
       exePath: stageDir ? `${stageDir}\\${opts.projectName}.exe` : '',
@@ -194,7 +210,9 @@ export async function* cookExecutor(opts: CookExecutorOptions): AsyncGenerator<C
     const tail = stderrTail.trim();
     yield {
       type: 'error',
-      message: tail
+      message: launch.error
+        ? `cook could not start: ${launch.error}`
+        : tail
         ? `cook exited with code ${exit}\n${tail}`
         : `cook exited with code ${exit}`,
       status: 'failed',

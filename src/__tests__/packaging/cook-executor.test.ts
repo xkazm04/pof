@@ -65,6 +65,7 @@ const baseOpts = {
   projectName: 'PoF',
   ueVersion: '5.7.3',
   now: () => 0,
+  measureStage: async () => 1024,
 };
 
 describe('cookExecutor', () => {
