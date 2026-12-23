@@ -396,7 +396,7 @@ Each time you measure, \`{ op: "recordMetric", id, label, kind, value, unit?, ta
 ## Daily run
 Plan: \`{ op: "logWork", title, state: "planned", room? }\`. Start: \`{ op: "logWork", title, state: "running", room?, note? }\` (or move a planned id to running); it returns the \`id\`. Update with \`{ op: "logWork", id, state, note }\` (a heartbeat; a run silent for 2 hours is drawn as quiet); finish with \`done\` or \`failed\` and a note on what landed. One run per lane or task.
 
-Only when the game's own files give dates (no page draws them yet), set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
+Only when the game's own files give dates (the Vision room shows them), set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
 
 ## Thoughts
 Work the owner asks for, in recipe parts, done by YOU in the game's folder; it arrives as a \`thought\` inbox item.
