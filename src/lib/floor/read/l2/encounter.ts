@@ -5,13 +5,13 @@
 import type { StoredRecord } from '@/lib/records/types';
 import type { Combo } from '@/lib/floor/model/l2/encounter';
 import { compact } from '../derive';
-import { catalogEntities, gameCatalogs, obj } from './catalog';
+import { catalogEntities, gameCatalogs } from './catalog';
 import { arenaOf, introOf } from './encounterArena';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { withPurpose } from './stepWords';
 import { asCombo, comboMetrics, lintCombo, type ComboLike } from './rules/combo';
-import { linkOf, list, readSteps, recordCtx, refTo, rollSteps, sourcesOf, text, type RecordCtx } from './rules/record';
+import { linkOf, list, readSteps, recordCtx, refTo, rollSteps, sourcesOf, type RecordCtx } from './rules/record';
 
 const CATALOG = 'combat-map';
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -59,12 +59,6 @@ function conflictsOf(r: RecordCtx): string[] {
   return used.length && other.length ? [`The catalog row lists ${other.join(' and ')}. The written waves use ${[...new Set(used)].join(' and ')}, so this page does too.`] : [];
 }
 
-const PLACE_STEP = '3D / Terrain';
-function pictureOf(r: RecordCtx) {
-  const url = text(obj(r.step(PLACE_STEP)?.iconBinding)?.url);
-  return url && /^\/api\/visual-gen\/icon\/[\w.-]+$/.test(url) ? { url } : undefined;
-}
-
 const LINK_WORDS: Readonly<Record<string, string>> = { bestiary: 'Fights here', spellbook: 'An attack used here', 'loot-tables': 'What the enemies drop' };
 
 export const encounterFamily: L2Family = {
@@ -74,7 +68,7 @@ export const encounterFamily: L2Family = {
     const r = kind === 'encounter' ? recordCtx(ctx.game, CATALOG, key) : null;
     if (!r) return null;
     const { entity: e } = r;
-    const { steps, icon } = readSteps(r);
+    const steps = readSteps(r);
     const all = combosOf(), me = all.find((x) => x.entity.id === key);
     const arena = me ? undefined : arenaOf(r);
     const links = list(r.step('Waves & Spawns')?.links).flatMap((l) => (LINK_WORDS[String(l.catalogId)] ? linkOf(refTo(r, String(l.catalogId), String(l.entityId)), LINK_WORDS[String(l.catalogId)]) : []));
@@ -82,7 +76,7 @@ export const encounterFamily: L2Family = {
     const item = asItem(`encounter/${key}`, compact({
       kind: 'encounter', l1: { node: CATALOG, id: e.id, name: e.name }, title: e.name, state: rollSteps(steps),
       subtitle: me ? `${me.combo.hits === 1 ? 'One strike' : `${me.combo.hits} strikes`} with the ${me.combo.weaponCategory.toLowerCase()}: ${me.combo.chain.join(', ').toLowerCase()}.` : introOf(r),
-      steps: withPurpose(steps), icon, picture: me ? undefined : pictureOf(r), arena, combo: me ? comboOf(key, me.combo, all) : undefined,
+      steps: withPurpose(steps), arena, combo: me ? comboOf(key, me.combo, all) : undefined,
       links: links.length ? links : undefined, conflicts: conflicts.length ? conflicts : undefined, sources: sourcesOf(r, steps),
     }));
     return { kind: 'encounter', key, from: { node: CATALOG, id: e.id }, item };

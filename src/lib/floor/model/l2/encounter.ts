@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { Open, RecordCore } from '../l2Base';
 import { Count, Id, ShortText, Text } from '../shared';
-import { RuleIconSchema, RuleStepSchema, SiblingSchema } from './rules';
+import { RuleStepSchema, SiblingSchema } from './rules';
 
 const PointSchema = z.tuple([z.number(), z.number()]);
 export type Point = z.infer<typeof PointSchema>;
@@ -78,9 +78,7 @@ export type Combo = z.infer<typeof ComboSchema>;
 
 export const EncounterSchema = Open({
   kind: z.literal('encounter'), ...RecordCore,
-  steps: z.array(RuleStepSchema), icon: RuleIconSchema.optional(),
-  /** A generated picture of the place, bound to the record. Not a frame from the game. */
-  picture: RuleIconSchema.optional(),
+  steps: z.array(RuleStepSchema),
   arena: ArenaSchema.optional(), combo: ComboSchema.optional(),
   siblings: z.array(SiblingSchema).optional(), conflicts: z.array(Text).optional(),
 });

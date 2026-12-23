@@ -5,7 +5,7 @@
  *
  * Two writers, two doors:
  *  - the agent (`POST .../status/write`, `requireOperator`): `writeDecision`, `openProblem`, `fixProblem`,
- *    `addEvidence`, `importAssets`, `setMeta`, `setView`, `ackInbox`;
+ *    `addEvidence`, `importAssets`, `setMeta`, `setView`, `ackInbox` (the game's records: `./records.ts`);
  *  - the owner's click (`POST .../status/actions`, the browser gate): `recordOwnerAction` - the decision change,
  *    its history line and the inbox item the agent reads next all commit together.
  * `expireInbox` is a write too (pending -> expired); the snapshot runs it before it reads.
@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { builtInGame } from '@/lib/games/registry';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
+import { homeOf, placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
 import { AssetMediaSchema } from './assetMedia';
 import {
   ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type EvidenceRow, type InboxRow, type ProblemRow,
@@ -383,7 +384,17 @@ export interface AssetInput {
   id: string; name: string; category?: string; stage?: string; licence?: string; source?: string; tool?: string; model?: string; path?: string;
   /** A media file's facts (`AssetMediaSchema`, `./assetMedia.ts`); absent = not a registered media file. */
   media?: unknown;
+  /** Whose the file is: `game` (in the game's folder) or `poof` (kept to help make it). Left out = where the file is. */
+  home?: FileHome;
 }
+export interface ImportResult {
+  added: number; updated: number; unchanged: number;
+  /** The files by whose they are: in the game's folder, in Poof's own, or in neither. */
+  homes: { game: number; poof: number; notFound: number };
+  /** The first 20 that are in neither folder. */
+  notFound?: string[];
+}
+export interface ImportOpts extends WriteOpts { by?: string; /** Tests: the folders to look in. */ places?: PlacesDeps }
 const ASSET_FIELDS = ['category', 'stage', 'licence', 'source', 'tool', 'model', 'path'] as const;
 export const IMPORT_ASSETS_MAX = 5000;
 
@@ -393,16 +404,28 @@ function mediaJson(v: unknown, field: string): string | null {
   return r.ok ? JSON.stringify(r.value) : refuse(issuesText(field, r.issues));
 }
 
+/** Whose an asset is: where its file lies. A claim the folders contradict is refused, never stored. */
+function homeFor(at: FileHome | undefined, claimed: unknown, field: string, rel: string, places: PlacesDeps): FileHome | undefined {
+  if (claimed !== undefined && claimed !== 'game' && claimed !== 'poof') refuse(`${field}.home must be "game" or "poof"`);
+  if (claimed === undefined || at === undefined || at === claimed) return at ?? claimed;
+  return refuse(claimed === 'poof'
+    ? `${field}: "${rel}" is in the game's folder, so it is the game's own. Leave home out, or give Poof's copy another path under ${places.pofDir ?? '~/.pof/games/<id>'}`
+    : `${field}: "${rel}" is in Poof's folder, not in the game's. An asset the game uses lives in the game's own folder`);
+}
+
 /**
  * Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). An asset
- * may carry `media` (a media file's facts, `AssetMediaSchema`): validated here, stored as `media_json`.
+ * may carry `media` (a media file's facts, `AssetMediaSchema`): validated here, stored as `media_json`. Every file is
+ * looked for, so `home` says whose it is and the answer names the ones that are nowhere.
  */
-export function importAssets(gameId: string, assets: AssetInput[], opts: WriteOpts & { by?: string } = {}): WriteResult<{ added: number; updated: number; unchanged: number }> {
+export function importAssets(gameId: string, assets: AssetInput[], opts: ImportOpts = {}): WriteResult<ImportResult> {
   return run(gameId, opts, (db, at) => {
     if (!Array.isArray(assets) || assets.length === 0) refuse('assets must be a non-empty array');
     if (assets.length > IMPORT_ASSETS_MAX) refuse(`at most ${IMPORT_ASSETS_MAX} assets per import`);
     const who = byOf(opts.by);
     const seen = new Set<string>();
+    const places = opts.places ?? placesOf(gameId);
+    const homes = { game: 0, poof: 0, notFound: 0 }, lost: string[] = [];
     const rows: AssetRow[] = assets.map((a, i) => {
       const id = typeof a?.id === 'string' && ASSET_ID.test(a.id) ? a.id : refuse(`assets.${i}.id must be a relative path of 1..256 letters, digits, spaces, ".", "_", "-" or "/", without ".."`);
       if (seen.has(id)) refuse(`assets.${i}.id ${JSON.stringify(id)} appears twice`);
@@ -410,26 +433,33 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: WriteOp
       const row = { game_id: gameId, id, name: text(a.name, `assets.${i}.name`, true) } as AssetRow;
       for (const f of ASSET_FIELDS) row[f] = text(a[f], `assets.${i}.${f}`) ?? null;
       row.media_json = mediaJson(a.media, `assets.${i}.media`);
+      const rel = row.path ?? row.id, at = homeOf(gameId, rel, places);
+      row.home = homeFor(at, a.home, `assets.${i}`, rel, places) ?? null;
+      homes[at ?? 'notFound']++;
+      if (!at) lost.push(rel);
       return row;
     });
     const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
-    const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path, media_json)
-      VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path, @media_json)
+    const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path, media_json, home)
+      VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path, @media_json, @home)
       ON CONFLICT(game_id, id) DO UPDATE SET name = excluded.name, category = excluded.category, stage = excluded.stage,
         licence = excluded.licence, source = excluded.source, tool = excluded.tool, model = excluded.model, path = excluded.path,
-        media_json = excluded.media_json`);
+        media_json = excluded.media_json, home = excluded.home`);
     let added = 0; let updated = 0; let unchanged = 0;
     for (const r of rows) {
       const old = get.get(gameId, r.id) as AssetRow | undefined;
       if (!old) { added++; upsert.run(r); continue; }
-      const same = old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]) && (old.media_json ?? null) === r.media_json;
+      // A file that is gone for now is still whose it was.
+      r.home ??= old.home;
+      const same = old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]) && (old.media_json ?? null) === r.media_json && (old.home ?? null) === r.home;
       if (same) { unchanged++; continue; }
       updated++; upsert.run(r);
     }
-    if (added + updated === 0) return { value: { added, updated, unchanged }, changed: false };
+    const value: ImportResult = { added, updated, unchanged, homes, ...(lost.length ? { notFound: lost.slice(0, 20) } : {}) };
+    if (added + updated === 0) return { value, changed: false };
     touchMeta(db, gameId, at);
     appendHistory(db, gameId, at, { who, kind: 'assets-imported', what: `Imported assets: ${added} new, ${updated} updated` });
-    return { value: { added, updated, unchanged }, changed: true };
+    return { value, changed: true };
   });
 }
 

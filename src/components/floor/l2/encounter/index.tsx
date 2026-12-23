@@ -7,13 +7,12 @@
  */
 import type { Arena, EncounterItem } from '@/lib/floor/model/l2/encounter';
 import { count } from '../../hall/format';
-import { GamePicture } from '../GamePicture';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { findEntry } from '../directory';
 import { LinksRow, RecordHead, Section, asRec, plain } from '../parts';
 import { stepsStatus } from '../recordStatus';
-import { StepList } from '../table/common/Rail';
+import Production from '../Production';
 import { Chain, Compare, SameWeapon, Weapons } from './Combo';
 import { Page, Panel, Sheet } from './Panel';
 import { Plan } from './Plan';
@@ -50,14 +49,8 @@ function Behind({ ctx, item }: { ctx: DeskContext; item: EncounterItem }) {
   return (
     <>
       {item.conflicts?.map((c) => <div key={c} className={s.conflict} role="note"><b>Sources disagree</b>{c}</div>)}
-      {item.picture ? (
-        <figure className={s.picture}>
-          <GamePicture src={item.picture.url} alt={`Generated picture of ${item.title}`} />
-          <figcaption>Generated picture of the place. It is not from the running game.</figcaption>
-        </figure>
-      ) : null}
       {links.length ? <div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div> : null}
-      <StepList steps={item.steps} icon={item.icon} />
+      <Production steps={item.steps} />
     </>
   );
 }

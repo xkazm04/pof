@@ -204,6 +204,33 @@ export function ensureStatusTables(db: Database.Database): void {
       by TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS gs_collections (
+      game_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      one TEXT,
+      plan_group TEXT NOT NULL,
+      about TEXT,
+      parts_json TEXT NOT NULL,
+      by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (game_id, id)
+    );
+    CREATE TABLE IF NOT EXISTS gs_records (
+      game_id TEXT NOT NULL,
+      collection TEXT NOT NULL,
+      id TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      body_json TEXT NOT NULL,
+      by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      removed_at TEXT,
+      removed_why TEXT,
+      PRIMARY KEY (game_id, collection, id)
+    );
   `);
   addMissingMetaColumns(db);
   addMissingWorkColumns(db);
@@ -221,9 +248,9 @@ function addMissingWorkColumns(db: Database.Database): void {
   addMissingColumns(db, 'gs_work', { thought_id: 'TEXT' });
 }
 
-/** `gs_assets.media_json` (Floor Plan v2, 2026-12-21): a media file's facts (`AssetMediaSchema`), measured at ingest. */
+/** `gs_assets.media_json` (Floor Plan v2, 2026-12-21): a media file's facts (`AssetMediaSchema`), measured at ingest. `home` (2026-12-23): whose file it is. */
 function addMissingAssetColumns(db: Database.Database): void {
-  addMissingColumns(db, 'gs_assets', { media_json: 'TEXT' });
+  addMissingColumns(db, 'gs_assets', { media_json: 'TEXT', home: 'TEXT' });
 }
 
 /** `gs_thoughts.pid` + `pid_started_at` (2026-12-23): the live agent session's process, so a restart can stop it. */
@@ -295,6 +322,8 @@ export interface EvidenceRow {
 export interface AssetRow {
   game_id: string; id: string; name: string; category: string | null; stage: string | null; licence: string | null;
   source: string | null; tool: string | null; model: string | null; path: string | null; media_json: string | null;
+  /** `game`: the file is in the game's folder; `poof`: Poof's own copy or reference; null: not known (an old row, or in neither). */
+  home: 'game' | 'poof' | null;
 }
 export interface HistoryRow {
   id: number; game_id: string; at: string; who: string; kind: string; dimension: string | null;
@@ -303,6 +332,14 @@ export interface HistoryRow {
 export interface InboxRow {
   id: string; game_id: string; created_at: string; kind: string; dimension: string | null; problem_id: string | null;
   payload_json: string; state: string; expires_at: string; settled_at: string | null; settled_note: string | null;
+}
+export interface CollectionRow {
+  game_id: string; id: string; label: string; one: string | null; plan_group: string; about: string | null; parts_json: string;
+  by: string; created_at: string; updated_at: string;
+}
+export interface RecordRow {
+  game_id: string; collection: string; id: string; seq: number; name: string; body_json: string; by: string;
+  created_at: string; updated_at: string; removed_at: string | null; removed_why: string | null;
 }
 export interface ProductionRow { game_id: string; body_json: string; by: string; updated_at: string }
 export interface WorkRow {

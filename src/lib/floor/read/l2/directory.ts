@@ -15,6 +15,8 @@ import { l2Ctx, type L2Entry } from './entry';
 import { graphicsPages } from './graphics';
 import { recordName } from '../recordName';
 import { derivedAreas } from '../l0';
+import { ownRecords, ownRoom } from '../ownRecords';
+import { recordPicture } from '../l1/ownRecords';
 import { rowPicture } from '../l1/pictures';
 import { applyStructure, storedStructure } from '../l0/structure';
 import { arr, catalogEntities, catalogsOf, obj } from './catalog';
@@ -30,6 +32,8 @@ const OWN_READER: ReadonlySet<string> = new Set(['characters', 'acts', 'tech', '
 
 /** The room's rows by name, cheaply, or undefined when only its collection can say. */
 function cheapRows(game: FloorGame, node: string, catalogs: ReadonlySet<string>): Named[] | undefined {
+  const mine = ownRoom(game, node);
+  if (mine) return ownRecords(game, mine.collection.id).map((r) => ({ id: r.id, name: r.name, image: recordPicture(game, r).image }));
   const prod = game.snapshot?.production;
   const inv = prod?.inventory.find((i) => i.id === node);
   if (inv) return inv.items.map((it, i) => ({ id: rowId.inventory(inv.id, i), name: displayName(it.name), image: rowPicture(game, it.image).image }));

@@ -6,10 +6,8 @@ import { fixtureSource } from '@/components/floor/data/floorSource';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
 import { Asset, Still } from '@/components/floor/l2/MediaView';
 import { AchievementPage } from '@/components/floor/l2/StoryPagesAchievement';
-import EncounterPage from '@/components/floor/l2/encounter';
 import { Face } from '@/components/floor/l2/parts';
 import { Blocks } from '@/components/floor/l2/pipeline/Blocks';
-import type { EncounterItem } from '@/lib/floor/model/l2/encounter';
 import type { MediaItem } from '@/lib/floor/types';
 
 afterEach(cleanup);
@@ -31,13 +29,11 @@ const SAID = 'The picture could not be read';
 
 describe('a picture that does not load', () => {
   it('is named in words where a stage, a record or a step shows it large', () => {
-    const yard = { ...base, kind: 'encounter', picture: { url: '/api/visual-gen/icon/x.png' } } as unknown as EncounterItem;
     const first = { ...base, kind: 'achievement', record: { id: 'a', image: 'i.png' } } as unknown as Parameters<typeof AchievementPage>[0]['item'];
     for (const el of [
       <Asset key="s" ctx={ctx()} m={m} w={420} />,
-      <EncounterPage key="e" ctx={ctx(yard)} item={yard} />,
       <AchievementPage key="a" ctx={ctx(first)} item={first} />,
-      <Blocks key="b" blocks={[{ t: 'picture', url: '/api/visual-gen/icon/x.png', caption: 'A picture' }]} />,
+      <Blocks key="b" ctx={ctx()} blocks={[{ t: 'picture', path: 'art/x.png', caption: 'A picture' }]} />,
     ]) {
       const c = lost(el);
       expect(c.querySelector('img')).toBeNull();

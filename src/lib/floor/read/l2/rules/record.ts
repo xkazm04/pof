@@ -5,7 +5,7 @@
  */
 import type { StoredRecord } from '@/lib/records/types';
 import type { L2Link } from '@/lib/floor/model/l2Base';
-import type { RuleStep, RuleVerdict } from '@/lib/floor/model/l2/rules';
+import type { RuleStep } from '@/lib/floor/model/l2/rules';
 import { trunc } from '../../derive';
 import type { FloorGame } from '../../game';
 import { catalogEntities, gameCatalogs, obj, stepArtifact } from '../catalog';
@@ -106,11 +106,8 @@ export function namedIn(ctx: RecordCtx, body: Json | undefined, limit = 6): L2Li
   return out;
 }
 
-const ICON_STEPS = ['Icon 2D Art', 'Heraldry Icon'];
-const ICON_URL = /\/api\/visual-gen\/icon\/[\w.-]+/;
-
 /** Every pipeline step in order, then any step produced outside the pipeline. Same states as the room's row. */
-export function readSteps(ctx: RecordCtx): { steps: RuleStep[]; icon?: { url: string; verdict?: RuleVerdict } } {
+export function readSteps(ctx: RecordCtx): RuleStep[] {
   const { catalogId, entity } = ctx;
   const labels = stepsOfCatalog(catalogId);
   const arts = new Map(resultsOf(catalogId, entity.id).map((a) => [a.step, a]));
@@ -118,28 +115,23 @@ export function readSteps(ctx: RecordCtx): { steps: RuleStep[]; icon?: { url: st
   const all = [...labels, ...[...arts.keys()].filter((s) => !labels.includes(s))];
   const blocked = blockedSteps(catalogId, entity.id);
   const chain = catalogId === 'combat-map' && !!asCombo(entity.data);
-  let icon: { url: string; verdict?: RuleVerdict } | undefined;
-  const steps = all.map((name): RuleStep => {
+  return all.map((name): RuleStep => {
     const a = arts.get(name);
     const graded = gradedStep(name, a, judged.get(name), labels.includes(name), catalogId, blocked(entity.id, name));
     const other = chain && graded.state === 'missing' ? chainReason(name) : undefined;
-    const step = other ? { ...graded, reason: other } : graded;
-    const url = a?.status === 'pass' && ICON_STEPS.includes(name) ? ICON_URL.exec(a.reason ?? '')?.[0] : undefined;
-    if (url) icon = { url, ...(step.verdict ? { verdict: step.verdict } : {}) };
-    return step;
+    return other ? { ...graded, reason: other } : graded;
   });
-  return { steps, ...(icon ? { icon } : {}) };
 }
 
 /** The record's overall state, from its steps (all missing is missing, all done is done, else partial). */
-export function rollSteps(steps: readonly RuleStep[]): 'done' | 'partial' | 'missing' {
+export function rollSteps(steps: readonly { state: string; extra?: boolean }[]): 'done' | 'partial' | 'missing' {
   const own = steps.filter((s) => !s.extra);
   if (own.length && own.every((s) => s.state === 'done')) return 'done';
   return steps.some((s) => s.state !== 'missing') ? 'partial' : 'missing';
 }
 
 /** Where the record's facts come from, for Sources. */
-export function sourcesOf(ctx: RecordCtx, steps: readonly RuleStep[]): string[] {
+export function sourcesOf(ctx: RecordCtx, steps: readonly { name: string; state: string }[]): string[] {
   const p = obj(ctx.entity.provenance);
   const made = steps.filter((s) => s.state !== 'missing').map((s) => s.name);
   return [

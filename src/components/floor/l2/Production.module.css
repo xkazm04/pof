@@ -9,7 +9,6 @@
 .steps b { font: 600 14px/1.35 var(--font-label); overflow-wrap: anywhere; }
 .steps > li:is([data-s=missing], [data-s=unknown], [data-s=na]) > b { color: var(--ink-2); font-weight: 500; }
 .steps p { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
-.slot { grid-column: 1 / -1; margin-top: 6px; }
 .said { grid-column: 1 / -1; margin-top: 5px; padding: 6px 0 6px 11px; border-left: 3px solid var(--signal-partial); font-size: 13px; line-height: 1.45; }
 .said[data-pass] { border-left-color: var(--signal-ok); }
 .said q { color: var(--ink-2); quotes: "\201C" "\201D"; }

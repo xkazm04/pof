@@ -31,9 +31,6 @@ export type RuleStep = z.infer<typeof RuleStepSchema>;
 
 export const SiblingSchema = z.strictObject({ kind: Id, key: Id, name: ShortText, sub: ShortText.optional() });
 
-/** A generated icon bound to the record: production art, not a picture from the running game. */
-export const RuleIconSchema = z.strictObject({ url: z.string().regex(/^\/api\/visual-gen\/icon\/[\w.-]+$/), verdict: VerdictSchema.optional() });
-
 /** A named line with a number and its unit. */
 export const AmountSchema = z.strictObject({ label: ShortText, value: z.number(), note: Text.optional() });
 
@@ -44,5 +41,4 @@ export const RuleCore = {
   /** Places where two of the record's own sources disagree. */
   conflicts: z.array(Text).optional(),
   origin: ShortText.optional(),
-  icon: RuleIconSchema.optional(),
 };

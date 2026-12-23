@@ -4,8 +4,10 @@
 import type { ReactNode } from 'react';
 import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
 import { GamePicture } from '../GamePicture';
+import type { DeskContext } from '../L2Page';
 import { StateFlag, StatStrip, plain } from '../parts';
 import { Compass, Gauge, IconSheet, Meters, Timeline } from './Charts';
+import { Files } from './Files';
 import { colour, runs } from './layout';
 import s from './pipeline.module.css';
 
@@ -14,7 +16,7 @@ const Prose = ({ text }: { text: string }) => <>{plain(text).split(/\n{2,}/).map
 /** A state wears the shared mark; a word without a state is a fact about the thing (a filled or an open dot), never progress. */
 const Mark = ({ x }: { x: { state?: string; word?: string; off?: boolean } }) => (x.state ? <StateFlag state={x.state} /> : x.word ? <span className={s.fact} data-off={x.off || undefined}>{x.word}</span> : null);
 
-function body(b: Block): ReactNode {
+function body(ctx: DeskContext, b: Block): ReactNode {
   switch (b.t) {
     case 'prose': return <div className={s.prose} data-lead={b.lead || undefined} data-split={(b.wide && b.text.length > 700) || undefined}><Prose text={b.text} /></div>;
     case 'figures': return <StatStrip items={b.items.map((x) => ({ label: x.label, value: typeof x.value === 'number' ? x.value.toLocaleString('en-US', { maximumFractionDigits: 4 }) : x.value, unit: x.unit }))} />;
@@ -33,10 +35,11 @@ function body(b: Block): ReactNode {
     case 'swatches': return <ul className={s.swatches} data-one={b.items.length === 1 || undefined}>{b.items.map((x) => <li key={x.name}><span className={s.chip} style={{ background: colour(x.rgb) }} aria-hidden="true" /><div><b>{x.name}</b>{x.text}</div></li>)}</ul>;
     case 'picture': return (
       <figure className={s.picture}>
-        <GamePicture src={b.url} alt={b.title ?? 'Generated picture'} />
+        <GamePicture src={ctx.media(b.path)} alt={b.title ?? ''} />
         <figcaption>{b.caption}</figcaption>
       </figure>
     );
+    case 'files': return <Files ctx={ctx} items={b.items} />;
     case 'cards': {
       const cards = b.items.map((x, i) => (
         <li key={`${i}${x.name}`} className={s.card}>
@@ -57,7 +60,7 @@ function body(b: Block): ReactNode {
   }
 }
 
-export function Blocks({ blocks }: { blocks: readonly Block[] }) {
+export function Blocks({ ctx, blocks }: { ctx: DeskContext; blocks: readonly Block[] }) {
   return (
     <div className={s.blocks}>
       {runs(blocks).map((run, i) => (
@@ -65,7 +68,7 @@ export function Blocks({ blocks }: { blocks: readonly Block[] }) {
           {run.map((b, j) => (
             <section key={j} className={s.block} data-block={b.t}>
               {b.title ? <h3>{b.title}</h3> : null}
-              {body(b)}
+              {body(ctx, b)}
               {'more' in b && b.more ? <p className={s.more}>and {b.more} more</p> : null}
               {b.note ? <p className={s.note}>{plain(b.note)}</p> : null}
             </section>

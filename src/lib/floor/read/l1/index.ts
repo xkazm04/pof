@@ -2,7 +2,8 @@
  * `FloorL1`: one room's collection (`GET /api/games/[gameId]/floor/l1/[room]`), dispatched by the room's data:
  * a snapshot inventory group, the characters, acts (with quests), quests (with dialogue and voice), the dialogue lines
  * (the Quests room's merged guest), the achievements, the combat lab's enemies and abilities, tech, the decision rooms,
- * the economy (its decision cards plus the items written in `production.economy`), LLM spend, or a catalog of a
+ * the economy (its decision cards plus the items written in `production.economy`), LLM spend, one of the game's own
+ * collections, its imported asset files, or a catalog of a
  * catalog game. A room no source fills answers `null`, whether the plan draws it (the page shows the room's honest summary)
  * or not (the route contract: `FloorSource.l1` is `FloorL1 | null`, so a missing room is an absence, not an error).
  *
@@ -22,6 +23,9 @@ import { economyItems, questRows, questsCollection } from './story';
 import { catalogCollection } from './catalog';
 import { economyFlowsCollection } from './moneyFlows';
 import { llmCostCollection } from './spend';
+import { ASSET_ROOM } from '../assetFiles';
+import { ownRoom } from '../ownRecords';
+import { assetFilesCollection, ownCollection } from './ownRecords';
 import { achievementsCollection, dialogueCollection, withEconomyRows } from './production';
 import { actsCollection, charactersCollection, DECISION_ROOMS, decisionInfo, inventoryCollection, techInfo, visionLists } from './snapshot';
 
@@ -49,6 +53,9 @@ export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefin
   const title = area?.label;
   const withEconomy = (c: FloorL1 | null): FloorL1 | null => (c && room === 'economy' ? { ...c, economy: economyItems(c) } : c);
 
+  const own = ownRoom(game, room);
+  if (own) return ownCollection(game, own, area);
+  if (room === ASSET_ROOM) return assetFilesCollection(game, area);
   if (snap) {
     const inv = snap.production?.inventory.find((i) => i.id === room);
     if (inv) return inventoryCollection(game, inv, area);

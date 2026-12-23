@@ -9,6 +9,7 @@
 .rail button { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; justify-content: space-between; min-height: 66px; padding: 8px 7px 7px 9px; text-align: left; border-top: 4px solid var(--line-2); color: var(--ink); }
 .rail button[data-s=done] { border-top-color: var(--signal-ok); }
 .rail button[data-s=partial] { border-top-color: var(--signal-partial); }
+.rail button[data-s=unknown] { border-top-style: dashed; }
 .rail button[data-s=overview] { border-top-color: var(--accent); }
 .rail button:hover { background: var(--tint); }
 .rail button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }

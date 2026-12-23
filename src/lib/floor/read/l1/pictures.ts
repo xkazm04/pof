@@ -3,20 +3,19 @@
  * picture the game moved or deleted. A kept copy says so (`imageFrom`) and never changes the row's state: the file is
  * still missing from the game.
  */
+import { dayWords } from '../derive';
 import type { FloorGame } from '../game';
 import { goneCount, imagePath, namedImagePath } from '../l0/snapshotAreas';
 import { isPicture, keptCopy } from '../l2/assetPictures';
 
 export interface RowPicture { image?: string; imageFrom?: string }
 
-const day = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
 export function rowPicture(game: FloorGame, image: unknown): RowPicture {
   const own = imagePath(game, image);
   if (own) return { image: own };
   const named = namedImagePath(game, image);
   const kept = named && isPicture(named) ? keptCopy(game, named) : undefined;
-  return kept ? { image: kept.path, imageFrom: `The copy Poof kept${kept.at ? ` on ${day(kept.at)}` : ''}. The file is no longer in the game folder.` } : {};
+  return kept ? { image: kept.path, imageFrom: `The copy Poof kept${kept.at ? ` on ${dayWords(kept.at)}` : ''}. The file is no longer in the game folder.` } : {};
 }
 
 /** The room's note when files are gone: how many, and how many of them a kept copy stands in for. */

@@ -4,7 +4,6 @@
  * own. Counted as the room counts: work from before today's steps is shown, not counted. Fits a side column and a
  * wide page. A record nobody has started lists what each step decides instead of a column of equal flags.
  */
-import type { ReactNode } from 'react';
 import { Section, StateFlag, plain, stateLook } from './parts';
 import { countWords, stepWhy, stepsStatus, type ProductionStep } from './recordStatus';
 import s from './Production.module.css';
@@ -29,8 +28,7 @@ export function Said({ x }: { x: ProductionStep }) {
   );
 }
 
-/** `slot` draws something of the page's own inside a step (the generated icon beside "Icon 2D Art"). */
-export default function Production({ steps, slot }: { steps: readonly ProductionStep[]; slot?: (step: ProductionStep) => ReactNode }) {
+export default function Production({ steps }: { steps: readonly ProductionStep[] }) {
   if (!steps.length) return null;
   const n = stepsStatus(steps);
   const own = steps.filter((x) => !x.extra);
@@ -42,13 +40,11 @@ export default function Production({ steps, slot }: { steps: readonly Production
       <ol className={s.steps}>
         {steps.map((x) => {
           const why = stepWhy(x);
-          const inside = slot?.(x);
           return (
             <li key={x.name} data-s={stateLook(x.state).key}>
               <b>{x.name}</b>
               {untouched && !x.extra ? null : <StateFlag state={x.state} />}
               {why || x.extra ? <p>{plain(why ?? '')}{x.extra ? ' Older work, not one of today\u2019s steps.' : ''}</p> : null}
-              {inside ? <div className={s.slot}>{inside}</div> : null}
               <Said x={x} />
             </li>
           );

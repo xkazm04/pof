@@ -1,10 +1,12 @@
 /**
  * Server-only: where a game's files live for the Floor Plan, and the one resolver every reader and the media route
- * use. Two places, tried in this order:
+ * use. Two places, and the place says whose a file is (`homeOf`):
  *
- *  1. the game root (`gameRootFor`: the game's own repo; theme art, survey captures, concept art);
- *  2. Poof's per-game area `<dir of the DB>/games/<gameId>/` (`~/.pof/games/<id>/` by default; derived clips, survey
- *     captures copied in by an agent, `media/`).
+ *  1. the game root (`gameRootFor`: the game's own repo): what the game itself uses. Poof only reads it;
+ *  2. Poof's per-game area `<dir of the DB>/games/<gameId>/` (`~/.pof/games/<id>/` by default): what only helps to make
+ *     the game (concepts, references, captures, derived clips). It never ships and the game never reads it.
+ *
+ * A path is looked for in that order, so a file of the game is never hidden behind a copy of the same name.
  *
  * A path from outside is checked twice, like the Studio's `fileArea`: lexically (relative, no `..`,
  * no NUL, stays inside after `path.resolve`) and on disk (the real path, links followed, stays inside the real root).
@@ -24,6 +26,18 @@ type Env = Readonly<Record<string, string | undefined>>;
 export function pofGameDir(gameId: string, env: Env = process.env): string {
   if (!isWellFormedGameId(gameId)) throw new Error(`not a game id: ${JSON.stringify(gameId)}`);
   return path.join(path.dirname(path.resolve(resolveDbPath(env))), 'games', gameId);
+}
+
+/** Both folders of a game, looked up once: for a caller that resolves many paths. */
+export const placesOf = (gameId: string): PlacesDeps => ({ gameRoot: gameRootFor(gameId), pofDir: pofGameDir(gameId) });
+
+/** Whose a file is: `game`, its own; `poof`, kept to help make it. */
+export type FileHome = 'game' | 'poof';
+
+/** Whose the file at `rel` is, by the folder that holds it; undefined when neither does. */
+export function homeOf(gameId: string, rel: string, deps: PlacesDeps = {}): FileHome | undefined {
+  const f = resolveGameFile(gameId, rel, deps);
+  return f.ok ? (f.data.place === 'pof' ? 'poof' : 'game') : undefined;
 }
 
 export interface ResolvedFile {

@@ -95,9 +95,6 @@
 .rolls b { font: 650 14px/1.35 var(--font-label); color: var(--ink); }
 .rolls header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .rolls header span { flex: none; font: 600 13px var(--font-label); }
-.picture { border: var(--rim); border-radius: var(--radius-s); overflow: hidden; background: var(--softer); }
-.picture img { width: 100%; height: clamp(130px, 21vh, 240px); object-fit: cover; display: block; }
-.picture figcaption { padding: 7px 10px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 .links { display: grid; gap: 6px; }
 .links button { width: 100%; }
 .conflict { font-size: 14px; line-height: 1.45; padding: 9px 12px; background: var(--warm); border-radius: var(--radius-s); }

@@ -1,0 +1,219 @@
+/**
+ * Server-only: a game's own records, in the collections the game names (`./recordShape.ts`). The agent writes them
+ * through `POST .../status/write`; the plan draws a room for each collection and a page for each record.
+ *
+ *  - `setRecords`: declares a collection (name, group, parts) and adds or updates records in it, in one transaction.
+ *    A field left out stays, `null` clears it, a part that is named replaces that part (data it leaves out stays).
+ *    Writing the same again changes nothing and leaves no history.
+ *  - `removeRecords`: takes records out, with the reason. They are marked, not erased: a wrong removal is undone by
+ *    clearing `removed_at`, and writing the id again starts a new record.
+ *
+ * Files are looked for in the game's folder and in Poof's own area, never opened or copied; the answer names the ones
+ * found in neither, because a path that leads nowhere shows nothing.
+ */
+import type Database from 'better-sqlite3';
+import { z } from 'zod';
+import { runParse } from '@pof-std/contracts';
+import { jsonOf } from '@/lib/floor/door';
+import { placesOf, resolveGameFile, type PlacesDeps } from '@/lib/floor/read/places';
+import { catalogDecl, catalogLabel } from '@/lib/records/vocabulary';
+import type { CollectionRow, RecordRow } from './statusDb';
+import {
+  CollectionId, RECORD_CHARS_MAX, RECORDS_MAX, RecordId, SetRecordsSchema, TAKEN_ROOMS, partId,
+  type CollectionPart, type RecordBody, type RecordInput, type StoredPart,
+} from './recordShape';
+import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
+
+export interface Collection { id: string; label: string; one?: string; group: string; about?: string; parts: CollectionPart[]; by: string; updatedAt: string }
+export interface GameRecord extends RecordBody { id: string; name: string; by: string; createdAt: string; updatedAt: string }
+
+/* ------------------------------------------------------------ reading */
+
+const asList = <T,>(text: string): T[] => { const r = jsonOf(text); return r.ok && Array.isArray(r.data) ? r.data as T[] : []; };
+
+const collectionOf = (r: CollectionRow): Collection => ({
+  id: r.id, label: r.label, ...(r.one ? { one: r.one } : {}), group: r.plan_group, ...(r.about ? { about: r.about } : {}),
+  parts: asList<CollectionPart>(r.parts_json), by: r.by, updatedAt: r.updated_at,
+});
+
+/** The collections of a game that hold at least one record, in the order they were first written, with their counts. */
+export function listCollections(db: Database.Database, gameId: string): (Collection & { count: number })[] {
+  const rows = db.prepare(`SELECT c.*, (SELECT count(*) FROM gs_records r WHERE r.game_id = c.game_id AND r.collection = c.id AND r.removed_at IS NULL) AS n
+    FROM gs_collections c WHERE c.game_id = ? ORDER BY c.created_at, c.id`).all(gameId) as (CollectionRow & { n: number })[];
+  return rows.filter((r) => r.n > 0).map((r) => ({ ...collectionOf(r), count: r.n }));
+}
+
+function recordOf(r: RecordRow): GameRecord | undefined {
+  const body = jsonOf(r.body_json);
+  if (!body.ok || body.data === null || typeof body.data !== 'object') return undefined;
+  return { ...(body.data as RecordBody), id: r.id, name: r.name, by: r.by, createdAt: r.created_at, updatedAt: r.updated_at };
+}
+
+/** A collection's records in the order they were written. */
+export function listGameRecords(db: Database.Database, gameId: string, collection: string): GameRecord[] {
+  const rows = db.prepare('SELECT * FROM gs_records WHERE game_id = ? AND collection = ? AND removed_at IS NULL ORDER BY seq').all(gameId, collection) as RecordRow[];
+  return rows.map(recordOf).filter((r): r is GameRecord => r !== undefined);
+}
+
+export function getGameRecord(db: Database.Database, gameId: string, collection: string, id: string): GameRecord | undefined {
+  const row = db.prepare('SELECT * FROM gs_records WHERE game_id = ? AND collection = ? AND id = ? AND removed_at IS NULL').get(gameId, collection, id) as RecordRow | undefined;
+  return row && recordOf(row);
+}
+
+/* ------------------------------------------------------------ setRecords */
+
+export interface RecordsWriteOpts extends WriteOpts {
+  /** Tests: the folders to look for files in. Default: the game's folder and Poof's own area for it. */
+  places?: PlacesDeps;
+}
+
+export interface SetRecordsResult {
+  collection: string;
+  added: number; updated: number; unchanged: number;
+  /** Records in the collection now. */
+  total: number;
+  /** Paths the records name that are in neither folder (the first 20). */
+  notFound?: string[];
+}
+
+const ISSUES_SHOWN = 12;
+
+function readCollection(db: Database.Database, gameId: string, id: string): Collection | undefined {
+  const row = db.prepare('SELECT * FROM gs_collections WHERE game_id = ? AND id = ?').get(gameId, id) as CollectionRow | undefined;
+  return row && collectionOf(row);
+}
+
+type Declared = Pick<z.infer<typeof SetRecordsSchema>, 'label' | 'one' | 'group' | 'about' | 'parts'>;
+
+/** The collection as this write leaves it: what is given, else what is stored, else what Poof calls such a room. */
+function declared(id: string, old: Collection | undefined, x: Declared): Omit<Collection, 'by' | 'updatedAt'> {
+  const known = catalogDecl(id);
+  const label = x.label ?? old?.label ?? (known ? catalogLabel(id) : refuse(`label is required the first time "${id}" is written: the name of its room`));
+  const parts = x.parts ?? old?.parts ?? [];
+  const twice = parts.find((p, i) => !p.id || parts.findIndex((q) => q.id === p.id) !== i);
+  if (twice) refuse(twice.id ? `parts names "${twice.label}" twice` : `parts holds "${twice.label}", which has no letter or digit`);
+  const one = x.one ?? old?.one, about = x.about === null ? undefined : x.about ?? old?.about;
+  return { id, label, ...(one ? { one } : {}), group: x.group ?? old?.group ?? known?.area?.group ?? 'assets', ...(about ? { about } : {}), parts };
+}
+
+const samePart = (a: StoredPart | undefined, b: StoredPart): boolean =>
+  !!a && a.state === b.state && a.note === b.note && a.proof === b.proof && JSON.stringify(a.data) === JSON.stringify(b.data);
+
+/** The parts as this write leaves them; who said a part and when move only when the part itself changed. */
+function mergeParts(at: string, where: string, declaredParts: readonly CollectionPart[], old: Record<string, StoredPart>, given: NonNullable<RecordInput['parts']>, by: string): Record<string, StoredPart> {
+  const out = { ...old };
+  for (const [name, p] of Object.entries(given)) {
+    const id = partId(name);
+    if (!declaredParts.some((d) => d.id === id) && !old[id]) {
+      refuse(declaredParts.length
+        ? `${where}.parts names "${name}", which is not a part of this collection (${declaredParts.map((d) => d.label).join(', ')}); give parts with it added to change the list`
+        : `${where}.parts: this collection has no parts yet; give parts (their names, in order) in the same call`);
+    }
+    if (p === null) { delete out[id]; continue; }
+    const data = p.data ?? old[id]?.data;
+    const next: StoredPart = { state: p.state, ...(p.note ? { note: p.note } : {}), ...(p.proof ? { proof: p.proof } : {}), ...(data ? { data } : {}), by, at };
+    out[id] = samePart(old[id], next) ? old[id] : next;
+  }
+  return out;
+}
+
+const FIELDS = ['category', 'tags', 'summary', 'state', 'image', 'files', 'links', 'data', 'source'] as const;
+
+function mergeBody(at: string, where: string, parts: readonly CollectionPart[], old: RecordBody, r: RecordInput, by: string): RecordBody {
+  const out: Record<string, unknown> = {};
+  for (const k of FIELDS) {
+    const v = r[k] === undefined ? old[k] : r[k];
+    if (v !== null && v !== undefined && !(Array.isArray(v) && !v.length)) out[k] = v;
+  }
+  const merged = r.parts ? mergeParts(at, where, parts, old.parts ?? {}, r.parts, by) : old.parts;
+  if (merged && Object.keys(merged).length) out.parts = merged;
+  if (out.state !== undefined && (parts.length || out.parts)) refuse(`${where}.state: this collection has parts, so how far a record is comes from them`);
+  return out as RecordBody;
+}
+
+const pathsOf = (b: RecordBody): string[] => [...(b.image && 'path' in b.image ? [b.image.path] : []), ...(b.files ?? []).map((f) => f.path)];
+
+/** The body of a stored record without its id, name, writer and times. */
+function bodyOf(r: GameRecord | undefined): RecordBody {
+  if (!r) return {};
+  const b: Partial<GameRecord> = { ...r };
+  for (const k of ['id', 'name', 'by', 'createdAt', 'updatedAt'] as const) delete b[k];
+  return b;
+}
+
+export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpts = {}): WriteResult<SetRecordsResult> {
+  return run<SetRecordsResult>(gameId, opts, (db, at) => {
+    const parsed = runParse(SetRecordsSchema, input);
+    if (!parsed.ok) {
+      const more = parsed.issues.length - ISSUES_SHOWN;
+      return refuse(`${issuesText('', parsed.issues.slice(0, ISSUES_SHOWN))}${more > 0 ? ` (and ${more} more)` : ''}`);
+    }
+    const x = parsed.value, id = x.collection, by = byOf(x.by), given = x.records ?? [];
+    if (TAKEN_ROOMS[id]) refuse(`"${id}" is a room of its own: ${TAKEN_ROOMS[id]}`);
+    const old = readCollection(db, gameId, id), next = declared(id, old, x);
+    const redeclared = !old || JSON.stringify({ ...next }) !== JSON.stringify(declared(id, old, {}));
+    if (!given.length && !old) refuse('records is required the first time a collection is written: a room needs at least one');
+
+    const seen = new Set<string>(), paths = new Set<string>();
+    const count = { added: 0, updated: 0, unchanged: 0 };
+    const rowOf = db.prepare('SELECT * FROM gs_records WHERE game_id = ? AND collection = ? AND id = ?');
+    const assetOf = db.prepare('SELECT 1 FROM gs_assets WHERE game_id = ? AND id = ?');
+    const save = db.prepare(`INSERT INTO gs_records (game_id, collection, id, name, body_json, by, created_at, updated_at, removed_at, removed_why, seq)
+      VALUES (@game_id, @collection, @id, @name, @body_json, @by, @at, @at, NULL, NULL, (SELECT coalesce(max(seq), 0) + 1 FROM gs_records WHERE game_id = @game_id AND collection = @collection))
+      ON CONFLICT(game_id, collection, id) DO UPDATE SET name = excluded.name, body_json = excluded.body_json, by = excluded.by, updated_at = excluded.updated_at,
+        created_at = CASE WHEN removed_at IS NULL THEN created_at ELSE excluded.created_at END, removed_at = NULL, removed_why = NULL`);
+    given.forEach((r, i) => {
+      const where = `records.${i}`;
+      if (seen.has(r.id)) refuse(`${where}.id "${r.id}" appears twice`);
+      seen.add(r.id);
+      const row = rowOf.get(gameId, id, r.id) as RecordRow | undefined;
+      const was = row && row.removed_at === null ? recordOf(row) : undefined;
+      const name = r.name ?? was?.name ?? refuse(`${where}.name is required for "${r.id}", which is new here`);
+      const body = mergeBody(at, where, next.parts, bodyOf(was), r, by), json = JSON.stringify(body);
+      if (json.length > RECORD_CHARS_MAX) refuse(`${where} ("${r.id}") is ${json.length} characters; one record holds at most ${RECORD_CHARS_MAX}. Keep the file in the game and name it in files`);
+      if (body.image && 'asset' in body.image && !assetOf.get(gameId, body.image.asset)) refuse(`${where}.image: no asset "${body.image.asset}" is imported for this game`);
+      for (const p of pathsOf(body)) paths.add(p);
+      if (was && was.name === name && JSON.stringify(bodyOf(was)) === json) { count.unchanged++; return; }
+      count[was ? 'updated' : 'added']++;
+      save.run({ game_id: gameId, collection: id, id: r.id, name, body_json: json, by, at });
+    });
+
+    const total = (db.prepare('SELECT count(*) AS n FROM gs_records WHERE game_id = ? AND collection = ? AND removed_at IS NULL').get(gameId, id) as { n: number }).n;
+    const places = opts.places ?? placesOf(gameId), missing = [...paths].filter((p) => !resolveGameFile(gameId, p, places).ok);
+    const value: SetRecordsResult = { collection: id, ...count, total, ...(missing.length ? { notFound: missing.slice(0, 20) } : {}) };
+    if (!redeclared && !count.added && !count.updated) return { value, changed: false };
+    db.prepare(`INSERT INTO gs_collections (game_id, id, label, one, plan_group, about, parts_json, by, created_at, updated_at) VALUES (@game_id, @id, @label, @one, @group, @about, @parts, @by, @at, @at)
+      ON CONFLICT(game_id, id) DO UPDATE SET label = excluded.label, one = excluded.one, plan_group = excluded.plan_group, about = excluded.about, parts_json = excluded.parts_json, by = excluded.by, updated_at = excluded.updated_at`)
+      .run({ game_id: gameId, id, label: next.label, one: next.one ?? null, group: next.group, about: next.about ?? null, parts: JSON.stringify(next.parts), by, at });
+    touchMeta(db, gameId, at);
+    const did = [count.added ? `${count.added} new` : '', count.updated ? `${count.updated} updated` : ''].filter(Boolean).join(', ') || 'the room itself changed';
+    appendHistory(db, gameId, at, { who: by, kind: 'records-set', what: `${next.label}: ${did} (${total} now)` });
+    return { value, changed: true };
+  });
+}
+
+/* ------------------------------------------------------------ removeRecords */
+
+const RemoveSchema = z.strictObject({
+  collection: CollectionId, ids: z.array(RecordId).min(1).max(RECORDS_MAX).optional(), all: z.literal(true).optional(),
+  reason: z.string().trim().min(1).max(400), by: z.string().optional(),
+}).refine((x) => (x.ids === undefined) !== (x.all === undefined), { path: ['ids'], message: 'give ids, or all: true for the whole collection' });
+
+export function removeRecords(gameId: string, input: unknown, opts: WriteOpts = {}): WriteResult<{ collection: string; removed: number; total: number }> {
+  return run(gameId, opts, (db, at) => {
+    const parsed = runParse(RemoveSchema, input);
+    if (!parsed.ok) return refuse(issuesText('', parsed.issues.slice(0, ISSUES_SHOWN)));
+    const x = parsed.value, by = byOf(x.by), c = readCollection(db, gameId, x.collection) ?? refuse(`${gameId} has no collection "${x.collection}"`, 404);
+    const here = listGameRecords(db, gameId, c.id), ids = x.ids ?? here.map((r) => r.id);
+    const lost = ids.filter((id) => !here.some((r) => r.id === id));
+    if (lost.length) refuse(`"${c.id}" has no record ${lost.slice(0, 8).map((i) => `"${i}"`).join(', ')}${lost.length > 8 ? ` and ${lost.length - 8} more` : ''}`, 404);
+    const mark = db.prepare('UPDATE gs_records SET removed_at = ?, removed_why = ? WHERE game_id = ? AND collection = ? AND id = ?');
+    for (const id of ids) mark.run(at, x.reason, gameId, c.id, id);
+    const names = here.filter((r) => ids.includes(r.id)).map((r) => r.name), total = here.length - ids.length;
+    if (!ids.length) return { value: { collection: c.id, removed: 0, total }, changed: false };
+    touchMeta(db, gameId, at);
+    appendHistory(db, gameId, at, { who: by, kind: 'records-removed', what: `${c.label}: ${ids.length} removed (${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}): ${x.reason}` });
+    return { value: { collection: c.id, removed: ids.length, total }, changed: true };
+  });
+}
+

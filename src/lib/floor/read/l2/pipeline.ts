@@ -1,6 +1,6 @@
 /**
- * Server-only: the `pipeline` pages. This family is the safety net of the catalogs: it takes every catalog of the game
- * that no other family draws, so a catalog added later has a page from its first day.
+ * Server-only: the `pipeline` pages: every record of the game's own collections (`./ownRecords`), and, for the built-in
+ * samples, every catalog no other family draws, so a catalog added later has a page from its first day.
  */
 import { catalogDecl } from '@/lib/records/vocabulary';
 import type { PipelineStep } from '@/lib/floor/model/l2/pipeline';
@@ -14,9 +14,9 @@ import { asItem, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { GRAPH_CATALOGS } from './graph';
 import { blocksOf, sayer } from './pipelineBlocks';
+import { ownIndex, ownPage } from './ownRecords';
 import { overviewOf } from './pipelineOverview';
 import { firstSentence, linkOf, list, namedIn, readSteps, recordCtx, refTo, rollSteps, sourcesOf, TABLE_CATALOGS, text, type RecordCtx } from './rules/record';
-import { pictureOf } from './pipelineParts';
 import { calm, headline, label, legible } from './pipelineWords';
 import { stepsOfCatalog } from './stepGrade';
 import { purposeOf, stepSaid, withPurpose } from './stepWords';
@@ -49,13 +49,13 @@ const DRAWN_AS: Readonly<Record<string, { show: readonly string[]; not: readonly
 function stepsOf(r: RecordCtx, overview: readonly Block[]): { steps: PipelineStep[]; notes: string[] } {
   const notes: string[] = [];
   const fields = new Map((catalogDecl(r.catalogId)?.steps ?? []).map((s) => [s.label, s.field]));
-  const steps = withPurpose(readSteps(r).steps, r.catalogId).map((x) => {
+  const steps = withPurpose(readSteps(r), r.catalogId).map((x) => {
     const data = x.state === 'missing' ? undefined : r.step(x.name), purpose = purposeOf(x.name, r.catalogId);
     if (!data) return purpose ? { ...x, purpose } : x;
     const raw = blocksOf(r, data, fields.get(x.name)), { left } = raw, as = DRAWN_AS[x.name];
     if (raw.notes.length) notes.push(`${x.name}, written for the engine or the tools: ${trunc(raw.notes.join(' | '), 2500)}`);
-    const drawn = as ? overview.filter((b) => b.title && as.show.includes(b.title)) : [], picture = pictureOf(r, x.name, 'What it made');
-    const blocks = [...(picture ? [picture] : []), ...drawn, ...(drawn.length ? raw.blocks.filter((b) => !as.not.includes(b.title ?? '') && !(b.t === 'swatches' && drawn.some((d) => d.t === 'swatches'))) : raw.blocks)].map((b) => ({ ...b }));
+    const drawn = as ? overview.filter((b) => b.title && as.show.includes(b.title)) : [];
+    const blocks = [...drawn, ...(drawn.length ? raw.blocks.filter((b) => !as.not.includes(b.title ?? '') && !(b.t === 'swatches' && drawn.some((d) => d.t === 'swatches'))) : raw.blocks)].map((b) => ({ ...b }));
     if (blocks[0]?.title?.toLowerCase() === x.name.toLowerCase()) delete blocks[0].title; // the panel already says it
     return { ...x, ...(purpose ? { purpose } : {}), ...(blocks.length ? { blocks } : {}), ...(left ? { left } : {}) };
   });
@@ -103,8 +103,10 @@ function build(r: RecordCtx): L2Entry {
 
 export const pipelineFamily: L2Family = {
   kinds: ['pipeline'],
-  index: ({ game }) => pipelineCatalogs(game).flatMap((c) => catalogEntities(c).map((e) => ({ kind: 'pipeline' as const, key: e.id, from: { node: c, id: e.id }, name: e.name }))),
-  page: ({ game }, _kind, key) => {
+  index: ({ game }) => [...ownIndex(game), ...pipelineCatalogs(game).flatMap((c) => catalogEntities(c).map((e) => ({ kind: 'pipeline' as const, key: e.id, from: { node: c, id: e.id }, name: e.name })))],
+  page: (ctx, _kind, key) => {
+    const { game } = ctx, own = ownPage(ctx, key);
+    if (own) return own;
     const c = pipelineCatalogs(game).find((x) => catalogEntities(x).some((e) => e.id === key));
     const r = c ? recordCtx(game, c, key) : null;
     return r ? build(r) : null;

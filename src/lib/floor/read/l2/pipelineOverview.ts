@@ -7,7 +7,7 @@ import type { Block, BlockOf } from '@/lib/floor/model/l2/pipelineBlocks';
 import { compact, trunc } from '../derive';
 import { arr, obj } from './catalog';
 import { label, plainSayer, rgbOf } from './pipelineBlocks';
-import { at, pictureOf, shortName, some, type Overview } from './pipelineParts';
+import { at, shortName, some, type Overview } from './pipelineParts';
 import { propOverview, savePointOverview, vfxOverview, characterOverview } from './pipelineOverviewWorld';
 import { STORY_CHECK } from './questProduction';
 import { linkOf, list, num, refTo, text, type RecordCtx } from './rules/record';
@@ -49,7 +49,6 @@ function cutscene(ctx: RecordCtx): Overview {
         }),
       } satisfies Block)),
       ...some(drama.length > 0 && ({ t: 'facts', title: 'The drama', rows: drama } satisfies Block)),
-      ...some(pictureOf(ctx, 'Icon 2D Art', 'Its gallery picture')),
     ],
   };
 }
@@ -72,7 +71,6 @@ function material(ctx: RecordCtx): Overview {
   return {
     figures: [...some(text(surface?.class) && { label: 'Surface', value: label(text(surface?.class) ?? '') }), ...some(used !== undefined && { label: 'Instructions', value: used })],
     blocks: [
-      ...some(pictureOf(ctx, 'Maps', 'A sample of the texture')),
       ...some(rgb && ({ t: 'swatches', title: 'Tint', items: [{ name: 'The colour laid over the stone texture', rgb }], note: 'A flat sample. In the game it multiplies the texture, so the wall reads darker and rougher.' } satisfies Block)),
       ...some(meters.length > 0 && ({ t: 'meters', title: 'Its settings, each on its working range', items: meters } satisfies Block)),
       ...some(used !== undefined && limit !== undefined && ({ t: 'meters', title: 'What it costs to draw', items: [{ label: 'Shader instructions', value: used, min: 0, max: Math.round(limit * 1.1), limit }], note: say(cost?.note, 220) } satisfies Block)),
@@ -141,7 +139,6 @@ function codex(ctx: RecordCtx): Overview {
     figures: [...some(nodes.size > 1 && { label: 'Linked to', value: nodes.size - 1 })],
     blocks: [
       ...some(typeof body?.loreBody === 'string' && ({ t: 'prose', title: 'What the player reads', lead: true, text: trunc(body.loreBody, 4000) ?? '' } satisfies Block)),
-      ...some(pictureOf(ctx, 'Illustration', 'Its picture')),
       ...some(unlock.length > 0 && ({ t: 'facts', title: 'When the player gets to read it', rows: unlock } satisfies Block)),
       ...some(edges.length > 0 && ({ t: 'table', title: 'What it ties together', columns: ['This', 'does what', 'to this'], rows: edges } satisfies Block)),
     ],
@@ -172,8 +169,6 @@ function hud(ctx: RecordCtx): Overview {
       ...some(bands.length > 0 && ({ t: 'gauge', title: 'What the bar shows as life runs out', wide: true, max: 100, unit: '%', bands } satisfies Block)),
       ...some(tokens.length > 0 && ({ t: 'swatches', title: 'Its colours, measured on the dark ground', items: tokens } satisfies Block)),
       ...some(moves.length > 0 && ({ t: 'table', title: 'What changes its state', columns: ['From', 'To', 'When'], rows: moves } satisfies Block)),
-      ...some(pictureOf(ctx, 'Wireframe', 'Layout study')),
-      ...some(pictureOf(ctx, 'Icon 2D Art', 'Its symbol')),
     ],
   };
 }
@@ -187,7 +182,6 @@ function iconSet(ctx: RecordCtx): Overview {
     figures: [...some(count !== undefined && { label: 'Icons planned', value: count }), ...some(groups.length > 0 && { label: 'Families', value: groups.length }), ...some(cells !== undefined && { label: 'Places on the sheet', value: cells })],
     blocks: [
       ...some(cells !== undefined && groups.length > 0 && ({ t: 'sheet', title: 'The sheet, family by family', wide: true, columns: Math.round(Math.sqrt(cells)), cells, groups, note: 'A colour marks a damage type. Families that deal no elemental damage carry none. The empty places are kept for later icons.' } satisfies Block)),
-      ...some(pictureOf(ctx, 'Icon 2D Art', 'A first picture in this style')),
       ...some(atlas && ({ t: 'facts', title: 'How each icon is drawn', rows: [['Size', atlas.cellSize], ['Room inside', atlas.liveArea], ['Layout', atlas.gridLayout]].flatMap(([l, v]) => { const t = say(v, 200); return t ? [{ label: String(l), text: t }] : []; }) } satisfies Block)),
     ],
   };

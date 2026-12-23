@@ -67,11 +67,11 @@ export const tableFamily: L2Family = {
     const r = catalogId ? recordCtx(ctx.game, catalogId, key) : null;
     if (!r || !catalogId) return null;
     const b = BUILD[catalogId](r);
-    const { steps, icon } = readSteps(r);
+    const steps = readSteps(r);
     const links = (b.links ?? []).filter((l, i, a) => a.findIndex((x) => x.kind === l.kind && x.key === l.key) === i);
     const item = asItem(`table/${key}`, compact({
       kind: 'table', l1: { node: catalogId, id: key, name: r.entity.name }, title: b.title ?? r.entity.name, subtitle: b.subtitle,
-      description: prose(r, r.data.description), state: rollSteps(steps), sheet: b.sheet, steps, icon,
+      description: prose(r, r.data.description), state: rollSteps(steps), sheet: b.sheet, steps,
       links: links.length ? links : undefined, conflicts: b.conflicts?.length ? b.conflicts : undefined,
       origin: isReference(r.entity) ? 'diablo1-ingest' : undefined, sources: sourcesOf(r, steps),
     }));

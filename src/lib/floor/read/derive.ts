@@ -43,6 +43,9 @@ export function trunc(s: unknown, n = 600): string | undefined {
   return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
 }
 
+/** A day as the pages write it: "23 Dec 2026", from an ISO date or instant. */
+export const dayWords = (iso: string): string => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 /** Count by a key. */
 export function tally<T>(items: readonly T[], key: (t: T) => string | undefined): Record<string, number> {
   const out: Record<string, number> = {};

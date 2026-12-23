@@ -3,6 +3,7 @@
  * counted by a named reader; a reader that fails adds a line to `problems` and its figure is OMITTED (absent =
  * unknown, never 0). A room the game does not declare is simply absent, not a problem.
  *
+ *  - folders:       the game's own folder and Poof's folder for it (`floor/read/places.ts`: whose a file is).
  *  - main:          `git -C <game root> log -1 --format=%h%x09%s%x09%cI main` (execFile, no shell, 5 s ceiling).
  *  - lastNight:     the newest night with a page (`listNights`).
  *  - openDecisions: open asks on the decisions board (`readDecisionsBoard`; a folder not yet on disk is 0 open).
@@ -10,6 +11,7 @@
  */
 import { execFile } from 'node:child_process';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
+import { pofGameDir } from '@/lib/floor/read/places';
 import { decisionsRootFor } from '@/lib/games/decisions/decisionsConfig';
 import { readDecisionsBoard } from '@/lib/games/decisions/readDecisions';
 import { listNights } from '@/lib/games/nights/readNights';
@@ -66,7 +68,8 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
   const now = deps.now?.() ?? new Date();
   const problems: string[] = [];
   const sub = { ...(deps.env ? { env: deps.env } : {}), ...(deps.repoRoot ? { repoRoot: deps.repoRoot } : {}), now: () => now };
-  const out: WhereItStands = { gameId: game.id, readAt: now.toISOString(), problems };
+  const root = gameRootFor(game.id, { env: deps.env ?? process.env, ...(deps.repoRoot ? { repoRoot: deps.repoRoot } : {}) });
+  const out: WhereItStands = { gameId: game.id, readAt: now.toISOString(), folders: { ...(root ? { game: root } : {}), poof: pofGameDir(game.id) }, problems };
 
   const main = await mainOf(game, deps, problems);
   if (main) out.main = main;

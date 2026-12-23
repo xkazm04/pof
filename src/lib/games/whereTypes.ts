@@ -10,6 +10,11 @@ import type { NightSummary } from '@/lib/games/nights/nightTypes';
 export interface WhereItStands {
   gameId: string;
   readAt: string;
+  /**
+   * Where files go. `game`: the game's own folder, for everything the game uses (omitted when it has none or it can not be
+   * resolved). `poof`: Poof's folder for this game, for what only helps to make it (concepts, references, captures).
+   */
+  folders: { game?: string; poof: string };
   /** The game repo's HEAD on its main branch (short sha) and that commit's subject; omitted when no repo. */
   main?: { sha: string; subject: string; at: string };
   /** The newest night with a page. */

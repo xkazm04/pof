@@ -1,7 +1,7 @@
 /**
  * What a room's table shows beside the coverage columns, and which presentation a room opens in. Both are read from
  * the collection's own rows, never from a game or room id:
- *  - attribute columns: the short category fields most rows carry and that tell rows apart (rarity, tier, HP), so a
+ *  - attribute columns: the fields a game's own collection names (`collection.columns`), else the short category fields most rows carry and that tell rows apart (rarity, tier, HP), so a
  *    value is scanned down a column instead of read out of a sentence;
  *  - `defaultMode`: acts for a story room, cards for a handful of records, pictures when the rows are pictures and
  *    coverage has next to nothing to compare, else the table.
@@ -24,7 +24,7 @@ export function attributeColumns(idx: RoomIndex): AttributeColumn[] {
   const rows = idx.entries.map((d) => d.row);
   if (idx.hasActs || !rows.length) return [];
   const out: AttributeColumn[] = [];
-  for (const key of ATTRIBUTE_KEYS) {
+  for (const key of idx.collection.columns ?? ATTRIBUTE_KEYS) {
     const values = rows.map((r) => r[key]).filter(scalar);
     if (values.length < rows.length * 0.6) continue;
     if (key === 'kind' && values.some((v) => SKIP_KIND.has(String(v)))) continue;

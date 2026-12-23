@@ -33,8 +33,8 @@ function StepSide({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: n
   return (
     <>
       <div><StateFlag state={x.state} /><p className={s.reason}>{plain(stepWhy(x) ?? '')}</p></div>
-      {x.purpose && x.state !== 'missing' ? <p className={s.reason}><b>What it is about:</b> {x.purpose}.</p> : null}
-      {x.verdict ? <Said x={x} /> : x.state !== 'missing' ? <p className={s.reason}>No reviewer has looked at this step.</p> : null}
+      {x.purpose && (x.reported || x.state !== 'missing') ? <p className={s.reason}><b>What it is about:</b> {x.purpose.replace(/\.$/, '')}.</p> : null}
+      {x.reported ? <p className={s.reason}>{x.reported.words}</p> : x.verdict ? <Said x={x} /> : x.state === 'done' || x.state === 'partial' ? <p className={s.reason}>No reviewer has looked at this step.</p> : null}
       {x.left ? <p className={s.reason}>{x.left === 1 ? 'One part of this step is a note' : `${x.left} parts of this step are notes`} for the engine or the tools: read them under Sources.</p> : null}
       <div className={s.walk}>
         <button type="button" data-walk="-1" onClick={() => onPick(at - 1)}><small>Before</small>{at === 0 ? 'Overview' : steps[at - 1].name}</button>
@@ -42,6 +42,40 @@ function StepSide({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: n
       </div>
     </>
   );
+}
+
+/** What an empty step says in the large panel. */
+function emptyWords(x: PipelineStep): { title: string; text: string } {
+  if (x.state === 'missing') return { title: 'Not started', text: plain(stepWhy(x) ?? '') };
+  if (x.state === 'unknown') return { title: 'Not reported', text: 'Nobody has said yet whether this part is made.' };
+  if (x.state === 'n/a') return { title: 'Not needed', text: plain(stepWhy(x) ?? '') };
+  if (x.left) return { title: 'Nothing to read here', text: 'What it wrote is for the engine and the tools. It is listed under Sources.' };
+  return { title: 'Nothing to read here', text: x.reported ? 'Only how far it is was reported. That stands on the right.' : 'This step left no text and no picture, only its result, which stands on the right.' };
+}
+
+function Empty({ title, text }: { title: string; text: string }) {
+  return <div className={s.empty}><h3>{title}</h3><p>{text}</p></div>;
+}
+
+/** The record with nothing written on it: what will make it, or that only its name is known. */
+function Unwritten({ ctx, steps }: { ctx: DeskContext; steps: readonly PipelineStep[] }) {
+  if (!steps.length) return <Empty title="Only its name is recorded" text="An agent adds the rest: what it is, its data, its files." />;
+  return (
+    <>
+      <Empty title="Nothing is written yet" text="These steps make it, in this order. Each one opens from the rail above." />
+      <Blocks ctx={ctx} blocks={[{ t: 'cards', ordered: true, wide: true, items: steps.map((x) => ({ name: x.name, text: stepWhy(x) })) }]} />
+    </>
+  );
+}
+
+/** Beside the record itself: how far its steps are, or its one state when its collection has no steps. */
+function RecordSide({ item }: { item: PipelineItem }) {
+  if (!item.steps.length) {
+    const said = item.state && item.state !== 'unknown';
+    return <div>{said ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{said ? 'As its writer reported it. This collection has no list of parts.' : 'Nobody has said how far it is.'}</p></div>;
+  }
+  if (item.steps.every((x) => x.state === 'missing')) return <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p>;
+  return <Production steps={item.steps} />;
 }
 
 function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
@@ -57,27 +91,19 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
     if (way) (find(`[data-walk="${way}"]`) ?? find('[data-walk]') ?? find('[data-role="step-rail"] [aria-pressed="true"]'))?.focus({ preventScroll: true });
   }, [at]);
   const step = steps[at], links = connections(ctx.dir, asRec(item), ctx.page.key);
-  const untouched = steps.every((x) => x.state === 'missing');
-  const main = step ? step.blocks : item.overview;
+  const main = step ? step.blocks : item.overview, reported = steps.some((x) => x.reported) || !steps.length;
   return (
     <Page dataRole="l2-pipeline">
-      <RecordHead stamp={item.shelf} meta={item.tags} title={item.title} intro={item.subtitle} figures={item.figures} status={stepsStatus(steps)} />
+      <RecordHead stamp={item.shelf} meta={item.tags} title={item.title} intro={item.subtitle} figures={item.figures} status={!reported ? stepsStatus(steps) : steps.length ? stepsStatus(steps, item.state) : !item.state || item.state === 'unknown' ? undefined : { state: item.state }} />
       <div ref={body} className={s.body}>
-        <StepRail steps={steps} at={at} onPick={pick} />
+        {steps.length ? <StepRail steps={steps} at={at} onPick={pick} /> : null}
         <Sheet columns="minmax(0, 1fr) clamp(320px, 25%, 440px)">
           <Panel key={at} title={step?.name ?? 'The record'} meta={step ? `step ${at + 1} of ${steps.length}` : undefined} more={step ? `More: ${step.name}` : 'More of the record'}>
             {item.caveat && !step ? <p className={s.caveat} role="note">{item.caveat}</p> : null}
-            {main?.length ? <Blocks blocks={main} />
-              : step ? <div className={s.empty}><h3>{step.state === 'missing' ? 'Not started' : 'Nothing to read here'}</h3><p>{step.state === 'missing' ? plain(stepWhy(step) ?? '') : step.left ? 'What it wrote is for the engine and the tools. It is listed under Sources.' : 'This step left no text and no picture, only its result, which stands on the right.'}</p></div>
-                : (
-                  <>
-                    <div className={s.empty}><h3>Nothing is written yet</h3><p>These steps make it, in this order. Each one opens from the rail above.</p></div>
-                    <Blocks blocks={[{ t: 'cards', ordered: true, wide: true, items: steps.map((x) => ({ name: x.name, text: stepWhy(x) })) }]} />
-                  </>
-                )}
+            {main?.length ? <Blocks ctx={ctx} blocks={main} /> : step ? <Empty {...emptyWords(step)} /> : <Unwritten ctx={ctx} steps={steps} />}
           </Panel>
           <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
-            {step ? <StepSide steps={steps} at={at} onPick={walk} /> : untouched ? <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p> : <Production steps={steps} />}
+            {step ? <StepSide steps={steps} at={at} onPick={walk} /> : <RecordSide item={item} />}
             {!step && links.length ? <Section title="Connected" count={links.length}><div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div></Section> : null}
           </Panel>
         </Sheet>

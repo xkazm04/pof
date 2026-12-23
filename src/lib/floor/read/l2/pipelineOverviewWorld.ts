@@ -3,7 +3,7 @@ import type { Block, BlockOf } from '@/lib/floor/model/l2/pipelineBlocks';
 import { compact } from '../derive';
 import { arr, obj } from './catalog';
 import { label, plainSayer, rgbOf } from './pipelineBlocks';
-import { pictureOf, some, type Overview } from './pipelineParts';
+import { some, type Overview } from './pipelineParts';
 import { list, num, text, type Json, type RecordCtx } from './rules/record';
 
 const word = (id: unknown) => label(String(id).split('_').pop() ?? '');
@@ -33,7 +33,6 @@ export function vfxOverview(ctx: RecordCtx): Overview {
       ...some(end !== undefined && tracks.length > 0 && ({ t: 'timeline', title: 'From hit to gone', wide: true, end, tracks } satisfies Block)),
       ...some(meters.length > 0 && ({ t: 'meters', title: 'What it costs', items: meters, note: 'Worked out from the particle counts and sizes, not timed on a machine.' } satisfies Block)),
       ...some(tiers.length > 0 && ({ t: 'table', title: 'By distance', columns: ['Camera', 'Drawn', 'Cost'], rows: tiers } satisfies Block)),
-      ...some(pictureOf(ctx, 'Mesh / Sprite', 'The sprite')), ...some(pictureOf(ctx, 'Variants', 'Variants')), ...some(pictureOf(ctx, 'Material', 'Its material')),
     ],
   };
 }
@@ -55,7 +54,6 @@ export function propOverview(ctx: RecordCtx): Overview {
     blocks: [
       ...some(max !== undefined && bands.length > 0 && ({ t: 'gauge', title: 'As it takes damage', wide: true, max, unit: 'life', bands } satisfies Block)),
       ...some(ways.length > 0 && ({ t: 'cards', title: 'Two ways to the loot', wide: true, items: ways } satisfies Block)),
-      ...some(pictureOf(ctx, 'Icon 2D Art', 'Its picture')),
       ...some(tris.length > 0 && ({ t: 'table', title: 'Detail by distance', columns: ['Model', 'Camera', 'Triangles'], rows: tris } satisfies Block)),
       ...some(tint && ({ t: 'swatches', title: 'Tint', items: [{ name: 'Weathered wood', rgb: tint }], note: 'A flat sample of the colour laid over the texture.' } satisfies Block)),
     ],
@@ -78,7 +76,6 @@ export function savePointOverview(ctx: RecordCtx): Overview {
       ...some(rules.length > 0 && ({ t: 'facts', title: 'What a rest means', rows: rules } satisfies Block)),
       ...some(saves.length > 0 && ({ t: 'checks', title: 'When the game saves by itself', items: saves } satisfies Block)),
       ...some(ms !== undefined && target !== undefined && ({ t: 'meters', title: 'How long a load takes', items: [{ label: 'Halfway through the game', value: ms, min: 0, max: Math.round(target * 1.15), limit: target, unit: 'ms' }], note: 'Estimated from what a save holds. No load has been timed yet.' } satisfies Block)),
-      ...some(pictureOf(ctx, 'Icon 2D Art', 'Its symbol')),
       ...some(built && ({ t: 'prose', title: 'Written, not built', text: built } satisfies Block)),
     ],
   };

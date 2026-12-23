@@ -1,5 +1,6 @@
 /**
- * `FloorL2` kind `pipeline`: a catalog row read through its production steps, for every catalog no other kind draws.
+ * `FloorL2` kind `pipeline`: a record read through its steps: a record of a game's own collections through the parts
+ * the collection names, and a row of the sample catalogs no other kind draws through its production steps.
  * `overview` is the record itself, in the shape that suits its catalog; each step carries what it wrote as blocks,
  * where it stands, and the reviewer's verdict.
  */
@@ -13,8 +14,12 @@ export const PipelineStepSchema = RuleStepSchema.extend({
   blocks: z.array(BlockSchema).optional(),
   /** What the step is for, as the end of "This step is about ...". */
   purpose: ShortText.optional(),
+  /** A part nobody reported on is `unknown`; one the record does not need is `n/a`. */
+  state: z.enum(['done', 'partial', 'missing', 'unknown', 'n/a']),
   /** Parts of the step's result this page leaves out (engine wiring, working notes). */
   left: Count.optional(),
+  /** A step of a game's own record: who reported it and when, in words, and whether they named what shows it. */
+  reported: z.strictObject({ words: Text, proven: z.boolean() }).optional(),
 });
 export type PipelineStep = z.infer<typeof PipelineStepSchema>;
 

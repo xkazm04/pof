@@ -20,7 +20,7 @@ export const pad2 = (n: number): string => String(n).padStart(2, '0');
 export const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
 const LABEL: Readonly<Record<string, string>> = {
-  ai: 'AI', inEngine: 'In engine', itemTypes: 'Item types', ueAssets: 'UE assets', na: 'N/A', hp: 'HP',
+  ai: 'AI', inEngine: 'In engine', itemTypes: 'Item types', ueAssets: 'Engine assets', madeWith: 'Made with', home: 'Kept', na: 'N/A', hp: 'HP',
   perf: 'Performance', size: 'Build size', quality: 'Quality', stack: 'Stack', voice: 'Voice cast', syn: 'Synthetic',
 };
 

@@ -33,7 +33,13 @@ export function rgbOf(v: unknown): Rgb | undefined {
   return undefined;
 }
 
-export interface Say { (v: unknown, n?: number): string | undefined }
+export interface Say {
+  (v: unknown, n?: number): string | undefined;
+  /** The game's own data: every field is told, under its own name, and lists run longer. */
+  whole?: true;
+}
+/** A field the page leaves out: a private one, or in a step's result what only the tools read. */
+const hidden = (say: Say, k: string): boolean => (say.whole ? k.startsWith('_') : NOISE.test(k));
 export const sayer = (ctx: RecordCtx): Say => (v, n = 900) => {
   const t = typeof v === 'string' ? prose(ctx, v, 4000)?.replace(/[ \t]{2,}/g, ' ') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? String(v) : undefined;
   return t ? sentences(t, n) : undefined;
@@ -64,17 +70,17 @@ function flat(say: Say, v: unknown, n = 300): string | undefined {
   if (!o) return undefined;
   const said = SAYS.find((k) => typeof o[k] === 'string'), named = NAMES.find((k) => typeof o[k] === 'string');
   if (said) return trunc([named && say(o[named], 80), say(o[said], n)].filter(Boolean).join(': '), n);
-  const xs = Object.entries(o).filter(([k, x]) => !NOISE.test(k) && x !== null).map(([k, x]) => { const t = flat(say, x, 120); return t ? `${label(k)}: ${t}` : undefined; }).filter((x): x is string => !!x);
+  const xs = Object.entries(o).filter(([k, x]) => !hidden(say, k) && x !== null).map(([k, x]) => { const t = flat(say, x, 120); return t ? `${label(k)}: ${t}` : undefined; }).filter((x): x is string => !!x);
   return xs.length ? trunc(xs.slice(0, 6).join('; '), n) : undefined;
 }
 
-const MAX_ROWS = 14;
+const maxRows = (say: Say): number => (say.whole ? 60 : 14);
 
 const blank = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
 
 function ofObjects(say: Say, title: string, rows: readonly Json[], total = rows.length): Block | undefined {
-  const found = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !NOISE.test(k) && rows.some((r) => r[k] !== null && r[k] !== undefined));
-  const shown = rows.slice(0, MAX_ROWS), all = shown.map((r) => found.map((k) => flat(say, r[k], 220) ?? ''));
+  const found = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !hidden(say, k) && rows.some((r) => r[k] !== null && r[k] !== undefined));
+  const max = maxRows(say), shown = rows.slice(0, max), all = shown.map((r) => found.map((k) => flat(say, r[k], 220) ?? ''));
   // What was written and is not told is a code name: a column of mostly those is a note for the engine, and so is a row that lost its name.
   const lost = (i: number, j: number) => !all[i][j] && !blank(shown[i][found[j]]);
   const at = found.map((_, j) => j).filter((j) => { const told = all.filter((c) => c[j]).length; return told > 0 && told > shown.filter((_, i) => lost(i, j)).length; });
@@ -82,7 +88,7 @@ function ofObjects(say: Say, title: string, rows: readonly Json[], total = rows.
   const cells = all.flatMap((c, i) => (at.length && !lost(i, at[named]) && at.some((j) => c[j]) ? [at.map((j) => c[j])] : []));
   if (!cells.length) return undefined;
   const width = keys.map((_, i) => Math.max(...cells.map((c) => c[i].length)));
-  const more = total > MAX_ROWS ? { more: total - MAX_ROWS } : {};
+  const more = total > max ? { more: total - max } : {};
   if (keys.length <= 6 && width.reduce((a, b) => a + Math.min(b, 90), 0) <= 300 && width.every((w) => w <= 160)) {
     return { t: 'table', title, columns: keys.map(label), rows: cells, wide: keys.length > 4 || width.reduce((a, b) => a + b, 0) > 90, ...more };
   }
@@ -104,11 +110,11 @@ function ofValue(say: Say, key: string, v: unknown, depth: number): Block[] {
     const xs = [...new Set(v.map((x) => flat(say, x, 420)).filter((x): x is string => !!x))];
     if (!xs.length) return [];
     const long = Math.max(...xs.map((x) => x.length)) > 120;
-    return [{ t: 'list', title, items: xs.slice(0, MAX_ROWS), wide: long && xs.length > 4, ...(xs.length > MAX_ROWS ? { more: xs.length - MAX_ROWS } : {}) }];
+    return [{ t: 'list', title, items: xs.slice(0, maxRows(say)), wide: long && xs.length > 4, ...(xs.length > maxRows(say) ? { more: xs.length - maxRows(say) } : {}) }];
   }
   const o = obj(v);
   if (!o) return [];
-  const entries = Object.entries(o).filter(([k, x]) => !NOISE.test(k) && x !== null && x !== undefined);
+  const entries = Object.entries(o).filter(([k, x]) => !hidden(say, k) && x !== null && x !== undefined);
   const kids = entries.map(([, x]) => obj(x));
   if (entries.length > 1 && kids.every(Boolean)) { const b = ofObjects(say, title, entries.map(([k, x]) => ({ name: label(k), ...obj(x) }))); return b ? [b] : []; }
   return ofFields(say, entries, depth + 1, title);
@@ -153,4 +159,17 @@ export function blocksOf(ctx: RecordCtx, data: Json, main: string | undefined): 
   blocks.push(...own.filter((b) => b.t !== 'facts'), ...deep.flatMap(([k, v]) => ofValue(say, k, v, 0)));
   blocks.splice(MAX_BLOCKS - 1, 0, ...own.filter((b) => b.t === 'facts'));
   return { blocks: blocks.slice(0, MAX_BLOCKS), left: all.length - kept.length + Math.max(0, blocks.length - MAX_BLOCKS) + notes.size, notes: [...notes] };
+}
+
+const asWritten: Say = Object.assign((v: unknown, n = 900) => {
+  const t = typeof v === 'string' ? v.trim() : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? String(v) : '';
+  return t ? sentences(t, n) : undefined;
+}, { whole: true as const });
+/** More blocks than this make no page; the rest is said to be in the record. */
+const WHOLE_MAX = 40;
+
+/** A game's own data as blocks, in the order and with the names it was written in. */
+export function plainBlocks(data: Json): Block[] {
+  const all = ofFields(asWritten, Object.entries(data).filter(([k]) => !hidden(asWritten, k)), 0);
+  return all.length <= WHOLE_MAX ? all : [...all.slice(0, WHOLE_MAX), { t: 'prose', text: `${all.length - WHOLE_MAX} more parts are in the stored record.` }];
 }

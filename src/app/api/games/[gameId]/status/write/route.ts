@@ -6,7 +6,7 @@
  *  - `openProblem`    `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }`
  *  - `fixProblem`     `{ id, note?, by? }`
  *  - `addEvidence`    `{ dimension, name, passed, runRef?, checked?, by? }`
- *  - `importAssets`   `{ assets: [...], by? }` (GIF and audio facts measured from the files first; `data.mediaFacts` reports it)
+ *  - `importAssets`   `{ assets: [...], by? }` (GIF and audio facts measured from the files first; `data.mediaFacts` reports it, `data.homes` whose files they are)
  *  - `setMeta`        `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }`
  *  - `setView`        `{ target, room?, hall?, clear?, by? }` (blocks: `ViewBlockSchema` in `@pof-std/contracts`)
  *  - `setProduction`  `{ acts?, characters?, inventory?, metrics?, by? }` (each part replaces that part; `ProductionSchema`)
@@ -18,6 +18,8 @@
  *  - `setStructure`   `pof.floor-structure/1` `{ groups, areas, reason, by? }` or `{ clear: true, reason, by? }` (the Floor Plan's areas)
  *  - `setLore`        `pof.lore/1` `{ asOf, facetKeys, counts, characters, places, timeline, ..., by? }` (the Codex / lore room)
  *  - `setSurvey`      `pof.survey/1` `{ items: [{ l1, file, boundsM, ... }], by? }` (zone and arena map captures)
+ *  - `setRecords`     `{ collection, label?, one?, group?, about?, parts?, records?, by? }` (the game's own records; `@/lib/game-status/records`)
+ *  - `removeRecords`  `{ collection, ids | all: true, reason, by? }`
  * A refused or failed write answers an error envelope (400 / 404 / 409 / 500) and changes nothing.
  */
 import type { NextRequest } from 'next/server';
@@ -32,12 +34,13 @@ import {
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
 import { setLore, setStructure, setSurvey } from '@/lib/game-status/floorWrites';
+import { removeRecords, setRecords } from '@/lib/game-status/records';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
 import type { SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'setStructure', 'setLore', 'setSurvey'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'setStructure', 'setLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -63,6 +66,8 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setStructure: (g, b) => setStructure(g, b),
   setLore: (g, b) => setLore(g, b),
   setSurvey: (g, b) => setSurvey(g, b),
+  setRecords: (g, b) => setRecords(g, b),
+  removeRecords: (g, b) => removeRecords(g, b),
 };
 
 export async function POST(req: NextRequest, ctx: Ctx) {

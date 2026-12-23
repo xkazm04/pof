@@ -137,13 +137,13 @@ test('importAssets takes every media fact the app stores, and names each one', (
 // ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
 
 test('the status tools are registered in the status group with honest annotations', () => {
-  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
+  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_records_get', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
   assert.deepEqual(STATUS_TOOLS.map((t) => t.name), names);
   for (const n of names) {
     assert.ok(TOOLS.some((t) => t.name === n), `${n} missing from TOOLS`);
     assert.equal(groupOf(n), 'status');
   }
-  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
+  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_records_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
   for (const n of ['poof_status_write', 'poof_inbox_ack', 'poof_game_register']) {
     assert.equal(tool(n).annotations.readOnlyHint, false, `${n} writes`);
     assert.equal(tool(n).example, undefined, 'a write tool carries no static example');
@@ -421,15 +421,15 @@ test('poof_inbox lists pending clicks phrased, never acks, and reads no snapshot
 
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('the guide covers (a)-(j) and the views, stays under ~1500 words and names no game', async () => {
+test('the guide covers (a)-(j), the records and whose a file is, stays under ~1500 words and names no game', async () => {
   const text = await tool('poof_status_guide').handler({}, mock().pof);
   assert.equal(text, STATUS_GUIDE);
   for (const step of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) assert.ok(STATUS_GUIDE.includes(`## (${step})`), `step (${step}) missing`);
-  for (const h of ['## Rooms', '## Views', '## Production', '## Daily run']) assert.ok(STATUS_GUIDE.includes(h), `the ${h} section is missing`);
-  for (const b of VIEW_BLOCK_TYPES) assert.ok(STATUS_GUIDE.includes(`\`${b} {`), `the guide has no line for the ${b} block`);
+  for (const h of ['## Rooms', '## The game\'s records', '## Production', '## Daily run']) assert.ok(STATUS_GUIDE.includes(h), `the ${h} section is missing`);
+  for (const t of ['setRecords', 'removeRecords', 'poof_records_get', 'pof_game_where', 'notFound', 'unity', 'the game never reads it', 'No page draws a view']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const t of ['setProduction', 'logWork', 'facets', 'inventory', 'heartbeat']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const a of AREA_IDS) assert.ok(STATUS_GUIDE.includes(a), `the guide never names the ${a} area`);
-  for (const t of ['launchLabel', 'milestones', 'missing', '"in game"', '"art target"', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  for (const t of ['launchLabel', 'milestones', 'missing', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   const words = STATUS_GUIDE.split(/\s+/).filter(Boolean).length;
   // 900 before the views section (2026-12-17). The section is ~890 whitespace-separated tokens, most of them the
   // block catalogue's one-line examples (each brace and field counts), so the bound moved to 1500; 1530 on 2026-12-18
@@ -443,10 +443,12 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   // media facts (~330 tokens, most of them the three one-line payload shapes).
   // 2400 on 2026-12-21 for setProduction's economy and achievements parts (when to write each, two one-line shapes)
   // and the Hall URL that replaced /decide (~45 tokens).
+  // Kept at 2400 on 2026-12-23 for the game's records and the two homes of a file: the block catalogue of the views, which
+  // no page draws, made room for them.
   assert.ok(words <= 2400, `the guide is ${words} words`);
   for (const t of ['economy?, achievements?', '`economy` (after reading', '`achievements` (when the game has']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   assert.doesNotMatch(STATUS_GUIDE, /\/decide\b|\/layout\b/, 'the guide must link the Hall at its own address, never a page that is gone');
-  for (const t of ['parts?', 'wasOn', 'estimate?', 'unlocks', 'Never restate what Poof derives', 'Ask, never invent']) {
+  for (const t of ['parts?', 'Never restate what Poof derives', 'Ask, never invent']) {
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   }
   assert.ok(STATUS_GUIDE.includes('## (a0) A game that does not exist yet'), 'the new-game section is missing');
@@ -460,4 +462,22 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   }
   for (const st of FLOOR_AREA_STATES) assert.ok(STATUS_GUIDE.includes(st), `the guide never names the ${st} area state`);
+});
+
+// ── the game's records ───────────────────────────────────────────────────────────────────────────────────────
+
+test('poof_records_get reads the list, a collection from a place in it, and one record', async () => {
+  const m = mock(() => ({ ok: true }));
+  const read = tool('poof_records_get').handler;
+  await read({ gameId: 'demo' }, m.pof);
+  await read({ gameId: 'demo', collection: 'items', from: 200 }, m.pof);
+  await read({ gameId: 'demo', collection: 'items', id: 'Item.Sword:1' }, m.pof);
+  assert.deepEqual(m.calls.map((x) => x.path), ['/api/games/demo/records', '/api/games/demo/records?collection=items&from=200', '/api/games/demo/records?collection=items&id=Item.Sword%3A1']);
+});
+
+test('setRecords passes the records as given, nulls inside them included', async () => {
+  const m = mock(() => ({ added: 1 }));
+  const records = [{ id: 'fog', name: 'Fog', category: null, parts: { Prefab: null } }];
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setRecords', collection: 'weather', label: 'Weather', records }, m.pof);
+  assert.deepEqual(m.calls[0].body, { op: 'setRecords', collection: 'weather', label: 'Weather', records });
 });

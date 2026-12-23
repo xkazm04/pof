@@ -12,6 +12,7 @@
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
 import { workRoomsOf } from '@/lib/workroom/workrooms';
+import { engineWord, summaryOf } from '@/lib/games/gameSummary';
 import { found, type FloorBuild } from '../serve';
 import { dependOn } from '../deps';
 import { perRead, type FloorGame } from '../game';
@@ -20,6 +21,7 @@ import { lanesOf, modelSpend } from '../sources';
 import { buildAgents } from '../hall/agents';
 import { catalogsOf } from '../l2/catalog';
 import { catalogAreas } from './catalogAreas';
+import { ownAreas } from './ownAreas';
 import { snapshotAreas } from './snapshotAreas';
 import { applyStructure, storedStructure } from './structure';
 
@@ -66,13 +68,15 @@ export function foldMergedAreas(areas: FloorL0Area[]): FloorL0Area[] {
 /** Shared by the plan, the Hall and the directory: counting every catalog's records is the plan's one expensive part. */
 const keepAreas = createKeep<FloorL0Area[]>();
 
-/** Derived areas: snapshot areas first, then catalog areas whose id the snapshot did not take, then LLM spend; merged views folded. */
+/** Derived areas: the status snapshot's, the game's own collections, the sample catalogs no other area took, then LLM spend; merged views folded. */
 export function derivedAreas(game: FloorGame): FloorL0Area[] {
   return [...perRead(game, 'derived-areas', () => keepAreas(game, () => deriveAreas(game)))];
 }
 
 function deriveAreas(game: FloorGame): FloorL0Area[] {
-  const snap = snapshotAreas(game);
+  const own = ownAreas(game), named = new Set(own.map((a) => a.id));
+  // A room the game's own records fill replaces a room that only says nothing fills it.
+  const snap = [...snapshotAreas(game).filter((a) => !named.has(a.id)), ...own];
   const ids = new Set(snap.map((a) => a.id));
   const out = foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]);
   if (out.length) out.push(llmCostArea());
@@ -116,7 +120,7 @@ export function buildL0(game: FloorGame): FloorL0 {
   const meta = {
     title: game.def.title,
     ...(snap?.meta.genre ? { genre: snap.meta.genre.slice(0, 600) } : {}),
-    ...(snap?.meta.engine ? { engine: snap.meta.engine.slice(0, 600) } : game.def.engine.kind !== 'undecided' ? { engine: game.def.engine.kind } : {}),
+    ...(snap?.meta.engine ? { engine: snap.meta.engine.slice(0, 600) } : game.def.engine.kind !== 'undecided' ? { engine: engineWord(summaryOf(game.def, false).engine) } : {}),
     ...(maturityOf(game) ? { maturity: maturityOf(game) } : {}),
     ...(snap?.meta.pitch ? { pitch: snap.meta.pitch.slice(0, 4000) } : {}),
   };

@@ -9,13 +9,14 @@ import { connections } from '../../connections';
 import { LinksUnread } from '../../LinksUnread';
 import { asRec, RecordHead, ScrollBox, type StatItem } from '../../parts';
 import { stepsStatus } from '../../recordStatus';
-import { Links, Rail, StepList } from './Rail';
+import Production from '../../Production';
+import { Links, Rail } from './Rail';
 import s from './Rules.module.css';
 
 interface RulesRecord {
   /** Set by the reader, the way the room's row is graded: work from before today's steps still counts as started. */
   state?: string;
-  title: string; steps: readonly RuleStep[]; icon?: { url: string }; conflicts?: readonly string[];
+  title: string; steps: readonly RuleStep[]; conflicts?: readonly string[];
 }
 
 export function RulesFrame({ ctx, item, noun, stamp, meta, intro, figures, linksTitle, shown = [], openWide, children }: {
@@ -40,12 +41,12 @@ export function RulesFrame({ ctx, item, noun, stamp, meta, intro, figures, links
                 <div className={s.conflict} role="note"><b>Sources disagree</b><ul>{item.conflicts.map((c) => <li key={c}>{c}</li>)}</ul></div>
               ) : null}
               {children}
-              {wide ? <><Links links={links} title={linksTitle} onOpen={ctx.open} /><LinksUnread dir={ctx.dir} /><StepList steps={item.steps} icon={item.icon} /></> : null}
+              {wide ? <><Links links={links} title={linksTitle} onOpen={ctx.open} /><LinksUnread dir={ctx.dir} /><Production steps={item.steps} /></> : null}
             </div>
           </ScrollBox>
         </div>
         {wide ? null : <div className={s.rail}>
-          <ScrollBox name={links.length ? 'Production and links' : 'Production'}><Rail steps={item.steps} icon={item.icon} links={links} linksTitle={linksTitle} onOpen={ctx.open} unread={<LinksUnread dir={ctx.dir} />} /></ScrollBox>
+          <ScrollBox name={links.length ? 'Production and links' : 'Production'}><Rail steps={item.steps} links={links} linksTitle={linksTitle} onOpen={ctx.open} unread={<LinksUnread dir={ctx.dir} />} /></ScrollBox>
         </div>}
       </div>
     </>

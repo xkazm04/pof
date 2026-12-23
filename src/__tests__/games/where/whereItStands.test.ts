@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { pofGameDir } from '@/lib/floor/read/places';
 import { readArtBoard } from '@/lib/games/art/readArtRounds';
 import { getGame } from '@/lib/games/registry';
 import { readWhereItStands, type GitRun } from '@/lib/games/whereItStands';
@@ -104,6 +105,6 @@ describe('readWhereItStands', () => {
 
   it('a game that declares none of the rooms has no figures and no problems', async () => {
     const w = await readWhereItStands(getGame('pof'), { env: {}, now: () => NOW, git: okGit });
-    expect(w).toEqual({ gameId: 'pof', readAt: NOW.toISOString(), problems: [] });
+    expect(w).toEqual({ gameId: 'pof', readAt: NOW.toISOString(), folders: { poof: pofGameDir('pof') }, problems: [] });
   });
 });

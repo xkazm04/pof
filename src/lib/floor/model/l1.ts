@@ -100,6 +100,8 @@ export const FloorL1Schema = z.strictObject({
   kindHint: z.enum(['table', 'library', 'story', 'info']),
   kindHintBasis: ShortText.optional(),
   rows: z.array(RowSchema),
+  /** Fields of the rows' own that a table may show as columns and a filter may name (a game's own data has its own names). */
+  columns: z.array(Id).optional(),
   /** Rows in the full collection when `rows` is a page or a trimmed fixture. */
   total: Count.optional(),
   facets: z.array(FacetSchema),

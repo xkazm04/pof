@@ -12,6 +12,10 @@ const Fact = z.strictObject({ label: ShortText, text: Text });
 export const RgbSchema = z.tuple([z.number(), z.number(), z.number()]);
 export type Rgb = z.infer<typeof RgbSchema>;
 
+/** How a file is shown: drawn, played, or named only. */
+const FileKindSchema = z.enum(['picture', 'sound', 'file']);
+export type FileKind = z.infer<typeof FileKindSchema>;
+
 export const BlockSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('prose'), ...head, text: Text, lead: z.boolean().optional() }),
   z.strictObject({ t: z.literal('figures'), ...head, items: z.array(z.strictObject({ label: ShortText, value: z.union([z.string().min(1).max(80), z.number()]), unit: ShortText.optional() })).min(1) }),
@@ -20,7 +24,10 @@ export const BlockSchema = z.discriminatedUnion('t', [
   z.strictObject({ t: z.literal('list'), ...head, items: z.array(Text).min(1), ordered: z.boolean().optional(), more: Count.optional() }),
   z.strictObject({ t: z.literal('checks'), ...head, items: z.array(z.strictObject({ text: Text, state: RawState.optional(), word: ShortText.optional(), off: z.boolean().optional(), said: Text.optional() })).min(1), more: Count.optional() }),
   z.strictObject({ t: z.literal('swatches'), ...head, items: z.array(z.strictObject({ name: ShortText, rgb: RgbSchema, text: Text.optional() })).min(1) }),
-  z.strictObject({ t: z.literal('picture'), ...head, url: z.string().regex(/^\/api\/visual-gen\/icon\/[\w.-]+$/), caption: Text }),
+  /** A picture file of the game or of Poof's own folder for it; the caption says whose it is. */
+  z.strictObject({ t: z.literal('picture'), ...head, path: z.string().min(1).max(400), caption: Text }),
+  /** Files by name and path. `lost`: named, but in neither folder. */
+  z.strictObject({ t: z.literal('files'), ...head, items: z.array(z.strictObject({ path: z.string().min(1).max(400), name: ShortText, kind: FileKindSchema, what: ShortText.optional(), lost: z.literal(true).optional() })).min(1) }),
   /** Cards in reading order. `tag` sits above the name; `state` colours nothing alone, its word is shown. */
   z.strictObject({ t: z.literal('cards'), ...head, ordered: z.boolean().optional(), items: z.array(z.strictObject({
     name: ShortText, tag: ShortText.optional(), text: Text.optional(), facts: z.array(Fact).optional(), chips: z.array(ShortText).optional(), state: RawState.optional(), word: ShortText.optional(), off: z.boolean().optional(), rgb: RgbSchema.optional(),

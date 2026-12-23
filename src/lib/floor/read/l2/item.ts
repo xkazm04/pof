@@ -20,7 +20,7 @@ export const itemFamily: L2Family = {
     const r = recordCtx(ctx.game, CATALOG, key);
     if (!r || !isItem(r.entity)) return null;
     const { entity: e, data: d } = r;
-    const { steps, icon } = readSteps(r);
+    const steps = readSteps(r);
     const reference = isReference(e);
     const base = obj(r.step('Base Type & Rarity')?.baseType);
     const own = obj(r.step('Attributes')?.identity);
@@ -41,7 +41,7 @@ export const itemFamily: L2Family = {
       subtitle: trunc([rarity, type, slot].filter(Boolean).join(' \u00b7 '), 600), state: rollSteps(steps),
       itemLevel: num(base?.ilvl) ?? num(own?.itemLevel) ?? (reference ? leadingNumber(d.dropLevel) : undefined), requiredLevel: num(base?.requiredLevel) ?? num(own?.requiredLevel),
       description: text(d.description, 2000), tooltip, peers: peers ? compact({ ...peers, note }) : undefined, affixes: affixSlots(r, designed ?? rarity), economy: economyOf(r),
-      steps, icon, links: links.length ? links : undefined, others: same.filter((x) => x.id !== key).length, conflicts: conflicts.length ? conflicts : undefined,
+      steps, links: links.length ? links : undefined, others: same.filter((x) => x.id !== key).length, conflicts: conflicts.length ? conflicts : undefined,
       origin: reference ? 'diablo1-ingest' : undefined, sources: sourcesOf(r, steps),
     }));
     return { kind: 'item', key, from: { node: CATALOG, id: e.id }, item };

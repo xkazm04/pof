@@ -102,7 +102,7 @@ function comparator(idx: RoomIndex, order: Order, q: string): ((x: [Entry, numbe
 
 export function deriveView(idx: RoomIndex, v: PunchView): Derived {
   const overview = isOverview(idx, v);
-  const match = compileSearch(v.q, idx.fs);
+  const match = compileSearch(v.q, idx.fs, idx.collection.columns);
   const list = v.act ? idx.storyEntries.filter((d) => d.row.act === v.act) : overview ? idx.acts : idx.storyEntries;
   const filtered = Object.keys(v.filter).length > 0;
   let scored: [Entry, number][] = [];

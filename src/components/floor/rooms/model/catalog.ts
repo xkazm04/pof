@@ -13,6 +13,13 @@ export const FILTER_KEYS = ('type subtype rarity tier family class area zone cat
   + 'difficulty act acts state origin lifecycle equip minRarity itemTypes levelRange designStatus body weapon signature weaponKind '
   + 'damageType block trigger hidden speaker lineClass quest unlockAct level itemLevel').split(' ');
 
+/** A field a game's own collection names is a filter while its values are few words, not numbers or sentences. */
+const FILTER_VALUES = 24;
+function filterKeysOf(c: FloorL1): readonly string[] {
+  const own = (c.columns ?? []).filter((k) => !FILTER_KEYS.includes(k) && c.rows.every((r) => typeof r[k] !== 'number') && new Set(c.rows.map((r) => r[k])).size <= FILTER_VALUES);
+  return own.length ? [...own, ...FILTER_KEYS] : FILTER_KEYS;
+}
+
 export interface Entry {
   /** Position in the collection's rows. */
   index: number;
@@ -67,11 +74,11 @@ function cover(row: Row, key: string): L1Coverage {
   return row.coverage[key] ?? 'unknown';
 }
 
-function entryOf(row: Row, index: number, fs: readonly Facet[]): Entry {
+function entryOf(row: Row, index: number, fs: readonly Facet[], keys: readonly string[]): Entry {
   const ref = row.origin === 'diablo1-ingest';
   const states = fs.map((f) => cover(row, f.key));
   const fields: Record<string, string[]> = {};
-  for (const k of FILTER_KEYS) {
+  for (const k of keys) {
     const v = row[k];
     if (v === undefined || v === null) continue;
     fields[k.toLowerCase()] = (Array.isArray(v) ? v : [v]).map((x) => norm(x));
@@ -110,13 +117,14 @@ export function indexRoom(collection: FloorL1): RoomIndex {
   const stepFacets = collection.facets.filter((f) => f.group === 'step');
   const fs = owner.length ? owner : stepFacets;
   const steps = owner.length ? stepFacets : [];
-  const entries = collection.rows.map((r, i) => entryOf(r, i, fs));
+  const keys = filterKeysOf(collection);
+  const entries = collection.rows.map((r, i) => entryOf(r, i, fs, keys));
   const hasActs = entries.some((d) => d.row.kind === 'act');
   const storyEntries = hasActs ? entries.filter((d) => d.row.kind !== 'act') : entries;
   // The acts head the list and are never rows of it: a choice only they hold would empty it.
   const options = new Map<string, Set<string>>();
   for (const { row: r } of storyEntries) {
-    for (const k of FILTER_KEYS) {
+    for (const k of keys) {
       const v = r[k];
       if (v === undefined || v === null) continue;
       const set = options.get(k) ?? new Set<string>();
@@ -152,14 +160,14 @@ const STATE_TERMS = ['missing', 'partial', 'done', 'unknown', 'n/a'];
 /**
  * Compiles a room search (the prototype's `compile`): words match names first, then codes, fields and long text;
  * `missing:art`, `incomplete:any`, `rarity:rare`, `has:image` and quoted values narrow it. Returns a scorer:
- * -1 = no match, otherwise a relevance score.
+ * -1 = no match, otherwise a relevance score. `own`: the fields the collection names itself.
  */
-export function compileSearch(q: string, fs: readonly Facet[]): (d: Entry) => number {
+export function compileSearch(q: string, fs: readonly Facet[], own: readonly string[] = []): (d: Entry) => number {
   const predicates: ((d: Entry) => boolean)[] = [];
   const tokens: string[] = [];
   for (const raw of q.toLowerCase().match(/(?:[^\s"\u201C\u201D]+|"[^"]*"|\u201C[^\u201D]*\u201D)+/g) ?? []) {
     const term = raw.replace(/["\u201C\u201D]/g, '');
-    const m = /^([a-z]+):(.+)$/.exec(term);
+    const m = /^([a-z][\w-]*):(.+)$/.exec(term);
     if (m) {
       const [, k, rawV] = m;
       const v = norm(rawV);
@@ -170,7 +178,7 @@ export function compileSearch(q: string, fs: readonly Facet[]): (d: Entry) => nu
         continue;
       }
       if (k === 'has' && v === 'image') { predicates.push((d) => Boolean(d.row.image)); continue; }
-      if (FILTER_KEYS.some((f) => f.toLowerCase() === k)) { predicates.push((d) => Boolean(d.fields[k]?.includes(v))); continue; }
+      if (FILTER_KEYS.some((f) => f.toLowerCase() === k) || own.some((f) => f.toLowerCase() === k)) { predicates.push((d) => Boolean(d.fields[k]?.includes(v))); continue; }
     }
     if (term === 'incomplete') { predicates.push((d) => d.gap); continue; }
     if (term === 'unknown') { predicates.push((d) => d.unsure); continue; }
