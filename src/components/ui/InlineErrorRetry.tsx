@@ -3,6 +3,9 @@
 import { AlertTriangle, RefreshCw, X } from 'lucide-react';
 import { STATUS_ERROR, OPACITY_8, OPACITY_15 } from '@/lib/chart-colors';
 
+/** `STATUS_ERROR` is made for a dark floor; a light theme names its own ink (lab-tokens.css). */
+const ERROR_INK = `var(--on-floor-bad, ${STATUS_ERROR})`;
+
 interface InlineErrorRetryProps {
   /** Error text shown beside the alert icon. */
   message: string;
@@ -42,7 +45,7 @@ export function InlineErrorRetry({
         dense ? 'px-2 py-1.5 rounded' : 'px-3 py-2 rounded-md'
       }${className ? ` ${className}` : ''}`}
       style={{
-        color: STATUS_ERROR,
+        color: ERROR_INK,
         backgroundColor: `${STATUS_ERROR}${OPACITY_8}`,
         border: `1px solid ${STATUS_ERROR}${OPACITY_15}`,
       }}
@@ -56,7 +59,7 @@ export function InlineErrorRetry({
           type="button"
           onClick={(e) => { e.stopPropagation(); onRetry(); }}
           className="focus-ring flex items-center gap-1 px-1.5 py-0.5 rounded font-medium hover:opacity-80 transition-opacity"
-          style={{ color: STATUS_ERROR, backgroundColor: `${STATUS_ERROR}${OPACITY_15}` }}
+          style={{ color: ERROR_INK, backgroundColor: `${STATUS_ERROR}${OPACITY_15}` }}
         >
           <RefreshCw className="w-2.5 h-2.5" /> Retry
         </button>

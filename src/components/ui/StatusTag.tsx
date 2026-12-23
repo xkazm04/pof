@@ -47,7 +47,7 @@ export function StatusTag({
     <span
       data-status={level}
       className={`inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-bold uppercase tracking-[0.15em] ${className}`}
-      style={{ color: token.color, backgroundColor: token.bg, border: `1px solid ${token.border}`, ...style }}
+      style={{ color: `var(--on-floor-${level}, ${token.color})`, backgroundColor: token.bg, border: `1px solid ${token.border}`, ...style }}
     >
       {showIcon && <Icon {...(glyph ? { role: 'img', 'aria-label': glyph } : { 'aria-hidden': true })} className={`${iconClassName} flex-shrink-0`} strokeWidth={2.5} />}
       {showWord && (word ?? token.word)}

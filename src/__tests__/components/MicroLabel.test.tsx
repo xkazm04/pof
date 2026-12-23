@@ -39,7 +39,7 @@ describe('MicroLabel', () => {
   it('tone="muted" uses the full-strength muted token (still AA)', () => {
     const { container } = render(<MicroLabel tone="muted">x</MicroLabel>);
     const el = container.firstElementChild as HTMLElement;
-    expect(el.className).toContain('text-text-muted');
+    expect(el.className).toContain('var(--text-muted)');
     expect(el.className).not.toContain('text-text-subtle');
   });
 

@@ -43,6 +43,13 @@
   --lab-glass-blur: 0px;
 }
 
+/* Inks for shared components (StatusTag, MicroLabel, InlineErrorRetry) whose own colours are made
+   for a dark floor. At least 4.5:1 here. Never on :root: outside a light theme they fall back. */
+[data-theme="blueprint"] {
+  --on-floor-muted: #525d70;
+  --on-floor-ok: #246640; --on-floor-warn: #7d5208; --on-floor-bad: #a13232;
+}
+
 /* Studio (dark) — lit-glass instrument */
 [data-theme="studio"] {
   --lab-bg: #0a0e14;

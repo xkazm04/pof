@@ -6,8 +6,8 @@ import type { CSSProperties, ReactNode } from 'react';
 const TONE_CLASS = {
   /** Quietest readable tier — `--text-subtle`, still ≥4.5:1 AA. The default. */
   subtle: 'text-text-subtle',
-  /** Standard secondary tier — full-strength `--text-muted`. */
-  muted: 'text-text-muted',
+  /** Standard secondary tier — full-strength `--text-muted`, or the light theme's ink for it. */
+  muted: 'text-[var(--on-floor-muted,var(--text-muted))]',
 } as const;
 
 export type MicroLabelTone = keyof typeof TONE_CLASS;
