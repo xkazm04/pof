@@ -61,14 +61,15 @@ async function fetchStories(gameId: string): Promise<LoadState> {
 }
 
 /**
- * /story — the story map, for the game the address names (`?g=`), or the one opened last. GTAI shows its campaign, composed from its quest packages (`GtaiCampaignMap`, ticket
- * F-11); every other game shows the stored graphs below. Rendered only after hydration, so the
- * first frame never fetches the wrong game's map.
+ * /story: the story map. `campaign` is the game whose campaign the server can compose from its quest packages; every
+ * other address shows the stored graphs below, the story of the game it names (or the one opened last) first. Those are
+ * read only after hydration, so the first frame never fetches the wrong game's map.
  */
-export function StoryMap() {
+export function StoryMap({ campaign = null }: { campaign?: string | null }) {
   const gameId = useCurrentGame();
+  if (campaign) return <GtaiCampaignMap gameId={campaign} />;
   if (gameId === undefined) return <LoadingRow label="Loading story map…" />;
-  return gameId === 'gtai' ? <GtaiCampaignMap /> : <StoredStoryMap gameId={gameId ?? ''} />;
+  return <StoredStoryMap gameId={gameId ?? ''} />;
 }
 
 /**

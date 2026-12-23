@@ -6,12 +6,9 @@ import { themeStyle } from '@/components/workroom/themeStyle';
 import type { WorkroomFrame } from '@/components/workroom/Workroom';
 import { floorGame } from '@/lib/floor/read/game';
 import { readGameTheme } from '@/lib/floor/read/theme';
-import { decodeAt, type FloorAt } from '@/lib/floor/url';
+import { oneOf, placeOf, type Query } from '@/lib/floor/pageBack';
 import { logger } from '@/lib/logger';
 import { workRoomId, type WorkRoom } from './workrooms';
-
-export type Query = Readonly<Record<string, string | string[] | undefined>>;
-export const oneOf = (v: string | string[] | undefined): string | null => (typeof v === 'string' ? v : null);
 
 /** What a game without the room is told. */
 const NONE: Readonly<Record<WorkRoom, string>> = {
@@ -20,12 +17,6 @@ const NONE: Readonly<Record<WorkRoom, string>> = {
 };
 
 export type OpenWorkroom = { frame: WorkroomFrame } & ({ dataId: string; reason: null } | { dataId: null; reason: string });
-
-/** `from=<at>`: a room, a record or a place in the Hall, as the Floor Plan's own address spells it; dropped when malformed. */
-function placeOf(raw: string | null): FloorAt | null {
-  const at = raw ? decodeAt(raw) : null;
-  return at?.ok ? at.data : null;
-}
 
 export function openWorkroom(room: WorkRoom, q: Query): OpenWorkroom {
   const asked = oneOf(q.g);

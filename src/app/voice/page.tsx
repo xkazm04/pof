@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { VoicePage } from '@/components/voice/VoicePage';
-import { oneOf, openWorkroom, type Query } from '@/lib/workroom/openWorkroom';
+import { oneOf, type Query } from '@/lib/floor/pageBack';
+import { openWorkroom } from '@/lib/workroom/openWorkroom';
 
 export const metadata: Metadata = {
   title: 'Voice · Poof',

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { ArtPage } from '@/components/art/ArtPage';
-import { openWorkroom, type Query } from '@/lib/workroom/openWorkroom';
+import type { Query } from '@/lib/floor/pageBack';
+import { openWorkroom } from '@/lib/workroom/openWorkroom';
 
 export const metadata: Metadata = {
   title: 'Art · Poof',

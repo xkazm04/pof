@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * /story with GTAI active (ticket F-11): the GTAI campaign as `buildCampaignGraph` composes it from
- * the quest packages (`GET /api/games/gtai/story`). Above the Orrery, one column per act: its arc
+ * /story for GTAI, under either of its two ids: the campaign as `buildCampaignGraph` composes it from
+ * the quest packages (`GET /api/games/<game>/story`). Above the Orrery, one column per act: its arc
  * beats (open, realised by a quest, or LOCKED open canon) and the quests placed in it. With no
  * packages the skeleton still renders and says "no contracts yet". The graph is derived on every
  * read and is not a stored graph, so the Walk control does not apply to it.
@@ -18,14 +18,12 @@ import { OrreryView } from '@/components/story/orrery/OrreryView';
 import type { StatusLevel } from '@/lib/status-token';
 import type { CampaignActView, CampaignBeatView, CampaignMap } from '@/lib/games/story/campaignMap';
 
-export const GTAI_STORY_URL = '/api/games/gtai/story';
-
 export type CampaignMapPayload = CampaignMap & { hash: string; source: string };
 
 type Load = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; map: CampaignMapPayload };
 
-async function fetchCampaign(): Promise<Load> {
-  const r = await tryApiFetch<CampaignMapPayload>(GTAI_STORY_URL);
+async function fetchCampaign(gameId: string): Promise<Load> {
+  const r = await tryApiFetch<CampaignMapPayload>(`/api/games/${encodeURIComponent(gameId)}/story`);
   if (!r.ok) return { kind: 'error', message: r.error };
   if (!r.data || !Array.isArray(r.data.acts) || !r.data.graph) return { kind: 'error', message: 'unexpected response shape' };
   return { kind: 'ready', map: r.data };
@@ -89,7 +87,7 @@ function Summary({ map, acts, onActs }: { map: CampaignMapPayload; acts: boolean
           {map.contractCount === 0 ? 'no contracts yet' : `${map.contractCount} ${map.contractCount === 1 ? 'contract' : 'contracts'}`} · from {map.source}
         </span>
         <StatusTag level={f.errors > 0 ? 'bad' : f.warnings > 0 ? 'warn' : 'ok'} word={`${count(f.errors, 'error')} · ${count(f.warnings, 'warning')}`} />
-        <a href="/story?g=pof" className="focus-ring text-xs text-text-muted underline underline-offset-4 hover:text-text">Stored graphs (PoF)</a>
+        <a href="/story" className="focus-ring text-xs text-text-muted underline underline-offset-4 hover:text-text">Imported stories</a>
         <button type="button" onClick={() => onActs(!acts)} className={`focus-ring rounded border border-border-bright px-3 text-sm text-text ${styles.actsButton}`}>
           {acts ? 'Show the map' : 'Show the acts'}
         </button>
@@ -120,18 +118,18 @@ function Summary({ map, acts, onActs }: { map: CampaignMapPayload; acts: boolean
   );
 }
 
-export function GtaiCampaignMap() {
+export function GtaiCampaignMap({ gameId }: { gameId: string }) {
   const [state, setState] = useState<Load>({ kind: 'loading' });
   const [acts, setActs] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    void fetchCampaign().then((next) => { if (!cancelled) setState(next); });
+    void fetchCampaign(gameId).then((next) => { if (!cancelled) setState(next); });
     return () => { cancelled = true; };
-  }, []);
+  }, [gameId]);
   const retry = useCallback(() => {
     setState({ kind: 'loading' });
-    void fetchCampaign().then(setState);
-  }, []);
+    void fetchCampaign(gameId).then(setState);
+  }, [gameId]);
 
   if (state.kind === 'loading') return <LoadingRow label="Composing the GTAI campaign…" />;
   if (state.kind === 'error') {

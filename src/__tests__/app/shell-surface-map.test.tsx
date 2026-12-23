@@ -29,8 +29,8 @@ describe('the list of pages', () => {
   });
 });
 
-it('the story map leads back to the start page, in the words the owner knows', () => {
-  const { container } = render(<StoryPage />);
+it('the story map leads back to the start page, in the words the owner knows', async () => {
+  const { container } = render(await StoryPage({ searchParams: Promise.resolve({}) }));
   const back = container.querySelector(`a[aria-label="${HOME_RETURN.ariaLabel}"]`);
   expect([back?.getAttribute('href'), back?.textContent]).toEqual(['/', '← Back to Poof']);
 });

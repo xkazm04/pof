@@ -56,7 +56,7 @@ describe('the /story page', () => {
     serve({ alpha: 'ok' });
     const page = await import('@/app/story/page');
     expect((page as { metadata?: { title?: string } }).metadata?.title).toBe('Story map · Poof');
-    render(<page.default />);
+    render(await page.default({ searchParams: Promise.resolve({ g: 'pof' }) }));
     await screen.findByTestId('drawn');
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Story map']);
   });

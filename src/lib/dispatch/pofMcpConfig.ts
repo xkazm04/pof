@@ -20,6 +20,8 @@ import { ok, err, type Result } from '@/types/result';
 type Env = Readonly<Record<string, string | undefined>>;
 
 const POF_MCP_SERVER = 'pof-mcp';
+/** The tool groups a thought is shown: what it reads and writes for the Floor Plan. A model council spends a call per seat, so only the owner's own session starts one. */
+const THOUGHT_TOOL_GROUPS = 'status,decide,story';
 
 /** The folder of the config and of the Studio's terminal logs. */
 export function agentRunDir(env: Env = process.env): string {
@@ -65,7 +67,7 @@ export function ensurePofMcpConfig(origin: string, deps: PofMcpDeps = {}): Resul
     mcpServers: {
       [POF_MCP_SERVER]: {
         ...server,
-        env: { ...baseEnv, POF_APP_ORIGIN: origin, ...(token ? { POF_OPERATOR_TOKEN: token } : {}) },
+        env: { POF_MCP_TOOL_GROUPS: THOUGHT_TOOL_GROUPS, ...baseEnv, POF_APP_ORIGIN: origin, ...(token ? { POF_OPERATOR_TOKEN: token } : {}) },
       },
     },
   };

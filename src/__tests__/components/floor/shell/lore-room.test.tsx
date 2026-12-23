@@ -20,16 +20,14 @@ const source = () => {
   const s: FloorSource = { ...apiSource, lore, l2Index: vi.fn(async () => ({ ok: false as const, error: 'offline' })) };
   return { s, lore };
 };
-const withHealth = (on: boolean): FloorL0 => {
-  const health = { steps: 2, rungs: { R1: 2 }, waiting: 0, blocked: 0, readyPct: 50, crediblePct: 50, startedPct: 100, stepList: [] };
-  return { ...l0, areas: l0.areas.map((a) => (a.id === 'codex' ? { ...a, health: on ? health : undefined } : a)) };
-};
+const withRecords = (on: boolean): FloorL0 =>
+  ({ ...l0, areas: l0.areas.map((a) => (a.id === 'codex' ? { ...a, metrics: on ? [{ label: 'entities', value: 4 }] : [] } : a)) });
 const PLAN: FloorAt = { layer: 'plan' };
 const CODEX: FloorAt = { layer: 'room', room: 'codex' };
 
 it('on the plan it waits until the page has settled, then reads once', async () => {
   const { s, lore } = source();
-  const { result } = renderHook(() => useLoreRoom(s, withHealth(false), 'rtai', PLAN));
+  const { result } = renderHook(() => useLoreRoom(s, withRecords(false), 'rtai', PLAN));
   await act(async () => { await vi.advanceTimersByTimeAsync(LORE_SETTLE_MS - 50); });
   expect(lore).not.toHaveBeenCalled();
   await act(async () => { await vi.advanceTimersByTimeAsync(400); });
@@ -37,16 +35,16 @@ it('on the plan it waits until the page has settled, then reads once', async () 
   expect(result.current).toBe(false);
 });
 
-it('a codex without catalog figures is the Stripboard in the first frame, without a read of its own', () => {
+it('a codex without records is the Stripboard in the first frame, without a read of its own', () => {
   const { s, lore } = source();
-  const { result } = renderHook(() => useLoreRoom(s, withHealth(false), 'rtai', CODEX));
+  const { result } = renderHook(() => useLoreRoom(s, withRecords(false), 'rtai', CODEX));
   expect(result.current).toBe(true);
   expect(lore).not.toHaveBeenCalled();
 });
 
-it('a codex that is a catalog room too looks at the document to decide', async () => {
+it('a codex that is a room of records too looks at the document to decide', async () => {
   const { s, lore } = source();
-  const { result } = renderHook(() => useLoreRoom(s, withHealth(true), 'rtai', CODEX));
+  const { result } = renderHook(() => useLoreRoom(s, withRecords(true), 'rtai', CODEX));
   await act(async () => {});
   expect(lore).toHaveBeenCalledTimes(1);
   expect(result.current).toBe(false);
@@ -54,7 +52,7 @@ it('a codex that is a catalog room too looks at the document to decide', async (
 
 it('a document that could not be read is not "no lore": the owner coming back to the window asks again', async () => {
   const { s, lore } = source();
-  const { result } = renderHook(() => useLoreRoom(s, withHealth(true), 'rtai', CODEX));
+  const { result } = renderHook(() => useLoreRoom(s, withRecords(true), 'rtai', CODEX));
   await act(async () => {});
   const read = await fixtureSource.lore('rtai');
   lore.mockResolvedValue(read as never);
@@ -68,7 +66,7 @@ it('a document that could not be read is not "no lore": the owner coming back to
 it('a link to a row of the story opens the Stripboard, which says that the document was not read', async () => {
   const { s } = source();
   const row: FloorAt = { layer: 'item', room: 'codex', kind: LORE_SELECTION_KINDS[0], key: 'x' };
-  const { result } = renderHook(() => useLoreRoom(s, withHealth(true), 'rtai', row));
+  const { result } = renderHook(() => useLoreRoom(s, withRecords(true), 'rtai', row));
   await act(async () => {});
   expect(result.current).toBe(true);
 });

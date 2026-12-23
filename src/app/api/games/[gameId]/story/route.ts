@@ -4,10 +4,12 @@
  * canonical hash, and the per-act reading (`CampaignMap`, `src/lib/games/story/campaignMap.ts`).
  * Derived from disk on every read; writes nothing (the graph is not imported into `story_graphs`).
  *
- * GTAI-only, like the quest ledger: any other game id is a 404.
+ * Only for the game those packages belong to, under its built-in id (`gtai`) or the id its folder is registered with
+ * (`FloorGame.dataIds`): any other game is a 404.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { floorGame } from '@/lib/floor/read/game';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
 import { listQuestIds } from '@/lib/games/quests/questRead';
@@ -19,7 +21,8 @@ type Ctx = { params: Promise<{ gameId: string }> };
 export async function GET(_req: NextRequest, ctx: Ctx) {
   try {
     const { gameId } = await ctx.params;
-    if (gameId !== 'gtai') return apiError('No campaign map: the story map reads the GTAI quest ledger (games/gtai/quests) only', 404);
+    const game = floorGame(gameId, { snapshot: null });
+    if (!game.ok || !game.data.dataIds.includes('gtai')) return apiError('No campaign map: the story map reads the GTAI quest ledger (games/gtai/quests) only', 404);
     const root = resolveGamesRoot();
     const ledger = loadLedger(root);
     const loaded = new Set(ledger.map((q) => q.id));

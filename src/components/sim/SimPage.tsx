@@ -1,17 +1,17 @@
 'use client';
 
 /**
- * `/sim?g=<game>&from=<room>`: the game's combat lab in the Floor Plan's look (descope plan B3, ported from the lab's
- * combat room). Every number is the game's own: its weapons, melee, enemy and power tables, the arena's telemetry
- * sessions and stations, read through `GET /api/games/<g>/combat-lab` from the game root or one lane. The generic ARPG
- * simulators are not here: they know no registered game (owner decision 2026-12-22); agents keep them as MCP tools.
+ * `/sim?g=<game>&from=<floor place>`: the game's combat lab in the Floor Plan's look. Every number is the game's own: its weapons, melee, enemy and power tables, the arena's telemetry
+ * sessions and stations, read through `GET /api/games/<g>/combat-lab` from the game root or one lane.
  *
  * Opened from the Enemies and Abilities rooms, whose rows come from the same tables; `from` names the room the way
  * back returns to. A game without a combat lab says so.
  */
 import { useState } from 'react';
 import '@/components/floor/tokens/tokens.generated.css';
-import { FLOOR_PATH, floorHref } from '@/lib/floor/url';
+import '@/components/floor/tokens/fonts.css';
+import { pageBack } from '@/lib/floor/pageBack';
+import type { FloorAt } from '@/lib/floor/url';
 import type { CombatLabRead } from '@/lib/games/combatLab/combatTypes';
 import { useCombatLab } from './useCombatLab';
 import { DesignedTtk, MeasuredTtk, Sessions, Stations, Tables } from './SimSections';
@@ -19,8 +19,8 @@ import s from './Sim.module.css';
 
 export interface SimPageProps {
   gameId: string | null;
-  /** The Floor Plan room the page was opened from (`enemies`, `abilities`), for the way back. */
-  from: string | null;
+  /** The place in the Floor Plan the page was opened from (its Enemies or Abilities room), for the way back. */
+  from: FloorAt | null;
   /** The read the server made for the first render; absent or null, the page reads it itself. */
   first?: CombatLabRead | null;
 }
@@ -30,7 +30,7 @@ export function SimPage({ gameId, from, first = null }: SimPageProps) {
     return (
       <main className={s.page} data-floor-theme="universal" data-testid="sim-page" aria-labelledby="sim-title">
         <header className={s.head}>
-          <a className={s.back} href={FLOOR_PATH}>← Floor Plan</a>
+          <a className={s.back} href={pageBack(null, null).href}>{pageBack(null, null).label}</a>
           <h1 id="sim-title">Combat lab</h1>
         </header>
         <p className={s.empty} role="alert">No game named: open this page from a game&apos;s Enemies or Abilities room.</p>
@@ -40,16 +40,16 @@ export function SimPage({ gameId, from, first = null }: SimPageProps) {
   return <SimGame gameId={gameId} from={from} first={first} />;
 }
 
-function SimGame({ gameId, from, first }: { gameId: string; from: string | null; first: CombatLabRead | null }) {
+function SimGame({ gameId, from, first }: { gameId: string; from: FloorAt | null; first: CombatLabRead | null }) {
   const [source, setSource] = useState('auto');
   const { read, reread, sources } = useCombatLab(gameId, source, first);
   const d = read.kind === 'ok' ? read.data : null;
-  const back = floorHref({ gameId, at: from ? { layer: 'room', room: from } : { layer: 'plan' } });
+  const back = pageBack(gameId, from);
   const picker = d?.sources.length ? d.sources : sources;
   return (
     <main className={s.page} data-floor-theme="universal" data-testid="sim-page" aria-labelledby="sim-title">
       <header className={s.head}>
-        <a className={s.back} href={back}>← {from ? 'Back to the room' : 'Floor Plan'}</a>
+        <a className={s.back} href={back.href}>{back.label}</a>
         <span className={s.eyebrow}>{gameId} · combat lab</span>
         <h1 id="sim-title">Combat lab</h1>
         {picker && picker.length > 0 && (

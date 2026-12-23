@@ -5,6 +5,8 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { registerGame } from '@/lib/games/registered/registeredGames';
 import { openWorkroom } from '@/lib/workroom/openWorkroom';
+import StoryPage from '@/app/story/page';
+import { GET as readCampaign } from '@/app/api/games/[gameId]/story/route';
 
 const ID = 'workroom-game', ENV = 'POF_GAME_ROOT_GTAI', GAMES = 'POF_GAMES_ROOT';
 const was: Record<string, string | undefined> = { [ENV]: process.env[ENV], [GAMES]: process.env[GAMES] };
@@ -29,6 +31,15 @@ describe('openWorkroom', () => {
   it('a registered game bound to the folder of a built-in one opens the rooms kept under that id, under its own name', () => {
     expect(openWorkroom('voice', { g: ID, from: 'quests' })).toMatchObject({ dataId: 'gtai', reason: null, frame: { gameId: ID, title: 'Workroom Game', from: { layer: 'room', room: 'quests' } } });
     expect(openWorkroom('art', { g: ID }).dataId).toBe('gtai');
+  });
+
+  it('its story map is the campaign of that id, with the way back to the room it was opened from', async () => {
+    const page = await StoryPage({ searchParams: Promise.resolve({ g: ID, from: 'acts' }) });
+    const html = JSON.stringify(page);
+    expect(html).toContain(`"campaign":"${ID}"`);
+    expect(html).toContain(`"href":"/?g=${ID}&at=acts"`);
+    const read = async (gameId: string) => (await readCampaign({} as never, { params: Promise.resolve({ gameId }) })).status;
+    expect([await read(ID), await read('pof')]).toEqual([200, 404]);
   });
 
   it('needs no setting when the game sits beside Poof under its new name', () => {

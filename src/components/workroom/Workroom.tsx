@@ -9,7 +9,8 @@ import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import '@/components/floor/tokens/tokens.generated.css';
 import '@/components/floor/tokens/fonts.css';
 import { themeSwitchedOff } from '@/components/floor/shell/paint';
-import { FLOOR_PATH, floorHref, type FloorAt } from '@/lib/floor/url';
+import { pageBack } from '@/lib/floor/pageBack';
+import type { FloorAt } from '@/lib/floor/url';
 import type { ThemeStyle } from './themeStyle';
 import s from './Workroom.module.css';
 
@@ -24,25 +25,20 @@ export interface WorkroomFrame {
 
 const still = () => () => undefined;
 
-function backTo(from: FloorAt | null): string {
-  if (from?.layer === 'hall') return 'Back to the Hall';
-  return from && from.layer !== 'plan' ? 'Back to the room' : 'Floor Plan';
-}
-
 export function Workroom({ frame, name, reason, children }: {
   frame: WorkroomFrame; name: string;
   /** Why there is no room to show; the page then carries this instead of `children`. */
   reason?: string | null;
   children?: ReactNode;
 }) {
-  const { gameId, title, from, theme } = frame;
+  const { gameId, title, from, theme } = frame, back = pageBack(gameId, from);
   const plain = useSyncExternalStore(still, themeSwitchedOff, () => false);
   const id = `${name.toLowerCase()}-title`;
   return (
     <main className={s.page} style={(plain ? undefined : theme ?? undefined) as CSSProperties | undefined}
       data-floor-theme={theme && !plain ? 'game' : 'universal'} data-testid={`${name.toLowerCase()}-page`} aria-labelledby={id}>
       <header className={s.head}>
-        <a className={s.back} href={gameId ? floorHref({ gameId, at: from ?? { layer: 'plan' } }) : FLOOR_PATH}>← {gameId ? backTo(from) : 'Floor Plan'}</a>
+        <a className={s.back} href={back.href}>{back.label}</a>
         {title && <span className={s.eyebrow}>{title}</span>}
         <h1 id={id}>{name}</h1>
       </header>

@@ -2,7 +2,7 @@
 
 /**
  * Whether the codex room shows the Stripboard. The Stripboard draws its own loading, error and "no lore yet", so only a
- * game whose codex is a catalog room too (its area has `health`) has to look at the lore document to decide.
+ * game whose codex is a room of records too (its area counts `entities`) has to look at the lore document to decide.
  *
  * The document is large, so it is not read at the start: a link or a click into the room reads it, a hover reads it
  * ahead (`prefetchRoom`), and otherwise it is read once the page has settled, so the room still opens at once.
@@ -26,7 +26,8 @@ export function useLoreRoom(source: FloorSource | null, l0: FloorL0 | null, game
   const [read, setRead] = useState<{ gameId: string; has: boolean; failed: boolean } | null>(null);
   const area = l0?.areas.find((a) => a.id === LORE_ROOM);
   const here = (at.layer === 'room' || (at.layer === 'item' && KINDS.includes(at.kind))) && at.room === LORE_ROOM;
-  const mustLook = here && !!area?.health;
+  const records = !!area?.metrics.some((m) => m.label === 'entities');
+  const mustLook = here && records;
   useEffect(() => {
     if (!source || !mustLook) return;
     let live = true;
@@ -47,5 +48,5 @@ export function useLoreRoom(source: FloorSource | null, l0: FloorL0 | null, game
   }, [ahead, source, gameId]);
 
   if (!here) return false;
-  return !area?.health || (read?.gameId === gameId ? read.has || (read.failed && at.layer === 'item') : !!source?.peek?.lore(gameId));
+  return !records || (read?.gameId === gameId ? read.has || (read.failed && at.layer === 'item') : !!source?.peek?.lore(gameId));
 }

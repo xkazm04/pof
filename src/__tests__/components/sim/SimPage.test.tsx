@@ -70,7 +70,7 @@ it('a table that leaves rows out says how many', () => {
 describe('/sim page', () => {
   it('reads the game asked for and draws every section from its own tables', async () => {
     const fetch = stubFetch(() => ({ success: true, data: read() }));
-    render(<SimPage gameId="rtai" from="enemies" />);
+    render(<SimPage gameId="rtai" from={{ layer: 'room', room: 'enemies' }} />);
     await screen.findByTestId('sim-ttk');
     expect(fetch.mock.calls[0][0]).toBe('/api/games/rtai/combat-lab?source=auto');
     expect(screen.getByTestId('sim-grid-weapons').textContent).toContain('pistol');
@@ -118,7 +118,7 @@ describe('/sim page', () => {
 
   it('the page hands the first read to the lab', async () => {
     const el = await Sim({ searchParams: Promise.resolve({ g: 'pof', from: 'enemies' }) });
-    expect(el.props).toMatchObject({ gameId: 'pof', from: 'enemies', first: { gameId: 'pof', configured: false } });
+    expect(el.props).toMatchObject({ gameId: 'pof', from: { layer: 'room', room: 'enemies' }, first: { gameId: 'pof', configured: false } });
     expect((await Sim({ searchParams: Promise.resolve({ g: 'no-such-game' }) })).props.first).toBeNull();
   });
 

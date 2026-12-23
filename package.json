@@ -32,7 +32,6 @@
     "typecheck:tsc6": "tsc6 --noEmit"
   },
   "dependencies": {
-    "@google/genai": "^3.12.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "better-sqlite3": "^13.2.0",
@@ -43,7 +42,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "^0.35.5",
-    "shiki": "^4.8.1",
     "sonner": "^2.0.8",
     "three": "^0.188.0",
     "zod": "^4.6.7",

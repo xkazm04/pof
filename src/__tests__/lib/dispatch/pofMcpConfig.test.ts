@@ -27,12 +27,12 @@ describe('the MCP config of a session Poof starts', () => {
   it('writes only pof-mcp with the request origin, and rewrites only when the origin changes', () => {
     const a = ensurePofMcpConfig('http://127.0.0.1:3001', { env });
     expect(a).toEqual({ ok: true, data: { path: pofMcpConfigPath(env), changed: true } });
-    expect(read()).toEqual({ 'pof-mcp': { command: 'node', args: ['server.js'], env: { POF_APP_ORIGIN: 'http://127.0.0.1:3001' } } });
+    expect(read()).toEqual({ 'pof-mcp': { command: 'node', args: ['server.js'], env: { POF_MCP_TOOL_GROUPS: 'status,decide,story', POF_APP_ORIGIN: 'http://127.0.0.1:3001' } } });
     const same = ensurePofMcpConfig('http://127.0.0.1:3001', { env });
     expect(same.ok && same.data.changed).toBe(false);
     const moved = ensurePofMcpConfig('http://localhost:3005', { env: { ...env, POF_OPERATOR_TOKEN: 'tok' } });
     expect(moved.ok && moved.data.changed).toBe(true);
-    expect(read()['pof-mcp'].env).toEqual({ POF_APP_ORIGIN: 'http://localhost:3005', POF_OPERATOR_TOKEN: 'tok' });
+    expect(read()['pof-mcp'].env).toMatchObject({ POF_APP_ORIGIN: 'http://localhost:3005', POF_OPERATOR_TOKEN: 'tok' });
   });
 
   it('refuses an origin that is not http(s)://host[:port]', () => {
@@ -53,7 +53,7 @@ describe('the MCP config of a session Poof starts', () => {
     ensurePofMcpConfig('http://localhost:3005', { env: { ...env, POF_OPERATOR_TOKEN: 'old' } });
     fs.writeFileSync(path.join(env.POF_GAMES_ROOT, '.mcp.json'), JSON.stringify({ mcpServers: { 'pof-mcp': { command: 'node', args: ['moved.js'] } } }));
     expect(pofMcpConfigForTurn({ env: { ...env, POF_OPERATOR_TOKEN: 'new' } }).ok).toBe(true);
-    expect(read()['pof-mcp']).toEqual({ command: 'node', args: ['moved.js'], env: { POF_APP_ORIGIN: 'http://localhost:3005', POF_OPERATOR_TOKEN: 'new' } });
+    expect(read()['pof-mcp']).toMatchObject({ command: 'node', args: ['moved.js'], env: { POF_APP_ORIGIN: 'http://localhost:3005', POF_OPERATOR_TOKEN: 'new' } });
     fs.writeFileSync(pofMcpConfigPath(env), 'half written');
     expect(pofMcpConfigForTurn({ env }).ok).toBe(true);
     expect(read()['pof-mcp'].args).toEqual(['moved.js']);

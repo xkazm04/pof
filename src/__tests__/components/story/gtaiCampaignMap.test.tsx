@@ -1,5 +1,5 @@
 /**
- * F-11: /story with `?g=gtai` renders the GTAI campaign from `GET /api/games/gtai/story` instead of
+ * /story for GTAI renders its campaign from `GET /api/games/<game>/story` instead of
  * the stored graphs. With no quest packages the skeleton shows every act, "no contracts yet", and
  * the open-canon beats (`OPEN_CANON_BEATS`: the betrayal) as locked. A placed quest shows on its beat. The Orrery
  * is stubbed (canvas); the graph it is handed is asserted instead. Plain DOM, own cleanup.
@@ -43,7 +43,7 @@ afterEach(() => {
 describe('/story for GTAI', () => {
   it('with no packages renders the skeleton, "no contracts yet" and the locked protected beats', async () => {
     const fn = stubFetch({ ...campaignMapOf([]), hash: 'h'.repeat(64), source: 'games/gtai/quests' });
-    render(<StoryMap />);
+    render(<StoryMap campaign="gtai" />);
     await screen.findByTestId('gtai-campaign-summary');
     expect(fn).toHaveBeenCalledWith('/api/games/gtai/story', undefined);
     expect(fn.mock.calls.some(([u]) => String(u).startsWith('/api/story/graphs'))).toBe(false);
@@ -67,7 +67,7 @@ describe('/story for GTAI', () => {
 
   it('on a phone the acts and the map take turns, and a wide window has no such button', async () => {
     stubFetch({ ...campaignMapOf([]), hash: 'h'.repeat(64), source: 'games/gtai/quests' });
-    render(<StoryMap />);
+    render(<StoryMap campaign="gtai" />);
     const summary = await screen.findByTestId('gtai-campaign-summary');
     const pane = () => summary.closest('[data-pane]')?.getAttribute('data-pane');
     expect(pane()).toBe('map');
@@ -82,7 +82,7 @@ describe('/story for GTAI', () => {
 
   it('shows a ledger quest in its act', async () => {
     stubFetch({ ...campaignMapOf([LEDGER_QUEST]), hash: 'h'.repeat(64), source: 'games/gtai/quests' });
-    render(<StoryMap />);
+    render(<StoryMap campaign="gtai" />);
     const q = await screen.findByTestId('campaign-quest-witnesses-are-crumbs');
     expect(q.textContent).toContain('Witnesses Are Crumbs');
     expect(q.textContent).toContain('in act');
@@ -93,7 +93,7 @@ describe('/story for GTAI', () => {
   it('names the checks that failed, in words, and says each beat note once', async () => {
     const map = campaignMapOf([LEDGER_QUEST]);
     stubFetch({ ...map, findings: { errors: 1, warnings: 2, codes: ['UNREACHABLE', 'VAR_NEVER_READ'] }, hash: 'h'.repeat(64), source: 'games/gtai/quests' });
-    render(<StoryMap />);
+    render(<StoryMap campaign="gtai" />);
     const summary = await screen.findByTestId('gtai-campaign-summary');
     expect(summary.textContent).toContain('1 error · 2 warnings');
     expect(screen.getByTestId('gtai-campaign-findings').textContent).toBe('Story checks to look at: unreachable, var never read.');
@@ -102,7 +102,7 @@ describe('/story for GTAI', () => {
 
   it('a failed read shows the error with Retry', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ success: false, error: 'disk gone' }) })));
-    render(<StoryMap />);
+    render(<StoryMap campaign="gtai" />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not load the GTAI campaign: disk gone');
   });
