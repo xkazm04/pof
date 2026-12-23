@@ -629,63 +629,6 @@ function valueInputPins(node: BlueprintNode): BlueprintPin[] {
   );
 }
 
-export interface TranspileFidelity {
-  /** Nodes that were meant to become code (structural event/entry nodes excluded). */
-  total: number;
-  /** Emitted as a statement, or read by one (a consumed VariableGet). */
-  translated: number;
-  refused: number;
-  unreached: number;
-  /** refused + unreached — the residue still to port by hand. */
-  todo: number;
-  /** True when counted from the walker's node ledger; false for the warning fallback. */
-  perNode: boolean;
-  label: string;
-}
-
-/**
- * How much of the graph actually became code — counted from the per-node
- * ledger the walker writes. A node that raised no warning is NOT translated
- * unless it was emitted or consumed: a refused Branch's subtree, the chain
- * behind an unknown event, orphans and unread pure nodes are `unreached`
- * (not measured), and event/entry nodes are structural and left out of the
- * denominator.
- *
- * A payload with no ledger (an older result) falls back to the warning-derived
- * count, the only thing it can state.
- */
-export function describeTranspileFidelity(
-  result: Pick<TranspileResult, 'warnings' | 'nodeCount' | 'nodeLedger'>,
-): TranspileFidelity {
-  if (!result.nodeLedger) {
-    const flagged = new Set(
-      result.warnings.filter((w) => w.nodeId !== undefined).map((w) => w.nodeId),
-    );
-    const total = result.nodeCount;
-    const todo = Math.min(flagged.size, total);
-    const translated = total - todo;
-    return {
-      total, translated, refused: todo, unreached: 0, todo, perNode: false,
-      label: todo > 0
-        ? `${translated} of ${total} nodes translated · ${todo} left as TODO`
-        : `${translated} of ${total} nodes translated`,
-    };
-  }
-  let translated = 0;
-  let refused = 0;
-  let unreached = 0;
-  for (const e of result.nodeLedger) {
-    if (e.disposition === 'emitted' || e.disposition === 'consumed') translated++;
-    else if (e.disposition === 'refused') refused++;
-    else if (e.disposition === 'unreached') unreached++;
-  }
-  const total = translated + refused + unreached;
-  const parts = [`${translated} of ${total} nodes translated`];
-  if (refused > 0) parts.push(`${refused} refused`);
-  if (unreached > 0) parts.push(`${unreached} never reached`);
-  return { total, translated, refused, unreached, todo: refused + unreached, perNode: true, label: parts.join(' · ') };
-}
-
 /**
  * Walk a Blueprint exec chain from `startNode` and emit a best-effort C++
  * statement body. Unrecognised node types — and any node whose operands cannot
