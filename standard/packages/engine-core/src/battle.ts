@@ -320,7 +320,8 @@ function advanceTurns(w: Work): void {
 function startAction(w: Work, action: Action): 'waiting' | 'done' {
   const sk = w.content.skills[action.skill];
   const actor = unitOf(w, action.actor) as UnitState;
-  actor.mp -= sk.cost;
+  // An intent saved before the skill's cost rose still runs, on what the actor has.
+  actor.mp = Math.max(0, actor.mp - sk.cost);
   delete w.s.resumeAt;
   w.events.push({ kind: 'actionStart', actor: action.actor, skill: action.skill, targets: [...action.targets] });
   const t = sk.timing;

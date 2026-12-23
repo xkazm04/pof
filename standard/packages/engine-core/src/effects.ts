@@ -52,7 +52,8 @@ export function applyEffect(w: Work, e: PrimitiveEffect, actor: string, targets:
         const scale = e.scale ?? 'mag';
         let raw = scale === 'flat' ? e.power : (e.power / 100) * statOf(w, src, scale);
         if (graded?.kind === 'attack') raw *= gradeMultiplier(rules, 'attack', graded.grade);
-        const amount = Math.min(maxHp(w, t) - t.hp, Math.max(0, Math.round(raw)));
+        // A resumed save can hold more hp than the content now allows: the room left is 0, never negative.
+        const amount = Math.min(Math.max(0, maxHp(w, t) - t.hp), Math.max(0, Math.round(raw)));
         t.hp += amount;
         w.events.push({ kind: 'heal', source: actor, target: t.uid, amount });
       }
