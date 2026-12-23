@@ -1322,7 +1322,10 @@ export function createHarnessOrchestrator(
       ?? buildGamePlan(config);
     // Same rule for the spend ledger: read as $0 it would silently un-cap the
     // run, since committed spend is the budget governor's only durable input.
+    // Only a ledger that passed the check is written back: saving the in-memory totals first put
+    // $0 over a damaged file and restarted the cap.
     requireRunState<HarnessCostTotals | null>(costPath(config.statePath), 'cost ledger');
+    saveCost(config.statePath, cost);
     // Heal areas stranded mid-flight by a crash or an old abandoning build (also
     // the resume/rehydrate path: a run interrupted mid-area resumes cleanly).
     healStrandedAreas(plan);
@@ -1609,7 +1612,7 @@ export function createHarnessOrchestrator(
   return {
     async start() { paused = false; cost = loadCost(config.statePath, budgetUsd); cost.paused = false; checkpointer = null; return runLoopWithErrorCapture(); },
     pause() { paused = true; },
-    async resume() { paused = false; cost.paused = false; saveCost(config.statePath, cost); return runLoopWithErrorCapture(); },
+    async resume() { paused = false; cost.paused = false; return runLoopWithErrorCapture(); },
     getPlan() { return loadPlan(config.statePath); },
     getGuide() { return loadGuide(config.statePath); },
     getCost() { return { ...cost, byArea: { ...cost.byArea } }; },
