@@ -71,6 +71,11 @@ The agent hand-off dialog (`#agent` in the prototype) is a component (`src/shelf
 `openAgent()`), the one CTA target of the shelf, the Crate and Ink (see [The agent hand-off](#the-agent-hand-off)).
 The shelf's long-form "What Poof does" page is retired.
 
+Every page names itself through `pageMeta()` (`src/content/meta.ts`): title, a description of its own, and the text a shared link
+shows (Open Graph and Twitter). Link previews need absolute picture addresses and hosting is undecided, so a preview picture is
+added only when the build is given the site's address (`POOF_SITE_URL=https://...`), which also sets `metadataBase`.
+`test/page-meta.test.ts` reads the metadata of all 24 pages.
+
 ## The agent hand-off
 
 Owner decision 2026-12-19: the public repository is the address, and the hand-off is one sentence, not files.

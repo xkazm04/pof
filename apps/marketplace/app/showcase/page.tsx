@@ -2,18 +2,21 @@
 // first screen is server-rendered; the header and the grid are one client island (src/shelf/showcase). Which games
 // can be played is read at build time from public/play/<id>/ (git-ignored, copied by scripts/import-showcase.mjs).
 import type { Metadata } from 'next';
+import { pageMeta, shelfTitle } from '@m/content/meta';
 import { getShowcase } from '@m/data/showcase';
 import { Headline } from '@m/shelf/parts';
 import { genreHandoff } from '@m/shelf/agent/handoff';
 import { catalog, ShelfPage } from '@m/shelf/ShelfPage';
 import { playableIds } from '@m/shelf/showcase/playable';
 import { showcaseWords } from '@m/shelf/showcase/words';
+import { showcaseMedia } from '@m/shelf/showcase/media';
 import { Showcase } from '@m/shelf/showcase/Showcase';
 
-export const metadata: Metadata = {
-  title: { absolute: 'Poof! — Made with Poof' },
+export const metadata: Metadata = pageMeta({
+  title: shelfTitle('Ten games made with Poof'),
   description: 'Ten real browser games, each made by one AI agent from one approved picture. See them being played, then make your own with Poof.',
-};
+  image: { src: showcaseMedia.frame(getShowcase().featured), alt: 'A game made with Poof, being played' },
+});
 
 export default function ShowcasePage() {
   const s = getShowcase();

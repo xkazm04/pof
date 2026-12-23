@@ -1,6 +1,7 @@
 // `/make/<framework>/<genre>/`: the genre scene (8 genres per framework). Server-rendered; see src/shelf.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { pageMeta, shelfTitle } from '@m/content/meta';
 import { getFrameworkIds, getGenres } from '@m/data/load';
 import { shelfGenres } from '@m/shelf/data';
 import { Scene } from '@m/shelf/make/Scene';
@@ -29,7 +30,13 @@ function find(frameworkId: string, genreId: string) {
 
 export async function generateMetadata({ params }: PageProps<'/make/[framework]/[genre]'>): Promise<Metadata> {
   const { framework, genre } = await params;
-  return { title: { absolute: `Poof! — ${find(framework, genre)?.genre.name ?? 'Make a game'}` } };
+  const s = find(framework, genre);
+  if (!s) return {};
+  return pageMeta({
+    title: shelfTitle(s.genre.name),
+    description: `${s.genre.hook} Start a ${s.genre.name} game with Poof: one sentence for your AI coding agent opens a first version you can play.`,
+    image: { src: `/art/shelf/genres/${s.genre.img}.webp`, alt: `${s.genre.name}, stylised gameplay art` },
+  });
 }
 
 export default async function MakeGenre({ params }: PageProps<'/make/[framework]/[genre]'>) {

@@ -1,10 +1,14 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { siteUrl } from '@m/content/meta';
 import { fontVariables } from '@m/fonts';
 import '@m/tokens.css';
 import './globals.css';
 
+const site = siteUrl();
+
 export const metadata: Metadata = {
+  ...(site ? { metadataBase: site } : {}),
   title: {
     default: 'Poof · the game studio on your own machine',
     template: '%s · Poof',
