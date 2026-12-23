@@ -25,7 +25,8 @@ work with your own tools and report it as facts. Arguments and example answers: 
 - `poof_status_guide` once per session: the full procedure. `poof_game_register {root}` adds a folder that holds a
   `pof.game.json`; show the owner the manifest before you write it.
 - Read before you write. `poof_status_get {gameId}` shortens answers; `dimension` reads one decision in full, `state`
-  or `area` a group of them, `part` the problems, work runs or room data. `pof_game_where {game}` counts where the game stands; a figure it omits is unknown, not 0.
+  or `area` a group of them, `part` the problems, work runs or room data. `part` also reads one production part whole (`characters`, `acts`, ...):
+  change it, write it back with `basedOn: { <part>: mark }`, because `setProduction` replaces the part. `pof_game_where {game}` counts where the game stands; a figure it omits is unknown, not 0.
 - `poof_status_write {gameId, op, ...}` is the one write door. **Every fact names its `source`**: the file, the run or
   the owner's words. Propose decisions, never confirm them for the owner.
 - What the game is made of goes into collections you name in the game's own words: `setRecords`, after `poof_records_get`. **An

@@ -23,6 +23,7 @@ import {
 } from '@pof-std/contracts';
 import { z } from 'zod';
 import { builtInGame } from '@/lib/games/registry';
+import { closeGameId } from './gameRefusal';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
 import { fileReader, latestChecks, unprovenReasons, wireDimension, type ProofRead } from './proof';
@@ -96,7 +97,16 @@ export function retiredReason(id: string): string {
 function dimensionOf(v: unknown): string {
   if (typeof v === 'string' && v in RETIRED_DIMENSIONS) refuse(retiredReason(v));
   const id = typeof v === 'string' ? currentDimensionId(v) : undefined;
-  return id && isKnownDimension(id) ? id : refuse(`unknown dimension ${JSON.stringify(v)} (not in DEFAULT_DIMENSIONS)`);
+  return id && isKnownDimension(id) ? id : refuse(unknownDimension(v));
+}
+
+/** Why a decision id is refused: the one probably meant, and the call that lists them all. */
+export function unknownDimension(v: unknown): string {
+  const ids = [...DIMENSION_LABEL.keys()];
+  const key = typeof v === 'string' ? v.slice(v.lastIndexOf('.') + 1).toLowerCase() : '';
+  const sameKey = ids.filter((id) => id.slice(id.indexOf('.') + 1).toLowerCase() === key);
+  const close = sameKey.length === 1 ? sameKey[0] : typeof v === 'string' ? closeGameId(v, ids) : undefined;
+  return `unknown dimension ${JSON.stringify(v)}.${close ? ` Did you mean "${close}"?` : ''} poof_status_get { gameId } lists every decision id in \`decisions\``;
 }
 
 const labelOf = (dim: string) => DIMENSION_LABEL.get(dim) ?? dim;
@@ -207,11 +217,16 @@ export interface DecisionWrite {
 
 const SETTLED: readonly string[] = ['confirmed', 'locked', 'evidenced'];
 
-function evidenceOf(v: unknown): EvidenceInput {
-  if (!v || typeof v !== 'object') return refuse('evidence { name, passed, runRef?, checked? } is required');
+const NESTED = 'writeDecision takes the check inside evidence: { op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef? } }';
+const FLAT = 'addEvidence takes the check\'s fields beside dimension, not inside evidence: { op: "addEvidence", dimension, name, passed, runRef? }';
+
+/** `at` is where the fields were looked for: `evidence.` (writeDecision) or nothing (addEvidence). */
+function evidenceOf(v: unknown, at: 'evidence.' | ''): EvidenceInput {
+  if (!v || typeof v !== 'object') return refuse(NESTED);
   const e = v as Record<string, unknown>;
-  if (typeof e.passed !== 'boolean') return refuse('evidence.passed must be true or false');
-  return { name: text(e.name, 'evidence.name', true), runRef: text(e.runRef, 'evidence.runRef'), checked: text(e.checked, 'evidence.checked'), passed: e.passed };
+  if (at === '' && e.passed === undefined && e.evidence) refuse(FLAT);
+  if (typeof e.passed !== 'boolean') return refuse(`${at}passed must be true or false`);
+  return { name: text(e.name, `${at}name`, true), runRef: text(e.runRef, `${at}runRef`), checked: text(e.checked, `${at}checked`), passed: e.passed };
 }
 
 /** A decision's checks read as the snapshot reads them: stored ids through `wireDimension`, oldest first. */
@@ -304,7 +319,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
         break;
       }
       case 'evidence': {
-        const ev = evidenceOf(input.evidence);
+        const ev = evidenceOf(input.evidence, 'evidence.');
         if (!SETTLED.includes(cur.state)) refuse(`${dimension} is ${cur.state}; only a settled decision (confirmed, locked or proven) can be proven`, 409);
         insertEvidence(db, gameId, dimension, ev, at, stamp);
         // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
@@ -407,7 +422,7 @@ export function addEvidence(gameId: string, input: { dimension: string; name: st
   const stamp = stampRef(gameId, input?.runRef, opts.places);
   return run(gameId, opts, (db, at) => {
     const dimension = dimensionOf(input?.dimension);
-    const ev = evidenceOf(input);
+    const ev = evidenceOf(input, '');
     const who = byOf(input.by);
     touchMeta(db, gameId, at);
     insertEvidence(db, gameId, dimension, ev, at, stamp);

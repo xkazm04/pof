@@ -231,6 +231,16 @@ describe('validation', () => {
     expect(count('gs_decisions', g)).toBe(0);
   });
 
+  it('a refusal names the fix: the id meant, and where the check\'s fields go', () => {
+    const g = freshGame();
+    onboard(g);
+    const said = (r: { ok: boolean; error?: string }) => r.error ?? '';
+    expect(said(writeDecision(g, { dimension: 'vision.pich', action: 'propose', proposal: 'x' }))).toMatch(/Did you mean "vision\.pitch"\?.*poof_status_get/);
+    expect(said(addEvidence(g, { dimension: 'vision.pitch', evidence: { name: 'x', passed: true } } as never))).toContain('not inside evidence');
+    expect(said(writeDecision(g, { dimension: 'vision.pitch', action: 'evidence' }))).toContain('inside evidence: {');
+    expect(said(addEvidence(g, { dimension: 'vision.pitch', name: 'x' } as never))).toBe('passed must be true or false');
+  });
+
   it('an agent cannot change a locked decision; the owner can', () => {
     const g = freshGame();
     onboard(g);

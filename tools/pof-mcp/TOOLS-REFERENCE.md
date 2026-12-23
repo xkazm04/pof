@@ -32,7 +32,7 @@ You keep a game's project status in Poof: its decisions, problems, evidence and 
 
 ## (a0) A game that does not exist yet
 With only an idea, the chat is your source. Before (a):
-1. Agree the idea, genre and platforms with the user; genre playbooks are in Poof's `docs/knowledge/genres/`, mechanic cards in `docs/knowledge/mechanics/`.
+1. Agree the idea, genre and platforms with the user; the user's Poof checkout has genre playbooks in `docs/knowledge/genres/` and mechanic cards in `docs/knowledge/mechanics/`.
 2. Choose `engine.kind`: `web` (Poof's own browser engine, phones and browsers, marketplace-ready), `godot`, `unity`, `ue5`, `story`, or `other` with its `name`.
 3. Only on Poof's own engine choose `framework`: `web-action` (action, cRPG, jRPG, tactics) or `decision-story`.
 4. Create an empty folder outside the Poof repo, `git init`, and propose `pof.game.json` as in (a). The repo holds the game and everything it uses; what only helps to make it lives in Poof (f).
@@ -44,7 +44,7 @@ With only an idea, the chat is your source. Before (a):
 2. Register the folder with `poof_game_register { root: "<absolute path>" }`.
 3. `poof_status_get { gameId }` answers "no project status yet" until your first write. `poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }` onboards it.
 
-The status has eight areas: vision, play, story, systems, look, tech, ship, rights. Old ids still work and mean their new one (`knowhow.tests` is `tech.tests`, `knowhow.playtest` is `play.playtest`, `knowhow.certification` is `ship.certification`, every `production.*` is `ship.*`). `knowhow.framework` and `knowhow.rules` are gone: they are your settings, not decisions.
+The status has eight areas: vision, play, story, systems, look, tech, ship, rights. Old ids still work (`knowhow.tests` is `tech.tests`); a retired one is refused with the reason.
 
 ## (b) Read before you write
 Read the game's files first. Prefer generated sources (status files, evidence JSON, version pins, CI) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
@@ -89,7 +89,7 @@ Call it at the start of every turn. With only gameId it answers where the game s
 
 ### `poof_status_write`
 
-One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); the game's own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
+One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? } (stored, but no page draws it); setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); the game's own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
 
 **Annotations:** write · destructive
 
@@ -103,7 +103,7 @@ One write to a game's project status (passes through to the app's write door; ev
 - `reason`: string — writeDecision: why (required for na and block). setStructure: why the structure overrides (or clears) the derived one (required). removeRecords: why they go (required).
 - `source`: string — writeDecision: where the answer came from, a repo-relative path plus line or key, or "chat". Kept when omitted.
 - `by`: string — Who decided: "Claude Code" (the default), "you" (the owner) or a person's name.
-- `evidence`: object — writeDecision evidence: the proof.
+- `evidence`: object — writeDecision with action evidence: the check, fields as addEvidence's.
 - `id`: string — openProblem (optional, default p-<8 hex>) / fixProblem (required): the problem id. logWork: the run id. recordMetric: the indicator id ("fps-low", "build-size").
 - `kind`: string — openProblem: a lowercase slug (buildfail, desync, fps, stale-doc, ...). recordMetric: stack, perf, size, quality.
 - `severity`: `blocked` \| `attention` — openProblem.
@@ -114,7 +114,7 @@ One write to a game's project status (passes through to the app's write door; ev
 - `note`: string — fixProblem: how it was fixed. logWork / thoughtProgress: what is happening now.
 - `name`: string — addEvidence: the check's name.
 - `passed`: boolean — addEvidence: did the check pass.
-- `runRef`: string — addEvidence: a run id or report path.
+- `runRef`: string — addEvidence: the report or log the check wrote, a path in the game's folder or Poof's. Without a file Poof can read, a pass is only reported.
 - `checked`: string — addEvidence: when the check ran (ISO instant).
 - `assets`: array of object — importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no ".."). `media`: a media file's facts, measured at ingest: { type, basis: real|derived, from, for?: { node, id, stage? }, kind?, cells?, frames?, durationMs?, poster?, peaks? (0..1), w?, h?, bytes?, timing?, text?, temp?, concept?, note?, order? }.
 - `groups`: array of object — setStructure: the plan's groups (wings), { id, label, order }.
@@ -145,9 +145,9 @@ One write to a game's project status (passes through to the app's write door; ev
 - `room`: array of object or `vision` \| `story` \| `characters` \| `run` \| `art` \| `sound` \| `tech` — setView: the room at rest (an area target only), 1..3 blocks. logWork: the room the work is for (vision, story, characters, run, art, sound, tech).
 - `hall`: array of object — setView: the hall when the room or decision is open, 1..12 blocks.
 - `clear`: boolean — setView: true deletes the target's view (give it alone). setStructure: true (with reason) returns to the derived structure.
-- `acts`: array of object — setProduction: the acts in play order (replaces the stored acts).
-- `characters`: array of object — setProduction: every character (replaces the stored list): { id, name, role?, image?: { path } | { asset }, acts: [actId], facets: { visual?, animation?, sound? } }, each facet { items: [{ label, state: done|partial|todo|na, note? }] }.
-- `inventory`: array of object — setProduction: what else is made, grouped (replaces the stored groups): { id, room: "art"|"sound", kind, label, items: [{ name, state: done|partial|todo|na, act?, note?, image? }] }.
+- `acts`: array of object — setProduction: the acts in play order (replaces the stored acts): { id, label, minutes?, summary?, beats?: [{ label, state: done|partial|todo|na, note?, proof? }] }.
+- `characters`: array of object — setProduction: every character (replaces the stored list): { id, name, role?, image?: { path } | { asset }, acts: [actId], facets: { visual?, animation?, sound? } }, each facet { items: [{ label, state: done|partial|todo|na, note?, proof? }] }. proof: the file that shows it is done.
+- `inventory`: array of object — setProduction: what else is made, grouped (replaces the stored groups): { id, room: "art"|"sound", kind, label, items: [{ name, state: done|partial|todo|na, act?, note?, proof?, image? }] }. proof: the file that shows it is done.
 - `metrics`: array of object — setProduction: every tech indicator at once (replaces them; prefer recordMetric per measure).
 - `economy`: array of object — setProduction: the economy's items beside its decision cards (replaces the stored list), written when you read the economy decisions or files: { id, name, kind: currency|source|sink|converter|flow, state: done|partial|proposed|todo|na, mode?, into?, from? (a currency id of this list), decision?, value? (only when a source states one), valueNote?, valueSource?, stateNote?, rungs?, quote (the sentence it is read from), source (where that sentence lives) }.
 - `basedOn`: object — setProduction: { <part>: mark } from poof_status_get { part }. A part changed since is refused (409), nothing written.
@@ -164,7 +164,7 @@ One write to a game's project status (passes through to the app's write door; ev
 
 ### `poof_records_get`
 
-The game's own records as stored. With no collection: every collection with its parts and count. With `collection`: its records by id and name with the state of each part, 200 at a time (`next` is the `from` of the following page). With `collection` and `id`: one record in full. Read before you change records with poof_status_write setRecords.
+The game's own records as stored. With no collection: every collection with its parts and count. With `collection`: its records by id and name with the state of each part, 200 at a time (`next` is the `from` of the following page). With `collection` and `id`: one record in full. `state` is what was reported, not whether it is proven: setRecords answers `notProven` for the parts it is given, changed or not, and the record's page shows it. Read before you change records with poof_status_write setRecords.
 
 **Annotations:** read-only · idempotent
 

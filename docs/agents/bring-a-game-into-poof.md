@@ -111,6 +111,8 @@ Call `poof_status_guide`. It is the authoritative procedure. It covers:
 - asking the user, one question at a time, about what no file answers;
 - starting every turn with `poof_status_get` (what to do next) and processing the inbox.
 
+Before you change what you already wrote, read it: `poof_records_get` for records, `poof_status_get { gameId, part }` for a part of the production (`acts`, `characters`, `inventory`, ...). `setProduction` replaces each part you give whole.
+
 Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (the guide string), and make each call over HTTP as in step 2.
 
 #### After drafting: fill the rooms
@@ -131,7 +133,7 @@ Every state comes from a file you opened. Then:
 - **Work:** log each piece of work with `{ op: "logWork", title, state: "planned" | "running" }` and finish it the same way. It shows in the Hall, under Operations.
 - **Vision:** this room lists the vision, ship and rights decisions. It needs no write of its own.
 
-`setView` and the launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) are stored, but no page draws them. Write no view, and dates only when the game's own files give them; do not tell the user they will see either. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
+`setView` is stored, but no page draws it: write no view. The launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) shows in Vision; write it only when the game's own files give dates. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
 
 **The ids `pof` and `gtai` are taken**: they are built into Poof, and registration refuses them. Choose another, for example `my-game-2`. If the game's own tools write evidence files (gate, lint and test results as JSON), the `gameId` in them must be the `id` in `pof.game.json`: a file that names another game is refused, never read as this game's result.
 

@@ -65,7 +65,7 @@ describe('the one inbox', () => {
     expect(first.studio.map((i) => i.kind)).toEqual(['new-round', 'note', 'handoff']);
     expect(first.studio[0]).toMatchObject({ words: ['darker'], asked: 'image', dimension: DIMS[0], state: 'exploring' });
     expect(first.studio[1]).toMatchObject({ words: ['B but slower'], marks: [{ round: 1, label: 'B', verdict: 'keep', note: 'this' }] });
-    expect(first.studio[2].direction).toContain('floor-plan-handoff.md');
+    expect(first.studio[2].direction).toContain('Fill the Floor Plan for');
     expect((await read()).studio).toEqual(first.studio);
 
     // Either door settles a request, once.
@@ -156,5 +156,16 @@ describe('the one inbox', () => {
     expect(unknownGame('gtai')).toBeNull();
     expect(closeGameId('my-gmae', ['my-game', 'other'])).toBe('my-game');
     expect(closeGameId('ab', ['cd'])).toBeUndefined();
+  });
+});
+
+describe('opening a question', () => {
+  it('takes a renamed id as its new one, and says which id was meant', () => {
+    const r = openExploration(GAME, 'knowhow.playtest', 'How is it tried?');
+    expect(r.ok && r.data.dimension).toBe('play.playtest');
+    const bad = openExploration(GAME, 'look.animaton', 'x');
+    expect(bad.ok ? '' : bad.error).toContain('Did you mean "look.animation"?');
+    const gone = openExploration(GAME, 'knowhow.framework', 'x');
+    expect(gone.ok ? '' : gone.error).toContain('left the status');
   });
 });

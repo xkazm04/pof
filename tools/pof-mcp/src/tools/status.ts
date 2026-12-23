@@ -257,7 +257,7 @@ You keep a game's project status in Poof: its decisions, problems, evidence and 
 
 ## (a0) A game that does not exist yet
 With only an idea, the chat is your source. Before (a):
-1. Agree the idea, genre and platforms with the user; genre playbooks are in Poof's \`docs/knowledge/genres/\`, mechanic cards in \`docs/knowledge/mechanics/\`.
+1. Agree the idea, genre and platforms with the user; the user's Poof checkout has genre playbooks in \`docs/knowledge/genres/\` and mechanic cards in \`docs/knowledge/mechanics/\`.
 2. Choose \`engine.kind\`: \`web\` (Poof's own browser engine, phones and browsers, marketplace-ready), \`godot\`, \`unity\`, \`ue5\`, \`story\`, or \`other\` with its \`name\`.
 3. Only on Poof's own engine choose \`framework\`: \`web-action\` (action, cRPG, jRPG, tactics) or \`decision-story\`.
 4. Create an empty folder outside the Poof repo, \`git init\`, and propose \`pof.game.json\` as in (a). The repo holds the game and everything it uses; what only helps to make it lives in Poof (f).
@@ -269,7 +269,7 @@ With only an idea, the chat is your source. Before (a):
 2. Register the folder with \`poof_game_register { root: "<absolute path>" }\`.
 3. \`poof_status_get { gameId }\` answers "no project status yet" until your first write. \`poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }\` onboards it.
 
-The status has eight areas: vision, play, story, systems, look, tech, ship, rights. Old ids still work and mean their new one (\`knowhow.tests\` is \`tech.tests\`, \`knowhow.playtest\` is \`play.playtest\`, \`knowhow.certification\` is \`ship.certification\`, every \`production.*\` is \`ship.*\`). \`knowhow.framework\` and \`knowhow.rules\` are gone: they are your settings, not decisions.
+The status has eight areas: vision, play, story, systems, look, tech, ship, rights. Old ids still work (\`knowhow.tests\` is \`tech.tests\`); a retired one is refused with the reason.
 
 ## (b) Read before you write
 Read the game's files first. Prefer generated sources (status files, evidence JSON, version pins, CI) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
@@ -306,32 +306,32 @@ After drafting, ask in chat about decisions no file answers, one question per me
 If the user answers in batches, ask several related questions at once and write every answer they give. A decision worth comparing goes to the Decision Studio instead: the \`decide\` tools (\`pof_decide_open\`, \`pof_decide_add_round\`; \`council\` tools make variants) and the Hall, \`/?g=<gameId>&at=hall\` (one decision: \`&at=hall/decision:<gameId>:<dimension>\`). The owner's pick comes back as an answer in the inbox (i).
 
 ## (i) Every turn: read first
-Start every turn with \`poof_status_get { gameId }\` and take its \`next\` in order. When it names owner items, read them with \`poof_inbox { gameId }\`, do each \`todo\`, then settle it with \`poof_inbox_ack { gameId, id, state: "applied", note }\` (\`failed\` and the reason if you cannot). An unacked click expires after 7 days. A 409 means it was settled or replaced: read again.
+Start every turn with \`poof_status_get { gameId }\` and take its \`next\` in order. When it names owner items, read them with \`poof_inbox { gameId }\`, do each \`todo\`, then settle it with \`poof_inbox_ack { gameId, id, state: "applied", note }\` (\`failed\` and the reason if you cannot). An unacked click expires after 7 days. A 409 means it was settled or replaced: read again. \`unreadable\` is stored data Poof lost; \`next\` names the call. \`by: "you"\` is the owner: do not overwrite it unasked.
 
 ## (j) Tell the user what they will see
-After a pass, say briefly what the Floor Plan now shows: readiness, area states, the top problem and its choices, what waits for them, the next question.
+After a pass, say briefly what the Floor Plan now shows and what waits for them.
 
 ## Rooms
 The Floor Plan draws one room for each thing that has a source, so fill the source. No page draws a view (\`setView\`): write none.
 - Each collection of records is a room, and the imported files make Asset files. Each \`inventory\` group is a room too (weapons in Equipment, environments in Story, the rest in Assets). \`acts\` make Story acts, \`characters\` Characters, \`achievements\` Achievements, indicators (\`recordMetric\`) Tech, lore (\`setLore\`) Codex.
 - Poof reads quests, enemies and abilities from the game's files when it knows them: do not write those again.
-- A subject decided but not counted has a room too (economy, combat, controls, AI, saving). Vision shows how each group of decisions stands; the Hall shows work runs and what waits for the owner.
-Never restate what Poof derives: decisions by state, problems, evidence freshness, recent changes. **Ask, never invent**: every number comes from a file, a count or a check.
+- A subject decided but not counted has a room too. Vision shows how each group of decisions stands; the Hall shows work runs and what waits for the owner.
+Never restate what Poof derives. **Ask, never invent**: every number comes from a file, a count or a check.
 
 ## The game's records
-What the game is made of (items, enemies, levels, tracks: whatever it has) goes into collections you name in its own words. Poof draws a room for each collection and a page for each record.
+What the game is made of goes into collections you name in its own words, each a room with a page per record.
 \`{ op: "setRecords", collection: "<slug>", label, one?, group?, about?, parts?: ["Concept", "Model", "Prefab"], records: [{ id, name, category?, tags?, summary?, image?, files?, links?, data?, parts?, source? }] }\`
-- \`parts\` are the steps every record goes through, in order. A record reports each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names the file showing it. A part you do not know stays out: it reads unknown, not missing. No parts: give the record a \`state\`.
+- \`parts\` are the steps every record goes through, in order. A record reports each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names the file showing it; \`done\` without one Poof can read shows as Reported done (\`notProven\` lists them). A part you do not know stays out: it reads unknown, not missing. No parts: give the record a \`state\`.
 - \`data\` is free: the values the game itself uses, under its own names. Short values become columns and filters. \`links: [{ collection, id, why? }]\` join records.
 - \`files\` and \`image\` are paths (f). The answer's \`notFound\` names those in neither folder: fix them.
 - A field left out stays, \`null\` clears it. At most 500 records a call. \`group\`: equipment, story, assets, gameplay or core.
 - Read first with \`poof_records_get\`; update when the game changes. \`{ op: "removeRecords", collection, ids | all: true, reason }\` takes out what the game dropped.
 
 ## Production
-\`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. To change one thing: read the part (\`poof_status_get { part }\`), change it, write the whole part back with \`basedOn: { <part>: mark }\`. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
-- \`acts\`: the story spine in play order, \`[{ id: "prologue", label, minutes?, summary?, beats: [{ label, state, note? }] }]\`: every quest or story beat of the act. Bosses are characters; static canon stays in the docs.
-- \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
-- \`inventory\`: things you only count (what has data or files is a record), \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
+\`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. To change one thing: read the part (\`poof_status_get { part }\`), change it, write the whole part back with \`basedOn: { <part>: mark }\`; \`removed\` names what was dropped. Items take \`proof\` like record parts. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
+- \`acts\`: the story spine in play order, \`[{ id: "prologue", label, minutes?, summary?, beats: [{ label, state, note?, proof? }] }]\`: every quest or story beat of the act. Bosses are characters; static canon stays in the docs.
+- \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note?, proof? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
+- \`inventory\`: things you only count (what has data or files is a record), \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, proof?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
 - \`economy\` (after reading the economy decisions or files): \`[{ id, name, kind: currency|source|sink|converter|flow, state, quote, source, value?, ... }]\`; \`quote\` is the sentence it is read from, \`value\` only when a source states one.
 - \`achievements\` (when the game has an achievements file or a decision plans them): \`{ source, basis, planned?, items: [{ id, name, proof?, stages: { icon, conditions, implemented } }] }\`; wired is partial until \`proof\`, a file, shows it unlocks.
 When work lands, rewrite the part that changed.
@@ -394,7 +394,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   reason: { type: 'string', description: 'writeDecision: why (required for na and block). setStructure: why the structure overrides (or clears) the derived one (required). removeRecords: why they go (required).' },
   source: { type: 'string', description: 'writeDecision: where the answer came from, a repo-relative path plus line or key, or "chat". Kept when omitted.' },
   by: { type: 'string', description: 'Who decided: "Claude Code" (the default), "you" (the owner) or a person\'s name.' },
-  evidence: { ...obj({ name: STR, passed: BOOL, runRef: STR, checked: STR }, ['name', 'passed']), description: 'writeDecision evidence: the proof.' },
+  evidence: { ...obj({ name: STR, passed: BOOL, runRef: STR, checked: STR }, ['name', 'passed']), description: 'writeDecision with action evidence: the check, fields as addEvidence\'s.' },
   id: { type: 'string', description: 'openProblem (optional, default p-<8 hex>) / fixProblem (required): the problem id. logWork: the run id. recordMetric: the indicator id ("fps-low", "build-size").' },
   kind: { type: 'string', description: `openProblem: a lowercase slug (buildfail, desync, fps, stale-doc, ...). recordMetric: ${METRIC_KINDS.join(', ')}.` },
   severity: { type: 'string', enum: ['blocked', 'attention'], description: 'openProblem.' },
@@ -405,7 +405,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   note: { type: 'string', description: 'fixProblem: how it was fixed. logWork / thoughtProgress: what is happening now.' },
   name: { type: 'string', description: 'addEvidence: the check\'s name.' },
   passed: { type: 'boolean', description: 'addEvidence: did the check pass.' },
-  runRef: { type: 'string', description: 'addEvidence: a run id or report path.' },
+  runRef: { type: 'string', description: 'addEvidence: the report or log the check wrote, a path in the game\'s folder or Poof\'s. Without a file Poof can read, a pass is only reported.' },
   checked: { type: 'string', description: 'addEvidence: when the check ran (ISO instant).' },
   assets: {
     type: 'array',
@@ -475,17 +475,17 @@ const WRITE_FIELDS: Record<string, unknown> = {
   hall: { ...VIEW_BLOCKS(VIEW_HALL_MAX), description: `setView: the hall when the room or decision is open, 1..${VIEW_HALL_MAX} blocks.` },
   clear: { type: 'boolean', description: 'setView: true deletes the target\'s view (give it alone). setStructure: true (with reason) returns to the derived structure.' },
   acts: {
-    type: 'array', maxItems: 12, description: 'setProduction: the acts in play order (replaces the stored acts).',
+    type: 'array', maxItems: 12, description: 'setProduction: the acts in play order (replaces the stored acts): { id, label, minutes?, summary?, beats?: [{ label, state: done|partial|todo|na, note?, proof? }] }.',
     items: { type: 'object', properties: { id: { type: 'string', description: 'lowercase id: "prologue", "act1"' }, label: STR, minutes: { type: 'number' }, summary: STR, beats: { type: 'array', items: { type: 'object' } } }, required: ['id', 'label'] },
   },
   characters: {
     type: 'array', maxItems: 80,
-    description: 'setProduction: every character (replaces the stored list): { id, name, role?, image?: { path } | { asset }, acts: [actId], facets: { visual?, animation?, sound? } }, each facet { items: [{ label, state: done|partial|todo|na, note? }] }.',
+    description: 'setProduction: every character (replaces the stored list): { id, name, role?, image?: { path } | { asset }, acts: [actId], facets: { visual?, animation?, sound? } }, each facet { items: [{ label, state: done|partial|todo|na, note?, proof? }] }. proof: the file that shows it is done.',
     items: { type: 'object', properties: { id: STR, name: STR, role: STR, acts: { type: 'array', items: STR }, facets: { type: 'object' }, image: { type: 'object' } }, required: ['id', 'name', 'acts', 'facets'] },
   },
   inventory: {
     type: 'array', maxItems: 24,
-    description: 'setProduction: what else is made, grouped (replaces the stored groups): { id, room: "art"|"sound", kind, label, items: [{ name, state: done|partial|todo|na, act?, note?, image? }] }.',
+    description: 'setProduction: what else is made, grouped (replaces the stored groups): { id, room: "art"|"sound", kind, label, items: [{ name, state: done|partial|todo|na, act?, note?, proof?, image? }] }. proof: the file that shows it is done.',
     items: { type: 'object', properties: { id: STR, room: { type: 'string', enum: ['art', 'sound'] }, kind: { type: 'string', enum: [...new Set([...ART_KINDS, ...SOUND_KINDS])] }, label: STR, items: { type: 'array', items: { type: 'object' } } }, required: ['id', 'room', 'label', 'items'] },
   },
   metrics: {
@@ -603,7 +603,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + '`op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } '
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
       + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
-      + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; '
+      + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? } (stored, but no page draws it); '
       + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
@@ -636,6 +636,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: read the game\'s records'),
     description:
       'The game\'s own records as stored. With no collection: every collection with its parts and count. With `collection`: its records by id and name with the state of each part, 200 at a time (`next` is the `from` of the following page). With `collection` and `id`: one record in full. '
+      + '`state` is what was reported, not whether it is proven: setRecords answers `notProven` for the parts it is given, changed or not, and the record\'s page shows it. '
       + 'Read before you change records with poof_status_write setRecords.',
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game without records answers an empty list.' },
     inputSchema: obj({ gameId: GAME_ID, collection: { type: 'string', description: 'A collection id from the list.' }, id: { type: 'string', description: 'A record id of that collection.' }, from: { type: 'integer', minimum: 0, description: 'Where the page starts.' } }, ['gameId']),

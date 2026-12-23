@@ -28,7 +28,8 @@ import { publishStatusChanged } from '@/lib/game-status/events';
 import { labelFor } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, OutputKind } from '@/lib/council/types';
 import { isWellFormedGameId } from '@/lib/games/types';
-import { TEXT_MAX, isKnownDimension, recordOwnerAction } from '@/lib/game-status/writes';
+import { TEXT_MAX, isKnownDimension, recordOwnerAction, retiredReason, unknownDimension } from '@/lib/game-status/writes';
+import { RETIRED_DIMENSIONS, currentDimensionId } from '@pof-std/contracts';
 import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun, stopCouncilRun } from './councilPort';
 import { copyInto, copySourceRoots, fileInsideDir, roundDir } from './fileArea';
 import {
@@ -152,10 +153,13 @@ export function listExplorations(gameId: string, filter: { dimension?: string } 
 
 // ── open ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function openExploration(gameId: string, dimension: string, question: string, opts: { now?: Date } = {}): StudioResult<Exploration> {
+export function openExploration(gameId: string, asked: string, question: string, opts: { now?: Date } = {}): StudioResult<Exploration> {
   const res = guard(() => {
     gameOf(gameId);
-    if (!isKnownDimension(dimension)) refuse(`unknown dimension ${JSON.stringify(dimension)}: give a decision id of the status set (e.g. "look.animation")`);
+    if (asked in RETIRED_DIMENSIONS) refuse(retiredReason(asked));
+    // A renamed id means its new one, as in the status writes.
+    const dimension = typeof asked === 'string' ? currentDimensionId(asked) : asked;
+    if (!isKnownDimension(dimension)) refuse(unknownDimension(asked));
     const q = str(question, 'question', DIRECTION_MAX, true);
     const db = getStudioDb();
     const at = (opts.now ?? new Date()).toISOString();

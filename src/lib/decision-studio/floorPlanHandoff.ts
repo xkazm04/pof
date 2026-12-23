@@ -6,7 +6,7 @@
  *  - `logWork { title: HANDOFF_WORK_TITLE, state: 'planned' }` (by the agent), unless a run with that title exists
  *    (then it is reused, never duplicated);
  *  - a `studio_requests` row with `kind = 'handoff'` (the agent's Studio inbox, the same queue a "more" ask uses; no
- *    exploration, so `exploration_id` is `''`) whose direction tells the agent to run `HANDOFF_RECIPE` for the game.
+ *    exploration, so `exploration_id` is `''`) whose direction tells the agent to fill the Floor Plan.
  *
  * Idempotent. "Already handed off" is remembered by that request row: a game with any `kind = 'handoff'` request (in
  * any state) answers `already: true` and nothing is written. The work row is not the record (an agent may log a run
@@ -26,16 +26,19 @@ import { getStudioDb } from './studioDb';
 import { floorPlanUrl } from './urls';
 
 export { HANDOFF_WORK_TITLE };
-export const HANDOFF_RECIPE = 'docs/agents/floor-plan-handoff.md';
 export const HANDOFF_KIND = 'handoff';
 export const PRODUCTION_PHASE = 'production';
 
-/** The agent's request text: what happened, the recipe to run, and how to close it. */
+/**
+ * The agent's request text: what happened, what to do and how to close it. It names tools, not files: the agent works
+ * in the game's folder, where Poof's own documents (`docs/agents/floor-plan-handoff.md`) are not.
+ */
 export function handoffDirection(gameId: string, workId: string): string {
-  return `The owner finished onboarding in the Hall and moved ${gameId} to production on the Floor Plan. Run ${HANDOFF_RECIPE} for ${gameId}: `
-    + 'fill the seven rooms from the answers, the picked variants (with their images), the game repo and its reports through '
-    + `the status writes. Move work run ${workId} to running while you fill and to done when finished, then settle this request `
-    + 'done with a note naming every room that stayed empty and why.';
+  return `The owner finished onboarding in the Hall and moved ${gameId} to production on the Floor Plan. Fill the Floor Plan for ${gameId} `
+    + 'from the owner\'s answers, the picked variants (with their images), the game folder and its reports, by poof_status_guide '
+    + '(the game\'s records, Production, Tech indicators, Daily run). Every state comes from a file or a check; a gap stays a gap. '
+    + `Move work run ${workId} to running while you fill and to done when finished, then settle this request with poof_inbox_ack, `
+    + 'the note naming what stayed empty and why.';
 }
 
 interface HandoffRefs { requestId?: string; workId?: string; phase: string }

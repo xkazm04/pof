@@ -7,9 +7,10 @@ your Studio inbox that points here. Your job is to turn what the owner decided, 
 game folder holds into the plan's rooms, so the Floor Plan opens full rather than empty.
 
 The authority for every op and field is `poof_status_guide` (sections Production, Tech indicators, Daily run).
-Its Rooms section names seven rooms; the plan really has a room for each area it derives from the game's data
-([floor-plan.md](../architecture/floor-plan.md)), so follow the ops there and not the room list. This page is the order to apply the ops
-in and the sources to read for a game that came through the Studio.
+The plan has a room for each area it derives from the game's data
+([floor-plan.md](../architecture/floor-plan.md)). This page is the order to apply the ops in and the sources to read for
+a game that came through the Studio. The request in your inbox says the same in short, for a session that can not open
+this page.
 
 ## 0. Start the run
 - `poof_status_write { gameId, op: "logWork", id: <the planned run's id>, state: "running", note: "filling rooms" }`. Read the
@@ -59,8 +60,9 @@ list it in the report (step 8).
 - `quality`: test pass counts from the last test run.
 
 ## 7. Vision and timeline
-- The Vision room lists the vision, ship and rights decisions. It needs no write of its own.
-- `setView` and `setMeta { milestones }` are stored, but no page draws them. Write milestones only when the `ship.milestones` answer has dates, and do not tell the owner they will see them.
+- The Vision room lists the vision, ship and rights decisions, which need no write of their own, and the launch
+  timeline: `setMeta { launchAt?, launchLabel?, milestones? }`, only when the `ship.milestones` answer has dates.
+- `setView` is stored, but no page draws it: write no view.
 
 ## 8. Finish and report
 - Daily run: one `logWork` per real run that already happened (for example an overnight build: `done`, with what

@@ -298,13 +298,14 @@ facts themselves. An agent has no reason to write one today.
   in `orderedDimensions` order (area, then project size, then set order). Absent when none.
 - **Areas**, first match: `na` (nothing applies), `blocked`, `attention` (an open problem in the area), `asked`, `done`
   (nothing open, proposed or blocked), `waiting` (nothing settled), `partial`.
-- `history` is the newest 200 lines; `inbox` is `{ pending, oldestPendingAt? }`; `assets` is counted by stage and category.
+- `history` is the newest 200 lines; `inbox` is `{ pending, oldestPendingAt?, pendingDimensions?, pendingProblems? }`; `assets` is counted by stage and category.
 - **Ids** (`wireDimension`): every dimension read from the store (history lines, problems, evidence, inbox items) is
   shown as its current id: a renamed id as its new one, a retired id as its home. History rows keep the id they were
   written with; only the snapshot maps them, so every line stays a valid `DimensionId` of the set. A problem's `area`
   comes from the current set.
 - `views`: one entry per `gs_views` row, keyed by target (`{}` when none). A row whose JSON no longer parses, or no
-  longer passes `StatusViewSchema`, or whose target left the set, is skipped, never fatal.
+  longer passes `StatusViewSchema`, is left out of `views` and named in `unreadable`; one whose target left the set is left
+  out. Never fatal.
 - `meta.launchLabel` and `meta.milestones` (omitted if the stored JSON no longer parses).
 
 ## Routes
@@ -316,8 +317,8 @@ facts themselves. An agent has no reason to write one today.
 | GET | `/api/games/[gameId]/status/gate` | browser fetch | `{ token, expiresAt }` (10 min) |
 | POST | `/api/games/[gameId]/status/actions` | browser fetch + `x-poof-gate` | `recordOwnerAction`; `{ inboxId, snapshotAt, supersededId? }` |
 | POST | `/api/games/[gameId]/status/write` | `requireOperator`; the game resolves (`resolveGame`) | `{ op, ... }` as above |
-| GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items: InboxItem[] }`, oldest first |
-| POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }` |
+| GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items, studio, hasStatus }`, oldest first: `items` the clicks and thoughts (a Studio pick carries `payload.pick`), `studio` the requests and notices ([decision-studio.md](decision-studio.md)). Without `state=pending`, the stored items only. An id Poof does not know is refused |
+| POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }`; also settles the `rq-` and `nt-` ids of `studio` |
 | GET | `/api/games/[gameId]/thoughts/[id]` | `requireOperator` | `{ thought, brief? }` ([dispatch.md](dispatch.md)) |
 | GET | `/api/games/[gameId]/records` | - | the game's collections with their parts and counts; `?collection=<id>&from=<n>` a page of 200 records with the state of each part, and `next`; `&id=<record>` one record in full |
 | GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one picture, sound, video or 3D model from the game root or `~/.pof/games/<id>/`, Range supported. Limits: 64 MB, a model 128 MB, a video 4 GB. `&w=<width>` answers with a small WebP, of a video with a still of it (404 when none can be made, never the video) (`serveMedia`, `src/lib/floor/read/media.ts`) |
@@ -348,10 +349,10 @@ It mirrors the lists it names (write ops, decision actions, area ids, the game i
 |---|---|---|
 | `poof_status_guide` | none | how to onboard a game and keep it current, as instructions to the agent |
 | `poof_game_register {root}` | `POST /api/games` | registers the folder holding `pof.game.json` |
-| `poof_status_get {gameId, dimension?, thought?}` | `GET .../status`; `thought`: `GET .../thoughts/<id>` | a bounded summary: no decision map, no history, no view blocks (only `views: { targets, roomsMissing }`), lists capped at 40 with the rest counted; `dimension` returns one decision in full, `thought` one thought with its brief |
+| `poof_status_get {gameId, dimension?, state?, area?, part?, id?, from?, thought?}` | `GET .../status` (+ `.../status/inbox` for the turn read); `thought`: `GET .../thoughts/<id>` | with only `gameId` the turn read: `next` (order in `next.ts`), the owner's waiting items in short, every decision by id, unproven claims, open work, what is unreadable; `dimension` one decision in full, `state`/`area` those decisions, `part` problems, work, rooms, or one stored production part in full with its `mark` (`productionParts.ts`), `thought` one thought with its brief |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
 | `poof_records_get {gameId, collection?, id?, from?}` | `GET .../records` | none: the agent reads what is stored before it changes it |
-| `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click phrased as `said` + `todo`, the owner's note in `said`; never acks |
+| `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click, request and notice phrased as `said` + `todo`, the owner's note in `said`; never acks |
 | `poof_inbox_ack {gameId, id, state, note}` | `POST .../status/inbox/ack` | `note` is required |
 
 The agent only sees a click when it reads the inbox, so the agent can learn about clicks in two ways:

@@ -15,7 +15,7 @@ vi.mock('@/lib/decision-studio/councilPort', () => ({
 import { POST as handoffPOST } from '@/app/api/games/[gameId]/studio/handoff/route';
 import { floorPlanUrl, hallUrl, studioFileUrl } from '@/lib/decision-studio/urls';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
-import { HANDOFF_RECIPE, HANDOFF_WORK_TITLE, handOff } from '@/lib/decision-studio/floorPlanHandoff';
+import { HANDOFF_WORK_TITLE, handOff } from '@/lib/decision-studio/floorPlanHandoff';
 import { mediaOf, studioMedia } from '@/lib/decision-studio/media';
 import { addRound, listRequests, openExploration, submit } from '@/lib/decision-studio/studio';
 import type { Exploration } from '@/lib/decision-studio/types';
@@ -130,7 +130,8 @@ describe('handOff', () => {
     const reqs = listRequests(g);
     expect(reqs).toHaveLength(1);
     expect(reqs[0].id).toBe(r.requestId);
-    expect(reqs[0].direction).toContain(HANDOFF_RECIPE);
+    expect(reqs[0].direction).toContain('poof_status_guide');
+    expect(reqs[0].direction).not.toMatch(/docs\/|seven rooms/);
     expect(reqs[0].direction).toContain(r.workId as string);
   });
 
