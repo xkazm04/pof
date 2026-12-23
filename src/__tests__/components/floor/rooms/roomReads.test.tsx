@@ -60,3 +60,20 @@ describe('the request for the agent when the browser refuses the copy', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('a room that cannot be drawn', () => {
+  it('says so inside its own frame: the rail stays, and another room opens', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const broken: FloorSource = { ...fixtureSource, l1: async (g, r) => {
+      const got = await fixtureSource.l1(g, r);
+      return r === 'characters' && got.ok && got.data ? { ok: true, data: { ...got.data, rows: got.data.rows.map((x) => ({ ...x, coverage: null as never })) } } : got;
+    } };
+    const { container: c, rerender } = render(page(broken));
+    await waitFor(() => expect(c.querySelector('[role="alert"]')).not.toBeNull());
+    expect(c.querySelectorAll('[data-role="l1-rail"] nav button').length).toBeGreaterThan(1);
+    rerender(page(broken, 'enemies'));
+    await waitFor(() => expect(rows(c)).toBeGreaterThan(0));
+    expect(c.querySelector('[role="alert"]')).toBeNull();
+    quiet.mockRestore();
+  });
+});

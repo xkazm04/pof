@@ -15,6 +15,7 @@ import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
 import type { FloorSource } from '../data/floorSource';
 import { intentProps, prefetchRecord } from '../data/prefetch';
+import { SurfaceBoundary } from '../l2/SurfaceBoundary';
 import { artResolver, variantFor } from '../plan/symbols';
 import { listOwner, readPlace } from './model/listUrl';
 import { neighbour, roomPlan, wingLabel, wingRooms } from './model/rail';
@@ -116,13 +117,15 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
           )}
           {!body && <RoomKeysOnly root={root} back={onBack} prev={step(-1)} next={step(1)} />}
           {data && !data.failed && (body && data.collection ? (
-            <RoomBody
-              key={`${gameId}/${shown}/${lines}`}
-              rootRef={root} gameId={gameId} gameTitle={gameTitle ?? data.l0?.meta.title ?? gameId} room={shown}
-              home={data.collection} dialogue={data.guest} voice={data.voice} view={lines} onView={(v) => setView({ room: shown, v })}
-              index={data.index} sum={sum} wing={wing} group={group} symbol={symbol} hint={hint.api} mediaUrl={mediaUrl}
-              onOpen={openRecord} onIntent={onIntent} onBack={onBack} onPrev={step(-1)} onNext={step(1)}
-            />
+            <SurfaceBoundary key={attempt} of={data} what="This room" name={sum?.label ?? data.collection.title} backTitle="Floor Plan" onBack={onBack} onRetry={() => setAttempt((n) => n + 1)}>
+              <RoomBody
+                key={`${gameId}/${shown}/${lines}`}
+                rootRef={root} gameId={gameId} gameTitle={gameTitle ?? data.l0?.meta.title ?? gameId} room={shown}
+                home={data.collection} dialogue={data.guest} voice={data.voice} view={lines} onView={(v) => setView({ room: shown, v })}
+                index={data.index} sum={sum} wing={wing} group={group} symbol={symbol} hint={hint.api} mediaUrl={mediaUrl}
+                onOpen={openRecord} onIntent={onIntent} onBack={onBack} onPrev={step(-1)} onNext={step(1)}
+              />
+            </SurfaceBoundary>
           ) : (
             <EmptyRoom
               room={room} gameId={gameId} absent={Boolean(l0) && !sum && !data.collection}
