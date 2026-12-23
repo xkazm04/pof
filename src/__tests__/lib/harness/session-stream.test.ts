@@ -58,3 +58,14 @@ describe('spawnClaudeSession reads a line however it is split', () => {
     expect(s.sessionId).toBe('sess-1');
   });
 });
+
+describe('a CLI that exits before it reads the prompt', () => {
+  it('fails that session with the reason instead of crashing the process', async () => {
+    const done = spawnClaudeSession('p', { cwd: '.', timeoutMs: 60_000 });
+    expect(() => proc.stdin.emit('error', new Error('write EPIPE'))).not.toThrow();
+    proc.emit('close', 1);
+    const s = await done;
+    expect(s.exitCode).toBe(1);
+    expect(s.errors.join(' ')).toContain('Could not send the prompt: write EPIPE');
+  });
+});

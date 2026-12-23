@@ -265,7 +265,9 @@ export function spawnClaudeSession(
     let costUsd: number | undefined;
     const errors: string[] = [];
 
-    // Send prompt via stdin
+    // Send prompt via stdin. A CLI that is missing or dies at once closes the pipe first, and an
+    // unhandled stream error would take down this whole process, run state and sibling sessions included.
+    proc.stdin.on('error', (err: Error) => { errors.push(`Could not send the prompt: ${err.message}`); });
     proc.stdin.write(prompt);
     proc.stdin.end();
 
