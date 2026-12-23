@@ -7,6 +7,7 @@
  * A synthetic collection (`synthetic: true`, ids `syn-`) is a dev and test fixture, never the game's (decision 6).
  */
 import { z } from 'zod';
+import { MilestoneSchema } from '@pof-std/contracts';
 import { ECONOMY_KINDS } from '@/lib/floor/states';
 import { Count, Id, JsonValueSchema, RawState, ShortText, Text } from './shared';
 
@@ -62,6 +63,10 @@ export const FactSchema = z.strictObject({
   /** An indicator's target and its direction, both or neither; whether it is met is `model/target`'s `meetsTarget`, never stored. */
   target: z.number().optional(),
   better: z.enum(['higher', 'lower']).optional(),
+  /** The device it was measured on: the same indicator on two devices is two facts. */
+  device: ShortText.optional(),
+  /** Earlier values, oldest first; the current one is `value`. */
+  history: z.array(z.strictObject({ at: z.string().max(40), value: z.number() })).max(30).optional(),
   source: Text,
 });
 
@@ -91,6 +96,13 @@ export const EconomyItemSchema = z.strictObject({
 });
 export type EconomyItem = z.infer<typeof EconomyItemSchema>;
 
+/** When the game is to be out and the steps on the way, as the status record states them; what it does not state is absent. */
+export const TimelineSchema = z.strictObject({
+  launchAt: z.string().max(40).optional(),
+  launchLabel: ShortText.optional(),
+  milestones: z.array(MilestoneSchema).min(1).optional(),
+});
+
 export const FloorL1Schema = z.strictObject({
   gameId: Id,
   /** The L0 area id the room opens from. */
@@ -103,6 +115,7 @@ export const FloorL1Schema = z.strictObject({
   proposedNode: z.boolean().optional(),
   kindHint: z.enum(['table', 'library', 'story', 'info']),
   kindHintBasis: ShortText.optional(),
+  timeline: TimelineSchema.optional(),
   rows: z.array(RowSchema),
   /** Fields of the rows' own that a table may show as columns and a filter may name (a game's own data has its own names). */
   columns: z.array(Id).optional(),
