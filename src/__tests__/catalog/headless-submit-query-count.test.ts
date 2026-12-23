@@ -34,7 +34,7 @@ import { submitStepArtifact } from '@/lib/catalog/headless';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { seededEntities } from '@/lib/catalog/seed';
 import { stepsForProfile } from '@/lib/catalog/stepScope';
-import { canonProfileOf } from '@/lib/games/canonProfiles';
+import { canonProfileOf } from '@/lib/catalog/canon/profiles';
 
 describe('submitStepArtifact — verdict reads per submit', () => {
   it('does not re-read the catalog verdicts once per produced step', () => {

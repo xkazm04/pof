@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LabTheme } from './theme';
 import type { ProjectRule, RuleCategory } from '@/lib/catalog/canon/types';
-import { CANON_PROFILES, DEFAULT_CANON_PROFILE, profileOfRule } from '@/lib/games/canonProfiles';
+import { CANON_PROFILES, DEFAULT_CANON_PROFILE, profileOfRule } from '@/lib/catalog/canon/profiles';
 import { TabBar } from '@/components/ui/TabBar';
 import { LAB_TABBAR_SCOPE } from './game/cockpit/cockpitTabs';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';

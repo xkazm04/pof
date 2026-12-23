@@ -30,7 +30,7 @@ import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
 import '@/lib/catalog/pipelines/registry.generated'; // side-effect: register all pipelines
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import type { AuthoredProvenance, EntityProvenance, StoredCatalogEntity } from '@/lib/catalog/types';
-import { CANON_PROFILES } from '@/lib/games/canonProfiles';
+import { CANON_PROFILES } from '@/lib/catalog/canon/profiles';
 import type { Result } from '@/types/result';
 
 /**

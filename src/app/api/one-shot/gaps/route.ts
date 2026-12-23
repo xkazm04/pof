@@ -3,7 +3,7 @@ import { analyzeCatalog } from '@/lib/catalog/gap-analysis';
 import { rankCatalogGaps } from '@/lib/catalog/gap-analysis/rankGaps';
 import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
 import { seededEntities } from '@/lib/catalog/seed';
-import { DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
+import { DEFAULT_CANON_PROFILE } from '@/lib/catalog/canon/profiles';
 
 /**
  * GET /api/one-shot/gaps

@@ -864,8 +864,8 @@ All generic controls live in `src/components/layout-lab/ui/` and consume the tok
 **Shared pieces live outside the lab's step folders**, so `/status`, `/story`, lib and API routes can import them:
 `src/components/ui/InlineErrorRetry.tsx`, `src/components/ui/three/` (`GlbViewer`, `GlbPreviewPanel`),
 `src/components/layout-lab/ui/` (`ChartPanel`, `DataTable`, `controls`), `src/lib/seed-data/` (seed tables),
-`src/lib/legacy-types/<area>/` (pure types and constants), `src/lib/game-director/findingFix.ts` and
-`src/lib/games/canonProfiles.ts`. `resolveUeRoot`/`ueRootExists` are owned by
+`src/lib/legacy-types/<area>/` (pure types and constants) and `src/lib/game-director/findingFix.ts`. A canon profile's
+id and title are `src/lib/games/canonProfiles.ts`; its rules and style are `src/lib/catalog/canon/profiles.ts`. `resolveUeRoot`/`ueRootExists` are owned by
 `src/lib/games/ueBinding.ts` (re-exported by `ueStaticCheckers`), with the lazy server-only fs accessor in `src/lib/server-node-modules.ts`.
 New code imports these homes, never the old module paths.
 

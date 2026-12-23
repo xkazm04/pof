@@ -20,7 +20,7 @@ import { UI_TIMEOUTS } from '@/lib/constants';
 import { oneShotProjectDir } from '@/lib/one-shot/projectDir';
 import { itemsStepSpec } from '@/components/layout-lab/itemsLabelOwner';
 import type { LabEntity } from '@/components/layout-lab/useLabCatalogData';
-import { labIdentityOf } from '@/lib/games/canonProfiles';
+import { labIdentityOf } from '@/lib/catalog/canon/profiles';
 import type { StepEvidence } from '@/components/layout-lab/steps/shared/stepEvidence';
 import type { LibraryAsset } from '@/types/asset-library';
 import type { AcceptanceStatus, AcceptanceTier } from '@/lib/catalog/acceptance/types';

@@ -7,7 +7,7 @@ import '@/lib/catalog/pipelines/registry.generated';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { buildStepProducePrompt } from '@/lib/catalog/stepPrompt';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
-import { canonProfileOf, rulesForProfile, profileOfRule, CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
+import { canonProfileOf, rulesForProfile, profileOfRule, CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/catalog/canon/profiles';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 
 const D1_WORLD: ProjectRule = {

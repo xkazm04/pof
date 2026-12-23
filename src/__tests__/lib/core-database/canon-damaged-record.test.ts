@@ -36,7 +36,7 @@ afterAll(() => {
 it('a damaged list of offered rules is reported, and neither stops the canon nor brings a deleted rule back', async () => {
   const first = await restarted();
   const rules = first.listRules();
-  const { CANON_PROFILES, DEFAULT_CANON_PROFILE } = await import('@/lib/games/canonProfiles');
+  const { CANON_PROFILES, DEFAULT_CANON_PROFILE } = await import('@/lib/catalog/canon/profiles');
   const profile = Object.values(CANON_PROFILES).find((p) => p.id !== DEFAULT_CANON_PROFILE && p.seed.length > 0)!;
   const deleted = profile.seed[0].id;
   first.deleteRule(deleted);

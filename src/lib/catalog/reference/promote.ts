@@ -9,7 +9,7 @@
  */
 import { jsonUnsafeKeys } from '@/lib/catalog/entityPayload';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
-import { CANON_PROFILES, canonProfileOf } from '@/lib/games/canonProfiles';
+import { CANON_PROFILES, canonProfileOf } from '@/lib/catalog/canon/profiles';
 import type { ReferenceWrapper } from './wrapper';
 
 export interface PromoteSelection {

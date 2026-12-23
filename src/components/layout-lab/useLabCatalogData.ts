@@ -1,6 +1,6 @@
 'use client';
 
-import type { LabReference } from '@/lib/games/canonProfiles';
+import type { LabReference } from '@/lib/catalog/canon/profiles';
 import { useMemo } from 'react';
 import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
 import { useCatalogStore } from '@/stores/catalogStore';

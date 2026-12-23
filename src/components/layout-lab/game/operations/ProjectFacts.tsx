@@ -6,7 +6,7 @@ import { useCanonStore } from '@/components/layout-lab/canonStore';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { Button } from '@/components/layout-lab/ui/Button';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { CANON_PROFILES, rulesForProfile } from '@/lib/games/canonProfiles';
+import { CANON_PROFILES, rulesForProfile } from '@/lib/catalog/canon/profiles';
 import { engineStateOf, type EngineState } from '@/lib/games/scope';
 import type { GameDef } from '@/lib/games/types';
 import { useApiRead } from '../cockpit/cockpitData';

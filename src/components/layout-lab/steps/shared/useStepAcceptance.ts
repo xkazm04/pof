@@ -1,6 +1,6 @@
 'use client';
 
-import { canonProfileOf } from '@/lib/games/canonProfiles';
+import { canonProfileOf } from '@/lib/catalog/canon/profiles';
 import { useMemo } from 'react';
 import { useEntitySteps, type LabStepArtifact } from '../../labPipelineStore';
 import { buildLabCheckerContext } from '../../labCheckerContext';

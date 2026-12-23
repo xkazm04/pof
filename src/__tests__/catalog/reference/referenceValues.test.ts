@@ -5,7 +5,7 @@ import '@/lib/catalog/pipelines/registry.generated';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { buildStepProducePrompt } from '@/lib/catalog/stepPrompt';
 import { REFERENCE_MAX_CHARS, entityValuesBlock, referenceValuesBlock } from '@/lib/catalog/referenceValues';
-import { labIdentityOf } from '@/lib/games/canonProfiles';
+import { labIdentityOf } from '@/lib/catalog/canon/profiles';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
 import { MONSTER_DERIVE } from '@/lib/catalog/reference/derive';
 

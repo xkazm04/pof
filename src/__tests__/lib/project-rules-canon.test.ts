@@ -17,7 +17,7 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
-import { allShippedRules } from '@/lib/games/canonProfiles';
+import { allShippedRules } from '@/lib/catalog/canon/profiles';
 import { DIABLO1_CANON } from '@/lib/catalog/canon/profiles/diablo1';
 
 // Every profile's shipped rules (PoF's CANON_SEED + each canon profile's seed, /diablo W01).

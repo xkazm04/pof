@@ -8,7 +8,7 @@ import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
 import { buildStepProducePrompt } from '@/lib/catalog/stepPrompt';
 import { stepsForProfile } from '@/lib/catalog/stepScope';
 import { seedAllCatalogs } from '@/lib/catalog/sections';
-import { labIdentityOf } from '@/lib/games/canonProfiles';
+import { labIdentityOf } from '@/lib/catalog/canon/profiles';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
 import { ruleReach } from '@/lib/catalog/canon/ruleReach';
 import { validateRuleDraft } from '@/lib/catalog/canon/validation';

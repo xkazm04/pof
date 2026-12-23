@@ -7,7 +7,7 @@
 import type Database from 'better-sqlite3';
 import { addMissingColumns } from '@/lib/db-utils';
 import type { StyleDna } from './style-dna';
-import { CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
+import { CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/catalog/canon/profiles';
 import type { SubjectClass } from '@/lib/catalog/canon/subjectClass';
 import { logger } from '@/lib/logger';
 

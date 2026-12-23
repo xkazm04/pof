@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { analyzeCatalog } from '@/lib/catalog/gap-analysis';
 import { seededEntities } from '@/lib/catalog/seed';
-import { DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
+import { DEFAULT_CANON_PROFILE } from '@/lib/catalog/canon/profiles';
 
 /**
  * POST /api/one-shot/analyze

@@ -22,7 +22,7 @@ import { intakeContextFor, parseIntakeCallback } from '@/lib/catalog/intake/pars
 import { upsertGameEntityFile, upsertGameRuleFile } from '@/lib/catalog/intake/files';
 import type { IntakeDecision, IntakeProposal, IntakeStatus, StoredIntakeProposal } from '@/lib/catalog/intake/types';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
-import { profileOfRule } from '@/lib/games/canonProfiles';
+import { profileOfRule } from '@/lib/catalog/canon/profiles';
 import type { Result } from '@/types/result';
 
 let ensuredDb: Database.Database | null = null;

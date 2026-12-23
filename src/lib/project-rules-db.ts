@@ -20,7 +20,7 @@ import { addMissingColumns, parseJsonColumn, readJsonCell } from '@/lib/db-utils
 import { logger } from '@/lib/logger';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
-import { CANON_PROFILES, DEFAULT_CANON_PROFILE, allShippedRules } from '@/lib/games/canonProfiles';
+import { CANON_PROFILES, DEFAULT_CANON_PROFILE, allShippedRules } from '@/lib/catalog/canon/profiles';
 import { canonTextHash, planCanonSync, toCanonDrift, type CanonDrift, type CanonRow, type CanonSyncPlan } from '@/lib/catalog/canon/canonSync';
 import { GAME_IDS, type GameId } from '@/lib/games/types';
 import { readGameCanon } from '@/lib/catalog/intake/files';

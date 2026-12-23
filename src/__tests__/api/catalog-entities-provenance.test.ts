@@ -14,7 +14,7 @@ vi.hoisted(() => {
 
 import { GET, POST } from '@/app/api/catalog-entities/route';
 import { listEntities, deleteEntity, type PersistedCatalogEntity } from '@/lib/catalog-db';
-import { canonProfileOf } from '@/lib/games/canonProfiles';
+import { canonProfileOf } from '@/lib/catalog/canon/profiles';
 import { gameOfEntity } from '@/lib/games/registry';
 
 const CATALOG = 'bestiary';
