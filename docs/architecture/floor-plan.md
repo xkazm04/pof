@@ -54,6 +54,8 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
   compares each row with its page: name, state and every step. `l2-agreement.test.ts` holds the cases an empty store cannot
   show (a picture that is gone, a line in two beats, a speaker under another id). A new kind of page joins the first by itself.
 - **A store that fails is not an empty one.** `read/storeRead.ts` lets the page build and puts one warning in the log.
+  A stored lore document or a quest folder that can not be read keeps its room on the plan with that reason, and
+  `/floor/lore` answers an error instead of `null`; every 500 of a read route is one line in the server's log (`read/serve.ts`).
 - **A stored pass can still be blocked.** `read/l2/stepBlocked.ts` finds steps whose own text says they were blocked or
   not run; they read Partial with that reason. The stored verdict is not touched.
 - **Reader text holds no code names.** `read/internalWords.ts` finds them; the original text goes under Sources.

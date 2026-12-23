@@ -10,6 +10,7 @@
  *  - the agent-written lore and survey documents (`gs_lore`, `gs_survey`), parsed through their contracts.
  */
 import path from 'node:path';
+import type { z } from 'zod';
 import { LoreSchema, SurveySchema, type Lore, type Survey } from '@pof-std/contracts';
 import { builtInGame } from '@/lib/games/registry';
 import { gameRootFor } from '@/lib/games/gameRoot';
@@ -20,13 +21,14 @@ import { readCombatLab, type SourceDir } from '@/lib/games/combatLab/readCombatL
 import { resolveSources } from '@/lib/games/combatLab/combatSources';
 import type { CombatTable, CombatTableKey } from '@/lib/games/combatLab/combatTypes';
 import { contractsLedger } from '@/lib/catalog/pipelines/contracts/contractsSync';
-import { floorDocRow } from '@/lib/game-status/floorWrites';
+import { floorDocRow, type FloorDoc } from '@/lib/game-status/floorWrites';
 import { parseJsonWith } from '@/lib/floor/door';
 import fs from 'node:fs';
 import { QUESTS_REL } from '@/lib/catalog/pipelines/contracts/contractsSnapshot';
 import { resolveGamesRoot } from '@/lib/games/intake/files';
 import { fileStamp, dependOn, dependOnFile } from './deps';
 import { hasTable, marks, perRead, type FloorGame } from './game';
+import { storeRead } from './storeRead';
 
 export type CombatRows = CombatTable['rows'];
 
@@ -98,17 +100,15 @@ function ledgerStamp(): string {
   try { return JSON.stringify(contractsLedger(undefined, new Date(0))); } catch (e) { return e instanceof Error ? e.message : 'unreadable'; }
 }
 
+/** The game id whose quest ledger this game reads, or undefined when it has none. */
+export const questLedgerId = (game: FloorGame): string | undefined => game.dataIds.find((d) => QUEST_LEDGER_IDS.includes(d));
+
+/** The ledger's quests; undefined when the game has none, or (`questLedgerId` names one, the log says why) it could not be read. */
 export function questLedger(game: FloorGame): { gameId: string; quests: LedgerQuest[] } | undefined {
-  const id = game.dataIds.find((d) => QUEST_LEDGER_IDS.includes(d));
+  const id = questLedgerId(game);
   if (!id) return undefined;
   dependOn('quest-ledger', ledgerStamp);
-  return perRead(game, 'quest-ledger', () => {
-    try {
-      return { gameId: id, quests: contractsLedger() };
-    } catch {
-      return undefined;
-    }
-  });
+  return perRead(game, 'quest-ledger', () => storeRead('the quest ledger', undefined, () => ({ gameId: id, quests: contractsLedger() })));
 }
 
 export interface VoiceLineRow {
@@ -150,17 +150,35 @@ export function voiceCoverage(v: Record<string, number> | undefined): 'done' | '
   return v && Object.values(v).some((n) => n > 0) ? 'partial' : 'missing';
 }
 
-/** The agent-written lore of the game (`setLore`), or undefined when none (or the stored one no longer parses). */
-export function storedLore(game: FloorGame): { lore: Lore; by: string; at: string } | undefined {
-  const row = floorDocRow(game.db, 'lore', game.id);
-  if (!row) return undefined;
-  const r = parseJsonWith(LoreSchema, row.body_json);
-  return r.ok ? { lore: r.data, by: row.by, at: row.updated_at } : undefined;
+/**
+ * A document an agent wrote for the game: undefined when none was written, `'broken'` when one is stored that no longer
+ * fits its contract (logged once). `what` names it in plain words. Parsed once per read.
+ */
+export function floorDoc<T>(game: FloorGame, doc: FloorDoc, what: string, schema: z.ZodType<T>): { data: T; by: string; at: string } | 'broken' | undefined {
+  return perRead(game, `doc:${doc}`, () => {
+    const row = floorDocRow(game.db, doc, game.id);
+    if (!row) return undefined;
+    return storeRead<{ data: T; by: string; at: string } | 'broken'>(`${what} stored for ${game.id}`, 'broken', () => {
+      const r = parseJsonWith(schema, row.body_json);
+      if (!r.ok) throw new Error(r.error);
+      return { data: r.data, by: row.by, at: row.updated_at };
+    });
+  });
 }
 
+const loreDoc = (game: FloorGame) => floorDoc(game, 'lore', 'the lore', LoreSchema);
+
+/** The agent-written lore of the game (`setLore`), or undefined when none can be read (`loreBroken` tells the two apart). */
+export function storedLore(game: FloorGame): { lore: Lore; by: string; at: string } | undefined {
+  const d = loreDoc(game);
+  return d && d !== 'broken' ? { lore: d.data, by: d.by, at: d.at } : undefined;
+}
+
+/** What the owner reads where lore is stored but can not be shown. */
+export const LORE_BROKEN = 'The lore stored for this game can no longer be read. Ask the agent to write it again.';
+export const loreBroken = (game: FloorGame): boolean => loreDoc(game) === 'broken';
+
 export function storedSurvey(game: FloorGame): Survey | undefined {
-  const row = floorDocRow(game.db, 'survey', game.id);
-  if (!row) return undefined;
-  const r = parseJsonWith(SurveySchema, row.body_json);
-  return r.ok ? r.data : undefined;
+  const d = floorDoc(game, 'survey', 'the survey', SurveySchema);
+  return d && d !== 'broken' ? d.data : undefined;
 }

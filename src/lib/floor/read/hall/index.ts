@@ -6,10 +6,8 @@
  * Honesty: a game with no status snapshot has no decision source (`game.decisions.state = 'no-source'`), never a 0;
  * an answer is shown only as recorded; only `agents.demo` is invented, every row says `demo: true`, never in production.
  */
-import { FloorStructureSchema } from '@pof-std/contracts';
-import { floorDocRow } from '@/lib/game-status/floorWrites';
-import { parseJsonWith } from '@/lib/floor/door';
-import { hasTable, type FloorGame } from '@/lib/floor/read/game';
+import type { FloorGame } from '@/lib/floor/read/game';
+import { storedStructure } from '@/lib/floor/read/l0/structure';
 import type { FloorHall } from '@/lib/floor/types';
 import { buildDecisions, hallAreas, hallDecisionStates } from './decisions';
 import { buildExplorations } from './explorations';
@@ -43,11 +41,8 @@ export const HALL_SOURCES: Readonly<Record<string, { kind: string; ref: string }
 
 /** The plan's area ids when an agent set the structure; otherwise undefined (links are then omitted, never guessed). */
 function structureAreaIds(game: FloorGame): ReadonlySet<string> | undefined {
-  if (!hasTable(game.db, 'gs_floor_structure')) return undefined;
-  const row = floorDocRow(game.db, 'structure', game.id);
-  if (!row) return undefined;
-  const s = parseJsonWith(FloorStructureSchema, row.body_json);
-  return s.ok ? new Set(s.data.areas.map((a) => a.id)) : undefined;
+  const s = storedStructure(game);
+  return s && new Set(s.structure.areas.map((a) => a.id));
 }
 
 /** The snapshot's meta words (absent ones omitted). */

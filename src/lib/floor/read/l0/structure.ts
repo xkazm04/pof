@@ -15,9 +15,8 @@
 import { FloorStructureSchema, type FloorStructure } from '@pof-std/contracts';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { isAreaMeasured } from '@/lib/floor/states';
-import { floorDocRow } from '@/lib/game-status/floorWrites';
-import { parseJsonWith } from '@/lib/floor/door';
 import type { FloorGame } from '../game';
+import { floorDoc } from '../sources';
 
 export const DEFAULT_GROUPS: FloorL0['groups'] = [
   { id: 'equipment', label: 'Equipment', order: 0 },
@@ -29,11 +28,10 @@ export const DEFAULT_GROUPS: FloorL0['groups'] = [
 
 export interface StoredStructure { structure: FloorStructure; by: string; at: string }
 
+/** The agent's plan structure, or undefined: none was set, or the stored one can no longer be read (logged; the default plan is drawn). */
 export function storedStructure(game: FloorGame): StoredStructure | undefined {
-  const row = floorDocRow(game.db, 'structure', game.id);
-  if (!row) return undefined;
-  const r = parseJsonWith(FloorStructureSchema, row.body_json);
-  return r.ok ? { structure: r.data, by: row.by, at: row.updated_at } : undefined;
+  const d = floorDoc(game, 'structure', 'the plan structure', FloorStructureSchema);
+  return d && d !== 'broken' ? { structure: d.data, by: d.by, at: d.at } : undefined;
 }
 
 export interface Structured {

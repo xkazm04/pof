@@ -18,7 +18,7 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import type { FloorL0Area } from '@/lib/floor/types';
 import { compact, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { combatTables, questLedger, storedLore, voiceLines } from '../sources';
+import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
 import { dimensionsOf } from './roomDimensions';
@@ -158,6 +158,8 @@ export function snapshotAreas(game: FloorGame): Area[] {
       note: voices.lines ? 'Dialogue and voice are shown inside Quests' : undefined,
       source: `quest ledger (GET /api/games/${ledger.gameId}/quests) + the voices of its lines (read/l2/questVoice)`,
     });
+  } else if (questLedgerId(game)) {
+    out.push({ id: 'quests', group: 'story', label: 'Quests', state: 'no-source', metrics: [], note: 'The game\u2019s quest files could not be read, so nobody can say how many quests there are' });
   }
 
   const lore = storedLore(game);
@@ -183,7 +185,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       source: `lore written by ${lore.by} (setLore, ${lore.at}): ${c.characters.total} characters, ${c.places.total} places, ${c.threads.total} threads, ${c.factions.total} factions; ${c.gaps.total} named holes`,
     });
   } else {
-    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: 'No agent has read this game\u2019s story documents yet' });
+    out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: loreBroken(game) ? LORE_BROKEN : 'No agent has read this game\u2019s story documents yet' });
   }
   const achievements = achievementsArea(prod?.achievements);
   if (achievements) out.push(achievements);
