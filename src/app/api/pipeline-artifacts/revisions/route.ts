@@ -3,7 +3,7 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { listRevisions, getRevision } from '@/lib/pipeline-artifacts-db';
 import { artifactCommitDeps, gradeArtifact, hasRegisteredChecker } from '@/lib/catalog/headless';
-import { commitArtifact, deriveVerdict } from '@/lib/catalog/artifactCommit';
+import { commitArtifact, deriveVerdict, stepScopeRefusal } from '@/lib/catalog/artifactCommit';
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter } from '@/lib/test-gate-runner/drain-lease';
 
 /**
@@ -71,6 +71,9 @@ export async function POST(req: NextRequest) {
     const producer = { status: rev.status, ...(rev.tier ? { tier: rev.tier } : {}), ...(rev.reason ? { reason: rev.reason } : {}) };
 
     if (body.dryRun === true) {
+      // The restore refuses a step the entity does not have: say so here, not a verdict it would never store.
+      const refusal = stepScopeRefusal(rev.catalogId, rev.entityId, rev.step);
+      if (refusal) return apiError(refusal, 404);
       const { graded, raw } = gradeArtifact(rev.catalogId, rev.step, rev.data, rev.entityId);
       const { status, tier, reason } = deriveVerdict({
         catalogId: rev.catalogId, step: rev.step, graded, raw, producer, hasRegisteredChecker,
