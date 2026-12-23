@@ -29,7 +29,7 @@ import capabilityBenchmarksJson from './capability-benchmarks.json';
 import { deliverableClassOf } from '@/lib/judge/dimensions';
 import { getHeadlessFact, getStepFact, isSyntheticEntity, judgedContentOfRow, type FactAddress, type HeadlessLookup, type StepFact } from './statusModel';
 import { verdictProvenance, type JudgedContent } from '@/lib/catalog/acceptance/judgeBridge';
-import { RUBRIC_VERSION, rubricOf } from '@/lib/judge/rubrics';
+import { RUBRIC_VERSION, isFutureRubric, rubricOf } from '@/lib/judge/rubrics';
 import type { JudgeVerdict } from './judge-verdicts-db';
 import type { ArtifactVerdictRow } from '@/lib/pipeline-artifacts-db';
 
@@ -346,7 +346,7 @@ function contentBinding(v: JudgeVerdict, content: JudgedContent | undefined) {
 /**
  * Latest verdict per (judge, catalog|entity|step), skipping synthetic fixtures. llm-panel
  * verdicts must carry rubric>=3 (the strict canon-aware bar); vlm/human verdicts are NOT
- * rubric-gated (both predate the rubric column). Each judge stream is kept independently so
+ * held to that minimum (both predate the rubric column). Each judge stream is kept independently so
  * a cell can be scored by its OWN step's audited judge class.
  *
  * ── Content binding ────────────────────────────────────────────────────────────
@@ -376,6 +376,9 @@ function latestVerdictsByJudge(
   for (const v of verdicts) {
     if (isSyntheticEntity(v.entityId)) continue;
     if (v.judge === 'llm-panel' && (v.rubricVersion ?? 1) < MIN_PANEL_RUBRIC) continue;
+    // A rubric this build does not hold is a scale nobody here can read (`isFutureRubric`):
+    // the map never lets such a pass elevate a cell, so it is no evidence for the class either.
+    if (isFutureRubric(v)) continue;
     if (contentBinding(v, content(v)) === 'stale') continue;
     const key = `${v.judge}|${v.catalogId}|${v.entityId}|${v.step}`;
     const prev = latest.get(key);

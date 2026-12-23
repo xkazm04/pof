@@ -83,6 +83,12 @@ describe('vlm-stream aggregation (2d-art)', () => {
     expect(row(build([at(10)]), '2d-art').median).toBe(10);
   });
 
+  it('a verdict under a rubric this build does not hold is no evidence', () => {
+    const rows = build([vlm('items', 'e1', ICON, 95, { rubricVersion: RUBRIC_VERSION + 1 }), vlm('items', 'e2', ICON, 60, { rubricVersion: RUBRIC_VERSION })]);
+    expect(row(rows, '2d-art').n).toBe(1);
+    expect(row(rows, '2d-art').median).toBe(60);
+  });
+
   it('an llm-panel verdict on a vlm-judged step does NOT count (cell scored by its own judge)', () => {
     const rows = build([v('items', 'e1', ICON, 95)]);
     expect(row(rows, '2d-art').n).toBe(0);
