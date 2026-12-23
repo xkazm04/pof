@@ -72,4 +72,6 @@ starter needs them; `SHAPE.md` documents each one.
 
 `standard/test/starters.test.ts` checks the parts a machine can read: the files, the manifest and theme, the
 imports, the pictures, the page references, and the rule and balance checks each starter ships. The
-Standard's type-check covers this folder too. Add a starter's own check to the list in that test.
+Standard's type-check covers this folder too. Add a starter's own check to the list in that test. Beside it,
+`starterStories` searches the stories that ship no check, `starterPages` plays the pages of the story starters
+(saves, keyboard), `starterSound` covers sound around a pause, and `starterMarkup` reads the page roles.
