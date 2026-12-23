@@ -5,6 +5,7 @@
  * cast candidates and can never be cast.
  */
 import { useId, useState } from 'react';
+import { openCasting } from '@/components/layout-lab/game/voice/voiceRoomParam';
 import AudioPlayer from '../media/AudioPlayer';
 import type { Take } from './docket';
 import { Icon } from './Icon';
@@ -89,6 +90,7 @@ export function CastingMatter(p: MatterProps) {
           </RoundBar>
         ) : <Tag>No audition rounds</Tag>}
         <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => rowId && openRoom('characters', 'character', rowId)} disabled={!rowId}>Character file <Icon name="ext" size={14} /></button>
+        {e.castIn ? <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => openCasting(e.castIn ?? '')}>Voice room <Icon name="ext" size={14} /></button> : null}
         <span className={ui.spacer} />
         {takes.length ? (
           <div className={c.buttons}>
@@ -122,7 +124,7 @@ export function CastingMatter(p: MatterProps) {
           {takes.length ? takes.map((t, i) => <TakeRow key={t.id} t={t} i={i} p={p} />) : (
             <div className={`${ui.card} ${c.prompt}`}>
               <h3>Request a first round</h3>
-              <p>Give the agent a voice direction and a line for every candidate to read. Casting is requested in the Voice room.</p>
+              <p>Give the agent a voice direction and a line for every candidate to read.{e.castIn ? ' Casting is requested in the Voice room.' : ''}</p>
             </div>
           )}
           {takes.length ? (

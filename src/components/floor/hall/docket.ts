@@ -7,6 +7,7 @@
 import type { FloorHall, FloorL0, HallDecision, HallExploration, HallOperation, HallVoice } from '@/lib/floor/types';
 import { DECISION_STATE, OPERATION_KIND, type DecisionState } from '@/lib/floor/states';
 import type { HallKind } from '@/lib/floor/url';
+import { builtInGame } from '@/lib/games/registry';
 import { arr, at, atArr, atNum, atStr, bool, num, obj, str } from './json';
 import { cap, count, norm } from './format';
 import { symbolFor } from '../plan/symbols';
@@ -39,6 +40,8 @@ export interface Entry {
   fresh: boolean; visual: boolean; gate: boolean; stale: boolean;
   decision?: HallDecision; exploration?: HallExploration; rounds: Round[]; variants: Variant[];
   voice?: HallVoice; voiceRounds: VoiceRound[]; temp: Take[];
+  /** The character to open in the game's Voice room; absent when the game has no such room. */
+  castIn?: string;
   op?: HallOperation; linkedId?: string; otherId?: string; choices: Choice[];
   /** The owner's choice on this problem that the agent has not applied yet, in the door's words. */
   answered?: string;
@@ -164,6 +167,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     }, d.links.l0 ?? [], d);
   }
 
+  const voiceRoom = !!builtInGame(hall.gameId)?.voice;
   for (const v of hall.voice) {
     // The staged model carries `links.l1.rowId`; the live one `l1.id`.
     const rowId = atStr(at(at(v, 'links'), 'l1'), 'rowId') ?? atStr(at(v, 'l1'), 'id') ?? v.characterId;
@@ -188,7 +192,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       ...base, id: v.id, kind: 'voice', urlKind: 'voice', name: v.name, state,
       sub: cast ? `${count(takes.length, 'voice')} · ${count(v.rounds.length, 'round')}` : temp.length ? `TEMP · ${count(temp.length, 'line')}` : takes.length ? `${count(takes.length, 'voice')} · Open` : 'Open · No samples',
       bucket: cast ? 'Auditions' : v.state === 'temp' ? 'TEMP voices' : 'Uncast', rank: v.state === 'temp' ? 4 : 4.5, waiting: !cast,
-      pic: rosterImage(c, rowId), symbol: 'voice', voice: v, voiceRounds, temp,
+      pic: rosterImage(c, rowId), symbol: 'voice', voice: v, voiceRounds, temp, ...(voiceRoom ? { castIn: v.characterId } : {}),
     }, (atArr(at(v, 'links'), 'l0').map(str).filter((x): x is string => !!x)), v);
   }
 

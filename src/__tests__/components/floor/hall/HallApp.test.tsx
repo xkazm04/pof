@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import HallApp, { type HallAppProps } from '@/components/floor/hall/HallApp';
-import { fixtureSource } from '@/components/floor/data/floorSource';
+import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
+import { floorFixture } from '@/lib/floor/fixtures';
 import { hallMemory } from '@/components/floor/hall/hallMemory';
 
 afterEach(() => { cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); });
@@ -93,7 +94,22 @@ describe('HallApp', () => {
     expect(c.querySelector('[data-role="hall-audition-take"] audio')).not.toBeNull();
     key('p');
     expect(c.textContent).toContain('Play a candidate to select a voice.');
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/Cast it in the Voice room/);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/A voice cannot be cast from the Hall yet\.$/); // this game has no Voice room
+    expect([...c.querySelectorAll('button')].some((b) => b.textContent?.includes('Voice room'))).toBe(false);
+  });
+
+  it('casting: a game with a Voice room gets a way into it, on this character', async () => {
+    const hall = structuredClone(floorFixture('rtai').hall);
+    hall.gameId = 'gtai';
+    const source: FloorSource = { ...fixtureSource, hall: async () => ({ ok: true, data: hall }) };
+    const { container: c } = mount('rtai', { source, item: { kind: 'voice', id: 'rtai:voice:dent' } });
+    await ready(c);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/A voice cannot be cast from the Hall yet\. Cast it in the Voice room\.$/);
+    const was = window.location.href;
+    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Voice room')) as HTMLElement);
+    const now = new URLSearchParams(window.location.search);
+    window.history.replaceState({}, '', was);
+    expect([now.get('room'), now.get('cast')]).toEqual(['voice', 'dent']);
   });
 
   it('casting: the speed button changes how the takes play, and About shows the note on the take', async () => {

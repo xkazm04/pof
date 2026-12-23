@@ -83,7 +83,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
 
   if (e.kind === 'voice') {
     return none(e.voiceRounds.length ? 'Cast voice' : 'Request audition',
-      'A voice cannot be cast from the Hall yet. Cast it in the Voice room.');
+      `A voice cannot be cast from the Hall yet.${e.castIn ? ' Cast it in the Voice room.' : ''}`);
   }
   if (e.kind === 'op') {
     const choice = e.choices.find((c) => c.id === q.pick);
