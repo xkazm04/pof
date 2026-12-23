@@ -41,7 +41,7 @@ describe('gameRootFor', () => {
   it('neither on disk → null, with a reason naming the env var and the declared root', () => {
     const repo = join(base, 'elsewhere', 'pof');
     expect(gameRootFor('gtai', { env: {}, repoRoot: repo })).toBeNull();
-    expect(noGameRootReason('gtai', {})).toBe('no game root for gtai (Godot 4.7.2): POF_GAME_ROOT_GTAI is unset and engine.root ../gtai is not on disk');
+    expect(noGameRootReason('gtai', {})).toBe('no game root for gtai (Godot 4.7.2): POF_GAME_ROOT_GTAI is unset and engine.root ../gtai or ../rtai is not on disk');
   });
 
   it('a UE game (pof) has no godot root unless the env names one', () => {

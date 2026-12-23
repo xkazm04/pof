@@ -10,7 +10,8 @@
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess, readJsonObject, withRoute } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { listGameSummaries, registerGame } from '@/lib/games/registered/registeredGames';
+import { listGameSummaries } from '@/lib/games/gameList';
+import { registerGame } from '@/lib/games/registered/registeredGames';
 import type { GamesList } from '@/lib/games/gameSummary';
 
 export const GET = withRoute(async () => apiSuccess<GamesList>({ games: listGameSummaries() }), 'Unable to list games');

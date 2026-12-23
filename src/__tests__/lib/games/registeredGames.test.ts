@@ -19,8 +19,9 @@ const TMP = vi.hoisted(() => {
   return dir;
 });
 
+import { listGameSummaries } from '@/lib/games/gameList';
 import {
-  RESERVED_GAME_IDS, evidenceDirForGame, listGameSummaries, listRegisteredGames, registerGame, resolveGame, resolveRegisteredGame,
+  RESERVED_GAME_IDS, evidenceDirForGame, listRegisteredGames, registerGame, resolveGame, resolveRegisteredGame,
 } from '@/lib/games/registered/registeredGames';
 import { getRegisteredGamesDb } from '@/lib/games/registered/registeredDb';
 import { toGameDef } from '@/lib/games/registered/toGameDef';
@@ -58,7 +59,7 @@ describe('registerGame', () => {
     const r = registerGame(root);
     expect(r).toMatchObject({ ok: true, data: { created: true, game: { id: 'neon-run', title: 'Neon Run', engine: { kind: 'web' }, framework: 'arcade-runner', builtIn: false, root } } });
     const summaries = listGameSummaries();
-    expect(summaries.map((g) => g.id)).toEqual(['pof', 'gtai', 'neon-run']);
+    expect(summaries.filter((g) => !g.builtIn).map((g) => g.id)).toEqual(['neon-run']);
     expect(summaries.find((g) => g.id === 'neon-run')?.problem).toBeUndefined();
     const game = resolveGame('neon-run');
     expect(game).toMatchObject({ ok: true, data: { id: 'neon-run', title: 'Neon Run', framework: 'arcade-runner', engine: { kind: 'web', root }, manifest: [], canonProfiles: [] } });
@@ -140,6 +141,26 @@ describe('a broken registration is listed with its reason, never dropped or thro
   });
 });
 
+describe('the list of games', () => {
+  const REPO = path.join(GAMES_DIR, 'poof');
+  const ids = (env: Record<string, string> = {}) => listGameSummaries({ env, repoRoot: REPO }).map((g) => g.id);
+
+  it('has the built-in settings of a game only while their folder is on disk', () => {
+    expect(ids()).toEqual([]);
+    gameFolder('gtai', manifest({ id: 'other' }));
+    expect(ids()).toEqual(['gtai']);
+  });
+
+  it('has a game once when its folder is registered under its own id', () => {
+    const root = gameFolder('rtai', manifest({ id: 'rtai' }));
+    expect(ids()).toEqual(['gtai']); // the renamed folder serves the settings
+    expect(registerGame(root).ok).toBe(true);
+    expect(ids()).toEqual(['rtai']);
+    expect(ids({ POF_GAME_ROOT_GTAI: gameFolder('elsewhere', manifest({ id: 'x-game' })) })).toEqual(['gtai', 'rtai']);
+    expect(resolveGame('gtai').ok).toBe(true); // an old address still opens
+  });
+});
+
 describe('the game root and the workspace root', () => {
   it('gameRootFor resolves a registered game of any engine kind from the table; POF_GAME_ROOT_<ID> still overrides', () => {
     const root = gameFolder('neon', manifest());
@@ -217,11 +238,12 @@ describe('GET / POST /api/games', () => {
   const post = (body: unknown, headers: Record<string, string> = {}) =>
     POST(new NextRequest('http://localhost/api/games', { method: 'POST', body: JSON.stringify(body), headers }));
 
-  it('lists the built-ins with no registered game (nothing new)', async () => {
-    const res = await GET();
-    const json = await res.json();
+  it('lists the built-in settings that have a folder here, and no other built-in', async () => {
+    vi.stubEnv('POF_GAME_ROOT_GTAI', gameFolder('gtai', manifest()));
+    const json = await (await GET()).json();
+    vi.unstubAllEnvs();
     expect(json.success).toBe(true);
-    expect(json.data.games.map((g: { id: string; builtIn: boolean }) => [g.id, g.builtIn])).toEqual([['pof', true], ['gtai', true]]);
+    expect(json.data.games.map((g: { id: string; builtIn: boolean }) => [g.id, g.builtIn])).toEqual([['gtai', true]]);
   });
 
   it('POST registers (201), repeats (200) and refuses with the reason (400); GET then lists it', async () => {

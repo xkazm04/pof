@@ -81,7 +81,8 @@ export const GTAI_GAME: GameDef = {
   title: 'GTAI: Uprising',
   canonProfiles: ['gtai'],
   manifest: GTAI_MANIFEST,
-  engine: { kind: 'godot', version: '4.7.2', root: '../gtai' },
+  // The repo was renamed with the game's title; a machine has one name or the other.
+  engine: { kind: 'godot', version: '4.7.2', root: '../gtai', otherRoots: ['../rtai'] },
   designDir: 'games/gtai',
   runners: {
     roots: ['../gtai-night', '../gtai-night-noir', '../gtai-day-d5', '../gtai-day-pof', '../gtai-eve'],

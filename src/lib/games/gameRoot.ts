@@ -7,7 +7,7 @@
  *     authoritative: a set value that is not on disk resolves to `null`, never falls back (a typo must not
  *     silently grade a different checkout).
  *  2. A built-in game: a godot game's `engine.root`, resolved against the PoF repo root
- *     (`resolveGamesRoot`: `POF_GAMES_ROOT`, else `process.cwd()`), when it exists on disk. (Unchanged.)
+ *     (`resolveGamesRoot`: `POF_GAMES_ROOT`, else `process.cwd()`), or the first of `engine.otherRoots`, when it exists on disk.
  *  3. A registered game (any engine kind): the absolute folder it was registered from (`registered_games.root`),
  *     when it exists on disk.
  *  4. Otherwise `null` = unbound; callers DEFER with `noGameRootReason(id)`.
@@ -46,8 +46,8 @@ export function gameRootFor(id: GameId, deps: GameRootDeps = {}): string | null 
   if (builtIn) {
     const { engine } = builtIn;
     if (engine.kind !== 'godot' || engine.root === null) return null;
-    const abs = path.resolve(deps.repoRoot ?? resolveGamesRoot(env), engine.root);
-    return exists(abs) ? abs : null;
+    const base = deps.repoRoot ?? resolveGamesRoot(env);
+    return [engine.root, ...(engine.otherRoots ?? [])].map((r) => path.resolve(base, r)).find((p) => exists(p)) ?? null;
   }
   const registered = (deps.registeredRoot ?? ((g: GameId) => registeredRootOf(g)))(id);
   if (registered === null) return null;
@@ -70,7 +70,7 @@ export function noGameRootReason(id: GameId, env: Env = process.env, deps: Pick<
   const label = engine.kind === 'godot' ? ` (Godot ${engine.version})` : '';
   if (override) return `no game root for ${id}${label}: ${v}=${override} is not on disk`;
   const declared = engine.kind === 'godot' && engine.root !== null
-    ? `engine.root ${engine.root} is not on disk`
+    ? `engine.root ${[engine.root, ...(engine.otherRoots ?? [])].join(' or ')} is not on disk`
     : 'no engine.root is declared';
   return `no game root for ${id}${label}: ${v} is unset and ${declared}`;
 }

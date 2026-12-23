@@ -20,7 +20,7 @@ import { EVIDENCE_DIR, GAME_MANIFEST_FILE, evidenceDirOf, parseGameManifest, typ
 import type { Result } from '@/types/result';
 import { builtInGame, isBuiltInGameId } from '@/lib/games/registry';
 import { BUILT_IN_GAME_IDS, isWellFormedGameId, type GameDef, type GameId } from '@/lib/games/types';
-import { builtInSummaries, summaryOf, type GameSummary } from '@/lib/games/gameSummary';
+import { summaryOf, type GameSummary } from '@/lib/games/gameSummary';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { readLaneTextOrNull } from '@/lib/games/laneJson';
 import { toGameDef } from './toGameDef';
@@ -75,7 +75,7 @@ function isDirDefault(p: string): boolean {
 
 
 /** A comparison key for a folder: resolved, and case-folded where the file system folds case. */
-function rootKey(p: string): string {
+export function rootKey(p: string): string {
   const r = path.resolve(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
 }
@@ -154,14 +154,6 @@ export function evidenceDirForGame(id: string, deps: RegisteredGamesDeps = {}): 
 export function registeredRootOf(id: string, deps: RegisteredGamesDeps = {}): string | null {
   if (!isWellFormedGameId(id) || isBuiltInGameId(id)) return null;
   return registeredRowById(dbOf(deps), id)?.root ?? null;
-}
-
-/** `GET /api/games`: the built-in games, then every registered game (a broken one with its `problem`). */
-export function listGameSummaries(deps: RegisteredGamesDeps = {}): GameSummary[] {
-  const registered = listRegisteredGames(deps).map((e): GameSummary => (e.ok
-    ? summaryOf(e.registered.game, false, e.root)
-    : { id: e.id, title: e.id, engine: { kind: 'undecided' }, builtIn: false, root: e.root, problem: e.problem }));
-  return [...builtInSummaries(), ...registered];
 }
 
 export interface RegisterOutcome {

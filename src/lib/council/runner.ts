@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { logger } from '@/lib/logger';
-import { listGameSummaries } from '@/lib/games/registered/registeredGames';
+import { listGameSummaries } from '@/lib/games/gameList';
 import { checkOutDir, checkRefs, fileAreaRoot } from '@/lib/council/area';
 import {
   failOpenOutputs, insertRun, readRun, readRuns, runOwnerPid, setRevealed, updateOutput, updateRunState, type OutputPatch,

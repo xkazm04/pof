@@ -59,7 +59,7 @@ export type GameEngine =
   /** A locked non-UE engine. `root` is the game's own repo, relative to the PoF repo root (`gameRoot.ts`;
    *  `POF_GAME_ROOT_<ID>` overrides). L2 static verify reads its `pof.godot-evidence/1` files; the runtime
    *  tiers (L3/L4 drain, packaging) are UE-only and DEFER with an adapter-missing reason. */
-  | { kind: 'godot'; version: string; root: string | null }
+  | { kind: 'godot'; version: string; root: string | null; /** Other names the folder goes by; the first on disk wins. */ otherRoots?: readonly string[] }
   /** A browser game (WP-H1). `root` is the game's own repo; L2 reads its `pof.evidence/1` files (`lint` + `unit-tests`). */
   | { kind: 'web'; root: string | null }
   /** A story/narrative game (WP-H1). Same binding and L2 rule as `web`. */
