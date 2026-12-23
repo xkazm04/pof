@@ -548,7 +548,12 @@ function resolveInputExpression(
 
   for (const id of links) {
     const src = endpointIndex.get(id);
+    if (src?.type === 'K2Node_Self') return { ok: true, code: 'this', source: src };
     if (src?.type.includes('VariableGet') && src.memberName && CPP_IDENTIFIER.test(src.memberName)) {
+      // A read with a wired target is another object's member, not ours.
+      if (targetPin(src)?.linkedTo?.length) {
+        return { ok: false, reason: `pin "${pin.name}" reads "${src.memberName}" from another object` };
+      }
       return { ok: true, code: src.memberName, source: src };
     }
   }
@@ -561,7 +566,30 @@ function resolveInputExpression(
   };
 }
 
-/** Input pins that carry a value (exec and the implicit `self` target excluded). */
+/** The `self` input: the object a call, Get or Set acts on. Unwired means this object. */
+function targetPin(node: BlueprintNode): BlueprintPin | undefined {
+  return node.pins.find((p) => p.direction === 'input' && p.name.toLowerCase() === 'self');
+}
+
+/**
+ * The object a node acts on as a C++ prefix (`Mesh->`), or '' for this object.
+ * A wired target used to be ignored, so `Mesh.SetVisibility` became a call on
+ * this. A null target is skipped by Blueprint and crashes in C++, hence `guard`.
+ */
+function resolveTarget(node: BlueprintNode, endpointIndex: Map<string, BlueprintNode>):
+  | { ok: true; guard: string; prefix: string; read?: PinExpression }
+  | { ok: false; reason: string } {
+  const pin = targetPin(node);
+  const links = pin?.linkedTo ?? [];
+  if (!pin || links.length === 0) return { ok: true, guard: '', prefix: '' };
+  if (links.length > 1) return { ok: false, reason: `its target is ${links.length} objects at once` };
+  const read = resolveInputExpression(pin, endpointIndex);
+  if (!read.ok) return { ok: false, reason: `target not derivable: ${read.reason}` };
+  if (read.code === 'this') return { ok: true, guard: '', prefix: '', read };
+  return { ok: true, guard: `if (${read.code}) `, prefix: `${read.code}->`, read };
+}
+
+/** Input pins that carry a value (exec and the `self` target excluded, see `resolveTarget`). */
 function valueInputPins(node: BlueprintNode): BlueprintPin[] {
   return node.pins.filter(
     (p) => p.direction === 'input' && p.type !== 'exec' && p.name.toLowerCase() !== 'self',
@@ -783,8 +811,12 @@ export function generateNodeLogic(
     } else if (node.type.includes('CallFunction') && node.memberName) {
       // `memberParent` is a UE object path (`/Script/Engine.KismetSystemLibrary`),
       // not a C++ scope — it used to be emitted verbatim in front of `::`.
-      const parent = node.memberParent;
-      if (parent !== undefined && !CPP_IDENTIFIER.test(parent)) {
+      // A wired target needs no scope: the call goes through the object.
+      const target = resolveTarget(node, endpointIndex);
+      const parent = target.ok && target.prefix ? undefined : node.memberParent;
+      if (!target.ok) {
+        untranslated(node, indent, target.reason);
+      } else if (parent !== undefined && !CPP_IDENTIFIER.test(parent)) {
         untranslated(node, indent, `call target "${parent}" is a Blueprint object path, not a C++ scope`);
       } else if (!CPP_IDENTIFIER.test(node.memberName)) {
         untranslated(node, indent, `function name "${node.memberName}" is not a C++ identifier`);
@@ -797,8 +829,8 @@ export function generateNodeLogic(
           untranslated(node, indent, `argument not derivable — ${unresolved.reason}`);
         } else {
           const args = exprs.map((e) => (e.ok ? e.code : '')).join(', ');
-          lines.push(`${indent}${parent ? `${parent}::` : ''}${node.memberName}(${args});`);
-          emitted(node, exprs);
+          lines.push(`${indent}${target.guard}${parent ? `${parent}::` : target.prefix}${node.memberName}(${args});`);
+          emitted(node, target.read ? [...exprs, target.read] : exprs);
         }
       }
     } else if (node.type.includes('IfThenElse')) {
@@ -840,15 +872,18 @@ export function generateNodeLogic(
       const value = valuePin
         ? resolveInputExpression(valuePin, endpointIndex)
         : { ok: false as const, reason: 'no value pin' };
-      if (!CPP_IDENTIFIER.test(node.memberName)) {
+      const target = resolveTarget(node, endpointIndex);
+      if (!target.ok) {
+        untranslated(node, indent, target.reason);
+      } else if (!CPP_IDENTIFIER.test(node.memberName)) {
         untranslated(node, indent, `variable name "${node.memberName}" is not a C++ identifier`);
       } else if (!value.ok) {
         // `/* value */` used to stand in for the right-hand side, producing an
         // assignment statement with no assignment in it.
         untranslated(node, indent, `assignment not emitted — ${value.reason}`);
       } else {
-        lines.push(`${indent}${node.memberName} = ${value.code};`);
-        emitted(node, [value]);
+        lines.push(`${indent}${target.guard}${target.prefix}${node.memberName} = ${value.code};`);
+        emitted(node, target.read ? [value, target.read] : [value]);
       }
     } else if (node.type.includes('SpawnActor')) {
       stub(node, indent, 'SpawnActor', 'use GetWorld()->SpawnActor<>()');
