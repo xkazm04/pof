@@ -25,7 +25,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({ success: true, data: url.endsWith('/gate') ? { token: 't' } : { inboxId: 'ib-1' } }), { status: 200 });
   }));
 });
-afterEach(() => { cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const key = (k: string) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); });
 const current = (c: HTMLElement) => c.querySelector('[data-role="hall-docket-item"][aria-current="true"]')?.getAttribute('data-entry');
@@ -94,12 +94,16 @@ it('a draft the agent replaces while it is on the page is announced, and an Ente
   const draft = (text: string) => quiet((h) => { for (const d of h.decisions) if (d.proposal) d.proposal = `${text} ${d.dimension}`; });
   const { container: c, rerender } = await open(draft('Old words for'));
   expect(c.querySelector('article')?.textContent).toContain('Old words for');
+  // The guard counts from the change. The clock stands still here, or a slow machine lets it run out before the key.
+  const at = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(at);
   rerender(<Host source={serving(draft('New words for'))} />);
   await waitFor(() => expect(c.querySelector('article')?.textContent).toContain('New words for'));
   await key('Enter');
   expect(c.textContent).toContain('The agent changed this draft. Read it again before you confirm.');
-  await act(async () => { await new Promise((r) => setTimeout(r, UI_TIMEOUTS.arrivalGuard + 50)); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
   expect(posts).toEqual([]);
+  clock.mockReturnValue(at + UI_TIMEOUTS.arrivalGuard + 50);
   await key('Enter');
   await waitFor(() => expect(posts).toEqual([expect.objectContaining({ kind: 'move', draft: expect.stringContaining('New words for') })]));
 });

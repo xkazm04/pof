@@ -17,6 +17,7 @@
  * used here on purpose, only on receivers that are not PlayCanvas objects, and says so where it is used.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +28,7 @@ import {
 } from '../src/pcShim.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
-const DTS = fileURLToPath(new URL('../../../../node_modules/playcanvas/build/playcanvas.d.ts', import.meta.url));
+const DTS = createRequire(import.meta.url).resolve('playcanvas/build/playcanvas.d.ts');
 const FORBIDDEN = ['.impl', '.wgpu', 'setReleaseSourceAfterUpload', 'initFromGpuDevice', '.passEncoder', '.initWebGpu', '.contextLost', 'extCompressedTexture'];
 /** The forbidden names as a string literal would spell them (a computed key). */
 const FORBIDDEN_KEYS = /^(?:impl|wgpu|passEncoder|setReleaseSourceAfterUpload|initFromGpuDevice|initWebGpu|contextLost|extCompressedTexture\w*)$/;

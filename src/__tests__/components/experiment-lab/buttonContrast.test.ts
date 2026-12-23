@@ -1,10 +1,11 @@
 /** White text on the experiment page's green buttons, computed from Tailwind's own palette (AA needs 4.5:1). */
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const DIR = join(process.cwd(), 'src/components/experiment-lab');
-const palette = readFileSync(join(process.cwd(), 'node_modules/tailwindcss/theme.css'), 'utf8');
+const palette = readFileSync(createRequire(import.meta.url).resolve('tailwindcss/theme.css'), 'utf8');
 
 /** The contrast of white on a Tailwind colour, by way of oklch and linear sRGB. */
 function onWhiteText(name: string): number {

@@ -4,7 +4,7 @@
  * skip link — the keyboard user's way past a header of ~14 controls — jumped nowhere.
  * The target must exist on every view (app-shell: "a skip link exists" on every page).
  */
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 
 vi.mock('next/font/google', () => {
@@ -32,6 +32,10 @@ describe('LayoutLab skip link reaches a target on every view', () => {
   });
 
   // The three views + Production's three sub-tabs (a sub-tab button exists once Production is up).
+  // The Floor Plan is loaded on first use, and its header holds the view buttons. Loading it here keeps a busy machine
+  // from spending the first query's whole wait on the compile.
+  beforeAll(async () => { await import('@/components/floor/FloorApp'); }, 120_000);
+
   it.each([['Cockpit'], ['Studio'], ['Catalogs'], ['Matrix'], ['Canon']])('%s view', async (view) => {
     render(<LayoutLab />);
     if (['Catalogs', 'Matrix', 'Canon'].includes(view)) {

@@ -14,8 +14,11 @@ it('offers Try again, reads again, and leaves on Esc', async () => {
   const onExit = vi.fn();
   const { container: c } = render(<HallApp source={source} gameId="rtai" onSelect={vi.fn()} onExit={onExit} onOpen={vi.fn()} />);
   await waitFor(() => expect(c.textContent).toContain('The Hall could not be read: offline'));
-  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-  expect(onExit).toHaveBeenCalledTimes(1);
+  // The text is on the page a moment before its keys listen, so press again until they do.
+  await waitFor(() => {
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
   down = false;
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(c.querySelector('[data-role="hall-docket-item"]')).not.toBeNull());

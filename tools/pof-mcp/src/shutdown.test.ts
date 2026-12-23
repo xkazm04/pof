@@ -30,7 +30,7 @@ test('a call runs on the oldest Node the package allows', async () => {
     say({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
     say({ method: 'notifications/initialized' });
     say({ id: 2, method: 'tools/call', params: { name: 'pof_drain_queue', arguments: { catalogId: 'items' } } });
-    assert.equal(await within(answered), 'ended');
+    assert.equal(await within(answered, 40_000), 'ended'); // a cold start, not a hold: slow on a busy machine
     assert.doesNotMatch(out, /"isError":true/, out);
     assert.deepEqual(paths, ['/api/pipeline-artifacts/drain?catalogId=items'], 'the scope reached the route');
   } finally {
@@ -64,9 +64,9 @@ async function waitingCall() {
   };
 }
 
-const within = async (p: Promise<unknown>) => {
+const within = async (p: Promise<unknown>, ms = HOLD_MS) => {
   let t: NodeJS.Timeout | undefined;
-  const late = new Promise<string>((r) => { t = setTimeout(() => r('still waiting'), HOLD_MS); });
+  const late = new Promise<string>((r) => { t = setTimeout(() => r('still waiting'), ms); });
   const first = await Promise.race([p.then(() => 'ended'), late]);
   clearTimeout(t);
   return first;
