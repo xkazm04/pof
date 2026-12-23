@@ -627,3 +627,9 @@ details[open] .hint::before { content: 'Hide clue −' }
   header button, #close, .tabs button { position: relative }
   header button::before, #close::before, .tabs button::before { content: ""; position: absolute; inset: min(0px, (100% - 44px) / 2) }
 }
+
+/* A phone has no keys to name. */
+@media (pointer: coarse) {
+  #controls span:not(:last-child), #controls span:last-child::before { display: none }
+  #controls span:last-child { display: flex }
+}

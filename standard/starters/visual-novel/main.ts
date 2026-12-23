@@ -85,6 +85,11 @@ function ticket(key: string, label: string, act: () => void, lock?: string) {
 }
 
 function hint(keys: string[], label: string) {
+  // A phone has no keys to name.
+  if (matchMedia('(pointer: coarse)').matches) {
+    element('instructions').textContent = label.replace('or click', 'Tap')
+    return
+  }
   element('instructions').replaceChildren(...keys.map(k => {
     const key = document.createElement('kbd')
     key.textContent = k

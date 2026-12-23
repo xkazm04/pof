@@ -170,6 +170,15 @@ it('dating-sim leaves the call ringing while the tab is hidden', async () => {
   expect(state().scene).not.toBe(call);
 }, LONG);
 
+it.each([
+  ['dating-sim', 'footer', () => import('../starters/dating-sim/main.ts')],
+  ['visual-novel', '#instructions', () => import('../starters/visual-novel/main.ts')],
+] as const)('%s names no key where a finger points', async (id, place, load) => {
+  await open(id, load);
+  await settle(500);
+  expect(document.querySelector(place)!.textContent).toMatch(/^Tap /);
+}, LONG);
+
 describe('the best result of earlier visits', () => {
   const text = (id: string): string => document.querySelector(id)!.textContent!;
   const press = async (key: string, code: string): Promise<void> => {

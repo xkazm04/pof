@@ -118,8 +118,10 @@ function render() {
   }
   if (keyboard) actions.querySelector('button')!.focus({ preventScroll: true })
   if (cue.ringing) waitForAnswer()
-  const hint = options.length ? 'Press ' + options.map((_,i) => i+1).join(' / ') + ' or tap a choice'
-    : screen.ending ? get('#goal').textContent + '   ·   R to replay' : 'Space or tap to continue'
+  // A phone has no keys to name.
+  const touch = matchMedia('(pointer: coarse)').matches
+  const hint = options.length ? (touch ? 'Tap a choice' : 'Press ' + options.map((_,i) => i+1).join(' / ') + ' or tap a choice')
+    : screen.ending ? get('#goal').textContent + (touch ? '' : '   ·   R to replay') : touch ? 'Tap to continue' : 'Space or tap to continue'
   get('footer').textContent = hint
   get('#game').scrollTop = 0
 }
