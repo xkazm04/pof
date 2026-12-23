@@ -1,9 +1,11 @@
 /** The plan's zoom across a refresh, a resize and a switch of games. */
+import { readFileSync } from 'node:fs';
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react';
 import { useView, type ViewInput } from '@/components/floor/plan/useView';
-import { fitView } from '@/components/floor/plan/geometry';
+import { cellRect, fitView, type Rect } from '@/components/floor/plan/geometry';
+import type { Cell } from '@/components/floor/plan/draft';
 import PlanView, { type PlanHandle, type PlanViewProps } from '@/components/floor/plan/PlanView';
 import { buildPlanModel } from '@/components/floor/plan/model';
 import { artResolver } from '@/components/floor/plan/symbols';
@@ -47,14 +49,55 @@ describe('a zoom the owner chose', () => {
   });
 });
 
+const no = () => {};
+function propsOf(g: 'pof' | 'rtai', more: Partial<PlanViewProps> = {}): PlanViewProps {
+  const l0 = floorFixture(g).l0;
+  return { gameId: g, l0, model: buildPlanModel(l0), art: artResolver(null, (p) => p), img: (p) => p, demo: false, lens: null, wingFocus: null, fixture: false, armedLot: null, handle: createRef<PlanHandle>(),
+    onOpenRoom: no, onOpenHall: no, onLot: no, onLevel: no, onZoom: no, onWingFocus: no, onDemoOff: no, ...more };
+}
+
+describe('Tab to something off the stage', () => {
+  const stage = readFileSync('src/components/floor/plan/Plan.module.css', 'utf8');
+  /** Where a cell stands on the 1440 x 750 stage, from the one transform the plan writes. */
+  const spot = (c: HTMLElement, cell: Cell) => {
+    const world = c.querySelector<HTMLElement>('[data-role="l0-plan"]') as HTMLElement;
+    const [, tx, ty, s] = /translate3d\(([-\d.]+)px, ([-\d.]+)px, 0(?:px)?\) scale\(([\d.]+)\)/.exec(world.style.transform) as RegExpExecArray;
+    return cellRect(cell, { k: Number(world.style.getPropertyValue('--k')) * Number(s), tx: Number(tx), ty: Number(ty) });
+  };
+  const seen = (r: Rect) => r.x >= 0 && r.y >= 0 && r.x + r.w <= 1440 && r.y + r.h <= 750;
+  const away = async (c: HTMLElement) => { fireEvent.wheel(c.querySelector('main') as HTMLElement, { deltaX: 5000.5, deltaY: 0.5 }); await frames(); };
+
+  it('never lets the browser scroll the stage: the plan moves itself', () => {
+    expect(/\.stage \{[^}]*\}/.exec(stage)?.[0]).toContain('overflow: clip');
+  });
+
+  it('brings the Hall back into view', async () => {
+    const p = propsOf('pof'), { container: c } = render(<PlanView {...p} />);
+    await frames();
+    await away(c);
+    expect(seen(spot(c, p.model.plan.hall))).toBe(false);
+    act(() => { fireEvent.keyDown(document.body, { key: 'Tab' }); c.querySelector<HTMLElement>('[data-fig="waiting"]')?.focus(); });
+    await frames();
+    expect(seen(spot(c, p.model.plan.hall))).toBe(true);
+  });
+
+  it('brings a group card into view at the Overview', async () => {
+    const handle = createRef<PlanHandle>(), p = propsOf('pof', { handle }), { container: c } = render(<PlanView {...p} />);
+    await frames();
+    act(() => handle.current?.goLevel('overview'));
+    await away(c);
+    const off = p.model.groups.find((G) => !seen(spot(c, G.rect)));
+    expect(off).toBeDefined();
+    act(() => { c.querySelector<HTMLElement>(`[data-group="${off?.group}"]`)?.focus(); });
+    await frames();
+    expect(seen(spot(c, off?.rect as Cell))).toBe(true);
+  });
+});
+
 describe('another game on the plan', () => {
   it('opens whole, with a place for the keyboard, whatever zoom the last game was left at', async () => {
-    const handle = createRef<PlanHandle>(), onLevel = vi.fn(), onZoom = vi.fn(), no = () => {};
-    const props = (g: 'pof' | 'rtai'): PlanViewProps => {
-      const l0 = floorFixture(g).l0;
-      return { gameId: g, l0, model: buildPlanModel(l0), art: artResolver(null, (p) => p), img: (p) => p, demo: false, lens: null, wingFocus: null, fixture: false, armedLot: null, handle,
-        onOpenRoom: no, onOpenHall: no, onLot: no, onLevel, onZoom, onWingFocus: no, onDemoOff: no };
-    };
+    const handle = createRef<PlanHandle>(), onLevel = vi.fn(), onZoom = vi.fn();
+    const props = (g: 'pof' | 'rtai') => propsOf(g, { handle, onLevel, onZoom });
     const { container: c, rerender } = render(<PlanView {...props('pof')} />);
     await frames();
     act(() => handle.current?.goLevel('detail'));

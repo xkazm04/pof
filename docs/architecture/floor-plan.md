@@ -149,7 +149,8 @@ be drawn, and its bar, pager and the plan go on working. A dialog of a record cl
 
 Tiles are fitted by the measured width of their words (`plan/planFit.ts`, `plan/detailFit.ts`): a part that does not fit
 whole is said shorter or left out, nothing is cut. During a gesture one transform is written; the building is redrawn at
-rest. There is no entrance animation: the first painted frame has every name and number.
+rest. There is no entrance animation: the first painted frame has every name and number. The stage clips
+(`overflow: clip`) and moves itself: what the keyboard reaches off the stage is brought into view by the plan.
 
 ## Keys and Find
 

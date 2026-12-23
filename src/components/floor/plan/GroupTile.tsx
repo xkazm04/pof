@@ -28,7 +28,8 @@ export interface GroupTileProps {
   flags: ReadonlyMap<string, RoomFlags>;
   tabbable: boolean;
   onOpen: (group: string) => void;
-  onFocusGroup: (group: string) => void;
+  /** `visible`: the focus came from the keyboard. */
+  onFocusGroup: (group: string, visible: boolean) => void;
 }
 
 function GroupTileImpl({ G, info, box, measure, art, flags, tabbable, onOpen, onFocusGroup }: GroupTileProps) {
@@ -44,7 +45,7 @@ function GroupTileImpl({ G, info, box, measure, art, flags, tabbable, onOpen, on
         <path className={g.fill} d={G.path} onClick={() => onOpen(G.group)} />
       </svg>
       <button type="button" className={g.card} style={cardStyle} data-role="l0-group-tile" data-group={G.group} data-col={!c.row || undefined}
-        tabIndex={tabbable ? 0 : -1} aria-label={`${groupAria(info.long, f)} Opens the wing.`} onClick={() => onOpen(G.group)} onFocus={() => onFocusGroup(G.group)}>
+        tabIndex={tabbable ? 0 : -1} aria-label={`${groupAria(info.long, f)} Opens the wing.`} onClick={() => onOpen(G.group)} onFocus={(e) => onFocusGroup(G.group, e.currentTarget.matches(':focus-visible'))}>
         {c.pic > 0 && <span className={g.pic} style={{ width: c.pic, height: c.pic }}><ArtImg art={art} symbol={`group-${G.group}`} /></span>}
         <span className={g.text}>
           <span className={g.name} style={{ fontSize: c.name }}>{info.label}</span>

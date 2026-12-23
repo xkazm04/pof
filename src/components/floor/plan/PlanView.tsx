@@ -224,7 +224,7 @@ function Stage(props: PlanViewProps) {
       if (!id) return;
       setFocusId(id);
       setPing(r?.id ?? 'hall');
-      if (r && level !== 'overview') api.reveal(r, false);
+      if (r && level !== 'overview') api.reveal(r, false); else if (!r) api.reveal(plan.hall, false);
       window.setTimeout(() => focusEl(id), 0);
       window.clearTimeout(timers.current.ping);
       timers.current.ping = window.setTimeout(() => setPing(null), 3000);
@@ -254,8 +254,15 @@ function Stage(props: PlanViewProps) {
   const pointAt = useCallback((a: Attention | null) => setLit(a?.id ?? null), []);
   const openHall = useCallback((fig: HallFig) => { hideTip(); live.current.onOpenHall(fig); }, [hideTip]);
   const onLot = useCallback((lot: Lot, rect: DOMRect) => live.current.onLot(lot, rect), []);
-  const onFocusFig = useCallback((f: HallFig) => setFocusId(`fig:${f}`), []);
-  const onFocusGroup = useCallback((g: string) => setFocusId(`grp:${g}`), []);
+  const onFocusFig = useCallback((f: HallFig, visible: boolean) => {
+    setFocusId(`fig:${f}`);
+    if (visible && !quiet.current) api.reveal(plan.hall);
+  }, [api, plan]);
+  const onFocusGroup = useCallback((g: string, visible: boolean) => {
+    setFocusId(`grp:${g}`);
+    const G = groups.find((x) => x.group === g);
+    if (G && visible && !quiet.current) api.reveal(G.rect);
+  }, [api, groups]);
   const onFocusRoom = useCallback((id: string, visible: boolean) => {
     setFocusId(`room:${id}`);
     if (!visible || quiet.current) return;

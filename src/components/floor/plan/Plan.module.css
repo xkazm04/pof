@@ -1,6 +1,7 @@
 /* The plan surface: stage, ground, site, the Hall, wing signs, the plate, toast. The world is drawn at one zoom (--k) and
-   moved by one transform (useView.ts); everything in it is placed from --k and its own cell. Tokens only. */
-.stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; cursor: grab; }
+   moved by one transform (useView.ts); everything in it is placed from --k and its own cell. Tokens only.
+   The stage clips: with overflow hidden the browser would scroll it to a tile reached with Tab, plate and all, and never back. */
+.stage { position: absolute; inset: 0; overflow: clip; touch-action: none; user-select: none; cursor: grab; }
 .stage[data-dragging] { cursor: grabbing; }
 .stage[data-dragging] .world, .stage[data-dragging] .signs { pointer-events: none; }
 .stage[data-ready="false"] { visibility: hidden; }

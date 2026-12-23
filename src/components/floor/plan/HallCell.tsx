@@ -6,7 +6,7 @@
  * A game with no decision snapshot says so ("no snapshot", never 0); invented agents show only when Demo is on, and say
  * "Demo". Sizes come from the measured words (`hallFit.ts`), like every room.
  */
-import { memo, useMemo, type CSSProperties } from 'react';
+import { memo, useMemo, type CSSProperties, type FocusEvent } from 'react';
 import p from './Plan.module.css';
 import { DemoTag } from './bars';
 import { ArtImg } from './pictures';
@@ -43,7 +43,8 @@ export interface HallCellProps {
   onOpen: (fig: HallFig) => void;
   /** Opens one entry of the Hall; without it the Hall itself opens. */
   onOpenItem?: (item: NonNullable<HallWaiting['top']>) => void;
-  onFocusFig: (fig: HallFig) => void;
+  /** `visible`: the focus came from the keyboard. */
+  onFocusFig: (fig: HallFig, visible: boolean) => void;
 }
 
 function HallCellImpl({ cell, hall, asOf, demo, waiting, asks = NONE, held = 0, W = 280, H = 220, measure = approxMeasure, art, focusFig, ping, onOpen, onOpenItem, onFocusFig }: HallCellProps) {
@@ -56,7 +57,7 @@ function HallCellImpl({ cell, hall, asOf, demo, waiting, asks = NONE, held = 0, 
     decisions: pd.state === 'measured' ? `The hall: ${pd.value} pending decisions${pd.of !== undefined ? ` of ${pd.of}` : ''}. Opens the hall.` : 'The hall: no decision snapshot for this game. Missing, not zero. Opens the hall.',
     agents: invented ? `${wa.demo?.agents.length ?? 0} demo agents working, invented, not live. Opens the agents.` : `${wa.value} agents working, measured at snapshot. Opens the agents.`,
   };
-  const button = (id: HallFig) => ({ type: 'button' as const, 'data-role': 'l0-hall-figure', 'data-fig': id, tabIndex: focusFig === id ? 0 : -1, 'aria-label': aria[id], onFocus: () => onFocusFig(id) });
+  const button = (id: HallFig) => ({ type: 'button' as const, 'data-role': 'l0-hall-figure', 'data-fig': id, tabIndex: focusFig === id ? 0 : -1, 'aria-label': aria[id], onFocus: (e: FocusEvent<HTMLElement>) => onFocusFig(id, e.currentTarget.matches(':focus-visible')) });
   return (
     <div className={p.hall} style={style} data-ping={ping || undefined}>
       <div className={p.hCard} data-tight={spec.tight || undefined} data-role="l0-hall-cell" onClick={(e) => { if (!(e.target as Element).closest('button')) onOpen('decisions'); }}>
