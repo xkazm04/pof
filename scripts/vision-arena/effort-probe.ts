@@ -31,6 +31,7 @@ import { readFileSync } from 'node:fs';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { CHECK_PROMPTS, type CheckMode } from '@/lib/vision/check-prompts';
 import { EFFORT_ORDER, type VisionEffort } from '@/lib/vision/types';
+import { determinismOf, parseRepeats } from './determinism';
 
 const LEVELS: Record<VisionEffort, ThinkingLevel> = {
   low: ThinkingLevel.LOW,
@@ -55,8 +56,7 @@ interface Run {
 }
 
 /** The closed-vocabulary fields of a verdict — what determinism is measured over. */
-function closedFields(v: Record<string, unknown> | undefined): string {
-  if (!v) return '<unparsed>';
+function closedFields(v: Record<string, unknown>): string {
   const keys = Object.keys(v).filter((k) => typeof v[k] === 'boolean' || k === 'verdict').sort();
   return keys.map((k) => `${k}=${String(v[k])}`).join(' ');
 }
@@ -65,9 +65,10 @@ async function main(): Promise<number> {
   const framePath = arg('frame');
   const mode = (arg('mode', 'character') as CheckMode);
   const model = arg('model', 'gemini-3.8-flash');
-  const repeats = Number(arg('repeats', '3'));
+  const repeats = parseRepeats(arg('repeats', '3'));
   const dry = process.argv.includes('--dry');
   if (!framePath) { console.error('--frame <png> is required'); return 2; }
+  if (repeats === null) { console.error('--repeats must be a whole number of at least 1'); return 2; }
   if (!CHECK_PROMPTS[mode]) { console.error(`--mode must be one of ${Object.keys(CHECK_PROMPTS).join(' | ')}`); return 2; }
 
   const calls = EFFORT_ORDER.length * repeats;
@@ -120,16 +121,18 @@ async function main(): Promise<number> {
   console.log(`\n  level   verdicts (${repeats} runs)                          determinism  thoughtTok  ms/item`);
   for (const level of EFFORT_ORDER) {
     const mine = runs.filter((r) => r.level === level);
-    const sigs = mine.map((r) => closedFields(r.parsed));
-    const stable = new Set(sigs).size === 1;
-    const avgThought = Math.round(mine.reduce((n, r) => n + r.thoughtTokens, 0) / Math.max(mine.length, 1));
-    const avgMs = Math.round(mine.reduce((n, r) => n + r.ms, 0) / Math.max(mine.length, 1));
-    const structFail = mine.filter((r) => !r.parsed).length;
+    const agreement = determinismOf(mine.map((r) => (r.parsed ? closedFields(r.parsed) : null)));
+    // Averages are over calls that answered: a refused call has no tokens and says nothing about latency.
+    const answered = mine.filter((r) => r.ok);
+    const avgThought = Math.round(answered.reduce((n, r) => n + r.thoughtTokens, 0) / Math.max(answered.length, 1));
+    const avgMs = Math.round(answered.reduce((n, r) => n + r.ms, 0) / Math.max(answered.length, 1));
+    const failed = mine.length - answered.length;
+    const structFail = answered.filter((r) => !r.parsed).length;
     console.log(
-      `  ${level.padEnd(7)} ${(sigs[0] ?? '-').slice(0, 46).padEnd(46)}  ${(stable ? 'STABLE' : 'DRIFT ').padEnd(11)}  ${String(avgThought).padStart(9)}  ${String(avgMs).padStart(7)}`
-      + (structFail ? `   [${structFail} unparseable]` : ''),
+      `  ${level.padEnd(7)} ${(agreement.variants[0] ?? '-').slice(0, 46).padEnd(46)}  ${agreement.state.toUpperCase().padEnd(11)}  ${String(avgThought).padStart(9)}  ${String(avgMs).padStart(7)}`
+      + (failed ? `   [${failed} failed]` : '') + (structFail ? `   [${structFail} unparseable]` : ''),
     );
-    if (!stable) for (const s of new Set(sigs)) console.log(`            variant: ${s}`);
+    if (agreement.state === 'drift') for (const s of agreement.variants) console.log(`            variant: ${s}`);
   }
 
   console.log('\n  NOTES (verbatim, one per level — the qualitative half):');
@@ -138,6 +141,7 @@ async function main(): Promise<number> {
     console.log(`  ${level.padEnd(7)} ${String(first?.parsed?.notes ?? first?.error ?? '(none)').slice(0, 300)}`);
   }
   console.log('\n  This harness pins nothing. Promoting a level is a separate, reviewed edit.');
+  if (!runs.some((r) => r.parsed)) { console.error('no call returned a readable answer'); return 1; }
   return 0;
 }
 

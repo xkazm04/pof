@@ -36,6 +36,7 @@ import { recognize } from '@/lib/vision/router';
 import { CHECK_PROMPTS, type CheckMode } from '@/lib/vision/check-prompts';
 import { defaultProviders } from '@/lib/vision/providers';
 import type { VisionProviderId } from '@/lib/vision/types';
+import { determinismOf, parseRepeats } from './determinism';
 
 interface TruthCase { frame: string; mode: CheckMode; expect: Record<string, unknown>; why?: string }
 
@@ -60,10 +61,12 @@ async function main(): Promise<number> {
   const truthPath = arg('truth');
   if (!truthPath) { console.error('--truth <truth.json> is required'); return 2; }
   const cases = JSON.parse(readFileSync(truthPath, 'utf8')) as TruthCase[];
-  const repeats = Number(arg('repeats', '2'));
+  const repeats = parseRepeats(arg('repeats', '2'));
+  if (repeats === null) { console.error('--repeats must be a whole number of at least 1'); return 2; }
   const providers = defaultProviders();
   const arms = (arg('arms', providers.map((p) => p.id).join(',')).split(',') as VisionProviderId[])
     .filter((id) => providers.some((p) => p.id === id && p.isConfigured()));
+  if (!arms.length) { console.error('no arm to race: none of the named providers is configured'); return 2; }
 
   console.log('ARENA — the eye axis');
   console.log(`  truth set  ${cases.length} case(s), hand-labelled; ${cases.filter((c) => Object.values(c.expect).includes(false)).length} negative control(s)`);
@@ -119,14 +122,15 @@ async function main(): Promise<number> {
     const faults = mine.filter((o) => o.structuralFault).length;
     let stable = 0, groups = 0;
     for (let c = 0; c < cases.length; c++) {
-      const sigs = mine.filter((o) => o.caseIdx === c).map((o) => JSON.stringify(Object.keys(cases[c].expect).map((k) => o.parsed?.[k])));
-      if (sigs.length) { groups++; if (new Set(sigs).size === 1) stable++; }
+      const { state } = determinismOf(mine.filter((o) => o.caseIdx === c)
+        .map(({ parsed }) => (parsed ? JSON.stringify(Object.keys(cases[c].expect).map((k) => parsed[k])) : null)));
+      if (state !== 'unmeasured') { groups++; if (state === 'stable') stable++; }
     }
     const avgMs = Math.round(mine.reduce((n, o) => n + o.ms, 0) / Math.max(mine.length, 1));
     console.log(
       `  ${arm.padEnd(11)} ${String(mine.find((o) => o.model)?.model ?? '-').padEnd(22)} `
       + `${(scored ? `${correct}/${scored}` : '-').padEnd(10)} ${String(falsePass).padEnd(10)} ${String(falseFail).padEnd(10)} `
-      + `${String(faults).padEnd(11)} ${`${stable}/${groups}`.padEnd(12)} ${String(avgMs).padStart(8)}`,
+      + `${String(faults).padEnd(11)} ${(groups ? `${stable}/${groups}` : '-').padEnd(12)} ${String(avgMs).padStart(8)}`,
     );
   }
 
