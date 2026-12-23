@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   getAllSuites,
   getSuite,
@@ -48,6 +49,8 @@ export async function GET(req: NextRequest) {
 // POST /api/ai-testing
 // Body: { action: 'create-suite' | 'create-scenario', ...payload }
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json();
     const action = body.action as string;
@@ -131,6 +134,8 @@ export async function POST(req: NextRequest) {
 // PUT /api/ai-testing
 // Body: { action: 'update-suite' | 'update-scenario', ...payload }
 export async function PUT(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json();
     const action = body.action as string;
@@ -173,6 +178,8 @@ export async function PUT(req: NextRequest) {
 // DELETE /api/ai-testing?type=suite&id=<number>
 // DELETE /api/ai-testing?type=scenario&id=<number>
 export async function DELETE(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const { searchParams } = new URL(req.url);
     const type = searchParams.get('type');

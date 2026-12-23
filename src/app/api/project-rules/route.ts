@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { listRules, upsertRule, deleteRule, restoreCanonSeed, canonDrift, adoptShipped, keepMine, undoAdopt } from '@/lib/project-rules-db';
 import { requireOperator } from '@/lib/api-auth';
 import { validateRuleDraft } from '@/lib/catalog/canon/validation';
@@ -39,6 +40,8 @@ export async function GET(req?: NextRequest) {
  * - ?action=undo-adopt     restore each archived row exactly as it was before its adopt
  */
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const action = req.nextUrl.searchParams.get('action');
     if (action === 'restore-defaults') {
@@ -89,6 +92,8 @@ const DRIFT_ACTIONS: Record<string, (ids: string[]) => unknown> = {
  * report success and then hand the full seed back on the next read.
  */
 export async function DELETE(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const id = req.nextUrl.searchParams.get('id');
     if (!id) return apiError('id is required', 400);

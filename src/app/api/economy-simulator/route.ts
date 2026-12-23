@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { runSimulation } from '@/lib/economy/simulation-engine';
 import { generateUE5Code } from '@/lib/economy/codegen';
 import { getAllFlows, DEFAULT_ITEMS, DEFAULT_CONFIG, generateXPCurve } from '@/lib/economy/definitions';
@@ -31,6 +32,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json().catch(() => undefined);
     // A body that is not a JSON object is the caller's error (400), not a server fault.

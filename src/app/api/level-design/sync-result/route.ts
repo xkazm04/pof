@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { logger } from '@/lib/logger';
 import { updateDoc, getDoc } from '@/lib/level-design-db';
 import { parseSyncCallback } from '@/lib/level-design/sync-report';
@@ -19,6 +20,8 @@ import { parseSyncCallback } from '@/lib/level-design/sync-report';
  * honest "has this ever been checked?" marker the UI reads.
  */
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   let body: unknown;
   try {
     body = await req.json();

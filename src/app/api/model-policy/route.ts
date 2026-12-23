@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { listModelPolicy, setModelPolicy, TASK_CLASSES, type TaskClass, type ClaudeModel, type Effort } from '@/lib/model-policy';
 
 /** GET /api/model-policy — every task class → resolved {model, effort} + provenance. */
@@ -17,6 +18,8 @@ const EFFORTS: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 /** PUT /api/model-policy — pin/override one task class. Body:
  *  { taskClass, model, effort, source?: 'manual'|'benchmark', benchmarkScore? }. */
 export async function PUT(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const b = (await req.json()) as {
       taskClass?: string; model?: string; effort?: string;

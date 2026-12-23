@@ -1,4 +1,5 @@
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   runComplianceAudit, resolveGap, unresolveGap, listResolutions,
 } from '@/lib/gdd-compliance';
@@ -15,6 +16,8 @@ import type { ComplianceRequest } from '@/types/gdd-compliance';
  * the empty scope, seeing only unscoped resolutions rather than another project's.
  */
 export async function POST(req: Request) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = (await req.json().catch(() => undefined)) as (ComplianceRequest & {
       checklistProgress?: Record<string, Record<string, boolean>>;

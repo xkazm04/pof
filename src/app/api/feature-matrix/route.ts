@@ -4,6 +4,7 @@ import {
   getProjectScopeReport, normalizeProjectId,
 } from '@/lib/feature-matrix-db';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { FEATURE_STATUSES, FEATURE_SOURCES } from '@/types/feature-matrix';
 import type { FeatureSource, FeatureStatus } from '@/types/feature-matrix';
 import { SUB_MODULE_IDS, type SubModuleId } from '@/types/modules';
@@ -58,6 +59,8 @@ export const GET = withRoute(async (request: NextRequest) => {
 }, 'Failed to read features');
 
 export const POST = withRoute(async (request: NextRequest) => {
+  const crossSite = refuseCrossSite(request);
+  if (crossSite) return crossSite;
   const body = await request.json().catch(() => undefined);
   // A body that is not a JSON object is the caller's error (400), not a server fault.
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
@@ -139,6 +142,8 @@ export const POST = withRoute(async (request: NextRequest) => {
  * instead of a silent `{ updated: true }` over an UPDATE that touched nothing.
  */
 export const PATCH = withRoute(async (request: NextRequest) => {
+  const crossSite = refuseCrossSite(request);
+  if (crossSite) return crossSite;
   const body = await request.json().catch(() => undefined);
   // A body that is not a JSON object is the caller's error (400), not a server fault.
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {

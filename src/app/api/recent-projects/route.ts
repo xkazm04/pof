@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { countAllChecklists } from '@/lib/checklist-progress';
 import { progressRowId, readProgress } from '@/lib/project-progress-db';
 
@@ -64,6 +65,8 @@ export async function GET() {
 
 /** POST — save, touch, or remove a recent project */
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json().catch(() => undefined);
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {

@@ -489,6 +489,20 @@ The Models Asset Inventory tab (`models/AssetInventory/`) scans Content/ through
 
 ---
 
+## Who may call a writing route
+
+A page on any website can POST `text/plain` to this machine with no CORS preflight, so every route handler that
+writes checks where the request came from, first thing. Three checks exist:
+
+- `requireOperator` (`@/lib/api-auth`): the route spends money, starts a process, reads a folder the request names, or
+  drives the engine. Refuses another website, and any caller without `POF_OPERATOR_TOKEN` when it is set.
+- `refuseCrossSite` (`src/app/api/_lib/crossSite.ts`): the route keeps the app's own records (progress, canon, ledgers).
+  Refuses another website only, so the app's own pages keep saving when a token is set.
+- The page-token gates (`@/lib/game-status/gate`, `@/lib/voice/gate`): only the owner's click may do it.
+
+`src/__tests__/api/cross-site-writes.test.ts` walks every `route.ts`: a new writer without a check fails there, and its
+`STILL_OPEN` list names the older ones that have none yet. That list may only get shorter.
+
 ## Coding conventions
 
 These are enforced by `eslint.config.mjs` and the patterns in the codebase. Follow them in all new code.

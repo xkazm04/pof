@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { recordScatterRun, getLatestScatterRun, listScatterRuns } from '@/lib/scatter-db';
 import { parseRunSubmission } from '@/lib/level-design/run-ledger';
 
@@ -33,6 +34,8 @@ export async function GET(req: NextRequest) {
  * reason, never a run that quietly never happened.
  */
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   let body: unknown;
   try {
     body = await req.json();

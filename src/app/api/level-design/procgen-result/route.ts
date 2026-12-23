@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { recordProcgenRun, getLatestProcgenRun, listProcgenRuns } from '@/lib/procgen-db';
 import { parseRunSubmission } from '@/lib/level-design/run-ledger';
 
@@ -38,6 +39,8 @@ export async function GET(req: NextRequest) {
  * it names its reason — that row is the whole point.
  */
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   let body: unknown;
   try {
     body = await req.json();

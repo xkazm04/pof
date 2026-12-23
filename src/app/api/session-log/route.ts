@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   logSessionEvent,
   getSessionLog,
@@ -59,6 +60,8 @@ function badLogField(b: Record<string, unknown>): string | null {
 // body: { action: 'log', tabId, sessionKey, moduleId, projectPath, event, success?, promptPreview?, durationMs? }
 // body: { action: 'cancel-open', projectPath }
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json().catch(() => undefined);
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   analyzeAllCrashes,
   analyzeReports,
@@ -40,6 +41,8 @@ export async function GET() {
 /* ---- POST: actions ----------------------------------------------- */
 
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   // A malformed request is the caller's fault: answer 400 here rather than
   // letting `body.action` / `rawText.split` throw into the 500 handler below.
   let body: Record<string, unknown>;

@@ -8,6 +8,7 @@ import { checkIdempotencyKey, saveIdempotencyResult } from '@/lib/request-log';
 import { FEATURE_STATUSES } from '@/types/feature-matrix';
 import type { CLIFeatureReport } from '@/types/feature-matrix';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { logger } from '@/lib/logger';
 import { SUB_MODULE_IDS, type SubModuleId } from '@/types/modules';
 
@@ -135,6 +136,8 @@ function validateFeatures(moduleId: SubModuleId, rawFeatures: unknown[]): Valida
  * Valid features are imported; invalid ones are reported in the response.
  */
 export const POST = withRoute(async (request: NextRequest) => {
+  const crossSite = refuseCrossSite(request);
+  if (crossSite) return crossSite;
   // Idempotency check: if the client sent an Idempotency-Key header, check for replay
   const idempotencyKey = request.headers.get('Idempotency-Key');
   if (idempotencyKey) {

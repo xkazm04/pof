@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { readProgress, saveProgress } from '@/lib/project-progress-db';
 import { logger } from '@/lib/logger';
 
@@ -38,6 +39,8 @@ export async function GET(req: NextRequest) {
  * when the client sends a non-empty blob — an emptied store is never a delete.
  */
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json().catch(() => undefined);
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {

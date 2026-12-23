@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   saveSnapshot,
   getLatestSnapshot,
@@ -90,6 +91,8 @@ function badDynamicContext(ctx: unknown): string | null {
 // ─── POST: scan project, resolve suggestion ──────────────────────────────────
 
 export async function POST(req: Request) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json().catch(() => undefined);
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {

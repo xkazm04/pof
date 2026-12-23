@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   recordSession,
   getDashboard,
@@ -72,6 +73,8 @@ function badSessionField(b: Record<string, unknown>): string | null {
 // POST /api/session-analytics
 // Body: { moduleId, sessionKey, prompt, hadProjectContext, success, durationMs, startedAt, completedAt }
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     const body = await req.json().catch(() => undefined);
     if (typeof body !== 'object' || body === null || Array.isArray(body)) {

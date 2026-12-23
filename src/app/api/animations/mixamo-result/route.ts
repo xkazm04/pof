@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, readJsonObject } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { recordMixamoRun, getLatestMixamoRun } from '@/lib/mixamo-db';
 
 // GET /api/animations/mixamo-result → latest run (or null)
@@ -24,6 +25,8 @@ function parseCount(v: unknown): number | null {
 }
 
 export async function POST(req: NextRequest) {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   const parsedBody = await readJsonObject(req);
   if (!parsedBody.ok) return parsedBody.error;
   const body = parsedBody.data;

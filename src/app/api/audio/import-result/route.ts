@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, readJsonObject } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   getLatestAudioImport,
   getLatestAudioImportForSet,
@@ -9,6 +10,8 @@ import {
 import { checkAudioImportPreflight } from '@/lib/audio-import-preflight';
 
 export async function POST(request: NextRequest) {
+  const crossSite = refuseCrossSite(request);
+  if (crossSite) return crossSite;
   // JSON null parses; reading `.setName` off it was an unhandled TypeError 500.
   const parsedBody = await readJsonObject(request);
   if (!parsedBody.ok) return parsedBody.error;

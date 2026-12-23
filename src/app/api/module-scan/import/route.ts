@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import type Database from 'better-sqlite3';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { getDb } from '@/lib/db';
 import { reconcileScan } from '@/lib/evaluator/scan-reconcile';
 import { EVAL_PASS_VOCABULARY, type EvalPass } from '@/lib/evaluator/module-eval-prompts';
@@ -54,6 +55,8 @@ function mintScanId(db: Database.Database, moduleId: string): string {
  * lost report.
  */
 export const POST = withRoute(async (req: NextRequest) => {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   // Malformed JSON is the caller's error: `undefined` fails the schema → 400, not a 500.
   const body = await req.json().catch(() => undefined);
   const parsed = importSchema.safeParse(body);
@@ -222,6 +225,8 @@ export const GET = withRoute(async (req: NextRequest) => {
  * reported back in `missing` rather than silently dropped.
  */
 export const PATCH = withRoute(async (req: NextRequest) => {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   const parsed = resolveSchema.safeParse(await req.json().catch(() => undefined));
   if (!parsed.success) {
     return apiError(`Invalid resolve request: ${parsed.error.issues.map((i) => i.message).join(', ')}`, 400);

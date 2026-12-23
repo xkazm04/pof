@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { logger } from '@/lib/logger';
 import { recordTrialForServedVariant } from '@/lib/prompt-evolution/engine';
 import { STATIC_VARIANT_ID } from '@/lib/prompt-evolution/dispatch-resolve';
@@ -31,6 +32,8 @@ import type { SubModuleId } from '@/types/modules';
  * experiment layer did.
  */
 export const POST = withRoute(async (req: NextRequest) => {
+  const crossSite = refuseCrossSite(req);
+  if (crossSite) return crossSite;
   const body = await req.json().catch(() => undefined);
   // A body that is not a JSON object is the caller's error (400), not a server fault.
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
