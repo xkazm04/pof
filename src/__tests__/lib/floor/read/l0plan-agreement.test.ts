@@ -28,7 +28,6 @@ import { setLore } from '@/lib/game-status/floorWrites';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { openProblem, setMeta, writeDecision } from '@/lib/game-status/writes';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { stepLabels } from '@/lib/records/vocabulary';
 import { putReview, putStep, RECORDS, storeRecords } from './recordRows';
 
@@ -59,7 +58,7 @@ function lantern(): FloorGame {
     must(openProblem(G, { id: p.id, kind: p.ask ? 'conflict' : 'stale-doc', dimension: p.dimension, severity: 'attention', title: `Problem ${p.id}`,
       ...(p.ask ? { action: { who: 'you', what: `Choose for ${p.id}`, needsHuman: true, choices: [{ label: 'One', then: 'one' }, { label: 'Two', then: 'two' }] } } : {}) }, o()));
   }
-  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
+  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null } }, root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
 }
 const sumsOf = (l0: FloorL0) => l0.areas.map((a) => summarize(a, l0.images));
 
@@ -183,7 +182,7 @@ describe('the voices of a quest', () => {
     must(setProduction('gtai', { acts: [], characters: [], inventory: [{ id: 'voice-lines', room: 'sound', kind: 'voice', label: 'Voice lines', items: [{ name: 'Quest 1 collect-call (23 lines)', state: 'partial', note: 'all 23 voiced TEMP (stock voices)' }] }] }, o()));
     db.exec('CREATE TABLE voice_takes (gameId TEXT, questId TEXT, lineId TEXT, verdict TEXT)');
     if (take) db.prepare('INSERT INTO voice_takes VALUES (?, ?, ?, ?)').run('gtai', 'collect-call', 'rivet-my-hands', take);
-    const g: FloorGame = { id: 'gtai', def: { id: 'gtai', title: 'GTAI', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root, snapshot: buildSnapshot('gtai', T0, { db }), db, now: T0, dataIds: ['gtai'] };
+    const g: FloorGame = { id: 'gtai', def: { id: 'gtai', title: 'GTAI', engine: { kind: 'web', root: null } }, root, snapshot: buildSnapshot('gtai', T0, { db }), db, now: T0, dataIds: ['gtai'] };
     const s = sumsOf(buildL0(g)).find((x) => x.id === 'quests'), rows = buildL1(g, 'quests')?.rows.filter((x) => x.kind === 'quest') ?? [];
     return { sub: s?.sub, voices: s?.area.metrics.find((x) => x.label === 'dialogue lines')?.breakdown, rows };
   };

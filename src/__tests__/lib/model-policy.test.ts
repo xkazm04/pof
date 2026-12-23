@@ -1,9 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildCliArgs } from '@/lib/claude-terminal/cli-service';
-import {
-  DEFAULT_POLICY, MODEL_IDS, TASK_CLASSES,
-  isModel, isEffort, isTaskClass, taskClassForDispatchType, resolveDispatchModelChoice,
-} from '@/lib/model-policy';
+import { DEFAULT_POLICY, TASK_CLASSES, isModel, isEffort, isTaskClass, taskClassForDispatchType, resolveDispatchModelChoice } from '@/lib/model-policy';
 
 describe('buildCliArgs — model/effort wiring (WS0)', () => {
   it('off-state is byte-for-byte the long-standing base args', () => {
@@ -38,12 +35,6 @@ describe('model policy registry (WS0)', () => {
   it('judging defaults to the strongest instrument (opus/high)', () => {
     expect(DEFAULT_POLICY['judge-content']).toEqual({ model: 'opus', effort: 'high' });
     expect(DEFAULT_POLICY['judge-visual']).toEqual({ model: 'opus', effort: 'high' });
-  });
-
-  it('every model alias maps to a full CLI id', () => {
-    for (const m of ['haiku', 'sonnet', 'opus', 'fable'] as const) {
-      expect(MODEL_IDS[m]).toMatch(/^claude-/);
-    }
   });
 });
 

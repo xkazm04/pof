@@ -26,12 +26,8 @@ import {
 import { getRegisteredGamesDb } from '@/lib/games/registered/registeredDb';
 import { toGameDef } from '@/lib/games/registered/toGameDef';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
-import {
-  REGISTERED_GAME_SHAPE, authoringProfileOf, authoringProfileOrNull, catalogsForGame, getGame, isGameId,
-} from '@/lib/games/registry';
-import { gamePipelineRows, scopeCatalogIds, engineStateOf } from '@/lib/games/scope';
+import { builtInGame, getGame } from '@/lib/games/registry';
 import { GAME_ID_PATTERN, isWellFormedGameId } from '@/lib/games/types';
-import { gameDefFromSummary } from '@/lib/games/gameSummary';
 import { GET, POST } from '@/app/api/games/route';
 
 const GAMES_DIR = path.join(TMP, 'games');
@@ -61,7 +57,7 @@ describe('registerGame', () => {
     expect(summaries.filter((g) => !g.builtIn).map((g) => g.id)).toEqual(['neon-run']);
     expect(summaries.find((g) => g.id === 'neon-run')?.problem).toBeUndefined();
     const game = resolveGame('neon-run');
-    expect(game).toMatchObject({ ok: true, data: { id: 'neon-run', title: 'Neon Run', framework: 'arcade-runner', engine: { kind: 'web', root }, manifest: [], canonProfiles: [] } });
+    expect(game).toMatchObject({ ok: true, data: { id: 'neon-run', title: 'Neon Run', framework: 'arcade-runner', engine: { kind: 'web', root } } });
     // Built-ins resolve from code, unchanged.
     expect(resolveGame('gtai')).toEqual({ ok: true, data: getGame('gtai') });
   });
@@ -186,30 +182,11 @@ describe('the game root', () => {
   });
 });
 
-describe('the pure registry for a registered id (no canon profile, no pipelines)', () => {
-  const REGISTERED = ['items', 'quests', 'vfx'];
-  it('toGameDef builds exactly REGISTERED_GAME_SHAPE, no rooms and no designDir', () => {
+describe('a registered game', () => {
+  it('has no stored records, no room settings and no designDir', () => {
     const def = toGameDef(manifest({ designDir: 'design' }) as never, 'C:/games/neon');
-    expect(def.canonProfiles).toEqual(REGISTERED_GAME_SHAPE.canonProfiles);
-    expect(def.manifest).toEqual(REGISTERED_GAME_SHAPE.manifest);
-    expect(def).not.toHaveProperty('designDir');
-    for (const room of ['nights', 'art', 'decisions', 'voice', 'combatLab', 'cast', 'studio']) expect(def).not.toHaveProperty(room);
-  });
-  it('catalogsForGame / scope / gamePipelineRows: nothing in manifest; authoring profile is null', () => {
-    expect(catalogsForGame('neon-run', REGISTERED)).toEqual({ inManifest: [], offManifest: REGISTERED, planned: [] });
-    expect(scopeCatalogIds('neon-run', REGISTERED, false).visible).toEqual([]);
-    expect(scopeCatalogIds('neon-run', REGISTERED, true).visible).toEqual(REGISTERED);
-    expect(gamePipelineRows('neon-run', REGISTERED, {})).toEqual([]);
-    expect(authoringProfileOrNull('neon-run')).toBeNull();
-    expect(() => authoringProfileOf('neon-run')).toThrow(/declares no canon profile/);
-    expect(authoringProfileOrNull('gtai')).toBe('gtai');
-    expect(() => catalogsForGame('Not An Id', REGISTERED)).toThrow(/not a well-formed game id/);
-    expect(isGameId('neon-run')).toBe(false); // still the built-in check
-  });
-  it('the client def from a summary matches the server def; engine state reads evidence-only', () => {
-    const def = gameDefFromSummary({ id: 'neon-run', title: 'Neon Run', engine: { kind: 'web' }, framework: 'arcade-runner', builtIn: false, root: 'C:/g' });
-    expect(def).toEqual(toGameDef(manifest() as never, 'C:/g'));
-    expect(engineStateOf(def)).toEqual({ kind: 'evidence-only', engine: 'web', root: 'C:/g' });
+    for (const key of ['records', 'canonProfiles', 'designDir', 'nights', 'art', 'decisions', 'voice', 'combatLab', 'studio']) expect(def).not.toHaveProperty(key);
+    expect(builtInGame('neon-run')).toBeNull();
   });
   it('the game-id pattern agrees with the contract Slug', () => {
     for (const s of ['neon-run', 'a1', '0x', 'a', 'A1', '-ab', 'ab_', 'a'.repeat(63), 'a'.repeat(64), '../x', '']) {

@@ -82,7 +82,7 @@ describe('the opening views', () => {
 
 describe('the safety net', () => {
   it('takes catalogs no other family draws, and none that one does', () => {
-    const c: string[] = pipelineCatalogs({ id: 'pof', def: { manifest: 'all' } } as RecordCtx['game']);
+    const c: string[] = pipelineCatalogs({ id: 'pof', def: { records: 'all' } } as RecordCtx['game']);
     expect(new Set(c).size).toBe(c.length);
     expect(c).toContain('cutscenes');
     for (const other of ['items', 'spellbook', 'bestiary', 'combat-map', 'quests', 'progression-curves', 'music']) expect(c).not.toContain(other);

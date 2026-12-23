@@ -847,37 +847,3 @@ function migrateSessionAnalyticsIsoDefaults(database: Database.Database): void {
   );
 }
 
-// ─── Prepared-statement cache ────────────────────────────────────────────────
-// better-sqlite3 recompiles the SQL on EVERY prepare() call — it has no internal
-// statement cache. Hot paths that re-prepare the same static SQL per invocation
-// (settings, single-row lookups) pay that compile cost each time on the shared
-// synchronous connection. Memoize the compiled statement per connection; keyed on
-// the live Database instance so a swapped connection (e.g. a test DB) invalidates
-// the cache instead of handing back a statement bound to a stale handle.
-let stmtCacheDb: Database.Database | null = null;
-let stmtCache = new Map<string, Database.Statement>();
-
-/** `database` defaults to the shared connection; a module that resolves its own handle
- *  (and so honours a swapped/mocked `getDb`) passes it explicitly. */
-export function prepareCached(sql: string, database: Database.Database = getDb()): Database.Statement {
-  if (stmtCacheDb !== database) {
-    stmtCacheDb = database;
-    stmtCache = new Map();
-  }
-  let stmt = stmtCache.get(sql);
-  if (!stmt) {
-    stmt = database.prepare(sql);
-    stmtCache.set(sql, stmt);
-  }
-  return stmt;
-}
-
-export function getSetting(key: string): string | null {
-  const row = prepareCached('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
-  return row?.value ?? null;
-}
-
-export function setSetting(key: string, value: string): void {
-  prepareCached('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
-}
-

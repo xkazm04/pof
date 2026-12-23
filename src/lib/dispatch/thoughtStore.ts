@@ -221,13 +221,6 @@ export function listLiveThoughts(gameId?: string, opts: WriteOpts = {}): Thought
   return rows.flatMap((r) => { const t = toThought(r, partRows(db, r.game_id, r.id)); return t ? [t] : []; });
 }
 
-/** The game a live thought belongs to, for the runner's all-games scan (`listLiveThoughts()` carries no game id). */
-export function liveThoughtGames(opts: WriteOpts = {}): { gameId: string; id: string }[] {
-  const db = dbOf(opts);
-  return (db.prepare(`SELECT game_id, id FROM gs_thoughts WHERE state NOT IN (${ENDED_LIST}) ORDER BY updated_at DESC`).all() as { game_id: string; id: string }[])
-    .map((r) => ({ gameId: r.game_id, id: r.id }));
-}
-
 /** The snapshot's list: live thoughts plus those changed within `THOUGHT_WINDOW_MS`, newest first, at most `THOUGHT_MAX`. */
 export function readThoughts(gameId: string, now: Date, opts: WriteOpts = {}): Thought[] | undefined {
   const db = dbOf(opts);

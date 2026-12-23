@@ -7,14 +7,10 @@
  * de-emphasized micro-text through this token via the shared `MicroLabel` primitive,
  * so the contrast fix lands in exactly one place.
  *
- * The token is theme-aware (globals.css `:root` for the dark app, lab-tokens.css for the
- * Blueprint/Studio lab themes). The hex values below MIRROR those CSS declarations — keep
- * them in lockstep. `TEXT_SUBTLE` (the dark-app value) is imported from chart-colors so the
- * primary tier has a single TS source of truth.
+ * The value mirrors `--app-text-subtle` in globals.css; `TEXT_SUBTLE` in chart-colors is its TS source of truth.
  */
 /* eslint-disable no-restricted-syntax -- this test's fixtures are literal theme hex
-   values (page backgrounds + the per-theme --text-subtle) mirrored from globals.css /
-   lab-tokens.css; the whole point is to assert those exact hexes clear WCAG AA. */
+   values mirrored from globals.css; the whole point is to assert those exact hexes clear WCAG AA. */
 import { describe, it, expect } from 'vitest';
 import { contrastRatio, meetsContrastAA, WCAG_AA_TEXT } from '@/lib/contrast';
 import { TEXT_SUBTLE } from '@/lib/chart-colors';
@@ -23,10 +19,6 @@ import { TEXT_SUBTLE } from '@/lib/chart-colors';
 const THEMES = [
   // globals.css :root  — the dark app shell the bestiary actually renders in.
   { name: 'app dark', bg: '#0a0a16', subtle: TEXT_SUBTLE },
-  // lab-tokens.css [data-theme="studio"] — Studio Dark.
-  { name: 'studio dark', bg: '#0a0e14', subtle: '#7e84a8' },
-  // lab-tokens.css [data-theme="blueprint"] — Blueprint (light).
-  { name: 'blueprint light', bg: '#dde3ec', subtle: '#525d70' },
 ] as const;
 
 describe('--text-subtle token meets WCAG AA', () => {

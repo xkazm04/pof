@@ -42,45 +42,6 @@ export async function readJsonObject(
   return ok(parsed as Record<string, unknown>);
 }
 
-/** What a route says about a body {@link readJsonObjectOrNull} could not take. */
-export const MALFORMED_BODY_ERROR = 'Request body must be a JSON object';
-
-/**
- * {@link readJsonObject} for a route that answers every unusable body with one sentence: null for a
- * body that does not parse and for one that is not a plain object. Both are the caller's mistake.
- *
- * @example
- *   const body = await readJsonObjectOrNull(req);
- *   if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
- */
-export async function readJsonObjectOrNull(req: Request): Promise<Record<string, unknown> | null> {
-  const body = await readJsonObject(req);
-  return body.ok ? body.data : null;
-}
-
-/**
- * Convert a {@link Result} into the standard HTTP envelope: a success becomes
- * `apiSuccess(data, okStatus)`, a failure becomes `apiError(error, errorStatus)`.
- *
- * Centralizes the upstream-error status code (default `502`) that handlers
- * delegating to a service would otherwise copy-paste, so changing it is a
- * one-line edit. When a route shapes the success payload, transform the result
- * first with {@link mapResult} from `@/types/result`
- * (e.g. `respondFromResult(mapResult(result, (assets) => ({ assets })))`).
- *
- * @example
- *   const result = await getService().getSceneInfo();
- *   return respondFromResult(result);             // 200 ok / 502 err
- *   return respondFromResult(result, 201);        // 201 ok / 502 err
- */
-export function respondFromResult<T>(
-  result: Result<T, string>,
-  okStatus = 200,
-  errorStatus = 502,
-) {
-  return result.ok ? apiSuccess(result.data, okStatus) : apiError(result.error, errorStatus);
-}
-
 /**
  * Wrap a route handler so any thrown error becomes a logged `500` envelope.
  *

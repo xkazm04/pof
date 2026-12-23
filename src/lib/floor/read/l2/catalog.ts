@@ -1,7 +1,7 @@
 /**
  * Server-only: a game's records as the rooms and the record pages read them (`@/lib/records`): the catalogs the game
- * keeps, a catalog's records, and what one production step of a record made. A game reads only the catalogs its manifest
- * names (a registered game names none, so it has no catalog pages). Read-only.
+ * keeps, a catalog's records, and what one production step of a record made. A game reads only the catalogs its
+ * settings name (a registered game names none yet, so it has no catalog pages). Read-only.
  */
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { getStepContent, listCatalogs, listRecords, type CatalogSummary } from '@/lib/records/store';
@@ -19,14 +19,12 @@ const allCatalogs = (game: FloorGame): GameCatalog[] => perRead(game, 'catalogs'
   storeRead<GameCatalog[] | null>('the records of the catalogs', null, listCatalogs)
     ?? DECLARED_CATALOGS.map((c) => ({ catalogId: c.id, label: c.label, steps: stepLabels(c.id) })));
 
-/** The catalogs this game owns: `manifest: 'all'` = every one; otherwise the manifest's catalog ids. */
+/** The catalogs this game shows (`GameDef.records`). */
 export function catalogsOf(game: FloorGame): GameCatalog[] {
-  const m = game.def.manifest;
-  if (Array.isArray(m) && m.length === 0) return [];
+  const named = game.def.records;
+  if (!named?.length) return [];
   const all = allCatalogs(game);
-  if (m === 'all') return all;
-  const ids = new Set(m.filter((e) => e.fit !== 'planned').map((e) => e.catalogId));
-  return all.filter((c) => ids.has(c.catalogId));
+  return named === 'all' ? all : all.filter((c) => named.includes(c.catalogId));
 }
 
 /** Their ids (empty for a game without catalogs). */

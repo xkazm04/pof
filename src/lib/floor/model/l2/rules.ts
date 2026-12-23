@@ -30,14 +30,12 @@ export const RuleStepSchema = z.strictObject({
 export type RuleStep = z.infer<typeof RuleStepSchema>;
 
 export const SiblingSchema = z.strictObject({ kind: Id, key: Id, name: ShortText, sub: ShortText.optional() });
-export type Sibling = z.infer<typeof SiblingSchema>;
 
 /** A generated icon bound to the record: production art, not a picture from the running game. */
 export const RuleIconSchema = z.strictObject({ url: z.string().regex(/^\/api\/visual-gen\/icon\/[\w.-]+$/), verdict: VerdictSchema.optional() });
 
 /** A named line with a number and its unit. */
 export const AmountSchema = z.strictObject({ label: ShortText, value: z.number(), note: Text.optional() });
-export type Amount = z.infer<typeof AmountSchema>;
 
 export const RuleCore = {
   steps: z.array(RuleStepSchema),

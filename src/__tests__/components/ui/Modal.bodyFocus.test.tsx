@@ -75,7 +75,7 @@ describe('Modal with focus on the body', () => {
 });
 
 describe('Modal stacking', () => {
-  it('paints on the shared Z_INDEX.modal layer, above the toast layer', () => {
+  it('paints on the shared Z_INDEX.modal layer, under a tooltip', () => {
     render(
       <Modal open title="T" onClose={() => {}}>
         <button>A</button>
@@ -83,6 +83,6 @@ describe('Modal stacking', () => {
     );
     const backdrop = screen.getByRole('dialog').parentElement as HTMLElement;
     expect(Number(backdrop.style.zIndex)).toBe(Z_INDEX.modal);
-    expect(Z_INDEX.modal).toBeGreaterThan(Z_INDEX.toast);
+    expect(Z_INDEX.modal).toBeLessThan(Z_INDEX.tooltip);
   });
 });

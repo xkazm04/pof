@@ -112,11 +112,6 @@ export function staleReason(t: TakeRow, line: QueueLine, ctx: VoiceCtx): StaleRe
 
 export const isCurrent = (t: TakeRow, line: QueueLine, ctx: VoiceCtx): boolean => staleReason(t, line, ctx) === null;
 
-/** speaker -> cast voice row id. */
-export function castMap(db: Database.Database, gameId: string): Map<string, string> {
-  return new Map(voiceCtx(db, gameId).cast);
-}
-
 /** `takes` = every take of the line; only the current ones decide its state. */
 export function lineState(line: QueueLine, takes: readonly TakeRow[], ctx: VoiceCtx): { state: LineState; approvedTakeId: string | null; pending: number } {
   const current = takes.filter((t) => isCurrent(t, line, ctx));

@@ -12,22 +12,19 @@ vi.mock('child_process', () => {
 
 import { afterAll } from 'vitest';
 import { startExecution, getExecution } from '@/lib/claude-terminal/cli-service';
-import { settleExecution } from '@/lib/claude-terminal/run-settle';
 
 const TMP = makeTempDir('pof-cli-split-');
 afterAll(async () => { await waitForQuiet(TMP); });
 beforeEach(() => { vi.clearAllMocks(); spawnMock.mockImplementation(() => fakeCliChild()); });
 
 describe('startExecution: the text does not depend on where the pipe cuts it', () => {
-  it('a character split across two reads arrives whole, in the text and in the callback', async () => {
+  it('a character split across two reads arrives whole', () => {
     const id = startExecution(TMP, 'p');
     const proc = spawnMock.mock.results[0].value as FakeCliChild;
-    const settling = settleExecution(id, { expect: 'callback' });
-    const bytes = Buffer.from(assistantLine('@@CALLBACK:cb-1\n{"name":"Drážď 剣"}\n@@END_CALLBACK') + resultLine());
+    const bytes = Buffer.from(assistantLine('Drážď 剣') + resultLine());
     for (let i = 0; i < bytes.length; i++) proc.stdout.emit('data', bytes.subarray(i, i + 1));
     proc.emit('close', 0);
-    expect(String(getExecution(id)!.events[0].data.content)).toContain('Drážď 剣');
-    expect(await settling).toMatchObject({ ok: true, data: { callback: { data: { name: 'Drážď 剣' } } } });
+    expect(String(getExecution(id)!.events[0].data.content)).toBe('Drážď 剣');
   });
 
   it('a last line with no newline still counts when the process closes', () => {

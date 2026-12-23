@@ -13,7 +13,6 @@ import type { FloorGame } from '@/lib/floor/read/game';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { artState } from '@/lib/floor/read/l2/artState';
 import { inventoryCollection } from '@/lib/floor/read/l1/snapshot';
 import { displayName, useKind } from '@/lib/floor/read/l2/asset';
@@ -42,7 +41,7 @@ function put(rel: string, body: Buffer | string): void {
   fs.writeFileSync(path.join(root, rel), body);
 }
 function game(): FloorGame {
-  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root }, ...REGISTERED_GAME_SHAPE }, root, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
+  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root } }, root, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
 }
 function seed(): void {
   const r = setProduction(G, {

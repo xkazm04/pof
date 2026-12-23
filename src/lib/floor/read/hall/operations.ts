@@ -3,7 +3,7 @@
  * design decision, each with what it needs (`approve | choose | answer | review | acknowledge | none`) and whose move
  * it is. Sources: `gs_problems` (a problem whose action needs a human is an `ask`), `gs_inbox`, `studio_requests`,
  * `gs_work`, `gs_thoughts` + parts, `gs_evidence` (failing gates: the latest line per decision that did not pass) and,
- * for the game that owns every catalog pipeline (`GameDef.manifest === 'all'`), the judge's latest verdicts per
+ * for the game that owns every catalog pipeline (`GameDef.records === 'all'`), the judge's latest verdicts per
  * catalog step (`judge_verdicts`).
  */
 import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtState, type WorkState } from '@pof-std/contracts';
@@ -179,7 +179,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       used.add('db:gs_evidence');
     }
   }
-  if (game.def.manifest === 'all' && hasTable(db, 'judge_verdicts')) ops.push(...judgeGates(game, used, answers));
+  if (game.def.records === 'all' && hasTable(db, 'judge_verdicts')) ops.push(...judgeGates(game, used, answers));
   return { operations: ops, used };
 }
 

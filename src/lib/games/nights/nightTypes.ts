@@ -23,13 +23,6 @@ export const STUDIO_NIGHT_ID = 'studio';
 /** The page's three answers, in `page_lib.mjs` OPTIONS order (0 = "Yes / as recommended", 1 = "No", 2 = "Play first"). */
 export const NIGHT_CHOICES = ['yes', 'no', 'play-first'] as const;
 export type NightChoice = (typeof NIGHT_CHOICES)[number];
-export const NIGHT_CHOICE_LABEL: Record<NightChoice, string> = {
-  yes: 'Yes / as recommended',
-  no: 'No',
-  'play-first': 'Play first',
-};
-
-export const NIGHT_NOTE_MAX = 2000;
 
 /** One call for the owner. `key` is `<laneId>#<i>` (i = index in that lane's calls) or `shared#<i>`. */
 export interface NightCall {
@@ -92,24 +85,4 @@ export interface NightsList {
   reason?: string;
   /** Newest first (by night number). */
   nights: NightSummary[];
-}
-
-export interface NightPage {
-  gameId: string;
-  night: string;
-  readAt: string;
-  title?: string;
-  lede?: string;
-  /** Raw lines from `how_to_play` (headings start with '# '). */
-  howToPlay: string[];
-  sharedCalls: NightCall[];
-  lanes: NightLane[];
-  verdicts?: NightVerdictsFile;
-  /** Anything that could not be read, named (never silently dropped). */
-  problems: string[];
-}
-
-/** `POST /api/games/[gameId]/nights/[night]/verdicts` body: the whole batch, one submit. */
-export interface NightVerdictsSubmit {
-  calls: NightVerdict[];
 }

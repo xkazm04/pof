@@ -9,7 +9,6 @@ import { Open, RecordCore } from '../l2Base';
 import { RuleStepSchema } from './rules';
 
 export const GRAPH_FORMS = ['states', 'screens', 'dialogue', 'story', 'tutorial', 'controls', 'clip'] as const;
-export type GraphForm = (typeof GRAPH_FORMS)[number];
 
 /** A titled list of plain sentences about a node or a link ("Memory it reads", "Animation and ability hooks"). */
 const FactSchema = z.strictObject({ label: ShortText, items: z.array(Text) });

@@ -8,7 +8,7 @@ vi.hoisted(() => {
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
-import { AUDIO_DIR } from '@/lib/audio-asset-db';
+import { AUDIO_DIR } from '@/lib/audio-dir';
 import { GET } from '@/app/api/audio-asset/route';
 
 const SET = `set-${process.pid}`;

@@ -30,8 +30,6 @@ export interface Directory {
   failed?: string;
 }
 
-export const dirKey = (kind: string, key: string): string => `${kind}\u0000${key}`;
-
 export function findEntry(dir: Directory | null, kind: string, key: string): DirEntry | undefined {
   return dir?.entries.find((e) => e.kind === kind && e.key === key);
 }

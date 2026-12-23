@@ -47,22 +47,8 @@ describe('a column that two processes add at the same moment', () => {
   it('run spend', () => raced('cli_spend', 'status', async () => {
     const m = await import('@/lib/cli-spend-db'); return () => m.getRecentSpend();
   }));
-  it('produced artifacts', () => raced('pipeline_artifacts', 'content_hash', async () => {
-    const m = await import('@/lib/pipeline-artifacts-db'); return () => m.listArtifacts('x');
-  }));
-  it('playtest findings', () => raced('game_director_findings', 'repro_build_id', async () => {
-    const m = await import('@/lib/game-director-db'); return () => m.listSessions();
-  }));
-  it('generated sounds', () => raced('audio_assets', 'favorite', async () => {
-    const { getDb } = await import('@/lib/db');
-    const m = await import('@/lib/audio-asset-db');
-    return () => m.createAudioAssetDb(getDb());
-  }));
   it('council outputs', () => raced('council_outputs', 'log', async () => {
     const m = await import('@/lib/council/councilDb'); return () => m.getCouncilDb();
-  }));
-  it('judge verdicts', () => raced('judge_verdicts', 'content_hash', async () => {
-    const m = await import('@/lib/status/judge-verdicts-db'); return () => m.listVerdicts('x');
   }));
   it('game status', () => raced('gs_meta', 'launch_label', async () => {
     const m = await import('@/lib/game-status/statusDb'); return () => m.getStatusDb();

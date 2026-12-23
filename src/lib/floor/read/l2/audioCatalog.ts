@@ -5,7 +5,7 @@
  * states come from the same L1 collection the room shows, so a row and its page agree.
  */
 import path from 'node:path';
-import { resolveAudioDir } from '@/lib/audio-asset-db';
+import { resolveAudioDir } from '@/lib/audio-dir';
 import type { SoundDesign, Take } from '@/lib/floor/model/l2/audio';
 import { dependOnFile } from '../deps';
 import { compact, trunc } from '../derive';

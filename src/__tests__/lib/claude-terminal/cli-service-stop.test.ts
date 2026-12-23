@@ -11,7 +11,7 @@ vi.mock('child_process', () => {
 });
 
 import { afterAll } from 'vitest';
-import { startExecution, abortExecution, getExecution, getExecutionStatus } from '@/lib/claude-terminal/cli-service';
+import { startExecution, abortExecution, getExecution } from '@/lib/claude-terminal/cli-service';
 
 const TMP = makeTempDir('pof-cli-stop-');
 afterAll(async () => { await waitForQuiet(TMP); });
@@ -38,7 +38,6 @@ describe('abortExecution: only a live run is stopped, and it stays stopped', () 
     expect(abortExecution(id)).toBe(true);
     proc.emit('close', 1);
     expect(getExecution(id)!.status).toBe('aborted');
-    expect(getExecutionStatus(id)!.state).toBe('failed');
     expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ status: 'aborted' }));
     expect(abortExecution(id)).toBe(false);
     expect(killSpy).toHaveBeenCalledTimes(1);

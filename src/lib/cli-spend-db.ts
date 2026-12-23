@@ -11,15 +11,7 @@
 import type Database from 'better-sqlite3';
 import { getDb } from './db';
 import { addMissingColumns } from './db-utils';
-import type {
-  SpendRecord,
-  SpendGroupStat,
-  DailySpend,
-  BudgetConfig,
-  BudgetStatus,
-  SpendDashboard,
-  TaskTypeEstimate,
-} from '@/types/cli-spend';
+import type { SpendRecord, SpendGroupStat, DailySpend, BudgetConfig, BudgetStatus, SpendDashboard } from '@/types/cli-spend';
 import { dayKey, monthKey } from '@/lib/analytics/report-window';
 import { budgetPeriods, ENFORCED_BUDGET_ZONE } from '@/lib/cli-spend/budgetPreview';
 
@@ -169,21 +161,6 @@ export function getBudgetConfig(): BudgetConfig {
   };
 }
 
-export function setBudgetConfig(config: BudgetConfig): BudgetConfig {
-  ensureCliSpendTables();
-  getDb()
-    .prepare(
-      `INSERT INTO cli_spend_budget (id, daily_limit_usd, monthly_limit_usd, updated_at)
-       VALUES (1, ?, ?, datetime('now'))
-       ON CONFLICT(id) DO UPDATE SET
-         daily_limit_usd = excluded.daily_limit_usd,
-         monthly_limit_usd = excluded.monthly_limit_usd,
-         updated_at = excluded.updated_at`,
-    )
-    .run(config.dailyLimitUsd, config.monthlyLimitUsd);
-  return getBudgetConfig();
-}
-
 // ── Aggregation helpers ──────────────────────────────────────────────────────
 
 /**
@@ -300,21 +277,6 @@ function getDailySpend(days = 30, now = new Date()): DailySpend[] {
   });
   const first = list.findIndex((d) => d.runs > 0);
   return first === -1 ? [] : list.slice(first);
-}
-
-/** Historical average cost for one task type — feeds the pre-flight guardrail. */
-export function getTaskTypeEstimate(taskType: string): TaskTypeEstimate | null {
-  ensureCliSpendTables();
-  // Only COMPLETED, non-zero-cost runs estimate future cost — failed/aborted
-  // (and any 0-cost) rows must not drag the average toward zero.
-  const row = getDb()
-    .prepare(
-      `SELECT COALESCE(AVG(cost_usd),0) AS avg, COUNT(*) AS runs
-       FROM cli_spend WHERE task_type = ? AND cost_usd > 0 AND status = 'completed'`,
-    )
-    .get(taskType) as { avg: number; runs: number };
-  if (!row || row.runs === 0) return null;
-  return { avgCostUsd: row.avg, runs: row.runs };
 }
 
 // ── Full dashboard ─────────────────────────────────────────────────────────────

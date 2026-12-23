@@ -24,7 +24,6 @@ export const ACT_IDS: readonly ActId[] = ['prologue', 'clock-out', 'act1', 'act2
 
 /** Why a line exists. "No line is filler": every line carries at least one purpose and must earn it. */
 export type LinePurpose = 'funny' | 'character' | 'progression';
-export const LINE_PURPOSES: readonly LinePurpose[] = ['funny', 'character', 'progression'];
 
 export interface QuestLine {
   /** Unique inside the quest, kebab: `fax-intro-1`. */
@@ -191,7 +190,6 @@ export interface FusionSource {
 }
 
 export type GuardId = 'story' | 'economy' | 'lines' | 'uniqueness' | 'vocabulary' | 'autosave';
-export const GUARD_IDS: readonly GuardId[] = ['story', 'economy', 'lines', 'uniqueness', 'vocabulary', 'autosave'];
 /** Guards an owner override cannot waive: the runtime refuses the package at its boundary whatever the owner says (vocabulary), or the save engine reads the points as written (autosave). */
 export const NON_OVERRIDABLE_GUARDS: readonly GuardId[] = ['vocabulary', 'autosave'];
 

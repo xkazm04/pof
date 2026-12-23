@@ -15,18 +15,7 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
-import {
-  STATUS_SUCCESS,
-  STATUS_WARNING,
-  STATUS_ERROR,
-  statusBg,
-  statusBorder,
-  withOpacity,
-  OVERLAY_WHITE,
-  OPACITY_40,
-  OPACITY_60,
-  scoreBand,
-} from '@/lib/chart-colors';
+import { STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR, statusBg, statusBorder, withOpacity, OVERLAY_WHITE, OPACITY_40, OPACITY_60 } from '@/lib/chart-colors';
 
 /**
  * Canonical three-level status ramp:
@@ -102,29 +91,3 @@ export const STATUS_TOKENS: Record<StatusLevel, StatusToken> = {
     label: 'Over limit',
   },
 };
-
-/** Ordered ramp (best → worst) — drive legends from this so order is stable. */
-export const STATUS_RAMP: readonly StatusToken[] = [
-  STATUS_TOKENS.ok,
-  STATUS_TOKENS.warn,
-  STATUS_TOKENS.bad,
-];
-
-/** Map `getBudgetStatus` output (`'ok' | 'amber' | 'red'`) to a ramp token. */
-export function budgetStatusToken(status: 'ok' | 'amber' | 'red'): StatusToken {
-  return status === 'red' ? STATUS_TOKENS.bad : status === 'amber' ? STATUS_TOKENS.warn : STATUS_TOKENS.ok;
-}
-
-/** Map a recovery-result status to a ramp token. */
-export function recoveryStatusToken(status: 'recovered' | 'partial' | 'lost'): StatusToken {
-  return status === 'lost' ? STATUS_TOKENS.bad : status === 'partial' ? STATUS_TOKENS.warn : STATUS_TOKENS.ok;
-}
-
-/**
- * Map a 0-100 score/confidence to a ramp token: ≥80 healthy (ok), ≥50 caution
- * (warn), else failing (bad) — the 3-level projection of `SCORE_BANDS`, the one
- * score table in chart-colors, so a value, its glyph, and its color always agree.
- */
-export function scoreStatusToken(score: number): StatusToken {
-  return STATUS_TOKENS[scoreBand(score).level];
-}

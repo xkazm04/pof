@@ -1,15 +1,10 @@
 /**
- * GAMES — the workspace axis PoF was missing (spark gtai-uprising-project, 2026-11-01).
+ * What a game is to Poof: its name, its engine and folder, and the settings of the rooms it has. Two are built in
+ * (`pof`, `gtai`); any other is registered as data (a folder with `pof.game.json`) and resolved server-side
+ * (`src/lib/games/registered/`). See docs/architecture/game-workspaces.md.
  *
- * A game is a workspace that owns canon profiles, a pipeline manifest and an engine binding. Two are
- * registered in code (`pof`, `gtai`); any other is registered as DATA (a folder with `pof.game.json`, WP-H1)
- * and resolved server-side (`src/lib/games/registered/`). Nothing stores a game id on an entity or artifact: the game is DERIVED from the
- * entity's canon profile (`gameOfEntity`), so the existing tables need no migration and an
- * artifact inherits its entity's game. See docs/architecture/game-workspaces.md.
- *
- * Absent-value convention (stated once): OMIT a key for "not applicable" (`expected`, `note`,
- * `designDir`). `engine.root: null` is a claim — "no engine project bound" — and renders as
- * "unbound", never as zero or as a failure.
+ * An absent value is an OMITTED key. `engine.root: null` is a claim, "no engine project bound", and is said as such,
+ * never as zero or as a failure.
  */
 
 /**
@@ -27,9 +22,6 @@ export type BuiltInGameId = 'pof' | 'gtai';
 
 export const BUILT_IN_GAME_IDS: readonly BuiltInGameId[] = ['pof', 'gtai'];
 
-/** The built-in ids (its meaning before WP-H1; kept so existing callers compile). Registered games are listed by the server. */
-export const GAME_IDS: readonly BuiltInGameId[] = BUILT_IN_GAME_IDS;
-
 /**
  * The game-id spelling: the `pof.game/1` manifest's `Slug` (`@pof-std/contracts`, `common.ts`) - a lowercase letter or
  * digit, then 1..62 letters, digits or hyphens. Restated here so this file stays dependency-free (client-safe without
@@ -41,28 +33,14 @@ export function isWellFormedGameId(v: unknown): v is GameId {
   return typeof v === 'string' && GAME_ID_PATTERN.test(v);
 }
 
-/** How a game uses a pipeline: as-is, reworked for its genre, or not built yet. */
-export type ManifestFit = 'reuse' | 'reskin' | 'planned';
-
-export interface ManifestEntry {
-  /** A registered catalogId, or — for `fit: 'planned'` — the slug the future pipeline will take. */
-  catalogId: string;
-  fit: ManifestFit;
-  /** Reskin intent or planning note, e.g. "quests -> hitman contracts". */
-  note?: string;
-  /** Declared expected entity count (the coverage basis). ABSENT = no target declared. */
-  expected?: number;
-}
-
 export type GameEngine =
   | { kind: 'ue5'; root: string | null }
-  /** A locked non-UE engine. `root` is the game's own repo, relative to the PoF repo root (`gameRoot.ts`;
-   *  `POF_GAME_ROOT_<ID>` overrides). L2 static verify reads its `pof.godot-evidence/1` files; the runtime
-   *  tiers (L3/L4 drain, packaging) are UE-only and DEFER with an adapter-missing reason. */
+  /** `root` is the game's own repo, relative to the PoF repo root (`gameRoot.ts`; `POF_GAME_ROOT_<ID>` overrides).
+   *  Its checks are read from the `pof.godot-evidence/1` files it writes. */
   | { kind: 'godot'; version: string; root: string | null; /** Other names the folder goes by; the first on disk wins. */ otherRoots?: readonly string[] }
-  /** A browser game (WP-H1). `root` is the game's own repo; L2 reads its `pof.evidence/1` files (`lint` + `unit-tests`). */
+  /** A browser game. `root` is the game's own repo; its checks are read from its `pof.evidence/1` files. */
   | { kind: 'web'; root: string | null }
-  /** A story/narrative game (WP-H1). Same binding and L2 rule as `web`. */
+  /** A story game, read the same way as `web`. */
   | { kind: 'story'; root: string | null }
   | { kind: 'undecided' };
 
@@ -138,11 +116,10 @@ export interface GameDef {
   title: string;
   /** The framework pack the game follows (a `pof.game/1` `framework` id). OMIT = none declared (the built-ins). */
   framework?: string;
-  /** Profiles whose entities belong to this game. The FIRST is the profile new entities author under. A registered
-   *  game declares none yet (`authoringProfileOrNull` -> null; no entity can derive to it). */
-  canonProfiles: readonly string[];
-  /** `'all'` = every registered pipeline (PoF's own game keeps exactly today's view). */
-  manifest: readonly ManifestEntry[] | 'all';
+  /** The worlds whose stored records belong to this game (`canonProfiles.ts`). OMIT = none (every registered game). */
+  canonProfiles?: readonly string[];
+  /** The catalogs of stored records the game shows, by id; `'all'` = every one. OMIT = none (every registered game). */
+  records?: readonly string[] | 'all';
   engine: GameEngine;
   /** Repo-relative folder holding the game's versioned design truth, e.g. 'games/gtai'. */
   designDir?: string;
@@ -160,14 +137,4 @@ export interface GameDef {
   voice?: true;
   /** Studio threads; OMIT = no Studio for this game. */
   studio?: GameStudio;
-}
-
-/** The split a game's manifest makes of the registered pipelines. */
-export interface GameCatalogSplit {
-  /** Registered catalogIds this game uses, in manifest order (`'all'` → registration order). */
-  inManifest: string[];
-  /** Registered catalogIds this game does NOT use (shown only under "show all pipelines"). */
-  offManifest: string[];
-  /** Manifest entries with `fit: 'planned'` — pipelines the game needs that do not exist yet. */
-  planned: ManifestEntry[];
 }

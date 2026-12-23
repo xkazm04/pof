@@ -3,24 +3,23 @@
  * never the games that show it), so a game that borrows a catalog must not present its rows as its own progress. One
  * fact for the plan and the room: `sharedRows` counts, `lib/floor/sharedNote` words it.
  */
-import { GAMES, isBuiltInGameId } from '@/lib/games/registry';
-import { gameOfEntitySafe } from '@/lib/games/scope';
+import { GAMES, gameOfRecord } from '@/lib/games/registry';
 import type { FloorShared } from '@/lib/floor/sharedNote';
 import type { FloorGame } from '../game';
 import { catalogEntities } from '../l2/catalog';
 
 /** The rows of `catalogId` made for another game; absent when the game owns every catalog, or every row is its own. */
 export function sharedRows(game: FloorGame, catalogId: string): FloorShared | undefined {
-  if (game.def.manifest === 'all') return undefined;
+  if (game.def.records === 'all') return undefined;
   const rows = catalogEntities(catalogId), from = new Map<string, number>();
   let entries = 0;
   for (const e of rows) {
     // A placeholder the pipeline keeps for its own checks belongs to no game: it is no borrowed entry.
     if (e.tags?.includes('fixture')) continue;
-    const owner = gameOfEntitySafe(e);
+    const owner = gameOfRecord(e);
     if (owner === game.def.id) continue;
     entries++;
-    if (isBuiltInGameId(owner)) from.set(GAMES[owner].title, (from.get(GAMES[owner].title) ?? 0) + 1);
+    if (owner) from.set(GAMES[owner].title, (from.get(GAMES[owner].title) ?? 0) + 1);
   }
   if (!entries) return undefined;
   const madeFor = [...from].sort((a, b) => b[1] - a[1]).map(([t]) => t);

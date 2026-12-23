@@ -1,29 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { describe, it, expect } from 'vitest';
 import { buildCliArgs, quoteArgsForCmd } from '@/lib/claude-terminal/cli-service';
 
 const BASE = ['-p', '-', '--output-format', 'stream-json', '--verbose', '--dangerously-skip-permissions'];
-const ENV_KEY = 'POF_CLI_MCP_CONFIG';
 
 describe('buildCliArgs', () => {
-  let original: string | undefined;
-  const tempFiles: string[] = [];
-
-  beforeEach(() => {
-    original = process.env[ENV_KEY];
-    delete process.env[ENV_KEY];
-  });
-
-  afterEach(() => {
-    if (original === undefined) delete process.env[ENV_KEY];
-    else process.env[ENV_KEY] = original;
-    for (const f of tempFiles.splice(0)) {
-      try { fs.unlinkSync(f); } catch { /* ignore */ }
-    }
-  });
-
   it('returns exactly the base args with no opts (off-state unchanged)', () => {
     expect(buildCliArgs()).toEqual(BASE);
   });
@@ -32,38 +12,12 @@ describe('buildCliArgs', () => {
     expect(buildCliArgs({ resumeSessionId: 'abc123' })).toEqual([...BASE, '--resume', 'abc123']);
   });
 
-  it('does NOT add MCP args when enableMcp is false, even if the env var is set', () => {
-    const file = path.join(os.tmpdir(), `pof-cli-${process.pid}-${Date.now()}.json`);
-    fs.writeFileSync(file, '{"mcpServers":{}}');
-    tempFiles.push(file);
-    process.env[ENV_KEY] = file;
-    expect(buildCliArgs({ enableMcp: false })).toEqual(BASE);
-  });
-
-  it('appends MCP args when enableMcp is true and the env var points at a file', () => {
-    const file = path.join(os.tmpdir(), `pof-cli-${process.pid}-${Date.now()}-on.json`);
-    fs.writeFileSync(file, '{"mcpServers":{}}');
-    tempFiles.push(file);
-    process.env[ENV_KEY] = file;
-    expect(buildCliArgs({ enableMcp: true })).toEqual([...BASE, '--mcp-config', file, '--strict-mcp-config']);
-  });
-
-  it('omits MCP args when enableMcp is true but the env var is unset (default off)', () => {
-    expect(buildCliArgs({ enableMcp: true })).toEqual(BASE);
-  });
-
   it('an explicit mcpConfigPath appends --mcp-config <p> --strict-mcp-config', () => {
     expect(buildCliArgs({ mcpConfigPath: 'C:/x/mcp.json' })).toEqual([...BASE, '--mcp-config', 'C:/x/mcp.json', '--strict-mcp-config']);
   });
 
-  it('mcpConfigPath wins over enableMcp (the env-gated config is not added too)', () => {
-    const file = path.join(os.tmpdir(), `pof-cli-${process.pid}-${Date.now()}-win.json`);
-    fs.writeFileSync(file, '{"mcpServers":{}}');
-    tempFiles.push(file);
-    process.env[ENV_KEY] = file;
-    const args = buildCliArgs({ enableMcp: true, mcpConfigPath: 'own.json', resumeSessionId: 's1' });
-    expect(args).toEqual([...BASE, '--resume', 's1', '--mcp-config', 'own.json', '--strict-mcp-config']);
-    expect(args.filter((a) => a === '--mcp-config')).toHaveLength(1);
+  it('a resumed run keeps its session and its tools', () => {
+    expect(buildCliArgs({ mcpConfigPath: 'own.json', resumeSessionId: 's1' })).toEqual([...BASE, '--resume', 's1', '--mcp-config', 'own.json', '--strict-mcp-config']);
   });
 
   it('undefined new options keep the default byte-identical', () => {

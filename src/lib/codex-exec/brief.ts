@@ -75,16 +75,6 @@ export const CODEX_REPORT_SCHEMA = {
   },
 } as const;
 
-export interface CodexReport {
-  status: 'done' | 'partial' | 'blocked';
-  summary: string;
-  filesChanged: string[];
-  testsRun: { command: string; passed: boolean; detail: string }[];
-  deviations: string[];
-  openQuestions: string[];
-  confidence: 'low' | 'medium' | 'high';
-}
-
 const list = (xs: string[] | undefined) => (xs?.length ? xs.map((x) => `- ${x}`).join('\n') : '- (none)');
 
 export function renderBrief(t: CodexTask): string {

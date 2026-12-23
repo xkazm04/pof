@@ -4,7 +4,6 @@
  * written here. The tables are `questMirrorDb.ts`'s.
  */
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
-import { authoringProfileOf } from '@/lib/games/registry';
 import { ledgerRow, type ContractStepRow } from '@/lib/games/quests/questLedger';
 import { mirroredEntityIds, writeMirror } from '@/lib/games/quests/questMirrorDb';
 import { listQuestIds, readQuestSnapshot } from '@/lib/games/quests/questRead';
@@ -21,7 +20,7 @@ export function contractEntity(snapshot: ContractSnapshot) {
     tags: [act, snapshot.plan.status || 'unparsed'],
     lifecycle: 'planned' as const,
     // The stored type has no quest-sync door; the council is GTAI's design intake.
-    provenance: { kind: 'authored' as const, canonProfile: authoringProfileOf('gtai'), authoredVia: 'intake' as const, authoredAt: snapshot.derivedAt },
+    provenance: { kind: 'authored' as const, canonProfile: 'gtai', authoredVia: 'intake' as const, authoredAt: snapshot.derivedAt },
     data: { questId: snapshot.questId, questDir: snapshot.questDir, snapshot },
   };
 }

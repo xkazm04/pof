@@ -64,5 +64,3 @@ export interface DecisionsBoard {
   answered: DecisionView[];
   problems: DecisionProblem[];
 }
-
-export const ANSWER_NOTE_MAX = 2000;

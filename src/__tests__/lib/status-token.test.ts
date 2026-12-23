@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  STATUS_TOKENS,
-  STATUS_RAMP,
-  budgetStatusToken,
-  recoveryStatusToken,
-  scoreStatusToken,
-  type StatusLevel,
-} from '@/lib/status-token';
+import { STATUS_TOKENS } from '@/lib/status-token';
 import {
   STATUS_SUCCESS,
   STATUS_WARNING,
@@ -59,32 +52,5 @@ describe('STATUS_TOKENS', () => {
     for (const token of Object.values(STATUS_TOKENS)) {
       expect(token.label.length).toBeGreaterThan(0);
     }
-  });
-
-  it('exposes the ramp ordered best → worst', () => {
-    expect(STATUS_RAMP.map(t => t.level)).toEqual<StatusLevel[]>(['ok', 'warn', 'bad']);
-  });
-});
-
-describe('status token mappers', () => {
-  it('maps getBudgetStatus output to the ramp', () => {
-    expect(budgetStatusToken('ok')).toBe(STATUS_TOKENS.ok);
-    expect(budgetStatusToken('amber')).toBe(STATUS_TOKENS.warn);
-    expect(budgetStatusToken('red')).toBe(STATUS_TOKENS.bad);
-  });
-
-  it('maps recovery-result status to the ramp', () => {
-    expect(recoveryStatusToken('recovered')).toBe(STATUS_TOKENS.ok);
-    expect(recoveryStatusToken('partial')).toBe(STATUS_TOKENS.warn);
-    expect(recoveryStatusToken('lost')).toBe(STATUS_TOKENS.bad);
-  });
-
-  it('bands a 0-100 score: >=80 ok, >=50 warn, else bad', () => {
-    expect(scoreStatusToken(100)).toBe(STATUS_TOKENS.ok);
-    expect(scoreStatusToken(80)).toBe(STATUS_TOKENS.ok);
-    expect(scoreStatusToken(79)).toBe(STATUS_TOKENS.warn);
-    expect(scoreStatusToken(50)).toBe(STATUS_TOKENS.warn);
-    expect(scoreStatusToken(49)).toBe(STATUS_TOKENS.bad);
-    expect(scoreStatusToken(0)).toBe(STATUS_TOKENS.bad);
   });
 });

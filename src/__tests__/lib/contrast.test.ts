@@ -8,14 +8,7 @@ import {
   WCAG_AA_TEXT,
   WCAG_AA_NON_TEXT,
 } from '@/lib/contrast';
-import {
-  STATUS_SUCCESS,
-  STATUS_WARNING,
-  STATUS_ERROR,
-  STATUS_INFO,
-  ACCENT_EMERALD,
-  ACCENT_CYAN_LIGHT,
-} from '@/lib/chart-colors';
+import { STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR, STATUS_INFO, ACCENT_EMERALD } from '@/lib/chart-colors';
 
 // Surfaces the combat charts render on (from globals.css).
 const SURFACE = '#1e1e3a';       // raised card — distribution bars sit here
@@ -60,7 +53,7 @@ describe('contrast — WCAG primitives', () => {
 
 describe('contrast — legend label + swatch colors meet WCAG AA', () => {
   // Solid semantic colors used as ChartLegend swatches (graphical objects).
-  const SWATCHES = [STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR, STATUS_INFO, ACCENT_EMERALD, ACCENT_CYAN_LIGHT];
+  const SWATCHES = [STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR, STATUS_INFO, ACCENT_EMERALD];
 
   it('every legend swatch clears the 3:1 non-text threshold on both surfaces', () => {
     for (const color of SWATCHES) {
@@ -76,11 +69,8 @@ describe('contrast — legend label + swatch colors meet WCAG AA', () => {
 });
 
 describe('contrast — combat chart status fills meet WCAG 1.4.11 (≥ 3:1)', () => {
-  // The exact translucent fills used by CombatSimulatorView, flattened onto the
-  // surface each bar visibly sits against. These opacities were chosen *because*
-  // the verification below failed at the original faint values (/30–/40).
+  // The translucent fills of the combat charts, flattened onto the surface each bar sits against.
   const FILLS: { label: string; color: string; alpha: number; bg: string }[] = [
-    { label: 'heatmap used (cyan/50)',        color: ACCENT_CYAN_LIGHT, alpha: 0.5, bg: SURFACE_DEEP },
     { label: 'heatmap under-used (amber/50)', color: STATUS_WARNING,    alpha: 0.5, bg: SURFACE_DEEP },
     { label: 'threat damage-share (amber/50)',color: STATUS_WARNING,    alpha: 0.5, bg: SURFACE_DEEP },
     { label: 'threat kill-share (red/70)',    color: STATUS_ERROR,      alpha: 0.7, bg: SURFACE_DEEP },

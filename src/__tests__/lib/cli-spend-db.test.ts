@@ -6,16 +6,7 @@ vi.mock('@/lib/db', async () => {
   return { getDb: () => db };
 });
 
-import {
-  recordSpend,
-  getSpendDashboard,
-  getBudgetConfig,
-  setBudgetConfig,
-  getBudgetStatus,
-  getTaskTypeEstimate,
-  getRecentSpend,
-  ensureCliSpendTables,
-} from '@/lib/cli-spend-db';
+import { recordSpend, getSpendDashboard, getBudgetStatus, getRecentSpend, ensureCliSpendTables } from '@/lib/cli-spend-db';
 import { getDb } from '@/lib/db';
 
 describe('cli-spend-db', () => {
@@ -54,28 +45,6 @@ describe('cli-spend-db', () => {
     expect(checklist?.avgCostUsd).toBeCloseTo(0.25, 5);
   });
 
-  it('reads and writes budget config', () => {
-    expect(getBudgetConfig()).toEqual({ dailyLimitUsd: null, monthlyLimitUsd: null });
-    const saved = setBudgetConfig({ dailyLimitUsd: 5, monthlyLimitUsd: 100 });
-    expect(saved).toEqual({ dailyLimitUsd: 5, monthlyLimitUsd: 100 });
-    expect(getBudgetConfig()).toEqual({ dailyLimitUsd: 5, monthlyLimitUsd: 100 });
-    // Upsert overwrites the single row
-    setBudgetConfig({ dailyLimitUsd: null, monthlyLimitUsd: 50 });
-    expect(getBudgetConfig()).toEqual({ dailyLimitUsd: null, monthlyLimitUsd: 50 });
-  });
-
-  it('computes budget status against today/month spend', () => {
-    setBudgetConfig({ dailyLimitUsd: 1, monthlyLimitUsd: 100 });
-    recordSpend({ moduleId: 'm', taskType: 'checklist', costUsd: 1.5, tokensIn: 1, tokensOut: 1 });
-
-    const status = getBudgetStatus();
-    expect(status.todaySpendUsd).toBeCloseTo(1.5, 5);
-    expect(status.dailyRemainingUsd).toBeCloseTo(-0.5, 5);
-    expect(status.dailyExceeded).toBe(true);
-    expect(status.monthlyExceeded).toBe(false);
-    expect(status.dailyPct).toBeCloseTo(150, 1);
-  });
-
   it('echoes the enforced UTC day/month windows on the budget status', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
@@ -88,42 +57,6 @@ describe('cli-spend-db', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('[guard] enforcement sums are unchanged: month spend counts this UTC month only', () => {
-    setBudgetConfig({ dailyLimitUsd: 1, monthlyLimitUsd: 2 });
-    recordSpend({ moduleId: 'm', taskType: 'checklist', costUsd: 1.5, tokensIn: 1, tokensOut: 1 });
-    // A row from long ago never counts toward today or this month.
-    getDb().prepare(`INSERT INTO cli_spend (cost_usd, recorded_at) VALUES (?, ?)`).run(9, '2001-01-01 00:00:00');
-    const s = getBudgetStatus();
-    expect(s.todaySpendUsd).toBeCloseTo(1.5, 5);
-    expect(s.monthSpendUsd).toBeCloseTo(1.5, 5);
-    expect(s.dailyExceeded).toBe(true);
-    expect(s.monthlyExceeded).toBe(false);
-  });
-
-  it('estimates task-type cost from history', () => {
-    expect(getTaskTypeEstimate('module-scan')).toBeNull();
-    recordSpend({ moduleId: 'm', taskType: 'module-scan', costUsd: 0.4, tokensIn: 1, tokensOut: 1 });
-    recordSpend({ moduleId: 'm', taskType: 'module-scan', costUsd: 0.6, tokensIn: 1, tokensOut: 1 });
-    const est = getTaskTypeEstimate('module-scan');
-    expect(est?.runs).toBe(2);
-    expect(est?.avgCostUsd).toBeCloseTo(0.5, 5);
-  });
-
-  it('estimate EXCLUDES failed / aborted / zero-cost rows (no downward drag)', () => {
-    // Two real completed runs → true average 0.5.
-    recordSpend({ moduleId: 'm', taskType: 'feature-fix', costUsd: 0.4, tokensIn: 1, tokensOut: 1, status: 'completed' });
-    recordSpend({ moduleId: 'm', taskType: 'feature-fix', costUsd: 0.6, tokensIn: 1, tokensOut: 1, status: 'completed' });
-    // Noise the server ledger now also records: a failed run, an aborted run, and a
-    // zero-cost completed synthetic. None must move the estimate.
-    recordSpend({ moduleId: 'm', taskType: 'feature-fix', costUsd: 0, tokensIn: 0, tokensOut: 0, status: 'failed', success: false });
-    recordSpend({ moduleId: 'm', taskType: 'feature-fix', costUsd: 0.9, tokensIn: 0, tokensOut: 0, status: 'aborted', success: false });
-    recordSpend({ moduleId: 'm', taskType: 'feature-fix', costUsd: 0, tokensIn: 0, tokensOut: 0, status: 'completed' });
-
-    const est = getTaskTypeEstimate('feature-fix');
-    expect(est?.runs).toBe(2);
-    expect(est?.avgCostUsd).toBeCloseTo(0.5, 5);
   });
 
   it('persists and returns the run status (default completed)', () => {

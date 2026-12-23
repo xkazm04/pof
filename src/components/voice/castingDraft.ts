@@ -76,5 +76,3 @@ export function useRoundDraft(r: RoundView, gate: string | null, onSubmitted: ()
 
   return { draft: d, pick, note, comment, heard, judged, total: ids.length, castId, ready, busy, error, submit };
 }
-
-export type RoundDraft = ReturnType<typeof useRoundDraft>;

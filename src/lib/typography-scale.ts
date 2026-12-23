@@ -22,5 +22,3 @@ export const TEXT_SCALE = {
   /** 10px — dense metadata only: counts, units, mono identifiers, badges, diagram labels. */
   meta: 'text-2xs',
 } as const;
-
-export type TextScaleRole = keyof typeof TEXT_SCALE;

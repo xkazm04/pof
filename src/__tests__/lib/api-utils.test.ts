@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mockFetch } from '../setup';
-import { apiFetch, tryApiFetch, apiSuccess, withRoute, respondFromResult } from '@/lib/api-utils';
-import { ok, err, mapResult } from '@/types/result';
+import { apiFetch, tryApiFetch, apiSuccess, withRoute } from '@/lib/api-utils';
+import { ok } from '@/types/result';
 import { logger } from '@/lib/logger';
 
 describe('apiFetch', () => {
@@ -74,38 +74,6 @@ describe('tryApiFetch', () => {
     if (!result.ok) {
       expect(result.error).toBe('Network error');
     }
-  });
-});
-
-describe('respondFromResult', () => {
-  it('returns a 200 success envelope for an ok result by default', async () => {
-    const res = respondFromResult(ok({ id: 1 }));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true, data: { id: 1 } });
-  });
-
-  it('honors a custom ok status code', async () => {
-    const res = respondFromResult(ok({ created: true }), 201);
-    expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ success: true, data: { created: true } });
-  });
-
-  it('returns a 502 error envelope for an err result by default', async () => {
-    const res = respondFromResult(err('upstream down'));
-    expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ success: false, error: 'upstream down' });
-  });
-
-  it('honors a custom error status code', async () => {
-    const res = respondFromResult(err('not found'), 200, 404);
-    expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ success: false, error: 'not found' });
-  });
-
-  it('composes with mapResult to shape the success payload', async () => {
-    const res = respondFromResult(mapResult(ok([1, 2]), (assets) => ({ assets })));
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true, data: { assets: [1, 2] } });
   });
 });
 

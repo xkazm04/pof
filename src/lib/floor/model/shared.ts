@@ -24,7 +24,6 @@ export const RawState = z.string().min(1).max(40);
 
 /** The L1 row an L2 page or lore row opens from. */
 export const L1RefSchema = z.strictObject({ node: Id, id: Id, name: ShortText.optional() });
-export type L1Ref = z.infer<typeof L1RefSchema>;
 
 /** A picture, clip or recording a record carries; `path` is relative to the game's media root. */
 export const MediaItemSchema = z.strictObject({

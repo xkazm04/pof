@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFileSync, statSync } from 'node:fs';
 import { join, normalize, relative, isAbsolute } from 'node:path';
-import { AUDIO_DIR } from '@/lib/audio-asset-db';
+import { AUDIO_DIR } from '@/lib/audio-dir';
 import { apiError } from '@/lib/api-utils';
 
 export async function GET(request: NextRequest) {

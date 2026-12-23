@@ -14,19 +14,6 @@
  * - Every function takes the zone explicitly; results that describe a period echo it.
  */
 
-/**
- * The declared reporting zone. PoF is a single-operator desktop app whose server runs on the
- * operator's machine, so the process's resolved Intl zone IS the operator's calendar. This is
- * the only place that reads it; callers pass the result down (tests pass a fixed zone).
- */
-export function reportZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-}
-
 export interface WeekWindow {
   /** Monday key of the week, in `zone`. */
   startKey: string;
@@ -93,11 +80,6 @@ function keyToUtcMs(key: string): number {
 /** Shift a day key by whole calendar days. */
 export function addDaysToKey(key: string, days: number): string {
   return new Date(keyToUtcMs(key) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** Whole calendar days from key `a` to key `b`; negative when `b < a`. */
-export function daysBetweenKeys(a: string, b: string): number {
-  return Math.round((keyToUtcMs(b) - keyToUtcMs(a)) / 86_400_000);
 }
 
 /** Monday key of the week containing day key `key`. */

@@ -153,14 +153,3 @@ export function readDecisionsBoard(root: string, gameId: string, base: string, n
 }
 
 export type MediaRead = { ok: true; file: string; mime: string } | { ok: false; status: 400 | 404; reason: string };
-
-/** The door: only entry `n` of option `opt` of ask `ask`, as that ask file lists it, and only when it is real media. */
-export function resolveMedia(root: string, askId: string, optKey: string, n: number): MediaRead {
-  if (!ASK_ID.test(askId) || !Number.isInteger(n) || n < 0) return { ok: false, status: 400, reason: 'bad ask or index' };
-  const ask = readAsks(root).asks.find((a) => a.id === askId);
-  const file = ask?.options.find((o) => o.key === optKey)?.frames[n];
-  if (!file) return { ok: false, status: 404, reason: 'not listed in an ask file' };
-  const found = inspectMedia(file);
-  if (typeof found === 'string') return { ok: false, status: 404, reason: found };
-  return { ok: true, file, mime: found.mime };
-}

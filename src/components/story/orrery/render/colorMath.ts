@@ -142,9 +142,3 @@ export function sampleRamp(stops: readonly Stop[], t: number): string {
   const last = stops[stops.length - 1];
   return last[1] ? rgbCss(last[1]) : last[2];
 }
-
-/** Index into a `steps`-entry ramp for a 0..1 value. */
-export function rampIndex(value: number, steps: number): number {
-  const i = Math.round(value * (steps - 1));
-  return i < 0 ? 0 : i > steps - 1 ? steps - 1 : i;
-}

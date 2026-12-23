@@ -105,9 +105,3 @@ export interface SpendDashboard {
   recent: SpendRecord[];
   budget: BudgetStatus;
 }
-
-/** Historical cost estimate for one task type (for the pre-flight guardrail). */
-export interface TaskTypeEstimate {
-  avgCostUsd: number;
-  runs: number;
-}

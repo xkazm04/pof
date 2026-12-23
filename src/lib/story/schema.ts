@@ -234,5 +234,3 @@ export const storyGraphSchema = z.looseObject({
   definitions: z.record(z.string(), condSchema).optional(),
   evidence: storyEvidenceSchema.optional(),
 });
-
-export type ParsedStoryGraph = z.infer<typeof storyGraphSchema>;

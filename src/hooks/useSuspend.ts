@@ -12,13 +12,6 @@ import { createContext, useContext, useEffect } from 'react';
  */
 export const SuspendContext = createContext<boolean>(false);
 
-/**
- * Returns whether the current component tree is suspended (hidden in LRU cache).
- */
-export function useIsSuspended(): boolean {
-  return useContext(SuspendContext);
-}
-
 // ── Suspendable effect ──────────────────────────────────────────────────────
 
 /**

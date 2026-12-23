@@ -12,7 +12,6 @@ import { z } from 'zod';
 import { RelPath } from '@pof-std/contracts';
 
 export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video'] as const;
-export type AssetMediaType = (typeof ASSET_MEDIA_TYPES)[number];
 
 const Text = (max: number) => z.string().min(1).max(max);
 const Id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:._-]{0,119}$/, 'must be an id: letters, digits, ":", ".", "_" or "-"');

@@ -7,7 +7,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { DEFAULT_DIMENSIONS } from '@pof-std/contracts';
 
 vi.mock('@/lib/decision-studio/councilPort', () => ({
   startCouncilRun: vi.fn(), readCouncilRun: vi.fn(() => null), revealCouncilRun: vi.fn(), presetSeats: vi.fn(() => null),
@@ -15,7 +14,6 @@ vi.mock('@/lib/decision-studio/councilPort', () => ({
 
 import { POST as handoffPOST } from '@/app/api/games/[gameId]/studio/handoff/route';
 import { floorPlanUrl, hallUrl, studioFileUrl } from '@/lib/decision-studio/urls';
-import { completionOf, isPastOnboarding } from '@/lib/decision-studio/completion';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
 import { HANDOFF_RECIPE, HANDOFF_WORK_TITLE, handOff } from '@/lib/decision-studio/floorPlanHandoff';
 import { mediaOf, studioMedia } from '@/lib/decision-studio/media';
@@ -111,49 +109,6 @@ describe('studioMedia', () => {
     const d = mediaOf(g, [newer, older]).dimensions['look.art'];
     expect(d.explorationId).toBe('x-new');
     expect(d.current?.n).toBe(2);
-  });
-});
-
-describe('completionOf', () => {
-  const all = DEFAULT_DIMENSIONS.dimensions;
-  const snapWith = (state: (id: string, i: number) => string) => ({
-    dimensions: Object.fromEntries(all.map((d, i) => [d.id, { area: d.area, label: d.label, state: state(d.id, i) }])),
-  });
-
-  it('counts every default decision; settled = confirmed | locked | evidenced | na', () => {
-    const states = ['confirmed', 'locked', 'evidenced', 'na', 'proposed', 'open', 'asked', 'blocked'];
-    const c = completionOf(snapWith((_, i) => states[i % states.length]));
-    expect(c.total).toBe(all.length);
-    expect(c.total).toBe(65);
-    const settled = all.filter((_, i) => i % states.length < 4).length;
-    expect(c.settled).toBe(settled);
-    expect(c.open).toHaveLength(all.length - settled);
-    expect(c.open[0]).toEqual({ dimension: all[4].id, label: all[4].label, area: all[4].area, state: 'proposed' });
-    expect(c.byArea.map((a) => a.area)).toEqual(DEFAULT_DIMENSIONS.areas.map((a) => a.id));
-    expect(c.byArea.reduce((s, a) => s + a.total, 0)).toBe(65);
-    expect(c.byArea.reduce((s, a) => s + a.settled, 0)).toBe(settled);
-  });
-
-  it('a decision missing from the snapshot is open; no snapshot means all open', () => {
-    const c = completionOf({ dimensions: { 'vision.pitch': { area: 'vision', label: 'Pitch', state: 'confirmed' } } });
-    expect(c.settled).toBe(1);
-    expect(c.open).toHaveLength(64);
-    expect(c.open.every((o) => o.state === 'open')).toBe(true);
-    expect(completionOf(null)).toMatchObject({ total: 65, settled: 0 });
-  });
-
-  it('every decision settled: nothing open, every area complete', () => {
-    const c = completionOf(snapWith(() => 'confirmed'));
-    expect(c.open).toEqual([]);
-    expect(c.byArea.every((a) => a.settled === a.total)).toBe(true);
-  });
-
-  it('isPastOnboarding: a phase past concept, or the fill run, says handed off', () => {
-    expect(isPastOnboarding({ meta: { phase: 'concept' } })).toBe(false);
-    expect(isPastOnboarding({ meta: {} })).toBe(false);
-    expect(isPastOnboarding(null)).toBe(false);
-    expect(isPastOnboarding({ meta: { phase: 'production' } })).toBe(true);
-    expect(isPastOnboarding({ meta: { phase: 'concept' }, work: [{ title: HANDOFF_WORK_TITLE }] })).toBe(true);
   });
 });
 

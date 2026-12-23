@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 /** `file: tag` of a native title that must stay, with the reason. An iframe needs one: it is the frame's accessible name. */
 const ALLOWED: Record<string, string> = {};
 
-const ROOTS = ['src/components/floor', 'src/components/story', 'src/components/bridge-doctor', 'src/components/studio-3d', 'src/components/experiment-lab', 'src/components/layout-lab', 'src/components/status', 'src/components/ui', 'src/components/voice', 'src/components/art', 'src/components/workroom'];
+const ROOTS = ['src/components', 'src/app'];
 
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const path = `${dir}/${e.name}`;

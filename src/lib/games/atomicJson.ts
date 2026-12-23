@@ -35,23 +35,6 @@ export async function writeTextAtomic(file: string, text: string): Promise<void>
   }
 }
 
-/** `writeTextAtomic` for a caller that can not await (a synchronous DB decision): fewer, shorter waits (150 ms in all). */
-export function writeTextAtomicSync(file: string, text: string): void {
-  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`);
-  try {
-    fs.writeFileSync(tmp, text, 'utf8');
-    for (let i = 0; ; i++) {
-      try { fs.renameSync(tmp, file); return; } catch (e) {
-        if (i >= 3) throw e;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (i + 1));
-      }
-    }
-  } catch (e) {
-    try { fs.unlinkSync(tmp); } catch { /* nothing to clean */ }
-    throw e;
-  }
-}
-
 /** Appends one JSON line per replaced entry to `<dir>/<name>`. */
 export function appendHistory(file: string, lines: readonly unknown[]): void {
   if (lines.length === 0) return;

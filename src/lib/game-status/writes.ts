@@ -619,7 +619,7 @@ function failedCheck(db: Database.Database, gameId: string, gate: string, seen: 
     if (newest.rid !== e.rid) refuse('there is a newer result for this check; read it first', 409);
     return { title: e.name, dimension: currentDimensionId(e.dimension) };
   }
-  if (builtInGame(gameId)?.manifest !== 'all' || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'judge_verdicts'").get()) refuse(`${gameId} has no judge reviews`, 404);
+  if (builtInGame(gameId)?.records !== 'all' || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'judge_verdicts'").get()) refuse(`${gameId} has no judge reviews`, 404);
   const f = db.prepare(`SELECT count(*) AS n, max(j.judged_at) AS last FROM judge_verdicts j WHERE j.catalog_id = ? AND j.verdict = 'fail' AND j.judged_at =
     (SELECT max(m.judged_at) FROM judge_verdicts m WHERE m.catalog_id = j.catalog_id AND m.entity_id = j.entity_id AND m.step = j.step)`).get(key) as { n: number; last: string | null };
   if (!f.n) refuse(`no judged step of ${key} fails now; there is nothing to review`, 409);

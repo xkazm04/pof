@@ -28,7 +28,6 @@ export function isolatePanelKeys(e: KeyboardEvent<HTMLElement>): void {
   const i = items.indexOf(document.activeElement as HTMLElement);
   items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
 }
-export const PANEL_KEYS = { onKeyDown: isolatePanelKeys };
 
 export function useMenuPopover() {
   const pop = useHeaderPopover();

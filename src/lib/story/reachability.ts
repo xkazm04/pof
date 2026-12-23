@@ -65,16 +65,6 @@ export function bfs(starts: Iterable<string>, adj: ReadonlyMap<string, readonly 
   return visited;
 }
 
-/** Forward pass: everything reachable from `roots` over `transitions`. */
-export function forwardReachable(roots: Iterable<string>, transitions: readonly Transition[]): Set<string> {
-  return bfs(roots, buildAdjacency(transitions).forward);
-}
-
-/** Backward pass: everything from which some node in `targets` is reachable. */
-export function coReachable(targets: Iterable<string>, transitions: readonly Transition[]): Set<string> {
-  return bfs(targets, buildAdjacency(transitions).backward);
-}
-
 /* ---------------------------------------------------------------- storygraph topology */
 
 export const TRAVERSAL_EDGE_KINDS: ReadonlySet<string> = new Set(['then', 'option', 'gate']);

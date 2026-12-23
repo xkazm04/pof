@@ -18,27 +18,24 @@ import path from 'node:path';
 import fs from 'node:fs';
 import Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
-import { upsertArtifact } from '@/lib/pipeline-artifacts-db';
-import { upsertVerdict } from '@/lib/status/judge-verdicts-db';
-import { RUBRIC_VERSION } from '@/lib/judge/rubrics';
+import { createThought } from '@/lib/dispatch/thoughtStore';
 
 const REAL_DB = path.join(os.homedir(), '.pof', 'pof.db');
 
 /** Unique per run so a stale row from an earlier run can never make this pass by luck. */
-const ENTITY = `test-headless-containment-${process.pid}-${Date.now()}`;
-const CAT = 'db-containment-test';
+const GAME = `test-containment-${process.pid}-${Date.now()}`;
+const TABLES = ['gs_thoughts', 'gs_work', 'gs_history'];
 
-/** Count rows for our marker entity in the REAL database, read-only. `null` = cannot look. */
-function realDbRowsFor(entityId: string): number | null {
+/** Rows of the marker game in the REAL database, read-only. `null` = cannot look. */
+function realDbRowsFor(gameId: string): number | null {
   if (!fs.existsSync(REAL_DB)) return null;
   let db: Database.Database | null = null;
   try {
     db = new Database(REAL_DB, { readonly: true, fileMustExist: true });
     let total = 0;
-    for (const table of ['pipeline_artifacts', 'pipeline_artifact_revisions', 'judge_verdicts', 'judge_verdict_history']) {
+    for (const table of TABLES) {
       const exists = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table);
-      if (!exists) continue;
-      total += (db.prepare(`SELECT count(*) AS c FROM ${table} WHERE entity_id = ?`).get(entityId) as { c: number }).c;
+      if (exists) total += (db.prepare(`SELECT count(*) AS c FROM ${table} WHERE game_id = ?`).get(gameId) as { c: number }).c;
     }
     return total;
   } catch {
@@ -57,24 +54,12 @@ describe('test DB containment', () => {
     expect(opened.startsWith(path.resolve(os.tmpdir()))).toBe(true);
   });
 
-  it('writes through the real code paths land in the test DB and NOT in the real one', () => {
-    // Exactly the two writes the two known offenders made (`submitStepArtifact` /
-    // `upsertVerdict`), under a marker entity that has never existed anywhere.
-    upsertArtifact({ catalogId: CAT, entityId: ENTITY, step: 'Containment', data: { probe: true }, ueAssets: [], status: 'pass', tier: 'L0' });
-    upsertVerdict({
-      catalogId: CAT, entityId: ENTITY, step: 'Containment', judge: 'human', verdict: 'fail',
-      score: 1, findings: 'containment probe', model: 'test', rubricVersion: RUBRIC_VERSION,
-    });
-
-    // The write really happened — otherwise the assertion below would pass vacuously.
-    const written = getDb()
-      .prepare('SELECT count(*) AS c FROM pipeline_artifacts WHERE entity_id = ?')
-      .get(ENTITY) as { c: number };
-    expect(written.c).toBe(1);
-
-    const leaked = realDbRowsFor(ENTITY);
-    // `null` means the real DB could not be read at all (no DB on this machine) — nothing to
-    // assert, and failing for the inability to look would be a lie of a different kind.
+  it('a write through a real store lands in the test DB and NOT in the real one', () => {
+    expect(createThought(GAME, { kind: 'quest', text: 'containment probe' }).ok).toBe(true);
+    // The write really happened, otherwise the assertion below would pass vacuously.
+    expect(getDb().prepare('SELECT count(*) AS c FROM gs_thoughts WHERE game_id = ?').get(GAME)).toEqual({ c: 1 });
+    const leaked = realDbRowsFor(GAME);
+    // `null`: the real DB could not be read at all (none on this machine), so there is nothing to assert.
     if (leaked !== null) expect(leaked).toBe(0);
   });
 

@@ -5,7 +5,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError } from '@/lib/api-utils';
-import { getGame, isGameId } from '@/lib/games/registry';
+import { getGame, isBuiltInGameId } from '@/lib/games/registry';
 import { resolveArtMedia } from '@/lib/games/art/readArtRounds';
 import { fileResponse } from '@/lib/file-response';
 
@@ -14,7 +14,7 @@ type Ctx = { params: Promise<{ gameId: string }> };
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const { gameId } = await ctx.params;
-    if (!isGameId(gameId)) return apiError('Unknown game', 404);
+    if (!isBuiltInGameId(gameId)) return apiError('Unknown game', 404);
     const q = req.nextUrl.searchParams;
     const r = resolveArtMedia(getGame(gameId), q.get('round') ?? '', q.get('image') ?? '');
     if (!r.ok) return apiError(r.reason, r.status);

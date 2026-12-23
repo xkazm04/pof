@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  reportZone,
-  dayKey,
-  monthKey,
-  weekKey,
-  weekWindow,
-  daysBetweenKeys,
-} from '@/lib/analytics/report-window';
+import { dayKey, monthKey, weekKey, weekWindow } from '@/lib/analytics/report-window';
 
 // Every case names its zone explicitly — nothing here depends on the machine's TZ.
 
@@ -63,19 +56,5 @@ describe('report-window — weekWindow', () => {
     const w = weekWindow(new Date('2026-09-27T18:00:00.000Z'), 'UTC');
     expect(w.start).toBe('2026-09-21T00:00:00.000Z');
     expect(w.end).toBe('2026-09-28T00:00:00.000Z');
-  });
-});
-
-describe('report-window — calendar arithmetic + declared zone', () => {
-  it('counts whole calendar days between keys', () => {
-    expect(daysBetweenKeys('2025-05-07', '2025-06-11')).toBe(35);
-    expect(daysBetweenKeys('2026-10-24', '2026-10-26')).toBe(2); // across DST, still calendar days
-    expect(daysBetweenKeys('2025-05-08', '2025-05-07')).toBe(-1);
-  });
-
-  it('reportZone() is a single resolvable IANA zone', () => {
-    const z = reportZone();
-    expect(typeof z).toBe('string');
-    expect(() => dayKey('2026-01-01T00:00:00.000Z', z)).not.toThrow();
   });
 });

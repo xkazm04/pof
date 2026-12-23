@@ -1,20 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  ZOOM_IN_LIMIT_WHEEL,
-  ZOOM_OUT_LIMIT,
-  clampCameraScale,
-  cullRect,
-  drawFrameRect,
-  ease,
-  fitCamera,
-  lerpCamera,
-  polarToWorld,
-  screenToWorld,
-  worldToPolar,
-  worldToScreen,
-  zoomAtScreenPoint,
-  zoomLimits,
-} from '@/components/story/orrery/render/camera';
+import { clampCameraScale, cullRect, drawFrameRect, ease, fitCamera, lerpCamera, polarToWorld, screenToWorld, worldToPolar, worldToScreen, zoomAtScreenPoint, zoomLimits } from '@/components/story/orrery/render/camera';
 import {
   angleAt,
   lerpViewState,
@@ -23,7 +8,6 @@ import {
   viewStateFor,
   wheelOuter,
 } from '@/components/story/orrery/render/geometry';
-import { MAX_ZOOM, clampZoom, zoomAtPoint } from '@/lib/audio-scene-viewport';
 import type { OrreryCamera } from '@/lib/story/orrery';
 
 const cam = (over: Partial<OrreryCamera> = {}): OrreryCamera => ({
@@ -98,21 +82,6 @@ describe('zoom is anchored to the cursor and does not drift', () => {
       expect(next.scale).toBeGreaterThanOrEqual(limits.lo - 1e-12);
       expect(next.scale).toBeLessThanOrEqual(limits.hi + 1e-12);
     }
-  });
-
-  it('clamps relative to the fit scale, which is why the shared clamp could not be reused', () => {
-    // The wheel dives to 36x fit. At the synthetic document's fit scale (~0.8) that is ~28
-    // absolute, and `clampZoom` in @/lib/audio-scene-viewport caps at 4 — so a reused
-    // `zoomAtPoint` would stop the dive about a seventh of the way in. This is the evidence.
-    const fit = 0.8;
-    const limits = zoomLimits(fit, false);
-    expect(limits.hi).toBeCloseTo(fit * ZOOM_IN_LIMIT_WHEEL, 10);
-    expect(limits.lo).toBeCloseTo(fit * ZOOM_OUT_LIMIT, 10);
-    expect(limits.hi).toBeGreaterThan(MAX_ZOOM);
-    expect(clampZoom(limits.hi)).toBe(MAX_ZOOM);
-    expect(zoomAtPoint({ zoom: fit, panX: 0, panY: 0 }, limits.hi, 10, 10).zoom).toBe(MAX_ZOOM);
-    // The Orrery clamp admits it.
-    expect(clampCameraScale(limits.hi, limits)).toBeCloseTo(limits.hi, 10);
   });
 
   it('clamps a non-finite scale to the floor rather than propagating NaN', () => {

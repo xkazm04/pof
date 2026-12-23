@@ -11,7 +11,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
-import { isGameId } from '@/lib/games/registry';
+import { isBuiltInGameId } from '@/lib/games/registry';
 import { buildHealthFor } from '@/lib/games/godot/buildHealth';
 import { laneCwd, readLanesBoard } from '@/lib/games/runners/readRunners';
 
@@ -20,7 +20,7 @@ type Ctx = { params: Promise<{ gameId: string }> };
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const { gameId } = await ctx.params;
-    if (!isGameId(gameId)) return apiError('Unknown game', 404);
+    if (!isBuiltInGameId(gameId)) return apiError('Unknown game', 404);
     const laneId = req.nextUrl.searchParams.get('lane');
     if (!laneId) return apiSuccess(buildHealthFor(gameId));
     const cwd = laneCwd(readLanesBoard(gameId, { git: () => '' }), laneId); // only the folder is needed: no git call per lane

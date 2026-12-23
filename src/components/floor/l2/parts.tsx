@@ -101,11 +101,6 @@ export function Fold({ title, open, children }: { title: string; open?: boolean;
   );
 }
 
-/** A labelled figure tile (`mini` in the prototype). */
-export function Mini({ value, label, className }: { value: ReactNode; label: string; className?: string }) {
-  return <div className={className}><small>{label}</small><b>{value}</b></div>;
-}
-
 /** Wider than this a picture is a row of poses, as in the room's rows (`rooms/parts/Thumb`). */
 const STRIP = 2.1;
 

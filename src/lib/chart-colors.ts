@@ -25,12 +25,6 @@ export const STATUS_BLOCKER = '#fb923c';
 /** Neutral gray — disabled, unknown, inactive */
 export const STATUS_NEUTRAL = '#6b7280';
 
-/** Lime — quality 4, "good but not great" */
-export const STATUS_LIME = '#a3e635';
-
-/** Sky blue — improved features */
-export const STATUS_IMPROVED = '#38bdf8';
-
 // ── Extended accent palette ─────────────────────────────────────────────────
 
 /** Violet — animations, audio, content decorative accent */
@@ -57,17 +51,11 @@ export const ACCENT_RED = '#ef4444';
 /** Purple-500 — vivid purple for abilities, arcane, spellcasting */
 export const ACCENT_PURPLE_BOLD = '#a855f7';
 
-/** Rose-400 — crash analysis, diagnostics; pairs with the rose/orange header tile */
-export const ACCENT_ROSE = '#fb7185';
-
 /** Green-500 — vivid green for healing, rogue, ready/available */
 export const ACCENT_GREEN = '#22c55e';
 
 /** Emerald-500 — darker emerald for borders and emphasis */
 export const ACCENT_EMERALD_DARK = '#10b981';
-
-/** Cyan-400 — lighter cyan for text on dark backgrounds */
-export const ACCENT_CYAN_LIGHT = '#22d3ee';
 
 /** White — for overlays, borders, glows on dark backgrounds */
 export const OVERLAY_WHITE = '#ffffff';
@@ -92,30 +80,12 @@ export const TEXT_SUBTLE = '#7e84a8';
 
 /** Canonical — 5% opacity suffix. */
 export const OPACITY_5 = '0d';
-/** Canonical — 10% opacity suffix. */
-export const OPACITY_10 = '1a';
 /** Canonical — 20% opacity suffix. */
 export const OPACITY_20 = '33';
 /** Canonical — 40% opacity suffix (medium emphasis fills and strokes). */
 export const OPACITY_40 = '66';
 /** Canonical — 60% opacity suffix. */
 export const OPACITY_60 = '99';
-/** Canonical — 80% opacity suffix. */
-export const OPACITY_80 = 'cc';
-
-/** 0% opacity suffix — transparent (for animation keyframes). Endpoint, kept. */
-export const OPACITY_0 = '00';
-
-// ── Deprecated opacity tokens (prefer canonical six above) ─────────────────
-
-/** @deprecated Off-grid; aliased to OPACITY_5. */
-export const OPACITY_2 = OPACITY_5;
-/** @deprecated Off-grid; aliased to OPACITY_5. */
-export const OPACITY_3 = OPACITY_5;
-/** @deprecated Off-grid; aliased to OPACITY_5. */
-export const OPACITY_4 = OPACITY_5;
-/** @deprecated Off-grid; aliased to OPACITY_5. */
-export const OPACITY_6 = OPACITY_5;
 /** @deprecated Prefer OPACITY_10. Value preserved to avoid visual drift; do not use in new code. */
 export const OPACITY_8 = '14';
 /** @deprecated Prefer OPACITY_10. Value preserved to avoid visual drift; do not use in new code. */
@@ -124,32 +94,8 @@ export const OPACITY_12 = '1f';
 export const OPACITY_15 = '26';
 /** @deprecated Off-grid; aliased to OPACITY_20. */
 export const OPACITY_22 = OPACITY_20;
-/** @deprecated Prefer OPACITY_20. Value preserved to avoid visual drift; do not use in new code. */
-export const OPACITY_25 = '40';
 /** @deprecated Prefer OPACITY_40. Value preserved to avoid visual drift; do not use in new code. */
 export const OPACITY_30 = '4d';
-/** @deprecated Off-grid; aliased to OPACITY_40. */
-export const OPACITY_37 = OPACITY_40;
-/** @deprecated Prefer OPACITY_60. Value preserved to avoid visual drift; do not use in new code. */
-export const OPACITY_50 = '80';
-
-// ── Semantic border opacity tokens ────────────────────────────────────────
-
-/** Default border opacity — visible but not heavy (20%) */
-export const BORDER_DEFAULT = OPACITY_20;
-/** Hover border opacity — stronger emphasis on interaction (40%) */
-export const BORDER_HOVER = OPACITY_37;
-/** Subtle border opacity — faint structural hints (10%) */
-export const BORDER_SUBTLE = OPACITY_10;
-
-// ── Glow radius presets ──────────────────────────────────────────────────
-
-/** Small glow — subtle indicator halo */
-export const GLOW_SM = '0 0 4px';
-/** Medium glow — standard emphasis */
-export const GLOW_MD = '0 0 8px';
-/** Large glow — dramatic emphasis */
-export const GLOW_LG = '0 0 16px';
 
 // ── General opacity helper ────────────────────────────────────────────────
 
@@ -213,34 +159,6 @@ export function statusBorder(color: string, intensity: OpacityIntensity = 0.20):
   return applyAlpha(color, INTENSITY_SUFFIX[intensity] ?? OPACITY_20);
 }
 
-// ── CLI terminal semantic colors (Tailwind class names) ─────────────────────
-
-/** Semantic color classes for CLI terminal components — single source of truth. */
-export const CLI_COLORS = {
-  /** User input, prompt indicator, interactive links */
-  prompt: 'text-blue-400',
-  /** Done state, successful writes, checkmarks */
-  success: 'text-green-400',
-  /** Running state, edits, caution indicators */
-  warning: 'text-yellow-400',
-  /** Error state, abort actions, destructive */
-  error: 'text-red-400',
-  /** System messages, queue indicators */
-  info: 'text-cyan-400',
-  /** Assistant (Claude) icon in log entries */
-  assistant: 'text-purple-400',
-  /** User-authored message text in log entries */
-  userText: 'text-blue-300',
-  /** Unknown / fallback icon tint */
-  fallback: 'text-gray-400',
-  /** Build OK badge background tint */
-  buildOkBg: 'bg-green-500/15',
-  /** Info badge background tint (queue counters, system pills) */
-  infoBadgeBg: 'bg-cyan-500/10',
-  /** Info badge border tint (queue counters, system pills) */
-  infoBadgeBorder: 'border-cyan-500/20',
-} as const;
-
 // ── Module / category accent colors ─────────────────────────────────────────
 
 export const MODULE_COLORS = {
@@ -251,236 +169,6 @@ export const MODULE_COLORS = {
   evaluator: '#ef4444',
   'visual-gen': '#06b6d4',
 } as const;
-
-/** Per-tab accent colors — ensures visual diversity across tabs. */
-export const TAB_ACCENT: Record<string, string> = {
-  'arpg-combat': ACCENT_RED,
-  'arpg-gas': ACCENT_PURPLE_BOLD,
-  'arpg-enemy-ai': ACCENT_ORANGE,
-  'arpg-inventory': ACCENT_EMERALD,
-  'arpg-loot': STATUS_WARNING,
-  'arpg-ui': ACCENT_PINK,
-  'arpg-progression': ACCENT_CYAN,
-  'arpg-world': ACCENT_EMERALD_DARK,
-  'arpg-save': STATUS_INFO,
-  'arpg-polish': ACCENT_ORANGE,
-  'arpg-character': MODULE_COLORS.core,
-  'arpg-animation': ACCENT_VIOLET,
-} as const;
-
-// ── Heatmap 5-stop scale ──────────────────────────────────────────────────
-
-/** Step 1 (lowest) — deep red */
-export const HEATMAP_STEP_1 = '#7f1d1d';
-/** Step 2 — warm orange */
-export const HEATMAP_STEP_2 = '#92400e';
-/** Step 3 — neutral gray */
-export const HEATMAP_STEP_3 = '#374151';
-/** Step 4 — teal */
-export const HEATMAP_STEP_4 = '#115e59';
-/** Step 5 (highest) — deep emerald */
-export const HEATMAP_STEP_5 = '#065f46';
-
-const HEATMAP_STOPS = [HEATMAP_STEP_1, HEATMAP_STEP_2, HEATMAP_STEP_3, HEATMAP_STEP_4, HEATMAP_STEP_5];
-
-/** Clamp to 0..1, reading NaN as 0 (`Math.min`/`Math.max` pass NaN straight through). */
-function clamp01(t: number): number {
-  return Number.isNaN(t) ? 0 : Math.max(0, Math.min(1, t));
-}
-
-/**
- * Linearly interpolate between two `#rrggbb` hex colors (`t` clamped to 0..1).
- * Single source of the channel-mixing math for every gradient/heatmap helper —
- * use instead of hand-rolling `parseInt(hex.slice(...))` color lerps in views.
- */
-export function lerpHexColor(from: string, to: string, t: number): string {
-  const c = clamp01(t);
-  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-  const mix = (i: number) => Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * c);
-  const hex = (n: number) => n.toString(16).padStart(2, '0');
-  return `#${hex(mix(0))}${hex(mix(1))}${hex(mix(2))}`;
-}
-
-/**
- * Three-stop hex interpolation across a low→mid→high ramp. The lower half of
- * `t` (0..1) maps low→mid, the upper half mid→high.
- */
-function lerp3Hex(t: number, low: string, mid: string, high: string): string {
-  const c = clamp01(t);
-  return c < 0.5 ? lerpHexColor(low, mid, c / 0.5) : lerpHexColor(mid, high, (c - 0.5) / 0.5);
-}
-
-/** Interpolate a 0-1 value to a 5-stop heatmap color. */
-export function heatmapScale(t: number): string {
-  const clamped = clamp01(t);
-  if (clamped <= 0) return HEATMAP_STOPS[0];
-  if (clamped >= 1) return HEATMAP_STOPS[4];
-  const segment = clamped * 4;
-  const i = Math.floor(segment);
-  return lerpHexColor(HEATMAP_STOPS[i], HEATMAP_STOPS[Math.min(i + 1, 4)], segment - i);
-}
-
-// ── Quality score color mapping ─────────────────────────────────────────────
-
-const QUALITY_COLORS = [
-  '',             // 0 — unused
-  STATUS_ERROR,   // 1 — red
-  STATUS_BLOCKER, // 2 — orange
-  STATUS_WARNING, // 3 — amber
-  STATUS_LIME,    // 4 — lime
-  STATUS_SUCCESS, // 5 — green
-] as const;
-
-/** Map a 1-5 quality score to its semantic color. */
-export function qualityColor(score: number | null): string {
-  if (score === null || !(score >= 1 && score <= 5)) return 'var(--text-muted)';
-  return QUALITY_COLORS[Math.round(score)];
-}
-
-// ── Score bands (0-100) ─────────────────────────────────────────────────────
-
-/**
- * One band of the 0-100 score table. `severity` is the 4-band vocabulary
- * (`scoreBandToken`); `level` is its 3-level ok/warn/bad projection
- * (`scoreStatusToken`, `successRateColor`) — medium and high both read warn.
- */
-export interface ScoreBand {
-  /** Inclusive lower bound. */
-  readonly min: number;
-  readonly severity: 'positive' | 'medium' | 'high' | 'critical';
-  readonly level: 'ok' | 'warn' | 'bad';
-}
-
-/**
- * THE 0-100 score → band table (best → worst). Every score helper derives from
- * it, so a number reads the same band on every surface. A surface must never
- * restate these cuts inline (guarded by `no-inline-score-ladder.test.ts`), and
- * a cut may only ever move so a score reads less flattering, never more.
- */
-export const SCORE_BANDS: readonly ScoreBand[] = Object.freeze([
-  Object.freeze({ min: 80, severity: 'positive', level: 'ok' } as const),
-  Object.freeze({ min: 60, severity: 'medium', level: 'warn' } as const),
-  Object.freeze({ min: 50, severity: 'high', level: 'warn' } as const),
-  Object.freeze({ min: -Infinity, severity: 'critical', level: 'bad' } as const),
-]);
-
-/** The band a 0-100 score falls in (NaN reads worst). */
-export function scoreBand(score: number): ScoreBand {
-  return SCORE_BANDS.find((b) => score >= b.min) ?? SCORE_BANDS[SCORE_BANDS.length - 1];
-}
-
-/** Solid colour per 3-level projection — the same hues `STATUS_TOKENS` carries. */
-const SCORE_LEVEL_COLORS: Record<ScoreBand['level'], string> = {
-  ok: STATUS_SUCCESS,
-  warn: STATUS_WARNING,
-  bad: STATUS_ERROR,
-};
-
-/**
- * Map a 0-100 build success-rate to its `SCORE_BANDS` colour: ≥80 healthy
- * (green), ≥50 caution (amber), else failing (red), so a metric value, its
- * label, and the progress-bar fill always draw the same band colour.
- */
-export function successRateColor(rate: number): string {
-  return SCORE_LEVEL_COLORS[scoreBand(rate).level];
-}
-
-// ── Insight / severity colors ───────────────────────────────────────────────
-
-export const SEVERITY_COLORS = {
-  critical: STATUS_ERROR,
-  warning: STATUS_WARNING,
-  info: STATUS_INFO,
-  positive: STATUS_SUCCESS,
-} as const;
-
-// ── Unified severity tokens ────────────────────────────────────────────────
-//
-// Single source of truth for severity / gap coloring across the evaluator
-// (Deep Eval, GDD Compliance, Codebase Archeologist, quality dashboards).
-// Each token bundles the solid color with ready-to-use translucent bg/border
-// fills, so a `critical` finding renders identically wherever it appears —
-// instead of one view using #ef4444, another #f87171, and a third text-red-400.
-
-export interface SeverityToken {
-  /** Solid hex — text, icons, SVG/canvas fills, progress fills. */
-  color: string;
-  /** Translucent fill (color @ 8%) — badge / card backgrounds. */
-  bg: string;
-  /** Translucent border (color @ 20%). */
-  border: string;
-}
-
-function makeSeverityToken(color: string): SeverityToken {
-  return { color, bg: statusBg(color), border: statusBorder(color) };
-}
-
-/**
- * Canonical severity → visual token. Keys cover the four deep-eval finding
- * levels (critical/high/medium/low) plus the vocabulary other evaluator
- * domains use: `warning`/`info`/`positive` (insights, archeologist) and
- * `major`/`minor` (GDD gaps). Each alias shares the underlying status hue with
- * its canonical band, so equivalent severities stay visually consistent.
- */
-export const SEVERITY_TOKENS = {
-  critical: makeSeverityToken(STATUS_ERROR),   // red
-  high: makeSeverityToken(STATUS_BLOCKER),     // orange
-  medium: makeSeverityToken(STATUS_WARNING),   // amber
-  low: makeSeverityToken(STATUS_INFO),         // blue
-  // ── domain aliases (same hue as a canonical band) ──
-  warning: makeSeverityToken(STATUS_WARNING),  // amber  → medium
-  info: makeSeverityToken(STATUS_INFO),        // blue   → low
-  positive: makeSeverityToken(STATUS_SUCCESS), // green
-  major: makeSeverityToken(STATUS_BLOCKER),    // orange → high
-  minor: makeSeverityToken(STATUS_INFO),       // blue   → low
-} as const;
-
-/**
- * Map a 0-100 health/compliance score to its `SCORE_BANDS` severity token:
- * ≥80 positive (green), ≥60 medium (amber), ≥50 high (orange), else critical
- * (red). Used by GDD compliance scores and the quality dashboards so the same
- * number always maps to the same band color.
- */
-export function scoreBandToken(score: number): SeverityToken {
-  return SEVERITY_TOKENS[scoreBand(score).severity];
-}
-
-/**
- * Calm severity-card treatment. Flooding a card with a translucent severity fill
- * turns a long list of criticals into an anxious wall of red and flattens
- * hierarchy. Instead, keep the card on the neutral surface (`bg-surface`) and
- * mark severity with a slim left accent rule in the solid token color — pair the
- * returned style with `border-l-[3px] border border-border` and reserve the color
- * elsewhere for the leading icon and a small badge. Shared by Deep Eval findings,
- * GDD compliance gaps, and the Codebase Archeologist so the three read identically.
- * Returns only the left-rule color (no `backgroundColor`) — that restraint is the
- * whole point.
- */
-export function severityAccentCard(token: SeverityToken): { borderLeftColor: string } {
-  return { borderLeftColor: token.color };
-}
-
-// ── Pattern confidence tokens ───────────────────────────────────────────────
-//
-// Confidence levels for the Pattern Library chips. Each shares its hue with the
-// rest of the evaluator so a `proven` chip matches the verified emerald badge
-// and an `experimental` chip harmonizes with the systems-violet accent — rather
-// than the near-miss green / purple that read as a rendering bug. Drive chips via
-// inline style (`backgroundColor: token.bg`, `color: token.color`) like the
-// SEVERITY_TOKENS consumers do.
-
-export type ConfidenceLevel = 'proven' | 'promising' | 'experimental';
-
-export interface ConfidenceToken extends SeverityToken {
-  /** Human-readable chip label. */
-  label: string;
-}
-
-export const CONFIDENCE_TOKENS = {
-  proven: { ...makeSeverityToken(ACCENT_EMERALD), label: 'Proven' },        // emerald — matches verified badge
-  promising: { ...makeSeverityToken(STATUS_WARNING), label: 'Promising' },  // amber
-  experimental: { ...makeSeverityToken(ACCENT_VIOLET), label: 'Experimental' }, // violet — matches systems accent
-} as const satisfies Record<ConfidenceLevel, ConfidenceToken>;
 
 // ── Neutral base colors ──────────────────────────────────────────────────────
 
@@ -493,35 +181,6 @@ export const STATUS_MUTED = '#94a3b8';
 /** Slate-600 — locked, inaccessible, gated */
 export const STATUS_LOCKED = '#475569';
 
-// ── Quality heatmap surfaces (dark score-band cell fills) ──────────────────
-
-/** Deep red — lowest-quality heatmap cell background. */
-export const QUALITY_HEATMAP_LOW = HEATMAP_STEP_1; // '#7f1d1d'
-/** Amber-900 — mid-quality heatmap cell background. */
-export const QUALITY_HEATMAP_MID = '#78350f';
-/** Green-900 — highest-quality heatmap cell background. */
-export const QUALITY_HEATMAP_HIGH = '#14532d';
-
-/**
- * Heatmap-cell background for a module's average quality (1-5). Un-reviewed
- * modules (`pctReviewed === 0`) or those with no score render the neutral
- * `--border` surface; otherwise a red→amber→green dark cell fill.
- */
-export function qualityCellColor(avgQuality: number | null, pctReviewed: number): string {
-  if (pctReviewed === 0 || avgQuality === null) return 'var(--border)';
-  return lerp3Hex((avgQuality - 1) / 4, QUALITY_HEATMAP_LOW, QUALITY_HEATMAP_MID, QUALITY_HEATMAP_HIGH);
-}
-
-/**
- * Foreground accent (stars, text, indicator dot) for a module's average
- * quality (1-5), on the brighter status ramp. Falls back to `--text-muted`
- * when the module is un-reviewed or has no score.
- */
-export function qualityAccentColor(avgQuality: number | null, pctReviewed: number): string {
-  if (pctReviewed === 0 || avgQuality === null) return 'var(--text-muted)';
-  return lerp3Hex((avgQuality - 1) / 4, STATUS_ERROR, STATUS_WARNING, STATUS_SUCCESS);
-}
-
 // ── Item rarity colors ─────────────────────────────────────────────────
 
 export type Rarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';
@@ -533,37 +192,3 @@ export const RARITY_COLORS: Record<string, string> = {
   Epic: ACCENT_VIOLET,
   Legendary: STATUS_WARNING,
 } as const satisfies Record<Rarity, string>;
-
-// ── Affix category colors ─────────────────────────────────────────────────
-
-export type AffixCategory = 'offensive' | 'defensive' | 'utility';
-
-export const AFFIX_CATEGORY_COLORS: Record<AffixCategory, string> = {
-  offensive: STATUS_ERROR,
-  defensive: ACCENT_EMERALD,
-  utility: ACCENT_CYAN,
-} as const;
-
-// ── Widget status ──────────────────────────────────────────────────────
-
-export function statusToColor(status: string): { bg: string; text: string; border: string; label: string } {
-  const map: Record<string, { color: string; label: string }> = {
-    ok: { color: STATUS_SUCCESS, label: 'OK' },
-    warn: { color: STATUS_WARNING, label: 'WARN' },
-    error: { color: STATUS_ERROR, label: 'FAIL' },
-  };
-  // A status outside ok/warn/error was never measured: render it as unknown, not as a failure.
-  const { color, label } = map[status] ?? { color: STATUS_MUTED, label: 'UNKNOWN' };
-  return { bg: statusBg(color), text: color, border: statusBorder(color), label };
-}
-
-// ── Health score thresholds ─────────────────────────────────────────────────
-
-/**
- * Return a semantic color for a 0-100 health/progress score — the `SCORE_BANDS`
- * 3-level colour (its old private 60/30 cuts are retired).
- * @deprecated use `successRateColor` or `scoreStatusToken` directly.
- */
-export function healthColor(score: number): string {
-  return successRateColor(score);
-}

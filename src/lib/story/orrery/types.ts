@@ -248,16 +248,6 @@ export interface OrreryCamera {
   rot: number;
 }
 
-export interface PolarPoint {
-  r: number;
-  a: number;
-}
-
-export interface ScreenPoint {
-  x: number;
-  y: number;
-}
-
 /* ------------------------------------------------------------------ the detail layer */
 
 /**

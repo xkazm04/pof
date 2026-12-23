@@ -43,8 +43,7 @@ export default defineConfig({
     // (`vitest.worker-env.ts` then narrows this to one file per worker; it is the first
     // `setupFiles` entry, which runs before the test file's imports.)
     // A file with its own `vi.hoisted` override still wins; this is the floor, not a ceiling.
-    // The paired guard in the global setup fails the run if a fixture row reaches the real DB
-    // anyway. See `vitest.global-setup.ts`.
+    // `src/__tests__/lib/db-containment.test.ts` proves it holds.
     env: { POF_DB_PATH: testDbPath() },
   },
 });

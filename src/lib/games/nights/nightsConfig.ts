@@ -12,9 +12,6 @@ import { STUDIO_NIGHT_ID } from '@/lib/games/nights/nightTypes';
 import type { GameDef, GameId } from '@/lib/games/types';
 
 type Env = Readonly<Record<string, string | undefined>>;
-
-/** A night id: `n` and 1-4 digits. Anything else (a path, `..`) is refused before use. */
-export const NIGHT_ID = /^n\d{1,4}$/;
 /** The page folder when only the env override names a glob. */
 export const DEFAULT_PAGE_DIR = 'page-draft';
 
@@ -86,17 +83,6 @@ export function nightsConfigFor(game: GameDef, deps: NightsDeps = {}): NightsCon
   return { ok: true, glob, roots };
 }
 
-/** The one root of `night`, or undefined (also for an id that is not a night id). */
-export function nightRootOf(cfg: NightsConfig | null, night: string): NightRoot | undefined {
-  if (!cfg?.ok || !NIGHT_ID.test(night)) return undefined;
-  return cfg.roots.find((r) => r.night === night);
-}
-
-// ── The Studio page (spark game-cockpit Phase B) ─────────────────────────────────────────────────────────────
-
-/** A night id the room accepts: `n<digits>` or the PoF-owned Studio page `studio` (`STUDIO_NIGHT_ID`). */
-export const isNightId = (night: string): boolean => NIGHT_ID.test(night) || night === STUDIO_NIGHT_ID;
-
 export const studioPageEnvVar = (id: GameId) => `POF_GAME_STUDIO_PAGE_${id.toUpperCase().replace(/-/g, '_')}`;
 
 /**
@@ -109,9 +95,4 @@ export function studioNightRoot(game: GameDef, deps: NightsDeps = {}): NightRoot
   if (!rel) return undefined;
   const root = path.resolve(deps.repoRoot ?? resolveGamesRoot(env), rel);
   return { night: STUDIO_NIGHT_ID, num: Number.POSITIVE_INFINITY, root, pageDir: path.join(root, DEFAULT_PAGE_DIR) };
-}
-
-/** The root of `night` for a game: a numbered night from the glob, or the Studio page. */
-export function nightRootFor(game: GameDef, night: string, deps: NightsDeps = {}): NightRoot | undefined {
-  return night === STUDIO_NIGHT_ID ? studioNightRoot(game, deps) : nightRootOf(nightsConfigFor(game, deps), night);
 }

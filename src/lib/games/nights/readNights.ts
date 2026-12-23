@@ -11,23 +11,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readLaneJsonFile } from '@/lib/games/laneJson';
-import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, mediaTypeOf, type MediaRead } from '@/lib/games/decisions/readDecisions';
-import type { DecisionMedia, MediaKind } from '@/lib/games/decisions/decisionTypes';
 import type { GameDef } from '@/lib/games/types';
-import { isNightId, nightRootFor, nightsConfigFor, studioNightRoot, type NightRoot, type NightsDeps } from './nightsConfig';
-import {
-  NIGHT_CHOICES, NIGHT_PAGE_SCHEMA, NIGHT_VERDICTS_SCHEMA,
-  type NightCall, type NightLane, type NightPage, type NightSummary, type NightVerdict, type NightVerdictsFile, type NightsList,
-} from './nightTypes';
+import { nightsConfigFor, studioNightRoot, type NightRoot, type NightsDeps } from './nightsConfig';
+import { NIGHT_CHOICES, NIGHT_PAGE_SCHEMA, NIGHT_VERDICTS_SCHEMA, type NightCall, type NightLane, type NightSummary, type NightVerdict, type NightVerdictsFile, type NightsList } from './nightTypes';
 
 export interface ReadNightsDeps extends NightsDeps { now?: () => Date }
 
 /** Lane and media ids go into keys and urls, so they are held to a safe alphabet. */
 export const LANE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const KIND_OF_TYPE: Record<string, MediaKind> = { img: 'image', image: 'image', video: 'video', text: 'text' };
-const V_EXTS: Record<MediaKind, readonly string[]> = {
-  image: ['.jpg', '.jpeg', '.png', '.webp', '.gif'], video: ['.mp4', '.webm'], text: ['.md', '.txt', '.csv', '.log'],
-};
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -133,48 +124,6 @@ export function readVerdictsFile(pageDir: string, night: string): VerdictsRead {
   return { ok: true, doc, raw, file: { schema: NIGHT_VERDICTS_SCHEMA, night: str(doc.night) || night, at: str(doc.at), calls } };
 }
 
-/** The file a media entry is served from, or the reason it cannot be. */
-function inspect(file: string): { kind: MediaKind; mime: string } | string {
-  const type = mediaTypeOf(file);
-  if (!type) return 'unsupported file type';
-  try {
-    const st = fs.statSync(file);
-    if (!st.isFile()) return 'not a file';
-    const cap = type.kind === 'text' ? MAX_TEXT_BYTES : MAX_MEDIA_BYTES;
-    return st.size > cap ? `larger than ${cap / 1_000_000} MB` : type;
-  } catch { return 'file not found'; }
-}
-
-function locateMedia(pageDir: string, m: RawMedia): { file: string; kind: MediaKind; mime: string } | string {
-  const kind = KIND_OF_TYPE[m.type];
-  if (LANE_ID.test(m.id)) {
-    for (const ext of kind ? V_EXTS[kind] : []) {
-      const file = path.join(pageDir, 'v', `${m.id}${ext}`);
-      const found = inspect(file);
-      if (typeof found !== 'string') return { file, ...found };
-    }
-  }
-  if (!m.src) return kind ? `no v/ copy and no src` : `unknown media type ${JSON.stringify(m.type)} and no src`;
-  if (!path.isAbsolute(m.src)) return `no v/ copy, and src is not an absolute path`;
-  const found = inspect(m.src);
-  return typeof found === 'string' ? `no v/ copy, and src: ${found}` : { file: m.src, ...found };
-}
-
-const mediaUrl = (gameId: string, night: string, lane: string, n: number) =>
-  `/api/games/${gameId}/nights/${night}/media?lane=${encodeURIComponent(lane)}&n=${n}`;
-
-function laneView(gameId: string, r: NightRoot, l: ParsedLane): NightLane {
-  const media = l.media.map((m, n): DecisionMedia & { caption?: string } => {
-    const at = locateMedia(r.pageDir, m);
-    const name = m.src ? path.basename(m.src) : m.id || `media ${n}`;
-    const caption = m.caption ? { caption: m.caption } : {};
-    return typeof at === 'string'
-      ? { kind: KIND_OF_TYPE[m.type] ?? 'image', name, unservable: at, ...caption }
-      : { kind: at.kind, name, url: mediaUrl(gameId, r.night, l.lane.id, n), ...caption };
-  });
-  return { ...l.lane, media };
-}
-
 function summaryOf(r: NightRoot): NightSummary {
   const base = { night: r.night, root: path.basename(r.root) };
   const read = readPageFile(r);
@@ -204,34 +153,4 @@ export function listNights(game: GameDef, deps: ReadNightsDeps = {}): NightsList
   if (!cfg) return unconfigured(`${game.id} declares no night roots (GameDef.nights, or POF_GAME_NIGHTS_${game.id.toUpperCase()})`);
   if (!cfg.ok) return unconfigured(cfg.reason);
   return { ...base, configured: true, nights: [...studio, ...cfg.roots.map(summaryOf)] };
-}
-
-/** The whole page of `night`; `null` = the game has no such night root (or `night` is not a night id). */
-export function readNightPage(game: GameDef, night: string, deps: ReadNightsDeps = {}): NightPage | null {
-  const r = isNightId(night) ? nightRootFor(game, night, deps) : undefined;
-  if (!r) return null;
-  const page: NightPage = { gameId: game.id, night, readAt: (deps.now?.() ?? new Date()).toISOString(), howToPlay: [], sharedCalls: [], lanes: [], problems: [] };
-  const read = readPageFile(r);
-  if (!read.ok) return { ...page, problems: [read.reason] };
-  const p = read.page;
-  const v = readVerdictsFile(r.pageDir, night);
-  const problems = [...p.problems, ...(v.ok ? [] : [v.reason])];
-  return {
-    ...page, ...(p.title ? { title: p.title } : {}), ...(p.lede ? { lede: p.lede } : {}),
-    howToPlay: p.howToPlay, sharedCalls: p.sharedCalls, lanes: p.lanes.map((l) => laneView(game.id, r, l)),
-    ...(v.ok && v.file ? { verdicts: v.file } : {}), problems,
-  };
-}
-
-/** The door: only media entry `n` of lane `laneId` as the night's lanes.json lists it, and only when it is real media. */
-export function resolveNightMedia(game: GameDef, night: string, laneId: string, n: number, deps: NightsDeps = {}): MediaRead {
-  if (!isNightId(night) || !LANE_ID.test(laneId) || !Number.isInteger(n) || n < 0) return { ok: false, status: 400, reason: 'bad night, lane or index' };
-  const r = nightRootFor(game, night, deps);
-  if (!r) return { ok: false, status: 404, reason: `no night root for ${night}` };
-  const read = readPageFile(r);
-  if (!read.ok) return { ok: false, status: 404, reason: read.reason };
-  const m = read.page.lanes.find((l) => l.lane.id === laneId)?.media[n];
-  if (!m) return { ok: false, status: 404, reason: 'not listed in the night page' };
-  const at = locateMedia(r.pageDir, m);
-  return typeof at === 'string' ? { ok: false, status: 404, reason: at } : { ok: true, file: at.file, mime: at.mime };
 }

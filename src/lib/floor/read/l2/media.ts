@@ -60,11 +60,6 @@ export function mediaOf(idx: MediaIndex, node: string, id: string, stage?: strin
   return idx.get(`${node}\u0000${id}`)?.get(stage ?? '') ?? [];
 }
 
-/** True when any registered file names this row (any stage). */
-export function hasMediaFor(idx: MediaIndex, node: string, id: string): boolean {
-  return idx.has(`${node}\u0000${id}`);
-}
-
 function sizeOf(game: FloorGame, rel: string, given: number | undefined): number | undefined {
   if (given !== undefined) return given;
   const f = resolveGameFile(game.id, rel, { gameRoot: game.root });

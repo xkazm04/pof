@@ -1,8 +1,5 @@
 @import "tailwindcss";
 
-/* Lab v2 design tokens — --lab-* CSS custom properties for the /layout shell */
-@import "../components/layout-lab/lab-tokens.css";
-
 /* ECW typography convention (sub-project A): readable content = text-sm/text-xs sans + text-text;
    font-mono only for IDs/paths/code/keybindings; eyebrow labels stay small + text-text-muted;
    titles = text-sm font-semibold text-text. Surface ladder: background < surface-deep < surface (cards). */
@@ -10,8 +7,8 @@
   --background: #0a0a16;     /* page floor (darkest) */
   --surface: #1e1e3a;        /* raised cards — clearly above the page */
   --surface-hover: #2a2a4e;  /* obvious hover */
-  --app-border: #30305a;     /* the app's own dark inks: a light scope sets --border, --text and --text-muted anew, and a panel
-                                that keeps its dark ground inside such a scope (Bridge Doctor) goes back to these */
+  --app-border: #30305a;     /* the app's own dark inks: a light scope sets --border, --text and --text-muted anew, and a part
+                                that keeps its dark ground inside such a scope goes back to these */
   --app-text: #e0e4f0;
   --app-text-muted: #9aa0c4;
   --app-text-subtle: #7e84a8;
@@ -19,7 +16,6 @@
   --border-bright: #2e2e5a;
   --text: var(--app-text);
   --text-muted: var(--app-text-muted);     /* brighter secondary text */
-  --text-muted-hover: #8b8fb0;
   --text-subtle: var(--app-text-subtle);    /* de-emphasized tier — still ≥4.5:1 AA on --background;
                                 use instead of text-text-muted/40–/70 (those fail AA) */
   --surface-deep: #14142c;   /* insets / wells */
@@ -35,61 +31,19 @@
   --foreground: var(--text);
 
   /* Accent opacity tiers — 3 semantic levels instead of 6+ ad-hoc values */
-  --accent-subtle:  #00ff8814;  /* 8%  — hover states, faint borders */
   --accent-medium:  #00ff8824;  /* 14% — backgrounds, fills, badges */
   --accent-strong:  #00ff8838;  /* 22% — active states, emphasis */
 
-  --status-green-subtle:  #22c55e14;
-  --status-green-medium:  #22c55e24;
-  --status-green-strong:  #22c55e38;
-
   --status-red-subtle:  #ef444414;
   --status-red-medium:  #ef444424;
-  --status-red-strong:  #ef444438;
 
   --status-amber-subtle:  #f59e0b14;
   --status-amber-medium:  #f59e0b24;
-  --status-amber-strong:  #f59e0b38;
 
   --status-blue-subtle:  #3b82f614;
   --status-blue-medium:  #3b82f624;
-  --status-blue-strong:  #3b82f638;
 
-  /* Status glow colors — for boxShadow / indicator halos */
-  --glow-success: rgba(34, 197, 94, 0.4);
-  --glow-info:    rgba(59, 130, 246, 0.4);
-  --glow-warning: rgba(245, 158, 11, 0.4);
-
-  /* Plan / DAG canvas surfaces (mirrors @/lib/chart-colors) */
-  --surface-dag-node: #161626;
-  --surface-dag-node-fill: #161626d9;
-  --surface-dag-node-hover-fill: #1e1e2df2;
-  --surface-dag-cluster-dim-fill: #0f0f1926;
-  --surface-minimap-cluster-fill: #32324680;
-  --border-dag-neutral: #646482;
-
-  /* Roadmap checklist state surfaces (mirrors @/lib/chart-colors) */
-  --state-partial-bg: #1a1700;
-  --state-partial-border: #3a3000;
-  --state-done-bg: #0d1a0d;
-  --state-done-border: #1a3a1a;
-  --state-active-bg: #111130;
-  --state-active-border: #2e2e6a;
-  --checkbox-border: #3e3e6a;
-  --checkbox-border-hover: #5e5e8a;
-
-  /* Misc accents (mirrors @/lib/chart-colors) */
-  --accent-blue-bold: #2563eb;
-
-  /* Schematic panel surfaces — the re-themeable "blueprint" look shared by the
-     animation State Machine, the Visual State Machine Editor canvas, and the
-     Combo Choreographer graph (src/components/ui/SchematicPanel.tsx). Deep floors
-     that sit below the page background; SchematicPanel tints the grid / corner glow
-     / inset glow from a per-instance accent, so the surface re-themes with the app
-     instead of being a hardcoded dark island. */
-  --schematic-surface: #03030a;            /* outer framed panel floor */
-  --schematic-well: #050510;               /* recessed inset canvas floor */
-  --schematic-well-shadow: rgba(0, 0, 0, 0.8); /* inset depth shadow on wells */
+  --schematic-surface: #03030a;   /* a deep floor below the page background */
 
   /* Animation timing — 3 tiers instead of 7+ arbitrary durations */
   --duration-fast: 150ms;   /* micro-interactions: hovers, toggles, tooltips */
@@ -99,11 +53,6 @@
   /* Easing curves */
   --ease-out:  cubic-bezier(0.16, 1, 0.3, 1);     /* entries, opens, expands */
   --ease-fill: cubic-bezier(0.4, 0, 0.2, 1);      /* progress bars, gauge fills */
-
-  /* Spacing tokens */
-  --panel-padding: 12px;
-  --card-gap: 12px;
-  --section-gap: 16px;
 
   /* Type scale (the 10px step, --text-2xs, is in the @theme block below: Tailwind makes its class from there) */
   --text-xs:  0.75rem;   /* 12px — secondary labels, descriptions */
@@ -119,45 +68,25 @@
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
   --color-border: var(--border);
   --color-border-bright: var(--border-bright);
   --color-text: var(--text);
   --color-text-muted: var(--text-muted);
-  --color-text-muted-hover: var(--text-muted-hover);
   --color-text-subtle: var(--text-subtle);
   --color-surface-deep: var(--surface-deep);
   --color-accent-setup: var(--setup);
   --color-accent-core: var(--core);
   --color-accent-content: var(--content);
-  --color-accent-systems: var(--systems);
-  --color-accent-evaluator: var(--evaluator);
-  --color-accent-subtle: var(--accent-subtle);
   --color-accent-medium: var(--accent-medium);
   --color-accent-strong: var(--accent-strong);
-  --color-status-green-subtle: var(--status-green-subtle);
-  --color-status-green-medium: var(--status-green-medium);
-  --color-status-green-strong: var(--status-green-strong);
   --color-status-red-subtle: var(--status-red-subtle);
   --color-status-red-medium: var(--status-red-medium);
-  --color-status-red-strong: var(--status-red-strong);
   --color-status-amber-subtle: var(--status-amber-subtle);
   --color-status-amber-medium: var(--status-amber-medium);
-  --color-status-amber-strong: var(--status-amber-strong);
   --color-status-blue-subtle: var(--status-blue-subtle);
   --color-status-blue-medium: var(--status-blue-medium);
-  --color-status-blue-strong: var(--status-blue-strong);
-  --color-state-partial-bg: var(--state-partial-bg);
-  --color-state-partial-border: var(--state-partial-border);
-  --color-state-done-bg: var(--state-done-bg);
-  --color-state-done-border: var(--state-done-border);
-  --color-state-active-bg: var(--state-active-bg);
-  --color-state-active-border: var(--state-active-border);
-  --color-checkbox-border: var(--checkbox-border);
-  --color-checkbox-border-hover: var(--checkbox-border-hover);
-  --color-accent-blue-bold: var(--accent-blue-bold);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --transition-duration-fast: var(--duration-fast);
@@ -276,12 +205,11 @@ a:active {
      1. This block zeroes every CSS animation/transition DURATION, so growing
         progress bars, grid-template-rows expand/collapse, and chip tweens snap
         instantly instead of animating.
-     2. JS-driven entrance motion (StaggerContainer/StaggerItem) collapses to
-        instant via framer-motion's useReducedMotion() in src/components/ui/Stagger.tsx.
+     2. framer-motion follows the same preference through the one MotionConfig in
+        src/components/providers/AppMotionProvider.tsx.
      3. Instant scale *transforms* (which a zeroed duration can't remove) are gated
-        behind Tailwind's `motion-safe:` variant at each hover site (FeatureCard,
-        FeatureMatrix row actions), so reduced-motion users keep only the
-        opacity/brightness feedback — no size jump. */
+        behind Tailwind's `motion-safe:` variant at each hover site, so reduced-motion
+        users keep only the opacity/brightness feedback — no size jump. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

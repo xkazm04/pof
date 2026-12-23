@@ -19,7 +19,6 @@ import type { FloorL1 } from '@/lib/floor/types';
 import { indexRoom } from '@/components/floor/rooms/model/catalog';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { putStep, storeRecords } from './recordRows';
 
 storeRecords();
@@ -46,7 +45,7 @@ function ownGame(): FloorGame {
       { name: 'Lantern', state: 'done' }, { name: 'Pike', state: 'partial' }, { name: 'Net', state: 'todo' }, { name: 'Lost picture', state: 'done', image: { path: 'art/not-there.png' } },
     ] }],
   }, { db, now: T0 }));
-  return { id, def: { id, title: 'Lanternfall', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: null, snapshot: buildSnapshot(id, T0, { db }), db, now: T0, dataIds: [id] };
+  return { id, def: { id, title: 'Lanternfall', engine: { kind: 'web', root: null } }, root: null, snapshot: buildSnapshot(id, T0, { db }), db, now: T0, dataIds: [id] };
 }
 
 const states = (list: unknown): string[] => (Array.isArray(list) ? list.map((x: { state?: string }) => normalizeState(x.state)) : []);

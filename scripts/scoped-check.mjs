@@ -56,7 +56,5 @@ export function scopedCheck({ run = runTool, log = console.error } = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // Regenerate the gitignored pipeline registry barrel so tsc and vitest never see a missing file.
-  execFileSync(process.execPath, ['scripts/gen-pipeline-registry.mjs'], { stdio: 'ignore' });
   process.exit(scopedCheck({ log: console.log }));
 }

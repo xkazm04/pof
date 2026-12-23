@@ -7,32 +7,6 @@
  * rounding/unit change lands everywhere at once.
  */
 
-export interface FormatBytesOptions {
-  /**
-   * Select the unit tier by magnitude (|bytes|) instead of the raw value, so a
-   * negative size (e.g. a build-size delta) still renders as KB/MB/GB rather
-   * than collapsing into the bytes tier. Preserves the size-budgets behavior.
-   */
-  signed?: boolean;
-}
-
-/**
- * Format a byte count as `B`/`KB`/`MB`/`GB` with a leading space:
- * `512 B`, `1.5 KB`, `1.0 MB`, `2.34 GB`.
- *
- * KB/MB use one decimal, GB uses two. The numeric value is always the signed
- * input; only tier selection respects {@link FormatBytesOptions.signed}.
- */
-export function formatBytes(bytes: number, options: FormatBytesOptions = {}): string {
-  const tier = options.signed ? Math.abs(bytes) : bytes;
-  if (tier < 1024) return `${bytes} B`;
-  // Compare what will be PRINTED: one byte under a megabyte is 1.0 MB, not 1024.0 KB.
-  const fits = (unit: number) => Math.round((tier / unit) * 10) < 10_240;
-  if (fits(1024)) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (fits(1024 ** 2)) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-}
-
 /**
  * Format a millisecond duration as `500ms`, `1.5s`, `2m 5s`, or `1h 1m`.
  *
@@ -53,27 +27,4 @@ export function formatDuration(ms: number): string {
   }
   const totalMins = Math.round(ms / 60_000);
   return `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
-}
-
-/**
- * Format the elapsed time between two ISO timestamps, e.g. a batch's start and
- * end. A null `endIso` measures up to now (for an in-progress span). Delegates to
- * {@link formatDuration} so an interval renders the same as any other duration.
- */
-export function formatDurationBetween(startIso: string, endIso: string | null): string {
-  const start = new Date(startIso).getTime();
-  const end = endIso ? new Date(endIso).getTime() : Date.now();
-  return formatDuration(Math.max(0, end - start));
-}
-
-/**
- * Slider readout precision follows the step: whole numbers for a unit-or-larger
- * step, otherwise at least two decimals and as many as the step itself carries
- * (a live parent's 0 - 0.07 scalar steps by 0.0007 and must not read "0.00").
- * A value-based rule changes the decimal count mid-drag, so key off the step.
- */
-export function readoutDecimals(step: number): number {
-  if (step >= 1) return 0;
-  const frac = String(step).split('.')[1] ?? '';
-  return Math.min(6, Math.max(2, frac.length));
 }

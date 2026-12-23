@@ -20,7 +20,6 @@ import { countVoices, questVoices, voiceProgress, type VoiceState } from '@/lib/
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 
 const G = 'gtai';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
@@ -63,7 +62,7 @@ function seed(): void {
   if (!r.ok) throw new Error(r.error);
 }
 const game = (): FloorGame => ({
-  id: G, def: { id: G, title: 'GTAI', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G],
+  id: G, def: { id: G, title: 'GTAI', engine: { kind: 'web', root: null } }, root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G],
 });
 function page<K extends FloorL2['item']['kind']>(kind: K, key: string): Extract<FloorL2['item'], { kind: K }> {
   const p = buildL2Page(game(), kind, key);

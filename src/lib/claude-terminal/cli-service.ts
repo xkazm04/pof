@@ -1,27 +1,19 @@
 /**
- * CLI-based Claude Terminal Service
- * Copied from vibeman - spawns Claude Code CLI process and parses stream-json output.
+ * Starts a Claude Code session and reads its stream-json output: the text, the tool calls, the cost, and how it ended.
+ * The one caller is the thought runner (`lib/dispatch/runner.ts`).
  */
 
 import { spawn, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { StringDecoder } from 'string_decoder';
-import { UI_TIMEOUTS, getAppOrigin } from '@/lib/constants';
-import { settleExecution } from '@/lib/claude-terminal/run-settle';
-import { settleRunCallbacks, type RunCallbackSettlement } from '@/lib/claude-terminal/run-callbacks';
-import type { TaskCallback, CallbackStatus } from '@/lib/claude-terminal/callbacks';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { extractResultMetrics, type NormalizedUsage } from '@/lib/claude-terminal/result-metrics';
 import { killProcessTree } from '@/lib/process-tree-kill';
-import { resolveAutonomousMcpArgs } from '@/lib/claude-terminal/mcp-config';
 import { recordSpend } from '@/lib/cli-spend-db';
 import { logger } from '@/lib/logger';
 
-/**
- * Best-known attribution for a spawn's spend row. Threaded from the query route
- * (interactive/queued dispatches) or the autonomous one-shot / batch-review
- * routes; falls back to 'unknown'/'interactive' when a caller supplies none.
- */
+/** What a run's row in the spend ledger says it was for; 'unknown'/'interactive' when the caller supplies none. */
 export interface SpawnAttribution {
   moduleId?: string;
   taskType?: string;
@@ -91,13 +83,10 @@ export interface CLIResultMessage {
 export type CLIMessage = CLISystemMessage | CLIAssistantMessage | CLIUserMessage | CLIResultMessage;
 
 export interface CLIExecutionEvent {
-  /** `callbacks` carries the run's server-side callback settlement ({@link RunCallbackSettlement}). */
-  type: 'init' | 'text' | 'tool_use' | 'tool_result' | 'result' | 'error' | 'stdout' | 'callbacks';
+  type: 'init' | 'text' | 'tool_use' | 'tool_result' | 'result' | 'error';
   data: Record<string, unknown>;
   timestamp: number;
 }
-
-export type CLIEventListener = (event: CLIExecutionEvent) => void;
 
 export interface CLIExecution {
   id: string;
@@ -110,24 +99,12 @@ export interface CLIExecution {
   endTime?: number;
   events: CLIExecutionEvent[];
   logFilePath?: string;
-  /** Listeners notified immediately when new events arrive */
-  listeners: Set<CLIEventListener>;
   /** Best-known spend attribution for this spawn (see {@link SpawnAttribution}). */
   attribution?: SpawnAttribution;
   /** Set once the terminal spend row has been persisted — guards single-record. */
   spendRecorded?: boolean;
   /** Set by {@link abortExecution} so the spend row is stamped 'aborted'. */
   aborted?: boolean;
-  /** The run's declared `@@CALLBACK` descriptors — settled here when the run ends. */
-  callbacks?: TaskCallback[];
-  /** The app origin callbacks resolve against (their `/api/` path only; never another host). */
-  appOrigin?: string;
-  /** Latched once settlement starts, so a run's callbacks are POSTed at most once. */
-  callbacksSettling?: boolean;
-  /** The settlement verdict; unset until it lands (and for runs that declared none). */
-  callbackStatus?: CallbackStatus | null;
-  /** The declared markers whose POST did not land (re-POSTable by the host's Resubmit). */
-  callbacksFailed?: RunCallbackSettlement['failed'];
 }
 
 const globalForExecutions = globalThis as unknown as {
@@ -223,57 +200,33 @@ function recordExecutionSpend(execution: CLIExecution, event: CLIExecutionEvent)
 }
 
 export interface StartExecutionOptions {
-  /**
-   * AUTONOMOUS spawns (one-shot orchestrator, batch-review) opt in to load MCP
-   * servers via `--mcp-config` (itself gated by the POF_CLI_MCP_CONFIG env var —
-   * default off). The interactive terminal leaves this unset, so it never loads
-   * MCP servers. See `resolveAutonomousMcpArgs`.
-   */
-  enableMcp?: boolean;
   /** Model-policy override (Quality Program WS0): pin the model + effort for this spawn. */
   model?: string;
   effort?: string;
   /** Best-known spend attribution — recorded with the run's terminal outcome. */
   attribution?: SpawnAttribution;
   /**
-   * The run's declared `@@CALLBACK` descriptors (terminal runs). When present the
-   * execution settles them itself when the run ends — see run-callbacks.ts.
-   */
-  callbacks?: TaskCallback[];
-  /** App origin the callbacks resolve against; defaults to the server's own origin. */
-  appOrigin?: string;
-  /**
-   * An explicit MCP config file for this spawn (Studio threads): appends
-   * `--mcp-config <path> --strict-mcp-config`, so the session loads ONLY that file's
-   * servers. Wins over `enableMcp` (the env-gated autonomous config is then ignored).
+   * An explicit MCP config file for this spawn: appends `--mcp-config <path> --strict-mcp-config`,
+   * so the session loads ONLY that file's servers.
    */
   mcpConfigPath?: string;
   /**
    * Write the terminal log under this folder instead of `<projectPath>/.claude/logs`
-   * (Studio: a game worktree must not collect PoF's logs). When set, a missing
+   * (a game's worktree must not collect Poof's logs). When set, a missing
    * `projectPath` is an ERROR event and is never auto-created.
    */
   logDir?: string;
 }
 
-/**
- * Builds the `claude` CLI arg list. Pure + exported so it can be unit-tested
- * without spawning a process. With no opts it returns exactly the long-standing
- * base args (off-state is byte-for-byte unchanged); `--mcp-config` is appended
- * only when an autonomous caller opts in AND POF_CLI_MCP_CONFIG resolves, or when
- * a caller names its own `mcpConfigPath` (which wins over `enableMcp`).
- */
+/** The `claude` arguments. Pure and exported, so they are tested without starting a process. */
 export function buildCliArgs(
-  opts: { resumeSessionId?: string; enableMcp?: boolean; model?: string; effort?: string; mcpConfigPath?: string } = {},
+  opts: { resumeSessionId?: string; model?: string; effort?: string; mcpConfigPath?: string } = {},
 ): string[] {
   const args = ['-p', '-', '--output-format', 'stream-json', '--verbose', '--dangerously-skip-permissions'];
   if (opts.resumeSessionId) args.push('--resume', opts.resumeSessionId);
-  // Model-policy wiring (Quality Program WS0): a caller can pin which Claude model +
-  // thinking effort powers this spawn. Off-state (neither provided) stays byte-identical.
   if (opts.model) args.push('--model', opts.model);
   if (opts.effort) args.push('--effort', opts.effort);
   if (opts.mcpConfigPath) args.push('--mcp-config', opts.mcpConfigPath, '--strict-mcp-config');
-  else if (opts.enableMcp) args.push(...resolveAutonomousMcpArgs());
   return args;
 }
 
@@ -314,7 +267,7 @@ export function startExecution(
   cleanupExecutions();
 
   const logDir = options?.logDir;
-  // With an explicit logDir the cwd is the caller's claim (a Studio worktree): a missing one is
+  // With an explicit logDir the cwd is the caller's claim (a thought's worktree): a missing one is
   // an error event below, never silently created.
   const missingCwd = logDir !== undefined && !fs.existsSync(projectPath);
 
@@ -341,10 +294,7 @@ export function startExecution(
     startTime: Date.now(),
     events: [],
     logFilePath,
-    listeners: new Set(),
     attribution: options?.attribution,
-    callbacks: options?.callbacks?.length ? options.callbacks : undefined,
-    appOrigin: options?.appOrigin,
   };
 
   activeExecutions.set(executionId, execution);
@@ -373,42 +323,12 @@ export function startExecution(
   const emitEvent = (event: CLIExecutionEvent) => {
     execution.events.push(event);
     notifyCaller(event);
-    for (const listener of execution.listeners) {
-      try { listener(event); } catch { /* ignore listener errors */ }
-    }
     // Persist the run's spend the moment it terminates — result OR error — so the
-    // ledger counts EVERY spawn (interactive, autonomous, failed, aborted, synthetic),
-    // not just clean client results. Guarded to record exactly once per execution.
+    // ledger counts EVERY spawn, failed and aborted ones too. Guarded to record exactly once per execution.
     if (!execution.spendRecorded && (event.type === 'result' || event.type === 'error')) {
       execution.spendRecorded = true;
       recordExecutionSpend(execution, event);
     }
-  };
-
-  /**
-   * Settle the run's declared callbacks once, from the text it produced — the run's
-   * owner does this, not whichever tab happens to be watching. Emits a `callbacks`
-   * event and records `callbackStatus`. A run that declared none is untouched.
-   */
-  const settleDeclaredCallbacks = () => {
-    const declared = execution.callbacks;
-    if (!declared || execution.callbacksSettling) return;
-    execution.callbacksSettling = true;
-    const text = execution.events
-      .filter((e) => e.type === 'text')
-      .map((e) => String(e.data.content ?? ''))
-      .join('\n');
-    void settleRunCallbacks({ text, callbacks: declared, appOrigin: execution.appOrigin ?? getAppOrigin() })
-      .catch((e): RunCallbackSettlement => ({
-        status: 'failed',
-        failed: [{ callbackId: '*', payload: '', error: e instanceof Error ? e.message : 'settlement failed' }],
-      }))
-      .then((settled) => {
-        execution.callbackStatus = settled.status;
-        execution.callbacksFailed = settled.failed;
-        logMessage(`Callbacks settled: ${settled.status} (${settled.failed.length} failed)`);
-        emitEvent({ type: 'callbacks', data: { status: settled.status, failed: settled.failed }, timestamp: Date.now() });
-      });
   };
 
   logMessage('=== Claude Terminal Execution Started ===');
@@ -421,7 +341,7 @@ export function startExecution(
   // spawn exit 1 with "'claude.cmd' is not recognized" on a native install - found by the Studio seam smoke 2026-12-13).
   const command = 'claude';
   const builtArgs = buildCliArgs({
-    resumeSessionId, enableMcp: options?.enableMcp, model: options?.model, effort: options?.effort,
+    resumeSessionId, model: options?.model, effort: options?.effort,
     mcpConfigPath: options?.mcpConfigPath,
   });
   // shell:true on win32 joins args unquoted into one cmd.exe line (see quoteArgsForCmd).
@@ -494,27 +414,16 @@ export function startExecution(
         execution.sessionId = metrics.sessionId || execution.sessionId;
         const resultEvent: CLIExecutionEvent = { type: 'result', data: { sessionId: metrics.sessionId, usage: metrics.usage, durationMs: metrics.durationMs, costUsd: metrics.costUsd, isError: metrics.isError }, timestamp: Date.now() };
         emitEvent(resultEvent);
-        settleDeclaredCallbacks();
       }
     };
 
     // A pipe delivers bytes: a character can span two reads, so the decoder holds its first half
-    // until the rest arrives (decoding each chunk alone would put U+FFFD in the text and callbacks).
+    // until the rest arrives (decoding each chunk alone would put U+FFFD in the text).
     const decoder = new StringDecoder('utf8');
 
     childProcess.stdout.on('data', (data: Buffer) => {
       const text = decoder.write(data);
       logMessage(`[STDOUT] ${text.trim()}`);
-      // Deliver raw stdout to live listeners only — do NOT retain it in
-      // execution.events. The only consumers (stream/query routes, awaitCallback,
-      // getExecutionStatus) all skip/ignore 'stdout' events, so pushing the full
-      // raw chunk into events just duplicated the entire stdout stream in memory
-      // for the life of the process.
-      const stdoutEvent: CLIExecutionEvent = { type: 'stdout', data: { raw: text }, timestamp: Date.now() };
-      notifyCaller(stdoutEvent);
-      for (const listener of execution.listeners) {
-        try { listener(stdoutEvent); } catch { /* ignore listener errors */ }
-      }
       lineBuffer += text;
       const lines = lineBuffer.split('\n');
       lineBuffer = lines.pop() || '';
@@ -537,7 +446,7 @@ export function startExecution(
       if (code !== 0) {
         emitEvent({ type: 'error', data: { exitCode: code, message: `Process exited with code ${code}` }, timestamp: Date.now() });
       } else if (!resultEventEmitted) {
-        // Every run ends with a terminal event: the stream, the callers and the spend ledger all wait for one.
+        // Every run ends with a terminal event: the caller and the spend ledger wait for one.
         if (assistantMessageCount > 0) {
           emitEvent({ type: 'result', data: { sessionId: execution.sessionId, isError: false, synthetic: true }, timestamp: Date.now() });
         } else {
@@ -546,9 +455,6 @@ export function startExecution(
           emitEvent({ type: 'error', data: { message: 'The session ended without a result', noResult: true }, timestamp: Date.now() });
         }
       }
-      // A clean exit settles the declared callbacks even without a result line
-      // (no-op when the result already started the settlement).
-      if (code === 0) settleDeclaredCallbacks();
     });
 
     childProcess.on('error', (err: Error) => {
@@ -566,7 +472,6 @@ export function startExecution(
         killProcessTree(childProcess);
         execution.status = 'error';
         const timeoutMinutes = UI_TIMEOUTS.cliExecutionTimeout / 60000;
-        // `timedOut` lets the settlement seam (run-settle.ts) name this `timeout`, not a crash.
         emitEvent({ type: 'error', data: { message: `Execution timed out after ${timeoutMinutes} minutes`, timedOut: true }, timestamp: Date.now() });
       }
     }, UI_TIMEOUTS.cliExecutionTimeout);
@@ -584,14 +489,6 @@ export function startExecution(
 
 export function getExecution(executionId: string): CLIExecution | undefined {
   return activeExecutions.get(executionId);
-}
-
-/** Subscribe to live events from an execution. Returns an unsubscribe function. */
-export function subscribeToExecution(executionId: string, listener: CLIEventListener): (() => void) | null {
-  const execution = activeExecutions.get(executionId);
-  if (!execution) return null;
-  execution.listeners.add(listener);
-  return () => { execution.listeners.delete(listener); };
 }
 
 /**
@@ -612,10 +509,6 @@ export function abortExecution(executionId: string): boolean {
   return true;
 }
 
-export function getActiveExecutions(): CLIExecution[] {
-  return Array.from(activeExecutions.values()).filter(e => e.status === 'running');
-}
-
 export function cleanupExecutions(maxAgeMs: number = 3600000): void {
   const now = Date.now();
   for (const [id, execution] of activeExecutions) {
@@ -623,63 +516,4 @@ export function cleanupExecutions(maxAgeMs: number = 3600000): void {
       activeExecutions.delete(id);
     }
   }
-}
-
-/**
- * Await the parsed @@CALLBACK object from a CLI execution (the one-shot routes).
- *
- * Settles through the one settlement seam ({@link settleExecution}, run-settle.ts):
- * resolves on the first valid @@CALLBACK...@@END_CALLBACK block, and rejects the
- * moment the run ends without one (`ended without a callback`), fails, or the window
- * elapses. On timeout a still-running session is aborted BEFORE rejecting: the wait
- * ending must not leave a billed Claude session editing files behind it (the caller
- * offers "Retry", which would join the orphan with a second session). A run that
- * already exited is never aborted, so no taskkill hits a dead PID. Aborting `signal` (a route
- * passes its request's) stops the session the same way: nobody is left to read its answer.
- * The rejection message is the seam's, naming the execution.
- */
-export async function awaitCallback(
-  executionId: string,
-  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
-): Promise<unknown> {
-  const settled = await settleExecution(executionId, {
-    expect: 'callback',
-    timeoutMs: opts.timeoutMs ?? UI_TIMEOUTS.callbackAwaitTimeout,
-    signal: opts.signal,
-  });
-  if (!settled.ok) throw new Error(settled.error.message);
-  return settled.data.callback?.data;
-}
-
-/**
- * Return a snapshot of an execution's current state, or null if not found.
- * Used by GET /api/one-shot/status/:executionId.
- */
-export function getExecutionStatus(
-  executionId: string,
-): {
-  state: 'running' | 'completed' | 'failed';
-  exitCode?: number;
-  lastEvent?: CLIExecutionEvent;
-  /** The run's server-side callback verdict; null when none declared or not yet settled. */
-  callbackStatus: CallbackStatus | null;
-} | null {
-  const execution = activeExecutions.get(executionId);
-  if (!execution) return null;
-
-  const stateMap: Record<CLIExecution['status'], 'running' | 'completed' | 'failed'> = {
-    running: 'running',
-    completed: 'completed',
-    error: 'failed',
-    aborted: 'failed',
-  };
-
-  const lastEvent = execution.events[execution.events.length - 1];
-  // The CLI exits 0 even when its result is an error (a refused login, a turn limit): that run failed.
-  const errorResult = execution.events.some((e) => e.type === 'result' && e.data.isError === true);
-  return {
-    state: execution.status === 'completed' && errorResult ? 'failed' : stateMap[execution.status],
-    lastEvent,
-    callbackStatus: execution.callbackStatus ?? null,
-  };
 }

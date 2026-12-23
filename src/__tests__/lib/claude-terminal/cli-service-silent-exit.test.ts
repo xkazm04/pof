@@ -11,8 +11,7 @@ vi.mock('child_process', () => {
 });
 
 import { afterAll } from 'vitest';
-import { startExecution, getExecution, getExecutionStatus } from '@/lib/claude-terminal/cli-service';
-import { settleExecution } from '@/lib/claude-terminal/run-settle';
+import { startExecution, getExecution } from '@/lib/claude-terminal/cli-service';
 
 const TMP = makeTempDir('pof-cli-silent-');
 afterAll(async () => { await waitForQuiet(TMP); });
@@ -24,9 +23,8 @@ function start(): { id: string; proc: FakeCliChild } {
 }
 
 describe('a CLI that exits cleanly without a result still ends the run for everyone', () => {
-  it('a silent clean exit emits one error event, is not a success, and leaves a spend row', async () => {
+  it('a silent clean exit emits one error event, is not a success, and leaves a spend row', () => {
     const { id, proc } = start();
-    const settling = settleExecution(id, { expect: 'end' });
     proc.emit('close', 0);
     const ex = getExecution(id)!;
     expect(ex.events.map((e) => e.type)).toEqual(['error']);
@@ -34,19 +32,14 @@ describe('a CLI that exits cleanly without a result still ends the run for every
     expect(ex.status).toBe('error');
     expect(recordSpend).toHaveBeenCalledTimes(1);
     expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ taskType: 'checklist', success: false }));
-    expect(await settling).toMatchObject({ ok: false, error: { reason: 'no-result' } });
   });
 
-  it('a run whose result is an error reads as failed, though the CLI exited cleanly', () => {
+  it('a run whose result is an error says so and is spent as failed, though the CLI exited cleanly', () => {
     const { id, proc } = start();
     proc.stdout.emit('data', Buffer.from(resultLine({ is_error: true })));
     proc.emit('close', 0);
-    expect(getExecutionStatus(id)?.state).toBe('failed');
-    const good = start();
-    good.proc.stdout.emit('data', Buffer.from(resultLine()));
-    expect(getExecutionStatus(good.id)?.state).toBe('running');
-    good.proc.emit('close', 0);
-    expect(getExecutionStatus(good.id)?.state).toBe('completed');
+    expect(getExecution(id)!.events).toMatchObject([{ type: 'result', data: { isError: true } }]);
+    expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
   });
 
   it('a quick run that said something but sent no result line ends with a result event', () => {

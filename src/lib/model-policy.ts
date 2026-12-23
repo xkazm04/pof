@@ -1,5 +1,4 @@
 import { getDb } from '@/lib/db';
-import type { Provenance } from '@/lib/provenance';
 
 /**
  * Model policy — the single source of truth for WHICH Claude model + thinking effort
@@ -30,23 +29,6 @@ export interface ModelChoice {
   model: ClaudeModel;
   effort: Effort;
 }
-
-export interface PolicyEntry extends ModelChoice {
-  taskClass: TaskClass;
-  /** 'default' (seed) or 'benchmark' (WS3 winner) or 'manual'. */
-  source: 'default' | 'benchmark' | 'manual';
-  /** Benchmark median score (0-100) that justified a non-default choice, if any. */
-  benchmarkScore?: number;
-  updatedAt?: string;
-}
-
-/** Full CLI model id per alias (fallback if the CLI rejects the short alias). */
-export const MODEL_IDS: Record<ClaudeModel, string> = {
-  haiku: 'claude-haiku-4-5-20251001',
-  sonnet: 'claude-sonnet-5',
-  opus: 'claude-opus-4-8',
-  fable: 'claude-fable-5',
-};
 
 /**
  * Seed defaults. Judging is deliberately the most expensive (Opus/high) — a strict
@@ -184,65 +166,4 @@ export function getModelPolicy(taskClass: TaskClass): ModelChoice {
     | undefined;
   if (row && isModel(row.model) && isEffort(row.effort)) return { model: row.model, effort: row.effort };
   return DEFAULT_POLICY[taskClass];
-}
-
-/** Persist an override (WS3 benchmark winner or a manual pin). */
-export function setModelPolicy(
-  taskClass: TaskClass,
-  choice: ModelChoice,
-  source: PolicyEntry['source'] = 'manual',
-  benchmarkScore?: number,
-): void {
-  ensureTable();
-  getDb().prepare(`
-    INSERT INTO model_policy (task_class, model, effort, source, benchmark_score, updated_at)
-    VALUES (?, ?, ?, ?, ?, datetime('now'))
-    ON CONFLICT (task_class) DO UPDATE SET
-      model = excluded.model, effort = excluded.effort, source = excluded.source,
-      benchmark_score = excluded.benchmark_score, updated_at = excluded.updated_at
-  `).run(taskClass, choice.model, choice.effort, source, benchmarkScore ?? null);
-}
-
-/** Every task class with its resolved choice + provenance (for the /status Models panel). */
-export function listModelPolicy(): PolicyEntry[] {
-  ensureTable();
-  const overrides = new Map(
-    (getDb().prepare('SELECT * FROM model_policy').all() as Record<string, unknown>[]).map((r) => [r.task_class as TaskClass, r]),
-  );
-  return TASK_CLASSES.map((taskClass) => {
-    const o = overrides.get(taskClass);
-    const choice = getModelPolicy(taskClass);
-    return {
-      taskClass,
-      ...choice,
-      source: (o?.source as PolicyEntry['source']) ?? 'default',
-      ...(o?.benchmark_score != null ? { benchmarkScore: Number(o.benchmark_score) } : {}),
-      ...(o?.updated_at ? { updatedAt: o.updated_at as string } : {}),
-    };
-  });
-}
-
-/**
- * Build a Claude-engine provenance stamp from a task class + the current policy.
- * Server-only (touches the DB via getModelPolicy); the produce path / scripts call this,
- * never a client component. `at` is caller-supplied to stay replay-stable.
- */
-export function claudeProvenance(
-  source: TaskClass | Partial<ModelChoice>,
-  opts: { promptVersion?: string; at?: string } = {},
-): Provenance {
-  // A caller that has ALREADY resolved the dispatch choice (the produce routes call
-  // `resolveDispatchModelChoice` two lines before spawning) passes it straight in, so the
-  // stamp records the model that actually ran rather than re-reading the policy and
-  // possibly recording a different one. A task class still resolves through the policy.
-  const { model, effort } = typeof source === 'string' ? getModelPolicy(source) : source;
-  return {
-    engine: 'Claude',
-    // An UNPINNED dispatch (no task class mapped) genuinely ran on the CLI's own default:
-    // omitting the fields says so, where naming a model would invent a pin that never was.
-    ...(model ? { model, modelId: MODEL_IDS[model] } : {}),
-    ...(effort ? { effort } : {}),
-    ...(opts.promptVersion ? { promptVersion: opts.promptVersion } : {}),
-    ...(opts.at ? { at: opts.at } : {}),
-  };
 }

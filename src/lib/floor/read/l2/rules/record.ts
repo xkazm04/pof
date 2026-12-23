@@ -1,7 +1,7 @@
 /**
  * Server-only: what every rules record (`item`, `table`) reads the same way: its production steps with reasons and
  * verdicts, its generated icon, and references to other records. A reference is minted only for a record
- * the game really has (its catalog is in the manifest and the row exists), so no page offers a dead link.
+ * the game really has (the game shows its catalog and the row exists), so no page offers a dead link.
  */
 import type { StoredRecord } from '@/lib/records/types';
 import type { L2Link } from '@/lib/floor/model/l2Base';

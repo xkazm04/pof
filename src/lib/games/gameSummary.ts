@@ -1,12 +1,12 @@
 /**
- * The games list as DATA (WP-H1) — the wire shape of `GET /api/games` and the client's way back to a `GameDef`.
+ * The games list as DATA (WP-H1) — the wire shape of `GET /api/games`.
  * Client-safe: no Node, no zod.
  *
  * Built-in games are listed from the pure registry; registered games are resolved by the server from their
  * `pof.game.json`. A registered game whose folder or manifest is missing or invalid is LISTED with `problem`
  * (never dropped, never thrown): the operator sees which registration broke and why.
  */
-import { GAMES, isBuiltInGameId, REGISTERED_GAME_SHAPE } from './registry';
+import { GAMES } from './registry';
 import type { GameDef, GameEngine, GameId } from './types';
 import { BUILT_IN_GAME_IDS, isWellFormedGameId } from './types';
 
@@ -71,25 +71,4 @@ export function isGameSummary(v: unknown): v is GameSummary {
 
 export function isGamesList(v: unknown): v is GamesList {
   return !!v && typeof v === 'object' && Array.isArray((v as GamesList).games) && (v as GamesList).games.every(isGameSummary);
-}
-
-/**
- * The client's `GameDef` for a summary: a built-in's own def; for a registered game the def the server builds
- * (`toGameDef`: no pipelines, no canon profile, no rooms) with the engine root the summary carries.
- */
-export function gameDefFromSummary(s: GameSummary): GameDef {
-  if (isBuiltInGameId(s.id)) return GAMES[s.id];
-  const root = s.root ?? null;
-  const engine: GameEngine =
-    s.engine.kind === 'godot' ? { kind: 'godot', version: s.engine.version ?? UNSPECIFIED_ENGINE_VERSION, root }
-      : s.engine.kind === 'undecided' ? { kind: 'undecided' }
-        : { kind: s.engine.kind, root };
-  return {
-    id: s.id,
-    title: s.title,
-    ...(s.framework !== undefined ? { framework: s.framework } : {}),
-    canonProfiles: REGISTERED_GAME_SHAPE.canonProfiles,
-    manifest: REGISTERED_GAME_SHAPE.manifest,
-    engine,
-  };
 }

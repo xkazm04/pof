@@ -14,7 +14,6 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { importAssets, setMeta } from '@/lib/game-status/writes';
 import { setLore, setSurvey } from '@/lib/game-status/floorWrites';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { floorFixture } from '@/lib/floor/fixtures';
 
 const G = 'lanternfall';
@@ -62,7 +61,7 @@ function seed(): void {
 
 function game(): FloorGame {
   const snapshot = buildSnapshot(G, T0, { db });
-  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: null, snapshot, db, now: T0, dataIds: [G] };
+  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null } }, root: null, snapshot, db, now: T0, dataIds: [G] };
 }
 
 const page = (kind: string, key: string): FloorL2 => {

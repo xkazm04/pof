@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  withOpacity,
-  statusBg,
-  statusBorder,
-  STATUS_ERROR,
-  OPACITY_20,
-  OPACITY_10,
-} from '@/lib/chart-colors';
+import { withOpacity, statusBg, statusBorder, STATUS_ERROR, OPACITY_20 } from '@/lib/chart-colors';
 
 // The opacity helpers append a hex suffix, which is only a colour when the input
 // is `#rrggbb`. Tonight 8+ rounds repaired call sites that fed them `var(--x)`;
@@ -28,10 +21,6 @@ describe('opacity helpers accept any CSS colour', () => {
     expect(statusBorder('var(--text-muted)')).toBe(
       'color-mix(in srgb, var(--text-muted) 20%, transparent)',
     );
-  });
-
-  it('rounds the percentage to one decimal', () => {
-    expect(withOpacity('var(--x)', OPACITY_10)).toBe('color-mix(in srgb, var(--x) 10.2%, transparent)');
   });
 
   it('handles the other forms a suffix would corrupt', () => {

@@ -24,7 +24,6 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta, writeDecision } from '@/lib/game-status/writes';
 import { setLore } from '@/lib/game-status/floorWrites';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { floorFixture } from '@/lib/floor/fixtures';
 import { achievementsPayload, buildSeed, economyPayload, structurePayload, DEFAULT_PROTO } from '../../../../../scripts/floor/seed-rtai.mjs';
 
@@ -40,7 +39,7 @@ function must<T>(r: { ok: true; data: T } | { ok: false; error: string }): T {
 }
 const o = () => ({ db, now: T0 });
 const game = (): FloorGame => ({
-  id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE },
+  id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null } },
   root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G],
 });
 

@@ -13,7 +13,6 @@ import { FloorL1Schema, type FloorL1 } from '@/lib/floor/types';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setMeta, writeDecision } from '@/lib/game-status/writes';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 
 vi.mock('@/lib/floor/read/l2/assetPictures', async (orig) => ({
   ...(await orig<typeof import('@/lib/floor/read/l2/assetPictures')>()),
@@ -40,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(() => { db.close(); });
 const game = (): FloorGame => ({
-  id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE },
+  id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null } },
   root: 'Z:/no/such/folder', snapshot: buildSnapshot(G, NOW, { db }), db, now: NOW, dataIds: [G],
 });
 const room = (id: string): FloorL1 => FloorL1Schema.parse(buildL1(game(), id));

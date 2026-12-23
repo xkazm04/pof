@@ -3,9 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "prepare": "node scripts/gen-pipeline-registry.mjs",
-    "predev": "node scripts/gen-pipeline-registry.mjs",
-    "prebuild": "node scripts/gen-pipeline-registry.mjs",
     "dev": "next dev",
     "dev:inspect": "cross-env DEV_INSPECT=1 next dev",
     "build": "next typegen && npm run typecheck && cross-env POF_TYPES_CHECKED=1 next build",
@@ -28,7 +25,6 @@
     "trial:world": "node standard/packages/trial-world/src/cli.ts",
     "check:marketplace": "npm --prefix apps/marketplace run check",
     "check:agents": "npm --prefix tools/pof-mcp run build && npm --prefix tools/pof-mcp test && node --test plugins/poof/test/plugin.test.mjs",
-    "gen:pipelines": "node scripts/gen-pipeline-registry.mjs",
     "check:scoped": "node scripts/scoped-check.mjs",
     "check:fleet-memory": "node scripts/fleet-memory-cap.mjs",
     "check:tokens": "node scripts/token-parity.mjs",

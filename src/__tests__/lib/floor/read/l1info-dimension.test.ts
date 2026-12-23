@@ -16,7 +16,6 @@ import { FloorL2Schema } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { addEvidence, fixProblem, openProblem, setMeta, writeDecision } from '@/lib/game-status/writes';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 
 const G = 'lanternfall';
 const T0 = new Date('2026-12-21T10:00:00.000Z');
@@ -44,7 +43,7 @@ function seed(): void {
 
 function game(withSnapshot = true): FloorGame {
   const snapshot = withSnapshot ? buildSnapshot(G, T0, { db }) : null;
-  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: null, snapshot, db, now: T0, dataIds: [G] };
+  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null } }, root: null, snapshot, db, now: T0, dataIds: [G] };
 }
 
 const ctx = (g: FloorGame) => ({ game: g, media: new Map() }) as Parameters<typeof dimensionFamily.index>[0];

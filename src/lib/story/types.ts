@@ -301,9 +301,6 @@ export interface StoryFinding {
   lead?: StoryLead;
 }
 
-/** What a revision change invalidates. See the standard, section 10. */
-export type RevisionChangeClass = 'cosmetic' | 'topological' | 'contract';
-
 /* ---------------------------------------------------------------- the walker (WP3, state altitude) */
 
 /**

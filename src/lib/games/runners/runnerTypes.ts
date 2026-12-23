@@ -156,16 +156,3 @@ export interface LanesBoard {
   /** Absolute masters folder, when one is declared and on disk. */
   masters?: string;
 }
-
-const STATE_WORD: Record<LaneState, string> = {
-  running: 'running', building: 'building', freeze: 'freeze', report: 'report', done: 'done', blocked: 'blocked', pending: 'pending',
-};
-export const laneStateWord = (s: LaneState): string => STATE_WORD[s];
-
-/** "$3.20 ($1.10 API key)" — an unmeasured cost is never shown as free. */
-export function costText(costUsd: number, apiCostUsd: number, iterations: number, unpriced = 0): string {
-  if (iterations === 0) return 'no sessions yet';
-  if (unpriced >= iterations) return 'cost not recorded';
-  const rest = unpriced > 0 ? `, ${unpriced} ${unpriced === 1 ? 'session' : 'sessions'} with no recorded cost` : '';
-  return `$${costUsd.toFixed(2)} ($${apiCostUsd.toFixed(2)} API key)${rest}`;
-}

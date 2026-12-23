@@ -81,17 +81,3 @@ export function readFrames(masters: string | undefined, laneId: string, urlOf: (
   if (out.length === 0 && entries.length > 0) return { frames: [], problem: `frames.json lists ${entries.length} ${entries.length === 1 ? 'frame and it can not' : 'frames and none of them can'} be shown` };
   return { frames: out };
 }
-
-export type FrameRead = { ok: true; bytes: Buffer; mime: string } | { ok: false; status: 400 | 404; reason: string };
-
-/** The door: a frame is served only when this lane's frames.json names it. */
-export function readFrameFile(masters: string | undefined, laneId: string, file: string): FrameRead {
-  if (!masters) return { ok: false, status: 404, reason: 'no masters folder configured' };
-  if (!LANE_ID.test(laneId) || !isSafeFrameName(file)) return { ok: false, status: 400, reason: 'bad lane or file name' };
-  const dir = laneFramesDir(masters, laneId);
-  if (!dir) return { ok: false, status: 404, reason: 'no frames.json for this lane' };
-  if (!listed(dir).entries.some((e) => e.file === file || e.before === file)) return { ok: false, status: 404, reason: 'not listed in frames.json' };
-  const real = insideDir(dir, file);
-  if (!real) return { ok: false, status: 404, reason: 'file not found in the lane folder' };
-  return { ok: true, bytes: fs.readFileSync(real), mime: mimeOf(file) as string };
-}

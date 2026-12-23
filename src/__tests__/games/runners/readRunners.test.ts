@@ -7,7 +7,6 @@ import { readLanesBoard, readRunnerRoot, laneCwd } from '@/lib/games/runners/rea
 import { laneFramesDir } from '@/lib/games/runners/frames';
 import { runnersConfigFor } from '@/lib/games/runners/runnersConfig';
 import { countFailedSessions, deriveLaneState, lastJournalLine } from '@/lib/games/runners/laneState';
-import { costText } from '@/lib/games/runners/runnerTypes';
 
 const NOW = new Date('2026-11-03T12:00:00');
 const DEADLINE = new Date('2026-11-03T18:00:00').toISOString();
@@ -301,15 +300,6 @@ describe('pure helpers', () => {
     const b = readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git }).lanes[1];
     expect(b.failedSessions).toBe(1);
     expect(b.lastIteration).toMatchObject({ code: 0, isError: true });
-  });
-  it('journal line + cost words never read a missing run as free', () => {
-    expect(lastJournalLine('a\n\nb  \n\n')).toBe('b');
-    expect(lastJournalLine('\n\n')).toBeUndefined();
-    expect(lastJournalLine('x'.repeat(400))).toHaveLength(300);
-    expect(costText(0, 0, 0)).toBe('no sessions yet');
-    expect(costText(3.256, 1, 2)).toBe('$3.26 ($1.00 API key)');
-    expect(costText(3.256, 1, 4, 1)).toBe('$3.26 ($1.00 API key), 1 session with no recorded cost');
-    expect(costText(0, 0, 2, 2)).toBe('cost not recorded');
   });
   it('counts the sessions the runner recorded no cost for, so the total does not pass for all of them', () => {
     const { root } = fixture();

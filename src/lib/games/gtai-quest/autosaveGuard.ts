@@ -21,8 +21,6 @@ import type { AutosavePoint, GuardFinding, GuardVerdict, QuestDesign } from '@/l
 /** Designs fused on or after this day must carry autosave points; earlier packages are warned, not failed. */
 export const AUTOSAVE_REQUIRED_FROM = '2026-11-04';
 
-export const AUTOSAVE_AT = ['start', 'end'] as const;
-
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 
 /** True when a design dated `designedAt` (an ISO date or timestamp) predates the requirement. Undated = new. */

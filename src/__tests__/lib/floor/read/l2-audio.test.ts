@@ -14,7 +14,6 @@ import type { FloorGame } from '@/lib/floor/read/game';
 import type { AudioItem } from '@/lib/floor/model/l2/audio';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { internalWords } from '@/lib/floor/read/internalWords';
 import { cuesInNote, filesInNote, inCue } from '@/lib/floor/read/l2/audioCues';
 import { factsOfPcm, wavPcm } from '@/lib/floor/read/l2/audioMeasure';
@@ -46,7 +45,7 @@ function track(): void {
   for (const a of [['init', '-q'], ['add', '.']]) execFileSync('git', ['-C', root, ...a], { stdio: 'ignore' });
 }
 function game(): FloorGame {
-  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root }, ...REGISTERED_GAME_SHAPE }, root, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
+  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root } }, root, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
 }
 function seed(note: string, kind: 'sfx' | 'ambience' = 'sfx', state: 'done' | 'todo' = 'done'): void {
   const r = setProduction(G, { acts: [], characters: [], inventory: [{ id: 'snd', label: 'Sounds', room: 'sound', kind, items: [{ name: 'Bells', state, note }] }] }, { db, now: T0 });

@@ -23,7 +23,6 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { createVoiceDb } from '@/lib/voice/voice-db';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta } from '@/lib/game-status/writes';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { dropStep, putStep, storeRecords } from './recordRows';
 
 storeRecords();
@@ -50,7 +49,7 @@ function game(p: { characters?: unknown[]; inventory?: unknown[]; acts?: unknown
   const r = setProduction(G, { acts: [], characters: [], inventory: [], ...p } as unknown as Production, { db, now: T0 });
   if (!r.ok) throw new Error(r.error);
   return {
-    id: G, def: { id: G, title: 'GTAI', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: path.join(base, 'game'), snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G],
+    id: G, def: { id: G, title: 'GTAI', engine: { kind: 'web', root: null } }, root: path.join(base, 'game'), snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G],
   };
 }
 const page = (g: FloorGame, kind: L2Kind, key: string) => buildL2Page(g, kind, key)?.item as unknown as Record<string, unknown> | undefined;

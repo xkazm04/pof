@@ -115,9 +115,9 @@ describe('quest folders: what each step reads', () => {
     expect(stepOf('fax-jam', 'Package')).toMatchObject({ status: 'fail', reason: expect.stringMatching(/l1/) });
   });
 
-  it('In-game: no evidence defers with the Godot adapter reason; selftest + PNG passes; failed fails; no frame defers', () => {
+  it('In-game: no evidence defers and says Poof starts no engine; selftest + PNG passes; failed fails; no frame defers', () => {
     writeQuest(ROOT, 'fax-jam');
-    expect(stepOf('fax-jam', 'In-game')).toMatchObject({ status: 'deferred', tier: 'L3', reason: expect.stringMatching(/Godot .*(no Godot adapter yet)/) });
+    expect(stepOf('fax-jam', 'In-game')).toMatchObject({ status: 'deferred', tier: 'L3', reason: expect.stringMatching(/Godot .*starts no engine/) });
     writeQuest(ROOT, 'fax-jam', { selftest: 'succeeded' });
     expect(stepOf('fax-jam', 'In-game')).toMatchObject({ status: 'deferred', reason: expect.stringMatching(/PNG frame is missing/) });
     write(ROOT, 'games/gtai/quests/fax-jam/evidence/fake.png', 'not a png');

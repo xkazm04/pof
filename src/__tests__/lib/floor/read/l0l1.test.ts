@@ -20,7 +20,6 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { setMeta, writeDecision } from '@/lib/game-status/writes';
 import { setLore, setStructure } from '@/lib/game-status/floorWrites';
-import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
 import { floorFixture } from '@/lib/floor/fixtures';
 import { GET as l0GET } from '@/app/api/games/[gameId]/floor/route';
 
@@ -51,7 +50,7 @@ function seed(): void {
 }
 
 function game(): FloorGame {
-  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
+  return { id: G, def: { id: G, title: 'Lanternfall', engine: { kind: 'web', root: null } }, root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G] };
 }
 
 describe('L0: the derived default', () => {

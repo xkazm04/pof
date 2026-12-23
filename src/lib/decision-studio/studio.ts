@@ -141,12 +141,6 @@ export function listExplorations(gameId: string, filter: { dimension?: string } 
   return rows.map((r) => toExploration(db, r));
 }
 
-export function getExploration(gameId: string, explorationId: string): Exploration | null {
-  const db = getStudioDb();
-  const row = db.prepare('SELECT * FROM studio_explorations WHERE id = ? AND game_id = ?').get(explorationId, gameId) as ExplorationRow | undefined;
-  return row ? toExploration(db, row) : null;
-}
-
 // ── open ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function openExploration(gameId: string, dimension: string, question: string, opts: { now?: Date } = {}): StudioResult<Exploration> {

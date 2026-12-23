@@ -53,11 +53,6 @@ export function tally<T>(items: readonly T[], key: (t: T) => string | undefined)
   return out;
 }
 
-/** A lowercase id from free text (`Factory yard (prologue)` -> `factory-yard-prologue`). */
-export function slugId(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'area';
-}
-
 /** The L1 row ids the derivations mint (prototype `stage-l1.mjs`): one address for L1, L2 and the index. */
 export const rowId = {
   /** An inventory item: `<groupId>-<1-based index>`. */

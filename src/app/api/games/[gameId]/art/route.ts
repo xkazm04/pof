@@ -10,7 +10,7 @@ import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { gateRefusal } from '@/lib/voice/gate';
-import { getGame, isGameId } from '@/lib/games/registry';
+import { getGame, isBuiltInGameId } from '@/lib/games/registry';
 import { isRoundName } from '@/lib/games/art/artConfig';
 import { readArtBoard, readArtRound } from '@/lib/games/art/readArtRounds';
 import { writeArtVerdicts } from '@/lib/games/art/writeArtVerdicts';
@@ -20,7 +20,7 @@ type Ctx = { params: Promise<{ gameId: string }> };
 export async function GET(req: NextRequest, ctx: Ctx) {
   try {
     const { gameId } = await ctx.params;
-    if (!isGameId(gameId)) return apiError('Unknown game', 404);
+    if (!isBuiltInGameId(gameId)) return apiError('Unknown game', 404);
     const game = getGame(gameId);
     const round = req.nextUrl.searchParams.get('round');
     if (round === null) return apiSuccess(readArtBoard(game));
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const refusal = gateRefusal(req.headers);
     if (refusal) return apiError(refusal.replace(/Voice room/g, 'Art room'), 403);
     const { gameId } = await ctx.params;
-    if (!isGameId(gameId)) return apiError('Unknown game', 404);
+    if (!isBuiltInGameId(gameId)) return apiError('Unknown game', 404);
     const game = getGame(gameId);
     if (!game.art) return apiError(`${gameId} has no art rounds`, 404);
     const body: unknown = await req.json().catch(() => null);

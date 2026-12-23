@@ -102,11 +102,3 @@ export function buildL2Page(game: FloorGame, kind: string, key: string): FloorL2
   const hit = FAMILIES.find((f) => f.kinds.includes(kind))?.page(l2Ctx(game), kind, key);
   return hit ? withFacts(game, { gameId: game.id, key: hit.key, item: hit.item }) : null;
 }
-
-/** Pages per kind, for reports and tests. */
-export function l2Counts(game: FloorGame): Partial<Record<L2Kind, number>> {
-  const out: Partial<Record<L2Kind, number>> = {};
-  for (const e of allL2Entries(game)) out[e.kind] = (out[e.kind] ?? 0) + 1;
-  for (const p of storyOf(game).pages) out[p.item.kind] = (out[p.item.kind] ?? 0) + 1;
-  return out;
-}

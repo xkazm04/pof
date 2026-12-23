@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { requireOperator } from '@/lib/api-auth';
-import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { isBrowserFetch } from '@/lib/voice/gate';
 
 /** Minimal stand-in for NextRequest — the guard only reads headers. */
@@ -108,10 +107,10 @@ describe('a page that points its own name at this machine', () => {
   const at = (host: string) => req({ origin: `http://${host}`, host });
   afterEach(() => vi.unstubAllEnvs());
 
-  it('is refused by both origin checks and by the page gates, with the setting named', async () => {
+  it('is refused by the origin check and by the page gates, with the setting named', async () => {
     delete process.env.POF_OPERATOR_TOKEN;
     for (const host of ['evil.test:3000', 'localhost.evil.test', '127.0.0.1.evil.test', 'notlocalhost']) {
-      for (const denied of [requireOperator(at(host)), refuseCrossSite(at(host)), requireOperator(req({ host }))]) {
+      for (const denied of [requireOperator(at(host)), requireOperator(req({ host }))]) {
         expect(denied?.status, host).toBe(403);
         expect((await denied!.json()).error).toContain('POF_ALLOWED_HOSTS');
       }
@@ -128,7 +127,6 @@ describe('a page that points its own name at this machine', () => {
     for (const host of ['localhost:3000', 'app.localhost:3000', 'LOCALHOST', '127.0.0.1:3000', '192.168.1.20:3000', '[::1]:3000', `${own}:3000`, `${own}.local:3000`, 'poof.example', 'studio.lan:3000']) {
       const same = req({ origin: new URL(`http://${host}`).origin, host: new URL(`http://${host}`).host });
       expect(requireOperator(same), host).toBeNull();
-      expect(refuseCrossSite(same), host).toBeNull();
     }
   });
 
