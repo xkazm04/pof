@@ -155,7 +155,9 @@ export function verdict(g: Ctx, art: Art, l: Layout, d: Duel, kitId: string, mot
   panel(g, left - 5, c.y - 5, c.w + 10, c.h + 12, ink, 18)
   panel(g, left, c.y, c.w, c.h, color, 14)
   bar(g, left + 14, c.y + 2, c.w - 28, 4, '#ffffff70')
-  label(g, 'Enter   Rematch', c.x, c.y + c.h / 2, tall ? 8 : 4, ink, { slant: true, weight: tall ? 5 : 3 })
+  // A phone has no Enter key to name.
+  const touch = matchMedia('(pointer: coarse)').matches
+  label(g, touch ? 'Rematch' : 'Enter   Rematch', c.x, c.y + c.h / 2, tall ? 8 : 4, ink, { slant: true, weight: tall ? 5 : 3 })
   if (variants.length > 1) {
     const next = loadTheme(kitId)
     const kit = variants.find(v => v.id === next.id)
