@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { motionSafe } from '@/lib/motion';
 import { Loader2, Plug, PlugZap, AlertCircle, type LucideIcon } from 'lucide-react';
 import {
-  STATUS_SUCCESS, STATUS_ERROR, STATUS_NEUTRAL, ACCENT_ORANGE,
+  STATUS_SUCCESS, STATUS_ERROR, STATUS_NEUTRAL, ACCENT_ORANGE, withOpacity, OPACITY_8, OPACITY_20, OPACITY_40,
 } from '@/lib/chart-colors';
 
 export type ConnectionStatus =
@@ -92,8 +92,8 @@ export function BridgeStatusIndicator({
       <div
         className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs transition-colors${className ? ` ${className}` : ''}`}
         style={{
-          backgroundColor: `${color}14`,
-          border: `1px solid ${color}33`,
+          backgroundColor: withOpacity(color, OPACITY_8),
+          border: `1px solid ${withOpacity(color, OPACITY_20)}`,
           color,
         }}
         title={title}
@@ -121,7 +121,7 @@ export function BridgeStatusIndicator({
       >
         <motion.span
           className={`${DOT_SIZES.strip} rounded-full inline-block flex-shrink-0`}
-          style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}60` }}
+          style={{ backgroundColor: color, boxShadow: `0 0 6px ${withOpacity(color, OPACITY_40)}` }}
           animate={config.pulse ? PULSE_ANIM : {}}
           transition={motionSafe(PULSE_TRANSITION, prefersReduced)}
           aria-hidden="true"
@@ -142,7 +142,7 @@ export function BridgeStatusIndicator({
     >
       <motion.span
         className={`${DOT_SIZES.panel} rounded-full`}
-        style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}60` }}
+        style={{ backgroundColor: color, boxShadow: `0 0 6px ${withOpacity(color, OPACITY_40)}` }}
         animate={config.pulse ? PULSE_ANIM : {}}
         transition={motionSafe(PULSE_TRANSITION, prefersReduced)}
         aria-hidden="true"
