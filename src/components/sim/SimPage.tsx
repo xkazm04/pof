@@ -11,7 +11,7 @@
  */
 import { useState } from 'react';
 import '@/components/floor/tokens/tokens.generated.css';
-import { floorHref } from '@/lib/floor/url';
+import { FLOOR_PATH, floorHref } from '@/lib/floor/url';
 import type { CombatLabRead } from '@/lib/games/combatLab/combatTypes';
 import { useCombatLab } from './useCombatLab';
 import { DesignedTtk, MeasuredTtk, Sessions, Stations, Tables } from './SimSections';
@@ -28,7 +28,11 @@ export interface SimPageProps {
 export function SimPage({ gameId, from, first = null }: SimPageProps) {
   if (!gameId) {
     return (
-      <main className={s.page} data-floor-theme="universal" data-testid="sim-page">
+      <main className={s.page} data-floor-theme="universal" data-testid="sim-page" aria-labelledby="sim-title">
+        <header className={s.head}>
+          <a className={s.back} href={FLOOR_PATH}>← Floor Plan</a>
+          <h1 id="sim-title">Combat lab</h1>
+        </header>
         <p className={s.empty} role="alert">No game named: open this page from a game&apos;s Enemies or Abilities room.</p>
       </main>
     );
