@@ -1,0 +1,40 @@
+// @vitest-environment jsdom
+// A page link keeps what its address says after the `?`: a page turn to one showcase game must not land on another.
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { realGame, shelfFrameworks, shelfGenres } from '@m/shelf/data';
+import { ShelfRuntime } from '@m/shelf/runtime/ShelfRuntime';
+
+const go = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, replace() {} }), usePathname: () => '/make/web-action/racing/' }));
+vi.mock('@m/shelf/runtime/navigate', () => ({ go, routeCommitted() {} }));
+
+let root: Root;
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  document.body.innerHTML = '';
+  vi.unstubAllGlobals();
+});
+
+it('turns to the full address of the link', () => {
+  act(() =>
+    root.render(
+      <ShelfRuntime stage="A" view="idea" catalog={{ frameworks: shelfFrameworks(), genres: shelfGenres() }} real={realGame()}>
+        <a href="/showcase/?game=wasteland-racing" data-turn="ink">
+          See a real one
+        </a>
+      </ShelfRuntime>,
+    ),
+  );
+  act(() => document.querySelector<HTMLAnchorElement>('a[data-turn]')!.click());
+  expect(go.mock.calls.map((c) => c[1])).toEqual(['/showcase/?game=wasteland-racing']);
+});

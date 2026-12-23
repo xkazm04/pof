@@ -58,7 +58,7 @@ apps/marketplace/
 |-------|---------|---------------|
 | `/` | Stage A, the cover (home): the two frameworks, three moves, and a band leading to the ten real games | SHELF |
 | `/make/[framework]/` | The genre spread of `decision-story` or `web-action` | SHELF |
-| `/make/[framework]/[genre]/` | The genre scene (8 genres per framework, 16 pages) | SHELF |
+| `/make/[framework]/[genre]/` | The genre scene (8 genres per framework, 16 pages), with links to the showcase games of its genre | SHELF |
 | `/preview/featured/` | Stage B, the first collection, marked "Preview · sample games" | SHELF |
 | `/preview/browse/` | Stage C, the store and genre wall, marked "Preview · sample games" | SHELF |
 | `/showcase/` | "Made with Poof": ten real, playable games (see [The showcase](#the-showcase-showcase)) | SHELF |

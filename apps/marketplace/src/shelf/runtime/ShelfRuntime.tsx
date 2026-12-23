@@ -139,7 +139,7 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
         window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
         return;
       }
-      go(router, url.pathname, {
+      go(router, `${url.pathname}${url.search}`, {
         kind: asTurn(link.dataset.turn),
         replace: link.dataset.replace !== undefined,
         up: link.dataset.up !== undefined,

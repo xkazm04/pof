@@ -8,7 +8,8 @@ import { Cover } from '@m/shelf/cover/Cover';
 import { RealGames } from '@m/shelf/cover/RealGames';
 import { DevScene, PlayButton } from '@m/shelf/layers/scenes';
 import { LAYER_TITLES } from '@m/shelf/layers/types';
-import { realGame, storeGames } from '@m/shelf/data';
+import { realGame, shelfFrameworks, shelfGenres, storeGames } from '@m/shelf/data';
+import { Scene } from '@m/shelf/make/Scene';
 
 // The router dependency of every shelf link needs a mounted app router.
 vi.mock('@m/shelf/runtime/ShelfLink', () => ({
@@ -54,6 +55,17 @@ describe('real games and samples', () => {
     expect(back).toContain('href="/showcase/"');
     for (const words of [text(back), text(cover())]) expect(words).not.toMatch(/every game shown is a sample|its games are samples/i);
     expect(text(back)).toMatch(/the ten in the Showcase are real/);
+  });
+
+  it('a genre page leads to the real games of its genre, and says nothing where there is none', () => {
+    const framework = shelfFrameworks()[1]!;
+    const genres = shelfGenres('web-action');
+    const page = (id: string) => renderToStaticMarkup(<Scene index={1} framework={framework} genre={genres.find((g) => g.id === id)!} position={0} next={genres[0]!} />);
+    const racing = page('racing');
+    expect(racing).toContain('href="/showcase/?game=wasteland-racing"');
+    expect(text(racing)).toContain('See a real one: Split the Floe');
+    expect(page('crpg').match(/href="\/showcase\/\?game=/g)).toHaveLength(2);
+    expect(page('platformer')).not.toContain('/showcase/');
   });
 
   it('a sample’s play button is named after the window it opens', () => {

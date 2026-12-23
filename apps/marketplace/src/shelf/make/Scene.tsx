@@ -4,6 +4,7 @@
 import { ShelfLink } from '../runtime/ShelfLink';
 import { FACTS } from '@m/content/facts';
 import { FRAMEWORK_COPY } from '@m/content/frameworks';
+import { getShowcase } from '@m/data/showcase';
 import { SCENE_ROWS, type MarkRow } from '../content/copy';
 import { genreArtSet } from '../data';
 import { Icon } from '../icons';
@@ -29,6 +30,8 @@ export function Scene({ index, framework, genre: g, position, next }: { index: 0
   const copy = FRAMEWORK_COPY[framework.id];
   const rows = SCENE_ROWS[story ? 'story' : 'action'];
   const spread = `/make/${framework.id}/`;
+  /** Finished games of this genre, made with Poof (eight of the sixteen genres have one or two). */
+  const finished = getShowcase().games.filter((s) => s.starterGenre === g.id);
   return (
     <>
       <div className="pagebar">
@@ -61,6 +64,11 @@ export function Scene({ index, framework, genre: g, position, next }: { index: 0
               Take “{g.name}” to your agent <Icon name="external" />
             </button>
             <span className="fine">An illustration of a first session. Nothing is set up here.</span>
+            {finished.map((s, i) => (
+              <ShelfLink key={s.id} className="text-link as-btn" href={`/showcase/?game=${s.id}`} data-turn="ink">
+                {i ? 'And another' : 'See a real one'}: {s.title} <Icon name="right" size={16} />
+              </ShelfLink>
+            ))}
           </div>
         </div>
         <div className="kit">
