@@ -1,7 +1,7 @@
 /** What the runtime does the moment its camera changes, or cannot be used. */
 import { describe, expect, it } from 'vitest';
-import type { ChunkSource } from '../src/index.ts';
-import { instantChunks, poseAt, rig, synthetic } from './runtimeWorld.ts';
+import { createDecodeService, createMemoryLedger, createWorldRuntime, fakeCodec, recordingExecutor, shardLoader, type ChunkSource } from '../src/index.ts';
+import { CPU_RETENTION, instantChunks, POLICY, poseAt, rig, synthetic } from './runtimeWorld.ts';
 
 /** The synthetic world over a network where one download can hang: `hold` makes the next one wait for `release`. */
 async function slowNetwork() {
@@ -27,6 +27,36 @@ async function slowNetwork() {
 }
 /** Enough turns of the event loop for everything that can go on to have gone on. */
 const turns = async (n = 20): Promise<void> => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+
+describe('a shard that will not load', () => {
+  it('is asked for again after 2, 4, 8, 16 and then every 32 steps, as a resource is, and loads when it can', async () => {
+    const sw = await synthetic();
+    const real = shardLoader(sw.shards);
+    const executor = recordingExecutor();
+    await executor.init({ api: 'cpu', width: 16, height: 16 });
+    let step = 0;
+    let missing = true;
+    const asked: number[] = [];
+    const runtime = createWorldRuntime({
+      world: sw.world, catalog: sw.catalog, chunks: instantChunks(sw.blobs), decode: createDecodeService(fakeCodec()), executor, target: 'bc7', policy: POLICY,
+      ledger: createMemoryLedger({ ceilingBytes: 1 << 30, headroomBytes: 0 }), retention: CPU_RETENTION, wait: (all) => Promise.all(all),
+      shards: {
+        load(x, z) {
+          if (x !== 1 || z !== 2) return real.load(x, z);
+          asked.push(step);
+          return missing ? Promise.reject(new Error('missing')) : real.load(x, z);
+        },
+      },
+    });
+    runtime.setCamera(poseAt(sw, 4, 4));
+    for (; step < 100; step++) await runtime.tick();
+    const gaps = asked.slice(1).map((s, i) => s - asked[i]);
+    expect(gaps).toEqual([2, 4, 8, 16, 32, 32]);
+    missing = false;
+    await runtime.settle();
+    expect(runtime.stats().failures.shards).toBe(7);
+  });
+});
 
 describe('a step that waits on a slow download', () => {
   it('goes on when the camera moves, and asks for the new place at once', async () => {

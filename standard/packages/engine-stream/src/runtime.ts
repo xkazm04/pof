@@ -163,7 +163,7 @@ interface Held {
   /** A terrain mesh's height range per part of its LOD 0 (`terrainPartHeights`): its rows' shadow caster bounds. */
   heights?: [number, number][];
 }
-interface ShardSlot { state: 'loading' | 'loaded'; shard?: CatalogShard; promise?: Promise<void> }
+interface ShardSlot { state: 'loading' | 'loaded'; shard?: CatalogShard; promise?: Promise<void>; startedAt: number }
 
 const RANK = { root: 0, shard: 1, cells: 2 } as const;
 const now = (): number => performance.now();
@@ -192,6 +192,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   /** Counts setCamera calls, so a step can tell the camera changed while it ran. */
   let cameraGen = 0;
   const shardSlots = new Map<number, ShardSlot>();
+  /** Consecutive failures per shard and the step before which it is not asked for again: the pipeline's rule for resources. */
+  const shardStreaks = new Map<number, { n: number; notBefore: number }>();
   const shardDone: { index: number; shard?: CatalogShard; error?: string }[] = [];
   /** What the executor holds, by resource id, as the runtime believes it. */
   const held = new Map<string, Held>();
@@ -244,25 +246,25 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const loadingShards = (): Promise<void>[] => [...shardSlots.values()].flatMap((s) => (s.state === 'loading' && s.promise ? [s.promise] : []));
 
   /** Rule 16: each shard is loaded once and cached; a failed load is counted and tried again on a later tick. */
-  function harvestShards(): Set<number> {
-    const failed = new Set<number>();
+  function harvestShards(): void {
     for (const d of shardDone.splice(0).sort((a, b) => a.index - b.index)) {
       if (!d.shard || shardIndex(d.shard.x, d.shard.z) !== d.index) {
         failures.shards++;
+        const streak = (shardStreaks.get(d.index)?.n ?? 0) + 1;
+        shardStreaks.set(d.index, { n: streak, notBefore: Math.max((shardSlots.get(d.index)?.startedAt ?? tickNo) + 2 ** Math.min(streak, 5), tickNo + 1) });
         shardSlots.delete(d.index);
-        failed.add(d.index);
         // Named, once per distinct reason: a shard that never loads otherwise shows only as a count and a settle that never ends.
         const at = `shard (${d.index % n.x}, ${Math.floor(d.index / n.x)})`;
         problem(d.shard ? `${at} could not be loaded: the loader answered shard (${d.shard.x}, ${d.shard.z})` : `${at} could not be loaded: ${d.error ?? 'no reason given'}`);
         continue;
       }
-      shardSlots.set(d.index, { state: 'loaded', shard: d.shard });
+      shardStreaks.delete(d.index);
+      shardSlots.set(d.index, { state: 'loaded', shard: d.shard, startedAt: tickNo });
       binder.bindShard(d.shard).problems.forEach(problem);
     }
-    return failed;
   }
 
-  function refreshWanted(failedShards: Set<number>, camera: CameraPose | undefined, cam: { x: number; z: number }): void {
+  function refreshWanted(camera: CameraPose | undefined, cam: { x: number; z: number }): void {
     if (!camera) {
       wanted = new Map();
       wantedMaterials = new Map();
@@ -273,8 +275,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       ({ resources: wanted, materials: wantedMaterials, levels, missingShards } = w);
       for (const m of missingShards) {
         const index = shardIndex(m.x, m.z);
-        if (shardSlots.has(index) || failedShards.has(index)) continue;
-        const slot: ShardSlot = { state: 'loading' };
+        if (shardSlots.has(index) || (shardStreaks.get(index)?.notBefore ?? 0) > tickNo) continue;
+        const slot: ShardSlot = { state: 'loading', startedAt: tickNo };
         slot.promise = Promise.resolve().then(() => o.shards.load(m.x, m.z)).then((shard) => { shardDone.push({ index, shard }); }, (e: unknown) => { shardDone.push({ index, error: e instanceof Error ? e.message : String(e) }); });
         shardSlots.set(index, slot);
       }
@@ -527,8 +529,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     const stepGen = cameraGen;
     const stepCamera = camera;
     const stepCam = { ...cam };
-    const failedShards = harvestShards();
-    refreshWanted(failedShards, stepCamera, stepCam);
+    harvestShards();
+    refreshWanted(stepCamera, stepCam);
     requests.cancelStale();
     const h = requests.harvest(tickNo);
     problems.push(...h.problems);
