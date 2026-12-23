@@ -91,7 +91,7 @@ const POPUP_SHELL: React.CSSProperties = {
   background: 'var(--lab-bg)',
   border: '1px solid var(--lab-line)',
   borderRadius: 'var(--lab-r-sm)',
-  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+  boxShadow: 'var(--lab-elev-2)',
 };
 
 export function SearchCombobox<P>({
