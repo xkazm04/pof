@@ -5,8 +5,15 @@
  */
 import { fail, issue, ok, type Result } from './result.ts';
 
+/** A value as `JSON.stringify` would write it: an object with a `toJSON` is what that returns. */
+function written(value: unknown): unknown {
+  const to = typeof value === 'object' && value !== null ? (value as { toJSON?: unknown }).toJSON : undefined;
+  return typeof to === 'function' ? (to.call(value) as unknown) : value;
+}
+
 /** Canonical JSON text of a JSON value. Throws TypeError on a value JSON cannot hold. */
-export function canonicalJson(value: unknown): string {
+export function canonicalJson(input: unknown): string {
+  const value = written(input);
   if (value === null) return 'null';
   switch (typeof value) {
     case 'boolean':
@@ -18,12 +25,12 @@ export function canonicalJson(value: unknown): string {
       return JSON.stringify(value);
     case 'object': {
       if (Array.isArray(value)) {
-        return `[${value.map((v) => (v === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
+        return `[${value.map((v) => (written(v) === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
       }
       const obj = value as Record<string, unknown>;
       const parts: string[] = [];
       for (const key of Object.keys(obj).sort()) {
-        const v = obj[key];
+        const v = written(obj[key]);
         if (v === undefined) continue;
         parts.push(`${JSON.stringify(key)}:${canonicalJson(v)}`);
       }

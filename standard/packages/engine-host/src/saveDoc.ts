@@ -11,20 +11,27 @@ export type StoreResult<T> = { ok: true; value: T } | { ok: false; reason: HostR
 export const refuse = (reason: HostRefusal, detail?: string): { ok: false; reason: HostRefusal; detail?: string } =>
   detail === undefined ? { ok: false, reason } : { ok: false, reason, detail: detail.slice(0, 500) };
 
+/** A value as `JSON.stringify` would write it: an object with a `toJSON` (a Date) is what that returns. */
+function written(value: unknown): unknown {
+  const to = typeof value === 'object' && value !== null ? (value as { toJSON?: unknown }).toJSON : undefined;
+  return typeof to === 'function' ? (to.call(value) as unknown) : value;
+}
+
 /**
  * JSON with object keys sorted at every depth and no whitespace. `undefined` members are dropped
  * the way `JSON.stringify` drops them; a non-finite number is refused (it has no JSON spelling).
  */
-export function canonicalJson(value: unknown): string {
+export function canonicalJson(input: unknown): string {
+  const value = written(input);
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new Error('canonicalJson: non-finite number');
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
+  if (Array.isArray(value)) return `[${value.map((v) => (written(v) === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
   if (typeof value === 'object') {
     const o = value as Record<string, unknown>;
-    const keys = Object.keys(o).filter((k) => o[k] !== undefined).sort();
+    const keys = Object.keys(o).filter((k) => written(o[k]) !== undefined).sort();
     return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`).join(',')}}`;
   }
   throw new Error(`canonicalJson: ${typeof value} has no JSON form`);
