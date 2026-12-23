@@ -59,6 +59,7 @@
         "src/lib/floor/model/l0.ts",
         "src/lib/floor/read/l0/catalogAreas.ts",
         "src/lib/floor/read/l0/index.ts",
+        "src/lib/floor/read/l0/ownAreas.ts",
         "src/lib/floor/read/l0/productionAreas.ts",
         "src/lib/floor/read/l0/roomDimensions.ts",
         "src/lib/floor/read/l0/sharedCatalog.ts",
@@ -76,7 +77,7 @@
         "seen",
         "legend"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-plan-view",
       "pinned": false,
       "tech_stack": [
@@ -199,6 +200,7 @@
         "src/lib/floor/read/l1/combat.ts",
         "src/lib/floor/read/l1/index.ts",
         "src/lib/floor/read/l1/moneyFlows.ts",
+        "src/lib/floor/read/l1/ownRecords.ts",
         "src/lib/floor/read/l1/pictures.ts",
         "src/lib/floor/read/l1/production.ts",
         "src/lib/floor/read/l1/snapshot.ts",
@@ -217,7 +219,7 @@
         "report",
         "spend"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-rooms",
       "pinned": false,
       "tech_stack": [
@@ -254,6 +256,8 @@
         "src/components/floor/l2/graph/scene.ts",
         "src/components/floor/l2/pipeline/Blocks.tsx",
         "src/components/floor/l2/pipeline/Charts.tsx",
+        "src/components/floor/l2/pipeline/Files.module.css",
+        "src/components/floor/l2/pipeline/Files.tsx",
         "src/components/floor/l2/pipeline/charts.module.css",
         "src/components/floor/l2/pipeline/index.tsx",
         "src/components/floor/l2/pipeline/layout.ts",
@@ -312,7 +316,7 @@
         "layout",
         "pipeline sheet"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-record-graphs",
       "pinned": false,
       "tech_stack": [
@@ -468,7 +472,7 @@
         "character",
         "quest"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-record-pages",
       "pinned": false,
       "tech_stack": [
@@ -544,6 +548,7 @@
         "src/__tests__/lib/floor/read/media.test.ts",
         "src/__tests__/lib/floor/read/moneyFlows.test.ts",
         "src/__tests__/lib/floor/read/noReportYet.test.ts",
+        "src/__tests__/lib/floor/read/ownRecords.test.ts",
         "src/__tests__/lib/floor/read/perf-index.test.ts",
         "src/__tests__/lib/floor/read/perf-media.test.ts",
         "src/__tests__/lib/floor/read/perf-memo.test.ts",
@@ -593,6 +598,7 @@
         "src/lib/floor/read/l2/media.ts",
         "src/lib/floor/read/l2/names.ts",
         "src/lib/floor/read/l2/noteWords.ts",
+        "src/lib/floor/read/l2/ownRecords.ts",
         "src/lib/floor/read/l2/projectFiles.ts",
         "src/lib/floor/read/l2/quest.ts",
         "src/lib/floor/read/l2/questDocs.ts",
@@ -627,7 +633,7 @@
         "rules",
         "missing facts"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-record-readers",
       "pinned": false,
       "tech_stack": [
@@ -720,7 +726,7 @@
         "owner",
         "approve"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-hall",
       "pinned": false,
       "tech_stack": [
@@ -791,7 +797,7 @@
         "holes",
         "story notes"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-lore",
       "pinned": false,
       "tech_stack": [
@@ -923,7 +929,7 @@
         "address",
         "start page"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-shell-find",
       "pinned": false,
       "tech_stack": [
@@ -994,6 +1000,7 @@
         "src/lib/floor/fixtures/themes/rtai.theme.json",
         "src/lib/floor/model/shared.ts",
         "src/lib/floor/model/target.ts",
+        "src/lib/floor/read/assetFiles.ts",
         "src/lib/floor/read/deps.ts",
         "src/lib/floor/read/derive.ts",
         "src/lib/floor/read/game.ts",
@@ -1002,6 +1009,7 @@
         "src/lib/floor/read/media.ts",
         "src/lib/floor/read/mediaResize.ts",
         "src/lib/floor/read/memo.ts",
+        "src/lib/floor/read/ownRecords.ts",
         "src/lib/floor/read/places.ts",
         "src/lib/floor/read/recordName.ts",
         "src/lib/floor/read/reviewWords.ts",
@@ -1010,7 +1018,8 @@
         "src/lib/floor/read/stepPurpose.ts",
         "src/lib/floor/read/stepReason.ts",
         "src/lib/floor/read/storeRead.ts",
-        "src/lib/floor/read/theme.ts"
+        "src/lib/floor/read/theme.ts",
+        "src/lib/floor/unitKey.ts"
       ],
       "group": "Floor Plan",
       "group_id": "751e2083-a70a-5689-a0b4-4c3a3bfd6a29",
@@ -1023,7 +1032,7 @@
         "fixtures",
         "routes"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "floor-read-core",
       "pinned": false,
       "tech_stack": [
@@ -1057,6 +1066,7 @@
         "src/__tests__/lib/game-status/media-facts.test.ts",
         "src/__tests__/lib/game-status/migration.test.ts",
         "src/__tests__/lib/game-status/production-writes.test.ts",
+        "src/__tests__/lib/game-status/records.test.ts",
         "src/__tests__/lib/game-status/routes.test.ts",
         "src/__tests__/lib/game-status/snapshot.test.ts",
         "src/__tests__/lib/game-status/views.test.ts",
@@ -1075,6 +1085,8 @@
         "src/lib/game-status/gateHeader.ts",
         "src/lib/game-status/mediaFacts.ts",
         "src/lib/game-status/productionWrites.ts",
+        "src/lib/game-status/recordShape.ts",
+        "src/lib/game-status/records.ts",
         "src/lib/game-status/snapshot.ts",
         "src/lib/game-status/statusDb.ts",
         "src/lib/game-status/writes.ts"
@@ -1090,7 +1102,7 @@
         "inbox",
         "status write"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "game-facts",
       "pinned": false,
       "tech_stack": [
@@ -1172,7 +1184,7 @@
         "guide",
         "inbox hook"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "agent-tools",
       "pinned": false,
       "tech_stack": [
@@ -1261,7 +1273,7 @@
         "claude code",
         "spend"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "thoughts",
       "pinned": false,
       "tech_stack": [
@@ -1360,7 +1372,7 @@
         "council",
         "seat"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "decision-studio-council",
       "pinned": false,
       "tech_stack": [
@@ -1439,7 +1451,7 @@
         "gtai",
         "campaign"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "quests-gtai",
       "pinned": false,
       "tech_stack": [
@@ -1531,7 +1543,7 @@
         "lanes",
         "game root"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "games-and-their-files",
       "pinned": false,
       "tech_stack": [
@@ -1665,7 +1677,7 @@
         "export",
         "read-back"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "voice-page",
       "pinned": false,
       "tech_stack": [
@@ -1728,7 +1740,7 @@
         "workroom",
         "gate"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "art-page",
       "pinned": false,
       "tech_stack": [
@@ -1785,7 +1797,7 @@
         "arena",
         "time to kill"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "combat-lab-page",
       "pinned": false,
       "tech_stack": [
@@ -1897,7 +1909,7 @@
         "camera",
         "text view"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "story-orrery",
       "pinned": false,
       "tech_stack": [
@@ -2009,7 +2021,7 @@
         "import",
         "campaign"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "story-map",
       "pinned": false,
       "tech_stack": [
@@ -2034,6 +2046,7 @@
       ],
       "file_paths": [
         "src/__tests__/api/cross-site-writes.test.ts",
+        "src/__tests__/api/recordsRoute.test.ts",
         "src/__tests__/api/route-exports.test.ts",
         "src/__tests__/lib/api-auth.test.ts",
         "src/__tests__/lib/api-utils-non-envelope.test.ts",
@@ -2070,7 +2083,7 @@
         "csrf",
         "constants"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "data-and-api",
       "pinned": false,
       "tech_stack": [
@@ -2080,7 +2093,7 @@
       ]
     },
     {
-      "api_surface": "",
+      "api_surface": "/api/games/[gameId]/records",
       "business_feature": "Ui parts",
       "category": "ui",
       "cross_refs": [],
@@ -2124,6 +2137,7 @@
         "src/app/_dev-inspector/DevInspector.tsx",
         "src/app/_dev-inspector/devInspectorUi.tsx",
         "src/app/_dev-inspector/devLocate.ts",
+        "src/app/api/games/[gameId]/records/route.ts",
         "src/app/error.tsx",
         "src/app/favicon.ico",
         "src/app/globals.css",
@@ -2163,7 +2177,7 @@
         "a11y",
         "layout"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "ui-parts",
       "pinned": false,
       "tech_stack": [
@@ -2297,7 +2311,7 @@
         "storage",
         "deletion boundary"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "tests-and-tooling",
       "pinned": false,
       "tech_stack": [
@@ -2528,7 +2542,7 @@
         "unreal toolset",
         "probe"
       ],
-      "last_written_at": "2026-12-23T14:02:56.601Z",
+      "last_written_at": "2026-12-23T14:31:24.367Z",
       "name": "agent-asset-scripts",
       "pinned": false,
       "tech_stack": [
@@ -3645,7 +3659,7 @@
       "group_id": "2febdb9b-6196-5548-ab11-23159b7b17fe"
     }
   ],
-  "generated_at": "2026-12-23T14:02:56.601Z",
+  "generated_at": "2026-12-23T14:31:24.367Z",
   "generator": "floor-first-rebuild",
   "groups": [
     {
@@ -3690,14 +3704,14 @@
     "root": "C:\\Users\\kazda\\kiro\\pof"
   },
   "provenance": {
-    "git_commit": "3ae632674974422c200abd6a973a224788d9c774",
-    "git_commit_count": 8297,
-    "refreshed_at": "2026-12-23T14:02:56.601Z",
+    "git_commit": "1dcf1fede08761a4624fb40acad620415ff2a214",
+    "git_commit_count": 8301,
+    "refreshed_at": "2026-12-23T14:31:24.367Z",
     "refresh_mode": "rebuilt by hand around the Floor Plan"
   },
   "stats": {
     "contexts": 36,
-    "files": 2565,
+    "files": 2579,
     "groups": 5,
     "use_cases": 0
   },
