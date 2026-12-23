@@ -352,6 +352,13 @@ export function createOrreryEngine(
     startAnim({ kind: 'camera', from: { ...cam }, to: target, duration: 380 });
   }
 
+  /** Forget the hover AND say so: the host's tooltip would otherwise describe a sector that has moved. */
+  function dropHover(): void {
+    if (!hover) return;
+    hover = null;
+    callbacks.onHover(null);
+  }
+
   function reroot(next: NodeIx): void {
     if (props.model.flat || next < 0 || next >= props.model.R.length) return;
     const toVs = viewStateFor(props.model, next);
@@ -359,7 +366,7 @@ export function createOrreryEngine(
     fitScale = target.scale;
     atFit = true;
     const depthDelta = Math.abs(props.model.R[next].depth - props.model.R[focus].depth);
-    hover = null;
+    dropHover();
     startAnim({
       kind: 'focus',
       from: { ...cam },
@@ -444,7 +451,7 @@ export function createOrreryEngine(
         anim = null;
         // A hover is about a node in the OLD document; carrying it over would outline an index
         // that now means something else.
-        hover = null;
+        dropHover();
         refit(false);
         return;
       }

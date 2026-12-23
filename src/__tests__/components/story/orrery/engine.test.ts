@@ -93,6 +93,16 @@ describe('new props', () => {
   });
 });
 
+describe('the hover', () => {
+  it('is taken back out loud when a dive moves the sector away', () => {
+    const { engine, model, props, hovers } = mountEngine();
+    const act = at(model, 'a1');
+    engine.setHover({ i: act, zone: 'ring' });
+    engine.setProps({ ...props, focus: act });
+    expect(hovers).toEqual([{ i: act, zone: 'ring' }, null]);
+  });
+});
+
 describe('a wheel that was hidden', () => {
   it('paints again when it is shown, on the act it was diving into', () => {
     const { engine, model, props } = mountEngine();
