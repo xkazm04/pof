@@ -126,12 +126,12 @@ function boardOrNull(gameId: string, slug: string): StudioBoard | null {
 
 async function runTurn(ctx: TurnCtx, row: ThreadRow, ownerText: string, paths: StudioPaths): Promise<void> {
   const snap = await snapshotFence(ctx.roots);
+  if (ctx.stopping) return; // stopTurn finalizes, and the next turn may already hold the lock
   if (!snap.ok) {
     ctx.terminal = true;
     return finalize(ctx, 'idle', [`The turn did not start: the fence snapshot failed (${snap.error}).`]);
   }
   ctx.snapshot = snap.data;
-  if (ctx.stopping) return; // stopTurn finalizes
   const mcp = studioMcpConfigForTurn();
   if (!mcp.ok) {
     ctx.terminal = true;
@@ -252,8 +252,11 @@ async function finalize(ctx: TurnCtx, okState: 'idle', lines: string[]): Promise
   } catch (e) {
     logger.error('[studio] could not finalize the turn', e);
   } finally {
-    markTurnDone(ctx.threadId);
-    turns.delete(ctx.threadId);
+    // Only this turn's own lock: a turn finalized twice must not free the one started since.
+    if (turns.get(ctx.threadId) === ctx) {
+      markTurnDone(ctx.threadId);
+      turns.delete(ctx.threadId);
+    }
     ctx.resolveSettled();
   }
 }

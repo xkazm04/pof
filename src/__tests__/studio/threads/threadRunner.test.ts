@@ -26,9 +26,16 @@ const { spawned, startExecution, abortExecution, getExecution, restoreBeforeTurn
 vi.mock('@/lib/claude-terminal/cli-service', () => ({
   startExecution, abortExecution, getExecution, subscribeToExecution: vi.fn(() => null),
 }));
+// The real fence, with a door for a snapshot the test holds back.
+vi.mock('@/lib/studio/fence', async (original) => {
+  const real = await original<typeof import('@/lib/studio/fence')>();
+  return { ...real, snapshotFence: vi.fn(real.snapshotFence) };
+});
 vi.mock('@/lib/studio/boardStore', () => ({ readBoard, restoreBeforeTurn, applyOwnerControl: vi.fn() }));
 
 import { makeStudioFixture, uniqueSlug, type StudioFixture } from '@/__tests__/studio/threads/studioFixture';
+import { snapshotFence, type FenceSnapshot } from '@/lib/studio/fence';
+import { err, type Result } from '@/types/result';
 import { clearBreach, startTurn, stopTurn, turnSettled } from '@/lib/studio/threadRunner';
 import { createThread, ensureInboxThread, getThreadRow, readMessages, toThreadView, updateThread, type ThreadRow } from '@/lib/studio/threadStore';
 import { subscribeStudio } from '@/lib/studio/studioEvents';
@@ -223,6 +230,22 @@ describe('stop', () => {
     expect(texts).toContain('half done');
     expect(texts.some((t) => t.includes('code 1'))).toBe(false);
     expect(getThreadRow('gtai', row.slug)?.state).toBe('idle');
+  });
+
+  it('a turn stopped before it began leaves the next turn its lock when its own snapshot fails late', async () => {
+    const row = await readyThread('stop-late');
+    let late: (r: Result<FenceSnapshot, string>) => void = () => {};
+    vi.mocked(snapshotFence).mockImplementationOnce(() => new Promise((r) => { late = r; }));
+    expect(startTurn('gtai', row.slug, 'first', { kind: 'owner' }).ok).toBe(true);
+    expect((await stopTurn('gtai', row.slug)).ok).toBe(true);
+    expect(startTurn('gtai', row.slug, 'second', { kind: 'owner' }).ok).toBe(true);
+    const s = await spawnedFor(row);
+    late(err('git status timed out'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(startTurn('gtai', row.slug, 'third', { kind: 'owner' }).ok).toBe(false);
+    expect(getThreadRow('gtai', row.slug)?.state).toBe('running');
+    s.onEvent(ev('result', { isError: false }));
+    await turnSettled('gtai', row.slug);
   });
 
   it('nothing rolled back reads "Stopped. Nothing changed."; stopping with no turn is refused', async () => {
