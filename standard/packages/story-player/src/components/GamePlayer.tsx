@@ -180,6 +180,16 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
     (first ?? root.current)?.focus({ preventScroll: true });
   }, [telling, s.moved]);
 
+  // A talk that ends without a move (Escape, no answer) takes its field, and the focus in it, off the page: the choices that
+  // stand there now get it, or no key would reach the player any more.
+  const talked = useRef(false);
+  useEffect(() => {
+    const gone = talked.current && !talking;
+    talked.current = talking;
+    if (!gone || !telling || root.current === null || root.current.contains(focusedIn(root.current))) return;
+    ((byHand.current ? undefined : pressable()[0]) ?? root.current)?.focus({ preventScroll: true });
+  }, [talking, telling]);
+
   /* ── commands ──────────────────────────────────────────────────────────── */
 
   // From a lit screen of the flowchart: a new walk standing there, with flags a play-through could hold.
