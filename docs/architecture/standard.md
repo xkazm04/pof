@@ -557,6 +557,8 @@ What a story save holds, and what a step retraced lands on (2026-12-23):
 - A save that stands in a live scene is opened only with its run. A run that cannot be read (`runs` rejects) leaves the
   save and the page as they are and says so; a run that is gone (`runs` answers `undefined`) cuts the save back to its
   last written screen and tells the player.
+- The pages that list saves show each one in the game of its own run (`gameOf` in `story-player/src/state/slots.ts`). The
+  player reads those runs once, after the saves; until one is read its saves go by their last written screen.
 - A timed choice counts from the choices appearing: its clock holds under a menu, in a hidden tab and under a live talk.
 
 Two copies of the story engine exist until Gravitone consumes these packages: the copy here is the

@@ -1,5 +1,6 @@
 import { err, errorMessage, ok, type Result } from "@pof-std/story-engine/errors";
 import type { Play } from "@pof-std/story-engine/gameRun";
+import { LIVE_SCREEN_RE } from "@pof-std/story-engine/gameWorld";
 import { SAVE_SLOTS, type GameSave, type Profile } from "@pof-std/story-engine/gameSave";
 
 import { standing, type PlayerGame } from "../game.ts";
@@ -28,6 +29,13 @@ export function saveOf(g: PlayerGame, p: Play, slot: string, at: string, playMs:
     play: { walk: p.walk, ...(here.line === undefined ? {} : { lineId: here.line.id }), future: p.future, ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }) },
     ...(run === undefined ? {} : { run }),
   };
+}
+
+/** The game a save is read against: with the scenes of the live run it stands in, once that run was read. Until then the
+ *  written scenes alone, since the run played now has scenes of the same ids and other names. */
+export function gameOf(at: { readonly game: PlayerGame; readonly runs?: Readonly<Record<string, PlayerGame>> }, s: GameSave): PlayerGame {
+  if (s.run === undefined) return at.game;
+  return at.runs?.[s.run] ?? { ...at.game, screens: at.game.screens.filter((x) => !LIVE_SCREEN_RE.test(x.id)) };
 }
 
 const byNewest = (a: GameSave, b: GameSave): number => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);

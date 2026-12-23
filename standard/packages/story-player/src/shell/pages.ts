@@ -5,12 +5,13 @@ import { historyOf, type Play } from "@pof-std/story-engine/gameRun";
 import type { GameSave, Prefs, Profile } from "@pof-std/story-engine/gameSave";
 import type { ShellPage } from "@pof-std/story-engine/gameShell";
 
-import { coverOf, screenOf, speakerOf, standing, type PlayerGame, type PlayerScreen } from "../game.ts";
+import { coverOf, screenOf, speakerOf, standing, type PlayerGame, type PlayerScreen, type Standing } from "../game.ts";
 import type { MediaResolver } from "../media.ts";
 import { pictureOf } from "../stage/preload.ts";
-import { inOrder, kindOf, newestOf, slotIds } from "../state/slots.ts";
+import { gameOf, inOrder, kindOf, newestOf, slotIds } from "../state/slots.ts";
 import { mechanicsOf, trustOf } from "../hud/counters.ts";
 import { actWord, HUD_MENU, HUD_SAY, KIND_NAMES, MENU, PAGE_NAMES, playedWord, SAY, slotWord, TAKES, whenWord, type HudMenuId, type MenuId } from "../words.ts";
+import { stillOf } from "../world/paint.ts";
 import { prefRows } from "./prefs.ts";
 
 // WHAT IS ON A PAGE (spark game-engine WP-B2), pure: the words, pictures and states of every page as data, in the terms of
@@ -56,6 +57,8 @@ export type PageInput = {
   readonly saves: readonly GameSave[];
   /** Slots whose save this player cannot read. */
   readonly unread: readonly string[];
+  /** The game as each live run a save stands in has it (../state/state.ts). */
+  readonly runs?: Readonly<Record<string, PlayerGame>>;
   readonly profile: Profile;
   readonly prefs: Prefs;
 };
@@ -66,7 +69,7 @@ export const FILE_ITEM = "file";
 const ITEM_PX = 1280;
 
 const picOf = (i: PageInput, s: PlayerScreen | undefined, width?: number): { readonly pic?: string } => {
-  const sha = s === undefined ? undefined : pictureOf(s);
+  const sha = s === undefined ? undefined : (pictureOf(s) ?? stillOf(s, i.game.locations, undefined));
   const pic = sha === undefined ? undefined : i.media(sha, "picture", width);
   return pic === undefined ? {} : { pic };
 };
@@ -96,11 +99,17 @@ const seenOf = (i: PageInput): readonly PlayerScreen[] => {
   return i.game.screens.filter((s) => seen.has(s.id) && pictureOf(s) !== undefined);
 };
 
+/** Where a save lands, in the game its own live run makes. */
+const landing = (i: PageInput, s: GameSave): Standing | undefined => {
+  const g = gameOf(i, s);
+  return standing(g, reconcile(s, g).play);
+};
+
 function titleItems(i: PageInput): readonly ShellItem[] {
   const g = i.game;
   const newest = newestOf(i.saves);
   const held = i.play === undefined ? undefined : standing(g, i.play)?.screen;
-  const on = held ?? (newest === undefined ? undefined : standing(g, reconcile(newest, g).play)?.screen);
+  const on = held ?? (newest === undefined ? undefined : landing(i, newest)?.screen);
   const cover = coverOf(g);
   const met = endingsOf(g).filter((s) => i.profile.endings.includes(s.id));
   const seen = seenOf(i);
@@ -111,7 +120,7 @@ function titleItems(i: PageInput): readonly ShellItem[] {
   return [
     ...(held === undefined && newest === undefined ? [] : [entry("continue", { ...note(on?.title), ...small(i, on ?? cover) })]),
     entry("new", { ...note(screenOf(g, g.start)?.title), ...small(i, screenOf(g, g.start)) }),
-    entry("load", { ...note(i.saves.length === 0 ? undefined : String(i.saves.length)), ...small(i, screenOf(g, own?.screenId) ?? some(0.5, 1)) }),
+    entry("load", { ...note(i.saves.length === 0 ? undefined : String(i.saves.length)), ...small(i, (own === undefined ? undefined : screenOf(gameOf(i, own), own.screenId)) ?? some(0.5, 1)) }),
     ...(endingsOf(g).length === 0 ? [] : [entry("endings", { note: `${met.length} / ${endingsOf(g).length}`, ...small(i, met.at(-1) ?? some(0.8, 2)) })]),
     ...(seen.length === 0 ? [] : [entry("gallery", { note: `${seen.length} / ${g.screens.length}`, ...small(i, some(0.33, 3)) })]),
     entry("prefs", small(i, some(0.66, 4))),
@@ -126,7 +135,7 @@ function menuItems(i: PageInput): readonly ShellItem[] {
   return [
     entry("resume", { ...note(here?.title), ...small(i, here) }),
     entry("save", small(i, here)),
-    entry("load", { ...note(i.saves.length === 0 ? undefined : String(i.saves.length)), ...small(i, screenOf(g, newest?.screenId) ?? here) }),
+    entry("load", { ...note(i.saves.length === 0 ? undefined : String(i.saves.length)), ...small(i, (newest === undefined ? undefined : screenOf(gameOf(i, newest), newest.screenId)) ?? here) }),
     entry("history", { ...note(before?.title), ...small(i, before ?? here) }),
     ...(trustOf(g, i.play === undefined ? undefined : standing(g, i.play)?.step.flags).length === 0 ? [] : [hudEntry("trust", small(i, here))]),
     ...(mechanicsOf(g)?.flowchart === undefined ? [] : [hudEntry("routes", { note: `${i.profile.screens.length} / ${g.screens.length}`, ...small(i, here) })]),
@@ -137,17 +146,18 @@ function menuItems(i: PageInput): readonly ShellItem[] {
 
 /** A save as it would load: read against the story as it is now, so what is shown is where it lands. */
 function slotItem(i: PageInput, s: GameSave): ShellItem {
-  const p = reconcile(s, i.game).play;
-  const at = standing(i.game, p)?.screen;
+  const g = gameOf(i, s);
+  const p = reconcile(s, g).play;
+  const at = standing(g, p)?.screen;
   const mark = slotWord(s.slot, kindOf(s.slot));
-  const line = lineNow(i.game, p);
+  const line = lineNow(g, p);
   const when = whenWord(s.at);
   return {
     id: s.slot,
     mark,
     label: at?.title ?? s.screenId,
     name: joined(mark, at?.title ?? s.screenId, when),
-    ...note(at === undefined ? undefined : [actWord(actOf(at.id)), placeOf(i.game, at)].filter((w) => w !== "").join(" · ")),
+    ...note(at === undefined ? undefined : [actWord(actOf(at.id)), placeOf(g, at)].filter((w) => w !== "").join(" · ")),
     ...small(i, at),
     ...(line === undefined ? {} : { said: [line] }),
     facts: [when, playedWord(s.playMs)],

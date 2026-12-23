@@ -10,8 +10,8 @@ import { withPref } from "./shell/prefs.ts";
 import { reducedMotion, type How } from "./stage/cues.ts";
 import { Keeper } from "./state/keeper.ts";
 import { backTo, sceneAlone, seenAt } from "./state/moves.ts";
-import { fileText, kindOf, newestOf, nextSlot, readFile, saveOf, withSave } from "./state/slots.ts";
-import type { Sound } from "./state/state.ts";
+import { fileText, gameOf, kindOf, newestOf, nextSlot, readFile, saveOf, withSave } from "./state/slots.ts";
+import type { PlayerState, Sound } from "./state/state.ts";
 import type { SaveStore } from "./state/store.ts";
 import { Story, type Landing, type StoryOptions } from "./story.ts";
 import { ASKS, changeWords, MENU, SAY, whenWord, type MenuId, type Question } from "./words.ts";
@@ -50,6 +50,8 @@ export class Player extends Story {
   private base: PlayerGame;
   private run: PlayerRun | undefined;
   private readonly runs: PlayerOptions["runs"];
+  /** The live runs read so far, so a page can name a save by the scene of its own run. */
+  private readonly known = new Map<string, PlayerRun>();
 
   constructor(o: PlayerOptions) {
     super(o);
@@ -90,7 +92,24 @@ export class Player extends Story {
       ...(r.ok ? { saves: r.value.saves, profile: r.value.profile, prefs: r.value.prefs, still: reducedMotion(r.value.prefs, this.system), unread: r.value.refused.flatMap((x) => (x.slot === undefined ? [] : [x.slot])) } : {}),
       ...(trouble === undefined ? {} : { trouble }),
     });
+    this.meet();
     if (this.s.play !== undefined) this.enter(this.s.play);
+  }
+  /** Reads the runs the saves stand in. One that cannot be read now says nothing: opening its save tells the player. */
+  private meet(): void {
+    const { runs } = this;
+    if (runs === undefined) return;
+    for (const id of new Set(this.s.saves.flatMap((s) => s.run ?? []))) {
+      if (this.known.has(id)) continue;
+      void runs(id).then(
+        (run) => (run === undefined || this.known.has(id) ? undefined : this.set({ runs: this.gamesWith(run) })),
+        () => undefined,
+      );
+    }
+  }
+  private gamesWith(run?: PlayerRun): PlayerState["runs"] {
+    if (run !== undefined) this.known.set(run.id, run);
+    return Object.fromEntries([...this.known].map(([id, r]) => [id, withRunScreens(this.base, r)]));
   }
   /** One more for each save asked for and each story opened. */
   private asked = 0;
@@ -112,7 +131,7 @@ export class Player extends Story {
     const next = against(this.s.play);
     // Under a scene played again the player's own story waits, and it is the one that has to stand after the edit.
     this.aside = against(this.aside)?.play ?? this.aside;
-    this.set({ game });
+    this.set({ game, runs: this.gamesWith() });
     if (next === undefined) return;
     if (next.changes.length === 0) this.set({ play: next.play });
     else if (this.s.replay && this.page === "play") this.endReplay();
@@ -121,7 +140,7 @@ export class Player extends Story {
   /** (spark dating-sim) The live run played now: its scenes join the game, the walk stays, saves name it. */
   setRun(run: PlayerRun | undefined): void {
     this.run = run;
-    this.set({ game: withRunScreens(this.base, run) });
+    this.set({ game: withRunScreens(this.base, run), ...(run === undefined ? {} : { runs: this.gamesWith(run) }) });
   }
   get runId(): string | undefined {
     return this.run?.id;
@@ -185,7 +204,7 @@ export class Player extends Story {
   private saveTo(slot: string): void {
     const held = this.s.saves.find((x) => x.slot === slot);
     const go = (): void => void this.write(slot);
-    if (held !== undefined) this.question(ASKS.overwrite(slot, this.titleOf(held.screenId) ?? held.screenId, whenWord(held.at)), go);
+    if (held !== undefined) this.question(ASKS.overwrite(slot, screenOf(gameOf(this.s, held), held.screenId)?.title ?? held.screenId, whenWord(held.at)), go);
     else if (this.s.unread.includes(slot)) this.question(ASKS.unreadable(slot), go);
     else go();
   }
@@ -243,6 +262,7 @@ export class Player extends Story {
     const came = new Set(saves.map((s) => s.slot));
     this.slot = undefined;
     this.set({ saves: saves.reduce(withSave, this.s.saves), profile, unread: this.s.unread.filter((x) => !came.has(x)) }, "trouble");
+    this.meet();
   }
 
   /* ── questions ────────────────────────────────────────────────────────── */

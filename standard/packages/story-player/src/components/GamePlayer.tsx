@@ -108,7 +108,7 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
   /** A heart game's talk, held against its step until a way on leaves it (../date/said.ts), and a live scene's picture. */
   const [held, setHeld] = useState<Said | undefined>(undefined);
   const [painted, setPainted] = useState<Painted | undefined>(undefined);
-  const { game, play, prefs, saves, unread, profile } = s;
+  const { game, play, prefs, saves, unread, runs, profile } = s;
   const page = s.stack.at(-1) ?? "title";
   const form = formOf(device);
   const over = s.ask !== undefined || s.told !== undefined;
@@ -126,7 +126,7 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
 
   const skin = useMemo(() => skinOf(hud, faces, form, prefs), [hud, faces, form, prefs]);
   const draw = useMemo(() => frame ?? defaultFrame<H>(faces, media), [frame, faces, media]);
-  const view = useMemo(() => (page === "play" ? undefined : pageView(page, { game, media, play, saves, unread, profile, prefs })), [page, game, media, play, saves, unread, profile, prefs]);
+  const view = useMemo(() => (page === "play" ? undefined : pageView(page, { game, media, play, saves, unread, runs, profile, prefs })), [page, game, media, play, saves, unread, runs, profile, prefs]);
   const sheets = useMemo(() => shellSheets(sheet), [sheet]);
 
   useEffect(() => {

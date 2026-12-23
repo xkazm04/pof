@@ -42,6 +42,8 @@ export type PlayerState = {
   readonly profile: Profile;
   readonly saves: readonly GameSave[];
   readonly unread: readonly string[];
+  /** The game with a live run's scenes beside it, by run id, for each run a save stands in that has been read. */
+  readonly runs: Readonly<Record<string, PlayerGame>>;
   readonly ask?: Question;
   /** What became of a loaded save whose story was edited. */
   readonly told?: readonly string[];

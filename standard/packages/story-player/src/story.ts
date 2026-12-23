@@ -78,6 +78,7 @@ export abstract class Story {
       profile: emptyProfile(o.game.slug),
       saves: [],
       unread: [],
+      runs: {},
       kept: 0,
       ...(o.from === undefined ? {} : { play: o.from }),
     };
