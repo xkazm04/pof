@@ -231,7 +231,7 @@ html.calm :where(.crate) #track{height:1700vh}
 .short :where(.crate) .title{width:auto}.short :where(.crate) .lede span{font-size:15px;padding:.3em .8em}
 .short :where(.crate) .cap.f3{width:35vw}.short :where(.crate) dt{font-size:13px}.short :where(.crate) .pick button{font-size:13px;padding-left:.3em;padding-right:.3em;white-space:nowrap}.short :where(.crate) .end h2{font-size:34px}.short :where(.crate) .btn.big,.short :where(.crate) .end .plain{min-height:44px;font-size:15px}.short :where(.crate) .end .fine{font-size:13px;margin-top:.8em}
 @media (prefers-reduced-motion:reduce){:where(.crate) *,:where(.crate) *:before,:where(.crate) *:after{animation:none!important;transition-duration:.01s!important}}
-:where(.crate) .pick .answer{font-size:max(14px,calc(var(--u)*.96))}.tall :where(.crate) .pick .answer{font-size:14px}.snug :where(.crate) .pick .answer{font-size:13.5px}.short :where(.crate) .pick .answer{font-size:12.5px}
+:where(.crate) .pick .answer{font-size:max(14px,calc(var(--u)*.96))}.tall :where(.crate) .pick .answer{font-size:14px}.snug :where(.crate) .pick .answer{font-size:13.5px}.short :where(.crate) .pick .answer{font-size:13px}
 /* the speaker's name on a balloon never drops under the 13 px floor (it is .82em of the balloon) */
 .tall :where(.crate) .say i,.short :where(.crate) .say i{font-size:13px}
 /* kept as ready layers, so the first words to leave do not cost a frame */

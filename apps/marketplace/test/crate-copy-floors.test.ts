@@ -9,11 +9,15 @@ const css = readFileSync(new URL('../src/crate/crate.css', import.meta.url), 'ut
 describe('crate caption floors', () => {
   it('sets no font size under 13 px', () => {
     const small: string[] = [];
-    for (const m of css.matchAll(/font(?:-size)?:[^;}]*?(?:^|[\s:(,])(\d+(?:\.\d+)?)px/g)) {
-      // `font:` shorthand carries the size after the weight; take every px literal on a font declaration
-      const decl = m[0];
-      for (const px of decl.matchAll(/(\d+(?:\.\d+)?)px/g)) if (Number(px[1]) < 13 && !/letter-spacing|line-height/.test(decl)) small.push(decl);
+    let read = 0;
+    // every px literal on a font declaration: a plain size, a clamp()/max() floor, or the size inside the `font:` shorthand
+    for (const [decl, value] of css.matchAll(/font(?:-size)?:([^;}]*)/g)) {
+      for (const px of value!.matchAll(/(\d+(?:\.\d+)?)px/g)) {
+        read++;
+        if (Number(px[1]) < 13) small.push(decl);
+      }
     }
+    expect(read).toBeGreaterThan(80);
     expect(small).toEqual([]);
   });
 
