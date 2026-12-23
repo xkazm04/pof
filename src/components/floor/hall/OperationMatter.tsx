@@ -115,6 +115,29 @@ function Evidence({ e, d, q, pick, art, jump }: MatterProps) {
   );
 }
 
+const PART_STATE: Record<string, string> = { todo: 'Not started', running: 'Being made', review: 'Waits for you', approved: 'Approved', 'sent-back': 'Sent back', stuck: 'Stuck' };
+const PART_GATE: Record<string, string> = { review: 'you approve it', auto: 'goes on by itself' };
+
+/** A thought's parts, in the owner's words. The live read sends them beside the recipe; the prototype kept them inside it. */
+function ThoughtParts({ op }: { op: MatterProps['e']['op'] }) {
+  const live = atArr(op, 'parts');
+  const parts = live.length ? live : atArr(at(op, 'recipe'), 'parts');
+  if (!parts.length) return null;
+  return (
+    <>
+      <div className={ui.label}>Parts</div>
+      <div className={ui.badges} data-role="hall-thought-parts">
+        {parts.map((pt, i) => {
+          const state = atStr(pt, 'state'), gate = atStr(pt, 'gate');
+          // Nothing waits on a thought that has ended.
+          const word = state && !op?.open && (state === 'review' || state === 'running') ? 'Not finished' : state ? PART_STATE[state] ?? state : undefined;
+          return <Tag key={i}>{[atStr(pt, 'title'), word, gate ? PART_GATE[gate] ?? gate : undefined].filter(Boolean).join(' · ')}</Tag>;
+        })}
+      </div>
+    </>
+  );
+}
+
 function Generic({ e, d, art, media, jump }: MatterProps) {
   const op = e.op;
   if (!op) return null;
@@ -123,6 +146,8 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
   const linked = e.linkedId ? d.byId.get(e.linkedId) : undefined;
   const links = at(op, 'links');
   const delivery = atStr(op, 'agentReply') ?? atStr(op, 'settledNote') ?? (atStr(op, 'waitingOn') ? sentence(atStr(op, 'waitingOn')) : undefined);
+  const thought = op.kind === 'thought-recipe';
+  const reason = thought ? atStr(op, 'reason') : undefined;
   return (
     <>
       <Question title={`${e.state} · ${cap(op.status)}`}
@@ -140,14 +165,15 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
               {atArr(action, 'choices').map((c, i) => <p key={i}><b>{atStr(c, 'label')}</b> · {atStr(c, 'then')}</p>)}
             </>
           ) : null}
+          {reason ? <><div className={`${ui.label} ${o.labelDeep}`}>{op.status === 'cancelled' ? 'Why it was cancelled' : 'Why it failed'}</div><Prose text={reason} /></> : null}
           {recipe ? (
             <>
               <h3>{atStr(recipe, 'title')}</h3>
               <Prose text={atStr(recipe, 'summary')} />
-              <div className={ui.badges}>{atArr(recipe, 'parts').map((pt, i) => <Tag key={i}>{atStr(pt, 'title')} · {atStr(pt, 'gate')}</Tag>)}</div>
             </>
           ) : null}
-          {delivery ? <><div className={`${ui.label} ${o.labelDeep}`}>{op.open ? 'Delivery' : atStr(op, 'agentReply') ? 'Agent reply' : 'Resolution'}</div><Prose text={delivery} /></> : null}
+          {thought ? <ThoughtParts op={op} /> : null}
+          {delivery ? <><div className={`${ui.label} ${o.labelDeep}`}>{thought && op.open ? 'Waiting' : op.open ? 'Delivery' : atStr(op, 'agentReply') ? 'Agent reply' : 'Resolution'}</div><Prose text={delivery} /></> : null}
         </article>
         <div className={ui.related}>
           {linked?.pic ? (

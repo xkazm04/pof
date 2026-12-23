@@ -34,7 +34,8 @@ const OPEN_WORK: ReadonlySet<string> = new Set<WorkState>(['planned', 'running',
 function thoughtWait(state: string, reason: string | null, parts: readonly ThoughtPartRow[]): { needs: string; waitingOn?: string } {
   if (state === 'stuck') return { needs: 'review', waitingOn: trunc(`It is stuck and needs you${reason ? `: ${reason}` : '.'}`, 4000) };
   if (state === 'interrupted') return { needs: 'review', waitingOn: trunc(`It was interrupted and waits to be resumed${reason ? `: ${reason}` : '.'}`, 4000) };
-  return { needs: parts.some((x) => x.state === 'review') ? 'approve' : 'none' };
+  const part = parts.find((x) => x.state === 'review');
+  return part ? { needs: 'approve', waitingOn: trunc(`The part "${part.title}" waits for your approval.`, 4000) } : { needs: 'none' };
 }
 
 type GateAnswer = Pick<InboxRow, 'kind' | 'state' | 'created_at'>;
@@ -172,6 +173,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       ops.push(op({
         id: `${g}:thought:${t.id}`, kind: 'thought-recipe', title: trunc(t.title, 4000), detail: trunc(t.text, 4000),
         ...(open ? thoughtWait(t.state, t.reason, parts) : { needs: 'none' }), open, status: t.state,
+        reason: t.state === 'failed' || t.state === 'cancelled' ? trunc(str(t.reason), 4000) : undefined,
         recipe: recipe ? compact({ title: trunc(str(recipe.title), 600), summary: trunc(str(recipe.summary), 4000) }) : undefined,
         parts: parts.map((x) => compact({ id: x.part_id, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state })),
         at: t.created_at, settledAt: t.ended_at ?? undefined,

@@ -229,6 +229,8 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer. A click the agent
   could not apply is asked for until the owner answers its target again or presses **Dismiss**; its matter keeps the
   agent's reason either way (`read/hall/operations.ts`, `dealtWith`).
+- **A thought's matter shows its parts** (title, state and gate in plain words, with or without a recipe), names the part
+  that waits for the owner, and shows the stored reason of a failed or cancelled thought; no reason is made up.
 - **On a phone the Hall shows one pane** (`hall/onePane.ts`, 720 px and under): `hall` or a section is the list,
   `hall/<kind>:<id>` is that item over the whole width. Opening one adds a history entry, so Back finds the list.
 - **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game. The log ends with the page; the
