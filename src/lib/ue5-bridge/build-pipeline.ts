@@ -330,6 +330,12 @@ export async function executeBuild(
       if (spawnFailed) return;
       stdout.flush();
       stderr.flush();
+      // The log just ends here, and with no error line the build reads as failed for no reason.
+      if (timedOut && !aborted) {
+        const minutes = Math.round(UI_TIMEOUTS.buildProcessTimeout / 60_000);
+        const lineBreak = fullOutput === '' || fullOutput.endsWith('\n') ? '' : '\n';
+        keepText(`${lineBreak}Build stopped by the app: it was still running after ${minutes} minutes, the limit for one build.\n`);
+      }
       clearTimeout(timeout);
       options?.abortSignal?.removeEventListener('abort', onAbort);
 
