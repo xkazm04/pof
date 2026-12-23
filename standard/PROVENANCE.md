@@ -103,6 +103,12 @@ import it, so it is no part of drawing a play).
    `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`) on top of the Standard's base, which has none
    of them. The copied code passes both.
 
+8. **Since the copy** (2026-12-23, scope `standard-story-engine` in the git log): fixes made here and not in Gravitone,
+   for whoever ports the next version over them. `Play.moves` and the save's optional `play.moves`; both replies of a
+   checked choice in `gameFirst.ts`; the live world's `AheadBook`; one path for a click, a key and the clock on the ask;
+   a hidden tab and a live talk hold what draws and counts the time; the default frame's scrolling choices; what is said
+   aloud of the choices.
+
 ### Tests changed, dropped or skipped
 
 | Test | What | Why |

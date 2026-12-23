@@ -540,6 +540,21 @@ the package runs under plain Node 24.
 - Open: a phone on Wi-Fi reaching the bridge from an `https` host page is mixed content (untested);
   the subscription terms of each provider must be checked before players use it.
 
+What a story save holds, and what a step retraced lands on (2026-12-23):
+
+- A save's `play` keeps, beside the walk, what the ways ahead need to land where the player saw them land: `rolls` (a
+  checked choice's roll) and `moves` (what a heart game's talk moved), both by walk index and both optional. A save
+  written before `moves` existed has no such key and opens as it did; `story-player/test/fixtures/saves.before-moves.json`
+  is a file the older player wrote, and `talkMoves.test.ts` opens every save in it.
+- In a live world the scenes written ahead belong to one story and to the way taken through it (`AheadBook` in
+  `story-player/src/world/divert.ts`). Where a way landed is settled the first time it is taken, so back, forward and
+  skip go where a press went. The book lives as long as the page: after a reload, forward from a written screen goes by
+  the written way.
+- A save that stands in a live scene is opened only with its run. A run that cannot be read (`runs` rejects) leaves the
+  save and the page as they are and says so; a run that is gone (`runs` answers `undefined`) cuts the save back to its
+  last written screen and tells the player.
+- A timed choice counts from the choices appearing: its clock holds under a menu, in a hidden tab and under a live talk.
+
 Two copies of the story engine exist until Gravitone consumes these packages: the copy here is the
 one that moves forward, and `standard/PROVENANCE.md` names the source commit a later port starts from.
 
