@@ -678,6 +678,33 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
   });
 
+  it('a capture whose target cannot be made rejects, deletes what it made and leaves the error flag clean, so the next frame is judged alone', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect((await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).ok).toBe(true);
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    expect(ex.render(s.frame)).toEqual({ drawn: true });
+    const held = f.created.filter((x) => !f.deleted.includes(x) && (x as { kind: string }).kind === 'Texture').length;
+    const texturesHeld = () => f.created.filter((x) => !f.deleted.includes(x) && (x as { kind: string }).kind === 'Texture').length;
+    f.gl.checkFramebufferStatus = () => 0x8cd6;
+    f.errors.push(0x0505);
+    await expect(ex.capture(s.frame)).rejects.toThrow(/^capture failed: capture framebuffer .* is incomplete at 256x256/);
+    expect(f.errors).toEqual([]);
+    delete f.gl.checkFramebufferStatus;
+    expect(ex.render({ ...s.frame, frame: 9 })).toEqual({ drawn: true });
+    // The second of its three textures cannot be made: the first goes with it.
+    const make = f.gl.createTexture as () => object;
+    let asked = 0;
+    f.gl.createTexture = () => (++asked === 2 ? null : make());
+    await expect(ex.capture(s.frame)).rejects.toThrow('capture failed: createTexture returned null');
+    f.gl.createTexture = make;
+    expect(texturesHeld()).toBe(held);
+    ex.destroy();
+    expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
+  });
+
   it('an init that fails creating its second sampler deletes the first', async () => {
     const f = recordingGl({ failSamplerAt: 2 });
     const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });

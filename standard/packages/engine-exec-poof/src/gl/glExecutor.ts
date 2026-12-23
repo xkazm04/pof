@@ -243,12 +243,20 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
     if (target && target.width === w && target.height === h) return target;
     const fbo = g.createFramebuffer();
     if (!fbo) throw new Error('createFramebuffer returned null');
-    const t: Target = {
-      fbo, width: w, height: h,
-      color: texture(g, g.RGBA8, w, h),
-      idDepth: texture(g, g.RG32UI, w, h),
-      depth: texture(g, g.DEPTH_COMPONENT24, w, h),
+    const made: WebGLTexture[] = [];
+    const make = (internal: number): WebGLTexture => {
+      const x = texture(g, internal, w, h);
+      made.push(x);
+      return x;
     };
+    let t: Target;
+    try {
+      t = { fbo, width: w, height: h, color: make(g.RGBA8), idDepth: make(g.RG32UI), depth: make(g.DEPTH_COMPONENT24) };
+    } catch (e) {
+      g.deleteFramebuffer(fbo);
+      for (const x of made) g.deleteTexture(x);
+      throw e;
+    }
     g.bindTexture(g.TEXTURE_2D, null);
     g.bindFramebuffer(g.FRAMEBUFFER, fbo);
     g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t.color, 0);
@@ -938,14 +946,15 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
       const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
-      const t = captureTarget(g, w, h);
-      g.bindFramebuffer(g.FRAMEBUFFER, t.fbo);
-      fixedState(g);
-      g.clearBufferfv(g.COLOR, 0, background(f));
-      g.clearBufferuiv(g.COLOR, 1, [0, DEPTH_ONE_BITS, 0, 0]);
-      g.clearBufferfv(g.DEPTH, 0, [1]);
       let c: Capture;
       try {
+        // Inside the try: a target that cannot be made leaves its GL error in the flag, which would fail the next frame.
+        const t = captureTarget(g, w, h);
+        g.bindFramebuffer(g.FRAMEBUFFER, t.fbo);
+        fixedState(g);
+        g.clearBufferfv(g.COLOR, 0, background(f));
+        g.clearBufferuiv(g.COLOR, 1, [0, DEPTH_ONE_BITS, 0, 0]);
+        g.clearBufferfv(g.DEPTH, 0, [1]);
         draw(g, f, 'capture', w, h, t.fbo);
         g.bindFramebuffer(g.FRAMEBUFFER, null);
         c = readBack(g, t);
@@ -953,7 +962,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
         g.bindFramebuffer(g.FRAMEBUFFER, null);
         glError(g); // leave the flag clean for the next operation
         dropFrameObjects(g); // the next frame makes its own
-        throw e;
+        throw new Error(`capture failed: ${lostNow(g) ?? message(e)}`);
       }
       // The capture's one error check, after the draw and the readback: an error means the pixels are not a measurement.
       const error = glError(g);
