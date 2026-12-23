@@ -46,7 +46,9 @@ interface BridgeDoctorProps {
 const DARK_INKS: Record<string, string> = {
   '--text': 'var(--app-text)', '--text-muted': 'var(--app-text-muted)',
   '--color-text': 'var(--app-text)', '--color-text-muted': 'var(--app-text-muted)',
+  '--text-subtle': 'var(--app-text-subtle)', '--color-text-subtle': 'var(--app-text-subtle)',
   '--border': 'var(--app-border)',
+  color: 'var(--app-text)', // buttons and fields inherit theirs on the Floor Plan
 };
 
 export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorProps) {

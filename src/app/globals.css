@@ -14,12 +14,13 @@
                                 that keeps its dark ground inside such a scope (Bridge Doctor) goes back to these */
   --app-text: #e0e4f0;
   --app-text-muted: #9aa0c4;
+  --app-text-subtle: #7e84a8;
   --border: var(--app-border);         /* visible separators */
   --border-bright: #2e2e5a;
   --text: var(--app-text);
   --text-muted: var(--app-text-muted);     /* brighter secondary text */
   --text-muted-hover: #8b8fb0;
-  --text-subtle: #7e84a8;    /* de-emphasized tier — still ≥4.5:1 AA on --background;
+  --text-subtle: var(--app-text-subtle);    /* de-emphasized tier — still ≥4.5:1 AA on --background;
                                 use instead of text-text-muted/40–/70 (those fail AA) */
   --surface-deep: #14142c;   /* insets / wells */
 

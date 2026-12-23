@@ -32,6 +32,9 @@ describe('BridgeDoctor inside the light lab', () => {
     for (const k of ['--text', '--color-text']) expect(panel.style.getPropertyValue(k)).toBe('var(--app-text)');
     for (const k of ['--text-muted', '--color-text-muted']) expect(panel.style.getPropertyValue(k)).toBe('var(--app-text-muted)');
     expect(panel.style.getPropertyValue('--border')).toBe('var(--app-border)');
+    for (const k of ['--text-subtle', '--color-text-subtle']) expect(panel.style.getPropertyValue(k)).toBe('var(--app-text-subtle)');
+    // The Floor Plan makes every button and field inherit its colour, so the panel needs one of its own to hand down.
+    expect(panel.style.color).toBe('var(--app-text)');
   });
 });
 
