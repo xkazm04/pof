@@ -130,8 +130,6 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let info: ExecutorInfo | undefined;
   /** The canvas the kernel presents to on WebGPU: its context is unconfigured at destroy (wgpu does not). */
   let webgpuCanvas: HTMLCanvasElement | OffscreenCanvas | undefined;
-  let width = 1;
-  let height = 1;
   /** The `init` that has not settled: a second one is refused meanwhile, and `destroy` ends it by clearing this. */
   let starting: object | undefined;
   /** The current life: replaced by every init and every destroy, so a call can tell that its life has ended. */
@@ -311,8 +309,6 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     kernel = k;
     memory = mem;
     webgpuCanvas = i.api === 'webgpu' ? i.canvas : undefined;
-    width = i.width;
-    height = i.height;
     life = { applying: false };
     ledger = createResourceLedger();
     held = emptyHeld();
