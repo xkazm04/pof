@@ -9,6 +9,7 @@ import { Hud, makeRegions, type InterfaceState } from './hud.ts'
 import { ScenePainter } from './scene.ts'
 import { loadArt, makePages } from './textures.ts'
 import { Radio } from './sound.ts'
+import { spoken } from './verdict.ts'
 
 declare global {
   interface Window { __game: { ready: boolean, state(): object } }
@@ -20,6 +21,7 @@ const stage = document.querySelector<HTMLElement>('#stage')!
 const canvas = document.querySelector<HTMLCanvasElement>('#arena')!
 const display = document.querySelector<HTMLCanvasElement>('#hud')!
 const loader = document.querySelector<HTMLElement>('#load')!
+const said = document.querySelector<HTMLElement>('#said')!
 const radio = new Radio()
 // Two physical controls can hold the same action (D + right, or Space + a click).
 // Keep both downs so releasing just one doesn't cancel the other. OS repeats are filtered.
@@ -192,6 +194,8 @@ async function start() {
     stepper = advanced.stepper
     last = now
     for (let f = 0; f < advanced.frames; f++) runStep()
+    const line = spoken(d, ui.paused)
+    if (line !== said.textContent) said.textContent = line
     if (advanced.frames && (animating() || redraw)) {
       if (animating()) arena.paint(draw, d, advanced.frames * 1000 / 60)
       hud.paint(d, ui)

@@ -62,14 +62,30 @@ export function verdictControls(l: Layout) {
   return { x: 640, y, w: 442, h: 68, kitY: y + 84, kitH: 63 }
 }
 
+function outcome(d: Duel) {
+  const { names, tuning } = d.theme
+  return {
+    reason: d.reason === 'destroyed' ? names.rival + ' destroyed' : d.reason === 'wrecked' ? names.hero + ' destroyed'
+      : d.reason === 'survived' ? 'Held the line' : 'Time ran out',
+    stats: d.mode === 'win' ? Math.ceil(d.clock / 60) + ' seconds   ' + d.hull + ' HP left'
+      : names.rival + '   ' + d.rival + '/' + tuning.rivalHull + ' HP',
+  }
+}
+
+// Every word of this game is drawn on a canvas. This is the line a screen reader gets.
+export function spoken(d: Duel, paused: boolean) {
+  if (paused) return 'Paused. P to resume.'
+  if (!d.resultVisible) return ''
+  const { goal } = d.theme
+  const { reason, stats } = outcome(d)
+  return [d.mode === 'win' ? goal.victory : goal.defeat, reason, stats.replace(/ {2,}/g, ', '), 'Enter for a rematch'].join('. ') + '.'
+}
+
 export function verdict(g: Ctx, art: Art, l: Layout, d: Duel, kitId: string, motion: boolean) {
   const { names, palette: p, goal, tuning: t } = d.theme
   const win = d.mode === 'win'
   const color = win ? p.accent : p.rival
-  const reason = d.reason === 'destroyed' ? names.rival + ' destroyed' : d.reason === 'wrecked' ? names.hero + ' destroyed'
-    : d.reason === 'survived' ? 'Held the line' : 'Time ran out'
-  const stats = win ? Math.ceil(d.clock / 60) + ' seconds   ' + d.hull + ' HP left'
-    : names.rival + '   ' + d.rival + '/' + t.rivalHull + ' HP'
+  const { reason, stats } = outcome(d)
   const tall = l.portrait
   const f = motion ? Math.min(1, Math.max(0, d.ending - RESULT_TICK) / 16) : 1
   const enter = (1 - f) ** 3
