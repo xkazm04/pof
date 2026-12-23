@@ -84,6 +84,19 @@ describe('POST /api/catalog transition - one lifecycle writer', () => {
     const json = await res.json();
     expect(json.data.trialRecorded).toBe(true);
   });
+
+  it.each([
+    ['the run reported an error', { nextLifecycle: 'generated', error: 'UBT failed' }, false],
+    ['a pass that carries an error', { nextLifecycle: 'verified', testResult: 'pass', error: 'editor crashed' }, false],
+    ['a verify step with no test result', { nextLifecycle: 'verified' }, false],
+    ['a verify step whose test failed', { nextLifecycle: 'verified', testResult: 'fail' }, false],
+    ['a verify step whose test passed', { nextLifecycle: 'verified', testResult: 'pass' }, true],
+  ])('books the A/B trial by outcome: %s', async (_label, body, won) => {
+    recordTrial.mockReturnValue({ id: 'trial-1' });
+    const res = await post({ catalogId: 'bestiary', entityId: firstSeed('bestiary'), promptVariantId: 'variant-probe', ...body });
+    expect(res.status).toBe(200);
+    expect(recordTrial).toHaveBeenCalledWith('variant-probe', won);
+  });
 });
 
 describe('POST /api/catalog - a body that is not a JSON object is a 400, not a 500', () => {

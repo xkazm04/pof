@@ -78,14 +78,16 @@ export async function POST(req: NextRequest) {
 
     // ── Close the A/B loop for the RECIPE path ────────────────────────────────
     // The dispatch stamps the variant it was served into the callback's static
-    // fields; a completed transition is that run's outcome (a `verify` step also
-    // has to have passed its test). Best-effort — the lifecycle write is the
+    // fields; a completed transition is that run's outcome: a reported error is a
+    // loss, and a `verify` step wins only on a passed test (one it did not report
+    // proves nothing). Best-effort — the lifecycle write is the
     // primary job and must never fail because the experiment layer did.
     let trialRecorded = false;
     const promptVariantId = typeof body.promptVariantId === 'string' ? body.promptVariantId : '';
     if (promptVariantId && promptVariantId !== STATIC_VARIANT_ID) {
       try {
-        const success = payload.data.testResult ? payload.data.testResult === 'pass' : true;
+        const { error, testResult } = payload.data;
+        const success = !error && (testResult ? testResult === 'pass' : next.data !== 'verified');
         trialRecorded = recordTrialForVariantId(promptVariantId, success) !== null;
       } catch (e) {
         logger.warn('catalog/transition: could not record A/B trial', e);
