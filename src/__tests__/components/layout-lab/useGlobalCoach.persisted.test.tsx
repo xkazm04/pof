@@ -9,10 +9,11 @@ import { renderHook, waitFor, cleanup, act } from '@testing-library/react';
 import type { StepSummary } from '@/components/layout-lab/stepSummary';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 
-const fetchStepSummaryResult = vi.fn();
+const fetchAllStepSummariesResult = vi.fn();
 vi.mock('@/components/layout-lab/labArtifactClient', () => ({
   fetchArtifactsResult: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
-  fetchStepSummaryResult: (...a: unknown[]) => fetchStepSummaryResult(...a),
+  fetchStepSummaryResult: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
+  fetchAllStepSummariesResult: () => fetchAllStepSummariesResult(),
 }));
 vi.mock('@/components/layout-lab/hooks/useStepJudgeVerdicts', () => ({
   useAllJudgeVerdicts: () => [],
@@ -50,10 +51,10 @@ const gtaiQuest: StoredCatalogEntity = {
 beforeEach(() => {
   _resetArtifactCache();
   _resetGlobalCoachCache();
-  fetchStepSummaryResult.mockReset();
-  fetchStepSummaryResult.mockImplementation((catalogId: string) => Promise.resolve({
-    ok: true, data: catalogId === 'quests' ? [summary(gtaiQuest.id, 'A', 'pass'), summary(gtaiQuest.id, 'B', 'fail')] : [],
-  }));
+  fetchAllStepSummariesResult.mockReset();
+  fetchAllStepSummariesResult.mockResolvedValue({
+    ok: true, data: { quests: { rows: [summary(gtaiQuest.id, 'A', 'pass'), summary(gtaiQuest.id, 'B', 'fail')] } },
+  });
   useLabPipelineStore.setState({ byEntity: {} });
   useCatalogStore.setState({ entitiesByCatalog: {}, draftEntitiesByCatalog: {} } as never);
   act(() => { useCatalogStore.getState().hydratePersisted([{ catalogId: 'quests', entityId: gtaiQuest.id, source: 'intake', entity: gtaiQuest }]); });

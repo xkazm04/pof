@@ -8,7 +8,7 @@ import '@/lib/catalog/pipelines/registry.generated';
 import { useEffect, useMemo } from 'react';
 import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
 import { useCatalogStore } from '@/stores/catalogStore';
-import { ensureSummary, getCachedArtifacts, getCachedSummary, useArtifactCacheVersion } from '../labArtifactCache';
+import { ensureSummaries, getCachedArtifacts, getCachedSummary, useArtifactCacheVersion } from '../labArtifactCache';
 import { resolveCatalogSteps } from '../catalogManifest';
 import { toLabEntity } from '../entityPipeline';
 import {
@@ -38,9 +38,8 @@ export const GLOBAL_COACH_TOP_N = 5;
  * "show all blockers" expansion needs no second pass and no extra fetch — ranking a
  * few hundred already-derived candidates is free next to the derivation itself.
  *
- * It reads every registered catalog ONCE through the shared cache (deduped, one
- * whole-catalog GET per catalog — never per entity), and re-derives the ranked candidate
- * list progressively as each fetch lands (keyed on the cache version). The whole
+ * It reads every visible catalog through the shared cache in ONE request (`ensureSummaries`),
+ * and re-derives the ranked candidate list as a fetch lands (keyed on the cache version). The whole
  * aggregation is memoized, so it never re-fires on an unrelated render. First paint is
  * never blocked: the effect fires post-paint and the list fills in as the fetches resolve.
  *
@@ -136,9 +135,9 @@ export function useGlobalCoach(topN = Number.POSITIVE_INFINITY): GlobalCoachResu
   }, [scope]);
   const catalogIds = useMemo(() => sections.map((s) => s.catalogId), [sections]);
 
-  // Kick off one deduped whole-catalog SUMMARY fetch per catalog (status/tier/reason +
-  // content hashes — no produce bodies). `ensureSummary` is a no-op once
-  // loading/loaded/errored, so this can't storm on re-render.
+  // One SUMMARY read for the whole project (status/tier/reason + content hashes, no produce
+  // bodies); after a produce, only the dropped catalog is read again. `ensureSummaries` is a no-op
+  // for a catalog that is loading, loaded or errored, so this can't storm on re-render.
   //
   // `version` is a REAL dependency, not decoration: with `[catalogIds]` alone this effect
   // fired exactly once, so a catalog whose entry was dropped by `invalidateArtifacts` (a
@@ -146,7 +145,7 @@ export function useGlobalCoach(topN = Number.POSITIVE_INFINITY): GlobalCoachResu
   // forever for it. Re-running on every cache mutation costs one Map lookup per catalog and
   // converges immediately (a no-op ensure emits nothing, so it cannot feed itself).
   useEffect(() => {
-    for (const c of catalogIds) ensureSummary(c);
+    ensureSummaries(catalogIds);
   }, [catalogIds, version]);
 
   // Verdicts grouped ONCE per verdict-list identity, so each catalog's slice keeps a
@@ -154,7 +153,7 @@ export function useGlobalCoach(topN = Number.POSITIVE_INFINITY): GlobalCoachResu
   const verdictsByCatalog = useMemo(() => groupVerdictsByCatalog(verdicts), [verdicts]);
 
   // Deriving all 30+ catalogs on every cache emission was the homepage's dominant
-  // first-paint cost: one fetch per catalog, each emitting as it settles, each emission
+  // first-paint cost: each emission
   // re-walking EVERY entity of EVERY catalog. Through `catalogCandidateCache` a catalog is
   // re-derived only when its OWN inputs change by reference — so a produce (or a fetch
   // landing) in one catalog leaves the other 30 untouched.

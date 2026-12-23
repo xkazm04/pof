@@ -31,6 +31,7 @@ vi.mock('@/components/layout-lab/labArtifactClient', () => {
     fetchArtifacts: vi.fn(async (c: string) => forCatalog(c)),
     fetchArtifactsResult: vi.fn(async (c: string) => ({ ok: true, data: forCatalog(c) })),
     fetchStepSummaryResult: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+    fetchAllStepSummariesResult: vi.fn().mockResolvedValue({ ok: true, data: {} }),
     postArtifact: vi.fn().mockResolvedValue(undefined),
     drainGates: vi.fn().mockResolvedValue(null),
     drainCatalogGates: vi.fn().mockResolvedValue({ kind: 'ok', summary: { ran: 0, passed: 0, failed: 0, skipped: 0, results: [] } }),

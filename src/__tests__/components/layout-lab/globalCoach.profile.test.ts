@@ -19,6 +19,7 @@ import type { StepSummary } from '@/components/layout-lab/stepSummary';
 vi.mock('@/components/layout-lab/labArtifactClient', () => ({
   fetchArtifactsResult: vi.fn(async () => ({ ok: true, data: [] })),
   fetchStepSummaryResult: vi.fn(async () => ({ ok: true, data: [] })),
+  fetchAllStepSummariesResult: vi.fn(async () => ({ ok: true, data: {} })),
 }));
 vi.mock('@/components/layout-lab/hooks/useStepJudgeVerdicts', () => ({
   useAllJudgeVerdicts: () => [],

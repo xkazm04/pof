@@ -1,7 +1,7 @@
 /**
  * First paint must not download the project's produce bodies.
  *
- * `useGlobalCoach` fans out one read per registered catalog to rank a top-5 list. Against the
+ * `useGlobalCoach` reads every catalog in one request to rank a top-5 list. Against the
  * real `~/.pof/pof.db` the blob-bearing route answers that with 7.41 MB across 33 catalogs;
  * the verdict projection answers it with 134 KB. These cases pin that the coach asks for the
  * projection — and that it still prefers full artifacts a SIBLING surface has already paid
@@ -11,13 +11,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, cleanup, act } from '@testing-library/react';
 import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import type { StepSummary } from '@/components/layout-lab/stepSummary';
-import type { Result } from '@/types/result';
 
 const fetchArtifactsResult = vi.fn();
 const fetchStepSummaryResult = vi.fn();
+const fetchAllStepSummariesResult = vi.fn();
 vi.mock('@/components/layout-lab/labArtifactClient', () => ({
   fetchArtifactsResult: (...a: unknown[]) => fetchArtifactsResult(...a),
   fetchStepSummaryResult: (...a: unknown[]) => fetchStepSummaryResult(...a),
+  fetchAllStepSummariesResult: () => fetchAllStepSummariesResult(),
 }));
 
 // No judge overlay in these cases — the bridge has its own suite.
@@ -57,13 +58,14 @@ const artifact = (entityId: string, step: string, status: string): PipelineArtif
   status: status as PipelineArtifact['status'], tier: 'L0', updatedAt: '2026-08-17T10:00:00.000Z',
 });
 
-const okSummary = (rows: StepSummary[]): Result<StepSummary[], string> => ({ ok: true, data: rows });
+const okAll = (catalogs: Record<string, { rows: StepSummary[] } | { error: string }>) => ({ ok: true, data: catalogs });
 
 beforeEach(() => {
   _resetArtifactCache();
   _resetGlobalCoachCache();
   fetchArtifactsResult.mockReset();
   fetchStepSummaryResult.mockReset();
+  fetchAllStepSummariesResult.mockReset();
   useLabPipelineStore.setState({ byEntity: {} });
   // ONE catalog carries an entity; every other registered section is entity-less and
   // therefore contributes nothing (but is still READ — that is the fan-out under test).
@@ -75,27 +77,22 @@ afterEach(cleanup);
 
 describe('useGlobalCoach — the first-paint read', () => {
   it('asks only for the blob-free summary; the artifact route is never called', async () => {
-    fetchStepSummaryResult.mockImplementation((catalogId: string) =>
-      Promise.resolve(okSummary(catalogId === 'items' ? [summary('e1', 'A', 'pass'), summary('e1', 'B', 'fail')] : [])));
+    fetchAllStepSummariesResult.mockResolvedValue(okAll({ items: { rows: [summary('e1', 'A', 'pass'), summary('e1', 'B', 'fail')] } }));
 
     const { result } = renderHook(() => useGlobalCoach());
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     // The blob-bearing route is NOT touched on first paint — the whole point of the change.
     expect(fetchArtifactsResult).not.toHaveBeenCalled();
-    expect(fetchStepSummaryResult).toHaveBeenCalled();
-    // One read per registered catalog, deduped (never per entity).
-    const asked = new Set(fetchStepSummaryResult.mock.calls.map((c) => c[0] as string));
-    expect(asked.size).toBe(fetchStepSummaryResult.mock.calls.length);
+    // One read for the whole project, never one per catalog.
+    expect(fetchAllStepSummariesResult).toHaveBeenCalledTimes(1);
+    expect(fetchStepSummaryResult).not.toHaveBeenCalled();
     // …and the ranking still lands.
     expect(result.current.candidates[0]).toMatchObject({ catalogId: 'items', entityId: 'e1', step: 'B', priority: 'fail' });
   });
 
   it('reports a failed summary read as an UNKNOWN catalog, never as an empty one', async () => {
-    fetchStepSummaryResult.mockImplementation((catalogId: string) =>
-      Promise.resolve(catalogId === 'items'
-        ? ({ ok: false, error: 'HTTP 500' } as Result<StepSummary[], string>)
-        : okSummary([])));
+    fetchAllStepSummariesResult.mockResolvedValue(okAll({ items: { error: 'HTTP 500' } }));
 
     const { result } = renderHook(() => useGlobalCoach());
 
@@ -106,7 +103,7 @@ describe('useGlobalCoach — the first-paint read', () => {
   });
 
   it('prefers full artifacts a sibling surface already cached (and still fetches none itself)', async () => {
-    fetchStepSummaryResult.mockImplementation(() => Promise.resolve(okSummary([])));
+    fetchAllStepSummariesResult.mockResolvedValue(okAll({}));
     // The Matrix/Baseline paid for this catalog's blobs; the summary for it says nothing was
     // produced. The coach must side with the richer data it already has.
     fetchArtifactsResult.mockResolvedValue({ ok: true, data: [artifact('e1', 'A', 'pass'), artifact('e1', 'B', 'fail')] });

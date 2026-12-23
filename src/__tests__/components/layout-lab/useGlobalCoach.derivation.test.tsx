@@ -44,6 +44,8 @@ const h = vi.hoisted(() => {
 vi.mock('@/components/layout-lab/labArtifactClient', () => ({
   fetchArtifactsResult: vi.fn((catalogId: string) => h.respond(catalogId)),
   fetchStepSummaryResult: vi.fn((catalogId: string) => h.respond(catalogId)),
+  // Every catalog answers with its own list, as the route does.
+  fetchAllStepSummariesResult: vi.fn(async () => ({ ok: true, data: new Proxy({}, { get: () => ({ rows: [] }) }) })),
 }));
 
 vi.mock('@/components/layout-lab/catalogManifest', async (orig) => {
