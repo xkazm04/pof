@@ -41,6 +41,13 @@ describe('combat metric glossary', () => {
     }
   });
 
+  it('names the same base as the engine: every simulated fight, not only deaths or wins', () => {
+    // computeSummary divides won fights, one-shot deaths and leftover health by the number of fights.
+    expect(lookupMetric('survivalRate')!.plain).toMatch(/fights the player wins/);
+    expect(lookupMetric('oneShotRate')!.plain).toMatch(/^The share of all simulated fights/);
+    expect(lookupMetric('avgPlayerHealthRemaining')!.plain).toMatch(/averaged over every fight, with 0 for a death/);
+  });
+
   it('decodes the specifically-flagged jargon in plain English', () => {
     expect(lookupMetric('dps')!.plain.toLowerCase()).toContain('damage per second');
     expect(lookupMetric('gas')!.plain.toLowerCase()).toContain('ability system');

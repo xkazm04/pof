@@ -33,7 +33,7 @@ const COMBAT_METRICS: Record<string, MetricGlossaryEntry> = {
   survivalRate: {
     id: 'survivalRate',
     term: 'Survival',
-    plain: 'The share of simulated fights the player lives through.',
+    plain: 'The share of simulated fights the player wins. A fight stopped by the time limit is not a win.',
     example: '70% means the player wins 7 of every 10 fights against this encounter.',
   },
   avgFightDurationSec: {
@@ -69,14 +69,14 @@ const COMBAT_METRICS: Record<string, MetricGlossaryEntry> = {
   oneShotRate: {
     id: 'oneShotRate',
     term: 'One-Shot Rate',
-    plain: 'The share of deaths where the player was killed by a single blow from near-full health.',
+    plain: 'The share of all simulated fights that end with one blow worth at least 90% of the player’s starting health.',
     example: 'Anything above ~5% feels unfair — players die before they can react.',
   },
   avgPlayerHealthRemaining: {
     id: 'avgPlayerHealthRemaining',
     term: 'Avg HP Left',
-    plain: 'On average, how much health the player has left after winning a fight.',
-    example: 'A low leftover (e.g. 15 HP) signals close calls even on wins — the encounter is on the edge.',
+    plain: 'How much health the player has left at the end, averaged over every fight, with 0 for a death.',
+    example: 'At 50% survival, 100 HP left means about 200 HP left in each fight that was won.',
   },
   abilityHeatmap: {
     id: 'abilityHeatmap',
