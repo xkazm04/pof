@@ -87,6 +87,12 @@ describe('DELETE /api/audio-gen — deleting removes the bytes, not just the row
     expect(res.data.fileRemoval.ok).toBe(true);
     expect(res.data.fileRemoval.reason).toMatch(/nothing on disk/i);
   });
+
+  it('says that no row was deleted when there was none, for a sound and for a set', async () => {
+    const sound = await (await DELETE(del('assetId=does-not-exist'))).json();
+    const set = await (await DELETE(del('setId=does-not-exist'))).json();
+    expect([sound.data.dbRowDeleted, set.data.dbRowDeleted]).toEqual([false, false]);
+  });
 });
 
 describe('GET /api/audio-gen — the module states its real footprint', () => {

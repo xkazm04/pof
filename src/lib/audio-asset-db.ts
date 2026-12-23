@@ -113,8 +113,9 @@ export function getAsset(db: Database.Database, id: string): AudioAsset | null {
   return row ? rowToAsset(row) : null;
 }
 
-export function deleteSet(db: Database.Database, id: string): void {
-  db.prepare('DELETE FROM audio_sets WHERE id = ?').run(id);
+/** @returns whether there was a row to delete. */
+export function deleteSet(db: Database.Database, id: string): boolean {
+  return db.prepare('DELETE FROM audio_sets WHERE id = ?').run(id).changes > 0;
 }
 
 export interface AddAssetInput {
@@ -155,8 +156,9 @@ export function listAllAssets(db: Database.Database): AudioAsset[] {
   return rows.map(rowToAsset);
 }
 
-export function deleteAsset(db: Database.Database, id: string): void {
-  db.prepare('DELETE FROM audio_assets WHERE id = ?').run(id);
+/** @returns whether there was a row to delete. */
+export function deleteAsset(db: Database.Database, id: string): boolean {
+  return db.prepare('DELETE FROM audio_assets WHERE id = ?').run(id).changes > 0;
 }
 
 /** Star/unstar a variation. Returns the updated asset, or null if it's gone. */

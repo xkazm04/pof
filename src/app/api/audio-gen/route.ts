@@ -220,16 +220,14 @@ export async function DELETE(request: NextRequest) {
     const fileRemoval: FileRemoval = asset
       ? removeAssetFile(asset.relPath)
       : { ok: true, path: null, removed: 0, reason: 'No such asset row — nothing on disk to remove' };
-    deleteAsset(db(), assetId);
-    return apiSuccess({ deleted: 'asset', dbRowDeleted: true, fileRemoval });
+    return apiSuccess({ deleted: 'asset', dbRowDeleted: deleteAsset(db(), assetId), fileRemoval });
   }
 
   if (setId) {
     // The whole `<setId>` directory: assets cascade in SQL, and every clip the
     // set ever wrote lives under that one root.
     const fileRemoval = removeSetDirectory(setId);
-    deleteSet(db(), setId);
-    return apiSuccess({ deleted: 'set', dbRowDeleted: true, fileRemoval });
+    return apiSuccess({ deleted: 'set', dbRowDeleted: deleteSet(db(), setId), fileRemoval });
   }
 
   return apiError('Pass assetId or setId', 400);
