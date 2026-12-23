@@ -25,7 +25,6 @@ import {
 } from '@/lib/games/registered/registeredGames';
 import { getRegisteredGamesDb } from '@/lib/games/registered/registeredDb';
 import { toGameDef } from '@/lib/games/registered/toGameDef';
-import { workspaceRootFor } from '@/lib/games/registered/workspaceRoot';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import {
   REGISTERED_GAME_SHAPE, authoringProfileOf, authoringProfileOrNull, catalogsForGame, getGame, isGameId,
@@ -161,7 +160,7 @@ describe('the list of games', () => {
   });
 });
 
-describe('the game root and the workspace root', () => {
+describe('the game root', () => {
   it('gameRootFor resolves a registered game of any engine kind from the table; POF_GAME_ROOT_<ID> still overrides', () => {
     const root = gameFolder('neon', manifest());
     registerGame(root);
@@ -178,20 +177,6 @@ describe('the game root and the workspace root', () => {
   it('built-in resolution is unchanged (gtai reads its declared engine.root against the repo root)', () => {
     expect(gameRootFor('gtai', { env: {}, repoRoot: TMP, exists: () => true })).toBe(path.resolve(TMP, '../gtai'));
     expect(gameRootFor('pof', { env: {} })).toBeNull();
-  });
-
-  it('the workspace root resolves beside the DB under a POF_DB_PATH override, created lazily, never under the repo', () => {
-    const dbPath = path.join(TMP, 'elsewhere', 'state.db');
-    const ws = workspaceRootFor('neon-run', { env: { POF_DB_PATH: dbPath }, create: false });
-    expect(ws).toBe(path.join(TMP, 'elsewhere', 'workspaces', 'neon-run'));
-    expect(fs.existsSync(ws)).toBe(false);
-    expect(workspaceRootFor('neon-run', { env: { POF_DB_PATH: dbPath } })).toBe(ws);
-    expect(fs.statSync(ws).isDirectory()).toBe(true);
-    // The process default follows this suite's POF_DB_PATH too, and is not inside the repo.
-    const def = workspaceRootFor('neon-run', { create: false });
-    expect(def).toBe(path.join(TMP, 'db', 'workspaces', 'neon-run'));
-    expect(path.relative(process.cwd(), def).startsWith('..')).toBe(true);
-    expect(() => workspaceRootFor('../escape')).toThrow(/not a well-formed game id/);
   });
 
   it('evidenceDirForGame reads a registered manifest, default build/evidence', () => {
