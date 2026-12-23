@@ -9,7 +9,7 @@ import type {
   ItemCategory,
 } from '@/types/economy-simulator';
 import { DEFAULT_FAUCETS, DEFAULT_SINKS, DEFAULT_ITEMS, generateXPCurve } from './definitions';
-import { applyFlowOverrides } from './simulation-engine';
+import { configuredFlows, PHILOSOPHY_MODS } from './simulation-engine';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -28,23 +28,15 @@ export interface CodeGenResult {
 
 // ── Philosophy modifiers (mirror simulation-engine.ts) ───────────────────────
 
-const PHILOSOPHY_MODS: Record<string, { faucetMul: number; sinkMul: number; dropMul: number }> = {
-  'loot-driven': { faucetMul: 1.2, sinkMul: 0.8, dropMul: 1.3 },
-  'scarcity-based': { faucetMul: 0.7, sinkMul: 1.3, dropMul: 0.6 },
-  balanced: { faucetMul: 1.0, sinkMul: 1.0, dropMul: 1.0 },
-};
-
 // ── Main Entry Point ─────────────────────────────────────────────────────────
 
 export function generateUE5Code(result: SimulationResult): CodeGenResult {
   const { config } = result;
   const mods = PHILOSOPHY_MODS[config.philosophy] ?? PHILOSOPHY_MODS['balanced'];
 
-  // Apply flowOverrides + philosophy multiplier exactly as runSimulation did (same
-  // applyFlowOverrides), so the emitted DataAsset's faucets/sinks match the economy the
+  // The same flows runSimulation ran with (configuredFlows), so the emitted DataAsset's faucets/sinks match the economy the
   // SimulationResult was actually computed from — not a raw, override-less rebuild.
-  const faucets = applyFlowOverrides(DEFAULT_FAUCETS, config.flowOverrides, mods.faucetMul);
-  const sinks = applyFlowOverrides(DEFAULT_SINKS, config.flowOverrides, mods.sinkMul);
+  const { faucets, sinks } = configuredFlows(config);
   const items = DEFAULT_ITEMS.map((it) => ({
     ...it,
     dropWeight: Math.round(it.dropWeight * mods.dropMul * 100) / 100,

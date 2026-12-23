@@ -1,6 +1,6 @@
 import type { SimulationConfig, SimulationResult, EconomyFlow } from '@/types/economy-simulator';
 import { yieldToEventLoop } from '@/lib/combat/simulation-engine';
-import { runSimulation } from './simulation-engine';
+import { configuredFlows, runSimulation } from './simulation-engine';
 import { getAllFlows } from './definitions';
 
 export type SweepOutput = 'gini' | 'netFlow' | 'criticalAlerts';
@@ -34,8 +34,9 @@ function extractOutput(result: SimulationResult, output: SweepOutput): number {
 }
 
 function withOverride(config: SimulationConfig, id: string, baseAmount: number): SimulationConfig {
-  const others = (config.flowOverrides ?? []).filter((o) => o.id !== id);
-  return { ...config, flowOverrides: [...others, { id, baseAmount }] };
+  const own = config.flowOverrides ?? [];
+  const mine = own.find((o) => o.id === id);
+  return { ...config, flowOverrides: [...own.filter((o) => o.id !== id), { ...mine, id, baseAmount }] };
 }
 
 /**
@@ -62,13 +63,15 @@ export interface SweepOptions {
 function* sweepRuns(config: SimulationConfig, opts: SweepOptions): Generator<void, SweepResult> {
   const range = opts.range ?? 0.5;
   const params = opts.params ?? getAllFlows();
+  const { faucets, sinks } = configuredFlows(config);
+  const running = [...faucets, ...sinks];
   yield;
   const baseline = extractOutput(runSimulation(config), opts.output);
 
   const entries: TornadoEntry[] = [];
   for (const flow of params) {
     // The amount this config runs with, so low and high bracket the baseline it is compared with.
-    const baseValue = config.flowOverrides?.find((o) => o.id === flow.id)?.baseAmount ?? flow.baseAmount;
+    const baseValue = running.find((f) => f.id === flow.id)?.baseAmount ?? flow.baseAmount;
     const lowValue = round2(baseValue * (1 - range));
     const highValue = round2(baseValue * (1 + range));
     yield;

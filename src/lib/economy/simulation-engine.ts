@@ -33,7 +33,7 @@ import {
 
 // ── Philosophy modifiers ────────────────────────────────────────────────────
 
-const PHILOSOPHY_MODS: Record<string, { faucetMul: number; sinkMul: number; dropMul: number }> = {
+export const PHILOSOPHY_MODS: Record<string, { faucetMul: number; sinkMul: number; dropMul: number }> = {
   'loot-driven': { faucetMul: 1.2, sinkMul: 0.8, dropMul: 1.3 },
   'scarcity-based': { faucetMul: 0.7, sinkMul: 1.3, dropMul: 0.6 },
   'balanced': { faucetMul: 1.0, sinkMul: 1.0, dropMul: 1.0 },
@@ -100,8 +100,7 @@ export function runSimulation(config: SimulationConfig): SimulationResult {
   const mods = PHILOSOPHY_MODS[config.philosophy] ?? PHILOSOPHY_MODS['balanced'];
 
   const xpCurve = generateXPCurve(config.maxLevel);
-  const faucets = applyFlowOverrides(DEFAULT_FAUCETS, config.flowOverrides, mods.faucetMul);
-  const sinks = applyFlowOverrides(DEFAULT_SINKS, config.flowOverrides, mods.sinkMul);
+  const { faucets, sinks } = configuredFlows(config);
   const items = DEFAULT_ITEMS;
 
   // Initialize agents
@@ -449,6 +448,15 @@ export function applyFlowOverrides(
     }
   }
   return flows;
+}
+
+/** The faucets and sinks a config runs with: the shipped ones, scaled by the economy style, then the config's own changes. */
+export function configuredFlows(config: SimulationConfig): { faucets: EconomyFlow[]; sinks: EconomyFlow[] } {
+  const mods = PHILOSOPHY_MODS[config.philosophy] ?? PHILOSOPHY_MODS['balanced'];
+  return {
+    faucets: applyFlowOverrides(DEFAULT_FAUCETS, config.flowOverrides, mods.faucetMul),
+    sinks: applyFlowOverrides(DEFAULT_SINKS, config.flowOverrides, mods.sinkMul),
+  };
 }
 
 // ── Supply/Demand Tracking ──────────────────────────────────────────────────
