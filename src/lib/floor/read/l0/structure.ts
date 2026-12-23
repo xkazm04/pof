@@ -6,7 +6,8 @@
  *  - An area in both keeps the derivation's figures (metrics, health, items, roster, ...) and takes the override's
  *    group, label, symbol, lot and size. Its state is the measured truth when the data measures it (`measured` /
  *    `partial` from a source beats a label); otherwise the override's word. An override that claims `measured` or
- *    `partial` for an area no source measures is shown `no-source`, with a note saying so (no invented number).
+ *    `partial` for an area no source measures keeps the derivation's own state and note, or, when only the override names
+ *    the area, is shown `no-source` with a note saying so (no invented number).
  *  - An area only the override names (a proposed or planned area) is drawn with no figures.
  *  - Stable lots: an area only the derivation names (new data since the override) is appended with no lot, so it
  *    takes the nearest free lot and nothing the override placed moves.
@@ -52,8 +53,8 @@ export function applyStructure(derived: FloorL0Area[], stored: StoredStructure |
     const d = byId.get(o.id);
     const place = { group: o.group, label: o.label, ...(o.symbol ? { symbol: o.symbol } : {}), ...(o.lot ? { lot: o.lot } : {}), ...(o.size ? { size: o.size } : {}) };
     if (d) {
-      const measured = isAreaMeasured(d.state);
-      areas.push({ ...d, ...place, state: measured ? d.state : o.state, ...(measured ? {} : o.note ? { note: o.note } : {}), ...(o.source && !d.source ? { source: o.source } : {}) });
+      const keep = isAreaMeasured(d.state) || isAreaMeasured(o.state);
+      areas.push({ ...d, ...place, state: keep ? d.state : o.state, ...(!keep && o.note ? { note: o.note } : {}), ...(o.source && !d.source ? { source: o.source } : {}) });
       byId.delete(o.id);
       continue;
     }

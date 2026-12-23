@@ -114,6 +114,26 @@ describe('L0: the agent override', () => {
   });
 });
 
+describe('L0: a claim about an area Poof has but cannot measure', () => {
+  it('keeps the honest state and note; a label does not measure', () => {
+    seed();
+    must(setStructure(G, {
+      groups: [{ id: 'world', label: 'World', order: 0 }],
+      areas: [
+        { id: 'codex', group: 'world', label: 'Lore', state: 'measured', note: 'all written' },
+        { id: 'economy', group: 'world', label: 'Money', state: 'partial' },
+        { id: 'districts', group: 'world', label: 'Places', state: 'proposed' },
+      ],
+      reason: 'Labels only.', by: 'Claude Code',
+    }, o()));
+    const by = Object.fromEntries(FloorL0Schema.parse(buildL0(game())).areas.map((a) => [a.id, a]));
+    expect(by.codex).toMatchObject({ label: 'Lore', state: 'no-source', metrics: [] });
+    expect(by.codex.note).not.toContain('all written');
+    expect(by.economy).toMatchObject({ label: 'Money', state: 'decision-only', metrics: [] });
+    expect(by.districts.state).toBe('measured');
+  });
+});
+
 describe('L1 rooms', () => {
   it('answers a parsed collection or null for every room the plan draws, undefined for an unknown one', () => {
     seed();
