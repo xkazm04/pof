@@ -43,6 +43,14 @@ export function readNumber(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * THE presence test for a graded value: absent, blank text and a declared gap are all "nobody filled
+ * this in". `v == null` alone let an empty string pass as a populated field.
+ */
+export function isUnset(v: unknown): boolean {
+  return v == null || (typeof v === 'string' && !v.trim()) || isDeclaredGap(v);
+}
+
 export function isDeclaredGap(v: unknown): boolean {
   if (typeof v === 'string') return v.trim().toLowerCase() === REFERENCE_GAP;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;

@@ -7,6 +7,7 @@ import {
   MIN_SFX_CUES,
   DEFAULT_TRI_CAP,
   DEFAULT_VFX_MS_CAP,
+  vfxBudgetOf,
   REQUIRED_PBR_MAPS,
   formatGpuMs,
 } from '@/lib/catalog/acceptance/itemsBespokeCheckers';
@@ -367,10 +368,14 @@ function animationsCopy(data: Record<string, unknown>): AcceptanceCopy {
 
 function vfxCopy(data: Record<string, unknown>): AcceptanceCopy {
   const variants = (data.variants ?? []) as unknown[];
-  const cost = Number(data.cost ?? 0), cap = Number(data.cap ?? DEFAULT_VFX_MS_CAP);
+  const { cost, cap } = vfxBudgetOf(data, DEFAULT_VFX_MS_CAP);
   if (variants.length === 0) {
     return { why: 'No Niagara variants exist — the item has no visual reactions.',
       suggestion: 'Run Produce to author the idle / equip / use variants.' };
+  }
+  if (cost == null || cap == null) {
+    return { why: `The variants are here, but ${cost == null ? 'their GPU cost was never recorded' : 'their GPU budget is not a number'}, so nothing shows they fit the frame budget.`,
+      suggestion: 'Re-run Produce so it records the GPU cost in milliseconds.' };
   }
   return { why: `GPU cost (${formatGpuMs(cost, cap)}ms) sits over the ${cap}ms frame budget — performance regressions on lower tiers.`,
     suggestion: 'Re-run Produce with cheaper modules.',

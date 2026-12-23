@@ -1,4 +1,5 @@
 import { gradeSelectedCandidate } from './galleryArtifact';
+import { isUnset, readNumber } from './markers';
 import { templateGuard } from './template';
 import type { AcceptanceResult, Checker } from './types';
 
@@ -77,7 +78,7 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 /** Every attribute in the Weapon schema carries a value. */
 export const itemsAttributesPopulated: Checker = (data) => {
   const stats = (data.stats ?? {}) as Record<string, unknown>;
-  const missing = ITEM_ATTR_KEYS.filter((k) => stats[k] == null);
+  const missing = ITEM_ATTR_KEYS.filter((k) => isUnset(stats[k]));
   const ok = missing.length === 0;
   return {
     label: 'All attributes populated per schema (Weapon)',
@@ -149,22 +150,39 @@ export function formatGpuMs(cost: number, cap: number): string {
   return String(cost);
 }
 
-/** ≥1 VFX variant is bound and the declared GPU cost fits its budget. */
+/**
+ * The VFX step's two numbers as recorded: `null` when a value is absent or not a number. An unrecorded
+ * cost is not a cost of 0 ms, so it can never fit a budget. Shared with the banner copy.
+ */
+export function vfxBudgetOf(data: Record<string, unknown>, defaultCap = DEFAULT_VFX_MS_CAP): { cost: number | null; cap: number | null } {
+  return { cost: readNumber(data.cost), cap: data.cap == null ? defaultCap : readNumber(data.cap) };
+}
+
+/** ≥1 VFX variant is bound and the RECORDED GPU cost fits its budget. */
 export const itemsVfxWithinBudget: Checker = (data) => {
   const variants = list(data.variants);
-  const cost = Number(data.cost ?? 0);
-  const cap = Number(data.cap ?? DEFAULT_VFX_MS_CAP);
-  const ok = variants.length >= 1 && cost <= cap;
+  const { cost, cap } = vfxBudgetOf(data);
+  if (variants.length >= 1 && (cost == null || cap == null)) {
+    const what = cost == null ? 'cost' : 'cap';
+    return {
+      label: 'At least one VFX bound · GPU cost under budget',
+      tier: 'L0',
+      status: 'pending',
+      detail: `${variants.length} variant${variants.length === 1 ? '' : 's'} · no GPU ${what === 'cost' ? 'cost' : 'budget'} recorded`,
+      reason: `field "${what}" is ${data[what] == null ? 'not set' : 'not a number'}, so the VFX cannot be checked against its budget (milliseconds of GPU time)`,
+    };
+  }
+  const ok = variants.length >= 1 && cost! <= cap!;
   return {
     label: 'At least one VFX bound · GPU cost under budget',
     tier: 'L0',
     status: ok ? 'pass' : 'pending',
-    detail: variants.length ? `${formatGpuMs(cost, cap)} / ${cap} ms` : 'no vfx',
+    detail: variants.length ? `${formatGpuMs(cost!, cap!)} / ${cap} ms` : 'no vfx',
     ...(ok
       ? {}
       : {
           reason: variants.length
-            ? `VFX cost ${formatGpuMs(cost, cap)} ms exceeds the ${cap} ms budget`
+            ? `VFX cost ${formatGpuMs(cost!, cap!)} ms exceeds the ${cap} ms budget`
             : 'no VFX variant bound',
         }),
   };
