@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore, useEffect } from 'react';
-import { fetchArtifactsResult, fetchStepSummaryResult } from './labArtifactClient';
+import { fetchAllStepSummariesResult, fetchArtifactsResult, fetchStepSummaryResult } from './labArtifactClient';
 import type { Result } from '@/types/result';
 import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import type { StepSummary } from './stepSummary';
@@ -170,6 +170,42 @@ export function ensureSummary(catalogId: string): void {
     summaryStore.set(catalogId, res.ok
       ? { loading: false, rows: res.data, loaded: true, error: null }
       : { loading: false, rows: NO_ROWS, loaded: false, error: res.error });
+    emit();
+  });
+}
+
+/** A browser opens six connections to one host; a wider fan-out queues behind them. */
+const PARALLEL_READS = 6;
+
+/**
+ * {@link ensureSummary} for a whole project: more catalogs than the browser reads side by side come
+ * in ONE request. Each keeps its own entry, sequence and error, so a retry or an invalidation of one
+ * catalog works exactly as after a single read. A few catalogs are still read one by one.
+ */
+export function ensureSummaries(catalogIds: readonly string[]): void {
+  const missing = catalogIds.filter((id) => {
+    const cur = summaryStore.get(id);
+    return !(cur && (cur.loading || cur.loaded || cur.error));
+  });
+  if (missing.length <= PARALLEL_READS) {
+    for (const id of missing) ensureSummary(id);
+    return;
+  }
+  const seqs = missing.map((id) => [id, (summarySeq.get(id) ?? 0) + 1] as const);
+  for (const [id, seq] of seqs) {
+    summarySeq.set(id, seq);
+    summaryStore.set(id, LOADING_SUMMARY);
+  }
+  emit();
+  fetchAllStepSummariesResult().then((res) => {
+    for (const [id, seq] of seqs) {
+      if (summarySeq.get(id) !== seq) continue; // superseded by an invalidation or a newer fetch
+      // No entry in a good answer is a catalog with no rows; a failed read is never that.
+      const one = res.ok ? res.data[id] ?? { rows: NO_ROWS } : { error: res.error };
+      summaryStore.set(id, 'error' in one
+        ? { loading: false, rows: NO_ROWS, loaded: false, error: one.error }
+        : { loading: false, rows: one.rows, loaded: true, error: null });
+    }
     emit();
   });
 }

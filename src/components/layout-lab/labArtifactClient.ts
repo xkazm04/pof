@@ -9,7 +9,7 @@ import type { AcceptanceStatus, AcceptanceTier } from '@/lib/catalog/acceptance/
 import type { DrainSummary } from '@/lib/test-gate-runner/types';
 import type { DrainOutcome } from './batchDrainModel';
 import type { DrainResponse } from './entityDrainOutcome';
-import type { StepSummary } from './stepSummary';
+import type { CatalogSummaries, StepSummary } from './stepSummary';
 
 export interface ArtifactUpsertBody {
   catalogId: string;
@@ -57,6 +57,17 @@ export async function fetchStepSummaryResult(catalogId: string, entityId?: strin
   if (entityId) q.set('entityId', entityId);
   const r = await tryApiFetch<StepSummary[]>(`/api/pipeline-artifacts/summary?${q.toString()}`);
   return r.ok ? { ok: true, data: r.data } : { ok: false, error: r.error };
+}
+
+/**
+ * The same projection for EVERY catalog in one request. A catalog missing from the answer holds no
+ * rows; one that could not be read carries its own `error`. An answer without the map is a failure.
+ */
+export async function fetchAllStepSummariesResult(): Promise<Result<CatalogSummaries, string>> {
+  const r = await tryApiFetch<{ catalogs?: CatalogSummaries } | null>('/api/pipeline-artifacts/summary?all=1');
+  if (!r.ok) return { ok: false, error: r.error };
+  const catalogs = r.data?.catalogs;
+  return catalogs && typeof catalogs === 'object' ? { ok: true, data: catalogs } : { ok: false, error: 'the server sent an answer without a list' };
 }
 
 /**

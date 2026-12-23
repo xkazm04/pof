@@ -16,7 +16,7 @@
  * It layers on `labArtifactCache` — the lab's shared, deduped, stale-guarded artifact cache
  * — rather than forking a second one. That store is module-level, so it OUTLIVES the tab
  * unmount: a Capability→Pipelines→Capability walk costs 32 requests instead of 96, a tab
- * return costs zero, and produce/drain invalidation already flows through it. It is the same
+ * return costs zero (that first read is ONE request now: `ensureSummaries`), and produce/drain invalidation already flows through it. It is the same
  * cache `/layout` fills, so a catalog the lab already read is free here.
  *
  * ── The blob-free read ───────────────────────────────────────────────────────
@@ -46,6 +46,7 @@ import { useEffect, useMemo } from 'react';
 import '@/lib/catalog/pipelines/registry.generated';
 import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
 import {
+  ensureSummaries,
   ensureSummary,
   getCachedSummary,
   invalidateArtifacts,
@@ -126,10 +127,10 @@ export function useStatusArtifacts(scope?: readonly string[]): StatusArtifactSou
     [scopeKey, gameId, showAllPipelines],
   );
 
-  // `ensureSummary` is a no-op while a key is loading, loaded OR errored, so re-running
+  // One request for the whole project (`ensureSummaries`), and a no-op while a key is loading, loaded OR errored, so re-running
   // this on every cache mutation cannot loop and an errored catalog is never auto-retried.
   useEffect(() => {
-    for (const id of catalogIds) ensureSummary(id);
+    ensureSummaries(catalogIds);
   }, [catalogIds, version]);
 
   const catalogs = useMemo(() => {
@@ -157,7 +158,8 @@ export function useStatusArtifacts(scope?: readonly string[]): StatusArtifactSou
       catalogs,
       retryCatalog: retry,
       reload: () => {
-        for (const id of catalogIds) retry(id);
+        for (const id of catalogIds) invalidateArtifacts(id);
+        ensureSummaries(catalogIds);
       },
     }),
     [catalogs, catalogIds],

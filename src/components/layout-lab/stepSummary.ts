@@ -49,6 +49,9 @@ export interface StepSummary {
   driftHash: string;
 }
 
+/** The `?all=1` answer: each catalog's rows, or why that ONE catalog could not be read. */
+export type CatalogSummaries = Record<string, { rows: StepSummary[] } | { error: string }>;
+
 /**
  * Project one persisted artifact into its summary. THE one projection — the route and every
  * test read it from here, so a field can never be added to the wire shape without the

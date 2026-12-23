@@ -349,6 +349,12 @@ export function listArtifactVerdicts(catalogId: string, entityId?: string): Arti
   }))();
 }
 
+/** Every catalog that holds at least one artifact row. */
+export function listArtifactCatalogIds(): string[] {
+  ensureTable();
+  return getDb().prepare('SELECT DISTINCT catalog_id FROM pipeline_artifacts ORDER BY catalog_id').pluck().all() as string[];
+}
+
 /** Single artifact by its primary key, or null. */
 export function getArtifact(catalogId: string, entityId: string, step: string): PipelineArtifact | null {
   ensureTable();
