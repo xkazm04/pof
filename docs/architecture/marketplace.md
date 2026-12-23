@@ -168,7 +168,8 @@ make their own dream game; it does not sell the ten. Built on prototype "A. The 
 - **Not hosted (owner decision 2026-12-19)**: the playable builds are not exposed while the site and Poof are early; storage for
   marketplace games will be designed later. `playEnabled()` in `playable.ts` turns Play off in a production build unless
   `SHOWCASE_PLAY=1` (under `next dev` Play stays on for local review), and `npm run build` ends with `scripts/strip-play.mjs`,
-  which deletes `out/play/` (the export copies `public/`) unless `SHOWCASE_PLAY=1`. A normal build therefore shows each game's
+  which deletes `play/` from the export (`$POOF_MARKET_DIST_DIR`, else `out/`; the export copies `public/`) unless `SHOWCASE_PLAY=1`,
+  and fails when there is no export to clean. A normal build therefore shows each game's
   clip and the no-build note, and ships no game files.
 - **Tests**: `test/showcase.test.tsx` (facts equal the brief's table, no nulls, every media file exists, the media budget,
   `public/play/` ignored, `playableIds`, `playEnabled` and the build's strip step, the masthead's Showcase link, and the island
