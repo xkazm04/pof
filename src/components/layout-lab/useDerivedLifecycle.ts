@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
+import { useCatalogEpoch } from '@/components/layout-lab/labArtifactCache';
 import type { LifecycleState } from '@/lib/catalog/types';
 
 /** What the tree/header need per entity: the derived state + the evidence behind it. */
@@ -31,11 +32,16 @@ interface ViewRow {
  * move a verdict, and it cannot reach `verified` on its own (the server gates that on a
  * drained L3/L4 gate).
  *
+ * It asks again when the catalog's stored truth moves (a produce, a drain, a refresh), so the tree
+ * never keeps an answer the rail beside it has already left behind.
+ *
  * A failed/absent fetch resolves to an EMPTY map, and callers fall back to the seed's
  * lifecycle — a missing derivation must never be rendered as a state of its own.
  */
 export function useDerivedLifecycle(catalogId: string | null | undefined): DerivedLifecycleMap {
   const [map, setMap] = useState<DerivedLifecycleMap>(() => new Map());
+
+  const epoch = useCatalogEpoch(catalogId);
 
   // Drop the previous catalog's rows the moment the catalog changes — including
   // the change to "no catalog". Done DURING render (React's derive-from-props
@@ -67,7 +73,7 @@ export function useDerivedLifecycle(catalogId: string | null | undefined): Deriv
       }] as const)));
     })();
     return () => { live = false; };
-  }, [catalogId]);
+  }, [catalogId, epoch]);
 
   return map;
 }

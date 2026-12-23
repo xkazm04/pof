@@ -86,6 +86,11 @@ const LOADING_SUMMARY: SummaryCacheEntry = Object.freeze({ loading: true, rows: 
 const summaryStore = new Map<string, SummaryCacheEntry>();
 const summarySeq = new Map<string, number>();
 
+// How many times a catalog's stored truth has MOVED (a produce, a drain, a refresh), as opposed to a fetch
+// landing. A reader that keeps its own derived answer (`useDerivedLifecycle`) asks again when this changes.
+const epochs = new Map<string, number>();
+const bumpEpoch = (catalogId: string) => { epochs.set(catalogId, (epochs.get(catalogId) ?? 0) + 1); };
+
 // Monotonic version bumped on every cache mutation. It is the stable snapshot value
 // the cross-catalog coach aggregation subscribes to (via `useArtifactCacheVersion`),
 // so a whole-project derivation can key its memo on "the cache changed" without each
@@ -237,6 +242,7 @@ export async function refreshArtifacts(catalogId: string, entityId?: string): Pr
     seqByKey.set(catalogId, (seqByKey.get(catalogId) ?? 0) + 1);
     store.delete(catalogId);
   }
+  if (res.ok) bumpEpoch(catalogId);
   // A refresh has just PROVED the server moved, so the catalog's blob-free projection of the
   // same rows is stale by construction — drop it too, or the coach would keep ranking against
   // exactly the truth this refresh disproved.
@@ -266,7 +272,9 @@ export function invalidateArtifacts(catalogId: string, entityId?: string): void 
   // dropped with them — an entity-scoped produce stales the whole-catalog projection exactly
   // as it stales the whole-catalog artifact key above.
   if (dropSummary(catalogId)) changed = true;
-  if (changed) emit();
+  if (!changed) return;
+  bumpEpoch(catalogId);
+  emit();
 }
 
 /**
@@ -285,6 +293,11 @@ export function getCachedArtifacts(catalogId: string, entityId?: string): Artifa
  */
 export function useArtifactCacheVersion(): number {
   return useSyncExternalStore(subscribe, () => version, () => 0);
+}
+
+/** How often this catalog's stored truth has moved in this session (see `epochs`). */
+export function useCatalogEpoch(catalogId: string | null | undefined): number {
+  return useSyncExternalStore(subscribe, () => (catalogId ? epochs.get(catalogId) ?? 0 : 0), () => 0);
 }
 
 /** Subscribe a component to a key's cache entry; triggers a fetch on first read. */
@@ -311,6 +324,7 @@ export function _resetArtifactCache(): void {
   seqByKey.clear();
   summaryStore.clear();
   summarySeq.clear();
+  epochs.clear();
   listeners.clear();
   flushScheduled = false;
   version = 0;
