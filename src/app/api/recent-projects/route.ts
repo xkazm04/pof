@@ -89,17 +89,18 @@ export async function POST(req: NextRequest) {
         | { id: string }
         | undefined;
       const id = listed?.id ?? progressRowId(projectPath);
-      const checklistJson = JSON.stringify(checklistProgress ?? {});
+      // No checklist sent (the project store holds none): the stored one stays, it may be the only copy left.
+      const checklistJson = checklistProgress == null ? null : JSON.stringify(checklistProgress);
 
       db.prepare(`
         INSERT INTO recent_projects (id, project_name, project_path, ue_version, checklist_json, last_opened_at)
-        VALUES (?, ?, ?, ?, ?, datetime('now'))
+        VALUES (@id, @projectName, @projectPath, @ueVersion, COALESCE(@checklistJson, '{}'), datetime('now'))
         ON CONFLICT(id) DO UPDATE SET
           project_name = excluded.project_name,
           ue_version = excluded.ue_version,
-          checklist_json = excluded.checklist_json,
+          checklist_json = COALESCE(@checklistJson, checklist_json),
           last_opened_at = datetime('now')
-      `).run(id, projectName, projectPath, ueVersion ?? DEFAULT_UE_VERSION, checklistJson);
+      `).run({ id, projectName, projectPath, ueVersion: ueVersion ?? DEFAULT_UE_VERSION, checklistJson });
 
       // Return the freshened list so the client can update state without a follow-up GET.
       return apiSuccess({ id, projects: loadRecentProjects(db) });

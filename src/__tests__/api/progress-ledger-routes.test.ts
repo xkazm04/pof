@@ -146,3 +146,21 @@ describe('GET /api/recent-projects counts the real row by the app rule', () => {
     expect(p.checklistTotal).toBeGreaterThan(2);
   });
 });
+
+describe('POST /api/recent-projects save', () => {
+  const save = (extra: Record<string, unknown> = {}) =>
+    recentRoute.POST(json('http://localhost/api/recent-projects', { action: 'save', projectName: 'PoF', projectPath: PROJECT, ueVersion: '5.8.0', ...extra }));
+  const stored = () => (getDb().prepare('SELECT checklist_json AS j FROM recent_projects WHERE project_path = ?').get(PROJECT) as { j: string }).j;
+
+  it('keeps the stored checklist when the caller sends none: the project store holds none any more', async () => {
+    await save({ checklistProgress: { 'arpg-combat': { 'acb-1': true } } });
+    expect((await save()).status).toBe(200);
+    expect(JSON.parse(stored())).toEqual({ 'arpg-combat': { 'acb-1': true } });
+  });
+
+  it('still replaces it when the caller sends one', async () => {
+    await save({ checklistProgress: { 'arpg-combat': { 'acb-1': true } } });
+    await save({ checklistProgress: { 'arpg-combat': { 'acb-2': true } } });
+    expect(JSON.parse(stored())).toEqual({ 'arpg-combat': { 'acb-2': true } });
+  });
+});
