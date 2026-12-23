@@ -50,9 +50,13 @@ INSTRUCTIONS:
 }
 
 export function buildSyncCheckPrompt(doc: LevelDesignDocument, ctx: ProjectContext): string {
-  const roomSummary = doc.rooms.map((r) =>
-    `  - ${r.name} (${r.type}, diff ${r.difficulty}): ${r.linkedFiles.join(', ') || 'no linked files'}`
-  ).join('\n');
+  // Every value the check asks about, and the id the report must name the room by.
+  const roomSummary = doc.rooms.map((r) => [
+    `  - \`${r.id}\` ${r.name} (${r.type}, difficulty ${r.difficulty}, pacing ${r.pacing}): ${r.linkedFiles.join(', ') || 'no linked files'}`,
+    ...(r.spawnEntries.length
+      ? r.spawnEntries.map((s) => `      - ${s.enemyClass} x${s.count}, wave ${s.wave}, delay ${s.spawnDelay}s`)
+      : ['      - no spawns']),
+  ].join('\n')).join('\n');
 
   const header = buildProjectContextHeader(ctx, {
     ...moduleKnowledge('level-design'),

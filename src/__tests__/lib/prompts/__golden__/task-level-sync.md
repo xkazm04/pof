@@ -46,7 +46,9 @@ If your solution depends on a class on the wall, declare it in Wiring Requiremen
 
 LEVEL DESIGN DOC: Crypt of the First King
 ROOMS:
-  - Crypt Antechamber (combat, diff 3): no linked files
+  - `room-1` Crypt Antechamber (combat, difficulty 3, pacing rising): no linked files
+      - AARPGSkeleton x3, wave 1, delay 0s
+      - AARPGSkeletonArcher x2, wave 2, delay 4s
 
 INSTRUCTIONS:
 1. For each room with linked files, read the C++ files and compare against the design doc
