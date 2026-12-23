@@ -26,10 +26,11 @@
  * mtime alone) is visible on the next listing instead of after the TTL.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { stat as fsStat, writeFile as fsWriteFile } from 'node:fs/promises';
+import { rename as fsRename, rm as fsRm, stat as fsStat, writeFile as fsWriteFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildIconList, safeIconName, type GeneratedIcon, type IconOrigin } from './generated-icons';
 import { invalidateListingCache } from './generated-assets';
+import { outputStamp } from './output-stamp';
 
 export type { IconOrigin };
 
@@ -105,12 +106,16 @@ export function parseLegacyRenderSidecar(raw: string): { renderedFrom: string; y
 export interface CommitFs {
   stat(path: string): Promise<{ size: number; mtimeMs: number }>;
   writeFile(path: string, body: string): Promise<void>;
+  rename(from: string, to: string): Promise<void>;
+  remove(path: string): Promise<void>;
   now(): number;
 }
 
 const nodeCommitFs: CommitFs = {
   stat: (p) => fsStat(p),
   writeFile: (p, body) => fsWriteFile(p, body, 'utf-8'),
+  rename: (from, to) => fsRename(from, to),
+  remove: (p) => fsRm(p, { force: true }),
   now: () => Date.now(),
 };
 
@@ -132,6 +137,9 @@ export type CommitLibraryIcon = (
 /**
  * Commit one icon: `write(path)` lays the bytes, then the sidecar is bound to their stat.
  *
+ * `write` gets a temporary path beside the icon (same extension, which picks the image format).
+ * The icon is replaced only by a whole, non-empty file, so a failed cut keeps the old icon.
+ *
  * Throws what `write` throws — and then writes NO sidecar (a record beside bytes that did
  * not land is a checkable claim that checks out wrong). A sidecar write that fails after
  * the bytes landed leaves the icon reading `unrecorded`, which is the truth. The listing
@@ -147,8 +155,16 @@ export async function commitLibraryIcon(
   if (safeIconName(name) == null) throw new Error(`"${name}" is not a servable icon name`);
   const root = dir.replace(/\\/g, '/');
   const path = `${root}/${name}`;
+  const temp = `${root}/.writing-${outputStamp()}-${name}`;
   try {
-    await write(path);
+    try {
+      await write(temp);
+      if ((await fs.stat(temp)).size === 0) throw new Error(`the icon "${name}" was written empty`);
+      await fs.rename(temp, path);
+    } catch (e) {
+      await fs.remove(temp).catch(() => undefined);
+      throw e;
+    }
     const s = await fs.stat(path);
     const record: IconProvenanceRecord = { origin, sizeBytes: s.size, mtimeMs: s.mtimeMs, at: fs.now() };
     await fs.writeFile(`${root}/${provenanceName(name)}`, `${JSON.stringify(record, null, 2)}\n`);

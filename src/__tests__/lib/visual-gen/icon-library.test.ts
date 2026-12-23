@@ -8,7 +8,7 @@
  * at a fresh temp root, so the real `generated/` folder is never read or written.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, statSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, statSync, readdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
@@ -129,10 +129,12 @@ describe('one lister for both reads', () => {
   it('an in-place door commit within the listing TTL is visible on the very next GET', async () => {
     const { commitLibraryIcon } = await lib();
     await commitLibraryIcon(dir, SWORD, bytes('cell'), { kind: 'contact-sheet', sheetUrl: '/s.png', cellIndex: 0 });
+    const stamp = new Date(1_700_000_000_000);
+    utimesSync(dir, stamp, stamp);
     expect(byName(await listed(), SWORD)?.origin?.kind).toBe('contact-sheet'); // warm
-    const stamp = statSync(dir).mtimeMs;
     await commitLibraryIcon(dir, SWORD, bytes('a mesh render of other length'), MESH);
-    expect(statSync(dir).mtimeMs).toBe(stamp); // in place: the dir stamp cannot tell the cache
+    utimesSync(dir, stamp, stamp); // the dir stamp cannot tell the cache; the commit itself must
+    expect(statSync(dir).mtimeMs).toBe(stamp.getTime());
     const after = byName(await listed(), SWORD);
     expect(after?.origin).toMatchObject({ kind: 'mesh-render', renderedFrom: '/m/sword.glb' });
   });
