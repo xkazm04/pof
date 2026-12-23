@@ -6,35 +6,32 @@
 > [docs/agents/bring-a-game-into-poof.md](docs/agents/bring-a-game-into-poof.md) first: how to start
 > Poof, connect its tools, and onboard the game. Everything below describes the app itself.
 
-Poof is an AI-assisted game studio that runs on your machine, for games on any engine: Unreal Engine 5, Godot, or Poof's own browser engine for phones and desktop browsers. It keeps each game's project status (design decisions, problems, evidence, assets) on the Floor Plan, lets the owner compare design variants and pick one in the Decision Studio, and runs content pipelines from idea to engine. The modules below began as a UE5 C++ companion and still serve UE5 games.
+Poof is an AI-assisted game studio that runs on your machine, for games on any engine: Unreal Engine 5, Godot, or Poof's own browser engine for phones and desktop browsers. It keeps each game's project status (design decisions, problems, evidence, assets) on the Floor Plan, lets the owner compare design variants and pick one in the Decision Studio, and runs content pipelines from idea to engine. It began as a UE5 C++ companion and still serves UE5 games.
 
 ## Philosophy
 
-Game development in UE5 C++ is a multi-year, multi-system endeavor. PoF exists to reduce the cognitive overhead by:
+Game development is a multi-year, multi-system endeavor. PoF exists to reduce the cognitive overhead by:
 
-- **Breaking the work down** — every module (combat, animation, loot, UI, audio, etc.) has a curated checklist of implementation steps with embedded UE5 best-practice prompts.
-- **Tracking what's done** — a Feature Matrix records implementation status and quality scores across all modules, so you always know where you stand.
-- **Connecting the dots** — a dependency graph between features surfaces the Next Best Action and prevents building on missing foundations.
-- **Learning from mistakes** — build errors are fingerprinted and stored so the same mistake isn't repeated twice.
-- **Evolving prompts** — an A/B testing engine measures prompt effectiveness and promotes winners automatically.
+- **Breaking the work down**: every kind of content (items, quests, creatures, abilities, zones, music) has its own pipeline of small steps, from the concept brief to the asset in the engine.
+- **Tracking what is done**: a step passes only when its own check has read the result. A check that could not run says so and is never counted as a pass.
+- **Connecting the dots**: the Floor Plan shows each area of a game with what was measured, what is missing and what waits for the owner.
+- **Keeping the evidence**: verdicts, runs and decisions are stored with what they were based on, so a claim can be checked later.
 
 ## Key Features
 
-**Module System** — 37 domain modules across 7 categories (character, combat, loot, animation, materials, level design, AI, multiplayer, asset generation, etc.) each with checklists, quick actions, and knowledge tips. Over 170 checklist items and 100+ quick actions total.
+**Floor Plan** (`/`): one map per game, with a room for each area, record pages, and the Hall, where the owner answers questions and picks between options. See [floor-plan.md](docs/architecture/floor-plan.md).
 
-**Integrated CLI Terminal** — Spawns Claude Code directly from the UI. Domain-specific skill packs are injected into prompts based on context (souls-combat, loot-itemization, projectile-systems, etc.). A callback system (`@@CALLBACK:<id>` markers) lets Claude submit structured results back to the app automatically.
+**Studio**: agents draw up variants of a design question; the owner compares them and picks one. See [studio.md](docs/architecture/studio.md) and [decision-studio.md](docs/architecture/decision-studio.md).
 
-**Feature Matrix** — Per-feature implementation tracking with statuses (implemented / improved / partial / missing), quality scores 1-5, and historical review snapshots. Tracks 300+ unique features with cross-module dependency resolution.
+**Production**: the catalog pipelines. Every step has a view, a Produce action that dispatches Claude or a generator, and an acceptance verdict that is derived, never ticked by hand. See [docs/catalog/index.md](docs/catalog/index.md).
 
-**Evaluator** — 4-pass deep evaluation (ground-truth, structure, quality, performance; plus a 5th combat-trace pass for arpg-combat) with cross-module correlation, pattern extraction, and a finding collector that rolls up issues into actionable fix plans.
+**Pipeline status** (`/status`): how far every step of every pipeline is proven, and by what evidence.
 
-**Game Director** — Session-based analysis that reviews your project holistically, tracks findings over time, and detects regressions between sessions.
+**Agents**: the app starts Claude Code for its own tasks, the build harness works through a plan unattended with its gates, and the [`pof-mcp`](tools/pof-mcp) server gives any agent the same tools without the browser. See [prompts-and-cli.md](docs/architecture/prompts-and-cli.md).
 
-**Prompt Builder** — Composable 6-section prompt architecture (project context, domain context, task instructions, UE5 best practices, output schema, success criteria) ensures consistent, high-quality AI interactions.
+**PoF Bridge**: a live connection to the UE5 companion plugin for manifest data, test execution, snapshots, live coding and compile feedback.
 
-**NBA Engine** — Next Best Action recommendations scored 0-100 across five dimensions: urgency (dependency blockers), success probability (pattern track record), impact (features unblocked), recency (evaluator recommendations), and readiness (dependencies met).
-
-**PoF Bridge** — Live connection to the UE5 companion plugin for real-time manifest data, test execution, snapshot management, live coding, and compilation feedback.
+**Marketplace and the Standard**: genre starters, engine packages and a story player for games that run in the browser. See [START.md](START.md) and [standard.md](docs/architecture/standard.md).
 
 ## Tech Stack
 
@@ -48,7 +45,7 @@ Game development in UE5 C++ is a multi-year, multi-system endeavor. PoF exists t
 | Validation | Zod 4 |
 | Code Highlighting | Shiki |
 | Icons | Lucide React |
-| Virtualization | react-window |
+| 3D | three.js, React Three Fiber |
 | Notifications | Sonner |
 
 ## Getting Started
@@ -76,38 +73,30 @@ npm run validate     # typecheck + lint + test (full CI check)
 
 ```
 src/
-├── app/                 # Next.js App Router + 140+ API routes
+├── app/                 # Next.js App Router: pages and API routes
 ├── components/
-│   ├── cli/             # Terminal UI, task queue, skills, UE5 build parser
-│   ├── layout/          # App shell (TopBar, Sidebar, ModuleRenderer, CLI panel)
-│   ├── modules/         # All feature modules by category
-│   │   ├── content/     # animations, audio, materials, level-design, models, ui-hud
-│   │   ├── core-engine/ # aRPG modules + unique visualization tabs
-│   │   ├── evaluator/   # Quality dashboards, pattern library, GDD compliance
-│   │   ├── game-director/ # Session tracking, regression detection
-│   │   ├── game-systems/  # AI, physics, multiplayer, dialogue, packaging
-│   │   ├── project-setup/ # Project wizard, path browser, build verification
-│   │   ├── visual-gen/    # Asset Studio: forge, material lab, Blender pipeline, scene composer
-│   │   └── shared/      # FeatureMatrix, QuickActions, RoadmapChecklist
-│   └── ui/              # Reusable primitives (Badge, Card, ProgressRing, etc.)
-├── hooks/               # 30+ custom React hooks
-├── lib/                 # Core business logic, DB layers, prompt builders
-│   ├── claude-terminal/ # CLI service, session manager, stream-json parser
-│   ├── evaluator/       # Deep eval engine, finding collector, correlation
-│   ├── pof-bridge/      # UE5 plugin bridge client, connection manager
-│   ├── prompts/         # Per-module prompt builders (animation, material, etc.)
-│   └── *.ts             # NBA engine, event bus, lifecycle, feature defs, etc.
-├── services/            # Cross-store bridges
-├── stores/              # 20 Zustand stores
+│   ├── floor/           # The Floor Plan
+│   ├── layout-lab/      # Cockpit, Studio and Production
+│   ├── status/ story/ studio-3d/ sim/   # The other pages
+│   └── ui/              # Shared primitives
+├── lib/                 # Business logic and SQLite access (*-db.ts)
+│   ├── catalog/         # The pipelines, their checks and the canon
+│   ├── claude-terminal/ # Starts Claude Code and reads its stream
+│   ├── test-gate-runner/ # Runs the engine checks
+│   └── prompts/         # Prompt builders
+├── stores/              # Zustand stores
 └── types/               # TypeScript definitions
+apps/marketplace/        # The marketplace site
+standard/                # Browser engine packages, genre starters, the project standard
+tools/pof-mcp/           # The MCP server
+games/                   # What Poof keeps about each built-in game
 ```
 
+## Documentation
 
-## Module Breakdown and Systems
-
-PoF's 39-module catalog, visualization tabs, evaluator subsystems, CLI/task system, prompt engineering pipeline, NBA engine, database layer, state stores, and API surface are documented in detail in [docs/](docs/) rather than here:
+[docs/README.md](docs/README.md) is the map of all documents. Good places to start:
 
 - [docs/features/README.md](docs/features/README.md) — the current feature/pipeline map
 - [docs/architecture/overview.md](docs/architecture/overview.md) — system architecture and subsystem index
-- [docs/architecture/module-system.md](docs/architecture/module-system.md) — module registry, feature dependency graph, NBA engine
+- [docs/architecture/module-system.md](docs/architecture/module-system.md) — the module registry and the feature dependency graph
 - [docs/catalog/index.md](docs/catalog/index.md) — the catalog pipeline chassis
