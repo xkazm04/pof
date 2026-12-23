@@ -88,15 +88,15 @@ export interface LevelBracketStats {
   avgItemPower: number;
   minItemPower: number;
   maxItemPower: number;
-  /** Percentage of items per rarity */
+  /** Share of the items that dropped AT this level, per rarity */
   rarityDistribution: Record<ItemRarity, number>;
-  /** Percentage of affixes by stat key */
+  /** Share of the affixes rolled AT this level, by stat key */
   affixSaturation: Record<string, number>;
   /** Average CUMULATIVE gear upgrades (equip swaps since Lv1) held by agents at this level */
   avgUpgrades: number;
   /** Distinct agents sampled at this level — 0 means the bracket is UNMEASURED, not zero */
   agents: number;
-  /** Agents whose final level is >= this level (the population behind rarity/affix shares) */
+  /** Agents whose final level is >= this level */
   agentsReached: number;
   /** Gear upgrades made while at this level, per sampled agent (a per-level rate) */
   upgradesPerAgent: number;
@@ -132,8 +132,10 @@ export interface ItemEconomyResult {
   powerCurve: { level: number; avgPower: number; p10: number; p90: number }[];
   /** Affix saturation across all levels */
   globalAffixSaturation: Record<string, number>;
-  /** Rarity inflation: ratio of rare+ items at endgame vs early game */
+  /** Rarity inflation: rare+ share of drops at endgame over the share in `rarityBaseline` (0 until the endgame is sampled) */
   rarityInflation: number;
+  /** The levels the inflation ratio is based on: the first five at which rare+ items drop; null when none did */
+  rarityBaseline: { from: number; to: number } | null;
   durationMs: number;
 }
 
@@ -232,8 +234,6 @@ interface AgentState {
   itemsSeen: number;
   /** Last level this agent was sampled at (a new level counts it once in that bracket) */
   sampledLevel: number;
-  affixCounts: Record<string, number>;
-  rarityCounts: Record<ItemRarity, number>;
 }
 
 function goldPerHourAtLevel(level: number, type: 'faucet' | 'sink'): number {
@@ -259,8 +259,6 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
     hoursPlayed: 0,
     itemsSeen: 0,
     sampledLevel: 0,
-    affixCounts: {},
-    rarityCounts: { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 },
   }));
 
   // Per-level accumulators
@@ -315,11 +313,12 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
         if (!item) continue;
 
         agent.itemsSeen++;
-        agent.rarityCounts[item.baseItem.rarity]++;
-
-        // Track affixes
-        for (const aff of item.affixes) {
-          agent.affixCounts[aff.statKey] = (agent.affixCounts[aff.statKey] ?? 0) + 1;
+        // Tallied in the bracket of the level it dropped at. A per-agent lifetime tally makes every
+        // level read the same shares, so no change between early game and endgame can show.
+        const at = brackets.get(agent.level);
+        if (at) {
+          at.rarityCounts[item.baseItem.rarity]++;
+          for (const aff of item.affixes) at.affixCounts[aff.statKey] = (at.affixCounts[aff.statKey] ?? 0) + 1;
         }
 
         // Equip if better
@@ -353,18 +352,8 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
   // Finalize bracket stats
   const bracketResults: LevelBracketStats[] = [];
   const globalAffixTotal: Record<string, number> = {};
-  let earlyRarePlus = 0;
-  let endgameRarePlus = 0;
-  let earlyTotal = 0;
-  let endgameTotal = 0;
 
-  // Precompute "agents at or above level L" once per level — the bracket aggregation
-  // (rarity + affix) and the power-curve percentiles both need it, and previously each
-  // re-ran agents.filter() per level (a redundant O(maxLevel x playerCount) re-walk).
-  const agentsAtOrAbove = new Map<number, typeof agents>();
-  for (let lvl = 1; lvl <= config.maxLevel; lvl++) {
-    agentsAtOrAbove.set(lvl, agents.filter((a) => a.level >= lvl));
-  }
+  const reached = (lvl: number) => agents.reduce((n, a) => n + (a.level >= lvl ? 1 : 0), 0);
 
   for (let lvl = 1; lvl <= config.maxLevel; lvl++) {
     const b = brackets.get(lvl)!;
@@ -374,7 +363,7 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
         rarityDistribution: { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 },
         affixSaturation: {}, avgUpgrades: 0, avgGold: 0, avgHoursToReach: 0,
         gearReplacementCount: 0, agents: 0,
-        agentsReached: agentsAtOrAbove.get(lvl)!.length, upgradesPerAgent: 0,
+        agentsReached: reached(lvl), upgradesPerAgent: 0,
       });
       continue;
     }
@@ -382,16 +371,9 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
     const avg = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
     const sorted = [...b.powers].sort((a, c) => a - c);
 
-    // Aggregate rarity counts from agents at this level (precomputed once above)
-    const agentsAtLevel = agentsAtOrAbove.get(lvl)!;
-    const rarityDist: Record<ItemRarity, number> = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0 };
-    let totalRarity = 0;
-    for (const a of agentsAtLevel) {
-      for (const r of RARITY_ORDER) {
-        rarityDist[r] += a.rarityCounts[r];
-        totalRarity += a.rarityCounts[r];
-      }
-    }
+    // Shares of what dropped at this level
+    const rarityDist: Record<ItemRarity, number> = { ...b.rarityCounts };
+    const totalRarity = RARITY_ORDER.reduce((s, r) => s + rarityDist[r], 0);
     if (totalRarity > 0) {
       for (const r of RARITY_ORDER) rarityDist[r] = rarityDist[r] / totalRarity;
     }
@@ -399,29 +381,13 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
     // Affix saturation
     const affixSat: Record<string, number> = {};
     let affixTotal = 0;
-    for (const a of agentsAtLevel) {
-      for (const [key, count] of Object.entries(a.affixCounts)) {
-        affixSat[key] = (affixSat[key] ?? 0) + count;
-        globalAffixTotal[key] = (globalAffixTotal[key] ?? 0) + count;
-        affixTotal += count;
-      }
+    for (const [key, count] of Object.entries(b.affixCounts)) {
+      affixSat[key] = count;
+      globalAffixTotal[key] = (globalAffixTotal[key] ?? 0) + count;
+      affixTotal += count;
     }
     if (affixTotal > 0) {
       for (const key of Object.keys(affixSat)) affixSat[key] /= affixTotal;
-    }
-
-    // Rarity inflation tracking
-    if (lvl <= 5) {
-      for (const r of RARITY_ORDER) {
-        if (rarityIndex(r) >= 2) earlyRarePlus += rarityDist[r];
-        earlyTotal++;
-      }
-    }
-    if (lvl >= config.maxLevel - 3) {
-      for (const r of RARITY_ORDER) {
-        if (rarityIndex(r) >= 2) endgameRarePlus += rarityDist[r];
-        endgameTotal++;
-      }
     }
 
     bracketResults.push({
@@ -433,7 +399,7 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
       affixSaturation: affixSat,
       avgUpgrades: Math.round(avg(b.upgrades) * 10) / 10,
       agents: b.agents,
-      agentsReached: agentsAtLevel.length,
+      agentsReached: reached(lvl),
       upgradesPerAgent: Math.round((b.gearReplacements / b.agents) * 100) / 100,
       avgGold: Math.round(avg(b.golds)),
       avgHoursToReach: Math.round(avg(b.hours) * 10) / 10,
@@ -458,10 +424,19 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
     return { level: b.level, avgPower: b.avgItemPower, p10: Math.round(p10 * 10) / 10, p90: Math.round(p90 * 10) / 10 };
   });
 
-  // Rarity inflation ratio
-  const earlyRate = earlyTotal > 0 ? earlyRarePlus / earlyTotal : 0;
-  const endgameRate = endgameTotal > 0 ? endgameRarePlus / endgameTotal : 0;
-  const rarityInflation = earlyRate > 0 ? endgameRate / earlyRate : 1;
+  // Rarity inflation: rare+ share at endgame over the share where rare+ first appears. The item table
+  // gates rare gear by level (none before Lv9), so a fixed Lv1-5 base would be zero, not a baseline.
+  const rarePlus = (b: LevelBracketStats) =>
+    b.rarityDistribution.rare + b.rarityDistribution.epic + b.rarityDistribution.legendary;
+  const meanRarePlus = (list: LevelBracketStats[]) =>
+    list.length > 0 ? list.reduce((s, b) => s + rarePlus(b), 0) / list.length : 0;
+  const firstRare = bracketResults.find((b) => rarePlus(b) > 0)?.level;
+  const rarityBaseline = firstRare === undefined ? null : { from: firstRare, to: Math.min(firstRare + 4, config.maxLevel) };
+  const sampledBrackets = bracketResults.filter((b) => b.agents > 0);
+  const baseRate = rarityBaseline
+    ? meanRarePlus(sampledBrackets.filter((b) => b.level >= rarityBaseline.from && b.level <= rarityBaseline.to)) : 0;
+  const endgameRate = meanRarePlus(sampledBrackets.filter((b) => b.level >= config.maxLevel - 3));
+  const rarityInflation = baseRate > 0 ? endgameRate / baseRate : 0;
 
   // Detect alerts
   const alerts: EconomyAlert[] = [];
@@ -540,6 +515,7 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
     powerCurve,
     globalAffixSaturation,
     rarityInflation,
+    rarityBaseline,
     durationMs: performance.now() - start,
   };
 }

@@ -42,13 +42,14 @@ describe('economyVerdicts — unmeasured is not a pass', () => {
     }
   });
 
-  it('case 2: a 10-level cap measures the endgame and rarity inflation passes near 1.0x', () => {
+  it('case 2: a 10-level cap measures the endgame and rarity inflation passes against its own baseline', () => {
     const v = byFamily(economyVerdicts(TEN_LEVEL_RESULT), 'rarity-inflation');
     expect(v.state).toBe('pass');
     expect(v.value).not.toBeNull();
-    expect(v.value!).toBeGreaterThanOrEqual(0.9);
-    expect(v.value!).toBeLessThanOrEqual(1.1);
-    const early = /early Lv1-5: (\d+) of \d+ agents/.exec(v.basis);
+    // Rare gear starts at Lv9 in the item table, so two of the four endgame levels (Lv7-10) drop none.
+    expect(v.value!).toBeGreaterThan(0.3);
+    expect(v.value!).toBeLessThan(0.7);
+    const early = /baseline Lv9-10: (\d+) of \d+ agents/.exec(v.basis);
     const endgame = /endgame Lv7-10: (\d+) of \d+ agents/.exec(v.basis);
     expect(early).not.toBeNull();
     expect(endgame).not.toBeNull();

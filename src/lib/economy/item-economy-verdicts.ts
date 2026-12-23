@@ -79,9 +79,10 @@ function windowCoverage(result: ItemEconomyResult, from: number, to: number): Wi
   };
 }
 
-/** Early window Lv1-5 (as the engine's inflation ratio uses it). */
+/** Baseline window of the engine's inflation ratio: where rare+ first drops, or Lv1-5 when it never did. */
 export function earlyCoverage(result: ItemEconomyResult): WindowCoverage {
-  return windowCoverage(result, 1, Math.min(5, result.config.maxLevel));
+  const { from, to } = result.rarityBaseline ?? { from: 1, to: Math.min(5, result.config.maxLevel) };
+  return windowCoverage(result, from, to);
 }
 
 /** Endgame window Lv(max-3)-max (as the engine's inflation ratio uses it). */
@@ -152,7 +153,7 @@ export function economyVerdicts(result: ItemEconomyResult): EconomyVerdict[] {
   }
   const obsolete = settle('rarity-obsolescence', endgame.measured && legendary > 0.15, 'critical', endgame,
     legendary, 0.15, legendaryLevel,
-    `legendary share of drops seen by agents at endgame; ${endBasis}; ${run}`);
+    `legendary share of the drops at an endgame level; ${endBasis}; ${run}`);
 
   // Modifier saturation: largest single affix share of every affix rolled.
   const pool = Object.entries(result.globalAffixSaturation).sort(([, a], [, b]) => b - a);
@@ -161,14 +162,14 @@ export function economyVerdicts(result: ItemEconomyResult): EconomyVerdict[] {
     pool.length ? topShare : null, 0.2, null,
     `largest single affix "${topStat}" is ${pct(topShare)} of the rolled pool, ${sampledRange}; ${endBasis}; ${run}`);
 
-  // Rarity inflation: rare+ share at endgame over early game (engine ratio), 3x warn / 5x critical.
+  // Rarity inflation: rare+ share at endgame over its baseline window (engine ratio), 3x warn / 5x critical.
   const both = early.measured && endgame.measured;
   const inflation = result.rarityInflation;
   const inflated = both && inflation > 3;
   const inflationVerdict = settle('rarity-inflation', inflated, inflation > 5 ? 'critical' : 'warn',
     both ? endgame : { ...endgame, measured: false },
     inflation, inflation > 5 ? 5 : 3, maxLevel,
-    `rare+ share ${describeWindow('early', early)} vs ${endBasis}; ${run}`);
+    `rare+ share of drops, ${endBasis}, against the levels where rare+ first drops (${describeWindow('baseline', early)}); ${run}`);
 
   // Upgrade drought: gear upgrades made AT each level per sampled agent (cap level excluded —
   // agents stop there, so it only samples the ding hour).
@@ -193,7 +194,7 @@ export interface RunSummary {
   midPower: number | null;
   /** null when the cap bracket was never sampled — never a measured-looking 0 */
   endgamePower: number | null;
-  /** null unless both the early and endgame windows are sampled */
+  /** null unless both the baseline and endgame windows are sampled */
   rarityInflation: number | null;
   findings: number;
   criticalCount: number;
