@@ -349,13 +349,15 @@ function simulateAgentHour(
 
   // Item drops (simplified: accumulate in inventory for vendor sale tracking)
   const availableItems = items.filter((it) => agent.level >= it.minLevel);
-  const totalWeight = availableItems.reduce((sum, it) => sum + it.dropWeight * mods.dropMul, 0);
-  const dropsPerHour = Math.round(12 * agent.efficiencyMul + rng() * 4);
+  const totalWeight = availableItems.reduce((sum, it) => sum + it.dropWeight, 0);
+  // The philosophy scales HOW MANY items drop. Scaling every weight instead changes nothing: it
+  // cancels against the total.
+  const dropsPerHour = Math.round((12 * agent.efficiencyMul + rng() * 4) * mods.dropMul);
 
   for (let i = 0; i < dropsPerHour; i++) {
     let roll = rng() * totalWeight;
     for (const item of availableItems) {
-      roll -= item.dropWeight * mods.dropMul;
+      roll -= item.dropWeight;
       if (roll <= 0) {
         agent.inventory[item.id] = (agent.inventory[item.id] ?? 0) + 1;
         acc.ledger.itemsProduced++;
