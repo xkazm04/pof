@@ -6,8 +6,10 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { readProduceDirection } from '@/lib/catalog/produceDirection';
-import type { ArtifactRevision } from '@/lib/pipeline-artifacts-db';
-import { useLabStep } from '../../labPipelineStore';
+import type { ArtifactRevision, PipelineArtifact } from '@/lib/pipeline-artifacts-db';
+import { useLabPipelineStore, useLabStep } from '../../labPipelineStore';
+import { invalidateArtifacts } from '../../labArtifactCache';
+import { toLabArtifacts } from '../../labCatalogRefresh';
 import { diffRevision } from './revisionDiff';
 import { RevisionCompare, levelOf, wouldGradeWord, type RevisionDryRun } from './RevisionCompare';
 import type { LabTheme } from '../../theme';
@@ -45,7 +47,7 @@ export function StepHistoryPanel({ t, catalogId, entityId, step, onRestored }: {
   catalogId: string;
   entityId: string;
   step: string;
-  /** Called after a successful restore so the caller can re-read server truth. */
+  /** Called after a successful restore. The panel itself adopts the restored version. */
   onRestored?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -94,9 +96,15 @@ export function StepHistoryPanel({ t, catalogId, entityId, step, onRestored }: {
     setNotice(null);
     setRestoreFailure(null);
     try {
-      const res = await apiFetch<{ artifact: { status: string }; regraded: boolean; archivedStatus: string }>(
+      const res = await apiFetch<{ artifact: PipelineArtifact; regraded: boolean; archivedStatus: string }>(
         REVISIONS_URL, postJson({ revisionId: rev.id }),
       );
+      // Hydration never overwrites local content, so the restored version is adopted here, its own
+      // candidate history included. Otherwise the newer output stays on screen under this verdict.
+      if (res.artifact.data) {
+        useLabPipelineStore.getState().adoptServer(entityId, step, toLabArtifacts([res.artifact])[0].artifact, { replaceHistory: true });
+      }
+      invalidateArtifacts(catalogId, entityId);
       // A restore brings back CONTENT, not a verdict — say so whenever the two differ.
       setNotice(
         res.regraded && res.artifact.status !== res.archivedStatus

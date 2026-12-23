@@ -72,6 +72,21 @@ describe('<StepHistoryPanel />', () => {
     expect(JSON.parse(String((posted?.[1] as RequestInit).body))).toEqual({ revisionId: 1 });
   });
 
+  it('puts the restored content and its verdict on screen, not only a notice', async () => {
+    useLabPipelineStore.setState({
+      byEntity: { e1: { 'Concept Brief': { done: true, data: { brief: 'v9', genHistory: ['new'] }, ueAssets: ['/Game/New'], at: '2026-09-28T10:00:00.000Z', status: 'pass' } } },
+    });
+    stubRoutes([rev(1)], { artifact: { ...rev(1), status: 'fail', reason: 'too short', updatedAt: '2026-10-01T10:00:00.000Z' }, regraded: true, archivedStatus: 'pass' });
+    renderPanel();
+    fireEvent.click(screen.getByTestId('step-history-toggle'));
+    fireEvent.click(await screen.findByTestId('step-history-restore'));
+    await screen.findByTestId('step-history-notice');
+    expect(useLabPipelineStore.getState().byEntity.e1['Concept Brief'])
+      .toMatchObject({ data: { brief: 'v1' }, ueAssets: [], status: 'fail', reason: 'too short' });
+    expect(useLabPipelineStore.getState().byEntity.e1['Concept Brief'].data).not.toHaveProperty('genHistory');
+    useLabPipelineStore.setState({ byEntity: {} });
+  });
+
   it('reports when the restore re-graded to a DIFFERENT verdict than the archive carried', async () => {
     stubRoutes([rev(1, { status: 'pass' })], { artifact: { status: 'fail' }, regraded: true, archivedStatus: 'pass' });
     renderPanel();
