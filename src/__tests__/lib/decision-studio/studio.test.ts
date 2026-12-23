@@ -237,6 +237,41 @@ describe('submit', () => {
     expect(listExplorations(g)[0].rounds[1].variants[0].source).toEqual({ seat: 'Fable 5.2 high', model: 'claude-fable-5-2', effort: 'high' });
   });
 
+  /** The runner double: every start is a new running run, readable by id. */
+  const runningRuns = () => {
+    const runs = new Map<string, CouncilRun>();
+    port.startCouncilRun.mockImplementation((input: CouncilRunInput): CouncilRun => {
+      const run: CouncilRun = {
+        id: `live-${++n}`, mode: input.mode, brief: input.brief, seats: input.seats, blind: true, origin: input.origin,
+        outDir: input.outDir, state: 'running', createdAt: T0.toISOString(), outputs: [],
+      };
+      runs.set(run.id, run);
+      return run;
+    });
+    port.readCouncilRun.mockImplementation((id: string) => runs.get(id) ?? null);
+    return runs;
+  };
+  const PRESET = 'fable-high-vs-astra-xhigh';
+
+  it('a second council round is refused while one is running, and allowed once the first is finished', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const runs = runningRuns();
+    const ask = () => submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'Two more ways', preset: PRESET, kind: 'text' } });
+    const first = must(ask());
+    const twice = ask();
+    expect(port.startCouncilRun).toHaveBeenCalledTimes(1);
+    expect(twice).toMatchObject({ ok: false, status: 409 });
+    if (!twice.ok) expect(twice.error).toMatch(/already working/);
+
+    const run = runs.get(first.councilRunId as string) as CouncilRun;
+    runs.set(run.id, { ...run, state: 'done', outputs: [{ id: 'o1', runId: run.id, seatId: 's1', label: 'A', state: 'done', kind: 'text', text: 'Paper dolls' }] });
+    must(ask());
+    expect(port.startCouncilRun).toHaveBeenCalledTimes(2);
+    expect(listExplorations(g)[0].rounds.map((r) => r.id)).toContain(first.roundId);
+  });
+
   it('a note travels with a pick: stored on the exploration and appended to the decision answer', () => {
     const g = freshGame();
     onboard(g);

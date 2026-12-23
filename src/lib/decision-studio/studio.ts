@@ -367,6 +367,12 @@ function keptImageRefs(gameId: string, ex: Exploration): string[] {
 
 interface CouncilPlan { input: CouncilRunInput; roundId: string; direction: string; blind: boolean }
 
+/** Ids of the council runs still working on an exploration. */
+function runningCouncilRuns(db: ReturnType<typeof getStudioDb>, explorationId: string): string[] {
+  return (db.prepare(`SELECT run_id FROM studio_council_runs WHERE exploration_id = ? AND state = 'running'`).all(explorationId) as { run_id: string }[])
+    .map((r) => r.run_id);
+}
+
 export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {}): StudioResult<SubmitResult> {
   let reveal: string[] = [];
   let council: CouncilPlan | null = null;
@@ -414,6 +420,10 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
     if (more?.preset) {
       presetSeatList = presetSeats(more.preset);
       if (!presetSeatList) refuse(`unknown council preset ${JSON.stringify(more.preset)}`);
+      // Seats are paid: a double click or a second tab must not start the same council twice. Land a finished run first,
+      // so only one that is still working stands in the way.
+      syncRounds(gameId, opts.now);
+      if (runningCouncilRuns(db, ex.id).length) refuse('the council is already working on this decision; wait for its round, then ask for more', 409);
     }
 
     return db.transaction((): SubmitResult => {
