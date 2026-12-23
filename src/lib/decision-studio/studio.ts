@@ -558,16 +558,19 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
   const variants: VariantInput[] = [];
   const errors: string[] = [];
   for (const o of run.outputs) {
-    if (o.state !== 'done') { errors.push(`${o.label}: ${o.error ?? o.state}`); continue; }
+    // A stopped seat's kept work (`partial`) lands too, named unfinished: it was paid for and the owner can still judge it.
+    const unfinished = o.state === 'failed' && o.partial === true;
+    if (o.state !== 'done') errors.push(`${o.label}: ${o.error ?? o.state}`);
+    if (o.state !== 'done' && !unfinished) continue;
     const seat = seats.get(o.seatId);
     const files = outputFiles(dir, o.seatId, o.files);
     const text = (o.text ?? '').trim();
     const first = text.split(/\r?\n/).find((l) => l.trim())?.trim();
-    const summary = (first ?? `Variant ${o.label}`).slice(0, SUMMARY_MAX);
+    const summary = (unfinished ? `Unfinished: ${first ?? 'this seat was stopped before it was done'}` : first ?? `Variant ${o.label}`).slice(0, SUMMARY_MAX);
     if (o.kind !== 'text' && files.length === 0) { errors.push(`${o.label}: no files on disk`); continue; }
     variants.push({
       kind: o.kind, summary,
-      ...(text && text !== first ? { body: text.slice(0, BODY_MAX) } : {}),
+      ...(text && text !== summary ? { body: text.slice(0, BODY_MAX) } : {}),
       ...(files.length ? { files } : {}),
       ...(seat ? { source: { seat: seat.label, model: seat.model, ...(seat.effort ? { effort: seat.effort } : {}) } } : {}),
     });

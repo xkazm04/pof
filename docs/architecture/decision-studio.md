@@ -39,7 +39,8 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   "(picked in Decision Studio: <dimension> round <n> <label>)", with a history line and an inbox
   item for the agent.
 - `GET /api/games/[gameId]/studio` lists explorations and pending requests, and lands finished
-  studio-origin council runs as rounds (`syncRounds`).
+  studio-origin council runs as rounds (`syncRounds`). A seat that was stopped with work on disk (`partial`) lands as a
+  variant whose summary starts with "Unfinished:".
 - **Notes and answers** (2026-12-18): `StudioSubmit.note` travels with any submit, stored as
   `Exploration.ownerNote` (latest wins, history in `studio_notes`), appended to the answer on a pick
   and added to the council prompt on "more"; a note with no pick queues a `studio_requests` row whose

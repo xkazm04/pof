@@ -313,6 +313,42 @@ describe('submit', () => {
     if (!r.ok) expect(r.error).toMatch(/could not be recorded, so it was stopped/);
   });
 
+  it('work kept from a stopped seat lands as a variant that says it is unfinished', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const runs = runningRuns();
+    const { councilRunId } = must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'Two pages', preset: PRESET, kind: 'spike' } }));
+    const run = runs.get(councilRunId as string) as CouncilRun;
+    for (const s of ['s1', 's2']) {
+      fs.mkdirSync(path.join(run.outDir, s), { recursive: true });
+      fs.writeFileSync(path.join(run.outDir, s, 'index.html'), `<p>${s}</p>`);
+    }
+    runs.set(run.id, {
+      ...run, state: 'done', outputs: [
+        { id: 'o1', runId: run.id, seatId: 's1', label: 'A', state: 'done', kind: 'spike', files: ['s1/index.html'], text: 'A calm page' },
+        { id: 'o2', runId: run.id, seatId: 's2', label: 'B', state: 'failed', kind: 'spike', files: ['s2/index.html'], error: 'timeout after 40 min', partial: true },
+      ],
+    });
+    const round = listExplorations(g)[0].rounds[1];
+    expect(round.variants.map((v) => v.files)).toEqual([['s1/index.html'], ['s2/index.html']]);
+    expect(round.variants[1].summary).toBe('Unfinished: this seat was stopped before it was done');
+    expect(listCouncilRuns(g)[0].note).toMatch(/B: timeout after 40 min/);
+  });
+
+  it('a council answer on one long line is kept whole in the body', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const runs = runningRuns();
+    const { councilRunId } = must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'Say why', preset: PRESET, kind: 'text' } }));
+    const text = `${'reason '.repeat(130)}and the conclusion`;
+    const run = runs.get(councilRunId as string) as CouncilRun;
+    runs.set(run.id, { ...run, state: 'done', outputs: [{ id: 'o1', runId: run.id, seatId: 's1', label: 'A', state: 'done', kind: 'text', text }] });
+    const [v] = listExplorations(g)[0].rounds[1].variants;
+    expect(v.body).toBe(text);
+  });
+
   it('a note travels with a pick: stored on the exploration and appended to the decision answer', () => {
     const g = freshGame();
     onboard(g);
