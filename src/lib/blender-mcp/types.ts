@@ -93,7 +93,9 @@ export interface ExecuteOutput {
 
 // ─── Assets ─────────────────────────────────────────────────────────────────
 
-export type AssetSource = 'polyhaven' | 'sketchfab';
+/** The one list of asset sources; the type and the route guard derive from it. */
+export const ASSET_SOURCES = ['polyhaven', 'sketchfab'] as const;
+export type AssetSource = (typeof ASSET_SOURCES)[number];
 
 export interface AssetResult {
   id: string;
