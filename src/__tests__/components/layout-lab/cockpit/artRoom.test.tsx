@@ -39,7 +39,7 @@ function stubFetch() {
   vi.stubGlobal('fetch', fn);
   return fn;
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 const card = (id: string) => screen.getAllByTestId('art-image').find((c) => c.getAttribute('data-id') === id)!;
 
 describe('ArtRoom', () => {
@@ -71,6 +71,19 @@ describe('ArtRoom', () => {
     expect(url).toBe('/api/games/gtai/art');
     expect(JSON.parse(init.body as string)).toEqual({ round: 'r2-rivet', verdicts: [{ id: 'r2-rivet__b', verdict: 'drop', comment: 'too busy' }] });
     expect((init.headers as Record<string, string>)['x-voice-gate']).toBe('tok');
+  });
+
+  it('unsent keeps, drops and comments are still there after leaving the tab and coming back', async () => {
+    stubFetch();
+    const first = render(<ArtRoom gameId="gtai" />);
+    await screen.findByTestId('art-round');
+    fireEvent.click(within(card('r2-rivet__b')).getByTestId('art-drop'));
+    fireEvent.change(within(card('r2-rivet__c')).getByRole('textbox'), { target: { value: 'redo the hands' } });
+    first.unmount();
+    render(<ArtRoom gameId="gtai" />);
+    await screen.findByTestId('art-round');
+    expect(within(card('r2-rivet__b')).getByTestId('art-drop').getAttribute('aria-pressed')).toBe('true');
+    expect((within(card('r2-rivet__c')).getByRole('textbox') as HTMLInputElement).value).toBe('redo the hands');
   });
 
   it('a click opens the large view in a dialog carrying the same toggles', async () => {

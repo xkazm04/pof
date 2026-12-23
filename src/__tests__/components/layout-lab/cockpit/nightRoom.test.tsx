@@ -53,7 +53,7 @@ function stubFetch(h: { list?: Res; page?: Res; gate?: Res; save?: Res } = {}) {
 }
 const posts = (fn: ReturnType<typeof stubFetch>) =>
   fn.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST') as [string, RequestInit][];
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 const room = () => render(<NightRoom t={LIGHT} gameId="gtai" />);
 const call = (key: string) => screen.getAllByTestId('night-call').find((c) => c.getAttribute('data-key') === key)!;
 const choose = (key: string, choice: string) => fireEvent.click(within(call(key)).getByTestId(`night-choice-${choice}`));
@@ -123,6 +123,40 @@ describe('NightRoom', () => {
     expect((init.headers as Record<string, string>)['x-voice-gate']).toBe('tok');
   });
 
+  it('a note with no answer is not sent, and it is still there after the submit', async () => {
+    const fn = stubFetch();
+    room();
+    await screen.findByTestId('night-roster');
+    fireEvent.click(screen.getAllByTestId('night-roster-item')[2]);
+    fireEvent.click(within(call('shared#0')).getByRole('button', { name: /note/i }));
+    fireEvent.change(within(call('shared#0')).getByRole('textbox'), { target: { value: 'ask me tomorrow' } });
+    fireEvent.click(screen.getAllByTestId('night-roster-item')[1]);
+    choose('hud#0', 'no');
+    await submitReady();
+    // The page is read again after the submit, as the server does it: a new read time, the answer recorded.
+    const rec = page();
+    const fresh = page({ readAt: '2026-12-13T09:00:00Z', verdicts: { ...rec.verdicts!, calls: [...rec.verdicts!.calls, { key: 'hud#0', question: 'Bigger ammo font?', choice: 'no' }] } });
+    fn.mockImplementation((url: string, init?: RequestInit) => Promise.resolve({ json: () => Promise.resolve(
+      url.endsWith('/decisions/gate') ? { success: true, data: { token: 'tok' } } : init?.method === 'POST' ? { success: true, data: {} }
+        : url.endsWith('/nights') ? { success: true, data: list() } : { success: true, data: fresh }) }));
+    fireEvent.click(screen.getByTestId('night-submit'));
+    await waitFor(() => expect(screen.getByTestId('night-submit-bar').textContent).toContain('nothing new to send'));
+    fireEvent.click(screen.getAllByTestId('night-roster-item')[2]);
+    expect((within(call('shared#0')).getByRole('textbox') as HTMLInputElement).value).toBe('ask me tomorrow');
+  });
+
+  it('unsent answers are still there after leaving the tab and coming back', async () => {
+    stubFetch();
+    const first = room();
+    await screen.findByTestId('night-roster');
+    fireEvent.click(screen.getAllByTestId('night-roster-item')[1]);
+    choose('hud#0', 'no');
+    first.unmount();
+    room();
+    await screen.findByTestId('night-roster');
+    expect(screen.getByTestId('night-submit-bar').textContent).toContain('1 new or changed');
+  });
+
   it('changing a recorded choice asks first, names the change, and posts only after the confirm', async () => {
     const fn = stubFetch();
     room();
@@ -159,6 +193,7 @@ describe('NightRoom', () => {
     expect((await screen.findByTestId('cockpit-gate-note')).textContent).toContain('gate is browser-only');
     expect((screen.getByTestId('night-submit') as HTMLButtonElement).disabled).toBe(true);
     cleanup();
+    sessionStorage.clear(); // a new visit: the unsent answer above would come back
 
     stubFetch({ save: { success: false, error: 'Human gate: token expired' } });
     room();

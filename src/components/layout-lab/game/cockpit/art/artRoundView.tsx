@@ -13,10 +13,14 @@ import type { ArtRound } from '@/lib/games/art/artTypes';
 import { postArtVerdicts, type GateState } from '../cockpitData';
 import { CockpitGateNote } from '../cockpitGateNote';
 import { ArtImageCard, ArtVerdictToggles } from './artImageCard';
-import { artSubmitBody, commentOnly, initialArtDraft, judgedCount, setArtComment, toggleArtVerdict, type ArtDraft } from './artDraft';
+import { artSubmitBody, commentOnly, initialArtDraft, judgedCount, setArtComment, toggleArtVerdict, type ArtAnswer } from './artDraft';
+import { useCockpitDraft } from '../cockpitDraft';
+
+const NO_ANSWER: ArtAnswer = { comment: '' };
 
 export function ArtRoundView({ gameId, round, gate, onSubmitted }: { gameId: string; round: ArtRound; gate: GateState; onSubmitted: () => void }) {
-  const [draft, setDraft] = useState<ArtDraft>(() => initialArtDraft(round));
+  const saved = useMemo(() => initialArtDraft(round), [round]);
+  const { draft, setDraft, sent } = useCockpitDraft<ArtAnswer>(`pof:art-draft:${gameId}:${round.round}`, saved, NO_ANSWER);
   const [large, setLarge] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +33,9 @@ export function ArtRoundView({ gameId, round, gate, onSubmitted }: { gameId: str
     setBusy(true); setError(null);
     void postArtVerdicts(gameId, body, gate.token).then((r) => {
       setBusy(false);
-      if (r.ok) onSubmitted(); else setError(r.error);
+      if (!r.ok) { setError(r.error); return; }
+      sent(body.verdicts.map((v) => v.id));
+      onSubmitted();
     });
   };
 

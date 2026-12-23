@@ -18,12 +18,16 @@ import { CockpitGateNote } from '../cockpitGateNote';
 import { CockpitRoster, type RosterItem } from '../cockpitRoster';
 import { NightHowToPlay } from './nightHowToPlay';
 import { NightCalls, NightLaneDetail } from './nightLaneDetail';
-import { SHARED_ID, allCalls, answered, initialDraft, overwrites, recordedOf, setNote, submitBody, toggleChoice, type NightDraft } from './nightDraft';
+import { SHARED_ID, allCalls, answered, initialDraft, overwrites, recordedOf, setNote, submitBody, toggleChoice, type NightAnswer } from './nightDraft';
+import { useCockpitDraft } from '../cockpitDraft';
+
+const NO_ANSWER: NightAnswer = { note: '' };
 
 export function NightPageView({ t, gameId, page, gate, onSubmitted, initialLane }: {
   t: LabTheme; gameId: string; page: NightPage; gate: GateState; onSubmitted: () => void; initialLane?: string;
 }) {
-  const [draft, setDraft] = useState<NightDraft>(() => initialDraft(page));
+  const saved = useMemo(() => initialDraft(page), [page]);
+  const { draft, setDraft, sent } = useCockpitDraft<NightAnswer>(`pof:night-draft:${gameId}:${page.night}`, saved, NO_ANSWER);
   const [selected, setSelected] = useState<string | null>(
     (initialLane && page.lanes.some((l) => l.id === initialLane) ? initialLane : null)
       ?? page.lanes[0]?.id ?? (page.sharedCalls.length ? SHARED_ID : null));
@@ -49,6 +53,7 @@ export function NightPageView({ t, gameId, page, gate, onSubmitted, initialLane 
     if (!gate.token) throw new Error(gate.error ?? 'the page gate is not open yet');
     const r = await postNightVerdicts(gameId, page.night, body, gate.token);
     if (!r.ok) throw new Error(r.error);
+    sent(body.calls.map((c) => c.key));
     onSubmitted();
   };
   const submit = () => {
