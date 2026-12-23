@@ -465,6 +465,13 @@ version signal and invalidation path. Known divergence, measured: a step existin
 reports the persisted verdict rather than a client re-grade — 786 of 817 rows identical, all 31
 differences in `items`, the one bespoke catalog the server cannot grade.
 
+**`?all=1`** (2026-12-23) answers every catalog in one request, `{ catalogs: { [id]: { rows } | { error } } }`:
+one unreadable catalog reports for itself and the others still answer. It must be said (an absent or empty
+`catalogId` stays a 400) and takes no other scope. `labArtifactCache.ensureSummaries` uses it when more
+catalogs are missing than the browser reads side by side (6), and keeps one entry, sequence and error per
+catalog. /status reads this way: 39 API requests on first load -> 5, the read itself 1044 ms -> 31 ms
+(median of 9, interleaved, dev server, 35 catalogs). The lab's coach still reads per catalog.
+
 **Stored content hash** (2026-09-29, the follow-up above, done): `pipeline_artifacts.content_hash` is a
 stored read model of `data` (`stepContentHash`). `upsertArtifact` stamps it in the same upsert; `ensureTable`
 adds the column to an old-DDL DB and backfills every NULL or foreign-`CONTENT_HASH_SCHEME` row in one
