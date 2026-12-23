@@ -38,6 +38,8 @@ export function useLayerStack(): LayerStack {
   const liftFrom = useRef<HTMLElement | null>(null);
   const settleOnClose = useRef(false);
   const revisit = useRef(false);
+  /** The studio visit's picker held the focus when its frame changed (the scene is drawn anew): it keeps it. */
+  const picking = useRef(false);
 
   const commit = useCallback((next: readonly Scene[]) => {
     stackRef.current = next;
@@ -53,7 +55,9 @@ export function useLayerStack(): LayerStack {
     d.setAttribute('aria-label', LAYER_TITLES[current.key]);
     if (!d.open) d.showModal();
     d.scrollTop = current.y ?? 0;
-    d.querySelector<HTMLElement>('.go-back')?.focus({ preventScroll: true });
+    const picked = picking.current ? d.querySelector<HTMLElement>('.dev-select .chosen') : null;
+    picking.current = false;
+    (picked ?? d.querySelector<HTMLElement>('.go-back'))?.focus({ preventScroll: true });
     slideIn(d.querySelector('.layer-body'), revisit.current);
     revisit.current = false;
   }, [stack]);
@@ -147,6 +151,7 @@ export function useLayerStack(): LayerStack {
     (arg: string) => {
       const s = stackRef.current;
       const top = s.at(-1);
+      picking.current = !!document.activeElement?.closest('.dev-select');
       if (top) commit([...s.slice(0, -1), { ...top, arg }]);
     },
     [commit],

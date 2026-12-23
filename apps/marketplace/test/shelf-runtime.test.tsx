@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// A page link keeps what its address says after the `?`: a page turn to one showcase game must not land on another.
+// The page runtime around server-rendered markup. A page link keeps what its address says after the `?`: a page turn to
+// one showcase game must not land on another. And the studio visit keeps the keyboard on the drawing just picked.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -23,6 +24,28 @@ afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
+});
+
+it('picking a drawing in the studio visit leaves the focus on it', () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  act(() =>
+    root.render(
+      <ShelfRuntime stage="A" view="home" catalog={{ frameworks: shelfFrameworks(), genres: shelfGenres() }} real={realGame()}>
+        <button type="button" data-act="real:0">
+          In development
+        </button>
+      </ShelfRuntime>,
+    ),
+  );
+  act(() => document.querySelector<HTMLButtonElement>('[data-act]')!.click());
+  expect(document.activeElement?.className).toBe('go-back');
+  const third = document.querySelectorAll<HTMLButtonElement>('.dev-select button')[2]!;
+  third.focus();
+  act(() => third.click());
+  expect(document.activeElement).toBe(document.querySelectorAll('.dev-select button')[2]);
+  expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
 });
 
 it('turns to the full address of the link', () => {
