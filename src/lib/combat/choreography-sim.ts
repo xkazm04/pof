@@ -5,7 +5,7 @@ import {
   BASE_PLAYER_ATTRIBUTES,
   PLAYER_LEVEL_SCALING,
 } from './definitions';
-import { createRNG } from './simulation-engine';
+import { chooseEnemyAbility, createRNG, regenMana } from './simulation-engine';
 import { calculateDamage } from './damage';
 import { computeTensionCurve, type MeasuredTensionCurve } from './tension-curve';
 import { deriveEncounterFindings, type EncounterFinding } from './encounter-findings';
@@ -133,6 +133,9 @@ export function simulateEncounter(
       hp,
       maxHP: hp,
       attrs: enemyAttrs,
+      abilities: arch.abilities,
+      cooldowns: {} as Record<string, number>,
+      stunUntil: 0,
       nextAttack: (waves[e.waveIndex]?.spawnTimeSec ?? 0) + 0.5 + rng() * 1.5,
       alive: true,
     };
@@ -142,9 +145,12 @@ export function simulateEncounter(
   const elements: Array<'Physical' | 'Fire' | 'Ice' | 'Lightning'> = ['Physical', 'Fire', 'Ice', 'Lightning'];
   let totalDuration = 0;
 
-  // Tick simulation at 0.2s resolution
+  // Tick simulation at 0.2s resolution. What an enemy does (which attack, its cooldown and mana,
+  // the stun it brings) is the fight simulator's own rule, so both describe the same enemy.
   const maxTime = 60;
+  const dt = 0.2;
   let playerNextAction = 0;
+  let playerStunUntil = 0;
   const abilityCooldowns: Record<string, number> = {};
 
   // Build a target AttributeSet for the player (used when enemies attack)
@@ -155,7 +161,7 @@ export function simulateEncounter(
     armor: Math.round(playerAttrs.armor * tuning.playerArmorMul),
   };
 
-  for (let t = 0; t < maxTime; t += 0.2) {
+  for (let t = 0; t < maxTime; t += dt) {
     const activeEnemies = enemyInstances.filter(
       (e) => e.alive && (waves[e.waveIndex]?.spawnTimeSec ?? 0) <= t,
     );
@@ -172,7 +178,7 @@ export function simulateEncounter(
     }
 
     // Player attacks
-    if (t >= playerNextAction && activeEnemies.length > 0) {
+    if (t >= playerNextAction && t >= playerStunUntil && activeEnemies.length > 0) {
       const available = abilities.filter((a) => (abilityCooldowns[a.id] ?? 0) <= t);
       const ability = available.sort((a, b) => b.baseDamage - a.baseDamage)[0] ?? abilities[0];
       const target = activeEnemies[0];
@@ -184,6 +190,7 @@ export function simulateEncounter(
       target.hp -= dmg;
       target.attrs.health = target.hp;
       if (target.hp <= 0) target.alive = false;
+      if (ability.appliesStun) target.stunUntil = t + ability.appliesStun;
 
       const element = ability.id === 'ga-fireball' ? 'Fire' : elements[Math.floor(rng() * 2)];
 
@@ -234,15 +241,17 @@ export function simulateEncounter(
 
     // Enemy attacks
     for (const enemy of activeEnemies) {
-      if (t < enemy.nextAttack || !enemy.alive) continue;
+      if (t < enemy.nextAttack || t < enemy.stunUntil || !enemy.alive) continue;
 
-      const ability = enemy.arch.abilities[0];
+      const ability = chooseEnemyAbility(enemy, t);
+      if (!ability) continue; // nothing is ready: look again at the next tick
 
       const { damage: dmg } = calculateDamage(
         ability, enemy.attrs, playerTargetAttrs, tuning, rng, false,
       );
 
       playerHP -= dmg;
+      if (ability.appliesStun) playerStunUntil = Math.max(playerStunUntil, t + ability.appliesStun);
 
       damageEvents.push({
         timeSec: Math.round(t * 10) / 10,
@@ -256,6 +265,8 @@ export function simulateEncounter(
 
       enemy.nextAttack = t + enemy.arch.attackIntervalSec * (0.8 + rng() * 0.4);
     }
+
+    for (const enemy of activeEnemies) regenMana(enemy.attrs, dt);
 
     if (playerHP <= 0) {
       totalDuration = t;

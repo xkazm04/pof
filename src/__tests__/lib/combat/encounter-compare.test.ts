@@ -6,7 +6,8 @@ import { diffEncounterRuns } from '@/lib/combat/encounter-compare';
 // A tuning pass reports what it changed against a pinned baseline: outcome,
 // duration, beats added / removed / moved, findings resolved / new / persisting.
 // Findings are matched by their stable `kind` (encounter-findings.ts), never by
-// the numbers inside a message. Literals measured on the post-A sim (ccea89a1).
+// the numbers inside a message. Literals measured again on 2026-12-23, when the timeline took over
+// the fight simulator's enemy rules (specials, cooldowns, mana, stun).
 
 const COLORS = { hitstop: 'a', shake: 'b', vfx: 'c', sfx: 'd' };
 
@@ -53,18 +54,21 @@ describe('diffEncounterRuns — what a tuning pass changed', () => {
     expect(d.outcome.next.playerDied).toBe(false);
     expect(d.outcome.next.diedAtSec).toBeNull();
     expect(d.outcome.next.playerHpEnd).toBeGreaterThan(0);
-    expect(d.durationDeltaSec).toBeCloseTo(3.0, 5);
+    expect(d.durationDeltaSec).toBeCloseTo(4.8, 5);
     expect(d.alertsResolved.map((a) => [a.kind, a.severity])).toEqual([['player-death', 'warning'], ['burst-spike', 'critical']]);
     expect(d.alertsNew).toEqual([]);
     // The seed's 12.5-17s dead zone is on both sides: it persists, it is not resolved.
     expect(d.alertsPersisting.map((p) => p.next.kind).sort()).toEqual(['dead-zone', 'tedious-hp']);
   });
 
-  it('case 3: same pair - near-death removed, climax moved later, breather + dead zone paired', () => {
+  it('case 3: same pair - near-death and climax moved later, breather + dead zone paired; at 0.7 the near-death is gone', () => {
     const d = diffEncounterRuns(seed(1.0), seed(0.5));
-    expect(d.beatsRemoved.map((b) => [b.type, b.timeSec])).toEqual([['near-death', 10]]);
-    expect(d.beatsMoved).toEqual([{ type: 'climax', fromSec: 18.5, toSec: 21.5 }]);
+    expect(d.beatsMoved).toEqual([
+      { type: 'near-death', fromSec: 11, toSec: 22 },
+      { type: 'climax', fromSec: 18.5, toSec: 22.5 },
+    ]);
     expect(d.beatsAdded).toEqual([]);
+    expect(diffEncounterRuns(seed(1.0), seed(0.7)).beatsRemoved.map((b) => [b.type, b.timeSec])).toEqual([['near-death', 11]]);
     const listed = [...d.beatsAdded, ...d.beatsRemoved].map((b) => b.type);
     expect(listed).not.toContain('breather');
     expect(listed).not.toContain('dead-zone');
@@ -81,7 +85,7 @@ describe('diffEncounterRuns — what a tuning pass changed', () => {
     const base = seed(1.0);
     const next = seed(0.7);
     expect(base.alerts.find((a) => a.kind === 'player-death')?.message).toMatch(/Player dies at 18\.8s/);
-    expect(next.alerts.find((a) => a.kind === 'player-death')?.message).toMatch(/Player dies at 21\.2s/);
+    expect(next.alerts.find((a) => a.kind === 'player-death')?.message).toMatch(/Player dies at 21\.6s/);
     const d = diffEncounterRuns(base, next);
     expect(d.alertsPersisting.map((p) => p.base.kind)).toContain('player-death');
     expect(d.alertsResolved.map((a) => a.kind)).not.toContain('player-death');

@@ -407,21 +407,13 @@ function simulateFight(
       if (player.attrs.health <= 0) break;
       if (time < enemy.nextActionTime || time < enemy.stunUntil) continue;
 
-      // A ready special (one with a cooldown) goes before the free basic attack, which is always
-      // ready and would otherwise keep every special listed after it from ever being used.
-      const ready = enemy.abilities.filter((a) =>
-        (enemy.cooldowns[a.id] ?? 0) <= time &&
-        (a.manaCost <= enemy.attrs.mana),
-      );
-      const ability = ready.find((a) => a.cooldownSec > 0) ?? ready[0];
+      // An attack the player rolls through is spent all the same.
+      const ability = chooseEnemyAbility(enemy, time);
       if (!ability) {
         // Nothing is off cooldown and affordable: wait a beat, as the player does.
         enemy.nextActionTime = time + dt;
         continue;
       }
-      // An attack the player rolls through is spent all the same.
-      if (ability.cooldownSec > 0) enemy.cooldowns[ability.id] = time + ability.cooldownSec;
-      enemy.attrs.mana -= ability.manaCost;
 
       if (time >= player.invulnerableUntil) {
         const { damage } = calculateDamage(
@@ -458,9 +450,8 @@ function simulateFight(
       enemy.nextActionTime = time + enemy.attackInterval * (0.8 + rng() * 0.4);
     }
 
-    // Mana regen (2 per second, the same for both sides)
-    player.attrs.mana = Math.min(player.attrs.maxMana, player.attrs.mana + 2 * dt);
-    for (const e of enemies) e.attrs.mana = Math.min(e.attrs.maxMana, e.attrs.mana + 2 * dt);
+    regenMana(player.attrs, dt);
+    for (const e of enemies) regenMana(e.attrs, dt);
 
     // Check end conditions
     if (player.attrs.health <= 0) break;
@@ -490,6 +481,34 @@ function simulateFight(
     damageBySource: Array.from(damageSources.values()),
     oneShot,
   };
+}
+
+// ── Enemy rules, shared with the encounter timeline (choreography-sim) ──────
+
+/**
+ * The attack an enemy makes now, already paid for (cooldown started, mana spent), or undefined
+ * when nothing is off cooldown and affordable. A ready special (one with a cooldown) goes before
+ * the free basic attack, which is always ready and would otherwise keep every special listed
+ * after it from ever being used.
+ */
+export function chooseEnemyAbility(
+  enemy: Pick<CombatEntity, 'abilities' | 'cooldowns' | 'attrs'>,
+  time: number,
+): CombatAbility | undefined {
+  const ready = enemy.abilities.filter((a) =>
+    (enemy.cooldowns[a.id] ?? 0) <= time &&
+    a.manaCost <= enemy.attrs.mana,
+  );
+  const ability = ready.find((a) => a.cooldownSec > 0) ?? ready[0];
+  if (!ability) return undefined;
+  if (ability.cooldownSec > 0) enemy.cooldowns[ability.id] = time + ability.cooldownSec;
+  enemy.attrs.mana -= ability.manaCost;
+  return ability;
+}
+
+/** Mana comes back at 2 per second, the same for both sides. */
+export function regenMana(attrs: AttributeSet, dtSec: number): void {
+  attrs.mana = Math.min(attrs.maxMana, attrs.mana + 2 * dtSec);
 }
 
 // ── AI: Choose Player Ability ───────────────────────────────────────────────
