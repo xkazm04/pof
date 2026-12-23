@@ -237,6 +237,8 @@ export async function executeBuild(
     let retainedTail = '';
     let aborted = false;
     let timedOut = false;
+    // Node emits 'close' after 'error' when the spawn itself failed: one build has one result.
+    let spawnFailed = false;
 
     // shell:false + a literal argv array: no cmd.exe parsing, so shell metacharacters in the
     // project path / target / additionalArgs cannot inject a command. (Was shell:true, which
@@ -304,6 +306,7 @@ export async function executeBuild(
 
     // ── Process exit ──
     proc.on('close', (exitCode) => {
+      if (spawnFailed) return;
       clearTimeout(timeout);
       options?.abortSignal?.removeEventListener('abort', onAbort);
 
@@ -391,6 +394,12 @@ export async function executeBuild(
 
     // ── Process spawn error ──
     proc.on('error', (err) => {
+      // An 'error' on a process that did start (a kill that failed) is not its result: 'close' is.
+      if (proc.pid !== undefined) {
+        logger.warn(`[build-pipeline] Build ${buildId} process error:`, err.message);
+        return;
+      }
+      spawnFailed = true;
       clearTimeout(timeout);
       options?.abortSignal?.removeEventListener('abort', onAbort);
 
