@@ -9,10 +9,9 @@
  * Only real rows: the synthetic scale set stays a dev fixture (decision 6) and never comes from here.
  */
 import type { FloorL0Area, FloorL1 } from '@/lib/floor/types';
-import { listCatalogSummaries } from '@/lib/catalog/headless';
 import { found, type FloorBuild } from '../serve';
 import type { FloorGame } from '../game';
-import { CATALOG_AREA, catalogsOf, laneHealth } from '../l0/catalogAreas';
+import { allCatalogs, CATALOG_AREA, catalogsOf, laneHealth } from '../l0/catalogAreas';
 import { derivedAreas } from '../l0';
 import { sharedRows } from '../l0/sharedCatalog';
 import { SHARED_WORD, sharedNote } from '@/lib/floor/sharedNote';
@@ -69,7 +68,7 @@ export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefin
   const cat = catalogsOf(game).find((c) => c.catalogId === room);
   if (cat) { const c = catalogCollection(game, cat, area); return c && { ...c, ...sharedLine(game, room) }; }
   if (room === 'economy' && catalogsOf(game).length) {
-    const curves = listCatalogSummaries().find((c) => c.catalogId === 'progression-curves')?.entityCount;
+    const curves = allCatalogs(game).find((c) => c.catalogId === 'progression-curves')?.entityCount;
     // The simulator's flows are one set for every game, like the curves beside them.
     return withEconomy({ ...economyFlowsCollection(game, area, curves), ...sharedLine(game, 'progression-curves') });
   }

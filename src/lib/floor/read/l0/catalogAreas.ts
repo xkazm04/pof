@@ -16,7 +16,7 @@ import { stepsFor } from '@/lib/status/statusReads';
 import { seededEntities } from '@/lib/catalog/seed';
 import { getAllFlows } from '@/lib/economy/definitions';
 import type { FloorL0Area } from '@/lib/floor/types';
-import type { FloorGame } from '../game';
+import { perRead, type FloorGame } from '../game';
 import { stepReader } from '../l2/stepGrade';
 import { sharedRows } from './sharedCatalog';
 
@@ -68,11 +68,14 @@ export const LADDER_NAMES: Readonly<Record<string, string>> = {
 /** The label the plan gives a catalog's area (and the room its title). */
 export const catalogLabel = (c: CatalogSummary): string => CATALOG_AREA[c.catalogId]?.[1] ?? c.label;
 
+/** Every catalog with its entity count, read once per request: counting them all is dear. */
+export const allCatalogs = (game: FloorGame): CatalogSummary[] => perRead(game, 'catalogs', listCatalogSummaries);
+
 /** The catalogs this game owns: `manifest: 'all'` = every registered catalog; otherwise the manifest's catalog ids. */
 export function catalogsOf(game: FloorGame): CatalogSummary[] {
   const m = game.def.manifest;
   if (Array.isArray(m) && m.length === 0) return [];
-  const all = listCatalogSummaries().filter((c) => c.registered);
+  const all = allCatalogs(game).filter((c) => c.registered);
   if (m === 'all') return all;
   const ids = new Set(m.filter((e) => e.fit !== 'planned').map((e) => e.catalogId));
   return all.filter((c) => ids.has(c.catalogId));
