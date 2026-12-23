@@ -73,7 +73,8 @@ every canonical spelling (no row is re-keyed), while `C:/x/PoF/` and `c:\x\pof` 
 stored under the legacy hash of a non-canonical spelling (`legacyProgressRowId`) is still returned for that
 spelling: `readProgress` projects it in, the next write copies it into the canonical row and records its id in
 `folded_json` so it folds exactly once. The fold is lossless (a `true` is never overwritten by `false`,
-earliest stamp wins) and the legacy row is never deleted or rewritten. `saveProgress` is the one merge
+earliest stamp wins) and the legacy row is never deleted or rewritten. A stored blob that no longer parses
+counts as empty in the merge; its text is copied to `project_progress_damaged` and logged before the save. `saveProgress` is the one merge
 (per-key checklist, orphan-key migration on every write, ledger union, keep-or-replace for
 health/verification/history); `markComplete` is the CLI's dated mark. The switcher's % is
 `countAllChecklists` over `readProgress` (declared items only); `recent_projects.checklist_json` is only the

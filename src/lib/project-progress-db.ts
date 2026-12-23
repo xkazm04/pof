@@ -64,11 +64,45 @@ export function legacyProgressRowId(projectPath: string): string {
 }
 
 function parseObject<T extends object>(json: string | undefined, fallback: T): T {
+  return (readObject(json) as T | null) ?? fallback;
+}
+
+/** The stored object, or null when the text is not JSON or not an object. */
+function readObject(json: string | undefined): object | null {
   try {
     const v: unknown = JSON.parse(json ?? '');
-    return v && typeof v === 'object' ? (v as T) : fallback;
+    return v && typeof v === 'object' ? v : null;
   } catch {
-    return fallback;
+    return null;
+  }
+}
+
+const JSON_COLUMNS = ['checklist_json', 'health_json', 'verification_json', 'history_json', 'completed_json', 'folded_json'] as const;
+
+/** A stored blob that can no longer be read. It counts as empty in the merge, so it must be kept before a write. */
+interface DamagedBlob { projectId: string; column: string; raw: string }
+
+/**
+ * Keep the text of each damaged blob before {@link write} replaces the row it came from. Without
+ * this the next autosave turned a truncated record into an empty one, and what could have been
+ * recovered from it by hand was gone.
+ */
+function keepDamaged(damaged: DamagedBlob[]): void {
+  if (damaged.length === 0) return;
+  const db = getDb();
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS project_progress_damaged (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id TEXT NOT NULL,
+      column_name TEXT NOT NULL,
+      raw TEXT NOT NULL,
+      kept_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  const insert = db.prepare('INSERT INTO project_progress_damaged (project_id, column_name, raw) VALUES (?, ?, ?)');
+  for (const d of damaged) {
+    insert.run(d.projectId, d.column, d.raw);
+    logger.error(`project-progress: ${d.column} of ${d.projectId} can not be read (${d.raw.length} characters). It is saved over now; the old text is kept in project_progress_damaged.`);
   }
 }
 
@@ -106,6 +140,7 @@ interface Loaded {
   id: string;
   exists: boolean;
   folded: string[];
+  damaged: DamagedBlob[];
   progress: ProjectProgress;
 }
 
@@ -128,6 +163,8 @@ function load(projectPath: string): Loaded {
     id,
     exists: rows.length > 0,
     folded: legacy ? [...folded, legacyId] : folded,
+    damaged: rows.flatMap((r) => JSON_COLUMNS.filter((c) => r[c] && !readObject(r[c]))
+      .map((column) => ({ projectId: r === own ? id : legacyId, column, raw: r[column] }))),
     progress: {
       checklistProgress: rows.reduce<ChecklistProgress>(
         (acc, r) => foldChecklists(acc, parseObject<ChecklistProgress>(r.checklist_json, {})),
@@ -205,6 +242,7 @@ export function saveProgress(projectPath: string, incoming: ProgressWrite): stri
     const sent = migrated(incoming.checklistProgress ?? {}, incoming.checklistCompletedAt ?? {});
     const checklist: ChecklistProgress = { ...stored.progress };
     for (const [mod, items] of Object.entries(sent.progress)) checklist[mod] = { ...(checklist[mod] ?? {}), ...(items ?? {}) };
+    keepDamaged(l.damaged);
     const keep = (sentBlob: unknown, storedBlob: Blob): Blob => (isNonEmptyObject(sentBlob) ? sentBlob : storedBlob);
     write(l.id, {
       checklistProgress: checklist,
@@ -230,6 +268,7 @@ export function markComplete(projectPath: string, moduleId: string, itemId: stri
     const wasDone = m.progress[moduleId]?.[itemId] === true;
     const checklist = { ...m.progress, [moduleId]: { ...(m.progress[moduleId] ?? {}), [itemId]: true } };
     const ledger = !wasDone && Number.isFinite(at) ? stampCompletion(m.ledger, moduleId, itemId, true, at) : m.ledger;
+    keepDamaged(l.damaged);
     write(l.id, { ...l.progress, checklistProgress: checklist, checklistCompletedAt: ledger }, l.folded);
     return m.keys;
   })();
