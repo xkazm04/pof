@@ -658,7 +658,10 @@ const defaultHttp: TripoHttp = {
     const { writeFile } = await import('node:fs/promises');
     const res = await fetch(url);
     if (!res.ok) return false;
-    await writeFile(destPath, Buffer.from(await res.arrayBuffer()));
+    const bytes = Buffer.from(await res.arrayBuffer());
+    // Written, it would pass the file-exists check and be graded as the paid mesh.
+    if (bytes.length === 0) throw new Error('the file was empty');
+    await writeFile(destPath, bytes);
     return true;
   },
 };
