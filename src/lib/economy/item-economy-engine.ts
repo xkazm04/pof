@@ -336,11 +336,15 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
       // Record bracket data
       const b = brackets.get(agent.level);
       if (b) {
-        if (agent.sampledLevel !== agent.level) { b.agents++; agent.sampledLevel = agent.level; }
+        if (agent.sampledLevel !== agent.level) {
+          b.agents++;
+          agent.sampledLevel = agent.level;
+          // Arrival time, once per agent: the hours it then spends at the level are not part of it.
+          b.hours.push(agent.level === 1 ? 0 : agent.hoursPlayed);
+        }
         b.powers.push(agent.equippedPower);
         b.upgrades.push(agent.totalUpgrades);
         b.golds.push(agent.gold);
-        b.hours.push(agent.hoursPlayed);
         b.totalItems += drops;
       }
     }
