@@ -38,9 +38,12 @@ export const isPlainAnswer = (e: Entry) =>
 export const isReadOnly = (e: Entry, q: Draft) =>
   (e.kind === 'op' && !e.waiting) || (e.kind === 'decision' && !e.exploration && !!e.decision?.settled && q.mode === 'pick');
 
+/** The matter's Studio question while it still takes a pick, an own answer or a new round (the door refuses all three after). */
+const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.exploration : undefined);
+
 /** The modes the reply bar offers for a matter (only those some door can record, plus the note). */
 export function modesOf(e: Entry): [ReplyMode, string][] {
-  if (e.kind === 'decision' && e.exploration) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round']];
+  if (e.kind === 'decision' && openStudio(e)) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round']];
   if (e.kind === 'decision') return [['pick', e.decision?.proposal ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
   return [['pick', 'Note']];
 }
@@ -87,19 +90,24 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
 
   const dec = e.decision;
   const ex = e.exploration;
+  const open = openStudio(e);
   if (q.mode === 'own' || isPlainAnswer(e)) {
     if (!note) return none('Save answer', 'Write your answer first.');
-    if (ex) return { label: 'Save my answer', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { override: note }), says: '' },
+    if (open) return { label: 'Save my answer', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { override: note }), says: '' },
       says: `Enter writes your own answer to ${label} as an owner variant and picks it (studio/submit).` };
     return { label: 'Save answer', valid: true, write: { door: 'status/actions', body: { kind: 'answer', dimension, value: note }, says: '' },
       says: `Enter records your answer to ${label} (status/actions); the agent reads it next.` };
   }
   if (q.mode === 'ask') {
+    if (!open) return none('New round', 'These rounds are closed, so no new one can be added. Write your own answer instead.');
     if (!note) return none('New round', 'Say what the next round should change.');
     return { label: 'Request new round', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { more: { direction: note } }), says: '' },
       says: `Enter asks the agent for a new round of ${label} with your direction (studio/submit).` };
   }
   const v = e.variants.find((b) => b.id === q.pick);
+  if (v && ex && !open) {
+    return none(`Pick ${v.ref}`, 'These rounds are closed, so the pick cannot change here. To change the answer, choose "My answer" and write it.');
+  }
   if (v && ex) {
     return { label: `${dec?.settled ? 'Save' : 'Confirm'} ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
       says: `Enter picks ${v.ref} for ${label} (studio/submit): it becomes the recorded answer${note ? ', with your note' : ''}.` };

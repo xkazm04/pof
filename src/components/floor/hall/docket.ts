@@ -102,6 +102,15 @@ function takeOf(c: unknown, round: number, i: number): Take | null {
   };
 }
 
+/**
+ * The Studio question a decision is answered through. A decision can have several, oldest first, and only one is ever
+ * open: that one takes the pick. A closed one is what the decision was picked from; behind a newer draft it is history.
+ */
+function explorationFor(hall: FloorHall, d: HallDecision): HallExploration | undefined {
+  const mine = hall.explorations.filter((x) => x.decisionId === d.id);
+  return mine.find((x) => x.state === 'exploring') ?? (d.proposal && !d.answer ? undefined : mine.at(-1));
+}
+
 interface Ctx { l0: FloorL0 | null }
 const roomOf = (c: Ctx, id: string) => c.l0?.areas.find((a) => a.id === id);
 
@@ -132,7 +141,8 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
   const base = { visual: false, fresh: false, gate: false, stale: false, rounds: [], variants: [], voiceRounds: [], temp: [], choices: [] };
 
   for (const d of hall.decisions) {
-    const ex = hall.explorations.find((x) => x.decisionId === d.id);
+    const ex = explorationFor(hall, d);
+    const choosing = ex?.state === 'exploring';
     const fresh = ex?.studioStatus === 'new-round';
     const rounds = roundsOf(ex);
     const variants = rounds.flatMap((r) => r.variants);
@@ -145,8 +155,8 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       : `${d.areaLabel} · ${state}`;
     add({
       ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub, state, area: d.area,
-      bucket: fresh ? 'New rounds' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : ex ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
-      rank: fresh ? 2 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : ex ? 3 : 6,
+      bucket: fresh ? 'New rounds' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
+      rank: fresh ? 2 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : choosing ? 3 : 6,
       waiting: fresh || !d.settled, pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
       decision: d, exploration: ex, rounds, variants,
     }, d.links.l0 ?? [], d);
