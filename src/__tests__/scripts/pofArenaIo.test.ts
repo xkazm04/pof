@@ -4,7 +4,10 @@
  * FAKES ONLY: a scripted child process stands in for python, a stub fetch for the render URL.
  */
 import { EventEmitter } from 'node:events';
-import { describe, it, expect, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 type Script = (child: EventEmitter & { stdout: EventEmitter; stderr: EventEmitter }) => void;
 const h = vi.hoisted(() => ({ script: null as null | Script }));
@@ -17,7 +20,7 @@ vi.mock('node:child_process', () => ({
   },
 }));
 
-import { runCritiqueScript, downloadToBase64 } from '../../../scripts/visual-gen/pof_arena_io';
+import { runCritiqueScript, downloadToBase64, openArenaResults } from '../../../scripts/visual-gen/pof_arena_io';
 
 describe('runCritiqueScript', () => {
   it('keeps output that arrives after the exit event and before close', async () => {
@@ -35,6 +38,45 @@ describe('runCritiqueScript', () => {
     const r = await runCritiqueScript('x.glb', { python: 'python' });
     expect(r.code).toBeNull();
     expect(r.stdout).toContain('could not start');
+  });
+});
+
+describe('openArenaResults', () => {
+  let dir = '';
+  let file = '';
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pof-arena-')); file = join(dir, 'arena-results.json'); });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const saved = () => JSON.parse(readFileSync(file, 'utf8'));
+  const row = (assetClass: string, variant: string, ok: boolean, faces?: number) => ({ assetClass, variant, ok, faces });
+
+  it('has each paid row on disk as soon as it is recorded', () => {
+    const results = openArenaResults(file);
+    results.record(row('weapon', 'baseline', true, 1));
+    expect(saved()).toHaveLength(1);
+    results.record(row('weapon', 'smart_low_poly', true, 2));
+    expect(saved()).toHaveLength(2);
+  });
+
+  it('a retry of one variant keeps the rows an earlier run paid for', () => {
+    openArenaResults(file).record(row('weapon', 'baseline', true, 1));
+    openArenaResults(file).record(row('weapon', 'smart_low_poly', true, 2));
+    openArenaResults(file).record(row('weapon', 'baseline', true, 3));
+    expect(saved()).toEqual([row('weapon', 'baseline', true, 3), row('weapon', 'smart_low_poly', true, 2)]);
+  });
+
+  it('a failed retry does not replace a delivered mesh, and a good one replaces a failure', () => {
+    const results = openArenaResults(file);
+    results.record(row('prop', 'baseline', true, 1));
+    results.record(row('prop', 'baseline', false));
+    results.record(row('prop', 'smart_low_poly', false));
+    results.record(row('prop', 'smart_low_poly', true, 4));
+    expect(saved()).toEqual([row('prop', 'baseline', true, 1), row('prop', 'smart_low_poly', true, 4)]);
+  });
+
+  it('refuses a results file it cannot read, before anything is bought, and leaves it alone', () => {
+    writeFileSync(file, '{broken');
+    expect(() => openArenaResults(file)).toThrow(/arena-results\.json/);
+    expect(readFileSync(file, 'utf8')).toBe('{broken');
   });
 });
 

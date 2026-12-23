@@ -1,5 +1,5 @@
 /**
- * The two I/O seams of pof_tripo_smartlowpoly_arena.ts, split out so a test can drive them
+ * The I/O seams of pof_tripo_smartlowpoly_arena.ts, split out so a test can drive them
  * (the arena file runs main() on import). Importing this module has no side effect.
  *
  *  - runCritiqueScript waits for `close` through runLocalProcess, so the last output line is
@@ -7,7 +7,10 @@
  *    as such.
  *  - downloadToBase64 refuses a non-OK response: an error body must never reach the Qwen
  *    judge as if it were the render.
+ *  - openArenaResults keeps every paid row: on disk as soon as it is known, and merged with
+ *    what an earlier run bought.
  */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { runLocalProcess, processFailureReason } from '../../src/lib/visual-gen/local-process';
 
 /** Same guard as critiqueMesh()'s own runner: a pathological mesh must not run unbounded. */
@@ -34,6 +37,34 @@ export async function runCritiqueScript(
     return { stdout: processFailureReason(outcome, { tool: 'pof_mesh_critique.py', timeoutMs }), code: null };
   }
   return { stdout: outcome.stdout, code: outcome.code };
+}
+
+/** The fields a stored row is keyed and kept by. */
+export interface ArenaRow { assetClass: string; variant: string; ok: boolean }
+
+/**
+ * The results file, one row per class and variant. It throws on a file it cannot read, so a run
+ * stops before it buys anything instead of writing over rows that were paid for.
+ */
+export function openArenaResults<T extends ArenaRow>(file: string): { record: (row: T) => void } {
+  let rows: T[] = [];
+  if (existsSync(file)) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+      if (!Array.isArray(parsed)) throw new Error('not a list');
+      rows = parsed as T[];
+    } catch (e) {
+      throw new Error(`cannot read ${file} (${e instanceof Error ? e.message : String(e)}); move it away to start a new one`);
+    }
+  }
+  return {
+    record(row) {
+      const at = rows.findIndex((r) => r.assetClass === row.assetClass && r.variant === row.variant);
+      if (at < 0) rows.push(row);
+      else if (row.ok || !rows[at].ok) rows[at] = row; // a failed retry never replaces a delivered mesh
+      writeFileSync(file, JSON.stringify(rows, null, 2));
+    },
+  };
 }
 
 export interface DownloadedImage { mime: string; base64: string }

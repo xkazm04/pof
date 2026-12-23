@@ -34,7 +34,7 @@
  *   npx tsx scripts/visual-gen/pof_tripo_smartlowpoly_arena.ts --class weapon
  *   npx tsx scripts/visual-gen/pof_tripo_smartlowpoly_arena.ts
  */
-import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runTripo, type TripoSpec } from '../../src/lib/visual-gen/tripo-runner';
 import { parseCritiqueMetrics, classifyComponents } from '../../src/lib/visual-gen/mesh-critique';
@@ -50,7 +50,7 @@ const CRITIQUE_PYTHON = process.env.POF_ARENA_PYTHON
 
 // Defense in depth (2026-08-18 crash: ~211GB python on a fragmented mesh): the spawn lives in
 // pof_arena_io.ts, bounded by CRITIQUE_TIMEOUT_MS and waiting for stdio to drain.
-import { runCritiqueScript, downloadToBase64 } from './pof_arena_io';
+import { runCritiqueScript, downloadToBase64, openArenaResults } from './pof_arena_io';
 import { TRIPO_AUDITED_MODEL, TRIPO_AUDITED_TEXTURE_QUALITY } from '../../src/lib/visual-gen/tripo-models';
 import { makeQwenVision } from '../../src/lib/anim-critique/qwen';
 import type { VisionImage } from '../../src/lib/anim-critique/critique';
@@ -207,6 +207,9 @@ async function runOne(c: ClassCase, v: Variant): Promise<RunOutcome> {
 async function main() {
   const cases = ONLY_CLASS ? CASES.filter((c) => c.assetClass === ONLY_CLASS) : CASES;
   if (!cases.length) { console.log(`no case matches --class ${ONLY_CLASS}`); process.exitCode = 1; return; }
+  if (ONLY_VARIANT && !cases.some((c) => variantsFor(c).some((v) => v.label === ONLY_VARIANT))) {
+    console.log(`no variant matches --variant ${ONLY_VARIANT}`); process.exitCode = 1; return;
+  }
 
   for (const c of cases) {
     if (!existsSync(c.referenceImage)) { console.log(`POF_ARENA_ERROR=reference image missing: ${c.referenceImage}`); process.exitCode = 1; return; }
@@ -225,17 +228,19 @@ async function main() {
   }
   if (DRY) { console.log('POF_ARENA_DRY_DONE'); return; }
 
+  // Opened before the first paid call: a file it cannot read stops the run here.
+  const results = openArenaResults<RunOutcome>(join(OUT_DIR, 'arena-results.json'));
   const outcomes: RunOutcome[] = [];
   for (const c of cases) {
     for (const v of variantsOf(c)) {
       // Sequential by design: real paid API calls, one at a time, easy to abort between them.
       const o = await runOne(c, v);
       outcomes.push(o);
+      results.record(o);
       console.log(`POF_ARENA_RESULT=${JSON.stringify(o)}`);
     }
   }
 
-  writeFileSync(join(OUT_DIR, 'arena-results.json'), JSON.stringify(outcomes, null, 2));
   console.log('\n=== Arena summary ===');
   for (const c of cases) {
     console.log(`\n${c.assetClass} (budget ${polycountFor(c.assetClass)!.faceLimit} triangles):`);
@@ -249,6 +254,7 @@ async function main() {
       );
     }
   }
+  if (!outcomes.some((o) => o.ok)) { console.log('\nPOF_ARENA_ERROR=no run delivered a mesh'); process.exitCode = 1; return; }
   console.log('\nPOF_ARENA_DONE');
 }
 
