@@ -59,11 +59,14 @@ class PoFInstancedMeshTools(unreal.ToolsetDefinition):
             actor_path: Object path or label of the actor.
             index: Instance index. x/y/z: New world location.
         Returns:
-            'updated index=<i>'.
+            'updated index=<i>'. Raises when the engine refuses the index.
         """
         ism = _ism(actor_path)
-        ism.update_instance_transform(index, unreal.Transform(location=unreal.Vector(x, y, z)),
-                                      world_space=True, mark_render_state_dirty=True)
+        ok = ism.update_instance_transform(index, unreal.Transform(location=unreal.Vector(x, y, z)),
+                                           world_space=True, mark_render_state_dirty=True)
+        if not ok:
+            raise RuntimeError('instance %d was not moved: the component has %d instances'
+                               % (index, ism.get_instance_count()))
         return 'updated index=%d' % index
 
     @toolset_registry.tool_call

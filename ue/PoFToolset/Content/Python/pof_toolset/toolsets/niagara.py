@@ -42,4 +42,6 @@ class PoFNiagaraTools(unreal.ToolsetDefinition):
         world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
         comp = unreal.NiagaraFunctionLibrary.spawn_system_at_location(
             world, system, unreal.Vector(x, y, z))
-        return comp.get_path_name() if comp else 'spawn returned None'
+        if comp is None:
+            raise RuntimeError('Unreal did not spawn: ' + system_path)
+        return comp.get_path_name()
