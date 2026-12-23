@@ -74,6 +74,16 @@ describe('/story for GTAI', () => {
     expect(screen.queryByTestId('gtai-campaign-empty')).toBeNull();
   });
 
+  it('names the checks that failed, in words, and says each beat note once', async () => {
+    const map = campaignMapOf([LEDGER_QUEST]);
+    stubFetch({ ...map, findings: { errors: 1, warnings: 2, codes: ['UNREACHABLE', 'VAR_NEVER_READ'] }, hash: 'h'.repeat(64), source: 'games/gtai/quests' });
+    render(<StoryMap />);
+    const summary = await screen.findByTestId('gtai-campaign-summary');
+    expect(summary.textContent).toContain('1 error · 2 warnings');
+    expect(screen.getByTestId('gtai-campaign-findings').textContent).toBe('Story checks to look at: unreachable, var never read.');
+    expect(screen.getByTestId('campaign-beat-act1.soul-1').hasAttribute('title')).toBe(false);
+  });
+
   it('a failed read shows the error with Retry', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ success: false, error: 'disk gone' }) })));
     render(<StoryMap />);

@@ -40,7 +40,7 @@ function Beat({ b }: { b: CampaignBeatView }) {
   const tag = BEAT_TAG[b.state];
   const note = b.state === 'claimed' ? `realised by ${b.claimedBy}` : b.state === 'locked' ? b.lockReason : b.tag === '[proposal]' ? 'host proposal' : 'owner beat';
   return (
-    <li data-testid={`campaign-beat-${b.id}`} data-state={b.state} title={note} className="grid gap-0.5">
+    <li data-testid={`campaign-beat-${b.id}`} data-state={b.state} className="grid gap-0.5">
       <span className="flex flex-wrap items-center gap-1.5">
         <StatusTag level={tag.level} word={tag.word} />
         <span className="text-xs text-text">{b.title}</span>
@@ -73,6 +73,10 @@ function Act({ a }: { a: CampaignActView }) {
   );
 }
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** `VAR_NEVER_READ` reads as "var never read". */
+const checkWords = (code: string) => code.toLowerCase().replaceAll('_', ' ');
+
 function Summary({ map }: { map: CampaignMapPayload }) {
   const f = map.findings;
   return (
@@ -82,7 +86,7 @@ function Summary({ map }: { map: CampaignMapPayload }) {
         <span data-testid="gtai-campaign-count" className="text-xs text-text-muted">
           {map.contractCount === 0 ? 'no contracts yet' : `${map.contractCount} ${map.contractCount === 1 ? 'contract' : 'contracts'}`} · from {map.source}
         </span>
-        <StatusTag level={f.errors > 0 ? 'bad' : f.warnings > 0 ? 'warn' : 'ok'} word={`${f.errors} errors · ${f.warnings} warns`} />
+        <StatusTag level={f.errors > 0 ? 'bad' : f.warnings > 0 ? 'warn' : 'ok'} word={`${count(f.errors, 'error')} · ${count(f.warnings, 'warning')}`} />
         <a href="/story?g=pof" className="focus-ring text-xs text-text-muted underline underline-offset-4 hover:text-text">Stored graphs (PoF)</a>
       </div>
       {map.contractCount === 0 && (
@@ -94,6 +98,11 @@ function Summary({ map }: { map: CampaignMapPayload }) {
       {map.notLoaded.length > 0 && (
         <p data-testid="gtai-campaign-not-loaded" className="text-xs text-text-muted">
           Not on the map (quest.json missing or not gtai.quest/1): {map.notLoaded.join(', ')}
+        </p>
+      )}
+      {f.codes.length > 0 && (
+        <p data-testid="gtai-campaign-findings" className="text-xs text-text-muted">
+          Story checks to look at: {f.codes.map(checkWords).join(', ')}.
         </p>
       )}
       <div className="flex gap-2 overflow-x-auto">{map.acts.map((a) => <Act key={a.act} a={a} />)}</div>
