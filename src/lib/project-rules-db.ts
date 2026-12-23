@@ -29,9 +29,19 @@ const SEED_MARKER = 'project-rules.canon-seeded';
 
 let tableEnsured = false;
 
+/**
+ * One transaction, because the seeding is many writes and one marker: a failure halfway used to
+ * leave a table without its marker, which the next call read as a canon the owner had curated, so
+ * the rules not yet written never came. IMMEDIATE, because another process on the same file (a
+ * script, pof-mcp) may be doing the same first read.
+ */
 function ensureTable() {
   if (tableEnsured) return;
+  getDb().transaction(setUpTable).immediate();
+  tableEnsured = true;
+}
 
+function setUpTable(): void {
   // Whether the table pre-dates this call decides how a marker-less DB is read:
   // a table we just created is genuinely fresh and gets the canon; a table that
   // already existed is ADOPTED as it stands (it predates the marker, and its rows
@@ -105,7 +115,6 @@ function ensureTable() {
   for (const gameId of GAME_IDS) insertGameRulesFromFile(gameId);
 
   followShippedCanon();
-  tableEnsured = true;
 }
 
 /**
