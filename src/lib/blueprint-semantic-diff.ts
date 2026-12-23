@@ -21,7 +21,7 @@
  */
 
 import { deriveCppSurface, isEditorExposed } from '@/lib/blueprint-cpp-surface';
-import { parseHeader, hasSpecifier, type ParsedFunction } from '@/lib/cpp-semantic-parser';
+import { parseHeader, hasSpecifier, stripComments, type ParsedFunction } from '@/lib/cpp-semantic-parser';
 import { onRepHandlerName } from '@/lib/replication-scaffolder';
 import { definedNames } from '@/lib/blueprint-transpiler/overwrite-review';
 import { overrideDeclaration } from '@/lib/blueprint-cpp-codegen';
@@ -63,7 +63,7 @@ const DEFINITION_DIMENSION = 'Definition presence of each declared Blueprint fun
 
 /** Names declared `<name>(...) override` in the text, comments stripped first. */
 function declaredOverrideNames(cpp: string): Set<string> {
-  const src = cpp.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  const src = stripComments(cpp);
   const names = new Set<string>();
   const re = /\b([A-Za-z_]\w*)\s*\([^)]*\)\s*(?:const\s*)?(?:noexcept\s*)?override\b/g;
   let m: RegExpExecArray | null;

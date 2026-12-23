@@ -71,10 +71,10 @@ export interface HeaderParseResult {
 // ── Regex patterns ──────────────────────────────────────────────────────────
 
 /** Match UCLASS/USTRUCT declaration and capture class name + base class */
-const CLASS_REGEX = new RegExp(String.raw`U(?:CLASS|STRUCT)\s*${UE_MACRO_ARGS}\s*(?:class|struct)\s+(?:\w+_API\s+)?(\w+)\s*(?::\s*public\s+(\w+))?`, 'g');
+const CLASS_REGEX = new RegExp(String.raw`U(?:CLASS|STRUCT)\s*${UE_MACRO_ARGS}\s*(?:class|struct)\s+(?:\w+_API\s+)?(\w+)(?:\s+final)?\s*(?::\s*public\s+(\w+))?`, 'g');
 
-/** Simpler fallback: pointer members that look like UE components */
-const COMPONENT_PTR_REGEX = /\b(U\w+Component)\s*\*\s+(\w+)/g;
+/** Component members, as a raw pointer or in the TObjectPtr that Unreal 5 templates write. */
+const COMPONENT_PTR_REGEX = /\b(U\w+Component)\s*\*\s*\w+|\bTObjectPtr\s*<\s*(?:class\s+)?(U\w+Component)\s*>/g;
 
 /** Match #include directives */
 const INCLUDE_REGEX = /#include\s+["<]([^">]+)[">]/g;
@@ -84,12 +84,13 @@ const FORWARD_DECL_REGEX = /^class\s+(\w+)\s*;/gm;
 
 // ── Strip comments ──────────────────────────────────────────────────────────
 
-function stripComments(source: string): string {
-  // Remove single-line comments
-  let result = source.replace(/\/\/.*$/gm, '');
-  // Remove multi-line comments
-  result = result.replace(/\/\*[\s\S]*?\*\//g, '');
-  return result;
+/**
+ * Remove comments in one pass, whichever kind opens first, and keep strings. Two
+ * passes misread each other: the `//` of a URL inside a doc comment took the
+ * closing mark with it, and the code up to the next comment went too.
+ */
+export function stripComments(source: string): string {
+  return source.replace(/"(?:\\.|[^"\\\n])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m) => (m[0] === '"' ? m : ' '));
 }
 
 // ── Extract class body ──────────────────────────────────────────────────────
@@ -199,7 +200,8 @@ function extractProperties(body: string): ParsedMember[] {
   const props: ParsedMember[] = [];
   for (const { specifiers, decl } of scanMacro(body, 'UPROPERTY')) {
     if (!decl) continue;
-    const { type, name } = parseDeclaration(decl);
+    // `uint8 bOpen : 1` and `int32 Slots[4]` end in something that is not the name.
+    const { type, name } = parseDeclaration(decl.replace(/\s*:\s*\d+$/, '').replace(/(?:\s*\[[^\]]*\])+$/, ''));
     if (!name || !type) continue;
     props.push({ name, type, specifiers });
   }
@@ -270,9 +272,8 @@ export function parseHeader(source: string, filePath: string = ''): HeaderParseR
     COMPONENT_PTR_REGEX.lastIndex = 0;
     let pm;
     while ((pm = COMPONENT_PTR_REGEX.exec(body)) !== null) {
-      if (!componentTypes.includes(pm[1])) {
-        componentTypes.push(pm[1]);
-      }
+      const found = pm[1] ?? pm[2];
+      if (!componentTypes.includes(found)) componentTypes.push(found);
     }
 
     // Extract UFUNCTION signatures; `functions` stays the name-only accessor.
