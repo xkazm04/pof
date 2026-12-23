@@ -1004,6 +1004,7 @@ const STRAIGHT_ON = 2 * DEG;
 export function startGait(prev: GaitState | undefined, root: Transform, tick: number, cmd: WalkCommand): GaitState {
   const params = cmd.params ?? DEFAULT_WALK;
   const rig = rigOf(cmd.body);
+  if (cmd.armAbduction !== undefined && !Number.isFinite(cmd.armAbduction)) throw new RangeError(`startGait: armAbduction ${cmd.armAbduction} must be a finite number of degrees`);
   const here: Vec2 = [root.position[0], root.position[2]];
   if (prev && walksAlready(prev, tick - prev.startTick, here, params, cmd)) return prev;
   const path: Vec2[] = [here, ...cmd.path.slice(1)];

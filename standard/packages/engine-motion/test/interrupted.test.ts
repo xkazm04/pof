@@ -64,6 +64,15 @@ describe('a walk of more than 28 minutes', () => {
   });
 });
 
+describe('a walk ordered with an arm angle that is not a number', () => {
+  it('is refused by name, as a path or a body is, and does not reach the pose', () => {
+    const s = createMotionState({});
+    for (const armAbduction of [NaN, Infinity]) {
+      expect(() => step(s, { walk: { path: [[0, 0], [0, 1]], body: MILLER, armAbduction } })).toThrow(`startGait: armAbduction ${armAbduction} must be a finite number of degrees`);
+    }
+  });
+});
+
 describe('the same walk ordered again', () => {
   it('goes on as it was: ordering it every few ticks ends in the very state of ordering it once', () => {
     const path: Vec2[] = [[0, 0], [0, 3], [2, 3]];
