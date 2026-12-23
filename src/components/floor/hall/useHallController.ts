@@ -141,7 +141,7 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   };
 
   /** Opens a recorded item for another answer: a settled one takes the owner's words, the others the same choices. */
-  const again = () => { if (active) update({ again: true, mode: active.decision?.settled ? 'own' : 'pick' }); };
+  const again = () => { if (active) update({ again: true, mode: active.decision?.settled ? 'own' : newDraft(active).mode }); };
 
   /** When a recorded write last brought up the next item by itself. */
   const brought = useRef({ id: '', at: 0 });

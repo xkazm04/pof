@@ -54,7 +54,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
   const dismiss = plan.write?.door === 'status/actions' && plan.write.body.kind === 'dismiss';
   const modes = modesOf(e);
   const current = modes.find(([k]) => k === q.mode) ?? modes[0];
-  const placeholder = q.mode === 'own' ? 'Write your answer…' : q.mode === 'ask' ? 'What should change?' : q.mode === 'park' ? 'Optional note…' : e.kind === 'voice' ? 'Add a casting note…' : 'Optional direction for the agent…';
+  const placeholder = q.mode === 'own' ? 'Write your answer…' : q.mode === 'ask' ? 'What should change?' : q.mode === 'park' ? 'Optional note…' : e.kind === 'voice' ? 'Add a casting note…' : e.kind === 'op' ? 'Optional note, sent with your answer…' : 'Optional direction for the agent…';
   return (
     <div className={w.dock} data-role="hall-reply-bar">
       <div className={w.dockRow}>

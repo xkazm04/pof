@@ -166,9 +166,16 @@ function ackHint(gameId: string | undefined, id: string): string {
 
 /**
  * One pending click, phrased for the agent: what the owner did (`said`), and what to do next (`todo`).
- * `snap` is optional: with it, decisions are named by label and problems by title.
+ * `snap` is optional: with it, decisions are named by label and problems by title. A note the owner typed beside the
+ * click (`payload.note`) is part of what they said.
  */
 export function phraseInboxItem(item: Rec, snap?: unknown): Rec {
+  const out = phraseClick(item, snap);
+  const note = isObj(item.payload) ? str(item.payload.note) : undefined;
+  return note ? { ...out, ownerNote: note, said: `${String(out.said)} The owner's note: "${note}"` } : out;
+}
+
+function phraseClick(item: Rec, snap?: unknown): Rec {
   const s = isObj(snap) ? snap : {};
   const dims = isObj(s.dimensions) ? s.dimensions : {};
   const id = String(item.id ?? '');
@@ -215,6 +222,13 @@ export function phraseInboxItem(item: Rec, snap?: unknown): Rec {
         ...base, target,
         said: `The owner chose "${String(p.choice)}" for ${name}${p.then ? `: ${String(p.then)}` : ''}.`,
         todo: `Carry out that choice. When the problem is resolved, close it with poof_status_write { op: "fixProblem", id: "${problemId}", note }. ${ALIGN}; ${ack}`,
+      };
+    }
+    if (item.kind === 'answer' && p.value) {
+      return {
+        ...base, target,
+        said: `The owner answered ${name}: "${String(p.value)}".`,
+        todo: `Treat that as the owner's answer; do not re-ask it. When the problem is resolved, close it with poof_status_write { op: "fixProblem", id: "${problemId}", note }. ${ALIGN}; ${ack}`,
       };
     }
     return {

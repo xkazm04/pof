@@ -229,6 +229,9 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer. A click the agent
   could not apply is asked for until the owner answers its target again or presses **Dismiss**; its matter keeps the
   agent's reason either way (`read/hall/operations.ts`, `dealtWith`).
+- **Typed words are never lost unsent.** A note beside a conflict choice, a recheck, a review or a draft confirmation
+  goes with the answer, and the reply bar says so; an ask without choices is answered in the owner's words. A write that
+  did not carry some words leaves them in the draft (`reply.ts`, `unsentOf`).
 - **A thought's matter shows its parts** (title, state and gate in plain words, with or without a recipe), names the part
   that waits for the owner, and shows the stored reason of a failed or cancelled thought; no reason is made up.
 - **On a phone the Hall shows one pane** (`hall/onePane.ts`, 720 px and under): `hall` or a section is the list,

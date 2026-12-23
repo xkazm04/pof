@@ -158,6 +158,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
           <Prose text={op.detail} />
           {atStr(op, 'cause') ? <><div className={ui.label}>Cause</div><Prose text={atStr(op, 'cause')} /></> : null}
           <Prose text={atStr(op, 'note')} />
+          {atStr(op, 'yourNote') ? <><div className={ui.label}>Your note</div><Prose text={atStr(op, 'yourNote')} /></> : null}
           {action ? (
             <>
               <div className={`${ui.label} ${o.labelDeep}`}>{atStr(action, 'who')} · {op.open ? 'Next action' : 'Requested'}</div>

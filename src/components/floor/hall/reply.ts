@@ -23,7 +23,26 @@ export interface Draft {
 export const newDraftAt = (round: number): Draft => ({
   round, pick: '', note: '', mode: 'pick', marks: {}, notes: {}, hold: '', blind: false, link: false, speed: 1,
 });
-export const newDraft = (e: Entry): Draft => newDraftAt(e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0);
+/** An ask the owner answers in their own words: it offers no choices. */
+export const isOpenAsk = (e: Entry) => e.kind === 'op' && !e.choices.length && e.op?.kind === 'ask' && e.op.open && e.op.needs === 'answer';
+export const newDraft = (e: Entry): Draft => ({
+  ...newDraftAt(e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0), ...(isOpenAsk(e) ? { mode: 'own' as const } : {}),
+});
+
+/**
+ * What a recorded write did not carry: the typed words to keep, or nothing when all of them went with it. So no write
+ * ever takes the owner's words away unsent.
+ */
+export function unsentOf(q: Draft, w: HallWrite): Draft | undefined {
+  const sent = w.door === 'studio/handoff' ? [] : w.door === 'status/actions'
+    ? [w.body.note, w.body.kind === 'answer' ? w.body.value : undefined]
+    : [w.body.note, w.body.override, w.body.more?.direction];
+  const note = sent.includes(q.note.trim()) ? '' : q.note;
+  // Only the Studio door takes the notes on single options.
+  const carried = new Set(w.door === 'studio/submit' ? w.body.verdicts.map((v) => v.variantId) : []);
+  const notes = Object.fromEntries(Object.entries(q.notes).filter(([id, n]) => n.trim() && !carried.has(id)));
+  return note.trim() || Object.keys(notes).length ? { ...newDraftAt(q.round), note, notes } : undefined;
+}
 
 export interface ReplyPlan {
   /** The button's words. */
@@ -55,11 +74,12 @@ const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.explo
 export function modesOf(e: Entry): [ReplyMode, string][] {
   if (e.kind === 'decision' && openStudio(e)) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round'], ['park', 'Set aside']];
   if (e.kind === 'decision' && e.exploration?.state === 'parked') return [['pick', 'Note'], ['own', 'My answer'], ['park', 'Take up again']];
+  if (isOpenAsk(e)) return [['own', 'My answer']];
   if (e.kind === 'decision') return [['pick', draftOf(e.decision) ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
   return [['pick', 'Note']];
 }
 
-const NO_NOTE = ' Your note is not sent with it.';
+const WITH_NOTE = ' Your note goes with it.';
 /** The tail of an operation's Hall id: a problem's own id, or the name of a failed check. */
 const problemIdOf = (e: Entry) => (e.op ? e.op.id.slice(e.op.id.lastIndexOf(':') + 1) : '');
 
@@ -76,6 +96,9 @@ function submitBody(e: Entry, q: Draft, extra: Partial<StudioSubmitBody>): Studi
 
 export function planOf(e: Entry, q: Draft): ReplyPlan {
   const note = q.note.trim();
+  /** Beside an answer that is not itself the words: they travel as `note`. */
+  const extra = note ? { note } : {};
+  const withNote = note ? WITH_NOTE : '';
   const label = e.decision?.label ?? e.name;
   const dimension = e.decision?.dimension ?? '';
   const marked = Object.keys(q.marks).length > 0 || Object.values(q.notes).some((n) => n.trim());
@@ -94,17 +117,22 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
     if (e.choices.length) {
       if (!choice) return none('Confirm choice', 'Choose 1 or 2 first.');
       return { label: `Confirm ${choice.label}`, valid: true,
-        write: { door: 'status/actions', body: { kind: 'answer', problemId: problemIdOf(e), choice: choice.title }, says: '' },
-        says: `Enter records "${choice.title}" for this conflict. The agent applies it.${note ? NO_NOTE : ''}` };
+        write: { door: 'status/actions', body: { kind: 'answer', problemId: problemIdOf(e), choice: choice.title, ...extra }, says: '' },
+        says: `Enter records "${choice.title}" for this conflict. The agent applies it.${withNote}` };
     }
     if (e.gate || e.stale) {
       const kind = q.pick === 'review' ? 'reviewed' : q.pick === 'recheck' ? 'recheck' : undefined;
       if (!kind) return none('Confirm review', 'Choose 1 or 2 first.');
       const seen = e.op?.id.includes(':gate:judge-') ? e.op.at : undefined;
       return { label: kind === 'recheck' ? 'Request recheck' : 'Mark reviewed', valid: true,
-        write: { door: 'status/actions', body: { kind, gate: problemIdOf(e), ...(seen ? { seen } : {}) }, says: '' },
+        write: { door: 'status/actions', body: { kind, gate: problemIdOf(e), ...(seen ? { seen } : {}), ...extra }, says: '' },
         says: (kind === 'recheck' ? 'Enter asks the agent for a fresh result. This one stays on record.'
-          : 'Enter marks this result reviewed. It stays on record, and only a newer failure comes back to you.') + (note ? NO_NOTE : '') };
+          : 'Enter marks this result reviewed. It stays on record, and only a newer failure comes back to you.') + withNote };
+    }
+    if (isOpenAsk(e)) {
+      if (!note) return none('Send answer', 'Write your answer first.');
+      return { label: 'Send answer', valid: true, write: { door: 'status/actions', body: { kind: 'answer', problemId: problemIdOf(e), value: note }, says: '' },
+        says: 'Enter records your answer. The agent reads it next.' };
     }
     return none('Confirm', 'This cannot be answered from the Hall yet.');
   }
@@ -141,9 +169,9 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
   }
   const draft = draftOf(dec);
   if (!ex && draft) {
-    const body: StatusActionBody = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}) };
+    const body: StatusActionBody = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}), ...extra };
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
-      says: `Enter confirms the agent's draft as your answer to ${label}.${note ? NO_NOTE : ''}` };
+      says: `Enter confirms the agent's draft as your answer to ${label}.${withNote}` };
   }
   if (ex && (marked || note)) {
     return { label: 'Save feedback', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, {}), says: '' },

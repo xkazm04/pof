@@ -40,6 +40,8 @@ export interface StatusActionBody {
   draft?: string;
   value?: string;
   choice?: string;
+  /** The owner's words beside the answer; the agent reads them as `payload.note`. */
+  note?: string;
 }
 
 /** `POST .../studio/submit` body (`StudioSubmit`): verdicts and notes, then at most one of pick / override / more / park. */

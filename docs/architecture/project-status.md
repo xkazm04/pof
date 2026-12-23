@@ -155,11 +155,14 @@ facts themselves. An agent has no reason to write one today.
 
 1. The page fetches `GET .../status/gate` (browser only) and holds the token.
 2. A click posts `POST .../status/actions` with `x-poof-gate: <token>` and `{ kind, dimension? | problemId? | gate?, value?, choice?, draft?, seen? }`, or `{ kind: 'dismiss', inboxId }`.
+   `note` may travel with any click but a dismissal: the owner's own words, at most 4000 characters (a longer one is
+   refused, never cut). It is stored as `payload.note`, added to the history line, and `poof_inbox` shows it.
    `recordOwnerAction` commits, in **one transaction**: the decision change, an `owner-action` history line, and a
    `pending` inbox item (`expires_at` = now + 7 days). A still-pending item for the same decision (or problem) is
    settled `failed` with the note `superseded`, so exactly one click per target waits.
    - `answer` + dimension + `value`: the owner's answer, `confirmed` (a locked decision stays locked), decided by `you`.
    - `answer` + problemId + `choice`: one of the problem's `action.choices` labels; the problem itself is unchanged.
+     An ask without choices takes `value` instead: the owner's answer in their own words (`payload.value`).
    - `recheck` / `reviewed` + `gate` (`evidence-<row>` or `judge-<catalog>`, the tail of the check's Hall id): the
      owner's answer to a failed check. The stored result never changes. The item's `payload.gate` names the check, a
      newer click on the same check replaces a pending one, and an answer on its decision does not. Refused 409 when
@@ -248,7 +251,7 @@ It mirrors the lists it names (write ops, decision actions, area ids, the game i
 | `poof_status_get {gameId, dimension?}` | `GET .../status` | a bounded summary: no decision map, no history, no view blocks (only `views: { targets, roomsMissing }`), lists capped at 40 with the rest counted; `dimension` returns one decision in full |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
 | `poof_records_get {gameId, collection?, id?, from?}` | `GET .../records` | none: the agent reads what is stored before it changes it |
-| `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click phrased as `said` + `todo`; never acks |
+| `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click phrased as `said` + `todo`, the owner's note in `said`; never acks |
 | `poof_inbox_ack {gameId, id, state, note}` | `POST .../status/inbox/ack` | `note` is required |
 
 The agent only sees a click when it reads the inbox, so the agent can learn about clicks in two ways:

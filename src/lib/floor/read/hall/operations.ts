@@ -129,6 +129,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         at: q.created_at, settledAt: q.settled_at ?? undefined,
         links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, gate: str(pl.gate) ? `${g}:gate:${str(pl.gate)}` : undefined, area: dim?.split('.')[0] }),
         note: done ?? (q.state === 'expired' ? EXPIRED_NOTE : undefined),
+        yourNote: trunc(str(pl.note), 4000),
         src: ['db:gs_inbox'],
       }));
       used.add('db:gs_inbox');

@@ -481,3 +481,17 @@ test('setRecords passes the records as given, nulls inside them included', async
   await tool('poof_status_write').handler({ gameId: 'demo', op: 'setRecords', collection: 'weather', label: 'Weather', records }, m.pof);
   assert.deepEqual(m.calls[0].body, { op: 'setRecords', collection: 'weather', label: 'Weather', records });
 });
+
+test('a note the owner typed beside a click reaches the agent, and an ask answered in words is an answer', () => {
+  const snap = snapshot();
+  const choice = phraseInboxItem(item({ kind: 'answer', problemId: 'p-build', payload: { choice: 'Revert', applied: 'Chose: Revert', note: 'keep the test' } }), snap);
+  assert.equal(choice.said, 'The owner chose "Revert" for problem p-build "Build is red". The owner\'s note: "keep the test"');
+  assert.equal(choice.ownerNote, 'keep the test');
+  for (const kind of ['recheck', 'reviewed', 'move']) {
+    const click = phraseInboxItem(item({ kind, dimension: 'play.item1', payload: { gate: 'evidence-4', check: 'Balance run', from: 'proposed', to: 'confirmed', note: 'after the patch' } }), snap);
+    assert.match(String(click.said), /The owner's note: "after the patch"$/);
+  }
+  const words = phraseInboxItem(item({ kind: 'answer', problemId: 'p-build', payload: { value: 'The old roof', applied: 'Answered: The old roof' } }), snap);
+  assert.equal(words.said, 'The owner answered problem p-build "Build is red": "The old roof".');
+  assert.match(String(words.todo), /op: "fixProblem", id: "p-build"/);
+});

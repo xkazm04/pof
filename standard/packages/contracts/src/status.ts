@@ -411,7 +411,7 @@ export const InboxItemSchema = z.strictObject({
   kind: InboxKindSchema,
   dimension: DimensionId.optional(),
   problemId: z.string().min(1).optional(),
-  /** What the click was and what it changed (`{ value?, choice?, from?, to?, applied }`); `{ unreadable: true }` when
+  /** What the click was and what it changed (`{ value?, choice?, from?, to?, note?, applied }`, `note` = the owner's own words); `{ unreadable: true }` when
    *  the stored details are damaged. */
   payload: z.record(z.string(), z.unknown()),
   state: InboxStateSchema,

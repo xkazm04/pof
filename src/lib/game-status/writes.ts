@@ -621,7 +621,12 @@ export interface OwnerAction {
   inboxId?: string;
   dimension?: string;
   problemId?: string;
-  /** `answer` on a decision: the answer. `move`: the target state (`open | confirmed | locked | na`). */
+  /**
+   * The owner's own words beside the click, kept as `payload.note` for the agent and in the history line. Longer than
+   * `TEXT_MAX` is refused, never cut. A dismissal takes none (nothing is sent).
+   */
+  note?: string;
+  /** `answer` on a decision, or on an ask without choices: the answer. `move`: the target state (`open | confirmed | locked | na`). */
   value?: string;
   /** `answer` on a problem: one of its action's choice labels. */
   choice?: string;
@@ -660,19 +665,23 @@ function failedCheck(db: Database.Database, gameId: string, gate: string, seen: 
   return { title: `the judge review of ${key}`, catalog: key };
 }
 
+/** A history line with the owner's note after it, so they can read their own words back. */
+const withNote = (what: string, note: string | undefined) => (note ? `${what}. Your note: ${note}` : what);
+
 /** The owner's answer to a failed check: ask for a fresh result, or mark it reviewed. The stored result never changes. */
 function recordGateAction(db: Database.Database, gameId: string, at: string, kind: GateKind, input: OwnerAction): { inboxId: string; supersededId?: string; historyId: number } {
   if (input.dimension !== undefined || input.problemId !== undefined) refuse('a check is named by gate alone');
   const gate = text(input.gate, 'gate', true);
   const c = failedCheck(db, gameId, gate, text(input.seen, 'seen'));
+  const note = text(input.note, 'note');
   const old = db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND kind IN ('recheck', 'reviewed') AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.gate') END = ?`).all(gameId, gate) as { id: string }[];
-  const payload = { gate, check: c.title, ...(c.catalog ? { catalog: c.catalog } : {}), applied: kind === 'recheck' ? `Asked for a recheck: ${c.title}` : `Marked reviewed: ${c.title}` };
+  const payload = { gate, check: c.title, ...(c.catalog ? { catalog: c.catalog } : {}), applied: kind === 'recheck' ? `Asked for a recheck: ${c.title}` : `Marked reviewed: ${c.title}`, ...(note ? { note } : {}) };
   const inboxId = queueClick(db, gameId, at, { kind, dimension: c.dimension, payload, superseded: old.map((s) => s.id) });
   // PoF's own judge reviews exist without a project status: the click must not onboard one.
   if (hasStatus(db, gameId)) touchMeta(db, gameId, at);
   const historyId = appendHistory(db, gameId, at, {
     who: DECIDED_BY_OWNER, kind: 'owner-action', dimension: c.dimension,
-    what: kind === 'recheck' ? `You asked for a recheck: ${c.title}` : `You marked a failed check reviewed: ${c.title}`,
+    what: withNote(kind === 'recheck' ? `You asked for a recheck: ${c.title}` : `You marked a failed check reviewed: ${c.title}`, note),
   });
   return { inboxId, historyId, ...(old[0] ? { supersededId: old[0].id } : {}) };
 }
@@ -694,7 +703,7 @@ function queueClick(db: Database.Database, gameId: string, at: string, c: { kind
  * stops being asked for. No inbox item is made. A second dismissal changes nothing.
  */
 function dismissClick(db: Database.Database, gameId: string, at: string, input: OwnerAction): Change<OwnerActionResult> {
-  if ([input.dimension, input.problemId, input.gate, input.value, input.choice].some((v) => v !== undefined)) refuse('a dismissal names the click by inboxId alone');
+  if ([input.dimension, input.problemId, input.gate, input.value, input.choice, input.note].some((v) => v !== undefined)) refuse('a dismissal names the click by inboxId alone');
   const inboxId = text(input.inboxId, 'inboxId', true);
   const row = db.prepare('SELECT * FROM gs_inbox WHERE id = ? AND game_id = ?').get(inboxId, gameId) as InboxRow | undefined;
   if (!row) refuse(`no click ${JSON.stringify(inboxId)} for ${gameId}`, 404);
@@ -729,6 +738,7 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
     if (hasDim === hasProblem) refuse('give exactly one of dimension or problemId');
     const value = text(input.value, 'value');
     const choice = text(input.choice, 'choice');
+    const note = text(input.note, 'note');
     const payload: Record<string, unknown> = {};
     let line: HistoryLine;
     let dimension: string | undefined;
@@ -781,8 +791,15 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
       problemId = p.id;
       dimension = p.dimension;
       if (kind === 'move') refuse('a problem cannot be moved; answer it or let Claude Code decide');
-      if (kind === 'answer') {
-        const choices = storedAction(p.action_json)?.choices ?? [];
+      const asked = storedAction(p.action_json);
+      if (kind === 'answer' && asked?.needsHuman && !asked.choices.length) {
+        // An ask without choices is answered in the owner's words.
+        if (choice !== undefined) refuse(`problem ${p.id} offers no choices`);
+        const a = value ?? refuse('value (the answer) is required');
+        Object.assign(payload, { value: a, applied: `Answered: ${a}` });
+        line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, to: a, what: `You answered "${a}" for: ${p.title}` };
+      } else if (kind === 'answer') {
+        const choices = asked?.choices ?? [];
         const c = choice ?? refuse('choice is required');
         const hit = choices.find((x) => x.label === c) ?? refuse(choices.length ? `choice must be one of: ${choices.map((x) => x.label).join(', ')}` : `problem ${p.id} offers no choices`);
         Object.assign(payload, { choice: hit.label, then: hit.then, applied: `Chose: ${hit.label}` });
@@ -792,6 +809,9 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
         line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, what: `You asked Claude Code to decide: ${p.title}` };
       }
     }
+
+    if (note) Object.assign(payload, { note });
+    line.what = withNote(line.what, note);
 
     const superseded = (problemId
       ? db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND problem_id = ?`).all(gameId, problemId)
