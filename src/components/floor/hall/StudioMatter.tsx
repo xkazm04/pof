@@ -3,12 +3,11 @@
  * what the round's answer became, Play together and one shared scrubber for every clip, Compare, the option grid.
  */
 import type { ReactNode } from 'react';
-import { hasVisual, type Docket, type Entry } from './docket';
+import { hasVisual, requestWord, type Docket, type Entry } from './docket';
 import { Icon } from './Icon';
 import { VariantTile } from './VariantTile';
 import { Question, Tag, siblingsOf, type MatterProps } from './parts';
 import { hallDate, cap, count } from './format';
-import { atArr, atStr } from './json';
 import m from './Matters.module.css';
 import ui from './ui.module.css';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -44,10 +43,10 @@ export function Provenance({ e, d, jump, record }: { e: Entry; d: Docket; jump: 
     return <button type="button" className={`${ui.btn} ${m.prov}`} onClick={() => jump(conflict.id)}><Icon name="cross" size={15} /><span>Conflicting answers</span><Icon name="right" size={13} /></button>;
   }
   const inbox = sibs.filter((o) => o.op?.kind === 'inbox').sort((a, b) => String(b.op?.at).localeCompare(String(a.op?.at)))[0];
-  const req = atArr(e.exploration, 'requests').at(-1);
+  const req = e.exploration?.requests?.at(-1);
   const pending = !!inbox?.op?.open;
   const words = pending ? 'Pick awaiting application'
-    : [e.decision?.answer && !inbox ? 'Confirmed' : '', inbox ? cap(inbox.op?.status) : '', req ? (atStr(req, 'agentReply') ? 'Agent replied' : `Note ${atStr(req, 'state') ?? ''}`) : ''].filter(Boolean).join(' · ');
+    : [e.decision?.answer && !inbox ? 'Confirmed' : '', inbox ? cap(inbox.op?.status) : '', req ? (req.agentReply ? 'Agent replied' : req.state === 'pending' ? requestWord(req.state) : `Request ${requestWord(req.state).toLowerCase()}`) : ''].filter(Boolean).join(' · ');
   if (!words) return null;
   return (
     <Tooltip content="Recorded answer and hand-off history">

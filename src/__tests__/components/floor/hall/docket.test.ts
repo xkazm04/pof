@@ -18,7 +18,7 @@ function castraWithCamera(): FloorHall {
     history: [{ at: '2026-12-18T15:43:33.308Z', who: 'agent', kind: 'problem', what: 'Filed p-106d00ce' }], options: [], dependsOn: [], blockedBy: [], unblocks: [],
   };
   const ex: HallExploration = {
-    id: 'ex-cam', dimension: 'play.camera', decisionId: camera.id, question: 'Which camera?', state: 'picked', studioStatus: 'answered', src: [],
+    id: 'ex-cam', dimension: 'play.camera', decisionId: camera.id, question: 'Which camera?', state: 'picked', studioStatus: 'answered', requests: [], src: [],
     rounds: [{ id: 'r1', n: 1, by: 'agent', blind: false, createdAt: '2026-12-17T10:00:00Z', variants: ['A', 'B', 'C'].map((l) => ({
       id: `v-${l}`, label: l, kind: 'image' as const, summary: `${l} view`, recommended: false, verdict: 'none' as const, picked: l === 'C',
       media: [{ path: `media/img/v-${l}-1.webp`, kind: 'image' as const, bytes: 10, width: 1024, height: 576 }],

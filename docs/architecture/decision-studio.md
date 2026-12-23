@@ -80,6 +80,13 @@ aside: state `parked`, its council run is stopped, and it moves from the queue t
 unless the decision has another open question. Every link to a decision is `hallUrl(gameId, dimension)`
 (`src/lib/decision-studio/urls.ts`).
 
+**A requested round stays with the agent.** The reader sends each question's `requests` (direction, state, when asked and
+settled, and the agent's note as `agentReply`), so what the Hall says does not depend on the page's memory. While a request
+is pending and no round has come in since it, or a council run is working (`studioStatus` `with-agent` / `generating`), the
+question does not wait for the owner: the docket puts it in "With the agent", and it can still be opened and answered. It
+comes back when a round is added, or when the agent settles the request without one; the Record dialog shows the reply.
+The Hall only reads: a finished council run becomes a round on the next `GET /studio` (`syncRounds`), not on a Hall read.
+
 ## The hand-off to production
 
 - **When.** The Hall's queue is empty and the game has decisions: the empty state offers **Move to production: hand off to

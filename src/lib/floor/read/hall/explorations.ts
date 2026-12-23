@@ -6,8 +6,9 @@
  * disk is left out (never a broken picture).
  *
  * `studioStatus` follows the page's rules without the browser's seen-rounds memory: answered / deferred (picked or
- * parked), generating (a council run is running), with-agent (a request is pending), new-round (a round newer than the
- * last request), else waiting-on-you.
+ * parked), generating (a council run is running), with-agent (a request is pending and no round has come in since it),
+ * new-round (a round newer than the last request), else waiting-on-you. A request the agent settled without a round
+ * therefore puts the question back with the owner; its note travels as the request's `agentReply`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +23,7 @@ import { decisionId } from './decisions';
 interface ExRow { id: string; game_id: string; dimension: string; question: string; state: string; picked_variant_id: string | null; owner_note: string | null; created_at: string; updated_at: string }
 interface RoundRow { id: string; exploration_id: string; n: number; direction: string; council_run_id: string | null; by: string; blind: number; created_at: string }
 interface VariantRow { id: string; round_id: string; position: number; label: string; kind: string; summary: string; body: string | null; files_json: string | null; verdict: string; note: string | null; recommended: number }
-interface RequestRow { id: string; exploration_id: string; state: string; created_at: string }
+interface RequestRow { id: string; exploration_id: string; direction: string; kind: string | null; state: string; created_at: string; settled_at: string | null; note: string | null }
 interface CouncilRow { origin: string; state: string }
 
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
@@ -56,7 +57,7 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
   const rounds = db.prepare(`SELECT * FROM studio_rounds WHERE exploration_id IN (${marks(ids)}) ORDER BY n`).all(...ids) as RoundRow[];
   const rids = rounds.map((r) => r.id);
   const variants = rids.length ? db.prepare(`SELECT * FROM studio_variants WHERE round_id IN (${marks(rids)}) ORDER BY position`).all(...rids) as VariantRow[] : [];
-  const requests = hasTable(db, 'studio_requests') ? db.prepare('SELECT * FROM studio_requests WHERE game_id = ? ORDER BY created_at').all(game.id) as RequestRow[] : [];
+  const requests = hasTable(db, 'studio_requests') ? db.prepare('SELECT * FROM studio_requests WHERE game_id = ? ORDER BY created_at, rowid').all(game.id) as RequestRow[] : [];
   const councils = hasTable(db, 'council_runs') ? db.prepare("SELECT origin, state FROM council_runs WHERE origin LIKE 'studio:%'").all() as CouncilRow[] : [];
   const root = opts.exploreDir ?? exploreRoot(game.id);
 
@@ -98,7 +99,7 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
     if (e.state === 'picked') studioStatus = DEFER.test(String(picked?.summary ?? '')) ? 'deferred' : 'answered';
     else if (e.state === 'parked') studioStatus = 'deferred';
     else if (councils.some((c) => c.origin === `studio:${e.id}` && c.state === 'running')) studioStatus = 'generating';
-    else if (mine.some((q) => q.state === 'pending')) studioStatus = 'with-agent';
+    else if (mine.some((q) => q.state === 'pending' && !(newest && newest.createdAt > q.created_at))) studioStatus = 'with-agent';
     else if (newest && latestReq && newest.createdAt > latestReq.created_at) studioStatus = 'new-round';
     else studioStatus = 'waiting-on-you';
     out.explorations.push(compact({
@@ -111,11 +112,16 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
       pickedVariantId: e.picked_variant_id ?? undefined,
       ownerNote: trunc(e.owner_note, 4000),
       rounds: myRounds,
+      requests: mine.map((q) => compact({
+        id: q.id, kind: q.kind ?? undefined, state: q.state, direction: trunc(q.direction, 4000) ?? '', createdAt: q.created_at,
+        settledAt: q.settled_at ?? undefined, agentReply: trunc(q.note, 4000),
+      })),
       createdAt: e.created_at,
       updatedAt: e.updated_at,
       src: ['db:studio'],
     }) as HallExploration);
     out.explorations.at(-1)!.rounds ??= [];
+    out.explorations.at(-1)!.requests ??= [];
     out.byDim.set(e.dimension, [...(out.byDim.get(e.dimension) ?? []), e.id]);
     out.questionByDim.set(e.dimension, e.question);
     if (newest && e.state !== 'parked') {

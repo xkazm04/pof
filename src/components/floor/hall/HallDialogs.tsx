@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import type { FloorHall } from '@/lib/floor/types';
-import type { Docket, Entry, Recorded } from './docket';
+import { requestWord, type Docket, type Entry, type Recorded } from './docket';
 import { draftOf, type Draft } from './reply';
 import { HallDialog, Fold, DialogEntry } from './HallDialog';
 import { Related } from './parts';
@@ -13,7 +13,7 @@ import { Prose } from './Prose';
 import { Deps } from './DecisionMatter';
 import { cap, count, hallDate } from './format';
 import { liveKeys, shortcutsFor } from '../keys';
-import { at, atArr, atStr } from './json';
+import { at, atStr } from './json';
 import css from './Dialog.module.css';
 import ui from './ui.module.css';
 import { PickStamp } from '@/components/floor/provenance/PickStamp';
@@ -28,7 +28,7 @@ export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Doc
   const src = [...(raw?.src ?? []), ...(e.exploration?.src ?? [])];
   const dec = e.decision;
   const ex = e.exploration;
-  const reqs = atArr(ex, 'requests');
+  const reqs = ex?.requests ?? [];
   return (
     <HallDialog title={`${e.name} · Record`} onClose={onClose} testId="hall-record">
       {dec ? (
@@ -57,10 +57,10 @@ export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Doc
       ) : null}
       {ex ? (
         <Fold title={`Notes & replies · ${count(reqs.length, 'request')}`} open>
-          {reqs.map((z, i) => (
-            <DialogEntry key={i} title={`Request · ${atStr(z, 'state') ?? ''}`} meta={hallDate(atStr(z, 'createdAt'), true)}>
-              <Prose text={atStr(z, 'direction')} />
-              {atStr(z, 'agentReply') ? <><strong>Agent reply · {hallDate(atStr(z, 'settledAt'), true)}</strong><Prose text={atStr(z, 'agentReply')} /></> : null}
+          {reqs.map((z) => (
+            <DialogEntry key={z.id} title={`Request · ${requestWord(z.state)}`} meta={hallDate(z.createdAt, true)}>
+              <Prose text={z.direction} />
+              {z.agentReply ? <><strong>Agent reply · {hallDate(z.settledAt, true)}</strong><Prose text={z.agentReply} /></> : null}
             </DialogEntry>
           ))}
         </Fold>

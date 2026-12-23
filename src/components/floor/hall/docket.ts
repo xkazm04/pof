@@ -57,6 +57,9 @@ export interface Docket {
   roomLabel: (id: string) => string | undefined;
 }
 
+/** What the owner reads for a request's state. */
+export const requestWord = (state: string | undefined) => (state === 'pending' ? 'With the agent' : state === 'failed' ? 'Declined' : 'Done');
+
 const AREA_ART: Record<string, string> = { vision: 'vision', play: 'controls', look: 'graphics', story: 'story', systems: 'ai', tech: 'tech', ship: 'store', rights: 'codex' };
 const DIM_ART: Record<string, string> = {
   art: 'graphics', camera: 'photo', input: 'controls', animation: 'cutscenes', ui: 'hud', feeling: 'vision', cast: 'characters',
@@ -150,20 +153,22 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const choosing = ex?.state === 'exploring';
     const aside = ex?.state === 'parked' && !d.settled;
     const fresh = ex?.studioStatus === 'new-round';
+    // Asked for and not back yet: the owner can still open it and answer, but it does not wait on them.
+    const away = !choosing ? undefined : ex?.studioStatus === 'generating' ? 'Council working' : ex?.studioStatus === 'with-agent' ? 'With the agent' : undefined;
     const rounds = roundsOf(ex);
     const variants = rounds.flatMap((r) => r.variants);
     const last = rounds.at(-1);
     const clips = last?.variants.filter((b) => b.clip).length ?? 0;
     const shown = last?.variants.find((b) => b.picked) ?? last?.variants.find((b) => b.verdict === 'keep') ?? last?.variants.find((b) => b.cover);
-    const state = fresh ? 'New round' : aside ? 'Set aside' : d.stateLabel || DECISION_STATE[d.state as DecisionState].word;
+    const state = fresh ? 'New round' : aside ? 'Set aside' : away ?? (d.stateLabel || DECISION_STATE[d.state as DecisionState].word);
     const sub = last
-      ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`].join(' · ')
+      ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`, away].filter(Boolean).join(' · ')
       : `${d.areaLabel} · ${state}`;
     add({
       ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub, state, area: d.area,
-      bucket: fresh ? 'New rounds' : aside ? 'Set aside' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
+      bucket: fresh ? 'New rounds' : aside ? 'Set aside' : away ? 'With the agent' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : choosing ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
       rank: fresh ? 2 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : choosing ? 3 : 6,
-      waiting: fresh || (!d.settled && !aside), pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
+      waiting: fresh || (!d.settled && !aside && !away), pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
       decision: d, exploration: ex, rounds, variants,
     }, d.links.l0 ?? [], d);
   }
@@ -275,6 +280,8 @@ const resultTime = (e: Entry) => {
 function cameBack(d: Docket, e: Entry, sentAt: number): boolean {
   if (e.fresh && Date.parse(e.rounds.at(-1)?.createdAt ?? '') > sentAt) return true;
   if (e.decision?.proposal && !e.decision.settled && Date.parse(atStr(e.decision, 'updatedAt') ?? '') > sentAt) return true;
+  // The agent closed what was asked, with or without a new round.
+  if (e.waiting && e.exploration?.requests?.some((r) => Date.parse(r.settledAt ?? '') > sentAt)) return true;
   // A failed check waits again: its answer ran out, or a newer failure came in.
   if (e.gate && e.waiting && resultTime(e) > sentAt) return true;
   return d.ops.some((o) => o.op?.kind === 'inbox' && (atStr(o.op.links, 'problem') === e.id || atStr(o.op.links, 'gate') === e.id) && (o.op.status === 'failed' || o.op.status === 'expired')

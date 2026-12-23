@@ -128,7 +128,7 @@ export function* loreDocs(h: GameHead, lore: FloorLore, emit: Emit): Generator<v
   for (const x of lore.gaps) { add('hole', x.id, holeTitle(board, x), 'Open hole', cap(holeAsk(x.kind)), undefined, x.title); yield; }
 }
 
-const STUDIO: Readonly<Record<string, string>> = { 'waiting-on-you': 'waits for your pick', answered: 'answered', 'new-round': 'a new round is due' };
+const STUDIO: Readonly<Record<string, string>> = { 'waiting-on-you': 'waits for your pick', answered: 'answered', 'new-round': 'a new round is in', 'with-agent': 'with the agent', generating: 'the council is working' };
 const CASTING: Readonly<Record<string, string>> = { picked: 'voice cast', temp: 'a stand-in voice', open: 'no voice yet' };
 
 /** `waits`: the matters in the Hall's own queue (`buildDocket`), so Find, the switcher and the Hall count the same things. */

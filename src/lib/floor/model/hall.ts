@@ -86,17 +86,32 @@ export const HallRoundSchema = Open({
   variants: z.array(HallVariantSchema),
 });
 
+/** One thing the owner asked the agent for on a question ("New round", or a note with no pick). */
+export const HallRequestSchema = Open({
+  id: Id,
+  kind: ShortText.optional(),
+  state: z.enum(['pending', 'done', 'failed']),
+  direction: Text,
+  createdAt: At,
+  settledAt: At.optional(),
+  /** The agent's note from settling it. */
+  agentReply: Text.optional(),
+});
+export type HallRequest = z.infer<typeof HallRequestSchema>;
+
 export const HallExplorationSchema = Open({
   id: Id,
   dimension: Id,
   decisionId: Id,
   question: Text,
   state: z.enum(['exploring', 'picked', 'parked']),
-  /** Derived: answered, waiting-on-you, new-round. */
+  /** Derived: answered, deferred, generating, with-agent, new-round, waiting-on-you (`read/hall/explorations.ts`). */
   studioStatus: ShortText,
   pickedVariantId: Id.optional(),
   ownerNote: Text.optional(),
   rounds: z.array(HallRoundSchema),
+  /** Oldest first. */
+  requests: z.array(HallRequestSchema),
   src: Src,
 });
 export type HallExploration = z.infer<typeof HallExplorationSchema>;
