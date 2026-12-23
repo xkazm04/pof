@@ -149,7 +149,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <PartTabs at="aud" />
             <Pick kind="aud" q="Same tune, two makers" options={['ElevenLabs', 'Codex']}><St s={STATUS.compare} />Keep one, or mix: voices here, music there.</Pick>
             <ul>
-              <li data-at="114"><St s={STATUS.soundCast} />Songs, effects and a cast voice for every character.</li>
+              <li data-at="114"><St s={STATUS.elevenLabs} />Speech, sound effects and tools for music.</li>
+              <li data-at="116.5"><St s={STATUS.voiceCast} />A cast voice for every character.</li>
             </ul>
             <p className="fine"><button type="button" id="listen" aria-pressed="false">Play the tune</button> Written in code for this page.</p>
           </article>

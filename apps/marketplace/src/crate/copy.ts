@@ -53,10 +53,10 @@ export const STATUS = {
   leonardo: providerStatus(FACTS.imageProviders, 'Leonardo AI'),
   elevenLabs: providerStatus(FACTS.audioProviders, 'ElevenLabs'),
   codexAudio: providerStatus(FACTS.audioProviders, 'Codex'),
+  voiceCast: FACTS.voiceCastingPipeline,
   /* No field in FACTS for these claims: the prototype's statuses. */
   castSheets: 'today' as Status, // prototype: "Character sheets and casts that keep one look."
   provenance: 'today' as Status, // prototype: "Every picture remembers which service and model made it."
-  soundCast: 'today' as Status, // prototype: "Songs, effects and a cast voice for every character."
   engines: 'today' as Status, // prototype: "Works with Godot and Unreal Engine 5."
   steamTracking: 'building' as Status, // prototype: "One game tracks its 27 steps now."
 } satisfies Record<string, Status>;

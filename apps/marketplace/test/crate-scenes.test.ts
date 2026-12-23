@@ -1,6 +1,10 @@
 // The Crate's pose(T) (src/crate/scenes.ts) as ported: per-instance state (a remount must not re-process the
 // camera keys), a finite camera over the whole timeline, and the statuses the copy reads from FACTS.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { FACTS, STATUS_LABEL } from '@m/content/facts';
+import { CrateMarkup } from '@m/crate/CrateMarkup';
 import { END, createScenes } from '@m/crate/scenes';
 import { STATUS, testStatus } from '@m/crate/copy';
 
@@ -39,6 +43,9 @@ describe('the Crate scenes', () => {
     expect(STATUS.storyWalk).toBe('today');
     expect(STATUS.simulatedPlayers).toBe('building');
     expect(STATUS.higgsfield).toBe('planned');
+    expect(STATUS.voiceCast).toBe(FACTS.voiceCastingPipeline);
+    const markup = renderToStaticMarkup(createElement(CrateMarkup, { stage: null }));
+    expect(markup).toContain(`${STATUS_LABEL[FACTS.voiceCastingPipeline]}</em>A cast voice for every character.`);
     expect(STATUS.development).toBe('designing');
     expect(() => testStatus('a claim FACTS never made')).toThrow();
   });
