@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { runSensitivitySweep, type SweepOutput } from '@/lib/economy/sensitivity-sweep';
+import { runSensitivitySweepAsync, type SweepOutput } from '@/lib/economy/sensitivity-sweep';
 import { normalizeSimulationConfig } from '@/lib/economy/normalize-config';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 
@@ -18,9 +18,10 @@ export async function POST(req: NextRequest) {
     // The sweep runs 31 full simulations per request — an unclamped config is
     // a 31×-amplified CPU DoS on this single-process server.
     const rawRange = typeof range === 'number' && Number.isFinite(range) ? range : 0.5;
-    const result = runSensitivitySweep(normalizeSimulationConfig(config), {
+    const result = await runSensitivitySweepAsync(normalizeSimulationConfig(config), {
       output: out,
       range: Math.min(Math.max(rawRange, 0.05), 0.9),
+      signal: req.signal,
     });
     return apiSuccess(result);
   } catch (err) {

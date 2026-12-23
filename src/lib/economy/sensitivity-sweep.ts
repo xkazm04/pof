@@ -1,4 +1,5 @@
 import type { SimulationConfig, SimulationResult, EconomyFlow } from '@/types/economy-simulator';
+import { yieldToEventLoop } from '@/lib/combat/simulation-engine';
 import { runSimulation } from './simulation-engine';
 import { getAllFlows } from './definitions';
 
@@ -51,38 +52,72 @@ export function runWithFlowOverride(
   return extractOutput(runSimulation(withOverride(config, id, baseAmount)), output);
 }
 
+export interface SweepOptions {
+  output: SweepOutput;
+  range?: number;
+  params?: EconomyFlow[];
+}
+
+/** The sweep, handing control back before each full simulation it runs. */
+function* sweepRuns(config: SimulationConfig, opts: SweepOptions): Generator<void, SweepResult> {
+  const range = opts.range ?? 0.5;
+  const params = opts.params ?? getAllFlows();
+  yield;
+  const baseline = extractOutput(runSimulation(config), opts.output);
+
+  const entries: TornadoEntry[] = [];
+  for (const flow of params) {
+    const baseValue = flow.baseAmount;
+    const lowValue = round2(baseValue * (1 - range));
+    const highValue = round2(baseValue * (1 + range));
+    yield;
+    const low = runWithFlowOverride(config, flow.id, lowValue, opts.output);
+    yield;
+    const high = runWithFlowOverride(config, flow.id, highValue, opts.output);
+    entries.push({
+      paramId: flow.id,
+      label: flow.name,
+      kind: flow.type,
+      baseValue,
+      lowValue,
+      highValue,
+      low,
+      high,
+      delta: Math.abs(high - low),
+    });
+  }
+
+  entries.sort((a, b) => b.delta - a.delta);
+  return { output: opts.output, range, baseline, entries };
+}
+
 /**
  * Deterministic one-at-a-time sensitivity sweep over faucet/sink `baseAmount`.
  * For each parameter, re-runs the seeded economy engine at baseValue × (1 ± range),
  * measures how far the chosen output moves, and ranks parameters by that swing —
  * the data a tornado chart consumes. Pure given a fixed seed.
  */
-export function runSensitivitySweep(
+export function runSensitivitySweep(config: SimulationConfig, opts: SweepOptions): SweepResult {
+  const runs = sweepRuns(config, opts);
+  let step = runs.next();
+  while (!step.done) step = runs.next();
+  return step.value;
+}
+
+/**
+ * The same sweep for a server route: it lets other requests run between simulations, and it stops (rejecting with the
+ * signal's reason) when the caller has gone.
+ */
+export async function runSensitivitySweepAsync(
   config: SimulationConfig,
-  opts: { output: SweepOutput; range?: number; params?: EconomyFlow[] },
-): SweepResult {
-  const range = opts.range ?? 0.5;
-  const params = opts.params ?? getAllFlows();
-  const baseline = extractOutput(runSimulation(config), opts.output);
-
-  const entries: TornadoEntry[] = params.map((flow) => {
-    const lowValue = round2(flow.baseAmount * (1 - range));
-    const highValue = round2(flow.baseAmount * (1 + range));
-    const low = runWithFlowOverride(config, flow.id, lowValue, opts.output);
-    const high = runWithFlowOverride(config, flow.id, highValue, opts.output);
-    return {
-      paramId: flow.id,
-      label: flow.name,
-      kind: flow.type,
-      baseValue: flow.baseAmount,
-      lowValue,
-      highValue,
-      low,
-      high,
-      delta: Math.abs(high - low),
-    };
-  });
-
-  entries.sort((a, b) => b.delta - a.delta);
-  return { output: opts.output, range, baseline, entries };
+  opts: SweepOptions & { signal?: AbortSignal },
+): Promise<SweepResult> {
+  const runs = sweepRuns(config, opts);
+  let step = runs.next();
+  while (!step.done) {
+    await yieldToEventLoop();
+    opts.signal?.throwIfAborted();
+    step = runs.next();
+  }
+  return step.value;
 }

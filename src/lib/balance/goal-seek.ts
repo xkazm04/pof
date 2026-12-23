@@ -103,3 +103,33 @@ export function solveFor(
     reason: `Did not reach tolerance ${tol} within ${maxIterations} iterations; best lever ${mid} → ${fMid}.`,
   };
 }
+
+/** Thrown by the memo metric when `solveFor` asks for a lever value not evaluated yet. */
+class NeedsEval {
+  constructor(readonly value: number) {}
+}
+
+/**
+ * `solveFor` for a metric that is computed asynchronously. The solver stays the one above: it runs over the values
+ * evaluated so far, a missing one interrupts it, is awaited, and the solver runs again. Same result, same `iterations`.
+ */
+export async function solveForAsync(
+  target: number,
+  lever: { min: number; max: number },
+  metric: (leverValue: number) => Promise<number>,
+  opts: SolveOptions = {},
+): Promise<SolveResult> {
+  const seen = new Map<number, number>();
+  for (;;) {
+    try {
+      return solveFor(target, lever, (v) => {
+        const hit = seen.get(v);
+        if (hit === undefined) throw new NeedsEval(v);
+        return hit;
+      }, opts);
+    } catch (err) {
+      if (!(err instanceof NeedsEval)) throw err;
+      seen.set(err.value, await metric(err.value));
+    }
+  }
+}

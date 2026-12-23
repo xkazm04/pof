@@ -10,7 +10,8 @@
 import type { SimulationConfig } from '@/types/economy-simulator';
 import { runWithFlowOverride, type SweepOutput } from './sensitivity-sweep';
 import { getAllFlows } from './definitions';
-import { solveFor, type SolveOptions, type SolveResult } from '@/lib/balance/goal-seek';
+import { solveFor, solveForAsync, type SolveOptions, type SolveResult } from '@/lib/balance/goal-seek';
+import { yieldToEventLoop } from '@/lib/combat/simulation-engine';
 
 export interface EconomyGoalSeekResult extends SolveResult {
   flowId: string;
@@ -19,6 +20,22 @@ export interface EconomyGoalSeekResult extends SolveResult {
   baseValue: number;
   /** The lever range searched, [min, max] of baseAmount. */
   leverRange: [number, number];
+}
+
+type EconomySolveOptions = SolveOptions & { maxMultiplier?: number };
+
+/** The flow and the lever range to search, or the refusal for a flow that does not exist. */
+function economyLever(flowId: string, target: number, output: SweepOutput, opts: EconomySolveOptions):
+  { base: Pick<EconomyGoalSeekResult, 'flowId' | 'output' | 'baseValue' | 'leverRange'>; refused?: SolveResult } {
+  const flow = getAllFlows().find((f) => f.id === flowId);
+  if (!flow) {
+    return {
+      base: { flowId, output, baseValue: 0, leverRange: [0, 0] },
+      refused: { target, solvedValue: 0, achievedMetric: 0, iterations: 0, converged: false, reason: `Unknown flow "${flowId}".` },
+    };
+  }
+  const max = Math.max(flow.baseAmount * (opts.maxMultiplier ?? 6), 1);
+  return { base: { flowId, output, baseValue: flow.baseAmount, leverRange: [0, max] } };
 }
 
 /**
@@ -32,25 +49,29 @@ export function solveEconomyFlowForTarget(
   flowId: string,
   target: number,
   output: SweepOutput = 'netFlow',
-  opts: SolveOptions & { maxMultiplier?: number } = {},
+  opts: EconomySolveOptions = {},
 ): EconomyGoalSeekResult {
-  const flow = getAllFlows().find((f) => f.id === flowId);
-  if (!flow) {
-    return {
-      target, solvedValue: 0, achievedMetric: 0, iterations: 0, converged: false,
-      reason: `Unknown flow "${flowId}".`, flowId, output, baseValue: 0, leverRange: [0, 0],
-    };
-  }
-  const baseValue = flow.baseAmount;
-  const maxMultiplier = opts.maxMultiplier ?? 6;
-  const leverRange: [number, number] = [0, Math.max(baseValue * maxMultiplier, 1)];
+  const { base, refused } = economyLever(flowId, target, output, opts);
+  if (refused) return { ...refused, ...base };
+  const [min, max] = base.leverRange;
+  return { ...solveFor(target, { min, max }, (amount) => runWithFlowOverride(config, flowId, amount, output), opts), ...base };
+}
 
-  const result = solveFor(
-    target,
-    { min: leverRange[0], max: leverRange[1] },
-    (amount) => runWithFlowOverride(config, flowId, amount, output),
-    opts,
-  );
-
-  return { ...result, flowId, output, baseValue, leverRange };
+/** The same solve for a server route: other requests run between simulations, and it stops when the caller has gone. */
+export async function solveEconomyFlowForTargetAsync(
+  config: SimulationConfig,
+  flowId: string,
+  target: number,
+  output: SweepOutput = 'netFlow',
+  opts: EconomySolveOptions & { signal?: AbortSignal } = {},
+): Promise<EconomyGoalSeekResult> {
+  const { base, refused } = economyLever(flowId, target, output, opts);
+  if (refused) return { ...refused, ...base };
+  const [min, max] = base.leverRange;
+  const solved = await solveForAsync(target, { min, max }, async (amount) => {
+    await yieldToEventLoop();
+    opts.signal?.throwIfAborted();
+    return runWithFlowOverride(config, flowId, amount, output);
+  }, opts);
+  return { ...solved, ...base };
 }

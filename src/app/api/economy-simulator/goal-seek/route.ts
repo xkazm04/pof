@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { solveEconomyFlowForTarget } from '@/lib/economy/goal-seek';
+import { solveEconomyFlowForTargetAsync } from '@/lib/economy/goal-seek';
 import type { SweepOutput } from '@/lib/economy/sensitivity-sweep';
 import { normalizeSimulationConfig } from '@/lib/economy/normalize-config';
 import { apiSuccess, apiError } from '@/lib/api-utils';
@@ -24,12 +24,12 @@ export async function POST(req: NextRequest) {
     const out: SweepOutput = output === 'gini' || output === 'criticalAlerts' ? output : 'netFlow';
     // Each iteration is a full seeded simulation; cap the bisection so an unclamped
     // request can't amplify CPU on this single-process server (mirrors the sweep guard).
-    const result = solveEconomyFlowForTarget(
+    const result = await solveEconomyFlowForTargetAsync(
       normalizeSimulationConfig(config),
       flowId,
       target,
       out,
-      { maxIterations: 40 },
+      { maxIterations: 40, signal: req.signal },
     );
     return apiSuccess(result);
   } catch (err) {
