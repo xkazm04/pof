@@ -636,7 +636,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: readOnly('Poof status: read the game\'s records'),
     description:
       'The game\'s own records as stored. With no collection: every collection with its parts and count. With `collection`: its records by id and name with the state of each part, 200 at a time (`next` is the `from` of the following page). With `collection` and `id`: one record in full. '
-      + '`state` is what was reported, not whether it is proven: setRecords answers `notProven` for the parts it is given, changed or not, and the record\'s page shows it. '
+      + '`state` is what was reported; `notProven` names the parts reported done that no readable file shows, with the reason. '
       + 'Read before you change records with poof_status_write setRecords.',
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game without records answers an empty list.' },
     inputSchema: obj({ gameId: GAME_ID, collection: { type: 'string', description: 'A collection id from the list.' }, id: { type: 'string', description: 'A record id of that collection.' }, from: { type: 'integer', minimum: 0, description: 'Where the page starts.' } }, ['gameId']),

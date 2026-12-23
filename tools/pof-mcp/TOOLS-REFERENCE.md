@@ -164,7 +164,7 @@ One write to a game's project status (passes through to the app's write door; ev
 
 ### `poof_records_get`
 
-The game's own records as stored. With no collection: every collection with its parts and count. With `collection`: its records by id and name with the state of each part, 200 at a time (`next` is the `from` of the following page). With `collection` and `id`: one record in full. `state` is what was reported, not whether it is proven: setRecords answers `notProven` for the parts it is given, changed or not, and the record's page shows it. Read before you change records with poof_status_write setRecords.
+The game's own records as stored. With no collection: every collection with its parts and count. With `collection`: its records by id and name with the state of each part, 200 at a time (`next` is the `from` of the following page). With `collection` and `id`: one record in full. `state` is what was reported; `notProven` names the parts reported done that no readable file shows, with the reason. Read before you change records with poof_status_write setRecords.
 
 **Annotations:** read-only · idempotent
 

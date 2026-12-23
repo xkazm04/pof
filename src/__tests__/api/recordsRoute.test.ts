@@ -45,8 +45,22 @@ describe('records over the routes', () => {
     expect((await read('?collection=weather&id=w3')).body.data.record).toMatchObject({ id: 'w3', parts: { look: { state: 'done', by: 'Claude Code' } } });
   });
 
+  it('says which parts reported done nothing shows, in the list and in the record', async () => {
+    fs.writeFileSync(path.join(ROOT, 'look.txt'), 'seen');
+    const part = (proof?: string) => ({ Look: { state: 'done', ...(proof ? { proof } : {}) } });
+    await write({ op: 'setRecords', collection: 'proofs', label: 'Proofs', parts: ['Look'], records: [
+      { id: 'shown', name: 'Shown', parts: part('look.txt') }, { id: 'gone', name: 'Gone', parts: part('gone.txt') },
+      { id: 'said', name: 'Said', parts: part() }, { id: 'todo', name: 'Todo', parts: { Look: { state: 'todo' } } },
+    ] });
+    const all = (await read('?collection=proofs')).body.data.records;
+    expect(Object.fromEntries(all.map((r: { id: string; notProven?: object }) => [r.id, r.notProven]))).toEqual({
+      shown: undefined, gone: { look: 'the file is not there: gone.txt' }, said: { look: 'names no file' }, todo: undefined,
+    });
+    expect((await read('?collection=proofs&id=gone')).body.data.record.notProven).toEqual({ look: 'the file is not there: gone.txt' });
+  });
+
   it('answers a wrong call with what is there', async () => {
-    expect(await read('?collection=nope')).toMatchObject({ status: 404, body: { error: 'fog-game has no collection "nope" (it has weather)' } });
+    expect(await read('?collection=nope')).toMatchObject({ status: 404, body: { error: 'fog-game has no collection "nope" (it has weather, proofs)' } });
     expect((await read('?collection=weather&id=nope')).status).toBe(404);
     expect((await read('?id=w1')).status).toBe(400);
     expect(await write({ op: 'setRecords', collection: 'weather', records: [{ id: 'x', nam: 'X' }] })).toMatchObject({ status: 400 });
