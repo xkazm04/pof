@@ -63,6 +63,12 @@ export const AssetSchema = Open({
   /** The search, or the look for drawings inside the picture, is still running or could not be done. */
   usesState: z.enum(['measuring', 'cannot']).optional(),
   framesState: z.enum(['measuring', 'cannot']).optional(),
+  /** Why the search could not be done. */
+  usesWhy: Text.optional(),
+  /** The search also looked for the picture's engine id (Unity's `.meta` guid). */
+  usesById: z.boolean().optional(),
+  /** Nothing was found, and these files of the project were not read. */
+  usesUnread: Text.optional(),
   /** What the row's coverage measures, and what nothing measures. */
   checks: z.array(z.strictObject({ label: ShortText, state: RawState, measured: z.boolean(), why: Text.optional() })),
 });

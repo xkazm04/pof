@@ -10,7 +10,7 @@
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Facet, L2Kind, Row } from '@/lib/floor/types';
 import type { Shown } from '@/lib/floor/model/l2/pipelineBlocks';
-import type { AssetSibling, AssetUse, Picture, PictureSet } from '@/lib/floor/model/l2/asset';
+import type { AssetSibling, Picture, PictureSet } from '@/lib/floor/model/l2/asset';
 import { rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { inventoryCollection } from '../l1/snapshot';
@@ -24,10 +24,10 @@ import { lookAt } from '../looks';
 import { fileWords, isPicture, keptCopy, pictureFolder, pictureOf } from './assetPictures';
 import { relatedFiles } from './assetRelated';
 import { displayName, plainNote } from './noteWords';
-import { filesNaming } from './projectFiles';
+import { filesUsing, useKind } from './assetUses';
 import { some } from './media';
 
-export { displayName };
+export { displayName, useKind };
 
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
 
@@ -41,32 +41,6 @@ export const assetGroups = (game: FloorGame): Inventory[] => (game.snapshot?.pro
 export function actOf(game: FloorGame, id: string | undefined): { id: string; label: string } | undefined {
   if (!id) return undefined;
   return { id, label: game.snapshot?.production?.acts.find((a) => a.id === id)?.label ?? id };
-}
-
-/** What kind of project file a path is, in the words the page uses. */
-export function useKind(p: string): AssetUse['kind'] {
-  if (/(^|\/)(tests?|__tests__)\/|(^|\/)test_|\.test\./i.test(p)) return 'test';
-  if (/(^|\/)(tools?|scripts?|art_src|dev)\/|\.(py|sh|ps1|bat|mjs)$/i.test(p)) return 'tool';
-  if (/\.(tscn|tres|html)$/i.test(p)) return 'scene';
-  if (/\.css$/i.test(p)) return 'style';
-  return /\.(json|cfg|toml|yaml|ini)$/i.test(p) ? 'data' : 'code';
-}
-const USE_ORDER: readonly AssetUse['kind'][] = ['scene', 'code', 'data', 'style', 'tool', 'test'];
-
-type Found = { uses?: AssetUse[]; usesState?: 'measuring' | 'cannot' };
-
-function usesOf(game: FloorGame, own: string, all: readonly string[]): Found {
-  const file = (p: string) => p.split('/').pop() ?? p;
-  const search = filesNaming(game.id, game.root, all.map(file));
-  if (search && search.state !== 'known') return { usesState: search.state };
-  const files = search?.value.get(file(own));
-  if (!files) return {};
-  const words = (p: string) => { const w = fileWords(p).replace(/\./g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); };
-  // Two files of one name are told apart by their folder.
-  const twice = (p: string) => files.filter((x) => words(x) === words(p)).length > 1;
-  const folder = (p: string) => p.split('/').slice(0, -1).pop();
-  return { uses: files.map((p): AssetUse => ({ name: twice(p) && folder(p) ? `${words(p)} (${folder(p)})` : words(p), kind: useKind(p), path: p }))
-    .sort((a, b) => USE_ORDER.indexOf(a.kind) - USE_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name)).slice(0, 40) };
 }
 
 /** The picture of an item: the game's own file, else the copy Poof kept of it. */
@@ -159,7 +133,7 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
     return { key: rowId.inventory(inv.id, i), name: label, state: artState(game, x).state, ...(p ? { picture: p } : {}) };
   });
   const ownFiles = inv.items.map((x) => namedImagePath(game, x.image)).filter((p): p is string => !!p);
-  const { uses, usesState } = named === undefined && picture ? usesOf(game, picture.path, ownFiles) : {};
+  const { uses, usesState, usesWhy, usesById, usesUnread } = named === undefined && picture ? filesUsing(game, picture.path, ownFiles) : {};
   const { cells, framesState } = picture ? framesOf(game, picture) : {};
   const sets = some(setsOf(ctx, inv.id, id, item, picture, cells)), show = showOf(ctx, inv.id, id);
   const why = whyOf(art, item.note, !!show);
@@ -177,8 +151,8 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
       ...(picture ? { picture } : {}), ...(named ? { named } : {}),
       ...(sets ? { sets } : {}), ...(show ? { show } : {}),
       ...(item.act ? { links: [{ kind: 'questmap', key: rowId.act(item.act), desc: 'The act it belongs to' }] } : {}),
-      siblings, ...(uses ? { uses } : {}), ...(usesState ? { usesState } : {}), ...(framesState ? { framesState } : {}), checks,
-      sources: [l1.source, ...(item.note ? [`The production\u2019s note, word for word: ${trunc(item.note, 3000)}`] : []), ...(uses ? ['the game project, searched for the picture\u2019s file name'] : []), ...(picture?.kept ? ['Poof\u2019s own folder for this game (a kept copy)'] : [])],
+      siblings, ...(uses ? { uses } : {}), ...(usesState ? { usesState } : {}), ...(usesWhy ? { usesWhy } : {}), ...(usesById ? { usesById } : {}), ...(usesUnread ? { usesUnread } : {}), ...(framesState ? { framesState } : {}), checks,
+      sources: [l1.source, ...(item.note ? [`The production\u2019s note, word for word: ${trunc(item.note, 3000)}`] : []), ...(uses ? [`the game project, searched for the picture\u2019s file name${usesById ? ' and its Unity id' : ''}`] : []), ...(picture?.kept ? ['Poof\u2019s own folder for this game (a kept copy)'] : [])],
     }),
   };
 }

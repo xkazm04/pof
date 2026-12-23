@@ -48,7 +48,7 @@ export function TakeTiles({ item, current, onPlay }: { item: AudioItem; current?
 }
 
 /** The written lines, beat by beat; a recorded line plays when pressed. */
-export function Script({ lines, takes, current, onPlay }: { lines: readonly ScriptLine[]; takes: readonly Take[]; current?: string; onPlay: (t: Take) => void }) {
+export function Script({ lines, takes, current, onPlay, unsure }: { lines: readonly ScriptLine[]; takes: readonly Take[]; current?: string; onPlay: (t: Take) => void; unsure?: boolean }) {
   const beats: { name?: string; lines: ScriptLine[] }[] = [];
   for (const l of lines) {
     const last = beats[beats.length - 1];
@@ -64,7 +64,7 @@ export function Script({ lines, takes, current, onPlay }: { lines: readonly Scri
             {b.lines.map((l) => {
               const t = takes.find((x) => x.id === l.take);
               // Where some lines play, one that does not says why; with none at all the page has said it once.
-              const silent = t || !takes.length ? undefined : l.voice && l.voice !== 'none' ? 'No file to play' : 'Not recorded';
+              const silent = t || !takes.length ? undefined : l.voice && l.voice !== 'none' ? 'No file to play' : !l.voice && unsure ? 'Not known whether it is recorded' : 'Not recorded';
               const words = <><b>{l.speaker}</b><span>{l.text}</span><small>{[t ? lengthWords(t.durationS) ?? measureWords(t) : silent, l.draft ? 'Draft text' : undefined, t?.temp ? 'Temporary voice' : undefined].filter(Boolean).join(' \u00b7 ')}</small></>;
               return (
                 <li key={l.id}>

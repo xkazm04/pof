@@ -11,13 +11,32 @@ import { dependOnFile } from '../deps';
 import { trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { commentWords } from './noteWords';
-import { projectFiles } from './projectFiles';
+import { notSearchable, projectFiles } from './projectFiles';
 import { soundBase, soundStem } from './audioCues';
 
-const SOUND = ['*.ogg', '*.wav', '*.mp3'];
+const SOUND = ['*.ogg', '*.wav', '*.mp3', '*.flac', '*.m4a', '*.aif', '*.aiff', '*.opus'];
+/** Formats that may hold a sound inside them: a list of sound files never sees it. */
+const HOLDERS = ['uasset', 'bank', 'bnk', 'pck', 'unitypackage', 'xnb'];
 
-/** The game's sound files (relative paths), or an empty list when its folder is not a readable project. */
+/** The game's sound files (relative paths). Empty also when nothing was searched: ask `soundGaps` before saying "none". */
 export const soundFiles = (game: FloorGame): string[] => projectFiles(game.root, SOUND) ?? [];
+
+export interface SoundGaps {
+  /** The folder was not searched, and why. */
+  notSearched?: string;
+  /** It was searched, but it holds files that may carry sounds the search can not see into. */
+  unread?: string;
+}
+
+/** What keeps "no sound file found" from being known. */
+export function soundGaps(game: FloorGame): SoundGaps {
+  const why = notSearchable(game.root);
+  if (why) return { notSearched: why };
+  const held = projectFiles(game.root, HOLDERS.map((e) => `*.${e}`)) ?? [];
+  if (!held.length) return {};
+  const kinds = [...new Set(held.map((f) => path.posix.extname(f).toLowerCase()))].sort();
+  return { unread: `The project holds ${kinds.join(' and ')} files. A sound may be stored inside one, and the search does not look inside them.` };
+}
 
 export interface CueRow { id: string; text?: string; sound: string }
 

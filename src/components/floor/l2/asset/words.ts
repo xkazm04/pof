@@ -6,6 +6,13 @@ export const pixels = (p: Picture): string | undefined => (p.w && p.h ? `${p.w} 
 
 export const USE_WORD: Readonly<Record<AssetUse['kind'], string>> = { scene: 'Scene', code: 'Game code', data: 'Data table', style: 'Style sheet', tool: 'Tool', test: 'Test' };
 
+/** A search that found nothing: what was looked for, and what was not read. Never "unused". */
+export function noUse(item: Pick<AssetItem, 'usesById' | 'usesUnread'>): string {
+  const what = item.usesById ? 'this file name or its Unity id' : 'this file name';
+  const first = item.usesUnread ? `No text file of the project writes ${what} out. ${item.usesUnread}` : `No project file writes ${what} out.`;
+  return `${first} The game may build the name while it runs, so this does not prove the picture is unused.`;
+}
+
 /** `2026-12-20` as "20 Dec 2026"; anything else as written. */
 export function dayWords(iso: string | undefined): string | undefined {
   const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;

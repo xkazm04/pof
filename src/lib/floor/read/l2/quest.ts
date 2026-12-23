@@ -125,7 +125,8 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
   const beats = questSteps(game, q, docs, acts, store);
   const act = game.snapshot?.production?.acts.find((a) => a.id.replace(/-/g, '') === q.act.replace(/-/g, ''));
   // The quest's own lines, not the beats': a line may stand in no beat or in two.
-  const voice = countVoices(q.lines.map((l) => store.voices.line(q.id, l.id)));
+  // States only, as the room's rows count them (`l1/story`), so the two cannot disagree.
+  const voice = countVoices(q.lines.map((l) => ({ state: store.voices.line(q.id, l.id).state })));
   const production = questProduction(row, voice);
   const open = production.find((s) => s.state !== 'done' && s.state !== 'n/a');
   const blockers = (row?.verdict?.guards ?? []).filter((g) => row?.verdict?.blockedBy.includes(g.guard))

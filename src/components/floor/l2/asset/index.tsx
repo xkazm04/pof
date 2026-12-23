@@ -13,7 +13,7 @@ import { Show } from '../show';
 import { LinksRow, RecordHead, ScrollBox, Section, StateLine, asRec, type StatItem } from '../parts';
 import { Bench } from './Bench';
 import type { Ground } from './Stage';
-import { USE_WORD, checkReason, dayWords, pixels } from './words';
+import { USE_WORD, checkReason, dayWords, noUse, pixels } from './words';
 import { fileSize } from '../media';
 import s from './Asset.module.css';
 
@@ -63,12 +63,12 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
         <Section title="Named in the project" count={uses.length || undefined} dataRole="asset-uses">
           {uses.length ? (
             <ul className={s.uses}>{uses.slice(0, USES).map((u) => <li key={u.path}>{u.name}<span>{USE_WORD[u.kind]}</span></li>)}</ul>
-          ) : <p className={s.quiet}>No project file writes this file name out. The game may build the name while it runs, so this does not prove the picture is unused.</p>}
+          ) : <p className={s.quiet}>{noUse(item)}</p>}
           {uses.length > USES ? <p className={s.quiet}>{uses.length - USES} more under Sources.</p> : null}
         </Section>
       ) : item.usesState ? (
         <Section title="Named in the project" dataRole="asset-uses">
-          <p className={s.quiet} role="status">{item.usesState === 'measuring' ? 'The project is being searched for this file name.' : 'The project could not be searched for this file name.'}</p>
+          <p className={s.quiet} role="status">{item.usesState === 'measuring' ? 'The project is being searched for this file name.' : `The project was not searched for this file name. ${item.usesWhy ?? ''}`.trim()}</p>
         </Section>
       ) : null}
       {item.framesState ? <p className={s.quiet} role="status">{item.framesState === 'measuring' ? 'Looking for separate drawings inside the file.' : 'The file could not be checked for separate drawings.'}</p> : null}

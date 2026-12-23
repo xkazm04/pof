@@ -51,9 +51,10 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
               {take.text ? <p className={s.facts1}>{takeFacts(take)}</p> : null}
             </div>
           ) : <div className={s.silent} data-role="audio-silent"><div><b>{quiet.title}</b><p>{quiet.text}</p></div></div>}
+          {take && (item.notSearched ?? item.unread) ? <p className={s.quiet} role="status">{item.notSearched ?? item.unread}</p> : null}
           {only ? null : <ScrollBox label={below}>
             <div className={s.body}>
-              {item.script?.length ? <Script lines={item.script} takes={item.takes} current={picked} onPlay={play} /> : null}
+              {item.script?.length ? <Script lines={item.script} takes={item.takes} current={picked} onPlay={play} unsure={!!(item.notSearched ?? item.unread)} /> : null}
               {item.takes.length > 1 && !item.script?.length ? <TakeTiles item={item} current={picked} onPlay={play} /> : null}
               {item.recordings?.length ? (
                 <Section title="Recordings of the game" count={item.recordings.length} dataRole="audio-recordings">

@@ -6,7 +6,8 @@
  * What counts, most to least: an approved take in the voice store is `final`; a take nobody approved, or a sound file
  * of the game nobody calls temporary, is `recorded`; a sound file the game's own record calls temporary (the file's
  * registration, or the voice row that names the quest: "all 23 voiced TEMP") is `temporary`; otherwise `none`.
- * A file belongs to a line when it is named after the line.
+ * A file belongs to a line when it is named after the line. When the folder could not be searched, a `none` carries why
+ * (`unsearched`): it is not known, not absent.
  */
 import type { StoryLine } from '@/lib/floor/model/l2/beat';
 import { compact } from '../derive';
@@ -15,7 +16,7 @@ import { resolveGameFile } from '../places';
 import { takeKey, voiceTakes } from '../sources';
 import { soundStem } from './audioCues';
 import { soundFacts, soundShown } from './audioMeasure';
-import { soundFiles } from './audioSources';
+import { soundFiles, soundGaps } from './audioSources';
 import { registeredMedia, type RegisteredMedia } from './media';
 import { characterRow, questDocs } from './questDocs';
 
@@ -27,6 +28,8 @@ export interface LineVoice {
   approved: number;
   /** The sound file that plays the line (media route path). */
   file?: string;
+  /** No file was found, and this is why that proves nothing. */
+  unsearched?: string;
 }
 
 export interface QuestSpeaker { name: string; /** The Characters row, when there is one. */ character?: string }
@@ -64,6 +67,8 @@ export function speakersOf(game: FloorGame, docs = questDocs(game)): Speakers {
 
 export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = registeredMedia(game)): QuestVoices {
   const takes = voiceTakes(game);
+  const gaps = soundGaps(game);
+  const unsearched = gaps.notSearched ?? gaps.unread;
   const files = new Map(soundFiles(game).map((f) => [soundStem(f), f]));
   const filed = new Map<string, RegisteredMedia>();
   for (const m of all) if (m.media.type === 'audio' && /\/audio\/voice\//.test(m.media.from ?? '')) filed.set(soundStem(m.media.from), m);
@@ -77,7 +82,7 @@ export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = r
       const m = filed.get(stem);
       const file = files.get(stem) ?? m?.path;
       const state: VoiceState = t?.ok ? 'final' : t?.n ? 'recorded' : !file ? 'none' : m?.media.temp || tempQuest(questId) ? 'temporary' : 'recorded';
-      return compact({ state, takes: t?.n ?? 0, approved: t?.ok ?? 0, file }) as LineVoice;
+      return compact({ state, takes: t?.n ?? 0, approved: t?.ok ?? 0, file, unsearched: state === 'none' ? unsearched : undefined }) as LineVoice;
     },
     speaker: speakersOf(game).speaker,
   };
@@ -92,18 +97,24 @@ export function lineSound(game: FloorGame, file: string | undefined): StoryLine[
   return { path: file, ...('peaks' in known ? { durationS: known.durationS, peaks: known.peaks } : known) };
 }
 
-export interface VoiceCount { lines: number; final: number; recorded: number; temporary: number; none: number }
+export interface VoiceCount { lines: number; final: number; recorded: number; temporary: number; none: number; unsearched?: string }
 
-export function countVoices(list: readonly { state: VoiceState }[]): VoiceCount {
+export function countVoices(list: readonly { state: VoiceState; unsearched?: string }[]): VoiceCount {
   const n = (s: VoiceState) => list.filter((x) => x.state === s).length;
-  return { lines: list.length, final: n('final'), recorded: n('recorded'), temporary: n('temporary'), none: n('none') };
+  const unsearched = list.find((x) => x.state === 'none' && x.unsearched)?.unsearched;
+  return { lines: list.length, final: n('final'), recorded: n('recorded'), temporary: n('temporary'), none: n('none'), ...(unsearched ? { unsearched } : {}) };
 }
 
 /** How far a set of lines is with its voices: the state and the sentence beside it. */
-export function voiceProgress(c: VoiceCount): { state: 'done' | 'partial' | 'missing' | 'n/a'; text: string } {
+export function voiceProgress(c: VoiceCount): { state: 'done' | 'partial' | 'missing' | 'n/a' | 'unknown'; text: string } {
   if (!c.lines) return { state: 'n/a', text: 'No line is written.' };
   const all = `${c.lines} ${c.lines === 1 ? 'line' : 'lines'}`;
   if (c.final === c.lines) return { state: 'done', text: `${all}, all with a final voice.` };
+  if (c.none && c.unsearched) {
+    const known = [c.final ? `${c.final} final` : '', c.recorded ? `${c.recorded} recorded and not approved` : '', c.temporary ? `${c.temporary} temporary` : ''].filter(Boolean).join(', ');
+    const which = c.none === c.lines ? 'they are' : `${c.none} of them ${c.none === 1 ? 'is' : 'are'}`;
+    return { state: 'unknown', text: `${all}${known ? `: ${known}` : ''}. Whether ${which} recorded is not known. ${c.unsearched}` };
+  }
   if (c.none === c.lines) return { state: 'missing', text: `${all}, none recorded yet.` };
   const parts = [c.temporary ? `${c.temporary} temporary` : '', c.recorded ? `${c.recorded} recorded and not approved` : '', c.none ? `${c.none} not recorded` : '', `${c.final} final`].filter(Boolean);
   return { state: 'partial', text: `${all}: ${parts.join(', ')}.` };

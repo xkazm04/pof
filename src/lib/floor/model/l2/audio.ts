@@ -39,7 +39,8 @@ export const CueSchema = z.strictObject({
   id: Id,
   name: ShortText,
   stated: Count.optional(),
-  found: Count,
+  /** Absent: not known (the item's `notSearched` or `unread` says why), never zero. */
+  found: Count.optional(),
   plays: z.array(z.strictObject({ name: ShortText, text: Text.optional(), sound: ShortText.optional() })).optional(),
   morePlays: Count.optional(),
 });
@@ -73,6 +74,10 @@ export const AudioSchema = Open({
   /** Why it is not done, in one plain sentence. */
   why: Text.optional(),
   takes: z.array(TakeSchema),
+  /** The game's folder was not searched for sound files, and why. */
+  notSearched: Text.optional(),
+  /** It was searched, but some files may hold sounds it can not see into. */
+  unread: Text.optional(),
   cues: z.array(CueSchema).optional(),
   /** How many moments of the game play one of these sounds, when its sound tables say so. */
   moments: Count.optional(),

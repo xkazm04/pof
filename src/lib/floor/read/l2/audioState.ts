@@ -22,7 +22,7 @@ export function soundWhy(state: string | undefined, note: string | undefined, cu
   if (state === 'done' || state === undefined || state === 'na') return undefined;
   if (voices) return voices;
   if (state !== 'partial') return undefined;
-  const short = cues.filter((c) => c.stated !== undefined && c.found < c.stated);
+  const short = cues.filter((c) => c.stated !== undefined && c.found !== undefined && c.found < c.stated);
   if (short.length) return `Files are still missing: ${short.map((c) => `${c.name.toLowerCase()} ${c.found} of ${c.stated}`).join(', ')}.`;
   for (const [re, say] of RULES) { const m = note?.match(re); if (m) return say(m); }
   return plainNote(note) ? 'The production does not call it finished; its note says how far it is.' : SILENT;

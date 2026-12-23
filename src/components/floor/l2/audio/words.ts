@@ -30,6 +30,7 @@ export function takeFacts(t: Take): string {
 /** Files against what the production states, as a state and a sentence. */
 export function cueState(c: Cue): { state: string; text: string } {
   const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
+  if (c.found === undefined) return { state: 'unknown', text: c.stated ? `Not known, ${files(c.stated)} stated` : 'Not known' };
   if (!c.found) return c.plays?.length ? { state: 'n/a', text: 'No file of its own; it reuses other sounds' } : { state: 'missing', text: c.stated ? `0 of ${files(c.stated)}` : 'No file found' };
   if (c.stated === undefined || c.found === c.stated) return { state: 'done', text: files(c.found) };
   return c.found < c.stated ? { state: 'partial', text: `${c.found} of ${files(c.stated)}` } : { state: 'done', text: `${files(c.found)}, ${c.stated} stated` };
@@ -37,7 +38,7 @@ export function cueState(c: Cue): { state: string; text: string } {
 
 /** The files under one heading: what is shown, against the plan when some are missing. */
 export function groupWords(shown: number, cue: Cue | undefined): string {
-  return cue?.stated !== undefined && cue.found < cue.stated ? cueState(cue).text : `${shown} ${shown === 1 ? 'file' : 'files'}`;
+  return cue?.stated !== undefined && cue.found !== undefined && cue.found < cue.stated ? cueState(cue).text : `${shown} ${shown === 1 ? 'file' : 'files'}`;
 }
 
 /** The headline numbers: borrowed files and stand-ins are counted apart, so no number says more than there is. */
@@ -69,6 +70,8 @@ export function borrowedWords(item: AudioItem): string | undefined {
 /** What stands where the player would, when the record has no sound file: a title and why. */
 export function silence(item: AudioItem): { title: string; text: string } {
   const lines = item.script?.length ?? 0;
+  if (item.notSearched) return { title: 'The game folder was not searched', text: `${item.notSearched} So nobody can say here whether a sound file exists.` };
+  if (item.unread) return { title: 'No sound file found', text: item.unread };
   if (item.code?.length) return { title: 'Made in code, so there is no file to play', text: 'The game builds this sound while it runs. The parts it is built from are listed below.' };
   if (lines) return { title: 'Written, not recorded', text: `${lines} ${lines === 1 ? 'line is' : 'lines are'} written. No recording is in the game yet.` };
   if (item.design) {

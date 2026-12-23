@@ -23,7 +23,7 @@ import { catalogAudioPage, soundCatalogs } from './audioCatalog';
 import { cuesInNote, filesInNote, inCue, soundBase, soundStem, type NoteCue } from './audioCues';
 import { soundFacts, soundShown } from './audioMeasure';
 import { soundWhy } from './audioState';
-import { codeSounds, cueTable, namedFile, readScript, soundFiles, type CueRow } from './audioSources';
+import { codeSounds, cueTable, namedFile, readScript, soundFiles, soundGaps, type CueRow, type SoundGaps } from './audioSources';
 import { catalogEntities } from './catalog';
 import { countVoices, namesQuest, questVoices, voiceProgress, type LineVoice } from './questVoice';
 import { registeredMedia, some, type RegisteredMedia } from './media';
@@ -56,7 +56,7 @@ function takeOf(game: FloorGame, all: readonly RegisteredMedia[], rel: string, e
 }
 
 /** The takes and the cue ledger a note's names lead to. */
-function fromNote(game: FloorGame, all: readonly RegisteredMedia[], cues: readonly NoteCue[]): { takes: Take[]; cues: Cue[]; moments: number } {
+function fromNote(game: FloorGame, all: readonly RegisteredMedia[], cues: readonly NoteCue[], gaps: SoundGaps): { takes: Take[]; cues: Cue[]; moments: number } {
   if (!cues.length) return { takes: [], cues: [], moments: 0 };
   const files = soundFiles(game);
   const table = cueTable(game);
@@ -78,8 +78,10 @@ function fromNote(game: FloorGame, all: readonly RegisteredMedia[], cues: readon
     // "ghost_* reuse shared files": no file has that name, but the cue table does, and says which sound it plays.
     const reused = mine.length ? [] : table.filter((r) => r.id.toLowerCase().startsWith(`${c.stem}_`));
     for (const r of [...played, ...reused]) moments.add(r.id);
-    if (!mine.length && !reused.length && c.stated === undefined && c.open) continue;
-    out.push({ id: c.stem + (c.open ? '*' : ''), name: group, found: mine.length, ...(c.stated !== undefined ? { stated: c.stated } : {}), ...plays(played.length ? played : reused, !played.length) });
+    if (!mine.length && !reused.length && c.stated === undefined && c.open && !gaps.notSearched) continue;
+    // Nothing found where not everything could be looked at is not a count of zero.
+    const unsure = !mine.length && !reused.length && !!(gaps.notSearched ?? gaps.unread);
+    out.push({ id: c.stem + (c.open ? '*' : ''), name: group, ...(unsure ? {} : { found: mine.length }), ...(c.stated !== undefined ? { stated: c.stated } : {}), ...plays(played.length ? played : reused, !played.length) });
     for (const s of new Set(reused.map((r) => r.sound))) {
       const f = files.find((x) => soundBase(x) === s || soundStem(x) === s);
       const t = f && !takes.some((x) => x.path === f) && takes.length < TAKES ? takeOf(game, all, f, { group: 'Shared sounds they reuse', shared: true }) : undefined;
@@ -110,7 +112,7 @@ function questLines(game: FloorGame, all: readonly RegisteredMedia[], name: stri
     if (t) out.takes.push(t);
     states.push(voice);
     if (who.character) spoken.set(who.character, (spoken.get(who.character) ?? 0) + 1);
-    out.script.push(compact({ id: r.lineId, speaker: who.name, text, beat: trunc(r.beatTitle, 200), take: t?.id, voice: voice.state }) as ScriptLine);
+    out.script.push(compact({ id: r.lineId, speaker: who.name, text, beat: trunc(r.beatTitle, 200), take: t?.id, voice: voice.unsearched ? undefined : voice.state }) as ScriptLine);
   }
   out.links = [...spoken].map(([key, n]) => ({ kind: 'character', key, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }));
   out.said = voiceProgress(countVoices(states)).text;
@@ -133,11 +135,13 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   const all = registeredMedia(game);
   const own = [...(ctx.media.get(`${inv.id}\u0000${id}`)?.values() ?? [])].flat().filter((m) => m.media.type === 'audio')
     .map((m) => takeOf(game, all, m.path, { name: trunc(m.name, 600) })).filter((t): t is Take => t !== undefined);
-  const named = fromNote(game, all, cuesInNote(note));
+  const inNote = cuesInNote(note), files = filesInNote(note);
+  // Only a record that sends the reader to the folder can be left unanswered by it.
+  const gaps = inNote.length || files.length || inv.kind === 'voice' ? soundGaps(game) : {};
+  const named = fromNote(game, all, inNote, gaps);
   const voiced: Lines = inv.kind === 'voice' ? questLines(game, all, it.name) : { takes: [], script: [], links: [] };
   const takes: Take[] = [];
   for (const t of [...own, ...voiced.takes, ...named.takes]) if (!takes.some((x) => x.id === t.id)) takes.push(t);
-  const files = filesInNote(note);
   let script = voiced.script;
   for (const f of files) {
     if (script.length || path.posix.extname(f) !== '.json') continue;
@@ -150,15 +154,17 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
     ...(it.act ? [{ kind: 'questmap', key: rowId.act(it.act), desc: 'The act it belongs to' }] : []),
     ...(voiced.script.length ? voiced.links : cast.flatMap((c) => { const n = script.filter((l) => l.speaker === c.name).length; return n ? [{ kind: 'character', key: c.id, desc: `Speaks ${n} ${n === 1 ? 'line' : 'lines'}` }] : []; })),
   ];
-  const why = art.why ?? soundWhy(it.state, note, named.cues, voiced.said ?? (script.length ? voiceProgress(countVoices(script.map(() => ({ state: 'none' as const })))).text : undefined));
+  const why = art.why ?? soundWhy(it.state, note, named.cues, voiced.said ?? (script.length ? voiceProgress(countVoices(script.map(() => ({ state: 'none' as const, unsearched: gaps.notSearched ?? gaps.unread })))).text : undefined));
   const recordings = takes.length ? [] : looseRecordings(game, all);
+  // What the search left open is said only where it matters: nothing of the record's own was found.
+  const short = !takes.length || named.cues.some((c) => c.found === undefined);
   return {
     kind: 'audio', key: id, from: { node: inv.id, id },
     item: asItem(`audio/${id}`, {
       kind: 'audio', l1: { node: inv.id, id, name: it.name }, title: it.name, state: art.state,
       collection: { id: inv.id, label: inv.label, count: inv.items.length },
       ...(it.act ? { act: actOf(game, it.act) } : {}), ...(plainNote(note) ? { note: trunc(plainNote(note), 4000) } : {}), ...(why ? { why } : {}),
-      takes, ...(some(named.cues) ? { cues: named.cues } : {}), ...(named.moments ? { moments: named.moments } : {}), ...(some(script) ? { script } : {}), ...(some(code) ? { code } : {}),
+      takes, ...(gaps.notSearched ? { notSearched: gaps.notSearched } : {}), ...(gaps.unread && short ? { unread: gaps.unread } : {}), ...(some(named.cues) ? { cues: named.cues } : {}), ...(named.moments ? { moments: named.moments } : {}), ...(some(script) ? { script } : {}), ...(some(code) ? { code } : {}),
       ...(some(recordings) ? { recordings } : {}), ...(links.length ? { links } : {}),
       sources: [`GET /api/games/${game.id}/status production.inventory[${inv.id}]`, ...(note ? [`The production\u2019s note, word for word: ${trunc(note, 3000)}`] : []), ...(takes.length ? ['the sound files of the game folder'] : []),
         ...(named.cues.some((c) => c.plays?.length) ? ['the game\u2019s sound tables'] : []), ...(script.length ? ['the written lines'] : []), ...(recordings.length ? ['Poof\u2019s own folder for this game'] : [])],

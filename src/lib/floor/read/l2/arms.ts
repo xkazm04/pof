@@ -43,7 +43,7 @@ function mediaStages(ctx: L2Ctx, node: string, id: string, overrides: Partial<Re
   });
 }
 
-function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<string, Values>, tableFrom: string | undefined): L2Entry {
+function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<string, Values>, tableFrom: string | undefined, hasTable: boolean): L2Entry {
   const it = g.items[i];
   const art = artState(ctx.game, it);
   const id = rowId.inventory(g.id, i);
@@ -53,8 +53,8 @@ function snapshotWeapon(ctx: L2Ctx, g: InventoryGroup, i: number, rows: Map<stri
   const note = words.say('Note', it.note, (t) => (/^\w+_\w+/.test(t) ? undefined : plainNote(t)));
   const pic = snapshotImage(ctx.game, it.image, 'In-game picture (the snapshot item\'s image)', `status snapshot production.inventory[${g.id}].items[${i}].image`);
   const statsStage = stage('stats', 'Stats', w ? (w.enabled === false ? 'partial' : 'done') : 'unknown', {
-    source: w ? `combat-lab weapons table (${tableFrom}) id ${String(w.id)}` : 'combat-lab weapons table',
-    note: w ? (w.enabled === false ? 'This weapon is switched off in the game.' : undefined) : 'The game\u2019s combat tables have no row for this weapon.',
+    source: w ? `combat-lab weapons table (${tableFrom}) id ${String(w.id)}` : hasTable ? `combat-lab weapons table (${tableFrom}): no row` : 'none: no weapons table was read for this game',
+    note: w ? (w.enabled === false ? 'This weapon is switched off in the game.' : undefined) : hasTable ? 'The game\u2019s combat tables have no row for this weapon.' : 'No numbers are recorded for this weapon.',
   });
   const ingame = mediaItems(ctx.game, mediaOf(ctx.media, g.id, id, 'ingame'));
   // A registered copy of the snapshot's own file is the same picture: it is shown once.
@@ -163,7 +163,7 @@ export function armsPages(ctx: L2Ctx): L2Entry[] {
   const lab = needLab ? combatTables(ctx.game) : undefined;
   const rowsOf = (k: CombatTableKey) => (lab?.tables[k] ?? []).map((r) => r.values).filter((v) => v.id !== undefined);
   const weapons = new Map(rowsOf('weapons').map((v) => [String(v.id), v]));
-  for (const g of groups) g.items.forEach((_, i) => out.push(snapshotWeapon(ctx, g, i, weapons, lab?.gameId)));
+  for (const g of groups) g.items.forEach((_, i) => out.push(snapshotWeapon(ctx, g, i, weapons, lab?.gameId, !!lab?.tables.weapons)));
   // Abilities belong to a game with a status (its L1 room); a lab without one has no Floor Plan room to open from.
   if (lab && ctx.game.snapshot) {
     for (const v of rowsOf('powers')) out.push(ability(ctx, 'power', v, lab.gameId));
