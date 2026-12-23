@@ -33,7 +33,8 @@ export class Sound {
     if (!this.ctx) return
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
   }
-  pause() { if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {}) }
+  // A context that was only just woken still says suspended, so its state does not tell whether it will sound.
+  pause() { void this.ctx?.suspend().catch(() => {}) }
 
   private tone(hz: number, length: number, volume: number, after = 0, to = hz, wave: OscillatorType = 'sine') {
     const ctx = this.ctx

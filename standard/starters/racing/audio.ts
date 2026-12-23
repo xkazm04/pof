@@ -1,5 +1,10 @@
 import type { Race, RaceEvent } from './race.ts'
 
+// Whether a press wakes the sound: any press that starts or resumes the race. While paused, a finger on the
+// screen that resumes nothing leaves it off.
+export const wakes = (source: string, action: string, paused: boolean) =>
+  action !== 'cancel' && (source === 'key' || action === 'confirm' || action === 'pause' || !paused && action !== 'menuUp')
+
 // Small, locally synthesised cues. No audio files, network or audio clock
 // in the simulation. The first gesture unlocks sound in the sandbox.
 export class Sound {
@@ -59,7 +64,8 @@ export class Sound {
   }
 
   quiet() {
-    if (this.context && this.context.state==='running') void this.context.suspend().catch(()=>{})
+    // A context that was only just woken still says suspended, so its state does not tell whether it will sound.
+    if (this.context) void this.context.suspend().catch(()=>{})
   }
 
   private tone(hz: number, to: number, length: number, delay=0, amplitude=.21) {

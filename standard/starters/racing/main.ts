@@ -7,7 +7,7 @@ import { makeView } from './renderer.ts'
 import { World } from './world.ts'
 import { Hud } from './hud.ts'
 import { records } from './record.ts'
-import { Sound } from './audio.ts'
+import { Sound, wakes } from './audio.ts'
 import { Juice } from './juice.ts'
 import { RearView } from './rear.ts'
 
@@ -54,8 +54,7 @@ bindInput(window,input,{
   onFeed(result) {
     if (!result.kept || result.record.phase!=='down') return
     const {source,action} = result.record
-    if (action==='cancel') return
-    if (source==='key' || action==='confirm' || !race.paused && action!=='menuUp') sound.unlock()
+    if (wakes(source,action,race.paused)) sound.unlock()
   }
 })
 
