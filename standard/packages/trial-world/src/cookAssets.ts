@@ -16,7 +16,7 @@
 import { createHash } from 'node:crypto';
 import { MeshResourceSchema, type MeshResource, type TextureResource } from '@pof-std/contracts';
 import {
-  PMS1_CODEC_VERSION, encodePms1, meshCodeDigest, prepareMesh,
+  PMS1_CODEC_VERSION, encodePms1, meshCodeDigest, meshLibraryVersion, prepareMesh,
   type BlobStore, type CookCache, type GateFinding, type GateLog, type MaterialDraft, type MeshRecipe, type RawImage,
   type SourceMesh, type TextureCooker,
 } from '@pof-std/engine-cook';
@@ -64,9 +64,9 @@ export interface AssetCookerOptions {
 
 const ceil4 = (n: number): number => Math.max(4, Math.ceil(n / 4) * 4);
 
-/** A mesh's cache key: the stage version, the codec version, the recipe, the source's hash and the mesh code's digest. */
-export function meshCacheKey(recipe: MeshRecipe, source: string, code: string = meshCodeDigest()): unknown {
-  return { stage: 'mesh', version: MESH_STAGE_VERSION, codecVersion: PMS1_CODEC_VERSION, recipe, source, code };
+/** A mesh's cache key: the stage version, the codec version, the recipe, the source's hash, the mesh code's digest and the mesh library's version. */
+export function meshCacheKey(recipe: MeshRecipe, source: string, code: string = meshCodeDigest(), library: string = meshLibraryVersion()): unknown {
+  return { stage: 'mesh', version: MESH_STAGE_VERSION, codecVersion: PMS1_CODEC_VERSION, recipe, source, code, library };
 }
 
 /** A new image of at most `max` on the larger side (aspect kept, sides multiples of 4); the input itself when it already fits. */

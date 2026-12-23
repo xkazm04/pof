@@ -82,4 +82,11 @@ describe('the mesh cache key', () => {
     expect(key()).toBe(key(meshCodeDigest()));
     expect(key('0'.repeat(64))).not.toBe(key());
   });
+
+  it('holds the version of the mesh library that is installed', () => {
+    const installed = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../../node_modules/meshoptimizer/package.json', import.meta.url)), 'utf8')) as { version: string }).version;
+    const key = (library?: string) => canonicalJson(meshCacheKey(recipe, 's'.repeat(64), undefined, library));
+    expect(key()).toContain(`"library":"${installed}"`);
+    expect(key('0.0.1')).not.toBe(key());
+  });
 });

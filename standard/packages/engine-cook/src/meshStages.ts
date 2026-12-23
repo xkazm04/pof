@@ -1,4 +1,7 @@
 import { PMS1_FLAGS } from '@pof-std/engine-world';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { MeshoptEncoder } from 'meshoptimizer/encoder';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import type { GateLog } from './gates.ts';
@@ -11,6 +14,18 @@ export const MESH_CODE_FILES: readonly URL[] = ['./meshStages.ts', './meshTangen
 
 /** `sourceDigest(MESH_CODE_FILES)`. */
 export const meshCodeDigest = (): string => sourceDigest(MESH_CODE_FILES);
+
+let libraryVersion: string | undefined;
+
+/** The version of the installed meshoptimizer: its simplifier and encoder decide a mesh's bytes as much as this code does. */
+export function meshLibraryVersion(): string {
+  if (libraryVersion === undefined) {
+    // The package exports no package.json, so it is read beside a module it does export.
+    const encoder = createRequire(import.meta.url).resolve('meshoptimizer/encoder');
+    libraryVersion = (JSON.parse(readFileSync(join(dirname(encoder), 'package.json'), 'utf8')) as { version: string }).version;
+  }
+  return libraryVersion;
+}
 
 export interface MeshRecipe {
   /** e.g. [0, 0.05, 0.25]: the first must be 0, the rest strictly increasing. Each is the simplifier's target error bound. */

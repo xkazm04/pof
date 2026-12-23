@@ -15,12 +15,11 @@
  * bake and no texture encode runs for anything already there. Any refusal stops the cook before
  * `world.json` is written.
  */
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { World } from '@pof-std/contracts';
 import {
-  createGateLog, createTextureCooker, locateKtx, openBlobStore, openCatalogWriter, openCookCache,
+  createGateLog, createTextureCooker, locateKtx, meshLibraryVersion, openBlobStore, openCatalogWriter, openCookCache,
   type CellProducts, type GateFinding, type KtxTool, type LayerDraft, type MaterialDraft,
 } from '@pof-std/engine-cook';
 import { cellAt, cellIndex, reservedEntityBase } from '@pof-std/engine-world';
@@ -90,8 +89,6 @@ export interface GenerateResult {
 
 /** The cook stops above this resident set (Global Constraints). */
 export const RSS_LIMIT_BYTES = 6 * 1024 * 1024 * 1024;
-const MESHOPTIMIZER_VERSION = async (): Promise<string> =>
-  (JSON.parse(await readFile(fileURLToPath(new URL('../../engine-cook/package.json', import.meta.url)), 'utf8')) as { dependencies: Record<string, string> }).dependencies.meshoptimizer;
 
 /** Every texture, mesh and heightfield a layer draft names, in order. */
 function layerBlobs(d: LayerDraft): string[] {
@@ -283,7 +280,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
       routes: plan.routes,
       teleports,
       mutationSites: [layout.bridge],
-      toolchain: { node: process.version, ktx: tool.version, meshoptimizer: await MESHOPTIMIZER_VERSION(), sharp: sharp.versions.sharp ?? 'unknown' },
+      toolchain: { node: process.version, ktx: tool.version, meshoptimizer: meshLibraryVersion(), sharp: sharp.versions.sharp ?? 'unknown' },
     };
     const done = await writer.finish({ world, root });
 
