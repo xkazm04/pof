@@ -43,6 +43,19 @@ export function seatsFrom(seats: readonly Omit<Seat, 'id'>[]): Seat[] {
   return seats.map((s, i) => ({ ...s, id: `s${i + 1}` }));
 }
 
+/**
+ * The seats in a drawn order. Labels and seat folders follow the seat order, and a preset's order is public, so a blind
+ * run in preset order names its models: A would always be the first one.
+ */
+export function drawn<T>(seats: readonly T[]): T[] {
+  const out = [...seats];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** `A`, `B`, ... `Z`, then `AA`, `AB`, ... */
 export function labelFor(index: number): string {
   let n = index;

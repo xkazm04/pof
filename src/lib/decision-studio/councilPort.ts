@@ -4,14 +4,14 @@
  * runner's surface touches one file.
  */
 import { cancelRun, getRun, revealRun, startRun } from '@/lib/council/runner';
-import { findPreset, seatsFrom } from '@/lib/council/presets';
+import { drawn, findPreset, seatsFrom } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, Seat } from '@/lib/council/types';
 import { logger } from '@/lib/logger';
 
-/** The seats of a named preset, or `null` when there is no such preset. */
+/** The seats of a named preset in a drawn order (every Studio round is blind), or `null` when there is no such preset. */
 export function presetSeats(presetId: string): Seat[] | null {
   const p = findPreset(presetId);
-  return p ? seatsFrom(p.seats) : null;
+  return p ? seatsFrom(drawn(p.seats)) : null;
 }
 
 export function startCouncilRun(input: CouncilRunInput): CouncilRun {
