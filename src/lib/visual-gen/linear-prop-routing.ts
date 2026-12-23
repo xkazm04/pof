@@ -28,8 +28,8 @@ import { routeShape, LINEAR_PROP_SUBJECTS, type LinearPropConfig, type Vec3 } fr
 
 /**
  * Word count at or below which a prompt is taken to be ABOUT its subject rather than
- * describing a scene containing it. Four content words is a noun phrase; more is a
- * description. Not tuned on a corpus — see the header.
+ * describing a scene containing it. Every word counts, articles and prepositions too: "a length
+ * of rope" is four, "a coil of old rope" is five and reads as a description. Not tuned on a corpus — see the header.
  */
 export const SCOPE_WORD_LIMIT = 4;
 
