@@ -22,7 +22,19 @@ export interface BindInputOptions {
   onFeed?: (result: FeedResult) => void;
 }
 
-/** Bind and return the unbind function. */
+/** Fields that take typing: their keys are the player's text, not the game's. */
+const TYPING =
+  'input:not([type=button], [type=submit], [type=reset], [type=image], [type=checkbox], [type=radio]), textarea, select, [contenteditable]:not([contenteditable=false])';
+
+const isTyping = (e: Event): boolean => {
+  const at = e.composedPath()[0] ?? e.target;
+  return typeof Element !== 'undefined' && at instanceof Element && at.closest(TYPING) !== null;
+};
+
+/**
+ * Bind and return the unbind function. A key pressed with Ctrl, Alt or Meta held is the browser's shortcut and a
+ * key typed in a text field is text; both are left alone. A game that binds Ctrl, Alt or Meta itself keeps them.
+ */
 export function bindInput(target: HTMLElement | Window, core: InputCore, options: BindInputOptions = {}): () => void {
   const keys = options.keys ?? DEFAULT_KEYS;
   const regions = options.regions ?? [];
@@ -52,10 +64,22 @@ export function bindInput(target: HTMLElement | Window, core: InputCore, options
     onFeed?.(result);
   };
 
+  const binds = (modifier: string): boolean => keys[`${modifier}Left`] !== undefined || keys[`${modifier}Right`] !== undefined;
+  const own = { ctrl: binds('Control'), alt: binds('Alt'), meta: binds('Meta') };
+  const isShortcut = (k: KeyboardEvent): boolean => (k.ctrlKey && !own.ctrl) || (k.altKey && !own.alt) || (k.metaKey && !own.meta);
+  // Keys whose down was fed: only those are released, whatever is held or focused by then.
+  const heldKeys = new Set<string>();
+
   const onKey = (phase: 'down' | 'up') => (e: Event): void => {
     const k = e as KeyboardEvent;
     const action = keys[k.code];
     if (action === undefined) return;
+    if (phase === 'up') {
+      if (!heldKeys.delete(k.code)) return;
+    } else {
+      if (isShortcut(k) || isTyping(k)) return;
+      heldKeys.add(k.code);
+    }
     if (prevent) k.preventDefault();
     feed({ action, source: 'key', phase, timeStamp: k.timeStamp, repeat: k.repeat });
   };

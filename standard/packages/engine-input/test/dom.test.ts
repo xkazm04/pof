@@ -73,6 +73,33 @@ describe('engine-input DOM binding', () => {
     expect(core.drain()).toEqual([]);
   });
 
+  it('leaves browser shortcuts and typing alone, and still releases a key held before the modifier', () => {
+    const { core } = setup();
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    const key = (type: string, t: number, init: KeyboardEventInit, on: EventTarget = window): KeyboardEvent => {
+      const e = stamped(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }), t);
+      on.dispatchEvent(e);
+      return e;
+    };
+    expect(key('keydown', 10, { code: 'ArrowLeft', altKey: true }).defaultPrevented).toBe(false);
+    expect(key('keydown', 100, { code: 'Enter', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(key('keyup', 110, { code: 'Enter' }).defaultPrevented).toBe(false);
+    expect(key('keydown', 200, { code: 'Space' }, field).defaultPrevented).toBe(false);
+    expect(core.drain()).toEqual([]);
+
+    expect(key('keydown', 300, { code: 'Space' }).defaultPrevented).toBe(true);
+    key('keyup', 400, { code: 'Space', ctrlKey: true });
+    expect(core.drain().map((r) => `${r.action}:${r.phase}`)).toEqual(['press:down', 'press:up']);
+  });
+
+  it('a game that binds Ctrl itself keeps its other keys while Ctrl is held', () => {
+    const { core } = setup({ keys: { ControlLeft: 'press', KeyD: 'menuRight' } });
+    window.dispatchEvent(stamped(new KeyboardEvent('keydown', { code: 'ControlLeft', ctrlKey: true }), 10));
+    window.dispatchEvent(stamped(new KeyboardEvent('keydown', { code: 'KeyD', ctrlKey: true }), 100));
+    expect(core.drain().map((r) => r.action)).toEqual(['press', 'menuRight']);
+  });
+
   it('polls gamepad button edges stamped with the pad timestamp', () => {
     const core = createInputCore({ clock });
     let pad: PadLike = { index: 0, connected: true, timestamp: 100, buttons: [{ pressed: false }] };
