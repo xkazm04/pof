@@ -36,8 +36,6 @@ export interface ReplyPlan {
 /** The agent's draft that waits for the owner. A decision answered before keeps that answer beside its new draft. */
 export const draftOf = (d: HallDecision | undefined) => (d && !d.settled ? d.proposal : undefined);
 
-/** Confirming names the draft that was read, so the door refuses it when the agent has replaced it since. */
-interface ConfirmDraft extends StatusActionBody { draft?: string }
 /** The page holds at most this much of a draft (`read/hall/decisions.ts`); a longer one is not compared. */
 const DRAFT_HELD = 4000;
 
@@ -138,7 +136,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
   }
   const draft = draftOf(dec);
   if (!ex && draft) {
-    const body: ConfirmDraft = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}) };
+    const body: StatusActionBody = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}) };
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
       says: `Enter confirms the agent's draft as your answer to ${label}.${note ? NO_NOTE : ''}` };
   }

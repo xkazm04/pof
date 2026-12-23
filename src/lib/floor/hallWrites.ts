@@ -34,6 +34,8 @@ export interface StatusActionBody {
   gate?: string;
   /** A judge review: the time of the newest failure on the page, so a newer one is never answered unread. */
   seen?: string;
+  /** Confirming names the draft that was read, so the door refuses it when the agent has replaced it since. */
+  draft?: string;
   value?: string;
   choice?: string;
 }
