@@ -461,6 +461,19 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     return { ...pass, drawCalls };
   }
 
+  /**
+   * Gives back what frames allocate for themselves: the draw groups with their instance buffers, and the capture targets.
+   * Called when a frame failed: PlayCanvas keeps an object whose allocation failed as one of the size asked for, and every
+   * later frame of that size would draw with it and fail again. The next frame makes its own.
+   */
+  function dropFrameObjects(g: Gpu): void {
+    aim(g, null, g.colourLayer, CLEAR_COLOUR); // the camera must not hold a target that is destroyed
+    for (const byMaterial of groups.values()) for (const group of byMaterial.values()) destroyGroup(g, group);
+    groups.clear();
+    if (targets) destroyTargets(targets);
+    targets = undefined;
+  }
+
   function releaseAll(): void {
     const g = gpu;
     if (g) {
@@ -1041,6 +1054,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         drew = true;
       } catch (e) {
         glErrorOf(g.glContext); // leave the flag clean for the next operation
+        dropFrameObjects(g);
         return notDrawn(f.frame, `PlayCanvas failed to draw the frame: ${message(e)}`);
       } finally {
         if (gpuDevice) error = popScopes(gpuDevice, 2);
@@ -1049,13 +1063,18 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       // number of the frame that was submitted, and only while no newer render has been issued.
       const submitted = f.frame;
       void error?.then((e) => {
-        if (e !== undefined && g.lost === undefined && renders === issued && gpu === g) lastRenderError = { frame: submitted, message: `render: ${e}` };
+        if (e === undefined || g.lost !== undefined || gpu !== g) return;
+        dropFrameObjects(g);
+        if (renders === issued) lastRenderError = { frame: submitted, message: `render: ${e}` };
       });
       // WebGL2: the frame's one error check, after the draw.
       const glError = glErrorOf(g.glContext);
       const lostAfter = lostNow(g);
       if (lostAfter) return notDrawn(f.frame, lostAfter);
-      if (glError !== undefined) return notDrawn(f.frame, `${glError} while drawing to the canvas`);
+      if (glError !== undefined) {
+        dropFrameObjects(g);
+        return notDrawn(f.frame, `${glError} while drawing to the canvas`);
+      }
       lastRenderError = undefined;
       return { drawn: true };
     },
@@ -1090,19 +1109,24 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         drew = true;
       } catch (e) {
         glErrorOf(g.glContext); // leave the flag clean for the next operation
-        throw e;
+        dropFrameObjects(g);
+        throw new Error(`capture failed: ${message(e)}`);
       } finally {
         if (gpuDevice) scopes = popScopes(gpuDevice, 2);
       }
       // WebGL2: the capture's one error check, after its two passes and before the readback is awaited.
       const glError = glErrorOf(g.glContext);
-      if (glError !== undefined) throw new Error(`capture failed: ${glError} while drawing`);
+      if (glError !== undefined) {
+        if (lostNow(g) === undefined) dropFrameObjects(g);
+        throw new Error(`capture failed: ${glError} while drawing`);
+      }
       let raw: { color: Uint8Array; ids: Uint32Array };
       try {
         const [read, scope] = await Promise.race([Promise.all([readTargets(t), scopes]), g.lostRejection]);
         if (scope !== undefined) throw new Error(scope);
         raw = read;
       } catch (e) {
+        if (lostNow(g) === undefined && gpu === g) dropFrameObjects(g);
         throw new Error(`capture failed: ${lostNow(g) ?? message(e)}`);
       }
       const lostAfter = lostNow(g);
