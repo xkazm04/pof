@@ -277,7 +277,7 @@ export async function POST(req: NextRequest) {
       ...(effort ? { effort } : {}),
       attribution: { moduleId: catalogId, taskType: ONE_SHOT_STEP_TASK_TYPE, taskLabel: stepLabel },
     });
-    const payload = await awaitCallback(executionId, { timeoutMs: UI_TIMEOUTS.callbackAwaitTimeout }) as Record<string, unknown>;
+    const payload = await awaitCallback(executionId, { timeoutMs: UI_TIMEOUTS.callbackAwaitTimeout, signal: req.signal }) as Record<string, unknown>;
 
     const mergedData = (withProduceDirection({ data: { ...(payload ?? {}) } }, { direction, prompt: promptText }).data
       ?? {}) as Record<string, unknown>;

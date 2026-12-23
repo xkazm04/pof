@@ -1,4 +1,7 @@
-/** A one-shot route starts its session in the UE project FOLDER; `POF_UE_UPROJECT` names a file. */
+/**
+ * A one-shot route owns the session it starts: it runs in the UE project FOLDER, and it ends when the
+ * operator cancels (the panel aborts its request) instead of running on, editing and billing.
+ */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import path from 'node:path';
@@ -33,6 +36,16 @@ beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])('POST /api/one-shot/%s', (name) => {
+  it('hands its request signal to the wait, so a cancelled request stops the session', async () => {
+    const ctl = new AbortController();
+    const { run, body } = ROUTES[name];
+    await run(request(body(), ctl.signal));
+    const signal = cli.awaitCallback.mock.calls[0]?.[1]?.signal;
+    expect(signal).toBeInstanceOf(AbortSignal);
+    ctl.abort();
+    expect(signal!.aborted).toBe(true);
+  });
+
   it('starts the session in the project folder, not at the .uproject file', async () => {
     const root = path.join('C:', 'Games', 'My Game');
     vi.stubEnv('POF_UE_UPROJECT', path.join(root, 'MyGame.uproject'));

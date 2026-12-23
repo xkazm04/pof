@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       ...(effort ? { effort } : {}),
       attribution: { moduleId: catalogId, taskType: 'one-shot-propose', taskLabel: `Propose ${catalogId}` },
     });
-    const parsed = await awaitCallback(executionId, { timeoutMs: UI_TIMEOUTS.callbackAwaitTimeout }) as Record<string, unknown>;
+    const parsed = await awaitCallback(executionId, { timeoutMs: UI_TIMEOUTS.callbackAwaitTimeout, signal: req.signal }) as Record<string, unknown>;
 
     return apiSuccess(proposalEnvelope(parsed, { catalogId, ...seededLinkContext() }));
   } catch (e) {

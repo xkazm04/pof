@@ -634,16 +634,18 @@ export function cleanupExecutions(maxAgeMs: number = 3600000): void {
  * elapses. On timeout a still-running session is aborted BEFORE rejecting: the wait
  * ending must not leave a billed Claude session editing files behind it (the caller
  * offers "Retry", which would join the orphan with a second session). A run that
- * already exited is never aborted, so no taskkill hits a dead PID. The rejection
- * message is the seam's, naming the execution.
+ * already exited is never aborted, so no taskkill hits a dead PID. Aborting `signal` (a route
+ * passes its request's) stops the session the same way: nobody is left to read its answer.
+ * The rejection message is the seam's, naming the execution.
  */
 export async function awaitCallback(
   executionId: string,
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<unknown> {
   const settled = await settleExecution(executionId, {
     expect: 'callback',
     timeoutMs: opts.timeoutMs ?? UI_TIMEOUTS.callbackAwaitTimeout,
+    signal: opts.signal,
   });
   if (!settled.ok) throw new Error(settled.error.message);
   return settled.data.callback?.data;

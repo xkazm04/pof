@@ -58,6 +58,16 @@ describe('awaitCallback — timeout aborts the execution before rejecting', () =
     expect(getExecution(id)?.aborted).toBe(true);
   });
 
+  it('an aborted signal stops the session at once', async () => {
+    const id = startExecution(process.cwd(), 'p', undefined, undefined, {});
+    const ctl = new AbortController();
+    const waiting = awaitCallback(id, { timeoutMs: 60_000, signal: ctl.signal });
+    ctl.abort();
+    await expect(waiting).rejects.toThrow(/cancelled/);
+    expect(killSpy).toHaveBeenCalledTimes(1);
+    expect(getExecution(id)?.status).toBe('aborted');
+  });
+
   it('says in the rejection that the execution was aborted, so the caller reports the whole truth', async () => {
     const id = startExecution(process.cwd(), 'produce something', undefined, undefined, {});
     await expect(awaitCallback(id, { timeoutMs: 5 })).rejects.toThrow(/execution aborted/);
