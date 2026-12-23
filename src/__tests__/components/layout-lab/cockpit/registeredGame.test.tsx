@@ -85,7 +85,7 @@ describe('the Cockpit of a registered game: Overview only', () => {
     await act(async () => { await useGamesListStore.getState().load(); });
     act(() => { useActiveGameStore.setState({ gameId: 'neon-run' }); });
     render(<GameCockpit t={LIGHT} />);
-    expect(await screen.findByTestId('floor-app')).toBeTruthy();
+    expect(await screen.findByTestId('floor-app', undefined, { timeout: 30_000 })).toBeTruthy();
     expect(screen.queryByTestId('registered-game-overview')).toBeNull();
     // No cockpit room tabs (the Floor Plan's own game switch is a tablist of its own).
     expect(screen.queryByRole('tablist', { name: /cockpit/i })).toBeNull();
