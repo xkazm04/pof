@@ -579,13 +579,18 @@ export function getFindings(sessionId: string): PlaytestFinding[] {
   return rows.map(rowToFinding);
 }
 
-export function getAllFindings(): PlaytestFinding[] {
+/** At most this many findings come back from {@link getAllFindings}. */
+const ALL_FINDINGS_LIMIT = 200;
+
+/** The newest findings of every session, and how many there are: `total` above `findings.length` means the list is cut. */
+export function getAllFindings(): { findings: PlaytestFinding[]; total: number } {
   ensureTables();
   const db = getDb();
   const rows = db.prepare(
-    'SELECT * FROM game_director_findings ORDER BY created_at DESC LIMIT 200'
-  ).all() as FindingRow[];
-  return rows.map(rowToFinding);
+    'SELECT * FROM game_director_findings ORDER BY created_at DESC, rowid DESC LIMIT ?'
+  ).all(ALL_FINDINGS_LIMIT) as FindingRow[];
+  const { total } = db.prepare('SELECT COUNT(*) AS total FROM game_director_findings').get() as { total: number };
+  return { findings: rows.map(rowToFinding), total };
 }
 
 // ─── Events ──────────────────────────────────────────────────────────────────

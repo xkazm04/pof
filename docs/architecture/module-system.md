@@ -106,7 +106,7 @@ POST and DELETE are operator-guarded, because a start spawns the Claude CLI. The
 
 ## Game Director: playtest sessions over the API
 
-The Game Director has no screen. Its sessions are written and read through `/api/game-director`.
+The Game Director has no screen. Its sessions are written and read through `/api/game-director`. `?action=all-findings` answers `{ findings, total }`: the newest 200 of every session and how many there are.
 
 **External ingest.** `src/lib/game-director/external-ingest.ts` turns a harness run (`game-plan.json` plus `progress.json`) into a session stamped `external`. Run it with:
 

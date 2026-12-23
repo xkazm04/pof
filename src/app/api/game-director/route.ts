@@ -222,8 +222,7 @@ export async function GET(req: Request) {
         return apiSuccess(getFindings(sessionId));
 
       case 'all-findings':
-        // Batch path for FindingsExplorer: one request returning every finding,
-        // grouped/filtered client-side. Replaces the per-session fan-out.
+        // The newest findings of every session in one request, with the total: past the cap the list is cut.
         return apiSuccess(getAllFindings());
 
       case 'events':
