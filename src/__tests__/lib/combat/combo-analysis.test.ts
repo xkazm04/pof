@@ -58,6 +58,14 @@ describe('lintCombo', () => {
     expect(findings.some((f) => f.severity === 'warn' && /dps/i.test(f.message))).toBe(true);
   });
 
+  it('takes the middle of an even number of peers, not the higher one', () => {
+    const peers = [combo({ id: 'a', dps: 100 }), combo({ id: 'b', dps: 300 })]; // median 200
+    expect(lintCombo(combo({ id: 'x', dps: 130 }), peers).map((f) => f.rule)).toEqual(['combo']);
+    const high = lintCombo(combo({ id: 'y', dps: 320 }), peers);
+    expect(high.map((f) => f.rule)).toEqual(['dps-outlier-high']);
+    expect(high[0].message).toContain('median (200)');
+  });
+
   it('only compares against peers of the same weapon category', () => {
     const peers = [combo({ id: 'bow1', weaponCategory: 'Bow', dps: 1200 })];
     // no same-weapon peers → no outlier finding, just structural ok

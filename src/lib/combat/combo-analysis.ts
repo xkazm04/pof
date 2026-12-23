@@ -93,7 +93,8 @@ export function lintCombo(combo: ComboLike, peers: ComboLike[]): ComboFinding[] 
   const sameWeapon = peers.filter((p) => p.id !== combo.id && p.weaponCategory === combo.weaponCategory);
   if (sameWeapon.length >= MIN_PEERS) {
     const dpsList = sameWeapon.map((p) => p.dps).sort((a, b) => a - b);
-    const median = dpsList[Math.floor(dpsList.length / 2)];
+    const mid = dpsList.length >> 1;
+    const median = dpsList.length % 2 ? dpsList[mid] : (dpsList[mid - 1] + dpsList[mid]) / 2;
     if (median > 0 && combo.dps > median * HIGH_FACTOR) {
       findings.push({
         severity: 'warn',
