@@ -3733,10 +3733,10 @@
     "root": "C:\\Users\\kazda\\kiro\\pof"
   },
   "provenance": {
-    "git_commit": "0dabb3cdf81308f70edab3d6a5059afc3c5f398b",
+    "git_commit": "a5e6b68e77ca2ee2bedf0041093592a8c5323f1a",
     "git_commit_count": 8309,
-    "refreshed_at": "2026-12-23T16:16:21.806Z",
-    "refresh_mode": "rebuilt by hand around the Floor Plan"
+    "refreshed_at": "2026-12-23T18:55:14.227Z",
+    "refresh_mode": "deterministic"
   },
   "stats": {
     "contexts": 36,
