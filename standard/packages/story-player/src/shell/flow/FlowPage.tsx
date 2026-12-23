@@ -99,7 +99,16 @@ export function FlowPage({ game, profile, marks, playFrom, onPlayFrom, onClose }
   const heldPlace = held === undefined ? undefined : placeName.get(`${held.act} ${held.placeId}`);
   const canPlay = playFrom && held?.lit === true;
 
-  useLayoutEffect(() => setWidth(widthFor(roam.current)), []);
+  // Measured again whenever the frame changes its shape: a phone that is turned, a window drawn wider.
+  useLayoutEffect(() => {
+    const el = roam.current;
+    const measure = (): void => setWidth(widthFor(el));
+    measure();
+    if (el === null || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   useLayoutEffect(() => {
     const el = root.current?.querySelector<HTMLElement>(".node[data-in]");
     if (el === null || el === undefined) return;
