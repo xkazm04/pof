@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import m from './Popover.module.css';
 import { useFloorKeys } from '../keys';
+import { focusBack } from './focusBack';
 
 export interface ProposeAt { left: number; top: number; lot?: { x: number; y: number } }
 
@@ -26,7 +27,11 @@ export function ProposeMenu({ at, game, onClose, onCopied }: { at: ProposeAt; ga
   const [failed, setFailed] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const made = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { field.current?.focus(); }, []);
+  useEffect(() => {
+    const back = focusBack();
+    field.current?.focus();
+    return back;
+  }, []);
   useEffect(() => { if (failed) made.current?.select(); }, [failed]);
   useFloorKeys({ scopes: ['dialog'] }, { 'dialog.close': onClose });
   const request = proposeRequest(game, text, at.lot);

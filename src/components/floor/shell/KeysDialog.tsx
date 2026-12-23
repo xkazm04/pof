@@ -12,6 +12,7 @@ import { liveKeys, shortcutsFor, useFloorKeys } from '../keys';
 import { DemoTag, KEY_STEPS, Meter, Pips, Swatch } from '../plan/bars';
 import { STATE_MEANS } from './Footer';
 import { LoreMarks } from './LoreMarks';
+import { focusBack } from './focusBack';
 import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES, type CoverageState } from '@/lib/floor/states';
 import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
@@ -71,9 +72,9 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
   const has = (action: string) => view.has(action) || (board && action === 'lore.open' && view.has('lore.search'));
   const groups = shortcutsFor(view, { games: BUILT_IN_GAME_IDS.length + registered.length, mac, has });
   useEffect(() => {
-    const d = dlg.current;
+    const d = dlg.current, back = focusBack();
     if (d && !d.open) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
-    return () => { if (d?.open && typeof d.close === 'function') d.close(); };
+    return () => { if (d?.open && typeof d.close === 'function') d.close(); back(); };
   }, []);
   useFloorKeys({ scopes: [...view.scopes, 'dialog'], surfaces: { dialog: 'keys' } }, { 'dialog.close': onClose });
   return (

@@ -16,6 +16,7 @@ import { useFindIndex } from './useFindIndex';
 import { FindRow, markPattern, type MediaUrl } from './FindRow';
 import { FindPreview } from './FindPreview';
 import { useFloorAt } from '../shell/route';
+import { focusBack } from '../shell/focusBack';
 import { ArtImg } from '../plan/pictures';
 import type { ArtResolver } from '../plan/symbols';
 import { encodeAt } from '@/lib/floor/url';
@@ -41,6 +42,7 @@ const count = (n: number) => n.toLocaleString('en-US');
 export function FindDialog({ handle, gameId, room, games, art, media, onOpen, onClose }: FindDialogProps) {
   const dlg = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const went = useRef(false);
   const list = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState('');
   const [scope, setScope] = useState<FindScope>('');
@@ -81,15 +83,16 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const inside = useMemo(() => { void version; return shownRoom ? indexes.find((x) => x.gameId === shownRoom.g)?.inside(shownRoom.id, 8) ?? [] : []; }, [shownRoom, indexes, version]);
 
   useEffect(() => {
-    const d = dlg.current;
+    const d = dlg.current, back = focusBack();
     if (d && !d.open && typeof d.showModal === 'function') d.showModal();
     input.current?.focus();
-    return () => { if (d?.open && typeof d.close === 'function') d.close(); };
+    // Closed without opening anything: back to where the owner was. A result that opened takes the focus itself.
+    return () => { if (d?.open && typeof d.close === 'function') d.close(); if (!went.current) back(); };
   }, []);
 
   const reset = () => { setPicked(null); setWait(false); setOpen(NONE); list.current?.scrollTo?.({ top: 0 }); };
   const ask = (text: string) => { setQ(text); reset(); input.current?.focus(); };
-  const openDoc = useCallback((d: FindDoc) => { useRecent.getState().add(d); onOpen(d); }, [onOpen]);
+  const openDoc = useCallback((d: FindDoc) => { went.current = true; useRecent.getState().add(d); onOpen(d); }, [onOpen]);
   const run = useCallback((it: FindItem) => {
     if (it.is === 'hit') openDoc(it.doc);
     else if (it.is === 'more') setOpen((o) => new Set(o).add(it.group));
