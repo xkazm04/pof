@@ -67,7 +67,8 @@ function* sweepRuns(config: SimulationConfig, opts: SweepOptions): Generator<voi
 
   const entries: TornadoEntry[] = [];
   for (const flow of params) {
-    const baseValue = flow.baseAmount;
+    // The amount this config runs with, so low and high bracket the baseline it is compared with.
+    const baseValue = config.flowOverrides?.find((o) => o.id === flow.id)?.baseAmount ?? flow.baseAmount;
     const lowValue = round2(baseValue * (1 - range));
     const highValue = round2(baseValue * (1 + range));
     yield;

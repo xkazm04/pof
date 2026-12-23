@@ -39,6 +39,12 @@ describe('runSensitivitySweep', () => {
     expect(ek.kind).toBe('faucet');
   });
 
+  it('varies the amount the config runs with, not the shipped one', () => {
+    const own = { ...tinyConfig, flowOverrides: [{ id: params[0].id, baseAmount: params[0].baseAmount * 10 }] };
+    const [entry] = runSensitivitySweep(own, { output: 'netFlow', range: 0.5, params: [params[0]] }).entries;
+    expect([entry.lowValue, entry.baseValue, entry.highValue]).toEqual([5, 10, 15].map((k) => k * params[0].baseAmount));
+  });
+
   it('carries the chosen output and a numeric baseline', () => {
     const res = runSensitivitySweep(tinyConfig, { output: 'criticalAlerts', range: 0.3, params });
     expect(res.output).toBe('criticalAlerts');
