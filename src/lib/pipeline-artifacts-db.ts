@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import { CONTENT_HASH_SCHEME, isComparableHash, stepContentHash } from '@/lib/judge/contentHash';
 import type { AcceptanceStatus, AcceptanceTier } from '@/lib/catalog/acceptance/types';
@@ -145,8 +146,7 @@ function ensureTable() {
  */
 function ensureContentHash(): void {
   const db = getDb();
-  const cols = db.prepare('PRAGMA table_info(pipeline_artifacts)').all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'content_hash')) db.exec('ALTER TABLE pipeline_artifacts ADD COLUMN content_hash TEXT');
+  addMissingColumns(db, 'pipeline_artifacts', { content_hash: 'TEXT' });
   db.exec(`
     CREATE TRIGGER IF NOT EXISTS artifacts_content_hash_invalidate
     AFTER UPDATE OF data ON pipeline_artifacts

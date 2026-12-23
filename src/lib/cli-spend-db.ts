@@ -10,6 +10,7 @@
 
 import type Database from 'better-sqlite3';
 import { getDb } from './db';
+import { addMissingColumns } from './db-utils';
 import type {
   SpendRecord,
   SpendGroupStat,
@@ -51,10 +52,7 @@ export function ensureCliSpendTables(): void {
   // recorded server-side for EVERY spawn. Legacy rows default to 'completed'
   // (they were recorded only from clean client results). 'failed' / 'aborted'
   // rows may carry 0 cost and are excluded from the pre-flight estimate.
-  const cols = db.prepare(`PRAGMA table_info(cli_spend)`).all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'status')) {
-    db.exec(`ALTER TABLE cli_spend ADD COLUMN status TEXT NOT NULL DEFAULT 'completed'`);
-  }
+  addMissingColumns(db, 'cli_spend', { status: `TEXT NOT NULL DEFAULT 'completed'` });
   db.exec(`CREATE INDEX IF NOT EXISTS idx_cli_spend_module ON cli_spend(module_id)`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_cli_spend_task_type ON cli_spend(task_type)`);
   db.exec(`CREATE INDEX IF NOT EXISTS idx_cli_spend_recorded ON cli_spend(recorded_at)`);

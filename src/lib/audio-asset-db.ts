@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative } from 'node:path';
 import { resolveDbPath } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import type { AudioAsset, AudioSet, AudioUsageSummary } from '@/types/audio-asset';
 import type { AudioKind } from '@/lib/audio-gen/types';
 
@@ -67,10 +68,7 @@ export function createAudioAssetDb(db: Database.Database): void {
   `);
 
   // Add the favorites + content-hash-cache columns on legacy DBs (idempotent).
-  const cols = db.prepare(`PRAGMA table_info(audio_assets)`).all() as { name: string }[];
-  const names = new Set(cols.map((c) => c.name));
-  if (!names.has('favorite')) db.exec(`ALTER TABLE audio_assets ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0`);
-  if (!names.has('promptHash')) db.exec(`ALTER TABLE audio_assets ADD COLUMN promptHash TEXT`);
+  addMissingColumns(db, 'audio_assets', { favorite: 'INTEGER NOT NULL DEFAULT 0', promptHash: 'TEXT' });
   db.exec(`CREATE INDEX IF NOT EXISTS idx_audio_assets_promptHash ON audio_assets(promptHash)`);
 
   db.pragma('foreign_keys = ON');

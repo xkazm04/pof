@@ -1,5 +1,5 @@
 import { getDb, prepareCached } from './db';
-import { parseJsonColumn, readJsonCell } from './db-utils';
+import { addMissingColumns, parseJsonColumn, readJsonCell } from './db-utils';
 import { logger } from '@/lib/logger';
 import type {
   PlaytestSession,
@@ -187,52 +187,33 @@ function ensureTables() {
   // Provenance backfill for pre-existing databases. Every row that predates this
   // column was written by `game-director-sim.ts` — there was no other writer —
   // so the 'simulated' default is a statement of fact, not an assumption.
-  const sessCols = db.prepare("PRAGMA table_info(game_director_sessions)").all() as { name: string }[];
-  if (!sessCols.some(c => c.name === 'source')) {
+  addMissingColumns(db, 'game_director_sessions', {
     // No CHECK on the ALTER path: SQLite rejects adding a column with a
     // constraint that would have to be validated against existing rows.
-    db.exec(`ALTER TABLE game_director_sessions ADD COLUMN source TEXT NOT NULL DEFAULT 'simulated'`);
-  }
-  // When the regression tracker last analyzed this session (NULL = never).
-  // Additive and nullable. It lives ON the session row, not in a side ledger, so
-  // deleting a session takes its analyzed mark with it and no orphan can make a
-  // re-created id look analyzed.
-  if (!sessCols.some(c => c.name === 'regression_analyzed_at')) {
-    db.exec(`ALTER TABLE game_director_sessions ADD COLUMN regression_analyzed_at TEXT`);
-  }
+    source: `TEXT NOT NULL DEFAULT 'simulated'`,
+    // When the regression tracker last analyzed this session (NULL = never).
+    // Additive and nullable. It lives ON the session row, not in a side ledger, so
+    // deleting a session takes its analyzed mark with it and no orphan can make a
+    // re-created id look analyzed.
+    regression_analyzed_at: 'TEXT',
+  });
 
   db.exec(FINDINGS_TABLE_SQL('game_director_findings'));
 
   // Backfill triage columns for pre-existing databases (CREATE TABLE IF NOT EXISTS
   // is a no-op once the table has been created without these columns).
-  const cols = db.prepare("PRAGMA table_info(game_director_findings)").all() as { name: string }[];
-  const colSet = new Set(cols.map(c => c.name));
-  if (!colSet.has('triage_status')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN triage_status TEXT NOT NULL DEFAULT 'active'`);
-  }
-  if (!colSet.has('triage_note')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN triage_note TEXT NOT NULL DEFAULT ''`);
-  }
-  if (!colSet.has('snoozed_until')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN snoozed_until TEXT`);
-  }
-  if (!colSet.has('fix_dispatched_at')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN fix_dispatched_at TEXT`);
-  }
-  // Additive first, exactly as above: the repro record and the confidence basis
-  // are new NULLABLE columns, so they need no rebuild on their own.
-  if (!colSet.has('confidence_basis')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN confidence_basis TEXT`);
-  }
-  if (!colSet.has('repro_attempts')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN repro_attempts INTEGER`);
-  }
-  if (!colSet.has('repro_build_id')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN repro_build_id TEXT`);
-  }
-  if (!colSet.has('repro_last_attempted_at')) {
-    db.exec(`ALTER TABLE game_director_findings ADD COLUMN repro_last_attempted_at TEXT`);
-  }
+  addMissingColumns(db, 'game_director_findings', {
+    triage_status: `TEXT NOT NULL DEFAULT 'active'`,
+    triage_note: `TEXT NOT NULL DEFAULT ''`,
+    snoozed_until: 'TEXT',
+    fix_dispatched_at: 'TEXT',
+    // The repro record and the confidence basis are NULLABLE columns, so they
+    // need no rebuild on their own.
+    confidence_basis: 'TEXT',
+    repro_attempts: 'INTEGER',
+    repro_build_id: 'TEXT',
+    repro_last_attempted_at: 'TEXT',
+  });
 
   // The two things SQLite cannot alter in place: widening the `triage_status`
   // CHECK to admit 'unreproducible', and dropping `NOT NULL DEFAULT 80` from

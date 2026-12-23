@@ -16,7 +16,7 @@
  * is the explicit, named `restoreCanonSeed()`.
  */
 import { getDb, getSetting, setSetting } from '@/lib/db';
-import { parseJsonColumn } from '@/lib/db-utils';
+import { addMissingColumns, parseJsonColumn } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
@@ -67,15 +67,12 @@ function setUpTable(): void {
   // Additive migration for a table that predates profiles — BEFORE any seeding, which writes the
   // column (a fresh DB seeded first and crashed on the missing column). Existing rows are PoF's
   // own canon, which is exactly what the default says.
-  const cols = getDb().prepare('PRAGMA table_info(project_rules)').all() as { name: string }[];
-  if (!cols.some((c) => c.name === 'profile')) {
-    getDb().exec(`ALTER TABLE project_rules ADD COLUMN profile TEXT NOT NULL DEFAULT '${DEFAULT_CANON_PROFILE}'`);
-  }
-  // Provenance (canon drift): the hash of the shipped text a row was last written FROM. NULL = a
-  // legacy row with no recorded offer, or an operator-authored rule. Additive and nullable.
-  if (!cols.some((c) => c.name === 'shipped_hash')) {
-    getDb().exec('ALTER TABLE project_rules ADD COLUMN shipped_hash TEXT');
-  }
+  addMissingColumns(getDb(), 'project_rules', {
+    profile: `TEXT NOT NULL DEFAULT '${DEFAULT_CANON_PROFILE}'`,
+    // Provenance (canon drift): the hash of the shipped text a row was last written FROM. NULL = a
+    // legacy row with no recorded offer, or an operator-authored rule. Additive and nullable.
+    shipped_hash: 'TEXT',
+  });
   // The row each adopt replaced (full column JSON, NULL = the row did not exist), so adopt is undoable.
   getDb().exec(`
     CREATE TABLE IF NOT EXISTS project_rules_adopted (

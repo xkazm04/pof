@@ -8,6 +8,7 @@
  */
 
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import type {
   GameBuildGuide,
@@ -195,13 +196,9 @@ function migrateInterruptedStatus(): void {
 /**
  * Add the `gapped_areas` column to a table that already has the current CHECK
  * (e.g. created before promote-with-gaps landed) but predates the column.
- * SQLite `ADD COLUMN` is cheap + safe; guarded by a table_info probe so it runs
- * at most once.
  */
 function migrateGappedAreasColumn(): void {
-  const cols = getDb().prepare(`PRAGMA table_info(harness_runs)`).all() as Array<{ name: string }>;
-  if (cols.some((c) => c.name === 'gapped_areas')) return;
-  getDb().exec(`ALTER TABLE harness_runs ADD COLUMN gapped_areas INTEGER NOT NULL DEFAULT 0`);
+  addMissingColumns(getDb(), 'harness_runs', { gapped_areas: 'INTEGER NOT NULL DEFAULT 0' });
 }
 
 // ── Stranded-run reaper ───────────────────────────────────────────────────────

@@ -307,7 +307,9 @@ A database behind `SCHEMA_VERSION` is upgraded in one `BEGIN IMMEDIATE` transact
 upgrade leaves the file as it was.
 
 **Two migration shapes, in this order.** Prefer **additive**: a `PRAGMA table_info(...)` probe plus
-`ALTER TABLE ... ADD COLUMN` for a new nullable column (the pattern used throughout `*-db.ts`).
+`ALTER TABLE ... ADD COLUMN` for a new nullable column (the pattern used throughout `*-db.ts`). A store
+that owns its table calls `addMissingColumns(db, table, { name: declaration })` from `src/lib/db-utils.ts`,
+which looks again under the write lock, so two processes can not both add the column.
 SQLite cannot alter a `CHECK` constraint or drop `NOT NULL` in place, so widening either needs a
 **table rebuild** — create the new shape under a `__rebuild` suffix, copy every row, count the copy
 against the original *inside the same transaction* (a mismatch throws and rolls back, leaving the old
