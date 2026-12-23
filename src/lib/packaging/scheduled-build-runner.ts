@@ -74,6 +74,8 @@ export interface ScheduledRunResult {
   preflight: PreflightStatus | null;
   smoke: SmokeTestStatus | null;
   sizeRegression: string | null;
+  /** The cook was cancelled: this commit was not built, so it is no baseline for the next night. */
+  cancelled?: true;
 }
 
 /** Run the full unattended build chain. Pure orchestration over injected deps. */
@@ -114,7 +116,8 @@ export async function runScheduledBuild(
       { projectPath: ctx.projectPath, platform, config, notes: [`${SCHED_NOTE} ${skip.reason}`] },
       deps,
     );
-    return base('failed', reason, head, rec.buildId, elapsed(), pre.overall, null, null);
+    const result = base('failed', reason, head, rec.buildId, elapsed(), pre.overall, null, null);
+    return cook.status === 'cancelled' ? { ...result, cancelled: true } : result;
   }
 
   // 4. Size measurement (best-effort — cook-executor does not measure).
@@ -374,8 +377,9 @@ async function runNightlyJob(
         lastBuildId: result.buildId,
         lastDurationMs: result.durationMs,
         // Any attempted tree becomes the new baseline so an unchanged tree skips
-        // next time; a skipped run leaves the (already-equal) baseline alone.
-        ...(result.status !== 'skipped' && result.commit ? { lastCommit: result.commit } : {}),
+        // next time; a skipped run leaves the (already-equal) baseline alone, and a cancelled
+        // cook built nothing, so the next run must still take that commit.
+        ...(result.status !== 'skipped' && !result.cancelled && result.commit ? { lastCommit: result.commit } : {}),
       });
       logger.info(`[nightly-build] ${result.status}: ${result.reason}`);
       return `nightly ${result.status}: ${result.reason}`;
