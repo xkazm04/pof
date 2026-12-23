@@ -4,7 +4,8 @@
  * What of the header fits. The game switcher tries `full`, `open`, `titles`, then `menu`; the breadcrumb tries every
  * level, then without its wing, then with the room as a mark. The first pair that leaves the breadcrumb its share of
  * the header and every name in it whole is kept: the levels between give way before the switcher does. Only when
- * nothing fits is a name cut (its title still says it).
+ * nothing fits does the way back to the plan become an arrow too (`noroot`) and the name take a second line; a name still
+ * cut then says itself in its hint. Measured again when a font arrives: it is wider than its stand-in.
  */
 import { useLayoutEffect, type RefObject } from 'react';
 
@@ -34,7 +35,7 @@ export function fitGames(el: HTMLElement, first: GameMode = 'full'): GameMode {
       if (whole(brand)) return m;
     }
   }
-  el.dataset.crumbs = 'noroom';
+  el.dataset.crumbs = 'noroot';
   return 'menu';
 }
 
@@ -45,10 +46,12 @@ export function useHeaderFit(ref: RefObject<HTMLElement | null>, pending: boolea
     const first: GameMode = pending ? 'titles' : 'full';
     fitGames(el, first);
     if (typeof ResizeObserver !== 'function') return;
-    const ro = new ResizeObserver(() => { fitGames(el, first); });
+    const refit = () => { fitGames(el, first); };
+    const ro = new ResizeObserver(refit);
     ro.observe(el);
-    const tools = el.querySelector('[data-part="tools"]');
-    if (tools) ro.observe(tools);
-    return () => ro.disconnect();
+    // The brand too: on a phone it narrows when the game's other views arrive beside it.
+    for (const part of el.querySelectorAll('[data-part="tools"], [data-part="brand"]')) ro.observe(part);
+    document.fonts?.addEventListener?.('loadingdone', refit);
+    return () => { ro.disconnect(); document.fonts?.removeEventListener?.('loadingdone', refit); };
   }, [ref, pending, content]);
 }

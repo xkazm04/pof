@@ -117,6 +117,8 @@ describe('header', () => {
     expect([fitGames(el), el.dataset.crumbs]).toEqual(['menu', 'all']);
     room = 15;
     expect([fitGames(el), el.dataset.crumbs]).toEqual(['menu', 'nowing']);
+    room = 5;
+    expect([fitGames(el), el.dataset.crumbs]).toEqual(['menu', 'noroot']);
   });
 });
 

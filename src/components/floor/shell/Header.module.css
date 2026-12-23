@@ -9,6 +9,8 @@
 .logoBg { fill: var(--accent); } .logoFg { fill: var(--on-accent); }
 .wordmark { flex: none; font: 700 21px/1 var(--font-label); letter-spacing: -.02em; color: var(--ink); }
 .crumbs { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 auto; font: 500 14px/20px var(--font-label); color: var(--ink-3); margin-left: 4px; }
+/* `useHeaderFit` measures right after it changes a mode; with reduced motion every element has a 0.01 ms transition, so it measured the old mode */
+.crumbs, .crumbs * { transition-property: none; }
 .sep { flex: none; color: var(--line-2); }
 /* the open place keeps its name; what is above it gives way first */
 .here { flex: 0 1 auto; min-width: 56px; color: var(--ink); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -20,10 +22,14 @@
 .cw { display: contents; }
 @container (max-width: 430px) { .cw { display: none; } .wordmark { display: none; } }
 /* the open place's name stays whole: the wing goes first, then the room becomes a mark (`useHeaderFit` measures it) */
-[data-crumbs="nowing"] .cw, [data-crumbs="noroom"] .cw { display: none; }
-[data-crumbs="noroom"] .roomName { display: none; }
-[data-crumbs="noroom"] .link:not(.root) { min-width: 28px; }
-[data-crumbs="noroom"] .link:not(.root)::after { content: '\2026'; }
+[data-crumbs="nowing"] .cw, [data-crumbs="noroom"] .cw, [data-crumbs="noroot"] .cw { display: none; }
+[data-crumbs="noroom"] .roomName, [data-crumbs="noroot"] .roomName { display: none; }
+[data-crumbs="noroom"] .link:not(.root), [data-crumbs="noroot"] .link { min-width: 28px; }
+[data-crumbs="noroom"] .link:not(.root)::after, [data-crumbs="noroot"] .link:not(.root)::after { content: '\2026'; }
+/* nothing fits (a long name on a phone): the way back to the plan is an arrow, its words stay for a screen reader, and the name takes a second line */
+[data-crumbs="noroot"] .root { font-size: 0; }
+[data-crumbs="noroot"] .root::after { content: '\2190'; font-size: 16px; }
+[data-crumbs="noroot"] .here { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 13px; line-height: 16px; }
 
 .tools { flex: none; display: flex; align-items: center; gap: 6px; }
 .group { display: flex; align-items: center; gap: 2px; }
