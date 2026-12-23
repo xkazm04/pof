@@ -20,6 +20,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { claudeErrors } from '../night/lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BRIEF = path.join(HERE, 'brief');
@@ -582,7 +583,7 @@ function runClaude(lane, text, timeoutMs, n, cfg, mode = billing.mode) {
       const keySource = (head.match(/"apiKeySource"\s*:\s*"([^"]*)"/) ?? [])[1] ?? null;
       // Judge drainage on error surfaces only (result text, stderr, API-error lines), never on what the agent wrote:
       // the game has a boss called "Triage & Billing".
-      const errSurface = `${result?.is_error ? result?.result ?? '' : ''}\n${errText}\n${tail.split('\n').filter((l) => /API Error|"type":"error"|"error":\{/.test(l)).join('\n').slice(-4000)}`;
+      const errSurface = `${result?.is_error ? result?.result ?? '' : ''}\n${errText}\n${claudeErrors(tail).slice(-4000)}`;
       const drained = mode === 'api' && !timedOut && API_DRAINED.test(errSurface);
       const limited = !drained && !timedOut && LIMITED.test(errSurface);
       resolve({
