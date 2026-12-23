@@ -28,6 +28,22 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const scrollers = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('*')].filter((e) => e.style.overflowX === 'auto');
 
 describe('/status reach', () => {
+  it('a filter label fits its own box, so it is not drawn over the first chip', async () => {
+    const { findByRole } = render(<PipelinesView onFocusCatalog={vi.fn()} />);
+    for (const by of ['production readiness', 'route', 'engine']) {
+      const row = await findByRole('group', { name: `Highlight steps by ${by}` }, { timeout: 30_000 });
+      const label = row.querySelector('span') as HTMLElement;
+      expect(label.style.width, `${label.textContent} is sized in its own characters`).toMatch(/^\d+ch$/);
+      expect(parseInt(label.style.width, 10)).toBeGreaterThanOrEqual(label.textContent!.length);
+    }
+  });
+
+  it('the Models tab names no internal work item', async () => {
+    const { container, findByText } = render(<ModelsView />);
+    await findByText(/thinking effort powers each task class/);
+    expect(container.textContent).not.toMatch(/\bWS\d/);
+  });
+
   it.each([['Pipelines', () => <PipelinesView onFocusCatalog={vi.fn()} />], ['Models', () => <ModelsView />]])('%s: the sideways scroller has a name and takes focus', async (_name, el) => {
     const { container } = render(el());
     await waitFor(() => expect(scrollers(container).length).toBeGreaterThan(0), { timeout: 30_000 });

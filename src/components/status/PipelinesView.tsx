@@ -198,6 +198,9 @@ interface VerdictLoad {
   craftDegraded: boolean;
 }
 
+/** Every filter row's label takes the width of the longest one ("readiness"), in its own mono characters. */
+const FILTER_LABEL_WIDTH = '9ch';
+
 /** Shared retry affordance for the two degraded-load surfaces below. */
 function RetryButton({ onClick, label = 'Retry' }: { onClick: () => void; label?: string }) {
   return (
@@ -435,7 +438,7 @@ export function PipelinesView({
       {/* ONE ladder: rungs ascending, then the two states that are deliberately not rungs.
           Each chip's swatch paints exactly like the cells it selects. */}
       <div role="group" aria-label="Highlight steps by production readiness" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s2)', marginBottom: 'var(--lab-s2)' }}>
-        <span style={{ fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', alignSelf: 'center', width: 56 }}>readiness</span>
+        <span style={{ fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', alignSelf: 'center', width: FILTER_LABEL_WIDTH }}>readiness</span>
         {LADDER.map((level: ReadinessLevel) => {
           const active = activeHighlight?.kind === 'readiness' && activeHighlight.value === level;
           const count = rungCounts.get(level) ?? 0;
@@ -476,7 +479,7 @@ export function PipelinesView({
         })}
       </div>
       <div role="group" aria-label="Highlight steps by route" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s2)', marginBottom: 'var(--lab-s2)' }}>
-        <span style={{ fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', alignSelf: 'center', width: 56 }}>route</span>
+        <span style={{ fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', alignSelf: 'center', width: FILTER_LABEL_WIDTH }}>route</span>
         {ROUTES.map((r) => {
           const active = activeHighlight?.kind === 'route' && activeHighlight.value === r;
           const count = routeCounts[r];
@@ -502,7 +505,7 @@ export function PipelinesView({
         })}
       </div>
       <div role="group" aria-label="Highlight steps by engine" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s2)', marginBottom: 'var(--lab-s5)' }}>
-        <span style={{ fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', alignSelf: 'center', width: 56 }}>engine</span>
+        <span style={{ fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)', alignSelf: 'center', width: FILTER_LABEL_WIDTH }}>engine</span>
         {engines.map((e) => (
           <Chip
             key={e.name}
@@ -529,7 +532,7 @@ export function PipelinesView({
           data-testid="craft-roof-rollup"
           style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s3)', marginTop: 'calc(-1 * var(--lab-s4))', marginBottom: 'var(--lab-s5)', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-muted)' }}
         >
-          <span style={{ width: 56 }}>craft</span>
+          <span style={{ width: FILTER_LABEL_WIDTH }}>craft</span>
           <span title="Total A-axis rungs still to climb across every audited step rendered below. Ungauged and stale steps count their full ceiling distance — this number only shrinks through real gauges.">
             <strong style={{ color: 'var(--lab-text)' }}>{craftRoof.total}</strong> rungs to roof · {craftRoof.audited} audited steps
           </span>
