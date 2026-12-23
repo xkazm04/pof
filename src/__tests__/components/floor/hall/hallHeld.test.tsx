@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import HallApp, { type HallAppProps } from '@/components/floor/hall/HallApp';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { hallMemory } from '@/components/floor/hall/hallMemory';
+import { daysOld } from '@/components/floor/hall/format';
+import { UI_TIMEOUTS } from '@/lib/constants';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorHall, HallOperation } from '@/lib/floor/types';
 
@@ -86,4 +88,22 @@ it('a write that lands after the owner moved on leaves them where they are', asy
   await act(async () => { answer?.(); await new Promise((r) => setTimeout(r, 30)); });
   await waitFor(() => expect(c.textContent).toMatch(/1 write recorded/));
   expect(current(c)).toBe(there);
+});
+
+it('a draft the agent replaces while it is on the page is announced, and an Enter meant for the old words sends nothing', async () => {
+  const draft = (text: string) => quiet((h) => { for (const d of h.decisions) if (d.proposal) d.proposal = `${text} ${d.dimension}`; });
+  const { container: c, rerender } = await open(draft('Old words for'));
+  expect(c.querySelector('article')?.textContent).toContain('Old words for');
+  rerender(<Host source={serving(draft('New words for'))} />);
+  await waitFor(() => expect(c.querySelector('article')?.textContent).toContain('New words for'));
+  await key('Enter');
+  expect(c.textContent).toContain('The agent changed this draft. Read it again before you confirm.');
+  await act(async () => { await new Promise((r) => setTimeout(r, UI_TIMEOUTS.arrivalGuard + 50)); });
+  expect(posts).toEqual([]);
+  await key('Enter');
+  await waitFor(() => expect(posts).toEqual([expect.objectContaining({ kind: 'move', draft: expect.stringContaining('New words for') })]));
+});
+
+it('says how old a verdict is in words that agree', () => {
+  expect([daysOld(undefined), daysOld(0), daysOld(1), daysOld(12)]).toEqual(['age not recorded', 'from today', '1 day old', '12 days old']);
 });

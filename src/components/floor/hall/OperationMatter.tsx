@@ -8,7 +8,7 @@ import { Prose } from './Prose';
 import { ArtPanel, Deps } from './DecisionMatter';
 import { Question, Related, Tag, siblingsOf, type MatterProps } from './parts';
 import { draftOf, failingOf } from './reply';
-import { cap, hallDate, sentence } from './format';
+import { cap, daysOld, hallDate, sentence } from './format';
 import { at, atArr, atNum, atStr, num } from './json';
 import o from './Ops.module.css';
 import ui from './ui.module.css';
@@ -36,7 +36,7 @@ function Judge({ e, q, pick, art }: MatterProps) {
   return (
     <>
       <Question title={e.name} aside={<ReviewChoices q={q} pick={pick} />}
-        lede={`${rows.length} of ${rows.length + passing} judged steps failed. The latest verdict is ${atNum(e.op, 'ageDays') ?? '?'} days old.`} />
+        lede={`${rows.length} of ${rows.length + passing} judged steps failed. Latest verdict: ${daysOld(atNum(e.op, 'ageDays'))}.`} />
       <div className={o.judge} data-role="hall-evidence">
         <article className={ui.card}>
           <div className={o.hero}>

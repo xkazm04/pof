@@ -6,13 +6,13 @@
  * dialog and compare, and every key of the `hall` scope, through the keymap registry. The deep link (`item`) opens a
  * matter; the owner's own moves report the selection back through `onSelect`.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FloorHall, FloorL0 } from '@/lib/floor/types';
 import type { HallKind } from '@/lib/floor/url';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { buildDocket, pendingDecisions, queueOf, recordedNow, type Entry } from './docket';
 import { DEFAULT_VIEW, HALL_TABS, railOf, tabsOf, type HallTab, type HallView } from './queue';
-import { finalPlan, isReadOnly, newDraft, type Draft } from './reply';
+import { draftOf, finalPlan, isReadOnly, newDraft, type Draft } from './reply';
 import { compareItems, openCompare } from './compare';
 import type { CompareState } from './MatchCompare';
 import type { HallSession } from './useHall';
@@ -145,6 +145,17 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
 
   /** When a recorded write last brought up the next item by itself. */
   const brought = useRef({ id: '', at: 0 });
+  // The agent replaced the draft while it was on the page: say so, and do not take an Enter meant for the old words.
+  const waitingDraft = draftOf(active?.decision), activeId = active?.id ?? '';
+  const read = useRef({ id: '', draft: waitingDraft });
+  const { flash } = session;
+  useEffect(() => {
+    const was = read.current;
+    read.current = { id: activeId, draft: waitingDraft };
+    if (was.id !== activeId || !was.draft || !waitingDraft || was.draft === waitingDraft) return;
+    brought.current = { id: activeId, at: clockNow() };
+    flash('The agent changed this draft. Read it again before you confirm.');
+  }, [activeId, waitingDraft, flash]);
   const confirm = async () => {
     if (!active || !plan || !q || recorded || isReadOnly(active, q) || session.sending) return;
     // The second click of a double click was meant for the item before: this one was not read yet.

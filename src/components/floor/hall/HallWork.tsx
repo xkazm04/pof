@@ -14,7 +14,8 @@ import { OperationMatter } from './OperationMatter';
 import { CastingMatter } from './CastingMatter';
 import { ReplyBar } from './ReplyBar';
 import { Tag, type MatterProps } from './parts';
-import { cap } from './format';
+import { cap, daysOld } from './format';
+import { atNum } from './json';
 import hall from './HallApp.module.css';
 import w from './Work.module.css';
 import ui from './ui.module.css';
@@ -42,7 +43,7 @@ export interface HallWorkProps {
 function metaOf(e: Entry): { text: string; icon: IconName; tone?: 'danger' | 'fresh' } {
   const conflict = e.choices.length > 0;
   const warning = conflict || (e.gate && !!e.op?.open) || e.voice?.state === 'temp';
-  const text = conflict ? 'Conflicting answers' : e.stale ? `Stale · ${e.op && 'ageDays' in e.op ? String(e.op.ageDays) : '?'} days old`
+  const text = conflict ? 'Conflicting answers' : e.stale ? `Stale · ${daysOld(atNum(e.op, 'ageDays'))}`
     : e.gate && e.op?.open ? 'Failed check' : e.kind === 'op' ? `${e.state} · ${cap(e.op?.status)}` : e.state;
   const icon: IconName = conflict ? 'cross' : warning ? 'problem' : e.kind === 'voice' ? 'mic' : e.fresh ? 'sun' : e.decision?.settled ? 'check' : e.kind === 'op' ? 'ops' : 'decision';
   return { text, icon, tone: warning ? 'danger' : e.fresh ? 'fresh' : undefined };
