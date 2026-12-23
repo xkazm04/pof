@@ -23,6 +23,27 @@ This page covers the data: the contract, the store, the writes, the rules of the
 
 Both contract modules are exported from `@pof-std/contracts` and browser-safe.
 
+## A damaged row says so
+
+A stored row that can no longer be read is counted, named and said. It is never dropped silently, the healthy rows are
+shown, and it is logged once for each content it had (`src/lib/game-status/damaged.ts`). Writing it again repairs it.
+`snapshot.unreadable` lists what is lost (`what`, `id`, `name`, the owner's `words`, the `repair` write), and
+`poof_status_get` passes it on. The plan and rooms say it in the note of the area or room (`floor/read/damage.ts`).
+
+| Stored JSON | Damaged, it now |
+|---|---|
+| `gs_records.body_json` | stays in the list as `unreadable` (tile, room and page agree on the count); the records route marks it; a write replaces it |
+| `gs_collections.parts_json` | the room and the snapshot say the list of parts is lost; kept until `setRecords` gives `parts` |
+| `gs_production.body_json` | read part by part: healthy parts stay, a lost part is named and kept as stored until written. Lost as a whole: every room it feeds says so, and only a write with acts, characters and inventory repairs it |
+| `gs_work` rows, `gs_meta.milestones_json`, `gs_views`, `gs_floor_structure` | named; Vision says it |
+| `gs_problems.action_json` | the problem stays; the plan, the Hall and the decision page say its choices are lost |
+| `gs_lore` | the Codex says so (as before) |
+| `gs_survey` | the environment rooms say so |
+| `gs_assets.media_json` | the Asset files room says so |
+| `gs_inbox.payload_json` | the inbox route answers `{ unreadable: true }` (as before); the Hall says so |
+| thought items, studio option files | the Hall says so on the part or option |
+| `story_graphs.json` | logged; the story page falls back to the quest files |
+
 ## Data model
 
 | Table | Key | Holds |

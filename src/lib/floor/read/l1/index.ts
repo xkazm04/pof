@@ -11,6 +11,7 @@
  */
 import type { FloorL0Area, FloorL1 } from '@/lib/floor/types';
 import { found, type FloorBuild } from '../serve';
+import { sayInRoom } from '../damage';
 import type { FloorGame } from '../game';
 import { roomOfCatalog } from '../l0/catalogAreas';
 import { catalogsOf } from '../l2/catalog';
@@ -49,6 +50,11 @@ function sharedLine(game: FloorGame, catalogId: string): { shared?: string } {
 
 export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefined {
   const area = planArea(game, room);
+  const built = roomCollection(game, room, area);
+  return area ? sayInRoom(game, room, area.label, built ?? null) : built;
+}
+
+function roomCollection(game: FloorGame, room: string, area: FloorL0Area | undefined): FloorL1 | null | undefined {
   const snap = game.snapshot;
   const title = area?.label;
   const withEconomy = (c: FloorL1 | null): FloorL1 | null => (c && room === 'economy' ? { ...c, economy: economyItems(c) } : c);

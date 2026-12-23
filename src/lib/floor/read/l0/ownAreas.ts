@@ -5,18 +5,20 @@
 import type { FloorL0Area } from '@/lib/floor/types';
 import { ASSET_ROOM, countHomes } from '../assetFiles';
 import { tally } from '../derive';
+import { damagedWords } from '../l1/ownRecords';
 import type { FloorGame } from '../game';
 import { ownRecords, ownRooms, recordState, type OwnRoom } from '../ownRecords';
 
 const WORD: Readonly<Record<string, string>> = { missing: 'todo', 'n/a': 'na' };
 
 function collectionArea(game: FloorGame, { room, label, group, collection, count }: OwnRoom): FloorL0Area {
-  const states = tally(ownRecords(game, collection.id), (r) => { const s = recordState(collection, r); return WORD[s] ?? s; });
+  const records = ownRecords(game, collection.id), damaged = damagedWords(collection, records);
+  const states = tally(records, (r) => { const s = recordState(collection, r); return WORD[s] ?? s; });
   const said = Object.keys(states).some((s) => s !== 'unknown');
   return {
     id: room, group, label, state: 'measured',
     metrics: [{ label, value: count, ...(said ? { breakdown: states } : {}) }],
-    ...(said ? {} : { note: 'Nobody has said how far each of them is yet' }),
+    ...(damaged ? { note: damaged.slice(0, 4000) } : said ? {} : { note: 'Nobody has said how far each of them is yet' }),
     source: `the collection "${collection.id}", written by ${collection.by}`,
   };
 }

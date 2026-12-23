@@ -7,6 +7,7 @@
  * for the game that owns every catalog pipeline (`GameDef.records === 'all'`), the judge's latest verdicts per
  * catalog step (`judge_verdicts`).
  */
+import { logDamaged } from '@/lib/game-status/damaged';
 import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtItem, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 import { canTellSessionAgain } from '@/lib/dispatch/thoughtPending';
@@ -86,11 +87,19 @@ function thoughtReview(game: FloorGame, t: ThoughtRow, parts: readonly ThoughtPa
       const answerable = x === current && (t.state === 'review' || canSendBack);
       return compact({
         id: x.part_id, index: x.idx, title: trunc(x.title, 600), gate: trunc(x.gate, 600), state: x.state,
-        note: trunc(str(own?.trim()), NOTE_MAX), applyFailed: trunc(str(failed?.trim()), NOTE_MAX),
+        note: trunc([unreadItems(game, t.id, x), str(own?.trim())].filter(Boolean).join(' ') || undefined, NOTE_MAX), applyFailed: trunc(str(failed?.trim()), NOTE_MAX),
         items: answerable ? reviewItems(game, x.items_json) : undefined,
       });
     }),
   };
+}
+
+/** A part whose stored items can not be read says so: an empty review would look like nothing to look at. */
+function unreadItems(game: FloorGame, thought: string, part: ThoughtPartRow): string | undefined {
+  const raw = jsonOf(part.items_json);
+  if (raw.ok && Array.isArray(raw.data)) return undefined;
+  logDamaged(game.id, 'items of the thought', `${thought} part ${part.idx}`, part.items_json);
+  return 'What this part made can not be read. Send it back to have it made again.';
 }
 
 type GateAnswer = Pick<InboxRow, 'kind' | 'state' | 'created_at'>;
@@ -173,11 +182,12 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
   if (hasTable(db, 'gs_problems')) {
     for (const p of db.prepare('SELECT * FROM gs_problems WHERE game_id = ? ORDER BY opened_at, id').all(g) as ProblemRow[]) {
       const a = action(p.action_json);
+      const lost = p.action_json && !a ? 'The choices of this problem can not be read. Ask the agent to open it again with its choices.' : undefined;
       const open = p.status === 'open';
       const dim = wireDimension(p.dimension);
       ops.push(op({
         id: `${g}:problem:${p.id}`, kind: a?.needsHuman ? 'ask' : 'problem', subKind: p.kind,
-        title: trunc(p.title, 4000), detail: trunc(p.detail, 4000), cause: trunc(p.cause, 4000),
+        title: trunc(p.title, 4000), detail: trunc([lost, p.detail].filter(Boolean).join(' '), 4000), cause: trunc(p.cause, 4000),
         needs: open ? (a?.needsHuman ? (a.choices.length ? 'choose' : 'answer') : 'none') : 'none',
         lane: a?.needsHuman ? 'you' : 'agent',
         action: a ? compact({ who: a.who, what: a.what, choices: a.choices.map((c) => compact({ label: c.label, then: c.then })) }) : undefined,
@@ -197,7 +207,8 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
     const latest = new Map<string, string>();
     for (const q of clicks) { const target = targetOf(q); if (target) latest.set(target, q.id); }
     for (const q of clicks) {
-      const pl = looseObject(q.payload_json) ?? {};
+      const read = looseObject(q.payload_json), pl = read ?? {};
+      if (!read) logDamaged(g, 'owner answer', q.id, q.payload_json);
       const pending = q.state === 'pending';
       const thought = thoughtOf(q);
       if (thought && pending) unread.add(thought);
@@ -207,7 +218,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       const dim = q.dimension ? wireDimension(q.dimension) : undefined;
       ops.push(op({
         id: `${g}:inbox:${q.id}`, kind: 'inbox', subKind: q.kind,
-        title: trunc(str(pl.applied) ?? str(pl.value) ?? str(pl.choice) ?? q.kind, 4000), detail: trunc(str(pl.then), 4000),
+        title: trunc(str(pl.applied) ?? str(pl.value) ?? str(pl.choice) ?? q.kind, 4000), detail: read ? trunc(str(pl.then), 4000) : 'What this answer said can not be read. Answer again if you still want it.',
         needs: failedLive ? 'acknowledge' : 'none', lane: pending ? 'agent' : undefined,
         waitingOn: pending ? 'the agent has not applied it yet' : undefined,
         open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,

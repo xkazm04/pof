@@ -434,6 +434,20 @@ export function parseInboxItem(input: unknown): ParseResult<InboxItem> {
 
 /* ------------------------------------------------------------ the snapshot */
 
+/**
+ * Something stored for the game that can no longer be read. It is never dropped silently: `words` says it to the
+ * owner in plain words, `id` and `name` are what the row still has of them.
+ */
+export const UnreadableSchema = z.strictObject({
+  what: z.enum(['record', 'collection-parts', 'production', 'work', 'milestones', 'view', 'problem-choices', 'media', 'lore', 'survey', 'structure']),
+  id: z.string().min(1).optional(),
+  name: z.string().min(1).optional(),
+  words: z.string().min(1),
+  /** The write that repairs it, for the agent. */
+  repair: z.string().min(1).optional(),
+});
+export type Unreadable = z.infer<typeof UnreadableSchema>;
+
 export const StatusSnapshotSchema = z
   .strictObject({
     format: z.literal(STATUS_SNAPSHOT_FORMAT),
@@ -460,6 +474,8 @@ export const StatusSnapshotSchema = z
     work: z.array(WorkRunSchema).min(1).optional(),
     /** The owner's thoughts being worked or changed within a week (`dispatch.ts`), newest first; omitted when none. */
     thoughts: z.array(ThoughtSchema).min(1).optional(),
+    /** Stored data that can not be read any more; omitted when all of it reads. Added within /4 (2026-12-23). */
+    unreadable: z.array(UnreadableSchema).min(1).max(100).optional(),
   })
   .superRefine((s, ctx) => {
     s.blockers.forEach((b, i) => {

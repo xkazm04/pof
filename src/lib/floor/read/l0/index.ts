@@ -15,6 +15,7 @@ import { workRoomsOf } from '@/lib/workroom/workrooms';
 import { engineWord, summaryOf } from '@/lib/games/gameSummary';
 import { found, type FloorBuild } from '../serve';
 import { dependOn } from '../deps';
+import { withDamage } from '../damage';
 import { perRead, type FloorGame } from '../game';
 import { createKeep } from '../keep';
 import { lanesOf, modelSpend } from '../sources';
@@ -78,7 +79,7 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
   // A room the game's own records fill replaces a room that only says nothing fills it.
   const snap = [...snapshotAreas(game).filter((a) => !named.has(a.id)), ...own];
   const ids = new Set(snap.map((a) => a.id));
-  const out = foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]);
+  const out = withDamage(game, foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]));
   if (out.length) out.push(llmCostArea());
   return out;
 }
@@ -138,11 +139,14 @@ export function buildL0(game: FloorGame): FloorL0 {
       // `FloorL0Schema` requires an action; a problem stored without one says so instead of inventing a move.
       blockers: snap.blockers.map((b, i) => ({
         ...b, rank: b.rank ?? i + 1,
-        action: b.action ?? { who: b.owner ?? 'unassigned', what: 'No action is recorded for this problem.', needsHuman: false, choices: [] },
+        action: b.action ?? { who: b.owner ?? 'unassigned', what: unreadChoices(snap, b.id) ?? 'No action is recorded for this problem.', needsHuman: false, choices: [] },
       })),
       decisionAreas: snap.areas.map((a) => ({ id: a.id, label: a.label, dimensions: a.dimensions, counts: a.counts, status: a.status })),
     } : {}),
   };
 }
+
+const unreadChoices = (snap: NonNullable<FloorGame['snapshot']>, id: string): string | undefined =>
+  snap.unreadable?.find((u) => u.what === 'problem-choices' && u.id === id)?.words;
 
 export const l0Build: FloorBuild<FloorL0> = (game) => found(buildL0(game));

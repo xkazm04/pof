@@ -23,6 +23,7 @@ import {
   type AchievementsPart, type EconomyEntry, type InventoryGroup, type ProductionAct, type ProductionCharacter, type TechMetric,
   type WorkState,
 } from '@pof-std/contracts';
+import { PRODUCTION_PARTS as PARTS, PRODUCTION_REQUIRED, readStoredProduction, type StoredProduction } from './productionRead';
 import { achievementProof, fileReader, type ProofRead } from './proof';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 import type { ProductionRow, WorkRow } from './statusDb';
@@ -38,7 +39,6 @@ export interface ProductionInput {
 }
 
 const ProductionInputSchema = ProductionBodySchema.superRefine(refineProduction);
-const PARTS = ['acts', 'characters', 'inventory', 'metrics', 'economy', 'achievements'] as const;
 /** The parts every stored production carries (the later parts are optional: absent = none written). */
 const EMPTY = { acts: [], characters: [], inventory: [], metrics: [] };
 const partJson = (body: Record<string, unknown>, k: (typeof PARTS)[number]): string =>
@@ -59,9 +59,31 @@ function checkAssets(db: Database.Database, gameId: string, body: Body): void {
   if (unknown.length) refuse(`unknown asset id ${unknown.map((u) => JSON.stringify(u)).join(', ')}: import it with importAssets first, or use { path }`);
 }
 
-function readBody(db: Database.Database, gameId: string): { old?: ProductionRow; base: Record<string, unknown> } {
+interface Read { old?: ProductionRow; stored: StoredProduction; base: Record<string, unknown> }
+
+/** The stored body as far as it can be read: a lost part is not in `base`. */
+function readBody(db: Database.Database, gameId: string): Read {
   const old = db.prepare('SELECT * FROM gs_production WHERE game_id = ?').get(gameId) as ProductionRow | undefined;
-  return { old, base: old ? { ...EMPTY, ...(JSON.parse(old.body_json) as object) } : { ...EMPTY } };
+  const stored = readStoredProduction(old), lost = stored.lost === 'all' ? [] : stored.lost;
+  const healthy = Object.fromEntries(Object.entries(stored.raw).filter(([k]) => (PARTS as readonly string[]).includes(k) && !(lost as string[]).includes(k)));
+  return { old, stored, base: { ...EMPTY, ...healthy } };
+}
+
+/** A row lost as a whole is repaired by writing it again; a partial write would pass for all the game has. */
+function refuseWhole({ stored }: Read, given: readonly string[]): void {
+  if (stored.lost === 'all' && !PRODUCTION_REQUIRED.every((k) => given.includes(k))) {
+    refuse('the stored production can not be read. Write it again with setProduction: give acts, characters and inventory together (and metrics, economy, achievements if the game has them)', 409);
+  }
+}
+
+/** Validate what is written. A lost part that is not given stays as it is stored, so the page keeps saying it is lost. */
+function validated({ stored }: Read, next: Record<string, unknown>, given: readonly string[]) {
+  const lost = (stored.lost === 'all' ? [] : stored.lost).filter((k) => !given.includes(k));
+  // With the acts lost, nothing can be checked against them.
+  const parsed = runParse(lost.includes('acts') ? ProductionBodySchema : ProductionInputSchema, next);
+  if (!parsed.ok) return refuse(issuesText('', parsed.issues));
+  const kept = Object.fromEntries(lost.map((k) => [k, stored.raw[k]]));
+  return { body: parsed.value, json: JSON.stringify({ ...parsed.value, ...kept }) };
 }
 
 function storeBody(db: Database.Database, gameId: string, json: string, who: string, at: string): void {
@@ -91,15 +113,13 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const given = PARTS.filter((k) => input?.[k] !== undefined);
     if (!given.length) refuse('give acts, characters, inventory, metrics, economy, achievements or any of them (each replaces that part whole)');
     const who = byOf(input.by);
-    const { old, base } = readBody(db, gameId);
+    const read = readBody(db, gameId), { old, base } = read;
+    refuseWhole(read, given);
     const next = { ...base, ...Object.fromEntries(given.map((k) => [k, input[k]])) };
-    const parsed = runParse(ProductionInputSchema, next);
-    if (!parsed.ok) return refuse(issuesText('', parsed.issues));
-    const body = parsed.value;
+    const { body, json } = validated(read, next, given);
     checkAssets(db, gameId, body);
-    const json = JSON.stringify(body);
     if (old && old.body_json === json && old.by === who) return { value: { changed: [] }, changed: false };
-    const before = old ? (JSON.parse(old.body_json) as Record<string, unknown>) : {};
+    const before = read.stored.raw;
     const changed = PARTS.filter((k) => partJson(before, k) !== partJson(body, k));
     storeBody(db, gameId, json, who, at);
     const counts = [
@@ -211,7 +231,9 @@ export function recordMetric(gameId: string, input: MetricInput, opts: WriteOpts
     if (typeof input?.id !== 'string' || !input.id) refuse('id is required (e.g. "fps-low")');
     if (input.value === undefined) refuse('value is required');
     const who = byOf(input.by);
-    const { base } = readBody(db, gameId);
+    const read = readBody(db, gameId), { base } = read;
+    refuseWhole(read, []);
+    if (read.stored.lost !== 'all' && read.stored.lost.includes('metrics')) refuse('the stored metrics can not be read. Write them again with setProduction metrics first', 409);
     const metrics = [...((base.metrics as TechMetric[] | undefined) ?? [])];
     const i = metrics.findIndex((m) => m.id === input.id);
     const cur = i >= 0 ? metrics[i] : undefined;
@@ -225,9 +247,7 @@ export function recordMetric(gameId: string, input: MetricInput, opts: WriteOpts
       history: history.length ? history.slice(-METRIC_HISTORY_MAX) : undefined,
     }).filter(([, v]) => v !== undefined)) as TechMetric;
     if (i >= 0) metrics[i] = next; else metrics.push(next);
-    const parsed = runParse(ProductionInputSchema, { ...base, metrics });
-    if (!parsed.ok) return refuse(issuesText('', parsed.issues));
-    storeBody(db, gameId, JSON.stringify(parsed.value), who, at);
+    storeBody(db, gameId, validated(read, { ...base, metrics }, ['metrics']).json, who, at);
     const met = metricMet(next);
     const was = cur ? metricMet(cur) : undefined;
     if (cur && met === was) return { value: { id: next.id, met }, changed: true };

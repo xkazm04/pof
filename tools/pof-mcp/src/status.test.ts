@@ -509,3 +509,9 @@ test('a thought click sends the session to its full brief; finish and cancel say
   assert.deepEqual(calls, [{ method: 'get', path: '/api/games/demo/thoughts/t-0123abcd' }]);
   await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', thought: '../x' }, pof), /"thought" must be a thought id/);
 });
+
+test('the digest passes on what can not be read, with the write that repairs it', () => {
+  const lost = { what: 'record', id: 'boats', name: 'ferry', words: '1 record can not be read: Ferry.', repair: 'setRecords' };
+  assert.deepEqual(summarizeSnapshot({ gameId: 'g', unreadable: [lost] }).unreadable, { items: [lost] });
+  assert.equal('unreadable' in summarizeSnapshot({ gameId: 'g' }), false);
+});

@@ -14,7 +14,7 @@
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { runParse } from '@pof-std/contracts';
-import { jsonOf } from '@/lib/floor/door';
+import { logDamaged, storedJson } from './damaged';
 import { placesOf, resolveGameFile, type PlacesDeps } from '@/lib/floor/read/places';
 import { catalogDecl, catalogLabel } from '@/lib/records/vocabulary';
 import { fileReader, partProof } from './proof';
@@ -25,17 +25,35 @@ import {
 } from './recordShape';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 
-export interface Collection { id: string; label: string; one?: string; group: string; about?: string; parts: CollectionPart[]; by: string; updatedAt: string }
-export interface GameRecord extends RecordBody { id: string; name: string; by: string; createdAt: string; updatedAt: string }
+export interface Collection {
+  id: string; label: string; one?: string; group: string; about?: string; parts: CollectionPart[]; by: string; updatedAt: string;
+  /** The stored list of parts can not be read; `parts` is empty because of that, not because none were named. */
+  partsUnreadable?: true;
+}
+/** `unreadable`: the stored body can not be read. The record is still listed and counted, with its id and name only. */
+export interface GameRecord extends RecordBody { id: string; name: string; by: string; createdAt: string; updatedAt: string; unreadable?: true }
 
 /* ------------------------------------------------------------ reading */
 
-const asList = <T,>(text: string): T[] => { const r = jsonOf(text); return r.ok && Array.isArray(r.data) ? r.data as T[] : []; };
-
-const collectionOf = (r: CollectionRow): Collection => ({
-  id: r.id, label: r.label, ...(r.one ? { one: r.one } : {}), group: r.plan_group, ...(r.about ? { about: r.about } : {}),
-  parts: asList<CollectionPart>(r.parts_json), by: r.by, updatedAt: r.updated_at,
+const Parts = z.array(z.looseObject({ id: z.string().min(1), label: z.string() }));
+/** The shape readers rely on; anything else in a body is kept as it is. */
+const Body = z.looseObject({
+  tags: z.array(z.string()).optional(),
+  files: z.array(z.looseObject({ path: z.string() })).optional(),
+  links: z.array(z.looseObject({ collection: z.string(), id: z.string() })).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
+  parts: z.record(z.string(), z.looseObject({ state: z.string(), by: z.string(), at: z.string() })).optional(),
 });
+
+function collectionOf(r: CollectionRow): Collection {
+  const json = storedJson(r.parts_json), parts = json.ok ? Parts.safeParse(json.value ?? []) : undefined;
+  if (!parts?.success) logDamaged(r.game_id, 'list of parts of the collection', r.id, r.parts_json);
+  return {
+    id: r.id, label: r.label, ...(r.one ? { one: r.one } : {}), group: r.plan_group, ...(r.about ? { about: r.about } : {}),
+    parts: parts?.success ? parts.data as CollectionPart[] : [], by: r.by, updatedAt: r.updated_at,
+    ...(parts?.success ? {} : { partsUnreadable: true as const }),
+  };
+}
 
 /** The collections of a game that hold at least one record, in the order they were first written, with their counts. */
 export function listCollections(db: Database.Database, gameId: string): (Collection & { count: number })[] {
@@ -44,16 +62,18 @@ export function listCollections(db: Database.Database, gameId: string): (Collect
   return rows.filter((r) => r.n > 0).map((r) => ({ ...collectionOf(r), count: r.n }));
 }
 
-function recordOf(r: RecordRow): GameRecord | undefined {
-  const body = jsonOf(r.body_json);
-  if (!body.ok || body.data === null || typeof body.data !== 'object') return undefined;
-  return { ...(body.data as RecordBody), id: r.id, name: r.name, by: r.by, createdAt: r.created_at, updatedAt: r.updated_at };
+function recordOf(r: RecordRow): GameRecord {
+  const about = { id: r.id, name: r.name || r.id, by: r.by, createdAt: r.created_at, updatedAt: r.updated_at };
+  const json = storedJson(r.body_json), body = json.ok ? Body.safeParse(json.value) : undefined;
+  if (body?.success) return { ...(json.ok ? json.value as RecordBody : {}), ...about };
+  logDamaged(r.game_id, `record of "${r.collection}"`, r.id, r.body_json);
+  return { ...about, unreadable: true };
 }
 
-/** A collection's records in the order they were written. */
+/** A collection's records in the order they were written, the damaged ones among them (`unreadable`). */
 export function listGameRecords(db: Database.Database, gameId: string, collection: string): GameRecord[] {
   const rows = db.prepare('SELECT * FROM gs_records WHERE game_id = ? AND collection = ? AND removed_at IS NULL ORDER BY seq').all(gameId, collection) as RecordRow[];
-  return rows.map(recordOf).filter((r): r is GameRecord => r !== undefined);
+  return rows.map(recordOf);
 }
 
 export function getGameRecord(db: Database.Database, gameId: string, collection: string, id: string): GameRecord | undefined {
@@ -149,7 +169,7 @@ const pathsOf = (b: RecordBody): string[] => [...(b.image && 'path' in b.image ?
 function bodyOf(r: GameRecord | undefined): RecordBody {
   if (!r) return {};
   const b: Partial<GameRecord> = { ...r };
-  for (const k of ['id', 'name', 'by', 'createdAt', 'updatedAt'] as const) delete b[k];
+  for (const k of ['id', 'name', 'by', 'createdAt', 'updatedAt', 'unreadable'] as const) delete b[k];
   return b;
 }
 
@@ -163,7 +183,10 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
     const x = parsed.value, id = x.collection, by = byOf(x.by), given = x.records ?? [];
     if (TAKEN_ROOMS[id]) refuse(`"${id}" is a room of its own: ${TAKEN_ROOMS[id]}`);
     const old = readCollection(db, gameId, id), next = declared(id, old, x);
-    const redeclared = !old || JSON.stringify({ ...next }) !== JSON.stringify(declared(id, old, {}));
+    const redeclared = !old || JSON.stringify({ ...next }) !== JSON.stringify(declared(id, old, {})) || (!!old.partsUnreadable && x.parts !== undefined);
+    // A damaged list of parts stays as it is until a write gives the parts again: an empty list would hide that it was lost.
+    const keepParts = old?.partsUnreadable && x.parts === undefined
+      ? (db.prepare('SELECT parts_json FROM gs_collections WHERE game_id = ? AND id = ?').get(gameId, id) as { parts_json: string }).parts_json : undefined;
     if (!given.length && !old) refuse('records is required the first time a collection is written: a room needs at least one');
 
     const seen = new Set<string>(), paths = new Set<string>();
@@ -180,8 +203,10 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
       if (seen.has(r.id)) refuse(`${where}.id "${r.id}" appears twice`);
       seen.add(r.id);
       const row = rowOf.get(gameId, id, r.id) as RecordRow | undefined;
-      const was = row && row.removed_at === null ? recordOf(row) : undefined;
-      const name = r.name ?? was?.name ?? refuse(`${where}.name is required for "${r.id}", which is new here`);
+      const stored = row && row.removed_at === null ? recordOf(row) : undefined;
+      // A damaged body has nothing to merge with: this write is the record, and is stored even when it says little.
+      const was = stored?.unreadable ? undefined : stored;
+      const name = r.name ?? stored?.name ?? refuse(`${where}.name is required for "${r.id}", which is new here`);
       const body = mergeBody(at, where, next.parts, bodyOf(was), r, by), json = JSON.stringify(body);
       if (json.length > RECORD_CHARS_MAX) refuse(`${where} ("${r.id}") is ${json.length} characters; one record holds at most ${RECORD_CHARS_MAX}. Keep the file in the game and name it in files`);
       if (body.image && 'asset' in body.image && !assetOf.get(gameId, body.image.asset)) refuse(`${where}.image: no asset "${body.image.asset}" is imported for this game`);
@@ -192,7 +217,7 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
         if (why) gaps.push(`"${r.id}" ${partId(name)}: ${why}`);
       }
       if (was && was.name === name && JSON.stringify(bodyOf(was)) === json) { count.unchanged++; return; }
-      count[was ? 'updated' : 'added']++;
+      count[stored ? 'updated' : 'added']++;
       save.run({ game_id: gameId, collection: id, id: r.id, name, body_json: json, by, at });
     });
 
@@ -204,7 +229,7 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
     if (!redeclared && !count.added && !count.updated) return { value, changed: false };
     db.prepare(`INSERT INTO gs_collections (game_id, id, label, one, plan_group, about, parts_json, by, created_at, updated_at) VALUES (@game_id, @id, @label, @one, @group, @about, @parts, @by, @at, @at)
       ON CONFLICT(game_id, id) DO UPDATE SET label = excluded.label, one = excluded.one, plan_group = excluded.plan_group, about = excluded.about, parts_json = excluded.parts_json, by = excluded.by, updated_at = excluded.updated_at`)
-      .run({ game_id: gameId, id, label: next.label, one: next.one ?? null, group: next.group, about: next.about ?? null, parts: JSON.stringify(next.parts), by, at });
+      .run({ game_id: gameId, id, label: next.label, one: next.one ?? null, group: next.group, about: next.about ?? null, parts: keepParts ?? JSON.stringify(next.parts), by, at });
     touchMeta(db, gameId, at);
     const did = [count.added ? `${count.added} new` : '', count.updated ? `${count.updated} updated` : ''].filter(Boolean).join(', ') || 'the room itself changed';
     appendHistory(db, gameId, at, { who: by, kind: 'records-set', what: `${next.label}: ${did} (${total} now)` });

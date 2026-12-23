@@ -8,6 +8,7 @@ import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, JsonObject, RecordFile, StoredPart } from '@/lib/game-status/recordShape';
+import { cannotRead } from '@/lib/game-status/damaged';
 import { fileReader, partProof } from '@/lib/game-status/proof';
 import { compact, dayWords, trunc } from '../derive';
 import type { FloorGame } from '../game';
@@ -31,7 +32,7 @@ const dataBlocks = (data: JsonObject | undefined): Block[] => (data ? plainBlock
 function stepOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord, part: CollectionPart, p: StoredPart | undefined, extra?: boolean): PipelineStep {
   const file = fileReader(ctx.game.id, { gameRoot: ctx.game.root });
   const files = looksOf(ctx.game, filed(ctx, own, r.id, part.id)), blocks = [...stageBlock(files), ...dataBlocks(p?.data), ...fileBlocks(files)];
-  const reason = p?.note ?? (!p ? 'Nobody has reported on it yet.' : p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : p.state === 'done' ? 'Done, by its writer\u2019s word.' : 'Started. What is still open is not recorded.');
+  const reason = r.unreadable ? 'This record can not be read.' : p?.note ?? (!p ? 'Nobody has reported on it yet.' : p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : p.state === 'done' ? 'Done, by its writer\u2019s word.' : 'Started. What is still open is not recorded.');
   return compact({
     name: part.label, state: partCoverage(p), reason, purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
     reported: p ? { words: reportedWords(p, file), proven: partProof(p, file).proven } : undefined,
@@ -61,7 +62,7 @@ function build(ctx: L2Ctx, own: OwnRoom, r: GameRecord): L2Entry {
   const { image, imageFrom, shows } = r.image ? recordPicture(game, r) : {}, face = shows ? namedImagePath(game, r.image) : undefined;
   const files = looksOf(game, [...new Map([...(face ? [{ path: face }] : []), ...(r.files ?? []), ...filed(ctx, own, r.id)].map((f) => [f.path, f])).values()]);
   const stage = stageBlock(files, image && !shows ? lookAt(game, image, files.find((f) => f.path === image)?.what ?? r.name, imageFrom).shown : undefined);
-  const lead = headline(r.summary), steps = stepsOf(ctx, own, r), links = linksOf(game, own, r);
+  const lead = r.unreadable ? `${cannotRead('record', [r.name])}` : headline(r.summary), steps = stepsOf(ctx, own, r), links = linksOf(game, own, r);
   const overview: Block[] = [
     ...stage, ...(r.summary && r.summary !== lead ? [{ t: 'prose' as const, text: r.summary, lead: true, wide: !stage.length }] : []),
     ...dataBlocks(r.data), ...fileBlocks(files.filter((f) => f.path !== image || files.length > 1)),

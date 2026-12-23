@@ -9,6 +9,7 @@ import type { GraphDoc, GraphEdge, GraphFact, GraphNode } from '@/lib/floor/mode
 import type { StoredRecord } from '@/lib/records/types';
 import type { Cond, StoryGraph } from '@/lib/story/types';
 import { parseJsonWith } from '@/lib/floor/door';
+import { logDamaged } from '@/lib/game-status/damaged';
 import { listQuestIds } from '@/lib/games/quests/questRead';
 import { QUESTS_REL, questDirRel } from '@/lib/games/quests/questSnapshot';
 import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
@@ -113,6 +114,7 @@ function stored(game: FloorGame, entityId: string): { doc: StoryDoc; own: boolea
     const r = z.object({ id: z.string(), json: z.string() }).safeParse(row);
     const doc = r.success ? parseJsonWith(Doc, r.data.json) : undefined;
     if (r.success && doc?.ok) return { doc: doc.data, own: r.data.id === entityId };
+    if (r.success) logDamaged(game.id, 'story graph', r.data.id, r.data.json);
   }
   return undefined;
 }

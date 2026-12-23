@@ -125,6 +125,8 @@ export function summarizeSnapshot(snap: unknown): Rec {
   return {
     gameId: s.gameId,
     asOf: s.asOf,
+    // Stored data that can not be read: what it is, and the write that repairs it.
+    ...(arr(s.unreadable).length ? { unreadable: capped(arr(s.unreadable)) } : {}),
     ...(isObj(s.meta) ? { meta: s.meta } : {}),
     ...(isObj(s.readiness) ? { readiness: s.readiness } : {}),
     decisions: { total: Object.keys(dims).length, byState },

@@ -10,6 +10,7 @@
  * new-round (a round newer than the last request), else waiting-on-you. A request the agent settled without a round
  * therefore puts the question back with the owner; its note travels as the request's `agentReply`.
  */
+import { logDamaged } from '@/lib/game-status/damaged';
 import fs from 'node:fs';
 import path from 'node:path';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
@@ -33,9 +34,13 @@ const VARIANT_KINDS = new Set(['text', 'image', 'spike']);
 const VERDICTS = new Set(['keep', 'drop', 'none']);
 const EX_STATES = new Set(['exploring', 'picked', 'parked']);
 
-function filesOf(json: string | null): string[] {
+/** The files of an option; `lost` when the stored list can not be read, which is not an option without files. */
+function filesOf(gameId: string, option: string, json: string | null): { files: string[]; lost?: string } {
   const raw = jsonOf(json);
-  return raw.ok && Array.isArray(raw.data) ? raw.data.filter((f): f is string => typeof f === 'string') : [];
+  if (raw.ok && Array.isArray(raw.data)) return { files: raw.data.filter((f): f is string => typeof f === 'string') };
+  if (json === null) return { files: [] };
+  logDamaged(gameId, 'files of the option', option, json);
+  return { files: [], lost: 'The files of this option can not be read. Ask the agent to add them again.' };
 }
 
 export interface ExplorationsOut {
@@ -64,7 +69,7 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
   for (const e of exs) {
     const myRounds = rounds.filter((r) => r.exploration_id === e.id).map((r) => {
       const vs = variants.filter((v) => v.round_id === r.id).map((v) => {
-        const files = filesOf(v.files_json);
+        const { files, lost } = filesOf(game.id, v.id, v.files_json);
         const media = files
           .filter((f) => (v.kind === 'spike' ? VIDEO.test(f) : IMAGE.test(f) && !/\/(assets|art|frames?)\//.test(f)))
           .flatMap((f) => {
@@ -78,7 +83,7 @@ export function buildExplorations(game: FloorGame, opts: { exploreDir?: string }
           label: v.label,
           kind: VARIANT_KINDS.has(v.kind) ? v.kind : 'text',
           summary: trunc(v.summary, 4000),
-          body: trunc(v.body, 4000),
+          body: trunc([lost, v.body].filter(Boolean).join('\n\n') || null, 4000),
           recommended: v.recommended === 1,
           verdict: VERDICTS.has(v.verdict) ? v.verdict : 'none',
           ownerNote: trunc(v.note, 4000),

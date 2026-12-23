@@ -4,7 +4,8 @@
  * it names; a part nobody reported on is `unknown`, never missing.
  */
 import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
-import type { GameRecord } from '@/lib/game-status/records';
+import type { Collection, GameRecord } from '@/lib/game-status/records';
+import { cannotRead } from '@/lib/game-status/damaged';
 import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
 import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
 import { NAMES_NO_FILE } from '../proofFile';
@@ -63,12 +64,25 @@ const written = (r: GameRecord): L1Coverage => (r.summary || r.data || r.files?.
 
 /** One column per part; a collection without parts shows how far each record is, or at least whether anything is written. */
 function facetsOf(parts: readonly CollectionPart[], records: readonly GameRecord[]): { facets: Facet[]; cover: (r: GameRecord) => Record<string, L1Coverage> } {
+  // A damaged record says nothing about how far it is.
+  const readable = (cover: (r: GameRecord) => Record<string, L1Coverage>) => (r: GameRecord) =>
+    Object.fromEntries(Object.entries(cover(r)).map(([k, v]) => [k, r.unreadable ? ('unknown' as const) : v]));
   if (parts.length) return {
     facets: parts.map((p) => F(p.id, p.label, `real: what the writer of each record reported for "${p.label}"`, { measured: records.some((r) => r.parts?.[p.id]) })),
-    cover: (r) => Object.fromEntries(parts.map((p) => [p.id, partCoverage(r.parts?.[p.id])])),
+    cover: readable((r) => Object.fromEntries(parts.map((p) => [p.id, partCoverage(r.parts?.[p.id])]))),
   };
-  if (records.some((r) => r.state)) return { facets: [F('state', 'Work', 'real: how far the writer of each record says it is', { measured: true })], cover: (r) => ({ state: itemCoverage(r.state) }) };
-  return { facets: [F('written', 'Description', 'derived: anything beside its name is recorded (a summary, data, a file)', { measured: true })], cover: (r) => ({ written: written(r) }) };
+  if (records.some((r) => r.state)) return { facets: [F('state', 'Work', 'real: how far the writer of each record says it is', { measured: true })], cover: readable((r) => ({ state: itemCoverage(r.state) })) };
+  return { facets: [F('written', 'Description', 'derived: anything beside its name is recorded (a summary, data, a file)', { measured: true })], cover: readable((r) => ({ written: written(r) })) };
+}
+
+/** What can no longer be read of a collection: said by its tile, its room and its records' pages. */
+export function damagedWords(c: Collection, records: readonly GameRecord[]): string | undefined {
+  const bad = records.filter((r) => r.unreadable).map((r) => r.name);
+  const said = [
+    bad.length ? cannotRead('record', bad) : '',
+    c.partsUnreadable ? 'The list of steps of this collection can not be read. Ask the agent to write it again.' : '',
+  ].filter(Boolean).join(' ');
+  return said || undefined;
 }
 
 export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area | undefined): FloorL1 {
@@ -77,7 +91,7 @@ export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area |
   const rows = records.map((r): Row => {
     const detail = Object.fromEntries(c.parts.flatMap((p) => { const x = r.parts?.[p.id]; return x ? [[p.id, trunc([x.note, reportedWords(x, file)].filter(Boolean).join(' '), 4000) ?? '']] : []; }));
     return compact({
-      id: r.id, name: r.name, subtitle: trunc(r.summary, 400) ?? r.category, category: r.category, tags: r.tags?.length ? r.tags : undefined,
+      id: r.id, name: r.name, subtitle: r.unreadable ? 'Can not be read' : trunc(r.summary, 400) ?? r.category, category: r.category, tags: r.tags?.length ? r.tags : undefined,
       ...Object.fromEntries(columns.flatMap((k) => { const v = r.data?.[k]; return shown(v) ? [[k, v]] : []; })),
       ...recordPicture(game, r), coverage: cover(r), detail: Object.keys(detail).length ? detail : undefined,
     }) as Row;
@@ -87,7 +101,7 @@ export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area |
     gameId: game.id, node: room, title: area?.label ?? own.label, source: `The collection "${c.label}", written by ${c.by} and last changed on ${dayWords(c.updatedAt)}.`,
     real: true, kindHint: rows.length > 20 ? 'library' : 'table', rows, facets, columns: columns.length ? columns : undefined,
     groups: Object.keys(groups).length > 1 ? { by: 'category', counts: groups } : undefined,
-    facts: [{ label: 'records', value: rows.length, source: `the collection "${c.label}"` }], note: c.about,
+    facts: [{ label: 'records', value: rows.length, source: `the collection "${c.label}"` }], note: damagedWords(c, records) ?? c.about,
   }) as FloorL1;
 }
 

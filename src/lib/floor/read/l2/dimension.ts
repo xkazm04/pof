@@ -69,9 +69,10 @@ function problemsOf(game: FloorGame, id: string): DimensionItem['problems'] {
     .map((p) => {
       const parsed = parseJsonWith(ProblemActionSchema, p.action_json);
       const a = parsed.ok ? parsed.data : undefined;
+      const lost = p.action_json && !a ? 'The choices of this problem can not be read. Ask the agent to open it again with its choices.' : undefined;
       return compact({
         id: p.id, title: trunc(p.title, 4000) ?? p.id, detail: trunc(p.detail, 4000), severity: p.severity, open: p.status === 'open',
-        openedAt: p.opened_at, fixedAt: p.fixed_at ?? undefined, next: trunc(a?.what, 4000), who: trunc(a?.who),
+        openedAt: p.opened_at, fixedAt: p.fixed_at ?? undefined, next: trunc(a?.what ?? lost, 4000), who: trunc(a?.who),
         needsYou: a?.needsHuman === true, choices: (a?.choices ?? []).map((c) => compact({ label: c.label, then: trunc(c.then, 4000) })),
       });
     });
