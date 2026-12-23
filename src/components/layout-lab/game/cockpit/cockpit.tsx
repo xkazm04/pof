@@ -106,7 +106,9 @@ export function GameCockpit({ t }: { t: LabTheme }) {
       {!summary?.problem && <CockpitWhere read={where.read} onRetry={where.reread} rooms={rooms} onOpenRoom={select} />}
     </>
   );
-  // The rooms can be wider than a phone: the row scrolls, and the open room is brought into it.
+  // The rooms can be wider than a phone: the row scrolls, and the open room is brought into it. A count that
+  // arrives later widens the tabs before it, so the badges are a reason to look again.
+  const badges = tabs.map((x) => x.badge?.count ?? 0).join();
   const tabRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const row = tabRow.current, open = row?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
@@ -114,7 +116,7 @@ export function GameCockpit({ t }: { t: LabTheme }) {
     const r = row.getBoundingClientRect(), o = open.getBoundingClientRect();
     if (o.left < r.left) row.scrollLeft -= r.left - o.left;
     else if (o.right > r.right) row.scrollLeft += o.right - r.right;
-  }, [tab, showTabs]);
+  }, [tab, showTabs, badges]);
   // minmax(0, 1fr): without it a wide row of tabs widens the column, and the text above it runs off a phone.
   const headStyle: CSSProperties = { flex: '0 0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--lab-s2)', padding: 'var(--lab-s4) var(--lab-s6) 0' };
 

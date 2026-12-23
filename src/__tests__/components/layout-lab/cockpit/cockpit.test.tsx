@@ -54,7 +54,8 @@ describe('the tab row on a phone', () => {
     });
     render(<GameCockpit t={LIGHT} />);
     const row = (await screen.findByRole('tablist')).parentElement!;
-    await waitFor(() => expect(row.scrollLeft).toBe(126));
+    // Once when it opens, once more when the counts arrive and push the tab right again.
+    await waitFor(() => expect(row.scrollLeft).toBe(252));
     vi.restoreAllMocks();
   });
 });
