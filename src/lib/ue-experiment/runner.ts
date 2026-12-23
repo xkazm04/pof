@@ -327,7 +327,7 @@ async function runPythonProbe(
 
   return {
     ok: parsed.ok,
-    error: parsed.error,
+    error: parsed.error ?? (parsed.ok ? undefined : `the script did not finish: ${log ? 'Unreal ended before its last line' : 'Unreal left no log'}`),
     logs: parsed.logs,
     markers: parsed.markers,
     screenshotPath,
