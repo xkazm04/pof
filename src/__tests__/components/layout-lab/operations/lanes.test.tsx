@@ -13,7 +13,7 @@ vi.mock('next/font/google', () => {
 
 import { Lanes, scheduleText } from '@/components/layout-lab/game/operations/lanes';
 import { LANE_LEVEL, commitLine, sessionLine } from '@/components/layout-lab/game/operations/laneCard';
-import { laneFacts } from '@/components/layout-lab/game/operations/laneDetail';
+import { LaneDetail, laneFacts } from '@/components/layout-lab/game/operations/laneDetail';
 import { isLanesBoard } from '@/components/layout-lab/game/operations/lanesData';
 import { ProjectFacts } from '@/components/layout-lab/game/operations/ProjectFacts';
 import { GAMES } from '@/lib/games/registry';
@@ -208,6 +208,10 @@ describe('helpers', () => {
     const l = lane({ unpricedSessions: 3, costUsd: 0, apiCostUsd: 0 });
     expect(sessionLine(l)).toBe('3 sessions done · cost not recorded');
     expect(laneFacts(l, READ_AT).cost).toBe('cost not recorded');
+  });
+  it('the detail gives the reason a frames.json shows nothing, instead of "no frames.json yet"', () => {
+    render(<LaneDetail lane={lane({ framesProblem: 'frames.json can not be read (x)' })} readAt={READ_AT} t={LIGHT} evidenceLane={null} onPickEvidence={() => undefined} />);
+    expect(screen.getByTestId('lane-no-frames-pof-control-room').textContent).toBe('frames.json can not be read (x)');
   });
   it('commitLine and scheduleText never invent a value', () => {
     expect(commitLine(lane({ lastCommit: undefined }), READ_AT)).toBe('no commit read');

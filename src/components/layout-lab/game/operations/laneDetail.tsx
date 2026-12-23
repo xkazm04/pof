@@ -70,7 +70,7 @@ export function LaneDetail({ lane, readAt, t, evidenceLane, onPickEvidence }: {
       <div style={{ display: 'grid', gap: 'var(--lab-s2)' }}>
         <MicroLabel mono uppercase tone="muted">Frames{lane.frames.length ? ` (${lane.frames.length})` : ''}</MicroLabel>
         {lane.frames.length === 0
-          ? <span data-testid={`lane-no-frames-${lane.id}`} style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>No frames.json for this lane under the masters folder yet.</span>
+          ? <span data-testid={`lane-no-frames-${lane.id}`} style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>{lane.framesProblem ?? 'No frames.json for this lane under the masters folder yet.'}</span>
           : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(9.375rem, 1fr))', gap: 'var(--lab-s3)' }}>
             {lane.frames.map((f) => <Thumb key={f.file} f={f} laneId={lane.id} />)}
           </div>}

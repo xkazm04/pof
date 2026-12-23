@@ -227,6 +227,19 @@ describe('git calls per lane', () => {
   });
 });
 
+describe('a frames.json that shows nothing', () => {
+  it('says why: unreadable, or nothing in it can be shown; an absent one is not a problem', () => {
+    const { root } = fixture();
+    const masters = path.join(tmp, 'masters');
+    w('masters/n1/lane-a/frames.json', '[{ "file": "sh');
+    w('masters/n1/lane-b/frames.json', JSON.stringify([{ file: 'gone.png' }, { file: '../x.png' }]));
+    const [a, b, c] = readRunnerRoot(root, 'gtai', masters, { now: () => NOW, git }).lanes;
+    expect(a.framesProblem).toMatch(/^frames\.json can not be read/);
+    expect(b.framesProblem).toBe('frames.json lists 2 frames and none of them can be shown');
+    expect(c.framesProblem).toBeUndefined();
+  });
+});
+
 describe('laneFramesDir', () => {
   it('takes the newest group by number, so night 100 is newer than night 99', () => {
     for (const g of ['n9', 'n99', 'n100']) w(`masters/${g}/lane-a/frames.json`, '[]');

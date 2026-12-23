@@ -37,12 +37,12 @@ export function laneFramesDir(masters: string, laneId: string): string | null {
 
 interface RawFrame { file?: unknown; title?: unknown; source?: unknown; note?: unknown; before?: unknown }
 
-function listed(dir: string): RawFrame[] {
+function listed(dir: string): { entries: RawFrame[]; problem?: string } {
   try {
     const raw: unknown = readLaneJsonFile(path.join(dir, 'frames.json'));
     const arr = Array.isArray(raw) ? raw : (raw as { frames?: unknown } | null)?.frames;
-    return Array.isArray(arr) ? arr.filter((x): x is RawFrame => typeof x === 'object' && x !== null) : [];
-  } catch { return []; }
+    return Array.isArray(arr) ? { entries: arr.filter((x): x is RawFrame => typeof x === 'object' && x !== null) } : { entries: [], problem: 'frames.json holds no list of frames' };
+  } catch (e) { return { entries: [], problem: `frames.json can not be read (${e instanceof Error ? e.message : 'read failed'})` }; }
 }
 
 /** The real path of `file` when it is a real file that stays inside `dir` (symlinks resolved), else null. */
@@ -56,12 +56,14 @@ function insideDir(dir: string, file: string): string | null {
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined);
 
-export function readFrames(masters: string | undefined, laneId: string, urlOf: (file: string) => string): LaneFrame[] {
-  if (!masters) return [];
-  const dir = laneFramesDir(masters, laneId);
-  if (!dir) return [];
+/** The lane's servable frames, and why there are none when its frames.json exists. */
+export function readFrames(masters: string | undefined, laneId: string, urlOf: (file: string) => string): { frames: LaneFrame[]; problem?: string } {
+  const dir = masters ? laneFramesDir(masters, laneId) : null;
+  if (!dir) return { frames: [] };
+  const { entries, problem } = listed(dir);
+  if (problem) return { frames: [], problem };
   const out: LaneFrame[] = [];
-  for (const e of listed(dir)) {
+  for (const e of entries) {
     const file = str(e.file);
     if (!file || !isSafeFrameName(file) || !insideDir(dir, file)) continue;
     const before = str(e.before);
@@ -76,7 +78,8 @@ export function readFrames(masters: string | undefined, laneId: string, urlOf: (
     });
     if (out.length >= MAX_FRAMES) break;
   }
-  return out;
+  if (out.length === 0 && entries.length > 0) return { frames: [], problem: `frames.json lists ${entries.length} ${entries.length === 1 ? 'frame and it can not' : 'frames and none of them can'} be shown` };
+  return { frames: out };
 }
 
 export type FrameRead = { ok: true; bytes: Buffer; mime: string } | { ok: false; status: 400 | 404; reason: string };
@@ -87,7 +90,7 @@ export function readFrameFile(masters: string | undefined, laneId: string, file:
   if (!LANE_ID.test(laneId) || !isSafeFrameName(file)) return { ok: false, status: 400, reason: 'bad lane or file name' };
   const dir = laneFramesDir(masters, laneId);
   if (!dir) return { ok: false, status: 404, reason: 'no frames.json for this lane' };
-  if (!listed(dir).some((e) => e.file === file || e.before === file)) return { ok: false, status: 404, reason: 'not listed in frames.json' };
+  if (!listed(dir).entries.some((e) => e.file === file || e.before === file)) return { ok: false, status: 404, reason: 'not listed in frames.json' };
   const real = insideDir(dir, file);
   if (!real) return { ok: false, status: 404, reason: 'file not found in the lane folder' };
   return { ok: true, bytes: fs.readFileSync(real), mime: mimeOf(file) as string };

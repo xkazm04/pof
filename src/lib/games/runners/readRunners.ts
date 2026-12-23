@@ -183,13 +183,14 @@ function laneOf(root: string, l: CfgLane, { state: st, problem }: ReturnType<typ
 
   const journal = lastJournalLine(readText(path.join(l.cwd, 'JOURNAL.md')));
   const report = cwdExists ? reportOf(l.cwd) : undefined;
+  const { frames, problem: framesProblem } = readFrames(c.masters, l.id, (file) => `/api/games/${c.gameId}/lanes/frame?lane=${encodeURIComponent(l.id)}&file=${encodeURIComponent(file)}`);
   return {
     id: l.id, rootName: c.name, model: l.model ?? 'runner default', ...(l.effort ? { effort: l.effort } : {}), cwd: l.cwd, cwdExists,
     ...(branch ? { branch } : {}), state, ...(note ? { stateNote: note } : {}), ...(c.sched ? { phase: c.sched.phase } : {}),
     ...(problem ? { stateUnreadable: problem } : {}), iterations: its.length, failedSessions: countFailedSessions(its), ...(state === 'running' && log ? { liveSession: log.n } : {}), ...(runStart ? { runStart } : {}), ...(commitsThisRun !== undefined ? { commitsThisRun } : {}), costUsd: its.reduce((s, i) => s + (i.costUsd ?? 0), 0), apiCostUsd, ...(unpriced > 0 ? { unpricedSessions: unpriced } : {}),
     ...(lastIteration ? { lastIteration } : {}), ...(commit ? { lastCommit: commit } : {}), ...(journal ? { lastJournalLine: journal } : {}),
     ...(report ? { report } : {}),
-    frames: readFrames(c.masters, l.id, (file) => `/api/games/${c.gameId}/lanes/frame?lane=${encodeURIComponent(l.id)}&file=${encodeURIComponent(file)}`),
+    frames, ...(framesProblem ? { framesProblem } : {}),
     hasEvidence: cwdExists && fs.existsSync(path.join(l.cwd, 'build', 'evidence')),
   };
 }
