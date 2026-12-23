@@ -9,6 +9,7 @@ import {
   BUDGET_REASON, INTERRUPTED_REASON, continueThought, liveThoughtTurns, markInterruptedThoughts, setRunnerDeps,
   startThought, stopThought, thoughtRunSettled,
 } from '@/lib/dispatch/runner';
+import { saveGameRecipe } from '@/lib/dispatch/recipes';
 import { taskClassForDispatchType } from '@/lib/model-policy';
 import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos, type TurnScript } from './dispatchFixture';
 
@@ -128,6 +129,30 @@ describe('thought runner: turns', () => {
     expect(store.problems).toHaveLength(1);
     expect(store.problems[0].kind).toBe('thought-fence');
     expect(store.problems[0].detail).toContain('STRAY.md');
+  });
+
+  it('a recipe Poof itself saves in the main checkout during a turn is no breach; the same path written by anyone else is', async () => {
+    const saved = path.join(repos.game, 'poof', 'recipes', 'character.json');
+    const turnThatSaves = async (after: () => void) => {
+      const store = new FakeStore();
+      const t = store.add(RECIPE, { partIndex: 1 });
+      wire(store, () => {
+        expect(saveGameRecipe(GAME, { ...RECIPE, kind: 'character' }, { gameRoot: () => repos.game }).ok).toBe(true);
+        after();
+        store.submit(t.id);
+      });
+      try {
+        expect(startThought(GAME, t.id).ok).toBe(true);
+        await settled(t.id);
+      } finally {
+        fs.rmSync(path.join(repos.game, 'poof'), { recursive: true, force: true });
+      }
+      return store.get(t.id).thought;
+    };
+    expect((await turnThatSaves(() => {})).state).toBe('review');
+    const edited = await turnThatSaves(() => fs.appendFileSync(saved, ' '));
+    expect(edited.state).toBe('stuck');
+    expect(edited.reason).toContain('poof/recipes/character.json');
   });
 
   it('a part handed in for review keeps waiting for the owner when the session then ends with an error', async () => {

@@ -115,6 +115,17 @@ export function recipeFor(gameId: string, kind: ThoughtKind, deps: RecipeDeps = 
   return def ? { source: 'default', recipe: def } : { source: 'none' };
 }
 
+/** What `saveGameRecipe` wrote, by file. On `globalThis`: route bundles and the runner each load their own copy of this module. */
+const SAVED = Symbol.for('pof.dispatch.saved-recipes');
+const saved = ((globalThis as Record<symbol, unknown>)[SAVED] ??= new Map<string, string>()) as Map<string, string>;
+
+/** Whether this file still holds exactly what Poof saved there. The fence uses it: Poof's own save is not the agent's doing. */
+export function isSavedRecipe(file: string): boolean {
+  const text = saved.get(path.resolve(file));
+  if (text === undefined) return false;
+  try { return fs.readFileSync(file, 'utf8') === text; } catch { return false; }
+}
+
 /** Save an approved fitted recipe in the game folder. */
 export function saveGameRecipe(gameId: string, recipe: Recipe, deps: RecipeDeps = {}): Result<{ path: string }, string> {
   const v = validateRecipe(recipe);
@@ -123,7 +134,12 @@ export function saveGameRecipe(gameId: string, recipe: Recipe, deps: RecipeDeps 
   if (!file.ok) return file;
   try {
     fs.mkdirSync(path.dirname(file.data), { recursive: true });
-    fs.writeFileSync(file.data, `${JSON.stringify(v.data, null, 2)}\n`, 'utf8');
+    const text = `${JSON.stringify(v.data, null, 2)}\n`;
+    saved.set(path.resolve(file.data), text);
+    // Written beside it first: a half-written recipe would read as broken, and the game would fall back to the default.
+    const tmp = `${file.data}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, text, 'utf8');
+    fs.renameSync(tmp, file.data);
   } catch (e) {
     return err(`cannot write ${file.data}: ${(e as Error).message}`);
   }
