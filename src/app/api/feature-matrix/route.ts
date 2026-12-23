@@ -138,6 +138,8 @@ export const POST = withRoute(async (request: NextRequest) => {
  * older review that assessed a different status. See `updateFeatureStatus` for why a
  * fix counts as a dated assertion rather than being discounted at scoring time.
  *
+ * `completed: false` (the fix was not finished) writes nothing and answers `updated: false`.
+ *
  * A feature name that matches no row is now reported as `updated: false` with a 404
  * instead of a silent `{ updated: true }` over an UPDATE that touched nothing.
  */
@@ -175,6 +177,11 @@ export const PATCH = withRoute(async (request: NextRequest) => {
       : 'fix';
 
   const projectId = bodyProjectId(body);
+  // The fix callback always carries status 'improved'; its `completed` says whether the work was done.
+  // An unfinished fix leaves the feature as it was, and the run is still a run that answered.
+  if ((body as { completed?: unknown }).completed === false) {
+    return apiSuccess({ updated: false, completed: false, projectId });
+  }
   const result = updateFeatureStatus(moduleId as SubModuleId, featureName, status, {
     source,
     projectId,

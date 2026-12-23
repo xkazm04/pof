@@ -187,6 +187,14 @@ describe('reader: the callback body lands on the project own row', () => {
     const data = await readUnder(P);
     expect(data.features.find((f) => f.featureName === PARRY)?.status).toBe('improved');
   });
+
+  it('a fix that says it is not finished leaves the feature as it was', async () => {
+    upsertFeatures(MODULE, [row(PARRY, 'partial')], { source: 'review', projectId: P });
+    const res = await PATCH(req('http://localhost/api/feature-matrix', 'PATCH', merged(fixCallback(), { completed: false })));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({ updated: false, completed: false });
+    expect((await readUnder(P)).features.find((f) => f.featureName === PARRY)?.status).toBe('partial');
+  });
 });
 
 describe('polluted DB: own row + legacy twin', () => {

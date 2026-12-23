@@ -77,7 +77,7 @@ Known editor-authored dependencies for this module (cannot be created from code 
 
 ### Completion
 
-After you have completed **all** improvements and verified they compile correctly, mark the feature as improved.
+After you have completed **all** improvements and verified they compile correctly, mark the feature as improved. If you could not finish them, submit `"completed": false`: the feature then keeps its current status.
 
 ## Submission
 
