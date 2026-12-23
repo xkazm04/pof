@@ -26,6 +26,17 @@ describe.skipIf(!pythonAvailable)('pof_vlm_batch manifest', () => {
     expect(r.stdout).toContain('LOADS=0');
   });
 
+  it('a batch that scored nothing does not finish ok', () => {
+    const r = batch(
+      [{ id: 'a', file: 'a.png', subject: 's' }, { id: 'b', file: 'b.png', subject: 's' }],
+      ['model.generate.side_effect = RuntimeError("CUDA out of memory")'],
+    );
+    expect(r.stdout.match(/POF_VLM_ITEM=/g)).toHaveLength(2);
+    expect(r.stdout).not.toContain('POF_VLM_BATCH_DONE=');
+    expect(r.stdout).toContain('POF_VLM_BATCH_ERROR=none of the 2 items got a score');
+    expect(r.stdout).toContain('EXIT=1');
+  });
+
   it('one failed inference costs that item, not the rest of the batch', () => {
     const r = batch(
       [{ id: 'a', file: 'a.png', subject: 's' }, { id: 'b', file: 'b.png', subject: 's' }],

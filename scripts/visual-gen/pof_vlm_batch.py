@@ -1,6 +1,7 @@
 """PoF VLM batch critique — loads an open VLM ONCE and scores many 2D game-art renders
 from a manifest, so a fan-out gate over N images pays the model load a single time.
-Emits one POF_VLM_ITEM= json line per entry + POF_VLM_BATCH_DONE. Sibling of
+Emits one POF_VLM_ITEM= json line per entry + POF_VLM_BATCH_DONE, or
+POF_VLM_BATCH_ERROR and exit 1 when no entry got a score. Sibling of
 pof_vlm_critique.py (single-image, 3D-framed); this one is 2D-art framed and batched.
 
   python pof_vlm_batch.py --manifest gate.json --model Qwen/Qwen3-VL-4B-Instruct
@@ -79,14 +80,19 @@ def main() -> int:
         proc = AutoProcessor.from_pretrained(args.model)
         print(f"POF_VLM_LOAD_S={time.time() - t0:.1f}")
 
+        scored = 0
         for it in items:
             try:
                 rec = judge(it, model, proc, torch, Image, args.max_new_tokens)
             except Exception as e:  # noqa: BLE001 - one item's failure costs that item only
                 rec = {"id": it["id"], "score": None, "error": repr(e)}
+            scored += rec["score"] is not None
             print("POF_VLM_ITEM=" + json.dumps(rec))
             sys.stdout.flush()
 
+        if not scored:  # nothing was judged, so there is no gate result to call ok
+            print(f"POF_VLM_BATCH_ERROR=none of the {len(items)} items got a score")
+            return 1
         print("POF_VLM_BATCH_DONE=ok")
         return 0
     except Exception as e:  # noqa: BLE001
