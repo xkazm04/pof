@@ -39,6 +39,15 @@ describe('line queue', () => {
     expect(q.map((l) => `${l.questId}/${l.lineId}`)).toEqual(['zulu/z1', 'zulu/z2', 'alpha/a1', 'alpha/a2']);
   });
 
+  it('a package that is on disk but does not load keeps its lines; one that is deleted loses them', () => {
+    syncQueue(db, 'gtai', root);
+    const dir = path.join(root, 'games', 'gtai', 'quests', 'alpha');
+    fs.writeFileSync(path.join(dir, 'quest.json'), '{ "schema": "gtai.quest/1", ');
+    expect(syncQueue(db, 'gtai', root).map((l) => l.lineId)).toEqual(['z1', 'z2', 'a1', 'a2']);
+    fs.rmSync(dir, { recursive: true });
+    expect(syncQueue(db, 'gtai', root).map((l) => l.lineId)).toEqual(['z1', 'z2']);
+  });
+
   it('keeps profanity verbatim and re-reads a text change from the package; old takes go stale', async () => {
     syncQueue(db, 'gtai', root);
     expect(syncQueue(db, 'gtai', root).find((l) => l.lineId === 'a1')?.text).toContain('Fuck');

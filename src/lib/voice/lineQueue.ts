@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
+import { loadLedger, readLedger } from '@/lib/games/gtai-quest/loadContext';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
 import { isUnscreened } from '@/lib/voice/readbackState';
 import { profileMatches } from '@/lib/voice/takeProfile';
@@ -51,14 +51,16 @@ const lastSynced = new WeakMap<Database.Database, Map<string, string>>();
 
 /** Re-read the packages under `root` and mirror their lines into `voice_lines`. Returns the queue.
  *  The packages are always re-read (they are the source of truth); the rows are rewritten only when the
- *  packages' content changed since this connection last mirrored them. */
+ *  packages' content changed since this connection last mirrored them. A package that is on disk but does not load
+ *  (a typo, a missing field) keeps the lines it last had: only a deleted package or line leaves the queue. */
 export function syncQueue(db: Database.Database, gameId: string, root: string, at = Date.now()): QueueLine[] {
-  const quests = playOrder(loadLedger(root));
-  const stamp = hashText(JSON.stringify(quests));
+  const { quests: loaded, unloaded } = readLedger(root);
+  const quests = playOrder(loaded);
+  const stamp = hashText(JSON.stringify([quests, unloaded]));
   const seen = lastSynced.get(db) ?? new Map<string, string>();
   lastSynced.set(db, seen);
   if (seen.get(`${gameId}|${root}`) === stamp) return listLines(db, gameId);
-  const keep = new Set<string>();
+  const keep = new Set(unloaded.length ? listLines(db, gameId).filter((l) => unloaded.includes(l.questId)).map((l) => `${l.questId}/${l.lineId}`) : []);
   db.transaction(() => {
     quests.forEach((q, qi) => {
       const beatOf = beatIndex(q);

@@ -42,24 +42,30 @@ function readJson(file: string): { ok: true; value: unknown } | { ok: false; err
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export function loadLedger(root: string = process.cwd()): QuestPackage[] {
+  return readLedger(root).quests;
+}
+
+/** The ledger, plus the ids of the packages that are on disk but do not load (unreadable, or a field is missing). */
+export function readLedger(root: string = process.cwd()): { quests: QuestPackage[]; unloaded: string[] } {
   const dir = gtai(root, 'quests');
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
-    return [];
+    return { quests: [], unloaded: [] };
   }
   const out: QuestPackage[] = [];
+  const unloaded: string[] = [];
   for (const e of entries.filter((d) => d.isDirectory() && !d.name.startsWith('_')).sort((a, b) => (a.name < b.name ? -1 : 1))) {
     const file = path.join(dir, e.name, 'quest.json');
     if (!fs.existsSync(file)) continue;
     const r = readJson(file);
-    if (!r.ok) { logger.warn(`[gtai-quest] skipping ${file}: ${r.error}`); continue; }
+    if (!r.ok) { logger.warn(`[gtai-quest] skipping ${file}: ${r.error}`); unloaded.push(e.name); continue; }
     const parsed = parseQuestPackage(r.value, e.name);
-    if (!parsed.ok) { logger.warn(`[gtai-quest] skipping ${file}: ${parsed.error}`); continue; }
+    if (!parsed.ok) { logger.warn(`[gtai-quest] skipping ${file}: ${parsed.error}`); unloaded.push(e.name); continue; }
     out.push(parsed.data);
   }
-  return out;
+  return { quests: out, unloaded };
 }
 
 function loadEconomy(root: string): QuestEconomyTable | null {

@@ -593,7 +593,8 @@ example lines with `audio: null`; the Voice room proves them, line by line, in c
   - `voice_lines`: the line queue, a mirror of every ledger quest's `lines[]`. **Re-synced from the quest package
     on every read** (`syncQueue`); the package is the source of truth for the text. Play order is the act, then
     `provenance.fusedAt`, then the id; inside a quest, the order of `lines[]`. A line gone from its package
-    leaves the queue but keeps its takes. Each line also carries its **class** and **scene**, re-read with the
+    leaves the queue but keeps its takes. A package that is on disk but does not load keeps the lines it last had
+    (`readLedger` names it `unloaded`), so a typo in one `quest.json` does not empty its quest from the room. Each line also carries its **class** and **scene**, re-read with the
     text: `bark` when the package gives it `when` tags (the quest schema's own definition: condition tags for
     barks), else `story`; the scene is the first beat whose `lineIds` lists it (title + summary). The room and
     `voice.mjs line` show both, because a direction is written for a scene, and a bark is judged for repeat play.
@@ -671,7 +672,9 @@ example lines with `audio: null`; the Voice room proves them, line by line, in c
   verdict `pending`/`cast`/`iterate`/`decline`, note). **Iterate** lineage: a child naming `parentVoiceId`
   reuses the parent's seed, so a refined description keeps the voice's identity. Routes: `GET/POST
   voice/casting` (view; design a round, which only adds candidates; `append: true` adds voices to the open,
-  still unjudged round, up to 5, on its own sample text: used to re-run design calls that failed), `casting/submit` (**gated** like a take
+  still unjudged round, up to 5, on its own sample text: used to re-run design calls that failed; one request per
+  character is designed at a time, a second is refused before any paid call, and voices that arrive after the owner
+  closed their round are kept as candidates outside it with a `note`), `casting/submit` (**gated** like a take
   verdict: the owner's WHOLE round at once, `submitRound`: every voice judged, at most one `cast`; a cast casts
   the voice, ends the round `cast` and saves the preview as a provider voice), `casting/art` (only images
   `games/gtai/voice/casting/art.json` lists, under `games/gtai/`; its `$roles` gives a role line to characters
