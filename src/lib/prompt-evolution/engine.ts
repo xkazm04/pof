@@ -673,7 +673,7 @@ export function optimizePrompt(
   const sampleSize = sessions.length;
 
   if (sampleSize < 3) {
-    return { original: prompt, optimized: prompt, diffs: [], predictedImprovement: 0, sampleSize, wasModified: false };
+    return { original: prompt, optimized: prompt, diffs: [], predictedImprovement: null, sampleSize, wasModified: false };
   }
 
   // Separate successful and failed sessions
@@ -805,8 +805,7 @@ export function optimizePrompt(
     }
   }
 
-  // Calculate predicted improvement
-  const predictedImprovement = estimateImprovement(diffs, moduleStats);
+  const predictedImprovement = measuredImprovement(diffs, moduleStats);
 
   return {
     original: prompt,
@@ -862,41 +861,10 @@ function trimRedundancy(prompt: string): string {
     .trim();
 }
 
-// ── Helper: estimate improvement based on applied diffs ──
+// ── Helper: the gain that was measured ──
 
-function estimateImprovement(
-  diffs: PromptOptimizationDiff[],
-  stats: ModuleStats,
-): number {
-  if (diffs.length === 0) return 0;
-
-  let improvement = 0;
-  for (const diff of diffs) {
-    switch (diff.type) {
-      case 'add-context': {
-        // Context injection typically gives the biggest boost
-        const ctxBoost = stats.contextInjectedSuccessRate - stats.noContextSuccessRate;
-        improvement += Math.max(ctxBoost, 0.1);
-        break;
-      }
-      case 'add-verification':
-        improvement += 0.08;
-        break;
-      case 'restructure':
-        improvement += 0.12;
-        break;
-      case 'lengthen':
-        improvement += 0.06;
-        break;
-      case 'shorten':
-        improvement += 0.05;
-        break;
-      case 'imperative-rewrite':
-        improvement += 0.07;
-        break;
-    }
-  }
-
-  // Cap at 0.5 (50% improvement) to stay realistic
-  return Math.min(improvement, 0.5);
+/** Only project context has a measured with/without success rate; no other edit has one, so none is claimed. */
+function measuredImprovement(diffs: PromptOptimizationDiff[], stats: ModuleStats): number | null {
+  if (!diffs.some((d) => d.type === 'add-context')) return null;
+  return stats.contextInjectedSuccessRate - stats.noContextSuccessRate;
 }

@@ -280,8 +280,8 @@ export interface PromptOptimizationResult {
   optimized: string;
   /** What was changed and why */
   diffs: PromptOptimizationDiff[];
-  /** Predicted success rate improvement (0–1) */
-  predictedImprovement: number;
+  /** Measured success-rate difference of the edits (0–1), or null when none of them was ever measured. */
+  predictedImprovement: number | null;
   /** Number of historical sessions this is based on */
   sampleSize: number;
   /** Was the prompt actually modified? */
