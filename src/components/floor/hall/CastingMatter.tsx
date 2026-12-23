@@ -5,7 +5,6 @@
  * cast candidates and can never be cast.
  */
 import { useId, useState } from 'react';
-import { openCasting } from '@/components/layout-lab/game/voice/voiceRoomParam';
 import { Tooltip } from '@/components/ui/Tooltip';
 import AudioPlayer from '../media/AudioPlayer';
 import type { Take } from './docket';
@@ -93,7 +92,7 @@ export function CastingMatter(p: MatterProps) {
           </RoundBar>
         ) : <Tag>No audition rounds</Tag>}
         <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => rowId && openRoom('characters', 'character', rowId)} disabled={!rowId}>Character file <Icon name="ext" size={14} /></button>
-        {e.castIn ? <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => openCasting(e.castIn ?? '')}>Voice room <Icon name="ext" size={14} /></button> : null}
+        {e.castIn ? <a className={`${ui.btn} ${ui.link}`} href={e.castIn}>Voice room <Icon name="ext" size={14} /></a> : null}
         <span className={ui.spacer} />
         {takes.length ? (
           <div className={c.buttons}>

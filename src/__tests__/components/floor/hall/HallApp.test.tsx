@@ -119,21 +119,20 @@ describe('HallApp', () => {
     key('p');
     expect(c.textContent).toContain('Play a candidate to select a voice.');
     expect(text(c, '[data-testid="hall-says"]')).toMatch(/A voice cannot be cast from the Hall yet\.$/); // this game has no Voice room
-    expect([...c.querySelectorAll('button')].some((b) => b.textContent?.includes('Voice room'))).toBe(false);
+    expect([...c.querySelectorAll('button, a')].some((b) => b.textContent?.includes('Voice room'))).toBe(false);
   });
 
   it('casting: a game with a Voice room gets a way into it, on this character', async () => {
-    const hall = structuredClone(floorFixture('rtai').hall);
-    hall.gameId = 'gtai';
-    const source: FloorSource = { ...fixtureSource, hall: async () => ({ ok: true, data: hall }) };
+    const l0 = { ...floorFixture('rtai').l0, workRooms: ['voice' as const] };
+    const source: FloorSource = { ...fixtureSource, l0: async () => ({ ok: true, data: l0 }) };
     const { container: c } = mount('rtai', { source, item: { kind: 'voice', id: 'rtai:voice:dent' } });
     await ready(c);
     expect(text(c, '[data-testid="hall-says"]')).toMatch(/A voice cannot be cast from the Hall yet\. Cast it in the Voice room\.$/);
-    const was = window.location.href;
-    fireEvent.click([...c.querySelectorAll('button')].find((b) => b.textContent?.includes('Voice room')) as HTMLElement);
-    const now = new URLSearchParams(window.location.search);
-    window.history.replaceState({}, '', was);
-    expect([now.get('room'), now.get('cast')]).toEqual(['voice', 'dent']);
+    const link = [...c.querySelectorAll('a')].find((a) => a.textContent?.includes('Voice room'))!;
+    const to = new URL(link.getAttribute('href')!, 'http://poof.test');
+    expect(to.pathname).toBe('/voice');
+    // `from` is this matter in the Hall, so the page's way back lands on it again.
+    expect(Object.fromEntries(to.searchParams)).toEqual({ g: 'rtai', from: 'hall/voice:rtai:voice:dent', cast: 'dent' });
   });
 
   it('casting: the speed button changes how the takes play, and About shows the note on the take', async () => {
