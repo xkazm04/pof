@@ -16,6 +16,7 @@ import type { LayerKey } from '../layers/types';
 import { useLayerStack } from '../layers/useLayerStack';
 import type { RealGame, ShelfGame, Stage, View } from '../types';
 import { ShelfContext, type ShelfContextValue, type ShelfEvent } from './context';
+import { ringStep } from './keys';
 import { prefersReducedMotion, puff } from './motion';
 import { watchRestingLoops } from './restingLoops';
 import { go, routeCommitted, type Carry } from './navigate';
@@ -182,7 +183,7 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
       }
       if (view === 'home' && stage === 'B') return; // the poster island steps its own covers
       const items = [...document.querySelectorAll<HTMLElement>('.panel,.genre')];
-      if (items.length) items[(items.indexOf(document.activeElement as HTMLElement) + inc + items.length) % items.length]?.focus();
+      if (items.length) items[ringStep(items.indexOf(document.activeElement as HTMLElement), inc, items.length)]?.focus();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
