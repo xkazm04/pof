@@ -6,6 +6,8 @@
  *  - builder returns `{ ok: true, data }`  -> 200 with the parsed model (or `null` when the route allows it);
  *  - builder returns `{ ok: false, error }` -> that status (404 no such room / page, 500 a broken source).
  *
+ * Every 500 is also one line in the server's log: a page read while nobody looks would otherwise leave no trace.
+ *
  * Speed: with `memo` (one `createFloorMemo()` per route module) a 200 is kept and reused while nothing it read has
  * changed (`./memo`, `./deps`); every 200 carries a weak `ETag` over its content (the read instant left out), and a
  * request that names it (`If-None-Match`) gets a 304. `Server-Timing` says what the answer cost and whether it was
@@ -13,6 +15,7 @@
  */
 import type { z } from 'zod';
 import { apiError } from '@/lib/api-utils';
+import { logger } from '@/lib/logger';
 import type { Result } from '@/types/result';
 import { parseWith } from '@/lib/floor/door';
 import { getStatusDb } from '@/lib/game-status/statusDb';
@@ -57,6 +60,12 @@ function answer(a: Answer, now: Date, started: number, how: string, opts: ServeO
   return new Response(a.at === at ? a.text : a.text.replaceAll(a.at, at), { status: 200, headers: { ...headers, 'Content-Type': 'application/json' } });
 }
 
+/** A refusal; a 500 is the server's own failure and is logged with the read and the game it was for. */
+function refused(error: string, status: number, what: string, gameId: string): Response {
+  if (status >= 500) logger.error(`[floor] ${what} for ${gameId}: ${error}`);
+  return apiError(error, status);
+}
+
 /** Build (or reuse), check against the schema, answer. */
 export async function serveFloor<T>(gameId: string, what: string, schema: z.ZodType<T>, build: FloorBuild<T>, opts: ServeOpts = {}): Promise<Response> {
   const started = performance.now();
@@ -77,12 +86,12 @@ export async function serveFloor<T>(gameId: string, what: string, schema: z.ZodT
     });
     const later = run.value instanceof Promise;
     const built = await run.value;
-    if (!built.ok) return apiError(built.error.error, built.error.status);
+    if (!built.ok) return refused(built.error.error, built.error.status, what, gameId);
     if (built.data === null && !opts.nullable) return apiError(`no ${what} for ${gameId}`, 404);
     let data: T | null = null;
     if (built.data !== null) {
       const checked = parseWith(schema, built.data);
-      if (!checked.ok) return apiError(`the ${what} read model for ${gameId} failed its schema: ${checked.error}`, 500);
+      if (!checked.ok) return refused(`the ${what} read model for ${gameId} failed its schema: ${checked.error}`, 500, what, gameId);
       data = checked.data;
     }
     const text = JSON.stringify({ success: true, data });
@@ -92,7 +101,7 @@ export async function serveFloor<T>(gameId: string, what: string, schema: z.ZodT
     if (memo && key !== undefined && !later) memo.set(name, key, made, run.deps satisfies Deps);
     return answer(made, now, started, 'built', opts);
   } catch (e) {
-    return apiError(e instanceof Error ? `${what} read failed: ${e.message}` : `${what} read failed`, 500);
+    return refused(e instanceof Error ? `${what} read failed: ${e.message}` : `${what} read failed`, 500, what, gameId);
   }
 }
 
