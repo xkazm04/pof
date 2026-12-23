@@ -260,7 +260,8 @@ the routes `src/app/api/games/[gameId]/lanes/` (`route.ts`, `frame/route.ts`), t
   folder (a symlink out is refused). Lane ids are `[a-z0-9-]+`. Anything else is 400/404 in the envelope.
 - **Wire.** `GET /api/games/<id>/lanes` → `LanesBoard { gameId, readAt, configured, reason?, masters?, roots[] }`;
   a root is `{ root, name, ok, error?, schedule?, phase?, billing?, lanes[] }`; ages are `readAt - t`, so the client
-  never reads a clock. A cost of 0 with no session reads "no sessions yet", never "free".
+  never reads a clock. A cost of 0 with no session reads "no sessions yet", never "free"; sessions the runner
+  recorded no cost for (codex, or killed at the cap) are counted beside the total (`unpricedSessions`).
 - **UI.** `GameHomeLanes` polls with `useSuspendableEffect` every `UI_TIMEOUTS.lanesPoll` (45 s); a failed poll
   keeps the last board and says it is stale. A lane card is a button (`StatusTag` for the state: glyph + word); the
   selected lane's detail is a `DataTable`, the REPORT.md in a `<details>`, and the frame thumbnails.

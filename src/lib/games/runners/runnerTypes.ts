@@ -97,8 +97,10 @@ export interface LaneView {
   runStart?: string;
   /** Commits on the lane's branch since `runStart`. 0 means the tip is still the base the branch was cut from; absent = unknown. */
   commitsThisRun?: number;
-  /** Sum of `costUsd` over the lane's iterations. */
+  /** Sum of `costUsd` over the iterations that recorded one. */
   costUsd: number;
+  /** Iterations with no recorded cost (a codex session, a session killed at its cap). Omitted when every one has a cost. */
+  unpricedSessions?: number;
   /** The part of it billed against the API key (the rest rode the subscription). */
   apiCostUsd: number;
   lastIteration?: LaneIteration;
@@ -159,7 +161,9 @@ const STATE_WORD: Record<LaneState, string> = {
 export const laneStateWord = (s: LaneState): string => STATE_WORD[s];
 
 /** "$3.20 ($1.10 API key)" — an unmeasured cost is never shown as free. */
-export function costText(costUsd: number, apiCostUsd: number, iterations: number): string {
+export function costText(costUsd: number, apiCostUsd: number, iterations: number, unpriced = 0): string {
   if (iterations === 0) return 'no sessions yet';
-  return `$${costUsd.toFixed(2)} ($${apiCostUsd.toFixed(2)} API key)`;
+  if (unpriced >= iterations) return 'cost not recorded';
+  const rest = unpriced > 0 ? `, ${unpriced} ${unpriced === 1 ? 'session' : 'sessions'} with no recorded cost` : '';
+  return `$${costUsd.toFixed(2)} ($${apiCostUsd.toFixed(2)} API key)${rest}`;
 }

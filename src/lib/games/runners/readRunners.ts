@@ -160,6 +160,7 @@ function laneOf(root: string, l: CfgLane, { state: st, problem }: ReturnType<typ
     ...(last.isError === true && last.timedOut !== true ? { isError: true as const } : {}), timedOut: last.timedOut === true, limited: last.limited === true, drained: last.drained === true, wallS: Number(last.wallS ?? 0), start: String(last.start ?? ''),
   };
   const apiCostUsd = its.filter((i) => isApi(i.billing)).reduce((s, i) => s + (i.costUsd ?? 0), 0);
+  const unpriced = its.filter((i) => typeof i.costUsd !== 'number').length;
   const log = liveLog(path.join(root, 'logs', l.id), c.nowMs);
   const age = log?.ageS;
   const { state, note } = deriveLaneState({
@@ -177,7 +178,7 @@ function laneOf(root: string, l: CfgLane, { state: st, problem }: ReturnType<typ
   return {
     id: l.id, rootName: c.name, model: l.model ?? 'runner default', ...(l.effort ? { effort: l.effort } : {}), cwd: l.cwd, cwdExists,
     ...(branch ? { branch } : {}), state, ...(note ? { stateNote: note } : {}), ...(c.sched ? { phase: c.sched.phase } : {}),
-    ...(problem ? { stateUnreadable: problem } : {}), iterations: its.length, failedSessions: countFailedSessions(its), ...(state === 'running' && log ? { liveSession: log.n } : {}), ...(runStart ? { runStart } : {}), ...(commitsThisRun !== undefined ? { commitsThisRun } : {}), costUsd: its.reduce((s, i) => s + (i.costUsd ?? 0), 0), apiCostUsd,
+    ...(problem ? { stateUnreadable: problem } : {}), iterations: its.length, failedSessions: countFailedSessions(its), ...(state === 'running' && log ? { liveSession: log.n } : {}), ...(runStart ? { runStart } : {}), ...(commitsThisRun !== undefined ? { commitsThisRun } : {}), costUsd: its.reduce((s, i) => s + (i.costUsd ?? 0), 0), apiCostUsd, ...(unpriced > 0 ? { unpricedSessions: unpriced } : {}),
     ...(lastIteration ? { lastIteration } : {}), ...(commit ? { lastCommit: commit } : {}), ...(journal ? { lastJournalLine: journal } : {}),
     ...(report ? { report } : {}),
     frames: readFrames(c.masters, l.id, (file) => `/api/games/${c.gameId}/lanes/frame?lane=${encodeURIComponent(l.id)}&file=${encodeURIComponent(file)}`),

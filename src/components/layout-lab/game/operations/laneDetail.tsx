@@ -23,7 +23,7 @@ export function laneFacts(lane: LaneView, readAt: string): Record<string, unknow
     branch: lane.branch ?? null,
     worktree: lane.cwdExists ? lane.cwd : `${lane.cwd} (missing)`,
     sessions: lane.stateUnreadable ? 'unknown' : lane.iterations,
-    cost: lane.stateUnreadable ? 'unknown' : costText(lane.costUsd, lane.apiCostUsd, lane.iterations),
+    cost: lane.stateUnreadable ? 'unknown' : costText(lane.costUsd, lane.apiCostUsd, lane.iterations, lane.unpricedSessions),
     last: li ? `#${li.n} ${li.phase} · ${li.timedOut ? 'stopped at cap' : `exit ${li.code}`} · ${li.billing}${li.isError && !li.limited && !li.drained ? ' · ended in an error' : ''}${li.limited ? ' · usage limit' : ''}${li.drained ? ' · key drained' : ''}${ageText(li.start, readAt) ? ` · started ${ageText(li.start, readAt)}` : ''}` : null,
     report: lane.report ? `${(lane.report.bytes / 1024).toFixed(1)} KB, written ${ageText(lane.report.mtime, readAt)}` : 'not written yet',
   };

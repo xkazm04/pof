@@ -238,5 +238,14 @@ describe('pure helpers', () => {
     expect(lastJournalLine('x'.repeat(400))).toHaveLength(300);
     expect(costText(0, 0, 0)).toBe('no sessions yet');
     expect(costText(3.256, 1, 2)).toBe('$3.26 ($1.00 API key)');
+    expect(costText(3.256, 1, 4, 1)).toBe('$3.26 ($1.00 API key), 1 session with no recorded cost');
+    expect(costText(0, 0, 2, 2)).toBe('cost not recorded');
+  });
+  it('counts the sessions the runner recorded no cost for, so the total does not pass for all of them', () => {
+    const { root } = fixture();
+    w('runner/logs/lane-b/state.json', JSON.stringify({ lane: 'lane-b', iterations: [it0({ costUsd: null, timedOut: true }), it0({ n: 2 })] }));
+    const [a, b] = readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git }).lanes;
+    expect(b).toMatchObject({ costUsd: 1.5, unpricedSessions: 1 });
+    expect(a.unpricedSessions).toBeUndefined();
   });
 });

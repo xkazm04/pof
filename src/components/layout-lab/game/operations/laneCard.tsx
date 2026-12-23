@@ -20,7 +20,7 @@ export function sessionLine(lane: LaneView): string {
   if (lane.iterations === 0) return costText(0, 0, 0);
   const failed = lane.failedSessions > 0 ? ` (${lane.failedSessions} failed)` : '';
   const done = `${lane.iterations} ${lane.iterations === 1 ? 'session' : 'sessions'} done${failed}`;
-  return [done, live, costText(lane.costUsd, lane.apiCostUsd, lane.iterations)].filter(Boolean).join(' · ');
+  return [done, live, costText(lane.costUsd, lane.apiCostUsd, lane.iterations, lane.unpricedSessions)].filter(Boolean).join(' · ');
 }
 
 /** Lane state as a colorblind-safe tag level. Exported for tests. */

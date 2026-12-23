@@ -204,6 +204,11 @@ describe('helpers', () => {
     expect(sessionLine(l)).toBe('sessions and cost unknown');
     expect(laneFacts(l, READ_AT)).toMatchObject({ sessions: 'unknown', cost: 'unknown' });
   });
+  it('sessions with no recorded cost are said, on the card and in the detail', () => {
+    const l = lane({ unpricedSessions: 3, costUsd: 0, apiCostUsd: 0 });
+    expect(sessionLine(l)).toBe('3 sessions done · cost not recorded');
+    expect(laneFacts(l, READ_AT).cost).toBe('cost not recorded');
+  });
   it('commitLine and scheduleText never invent a value', () => {
     expect(commitLine(lane({ lastCommit: undefined }), READ_AT)).toBe('no commit read');
     expect(commitLine(lane({ lastCommit: undefined, cwdExists: false }), READ_AT)).toBe('worktree missing');
