@@ -34,9 +34,9 @@ export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video', 'model'] as 
 /** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
 export { GAME_ID_PATTERN } from './shared.js';
-/** Mirrors `DimensionId` in `@pof-std/contracts` (`<area>.<camelCaseKey>`). */
 /** Mirrors the thought id of `ThoughtSchema` (`dispatch.ts`). */
 export const THOUGHT_ID = /^t-[0-9a-f]{8}$/;
+/** Mirrors `DimensionId` in `@pof-std/contracts` (`<area>.<camelCaseKey>`). */
 export const DIMENSION_ID = /^[a-z][a-z0-9]{1,31}\.[a-z][A-Za-z0-9]{1,47}$/;
 export const ACK_STATES = ['applied', 'failed'] as const;
 /** The eight areas of `DEFAULT_DIMENSIONS` (`@pof-std/contracts` `dimensions.ts`), in display order. */

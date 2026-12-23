@@ -44,8 +44,10 @@ export type ProblemSeverity = z.infer<typeof ProblemSeveritySchema>;
 export const ProblemStatusSchema = z.enum(['open', 'fixed']);
 export type ProblemStatus = z.infer<typeof ProblemStatusSchema>;
 
-/** `recheck` and `reviewed` answer a failed check (`payload.gate` names it); the others answer a decision or a problem. */
-/** `thought`: something happened on a thought the owner's session works (`ThoughtClickSchema`, `dispatch.ts`). */
+/**
+ * `recheck` and `reviewed` answer a failed check (`payload.gate` names it). `thought`: something happened on a thought
+ * the owner's session works (`ThoughtClickSchema`, `dispatch.ts`). The others answer a decision or a problem.
+ */
 export const InboxKindSchema = z.enum(['answer', 'decide-for-me', 'move', 'recheck', 'reviewed', 'thought']);
 export type InboxKind = z.infer<typeof InboxKindSchema>;
 

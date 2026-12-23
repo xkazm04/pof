@@ -71,25 +71,26 @@ A file has one of two homes; `pof_game_where` names both folders.
 
 ### `poof_status_get`
 
-A bounded summary of a game's project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, which view targets are set (and which areas still show no room), and the owner's live thoughts (id, title, state, current part). Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). A game with nothing written yet answers an error "<id> has no project status yet".
+A bounded summary of a game's project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, which view targets are set (and which areas still show no room), and the owner's live thoughts (id, title, state, current part). Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). Pass `thought` to read one thought in full instead: the owner's words, its parts and the brief to work it by. A game with nothing written yet answers an error "<id> has no project status yet".
 
 **Annotations:** read-only · idempotent
 
 **Arguments:**
 - `gameId` **(required)**: string — The game id: the `id` in the game folder's pof.game.json (a registered game, e.g. "my-game").
 - `dimension`: string — A decision id, `<area>.<camelCaseKey>` (e.g. "vision.pitch"), as poof_status_get lists them.
+- `thought`: string — A thought id (t-<8 hex>), from the inbox or the summary.
 
 > No static example — needs a game with a project status — a fresh DB has none (the route answers 404 until the first write), so a static example would fail; covered by status.test.ts with a stubbed client and the WP2 live smoke
 
 ### `poof_status_write`
 
-One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); for a thought run: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit); the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); the game's own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
+One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); the game's own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
 
 **Annotations:** write · destructive
 
 **Arguments:**
 - `gameId` **(required)**: string — The game id: the `id` in the game folder's pof.game.json (a registered game, e.g. "my-game").
-- `op` **(required)**: `writeDecision` \| `openProblem` \| `fixProblem` \| `addEvidence` \| `importAssets` \| `setMeta` \| `setView` \| `setProduction` \| `logWork` \| `recordMetric` \| `submitPart` \| `thoughtProgress` \| `setRecipe` \| `setStructure` \| `setLore` \| `setSurvey` \| `setRecords` \| `removeRecords` — Which write.
+- `op` **(required)**: `writeDecision` \| `openProblem` \| `fixProblem` \| `addEvidence` \| `importAssets` \| `setMeta` \| `setView` \| `setProduction` \| `logWork` \| `recordMetric` \| `submitPart` \| `thoughtProgress` \| `setRecipe` \| `finishThought` \| `setStructure` \| `setLore` \| `setSurvey` \| `setRecords` \| `removeRecords` — Which write.
 - `dimension`: string — A decision id, `<area>.<camelCaseKey>` (e.g. "vision.pitch"), as poof_status_get lists them.
 - `action`: `ask` \| `propose` \| `confirm` \| `change` \| `lock` \| `na` \| `evidence` \| `block` \| `reopen` or object — writeDecision: one of ask | propose | confirm | change | lock | na | evidence | block | reopen. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }.
 - `value`: string or number — writeDecision confirm/change/lock: the answer. recordMetric: the measured number, or a version string.
@@ -146,7 +147,9 @@ One write to a game's project status (passes through to the app's write door; ev
 - `economy`: array of object — setProduction: the economy's items beside its decision cards (replaces the stored list), written when you read the economy decisions or files: { id, name, kind: currency|source|sink|converter|flow, state: done|partial|proposed|todo|na, mode?, into?, from? (a currency id of this list), decision?, value? (only when a source states one), valueNote?, valueSource?, stateNote?, rungs?, quote (the sentence it is read from), source (where that sentence lives) }.
 - `achievements`: object — setProduction: the game's achievements (replaces the stored part), written when the game has an achievements file or a decision plans them: { source, basis: { icon, conditions, implemented, difficulty? } (one sentence per stage: how it was judged), planned?: { value, decision?, quote?, source }, items: [{ id, name, description?, block?, hidden?, missable?, trigger?, stat?: { id, goal }, iconBrief?, image?, stages: { icon, conditions, implemented, difficulty? } (done|partial|todo|na) }] }.
 - `state`: `planned` \| `running` \| `paused` \| `done` \| `failed` — logWork: the run's state.
-- `thoughtId`: string — submitPart / thoughtProgress / setRecipe: the thought (t-<8 hex>) your run works. logWork: links a run to a thought.
+- `thoughtId`: string — submitPart / thoughtProgress / setRecipe / finishThought: the thought (t-<8 hex>) you work. logWork: links a run to a thought.
+- `commit`: string — finishThought: the commit that holds the finished work (git rev-parse HEAD in the game folder); leave out only when the folder is not a git repository.
+- `checks`: array of object — finishThought: every check of the recipe as you ran it, { command (as the brief writes it), passed, output? (its last lines) }.
 - `partIndex`: integer — submitPart: the thought's current part index.
 - `items`: array of object — submitPart: one item per id the recipe part produces, exactly those ids: { id, label, type: text|image|audio|file|production, text? (markdown), image?: { path } | { asset }, audio?, files?, variants? (a pick item: [{ id, label, text?, image? }], 2-6) }.
 - `recipe`: object — setRecipe: the recipe fitted to this game (pof.recipe/1): { format: "pof.recipe/1", kind, title, room, summary?, parts: [{ id, title, gate: review|auto, budgetTurns?, produces: [{ id, label, type, pick?, brief? }] }], apply: { gates: [shell commands] } }; the last part must be gate review.
@@ -177,7 +180,7 @@ The game's own records as stored. With no collection: every collection with its 
 
 ### `poof_inbox`
 
-The owner's pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision or problem (`target`), and what to do next (`todo`). Call it at the start of every turn. For each click, bring dependent decisions, problems and files into line, then settle it with poof_inbox_ack. This read never acks anything.
+The owner's pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision, problem or thought (`target`), and what to do next (`todo`). A `thought` click is work the owner gave you. Call it at the start of every turn. For each click, bring dependent decisions, problems and files into line, then settle it with poof_inbox_ack. This read never acks anything.
 
 **Annotations:** read-only · idempotent
 
@@ -196,7 +199,7 @@ The owner's pending clicks on the Floor Plan, oldest first, each phrased for you
 
 ### `poof_inbox_ack`
 
-Settle one owner click from poof_inbox: `applied` when you brought everything into line, `failed` with the reason when you could not. The note is one line the owner reads in the history. A 409 means the click was already settled (by a newer click, by expiry or by an earlier ack); move on.
+Settle one owner click from poof_inbox: `applied` when you brought everything into line, `failed` with the reason when you could not. On a `thought` click, `applied` means only "I read it" and never changes the thought; `failed` stops the thought and shows the owner your note. The note is one line the owner reads in the history. A 409 means the click was already settled (by a newer click, by expiry or by an earlier ack); move on.
 
 **Annotations:** write
 
