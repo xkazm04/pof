@@ -7,6 +7,8 @@ export class Sound {
   private nodes: OscillatorNode[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private playing: HTMLElement | null = null;
+  /** Counts presses and stops: a sample whose audio came up after a later one does not start. */
+  private turn = 0;
 
   get on(): boolean {
     return this.enabled;
@@ -54,6 +56,7 @@ export class Sound {
   }
 
   stopSample(): void {
+    this.turn++;
     clearTimeout(this.timer);
     for (const node of this.nodes) {
       try {
@@ -72,8 +75,9 @@ export class Sound {
     const wasPlaying = button.classList.contains('play');
     this.stopSample();
     if (wasPlaying) return;
+    const turn = this.turn;
     const audio = await this.context();
-    if (!audio) return;
+    if (!audio || turn !== this.turn) return;
     const bells = button.dataset.audio === 'bells';
     button.classList.add('play');
     this.playing = button;
