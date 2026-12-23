@@ -36,6 +36,7 @@ export function RestorePanel({
 }) {
   const phase = useBridgeDoctorStore((s) => s.restorePhase);
   const preview = useBridgeDoctorStore((s) => s.restorePreview);
+  const restoreError = useBridgeDoctorStore((s) => s.restoreError);
   const undoSnapshot = useBridgeDoctorStore((s) => s.undoSnapshot);
   const previewRestore = useBridgeDoctorStore((s) => s.previewRestore);
   const applyRestore = useBridgeDoctorStore((s) => s.applyRestore);
@@ -103,6 +104,7 @@ export function RestorePanel({
               </button>
             )}
           </div>
+          {restoreError && <p role="alert" className="mt-1 text-amber-300">{restoreError}</p>}
         </>
       )}
       {undoSnapshot && (
