@@ -11,16 +11,11 @@ export type Pt = [number, number];
 /** What each measure means (prototype `maps.js`), shown beside the value. */
 const MEASURE_WORDS = {
   size: 'Left to right by top to bottom on the plan.',
-  bossStart: 'Where the boss stands when the fight begins.',
   start: 'Where the player starts.',
-  gap: 'Straight-line distance between the two start points, computed from them.',
-  adds: 'Points where the boss\u2019s adds come in.',
-  parked: 'Parked vehicles on the floor.',
   cover: 'Cover pieces the player can use.',
   shells: 'Building shells on the yard plan.',
   bodies: 'Bodies on the ground when the scene opens.',
   payphone: 'The payphone that ends the scene.',
-  devArea: 'The dev arena area this fight runs in today.',
   diameter: 'Across the clearing.',
   sectors: 'Named parts of the clearing, each with an anchor point.',
 } as const;
@@ -35,8 +30,7 @@ const ZONE_STAT_WORDS: Readonly<Record<string, string>> = {
 };
 
 export const MARKER_WORDS: Readonly<Record<string, string>> = {
-  boss: 'Boss start', spawn: 'Player start', add: 'Add spawn', sedan: 'Parked car', van: 'Parked van', cover: 'Cover',
-  shell: 'Building shell', body: 'Body', payphone: 'Payphone', sector: 'Sector anchor',
+  spawn: 'Player start', cover: 'Cover', shell: 'Building shell', body: 'Body', payphone: 'Payphone', sector: 'Sector anchor',
 };
 
 export const SURVEY_WORDS = {
@@ -65,10 +59,10 @@ export interface Mark { i: number; kind: string; at: Pt; size?: Pt; id: string; 
 
 /** Area coordinates -> plan coordinates (metres from the top-left, y down). */
 export function planner(map: R) {
-  const disc = map.kind === 'sectors', arena = map.kind === 'points';
+  const disc = map.kind === 'sectors';
   const [w, h] = disc ? [Number(map.diameterM), Number(map.diameterM)] : pt(map.sizeM);
-  const at = ([x, y]: Pt): Pt => (disc || arena ? [x + w / 2, disc ? h / 2 - y : h / 2 + y] : [x, y]);
-  return { w, h, disc, arena, at };
+  const at = ([x, y]: Pt): Pt => (disc ? [x + w / 2, h / 2 - y] : [x, y]);
+  return { w, h, disc, at };
 }
 
 /** The plan states how large it is. */
@@ -88,25 +82,17 @@ export function marks(map: R): Mark[] {
   }));
 }
 
-/** A point in words: "30 m left of centre", or "20 m across, 17 m down". */
-export function where(p: Pt, arena: boolean): string {
-  if (arena) {
-    const [x, y] = p;
-    const hz = x ? `${metres(Math.abs(x))}${x < 0 ? ' left' : ' right'}` : '';
-    const vt = y ? `${metres(Math.abs(y))}${y < 0 ? ' up' : ' down'}` : '';
-    return hz || vt ? `${[hz, vt].filter(Boolean).join(', ')} of centre` : 'At the centre';
-  }
-  return `${num(p[0])} m across, ${num(p[1])} m down`;
-}
+/** A point in words: "20 m across, 17 m down". */
+export const where = (p: Pt): string => `${num(p[0])} m across, ${num(p[1])} m down`;
 
 export interface MeasureRow { label: string; /** The city zone it measures, when the page covers several. */ zone?: string; value: string; mean?: string; bars?: { k: string; v: number; text: string }[] }
 
-/** The labelled measures of a zone or arena. */
+/** The labelled measures of a zone. */
 export function measures(d: R): MeasureRow[] {
-  const map = (d.map ?? {}) as R, size = (d.size ?? {}) as R;
+  const map = (d.map ?? {}) as R;
   const rows: MeasureRow[] = [];
   const row = (label: string, value: string | number, mean?: string) => rows.push({ label, value: String(value), ...(mean ? { mean } : {}) });
-  if (map.kind === 'points' || map.kind === 'rects' || map.kind === 'sectors') {
+  if (map.kind === 'rects' || map.kind === 'sectors') {
     const P = planner(map);
     if (P.disc) {
       if (sized(P)) row('Diameter', metres(P.w), MEASURE_WORDS.diameter);
@@ -117,26 +103,13 @@ export function measures(d: R): MeasureRow[] {
     const ms = marks(map), of = (k: string) => ms.filter((m) => m.kind === k);
     const start = of('spawn')[0];
     const startLabel = start ? `${start.id.replace(/[_-]?start$/i, '').replace(/^\w/, (c) => c.toUpperCase()) || 'Player'} start` : '';
-    if (map.kind === 'points') {
-      const b = of('boss')[0];
-      if (b) row('Boss start', where(b.at, true), MEASURE_WORDS.bossStart);
-      if (start) row(startLabel, where(start.at, true), MEASURE_WORDS.start);
-      if (b && start) row('Start gap', metres(Math.hypot(b.at[0] - start.at[0], b.at[1] - start.at[1])), MEASURE_WORDS.gap);
-      const adds = of('add');
-      if (adds.length) row('Add spawns', `${adds.length} · within ${metres(+Math.max(...adds.map((p) => Math.hypot(...p.at))).toFixed(1))} of the centre`, MEASURE_WORDS.adds);
-      const cars = ms.filter((p) => /^car/.test(p.id));
-      if (cars.length) row('Parked vehicles', cars.length, MEASURE_WORDS.parked);
-      if (d.bossHp !== undefined) row('Boss health', `${String(d.bossHp)} HP`, 'the boss sheet');
-      const area = /area "(\w+)"/.exec(String(size.note ?? ''))?.[1];
-      if (area) row('Dev arena area', area, MEASURE_WORDS.devArea);
-    }
     if (map.kind === 'rects') {
       row('Cover pieces', ms.filter((m) => m.kind === 'cover').length, MEASURE_WORDS.cover);
       row('Building shells', ms.filter((m) => m.kind === 'shell').length, MEASURE_WORDS.shells);
       const ph = of('payphone')[0];
-      if (start) row(startLabel, where(start.at, false), MEASURE_WORDS.start);
+      if (start) row(startLabel, where(start.at), MEASURE_WORDS.start);
       if (of('body').length) row('Bodies', of('body').length, MEASURE_WORDS.bodies);
-      if (ph) row('Payphone', where(ph.at, false) + (ph.at[1] > P.h ? ' (past the yard edge)' : ''), MEASURE_WORDS.payphone);
+      if (ph) row('Payphone', where(ph.at) + (ph.at[1] > P.h ? ' (past the yard edge)' : ''), MEASURE_WORDS.payphone);
     }
   } else if (map.kind === 'grid') {
     const hi = Array.isArray(map.highlight) ? map.highlight.map((z) => zoneName(String(z))) : [];

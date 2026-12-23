@@ -218,7 +218,6 @@ export default function MapPieceStage({ ctx, scene, name, showShots, chip, marks
         <g transform={world}>
           {scene.areas.map((a) => <path key={a.id} className={s.edge} data-on={a.on || undefined} d={a.edge} />)}
           {scene.play && showShots && scene.shots.length ? <rect className={s.play} x={scene.play[0]} y={scene.play[1]} width={scene.play[2] - scene.play[0]} height={scene.play[3] - scene.play[1]} /> : null}
-          {scene.gap ? <line className={s.gap} x1={scene.gap.a[0]} y1={scene.gap.a[1]} x2={scene.gap.b[0]} y2={scene.gap.b[1]} /> : null}
         </g>
       </svg>
       {scene.pieces.map((p, i) => {

@@ -83,8 +83,8 @@ const ZoneSchema = Open({
   meta: JsonObjectSchema,
   size: z.strictObject({ value: z.union([z.number(), z.array(z.number()), ShortText]).optional(), unit: ShortText.optional(), note: Text.optional(), source: Text.optional() }),
   counts: z.record(z.string(), ZoneCountSchema),
-  /** grid | rects | points | sectors | graph | none, with the kind's own geometry. */
-  map: Open({ kind: z.enum(['grid', 'rects', 'points', 'sectors', 'graph', 'none']) }),
+  /** grid | rects | sectors | graph | none, with the kind's own geometry. */
+  map: Open({ kind: z.enum(['grid', 'rects', 'sectors', 'graph', 'none']) }),
   media: z.array(MediaItemSchema).optional(),
   state: RawState.optional(),
   /** A planned area no source lays out. */

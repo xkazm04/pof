@@ -203,7 +203,6 @@ export default function MapPage({ ctx, item }: { ctx: DeskContext; item: Zone })
   const size = headline(item), status = standing(item);
   const act = text(item.meta.act) ? findEntry(ctx.dir, 'questmap', `act:${String(item.meta.act)}`)?.name ?? human(String(item.meta.act)) : undefined;
   const range = text(item.meta.levelRange) ? `Level ${text(item.meta.levelRange)}` : act;
-  const boss = text(item.meta.boss) ? findEntry(ctx.dir, 'character', String(item.meta.boss))?.name ?? human(String(item.meta.boss)) : undefined;
   const scene = show === 'world' ? world : own;
   const type = text(item.meta.type);
   const tabs = (own ? 1 : 0) + (world ? 1 : 0) + med.length;
@@ -240,7 +239,7 @@ export default function MapPage({ ctx, item }: { ctx: DeskContext; item: Zone })
                   <Asset ctx={ctx} m={cur} credit={false} />
                   <div className={s.pinCap}><b>{isConcept(cur) ? 'Concept art, not the game.' : cur.kind === 'map' ? 'Zone map from the game.' : inPlay(cur) ? 'A frame from the running game.' : `${basis(cur)}.`}</b> {caption(cur)}</div>
                 </div>
-              ) : scene ? <MapPiece key={`${ctx.page.key}${scene.kind}`} ctx={ctx} item={asRec(item)} scene={scene} sv={shotsOf(item.survey)[0] ?? null} lit={pointed ?? pinned} bossName={boss} /> : <Blank item={item} />}
+              ) : scene ? <MapPiece key={`${ctx.page.key}${scene.kind}`} ctx={ctx} item={asRec(item)} scene={scene} sv={shotsOf(item.survey)[0] ?? null} lit={pointed ?? pinned} /> : <Blank item={item} />}
             </div>
             <Census ctx={ctx} item={item} />
           </section>

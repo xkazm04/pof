@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The map of a zone or arena on the map stage: what the picture under it is (a survey capture rendered from above, or
+ * The map of a zone on the map stage: what the picture under it is (a survey capture rendered from above, or
  * a plan drawn from the data, said in the chip), its markers in source coordinates, and the layers that can be hidden.
  */
 import { useState } from 'react';
@@ -21,20 +21,18 @@ import d from './L2Page.module.css';
 
 type R = Record<string, JsonValue>;
 
-function markText(m: Mark, bossName: string | undefined, disc: boolean): string {
+function markText(m: Mark, disc: boolean): string {
   if (disc) return m.label ?? m.id;
   switch (m.kind) {
     case 'spawn': return human(m.id.replace(/[_-]?start$/i, '')) || 'Start';
-    case 'boss': return bossName ?? 'Boss';
     case 'payphone': return 'Payphone';
     case 'body': return '';
-    case 'add': return '+';
     default: return m.size ? two(m.i + 1) : '\u25B0';
   }
 }
 
-export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
-  ctx: DeskContext; item: R; scene: Scene; sv: SurveyItem | null; lit: number | null; bossName?: string;
+export default function MapPiece({ ctx, item, scene, sv, lit }: {
+  ctx: DeskContext; item: R; scene: Scene; sv: SurveyItem | null; lit: number | null;
 }) {
   const [showMarks, setShowMarks] = useState(true);
   const [showShots, setShowShots] = useState(true);
@@ -42,7 +40,7 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
   const name = String((item.l1 as R).name ?? '');
   const other = (item.describes as R | undefined)?.name;
   const own = scene.shots.filter((x) => !x.base);
-  const legend = [...new Set(scene.marks.map((m) => (m.kind === 'van' ? 'sedan' : m.kind)))];
+  const legend = [...new Set(scene.marks.map((m) => m.kind))];
   const day = sv?.capturedAt ? String(sv.capturedAt).slice(0, 10) : '';
   const about = (m: Mark) => ctx.dialog(m.label ?? human(m.id), <><Fields value={m.raw} skip={['id', 'label', 'kind']} /><Note>{typeof map.origin === 'string' ? map.origin : null}</Note></>);
   const chip = own.length && sv ? <span><b>{SURVEY_WORDS.label}</b>{` from above, no combat${day ? `, ${day}` : ''}`}</span>
@@ -56,11 +54,10 @@ export default function MapPiece({ ctx, item, scene, sv, lit, bossName }: {
         ctx={ctx} scene={scene} name={name} showShots={showShots} chip={chip}
         marks={showMarks && scene.marks.length ? (at, k, reach) => (
           <>
-            {scene.gap ? <Noted note="Straight-line distance between the two start points, computed from them."><span className={s.gapLabel} style={at([(scene.gap.a[0] + scene.gap.b[0]) / 2, (scene.gap.a[1] + scene.gap.b[1]) / 2])}>{metres(scene.gap.dist)} apart</span></Noted> : null}
             {scene.marks.map((m) => {
-              const big = m.kind === 'boss' || m.kind === 'spawn' || m.kind === 'payphone';
+              const big = m.kind === 'spawn' || m.kind === 'payphone';
               const words = m.label ?? human(m.id);
-              const text = markText(m, bossName, !!scene.disc);
+              const text = markText(m, !!scene.disc);
               const [w, h] = m.size ? [m.size[0] * k, m.size[1] * k] : [0, 0];
               return (
                 <Tooltip key={m.i} content={`${MARKER_WORDS[m.kind] ? `${MARKER_WORDS[m.kind]}: ` : ''}${words}${m.size ? `, ${m.size.map(num).join(' \u00D7 ')} m` : ''}`}>

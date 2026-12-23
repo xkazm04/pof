@@ -30,10 +30,8 @@
 .keys { display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
 .key { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
 .sw { display: inline-block; width: 11px; height: 11px; flex: none; }
-.sw-boss, .sw-payphone { background: var(--pop); border: 2px solid var(--ink); transform: rotate(45deg) scale(.85); }
+.sw-payphone { background: var(--pop); border: 2px solid var(--ink); transform: rotate(45deg) scale(.85); }
 .sw-spawn { background: var(--ink); border-radius: 50%; }
-.sw-add { background: linear-gradient(var(--sign), var(--sign)) center / 100% 3px no-repeat, linear-gradient(var(--sign), var(--sign)) center / 3px 100% no-repeat; }
-.sw-sedan { background: var(--sign); height: 7px; border-radius: 2px; }
 .sw-cover { background: var(--accent-2); border-radius: 2px; }
 .sw-shell { background: var(--hatch), var(--tint); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .sw-body { width: 8px; height: 8px; background: var(--ink); border-radius: 50%; }
@@ -50,10 +48,7 @@
 .mk-spawn b { top: calc(100% + 10px); bottom: auto; }
 .mk-payphone b { bottom: auto; left: calc(100% + 9px); }
 .mk-sector { padding: 8px; background: var(--accent); color: var(--paper); border-radius: var(--radius-s); }
-.mk-add, .mk-van, .mk-sedan { font-size: 18px; color: var(--sign); }
-.gapLabel { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font: 650 12px/1 var(--font-label); background: var(--paper); color: var(--sign); border: 1px solid currentColor; border-radius: 999px; padding: 4px 8px; white-space: nowrap; z-index: 2; }
-.onShot:not(.mk-boss, .mk-spawn, .mk-payphone) { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink); }
-.onShot:is(.mk-add, .mk-van, .mk-sedan) { background: var(--paper); border-radius: 50%; width: 22px; height: 22px; font-size: 15px; }
+.onShot:not(.mk-spawn, .mk-payphone) { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--ink); }
 .layers { display: flex; gap: 6px; margin-left: auto; }
 
 .counted { display: inline-flex; align-items: baseline; gap: 7px; }
