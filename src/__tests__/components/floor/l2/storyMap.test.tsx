@@ -145,7 +145,7 @@ describe('a stop on the route map', () => {
   it('says its voice lines to a screen reader too, not only on the drawing', () => {
     const item = story([beat('a'), beat('b')], { edges: [{ from: 'a', to: 'b', type: 'requires', source: 's' }], unlinked: [] });
     const g = questGraph(item, [{ key: 'act:prologue', item }]);
-    const { container } = render(<QuestMapNet item={item} g={g} lay={layout(g)} node="a" trace={false} zoom={1} stats={() => ({ n: 3, voiced: 1, cast: 0, speakers: new Map() })} onPick={() => undefined} onZoom={() => undefined} />);
+    const { container } = render(<QuestMapNet item={item} g={g} lay={layout(g)} node="a" trace={false} zoom={1} stats={() => ({ n: 3, voiced: 1, unknown: 0, cast: 0, speakers: new Map() })} onPick={() => undefined} onZoom={() => undefined} />);
     expect(container.querySelector('[data-role="l2-quest-station"]')?.getAttribute('aria-label')).toContain('3 lines, 1 with a final voice');
   });
 });

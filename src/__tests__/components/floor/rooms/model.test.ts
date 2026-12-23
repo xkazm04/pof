@@ -71,6 +71,8 @@ describe('story derivations', () => {
     const L = lineStats(coll('dialogue').rows, null);
     expect(L?.n).toBe(coll('dialogue').rows.length);
     expect(L?.temp).toBe(0);
+    const lost = coll('dialogue').rows.map((r) => ({ ...r, coverage: { ...r.coverage, voiced: 'unknown' as const } }));
+    expect(lineStats(lost, null)).toMatchObject({ voiced: 0, unknown: lost.length });
     expect(extraColumns(coll('quests'), true)).toEqual(['lines']);
   });
 

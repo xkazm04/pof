@@ -52,6 +52,7 @@ export function lineStats(n: QNode, d: QuestMapItem, maps: ReadonlyMap<string, Q
   return {
     n: hit.length,
     voiced: hit.filter((r) => r.coverage.voiced === 'done').length,
+    unknown: hit.filter((r) => r.coverage.voiced === 'unknown').length,
     cast: hit.filter((r) => r.coverage.speakerCast === 'done').length,
     speakers,
   };

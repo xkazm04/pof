@@ -30,6 +30,8 @@ export interface LineStats {
   n: number;
   written: number;
   voiced: number;
+  /** Lines nobody could look for a recording of: never counted as not recorded. */
+  unknown: number;
   cast: number;
   /** Lines a source says are voiced TEMP (stock voices), absent when no source says. */
   temp: number;
@@ -54,6 +56,7 @@ export function lineStats(rows: readonly Row[], voice: FloorL1 | null): LineStat
     n: rows.length,
     written: rows.filter((r) => done(r, 'written')).length,
     voiced: rows.filter((r) => done(r, 'voiced')).length,
+    unknown: rows.filter((r) => r.coverage.voiced === 'unknown').length,
     cast: rows.filter((r) => done(r, 'speakerCast')).length,
     temp: rows.filter((r) => tempQuests.has(str(r.quest))).length,
     tempSource: temps.map(([, t]) => t?.source ?? '').join('; '),

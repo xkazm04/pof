@@ -10,7 +10,7 @@ import { type QGraph, type QNode, type QuestMapItem, nodeStr, relation, shortTit
 export type CheckValue = string | { pick: string; label: string } | { strong: string };
 export interface Check { key: string; label: string; state: string; value: CheckValue[]; source: string }
 
-export interface LineStats { n: number; voiced: number; cast: number; speakers: Map<string, number> }
+export interface LineStats { n: number; voiced: number; unknown: number; cast: number; speakers: Map<string, number> }
 
 export interface CheckInputs {
   d: QuestMapItem;
@@ -80,7 +80,7 @@ export function checks({ d, n, g, maps, lines, lineTable, giverName, questRow }:
 
   // Voice lines and casting (the lines themselves are edited on L3)
   if (lines) {
-    add('voice', 'Voice lines', lines.voiced === lines.n ? 'done' : lines.voiced ? 'partial' : 'missing', [{ strong: String(lines.voiced) }, ` of ${lines.n} with a final voice`], 'L1 dialogue (voice_lines, voice_takes)');
+    add('voice', 'Voice lines', lines.voiced === lines.n ? 'done' : lines.unknown ? 'unknown' : lines.voiced ? 'partial' : 'missing', [{ strong: String(lines.voiced) }, ` of ${lines.n} with a final voice`], 'L1 dialogue (voice_lines, voice_takes)');
     add('cast-voice', 'Voices cast', lines.cast === lines.n ? 'done' : lines.cast ? 'partial' : 'missing', [{ strong: String(lines.cast) }, ` of ${lines.n} lines`], 'L1 dialogue speakerCast (voice_voices)');
   } else if (lineTable) add('voice', 'Voice lines', 'unknown', t(n.kind === 'unlock' ? 'Not a scene' : 'No line table'), 'no line table holds this node');
 
