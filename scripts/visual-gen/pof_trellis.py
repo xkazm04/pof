@@ -125,6 +125,9 @@ def main() -> int:
             remesh_project=0,
             verbose=False,
         )
+        if len(glb.faces) == 0:  # an empty file would be stored as a finished generation
+            print("POF_T2_ERROR=the generated mesh has no faces")
+            return 1
         glb.export(args.output, extension_webp=True)
         print(f"POF_T2_BAKE_S={time.time() - tb:.1f}")
 

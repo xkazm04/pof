@@ -48,6 +48,10 @@ def main() -> int:
         if torch.cuda.is_available():
             print(f"POF_HY3D_VRAM_GB={torch.cuda.max_memory_allocated() / 1e9:.1f}")
 
+        if len(mesh.faces) == 0:  # an empty file would be stored as a finished generation
+            print("POF_HY3D_ERROR=the generated mesh has no faces")
+            return 1
+
         os.makedirs(os.path.dirname(args.output) or ".", exist_ok=True)
         mesh.export(args.output)
         try:

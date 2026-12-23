@@ -66,6 +66,10 @@ def main() -> int:
             scene_codes = model([image], device=device)
         meshes = model.extract_mesh(scene_codes, True, resolution=args.mc_resolution)
 
+        if len(meshes[0].faces) == 0:  # an empty file would be stored as a finished generation
+            print("POF_TRIPOSR_ERROR=the generated mesh has no faces")
+            return 1
+
         out = args.output
         os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
         meshes[0].export(out)
