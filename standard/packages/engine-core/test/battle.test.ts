@@ -174,6 +174,30 @@ describe('battle flow', () => {
     expect(step(s, { kind: 'tick', frames: 1 }, c).events[0]).toMatchObject({ kind: 'refused' });
   });
 
+  it('skips the turn of an ally who can pay for no skill, so the battle still ends', () => {
+    const c = mini(
+      {
+        units: [
+          { id: 'hero', name: 'Hero', stats: { hp: 500, mp: 3, atk: 1, def: 0, mag: 0, res: 0, spd: 5 }, skills: ['big'] },
+          { id: 'caller', name: 'Caller', stats: { hp: 500, atk: 1, def: 0, mag: 0, res: 0, spd: 1 }, skills: ['poke'] },
+        ],
+        skills: [
+          { id: 'poke', name: 'Poke', cost: 0, target: 'enemy', effects: [{ kind: 'damage', power: 100, scale: 'atk' }] },
+          { id: 'big', name: 'Big', cost: 3, target: 'enemy', effects: [{ kind: 'damage', power: 100, scale: 'atk' }] },
+        ],
+        battles: [{ id: 'tie', allies: ['hero'], foes: ['caller'], arena: 'yard', rules: { telegraphFrames: 0, spread: 0, maxRounds: 3 } }],
+      },
+    );
+    const o = createBattle(c, 'tie', 1);
+    if (!o.ok) throw new Error('open failed');
+    const r = step(o.value, { kind: 'choose', actor: 'a0', skill: 'big', targets: ['f0'] }, c);
+    expect(r.events.filter((e) => e.kind === 'turnSkipped')).toEqual([
+      { kind: 'turnSkipped', actor: 'a0', reason: 'no-usable-skill' },
+      { kind: 'turnSkipped', actor: 'a0', reason: 'no-usable-skill' },
+    ]);
+    expect(r.state).toMatchObject({ phase: 'ended', winner: 'none', round: 3 });
+  });
+
   it('createBattle refuses an unknown battle or a bad seed', () => {
     expect(createBattle(content, 'nope', 1).ok).toBe(false);
     expect(createBattle(content, 'first-gate', -1).ok).toBe(false);

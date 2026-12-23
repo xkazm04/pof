@@ -291,6 +291,12 @@ function advanceTurns(w: Work): void {
       closeTurn(w);
       continue;
     }
+    // Nothing affordable means no command could be accepted: waiting for one would never end.
+    if (usable(w, u).length === 0) {
+      w.events.push({ kind: 'turnSkipped', actor: uid, reason: 'no-usable-skill' });
+      closeTurn(w);
+      continue;
+    }
     if (u.side === 'allies') {
       w.s.phase = 'command';
       return;
