@@ -33,7 +33,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gateRig, type RigFacts, type RigGateResult, type RigVerdict } from './rig-gate';
 import type { RigExpectation } from './skeleton-profiles';
+import { gpuRun } from '@/lib/visual-gen/gpu-process';
 import { processFailureReason, runLocalProcess, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import type { OnWaiting } from '@/lib/visual-gen/process-lane';
 
 /** What the CLI prints to stdout after a successful rig/skin write. */
 export const SKINTOKENS_SUCCESS_MARKER = 'written to';
@@ -225,6 +227,8 @@ type RunFn = (cmd: string, args: string[], timeoutMs: number) => Promise<Process
 
 export interface SkintokensDeps {
   run?: RunFn;
+  /** Told when the run waits for the graphics card, and when its turn comes. */
+  onWaiting?: OnWaiting;
   fileExists?: (p: string) => boolean;
   now?: () => number;
   env?: Record<string, string | undefined>;
@@ -240,10 +244,12 @@ export async function runSkintokens(
   const env = deps.env ?? process.env;
   const fileExists = deps.fileExists ?? existsSync;
   const now = deps.now ?? (() => Date.now());
-  const run = deps.run ?? defaultRun;
+  // A run the caller allowed onto the CPU does not use the card, so it does not queue for it.
+  const run = deps.run ?? (spec.device === 'cpu' ? cpuRun : gpuRun(deps.onWaiting));
   const gate = deps.gate ?? gateRig;
   const start = now();
-  const fail = (error: string): SkintokensResult => ({ ok: false, error, durationMs: now() - start });
+  let waitedMs = 0;
+  const fail = (error: string): SkintokensResult => ({ ok: false, error, durationMs: now() - start - waitedMs });
 
   const rootEnv = { ...env, POF_SKINTOKENS_ROOT: spec.skintokensRoot ?? env.POF_SKINTOKENS_ROOT };
   const bin = resolveSkintokensBin(spec.binPath, rootEnv, fileExists);
@@ -281,6 +287,7 @@ export async function runSkintokens(
     attempts += 1;
     const timeoutMs = spec.timeoutMs ?? 3_600_000;
     const outcome = await run(bin, args, timeoutMs);
+    waitedMs += outcome.waitedMs ?? 0;
     const { stdout, code } = outcome;
     // A timeout or a failure to start is terminal: retrying a 60-min kill 8 times burns
     // GPU-hours and then blames Vulkan for what was a ceiling.
@@ -297,7 +304,7 @@ export async function runSkintokens(
       return { ...fail(`skintokens-cli reported a write but no file was written at ${spec.outputPath}`), attempts };
     }
     if (spec.skipGate) {
-      return { ok: true, riggedPath: spec.outputPath, attempts, durationMs: now() - start };
+      return { ok: true, riggedPath: spec.outputPath, attempts, durationMs: now() - start - waitedMs };
     }
     // Tier-1 gate. An UNREADABLE output is a failure too: ungated is not the same as
     // passed, and a file we cannot parse is not a rig we can claim.
@@ -320,7 +327,7 @@ export async function runSkintokens(
       attempts,
       rig: gated.verdict,
       facts: gated.facts,
-      durationMs: now() - start,
+      durationMs: now() - start - waitedMs,
     };
   }
   return {
@@ -329,5 +336,5 @@ export async function runSkintokens(
   };
 }
 
-// ── default spawn seam: the shared local-process seam (tested in local-process.test.ts) ──
-const defaultRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });
+// ── the spawn seam of a CPU run: the shared local-process seam (tested in local-process.test.ts) ──
+const cpuRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });

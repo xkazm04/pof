@@ -31,6 +31,8 @@ export interface ProcessOutcome {
   timedOut?: boolean;
   /** The spawn error message (e.g. `spawn python.exe ENOENT`) when it never started. */
   spawnError?: string;
+  /** How long the run waited for its turn before it started (`gpu-process.ts`); absent when it did not wait. */
+  waitedMs?: number;
 }
 
 export interface LocalProcessOptions {

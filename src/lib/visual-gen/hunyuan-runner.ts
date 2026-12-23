@@ -13,7 +13,9 @@
  */
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { processFailureReason, runLocalProcess, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import { gpuRun } from '@/lib/visual-gen/gpu-process';
+import { processFailureReason, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import type { OnWaiting } from '@/lib/visual-gen/process-lane';
 import { readMarkerBlock } from '@/lib/visual-gen/script-markers';
 
 export interface HunyuanSpec {
@@ -98,6 +100,8 @@ type RunFn = (cmd: string, args: string[], timeoutMs: number) => Promise<Process
 
 export interface HunyuanDeps {
   run?: RunFn;
+  /** Told when the run waits for the graphics card, and when its turn comes. */
+  onWaiting?: OnWaiting;
   fileExists?: (p: string) => boolean;
   now?: () => number;
   env?: Record<string, string | undefined>;
@@ -112,7 +116,7 @@ export async function runHunyuan(spec: HunyuanSpec, deps: HunyuanDeps = {}): Pro
   const env = deps.env ?? process.env;
   const fileExists = deps.fileExists ?? existsSync;
   const now = deps.now ?? (() => Date.now());
-  const run = deps.run ?? defaultRun;
+  const run = deps.run ?? gpuRun(deps.onWaiting);
 
   const root = spec.hunyuanRoot ?? env.POF_HUNYUAN_ROOT;
   if (!root) return err('POF_HUNYUAN_ROOT not set (path to the Hunyuan3D checkout holding the hy3dgen package)');
@@ -145,9 +149,6 @@ export async function runHunyuan(spec: HunyuanSpec, deps: HunyuanDeps = {}): Pro
     previewPath: parsed.previewPath,
     previewError: parsed.previewError,
     diagnostics: parsed.diagnostics,
-    durationMs: now() - start,
+    durationMs: now() - start - (outcome.waitedMs ?? 0),
   };
 }
-
-// ── default spawn seam: the shared local-process seam (tested in local-process.test.ts) ──
-const defaultRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });

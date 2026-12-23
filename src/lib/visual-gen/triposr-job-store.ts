@@ -7,7 +7,7 @@
 import { runTriposr, type TriposrSpec, type TriposrResult } from './triposr-runner';
 import { critiqueMesh, type CritiqueDeps, type CritiqueResult } from './mesh-critique';
 import { evictSettledJobs } from './job-retention';
-import { settleLocalJob } from './local-job-settle';
+import { settleLocalJob, type LocalRunHooks } from './local-job-settle';
 import { localCritiqueDeps } from './polycount-presets';
 
 /**
@@ -28,6 +28,8 @@ export interface TriposrJobSpec extends TriposrSpec {
 export interface TriposrJob {
   id: string;
   status: 'running' | 'done' | 'error';
+  /** Why a running job has not started yet: another local generation holds the graphics card. */
+  waiting?: string;
   spec: TriposrJobSpec;
   result?: TriposrResult;
   /** Tier-1 quality-gate scorecard, run automatically on the produced mesh. */
@@ -48,7 +50,7 @@ const g = globalThis as unknown as { pofTriposrJobs?: Map<string, TriposrJob> };
 const jobs = g.pofTriposrJobs ?? new Map<string, TriposrJob>();
 if (!g.pofTriposrJobs) g.pofTriposrJobs = jobs;
 
-type Runner = (spec: TriposrSpec) => Promise<TriposrResult>;
+type Runner = (spec: TriposrSpec, hooks?: LocalRunHooks) => Promise<TriposrResult>;
 type Critic = (glbPath: string, deps?: CritiqueDeps) => Promise<CritiqueResult>;
 
 /** Start a TripoSR job (fire-and-forget). Returns the job id immediately. On a
@@ -67,7 +69,7 @@ export function startTriposrJob(
   const job: TriposrJob = { id, status: 'running', spec, gradedAs: gate.gradedAs, startedAt: Date.now() };
   jobs.set(id, job);
   evictSettledJobs(jobs);
-  settleLocalJob(job, () => runner(spec), critic, gate.deps, onSettled);
+  settleLocalJob(job, (hooks) => runner(spec, hooks), critic, gate.deps, onSettled);
   return id;
 }
 

@@ -3,11 +3,15 @@
  * run the generator, grade a produced mesh with the Tier-1 critic, summarise how it was
  * gated, and write the outcome onto the job. A gate rule change lands here once.
  */
+import { GPU_WAITING } from './gpu-process';
 import { summarizeGate, type CritiqueDeps, type CritiqueResult } from './mesh-critique';
+import type { OnWaiting } from './process-lane';
 
 /** The fields of a local job this lifecycle owns. */
 export interface LocalJobState<R extends LocalRunResult> {
   status: 'running' | 'done' | 'error';
+  /** Why a running job has not started yet: another local generation holds the graphics card. */
+  waiting?: string;
   result?: R;
   critique?: CritiqueResult;
   accepted?: boolean;
@@ -23,17 +27,20 @@ export interface LocalRunResult {
   error?: string;
 }
 
+/** What a store hands its runner: the hook that keeps `waiting` on the job true. */
+export interface LocalRunHooks { onWaiting: OnWaiting }
+
 export type LocalCritic = (glbPath: string, deps?: CritiqueDeps) => Promise<CritiqueResult>;
 
 /** Run `run`, gate its mesh with `critic`, and settle `job`. Fire-and-forget; never throws. */
 export function settleLocalJob<R extends LocalRunResult>(
   job: LocalJobState<R>,
-  run: () => Promise<R>,
+  run: (hooks: LocalRunHooks) => Promise<R>,
   critic: LocalCritic,
   gateDeps: CritiqueDeps | undefined,
   onSettled?: () => void,
 ): void {
-  run()
+  run({ onWaiting: (waiting) => { if (waiting) job.waiting = GPU_WAITING; else delete job.waiting; } })
     .then(async (result) => {
       job.result = result;
       if (result.ok && result.meshPath) {

@@ -67,6 +67,14 @@ describe('status route — ungated is projected, not collapsed into accepted:fal
   });
 });
 
+describe('status route — a job that waits for the graphics card', () => {
+  it('says so in the words the store wrote, and says nothing once it runs', async () => {
+    const waiting = 'Waiting for the graphics card.';
+    expect(await statusOf({ status: 'running', waiting })).toMatchObject({ status: 'running', waiting });
+    expect(await statusOf({ status: 'running' })).not.toHaveProperty('waiting');
+  });
+});
+
 describe('status route — the class budget in force is readable', () => {
   it('projects the class-aware gradedAs sentence the store recorded', async () => {
     const data = await statusOf({

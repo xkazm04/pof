@@ -30,7 +30,9 @@
  */
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { processFailureReason, runLocalProcess, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import { gpuRun } from '@/lib/visual-gen/gpu-process';
+import { processFailureReason, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import type { OnWaiting } from '@/lib/visual-gen/process-lane';
 import { readMarkerBlock } from '@/lib/visual-gen/script-markers';
 
 export interface TrellisSpec {
@@ -139,6 +141,8 @@ type RunFn = (cmd: string, args: string[], timeoutMs: number) => Promise<Process
 
 export interface TrellisDeps {
   run?: RunFn;
+  /** Told when the run waits for the graphics card, and when its turn comes. */
+  onWaiting?: OnWaiting;
   fileExists?: (p: string) => boolean;
   now?: () => number;
   env?: Record<string, string | undefined>;
@@ -153,7 +157,7 @@ export async function runTrellis(spec: TrellisSpec, deps: TrellisDeps = {}): Pro
   const env = deps.env ?? process.env;
   const fileExists = deps.fileExists ?? existsSync;
   const now = deps.now ?? (() => Date.now());
-  const run = deps.run ?? defaultRun;
+  const run = deps.run ?? gpuRun(deps.onWaiting);
 
   const root = spec.trellisRoot ?? env.POF_TRELLIS_ROOT;
   if (!root) return err('POF_TRELLIS_ROOT not set (path to the TRELLIS.2 checkout holding the trellis2 package)');
@@ -198,9 +202,6 @@ export async function runTrellis(spec: TrellisSpec, deps: TrellisDeps = {}): Pro
     previewPath: back(parsed.previewPath),
     previewError: parsed.previewError,
     diagnostics: parsed.diagnostics,
-    durationMs: now() - start,
+    durationMs: now() - start - (outcome.waitedMs ?? 0),
   };
 }
-
-// ── default spawn seam: the shared local-process seam (tested in local-process.test.ts) ──
-const defaultRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });

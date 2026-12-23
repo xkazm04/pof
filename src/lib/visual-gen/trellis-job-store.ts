@@ -10,7 +10,7 @@
 import { runTrellis, type TrellisSpec, type TrellisResult } from './trellis-runner';
 import { critiqueMesh, type CritiqueDeps, type CritiqueResult } from './mesh-critique';
 import { evictSettledJobs } from './job-retention';
-import { settleLocalJob } from './local-job-settle';
+import { settleLocalJob, type LocalRunHooks } from './local-job-settle';
 import { polycountFor, resolveAssetClass } from './polycount-presets';
 import { gateRequestFor, type GateRequest } from './gate-request';
 
@@ -31,6 +31,8 @@ export interface TrellisJobSpec extends TrellisSpec {
 export interface TrellisJob {
   id: string;
   status: 'running' | 'done' | 'error';
+  /** Why a running job has not started yet: another local generation holds the graphics card. */
+  waiting?: string;
   spec: TrellisJobSpec;
   result?: TrellisResult;
   /** Tier-1 quality-gate scorecard, run automatically on the produced mesh. */
@@ -85,7 +87,7 @@ const g = globalThis as unknown as { pofTrellisJobs?: Map<string, TrellisJob> };
 const jobs = g.pofTrellisJobs ?? new Map<string, TrellisJob>();
 if (!g.pofTrellisJobs) g.pofTrellisJobs = jobs;
 
-type Runner = (spec: TrellisSpec) => Promise<TrellisResult>;
+type Runner = (spec: TrellisSpec, hooks?: LocalRunHooks) => Promise<TrellisResult>;
 type Critic = (glbPath: string, deps?: CritiqueDeps) => Promise<CritiqueResult>;
 
 /** Start a TRELLIS.2 job (fire-and-forget). Returns the job id immediately. The class
@@ -107,7 +109,7 @@ export function startTrellisJob(
   };
   jobs.set(id, job);
   evictSettledJobs(jobs);
-  settleLocalJob(job, () => runner({ ...spec, decimationTarget: faceLimit }), critic, gate.deps, onSettled);
+  settleLocalJob(job, (hooks) => runner({ ...spec, decimationTarget: faceLimit }, hooks), critic, gate.deps, onSettled);
   return id;
 }
 

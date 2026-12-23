@@ -55,6 +55,8 @@ export interface RunnerStarted {
 /** The provider-agnostic view of a job that the status route projects. */
 export interface RunnerJob {
   status: 'running' | 'done' | 'error';
+  /** Why a running local job has not started yet: another one holds the graphics card. */
+  waiting?: string;
   result?: unknown;
   critique?: CritiqueResult;
   error?: string;

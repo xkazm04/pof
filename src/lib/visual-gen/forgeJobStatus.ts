@@ -34,6 +34,8 @@ export type ForgeCritique =
 /** Exactly what GET /api/visual-gen/generate/status returns. */
 export interface ForgeStatusResponse {
   status: string;
+  /** Set while a running local job waits for the graphics card, in words to show as they are. */
+  waiting?: string;
   meshPath?: string;
   verts?: number;
   faces?: number;

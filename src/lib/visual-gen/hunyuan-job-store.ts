@@ -8,7 +8,7 @@
 import { runHunyuan, type HunyuanSpec, type HunyuanResult } from './hunyuan-runner';
 import { critiqueMesh, type CritiqueDeps, type CritiqueResult } from './mesh-critique';
 import { evictSettledJobs } from './job-retention';
-import { settleLocalJob } from './local-job-settle';
+import { settleLocalJob, type LocalRunHooks } from './local-job-settle';
 import { localCritiqueDeps } from './polycount-presets';
 
 /**
@@ -29,6 +29,8 @@ export interface HunyuanJobSpec extends HunyuanSpec {
 export interface HunyuanJob {
   id: string;
   status: 'running' | 'done' | 'error';
+  /** Why a running job has not started yet: another local generation holds the graphics card. */
+  waiting?: string;
   spec: HunyuanJobSpec;
   result?: HunyuanResult;
   /** Tier-1 quality-gate scorecard, run automatically on the produced mesh. */
@@ -49,7 +51,7 @@ const g = globalThis as unknown as { pofHunyuanJobs?: Map<string, HunyuanJob> };
 const jobs = g.pofHunyuanJobs ?? new Map<string, HunyuanJob>();
 if (!g.pofHunyuanJobs) g.pofHunyuanJobs = jobs;
 
-type Runner = (spec: HunyuanSpec) => Promise<HunyuanResult>;
+type Runner = (spec: HunyuanSpec, hooks?: LocalRunHooks) => Promise<HunyuanResult>;
 type Critic = (glbPath: string, deps?: CritiqueDeps) => Promise<CritiqueResult>;
 
 /** Start a Hunyuan3D job (fire-and-forget). Returns the job id immediately. On a
@@ -68,7 +70,7 @@ export function startHunyuanJob(
   const job: HunyuanJob = { id, status: 'running', spec, gradedAs: gate.gradedAs, startedAt: Date.now() };
   jobs.set(id, job);
   evictSettledJobs(jobs);
-  settleLocalJob(job, () => runner(spec), critic, gate.deps, onSettled);
+  settleLocalJob(job, (hooks) => runner(spec, hooks), critic, gate.deps, onSettled);
   return id;
 }
 

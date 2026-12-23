@@ -23,7 +23,9 @@
  */
 import { existsSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { gpuRun } from '@/lib/visual-gen/gpu-process';
 import { processFailureReason, runLocalProcess, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import type { OnWaiting } from '@/lib/visual-gen/process-lane';
 
 export interface ArdySpec {
   /** Text prompt describing the motion. */
@@ -165,6 +167,8 @@ type RunFn = (
 
 export interface ArdyDeps {
   run?: RunFn;
+  /** Told when the run waits for the graphics card, and when its turn comes. */
+  onWaiting?: OnWaiting;
   fileExists?: (p: string) => boolean;
   now?: () => number;
   env?: Record<string, string | undefined>;
@@ -215,7 +219,7 @@ export async function preflightArdy(
 ): Promise<ArdyPreflight> {
   const env = deps.env ?? process.env;
   const fileExists = deps.fileExists ?? existsSync;
-  const run = deps.run ?? defaultRun;
+  const run = deps.run ?? probeRun;
   const checks: ArdyPreflight['checks'] = [];
 
   const resolved = resolveInstall(spec, env, fileExists);
@@ -270,7 +274,7 @@ export async function runArdy(spec: ArdySpec, deps: ArdyDeps = {}): Promise<Ardy
   const env = deps.env ?? process.env;
   const fileExists = deps.fileExists ?? existsSync;
   const now = deps.now ?? (() => Date.now());
-  const run = deps.run ?? defaultRun;
+  const run = deps.run ?? gpuRun(deps.onWaiting);
 
   if (!spec.prompt.trim()) return err('prompt is empty');
   if (spec.constraintsPath && !fileExists(spec.constraintsPath)) {
@@ -314,9 +318,9 @@ export async function runArdy(spec: ArdySpec, deps: ArdyDeps = {}): Promise<Ardy
     durationSec: parsed.durationSec,
     model: parsed.model,
     device: parsed.device,
-    durationMs: now() - start,
+    durationMs: now() - start - (outcome.waitedMs ?? 0),
   };
 }
 
-// ── default spawn seam: the shared local-process seam (tested in local-process.test.ts) ──
-const defaultRun: RunFn = (cmd, args, timeoutMs, env, cwd) => runLocalProcess(cmd, args, { timeoutMs, env, cwd });
+// ── the preflight's spawn seam: a short import probe, which does not queue for the graphics card ──
+const probeRun: RunFn = (cmd, args, timeoutMs, env, cwd) => runLocalProcess(cmd, args, { timeoutMs, env, cwd });

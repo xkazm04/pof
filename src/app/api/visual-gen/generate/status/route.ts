@@ -9,7 +9,7 @@ import { remedyFor } from '@/lib/visual-gen/delivery-remedy';
  * Polls a 3D-gen job started by any runner in `RUNNER_DISPATCH` (local Hunyuan3D /
  * TripoSR / TRELLIS.2, cloud Tripo3D) — resolved through the same table POST /generate
  * starts jobs with, so a provider the route can start is a provider this can find:
- * { status, meshPath?, verts?, faces?, previewPath?, critique?, error? }.
+ * { status, waiting?, meshPath?, verts?, faces?, previewPath?, critique?, error? }.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
     };
     return apiSuccess({
       status: job.status,
+      waiting: job.waiting,
       meshPath: r?.meshPath,
       verts: r?.verts,
       faces: r?.faces,

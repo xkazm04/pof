@@ -10,7 +10,9 @@
  */
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { processFailureReason, runLocalProcess, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import { gpuRun } from '@/lib/visual-gen/gpu-process';
+import { processFailureReason, type ProcessOutcome } from '@/lib/visual-gen/local-process';
+import type { OnWaiting } from '@/lib/visual-gen/process-lane';
 import { readMarkerBlock } from '@/lib/visual-gen/script-markers';
 
 export interface TriposrSpec {
@@ -123,6 +125,8 @@ type RunFn = (cmd: string, args: string[], timeoutMs: number) => Promise<Process
 
 export interface TriposrDeps {
   run?: RunFn;
+  /** Told when the run waits for the graphics card, and when its turn comes. */
+  onWaiting?: OnWaiting;
   fileExists?: (p: string) => boolean;
   now?: () => number;
   env?: Record<string, string | undefined>;
@@ -137,7 +141,7 @@ export async function runTriposr(spec: TriposrSpec, deps: TriposrDeps = {}): Pro
   const env = deps.env ?? process.env;
   const fileExists = deps.fileExists ?? existsSync;
   const now = deps.now ?? (() => Date.now());
-  const run = deps.run ?? defaultRun;
+  const run = deps.run ?? gpuRun(deps.onWaiting);
 
   const root = spec.triposrRoot ?? env.POF_TRIPOSR_ROOT;
   if (!root) return err('POF_TRIPOSR_ROOT not set (path to the TripoSR checkout with tsr/ + .venv/)');
@@ -168,9 +172,6 @@ export async function runTriposr(spec: TriposrSpec, deps: TriposrDeps = {}): Pro
     previewPath: parsed.previewPath,
     fidelityError: parsed.fidelityError,
     diagnostics: parsed.diagnostics,
-    durationMs: now() - start,
+    durationMs: now() - start - (outcome.waitedMs ?? 0),
   };
 }
-
-// ── default spawn seam: the shared local-process seam (tested in local-process.test.ts) ──
-const defaultRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });
