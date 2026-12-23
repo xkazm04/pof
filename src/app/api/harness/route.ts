@@ -36,6 +36,7 @@ import {
 } from '@/lib/harness/orchestrator';
 import type { CheckpointState } from '@/lib/harness/checkpoint';
 import { SCENARIOS, scenarioNames } from '@/lib/harness/scenarios';
+import { START_NUMBER_RULES, numberFieldError } from '@/lib/harness/start-fields';
 import { readJsonFileState } from '@/lib/harness/state-io';
 import type { HarnessCostTotals, ProgressEntry } from '@/lib/harness/types';
 import { reapStrandedRuns, getRun } from '@/lib/harness-runs-db';
@@ -274,13 +275,6 @@ export async function GET(request: NextRequest) {
 
 const START_STRING_FIELDS = ['projectPath', 'projectName', 'ueVersion', 'statePath', 'ueTestFilter'];
 const START_BOOLEAN_FIELDS = ['unlimited', 'checkpoint', 'ueTests', 'ueVisual', 'fork', 'replacePaused'];
-const START_NUMBER_FIELDS: { field: string; integer: boolean; max?: number }[] = [
-  { field: 'maxIterations', integer: true },
-  { field: 'targetPassRate', integer: false, max: 100 },
-  { field: 'sessionTimeoutMs', integer: false },
-  { field: 'budgetUsd', integer: false },
-  { field: 'maxConcurrent', integer: true },
-];
 
 /**
  * The first start field the run could not honour, by name. These reach `createDefaultConfig`
@@ -294,12 +288,9 @@ function startFieldError(body: Record<string, unknown>): string | null {
   for (const field of START_BOOLEAN_FIELDS) {
     if (body[field] != null && typeof body[field] !== 'boolean') return `${field} must be a boolean`;
   }
-  for (const { field, integer, max } of START_NUMBER_FIELDS) {
-    const v = body[field];
-    if (v == null) continue;
-    if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || (integer && !Number.isInteger(v)) || (max != null && v > max)) {
-      return `${field} must be a positive ${integer ? 'integer' : 'number'}${max != null ? ` of at most ${max}` : ''}`;
-    }
+  for (const [field, rule] of Object.entries(START_NUMBER_RULES)) {
+    const error = body[field] == null ? null : numberFieldError(field, body[field], rule);
+    if (error) return error;
   }
   return null;
 }
@@ -359,14 +350,6 @@ export async function POST(request: NextRequest) {
     if (body.themeDirective != null) {
       if (typeof body.themeDirective !== 'string' || body.themeDirective.length > THEME_DIRECTIVE_MAX) {
         return apiError(`themeDirective must be a string of at most ${THEME_DIRECTIVE_MAX} characters`, 400);
-      }
-    }
-    if (body.areaPassThreshold != null) {
-      const t = body.areaPassThreshold;
-      // Accepts a 0–1 fraction OR a 0–100 percent (normalizePassRatePercent
-      // canonicalizes downstream); reject non-finite / non-positive / >100.
-      if (typeof t !== 'number' || !Number.isFinite(t) || t <= 0 || t > 100) {
-        return apiError('areaPassThreshold must be a number in (0, 100] (a 0–1 fraction or a 0–100 percent)', 400);
       }
     }
     if (body.passRateBasis != null && body.passRateBasis !== 'verified' && body.passRateBasis !== 'self-reported') {

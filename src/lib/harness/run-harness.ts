@@ -46,8 +46,10 @@ import {
   type OrchestratorOptions,
   type RunIdentity,
 } from './index';
+import { normalizePassRatePercent } from './orchestrator';
 import type { GamePlan, HarnessConfig, PassRateBasis } from './types';
 import { SCENARIOS } from './scenarios';
+import { numberFieldError, START_NUMBER_RULES, type NumberRule } from './start-fields';
 
 // ── Scenario Registry ───────────────────────────────────────────────────────
 // Named scenarios swap the auto-generated registry plan for a curated set of
@@ -101,19 +103,14 @@ export interface CliOptions {
   errors: string[];
 }
 
-function optInt(args: Record<string, string>, key: string): number | undefined {
+/** A number flag under the rule the HTTP start applies: absent is undefined, anything unusable is an error. */
+function optNumber(args: Record<string, string>, key: string, rule: NumberRule, errors: string[]): number | undefined {
   const raw = args[key];
-  if (raw == null || raw === 'true') return undefined;
-  const n = parseInt(raw, 10);
-  return Number.isFinite(n) ? n : undefined;
-}
-
-function optFloat(args: Record<string, string>, key: string, errors: string[]): number | undefined {
-  const raw = args[key];
-  if (raw == null || raw === 'true') return undefined;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) {
-    errors.push(`--${key} must be a positive number (got "${raw}")`);
+  if (raw == null) return undefined;
+  const n = raw.trim() === '' ? NaN : Number(raw);
+  const error = numberFieldError(`--${key}`, n, rule);
+  if (error) {
+    errors.push(`${error} (got ${raw === 'true' ? 'no value' : `"${raw}"`})`);
     return undefined;
   }
   return n;
@@ -131,7 +128,7 @@ export function parseCliOptions(argv: string[]): CliOptions {
   const projectName = args['name'];
 
   const scenario = args['scenario'] && args['scenario'] !== 'true' ? args['scenario'] : undefined;
-  if (scenario && !SCENARIOS[scenario]) {
+  if (scenario && !Object.hasOwn(SCENARIOS, scenario)) {
     errors.push(`Unknown scenario "${scenario}". Available: ${Object.keys(SCENARIOS).join(', ')}.`);
   }
 
@@ -142,7 +139,7 @@ export function parseCliOptions(argv: string[]): CliOptions {
     else errors.push(`--pass-rate-basis must be "verified" or "self-reported" (got "${basisRaw}")`);
   }
 
-  const budgetUsd = optFloat(args, 'budget', errors);
+  const budgetUsd = optNumber(args, 'budget', START_NUMBER_RULES.budgetUsd, errors);
   const unlimited = args['unlimited'] === 'true';
   if (budgetUsd != null && unlimited) {
     errors.push('--budget and --unlimited are mutually exclusive — pick a cap or opt out of one.');
@@ -155,11 +152,11 @@ export function parseCliOptions(argv: string[]): CliOptions {
     statePath: args['state-path'] && args['state-path'] !== 'true'
       ? path.resolve(args['state-path'])
       : path.join(projectPath ?? '.', '.harness'),
-    maxIterations: optInt(args, 'max-iterations') ?? 100,
-    targetPassRate: optInt(args, 'target-pass-rate') ?? 90,
-    sessionTimeoutMs: optInt(args, 'timeout') ?? 30 * 60 * 1000,
-    concurrency: optInt(args, 'concurrency') ?? 4,
-    areaPassThreshold: optInt(args, 'area-threshold') || undefined,
+    maxIterations: optNumber(args, 'max-iterations', START_NUMBER_RULES.maxIterations, errors) ?? 100,
+    targetPassRate: optNumber(args, 'target-pass-rate', START_NUMBER_RULES.targetPassRate, errors) ?? 90,
+    sessionTimeoutMs: optNumber(args, 'timeout', START_NUMBER_RULES.sessionTimeoutMs, errors) ?? 30 * 60 * 1000,
+    concurrency: optNumber(args, 'concurrency', START_NUMBER_RULES.maxConcurrent, errors) ?? 4,
+    areaPassThreshold: optNumber(args, 'area-threshold', START_NUMBER_RULES.areaPassThreshold, errors),
     themeDirective: args['theme'] && args['theme'] !== 'true' ? args['theme'] : undefined,
     scenario,
     checkpoint: args['checkpoint'] === 'true',
@@ -268,7 +265,7 @@ Usage: npx tsx src/lib/harness/run-harness.ts \\
   --name <project-name> \\
   [--ue-version <version>]              engine version string (default 5.5)
   [--max-iterations <n>]                loop ceiling (default 100)
-  [--target-pass-rate <0-100>]          stop condition (default 90)
+  [--target-pass-rate <0-100>]          stop condition (default 90); 0.9 also means 90
   [--pass-rate-basis <basis>]           verified (default) | self-reported — which
                                         numerator the stop condition compares
   [--budget <usd>]                      spend cap; omitted → the default $25 cap
@@ -322,7 +319,7 @@ async function main() {
   console.log(`  UE Version:  ${opts.ueVersion}`);
   console.log(`  State:       ${statePath}`);
   console.log(`  Max Iter:    ${opts.maxIterations}`);
-  console.log(`  Target:      ${opts.targetPassRate}% pass rate (${opts.passRateBasis ?? 'verified'} basis)`);
+  console.log(`  Target:      ${normalizePassRatePercent(opts.targetPassRate)}% pass rate (${opts.passRateBasis ?? 'verified'} basis)`);
   console.log(`  Timeout:     ${(opts.sessionTimeoutMs / 60_000).toFixed(0)} min per session`);
   console.log(`  Concurrent:  ${opts.concurrency} sessions`);
   console.log(`  Budget:      ${opts.unlimited ? 'UNLIMITED (no cap)' : opts.budgetUsd != null ? `$${opts.budgetUsd.toFixed(2)}` : 'default cap ($25) — pass --unlimited to run uncapped'}`);

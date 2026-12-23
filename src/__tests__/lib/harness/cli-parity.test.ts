@@ -239,3 +239,34 @@ describe('console rate reporting is honest', () => {
     expect(formatRateLine(plan(0, 0, 0))).toBe('0/0 verified (0%) · self-reported 0/0 (0%)');
   });
 });
+
+// ── a wrong number is refused, not replaced ─────────────────────────────────
+
+describe('CLI numbers follow the rules POST /api/harness applies', () => {
+  const parse = (...extra: string[]) => parseCliOptions(['node', 'run-harness.ts', '--project', 'C:/p', '--name', 'P', ...extra]);
+
+  it('takes a target or area rate as a fraction or a percent', () => {
+    expect(configFromCliOptions(parse('--target-pass-rate', '0.9')).targetPassRate).toBe(90);
+    expect(configFromCliOptions(parse('--target-pass-rate', '85')).targetPassRate).toBe(85);
+    expect(parse('--area-threshold', '0.5').areaPassThreshold).toBe(0.5);
+  });
+
+  it.each([
+    ['--concurrency', '0'], ['--concurrency', '1.5'], ['--max-iterations', '0'], ['--max-iterations', 'abc'],
+    ['--max-iterations', '-3'], ['--timeout', 'abc'], ['--target-pass-rate', '0'], ['--target-pass-rate', '900'],
+    ['--area-threshold', 'high'], ['--budget', ''],
+  ])('refuses %s "%s" by name', (flag, value) => {
+    const { errors } = parse(flag, value);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(flag);
+  });
+
+  it('refuses a flag whose number was left out', () => {
+    expect(parse('--budget').errors.join()).toContain('--budget');
+    expect(parse('--max-iterations', '--unlimited').errors.join()).toContain('--max-iterations');
+  });
+
+  it('refuses a scenario name that is only an inherited property', () => {
+    expect(parse('--scenario', 'constructor').errors.join()).toContain('Unknown scenario');
+  });
+});
