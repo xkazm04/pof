@@ -102,7 +102,7 @@ export function runSimulation(config: SimulationConfig): SimulationResult {
 
   const xpCurve = generateXPCurve(config.maxLevel);
   const { faucets, sinks } = configuredFlows(config);
-  const items = DEFAULT_ITEMS;
+  const items = configuredItems(config);
 
   // Initialize agents
   const agents: AgentState[] = [];
@@ -458,6 +458,24 @@ export function configuredFlows(config: SimulationConfig): { faucets: EconomyFlo
     faucets: applyFlowOverrides(DEFAULT_FAUCETS, config.flowOverrides, mods.faucetMul),
     sinks: applyFlowOverrides(DEFAULT_SINKS, config.flowOverrides, mods.sinkMul),
   };
+}
+
+const ITEM_NUMBERS = ['buyPrice', 'sellPrice', 'levelScaling', 'dropWeight', 'minLevel'] as const;
+
+/** The items a config runs with: the shipped ones with the config's own numbers. Anything but a number of 0 or more is ignored. */
+export function configuredItems(config: SimulationConfig): EconomyItem[] {
+  const own = Array.isArray(config.itemOverrides) ? config.itemOverrides : [];
+  return DEFAULT_ITEMS.map((item) => {
+    const next = { ...item };
+    for (const ov of own) {
+      if (ov?.id !== item.id) continue;
+      for (const key of ITEM_NUMBERS) {
+        const n = configNumber(ov[key]);
+        if (n !== undefined && n >= 0) next[key] = n;
+      }
+    }
+    return next;
+  });
 }
 
 // ── Supply/Demand Tracking ──────────────────────────────────────────────────
