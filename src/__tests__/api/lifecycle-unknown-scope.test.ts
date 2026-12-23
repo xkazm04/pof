@@ -12,7 +12,7 @@ vi.hoisted(() => {
 
 import { GET, POST } from '@/app/api/catalog/lifecycle/route';
 import { seededEntities } from '@/lib/catalog/seed';
-import { getLifecycle } from '@/lib/catalog-db';
+import { getLifecycle, upsertLifecycle } from '@/lib/catalog-db';
 import { upsertArtifact } from '@/lib/pipeline-artifacts-db';
 
 const URL = 'http://localhost/api/catalog/lifecycle';
@@ -38,6 +38,12 @@ describe('/api/catalog/lifecycle: unknown scope', () => {
   it('refuses an entityId that is not a string instead of syncing the whole catalog', async () => {
     expect((await sync({ catalogId: 'items', entityId: 42 })).status).toBe(400);
     expect((await sync({ catalogId: 'items', entityId: '' })).status).toBe(400);
+  });
+
+  it('answers for an unregistered catalog that only holds lifecycle rows, as GET /api/catalog does', async () => {
+    upsertLifecycle({ catalogId: 'synthetic-rows', entityId: 'p1', lifecycle: 'generated', ueAssets: [] });
+    expect((await get('catalogId=synthetic-rows')).status).toBe(200);
+    expect((await get('catalogId=synthetic-rows&entityId=p1')).status).toBe(200);
   });
 
   it('still answers for a seed, and for an unseeded entity that holds artifacts', async () => {

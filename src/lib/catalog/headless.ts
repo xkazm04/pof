@@ -332,13 +332,13 @@ function derivedByEntity(catalogId: string, entityId?: string): Map<string, Deri
 }
 
 /**
- * Throw the 404 for a lifecycle scope nobody holds: a catalog with no pipeline, section or artifact,
+ * Throw the 404 for a lifecycle scope nobody holds: a catalog with no pipeline, section or stored row,
  * or an entity that is neither seeded nor stored. The derivation itself answers `planned` for any
  * string (in-process callers sync ids they just wrote), so the public route asks here first.
  */
 export function assertLifecycleScope(catalogId: string, entityId?: string): void {
   const known = !!getCatalogPipeline(catalogId) || CATALOG_SECTIONS.some((s) => s.catalogId === catalogId);
-  if (!known && !listArtifacts(catalogId).length) throw new CatalogNotFoundError(`Unknown catalog: ${catalogId}`);
+  if (!known && !listArtifacts(catalogId).length && !listLifecycle(catalogId).length) throw new CatalogNotFoundError(`Unknown catalog: ${catalogId}`);
   if (!entityId || listArtifacts(catalogId, entityId).length || getLifecycle(catalogId, entityId)) return;
   resolveEntity(catalogId, entityId);
 }
