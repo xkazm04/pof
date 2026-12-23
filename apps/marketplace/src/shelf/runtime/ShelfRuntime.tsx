@@ -128,7 +128,6 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
         }
         else if (key === 'real') open('real', arg || '0', actor);
         else if (key === 'cert') open('cert', arg, actor);
-        else if (key === 'top') window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
         return;
       }
       const link = target?.closest<HTMLAnchorElement>('a[data-turn]');

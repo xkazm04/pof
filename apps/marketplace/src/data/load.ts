@@ -36,11 +36,6 @@ export function getStageB(): readonly SampleGame[] {
   });
 }
 
-/** The note on the sample data ("SYNTHETIC SAMPLES ..."). Pages label the games as samples. */
-export function getGamesNote(): string {
-  return gamesFile.note;
-}
-
 /** All 16 genres in shelf order (eight decision story, then eight web action). */
 export function getGenres(framework?: FrameworkId): readonly Genre[] {
   return framework ? genres.filter((g) => g.framework === framework) : genres;
