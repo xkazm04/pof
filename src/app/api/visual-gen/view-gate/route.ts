@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
+import { writeTargetRefusal } from '@/app/api/visual-gen/_lib/writeTarget';
 import { startViewGateJob, type ViewGateMemberSpec } from '@/lib/visual-gen/view-gate-job-store';
 
 /**
@@ -15,7 +16,7 @@ import { startViewGateJob, type ViewGateMemberSpec } from '@/lib/visual-gen/view
  *
  * Body: { meshPath, subject?, referencePath? } or
  *       { members: [{ meshPath, name?, subject?, referencePath? }], … },
- *       views?, resolution?, outDir?
+ *       views?, resolution?, outDir? (inside `generated/` or the UE project)
  *
  * A member that supplies `referencePath` — the image the asset was generated FROM — is
  * additionally asked whether it DEPICTS that reference (`reference-conformance.ts`).
@@ -84,6 +85,10 @@ export async function POST(request: NextRequest) {
       outDir?: string;
     };
 
+    const outDir = body.outDir?.trim() || undefined;
+    const badTarget = outDir ? writeTargetRefusal('outDir', outDir) : null;
+    if (badTarget) return apiError(badTarget, 400);
+
     const members: ViewGateMemberSpec[] = body.members?.length
       ? body.members
       : body.meshPath?.trim()
@@ -121,7 +126,7 @@ export async function POST(request: NextRequest) {
       members,
       views: body.views,
       resolution: body.resolution,
-      outDir: body.outDir,
+      outDir,
     });
     return apiSuccess({ jobId, members: members.length }, 202);
   } catch (e) {

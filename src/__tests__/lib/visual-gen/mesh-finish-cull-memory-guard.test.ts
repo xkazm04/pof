@@ -26,7 +26,7 @@
  * failure mode itself. The runtime claim rests on reading the code: two `array('i')`
  * buffers of `len(vertices)` and `len(polygons)` entries, allocated once.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -161,6 +161,9 @@ describe('POST /api/visual-gen/mesh-finish refuses cullInterior', () => {
   // so the accept-path test exercises the route rather than a mocked filesystem.
   const HIGH_POLY = join(process.cwd(), 'scripts', 'visual-gen', 'pof_mesh_finish.py');
   const OUT = join(tmpdir(), 'pof-cull-guard', 'out.glb');
+  // A target must sit in generated/ or the UE project, so the temp folder stands in for the project.
+  beforeEach(() => { vi.stubEnv('POF_UE_UPROJECT', join(tmpdir(), 'Game.uproject')); });
+  afterEach(() => { vi.unstubAllEnvs(); });
 
   const post = async (body: unknown) => {
     const { POST } = await import('@/app/api/visual-gen/mesh-finish/route');

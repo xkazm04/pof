@@ -6,7 +6,7 @@
  * caller gave, with the length that implies. Real files, no mocked `fs` — the whole
  * claim is that something was written.
  */
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { readFileSync, rmSync, existsSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
@@ -15,7 +15,9 @@ import { join } from 'node:path';
 import { POST } from '@/app/api/visual-gen/linear-prop/route';
 
 const outDir = mkdtempSync(join(tmpdir(), 'pof-linear-prop-'));
-afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+// A target must sit in generated/ or the UE project, so this folder stands in for the project.
+vi.stubEnv('POF_UE_UPROJECT', join(outDir, 'Game.uproject'));
+afterAll(() => { vi.unstubAllEnvs(); rmSync(outDir, { recursive: true, force: true }); });
 
 const post = (body: unknown) =>
   new NextRequest('http://localhost/api/visual-gen/linear-prop', {

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
+import { writeTargetRefusal } from '@/app/api/visual-gen/_lib/writeTarget';
 import { generateLinearProp, toObj, type Vec3 } from '@/lib/visual-gen/generators/linear-prop';
 import { resolveLinearPropConfig } from '@/lib/visual-gen/linear-prop-routing';
 
@@ -14,7 +15,8 @@ import { resolveLinearPropConfig } from '@/lib/visual-gen/linear-prop-routing';
  * 3D generator. This is the alternative `POST /api/visual-gen/generate` names when it
  * refuses a linear subject — a refusal that pointed nowhere would just be a wall.
  *
- * Body: { from, to, slack?, radius?, segments?, sides?, name?, outDir? }
+ * Body: { from, to, slack?, radius?, segments?, sides?, name?, outDir? }; `outDir` must be inside
+ * `generated/` or the UE project.
  *
  * Synchronous, unlike every other generation route here: it is closed-form geometry, so
  * there is no minutes-long job to poll and no credit to spend. The anchors are required
@@ -73,6 +75,8 @@ export async function POST(request: NextRequest) {
     for (const key of ['name', 'outDir'] as const) {
       if (body[key] !== undefined && typeof body[key] !== 'string') return apiError(`${key} must be a string`, 400);
     }
+    const badTarget = body.outDir?.trim() ? writeTargetRefusal('outDir', body.outDir.trim()) : null;
+    if (badTarget) return apiError(badTarget, 400);
 
     const config = resolveLinearPropConfig({
       from: body.from as Vec3,

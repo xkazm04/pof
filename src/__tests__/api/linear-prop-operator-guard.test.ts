@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,9 @@ import { POST } from '@/app/api/visual-gen/linear-prop/route';
 
 /** `outDir` is a caller-chosen disk location, so this route takes the operator guard. */
 const outDir = mkdtempSync(join(tmpdir(), 'pof-linear-guard-'));
-afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+// A target must sit in generated/ or the UE project, so this folder stands in for the project.
+vi.stubEnv('POF_UE_UPROJECT', join(outDir, 'Game.uproject'));
+afterAll(() => { vi.unstubAllEnvs(); rmSync(outDir, { recursive: true, force: true }); });
 
 const BODY = JSON.stringify({ from: { x: 0, y: 0, z: 0 }, to: { x: 1, y: 0, z: 0 }, outDir });
 const post = (headers: Record<string, string>) =>

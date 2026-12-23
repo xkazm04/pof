@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
+import { writeTargetRefusal } from '@/app/api/visual-gen/_lib/writeTarget';
 import { startMeshFinishJob } from '@/lib/visual-gen/mesh-finish-job-store';
 import { ASSET_CLASS_IDS, polycountFor } from '@/lib/visual-gen/polycount-presets';
 import type { BakeMap, MirrorAxis } from '@/lib/visual-gen/mesh-finish';
@@ -17,6 +18,8 @@ import type { BakeMap, MirrorAxis } from '@/lib/visual-gen/mesh-finish';
  *
  * Body: { highPolyPath, outputPath?, assetClass?, targetFaces?, mirror?,
  *         unwrap?, bake?, bakeSize? }
+ *
+ * `outputPath` must be a .glb inside `generated/` or the UE project.
  *
  * `targetFaces` defaults to the asset class's authored budget (`polycount-presets`),
  * which is stated in TRIANGLES — the same unit the Tier-1 gate measures in, so the
@@ -105,7 +108,12 @@ export async function POST(request: NextRequest) {
     // (which also disables unwrap/bake inside the runner, and says why).
     const targetFaces = body.targetFaces ?? (assetClass ? polycountFor(assetClass)?.faceLimit : undefined);
 
-    const outputPath = body.outputPath?.trim() || defaultOutputPath(highPolyPath);
+    const named = body.outputPath?.trim();
+    if (named && !/\.glb$/i.test(named)) return apiError(`outputPath must name a .glb file (got "${named}")`, 400);
+    const badTarget = named ? writeTargetRefusal('outputPath', named) : null;
+    if (badTarget) return apiError(badTarget, 400);
+
+    const outputPath = named || defaultOutputPath(highPolyPath);
     // Blender writes the file but will not create its directory.
     mkdirSync(dirname(outputPath), { recursive: true });
 

@@ -500,6 +500,9 @@ writes checks where the request came from, first thing. Three checks exist:
   Refuses another website only, so the app's own pages keep saving when a token is set.
 - The page-token gates (`@/lib/game-status/gate`, `@/lib/voice/gate`): only the owner's click may do it.
 
+A folder or file a request asks a visual-gen route to WRITE goes through `writeTargetRefusal`
+(`src/app/api/visual-gen/_lib/writeTarget.ts`): inside `generated/` or the configured UE project, else a 400.
+
 `src/__tests__/api/cross-site-writes.test.ts` walks every `route.ts`: a new writer without a check fails there, and its
 `STILL_OPEN` list names the older ones that have none yet. That list may only get shorter.
 
