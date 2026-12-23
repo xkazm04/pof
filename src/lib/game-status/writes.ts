@@ -139,6 +139,12 @@ function readDecision(db: Database.Database, gameId: string, dimension: string):
   };
 }
 
+/** A problem's stored choices. Text that does not read is no choices, not an error: one row must not take the page down. */
+export function storedAction(text: string | null): ProblemAction | undefined {
+  if (!text) return undefined;
+  try { return ProblemActionSchema.safeParse(JSON.parse(text)).data; } catch { return undefined; }
+}
+
 /**
  * The state an asked decision goes back to when another one is asked. With a draft it is `proposed`. Without one it is
  * what it was before the ask: asking again about a settled answer must not reopen it.
@@ -659,7 +665,7 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
       dimension = p.dimension;
       if (kind === 'move') refuse('a problem cannot be moved; answer it or let Claude Code decide');
       if (kind === 'answer') {
-        const choices = p.action_json ? (JSON.parse(p.action_json) as ProblemAction).choices : [];
+        const choices = storedAction(p.action_json)?.choices ?? [];
         const c = choice ?? refuse('choice is required');
         const hit = choices.find((x) => x.label === c) ?? refuse(choices.length ? `choice must be one of: ${choices.map((x) => x.label).join(', ')}` : `problem ${p.id} offers no choices`);
         Object.assign(payload, { choice: hit.label, then: hit.then, applied: `Chose: ${hit.label}` });

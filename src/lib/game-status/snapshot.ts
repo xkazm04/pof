@@ -27,9 +27,9 @@ import {
   STATUS_SNAPSHOT_FORMAT, StatusViewSchema, UNLISTED_PROBLEM_IMPACT, orderedDimensions, readinessPct,
   ProductionSchema, WORK_MAX, WORK_WINDOW_MS, WorkRunSchema, type Production, type WorkRun,
   type AreaRollup, type AreaStatus, type Blocker, type DecisionState, type DecisionView, type Dominant, type HistoryEntry,
-  type HistoryKind, type Milestone, type ProblemAction, type Provenance, type StatusSnapshot, type StatusView,
+  type HistoryKind, type Milestone, type Provenance, type StatusSnapshot, type StatusView,
 } from '@pof-std/contracts';
-import { expireInbox } from './writes';
+import { expireInbox, storedAction } from './writes';
 import { readThoughts } from '@/lib/dispatch/thoughtStore';
 import {
   ensureStatusTables, getStatusDb, type DecisionRow, type EvidenceRow, type HistoryRow, type MetaRow, type ProblemRow,
@@ -170,7 +170,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     id: p.id, rank: i + 1, kind: p.kind, dimension: p.dimension, area: areaOf.get(p.dimension) ?? p.dimension.split('.')[0],
     severity: p.severity as Blocker['severity'], title: p.title, detail: p.detail ?? undefined, cause: p.cause ?? undefined,
     owner: p.owner ?? undefined, openedAt: p.opened_at,
-    action: p.action_json ? (JSON.parse(p.action_json) as ProblemAction) : undefined,
+    action: storedAction(p.action_json),
   }));
 
   const areas: AreaRollup[] = DEFAULT_DIMENSIONS.areas.map((a) => {

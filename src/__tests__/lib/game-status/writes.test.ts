@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getStatusDb } from '@/lib/game-status/statusDb';
+import { buildSnapshot } from '@/lib/game-status/snapshot';
 import {
   INBOX_TTL_MS, SUPERSEDED_NOTE, ackInbox, addEvidence, expireInbox, fixProblem, importAssets, listInbox, openProblem,
   recordOwnerAction, setMeta, writeDecision,
@@ -282,6 +283,17 @@ describe('validation', () => {
     writeDecision(g, { dimension: 'look.art', action: 'propose', proposal: 'Hand-drawn', source: 'design-doc' });
     writeDecision(g, { dimension: 'look.art', action: 'confirm' });
     expect(decision(g, 'look.art')).toMatchObject({ source: 'design-doc', answer: 'Hand-drawn', proposal: null });
+  });
+
+  it('a problem whose stored choices do not read is shown without them, and the page still builds', () => {
+    const g = freshGame();
+    onboard(g);
+    const p = openProblem(g, { kind: 'fps', dimension: 'tech.performance', severity: 'attention', title: 'Linux runs at 42 fps' });
+    if (!p.ok) throw new Error(p.error);
+    getStatusDb().prepare('UPDATE gs_problems SET action_json = ? WHERE id = ?').run('{"kind":', p.data.id);
+    const shown = buildSnapshot(g)?.blockers.find((x) => x.id === p.data.id);
+    expect(shown).toMatchObject({ title: 'Linux runs at 42 fps' });
+    expect(shown?.action).toBeUndefined();
   });
 
   it('problems open once and fix once', () => {
