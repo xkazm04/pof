@@ -229,7 +229,7 @@ const api = {
     collected: [...album.seen], variant: theme.variants[preferences.look]?.id, menu: panel.open,
   }),
 }
-declare global { interface Window { __game: typeof api } }
+declare global { interface Window { __game: { ready: boolean, state(): object } } }
 window.__game = api
 
 document.title = element('title').textContent = names.game

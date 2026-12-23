@@ -69,3 +69,7 @@ starter needs them; `SHAPE.md` documents each one.
    playable, for the headless check.
 5. **No network**: no fetch outside the game folder, no analytics, no fonts from the web.
 6. **Original**: genre conventions are fine; no names, characters, art or levels of an existing game.
+
+`standard/test/starters.test.ts` checks the parts a machine can read: the files, the manifest and theme, the
+imports, the pictures, the page references, and the rule and balance checks each starter ships. The
+Standard's type-check covers this folder too. Add a starter's own check to the list in that test.

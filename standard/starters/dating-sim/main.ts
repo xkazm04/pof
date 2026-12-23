@@ -39,7 +39,7 @@ function status() {
 }
 
 declare global {
-  interface Window { __game: { ready: boolean, state: typeof status } }
+  interface Window { __game: { ready: boolean, state(): object } }
 }
 window.__game = { ready: false, state: status }
 document.title = names.game

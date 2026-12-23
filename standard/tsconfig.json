@@ -8,5 +8,5 @@
       "@pof-std/engine-motion/previewNode": ["./packages/engine-motion/src/previewNode.ts"]
     }
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/harness/**/*", "test", "vitest.config.ts"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/harness/**/*", "test", "starters/**/*.ts", "vitest.config.ts"]
 }
