@@ -61,7 +61,7 @@ export function Studio3D() {
       className={labFontVars}
       style={{ display: 'flex', height: '100vh', overflowY: stacked ? 'auto' : undefined, flexDirection: 'column', background: 'var(--lab-bg)', color: 'var(--lab-ink)', fontFamily: 'var(--lab-font-body)' }}
     >
-      <header style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s1) var(--lab-s3)', flexWrap: 'wrap', minHeight: 44, flexShrink: 0, padding: '0 var(--lab-s4)', borderBottom: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }}>
+      <header style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s1) var(--lab-s3)', flexWrap: 'wrap', minHeight: 44, flexShrink: 0, padding: 'var(--lab-s2) var(--lab-s4)', boxSizing: 'border-box', borderBottom: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }}>
         <h1 style={{ margin: 0, fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', fontWeight: 400, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--lab-ink)' }}>PoF · 3D Studio</h1>
         <span style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-muted)' }}>preview generated assets before Unreal</span>
         {/* The studio is a full-page jump FROM the lab and had no way back — the only
