@@ -310,6 +310,13 @@ upgrade leaves the file as it was.
 `ALTER TABLE ... ADD COLUMN` for a new nullable column (the pattern used throughout `*-db.ts`). A store
 that owns its table calls `addMissingColumns(db, table, { name: declaration })` from `src/lib/db-utils.ts`,
 which looks again under the write lock, so two processes can not both add the column.
+
+**Reading a JSON column.** Never `JSON.parse` a cell inside `rows.map`: one damaged row would take the whole
+list. `parseJsonColumn(raw, fallback, where)` (`src/lib/db-utils.ts`) reads a damaged cell, or JSON of another
+kind than the fallback, as the fallback and logs the table, row and column. In SQL, guard `json_extract` and
+`json_type` with `json_valid`: they fail the whole statement on one bad cell. Where an empty value would read
+as good news (an AI test without steps, an artifact's verdict), show the row as an error instead, and where a
+save would write over the damaged text, keep the text first (`project_progress_damaged`).
 SQLite cannot alter a `CHECK` constraint or drop `NOT NULL` in place, so widening either needs a
 **table rebuild** — create the new shape under a `__rebuild` suffix, copy every row, count the copy
 against the original *inside the same transaction* (a mismatch throws and rolls back, leaving the old
