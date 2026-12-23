@@ -273,6 +273,8 @@ function Stage(props: PlanViewProps) {
 
   const tipRoom = tip && level !== 'overview' ? sums.find((s) => s.id === tip.id) : undefined;
   const word = (g: string) => info.get(g)?.label ?? g;
+  /** The plan's one tab stop. A room a refresh took away, or a stop the other level draws, hands it to the Hall. */
+  const stop = focusId.startsWith('fig:') || stops(plan, groups, level === 'overview').some((x) => x.id === focusId) ? focusId : 'fig:waiting';
 
   return (
     <main ref={stageRef} className={p.stage} data-ready={size && ready ? 'true' : 'false'}>
@@ -286,16 +288,16 @@ function Stage(props: PlanViewProps) {
           const lensOn = !!lens && (lens === 'blocked' ? r.s.blocked > 0 : lens === 'needs' ? !!f?.needs : lens === 'held' ? (f?.held ?? 0) > 0 : lens === 'shared' ? wholeShared(r.s.shared) : r.s.state === lens);
           return (
             <RoomTile key={`${gameId}:${r.id}`} room={r} box={box} measure={measure} groupLabel={word(r.group)} art={art} img={img} flags={f} agent={a} change={changes.get(r.id)}
-              lensOn={lensOn} wingOn={wing === r.group} lit={lit === r.id} tabbable={focusId === `room:${r.id}` && level !== 'overview'}
+              lensOn={lensOn} wingOn={wing === r.group} lit={lit === r.id} tabbable={stop === `room:${r.id}`}
               ping={ping === r.id} onOpen={openRoom} onHover={showTip} onFocusRoom={onFocusRoom} />
           );
         })}
         {groups.map((G) => (
           <GroupTile key={`${gameId}:${G.group}`} G={G} info={info.get(G.group) ?? { id: G.group, label: G.group, long: G.group }} box={cur.groups[G.group] ?? NO_BOX} measure={measure} art={art}
-            flags={flags} tabbable={focusId === `grp:${G.group}` && level === 'overview'} onOpen={openGroup} onFocusGroup={onFocusGroup} />
+            flags={flags} tabbable={stop === `grp:${G.group}`} onOpen={openGroup} onFocusGroup={onFocusGroup} />
         ))}
         <HallCell key={`${gameId}:hall`} cell={plan.hall} hall={l0.hall} asOf={l0.asOf} demo={demo} waiting={props.waiting} asks={asks} held={hall.held.length} W={cur.hall.W} H={cur.hall.H} measure={measure} art={art}
-          focusFig={focusId.startsWith('fig:') ? (focusId.slice(4) as HallFig) : (level === 'overview') !== focusId.startsWith('grp:') ? 'waiting' : null} ping={ping === 'hall'}
+          focusFig={stop.startsWith('fig:') ? (stop.slice(4) as HallFig) : null} ping={ping === 'hall'}
           onOpen={openHall} onOpenItem={openItem} onFocusFig={onFocusFig} />
       </div>
       <div ref={signRef} className={p.signs} data-level={level} data-lensing={lens ? true : undefined}>

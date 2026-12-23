@@ -113,6 +113,21 @@ describe('another game on the plan', () => {
   });
 });
 
+describe('a refresh that takes the focused room away', () => {
+  it('leaves the plan one tab stop, on the Hall', async () => {
+    const handle = createRef<PlanHandle>(), p = propsOf('pof', { handle }), { container: c, rerender } = render(<PlanView {...p} />);
+    await frames();
+    act(() => handle.current?.returnTo({ room: 'bestiary' }));
+    await frames();
+    const tabs = () => [...c.querySelectorAll<HTMLElement>('[data-id][tabindex="0"], [data-fig][tabindex="0"], [data-group][tabindex="0"]')].map((x) => x.dataset.id ?? x.dataset.fig);
+    expect(tabs()).toEqual(['bestiary']);
+    const l0 = { ...p.l0, areas: p.l0.areas.filter((a) => a.id !== 'bestiary') };
+    rerender(<PlanView {...p} l0={l0} model={buildPlanModel(l0)} />);
+    await frames();
+    expect(tabs()).toEqual(['waiting']);
+  });
+});
+
 describe('the mark of what changed since the last visit', () => {
   it('is settled by any way into the room, not only by its tile', async () => {
     const handle = createRef<PlanHandle>(), p = propsOf('pof', { handle }), room = p.model.sums.find((s) => s.state === 'measured' && (s.value ?? 0) > 5 && !s.money);
