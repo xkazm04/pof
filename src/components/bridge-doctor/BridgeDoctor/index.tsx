@@ -30,7 +30,7 @@ import {
 import { CHANNEL_ORDER } from './constants';
 import { formatRelative } from './helpers';
 import { RestorePanel } from './RestorePanel';
-import { diffConfig, editorSideChannels, implicatedChannels } from './restorePlan';
+import { channelSettingsChanged, diffConfig, editorSideChannels, implicatedChannels } from './restorePlan';
 import { OverallPill, PortInput, SettingInput } from './parts';
 import { ChannelRow } from './ChannelRow';
 
@@ -111,6 +111,11 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
   }, [beginRun, endRun]);
 
   const diff = useMemo(() => (lastKnownGood ? diffConfig(cfg, lastKnownGood) : []), [cfg, lastKnownGood]);
+  // A result speaks for the address it was run against, not for one typed in since.
+  const untested = useMemo(
+    () => new Set(latest ? CHANNEL_ORDER.filter((id) => channelSettingsChanged(id, cfg, latest.config)) : []),
+    [cfg, latest],
+  );
   const channelNote = useMemo(() => {
     const note: Partial<Record<ChannelId, string>> = {};
     for (const id of implicatedChannels(latest, diff)) note[id] = 'differs from last good config';
@@ -150,6 +155,8 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
           <span role="status" aria-live="polite" className="min-w-0">
             {running ? (
               <span className="sr-only">Probing all three bridge channels…</span>
+            ) : latest && untested.size > 0 ? (
+              <span className="ml-1 text-[11px] text-text-muted">Settings changed. Run diagnostics again.</span>
             ) : latest ? (
               <OverallPill report={latest} />
             ) : null}
@@ -223,7 +230,7 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
           <ChannelRow
             key={id}
             id={id}
-            result={latest?.channels[id] ?? null}
+            result={untested.has(id) ? null : latest?.channels[id] ?? null}
             running={running}
             cfg={cfg}
             note={channelNote[id]}

@@ -34,6 +34,12 @@ const CHANNEL_FIELDS: Record<ChannelId, ConfigChange['field'][]> = {
   'ws-live-state': ['host', 'wsPort'],
 };
 
+/** True when the settings this channel uses are no longer the ones `tested` was run with. */
+export function channelSettingsChanged(id: ChannelId, live: ProbeConfig, tested: ProbeConfig): boolean {
+  const changed = new Set<string>(diffConfig(live, { ...tested, authToken: tested.authToken ?? '' }).map((c) => c.field));
+  return CHANNEL_FIELDS[id].some((f) => changed.has(f));
+}
+
 /** Failed channels whose own settings differ from the last-known-good config (settings drift). */
 export function implicatedChannels(report: DiagnosticsReport | null, diff: ConfigChange[]): ChannelId[] {
   if (!report) return [];
