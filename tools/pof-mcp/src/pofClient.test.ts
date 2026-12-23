@@ -111,9 +111,9 @@ test('a refused operator token says where the token goes, and never prints it', 
     assert.match(wrong.message, /POF_OPERATOR_TOKEN is set but/);
     assert.doesNotMatch(wrong.message, /s3cret/);
   });
-  // The editor bridge has a 401 of its own, which this token has nothing to do with.
-  await withServer((_q, res) => json(res, 401, { success: false, error: 'the bridge refused the auth token' }), async (origin) => {
-    assert.equal((await failure(createPofClient(origin, {}).get('/api/pof-bridge/status'))).message, 'the bridge refused the auth token');
+  // A route may have a 401 of its own, which this token has nothing to do with.
+  await withServer((_q, res) => json(res, 401, { success: false, error: 'the provider refused the key' }), async (origin) => {
+    assert.equal((await failure(createPofClient(origin, {}).get('/api/x'))).message, 'the provider refused the key');
   });
 });
 

@@ -1,16 +1,16 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { TOOLS } from './tools/index.js';
-import { connectMcp, backendReachable, ORIGIN, type McpHandle } from './harness.js';
+import { LOCAL_ONLY } from './coverage.js';
+import { connectMcp, backendReachable, anyGame, exampleCall, ORIGIN, type McpHandle } from './harness.js';
 
 /**
- * Layer 1 — contract. Every tool that ships a static `example` is invoked through the real
- * MCP server against the running backend; we assert it returns without error and yields a
- * structured payload. These are the documented, doc-backing examples (Goal 1) and they also
- * prove each route works end-to-end through the adapter. Skips cleanly if the backend is down.
+ * The contract with a running Poof. Every tool with a static `example` is called through the real MCP server: it must
+ * answer without error and with a structured payload. The same examples are the ones TOOLS-REFERENCE.md shows. All of
+ * them read. Skips cleanly when Poof is not running.
  */
 const UP = await backendReachable();
-const skip = UP ? false : `PoF backend not reachable at ${ORIGIN} — start the dev server (npm run dev)`;
+const game = UP ? await anyGame() : null;
 
 let mcp: McpHandle;
 before(async () => {
@@ -21,13 +21,14 @@ after(async () => {
 });
 
 for (const tool of TOOLS.filter((t) => t.example)) {
+  const args = exampleCall(tool, game);
+  const skip = !UP ? `Poof is not reachable at ${ORIGIN}: start it (npm run dev -- -p 3001) or set POF_APP_ORIGIN`
+    : args === null ? 'this Poof holds no game' : false;
   test(`contract: ${tool.name}`, { skip }, async () => {
-    const res = await mcp.call(tool.name, tool.example!.args);
+    const res = await mcp.call(tool.name, args!);
     assert.equal(res.isError, false, `${tool.name} errored: ${res.text.slice(0, 300)}`);
-    assert.notEqual(res.json, undefined, `${tool.name}: response was not JSON: ${res.text.slice(0, 200)}`);
-    assert.ok(
-      typeof res.json === 'object' || Array.isArray(res.json),
-      `${tool.name}: expected an object/array payload`,
-    );
+    // Only a tool that answers from its own process may answer in prose (the guide).
+    if (res.json === undefined && tool.name in LOCAL_ONLY) return void assert.ok(res.text.length > 100);
+    assert.equal(typeof res.json, 'object', `${tool.name}: expected an object or a list, got ${res.text.slice(0, 200)}`);
   });
 }

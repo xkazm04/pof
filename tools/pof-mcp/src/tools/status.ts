@@ -1,9 +1,9 @@
-import { type ToolDef, reqStr, optStr, gameIdArg, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
+import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 
 /**
  * The status family (Floor Plan WP2, 2026-12-17): the tools the owner's own LLM agent uses to onboard a game into
- * Poof's project status and keep it current. A thin adapter over `/api/games/[gameId]/status/*` and `/api/games`
- * (registration). The data plane, its rules and its routes are documented in `docs/architecture/project-status.md`.
+ * Poof's project status and keep it current. A thin adapter over `/api/games/[gameId]/status/*`, `/api/games`
+ * (registration) and `/api/games/[gameId]/where` (the counted strip of where a game stands). The data plane, its rules and its routes are documented in `docs/architecture/project-status.md`.
  *
  * pof-mcp cannot import app code, so the wire vocabulary below is MIRRORED from its one authority:
  * `STATUS_WRITE_OPS` from `src/app/api/games/[gameId]/status/write/route.ts`, `DECISION_ACTIONS` from
@@ -59,6 +59,7 @@ export const statusPaths = {
   inbox: (g: string) => `/api/games/${g}/status/inbox${qs({ state: 'pending' })}`,
   ack: (g: string) => `/api/games/${g}/status/inbox/ack`,
   register: () => '/api/games',
+  where: (g: string) => `/api/games/${g}/where`,
 } as const;
 
 /** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
@@ -616,7 +617,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       'The owner\'s pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision or problem (`target`), and what to do next (`todo`). '
       + 'Call it at the start of every turn. For each click, bring dependent decisions, problems and files into line, then settle it with poof_inbox_ack. This read never acks anything.',
     inputSchema: obj({ gameId: GAME_ID }, ['gameId']),
-    example: { args: { gameId: 'gtai' }, note: 'Read-only; an empty inbox answers pending: 0.' },
+    example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; an empty inbox answers pending: 0.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
       const res = await pof.get(statusPaths.inbox(gameId));
@@ -660,5 +661,15 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'A repeat registration of the same folder changes nothing. A refusal (missing or invalid manifest, built-in or taken id) comes back as an error with its reason.',
     inputSchema: obj({ root: { type: 'string', description: 'Absolute path of the game\'s root folder (the one holding pof.game.json).' } }, ['root']),
     handler: async (args, pof) => pof.post(statusPaths.register(), { root: reqStr(args, 'root') }),
+  },
+  {
+    name: 'pof_game_where',
+    annotations: readOnly('Game: where it stands'),
+    description:
+      'Where a game stands right now: the game repo\'s main tip, the newest night with a page, open decisions and unjudged art, each counted by its own reader. '
+      + 'A reader that failed is named in `problems` and its figure is OMITTED (absent = unknown, never 0).',
+    inputSchema: obj({ game: GAME_ID }, ['game']),
+    example: { args: { game: EXAMPLE_GAME }, note: 'Read-only; a reader that cannot reach the game repo names itself in `problems` instead of failing.' },
+    handler: async (args, pof) => pof.get(statusPaths.where(gameIdArg(args, 'game'))),
   },
 ];

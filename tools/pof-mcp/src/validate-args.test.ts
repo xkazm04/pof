@@ -7,7 +7,7 @@ import { connectMcp } from './harness.js';
 /**
  * The published schema is a contract the server keeps: a call that breaks it is answered with what is wrong and
  * what is accepted. It used to reach the handler, which left the bad value out and answered a different question
- * (`projectpath` read the unscoped rows, `limit: "5"` the default page).
+ * (`explorationid` listed everything, `limit: "5"` gave the default page).
  */
 
 const tool = (name: string) => {
@@ -18,38 +18,40 @@ const tool = (name: string) => {
 const errorOf = (name: string, args: Record<string, unknown>) => argumentError(tool(name), args);
 
 test('an unknown argument is refused, naming the likely one and what is accepted', () => {
-  const e = errorOf('pof_package_history', { action: 'list', projectpath: 'C:/G' });
-  assert.match(e ?? '', /unknown argument "projectpath"/);
-  assert.match(e ?? '', /did you mean "projectPath"\?/);
-  assert.match(e ?? '', /Accepted: .*limit/);
+  const e = errorOf('pof_decide_list', { gameId: 'my-game', explorationid: 'ex-1' });
+  assert.match(e ?? '', /unknown argument "explorationid"/);
+  assert.match(e ?? '', /did you mean "explorationId"\?/);
+  assert.match(e ?? '', /Accepted: .*dimension/);
 });
 
 test('a wrong type is refused, naming the type wanted and the value sent', () => {
-  assert.match(errorOf('pof_harness_runs', { limit: '5' }) ?? '', /"limit" must be a number; got the string "5"/);
-  assert.match(errorOf('pof_harness_start', { projectPath: 'C:/G', projectName: 'G', ueVersion: '5.7', unlimited: 'true' }) ?? '', /"unlimited" must be true or false/);
-  assert.match(errorOf('pof_drain_gates', { entityIds: 'item-1' }) ?? '', /"entityIds" must be an array/);
-  assert.match(errorOf('pof_drain_gates', { catalogId: 'items', entityIds: ['a', 7] }) ?? '', /"entityIds\[1\]" must be a string/);
+  const run = { mode: 'attempts', kind: 'text', prompt: 'p', outDir: 'C:/out' };
+  assert.equal(errorOf('pof_council_run', run), null);
+  assert.match(errorOf('pof_council_runs', { limit: '5' }) ?? '', /"limit" must be a number; got the string "5"/);
+  assert.match(errorOf('pof_council_run', { ...run, blind: 'true' }) ?? '', /"blind" must be true or false/);
+  assert.match(errorOf('pof_council_run', { ...run, refs: 'C:/a.png' }) ?? '', /"refs" must be an array/);
+  assert.match(errorOf('pof_council_run', { ...run, refs: ['C:/a.png', 7] }) ?? '', /"refs\[1\]" must be a string/);
   assert.match(errorOf('poof_status_write', { gameId: 'my-game', op: 'recordMetric', value: true }) ?? '', /"value" must be a string or a number/);
 });
 
 test('a value outside a closed list is refused with the list', () => {
-  assert.match(errorOf('pof_gate_evidence', { catalogId: 'items', tier: 'l3' }) ?? '', /"tier" must be one of: L3, L4; got "l3"/);
+  assert.match(errorOf('poof_inbox_ack', { gameId: 'my-game', id: 'ib-1', state: 'Applied', note: 'n' }) ?? '', /"state" must be one of: applied, failed; got "Applied"/);
 });
 
 test('a missing required argument is named, and every problem is reported at once', () => {
-  const e = errorOf('pof_get_step', { catalogId: 'items', stepp: 'x' }) ?? '';
-  for (const part of ['"entityId" is required', '"step" is required', 'unknown argument "stepp"']) assert.ok(e.includes(part), `${part} missing from: ${e}`);
+  const e = errorOf('pof_decide_open', { gameId: 'my-game', dimention: 'x' }) ?? '';
+  for (const part of ['"dimension" is required', '"question" is required', 'unknown argument "dimention"']) assert.ok(e.includes(part), `${part} missing from: ${e}`);
 });
 
 test('null for an optional argument means not given', () => {
-  assert.equal(errorOf('pof_harness_runs', { limit: null, project: undefined }), null);
+  assert.equal(errorOf('pof_council_runs', { limit: null, origin: undefined }), null);
 });
 
-test('a document may be an object or its JSON string, and a build id a number or a string', () => {
+test('a document may be an object or its JSON string, and a measured value a number or a string', () => {
   assert.equal(errorOf('pof_story_import', { document: '{}' }), null);
   assert.equal(errorOf('pof_story_import', { document: {} }), null);
-  assert.equal(errorOf('pof_package_history', { action: 'get', id: 12 }), null);
-  assert.equal(errorOf('pof_package_history', { action: 'get', id: '12' }), null);
+  assert.equal(errorOf('poof_status_write', { gameId: 'my-game', op: 'recordMetric', id: 'fps', value: 60 }), null);
+  assert.equal(errorOf('poof_status_write', { gameId: 'my-game', op: 'recordMetric', id: 'engine', value: '4.7' }), null);
 });
 
 test('every recorded example satisfies the schema of its own tool', () => {
@@ -59,10 +61,10 @@ test('every recorded example satisfies the schema of its own tool', () => {
 test('a bad call is refused over stdio before any route is asked', async () => {
   const mcp = await connectMcp({ POF_APP_ORIGIN: 'http://127.0.0.1:1' });
   try {
-    const res = await mcp.call('pof_list_entities', { catalogid: 'items' });
+    const res = await mcp.call('pof_council_get', { runid: 'cr-1' });
     assert.equal(res.isError, true);
-    assert.match(res.text, /pof_list_entities/);
-    assert.match(res.text, /did you mean "catalogId"\?/);
+    assert.match(res.text, /pof_council_get/);
+    assert.match(res.text, /did you mean "runId"\?/);
     assert.doesNotMatch(res.text, /not reachable/, 'the call reached the client');
   } finally {
     await mcp.close();

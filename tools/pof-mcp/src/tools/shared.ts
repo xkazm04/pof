@@ -6,8 +6,7 @@ import type { PofClient } from '../pofClient.js';
  * irreversible. They are CLAIMS this server makes about itself, not a security property:
  * a host may relax friction on a trusted server's read-only tools; it must never treat
  * the hint as proof. Published honestly and pinned to behaviour by annotations.test.ts,
- * which drives every read-only tool against a recording client and refuses a POST to
- * any route not allow-listed (with a reason) in `coverage.ts` → READ_ONLY_POST.
+ * which drives every read-only tool against a recording client and refuses any POST.
  */
 export interface ToolAnnotations {
   title: string;
@@ -17,16 +16,16 @@ export interface ToolAnnotations {
   openWorldHint: boolean;
 }
 
-/** A tool that changes nothing on the backend, the editor, or disk — safe to repeat. */
+/** A tool that changes nothing in the app or on disk — safe to repeat. */
 export function readOnly(title: string): ToolAnnotations {
   return { title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 }
 
 /**
  * A tool that writes, spawns, or spends. `destructive` = it can overwrite or flip state
- * that is not additive (verdicts, a UE project's code); `idempotent` = repeating the same
+ * that is not additive (a stored answer, a running seat); `idempotent` = repeating the same
  * call with the same arguments has no further effect; `openWorld` = it reaches beyond the
- * local backend/editor (an autonomous Claude session that spends API budget).
+ * local app (a council run, which spends model calls).
  */
 export function writes(
   title: string,
@@ -50,9 +49,9 @@ export interface ToolDef {
   annotations: ToolAnnotations;
   handler: (args: Record<string, unknown>, pof: PofClient) => Promise<unknown>;
   /**
-   * A safe, read-only example invocation. The contract test records it to
-   * `examples/<tool>.json` (→ TOOLS-REFERENCE.md) and asserts its shape. Omit for
-   * write/expensive/live tools — those get bespoke recorded cases or an EXAMPLE_SKIP reason.
+   * A safe, read-only example invocation. The contract test calls it against a running Poof and
+   * TOOLS-REFERENCE.md shows it with its answer. Omit it for a tool that writes, spends or needs an
+   * id a fresh database does not have, and give the reason in `coverage.ts` → EXAMPLE_SKIP.
    */
   example?: { args: Record<string, unknown>; note?: string };
 }
@@ -73,20 +72,14 @@ export function optNum(args: Record<string, unknown>, key: string): number | und
 /**
  * An explicitly STATED boolean, or undefined when the caller said nothing.
  *
- * Deliberately three-valued: several PoF routes default a boolean to `true` (the
- * Tier-0 input gate runs unless opted out), so forwarding a missing flag as `false`
- * would silently disable a credit-saving default for every agent that never set it.
+ * Deliberately three-valued: a route may default a flag to `true`, and forwarding a missing
+ * one as `false` would switch that off for every agent that never set it.
  */
 export function optBool(args: Record<string, unknown>, key: string): boolean | undefined {
   const v = args[key];
   return typeof v === 'boolean' ? v : undefined;
 }
 
-export function reqObj(args: Record<string, unknown>, key: string): Record<string, unknown> {
-  const v = args[key];
-  if (v == null || typeof v !== 'object' || Array.isArray(v)) throw new Error(`"${key}" (object) is required`);
-  return v as Record<string, unknown>;
-}
 /** Mirrors `GAME_ID_PATTERN` (`src/lib/games/types.ts`, the `pof.game/1` slug rule); status.test.ts guards the mirror. */
 export const GAME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
@@ -97,6 +90,9 @@ export function gameIdArg(args: Record<string, unknown>, key: 'gameId' | 'game' 
   return g;
 }
 
+/** The game id the examples name. No Poof has to hold it: a live run puts one it does hold in its place (`harness.ts`). */
+export const EXAMPLE_GAME = 'my-game';
+
 export function qs(params: Record<string, string | number | undefined>): string {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '') sp.set(k, String(v));
@@ -104,64 +100,8 @@ export function qs(params: Record<string, string | number | undefined>): string 
   return s ? `?${s}` : '';
 }
 
-/**
- * The `projectPath` parameter every project-scoped tool declares.
- *
- * PoF scopes its project-owned tables with ONE own-plus-legacy rule
- * (`src/lib/project-id.ts` → `projectScopeSql`): a NAMED project sees its own rows
- * plus the unattributed legacy rows (`project_id = ''`), and an UNSCOPED caller sees
- * ONLY the legacy set — it does NOT silently get everything. A tool that declares no
- * project at all cannot be scoped even deliberately, which is how four headless tools
- * came to answer "0 of 165" after wave 16 attributed every row to a project.
- *
- * Stated EXPLICITLY by the caller and forwarded verbatim — never inferred server-side.
- */
-export const PROJECT_PATH = {
-  type: 'string',
-  description:
-    "Absolute UE project path (or the normalized projectId) to scope this read to — that project's rows PLUS the unattributed legacy rows. Stated EXPLICITLY, never inferred server-side. Omit only when you deliberately want the legacy/unattributed view; the response always says which view you got.",
-} as const;
-
-/** What a project-scoped read could and could NOT see, carried in the tool's own response. */
-export interface ScopeDisclosure {
-  projectPath: string | null;
-  scoped: boolean;
-  note: string;
-  counts?: unknown;
-}
-
-/**
- * Build the disclosure block. `subject` names the rows in the agent's own vocabulary
- * ("features", "builds"), and `unscopedNote` overrides the default legacy-only text for
- * the routes whose unscoped read is genuinely global (the GDD synthesis).
- *
- * `counts` is always the BACKEND's own scope report — never recomputed here, so the
- * disclosure cannot disagree with the read it describes. A missing/failed report is
- * reported in place rather than swallowed: an agent must never read "0 rows" as
- * "nothing exists" when the truth is "another project owns them".
- */
-export function scopedRead(
-  projectPath: string | undefined,
-  subject: string,
-  opts: { unscopedNote?: string; counts?: unknown } = {},
-): ScopeDisclosure {
-  const note = projectPath
-    ? `Scoped to project "${projectPath}": this read sees that project's ${subject} PLUS the unattributed legacy rows (project_id = '').`
-    : opts.unscopedNote
-      ?? `UNSCOPED — no projectPath was given, so this read sees ONLY the unattributed legacy rows (project_id = ''), NOT every ${subject}. Rows owned by a named project are excluded. Pass projectPath to see a project's own ${subject}.`;
-  return { projectPath: projectPath ?? null, scoped: !!projectPath, note, counts: opts.counts };
-}
-
-/** Pull the backend's own `scope` block out of a route payload, saying so when it has none. */
-export function backendScope(result: unknown): unknown {
-  if (result && typeof result === 'object' && 'scope' in result) return (result as { scope: unknown }).scope;
-  return { error: 'the backend returned no scope report for this read — its row counts per project are unknown' };
-}
-
 export const STR = { type: 'string' } as const;
-export const NUM = { type: 'number' } as const;
 export const BOOL = { type: 'boolean' } as const;
-export const OBJ = { type: 'object' } as const;
 
 export function obj(properties: Record<string, unknown>, required: string[] = []) {
   return { type: 'object', properties, required, additionalProperties: false };

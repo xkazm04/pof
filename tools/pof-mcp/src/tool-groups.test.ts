@@ -32,9 +32,9 @@ test('unset / blank / "all" advertise the whole surface — gating is opt-in', (
 });
 
 test('a subset advertises only those groups, plus the meta tool', () => {
-  const advertised = names(advertisedTools('pipeline,ue'));
+  const advertised = names(advertisedTools('status,decide'));
   const expected = names([
-    ...TOOL_GROUPS.filter((g) => g.name === 'pipeline' || g.name === 'ue').flatMap((g) => g.tools),
+    ...TOOL_GROUPS.filter((g) => g.name === 'status' || g.name === 'decide').flatMap((g) => g.tools),
     { name: 'pof_tool_groups' },
   ]);
   assert.deepEqual(advertised, expected);
@@ -44,36 +44,36 @@ test('a subset advertises only those groups, plus the meta tool', () => {
 
 test('an all-unknown spec falls back to the full surface rather than to nothing', () => {
   // A typo must never strip an autonomous run of its whole tool surface.
-  const res = resolveEnabledGroups('pipelines,harnes');
+  const res = resolveEnabledGroups('statuses,decid');
   assert.deepEqual(res.enabled, GROUP_NAMES);
-  assert.deepEqual(res.unknown, ['pipelines', 'harnes']);
-  assert.deepEqual(names(advertisedTools('pipelines,harnes')), names(TOOLS));
+  assert.deepEqual(res.unknown, ['statuses', 'decid']);
+  assert.deepEqual(names(advertisedTools('statuses,decid')), names(TOOLS));
 });
 
 test('unknown names beside known ones are reported, not silently dropped', () => {
-  const res = resolveEnabledGroups('pipeline,nope');
-  assert.deepEqual(res.enabled, ['pipeline']);
+  const res = resolveEnabledGroups('status,nope');
+  assert.deepEqual(res.enabled, ['status']);
   assert.deepEqual(res.unknown, ['nope']);
-  const report = groupReport('pipeline,nope');
+  const report = groupReport('status,nope');
   assert.deepEqual((report as { unknownGroupsInEnv?: string[] }).unknownGroupsInEnv, ['nope']);
 });
 
 test('a hidden tool is refused, not silently callable', () => {
-  const hidden = TOOL_GROUPS.find((g) => g.name === 'sims')!.tools[0].name;
-  const vis = toolVisibility(hidden, 'pipeline');
-  assert.deepEqual(vis, { known: true, visible: false, group: 'sims' });
+  const hidden = TOOL_GROUPS.find((g) => g.name === 'council')!.tools[0].name;
+  const vis = toolVisibility(hidden, 'status');
+  assert.deepEqual(vis, { known: true, visible: false, group: 'council' });
   assert.equal(toolVisibility(hidden, undefined).visible, true, 'visible when ungated');
-  assert.equal(toolVisibility('pof_tool_groups', 'pipeline').visible, true, 'the meta tool is never gated');
+  assert.equal(toolVisibility('pof_tool_groups', 'status').visible, true, 'the meta tool is never gated');
   assert.equal(toolVisibility('pof_not_a_tool', undefined).known, false);
 });
 
 test('the report names what a trimmed session is missing, by tool', () => {
-  const r = groupReport('pipeline') as {
+  const r = groupReport('status') as {
     hiddenGroups: string[];
     hiddenToolCount: number;
     groups: { group: string; enabled: boolean; tools: string[] }[];
   };
-  assert.deepEqual(r.hiddenGroups.sort(), GROUP_NAMES.filter((g) => g !== 'pipeline').sort());
+  assert.deepEqual(r.hiddenGroups.sort(), GROUP_NAMES.filter((g) => g !== 'status').sort());
   assert.ok(r.hiddenToolCount > 0);
   // Hidden groups still list their tools — the point is to be able to NAME the gap.
   for (const g of r.groups.filter((g) => !g.enabled)) assert.ok(g.tools.length > 0, `${g.group} lists no tools`);
@@ -87,10 +87,10 @@ test('every group carries a description an agent can route on', () => {
 });
 
 test('tools/list over stdio honours POF_MCP_TOOL_GROUPS', async () => {
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'pipeline' });
+  const mcp = await connectMcp({ [GROUPS_ENV]: 'status' });
   try {
     const listed = await mcp.listTools();
-    assert.deepEqual(listed.map((t) => t.name).sort(), names(advertisedTools('pipeline')));
+    assert.deepEqual(listed.map((t) => t.name).sort(), names(advertisedTools('status')));
     assert.ok(listed.length < TOOLS.length, 'the gated list must be smaller than the registry');
   } finally {
     await mcp.close();
@@ -98,12 +98,12 @@ test('tools/list over stdio honours POF_MCP_TOOL_GROUPS', async () => {
 });
 
 test('calling a gated-out tool over stdio errors and names its group', async () => {
-  const hidden = TOOL_GROUPS.find((g) => g.name === 'sims')!.tools[0].name;
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'pipeline' });
+  const hidden = TOOL_GROUPS.find((g) => g.name === 'council')!.tools[0].name;
+  const mcp = await connectMcp({ [GROUPS_ENV]: 'status' });
   try {
     const res = await mcp.call(hidden, {});
     assert.equal(res.isError, true, 'a hidden tool must not execute');
-    assert.match(res.text, /"sims" group/);
+    assert.match(res.text, /"council" group/);
     assert.match(res.text, /pof_tool_groups/);
   } finally {
     await mcp.close();
@@ -111,11 +111,11 @@ test('calling a gated-out tool over stdio errors and names its group', async () 
 });
 
 test('pof_tool_groups is reachable in a trimmed session and reports the truth', async () => {
-  const mcp = await connectMcp({ [GROUPS_ENV]: 'pipeline' });
+  const mcp = await connectMcp({ [GROUPS_ENV]: 'status' });
   try {
     const res = await mcp.call('pof_tool_groups', {});
     assert.equal(res.isError, false);
-    assert.deepEqual(res.json.enabledGroups, ['pipeline']);
+    assert.deepEqual(res.json.enabledGroups, ['status']);
     assert.ok(res.json.hiddenToolCount > 0);
   } finally {
     await mcp.close();

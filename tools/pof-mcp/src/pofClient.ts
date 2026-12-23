@@ -4,11 +4,11 @@
  * pof-mcp is a thin adapter: every tool proxies to an existing PoF route and this
  * client unwraps the standard `{ success, data } / { success, error }` envelope
  * (mirroring the app's own `tryApiFetch`). It never imports PoF internals — the
- * backend (and its single shared harness orchestrator) is the source of truth.
+ * backend is the source of truth.
  *
  * The transport is `node:http`, not `fetch`: Node's fetch gives up on the response headers
- * after 300 s with no way to raise it, and a drain, a preflight or a compile legitimately
- * runs longer. Every call has a deadline of its own instead (`CallOptions.timeoutMs`).
+ * after 300 s with no way to raise it. Every call has a deadline of its own instead
+ * (`CallOptions.timeoutMs`), and a cancelled call lets go of the socket at once.
  */
 import http from 'node:http';
 import https from 'node:https';

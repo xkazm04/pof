@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { SERVER_ENTRY } from './harness.js';
 
 /**
- * A call may wait on Poof for hours (a drain). When the client cancels it, or goes away, the wait must end with it:
+ * A call may wait on Poof for minutes (a question a route is slow to answer). When the client cancels it, or goes away, the wait must end with it:
  * otherwise every closed session leaves a server process behind until its longest call would have timed out.
  */
 
@@ -18,7 +18,7 @@ test('a call runs on the oldest Node the package allows', async () => {
   assert.equal(engines.node, '>=18', 'this test takes away what Node 18 lacks: change both together');
   const older = 'data:text/javascript,delete AbortSignal.any; delete URLSearchParams.prototype.size;';
   const paths: string[] = [];
-  const poof = http.createServer((req, res) => { paths.push(req.url ?? ''); res.end(JSON.stringify({ success: true, data: [{ catalogId: 'items', tier: 'L3' }] })); });
+  const poof = http.createServer((req, res) => { paths.push(req.url ?? ''); res.end(JSON.stringify({ success: true, data: { runs: [{ id: 'cr-1', state: 'done' }] } })); });
   await new Promise<void>((r) => poof.listen(0, '127.0.0.1', r));
   const child = spawn(process.execPath, ['--import', older, SERVER_ENTRY], {
     env: { ...process.env, POF_APP_ORIGIN: `http://127.0.0.1:${(poof.address() as AddressInfo).port}` }, stdio: ['pipe', 'pipe', 'ignore'],
@@ -29,10 +29,10 @@ test('a call runs on the oldest Node the package allows', async () => {
     const say = (m: object) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
     say({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
     say({ method: 'notifications/initialized' });
-    say({ id: 2, method: 'tools/call', params: { name: 'pof_drain_queue', arguments: { catalogId: 'items' } } });
+    say({ id: 2, method: 'tools/call', params: { name: 'pof_council_runs', arguments: { origin: 'mcp', limit: 3 } } });
     assert.equal(await within(answered, 40_000), 'ended'); // a cold start, not a hold: slow on a busy machine
     assert.doesNotMatch(out, /"isError":true/, out);
-    assert.deepEqual(paths, ['/api/pipeline-artifacts/drain?catalogId=items'], 'the scope reached the route');
+    assert.deepEqual(paths, ['/api/council/runs?origin=mcp&limit=3'], 'the filter reached the route');
   } finally {
     child.kill();
     poof.closeAllConnections();
@@ -56,7 +56,7 @@ async function waitingCall() {
   const say = (m: object) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
   say({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
   say({ method: 'notifications/initialized' });
-  say({ id: 2, method: 'tools/call', params: { name: 'pof_drain_gates', arguments: { catalogId: 'items' } } });
+  say({ id: 2, method: 'tools/call', params: { name: 'pof_council_get', arguments: { runId: 'cr-1' } } });
   await reached;
   return {
     child, say, exited, released,

@@ -136,14 +136,14 @@ test('importAssets takes every media fact the app stores, and names each one', (
 
 // ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
 
-test('the six status tools are registered in the status group with honest annotations', () => {
-  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register'];
+test('the status tools are registered in the status group with honest annotations', () => {
+  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register', 'pof_game_where'];
   assert.deepEqual(STATUS_TOOLS.map((t) => t.name), names);
   for (const n of names) {
     assert.ok(TOOLS.some((t) => t.name === n), `${n} missing from TOOLS`);
     assert.equal(groupOf(n), 'status');
   }
-  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_inbox']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
+  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_inbox', 'pof_game_where']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
   for (const n of ['poof_status_write', 'poof_inbox_ack', 'poof_game_register']) {
     assert.equal(tool(n).annotations.readOnlyHint, false, `${n} writes`);
     assert.equal(tool(n).example, undefined, 'a write tool carries no static example');
@@ -161,6 +161,25 @@ test('a malformed gameId is refused before any call, for every game-scoped tool'
       assert.equal(calls.length, 0, `${n} called the app with a bad gameId`);
     }
   }
+});
+
+test('a game id is judged by one rule in every tool that takes one', async () => {
+  const long = `g${'a'.repeat(49)}`;
+  const { pof, calls } = mock();
+  await tool('pof_game_where').handler({ game: long }, pof);
+  assert.equal(calls[0].path, `/api/games/${long}/where`, 'a registered id of 50 characters was refused');
+  let judged = 0;
+  for (const t of TOOLS) {
+    const { properties } = t.inputSchema as { properties: Record<string, unknown> };
+    const key = 'gameId' in properties ? 'gameId' : 'game' in properties ? 'game' : null;
+    if (!key) continue;
+    judged++;
+    for (const bad of ['x', '..', '../up', 'my-game/x', 'Big', `g${'a'.repeat(63)}`]) {
+      await assert.rejects(async () => t.handler({ ...t.example?.args, [key]: bad }, pof), /2-63 chars/, `${t.name} ${bad}`);
+    }
+  }
+  assert.ok(judged >= 11, `only ${judged} tools take a game id`);
+  assert.equal(calls.length, 1, 'a refused id never reaches the app');
 });
 
 test('closed enums and required fields are checked locally', async () => {
@@ -265,6 +284,13 @@ test('ack and register post the documented bodies', async () => {
     { method: 'post', path: '/api/games/demo/status/inbox/ack', body: { id: 'abc', state: 'applied', note: 'Updated the pitch doc' } },
     { method: 'post', path: '/api/games', body: { root: 'C:/games/demo' } },
   ]);
+});
+
+test('pof_game_where reads the game\'s where route and passes its answer through', async () => {
+  const answer = { gameId: 'demo', problems: ['no game root for demo'] };
+  const { pof, calls } = mock(() => answer);
+  assert.deepEqual(await tool('pof_game_where').handler({ game: 'demo' }, pof), answer);
+  assert.deepEqual(calls, [{ method: 'get', path: '/api/games/demo/where' }]);
 });
 
 // ── the bounded read ─────────────────────────────────────────────────────────────────────────────────────────

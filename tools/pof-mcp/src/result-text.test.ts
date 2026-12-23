@@ -7,7 +7,7 @@ import { connectMcp } from './harness.js';
 
 /** What a tool's answer costs the agent that reads it: every character of it stays in the transcript. */
 
-const schema = { properties: { catalogId: {}, entityId: {}, limit: {}, full: {} }, required: ['catalogId'] };
+const schema = { properties: { graphId: {}, project: {}, limit: {}, full: {} }, required: ['graphId'] };
 const tool = { name: 'pof_x', inputSchema: schema };
 const text = (r: unknown, args: Record<string, unknown> = {}) => resultContent(tool, args, r).map((c) => c.text);
 
@@ -24,15 +24,15 @@ test('an answer without data says so', () => {
 
 test('an answer over the limit keeps its shape, and the note counts what was left out', () => {
   const value = { total: 900, assets: Array.from({ length: 900 }, (_, i) => ({ path: `/Game/${i}`, note: 'x'.repeat(200) })), small: [1, 2, 3] };
-  const [json, note] = text(value, { catalogId: 'items' });
+  const [json, note] = text(value, { graphId: 'arc-1' });
   assert.ok(json.length <= RESULT_MAX_CHARS, `${json.length} characters`);
   const back = JSON.parse(json) as typeof value;
   assert.equal(back.total, 900);
   assert.deepEqual(back.small, [1, 2, 3], 'a short list is never cut');
   assert.deepEqual(back.assets[0], value.assets[0]);
   assert.ok(note.includes(`assets: ${back.assets.length} of 900`), note);
-  assert.match(note, /entityId, limit/, 'the note names the arguments that narrow this tool');
-  assert.doesNotMatch(note, /catalogId/, 'an argument already given narrows nothing more');
+  assert.match(note, /project, limit/, 'the note names the arguments that narrow this tool');
+  assert.doesNotMatch(note, /graphId/, 'an argument already given narrows nothing more');
 });
 
 test('a list answer stays a list, nested lists and long texts are cut and counted too', () => {
@@ -58,15 +58,15 @@ test('full: true is the caller asking for all of it', () => {
 });
 
 test('over stdio, a huge answer arrives shortened with its note', async () => {
-  const reply = JSON.stringify({ success: true, data: Array.from({ length: 5000 }, (_, i) => ({ id: `e${i}`, name: 'n'.repeat(80) })) });
+  const reply = JSON.stringify({ success: true, data: { id: 'cr-1', outputs: Array.from({ length: 5000 }, (_, i) => ({ id: `o${i}`, text: 'n'.repeat(80) })) } });
   const server = http.createServer((_q, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(reply); });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const mcp = await connectMcp({ POF_APP_ORIGIN: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
   try {
-    const res = await mcp.call('pof_list_entities', { catalogId: 'items' });
+    const res = await mcp.call('pof_council_get', { runId: 'cr-1' });
     assert.equal(res.isError, false);
     assert.ok(res.text.length <= RESULT_MAX_CHARS, `${res.text.length} characters`);
-    assert.equal((res.json as Array<{ id: string }>)[0].id, 'e0');
+    assert.equal((res.json as { outputs: Array<{ id: string }> }).outputs[0].id, 'o0');
   } finally {
     await mcp.close();
     server.closeAllConnections();

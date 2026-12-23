@@ -1,4 +1,4 @@
-import { type ToolDef, reqStr, optStr, gameIdArg, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
+import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 
 /**
  * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's Hall in the Floor Plan
@@ -107,7 +107,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
       + 'Also counts the owner\'s pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, or `dimension` to filter. '
       + 'Seat identity stays hidden on blind rounds until the owner picks.',
     inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'Only explorations of this decision id (e.g. "look.animation").' }, explorationId: EXPLORATION_ID }, ['gameId']),
-    example: { args: { gameId: 'gtai' }, note: 'Read-only; a game with no explorations answers an empty list.' },
+    example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game with no explorations answers an empty list.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
       const res = await pof.get(decidePaths.studio(gameId, optStr(args, 'dimension')));
@@ -155,7 +155,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
       'The owner\'s pending "more" requests from the Hall that you serve (the ones without a council preset), oldest first: which exploration, and the owner\'s direction. '
       + 'For each: read the exploration (pof_decide_list with explorationId: earlier rounds, verdicts and notes), make the new variants, add them with pof_decide_add_round, then settle the request with pof_decide_request_done.',
     inputSchema: obj({ gameId: GAME_ID }, ['gameId']),
-    example: { args: { gameId: 'gtai' }, note: 'Read-only; no pending requests answers pending: 0.' },
+    example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; no pending requests answers pending: 0.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
       const res = await pof.get(decidePaths.requests(gameId));
@@ -181,7 +181,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
       gameId: GAME_ID,
       since: { type: 'string', description: 'ISO time: only explorations changed after it (use the previous answer\'s `next`).' },
     }, ['gameId']),
-    example: { args: { gameId: 'gtai' }, note: 'Read-only; a game with no explorations answers an empty list.' },
+    example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; a game with no explorations answers an empty list.' },
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
       const res = await pof.get(decidePaths.answers(gameId, optStr(args, 'since')));

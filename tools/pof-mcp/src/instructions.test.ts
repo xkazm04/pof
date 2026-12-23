@@ -19,12 +19,12 @@ test('a session in a game folder is told where to start and to read the inbox ev
   const { text } = await told(undefined);
   assert.match(text, /poof_status_guide/);
   assert.match(text, /every turn with poof_inbox/);
-  assert.match(text, /pof_get_step/);
+  assert.match(text, /never mark your own work proven/);
   assert.ok(text.split(/\s+/).length <= 170, `${text.split(/\s+/).length} words, paid for in every session`);
 });
 
 test('a trimmed session is told only about tools it has', async () => {
-  for (const groups of ['status,decide,council', 'pipeline', 'sims']) {
+  for (const groups of ['status,decide,council', 'council', 'story']) {
     const { text, advertised } = await told(groups);
     const named = [...new Set(text.match(/\bpoo?f_[a-z_]+\b/g) ?? [])];
     assert.ok(text.length > 0, groups);

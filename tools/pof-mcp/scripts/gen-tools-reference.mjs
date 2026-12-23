@@ -13,16 +13,17 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { connectMcp, backendReachable, ORIGIN } from '../dist/harness.js';
+import { connectMcp, backendReachable, anyGame, exampleCall, ORIGIN } from '../dist/harness.js';
 import { EXAMPLE_SKIP, LOCAL_ONLY } from '../dist/coverage.js';
 import { TOOL_GROUPS, GROUPS_TOOL } from '../dist/tools/groups.js';
+import { EXAMPLE_GAME } from '../dist/tools/shared.js';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'TOOLS-REFERENCE.md');
 
 /** The groups themselves, so a new one cannot be forgotten here. The meta tool sits in none: it is never gated. */
 const SECTIONS = [...TOOL_GROUPS, { name: 'meta', description: 'Always advertised, whatever groups a client enables.', tools: [GROUPS_TOOL] }];
 
-const VOLATILE = /(updatedAt|createdAt|generatedAt|completedAt|lastRunAt|timestamp|durationMs|_ms|checksum|sha256|sha)/i;
+const VOLATILE = /(readAt|subject|updatedAt|createdAt|generatedAt|completedAt|lastRunAt|timestamp|durationMs|_ms|checksum|sha256|sha)/i;
 
 function redact(v, depth = 0) {
   if (Array.isArray(v)) return v.slice(0, 2).map((x) => redact(x, depth + 1)).concat(v.length > 2 ? [`…(+${v.length - 2} more)`] : []);
@@ -92,7 +93,7 @@ export function renderReference(recorded) {
     for (const tool of tools) {
       parts.push(`### \`${tool.name}\``, '', tool.description, '', annotationLine(tool.annotations), '', '**Arguments:**', schemaLines(tool.inputSchema), '');
       if (!tool.example) {
-        parts.push(`> No static example — ${EXAMPLE_SKIP[tool.name] ?? 'recorded dynamically by the quality/growth suites.'}`, '');
+        parts.push(`> No static example — ${EXAMPLE_SKIP[tool.name]}`, '');
         continue;
       }
       parts.push('**Example call:**', '```json', JSON.stringify(tool.example.args, null, 2), '```');
@@ -105,15 +106,17 @@ export function renderReference(recorded) {
   return parts.join('\n');
 }
 
-/** Call the examples of `wanted` through the real server and keep what they answered. */
-async function record(wanted, out = new Map()) {
+/** Call the examples of `wanted` through the real server and keep what they answered, under the example's own game id. */
+async function record(wanted, out = new Map(), game = null) {
   const mcp = await connectMcp();
   for (const tool of SECTIONS.flatMap((s) => s.tools)) {
     if (!tool.example || !wanted(tool.name)) continue;
-    const res = await mcp.call(tool.name, tool.example.args);
+    const args = exampleCall(tool, game);
+    if (args === null) { console.error(`${tool.name}: not recorded, this Poof holds no game`); continue; }
+    const res = await mcp.call(tool.name, args);
     // A tool may answer plain text (poof_status_guide): record the text itself, not JSON.stringify(undefined).
     const body = res.isError ? `ERROR: ${res.text}` : res.json === undefined ? res.text : JSON.stringify(redact(res.json), null, 2);
-    const lines = body.split('\n');
+    const lines = body.replaceAll(`"${game}"`, `"${EXAMPLE_GAME}"`).split('\n');
     out.set(tool.name, lines.slice(0, 40).join('\n') + (lines.length > 40 ? '\n…(truncated)' : ''));
   }
   await mcp.close();
@@ -129,7 +132,7 @@ async function main(argv) {
     if (argv.includes('--drop') && drop) for (const name of drop.split(',')) recorded.delete(name.trim());
     await record((name) => name in LOCAL_ONLY, recorded);
   } else if (await backendReachable()) {
-    recorded = await record(() => true);
+    recorded = await record(() => true, new Map(), await anyGame());
   } else {
     console.error(`Poof is not reachable at ${ORIGIN}. Start it, or run with --offline to keep the recorded responses.`);
     process.exit(1);
