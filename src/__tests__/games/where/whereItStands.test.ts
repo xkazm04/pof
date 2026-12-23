@@ -34,6 +34,15 @@ const okGit: GitRun = async (_cwd, args) => {
 const BROKEN_ASK = expect.stringContaining('decisions: broken-3.json:');
 
 describe('readWhereItStands', () => {
+  it('a newer night whose page can not be read is named beside the last readable one', async () => {
+    const page = path.join(fx.base, 'gtai-n40', 'page-draft');
+    fs.mkdirSync(page, { recursive: true });
+    fs.writeFileSync(path.join(page, 'lanes.json'), '{ nope');
+    const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });
+    expect(w.lastNight?.night).toBe('n12');
+    expect(w.problems).toEqual([expect.stringContaining('nights: n40: lanes.json is unreadable'), BROKEN_ASK]);
+  });
+
   it('an answers.json that can not be read omits the figure and says why, never every ask as open', async () => {
     fs.writeFileSync(path.join(dec.root, 'answers.json'), '{ nope');
     const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });

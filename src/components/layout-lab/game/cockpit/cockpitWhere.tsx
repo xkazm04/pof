@@ -20,7 +20,7 @@ export function whereFigures(w: WhereItStands): { id: string; text: string; room
   if (w.main) out.push({ id: 'main', text: `main ${w.main.sha} · ${w.main.subject}`, title: `main at ${w.main.at}` });
   if (w.lastNight) {
     const n = w.lastNight;
-    const open = n.openCalls === 0 ? 'all calls answered' : `${plural(n.openCalls, 'open call')}`;
+    const open = n.problem ? 'answers can not be read' : n.openCalls === 0 ? 'all calls answered' : `${plural(n.openCalls, 'open call')}`;
     out.push({ id: 'night', text: `Night ${n.night} · ${plural(n.lanes, 'lane')} · ${open}`, room: 'night' });
   }
   if (w.openDecisions !== undefined) out.push({ id: 'decisions', text: plural(w.openDecisions, 'open ask'), room: 'decisions' });

@@ -75,8 +75,10 @@ export interface NightSummary {
   hasPage: boolean;
   lanes: number;
   calls: number;
-  /** Calls without a recorded verdict. */
+  /** Calls without a recorded verdict. Every call when `problem` names verdicts.json: say "can not be read", not this number. */
   openCalls: number;
+  /** Why lanes.json (`hasPage` false) or verdicts.json (`hasPage` true) exists but can not be used. Omitted when both are fine or absent. */
+  problem?: string;
   /** ISO mtime of lanes.json; omitted without a page. */
   at?: string;
 }

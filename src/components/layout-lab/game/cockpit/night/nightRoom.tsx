@@ -21,8 +21,9 @@ import { NightPageView } from './nightPageView';
 
 /** A night's line in the picker. Exported for tests. */
 export function nightOptionLabel(n: NightSummary): string {
+  if (!n.hasPage && n.problem) return `Night ${n.night} · the morning page can not be read`;
   if (!n.hasPage) return `Night ${n.night} — no morning page yet`;
-  const open = n.openCalls === 0 ? 'all answered' : `${n.openCalls} open`;
+  const open = n.problem ? 'answers can not be read' : n.openCalls === 0 ? 'all answered' : `${n.openCalls} open`;
   return `Night ${n.night} · ${n.lanes} ${n.lanes === 1 ? 'lane' : 'lanes'} · ${open}`;
 }
 
@@ -55,7 +56,7 @@ export function NightRoom({ t, gameId, onChanged, initialNight, initialLane }: {
         <select id={pickerId} data-testid="night-picker" className="focus-ring" value={night ?? ''} onChange={(e) => setPicked(e.target.value)}
           style={{ padding: 'var(--lab-s1) var(--lab-s2)', fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-ink)', background: 'var(--lab-panel)', border: '1px solid var(--lab-line)', borderRadius: 'var(--lab-r-sm)' }}>
           {night === null && <option value="">Pick a night</option>}
-          {nights.map((n) => <option key={n.night} value={n.night} disabled={!n.hasPage}>{nightOptionLabel(n)}</option>)}
+          {nights.map((n) => <option key={n.night} value={n.night} disabled={!n.hasPage && !n.problem}>{nightOptionLabel(n)}</option>)}
         </select>
       </div>
       {night === null && <p style={{ margin: 0, fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-muted)' }}>No night has a morning page yet; the runner writes one when a night ends.</p>}

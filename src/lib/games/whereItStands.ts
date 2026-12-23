@@ -75,8 +75,11 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
     const list = listNights(game, sub);
     if (!list.configured) problems.push(`nights: ${list.reason ?? 'not configured'}`);
     // The Studio page (`studio`, listed first once a thread is ready) is not a night: the last NIGHT is a numbered root.
-    const last = list.nights.find((n) => n.hasPage && n.night !== STUDIO_NIGHT_ID);
-    if (last) out.lastNight = last;
+    const nights = list.nights.filter((n) => n.night !== STUDIO_NIGHT_ID);
+    const at = nights.findIndex((n) => n.hasPage);
+    if (at >= 0) out.lastNight = nights[at];
+    // A newer night whose page can not be read would otherwise pass for one that has not ended.
+    for (const n of at < 0 ? nights : nights.slice(0, at + 1)) if (n.problem) problems.push(`nights: ${n.night}: ${n.problem}`);
   }
 
   // The decisions board is a built-in game's room (a registered game declares no rooms yet, WP-H1).

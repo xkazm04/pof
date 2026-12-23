@@ -178,13 +178,13 @@ function laneView(gameId: string, r: NightRoot, l: ParsedLane): NightLane {
 function summaryOf(r: NightRoot): NightSummary {
   const base = { night: r.night, root: path.basename(r.root) };
   const read = readPageFile(r);
-  if (!read.ok) return { ...base, hasPage: false, lanes: 0, calls: 0, openCalls: 0 };
+  if (!read.ok) return { ...base, hasPage: false, lanes: 0, calls: 0, openCalls: 0, ...(read.missing ? {} : { problem: read.reason }) };
   const calls = pageCalls(read.page);
   const v = readVerdictsFile(r.pageDir, r.night);
   const answered = new Set(v.ok ? (v.file?.calls ?? []).map((c) => c.key) : []);
   return {
     ...base, hasPage: true, lanes: read.page.lanes.length, calls: calls.length,
-    openCalls: calls.filter((c) => !answered.has(c.key)).length, at: new Date(read.mtimeMs).toISOString(),
+    openCalls: calls.filter((c) => !answered.has(c.key)).length, ...(v.ok ? {} : { problem: v.reason }), at: new Date(read.mtimeMs).toISOString(),
   };
 }
 

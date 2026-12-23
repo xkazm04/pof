@@ -854,7 +854,9 @@ before they touch a path.
 `<laneId>#<i>` (i = its index in that lane's `calls`, so a skipped bad call never shifts the others) or `shared#<i>`;
 a missing recommendation is `''`; `commits`, `title`, `lede`, `caption` are omitted when absent. A wrong `schema`, a
 `night` that disagrees with the folder, a lane without a usable id, a call without a question, the lane's own
-`problems[]` and an unreadable `verdicts.json` are each a line in `problems`; the rest of the page is still read.
+`problems[]` and an unreadable `verdicts.json` are each a line in `problems`; the rest of the page is still read. In the
+night list a `lanes.json` or `verdicts.json` that exists but can not be read is `NightSummary.problem`: the picker says so
+and lets the owner open that night, instead of "no morning page yet" or "every call open".
 **Media**: the page's encoded copy `v/<media id>.<ext>` first (by type: img `.jpg/.jpeg/.png/.webp/.gif`, video
 `.mp4/.webm` - a clip's `.jpg` poster is never served as the clip - text `.md/.txt/.csv/.log`), else `src` (absolute,
 an existing supported file under the decisions caps), else `unservable` with the reason. The door
@@ -865,7 +867,7 @@ byte ranges are honoured.
 Every key must be a call on that night's page, `choice` one of `yes | no | play-first`, notes at most 2000 characters,
 no key twice; the question is copied from the page, not the request. A bad batch is refused whole (400) and writes
 nothing. The write merges by key: a resubmitted key replaces its entry in place (the old one goes to
-`verdicts.history.jsonl`), every other entry and every unknown key of the file stays; an unreadable or foreign-schema
+`verdicts.history.jsonl`, unless the answer is the same; a second entry with that key goes there too and leaves the file), every other entry and every unknown key of the file stays; an unreadable or foreign-schema
 `verdicts.json` is 409, never overwritten. `lanes.json` is never opened for write.
 
 **Art rounds** (`readArtBoard`, `readArtRound`). A round is a sub-folder with at least one image (top level or `img/`;
@@ -881,7 +883,8 @@ comment }` with `round` = the folder name and no `track`; entries for images not
 lists, looked up by base name.
 
 **Where it stands** (`readWhereItStands`, `GET .../where`). `main` = `git -C <game root> log -1
---format=%h%x09%s%x09%cI main` through execFile (no shell, 5 s ceiling); `lastNight` = the newest night with a page;
+--format=%h%x09%s%x09%cI main` through execFile (no shell, 5 s ceiling); `lastNight` = the newest night with a page
+(a newer one whose page can not be read is a line in `problems`);
 `openDecisions` = open asks on the decisions board; `artUnjudged` = images without keep/drop over every round. A reader
 that fails (no game root, git error, nights or art root not on disk) adds a named line to `problems` and its figure is
 omitted (absent = unknown, never 0); a room the game does not declare is simply absent.

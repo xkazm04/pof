@@ -59,6 +59,14 @@ const call = (key: string) => screen.getAllByTestId('night-call').find((c) => c.
 const choose = (key: string, choice: string) => fireEvent.click(within(call(key)).getByTestId(`night-choice-${choice}`));
 const submitReady = () => waitFor(() => expect((screen.getByTestId('night-submit') as HTMLButtonElement).disabled).toBe(false));
 
+describe('nightOptionLabel', () => {
+  it('tells a page that can not be read from one not written yet, and never counts calls it can not check', () => {
+    const n = list().nights[0];
+    expect(nightOptionLabel({ ...n, hasPage: false, problem: 'x' })).toBe('Night n39 · the morning page can not be read');
+    expect(nightOptionLabel({ ...n, problem: 'x' })).toBe('Night n39 · 2 lanes · answers can not be read');
+  });
+});
+
 describe('NightRoom', () => {
   it('lists nights newest first; a night without a page is disabled and says why', async () => {
     stubFetch();

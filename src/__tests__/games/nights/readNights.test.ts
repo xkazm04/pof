@@ -144,6 +144,20 @@ describe('readNightPage', () => {
   });
 });
 
+describe('listNights when a file can not be read', () => {
+  it('names a damaged lanes.json or verdicts.json, and stays quiet about a night that has no page', () => {
+    fs.mkdirSync(fx.page('n3'), { recursive: true });
+    fs.writeFileSync(path.join(fx.page('n3'), 'lanes.json'), '{ nope');
+    fs.writeFileSync(verdictsFile('n7'), '{ nope');
+    const by = Object.fromEntries(listNights(gtai, deps).nights.map((n) => [n.night, n]));
+    expect(by.n3).toMatchObject({ hasPage: false, problem: expect.stringContaining('lanes.json is unreadable') });
+    expect(by.n7).toMatchObject({ hasPage: true, problem: expect.stringContaining('verdicts.json is unreadable') });
+    expect(by.n12.problem).toBeUndefined();
+    fs.rmSync(fx.page('n3'), { recursive: true });
+    expect(listNights(gtai, deps).nights.find((n) => n.night === 'n3')?.problem).toBeUndefined();
+  });
+});
+
 describe('writeNightVerdicts', () => {
   it('writes the batch with questions from the page, then merges a resubmit by key and logs the replaced entry', async () => {
     const first = await writeNightVerdicts(gtai, 'n7', [
