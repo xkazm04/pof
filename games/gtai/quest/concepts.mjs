@@ -43,7 +43,9 @@ export function conceptPrompt(c, owner) {
 export function candidates(proposals, looks) {
   const seen = new Map();
   for (const p of proposals) for (const c of p.characters ?? []) {
-    if (c.role === 'voice' || looks[c.id]?.status === 'approved' || seen.has(c.id)) continue;
+    if (c.role === 'voice' || looks[c.id]?.status === 'approved') continue;
+    // A design without the note must not hide another design's note for the same character.
+    if (seen.has(c.id) && !(seen.get(c.id).skip && c.designNote)) continue;
     if (!c.designNote) { seen.set(c.id, { ...c, skip: 'no designNote' }); continue; }
     seen.set(c.id, { id: c.id, name: c.name, designNote: c.designNote, role: c.role,
       who: `${c.role === 'giver' ? 'the quest giver' : c.role} (${c.status === 'new' ? 'new to the cast' : 'met for the first time'})` });
