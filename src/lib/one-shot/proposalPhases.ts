@@ -14,7 +14,7 @@
 import { useOneShotJobStore, type OneShotProposal } from '@/stores/oneShotJobStore';
 import type { CatalogDistribution } from '@/lib/catalog/gap-analysis';
 import type { GapTarget } from '@/lib/catalog/gap-analysis/rankGaps';
-import { createRunSession, type RunSession } from './runSession';
+import { RunCancelled, createRunSession, type RunSession } from './runSession';
 
 export type PostJson = <T>(url: string, body: unknown, signal?: AbortSignal) => Promise<T>;
 
@@ -61,12 +61,12 @@ export function createProposalPhases(postJson: PostJson, session: RunSession = c
     try {
       value = await send(run.signal);
     } catch (e) {
-      if (!run.isLive()) throw new Error('cancelled');
+      if (!run.isLive()) throw new RunCancelled();
       run.end();
       onFail(e);
       throw e;
     }
-    if (!run.isLive()) throw new Error('cancelled');
+    if (!run.isLive()) throw new RunCancelled();
     run.end();
     return value;
   }

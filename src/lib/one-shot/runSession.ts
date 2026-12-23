@@ -5,6 +5,11 @@
  * IDENTITY (the epoch), never a kind: a later run cannot revive an earlier, suspended one the way a
  * shared boolean flag could.
  */
+/** What an awaited run rejects with once it was cancelled or superseded: an outcome, not a failure to show. */
+export class RunCancelled extends Error {
+  constructor() { super('cancelled'); }
+}
+
 export interface Run {
   readonly epoch: number;
   readonly kind: string;

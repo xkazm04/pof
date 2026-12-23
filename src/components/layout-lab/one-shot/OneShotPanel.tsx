@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useOneShotJobStore } from '@/stores/oneShotJobStore';
 import { useOneShotLabStore } from '@/stores/oneShotLabStore';
 import { createOrchestrator } from '@/lib/one-shot/orchestrator';
+import { RunCancelled } from '@/lib/one-shot/runSession';
 import type { LabTheme } from '../theme';
 import { AnalyzedView, DistributionDimensions, TargetLine } from './AnalyzedView';
 import { ProposalView } from './ProposalView';
@@ -93,7 +94,8 @@ export function OneShotPanel({ t }: Props) {
   // Each action reports its own failure; the orchestrator already returned the store to rest.
   const guarded = (fn: () => Promise<unknown>) => async () => {
     setError(null);
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    // A stop is the operator's own act (or a newer run's): it is not an error.
+    try { await fn(); } catch (e) { if (!(e instanceof RunCancelled)) setError(e instanceof Error ? e.message : String(e)); }
   };
   const handleAnalyze = guarded(() => orchestrator.analyze(catalogInput));
   // A ranked gap from idle names its catalog: measure it, then propose aimed at that gap.
@@ -149,6 +151,7 @@ export function OneShotPanel({ t }: Props) {
       <div style={{ flex: 1, overflow: 'auto', padding: '16px' }}>
         {error && (
           <div
+            role="alert"
             className={t.fontMono}
             style={{ fontSize: 'var(--lab-fs-xs)', color: t.bad, border: `1px solid ${t.bad}`, padding: '8px 12px', marginBottom: 12 }}
           >

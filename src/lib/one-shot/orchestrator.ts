@@ -7,7 +7,7 @@ import { logger } from '@/lib/logger';
 import type { CatalogDistribution } from '@/lib/catalog/gap-analysis';
 import type { GapTarget } from '@/lib/catalog/gap-analysis/rankGaps';
 import { createPostJson, createProposalPhases } from './proposalPhases';
-import { createRunSession, type Run } from './runSession';
+import { RunCancelled, createRunSession, type Run } from './runSession';
 import { decideStep, stepRefsFor, type OrchestratorStepRef } from './runPlan';
 
 export type { OrchestratorStepRef } from './runPlan';
@@ -192,7 +192,7 @@ export function createOrchestrator(opts: OrchestratorOptions = {}): Orchestrator
           useCatalogStore.getState().markDraftBrowserOnly(store.catalogId, draftId, reason);
         }
 
-        if (!run.isLive()) throw new Error('cancelled');
+        if (!run.isLive()) throw new RunCancelled();
         store.setPhase('running', { draftEntityId: draftId });
         await runPlan(run, store.catalogId, draftId, null, 'record', 'completed');
       } finally {
