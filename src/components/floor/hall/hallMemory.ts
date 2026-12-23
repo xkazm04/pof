@@ -8,32 +8,24 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { LogEntry } from './HallDialogs';
-import { newDraftAt, type Draft, type ReplyMode } from './reply';
+import { unsentAnswers, type UnsentAnswer } from '@/lib/floor/doorUnsent';
+import { newDraftAt, type Draft } from './reply';
 
 export interface HallKept { log: readonly LogEntry[]; drafts: Readonly<Record<string, Draft>> }
 
 const NOTHING: HallKept = { log: [], drafts: {} };
 const kept = new Map<string, HallKept>();
 const STORE = 'pof:hall-drafts:';
-const MODES: readonly ReplyMode[] = ['pick', 'own', 'ask', 'park'];
-const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const texts = (v: unknown) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string')) : {}) as Record<string, string>;
 
-/** One stored answer, field by field: what does not have the right shape falls back to an empty answer's. */
-function asDraft(v: unknown): Draft | null {
-  if (!isObj(v) || typeof v.round !== 'number') return null;
-  const str = (k: string) => (typeof v[k] === 'string' ? v[k] as string : '');
-  const mode = MODES.find((m) => m === v.mode) ?? 'pick';
-  return { ...newDraftAt(v.round), pick: str('pick'), note: str('note'), hold: str('hold'), mode, marks: texts(v.marks) as Draft['marks'], notes: texts(v.notes), ...(v.again === true ? { again: true } : {}) };
-}
+/** A stored answer as a draft; `door*.ts` has already put every field right. */
+const asDraft = ({ again, marks, ...v }: UnsentAnswer): Draft => ({ ...newDraftAt(v.round), ...v, marks: marks as Draft['marks'], ...(again ? { again } : {}) });
 
 function stored(gameId: string): HallKept {
   try {
-    const v: unknown = JSON.parse(window.sessionStorage.getItem(STORE + gameId) ?? 'null');
-    const drafts = isObj(v) ? Object.entries(v).flatMap(([id, x]) => { const d = asDraft(x); return d ? [[id, d] as const] : []; }) : [];
+    const drafts = Object.entries(unsentAnswers(window.sessionStorage.getItem(STORE + gameId))).map(([id, v]) => [id, asDraft(v)] as const);
     return drafts.length ? { log: [], drafts: Object.fromEntries(drafts) } : NOTHING;
   } catch {
-    return NOTHING; // blocked or unreadable storage: the answers live in this page only
+    return NOTHING; // blocked storage: the answers live in this page only
   }
 }
 
