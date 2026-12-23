@@ -469,8 +469,10 @@ differences in `items`, the one bespoke catalog the server cannot grade.
 one unreadable catalog reports for itself and the others still answer. It must be said (an absent or empty
 `catalogId` stays a 400) and takes no other scope. `labArtifactCache.ensureSummaries` uses it when more
 catalogs are missing than the browser reads side by side (6), and keeps one entry, sequence and error per
-catalog. /status reads this way: 39 API requests on first load -> 5, the read itself 1044 ms -> 31 ms
-(median of 9, interleaved, dev server, 35 catalogs). The lab's coach still reads per catalog.
+catalog. /status reads this way: 39 API requests on first load -> 5. The gain is request overhead only:
+35 requests against one took 1044 ms -> 31 ms on a dev server whose database was EMPTY (median of 9,
+interleaved), while on a seeded 1,679-row DB the handlers themselves cost the same (14.4 ms -> 12.9 ms) and
+send the same 263 KB. The lab's coach still reads per catalog.
 
 **Stored content hash** (2026-09-29, the follow-up above, done): `pipeline_artifacts.content_hash` is a
 stored read model of `data` (`stepContentHash`). `upsertArtifact` stamps it in the same upsert; `ensureTable`
