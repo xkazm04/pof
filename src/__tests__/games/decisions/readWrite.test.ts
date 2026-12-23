@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, readDecisionsBoard, resolveMedia } from '@/lib/games/decisions/readDecisions';
 import { writeAnswer } from '@/lib/games/decisions/writeAnswer';
+import { ANSWER_NOTE_MAX } from '@/lib/games/decisions/decisionTypes';
 import { decisionsRootFor } from '@/lib/games/decisions/decisionsConfig';
 import { makeDecisionsFixture, type Fixture } from './decisionsFixture';
 
@@ -122,6 +123,15 @@ describe('writeAnswer', () => {
     fx = makeDecisionsFixture({ answers: null });
     expect(await writeAnswer(fx.root, { id: 'gunplay-2', choice: 'low' })).toMatchObject({ ok: true });
     expect(answersOf(fx.root).answers).toHaveLength(1);
+  });
+
+  it('refuses a note over the limit and writes nothing, instead of cutting its end off', async () => {
+    fx = makeDecisionsFixture();
+    const before = fs.readFileSync(path.join(fx.root, 'answers.json'), 'utf8');
+    const r = await writeAnswer(fx.root, { id: 'arena-1', choice: 'pistol', note: 'x'.repeat(ANSWER_NOTE_MAX + 1) });
+    expect(r).toMatchObject({ ok: false, status: 400, reason: expect.stringContaining(`${ANSWER_NOTE_MAX}`) });
+    expect(fs.readFileSync(path.join(fx.root, 'answers.json'), 'utf8')).toBe(before);
+    expect(await writeAnswer(fx.root, { id: 'arena-1', choice: 'pistol', note: ` ${'x'.repeat(ANSWER_NOTE_MAX)} ` })).toMatchObject({ ok: true });
   });
 
   it('a changed mind replaces that id and keeps the old entry in the history file', async () => {

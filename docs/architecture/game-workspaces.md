@@ -745,7 +745,7 @@ pof-arena, 2026-11-03). `?room=decisions` on the Game home, next to the Voice ro
   offers **Retry**, which re-requests with a fresh `&retry=n` so the 30 s private cache does not replay the failure.
 - **Writing an answer is a human action.** `POST .../decisions` `{ id, choice, note? }` uses the Voice room's gate
   (`@/lib/voice/gate`: a same-origin browser fetch plus the page token from `GET .../decisions/gate`); the CLI and the
-  agents get 403. `choice` must be one of that ask's option keys; the note is capped at 2000 characters.
+  agents get 403. `choice` must be one of that ask's option keys; a note over 2000 characters is refused (400), never cut.
 - **The write is safe with seven lanes reading** (`writeAnswer`): temp file in the same folder, then rename (retried on
   Windows); every earlier answer and unknown key is kept; one entry per ask id, so a lane taking the first match and one taking
   the last read the same thing; changing an answer replaces that id's entry and appends the replaced one to

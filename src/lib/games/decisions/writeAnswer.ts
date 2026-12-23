@@ -61,7 +61,9 @@ async function write(root: string, input: { id: string; choice: string; note: st
 }
 
 export function writeAnswer(root: string, input: { id: string; choice: string; note?: string }, now = new Date()): Promise<WriteResult> {
-  const note = (input.note ?? '').trim().slice(0, ANSWER_NOTE_MAX);
+  const note = (input.note ?? '').trim();
+  // Refused, not cut: the owner must never read "saved" for a note whose end is gone (nights and art do the same).
+  if (note.length > ANSWER_NOTE_MAX) return Promise.resolve({ ok: false, status: 400, reason: `the note is longer than ${ANSWER_NOTE_MAX} characters; nothing was saved` });
   const run = chain.then(() => write(root, { id: input.id, choice: input.choice, note }, now));
   chain = run.catch(() => undefined);
   return run;
