@@ -84,15 +84,32 @@ export function drawTriangle(
   const maxX = Math.min(t.width - 1, Math.ceil(Math.max(x0, x1, x2) - 0.5));
   const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2) - 0.5));
   const maxY = Math.min(t.height - 1, Math.ceil(Math.max(y0, y1, y2) - 0.5));
+  const dy0 = y2 - y1, dy1 = y0 - y2, dy2 = y1 - y0;
+  // A vertex just in front of the camera can land so far off the screen that a crossing is no longer known to a pixel.
+  const sane = Math.min(x0, x1, x2) > -1e9 && Math.max(x0, x1, x2) < 1e9;
   for (let y = minY; y <= maxY; y++) {
     const py = y + 0.5;
-    for (let x = minX; x <= maxX; x++) {
+    // Each edge function is a constant of the row minus a term in x, so along a row it only rises or only falls: the
+    // pixels inside are one run, and the row is over at the first pixel past it.
+    const r0 = (x2 - x1) * (py - y1), r1 = (x0 - x2) * (py - y2), r2 = (x1 - x0) * (py - y0);
+    let inside = false;
+    let from = minX;
+    if (sane) {
+      // An edge that falls to the left lets pixels in from x + r / dy on: begin a pixel before the last such crossing.
+      if (dy0 < 0) from = Math.max(from, Math.floor(x1 + r0 / dy0) - 1);
+      if (dy1 < 0) from = Math.max(from, Math.floor(x2 + r1 / dy1) - 1);
+      if (dy2 < 0) from = Math.max(from, Math.floor(x0 + r2 / dy2) - 1);
+    }
+    for (let x = from; x <= maxX; x++) {
       const px = x + 0.5;
-      const e0 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
-      const e1 = (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2);
-      const e2 = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
-      if (e0 < 0 || e1 < 0 || e2 < 0) continue;
-      if ((e0 === 0 && !tl0) || (e1 === 0 && !tl1) || (e2 === 0 && !tl2)) continue;
+      const e0 = r0 - dy0 * (px - x1);
+      const e1 = r1 - dy1 * (px - x2);
+      const e2 = r2 - dy2 * (px - x0);
+      if (e0 < 0 || e1 < 0 || e2 < 0 || (e0 === 0 && !tl0) || (e1 === 0 && !tl1) || (e2 === 0 && !tl2)) {
+        if (inside) break;
+        continue;
+      }
+      inside = true;
       const z = Math.fround((e0 * z0 + e1 * z1 + e2 * z2) / area);
       const p = y * t.width + x;
       if (!(z < t.depth[p])) continue;

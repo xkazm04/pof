@@ -201,6 +201,45 @@ describe('cpu executor tie rules', () => {
     expect([0, 5, 10, 15].map((p) => a[p])).toEqual([1, 1, 1, 1]); // the diagonal is the upper triangle's left edge
   });
 
+  it('covers exactly the pixels its three edge functions say, wherever the triangle lies', () => {
+    const W = 48;
+    const H = 32;
+    let seed = 20261223;
+    const random = (): number => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x80000000;
+    /** Every pixel of the target asked, with the fill rule spelled out: a centre on an edge is inside on a top or a left edge only. */
+    const covered = (v: readonly (readonly [number, number])[]): number[] => {
+      const area = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]);
+      const [a, b, c] = area < 0 ? [v[0], v[2], v[1]] : v;
+      const out: number[] = [];
+      for (let p = 0; p < W * H; p++) {
+        const x = (p % W) + 0.5;
+        const y = Math.floor(p / W) + 0.5;
+        const inside = ([[b, c], [c, a], [a, b]] as const).every(([s, e]) => {
+          const side = (e[0] - s[0]) * (y - s[1]) - (e[1] - s[1]) * (x - s[0]);
+          return side > 0 || (side === 0 && ((e[1] === s[1] && e[0] > s[0]) || e[1] < s[1]));
+        });
+        if (inside) out.push(p);
+      }
+      return out;
+    };
+    let drawn = 0;
+    for (let i = 0; i < 3000; i++) {
+      // Small and large, on and off the target, with vertices on pixel centres (ties), and some very far away.
+      const size = [4, 40, 400, 1e7, 1e12][i % 5];
+      const at = (n: number): number => {
+        const c = random() * n + (random() - 0.5) * size;
+        return i % 2 === 0 ? c : Math.round(c) + 0.5;
+      };
+      const v = [0, 1, 2].map(() => [at(W), at(H)] as const);
+      const t = createTarget(W, H, true);
+      drawTriangle(t, v[0][0], v[0][1], 0.5, v[1][0], v[1][1], 0.5, v[2][0], v[2][1], 0.5, [255, 0, 0, 255], 1);
+      const got = Array.from(t.entityIds!.keys()).filter((p) => t.entityIds![p] === 1);
+      expect(got, JSON.stringify(v)).toEqual(covered(v));
+      drawn += got.length;
+    }
+    expect(drawn).toBeGreaterThan(100_000);
+  });
+
   it('stores depth as float32: a later triangle nearer only below float32 precision does not win', () => {
     const t = createTarget(2, 2, true);
     drawTriangle(t, 0, 0, 0.5, 2, 0, 0.5, 0, 2, 0.5, [255, 0, 0, 255], 1);
