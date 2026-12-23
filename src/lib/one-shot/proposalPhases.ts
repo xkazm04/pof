@@ -41,8 +41,9 @@ export function createPostJson(fetchImpl: typeof fetch): PostJson {
       body: JSON.stringify(body),
       ...(signal ? { signal } : {}),
     });
-    const env = (await res.json()) as { success: boolean; data?: T; error?: string };
-    if (!res.ok || !env.success) throw new Error(env.error ?? `HTTP ${res.status} for ${url}`);
+    // A crashed or restarting server answers with a page or nothing: say so, not "Unexpected token <".
+    const env = (await res.json().catch(() => null)) as { success: boolean; data?: T; error?: string } | null;
+    if (!res.ok || !env?.success) throw new Error(env?.error ?? `HTTP ${res.status} for ${url}`);
     return env.data as T;
   };
 }
