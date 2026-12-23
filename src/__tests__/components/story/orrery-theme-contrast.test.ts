@@ -331,8 +331,9 @@ describe('Orrery themes — the resolver itself', () => {
   it('reads the product tokens the blueprint theme is built from', () => {
     // Asserted as resolved channels, not as hex literals: the repo bans hex in
     // .ts, and the channel values are the thing the ratios actually depend on.
+    // A token may name another token (`--text-subtle` does): what counts is the colour at the end.
     for (const token of ['--core', '--surface-deep', '--text-subtle']) {
-      expect(globals.get(token), token).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(globals.has(token), token).toBe(true);
     }
     expect(resolve('var(--core)', globals)).toMatchObject({ r: 59, g: 130, b: 246, a: 1 });
     expect(resolve('var(--surface-deep)', globals)).toMatchObject({ r: 20, g: 20, b: 44 });
