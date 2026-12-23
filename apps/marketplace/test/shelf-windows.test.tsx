@@ -75,6 +75,18 @@ describe('what is selected', () => {
 });
 
 describe('nothing is lost', () => {
+  it('an arrow key pressed on a poster button keeps the focus on that button of the next game', () => {
+    show(
+      <ShelfContext.Provider value={shelf}>
+        <Poster ids={games.map((g) => g.id)} />
+      </ShelfContext.Provider>,
+    );
+    host.querySelector<HTMLButtonElement>('.poster-text .secondary')!.focus();
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(`${games[4]!.title}, 5 of 9`);
+    expect(document.activeElement).toBe(host.querySelector('.poster-text .secondary'));
+  });
+
   it('a wrong date of birth marks its field and is tied to it', () => {
     show(<DobScene act={actions} onAdult={() => {}} />);
     const input = host.querySelector('input')!;

@@ -62,12 +62,22 @@ export function Poster({ ids, initial = 3 }: { ids: readonly string[]; initial?:
     [count, setActive],
   );
 
+  // The poster's text is drawn anew for each game, its buttons with it: an arrow pressed on one of them puts the focus
+  // on the same button of the next game.
+  const text = useRef<HTMLDivElement>(null);
+  const held = useRef(-1);
+  useEffect(() => {
+    if (held.current >= 0) text.current?.querySelectorAll('button')[held.current]?.focus({ preventScroll: true });
+    held.current = -1;
+  }, [active]);
+
   // Arrow keys step the covers (outside inputs and windows).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const t = e.target as HTMLElement | null;
       if (/INPUT|TEXTAREA|SELECT/.test(t?.tagName ?? '') || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) return;
+      held.current = t && text.current ? [...text.current.querySelectorAll('button')].findIndex((b) => b === t) : -1;
       turn(e.key === 'ArrowRight' ? 1 : -1);
     };
     document.addEventListener('keydown', onKey);
@@ -104,7 +114,7 @@ export function Poster({ ids, initial = 3 }: { ids: readonly string[]; initial?:
             <i className="flare f2" />
             <i className="flare f3" />
           </div>
-          <div className="poster-text" key={`t${active}`}>
+          <div className="poster-text" key={`t${active}`} ref={text}>
             <div className="byline">
               <span>Sample game</span>By {g.maker}
             </div>
