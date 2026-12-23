@@ -21,7 +21,7 @@ export function LabOverflowMenu({ children }: { children: ReactNode }) {
   return (
     <span {...wrapperProps} style={{ position: 'relative', display: 'inline-flex' }}>
       <Button onClick={toggle} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined}
-        data-testid="lab-overflow" ariaLabel="More: one-shot, legacy shell and other pages">
+        data-testid="lab-overflow" ariaLabel="More: one-shot and other pages">
         <MoreHorizontal size={16} aria-hidden style={{ display: 'block' }} /> More
       </Button>
       {open && (

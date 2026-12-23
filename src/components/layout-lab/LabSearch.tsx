@@ -165,8 +165,8 @@ export function LabSearch({ open, onClose, currentEntityId, onSelectCatalog, onN
         onDismiss={onClose}
         autoFocus
         idPrefix="lab-search"
-        ariaLabel="Search catalogs, entities, pipeline steps, pages and modules"
-        placeholder="Catalog, entity, step, page or module — name or id…"
+        ariaLabel="Search catalogs, entities, pipeline steps and pages"
+        placeholder="Catalog, entity, step or page: name or id…"
         noun="result"
         emptyUniverse={index.length === 0}
       />
