@@ -109,8 +109,10 @@ owner's board. The Decisions room shows the ask like any lane's.
 The owner answers behind the human gate (`POST /api/games/[gameId]/decisions`). After a successful `writeAnswer`, an ask
 whose lane starts with `studio-` calls `startTurn(gameId, slug, text, { kind: 'answer', askId, choice, note })`
 (`board/answerHook.ts`); the text names the question, the chosen option's label and the note. The outcome is in the
-response as `continued: { ok: true, turn } | { ok: false, reason }`, never swallowed; other lanes' answers carry no
-`continued`.
+response as `continued: { ok: true, turn } | { ok: true, queued } | { ok: false, reason }`; other lanes' answers carry
+no `continued`. `queued` means the thread's turn was still running: the answer waits (in memory) and starts the next turn
+when that one settles, a changed answer replaces the waiting one, and several go one turn at a time. A waiting answer and
+one that could not be sent each leave a system line in the thread.
 
 ## Ready for review: the `studio` night
 

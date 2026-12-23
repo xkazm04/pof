@@ -5,7 +5,7 @@
  * unless it is a browser fetch from the Decisions room carrying its page token (`@/lib/voice/gate`, the same gate the
  * Voice room uses; the agents the lanes run never hold one). The write itself is `writeAnswer.ts`. When the ask's
  * lane is `studio-<slug>`, the answer starts that Studio thread's next turn and the response carries
- * `continued: { ok: true, turn } | { ok: false, reason }` (`studio/board/answerHook.ts`).
+ * `continued: { ok: true, turn } | { ok: true, queued } | { ok: false, reason }` (`studio/board/answerHook.ts`).
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
