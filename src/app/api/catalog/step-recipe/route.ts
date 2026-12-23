@@ -11,7 +11,9 @@ import { allShippedRules } from '@/lib/games/canonProfiles';
  * The "structure + truth" the pof-mcp `pof_get_step` tool hands to the orchestrating
  * Claude: the canon-prefixed prompt, the View, the Acceptance contract, the UE asset
  * targets, and any already-persisted artifact. Claude does the work, then submits via
- * POST /api/pipeline-artifacts (the `pof_submit_artifact` tool) for the derived verdict.
+ * POST /api/catalog/step-submit (the `pof_submit_artifact` tool) for the derived verdict.
+ * 404 for an unknown catalog, step or entity, and for a step the entity's canon profile does not
+ * have: the submit refuses all four, so no recipe is served for work that could not be handed in.
  */
 export async function GET(req: NextRequest) {
   try {

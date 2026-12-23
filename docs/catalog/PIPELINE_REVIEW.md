@@ -92,7 +92,7 @@ The Items prototype proved ~13 step components; almost all reappear across other
 ## 4. Proposed scope adjustments (for operator decision)
 
 1. **Build the ~22 archetype components, not 30 bespoke pipelines.** Each row's `plan.md` becomes an *archetype sequence* + per-catalog data, so parallel CLIs specialize archetypes rather than reinventing steps. (Items already implements ~13 of them.)
-2. **Presentation steps become bindings.** Icon/VFX/SFX/Music/Ambient steps on content rows *bind* to a shared presentation-catalog entry (`presentationLink`) — produced once. Cuts duplication across ~20 rows.
+2. **Presentation steps become bindings.** Icon/VFX/SFX/Music/Ambient steps on content rows *bind* to a shared presentation-catalog entry (`presentationLink`) — produced once. Cuts duplication across ~20 rows. _Status 2026-12-23: proposed, not in use. `src/lib/catalog/presentation-links.ts` and its test exist, and no pipeline, checker or prompt imports them; adopt or drop is still open._
 3. **Sequence by dependency**, not catalog order: presentation catalogs (Icon Set, VFX, Music, Ambient, Material) + the logic spine (Schema/Rules/Balance) first, since content rows consume them.
 4. **Defer the infra GAPs** (localization, Niagara authoring, camera, anim pipeline, runtime test fixture) as their own infra tracks — content steps that need them render the View + a "blocked: infra" Acceptance until built.
 5. **Per-type schemas** (Item: Weapon/Armor/Consumable; Character: Hero/NPC; Bestiary: tank/skirmisher/caster/boss) drive the Schema/Rules archetypes — one schema source per type, synced from UE.
