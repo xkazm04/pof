@@ -50,6 +50,11 @@ type StateChangeHandler = (state: UE5ConnectionState) => void;
 
 // ── Connection Manager ──────────────────────────────────────────────────────
 
+/** What the editor said about itself, for the log. Unreal 5.8's /remote/info carries neither field. */
+function editorName(info: Partial<UE5RemoteControlInfo>): string {
+  return [info.version, info.serverName && `(${info.serverName})`].filter(Boolean).map((s) => ` ${s}`).join('');
+}
+
 class UE5ConnectionManager {
   private client: RemoteControlClient | null = null;
 
@@ -96,7 +101,7 @@ class UE5ConnectionManager {
         reconnectAttempts: 0,
       });
       eventBus.emit('ue5.connected', { version: data.version }, 'ue5-connection');
-      logger.info('[UE5-CM] Reconnected to UE5', data.version);
+      logger.info(`[UE5-CM] Reconnected to UE5${editorName(data)}`);
     },
     onDisconnectedForReconnect: () => {
       this.setStatus('disconnected', { error: 'Health check failed', reconnectAttempts: 0 });
@@ -199,7 +204,7 @@ class UE5ConnectionManager {
     });
 
     eventBus.emit('ue5.connected', { version: result.data.version }, 'ue5-connection');
-    logger.info('[UE5-CM] Connected to UE5', result.data.version, `(${result.data.serverName})`);
+    logger.info(`[UE5-CM] Connected to UE5${editorName(result.data)}`);
 
     this.lifecycle.startHealthCheck();
   }
