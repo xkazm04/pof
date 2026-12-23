@@ -11,8 +11,8 @@ Poof keeps the **project status** of a game, whatever its engine. The status has
 - **Evidence and assets.**
 - **A history** that is never rewritten.
 
-The user sees the status as the **Floor Plan** page: a room per area, and a centre hall for the open room or decision.
-What each room shows is a **view** you write from the game's own facts.
+The user sees the status as the **Floor Plan** page: a plan with one room per part of the game, and a **Hall** that lists what waits for them.
+The rooms are drawn from the decisions and the production facts you write.
 
 - **You write the status**, through Poof's MCP tools.
 - **The user mostly talks to you**, in chat.
@@ -112,7 +112,19 @@ Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (
 
 #### After drafting: fill the rooms and the countdown
 
-Once the decisions are drafted, write the views for Vision with `poof_status_write { op: "setView", target: "<area>", room: [...], hall: [...] }` (a scope `progress` for vision, a short hall each for play, systems, ship and rights, which Vision's hall shows), built from the game's own facts. Then write the production, which draws every other room the same way for every game: `{ op: "setProduction", acts, characters, inventory }`: the acts in play order with their quests or story beats (Story), every character with its visual, animation and sound items (Characters), and the art and sound groups each with its `kind`, every art item with a picture (Art, Sound); every state from a file you opened. Record the tech indicators as you measure them with `{ op: "recordMetric", id, label, kind, value, unit, target?, better?, device?, note }`: engine and toolchain versions, frame rate, build size, test counts (Tech). Log each piece of work with `{ op: "logWork", title, state: "planned" | "running" }` and finish it the same way (Daily run). Then set the countdown: `{ op: "setMeta", launchAt, launchLabel, milestones }`. The guide's "Rooms", "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
+Once the decisions are drafted, write the production. Most of the plan's rooms are drawn from it, the same way for every game: `{ op: "setProduction", acts, characters, inventory }`.
+
+- `acts`: the acts in play order, with their quests or story beats.
+- `characters`: every character with its visual, animation and sound items.
+- `inventory`: the art and sound groups. Each group has a `kind` and becomes a room of its own. Every art item has a picture.
+
+Every state comes from a file you opened. Then:
+
+- **Tech:** record each indicator as you measure it with `{ op: "recordMetric", id, label, kind, value, unit, target?, better?, device?, note }`: engine and toolchain versions, frame rate, build size, test counts.
+- **Work:** log each piece of work with `{ op: "logWork", title, state: "planned" | "running" }` and finish it the same way. It shows in the Hall, under Operations.
+- **Vision:** this room lists the vision, ship and rights decisions. It needs no write of its own.
+
+`setView` and the launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) are stored, but no page has drawn them since 2026-12-21. The guide still asks for them. Do them last, if at all, and do not tell the user they will see them. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
 
 **A game that is already built into Poof** (`pof`, `gtai`) is still onboarded this way, under a new id of its own, for example `rtai-uprising`. Poof refuses the built-in ids for registration. The built-in wiring is older and has no project status.
 
