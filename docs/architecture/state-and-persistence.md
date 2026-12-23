@@ -527,7 +527,8 @@ owned by `src/lib/ue5-bridge/build-pipeline.ts` (`ensureHeadlessBuildsTable()`) 
 **not** `db.ts`. `src/lib/ue5-bridge/build-health.ts` reads it to derive the
 **Build Health & Trends** dashboard (Evaluator → *Build Health* tab, served by
 `/api/ue5-bridge/build-health`): success rate, duration trend, slowest targets, recurring error
-fingerprints, and rolling-baseline regression alerts. Recurring errors come from the same project-scoped
+fingerprints, and rolling-baseline regression alerts (a build is compared only with earlier builds of its
+own lane; durations count successful builds only; `createdAt` leaves as UTC with a `Z`). Recurring errors come from the same project-scoped
 rows' own `diagnostics_json` (selected only where `error_count > 0`), fingerprinted by the pure
 `build-error-recurrence.ts` and judged resolved **per lane** (target | target type | configuration |
 platform: still failing while the latest finished, parseable build of any lane it hit carries it) — not
