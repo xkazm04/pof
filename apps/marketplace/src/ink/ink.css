@@ -484,8 +484,9 @@ html:has(.ink):has(dialog[open]) {
   .desk-link,.more-link{display:inline-block;margin:1.1em .3em 0;font-size:var(--i-small);font-weight:700;letter-spacing:.065em;text-transform:uppercase;text-decoration:underline;text-underline-offset:.25em;min-height:24px}
   @media (min-width:761px){.desk-link{display:none}}
   /* New (port): when the picture is at rest and nobody touches the page, the loop stops and the ambient
-     loops pause with it (glints, the record, the game in the laptop, the animation module). */
-  .viewport.idle :is(#glints use,.grooves,.level img,.level .rider,.sketch picture,.voice i){animation-play-state:paused}
+     loops pause with it (glints, the record, the game in the laptop, the animation module, the scroll hints, the sound
+     mark). test/css-loops.test.ts holds the list to every endless animation in this file. */
+  .viewport.idle :is(#wheel,#gesture,.wave i,#glints use,.grooves,.level img,.level .rider,.sketch picture,[data-stage="4"] picture,.voice i){animation-play-state:paused}
 
   @media (max-aspect-ratio: 1.37){
     &{--stage:54vw;--i-body:clamp(14px,1.55vw,19px)}
