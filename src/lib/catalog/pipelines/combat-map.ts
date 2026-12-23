@@ -18,6 +18,23 @@ import { entitySlug } from '@/lib/catalog/entitySlug';
 const slug = entitySlug;
 
 /**
+ * Life of one enemy at an area level, from the life curve of ARPG-LAWS 6c (+5 to 8 % a level; 6 % used).
+ * Waves & Spawns states these numbers and Balance scores them, so both read them here. `level1` is the
+ * one figure set by hand; nothing below the area level is tuned per wave.
+ */
+const LIFE_PER_LEVEL = 1.06;
+const AREA_LEVEL = 20;
+const lifeAtArea = (level1: number): number => Math.round(level1 * LIFE_PER_LEVEL ** (AREA_LEVEL - 1));
+const LIFE = {
+  /** Minion tier. */
+  kathHound: lifeAtArea(15),
+  /** Elite tier. */
+  mandalorian: lifeAtArea(40),
+  /** One Magic modifier: ×1.75 life. */
+  mandalorianMagic: Math.round(lifeAtArea(40) * 1.75),
+} as const;
+
+/**
  * Combat Map pipeline (catalogId: 'combat-map').
  *
  * Represents a tactical encounter arena entity in PoF — specifically the
@@ -195,8 +212,8 @@ registerCatalogPipeline({
             // areaLevel = the master scalar (ARPG-LAWS §11, canon arpg-area-level).
             // monsterLevel = areaLevel (1:1); loot ilvl derives from it automatically.
             // DO NOT hand-tune per-wave monster HP or damage — tune areaLevel + mods only.
-            areaLevel: 20,
-            monsterLevel: 20, // = areaLevel, derived — never independently set
+            areaLevel: AREA_LEVEL,
+            monsterLevel: AREA_LEVEL, // = areaLevel, derived — never independently set
             lootIlvl: 20,     // = areaLevel, derived from areaLevel via §7/§11
             waveCount: 2,
             waitForKillsBeforeNextWave: true,
@@ -225,7 +242,7 @@ registerCatalogPipeline({
                   Rare: 0,
                   note:
                     'Pure Normal pack at areaLevel 20 (monsterLevel 20). Life baseline per §6c: ' +
-                    'monsterLevel-20 Normal kath-hound ≈ 80 HP (minion-tier, low HP + high speed). ' +
+                    `monsterLevel-20 Normal kath-hound ≈ ${LIFE.kathHound} HP (minion-tier, low HP + high speed). ` +
                     'Pack howl ability buffs nearby allies — 4 hounds together are a genuine threat ' +
                     'even at Normal rarity without stat inflation.',
                 },
@@ -257,8 +274,8 @@ registerCatalogPipeline({
                   note:
                     'One Magic-tier Mandalorian (×1.75 life, +1 modifier). Modifier is Extra Fast: ' +
                     'GE_Mod_ExtraFast granted at spawn (BeginPlay) per canon arpg-monster-mods. ' +
-                    'monsterLevel-20 Normal mandalorian-warrior baseline ≈ 220 HP, 35 damage/hit. ' +
-                    'Magic variant ≈ 385 HP. Power Shield at 50% HP activates a defensive GE ' +
+                    `monsterLevel-20 Normal mandalorian-warrior baseline ≈ ${LIFE.mandalorian} HP, 35 damage/hit. ` +
+                    `Magic variant ≈ ${LIFE.mandalorianMagic} HP. Power Shield at 50% HP activates a defensive GE ` +
                     '(absorbs ~120 damage) — the telegraphed "stop DPS" mechanic per §6a.',
                 },
                 abilities: ['Blaster Volley', 'Wrist Rocket', 'Power Shield'],
@@ -529,11 +546,7 @@ registerCatalogPipeline({
         // Threat budget derivation (per ARPG-LAWS §6c, §11, canon proj-balance ≈100 ±10%):
         //
         // areaLevel 20 → monsterLevel 20.
-        // Life curve §6c: ≈+5–8%/level compounding above level 1.
-        // Using 6%/level midpoint: baseLife(20) ≈ baseLife(1) × 1.06^19.
-        // Minion (kath-hound) baseLife(1) ≈ 15 HP; at level 20: ≈ 15 × 3.026 ≈ 45 HP.
-        // Elite (mandalorian) baseLife(1) ≈ 40 HP; at level 20: ≈ 40 × 3.026 ≈ 121 HP.
-        // Magic mandalorian: × 1.75 ≈ 212 HP.
+        // Life: LIFE above (§6c curve): kath-hound 45, mandalorian 121, Magic mandalorian 212.
         //
         // Threat score (relative unit, target ≈ 100 ±10% per proj-balance):
         //   Wave 1: 4 × kath-hounds.  dangerRank ≈ 2 (swarm, fast, low individual threat).
@@ -558,17 +571,22 @@ registerCatalogPipeline({
         //   TODO: replace the analytic estimate with a pof_combat_simulate run when the
         //   sim gate lands — the simulator, not arithmetic, is the real validator.
         const TIER_THREAT_NORM = 0.6;
-        const rawThreat = 6.0 + 30.27 + 25;
+        const NORMAL_HP = 60; // tierHpNorm
+        const round2 = (n: number): number => Math.round(n * 100) / 100;
+        const wave1Threat = round2(4 * (LIFE.kathHound / NORMAL_HP) * 2);
+        const wave2Threat = round2(2 * (LIFE.mandalorian / NORMAL_HP) * 4 + (LIFE.mandalorianMagic / NORMAL_HP) * 4);
+        const hazardPressure = 25;
+        const rawThreat = round2(wave1Threat + wave2Threat + hazardPressure);
         const derivedThreatScore = Math.round((rawThreat / TIER_THREAT_NORM) * 10) / 10; // 102.1
         return {
           data: {
             balance: {
-              areaLevel: 20,
-              monsterLevel: 20, // = areaLevel (1:1, §11)
+              areaLevel: AREA_LEVEL,
+              monsterLevel: AREA_LEVEL, // = areaLevel (1:1, §11)
               lootIlvl: 20,
-              wave1Threat: 6.0,    // 4 Normal kath-hounds, dangerRank 2 (raw units)
-              wave2Threat: 30.27,  // 2 Normal + 1 Magic mandalorian, dangerRank 4 (raw units)
-              hazardPressure: 25,  // fire-floor area denial (raw units)
+              wave1Threat,    // 4 Normal kath-hounds, dangerRank 2 (raw units)
+              wave2Threat,    // 2 Normal + 1 Magic mandalorian, dangerRank 4 (raw units)
+              hazardPressure, // fire-floor area denial (raw units)
               tierThreatNorm: TIER_THREAT_NORM,
               rawThreat,
               derivedThreatScore,
