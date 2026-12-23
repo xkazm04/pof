@@ -14,7 +14,7 @@ import { fileText, kindOf, newestOf, nextSlot, readFile, saveOf, withSave } from
 import type { Sound } from "./state/state.ts";
 import type { SaveStore } from "./state/store.ts";
 import { Story, type Landing, type StoryOptions } from "./story.ts";
-import { ASKS, changeWords, MENU, whenWord, type MenuId, type Question } from "./words.ts";
+import { ASKS, changeWords, MENU, SAY, whenWord, type MenuId, type Question } from "./words.ts";
 
 // THE PLAYER (spark game-engine WP-B2): the story being told (./story.ts) and everything around it - which page is open over
 // which, the saves, what was seen, the preferences - as one object with no page in it. React draws its snapshot
@@ -92,6 +92,8 @@ export class Player extends Story {
     });
     if (this.s.play !== undefined) this.enter(this.s.play);
   }
+  /** One more for each save asked for and each story opened. */
+  private asked = 0;
   /** Everything asked to be kept is kept, or refused. */
   settled(): Promise<void> {
     return this.keeper.idle();
@@ -149,6 +151,7 @@ export class Player extends Story {
   }
   /** Stand in the story as a thing of its own: seen, and in no autosave until it moves. */
   private enter(p: Play, how: How = "play"): void {
+    this.asked++;
     this.go(p, how, { arrive: true, keep: false, stack: ["play"] });
     this.see(p);
     this.loose = false;
@@ -175,8 +178,10 @@ export class Player extends Story {
     else if (this.s.unread.includes(slot)) this.question(ASKS.unreadable(slot), go);
     else go();
   }
-  /** A save on a live run's scenes is read against the game with that run beside it, read back first. */
+  /** A save on a live run's scenes is read against the game with that run beside it, read back first. An answer that comes
+   *  after another story was opened is let go (`asked`). */
   private bring(save: GameSave): void {
+    const asked = ++this.asked;
     if (save.run === this.run?.id) return this.bringNow(save);
     if (save.run === undefined || this.runs === undefined) {
       this.setRun(undefined);
@@ -184,10 +189,13 @@ export class Player extends Story {
     }
     void this.runs(save.run).then(
       (run) => {
+        if (asked !== this.asked) return;
         this.setRun(run);
         this.bringNow(save);
       },
-      () => this.bringNow(save),
+      // The scenes could not be read just now: read without them the save would be cut, and then written over. It is left
+      // as it is, and so is the story on the glass.
+      () => (asked === this.asked ? this.fail(SAY.noScenes) : undefined),
     );
   }
   private bringNow(save: GameSave): void {

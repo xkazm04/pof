@@ -91,6 +91,7 @@ export const SAY = {
   titlePage: "Title page",
   empty: "empty",
   newer: "From a newer version",
+  noScenes: "The scenes of this save could not be read just now. The save is kept as it is. Try it again in a moment.",
   notMet: "not met yet",
   toFile: "To a file",
   fromFile: "From a file",
