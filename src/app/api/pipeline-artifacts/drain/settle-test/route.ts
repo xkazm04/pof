@@ -18,7 +18,7 @@
  * and says so, rather than implying a flip.
  */
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { parseDrainFilter, type DrainFilter } from '@/lib/test-gate-runner';
 import { settleGatesFromTestRun } from '@/lib/test-gate-runner/settleFromTest';
@@ -30,13 +30,11 @@ export async function POST(req: NextRequest) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
-    const body = (await req.json().catch(() => undefined)) as {
+    const body = (await readJsonObjectOrNull(req)) as {
       testName?: string; result?: unknown;
       tier?: string; catalogId?: string; entityId?: string; entityIds?: string[];
-    } | null | undefined;
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    } | null;
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const testName = typeof body.testName === 'string' ? body.testName.trim() : '';
     if (!testName) return apiError('"testName" (non-empty string) is required', 400);
     if (body.result === undefined) {

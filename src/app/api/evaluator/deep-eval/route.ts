@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { apiSuccess, apiError, withRoute, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { startDeepEvalJob, getDeepEvalJob, cancelDeepEvalJob } from '@/lib/evaluator/deep-eval-job';
 import { getEngineFacts } from '@/lib/engine-facts';
@@ -19,11 +19,8 @@ import { resolveBatchModules } from '@/lib/evaluator/stale-review-plan';
 export const POST = withRoute(async (req: NextRequest) => {
   const denied = requireOperator(req);
   if (denied) return denied;
-  const raw: unknown = await req.json().catch(() => undefined);
-  // A body that is not a JSON object is the caller's error (400), not a server fault.
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return apiError('Request body must be a JSON object', 400);
-  }
+  const raw = await readJsonObjectOrNull(req);
+  if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
   const body = raw as {
     projectPath?: unknown;
     projectName?: unknown;

@@ -4,7 +4,7 @@ import { settleExecution } from '@/lib/claude-terminal/run-settle';
 import { MODULE_FEATURE_DEFINITIONS } from '@/lib/feature-definitions';
 import { TaskFactory, buildTaskPrompt, resolveCallback } from '@/lib/cli-task';
 import { MODULE_LABELS } from '@/lib/module-registry';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { DEFAULT_UE_VERSION } from '@/lib/engine-facts';
@@ -134,11 +134,8 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const raw = (await request.json().catch(() => undefined)) as BatchReviewStartRequest | BatchReviewAbortRequest | null | undefined;
-    // A body that is not a JSON object is the caller's error (400), not a server fault.
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    const raw = (await readJsonObjectOrNull(request)) as (BatchReviewStartRequest | BatchReviewAbortRequest) | null;
+    if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
 
     // Abort active batch
     if ('action' in raw && raw.action === 'abort') {

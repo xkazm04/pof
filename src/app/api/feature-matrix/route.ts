@@ -3,7 +3,7 @@ import {
   getFeaturesByModule, getFeatureSummary, upsertFeatures, updateFeatureStatus,
   getProjectScopeReport, normalizeProjectId,
 } from '@/lib/feature-matrix-db';
-import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { apiSuccess, apiError, withRoute, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { FEATURE_STATUSES, FEATURE_SOURCES } from '@/types/feature-matrix';
 import type { FeatureSource, FeatureStatus } from '@/types/feature-matrix';
@@ -61,11 +61,8 @@ export const GET = withRoute(async (request: NextRequest) => {
 export const POST = withRoute(async (request: NextRequest) => {
   const crossSite = refuseCrossSite(request);
   if (crossSite) return crossSite;
-  const body = await request.json().catch(() => undefined);
-  // A body that is not a JSON object is the caller's error (400), not a server fault.
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return apiError('Request body must be a JSON object', 400);
-  }
+  const body = await readJsonObjectOrNull(request);
+  if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
   const { moduleId, features } = body;
 
   if (!moduleId || !Array.isArray(features)) {
@@ -146,11 +143,8 @@ export const POST = withRoute(async (request: NextRequest) => {
 export const PATCH = withRoute(async (request: NextRequest) => {
   const crossSite = refuseCrossSite(request);
   if (crossSite) return crossSite;
-  const body = await request.json().catch(() => undefined);
-  // A body that is not a JSON object is the caller's error (400), not a server fault.
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return apiError('Request body must be a JSON object', 400);
-  }
+  const body = await readJsonObjectOrNull(request);
+  if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
   const { moduleId, featureName, status } = body as {
     moduleId?: string;
     featureName?: string;

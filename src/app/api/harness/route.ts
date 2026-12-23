@@ -13,7 +13,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import {
   createHarnessOrchestrator,
@@ -313,11 +313,8 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
 
-  const raw: unknown = await request.json().catch(() => undefined);
-  // A body that is not a JSON object is the caller's error (400), not a server fault.
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return apiError('Request body must be a JSON object', 400);
-  }
+  const raw = await readJsonObjectOrNull(request);
+  if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
   const body = raw as {
     action: 'start' | 'pause' | 'resume';
     projectPath?: string;

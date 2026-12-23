@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { apiSuccess, apiError, withRoute, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { recordScanResult, getScanHistory, getLatestScan } from '@/lib/evaluator/evaluator-results-db';
 import type { EvalFinding } from '@/lib/evaluator/finding-collector';
@@ -13,11 +13,8 @@ const VALID_SEVERITIES = new Set(['critical', 'high', 'medium', 'low']);
 export const POST = withRoute(async (req: NextRequest) => {
   const crossSite = refuseCrossSite(req);
   if (crossSite) return crossSite;
-  const raw: unknown = await req.json().catch(() => undefined);
-  // A body that is not a JSON object is the caller's error (400), not a server fault.
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return apiError('Request body must be a JSON object', 400);
-  }
+  const raw = await readJsonObjectOrNull(req);
+  if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
   const body = raw as {
     scanId?: string;
     findings?: unknown;

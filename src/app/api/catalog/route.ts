@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { listLifecycle, getLifecycle, upsertLifecycle } from '@/lib/catalog-db';
 import { generationCallbackSchema, lifecycleStateSchema } from '@/lib/catalog/validation';
@@ -47,10 +47,8 @@ export async function POST(req: NextRequest) {
     if (denied) return denied;
     // A callback body that is not a JSON object is the CALLER's error (400), not a server
     // fault: `null` used to throw on `body.action` and malformed JSON surfaced as a 500.
-    const body = (await req.json().catch(() => undefined)) as Record<string, unknown> | undefined;
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    const body = await readJsonObjectOrNull(req);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     if (body.action !== 'transition') return apiError(`Unknown action: ${body.action}`, 400);
 
     const next = lifecycleStateSchema.safeParse(body.nextLifecycle);

@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { getOriginFromRequest } from '@/lib/constants';
 import {
@@ -22,16 +22,14 @@ export async function POST(req: NextRequest) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
-    const body = (await req.json().catch(() => undefined)) as {
+    const body = (await readJsonObjectOrNull(req)) as {
       action?: 'start' | 'stop'; intervalMs?: number; cooldownMs?: number;
       executor?: 'bridge' | 'spawn'; port?: number;
       // Scope keys are read through `parseDrainFilter` (tier/catalogId/entityId/entityIds),
       // so the worker accepts the same entity-set batch the drain route does.
       tier?: string; catalogId?: string; entityId?: string; entityIds?: string[];
-    } | null | undefined;
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    } | null;
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     if (body.action === 'stop') return apiSuccess(stopDrainWorker());
     if (body.action !== 'start') return apiError("action must be 'start' or 'stop'", 400);
     // `Math.max(MIN, "abc")` is NaN and `setInterval(fn, NaN)` fires ~every millisecond — a

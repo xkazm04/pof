@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { assertLifecycleScope, deriveCatalogLifecycle, syncCatalogLifecycle, syncEntityLifecycle, CatalogNotFoundError } from '@/lib/catalog/headless';
 import { sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
@@ -43,10 +43,8 @@ export async function POST(req: NextRequest) {
     const denied = requireOperator(req);
     if (denied) return denied;
     // A body that is not a JSON object is the caller's error (400), not a server fault.
-    const body = (await req.json().catch(() => undefined)) as Record<string, unknown> | undefined;
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    const body = await readJsonObjectOrNull(req);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     if (body.action !== 'sync') return apiError(`Unknown action: ${String(body.action)}`, 400);
     // An entityId that was sent but does not parse named ONE entity: never sync the whole catalog for it.
     const problem = sweepScopeProblem(body);

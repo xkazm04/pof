@@ -21,7 +21,7 @@
  * has its own path (`src/lib/catalog/ingest/`) and is refused here.
  */
 import type { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { listEntities, listAllEntities, getEntity, upsertEntity, deleteEntity, deleteLifecycle, type CatalogEntitySource } from '@/lib/catalog-db';
 import { listArtifacts } from '@/lib/pipeline-artifacts-db';
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
     const denied = requireOperator(req);
     if (denied) return denied;
 
-    const body = (await req.json().catch(() => undefined)) as {
+    const body = (await readJsonObjectOrNull(req)) as {
       catalogId?: string;
       entityId?: string;
       name?: string;
@@ -126,10 +126,8 @@ export async function POST(req: NextRequest) {
       categoryPath?: string[];
       data?: unknown;
       provenance?: unknown;
-    } | null | undefined;
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    } | null;
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const { catalogId, entityId, name } = body;
     if (!catalogId || !entityId || !name) {
       return apiError('catalogId, entityId and name are required', 400);

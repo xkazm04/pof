@@ -1,4 +1,4 @@
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { generateTexture, type ScenarioTextureOptions } from '@/lib/scenario';
 import { detectSeamsFromUrl } from '@/lib/visual-gen/seam-check';
@@ -14,11 +14,8 @@ export async function POST(request: Request) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const body = await request.json().catch(() => undefined);
-    // A body that is not a JSON object is the caller's error (400), not a server fault.
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    const body = await readJsonObjectOrNull(request);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const prompt = body.prompt;
 
     if (!prompt || typeof prompt !== 'string') {

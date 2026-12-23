@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { listRevisions, getRevision } from '@/lib/pipeline-artifacts-db';
 import { artifactCommitDeps, gradeArtifact, hasRegisteredChecker } from '@/lib/catalog/headless';
@@ -50,10 +50,8 @@ export async function POST(req: NextRequest) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
-    const body = (await req.json().catch(() => undefined)) as { revisionId?: unknown; dryRun?: unknown } | null | undefined;
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    const body = (await readJsonObjectOrNull(req)) as { revisionId?: unknown; dryRun?: unknown } | null;
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     // Only a number names a revision: `Number(true)` is 1, which restored revision 1.
     const revisionId = body.revisionId;
     if (typeof revisionId !== 'number' || !Number.isInteger(revisionId) || revisionId <= 0) {
