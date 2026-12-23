@@ -27,6 +27,7 @@ import { startHunyuanJob, getHunyuanJob } from '@/lib/visual-gen/hunyuan-job-sto
 import { startTripoJob, startTripoRecoveryJob, getTripoJob } from '@/lib/visual-gen/tripo-job-store';
 import { startTrellisJob, getTrellisJob } from '@/lib/visual-gen/trellis-job-store';
 import { generationPlanFor, resolveAssetClass } from '@/lib/visual-gen/polycount-presets';
+import { outputStamp } from '@/lib/visual-gen/output-stamp';
 import { providerFaceLimit } from '@/lib/visual-gen/face-budget';
 import { tripoModelFor } from '@/lib/visual-gen/tripo-models';
 import { TRIPO_VIEW_ORDER, isTripoTaskId, type TripoView } from '@/lib/visual-gen/tripo-runner';
@@ -82,7 +83,7 @@ export interface RunnerDispatch {
 }
 
 const outFor = (id: string) => {
-  const stamp = Date.now();
+  const stamp = outputStamp();
   const outDir = join(process.cwd(), 'generated', id).replace(/\\/g, '/');
   mkdirSync(outDir, { recursive: true });
   return { stamp, outputPath: join(outDir, `${stamp}.glb`).replace(/\\/g, '/') };

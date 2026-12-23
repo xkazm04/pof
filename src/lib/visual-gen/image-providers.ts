@@ -23,6 +23,7 @@
  * implements it" and "nobody gave it a key" are different sentences with different
  * fixes, so both are carried verbatim to the UI (`missingKey` marks the second).
  */
+import { outputStamp } from '@/lib/visual-gen/output-stamp';
 
 export interface ImageProvider {
   id: string;
@@ -336,7 +337,7 @@ export async function generateTwoDImage(
   }
 
   const write = deps.writeFile ?? defaultWriteFile;
-  const stamp = now();
+  const stamp = deps.now ? now() : outputStamp();
   const apiKey = exec.keySource ? deps.env[exec.keySource] : undefined;
 
   if (provider.id === 'qwen-image') {
