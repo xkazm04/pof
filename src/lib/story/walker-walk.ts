@@ -21,7 +21,8 @@
  *     at once. The last live thread resolves exactly as a single-thread walk does.
  *   - Endings are counted once per walk (the first terminal ending); reach once per walk.
  *
- * At the step cap, a walk with one live thread is checked for a LIVELOCK (`walker-livelock.ts`):
+ * The step cap stops a walk that could still move: one that stands at an ending, a dead end or a stall
+ * is over, and is counted as that. At the cap, a walk with one live thread is checked for a LIVELOCK (`walker-livelock.ts`):
  * when its (position, state) lies in a closed loop with no ending, the walk is `livelocked`, not
  * `truncated`. The livelock lead's path is found by re-running the same walk (same stream, a
  * throwaway sink) to the FIRST step it entered that loop.
@@ -29,7 +30,7 @@
 
 import { mulberry32 } from '@/lib/story/fixtures';
 import type { Site } from '@/lib/story/walker-model';
-import { resolve, type Move } from '@/lib/story/walker-resolve';
+import { isStalled, resolve, type Move } from '@/lib/story/walker-resolve';
 import { applyWrites, initialState, type VarState } from '@/lib/story/walker-state';
 import { stateKey } from '@/lib/story/walker-livelock';
 import type { Snapshot } from '@/lib/story/walker-findings';
@@ -77,6 +78,14 @@ export function walkOne(ctx: WalkContext, sink: WalkSink, i: number, probe?: Pro
     return s;
   };
   const lowestLive = () => live.indexOf(true);
+  /** Is the last live thread at the end of its story? Resolving it takes no further step. */
+  const isOver = (): boolean => {
+    if (liveN !== 1) return false;
+    const s = at[lowestLive()];
+    if (s.authored.length === 0) return s.ending || s.fallback.length === 0;
+    env.axis = s.node?.axis;
+    return isStalled(s, env);
+  };
   const ENDED = 1;
   /** Place thread `t` at `pos` and visit it. Returns ENDED when the walk ends there at once. */
   const arrive = (t: number, pos: string): number => {
@@ -143,7 +152,7 @@ export function walkOne(ctx: WalkContext, sink: WalkSink, i: number, probe?: Pro
       const t = lowestLive();
       if (probe(where[t], state)) return snap();
     }
-    if (n >= maxSteps) {
+    if (n >= maxSteps && !isOver()) {
       const t = lowestLive();
       const loop = !probe && liveN === 1 && blocked[t] !== version ? livelockOf(ctx, where[t], state) : undefined;
       if (loop === undefined) {
