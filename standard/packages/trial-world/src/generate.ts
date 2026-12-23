@@ -8,18 +8,18 @@
  * padded (`costumes.ts`), then the figure's segments with one LOD, figures.ts); with `water`, the light samples of the sites placed in selected cells
  * (`placementLight.ts`) and the river surface of every selected cell and the root fallback (`cookWater.ts`); the shards in z-then-x order (`cookShard.ts`), each handed to
  * the catalog writer before the next starts, with the resident set checked after each; the root layer
- * (the whole grid's maps and its 2 m heightfield, and with `water` the river's fallback); the catalog and the manifest; the provenance.
+ * (the whole grid's maps and its 2 m heightfield, and with `water` the river's fallback); the provenance; the catalog and the manifest.
  *
  * Output lives under `out`: the cooked files, and the cook cache in `out/.cache` (never part of the
  * world). A second run over a finished or partly finished output reuses the store and the cache: no
- * bake and no texture encode runs for anything already there. Any refusal stops the cook before
+ * bake and no texture encode runs for anything already there. Files a killed run left half written are removed first. Any refusal stops the cook before
  * `world.json` is written.
  */
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { World } from '@pof-std/contracts';
 import {
-  createGateLog, createTextureCooker, locateKtx, meshLibraryVersion, openBlobStore, openCatalogWriter, openCookCache,
+  clearStaleTemporaries, createGateLog, createTextureCooker, locateKtx, meshLibraryVersion, openBlobStore, openCatalogWriter, openCookCache,
   type CellProducts, type GateFinding, type KtxTool, type LayerDraft, type MaterialDraft,
 } from '@pof-std/engine-cook';
 import { cellAt, cellIndex, reservedEntityBase } from '@pof-std/engine-world';
@@ -173,6 +173,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
 
   /* -- the stores */
   await mkdir(o.out, { recursive: true });
+  await clearStaleTemporaries(o.out);
   const store = openBlobStore(o.out);
   const cache = openCookCache(join(o.out, '.cache', 'cook'));
   const textures = createTextureCooker({ tool, store, cache, jobs: recipe.jobs, tmpDir: join(o.out, '.cache', 'tmp'), log });

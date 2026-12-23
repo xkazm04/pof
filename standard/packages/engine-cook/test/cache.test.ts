@@ -77,6 +77,16 @@ describe('cook cache', () => {
     expect(await cache.get({ a: 2, b: 2 })).toBeUndefined();
   });
 
+  it('leaves no temporary file behind when an entry cannot be written', async () => {
+    const cache = openCookCache(root);
+    await cache.set('k', 1);
+    const [file] = await readdir(root);
+    await rm(join(root, file));
+    await mkdir(join(root, file)); // a folder holds the entry's name
+    await expect(cache.set('k', 2)).rejects.toThrow();
+    expect(await readdir(root)).toEqual([file]);
+  });
+
   it('treats a corrupt cache file as a miss', async () => {
     const cache = openCookCache(root);
     await cache.set('k', 1);

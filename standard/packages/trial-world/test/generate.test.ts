@@ -1,8 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCatalog, parseCatalogShard, parseWorld, type CatalogShard } from '@pof-std/contracts';
 import { verifyWorld, writeFakeKtxTool, type KtxTool } from '@pof-std/engine-cook';
@@ -249,6 +250,24 @@ describe('generateWorld on the synthetic miniature world', () => {
     for (const d of cut) expect(readFileSync(pathOf(d.sha256)).byteLength, d.kind).toBe(d.bytes);
     expect(again.catalogSha256).toBe(first.catalogSha256);
     expect((await verifyWorld({ root: out, transcodeSample: 0, views: false })).ok).toBe(true);
+  }, MINUTE);
+
+  it('clears what a killed cook left half written, and leaves a running one its files', async () => {
+    const dead = spawnSync(process.execPath, ['-e', '']).pid; // it has ended
+    const sha = 'ab'.repeat(32);
+    const names = (pid: number): string[] => [
+      join('blobs', 'ab', `${sha}.${pid}.0123456789ab.tmp`), join('shards', `0_0.json.${pid}.0123456789ab.tmp`), `world.json.${pid}.0123456789ab.tmp`,
+      join('.cache', 'cook', `${sha}.json.${pid}.k3j2h1.tmp`), join('.cache', 'tmp', `tex-${pid}-0123456789ab.png`), join('.cache', 'tmp', `tex-${pid}-0123456789ab.ktx2`),
+    ];
+    for (const f of [...names(dead), ...names(process.pid)]) {
+      await mkdir(dirname(join(out, f)), { recursive: true });
+      await writeFile(join(out, f), 'half');
+    }
+    const again = await generateWorld({ recipe: recipe('mini'), out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
+    expect(names(dead).filter((f) => existsSync(join(out, f)))).toEqual([]);
+    expect(names(process.pid).filter((f) => existsSync(join(out, f)))).toEqual(names(process.pid));
+    expect(again.catalogSha256).toBe(first.catalogSha256);
+    for (const f of names(process.pid)) await unlink(join(out, f));
   }, MINUTE);
 
   it('reports an encoder refusal as findings, and lets any other error through', async () => {
