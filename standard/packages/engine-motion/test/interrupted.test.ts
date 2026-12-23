@@ -35,6 +35,19 @@ describe('a shove after the walk has settled', () => {
   });
 });
 
+describe('a shove before any walk', () => {
+  it('moves the root by the push, once, on the first tick advanced', () => {
+    const s = createMotionState({ root: { position: [1, 2, 3], rotation: [0, 0, 0, 1] } });
+    const pushed = step(s, { push: [0.3, -0.1] }, 5);
+    expect(pushed.root.position).toEqual([1.3, 2, 2.9]);
+    expect(samplePose(pushed, 0, rig).root.position).toEqual([1.3, 2, 2.9]);
+    expect(step(s, { push: [0.3, -0.1] }, 0).root.position).toEqual([1, 2, 3]);
+    // A walk ordered next starts from where the shove left the body.
+    const walking = step(pushed, walkTo([[0, 0], [1.3, 4]])).root.position;
+    expect(Math.hypot(walking[0] - 1.3, walking[2] - 2.9)).toBeLessThan(0.001);
+  });
+});
+
 describe('a character on raised ground', () => {
   it('keeps its height when it starts to walk, is shoved and settles, in the state and in the pose', () => {
     const at = (y: number): MotionState => createMotionState({ root: { position: [0, y, 0], rotation: [0, 0, 0, 1] } });

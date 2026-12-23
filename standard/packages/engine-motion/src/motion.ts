@@ -75,7 +75,8 @@ export interface MotionInput {
   readonly walk?: WalkCommand;
   /**
    * A displacement of the root on the ground (metres) by the world, applied on the first tick advanced: a shove. The
-   * gait keeps its planted feet while the legs can, and otherwise steps to recover.
+   * gait keeps its planted feet while the legs can, and otherwise steps to recover; before the first walk there is no
+   * gait, and the body moves as it stands.
    */
   readonly push?: Vec2;
 }
@@ -213,6 +214,10 @@ export function advanceMotion(state: MotionState, input: MotionInput, contacts: 
       gait = next.gait;
       // The gait walks on the ground plane; the height the character stands at is the root's own.
       root = { ...next.root, position: [next.root.position[0], state.root.position[1], next.root.position[2]] };
+    } else if (n === 0 && input.push) {
+      // No walk yet, so no planted feet to keep: the shove moves the body whole.
+      const [x, y, z] = root.position;
+      root = { ...root, position: [x + input.push[0], y, z + input.push[1]] };
     }
   }
   return { tick, root, tracks: state.tracks, springs, ...(gait ? { gait } : {}) };
