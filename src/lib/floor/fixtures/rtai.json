@@ -976,11 +976,13 @@
     "metrics": [
      {
       "label": "powers",
-      "value": 4
+      "value": 4,
+      "counts": "moves"
      },
      {
       "label": "melee moves",
-      "value": 4
+      "value": 4,
+      "counts": "moves"
      }
     ],
     "source": "GET /api/games/gtai/combat-lab"

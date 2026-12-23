@@ -27,6 +27,8 @@ export interface RoomSummary {
   unit: string;
   money: boolean;
   sub: string;
+  /** Shorter wordings of `sub` for a narrow tile that must still say what is wrong; long to short. */
+  short?: string[];
   isNot: string;
   isNotShort: string;
   progress?: Progress;
@@ -85,6 +87,9 @@ export function decisionWords(d: FloorL0Area['decisions']): string {
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const bd = (b: Record<string, number> | undefined, k: string) => b?.[k] ?? 0;
+/** The keys of a breakdown that splits entries by how far they are; any other breakdown names its own groups. */
+export const STATE_KEYS: readonly string[] = ['done', 'partial', 'todo', 'na', 'unknown'];
+const failWords = (n: number) => (n === 1 ? '1 check fails' : `${n} checks fail`);
 const firstClause = (t: string) => t.split(/[;:(]/)[0].trim();
 
 function blank(a: FloorL0Area): RoomSummary {
@@ -135,18 +140,20 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   } else if (targets.length && a.state === 'measured') {
     let met = 0;
     let missed = 0;
-    const failing: string[] = [];
+    let fails = 0;
     for (const x of m) {
       const v = num(x.value);
       const t = num(x.target);
       if (v !== undefined && t !== undefined) {
-        if (x.better === 'lower' ? v <= t : v >= t) met++; else { missed++; failing.push(x.label); }
-      } else if (x.value === 'fail') failing.push(x.label);
+        if (x.better === 'lower' ? v <= t : v >= t) met++; else missed++;
+      } else if (x.value === 'fail') fails++;
     }
     s.value = m.length; s.unit = 'indicators'; s.size = m.length;
-    s.sub = met + missed ? (missed ? `${missed} of ${met + missed} targets missed` : `all ${met} targets met`) : 'recorded, no targets';
-    if (failing.some((f) => /bench gate/i.test(f))) s.sub += ' \u00B7 bench gate failing';
-    s.progress = { done: met, partial: 0, todo: missed, words: ['met', '', 'missed'], missed: true };
+    const words = missed ? `${missed} of ${met + missed} targets missed` : met ? `${met === 1 || fails ? '' : 'all '}${met} ${met === 1 ? 'target' : 'targets'} met` : fails ? '' : 'recorded, no targets';
+    // Beside a failing check nothing says that all is met, and the check stands first when no target is missed.
+    s.sub = (missed ? [words, fails ? failWords(fails) : ''] : [fails ? failWords(fails) : '', words]).filter(Boolean).join(' \u00B7 ');
+    if (fails) s.short = [...(missed ? [`${missed} missed \u00B7 ${failWords(fails)}`] : []), failWords(fails)];
+    s.progress = { done: met, partial: 0, todo: missed + fails, words: ['met', '', 'missed'], missed: true };
     s.tech = { met, missed };
   } else if (a.decisions && !m.length && a.state === 'measured') {
     const c = (k: string) => a.decisions?.counts[k] ?? 0;
@@ -184,14 +191,14 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     s.value = v; s.size = v; s.unit = 'achievements';
     s.progress = { done: proven, partial: v - proven - todo, todo, words: ['proven', 'not proven', 'not built'] };
     s.sub = `${proven} of ${v} proven`;
-  } else if (m[0]?.breakdown && ['done', 'todo', 'partial'].some((k) => m[0].breakdown?.[k] !== undefined) && num(m[0].value) !== undefined) {
+  } else if (m[0]?.breakdown && STATE_KEYS.some((k) => m[0].breakdown?.[k] !== undefined) && num(m[0].value) !== undefined) {
     const b = m[0].breakdown;
     const v = num(m[0].value) ?? 0;
     const lab = m[0].label.toLowerCase();
     s.value = v; s.size = v;
     s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'entries');
     s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'], ...(bd(b, 'unknown') ? { unknown: bd(b, 'unknown') } : {}) };
-    s.sub = `${bd(b, 'done')} of ${v} done`;
+    s.sub = v && bd(b, 'na') === v ? (v === 1 ? 'not needed' : `all ${v} not needed`) : `${bd(b, 'done')} of ${v} done`;
   } else if (a.state === 'partial') {
     const v = num(m[0]?.value);
     if (v !== undefined) {
@@ -201,14 +208,23 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const lead = m[0];
     const lv = num(lead.value);
     const second = num(m[1]?.value);
+    // Only counts of one thing are added, and the reader says what a metric counts.
+    const same = lead.counts ? m.filter((x) => x.counts === lead.counts && num(x.value) !== undefined) : [];
     if (lv !== undefined && second !== undefined && m[1].label === 'proven') {
       s.value = lv; s.unit = 'voiced lines'; s.size = lv; s.sub = lead.note ?? '';
       s.progress = { done: second, partial: 0, todo: lv - second, words: ['proven', '', 'not proven'] };
     } else if (lv !== undefined && second !== undefined && m[1].of !== undefined) {
       s.value = lv; s.unit = noun(lead.label, lv); s.size = lv; s.sub = `${second} of ${m[1].of} ${m[1].label.toLowerCase()}`;
+    } else if (lv !== undefined && same.length > 1) {
+      const say = (x: (typeof m)[number]) => `${x.value} ${x.label}`;
+      // A metric the reader marks as an alert is something lost: a narrow tile says it before anything else.
+      const alerts = m.filter((x) => x.kind === 'alert').map(say);
+      s.value = same.reduce((n, x) => n + (num(x.value) ?? 0), 0); s.unit = lead.counts ?? ''; s.size = s.value;
+      s.sub = [...same, ...m.filter((x) => !x.counts && x.kind === 'alert')].map(say).join(' \u00B7 ');
+      if (alerts.length) s.short = [alerts.join(' \u00B7 ')];
     } else if (lv !== undefined && second !== undefined && !lead.breakdown && !m[1].breakdown) {
-      s.value = lv + second; s.unit = lead.unit ?? 'moves'; s.size = s.value;
-      s.sub = `${lv} ${lead.label} \u00B7 ${second} ${m[1].label}`;
+      if (lead.unit || m[1].unit) { s.value = m.length; s.unit = 'indicators'; s.size = m.length; s.sub = 'recorded, no targets'; }
+      else { s.value = lv; s.unit = noun(lead.label, lv); s.size = lv; s.sub = `${second} ${m[1].label}`; }
     } else if (lv !== undefined) {
       s.value = lv; s.unit = lead.unit ?? noun(lead.label, lv); s.size = lv;
       // A quest room says how final its voices are, in the sentence its rows and pages use.
@@ -216,6 +232,9 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
       s.sub = voices ? voices.replace(/\.$/, '') : lead.breakdown ? Object.entries(lead.breakdown).map(([k, n]) => `${n} in ${k.replace(/^act/, 'act ')}`).join(' \u00B7 ') : 'count only, no status source';
     }
   }
+  // A failing check is counted on the tile whatever it is called (the targets branch has worded its own).
+  const fails = s.tech ? 0 : m.filter((x) => x.value === 'fail').length;
+  if (fails) { s.sub = [failWords(fails), s.sub].filter(Boolean).join(' \u00B7 '); s.short = [failWords(fails)]; }
   if (a.state === 'partial') {
     // What the partial area really is, in its own note's words (the prototype's per-id ISNOT table is not ported).
     const clause = firstClause(a.note ?? '');

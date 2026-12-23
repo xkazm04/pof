@@ -226,7 +226,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const powers = combat.tables.powers ?? [];
     const melee = combat.tables.melee ?? [];
     if (powers.length + melee.length) {
-      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'measured', metrics: [{ label: 'powers', value: powers.length }, { label: 'melee moves', value: melee.length }], source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
+      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'measured', metrics: [{ label: 'powers', value: powers.length, counts: 'moves' }, { label: 'melee moves', value: melee.length, counts: 'moves' }], source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
     }
   }
 

@@ -19,6 +19,9 @@ export function nameOptions(label: string): string[] {
   return [...new Set([label, SHORT[label.toLowerCase()] ?? part, part])];
 }
 
+/** The wordings of the line under a room's name, long to short. A room with something wrong never drops it to fit. */
+export const subWordings = (s: Pick<RoomSummary, 'sub' | 'short'>): string[] => [s.sub, ...(s.short ?? [s.sub.split(/ \u00B7 | \(/)[0]])];
+
 /** The figure's words, longest first: a room of records says how many of its entries are started. */
 export function figureUnits(s: RoomSummary): string[] {
   if (s.money) return [s.unit, 'USD'];

@@ -5,7 +5,7 @@
  */
 import { firstFit, wrap, type Face, type Measure } from './text';
 import { fmt, type RoomSummary } from './summary';
-import { figureUnits, nameOptions, startedLine } from './words';
+import { figureUnits, nameOptions, startedLine, subWordings } from './words';
 import type { RoomFlags } from './types';
 import { wholeShared } from '@/lib/floor/sharedNote';
 
@@ -72,7 +72,7 @@ function wanted(s: RoomSummary, flags: RoomFlags | undefined, unit?: string): { 
   if (flags?.needs) out.push({ kind: 'needs', say: [NEEDS], lines: 1 });
   if (s.state === 'partial') out.push({ kind: 'partial', say: [s.isNot, s.isNotShort, 'Partial'], lines: 2 });
   else if (!measured(s)) out.push({ kind: 'state', say: [s.honest.short ?? s.honest.word], lines: 1 });
-  if (s.state !== 'partial' && s.sub && !(s.started && !startedLine(s, unit).length)) out.push({ kind: 'sub', say: [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], lines: 2 });
+  if (s.state !== 'partial' && s.sub && !(s.started && !startedLine(s, unit).length)) out.push({ kind: 'sub', say: subWordings(s), lines: 2 });
   return out;
 }
 const noteH = (n: Note) => (n.kind === 'needs' ? PLAN.needs : n.lines.length * PLAN.note + (n.kind === 'partial' ? 4 : 0));
@@ -129,7 +129,7 @@ function square(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefin
   let room = roomFor(name);
   const keep = Math.max(38, H * 0.4);
   // One line under the name when the symbol keeps its size: what needs the owner, the state, how much is started, or the count.
-  const want = wanted(s, flags).flatMap((w) => (w.kind === 'partial' ? [{ ...w, kind: 'state' as const, say: ['Partial'], lines: 1 }] : w.kind === 'needs' || w.kind === 'state' || (w.kind === 'sub' && s.started && s.started.n < s.started.of) ? [w] : []));
+  const want = wanted(s, flags).flatMap((w) => (w.kind === 'partial' ? [{ ...w, kind: 'state' as const, say: ['Partial'], lines: 1 }] : w.kind === 'needs' || w.kind === 'state' || (w.kind === 'sub' && (s.short || (s.started && s.started.n < s.started.of))) ? [w] : []));
   const { notes } = fitNotes(want.slice(0, 1), max, room - keep, m, 1);
   room -= notesH(notes, 1);
   let fig: PlanSpec['fig'] = null;
@@ -236,11 +236,12 @@ function fitBody(s: RoomSummary, w: number, h: number, m: Measure): Body | null 
   return null;
 }
 
-/** Every indicator with a target, as a row: met or missed, by the direction the metric names. */
+/** Every failing check, then every indicator with a target: met or missed, by the direction the metric names. */
 export function targetRows(s: RoomSummary): { k: string; v: string; ok: boolean }[] {
-  return s.area.metrics.flatMap((x) => (typeof x.value === 'number' && typeof x.target === 'number'
+  const failing = s.area.metrics.filter((x) => x.value === 'fail').map((x) => ({ k: x.label, ok: false, v: '\u00D7 fails' }));
+  return [...failing, ...s.area.metrics.flatMap((x) => (typeof x.value === 'number' && typeof x.target === 'number'
     ? [{ k: x.label, ok: x.better === 'lower' ? x.value <= x.target : x.value >= x.target, v: `${fmt(x.value)}${x.unit ? ` ${x.unit}` : ''}` }] : []))
-    .map((x) => ({ ...x, v: `${x.ok ? '\u2713' : '\u00D7'} ${x.v}` }));
+    .map((x) => ({ ...x, v: `${x.ok ? '\u2713' : '\u00D7'} ${x.v}` }))];
 }
 
 /** "Act one: The Clock-Out" -> "Act 1". */

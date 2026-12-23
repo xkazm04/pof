@@ -69,6 +69,11 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 - **A state has one word everywhere**: Done, Partial, Missing, Unknown, Not applicable; the check mark means Done only. A
   record's heading, its room row and the plan's tile must agree, and tests hold them to it. Decisions keep the Hall's own
   words (Proposed, Confirmed) through `DECISION_STATE`.
+- **A tile says what its room says.** `plan/summary.ts` adds metric values only when the reader gives them the same `counts`
+  (`model/l0.ts`): measurements and unnamed numbers are never summed. Every check that reads `fail` is counted on the tile,
+  whatever it is called, shows in its bar as missed, and nothing beside it says that all is met. A metric of `kind: alert`
+  (a file in neither folder, a file no longer found) is what a narrow tile says first (`subWordings`, `plan/words.ts`).
+  Records that are all `na` read "not needed".
 - **One lookup per fact.** `read/l2/questVoice.ts` counts voice lines (final, recorded, temporary), `read/l2/artState.ts` says how far an
   inventory item is, `read/l2/enemyChecks.ts` reads the enemy register, `read/l2/rules/agree.ts` finds linked records that
   disagree. `voiceLines` and `voiceTakes` (`sources.ts`) are the one read of lines and takes, for the Hall's casting too: a cut

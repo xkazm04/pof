@@ -4,9 +4,9 @@
  * pictures, its acts, its targets, or, for an unmeasured room, the reason it has no number.
  */
 import { wholeSentences, wrap, type Face, type Measure } from './text';
-import { decisionWords, fmt, type RoomSummary } from './summary';
+import { decisionWords, fmt, STATE_KEYS, type RoomSummary } from './summary';
 import { CHIP, NEEDS, NOTE_FACE, actLabels, nameFace, nameLh, targetRows, type Note } from './planFit';
-import { figureUnits, nameOptions, startedLine } from './words';
+import { figureUnits, nameOptions, startedLine, subWordings } from './words';
 import type { RoomFlags } from './types';
 
 export type Tone = 'p' | 'b' | '';
@@ -116,7 +116,7 @@ function splits(s: RoomSummary, w: number, h: number, m: Measure): Section[] {
   let left = h;
   for (const x of s.area.metrics) {
     const b = x.breakdown;
-    if (!b || ['done', 'todo', 'partial'].some((k) => k in b)) continue;
+    if (!b || STATE_KEYS.some((k) => k in b)) continue;
     const keys = Object.keys(b), need = DETAIL.head + keys.length * 21 + 8, title = cap(x.label);
     const aside = x.of && typeof x.value === 'number' ? (x.unit === '%' ? `${x.value}% of ${x.of}` : `${x.value} of ${x.of}`) : `${x.value ?? ''}${x.unit ? ` ${x.unit}` : ''}`;
     const names = keys.map((k) => cap(k.replace(/^act(\d)/, 'act $1'))), keyW = Math.ceil(Math.max(...names.map((k) => m(k, NOTE_FACE)))) + 2;
@@ -183,7 +183,7 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
   if (flags?.needs) note('needs', [NEEDS], 1, 30, 9);
   if (s.state === 'partial') note('partial', [s.isNot, s.isNotShort, 'Partial'], 2, CHIP + 14, 9);
   else if (!on) note('state', [s.honest.short ?? s.honest.word], 1, 18, 5);
-  else if (!s.started || startedLine(s, fig?.unit).length) note('sub', [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], 2, 0, 5);
+  else if (!s.started || startedLine(s, fig?.unit).length) note('sub', subWordings(s), 2, 0, 5);
   left -= 6;
   return { name, fig, notes, sections: sections(s, w, left, m, on), bar: on && !!s.progress };
 }

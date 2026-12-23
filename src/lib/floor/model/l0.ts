@@ -17,7 +17,10 @@ export const MetricSchema = z.strictObject({
   breakdown: z.record(z.string(), z.number()).optional(),
   target: z.number().optional(),
   better: z.enum(['higher', 'lower']).optional(),
+  /** `alert` in a room of counts: something is lost. */
   kind: z.string().min(1).max(40).optional(),
+  /** What the value is a count of ("files"). Only metrics a reader gives the same word are ever added up. */
+  counts: ShortText.optional(),
   note: Text.optional(),
 });
 
