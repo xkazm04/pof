@@ -69,6 +69,17 @@ export function invalidRunOptions(raw: unknown): string[] {
 }
 
 /**
+ * Why a supplied screenshot cannot serve this drain, or null. The resolver hands the same picture to
+ * every L4 gate in scope, so a wider drain would judge entities the picture does not show. Pure.
+ */
+export function screenshotScopeError(request: DrainRequest): string | null {
+  if (!request.screenshotPath) return null;
+  const { catalogId, entityId, entityIds } = request.filter;
+  const oneEntity = entityIds ? entityIds.length === 1 : !!entityId;
+  return catalogId && oneEntity ? null : 'screenshotPath shows one entity: name it with catalogId and entityId';
+}
+
+/**
  * Normalize an arbitrary JSON body into a {@link DrainRequest}. Unknown keys are ignored;
  * every scope key is parsed by the SAME `parseDrainFilter` the GET route uses, so a batch
  * previewed via GET and run via POST resolve to an identical filter. Pure.

@@ -3,7 +3,7 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { getOriginFromRequest } from '@/lib/constants';
 import { buildExecutors, collectDeferred, drainAll, parseDrainFilter, type DrainFilter } from '@/lib/test-gate-runner';
-import { invalidRunOptions, parseDrainRequest } from '@/lib/test-gate-runner/drainRequest';
+import { invalidRunOptions, parseDrainRequest, screenshotScopeError } from '@/lib/test-gate-runner/drainRequest';
 import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter, __resetLeases } from '@/lib/test-gate-runner/drain-lease';
 import { resolveUprojectPath } from '@/lib/ue5-bridge/build-pipeline';
 import { unparsedScopeKeys } from '@/app/api/pipeline-artifacts/_lib/drainScope';
@@ -87,6 +87,8 @@ export async function POST(req: NextRequest) {
     if (badOptions.length > 0) {
       return apiError(`drain option(s) ${badOptions.join(', ')} must be a positive integer`, 400);
     }
+    const wrongScope = screenshotScopeError(request);
+    if (wrongScope) return apiError(wrongScope, 400);
     // autoCapture without a project used to be dropped, leaving the L4 gates deferred under a 200.
     if (request.autoCapture && !request.projectPath) {
       return apiError('autoCapture requires projectPath (the UE project to render the frame from)', 400);
