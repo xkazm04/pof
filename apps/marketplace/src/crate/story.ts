@@ -351,8 +351,12 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     on(canvas, 'webglcontextlost', (e: Event) => { e.preventDefault(); location.reload(); });
   }
 
-  const start = () => { choose('hero', 0, false); root.classList.add('ready'); started = true; last = performance.now(); raf = requestAnimationFrame(loop); };
-  boot().then(() => { alive(); wire(); size(); read(); stage3d.draw(pose(0, 9, 0, 1.7)); S.T = S.target; start(); return rest(); })
+  /** The opening's own line: the picture is on its way, or it is here and scrolling opens it. */
+  const setLoading = (v: boolean) => { const l = $('#loading'), c = $('#scroll-cue'); if (l) l.hidden = !v; if (c) c.hidden = v; };
+  const start = () => { choose('hero', 0, false); setLoading(false); root.classList.add('ready'); started = true; last = performance.now(); raf = requestAnimationFrame(loop); };
+  /* the words and every control work from the first moment; a jump made while the art loads is where the picture opens */
+  setLoading(true); wire(); size(); words(0);
+  boot().then(() => { alive(); size(); read(); stage3d.draw(pose(0, 9, 0, 1.7)); S.T = S.target; start(); return rest(); })
     .catch((e: unknown) => {
       if (e === DEAD || dead) return;
       /* no WebGL2, or the art did not load: Ink to Life tells the same story (the prototype showed still prints) */

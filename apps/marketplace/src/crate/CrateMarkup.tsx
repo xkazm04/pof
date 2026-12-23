@@ -76,10 +76,12 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
         </header>
 
         <main>
-          <section className="cap title" data-cap="title">
+          <section className="cap title on" data-cap="title">
             <h1 className="vh">What Poof does</h1>
             <p className="lede"><span>You direct. AI agents build. Poof is the game studio on your own machine.</span></p>
-            <p className="cue"><span>Scroll to open the crate</span><i aria-hidden="true" /></p>
+            {/* the opening is readable before any script or art; story.ts swaps the line when the picture is in */}
+            <p className="cue" id="loading" role="status"><span>Loading the picture</span></p>
+            <p className="cue" id="scroll-cue" hidden><span>Scroll to open the crate</span><i aria-hidden="true" /></p>
           </section>
 
           <article className="cap f1" data-cap="1">
@@ -298,7 +300,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
 /* Without script the six chapters stand as a column of panels. The prototype put a still print behind each one;
    the prints are not ported (Ink to Life is the fallback), so each panel stands on its chapter's ground colour. */
 const NOSCRIPT_CSS = [
-  ':where(.crate) #veil,:where(.crate) #motion,:where(.crate) [data-pin],:where(.crate) .rail,:where(.crate) .pick,:where(.crate) #listen,:where(.crate) .crate-host{display:none!important}',
+  ':where(.crate) #veil,:where(.crate) #motion,:where(.crate) [data-pin],:where(.crate) .rail,:where(.crate) .pick,:where(.crate) #listen,:where(.crate) #loading,:where(.crate) .crate-host{display:none!important}',
   'body{background:var(--ink)}',
   ':where(.crate) #ui{position:static!important;overflow:visible!important;height:auto!important;visibility:visible!important}',
   ':where(.crate) .cap{position:relative!important;inset:auto!important;width:auto!important;max-width:none!important;margin:0 0 6px!important;padding:120px 5vw 5vw!important;box-sizing:border-box;display:flex!important;flex-direction:column;justify-content:flex-end;align-items:flex-start;background:var(--ink);opacity:1!important;visibility:visible!important;transform:none!important}',
