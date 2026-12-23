@@ -14,7 +14,7 @@ import { ORIGINAL_VOICE_CLAUSE, previewText } from '@/lib/voice/design';
 import { insertVoice } from '@/lib/voice/voice-db';
 import { writeVoiceFile } from '@/lib/voice/storage';
 import {
-  getCandidate, insertCandidate, insertRound, listRounds, MAX_CANDIDATES_PER_ROUND, nextRoundNo, openRound, roundViews, type CastRound,
+  getCandidate, getRound, insertCandidate, insertRound, listRounds, MAX_CANDIDATES_PER_ROUND, nextRoundNo, openRound, roundViews, type CastRound,
 } from '@/lib/voice/castingDb';
 import type { VoiceRow } from '@/lib/voice/types';
 import type { Result } from '@/types/result';
@@ -42,7 +42,11 @@ export interface RoundRequest {
   append?: boolean;
 }
 
-export interface RoundOutcome { round: CastRound; voices: VoiceRow[]; failed: Array<{ label: string; error: string }>; chars: number }
+export interface RoundOutcome {
+  round: CastRound; voices: VoiceRow[]; failed: Array<{ label: string; error: string }>; chars: number;
+  /** Set when the owner closed the round while its new voices were being designed: they are kept outside it. */
+  note?: string;
+}
 
 export interface RoundDeps { design: (req: SpeechDesignRequest) => Promise<SpeechDesignResult>; now: () => number; seed: () => number }
 const DEFAULT_DEPS: RoundDeps = { design: designVoice, now: Date.now, seed: () => randomInt(0, 2 ** 31 - 1) };
@@ -70,9 +74,21 @@ export function validateRound(req: RoundRequest): string | null {
   return null;
 }
 
+/** Characters whose voices are being designed right now. A round is stored only after its paid calls answer, so the
+ *  stored rounds alone can not refuse a second request that arrives in between. On `globalThis`: one set per process. */
+const g = globalThis as typeof globalThis & { __pofRoundsInDesign?: Set<string> };
+const inDesign: Set<string> = (g.__pofRoundsInDesign ??= new Set());
+
 export async function designRound(db: Database.Database, req: RoundRequest, deps: RoundDeps = DEFAULT_DEPS): Promise<Result<RoundOutcome, string>> {
   const invalid = validateRound(req);
   if (invalid) return { ok: false, error: invalid };
+  const key = `${req.gameId}/${req.characterId}`;
+  if (inDesign.has(key)) return { ok: false, error: `voices for ${req.characterId} are being designed right now; nothing was sent. Wait for that round, then ask again` };
+  inDesign.add(key);
+  try { return await designAdmitted(db, req, deps); } finally { inDesign.delete(key); }
+}
+
+async function designAdmitted(db: Database.Database, req: RoundRequest, deps: RoundDeps): Promise<Result<RoundOutcome, string>> {
   const open = openRound(db, req.gameId, req.characterId);
   if (open && !req.append) return { ok: false, error: `round ${open.roundNo} for ${req.characterId} is still open: the owner submits it first (or pass append to add voices to it)` };
   if (!open && req.append) return { ok: false, error: `${req.characterId} has no open round to append to` };
@@ -113,11 +129,13 @@ export async function designRound(db: Database.Database, req: RoundRequest, deps
   });
   const made = results.filter((r) => r.ok);
   if (made.length === 0) return { ok: false, error: `no candidate was designed: ${results.map((r) => (r.ok ? '' : `${r.label}: ${r.error}`)).join('; ')}` };
+  // The owner may have submitted the round while the calls ran: a closed round takes no more voices.
+  const closed = open ? getRound(db, open.id)?.status !== 'open' : false;
   db.transaction(() => {
     if (!open) insertRound(db, round);
     for (const m of made) {
       insertVoice(db, m.voice);
-      insertCandidate(db, { voiceId: m.voice.id, roundId: round.id, label: m.spec.label.trim(), seed: m.seed, parentVoiceId: m.spec.parentVoiceId ?? null, verdict: 'pending', note: null, verdictAt: null });
+      if (!closed) insertCandidate(db, { voiceId: m.voice.id, roundId: round.id, label: m.spec.label.trim(), seed: m.seed, parentVoiceId: m.spec.parentVoiceId ?? null, verdict: 'pending', note: null, verdictAt: null });
     }
   })();
   return {
@@ -125,6 +143,7 @@ export async function designRound(db: Database.Database, req: RoundRequest, deps
     data: {
       round, voices: made.map((m) => m.voice), chars: made.reduce((n, m) => n + m.chars, 0),
       failed: results.flatMap((r) => (r.ok ? [] : [{ label: r.label, error: r.error }])),
+      ...(closed ? { note: `round ${round.roundNo} was closed while these voices were designed: they are kept as candidates outside the round` } : {}),
     },
   };
 }

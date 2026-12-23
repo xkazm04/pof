@@ -153,6 +153,45 @@ describe('appending to an open round', () => {
   });
 });
 
+describe('two requests for one character at the same time', () => {
+  const req = (label: string, extra: Record<string, unknown> = {}) => ({ gameId: 'gtai', characterId: 'dock-guard', brief: 'b', candidates: [cand(label)], ...extra });
+  /** A design call that waits until it is let go. */
+  function slow() {
+    let go = () => {};
+    const gate = new Promise<void>((r) => { go = r; });
+    return { go: () => go(), deps: { ...deps, design: async (r: SpeechDesignRequest) => { const out = await deps.design(r); await gate; return out; } } satisfies RoundDeps };
+  }
+
+  it('only the first is designed and paid for; the second is refused before any call', async () => {
+    const s = slow();
+    const first = designRound(db, req('a'), s.deps);
+    const second = designRound(db, req('b'), s.deps);
+    s.go();
+    const [r1, r2] = [await first, await second];
+    expect(calls).toHaveLength(1);
+    expect(r1.ok).toBe(true);
+    expect(!r2.ok && r2.error).toMatch(/being designed/);
+    expect(roundViews(db, 'gtai', 'dock-guard')).toHaveLength(1);
+    // The first one is done: the next request is answered on its own merits again.
+    const third = await designRound(db, req('c', { append: true }), deps);
+    expect(third.ok).toBe(true);
+  });
+
+  it('a voice that arrives after the owner closed its round is kept as a candidate, not left unjudged in the round', async () => {
+    const r1 = await designRound(db, req('a'), deps);
+    if (!r1.ok) throw new Error(r1.error);
+    const s = slow();
+    const late = designRound(db, req('late', { append: true }), s.deps);
+    expect(submitRound(db, r1.data.round.id, [{ voiceId: r1.data.voices[0].id, verdict: 'decline', note: null }], null).ok).toBe(true);
+    s.go();
+    const r = await late;
+    if (!r.ok) throw new Error(r.error);
+    expect(roundViews(db, 'gtai', 'dock-guard')[0].candidates).toHaveLength(1);
+    expect(listVoices(db, 'gtai').find((v) => v.id === r.data.voices[0].id)?.status).toBe('candidate');
+    expect(r.data.note).toMatch(/closed/);
+  });
+});
+
 describe('sample carry-over', () => {
   it('a new round without sampleText speaks the previous round text', async () => {
     const r1 = await designRound(db, { gameId: 'gtai', characterId: 'nobody', brief: 'b', candidates: [cand('a')], sampleText: SAMPLE }, deps);
