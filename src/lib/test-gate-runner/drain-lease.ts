@@ -46,20 +46,18 @@ export function leaseKeysForFilter(f: { catalogId?: string; entityId?: string; e
  * exact-key equality: a catalog-wide lease (`c|*`) covers every member-entity lease (`c|<e>`)
  * in that catalog and vice-versa, because the wide drain sweeps the member entity's rows and
  * boots the SAME non-reentrant editor — so `c|*` and `c|e1` must be mutually exclusive even
- * though the keys differ (the global `*|*` case is handled by the caller). Scoped-vs-scoped
+ * though the keys differ. An entity named without its catalog (`*|e1`) covers that entity in every
+ * catalog, so it meets `c|e1` and `c|*` the same way. Scoped-vs-scoped
  * across DIFFERENT entities stays concurrent (they touch disjoint rows).
  */
 function conflictingHeldKey(k: string): string | null {
-  if (held.has(k)) return k;
   const [c, e] = k.split('|');
-  if (c === '*') return null; // wildcard-catalog keys: only exact + global (caller) apply
-  if (e === '*') {
-    // Catalog-wide: conflicts with ANY held lease in the same catalog (wide covers member).
-    for (const h of held.keys()) if (h.split('|')[0] === c) return h;
-    return null;
+  const meet = (a: string, b: string) => a === '*' || b === '*' || a === b;
+  for (const h of held.keys()) {
+    const [hc, he] = h.split('|');
+    if (meet(c, hc) && meet(e, he)) return h;
   }
-  // Entity-scoped: conflicts with a held catalog-wide lease for the same catalog (member ⊂ wide).
-  return held.has(`${c}|*`) ? `${c}|*` : null;
+  return null;
 }
 
 /**
