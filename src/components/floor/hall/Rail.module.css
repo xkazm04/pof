@@ -72,3 +72,9 @@
   .thumb { width: 43px; height: 39px; }
   .filters { margin-inline: 9px; }
 }
+/* one pane (onePane.ts): the whole width, no key hint */
+[data-pane] .rail { border-right: 0; }
+[data-pane] .searchbar { margin-inline: 14px; }
+[data-pane] .searchbar input { font-size: 16px; }
+[data-pane] .searchbar kbd { display: none; }
+[data-pane] .item { padding-block: 10px; }

@@ -46,6 +46,7 @@ import RoomSurface from './rooms/RoomPage';
 import LoreSurface, { type LoreSelection } from './lore/LoreBoard';
 import RecordSurface from './l2/L2Page';
 import HallSurface from './hall/HallApp';
+import { isMatter, onePaneNow } from './hall/onePane';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
@@ -280,7 +281,12 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const zoomBy = useCallback((d: 'in' | 'out' | 'fit') => { if (d === 'fit') plan.current?.fit(); else if (d === 'in') plan.current?.zoomIn(); else plan.current?.zoomOut(); }, []);
   const findMedia = useCallback((g: string, p: string, w?: number) => (ok ? ok.source.mediaUrl(g, p, w ? { w } : undefined) : p), [ok]);
   const toDecisions = useCallback(() => openHall('decisions'), [openHall]);
-  const onHallItem = useCallback((item: { kind: HallKind; id: string } | null) => navigate(item ? { layer: 'hall', item } : { layer: 'hall' }, 'replace'), []);
+  // Choosing in the Hall replaces. On a phone its list and an open matter are two places: opening one pushes, so Back finds the list.
+  const onHallItem = useStable((item: { kind: HallKind; id: string } | null) => {
+    const open = at.layer === 'hall' && isMatter(at.item), phone = onePaneNow();
+    if (phone && open && !item) navigateUp({ layer: 'hall' });
+    else navigate(item ? { layer: 'hall', item } : { layer: 'hall' }, phone && !open && isMatter(item) ? 'push' : 'replace');
+  });
 
   const surfaceProps = ok ? { source: ok.source, gameId } : null;
   const hallItem = at.layer === 'hall' ? at.item : undefined;

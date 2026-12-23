@@ -21,13 +21,15 @@ export interface HallKeyDeps {
   search: RefObject<HTMLInputElement | null>;
   playTake: (id: string) => void;
   onExit: () => void;
+  /** Only while the matter hides the list (a phone): back to the list. */
+  toList?: () => void;
 }
 
 const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null);
 const inField = (el: HTMLElement | null) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
 const focusQuestion = (root: HTMLElement | null) => root?.querySelector<HTMLElement>('#hall-question')?.focus({ preventScroll: true });
 
-export function useHallKeys({ c, clips, session, root, search, playTake, onExit }: HallKeyDeps): void {
+export function useHallKeys({ c, clips, session, root, search, playTake, onExit, toList }: HallKeyDeps): void {
   const own: KeyScope[] = c.dialog ? ['map', 'hall', 'dialog'] : ['map', 'hall'];
   // A modal the shell opens over the Hall (Find) owns the keys: read at press time, the Hall then binds nothing.
   const ctx = {
@@ -50,9 +52,12 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit 
       const el = focused();
       if (el && el === search.current && search.current.value) { c.patchView({ search: '', id: '' }); return; }
       if (inField(el)) { el?.blur(); focusQuestion(root.current); return; }
-      onExit();
+      (toList ?? onExit)();
     },
-    'hall.search': () => { search.current?.focus(); search.current?.select(); },
+    'hall.search': () => {
+      const go = () => { search.current?.focus(); search.current?.select(); };
+      if (toList) { toList(); requestAnimationFrame(go); } else go();
+    },
     'hall.next': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
     'hall.prev': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(-1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
     'hall.note': () => root.current?.querySelector<HTMLTextAreaElement>('main textarea')?.focus(),

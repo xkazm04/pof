@@ -30,6 +30,8 @@ export interface HallWorkProps {
   noteRef: RefObject<HTMLTextAreaElement | null>;
   empty: { title: string; text: string; action: string; art: string; handoff?: { says: string; busy: boolean } };
   onBack: () => void;
+  /** The way back to the list, only where the matter hides it (a phone). */
+  onList?: () => void;
   onStep: (n: number) => void;
   onEmpty: () => void;
   onHandoff: () => void;
@@ -78,7 +80,7 @@ function Matter({ p }: { p: MatterProps }) {
 }
 
 export function HallWork(props: HallWorkProps) {
-  const { p, plan, index, total, back, sending, noteRef, empty, onBack, onStep, onEmpty, onHandoff } = props;
+  const { p, plan, index, total, back, sending, noteRef, empty, onBack, onList, onStep, onEmpty, onHandoff } = props;
   if (!p || !plan) {
     return (
       <main className={w.work} aria-label="The matter">
@@ -106,6 +108,7 @@ export function HallWork(props: HallWorkProps) {
       <div className={`${ui.scroll} ${w.read}`}>
         <div key={e.id} className={`${w.content} ${dense ? w.dense : ''} ${w.arrive}`}>
           <div className={w.meta}>
+            {onList ? <button type="button" className={`${ui.btn} ${ui.bordered}`} data-role="hall-to-list" onClick={onList}><Icon name="back" size={16} /> All items</button> : null}
             {back ? <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Back to ${back}`} title={`Back to ${back}`} onClick={onBack}><Icon name="back" size={16} /></button> : null}
             <span className={w.metaTag}><Tag tone={meta.tone}><Icon name={meta.icon} size={15} />{meta.text}</Tag></span>
             <Place p={p} />

@@ -62,3 +62,9 @@
 @media (min-height: 980px) {
   .review .choice { font-size: 16px; min-height: 46px; }
 }
+@media (max-width: 900px) { .evidhead b, .hero strong { font-size: 40px; } }
+/* one pane (onePane.ts): the evidence over what it is measured against */
+[data-pane] .evidence, [data-pane] .judge, [data-pane] .folio { grid-template-columns: minmax(0, 1fr); }
+[data-pane] .evidart { min-height: 0; }
+[data-pane] .review { flex-wrap: wrap; }
+[data-pane] .table { max-height: none; }

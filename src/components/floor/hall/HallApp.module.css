@@ -89,6 +89,21 @@
   .root { --rail: 232px; --pad: 17px; }
   .keys > span:nth-child(3), .keys > span:last-child { display: none; }
 }
+/* One pane (a phone, onePane.ts): the list or the matter, each with the whole width. The matter has its own way back, so
+   the head stays with the list; the sections scroll sideways when they do not fit; key hints need a keyboard. */
+.root[data-pane] { --pad: 14px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 44px; }
+.root[data-pane='matter'] > .head, .root[data-pane='matter'] > aside, .root[data-pane='empty'] > aside, .root[data-pane='list'] > main { display: none; }
+.root[data-pane] > .head { grid-row: 1; flex-wrap: wrap; }
+.root[data-pane] > .foot { grid-row: 3; padding: 0 12px; }
+.root[data-pane] .brand { flex: 1 1 0; width: auto; min-width: 0; height: 58px; padding: 4px 8px 4px 14px; }
+.root[data-pane] .brandSub { margin-top: 3px; }
+.root[data-pane] .tabs { order: 3; flex: 1 0 100%; height: 44px; padding: 0 6px; gap: 0; }
+.root[data-pane] .tab { flex: 1 0 auto; justify-content: center; padding: 0 8px; font-size: 14px; }
+.root[data-pane] .tab > svg { display: none; }
+.root[data-pane] .return { min-width: 0; }
+.root[data-pane] .return kbd, .root[data-pane] .foot .keys, .root[data-pane] .foot .keys + button { display: none; }
+.root[data-pane] .notice { left: 14px; right: 14px; bottom: 172px; transform: none; max-width: none; justify-content: center; }
+.root[data-pane] .notice span { white-space: normal; }
 @media (prefers-reduced-motion: reduce) {
   .root, .root *, .root *::before, .root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

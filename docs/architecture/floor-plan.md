@@ -183,6 +183,8 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
   draft, or a click the agent could not apply (`docket.ts`, `recordedNow`). A problem whose choice the agent has not applied
   yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer.
+- **On a phone the Hall shows one pane** (`hall/onePane.ts`, 720 px and under): `hall` or a section is the list,
+  `hall/<kind>:<id>` is that item over the whole width. Opening one adds a history entry, so Back finds the list.
 - **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game, until the page is reloaded.
 
 ## The plan

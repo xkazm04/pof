@@ -29,6 +29,7 @@ import type { Entry } from './docket';
 import type { MatterProps } from './parts';
 import { isPlainAnswer } from './reply';
 import { useFloorKeys } from '../keys';
+import { paneOf, usePane } from './onePane';
 import css from './HallApp.module.css';
 import ui from './ui.module.css';
 
@@ -93,7 +94,9 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
     if (el) void el.play().catch(() => undefined);
   }, [root, setListening]);
 
-  useHallKeys({ c, clips, session, root, search, playTake, onExit });
+  const pane = usePane(root, paneOf(item, { active: !!c.active, search: c.view.search }));
+  const toList = pane === 'matter' ? () => onSelect(null) : undefined;
+  useHallKeys({ c, clips, session, root, search, playTake, onExit, toList });
 
   const picture = (e: Entry) => (e.pic ? { src: media(e.pic, 63), real: true } : { src: art(e.symbol), real: false });
   const e = c.active;
@@ -125,7 +128,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
             ? { says: 'Moves the game to production and asks the agent to fill the rooms. Pressing it again changes nothing.', busy: session.sending }
             : undefined,
         }}
-        onBack={c.back} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
+        onBack={c.back} onList={toList} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
         onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent.' }); }}
         onAgain={c.again} onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
         onExpand={() => c.setDialog({ kind: 'edit' })} onConfirm={() => { void c.confirm(); }} />

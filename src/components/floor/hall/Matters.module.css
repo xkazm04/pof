@@ -99,3 +99,11 @@
   .four .summary { font-size: 16px; }
   .tilebody { padding: 14px; }
 }
+/* one pane (onePane.ts): options and studies one under the other, each picture at the full width */
+[data-pane] .duel, [data-pane] .folio, [data-pane] .grid { grid-template-columns: minmax(0, 1fr); }
+[data-pane] .grid .variant { display: flex; }
+[data-pane] .grid .tilemedia { min-height: 0; }
+[data-pane] .grid .tilemedia > :first-child { height: auto; aspect-ratio: 16/9; }
+[data-pane] .prov span { max-width: 56vw; }
+[data-pane] .dir { flex-wrap: wrap; }
+[data-pane] .sync { width: 100%; }

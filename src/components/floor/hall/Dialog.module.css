@@ -68,3 +68,8 @@
   .wide .body { animation: hall-in .21s var(--ease-out); }
 }
 @keyframes hall-in { from { transform: translateY(6px); opacity: .46; } to { transform: none; opacity: 1; } }
+/* one pane (onePane.ts): two studies compare one over the other */
+[data-pane] .wide .body.pair { --panes: 1; }
+[data-pane] .stage { grid-auto-rows: minmax(0, 1fr); }
+[data-pane] .wide .head, [data-pane] .wide .body { padding-inline: 12px; }
+[data-pane] .playback { padding-left: 0; border-left: 0; }
