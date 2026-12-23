@@ -90,6 +90,26 @@ describe('while the art is on its way', () => {
     expect(caption('title').classList.contains('on')).toBe(false);
   });
 
+  it('a link that names a chapter opens there, and an address changed on the page follows', async () => {
+    open('here', '#c5');
+    await ready();
+    await shows('web');
+    expect(caption('title').classList.contains('on')).toBe(false);
+    history.replaceState(null, '', '/what-poof-does/#boss3');
+    window.dispatchEvent(new Event('hashchange'));
+    await shows('boss');
+    // an address that names nothing here changes nothing
+    history.replaceState(null, '', '/what-poof-does/#constructor');
+    window.dispatchEvent(new Event('hashchange'));
+    await shows('boss');
+  });
+
+  it('a link to #agent opens the agent dialog, as on the phone page', async () => {
+    open('here', '#agent');
+    await ready();
+    expect(opened).toBe(1);
+  });
+
   it('takes the loading line away when the picture is in', async () => {
     open('here');
     await ready();

@@ -351,11 +351,21 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     on(canvas, 'webglcontextlost', (e: Event) => { e.preventDefault(); location.reload(); });
   }
 
+  /** The part an address names (`#c5`, `#lore`, `#boss3`), as the phone page honours it: the chapter links write the same names. */
+  const follow = (atOnce: boolean) => {
+    const h = location.hash.slice(1);
+    if (h === 'agent') { openAgent(); return; }
+    const T = REST[$$('a[data-go]').find((a) => a.getAttribute('href') === '#' + h)?.dataset.go ?? ''];
+    if (T === undefined) return;
+    if (atOnce) { stopTween(); want(wantedChapter(T)); scrollTo(0, toF(T) * track()); read(); } else go(T);
+  };
+  on(window, 'hashchange', () => follow(false));
+
   /** The opening's own line: the picture is on its way, or it is here and scrolling opens it. */
   const setLoading = (v: boolean) => { const l = $('#loading'), c = $('#scroll-cue'); if (l) l.hidden = !v; if (c) c.hidden = v; };
   const start = () => { choose('hero', 0, false); setLoading(false); root.classList.add('ready'); started = true; last = performance.now(); raf = requestAnimationFrame(loop); };
   /* the words and every control work from the first moment; a jump made while the art loads is where the picture opens */
-  setLoading(true); wire(); size(); words(0);
+  setLoading(true); wire(); size(); words(0); follow(true);
   boot().then(() => { alive(); size(); read(); stage3d.draw(pose(0, 9, 0, 1.7)); S.T = S.target; start(); return rest(); })
     .catch((e: unknown) => {
       if (e === DEAD || dead) return;
