@@ -2,12 +2,13 @@ import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { drainPythonAll, readDispatch, hasResult, type PythonDrainDeps } from '@/lib/catalog/acceptance/pythonDrain';
-import { listAllArtifacts } from '@/lib/pipeline-artifacts-db';
+import { getArtifact, listAllArtifacts } from '@/lib/pipeline-artifacts-db';
 import { persistRegrade, realArtifactIO, createTouched, parseSweepFilter } from '@/lib/catalog/acceptance/regrade';
 import { gradeArtifact } from '@/lib/catalog/headless';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { runPython } from '@/lib/bridge/run-python';
 import { readSweepBody } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
+import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter } from '@/lib/test-gate-runner/drain-lease';
 import '@/lib/catalog/pipelines/registry.generated';
 
 /**
@@ -18,6 +19,9 @@ import '@/lib/catalog/pipelines/registry.generated';
  * closed the first step of each entity reports `bridge-error` (its later steps `upstream-failed`, not dispatched) and NOTHING is written — "we could not ask" is
  * not "the step failed". This is the opposite prerequisite to `/drain`, which spawns its own
  * headless editor and therefore needs the editor CLOSED.
+ *
+ * A POST holds the SAME drain lease as `/drain` for its scope (409 when held), dry run included:
+ * `apply: false` still runs the modules, and they share the one editor thread.
  *
  * The module's return is persisted through the one re-grade door (`acceptance/regrade.ts`), and
  * each entity it wrote gets its lifecycle re-derived once after the run.
@@ -58,6 +62,7 @@ function makeDeps(bridgeUrl?: string): PythonDrainDeps & { flushLifecycle: () =>
       const res = await runPython(module, fn, {}, bridgeUrl ? { bridgeUrl } : {});
       return res.ok ? { ok: true, data: res.data } : { ok: false, error: res.error };
     },
+    current: (catalogId, entityId, step) => getArtifact(catalogId, entityId, step)?.data ?? null,
     grade: (catalogId, step, data, entityId) => {
       const { graded, raw } = gradeArtifact(catalogId, step, data, entityId);
       return graded ? raw : null;
@@ -124,14 +129,24 @@ export async function POST(req: NextRequest) {
       if (problem) return apiError(problem, 400);
       bridgeUrl = body.bridgeUrl;
     }
-    const deps = makeDeps(bridgeUrl);
-    const summary = await drainPythonAll(
-      parseSweepFilter(body),
-      deps,
-      { apply: body.apply !== false, force: body.force === true, continueOnFail: body.continueOnFail === true },
-    );
-    deps.flushLifecycle();
-    return apiSuccess(summary);
+    const filter = parseSweepFilter(body);
+    const keys = leaseKeysForFilter(filter);
+    const acquired = acquireLeases(keys);
+    if (!acquired.ok) {
+      return apiError(`drain already in flight for ${scopeFromKey(acquired.conflict)} — refusing to overlap (the modules share one editor)`, 409);
+    }
+    try {
+      const deps = makeDeps(bridgeUrl);
+      const summary = await drainPythonAll(
+        filter,
+        deps,
+        { apply: body.apply !== false, force: body.force === true, continueOnFail: body.continueOnFail === true },
+      );
+      deps.flushLifecycle();
+      return apiSuccess(summary);
+    } finally {
+      releaseLeases(keys);
+    }
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'drain-python POST failed', 500);
   }

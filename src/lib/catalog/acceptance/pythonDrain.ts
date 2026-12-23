@@ -63,6 +63,7 @@ export type PythonDrainOutcome =
   | 'already-drained'  // a result is already recorded (pass `force` to re-run)
   | 'bridge-error'     // could not reach / run the module — artifact left untouched
   | 'not-gradable'     // no server checker resolved, so nothing was written
+  | 'superseded'       // the step was deleted or re-dispatched while the module ran — nothing written
   | 'upstream-failed'; // an earlier step in this entity's chain was condemned
 
 export interface PythonDrainRow {
@@ -96,6 +97,12 @@ export interface PythonDrainDeps {
   stepOrder: (catalogId: string) => string[];
   /** Call the module on the editor thread. Resolves to the module's return, or an error. */
   run: (module: string, fn: string) => Promise<{ ok: true; data: unknown } | { ok: false; error: string }>;
+  /**
+   * The step's data as stored NOW, read after its module returned (null: the step is gone). A run
+   * takes minutes, so the list-time snapshot may be older than a produce saved meanwhile. Absent:
+   * the snapshot is used.
+   */
+  current?: (catalogId: string, entityId: string, step: string) => Record<string, unknown> | null;
   /** Re-grade the merged data with the step's own server checker (null when unregistered). */
   grade: (catalogId: string, step: string, data: Record<string, unknown>, entityId: string) => AcceptanceResult | null;
   save: (catalogId: string, entityId: string, step: string, data: Record<string, unknown>, res: AcceptanceResult) => void;
@@ -173,7 +180,19 @@ export async function drainPythonAll(
       const returned = (out.data && typeof out.data === 'object' && !Array.isArray(out.data))
         ? (out.data as Record<string, unknown>)
         : {};
-      const merged = { ...a.data, ...returned };
+      // Merge into what the step holds NOW, never the snapshot: that wrote the old data back over a
+      // produce saved while the module ran. A result for a dispatch the step no longer declares is
+      // not evidence for what it holds, so it is reported and not written.
+      const now = deps.current ? deps.current(a.catalogId, a.entityId, a.step) : a.data;
+      const declared = now ? readDispatch(now) : null;
+      if (!now || declared?.module !== dispatch.module || declared.function !== dispatch.function) {
+        skipped++;
+        row('superseded', now
+          ? 'the step was re-produced with another dispatch while its module ran; nothing written'
+          : 'the step was deleted while its module ran; nothing written', a.status, dispatch.module);
+        continue;
+      }
+      const merged = { ...now, ...returned };
       const verdict = deps.grade(a.catalogId, a.step, merged, a.entityId);
       if (!verdict) { skipped++; row('not-gradable', 'no server checker — nothing written', a.status, dispatch.module); continue; }
 
