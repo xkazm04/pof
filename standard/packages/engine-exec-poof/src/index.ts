@@ -8,7 +8,7 @@
  * on WebGL2 by the context's own `antialias` (the browser picks the count; `info.presentSamples` says what it granted).
  * `capture` is never multisampled (an entity id cannot be resolved).
  */
-import { DEFAULT_EXECUTOR_CAPACITY, DESTROYED_IN_INIT, INITIALISING, createRenderWorld, notInitialised } from '@pof-std/engine-render3d';
+import { DEFAULT_EXECUTOR_CAPACITY, DESTROYED_IN_INIT, INITIALISING, createRenderWorld, notInitialised, presentSamplesViolation } from '@pof-std/engine-render3d';
 import type { Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld } from '@pof-std/engine-render3d';
 import { createGlExecutor } from './gl/glExecutor.ts';
 import { createGpuExecutor } from './gpu/gpuExecutor.ts';
@@ -45,8 +45,9 @@ export function createPoofExecutor(options: PoofOptions = {}): Executor {
         ![0, 1, 2].every(i => Number.isFinite(skyClear[i]) && skyClear[i] >= 0 && skyClear[i] <= 1))) {
         return { ok: false, reason: 'init-failed', detail: 'skyClear needs three display values between 0 and 1' };
       }
+      const badSamples = presentSamplesViolation(o.presentSamples);
+      if (badSamples !== undefined) return { ok: false, reason: 'init-failed', detail: badSamples };
       const samples = o.presentSamples ?? 1;
-      if (samples !== 1 && samples !== 4) return { ok: false, reason: 'init-failed', detail: `presentSamples must be 1 or 4, not ${String(samples)}` };
       let world: RenderWorld;
       try {
         world = createRenderWorld(o.capacity ?? DEFAULT_EXECUTOR_CAPACITY);

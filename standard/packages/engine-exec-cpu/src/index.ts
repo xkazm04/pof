@@ -52,7 +52,7 @@
  */
 import {
   BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, LIGHT_BYTES, NO_SHADOW_MAP, NO_TEXTURE_LEVELS, TEXTURE_ROLES, TEXTURE_TARGETS, TINT_BYTES, createPoseTable, createRenderWorld, createResourceLedger,
-  background, frameViolation, materialReady, multiply64, needsTangent, notInitialised, planDraw, stageResources, unlitFragment,
+  background, frameViolation, materialReady, multiply64, needsTangent, notInitialised, planDraw, presentSamplesViolation, stageResources, unlitFragment,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, PoseBatch, PoseResult, PoseTable, PoseTarget, RenderWorld, ResourceBatch, ResourceLedger, RowPose,
@@ -297,6 +297,8 @@ export function createCpuExecutor(): Executor {
       if (s) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
       if (o.api !== 'cpu') return { ok: false, reason: 'api-unavailable', detail: `the cpu executor draws api 'cpu' only, not '${o.api}'` };
       if (!(o.width > 0 && o.height > 0)) return { ok: false, reason: 'init-failed', detail: 'width and height must be positive' };
+      const badSamples = presentSamplesViolation(o.presentSamples);
+      if (badSamples !== undefined) return { ok: false, reason: 'init-failed', detail: badSamples };
       let world: RenderWorld;
       try {
         world = createRenderWorld(o.capacity ?? DEFAULT_EXECUTOR_CAPACITY);

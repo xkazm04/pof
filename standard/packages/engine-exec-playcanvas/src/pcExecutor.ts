@@ -81,7 +81,7 @@ import {
 import type { CameraComponent, GraphicsDevice, RenderTarget, ScopeId, VertexFormat } from 'playcanvas';
 import {
   BOUNDARY_2_DRAWING, DEFAULT_EXECUTOR_CAPACITY, DESTROYED_IN_INIT, INITIALISING, TEXTURE_ROLES, createRenderWorld, createResourceLedger, frameViolation, layoutHasTangents, materialReady, needsTangent, notInitialised, planDraw,
-  stageResources,
+  presentSamplesViolation, stageResources,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshDecode, MeshLayout, UnskinnedLayout,
@@ -939,6 +939,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
     if (i.api !== 'webgl2' && i.api !== 'webgpu') return unavailable(`playcanvas draws api 'webgl2' and 'webgpu', not '${i.api}'`);
     if (!(i.width > 0 && i.height > 0)) return { ok: false, reason: 'init-failed', detail: 'width and height must be positive' };
+    const badSamples = presentSamplesViolation(i.presentSamples);
+    if (badSamples !== undefined) return { ok: false, reason: 'init-failed', detail: badSamples };
     if (!i.canvas) return unavailable(`no canvas was given, so PlayCanvas has no ${i.api === 'webgpu' ? 'WebGPU' : 'WebGL2'} surface to draw with`);
     let nextWorld: RenderWorld;
     try {

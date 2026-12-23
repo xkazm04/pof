@@ -39,6 +39,10 @@ export const NOT_INITIALISED = 'executor is not initialised';
 /** The error for a call before a successful `init` or after `destroy`. */
 export const notInitialised = (): Error => new Error(NOT_INITIALISED);
 
+/** Why `init` refuses a `presentSamples`, or undefined for one it takes (omitted, 1 or 4). Every executor asks it, one that draws a single sample whatever it is given too. */
+export const presentSamplesViolation = (samples: unknown): string | undefined =>
+  samples === undefined || samples === 1 || samples === 4 ? undefined : `presentSamples must be 1 or 4, not ${String(samples)}`;
+
 /** The detail of an `init` made while an earlier `init` of the same executor has not settled. */
 export const INITIALISING = 'another init on this executor has not settled';
 
@@ -250,7 +254,7 @@ export type ResourceResult =
  *   and depth of `render` and resolves them to the surface. It is look-independent and chosen at init, not by the frame,
  *   so a frame shades the same pixels' centres either way; `capture` is always single-sampled (an entity id or a depth
  *   cannot be resolved), so every comparison, conformance step and locked baseline is single-sampled. Any other value
- *   answers `init-failed` naming it. `info.presentSamples` is what `render` applies, and `presentTargetsGpu` counts the
+ *   answers `init-failed` naming it (`presentSamplesViolation`). `info.presentSamples` is what `render` applies, and `presentTargetsGpu` counts the
  *   multisampled targets. An executor that has not taken up the option omits `info.presentSamples` and presents single-
  *   sampled.
  *

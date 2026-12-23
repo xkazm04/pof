@@ -47,7 +47,7 @@
  */
 import {
   BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, DESTROYED_IN_INIT, FRAME_MAGIC, INITIALISING, RESOURCES_MAGIC, createResourceLedger, encodeBatch, encodeFrame,
-  encodeResources, frameViolation, notInitialised,
+  encodeResources, frameViolation, notInitialised, presentSamplesViolation,
 } from '@pof-std/engine-render3d';
 import type {
   ApplyRefusal, Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, ResourceBatch, ResourceLedger, ResourceResult,
@@ -248,6 +248,8 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     if (i.api !== 'webgpu' && i.api !== 'webgl2') {
       return { ok: false, reason: 'api-unavailable', detail: `the wgpu kernel draws api 'webgpu' and 'webgl2', not '${i.api}'` };
     }
+    const badSamples = presentSamplesViolation(i.presentSamples);
+    if (badSamples !== undefined) return { ok: false, reason: 'init-failed', detail: badSamples };
     let glue: KernelGlue;
     let mem: WebAssembly.Memory;
     try {

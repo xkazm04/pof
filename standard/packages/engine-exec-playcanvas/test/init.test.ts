@@ -78,6 +78,13 @@ describe('engine-exec-playcanvas init without a GPU', () => {
     expect(await next).toMatchObject({ ok: false, reason: 'api-unavailable' });
   });
 
+  it('answers init-failed for a presentSamples other than 1 or 4, naming it, before touching any context', async () => {
+    const getContext = vi.fn(() => null);
+    const r = await createPlayCanvasExecutor().init({ api: 'webgl2', width: 256, height: 256, canvas: canvasWith(getContext), presentSamples: 8 as 4 });
+    expect(r).toEqual({ ok: false, reason: 'init-failed', detail: 'presentSamples must be 1 or 4, not 8' });
+    expect(getContext).not.toHaveBeenCalled();
+  });
+
   it('answers init-failed for a non-positive size, before touching any context', async () => {
     const getContext = vi.fn(() => null);
     const r = await createPlayCanvasExecutor().init({ api: 'webgl2', width: 0, height: 256, canvas: canvasWith(getContext) });

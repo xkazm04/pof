@@ -123,6 +123,12 @@ describe('engine-exec-wgpu adapter', () => {
     ex.destroy();
   });
 
+  it('init refuses a presentSamples other than 1 or 4, naming it, before the kernel is loaded', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    expect(await executor().init({ ...INIT, presentSamples: 8 as 4 })).toEqual({ ok: false, reason: 'init-failed', detail: 'presentSamples must be 1 or 4, not 8' });
+    expect(globalThis.__poofFakeKernel.created).toEqual([]);
+  });
+
   it('passes the capacity to the kernel, keeps one init per life, and fails every call uninitialised', async () => {
     globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
     const ex = executor();

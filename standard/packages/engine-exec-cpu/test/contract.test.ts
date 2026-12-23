@@ -44,6 +44,16 @@ describe('cpu executor lifecycle', () => {
     await expect(ex.capture(s.frame)).rejects.toThrow(NOT_INITIALISED);
   });
 
+  it('init refuses a presentSamples other than 1 or 4, naming it, and stays uninitialised', async () => {
+    for (const presentSamples of [2, 0, 1.5, '4']) {
+      const ex = createCpuExecutor();
+      expect(await ex.init({ ...INIT, presentSamples: presentSamples as 4 })).toEqual({ ok: false, reason: 'init-failed', detail: `presentSamples must be 1 or 4, not ${presentSamples}` });
+      expect(() => ex.stats()).toThrow(NOT_INITIALISED);
+    }
+    const ex = createCpuExecutor();
+    expect((await ex.init({ ...INIT, presentSamples: 4 })).ok).toBe(true); // allowed, and it still presents one sample a pixel
+  });
+
   it('a second init answers already initialised and changes nothing; after destroy init starts from 0', async () => {
     const ex = createCpuExecutor();
     const s = buildProbeScene();
