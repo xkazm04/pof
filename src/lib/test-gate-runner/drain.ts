@@ -194,12 +194,13 @@ export function applyVerdict(job: GateJob, verdict: GateVerdict): DrainResult {
  * Drain a given set of jobs one at a time (the implicit single-resource lease).
  * Each job goes to the first tier-matched, available executor; jobs with no
  * executor, no available executor, or (for L3) no recovered test name are skipped
- * and stay deferred — never failed. `opts.limit` caps the number actually run.
+ * and stay deferred — never failed. `opts.limit` caps the number actually run;
+ * `opts.shouldStop` is asked before each job, and a stopped drain leaves the rest deferred.
  */
 export async function drainJobs(
   jobs: GateJob[],
   executors: GateExecutor[],
-  opts?: { limit?: number },
+  opts?: { limit?: number; shouldStop?: () => boolean },
 ): Promise<DrainSummary> {
   const results: DrainResult[] = [];
   let runCount = 0;
@@ -268,6 +269,12 @@ export async function drainJobs(
       continue;
     }
     const executor = executors.find((e) => e.tier === job.tier);
+    // Stopped: start nothing more. A grouped boot that already ran holds its verdicts, so those are stored.
+    const inHand = !!executor?.prepareBatch && preparedOk.has(executor) && !!job.testName && !job.scenario;
+    if (opts?.shouldStop?.() && !inHand) {
+      results.push({ job, skipped: 'the drain was stopped' });
+      continue;
+    }
     if (!executor) {
       results.push({ job, skipped: `no ${job.tier} executor` });
       continue;

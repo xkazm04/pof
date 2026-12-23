@@ -53,6 +53,8 @@ interface WorkerState {
   tickInFlight: boolean;
   cfg: WorkerConfig | null;
   cooldownUntil: Map<string, number>;
+  /** Moves on every start and stop, so a drain in hand can tell that its worker is gone. */
+  generation: number;
   status: WorkerStatus;
 }
 
@@ -60,7 +62,7 @@ interface WorkerState {
 // route must be able to see and stop that one.
 const g = globalThis as typeof globalThis & { __pofDrainWorker?: WorkerState };
 const w: WorkerState = (g.__pofDrainWorker ??= {
-  timer: null, tickInFlight: false, cfg: null, cooldownUntil: new Map(),
+  timer: null, tickInFlight: false, cfg: null, cooldownUntil: new Map(), generation: 0,
   status: {
     running: false, intervalMs: 0, ticks: 0, lastTickAt: null, lastSummary: null,
     origin: null, filter: {}, executor: 'bridge',
@@ -80,7 +82,8 @@ const keyOf = (j: GateJob) => `${j.catalogId}|${j.entityId}|${j.step}`;
  * held the tick is SKIPPED gracefully (logged at debug, not an error) and returns `null`.
  */
 export async function runDrainTick(now: number = Date.now()): Promise<DrainSummary | null> {
-  const { cfg } = w;
+  const { cfg, generation } = w;
+  const stopped = () => w.generation !== generation;
   if (!cfg) return null;
 
   // The lease covers the worker, not just the route. A held lease → skip this tick quietly.
@@ -100,11 +103,12 @@ export async function runDrainTick(now: number = Date.now()): Promise<DrainSumma
     const executors = buildExecutors(cfg.executor ?? { executor: 'bridge' });
     const jobs = collectDeferred(cfg.filter).filter((j) => (cooldownUntil.get(keyOf(j)) ?? 0) <= now);
     const summary = jobs.length
-      ? await drainJobs(jobs, executors)
+      ? await drainJobs(jobs, executors, { shouldStop: stopped })
       : { ran: 0, passed: 0, failed: 0, deferred: 0, skipped: 0, screenshots: [], results: [] };
 
     const cooldown = cfg.cooldownMs ?? DEFAULT_COOLDOWN_MS;
-    for (const r of summary.results) {
+    // A worker started meanwhile has its own cooldowns, empty by design.
+    for (const r of stopped() ? [] : summary.results) {
       // A deferred verdict cools down too: a test that is not in UE yet would boot it on every tick.
       if (r.skipped || r.verdict?.status === 'deferred') cooldownUntil.set(keyOf(r.job), now + cooldown);
       else cooldownUntil.delete(keyOf(r.job));
@@ -146,6 +150,7 @@ export function startDrainWorker(config: WorkerConfig): WorkerStatus {
 }
 
 export function stopDrainWorker(): WorkerStatus {
+  w.generation += 1;
   if (w.timer) {
     clearInterval(w.timer);
     w.timer = null;
