@@ -25,8 +25,10 @@ import {
   fitCamera,
   lerpCamera,
   screenToWorld,
+  pinchCamera,
   zoomAtScreenPoint,
   zoomLimits,
+  type Pinch,
   type ZoomLimits,
 } from '@/components/story/orrery/render/camera';
 import {
@@ -85,6 +87,8 @@ export interface OrreryEngine {
   /** True when the press was not a click: it dragged, or it landed a running dive. */
   endDrag(): boolean;
   wheelZoom(x: number, y: number, deltaY: number, deltaMode: number): void;
+  /** Two fingers moved from one pinch to the next: zoom and pan together. */
+  pinch(from: Pinch, to: Pinch): void;
   zoomBy(factor: number): void;
   fit(): void;
   hitAt(x: number, y: number): Hit | null;
@@ -514,6 +518,11 @@ export function createOrreryEngine(
       else if (deltaMode === 2) dy *= 400;
       const factor = Math.exp(-Math.min(240, Math.max(-240, dy)) * 0.0017);
       cam = zoomAtScreenPoint(cam, factor, x, y, limits());
+      gestureTick();
+    },
+    pinch(from, to) {
+      landGlide();
+      cam = pinchCamera(cam, from, to, limits());
       gestureTick();
     },
     zoomBy(factor) {

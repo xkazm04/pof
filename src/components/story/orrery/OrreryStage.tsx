@@ -45,6 +45,7 @@ import { describeHub, describeShort, stageLabel } from '@/components/story/orrer
 import { displayRoot } from '@/components/story/orrery/render/derive';
 import { KEY_ZOOM_STEP, climb, resolveKey } from '@/components/story/orrery/render/keyboard';
 import type { Hit } from '@/components/story/orrery/render/hitTest';
+import { pinchOf, type Pinch } from '@/components/story/orrery/render/camera';
 import { logger } from '@/lib/logger';
 
 export interface OrreryStageProps {
@@ -106,6 +107,9 @@ export function OrreryStage({
   const [tip, setTip] = useState<Tip | null>(null);
   const draggingRef = useRef(false);
   const pointerRef = useRef({ x: 0, y: 0 });
+  /** The fingers on the glass, and the pinch they make while there are two of them. */
+  const fingersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<Pinch | null>(null);
   /** The stage element, held separately so the stats writer does not depend on the camera hook. */
   const stageElRef = useRef<HTMLDivElement | null>(null);
   const onStatsRef = useRef(onStats);
@@ -216,11 +220,26 @@ export function OrreryStage({
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
+  const readPinch = () => {
+    const fingers = fingersRef.current;
+    pinchRef.current = fingers.size === 2 ? pinchOf(fingers.values()) : null;
+  };
+
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    e.currentTarget.setAttribute('data-drag', '1');
     const p = localPoint(e);
+    if (e.pointerType === 'touch') fingersRef.current.set(e.pointerId, p);
+    if (fingersRef.current.size > 1) {
+      // A second finger: the first one's press was the start of a pinch, not a drag and not a tap.
+      draggingRef.current = false;
+      e.currentTarget.setAttribute('data-drag', '0');
+      engine()?.endDrag();
+      engine()?.setHover(null);
+      readPinch();
+      return;
+    }
+    e.currentTarget.setAttribute('data-drag', '1');
     draggingRef.current = true;
     engine()?.beginDrag(p.x, p.y);
   };
@@ -230,6 +249,16 @@ export function OrreryStage({
     pointerRef.current = p;
     const current = engine();
     if (!current) return;
+    if (fingersRef.current.has(e.pointerId)) {
+      fingersRef.current.set(e.pointerId, p);
+      if (!draggingRef.current) {
+        // The finger that stays after a pinch moves nothing: the picture must not jump to it.
+        const from = pinchRef.current;
+        readPinch();
+        if (from && pinchRef.current) current.pinch(from, pinchRef.current);
+        return;
+      }
+    }
     if (draggingRef.current && current.dragTo(p.x, p.y)) {
       // THE fast path. The only state touched on this line is the camera, inside the engine.
       if (tip) setTip(null);
@@ -246,6 +275,8 @@ export function OrreryStage({
     // Only the press this surface started can end as a click: a right or middle button never did.
     const pressed = draggingRef.current;
     draggingRef.current = false;
+    fingersRef.current.delete(e.pointerId);
+    readPinch();
     e.currentTarget.setAttribute('data-drag', '0');
     if (!current || !pressed) return;
     if (current.endDrag()) return;
@@ -265,6 +296,8 @@ export function OrreryStage({
   /** The browser took the gesture away (a system swipe, a palm): the press ends, and clicks nothing. */
   const onPointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
     draggingRef.current = false;
+    fingersRef.current.delete(e.pointerId);
+    readPinch();
     e.currentTarget.setAttribute('data-drag', '0');
     engine()?.endDrag();
   };

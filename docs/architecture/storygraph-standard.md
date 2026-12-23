@@ -705,7 +705,8 @@ separate "Leads - reproduce before trusting" group. What is not built is listed 
 **On a phone** (720 px and under, the width at which the Floor Plan folds) `/story` shows one pane at a time. The map has the whole
 width; the inspector is a bar under it (Inspect, Audit, Open) and opens over the map. A tab, the reading guide and a tap on a line
 open it; Close or Esc brings the map back with its zoom and place. The walk result folds to its "sampled" label. All of it is
-`orrery/themes/phone.css`, which reads `data-record` and `data-fold`; a wider window gets none of it.
+`orrery/themes/phone.css`, which reads `data-record` and `data-fold`; a wider window gets none of it. Two fingers
+zoom the wheel at the point between them (`pinchCamera`), at any width.
 
 **Amendments resolved (2026-11-02):** an edge's writes are made by its source node (§5); `mode: "all"` for parallel
 `then` threads, one-of by default (§5, §9a); lower `precedence` wins (§6); `endings[].floor`, a number or a per-cohort

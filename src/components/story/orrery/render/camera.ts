@@ -134,6 +134,25 @@ export function zoomAtScreenPoint(
   };
 }
 
+/** Two fingers on the glass: how far apart they are, and the point between them. */
+export interface Pinch {
+  gap: number;
+  x: number;
+  y: number;
+}
+
+/** The pinch of the first two of these points. The gap is never 0, so a ratio of two of them is a number. */
+export function pinchOf(fingers: Iterable<{ x: number; y: number }>): Pinch {
+  const [a, b] = [...fingers];
+  return { gap: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/** Zoom by how far the fingers spread, and carry what was between them to where they are now. */
+export function pinchCamera(cam: OrreryCamera, from: Pinch, to: Pinch, limits: ZoomLimits): OrreryCamera {
+  const zoomed = zoomAtScreenPoint(cam, to.gap / from.gap, from.x, from.y, limits);
+  return { ...zoomed, cx: zoomed.cx + to.x - from.x, cy: zoomed.cy + to.y - from.y };
+}
+
 /**
  * The world region to draw, with an overscan margin so a pan can blit from a bitmap wider than the
  * stage instead of re-baking. Culling tests against this rect.
