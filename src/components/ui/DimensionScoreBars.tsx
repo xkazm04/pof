@@ -35,7 +35,7 @@ export function DimensionScoreBars({
   return (
     <section className="space-y-2" data-testid="verdict-dimensions">
       <h3
-        className={lab ? 'text-2xs uppercase tracking-wider' : 'text-2xs uppercase tracking-wider text-text-muted font-medium'}
+        className={lab ? 'text-xs uppercase tracking-wider' : 'text-xs uppercase tracking-wider text-text-muted font-medium'}
         style={headingStyle}
       >
         {heading}

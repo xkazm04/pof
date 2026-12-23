@@ -10,7 +10,7 @@ interface InlineErrorRetryProps {
   onRetry: () => void;
   /** When provided, renders a dismiss (×) button on the right. */
   onDismiss?: () => void;
-  /** Compact variant for nested/dense surfaces (tighter padding + `text-2xs`). */
+  /** Compact variant for nested/dense surfaces (tighter padding, same 12px text). */
   dense?: boolean;
   /** Accessible label for the dismiss button (defaults to "Dismiss error"). */
   dismissLabel?: string;
@@ -38,8 +38,8 @@ export function InlineErrorRetry({
   return (
     <div
       role="alert"
-      className={`flex items-center justify-between gap-2 ${
-        dense ? 'px-2 py-1.5 rounded text-2xs' : 'px-3 py-2 rounded-md text-xs'
+      className={`flex items-center justify-between gap-2 text-xs ${
+        dense ? 'px-2 py-1.5 rounded' : 'px-3 py-2 rounded-md'
       }${className ? ` ${className}` : ''}`}
       style={{
         color: STATUS_ERROR,

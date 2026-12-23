@@ -112,7 +112,7 @@ export function CodeViewer({
     <div className="relative bg-surface-deep">
       {/* Sticky toolbar */}
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-3 py-1.5 bg-surface-deep/95 backdrop-blur-sm border-b border-border">
-        <span className="font-mono text-2xs text-text-muted truncate">{fileName}</span>
+        <span className="font-mono text-xs text-text-muted truncate">{fileName}</span>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -137,7 +137,7 @@ export function CodeViewer({
             <Download className="w-3.5 h-3.5" aria-hidden />
           </button>
           {/* Language badge — top-right corner */}
-          <span className="ml-1 px-1.5 py-0.5 rounded bg-cyan-400/10 border border-cyan-400/20 text-2xs font-medium text-cyan-400 select-none">
+          <span className="ml-1 px-1.5 py-0.5 rounded bg-cyan-400/10 border border-cyan-400/20 text-xs font-medium text-cyan-400 select-none">
             {badge}
           </span>
         </div>
@@ -146,10 +146,10 @@ export function CodeViewer({
       {/* Code body */}
       <div ref={bodyRef} className={`${maxHeightClass} overflow-auto`}>
         {html === null ? (
-          <pre className="px-4 py-3 text-2xs font-mono text-text-muted whitespace-pre">{trimmed}</pre>
+          <pre className="px-4 py-3 text-xs font-mono text-text-muted whitespace-pre">{trimmed}</pre>
         ) : (
           <div
-            className="code-viewer-shiki text-2xs [&_[data-focused=true]]:bg-amber-400/15"
+            className="code-viewer-shiki text-xs [&_[data-focused=true]]:bg-amber-400/15"
             dangerouslySetInnerHTML={{ __html: html }}
           />
         )}
