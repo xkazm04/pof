@@ -305,8 +305,8 @@ plus `src/components/layout-lab/studio/`.
 | `ask` | the Decisions room's `DecisionCard` for `askId` (gated answer POST to `/api/games/<id>/decisions`); "not on the decisions board" when absent |
 | `art-round` | `ArtRoom` with `initialRound` |
 | `night-page` | `NightRoom` with `initialNight` / `initialLane` (passed to `NightPageView.initialLane`) |
-| `lanes` | `GameHomeLanes` (local evidence-lane state) |
-| `build-health` | `GameHomeBuildHealth` (`lane` param, no clear button) |
+| `lanes` | `Lanes` (`game/operations/lanes.tsx`, local evidence-lane state) |
+| `build-health` | `BuildHealth` (`game/operations/buildHealth.tsx`, `lane` param, no clear button) |
 | `decisions` | `DecisionsRoom` |
 | `where` | `CockpitWhere` over `useApiRead(cockpitUrls.where)`; a figure opens its Cockpit room (a click) |
 | `entity-step` | read-only `ViewPanel` over the stored artifact (`getCatalogPipeline` + `useCachedArtifacts`); "Open in Production" button |
