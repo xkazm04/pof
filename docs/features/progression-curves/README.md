@@ -27,7 +27,7 @@
 - **C++ symbols** (`cppSymbolExists`): `FARPGXPCurveRow` (steps 2, 12), `GE_DeathPenaltyXP` (step 6).
 - **Curve table / GEs:** `CT_XPRequirements` (UCurveTable), `GE_AwardXP`, `GE_DeathPenaltyXP`; consumed by `UARPGProgressionComponent` (`OnXPChanged`, `GrantLevelUpRewards`, `ApplyDeathPenalty`).
 - **Seed script** (`seedRowPresent`): `seed_progression_curves.py` (UE Packaging).
-- **Runtime test** (`runtimeDeferred`): `VSProgressionCurveTest` — XP → level-up at declared thresholds in PIE.
+- **Runtime test** (`entityRuntimeDeferred`): `VSProgressionCurveTest` — XP → level-up at declared thresholds in PIE.
 - **Cross-catalog links** (`links:`): `icon-sets::iconset-abilities` (progression icon, steps 10 & 12). Wiring contracts also depend on `characters` (CharacterLevel/XP attributes, passive tree), `quests`, `bestiary` (monster XP), and `hud-elements` (XP bar slot).
 
 ## Acceptance profile

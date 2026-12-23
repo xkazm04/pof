@@ -25,11 +25,11 @@
 - **C++ symbols** (`cppSymbolExists`): `UARPGAttributeSet` (Health/MaxHealth/EnergyShield attributes), `AARPGHUD` (HUD class that creates and owns the widget), `UARPGAbilitySystemComponent` (attribute source).
 - **DataTables / assets:** `DT_HUDElements`, `WBP_HudHealthBar`, fill/overlay textures (`T_<slug>_Fill_Full/Low/Critical`, `T_<slug>_ShieldOverlay`).
 - **Seed script** (`seedRowPresent`): `seed_hud_elements.py` seeds the WBP row in `DT_HUDElements`.
-- **Runtime test:** `VSHUDElementTest` (renders + binds at 1080p/4K in PIE).
+- **Runtime test:** the Test Gate runs `VSHUDFunctionalTest`. The wiring contracts name `VSHUDElementTest` (renders + binds at 1080p/4K in PIE).
 - **Cross-catalog links:** `icon-sets::iconset-abilities` (vitals icon, role `vitals-icon`). Shield layer maps to ARPG-LAWS §8 defense-layer model.
 
 ## Acceptance profile
-Uses **L0 (data)** for brief/state/animation/a11y/localization steps, **L1 (human selection)** for wireframe + icon galleries, **L2 (static UE source)** on Data Binding and UE Packaging (`cppSymbolExists` + `seedRowPresent`), and one **L3 runtime-deferred** gate (`VSHUDElementTest`). Config-complete here means every data/static step passes and the runtime render test sits `deferred` with a reason until a UE bridge runs.
+Uses **L0 (data)** for brief/state/animation/a11y/localization steps, **L1 (human selection)** for wireframe + icon galleries, **L2 (static UE source)** on Data Binding and UE Packaging (`cppSymbolExists` + `seedRowPresent`), and one **L3 runtime-deferred** gate (`VSHUDFunctionalTest`). Config-complete here means every data/static step passes and the runtime render test sits `deferred` with a reason until a UE bridge runs.
 
 ## Status & notes
 Ten-step UI pipeline. The Icon 2D Art step doubles as the universal Icon step (AUTHORING §3). Restrained-by-design: animations fire only on state transitions, low-health (≤25%) and critical (≤10%) thresholds add brightness/pattern cues so meaning is never hue-only (colorblind-safe). Note: shield overlay is descriptive when `EnergyShield`/`Ward` is unavailable.

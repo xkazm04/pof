@@ -28,14 +28,14 @@
 - **GameplayEffects:** `GE_QuestReward_EmberPact_Gold`, `GE_QuestReward_EmberPact_Rep`, `GE_QuestReward_EmberPact_RefuseGold`, `GE_WorldState_EmberPactActive`.
 - **GameplayEvents:** `Ability.Quest.EmberPact.{Start | CoreCollected | Complete | CompletedRefuse | Betray}`.
 - **Seed script:** `seed_quests.py` (seeds `DT_QuestStages_<s>`).
-- **Runtime test:** `VSQuestFlowTest` (PIE — all three terminal paths reached, rewards granted, world-state tags applied).
+- **Runtime test:** the Test Gate runs `PoF.Quests.StageFlow` for The Ember Pact and `PoF.Quests.<Name>.StageFlow` for any other row. The wiring contracts name `VSQuestFlowTest` (PIE — all three terminal paths reached, rewards granted, world-state tags applied).
 - **Cross-catalog links:** loot-tables (`lt-Brute` PACT path, `lt-EliteKnight` REFUSE path), currencies (`currency-gold`), factions (`faction-ashen-order` rep +75), characters (`char-captain-vael` quest-giver), dialog-trees (`dialog-gatekeeper` stage-1 accept dialogue). Loot ilvl always sourced from player level per ARPG-LAWS §7; quests grant soft currency only (canon proj-economy).
 
 ## Acceptance profile
-Tiers used: **L0** (data — brief/graph/triggers/rewards/npcs/tracker/journal/keys/assets), **L1** (human selection — icon gallery), **L3** (runtime-deferred — `VSQuestFlowTest`). No L2 static checks or L4 visual gates. Config-complete means: brief/journal prose meet length floors, the objective graph validates (reachable with a success and a fail terminal), all rule fields populate, an icon is selected, and ≥3 UE assets are packaged — with the live quest-flow behavior deferred to PIE.
+Tiers used: **L0** (data — brief/graph/triggers/rewards/npcs/tracker/journal/keys/assets), **L1** (human selection — icon gallery), **L3** (runtime-deferred — the stage flow test). No L2 static checks or L4 visual gates. Config-complete means: brief/journal prose meet length floors, the objective graph validates (reachable with a success and a fail terminal), all rule fields populate, an icon is selected, and ≥3 UE assets are packaged — with the live quest-flow behavior deferred to PIE.
 
 ## Status & notes
-11-step pipeline anchored on the `graph` archetype (step 2) for the branching objective DAG with two success and one failure terminal. Obeys ARPG-LAWS §7 (loot ilvl = source level), canon proj-economy (soft currency only), and proj-links (links loot/currency/faction rather than re-authoring). Several wiring notes flag pending work: a dedicated `dt_ember_pact_choice` dialog tree and a "defector's cache" loot table are noted as future seeds (currently reuses `dialog-gatekeeper` and `lt-EliteKnight`). Bridge-driven runtime verification is deferred to `VSQuestFlowTest`.
+11-step pipeline anchored on the `graph` archetype (step 2) for the branching objective DAG with two success and one failure terminal. Obeys ARPG-LAWS §7 (loot ilvl = source level), canon proj-economy (soft currency only), and proj-links (links loot/currency/faction rather than re-authoring). Several wiring notes flag pending work: a dedicated `dt_ember_pact_choice` dialog tree and a "defector's cache" loot table are noted as future seeds (currently reuses `dialog-gatekeeper` and `lt-EliteKnight`). Bridge-driven runtime verification is deferred to the stage flow test.
 
 ---
 *See [`../pipeline-architecture.md`](../pipeline-architecture.md) for the View/Produce/Acceptance model and the L0–L4 acceptance ladder.*

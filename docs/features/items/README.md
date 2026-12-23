@@ -29,7 +29,7 @@
 - **Affix law (canon `arpg-affix-is-ge`)** — every explicit affix is a `GameplayEffect`, *not* a tooltip string. On equip, `UARPGInventoryComponent::EquipItem` creates one Infinite GE handle per affix (+ one for the implicit), targeting a `UARPGAttributeSet` attribute (`MaxHealth`, `BonusPhysicalDamage`, `AttackSpeed`, `FireResistance`, `LightningResistance`, `CriticalStrikeChance`). Handles are removed on unequip. GEs: `GE_Affix_MaximumLife`, `GE_Affix_AddedPhysicalDamage`, `GE_Affix_IncreasedAttackSpeed`, `GE_Affix_FireResistance`, `GE_Affix_LightningResistance`, `GE_Affix_IncreasedCritChance`, `GE_Implicit_SwordAccuracy`.
 - **Seed** — `author_items.py` seeds the `DA_<slug>` row into the project.
 - **Runtime test** — `VSItemsDefinitionsTest` (in `VSItems.umap`): loads the DA, asserts fields, equips on a dummy ASC, asserts each affix GE handle is active and the attribute deltas are correct.
-- **Cross-catalog links** — downstream `loot-tables` (base pool) and `vendors` (buy/sell) reference items; upstream links to `materials` (surface) and `icon-sets` (icon library).
+- **Cross-catalog links** — downstream `loot-tables` (base pool) and `vendors` (buy/sell) reference items; upstream links to `materials::mat-weathered-stone` (surface) and `icon-sets::iconset-abilities` (icon library).
 
 ## Acceptance profile
 - **L0** dominates (steps 1–6, 9, 11): pure spec/budget checks read from the artifact.
@@ -39,7 +39,7 @@
 - **Config-complete** = steps 1–9 + 11 pass and step 10's static checks pass, with the runtime test deferred to a gate drain.
 
 ## Status & notes
-- **Reference implementation.** The Items pipeline has the most complete bespoke step UI in `src/components/layout-lab/steps/` (concept brief, attributes, economy, icon, 3D, material, animations, VFX, SFX, inventory UI, tooltip, test gate, packaging). Other catalogs reuse `ArchetypeStep` until they need bespoke richness.
+- **Reference implementation.** Items is the only catalog with its own step screens (`src/components/layout-lab/steps/Item*.tsx`). A step label the registered pipeline also owns is drawn from the registered step instead (`itemsLabelOwner.ts`), so the screen and the server grade the same thing. Every other catalog uses `ArchetypeStep`.
 - **Rarity drives the numbers.** `ilvl` / `requiredLevel` are derived from the entity's seeded `rarity` (Common→ilvl 6, …, Legendary→ilvl 70), with `requiredLevel` held in the `ilvl − 5..15` band (§1c).
 - **Rare is the build fantasy.** ≤3 prefix + ≤3 suffix from ilvl-gated tier pools; the in-file "Grief Veil" roll is a descriptive example of a 6-affix Rare at ilvl 45.
 - **Damage math (§3):** `base + added → ×(1+Σincreased%) → ×each more%`; crit overlay capped at 95%, base crit-multi ×2.5.

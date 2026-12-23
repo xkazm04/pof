@@ -25,7 +25,7 @@
 - **C++ symbols** (`cppSymbolExists`): `UNiagaraComponent` (step 10).
 - **Assets:** `NS_<Slug>` Niagara system (3 emitter LOD tiers) + small/med/large variants, `MI_<Slug>` material instance, `SM_<Slug>_Sprite`, `DT_VFX` row. Activation is `AnimNotify AN_<Slug>` → `UNiagaraComponent::Activate` at the montage impact frame (the single activation path).
 - **Seed script** (`seedRowPresent`): `seed_vfx.py` (UE Packaging).
-- **Runtime test** (`runtimeDeferred`): `VSVFXPerfTest` — peak GPU ≤ 0.48 ms at LOD0 under `-nullrhi`, AnimNotify fires at correct bone, LOD transitions verified, plus an RHI+Gemini visual check.
+- **Runtime test** (`entityRuntimeDeferred`): `VSVFXPerfTest` — peak GPU ≤ 0.48 ms at LOD0 under `-nullrhi`, AnimNotify fires at correct bone, LOD transitions verified, plus an RHI+Gemini visual check.
 - **Cross-catalog links** (`links:`): none emitted. Wiring contracts depend on `spellbook` (the ability montage hosting `AN_<Slug>`) and on `vfx` itself (the Niagara/material assets). The Sound Hook step deliberately emits **no** `audio::` link — the audio catalog has no seeded entities, so `SC_<Slug>_Impact` is descriptive-only to avoid a dangling reference (ARPG-LAWS §12 / QUALITY-GATE §2 no-gray-box rule).
 
 ## Acceptance profile

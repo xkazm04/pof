@@ -1,6 +1,6 @@
 # Bestiary Pipeline
 
-> Catalog ID `bestiary` · Category Core / Existing · 12 steps
+> Catalog ID `bestiary` · Category Core / Existing · 13 steps (12 for PoF)
 
 **Purpose.** Authors a tank-archetype enemy entity in PoF. Per ARPG-LAWS §6 and canon `game-creature-design` / `arpg-monster-rarity` / `arpg-monster-mods`, difficulty comes from rarity + modifiers + telegraphed patterns, never hand-tuned stat inflation: rarity multipliers scale the Normal baseline and each modifier is a buff/aura GE granted at spawn. Realised as an `AARPGEnemyCharacter` BP child with one `DT_AttributeDefaults` stat row — no new C++ per canon `char-config-not-cpp`.
 
@@ -27,11 +27,11 @@
 ## UE wiring
 - **C++ symbol** (`cppSymbolExists`): `AARPGEnemyCharacter` (enemy actor base class).
 - **DataTables / assets:** `DT_Bestiary` / `DT_AttributeDefaults` (stat + resist rows applied via `GE_InitStats` / `GE_InitResistances` at spawn), `BP_<slug>` (BP child), `SK_<slug>` (skeletal mesh), `BT_<slug>` (behavior tree), `GE_Mod_ExtraFast` (rarity modifier aura).
-- **Runtime test:** `VSBestiarySpawnTest` (spawns + possesses, Ground Slam + Heavy Attack fire, dies + drops `lt-Brute` loot, rarity-modifier GE applied on Magic/Rare, resist profile reduces elemental hits).
+- **Runtime test:** the Test Gate runs `PoF.Bestiary.BruteArchetypeConfig` for the Brute and `PoF.Bestiary.<Name>.ArchetypeConfig` for any other row. The wiring contracts name `VSBestiarySpawnTest` (spawns + possesses, Ground Slam + Heavy Attack fire, dies + drops `lt-Brute` loot, rarity-modifier GE applied on Magic/Rare, resist profile reduces elemental hits).
 - **Cross-catalog links:** `spellbook::off-phy-04` (Ground Slam, primary), `spellbook::off-phy-02` (Heavy Attack, heavy), `loot-tables::lt-Brute` (loot, from `DEFAULT_ENEMY_LOOT_BINDINGS`). Depends on `UARPGAttributeSet` (Armour/MaxHealth/BaseDamage + per-type resist attributes) and `ARPGDamageExecution`.
 
 ## Acceptance profile
-**L0 (data)** for brief/lore/stats/resists/rarity/abilities/AI/balance, **L1 (human selection)** for the Concept 2D and 3D & Rig galleries, **L2 (static UE source)** on Stat Block and UE Packaging (`cppSymbolExists(AARPGEnemyCharacter)`), plus one **L3 runtime-deferred** gate (`VSBestiarySpawnTest`). Config-complete = all L0/L1/L2 steps pass and the spawn/combat test sits `deferred` until a live-UE runner executes it.
+**L0 (data)** for brief/lore/stats/resists/rarity/abilities/AI/balance, **L1 (human selection)** for the Concept 2D and 3D & Rig galleries, **L2 (static UE source)** on Stat Block and UE Packaging (`cppSymbolExists(AARPGEnemyCharacter)`), plus one **L3 runtime-deferred** gate (the archetype config test). **Sprite Render** exists only for entities of the `diablo1` profile: it defers at L3 until an 8-direction sprite set has been rendered. Config-complete = all L0/L1/L2 steps pass and the spawn/combat test sits `deferred` until a live-UE runner executes it.
 
 ## Status & notes
 Resistances use the code damage-type enum `Ice` (never `Cold`); monsters are uncapped per §4c (normal range 0–40%, no 75% cap). Rarity scaling is data: `rarityScale` table (Normal ×1 / Magic ×1.75 / Rare ×5 / Unique ×8 life, +0/+1/+3/fixed modifiers), with each modifier as a self-applied aura GE on `BeginPlay`. Abilities link to real seeded spellbook ids; loot links to `lt-Brute`. Per-producible-step §12 wiring contracts throughout.

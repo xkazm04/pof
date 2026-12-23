@@ -25,14 +25,14 @@
 - **C++ / runtime:** `UARPGMusicManager` (GameState component) reads `FARPGMusicRow` from `DT_Music`, instantiates `SC_Music_<Slug>` (MetaSound), and drives the `MusicLayer` parameter from `UARPGAttributeSet.CombatIntensity`. Layer transitions fire on GAS `MusicEvent.*` events (CombatStart/CombatEnd/EliteSpawned/BossClimax) broadcast by `AARPGEncounterArena` / `AARPGGameMode`. No `cppSymbolExists` checks in this pipeline.
 - **Assets:** MetaSound `SC_Music_<Slug>`, `DT_Music` row, six SoundWave stems (`SW_<Slug>_StemDrums/StringsLow/StringsHigh/BrassStabs/PercTexture/PadTension`), plus the icon texture.
 - **Seed script** (`seedRowPresent`): `seed_music.py` (UE Packaging).
-- **Runtime test** (`runtimeDeferred`): `VSMusicTransitionTest` — combat transition crossfades on cue in PIE.
+- **Runtime test** (`entityRuntimeDeferred`): `VSMusicTransitionTest` — combat transition crossfades on cue in PIE.
 - **Cross-catalog links** (`links:`): `zone-map::zone-z-ashen` (zone-music-trigger), `combat-map::arena-ravaged-courtyard` (combat-music-trigger), and `icon-sets::iconset-abilities` (icon-family) — emitted in Trigger Binding (step 6) and UE Packaging (step 10).
 
 ## Acceptance profile
 Uses **L0 (data)** for nearly every step (brief, stems/layers, transitions, loop/markers, mix/loudness, trigger binding, streaming budget, manifest), **L1 (human-selection)** for the icon gallery, **L2 (static UE source)** via the `seed_music.py` seed-row check, and **L3 (runtime-deferred)** for `VSMusicTransitionTest`. Config-complete = all L0/L1/L2 pass and the Test Gate is `deferred` with the crossfade-on-cue reason.
 
 ## Status & notes
-Detail-heavy audio pipeline: 6 stems × 4 layers (ambient-tension / combat-low / combat-high / boss-swell) on a shared 8-bar 96-BPM grid (20 000 ms loop). Beat-synced transitions via a `BarClock`; loudness target −16 LUFS (encoded as absolute 16.0 for `withinPercent`). Obeys `game-tone` "restraint over spectacle" (modal Dorian, no triumphant swell). No bridge-driven steps; production is synchronous data + deferred runtime.
+Detail-heavy audio pipeline: 6 stems × 4 layers (ambient-tension / combat-low / combat-high / boss-swell) on a shared 8-bar 96-BPM grid (20 000 ms loop). Beat-synced transitions via a `BarClock`; loudness target −16 LUFS (`withinAbsolute`, ±2). Obeys `game-tone` "restraint over spectacle" (modal Dorian, no triumphant swell). No bridge-driven steps; production is synchronous data + deferred runtime.
 
 ---
 *See [`../pipeline-architecture.md`](../pipeline-architecture.md) for the View/Produce/Acceptance model and the L0–L4 acceptance ladder.*

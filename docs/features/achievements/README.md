@@ -27,7 +27,7 @@
 - **C++ symbols** (`cppSymbolExists`): `UARPGAchievementSubsystem` (steps 2, 4, 8, 12 — server-only, `HasAuthority()`), `FARPGAchievementRow` (step 12), `UARPGTelemetrySubsystem` (step 9).
 - **DataTables / GEs:** `DT_Achievements` row, `GE_Achievement_<Slug>` (executes `UARPGCurrencyExecution` +100 gold and `UARPGInventoryGrantExecution` +1 item-7); toast `WBP_AchievementToast` at `AchievementToastAnchor`; platform notify via `UAchievementOnlineSubsystem` (canonical id `ACH_FIRST_BLOOD`).
 - **Seed script** (`seedRowPresent`): `seed_achievements.py` (steps 4 & 12).
-- **Runtime test** (`runtimeDeferred`): `VSAchievementTest` — kill fires unlock + reward grants exactly once in PIE.
+- **Runtime test** (`entityRuntimeDeferred`): `VSAchievementTest` — kill fires unlock + reward grants exactly once in PIE.
 - **Cross-catalog links** (`links:`): `currencies::currency-gold` (unlock-reward-gold) and `items::item-7` (Minor Health Potion, unlock-reward-item) in step 4; `icon-sets::iconset-abilities` (badge/toast icon) in steps 6, 7, 12. Wiring depends on `bestiary` (kill event source), `hud-elements` (toast anchor), the Online Subsystem, and the save system (idempotency tag).
 
 ## Acceptance profile

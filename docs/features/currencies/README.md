@@ -23,11 +23,11 @@
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `FARPGCurrencyDef` (steps 2 & 7).
 - **DataTables / components:** `DT_Currencies` (FARPGCurrencyDef rows), `UARPGWalletComponent` (AddCurrency / SpendCurrency, OnCurrencyChanged), wallet widget `WBP_Wallet` spawned by `AARPGHUD`.
-- **Runtime test** (`runtimeDeferred`): `VSCurrencyWalletTest` — earn adds, spend deducts, cap enforced when set, ledgers independent, UI updates.
+- **Runtime test:** the Test Gate runs `PoF.Currency.WalletRules`. The wiring contracts name `VSCurrencyWalletTest` — earn adds, spend deducts, cap enforced when set, ledgers independent, UI updates.
 - **No cross-catalog `links:`** are emitted, but wiring contracts declare dependencies on `vendors` (buy/sell/repair, vendor-laws), `crafting-recipes` (bench fees + orb consumption), `loot-tables` (orb drop weights), and `hud-elements` (wallet slot). No `seedRowPresent` check in this pipeline.
 
 ## Acceptance profile
-Uses **L0 (data)** for brief, economy rules, balance, wallet UI, and the manifest, **L1 (human-selection)** for the icon gallery, **L2 (static UE source)** via the `FARPGCurrencyDef` symbol check, and **L3 (runtime-deferred)** for `VSCurrencyWalletTest`. Config-complete = all L0/L1/L2 pass and the Test Gate is `deferred` with the wallet-functional-test reason.
+Uses **L0 (data)** for brief, economy rules, balance, wallet UI, and the manifest, **L1 (human-selection)** for the icon gallery, **L2 (static UE source)** via the `FARPGCurrencyDef` symbol check, and **L3 (runtime-deferred)** for `PoF.Currency.WalletRules`. Config-complete = all L0/L1/L2 pass and the Test Gate is `deferred` with the wallet-functional-test reason.
 
 ## Status & notes
 Shortest of this batch (7 steps). Enforces the canon "no free Gold↔orb conversion" rule (separate ledgers in `UARPGWalletComponent`) and the orb scarcity ladder (Exalt/Divine ~80× rarer than Transmute, per `arpg-crafting-currency`). The Balance step pins faucet ≈110 vs sink ≈105 relative units = ~4.8% imbalance, well within the ±15% `proj-economy` envelope. No bridge-driven steps.

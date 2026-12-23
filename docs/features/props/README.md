@@ -25,7 +25,7 @@
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UARPGLootDropComponent` (step 7, `Source/PoF/Loot/`), `AARPGDestructibleActor` + `UARPGLootDropComponent` (step 11, `Source/PoF/Physics/` + `Source/PoF/Loot/`). `BP_ReinforcedCrate` extends `AARPGDestructibleActor`; Chaos `GeometryCollection` (`GC_ReinforcedCrate`) authored separately from the `SM` LOD0 source.
 - **DataTables**: `DT_LootTables` (the `lt-Brute` binding); material parent `M_ARPG_Surface_Master` (`MI` is a `MaterialInstanceConstant`, canon art-material).
-- **Runtime test** (`runtimeDeferred`): `VSPropInteractTest` — destroy → drops loot + spawns debris in PIE.
+- **Runtime test** (`entityRuntimeDeferred`): `VSPropInteractTest` — destroy → drops loot + spawns debris in PIE.
 - **Cross-catalog `links`**: `loot-tables::lt-Brute` (loot-on-destroy, steps 7/11), `materials::mat-weathered-stone` (surface-family, steps 5/11), `vfx::vfx-fire-impact` (destruction VFX / `NS_FireImpactBurst`, steps 8/11), `icon-sets::iconset-abilities` (icon-family, steps 9/11).
 
 ## Acceptance profile

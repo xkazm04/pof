@@ -26,7 +26,7 @@
 - **C++ symbols** (`cppSymbolExists`): `FARPGVendorInventoryRow` (steps 2/11), `UARPGVendorComponent` (steps 5/11), `UARPGCurrencySubsystem` (step 5). Vendor is `BP_Vendor_<name>` (an `AARPGNPCActor`); UI is `WBP_VendorShop` (5-col grid); reputation via `UARPGFactionSubsystem::GetRepTier`.
 - **DataTables**: `DT_VendorInventory` (row keyed by slug), `DT_Currencies` (`currency-gold` settlement).
 - **Seeds** (`seedRowPresent`): `seed_vendor_inventory.py` (vendor inventory row, steps 2/11).
-- **Runtime test** (`runtimeDeferred`): `VSVendorTransactionTest` — buy deducts gold + adds item, sell adds gold + removes item, repair deducts gold + restores durability, rep discount + buyback floor applied, in PIE.
+- **Runtime test** (`entityRuntimeDeferred`): `VSVendorTransactionTest` — buy deducts gold + adds item, sell adds gold + removes item, repair deducts gold + restores durability, rep discount + buyback floor applied, in PIE.
 - **Cross-catalog `links`**: `items::item-1/3/4/5` (stock — Iron Longsword, Crystal Staff, Steel Chestplate, Assassin's Cowl; step 2), `currencies::currency-gold` (transaction-currency, step 5), `factions::faction-ashen-order` (rep-source, step 4). Flavor stock (Health Potion, Leather Armor, Shield) is design intent only — not resolvable links.
 
 ## Acceptance profile

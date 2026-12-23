@@ -26,7 +26,7 @@
 - **C++ symbols** (`cppSymbolExists`): `FARPGRecipeRow` (steps 2/11), `UARPGCraftingComponent` (steps 3/11), `UARPGCurrencySubsystem` (step 4). Bench is `BP_AlchemistBench` (an `AARPGInteractable`); skill gate reads `CraftingSkill` from `UARPGAttributeSet`; UI is `WBP_CraftingStation`.
 - **DataTables**: `DT_Recipes` (row `recipe-health-potion`), `DT_Currencies` (`currency-gold` 8g sink).
 - **Seeds** (`seedRowPresent`): `seed_recipes.py` (recipe row keyed by slug, steps 2/11).
-- **Runtime test** (`runtimeDeferred`): `VSCraftingTest` — inputs consumed → output produced (also: gold deducted, atomic rollback on insufficient gold/missing inputs/wrong station/skill, recipe visibility gated by discovery) in PIE.
+- **Runtime test** (`entityRuntimeDeferred`): `VSCraftingTest` — inputs consumed → output produced (also: gold deducted, atomic rollback on insufficient gold/missing inputs/wrong station/skill, recipe visibility gated by discovery) in PIE.
 - **Cross-catalog `links`**: `items::item-7` (recipe-output, Minor Health Potion — brewed at the same 50 HP as a found or bought one, steps 2/11), `currencies::currency-gold` (craft-cost-sink, steps 2/4/11), `icon-sets::iconset-abilities` (icon-family, step 8). Reagent inputs (Thornleaf Extract, Ashroot Dust) are honest deferrals pending a material items seed — not resolvable links.
 
 ## Acceptance profile

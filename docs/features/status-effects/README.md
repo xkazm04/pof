@@ -21,14 +21,14 @@
 - **C++ symbols** (`cppSymbolExists`): `UGE_Gen_Burning` (step 2 — ignite GameplayEffect class compiled in `Source/PoF/Abilities/Generated/`). Runtime dependencies declared: `UARPGAttributeSet` (FireDamage + Health), `ARPGDamageExecution` (damage routing + ailment-chance roll).
 - **DataTables**: `DT_GeneratedAbilities` (row "Burning").
 - **Seeds** (`seedRowPresent`): `seed_generated_abilities.py` (row keyed by slug, step 6).
-- **Runtime test** (`runtimeDeferred`): `VSStatusBurningEffectTest` — tick at 0.5 s period, `State.Burning` present during duration, removed on expiry/cleanse, highest-stack law (weaker re-apply discarded, stronger replaces + resets timer).
+- **Runtime test:** the Test Gate runs `PoF.StatusBurning.EffectConfig` for Burning, `ForcePushKnockback` for Knockback, `PoF.GenForcePush.DazeConfig` for Dazed and `PoF.Status<Name>.EffectConfig` for any other row. The full play test is described in the pipeline file and is not what the gate runs: `VSStatusBurningEffectTest` — tick at 0.5 s period, `State.Burning` present during duration, removed on expiry/cleanse, highest-stack law (weaker re-apply discarded, stronger replaces + resets timer).
 - **Cross-catalog `links`** (step 2): `spellbook::off-fire-01` (Fireball, primary-ignite-source), `spellbook::off-fire-04` (Blazing Slash), `spellbook::off-fire-05` (Flame Lance) — all real seeded fire ability ids.
 
 ## Acceptance profile
-Uses L0 (data: brief, effect rules, balance DPS), L1 (gallery: status icon), L2 (static UE source: `UGE_Gen_Burning` compiled + seeded `DT_GeneratedAbilities` row), and one L3 deferred gate (`VSStatusBurningEffectTest`). L4 visual is not used. "Config-complete" means the brief/effect/balance/icon/packaging steps reach `pass` and the Test Gate terminates `deferred` (runtime tick timing + tag lifecycle + highest-stack replacement verified in PIE).
+Uses L0 (data: brief, effect rules, balance DPS), L1 (gallery: status icon), L2 (static UE source: `UGE_Gen_Burning` compiled + seeded `DT_GeneratedAbilities` row), and one L3 deferred gate (the effect config test). L4 visual is not used. "Config-complete" means the brief/effect/balance/icon/packaging steps reach `pass` and the Test Gate terminates `deferred` (runtime tick timing + tag lifecycle + highest-stack replacement verified in PIE).
 
 ## Status & notes
-Compact 6-step pipeline. Obeys ARPG-LAWS §5c (ignite ≈ 90% of triggering fire hit over 4 s at a 0.5 s tick → 8 ticks; magnitude derived from Fireball base 35 → ≈ −3.94 fire dmg/tick → 7.875 fire DPS, inside the tier-100 envelope) and §5d (stacking `highest`: stronger refreshes, weaker discarded). The Balance step's `withinPercent` target (7.875 ±20% → 6.3–9.45) is a self-consistent derivation from the documented ignite formula. Bridge-driven runtime ailment behavior is deferred to the named PIE test.
+Compact 6-step pipeline. Obeys ARPG-LAWS §5c (ignite ≈ 90% of triggering fire hit over 4 s at a 0.5 s tick → 8 ticks; magnitude derived from Fireball base 35 → ≈ −3.94 fire dmg/tick → 7.875 fire DPS, inside the tier-100 envelope) and §5d (stacking `highest`: stronger refreshes, weaker discarded). The Balance step holds a damaging status to ±10% of the target the row declares (`powerWithinTierTarget`) and a control status to its control budget. For Burning the 7.875 DPS follows from the ignite formula. Bridge-driven runtime ailment behavior is deferred to the named PIE test.
 
 ---
 *See [`../pipeline-architecture.md`](../pipeline-architecture.md) for the View/Produce/Acceptance model and the L0–L4 acceptance ladder.*
