@@ -133,10 +133,17 @@ const difficultyLevelBonus = (difficulty: Difficulty) => difficulty === 'nightma
 const difficultyGoldOffset = (difficulty: Difficulty) => difficulty === 'nightmare' ? 16 : difficulty === 'hell' ? 32 : 0;
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+/** A required number. A blank cell throws: `Number('')` is 0, a value the source did not state. */
 function finiteNumber(value: unknown, owner: string): number {
+  if (value == null || String(value).trim() === '') throw new Error(`${owner} is blank`);
   const result = Number(value);
   if (!Number.isFinite(result)) throw new Error(`${owner} is not numeric`);
   return result;
+}
+
+/** A parameter the source leaves blank when it has none (four suffixes carry no power values): blank is 0, text still throws. */
+function numberOrZero(value: unknown, owner: string): number {
+  return value == null || String(value).trim() === '' ? 0 : finiteNumber(value, owner);
 }
 
 function optionalNumber(value: unknown): number | null {
@@ -253,11 +260,11 @@ function affixRows(wrappers: readonly ReferenceWrapper[]): AffixRow[] {
       alignment: alignment === 'good' || alignment === 'evil' ? alignment : 'any',
       chance: finiteNumber(wrapper.raw.chance ?? data.weight, `${wrapper.entity.id}.chance`),
       useful: String(wrapper.raw.useful ?? 'true').toLowerCase() === 'true',
-      valueMin: finiteNumber(wrapper.raw['power.value1'] ?? data.valueMin ?? 0, `${wrapper.entity.id}.valueMin`),
-      valueMax: finiteNumber(wrapper.raw['power.value2'] ?? data.valueMax ?? 0, `${wrapper.entity.id}.valueMax`),
-      priceMin: finiteNumber(wrapper.raw.minVal ?? 0, `${wrapper.entity.id}.minVal`),
-      priceMax: finiteNumber(wrapper.raw.maxVal ?? 0, `${wrapper.entity.id}.maxVal`),
-      priceMultiplier: finiteNumber(wrapper.raw.multVal ?? 0, `${wrapper.entity.id}.multVal`),
+      valueMin: numberOrZero(wrapper.raw['power.value1'] ?? data.valueMin, `${wrapper.entity.id}.valueMin`),
+      valueMax: numberOrZero(wrapper.raw['power.value2'] ?? data.valueMax, `${wrapper.entity.id}.valueMax`),
+      priceMin: numberOrZero(wrapper.raw.minVal, `${wrapper.entity.id}.minVal`),
+      priceMax: numberOrZero(wrapper.raw.maxVal, `${wrapper.entity.id}.maxVal`),
+      priceMultiplier: numberOrZero(wrapper.raw.multVal, `${wrapper.entity.id}.multVal`),
     }];
   });
 }
@@ -1183,7 +1190,7 @@ export interface BestWeaponExpectation {
 }
 
 function requirement(base: ReferenceWrapper, rawKey: string, dataKey: string): number {
-  return finiteNumber(base.raw[rawKey] ?? base.entity.data[dataKey] ?? 0, `${base.entity.id}.${rawKey}`);
+  return numberOrZero(base.raw[rawKey] ?? base.entity.data[dataKey], `${base.entity.id}.${rawKey}`);
 }
 
 function weaponTypeForClass(

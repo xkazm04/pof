@@ -118,6 +118,13 @@ describe('expectedDrop', () => {
     expect(quality.affixes.both).toBeCloseTo(quality.pBonus / 6, 12);
   });
 
+  it('names a blank required cell instead of reading it as 0, which opened every level gate', () => {
+    const blank = wrapper('d1-blank-level', 'items', 'items/itemdat.tsv', { ...sword.raw, minMonsterLevel: '' }, { subtype: 'Sword' });
+    expect(() => expectedDrop(profile, [blank], [prefix, suffix], [], 'normal')).toThrow('d1-blank-level.minMonsterLevel is blank');
+    const noParameter = wrapper('d1-suffix-plain', 'affixes', 'items/item_suffixes.tsv', { ...suffix.raw, 'power.value1': '', 'power.value2': '' });
+    expect(() => expectedDrop(profile, [sword], [prefix, noParameter], [], 'normal')).not.toThrow();
+  });
+
   it('uses the 2% unique check only when a compatible level-gated identity exists', () => {
     const unique = wrapper('d1-test-unique', 'items', 'items/unique_itemdat.tsv', {
       uniqueBaseItem: 'TEST_SWORD', minLevel: '4',
