@@ -18,7 +18,7 @@ does that with its own tools and reports the result as facts with their source.
 - `poof_inbox_ack {gameId, id, state: applied|failed, note}` — settle one click; 409 when it was already settled
 - `pof_game_where {game}` — where a game stands: main tip, newest night, open decisions, unjudged art; a reader that failed is named and its figure omitted
 
-The `UserPromptSubmit` hook that puts pending clicks in front of the agent on the owner's next message is
+The `UserPromptSubmit` hook that puts pending clicks and Studio requests in front of the agent on the owner's next message is
 `hooks/poof-inbox-hook.mjs` (install snippet: [hooks/README.md](./hooks/README.md)).
 
 **Decision Studio** (the `decide` group; `docs/architecture/decision-studio.md`): variants of one design decision for the owner to compare in the Floor Plan's Hall.

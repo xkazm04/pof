@@ -256,6 +256,7 @@ stop, on the room last visited, or on the Hall when that room is gone. A live re
   an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
 - `[` and `]` step to the neighbour: a room, a record, or on a full lore record the next one of its kind.
 - What waits for the owner is one list, the Hall's queue (`hall/docket.ts`): the switcher's number and Find's "Waiting for you" read it.
+  A Studio question with a pending request or a running council is with the agent and not in it; it returns with a new round, or when the request is settled without one.
 - Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
   `type:`, `<state>:<column>`.
 

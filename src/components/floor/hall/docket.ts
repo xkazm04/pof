@@ -237,7 +237,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
         : `${word} · ${cap(o.status)}`;
     add({
       ...base, id: o.id, kind: 'op', urlKind: 'operation', name, sub, state: word, area: str(links.area), gate, stale,
-      bucket: conflict ? 'Conflicting answers' : stale ? 'Stale judge reviews' : gate ? 'Checks to review' : word,
+      bucket: conflict ? (choices.length ? 'Conflicting answers' : 'Questions to answer') : stale ? 'Stale judge reviews' : gate ? 'Checks to review' : word,
       rank: conflict ? (atNum(at(o, 'urgency'), 'rank') ?? 10) / 10 : 1,
       waiting: o.open && o.needs !== 'none' && !click, answered: click?.title ?? atStr(o, 'ownerAnswer'), pic: conflict ? coverOf(choices[0]?.study)?.path : linked?.pic,
       symbol: (() => { const a = l0Links[0] ? roomOf(c, l0Links[0]) : undefined; return a ? symbolFor(a) : linked?.symbol ?? 'agent'; })(),

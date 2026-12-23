@@ -14,6 +14,9 @@ export type HallTab = (typeof HALL_TABS)[number];
 export interface HallView { tab: HallTab; filter: string; area: string; search: string; id: string }
 export const DEFAULT_VIEW: HallView = { tab: 'queue', filter: 'all', area: '', search: '', id: '' };
 
+/** The docket's bucket for a question whose new round the agent or a council is making. */
+const WITH_AGENT = 'With the agent';
+
 export interface TabInfo { id: HallTab; label: string; icon: string; count: number }
 
 /** The sections, each only where the game has a source for it (For you and Operations always). */
@@ -49,14 +52,15 @@ export function accepts(d: Docket, tab: HallTab, e: Entry, k: string, done: Read
   if (k === 'all') return true;
   if (tab === 'ops') return k === 'mine' ? e.waiting && !done.has(e.id) : k === 'agent' ? d.agentOps.includes(e) : !e.op?.open || done.has(e.id);
   if (tab === 'voices') return e.voice?.state === k;
-  return k === 'open' ? e.waiting && !done.has(e.id) : !e.waiting || !!e.decision?.settled || done.has(e.id);
+  // A question that is with the agent is neither the owner's to answer now nor settled.
+  return k === 'open' ? e.waiting && !done.has(e.id) : (!e.waiting && e.bucket !== WITH_AGENT) || !!e.decision?.settled || done.has(e.id);
 }
 
 function groupOf(d: Docket, v: HallView, e: Entry, done: ReadonlySet<string>): string {
   if (v.search) return { decision: 'Decisions', voice: 'Casting', op: 'Operations' }[e.kind];
   if (v.tab === 'decisions') return d.areaName(e.area) ?? 'Decisions';
   if (v.tab === 'ops') return done.has(e.id) ? 'This session' : e.op?.open ? (e.waiting ? 'For you' : 'With agents') : e.state;
-  if (v.tab === 'visuals') return e.fresh ? 'New rounds' : e.waiting ? 'Waiting on you' : e.exploration?.state === 'parked' && !e.decision?.settled ? 'Set aside' : 'Recorded';
+  if (v.tab === 'visuals') return e.fresh ? 'New rounds' : e.bucket === WITH_AGENT ? WITH_AGENT : e.waiting ? 'Waiting on you' : e.exploration?.state === 'parked' && !e.decision?.settled ? 'Set aside' : 'Recorded';
   return e.bucket;
 }
 
