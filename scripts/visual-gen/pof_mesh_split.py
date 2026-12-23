@@ -245,6 +245,8 @@ def main():
             recenter(o)
         name = "%s_%02d.glb" % (args.prefix, index)
         path = os.path.join(args.output_dir, name).replace("\\", "/")
+        if os.path.isfile(path):
+            os.remove(path)  # a stale file must never read as this run's output
         export_one(o, path)
         if not os.path.isfile(path):
             fail("export wrote no file for %s" % name)

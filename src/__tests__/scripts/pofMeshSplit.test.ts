@@ -55,4 +55,10 @@ describe.skipIf(!pythonAvailable)('pof_mesh_split.py', () => {
     expect(r.stdout).toContain('POF_MESHSPLIT_ERROR=mesh has one connected component');
     expect(r.stdout).not.toContain('SEPARATED');
   });
+
+  it('an exporter that wrote nothing cannot pass off a part from the previous run', () => {
+    const r = split([60, 40], { exportWrites: false });
+    expect(r.stdout).toContain('POF_MESHSPLIT_ERROR=export wrote no file for p_01.glb');
+    expect(r.stdout).not.toContain('POF_MESHSPLIT_PART=');
+  });
 });
