@@ -968,8 +968,6 @@ allowed and otherwise falling back to a static stroke/dash highlight.
 - [Catalog pipeline chassis](../catalog/index.md) — `StepSpec`, `getCatalogPipeline`, per-catalog
   pipeline registry, `resolveAccept`, acceptance tiers
 - [L3/L4 live-UE runner](../catalog/L3-L4-RUNNER.md) — what `drainGates` triggers server-side
-- [Runtime patterns](runtime-patterns.md) — `Lifecycle<T>`, `useSuspendableEffect`, LRU suspend,
+- [Runtime patterns](runtime-patterns.md) — `Lifecycle<T>`, `useSuspendableEffect`, the
   event bus
 - [Catalog authoring](../catalog/AUTHORING.md) — manual-authoring recipe + the one-shot alternative path
-- [Lab Shell v2 design spec](../superpowers/specs/2026-05-28-lab-shell-v2-design.md) — original
-  Ring-by-Ring spec for the token system, primitive kit, hooks, chrome, and a11y work
