@@ -208,6 +208,24 @@ describe('catalog writer', () => {
     await expect(w.addShard(2, 0, empty(), [])).rejects.toThrow(/outside/);
   });
 
+  it('takes the finished world away when a shard changes under it, and keeps it when none does', async () => {
+    const f = await blobs();
+    const g = grid();
+    const detail = (entity: number): LayerDraft => ({ resources: [], placements: [place(f, entity)] });
+    const first = openCatalogWriter(dir, 'trial-world', 1, g);
+    await oneShard(first, f, detail(2));
+    await first.finish({ world: worldDraft(g), root: empty() });
+    // The same bytes again, and a cook that stops there: the world on disk is still whole.
+    await oneShard(openCatalogWriter(dir, 'trial-world', 1, g), f, detail(2));
+    expect(await read('world.json')).toMatchObject({ id: 'trial-world' });
+    // Other bytes: its catalog no longer describes the shard, so it is not a world until the cook finishes.
+    const next = openCatalogWriter(dir, 'trial-world', 1, g);
+    await oneShard(next, f, detail(3));
+    await expect(stat(join(dir, 'world.json'))).rejects.toThrow('ENOENT');
+    await next.finish({ world: worldDraft(g), root: empty() });
+    expect(await read('world.json')).toMatchObject({ id: 'trial-world' });
+  });
+
   it('finish before every shard rejects naming the first missing shard', async () => {
     const f = await blobs();
     const g = grid(2, 1);

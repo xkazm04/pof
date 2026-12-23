@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { CATALOG_FORMAT, CATALOG_SHARD_FORMAT, WORLD_FORMAT, parseCatalog, parseCatalogShard, parseWorld } from '@pof-std/contracts';
 import type { CatalogShard, CellEntry, LayerEntry, MaterialEntry, MaterialKind, Placement, ResourceDescriptor, World } from '@pof-std/contracts';
@@ -177,6 +177,7 @@ export function openCatalogWriter(root: string, worldId: string, revision: numbe
   const store = openBlobStore(root);
   const shardsX = Math.floor(grid.cellsX / grid.shardCells);
   const shardsZ = Math.floor(grid.cellsZ / grid.shardCells);
+  const worldPath = join(root, 'world.json');
   const added = new Map<string, { x: number; z: number; path: string; sha256: string; bytes: number }>();
   const keyOf = (x: number, z: number) => `${x},${z}`;
 
@@ -184,6 +185,17 @@ export function openCatalogWriter(root: string, worldId: string, revision: numbe
     for (const r of tables.resources) {
       if (!(await store.has(r.sha256))) throw new Error(`${where}: blob ${r.sha256} (${r.kind}) is not in the store`);
     }
+  }
+
+  /**
+   * Replaces one of the world's documents. A finished world on disk lists them by hash, so its `world.json` goes
+   * first when the bytes change: a cook that stops half way leaves no world, never one that does not match its files.
+   */
+  async function replaceDocument(path: string, bytes: Uint8Array): Promise<void> {
+    const old = await readFile(path).catch(() => undefined);
+    if (old?.equals(bytes)) return;
+    await retryTransient(`remove ${worldPath}`, () => rm(worldPath, { force: true }));
+    await writeAtomic(path, bytes);
   }
 
   return {
@@ -235,7 +247,7 @@ export function openCatalogWriter(root: string, worldId: string, revision: numbe
       if (!parsed.ok) throw new Error(`${where} fails ${CATALOG_SHARD_FORMAT}: ${issueText(parsed.issues)}`);
       const bytes = new TextEncoder().encode(canonicalJson(shard));
       const path = `shards/${x}_${z}.json`;
-      await writeAtomic(join(root, path), bytes);
+      await replaceDocument(join(root, path), bytes);
       added.set(keyOf(x, z), { x, z, path, sha256: sha256Of(bytes), bytes: bytes.byteLength });
     },
 
@@ -271,8 +283,7 @@ export function openCatalogWriter(root: string, worldId: string, revision: numbe
       const pw = parseWorld(manifest);
       if (!pw.ok) throw new Error(`world fails pof.world/1: ${issueText(pw.issues)}`);
 
-      await writeAtomic(join(root, 'catalog.json'), catalogBytes);
-      const worldPath = join(root, 'world.json');
+      await replaceDocument(join(root, 'catalog.json'), catalogBytes);
       await writeAtomic(worldPath, new TextEncoder().encode(canonicalJson(manifest)));
       return { worldPath, catalogSha256 };
     },
