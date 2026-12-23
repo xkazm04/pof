@@ -86,6 +86,10 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
       `A voice cannot be cast from the Hall yet.${e.castIn ? ' Cast it in the Voice room.' : ''}`);
   }
   if (e.kind === 'op') {
+    if (e.op?.kind === 'inbox' && e.op.needs === 'acknowledge') {
+      return { label: 'Dismiss', valid: true, write: { door: 'status/actions', body: { kind: 'dismiss', inboxId: problemIdOf(e) }, says: '' },
+        says: 'Enter takes this off your list. The reason the agent gave stays on record, and nothing is sent to the agent.' };
+    }
     const choice = e.choices.find((c) => c.id === q.pick);
     if (e.choices.length) {
       if (!choice) return none('Confirm choice', 'Choose 1 or 2 first.');

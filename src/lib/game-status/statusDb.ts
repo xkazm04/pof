@@ -13,6 +13,7 @@
  *
  * Upgrades run here, idempotently, on every fresh handle (each is a no-op once applied):
  *  - `gs_assets.media_json` is added when missing (a media file's facts, registered through `importAssets`);
+ *  - `gs_inbox.dismissed_at` is added when missing: the owner took a failed click off the list (the row keeps its state and reason);
  *  - `gs_meta.launch_label` / `gs_meta.milestones_json` and `gs_work.thought_id` are added when `PRAGMA table_info`
  *    lacks them (`gs_thoughts` / `gs_thought_parts` are the thoughts' tables, `docs/architecture/dispatch.md`);
  *  - the eight-area rename (2026-12-17, `DIMENSION_RENAMES` / `RETIRED_DIMENSIONS`): decision rows move to the new
@@ -236,6 +237,7 @@ export function ensureStatusTables(db: Database.Database): void {
   addMissingWorkColumns(db);
   addMissingAssetColumns(db);
   addMissingThoughtColumns(db);
+  addMissingInboxColumns(db);
   migrateDimensionIds(db);
 }
 
@@ -256,6 +258,11 @@ function addMissingAssetColumns(db: Database.Database): void {
 /** `gs_thoughts.pid` + `pid_started_at` (2026-12-23): the live agent session's process, so a restart can stop it. */
 function addMissingThoughtColumns(db: Database.Database): void {
   addMissingColumns(db, 'gs_thoughts', { pid: 'INTEGER', pid_started_at: 'INTEGER' });
+}
+
+/** `gs_inbox.dismissed_at` (2026-12-23): when the owner dismissed a click the agent could not apply. */
+function addMissingInboxColumns(db: Database.Database): void {
+  addMissingColumns(db, 'gs_inbox', { dismissed_at: 'TEXT' });
 }
 
 /** Old id -> current id, for every rename and every retired decision (a retired id goes to its home). */
@@ -331,7 +338,7 @@ export interface HistoryRow {
 }
 export interface InboxRow {
   id: string; game_id: string; created_at: string; kind: string; dimension: string | null; problem_id: string | null;
-  payload_json: string; state: string; expires_at: string; settled_at: string | null; settled_note: string | null;
+  payload_json: string; state: string; expires_at: string; settled_at: string | null; settled_note: string | null; dismissed_at: string | null;
 }
 export interface CollectionRow {
   game_id: string; id: string; label: string; one: string | null; plan_group: string; about: string | null; parts_json: string;

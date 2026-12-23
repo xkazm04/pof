@@ -35,7 +35,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
     return (
       <div className={w.dock} data-role="hall-reply-bar">
         <div className={w.dockRow}>
-          {recorded || e.answered ? (
+          {e.op?.kind === 'inbox' && recorded ? <span className={ui.by}>Recorded · {recorded}</span> : recorded || e.answered ? (
             <>
               <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onAgain}><Icon name="reset" size={16} /> Answer again</button>
               <span className={ui.by}>{recorded ? `Recorded · ${recorded}` : `${e.answered}. ${e.op?.status === 'reviewed' ? 'Only a newer failure comes back to you.' : 'The agent has not applied it yet; a new answer replaces it.'}`}</span>
@@ -50,13 +50,15 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
     );
   }
   const plain = isPlainAnswer(e);
+  /** Dismissing sends no words, so there is no field to type into. */
+  const dismiss = plan.write?.door === 'status/actions' && plan.write.body.kind === 'dismiss';
   const modes = modesOf(e);
   const current = modes.find(([k]) => k === q.mode) ?? modes[0];
   const placeholder = q.mode === 'own' ? 'Write your answer…' : q.mode === 'ask' ? 'What should change?' : q.mode === 'park' ? 'Optional note…' : e.kind === 'voice' ? 'Add a casting note…' : 'Optional direction for the agent…';
   return (
     <div className={w.dock} data-role="hall-reply-bar">
       <div className={w.dockRow}>
-        {plain ? <><span className={ui.by}>Write your answer above.</span><span className={ui.spacer} /></> : (
+        {plain || dismiss ? <><span className={ui.by}>{dismiss ? 'The agent could not apply this.' : 'Write your answer above.'}</span><span className={ui.spacer} /></> : (
           <div className={w.compose}>
             {modes.length > 1 ? (
               <label className={w.mode}>

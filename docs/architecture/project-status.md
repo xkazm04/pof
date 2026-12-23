@@ -34,7 +34,7 @@ Both contract modules are exported from `@pof-std/contracts` and browser-safe.
 | `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
 | `gs_records` | `game_id, collection, id` | seq, name, body_json (`RecordBody`), by, created_at, updated_at, removed_at, removed_why. **Removing marks a record, it does not erase it** |
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
-| `gs_inbox` | `id` (uuid) | game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note |
+| `gs_inbox` | `id` (uuid) | game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note, dismissed_at (the owner took a failed click off the list) |
 | `gs_views` | `game_id, target` | room_json, hall_json (each a `ViewBlock[]`, or null), by, updated_at. `target` is an area id or a current dimension id. |
 | `gs_production` | `game_id` | body_json (`{ acts, characters, inventory, metrics, economy?, achievements? }`, `ProductionSchema` in `@pof-std/contracts` `production.ts`), by, updated_at |
 | `gs_work` | `game_id, id` | title, by, state (`planned`/`running`/`paused`/`done`/`failed`), room, note, thought_id, started_at, updated_at, ended_at |
@@ -154,7 +154,7 @@ facts themselves. An agent has no reason to write one today.
 ## The click -> inbox -> agent loop
 
 1. The page fetches `GET .../status/gate` (browser only) and holds the token.
-2. A click posts `POST .../status/actions` with `x-poof-gate: <token>` and `{ kind, dimension? | problemId? | gate?, value?, choice?, draft?, seen? }`.
+2. A click posts `POST .../status/actions` with `x-poof-gate: <token>` and `{ kind, dimension? | problemId? | gate?, value?, choice?, draft?, seen? }`, or `{ kind: 'dismiss', inboxId }`.
    `recordOwnerAction` commits, in **one transaction**: the decision change, an `owner-action` history line, and a
    `pending` inbox item (`expires_at` = now + 7 days). A still-pending item for the same decision (or problem) is
    settled `failed` with the note `superseded`, so exactly one click per target waits.
@@ -175,6 +175,10 @@ facts themselves. An agent has no reason to write one today.
 4. On the owner's next chat message the agent reads `GET .../status/inbox?state=pending`, acts, and settles each item
    with `POST .../status/inbox/ack` `{ id, state: applied | failed, note }`. An item that is already settled is never
    overwritten: 409 `already settled by <the agent | a newer click | expiry>: ...`.
+   A `failed` item stays in the Hall until the owner has dealt with it: a later click on the same problem, decision or
+   check (derived when read; the stored row and the agent's reason are never overwritten), or `dismiss` + `inboxId`,
+   which sets `dismissed_at`, adds a history line and makes no inbox item. Only a failed item of that game can be
+   dismissed (404 unknown, 409 another state); a second dismissal changes nothing.
 5. `expireInbox(now)` is a **write**: overdue pending items become `expired` with a history line. The snapshot, the
    inbox list and every ack run it first, so an expired click can never be acked back to life.
 

@@ -26,9 +26,11 @@ export const hallDoors = {
 
 export type HallDoor = 'status/actions' | 'studio/submit' | 'studio/handoff';
 
-/** `POST .../status/actions` body (`OwnerAction`): exactly one of `dimension`, `problemId` or `gate` (a failed check). */
+/** `POST .../status/actions` body (`OwnerAction`): exactly one of `dimension`, `problemId`, `gate` (a failed check) or `inboxId` (dismiss). */
 export interface StatusActionBody {
-  kind: 'answer' | 'decide-for-me' | 'move' | 'recheck' | 'reviewed';
+  kind: 'answer' | 'decide-for-me' | 'move' | 'recheck' | 'reviewed' | 'dismiss';
+  /** `dismiss`: the click the agent could not apply. */
+  inboxId?: string;
   dimension?: string;
   problemId?: string;
   gate?: string;
@@ -113,6 +115,7 @@ export async function sendHallWrite(gameId: string, w: HallWrite): Promise<Resul
     const r = await call<unknown>(hallDoors.actions(gameId), post(w.body, t.data));
     if (!r.ok) return r;
     const refs = pick(r.data, ['inboxId', 'supersededId']);
+    if (w.body.kind === 'dismiss') return ok({ door: w.door, refs, summary: 'Dismissed; nothing was sent to the agent' });
     return ok({ door: w.door, refs, summary: `Recorded; the agent reads it next${refs.supersededId ? ' (it replaces your earlier pending click)' : ''}` });
   }
   if (w.door === 'studio/submit') {

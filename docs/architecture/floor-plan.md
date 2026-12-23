@@ -226,7 +226,9 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
   draft and the recorded answer apart, and the door refuses a draft that was replaced since (`reply.ts`, `draftOf`).
 - **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
   draft, or a click the agent could not apply (`docket.ts`, `recordedNow`). A problem whose choice the agent has not applied
-  yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer.
+  yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer. A click the agent
+  could not apply is asked for until the owner answers its target again or presses **Dismiss**; its matter keeps the
+  agent's reason either way (`read/hall/operations.ts`, `dealtWith`).
 - **On a phone the Hall shows one pane** (`hall/onePane.ts`, 720 px and under): `hall` or a section is the list,
   `hall/<kind>:<id>` is that item over the whole width. Opening one adds a history entry, so Back finds the list.
 - **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game. The log ends with the page; the

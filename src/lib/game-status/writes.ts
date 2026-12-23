@@ -615,7 +615,10 @@ export function setView(gameId: string, input: ViewInput, opts: WriteOpts = {}):
 /* ------------------------------------------------------------ the owner's click */
 
 export interface OwnerAction {
-  kind: InboxKind;
+  /** What waits for the agent (`InboxKind`), or `dismiss`: the owner takes a failed click off the list; the agent is told nothing. */
+  kind: InboxKind | 'dismiss';
+  /** `dismiss`: the failed click. */
+  inboxId?: string;
   dimension?: string;
   problemId?: string;
   /** `answer` on a decision: the answer. `move`: the target state (`open | confirmed | locked | na`). */
@@ -687,15 +690,39 @@ function queueClick(db: Database.Database, gameId: string, at: string, c: { kind
 }
 
 /**
+ * The owner has dealt with a click the agent could not apply. The row keeps its state and the agent's reason; it only
+ * stops being asked for. No inbox item is made. A second dismissal changes nothing.
+ */
+function dismissClick(db: Database.Database, gameId: string, at: string, input: OwnerAction): Change<OwnerActionResult> {
+  if ([input.dimension, input.problemId, input.gate, input.value, input.choice].some((v) => v !== undefined)) refuse('a dismissal names the click by inboxId alone');
+  const inboxId = text(input.inboxId, 'inboxId', true);
+  const row = db.prepare('SELECT * FROM gs_inbox WHERE id = ? AND game_id = ?').get(inboxId, gameId) as InboxRow | undefined;
+  if (!row) refuse(`no click ${JSON.stringify(inboxId)} for ${gameId}`, 404);
+  if (row.state !== 'failed') refuse(`only a click the agent could not apply can be dismissed; this one is ${row.state}`, 409);
+  if (row.settled_note === SUPERSEDED_NOTE) refuse('that click was replaced by your later answer; there is nothing to dismiss', 409);
+  if (row.dismissed_at) return { value: { inboxId }, changed: false };
+  db.prepare('UPDATE gs_inbox SET dismissed_at = ? WHERE id = ?').run(at, row.id);
+  if (hasStatus(db, gameId)) touchMeta(db, gameId, at);
+  const historyId = appendHistory(db, gameId, at, {
+    who: DECIDED_BY_OWNER, kind: 'owner-action', dimension: row.dimension ?? undefined,
+    what: `You dismissed your ${row.kind} click that could not be applied${row.settled_note ? `: ${row.settled_note}` : ''}`,
+  });
+  return { value: { inboxId, historyId }, changed: true };
+}
+
+export interface OwnerActionResult { inboxId: string; supersededId?: string; historyId?: number }
+
+/**
  * The UI click. In ONE transaction: the decision change (when the click makes one), a history line, and a pending
  * inbox item for the agent. A still-pending item for the same decision (or problem) is settled `failed` with the note
  * "superseded", so exactly one click per target waits for the agent.
  */
-export function recordOwnerAction(gameId: string, input: OwnerAction, opts: WriteOpts = {}): WriteResult<{ inboxId: string; supersededId?: string; historyId: number }> {
-  return run(gameId, opts, (db, at) => {
+export function recordOwnerAction(gameId: string, input: OwnerAction, opts: WriteOpts = {}): WriteResult<OwnerActionResult> {
+  return run<OwnerActionResult>(gameId, opts, (db, at) => {
     const kind = input?.kind;
+    if (kind === 'dismiss') return dismissClick(db, gameId, at, input);
     if (isGateKind(kind)) return { value: recordGateAction(db, gameId, at, kind, input), changed: true };
-    if (kind !== 'answer' && kind !== 'decide-for-me' && kind !== 'move') refuse('kind must be answer, decide-for-me, move, recheck or reviewed');
+    if (kind !== 'answer' && kind !== 'decide-for-me' && kind !== 'move') refuse('kind must be answer, decide-for-me, move, recheck, reviewed or dismiss');
     if (!hasStatus(db, gameId)) refuse(`${gameId} has no status yet; nothing to act on`, 404);
     const hasDim = input.dimension !== undefined;
     const hasProblem = input.problemId !== undefined;

@@ -64,6 +64,24 @@ function gateState(a: GateAnswer | undefined, resultAt: string): Record<string, 
   return { needs: 'review', open: true, status: 'failing' };
 }
 
+/** What a click was aimed at, matched as `recordOwnerAction` and `recordGateAction` replace pending clicks. */
+function targetOf(q: InboxRow): string | undefined {
+  if (q.kind === 'recheck' || q.kind === 'reviewed') {
+    const gate = str(looseObject(q.payload_json)?.gate);
+    return gate ? `gate:${gate}` : undefined;
+  }
+  if (q.problem_id) return `problem:${q.problem_id}`;
+  return q.dimension ? `decision:${wireDimension(q.dimension)}` : undefined;
+}
+
+/** Why a failed click is no longer asked for; nothing while it still is. The stored row is never changed for this. */
+function dealtWith(q: InboxRow, latest: ReadonlyMap<string, string>): string | undefined {
+  if (q.settled_note === SUPERSEDED_NOTE) return 'replaced by your later answer; nothing to do';
+  if (q.dismissed_at) return 'you dismissed this; nothing to do';
+  const target = targetOf(q);
+  return target && latest.get(target) !== q.id ? 'you answered again after this; nothing to do' : undefined;
+}
+
 export function buildOperations(game: FloorGame): { operations: HallOperation[]; used: Set<string> } {
   const used = new Set<string>();
   const ops: HallOperation[] = [];
@@ -92,10 +110,14 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
     }
   }
   if (hasTable(db, 'gs_inbox')) {
-    for (const q of db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(g) as InboxRow[]) {
+    const clicks = db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(g) as InboxRow[];
+    const latest = new Map<string, string>();
+    for (const q of clicks) { const target = targetOf(q); if (target) latest.set(target, q.id); }
+    for (const q of clicks) {
       const pl = looseObject(q.payload_json) ?? {};
       const pending = q.state === 'pending';
-      const failedLive = q.state === 'failed' && q.settled_note !== SUPERSEDED_NOTE;
+      const done = q.state === 'failed' ? dealtWith(q, latest) : undefined;
+      const failedLive = q.state === 'failed' && !done;
       const dim = q.dimension ? wireDimension(q.dimension) : undefined;
       ops.push(op({
         id: `${g}:inbox:${q.id}`, kind: 'inbox', subKind: q.kind,
@@ -105,7 +127,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,
         at: q.created_at, settledAt: q.settled_at ?? undefined,
         links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, gate: str(pl.gate) ? `${g}:gate:${str(pl.gate)}` : undefined, area: dim?.split('.')[0] }),
-        note: q.state === 'failed' && !failedLive ? 'replaced by your later answer; nothing to do' : q.state === 'expired' ? EXPIRED_NOTE : undefined,
+        note: done ?? (q.state === 'expired' ? EXPIRED_NOTE : undefined),
         src: ['db:gs_inbox'],
       }));
       used.add('db:gs_inbox');
