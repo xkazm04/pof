@@ -6,6 +6,7 @@
  */
 import { runExperiment, type ExperimentSpec, type ExperimentResult, type RunnerDeps } from './runner';
 import { saveExperimentRun } from './experiment-db';
+import { logger } from '@/lib/logger';
 
 export interface ExperimentJob {
   id: string;
@@ -28,7 +29,10 @@ function defaultPersist(job: ExperimentJob): void {
   if (!job.result) return;
   try {
     saveExperimentRun({ id: job.id, createdAt: new Date(job.startedAt).toISOString(), spec: job.spec, result: job.result });
-  } catch { /* history is best-effort; never fail a run over it */ }
+  } catch (e) {
+    // History is best-effort and never fails a run, but a run missing from it must leave a trace.
+    logger.warn(`[ue-experiment] run ${job.id} finished but was not saved to the history: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 /** Start an experiment job (fire-and-forget). Returns the job id immediately.
