@@ -131,17 +131,23 @@ export function createHostCore(options: HostCoreOptions): HostCore {
   }
 
   async function aiStatus(id: string): Promise<AiStatusResult> {
-    let status: { available: boolean; mode?: string } = { available: false };
-    try {
-      if (options.ai !== undefined) status = await options.ai.status();
-    } catch (e) {
-      issue('seam-threw', e instanceof Error ? e.message : String(e));
-    }
+    // Asked per capability: a game may list different providers for each one.
+    const statusOf = async (capability: string): Promise<{ available: boolean; mode?: string }> => {
+      try {
+        return (await options.ai?.status(capability)) ?? { available: false };
+      } catch (e) {
+        issue('seam-threw', e instanceof Error ? e.message : String(e));
+        return { available: false };
+      }
+    };
+    const caps = game.ai?.capabilities ?? [];
+    const answers = await Promise.all(caps.map((cap) => statusOf(cap.id)));
     const capabilities: AiStatusResult['capabilities'] = {};
-    for (const cap of game.ai?.capabilities ?? []) {
+    caps.forEach((cap, i) => {
+      const status = answers[i];
       const mode = (status.mode ?? 'player') as (typeof cap.modes)[number];
       capabilities[cap.id] = status.available && cap.modes.includes(mode) ? { available: true, mode } : { available: false };
-    }
+    });
     return { pof: AI_PROTOCOL, type: 'ai.status.result', id, capabilities };
   }
 

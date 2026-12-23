@@ -32,7 +32,8 @@ export interface AiSeamStatus {
 
 export interface AiSeam {
   request(req: AiRequest): Promise<AiResult>;
-  status(): Promise<AiSeamStatus>;
+  /** Whether a provider is reachable; with `capability`, whether one that may serve that capability is. */
+  status(capability?: string): Promise<AiSeamStatus>;
 }
 
 export function aiRefusal(id: string, reason: AiRefusal, detail?: string): AiResult {
@@ -164,6 +165,18 @@ const FINAL: readonly AiRefusal[] = ['refused-by-player', 'budget-exhausted'];
  */
 export function chainAi(options: ChainAiOptions): AiSeam {
   const order = (capability: string): PlayerProvider[] => options.game.playerProviders?.[capability] ?? ['bridge', 'key'];
+  // Questions asked together (one per capability) share one round trip per provider.
+  const asking = new Map<PlayerProvider, Promise<boolean>>();
+  const reachable = (name: PlayerProvider): Promise<boolean> => {
+    const seam = options.providers[name];
+    if (seam === undefined) return Promise.resolve(false);
+    const open = asking.get(name);
+    if (open !== undefined) return open;
+    // A provider whose status throws is unavailable.
+    const asked = (async () => (await seam.status()).available)().catch(() => false).finally(() => asking.delete(name));
+    asking.set(name, asked);
+    return asked;
+  };
   return {
     async request(req) {
       const cap = options.game.ai?.capabilities.find((c) => c.id === req.capability);
@@ -186,16 +199,9 @@ export function chainAi(options: ChainAiOptions): AiSeam {
       }
       return answer ?? aiRefusal(req.id, 'no-provider', 'no player provider is configured');
     },
-    async status() {
-      for (const seam of Object.values(options.providers)) {
-        if (seam === undefined) continue;
-        try {
-          const s = await seam.status();
-          if (s.available) return { available: true, mode: 'player' };
-        } catch {
-          // a provider whose status throws is unavailable
-        }
-      }
+    async status(capability) {
+      const names = capability === undefined ? (Object.keys(options.providers) as PlayerProvider[]) : order(capability);
+      for (const name of names) if (await reachable(name)) return { available: true, mode: 'player' };
       return { available: false, detail: 'no player provider is reachable' };
     },
   };

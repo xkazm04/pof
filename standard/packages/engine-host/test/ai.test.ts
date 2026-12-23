@@ -1,6 +1,6 @@
 import { AI_PROTOCOL, BRIDGE_PROTOCOL, parseAiResult, type AiRequest } from '@pof-std/contracts';
 import { describe, expect, it } from 'vitest';
-import { bridgeAi, chainAi, keyAi, type AiSeam, type FetchSeam } from '../src/index.ts';
+import { bridgeAi, chainAi, createHostCore, keyAi, type AiSeam, type FetchSeam } from '../src/index.ts';
 import { game } from './fixtures.ts';
 
 const req = (capability = 'narrator'): AiRequest => ({
@@ -102,6 +102,18 @@ describe('keyAi + chainAi', () => {
     const down = bridgeAi({ baseUrl: 'http://127.0.0.1:1', token: 't'.repeat(40), game: game(), fetch: () => Promise.reject(new TypeError('x')) });
     const r = await chainAi({ game: game(), providers: { bridge: down, key: keyAi() } }).request(req());
     expect(r).toMatchObject({ ok: false, reason: 'provider-error', detail: 'Poof Bridge is unreachable' });
+  });
+
+  it('reports a capability as available only through a provider the game lists for it', async () => {
+    let asked = 0;
+    const up: AiSeam = { request: async (r) => ({ pof: AI_PROTOCOL, type: 'ai.result', id: r.id, ok: false, reason: 'provider-error' }), status: async () => { asked += 1; return { available: true, mode: 'player' }; } };
+    const narrator = game().ai!.capabilities[0]!;
+    const g = game({ ai: { capabilities: [narrator, { ...narrator, id: 'hints' }] }, playerProviders: { narrator: ['key'] } });
+    const sent: unknown[] = [];
+    const core = createHostCore({ game: g, ai: chainAi({ game: g, providers: { bridge: up, key: keyAi() } }), send: (m) => sent.push(m) });
+    await core.receive({ pof: AI_PROTOCOL, type: 'ai.status', id: 's1' });
+    expect(sent[0]).toMatchObject({ id: 's1', capabilities: { narrator: { available: false }, hints: { available: true, mode: 'player' } } });
+    expect(asked).toBe(1);
   });
 
   it('refuses undeclared and non-player capabilities', async () => {
