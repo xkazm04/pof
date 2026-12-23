@@ -72,7 +72,7 @@
   box-shadow: var(--shadow-3); max-width: 65vw;
 }
 .notice span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status { display: grid; place-items: center; grid-column: 1 / -1; grid-row: 1 / -1; color: var(--muted); font: 600 15px var(--lab); }
+.status { display: grid; place-items: center; place-content: center; gap: 12px; grid-column: 1 / -1; grid-row: 1 / -1; color: var(--muted); font: 600 15px var(--lab); }
 
 @media (max-height: 840px) {
   .root { grid-template-rows: 65px minmax(0, 1fr) 34px; }

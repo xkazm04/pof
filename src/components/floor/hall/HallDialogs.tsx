@@ -118,7 +118,8 @@ export function AgentsDialog({ hall, d, agentArt, onJump, onClose }: { hall: Flo
   );
 }
 
-export function SessionDialog({ log, title, onJump, onClose }: { log: readonly LogEntry[]; title: string; onJump: (id: string) => void; onClose: () => void }) {
+/** `has`: whether the Hall still carries the record; the hand-off is an act on the whole game and has none. */
+export function SessionDialog({ log, title, has, onJump, onClose }: { log: readonly LogEntry[]; title: string; has: (id: string) => boolean; onJump: (id: string) => void; onClose: () => void }) {
   return (
     <HallDialog title="This session" onClose={onClose} testId="hall-session">
       <p>What you sent from the Hall of {title} since the page opened. It is recorded at once and cannot be undone. To change an answer, open it and press Answer again.</p>
@@ -126,7 +127,7 @@ export function SessionDialog({ log, title, onJump, onClose }: { log: readonly L
         <DialogEntry key={l.key} title={`${l.action} · ${l.name}`} meta={`${l.at.slice(11, 16)} UTC · ${l.status === 'recorded' ? 'Recorded' : l.status === 'refused' ? 'Refused' : 'Sending'}`}>
           <p>{l.says}</p>
           {l.result ? <p>{l.result}</p> : null}
-          <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => onJump(l.entryId)}>Open record</button>
+          {has(l.entryId) ? <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => onJump(l.entryId)}>Open record</button> : null}
         </DialogEntry>
       )) : <div className={ui.rounded}>Nothing sent yet.</div>}
     </HallDialog>

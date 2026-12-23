@@ -28,7 +28,9 @@ import { AgentsDialog, BriefDialog, EditDialog, RecordDialog, SessionDialog, Sho
 import type { Entry } from './docket';
 import type { MatterProps } from './parts';
 import { isPlainAnswer } from './reply';
+import { useFloorKeys } from '../keys';
 import css from './HallApp.module.css';
+import ui from './ui.module.css';
 
 export interface HallAppProps {
   source: FloorSource;
@@ -45,13 +47,25 @@ export interface HallAppProps {
 export default function HallApp(props: HallAppProps) {
   const { source, gameId } = props;
   const root = useRef<HTMLDivElement>(null);
-  const read = useHallData(source, gameId);
+  const { read, retry } = useHallData(source, gameId);
   const art = useArt(root, source, gameId, read.kind === 'ok' ? read.theme : null, props.artUrl);
   return (
     <div ref={root} className={css.root} data-testid="floor-hall" data-item={props.item ? `${props.item.kind}:${props.item.id}` : ''}>
       {read.kind === 'ok'
         ? <HallBody key={gameId} {...props} hall={read.hall} l0={read.l0} theme={read.theme} art={art} root={root} />
-        : <div className={css.status} role="status">{read.kind === 'loading' ? 'Opening the Hall…' : `The Hall could not be read: ${read.message}`}</div>}
+        : read.kind === 'loading' ? <div className={css.status} role="status">Opening the Hall…</div>
+          : <HallUnread message={read.message} onRetry={retry} onExit={props.onExit} />}
+    </div>
+  );
+}
+
+/** The first read failed: what the server said, a way to ask again, and Esc still leads back to the plan. */
+function HallUnread({ message, onRetry, onExit }: { message: string; onRetry: () => void; onExit: () => void }) {
+  useFloorKeys({ scopes: ['map', 'hall'] }, { 'hall.back': onExit });
+  return (
+    <div className={css.status}>
+      <p role="alert">The Hall could not be read: {message}</p>
+      <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onRetry}>Try again</button>
     </div>
   );
 }
@@ -122,7 +136,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
       {dlg?.kind === 'record' && e ? <RecordDialog e={e} d={c.d} hall={hall} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'brief' && e && q ? <BriefDialog e={e} q={q} onRecord={() => c.setDialog({ kind: 'record' })} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'agents' ? <AgentsDialog hall={hall} d={c.d} agentArt={art('agent')} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
-      {dlg?.kind === 'session' ? <SessionDialog log={session.log} title={hall.game.title} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'session' ? <SessionDialog log={session.log} title={hall.game.title} has={(id) => c.d.byId.has(id)} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'keys' ? <ShortcutsDialog onClose={() => c.setDialog(null)} /> : null}
       {dlg?.kind === 'edit' && e && q ? (
         <EditDialog

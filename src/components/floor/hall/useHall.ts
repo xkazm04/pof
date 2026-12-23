@@ -21,9 +21,10 @@ export type HallRead =
   | { kind: 'error'; message: string }
   | { kind: 'ok'; hall: FloorHall; l0: FloorL0 | null; theme: PofTheme | null };
 
-export function useHallData(source: FloorSource, gameId: string): HallRead {
+export function useHallData(source: FloorSource, gameId: string): { read: HallRead; retry: () => void } {
   const [read, setRead] = useState<{ key: string; read: HallRead }>({ key: '', read: { kind: 'loading' } });
   const key = `${gameId}`;
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     void Promise.all([source.hall(gameId), source.l0(gameId), source.theme(gameId)]).then(([h, l0, th]) => {
@@ -35,8 +36,9 @@ export function useHallData(source: FloorSource, gameId: string): HallRead {
       });
     });
     return () => { live = false; };
-  }, [source, gameId, key]);
-  return read.key === key ? read.read : { kind: 'loading' };
+  }, [source, gameId, key, tries]);
+  const retry = useCallback(() => { setRead({ key: '', read: { kind: 'loading' } }); setTries((n) => n + 1); }, []);
+  return { read: read.key === key ? read.read : { kind: 'loading' }, retry };
 }
 
 /** Whether the floor root currently shows the game's own theme (the shell's Theme switch). */
