@@ -6,7 +6,7 @@
  *     start is SAMPLED from its declared domain with the walk's seeded PRNG (int/float min..max,
  *     the value list otherwise); an unbounded external keeps its `initial`.
  *   - A write that would leave the domain is CLAMPED (numbers) or REJECTED (a value outside the
- *     value list, an arithmetic op on a non-number) — and every such write is RECORDED, never
+ *     value list, a fraction into an `int`, an arithmetic op on a non-number) — and every such write is RECORDED, never
  *     silently absorbed. A write to an undeclared name is recorded and ignored: the walker does not
  *     invent a variable.
  * Pure: randomness only through the injected PRNG.
@@ -90,6 +90,10 @@ export function applyWrites(
       }
       const { min, max } = v.domain ?? {};
       const clamped = Math.min(isNum(max) ? max : Infinity, Math.max(isNum(min) ? min : -Infinity, next));
+      if ((v.type === 'int' && !Number.isInteger(clamped)) || (values && !values.includes(clamped))) {
+        note(log, w, edge, 'rejected', next);
+        continue;
+      }
       if (clamped !== next) note(log, w, edge, 'clamped', next);
       state[w.var] = clamped;
     } else if (values && (Array.isArray(next) ? !next.every((x) => values.includes(x)) : !values.includes(next))) {
