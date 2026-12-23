@@ -280,16 +280,19 @@ export function auditWithEditor(files: SourceFile[]): WithEditorViolation[] {
 }
 
 /** Wrap WITH_EDITOR audit violations into a pre-flight check result. */
-export function withEditorCheckResult(violations: WithEditorViolation[]): PreflightCheckResult {
+/** `unread` names what the audit could not read: with any, it did not look everywhere and does not pass. */
+export function withEditorCheckResult(violations: WithEditorViolation[], unread: string[] = []): PreflightCheckResult {
   return {
     id: 'with-editor-audit',
     label: 'Plugin WITH_EDITOR audit',
-    status: violations.length === 0 ? 'pass' : 'fail',
+    status: violations.length > 0 ? 'fail' : unread.length > 0 ? 'warn' : 'pass',
     detail:
       violations.length === 0
-        ? 'No unguarded editor-only API in Runtime-module sources.'
+        ? unread.length > 0
+          ? 'Not every Runtime-module source was read, so editor-only API may still be there.'
+          : 'No unguarded editor-only API in Runtime-module sources.'
         : `${violations.length} unguarded editor-only API use${violations.length === 1 ? '' : 's'} — breaks the Shipping build.`,
-    issues: violations.map((v) => `${v.path}:${v.line} — \`${v.token}\` not under #if WITH_EDITOR`),
+    issues: [...violations.map((v) => `${v.path}:${v.line} — \`${v.token}\` not under #if WITH_EDITOR`), ...unread],
   };
 }
 

@@ -33,7 +33,8 @@ const RUNTIME_MODULE_TYPES = new Set([
 
 interface ModuleDescriptor { Name?: string; Type?: string }
 
-function runtimeModuleNames(descriptorJson: string): string[] {
+/** Null when the descriptor is not JSON: unknown modules, not zero modules. */
+function runtimeModuleNames(descriptorJson: string): string[] | null {
   try {
     const parsed = JSON.parse(descriptorJson) as { Modules?: ModuleDescriptor[] };
     const mods = Array.isArray(parsed.Modules) ? parsed.Modules : [];
@@ -41,41 +42,55 @@ function runtimeModuleNames(descriptorJson: string): string[] {
       .filter((m) => m.Name && (!m.Type || RUNTIME_MODULE_TYPES.has(m.Type)))
       .map((m) => m.Name as string);
   } catch {
-    return [];
+    return null;
   }
 }
 
 const SKIP_DIRS = new Set(['Intermediate', 'Binaries', 'Saved', 'ThirdParty', 'DerivedDataCache', '.git']);
 const MAX_AUDIT_FILES = 400;
 
-async function collectSources(dir: string, out: SourceFile[]): Promise<void> {
-  if (out.length >= MAX_AUDIT_FILES) return;
+/** What the audit read, and one line for each thing it could not read. */
+interface AuditSources { files: SourceFile[]; unread: string[]; capped: boolean }
+
+/** False when `dir` itself cannot be read. */
+async function collectSources(dir: string, out: AuditSources): Promise<boolean> {
   let entries: import('node:fs').Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
   } catch {
-    return;
+    return false;
   }
   for (const entry of entries) {
-    if (out.length >= MAX_AUDIT_FILES) return;
+    if (out.capped) return true;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
-      await collectSources(full, out);
+      if (!(await collectSources(full, out))) out.unread.push(`${full} could not be read.`);
     } else if (/\.(h|hpp|cpp|inl)$/i.test(entry.name)) {
+      if (out.files.length >= MAX_AUDIT_FILES) {
+        out.capped = true;
+        out.unread.push(`The audit stops at ${MAX_AUDIT_FILES} source files; the rest were not read.`);
+        return true;
+      }
       const content = await readIfExists(full);
-      if (content !== null) out.push({ path: full, content });
+      if (content !== null) out.files.push({ path: full, content });
+      else out.unread.push(`${full} could not be read.`);
     }
   }
+  return true;
 }
 
-async function gatherRuntimeSources(projectPath: string, projectName: string): Promise<SourceFile[]> {
-  const files: SourceFile[] = [];
+async function gatherRuntimeSources(projectPath: string, projectName: string): Promise<AuditSources> {
+  const out: AuditSources = { files: [], unread: [], capped: false };
 
   const uprojectJson = await readIfExists(path.join(projectPath, `${projectName}.uproject`));
-  if (uprojectJson) {
-    for (const mod of runtimeModuleNames(uprojectJson)) {
-      await collectSources(path.join(projectPath, 'Source', mod), files);
+  const projectModules = uprojectJson === null ? null : runtimeModuleNames(uprojectJson);
+  if (projectModules === null) {
+    out.unread.push(`${projectName}.uproject ${uprojectJson === null ? 'was not found' : 'is not valid JSON'}, so the project's own modules were not audited.`);
+  }
+  for (const mod of projectModules ?? []) {
+    if (!(await collectSources(path.join(projectPath, 'Source', mod), out))) {
+      out.unread.push(`Source/${mod} was not found, so the module ${mod} was not audited.`);
     }
   }
 
@@ -97,13 +112,16 @@ async function gatherRuntimeSources(projectPath: string, projectName: string): P
     } catch { /* skip */ }
     if (!upluginPath) continue;
     const upluginJson = await readIfExists(upluginPath);
-    if (!upluginJson) continue;
-    for (const mod of runtimeModuleNames(upluginJson)) {
-      await collectSources(path.join(pluginDir, 'Source', mod), files);
+    const pluginModules = upluginJson ? runtimeModuleNames(upluginJson) : null;
+    if (pluginModules === null) {
+      out.unread.push(`${upluginPath} could not be read, so that plugin was not audited.`);
+      continue;
     }
+    // A plugin module with no Source folder is a binary-only plugin: there is nothing to audit.
+    for (const mod of pluginModules) await collectSources(path.join(pluginDir, 'Source', mod), out);
   }
 
-  return files;
+  return out;
 }
 
 /** Does the `.umap` behind a `/Game/...` content path exist on disk? */
@@ -171,7 +189,7 @@ export async function runFastPreflight(
 
   const config = checkConfigSanity({ defaultGameIni, defaultEngineIni, cookMaps });
   const sources = await gatherRuntimeSources(projectPath, projectName);
-  const audit = withEditorCheckResult(auditWithEditor(sources));
+  const audit = withEditorCheckResult(auditWithEditor(sources.files), sources.unread);
 
   const results = [config, audit];
   return { results, overall: overallStatus(results) };
