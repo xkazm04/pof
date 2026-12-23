@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 interface IconButtonProps { children: ReactNode; onClick?: () => void; ariaLabel: string; active?: boolean; disabled?: boolean; }
 
+/** A square, icon-only button. Its name shows in the shared Tooltip on hover and on keyboard focus. */
 export function IconButton({ children, onClick, ariaLabel, active, disabled }: IconButtonProps) {
   return (
-    <button
+    <Tooltip content={ariaLabel} placement="bottom"><button
       type="button" onClick={onClick} aria-label={ariaLabel} aria-pressed={active} disabled={disabled}
       className="focus-ring"
       style={{
@@ -17,6 +19,6 @@ export function IconButton({ children, onClick, ariaLabel, active, disabled }: I
       }}
     >
       {children}
-    </button>
+    </button></Tooltip>
   );
 }
