@@ -462,16 +462,19 @@ class BlenderMCPService {
         // wait for more data exactly as before — just without the wasted parse.
         if (!ready) return;
         try {
-          const response: BlenderResponse = JSON.parse(buffer);
+          const response: BlenderResponse = JSON.parse(buffer.slice(0, scanPos));
           if (response.status === 'error') {
             settle(err(response.message));
           } else {
             const failure = errorInResult(response.result);
             settle(failure === null ? ok(response.result) : err(failure));
           }
-        } catch {
-          // Balanced braces but not yet valid JSON (e.g. trailing bytes still
-          // in flight). Keep waiting; the next chunk re-evaluates from here.
+        } catch (e) {
+          // The value is complete, so no later byte can make it valid (Python prints NaN and
+          // Infinity as bare words). Waiting would hold the queue until the timeout and then
+          // drop the connection. The command did run: say its outcome is unknown.
+          const why = e instanceof Error ? e.message : String(e);
+          settle(err(`Blender answered ${command.type} with a reply that is not valid JSON (${why}); it may have taken effect, so check the scene before you repeat it`));
         }
       };
 
