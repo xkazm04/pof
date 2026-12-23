@@ -47,7 +47,7 @@ function readMachineState(rawText: string): MachineState {
     gpuBrand: field(/GPU Brand:[ \t]*([^\r\n]+)/) ?? 'Unknown',
     ramMB: ram ? parseInt(ram, 10) : 0,
     osVersion: field(/\bOS:[ \t]*([^\r\n]+)/) ?? 'Unknown',
-    engineVersion: '5.5',
+    engineVersion: field(/Engine Version:[ \t]*(\d+\.\d+(?:\.\d+)?)/) ?? 'Unknown',
     buildConfig: 'Development',
     isEditor: true,
   };
@@ -68,16 +68,30 @@ const PARSE_HEAD_CHARS = 16_000;
 /** Text kept from the first error line on: the message, timestamp and callstack follow it. */
 const PARSE_CRASH_CHARS = CRASH_HISTORY_LIMITS.rawLogChars * 3;
 
-/** Offset of the first line holding `Error:` that is not the `[Callstack]` marker, or -1. */
+/** Unreal opens every crash report in the log with this line. */
+const CRITICAL_HEADER = '=== Critical error: ===';
+
+/** Error lines around a crash that say nothing about it. */
+function isCrashFiller(line: string): boolean {
+  const text = line.slice(line.indexOf('Error:') + 'Error:'.length).trim();
+  return text === '' || text === CRITICAL_HEADER || text === 'Fatal error!';
+}
+
+/**
+ * Offset of the crash's error line, or -1. A session logs many errors before it
+ * dies, so with a critical-error header the search starts there; without one the
+ * first `Error:` line that is not a `[Callstack]` marker is the crash.
+ */
 function firstErrorLineStart(text: string): number {
-  let from = 0;
+  const header = text.lastIndexOf(CRITICAL_HEADER);
+  let from = header < 0 ? 0 : header;
   for (;;) {
     const at = text.indexOf('Error:', from);
     if (at < 0) return -1;
     const start = text.lastIndexOf('\n', at) + 1;
     const end = text.indexOf('\n', at);
     const line = text.slice(start, end < 0 ? text.length : end);
-    if (!line.includes('[Callstack]')) return start;
+    if (!line.includes('[Callstack]') && !(header >= 0 && isCrashFiller(line))) return start;
     from = end < 0 ? text.length : end + 1;
   }
 }
@@ -98,12 +112,24 @@ function boundParseWindow(rawText: string): string {
   return `${rawText.slice(0, PARSE_HEAD_CHARS)}\n[... ${omitted} chars omitted by the importer ...]\n${crash}`;
 }
 
+/**
+ * Whether a frame is the project's own code. In the editor the project's module
+ * is `UnrealEditor-<Project>.dll`, named like an engine one, so the source path
+ * decides when there is one. A frame of the operating system is never game code.
+ */
+function isGameFrame(moduleName: string, sourceFile: string | undefined): boolean {
+  if (/^(?:kernel32|kernelbase|ntdll|user32|ucrtbase|vcruntime\w*|msvcp\w*|d3d1\w*|dxgi|nv\w+|amd\w+)(?:\.dll)?$/i.test(moduleName)) return false;
+  if (sourceFile) return !/[\\/]Engine[\\/](?:Source|Plugins)[\\/]/i.test(sourceFile);
+  return moduleName.includes('MyGame') || !moduleName.includes('UnrealEditor-');
+}
+
 /** Parse raw crash log text into a CrashReport */
 export function parseCrashLog(fullText: string): CrashReport | null {
   const rawText = boundParseWindow(fullText);
   const lines = rawText.split('\n');
-  const errorLine = lines.find((l) => l.includes('Error:') && !l.includes('[Callstack]'));
-  if (!errorLine) return null;
+  const errStart = firstErrorLineStart(rawText);
+  if (errStart < 0) return null;
+  const errorLine = rawText.slice(errStart).split('\n', 1)[0];
 
   const errorMatch = errorLine.match(/Error:\s*(.+)/);
   const errorMessage = errorMatch?.[1]?.trim() ?? 'Unknown error';
@@ -112,19 +138,22 @@ export function parseCrashLog(fullText: string): CrashReport | null {
   const severity: CrashSeverity = taxonomyRow(crashType).severity;
 
   // Extract timestamp
-  const tsMatch = rawText.match(/\[(\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})/);
+  // The crash line's own time; the first one in the log is when the session began.
+  const stamp = /\[(\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})/;
+  const tsMatch = errorLine.match(stamp) ?? rawText.match(stamp);
   const timestamp = tsMatch
     ? tsMatch[1].replace(/\./g, (m, offset: number) => (offset <= 9 ? '-' : ':')).replace(/-(\d{2}):/, 'T$1:') + 'Z'
     : new Date().toISOString();
 
   // Parse callstack frames
+  // Unreal puts the marker on each frame line; older reports have it once, above the frames.
   const callstackStart = lines.findIndex((l) => l.includes('[Callstack]'));
   const frames: CallstackFrame[] = [];
   if (callstackStart >= 0) {
     let idx = 0;
-    for (let i = callstackStart + 1; i < lines.length; i++) {
+    for (let i = callstackStart; i < lines.length; i++) {
       const frameMatch = lines[i].match(
-        /Error:\s*(?:(0x[0-9a-fA-F]+)\s+)?(\S+)!(\S+)\(\)\s*(?:\[(\S+?)(?::(\d+))?\])?/,
+        /Error:\s*(?:\[Callstack\]\s*)?(?:(0x[0-9a-fA-F]+)\s+)?(\S+?)!(.+?)(?:\(\))?\s*(?:\[([^\]]*?)(?::(\d+))?\]\s*)?$/,
       );
       if (frameMatch) {
         const moduleName = frameMatch[2];
@@ -133,9 +162,9 @@ export function parseCrashLog(fullText: string): CrashReport | null {
           address: frameMatch[1] ?? '',
           moduleName,
           functionName: frameMatch[3],
-          sourceFile: frameMatch[4] ?? null,
+          sourceFile: frameMatch[4] || null,
           lineNumber: frameMatch[5] ? parseInt(frameMatch[5]) : null,
-          isGameCode: moduleName.includes('MyGame') || !moduleName.includes('UnrealEditor-'),
+          isGameCode: isGameFrame(moduleName, frameMatch[4]),
           isCrashOrigin: false,
         });
         idx++;
