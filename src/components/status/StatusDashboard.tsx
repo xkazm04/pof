@@ -127,10 +127,10 @@ export function StatusDashboard() {
         <a
           href="/layout"
           className="focus-ring"
-          aria-label="Back to the Blueprint layout lab"
+          aria-label="Back to Poof"
           style={{ marginLeft: 'auto', fontSize: 'var(--lab-fs-xs)', fontFamily: 'var(--lab-font-mono)', color: 'var(--lab-ink)', textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap' }}
         >
-          ← Blueprint lab
+          ← Back to Poof
         </a>
       </div>
 

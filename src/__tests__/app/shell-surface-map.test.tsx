@@ -178,5 +178,7 @@ describe('every secondary surface has the same way back', () => {
     const src = readFileSync(STATUS_DASHBOARD, 'utf8');
     expect(src).toContain(LAB_RETURN.ariaLabel);
     expect(src).toContain(LAB_RETURN.label);
+    // The words the owner knows: the product's name, not the first name of the screen behind it.
+    expect([LAB_RETURN.label, LAB_RETURN.ariaLabel]).toEqual(['← Back to Poof', 'Back to Poof']);
   });
 });

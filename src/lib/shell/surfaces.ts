@@ -192,6 +192,6 @@ export function resolveSurface(pathname: string | null | undefined): ShellSurfac
  */
 export const LAB_RETURN = {
   href: '/layout',
-  label: '← Blueprint lab',
-  ariaLabel: 'Back to the Blueprint layout lab',
+  label: '← Back to Poof',
+  ariaLabel: 'Back to Poof',
 } as const;
