@@ -10,8 +10,9 @@
  * With several threads (all decided in this order, so a seed replays):
  *   - SCHEDULING. Each step picks one ready thread uniformly with the walk's PRNG (no draw when
  *     only one is ready). A step is one move (a fork's spawns count as one step).
- *   - BLOCKING. A thread whose guards all fail is BLOCKED, not stalled: another thread's writes may
- *     open its way. It is ready again once any move has written state. The walk STALLS only when
+ *   - BLOCKING. A thread whose guards all fail is BLOCKED, not stalled: another thread may open its
+ *     way. It is ready again once any move has written state, or (when some guard reads `visited` /
+ *     `flag`) reached a node or taken an option for the first time. The walk STALLS only when
  *     every live thread is blocked; the stall is recorded at the lowest-numbered one.
  *   - MERGING. A thread arriving at a real node another thread has already visited joins that
  *     story and completes — unless it is the only live thread. Reach still counts the arrival.
@@ -207,6 +208,7 @@ export function walkOne(ctx: WalkContext, sink: WalkSink, i: number, probe?: Pro
     const moves: readonly Move[] | undefined = r.kind === 'fork' ? r.moves : undefined;
     const count = moves ? moves.length : r.kind === 'move' ? 1 : 0;
     let ended = '';
+    const happened = fired.size;
     for (let m = 0; m < count; m++) {
       const mv: Move = moves ? moves[m] : (r as Move);
       const edge = mv.arc?.edge;
@@ -224,6 +226,7 @@ export function walkOne(ctx: WalkContext, sink: WalkSink, i: number, probe?: Pro
       }
     }
     n += 1;
+    if (fired.size > happened) version += 1; // a `visited` / `flag` guard may have opened
     if (ended) {
       out.endings.set(ended, (out.endings.get(ended) ?? 0) + 1);
       break;
