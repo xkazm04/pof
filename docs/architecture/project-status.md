@@ -104,6 +104,10 @@ the agent's settings now (...)`).
 
 ### Views
 
+> **Stored, not drawn (checked 2026-12-23).** The Floor Plan that draws blocks was replaced on 2026-12-21, and no code of
+> the current page (`src/components/floor/`, `src/lib/floor/`) reads a view. The write, the contract, the history and the
+> snapshot field below still work. The sentences about where a block appears describe the replaced page.
+
 A view is what the agent wants the Floor Plan to draw for one **target**: an area id (its room at rest, and the hall
 when that room is open) or a dimension id (the hall when that decision is open, e.g. a cast sheet for `story.cast`).
 
@@ -123,7 +127,7 @@ when that room is open) or a dimension id (the hall when that decision is open, 
     `estimate` (how many the group should hold in the end) and up to 16 `entries`, each with a one-line `note`.
   - `trend { unit, label?, better: up|down, target?, points }` (new 2026-12-18): a measured value over time, 2..90
     points `{ at: YYYY-MM-DD, value, fail? }`. Poof computes the newest value, its age, the distance to `target` and
-    the direction over the series (`blocks/trendModel.ts`); the agent writes points, never a verdict.
+    the direction over the series; the agent writes points, never a verdict.
   - `asks { items }` (new 2026-12-18): 1..6 `{ question (<= 160), unlocks (<= 120), dimension? }`, what the agent needs
     from the owner to estimate or fill the room, each saying what its answer unlocks; `dimension` links the decision the
     answer lands on. Drawn only in an open room's side column, never in a room at rest.
@@ -152,6 +156,7 @@ when that room is open) or a dimension id (the hall when that decision is open, 
      newer click on the same check replaces a pending one, and an answer on its decision does not. Refused 409 when
      the check has a newer result (`seen` = the judged time the page showed). In the Hall a recheck is with the agent
      until it is settled, then the check waits for the owner again; a review closes it until a newer failure.
+     The Hall's list asks for all stale reviews at once (after a dialog that names them): one `recheck` for each.
      `poof_inbox` phrases both for the agent.
    - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item.
    - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision. Confirming a
