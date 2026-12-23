@@ -40,7 +40,7 @@ describe('finalizeCook', () => {
     );
     expect(d.insertBuild).toHaveBeenCalledTimes(1);
     expect(d.insertBuild).toHaveBeenCalledWith(expect.objectContaining({ version: '0.1.5', status: 'success' }));
-    expect(d.lastGreenBaseline).toHaveBeenCalledWith('Win64', 'P');
+    expect(d.lastGreenBaseline).toHaveBeenCalledWith('Win64', 'P', 'Shipping');
     expect(res.version).toBe('0.1.5');
     expect(res.buildId).toBe(42);
     expect(res.regression?.note).toContain('build #41');

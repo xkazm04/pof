@@ -290,7 +290,7 @@ export function defaultRunnerDeps(): ScheduledRunDeps {
     measureSize: measureBuildSize,
     runSmoke: (ctx, exePath) =>
       runSmokeTest({ bootstrapExe: exePath, gameImage: deriveGameImage(ctx.projectName, ctx.profile.platform, ctx.profile.config) }),
-    lastGreenBaseline: (platform, projectPath) => lastGreenBaseline(platform, projectPath),
+    lastGreenBaseline: (platform, projectPath, config) => lastGreenBaseline(platform, projectPath, config),
     evaluateBuildSize: (platform, sizeBytes, lastGreen, baseline) =>
       evaluateBuildSize(platform, sizeBytes, lastGreen, undefined, baseline),
     nextVersion: autoIncrementOnSuccess,

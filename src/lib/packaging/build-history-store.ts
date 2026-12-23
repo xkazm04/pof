@@ -229,7 +229,8 @@ export function getBuildsByPlatform(platform: string, limit = 50, projectId?: st
 
 /**
  * The build the size-budget growth check compares against: the most recent green build
- * WITH A MEASURED SIZE for this platform, in scope of this project. `null` means there
+ * WITH A MEASURED SIZE for this platform (and `config` when given: a Development package is no
+ * reference for a Shipping one), in scope of this project. `null` means there
  * is no reference — NOT that the package did not grow.
  *
  * Returning the record rather than a bare number so the verdict can NAME the build it
@@ -245,9 +246,12 @@ export interface SizeBaselineBuild {
   createdAt: string;
 }
 
-export function lastGreenBaseline(platform: string, projectId?: string | null): SizeBaselineBuild | null {
-  const recent = getBuildsByPlatform(platform, 50, projectId);
-  const green = recent.find((b) => b.status === 'success' && b.sizeBytes && b.sizeBytes > 0);
+export function lastGreenBaseline(platform: string, projectId?: string | null, config?: string): SizeBaselineBuild | null {
+  const scope = buildScope(projectId, 'platform = ?', "status = 'success'", 'size_bytes > 0', ...(config ? ['config = ?'] : []));
+  const row = getDb().prepare(
+    `SELECT * FROM build_history ${scope.where} ORDER BY created_at DESC, id DESC LIMIT 1`
+  ).get(...scope.params, normalizePlatformId(platform), ...(config ? [config] : [])) as BuildRow | undefined;
+  const green = row ? rowToRecord(row) : null;
   if (!green || green.sizeBytes == null) return null;
   return {
     buildId: green.id,

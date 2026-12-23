@@ -76,7 +76,7 @@ export async function POST(req: Request): Promise<Response> {
  */
 function finalizeDeps(): FinalizeDeps {
   return {
-    lastGreenBaseline: (platform, projectId) => lastGreenBaseline(platform, projectId),
+    lastGreenBaseline: (platform, projectId, config) => lastGreenBaseline(platform, projectId, config),
     evaluateBuildSize: (platform, sizeBytes, lastGreen, baseline) =>
       evaluateBuildSize(platform, sizeBytes, lastGreen, undefined, baseline),
     nextVersion: (projectId) => autoIncrementOnSuccess(projectId),

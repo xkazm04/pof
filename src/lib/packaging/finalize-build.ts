@@ -10,7 +10,7 @@
 // Rules, in order:
 //   1. The size baseline is captured BEFORE the insert (otherwise the just-recorded
 //      green row becomes its own baseline and growth always reads 0%), scoped to the
-//      project, and only when the cook produced a measurable size.
+//      project and the build configuration, and only when the cook produced a measurable size.
 //   2. Growth is evaluated against the baseline RECORD, so every verdict names build #N.
 //   3. VERSION SEMANTICS: bump-per-green-cook — only a build RECORDED green carries a
 //      version; failed, cancelled and smoke-failed builds are recorded unversioned. The
@@ -36,7 +36,7 @@ export interface FinalizeContext {
 }
 
 export interface FinalizeDeps {
-  lastGreenBaseline: (platform: string, projectId: string) => SizeBaselineRef | null;
+  lastGreenBaseline: (platform: string, projectId: string, config: string) => SizeBaselineRef | null;
   evaluateBuildSize: (
     platform: string, sizeBytes: number, lastGreen: number | null, baseline: SizeBaselineRef | null,
   ) => SizeRegression | null;
@@ -81,7 +81,7 @@ export function finalizeCook(
   }
 
   const sizeBytes = outcome.sizeBytes && outcome.sizeBytes > 0 ? outcome.sizeBytes : null;
-  const baseline = sizeBytes != null ? deps.lastGreenBaseline(platform, projectPath) : null;
+  const baseline = sizeBytes != null ? deps.lastGreenBaseline(platform, projectPath, config) : null;
   const regression = sizeBytes != null
     ? deps.evaluateBuildSize(platform, sizeBytes, baseline?.sizeBytes ?? null, baseline)
     : null;
