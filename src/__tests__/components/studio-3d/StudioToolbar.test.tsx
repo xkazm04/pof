@@ -8,7 +8,7 @@ describe('StudioToolbar semantics', () => {
   it('render mode is one selection (aria-current); grid/axes/rotate stay independent toggles (aria-pressed)', () => {
     render(
       <StudioToolbar
-        renderMode="solid" showGrid showAxes={false} autoRotate={false} modelName={null}
+        renderMode="solid" showGrid showAxes={false} autoRotate={false} modelName={null} modelReady={false}
         onFileLoad={vi.fn()} onRenderModeChange={vi.fn()} onToggleGrid={vi.fn()} onToggleAxes={vi.fn()}
         onToggleAutoRotate={vi.fn()} onScreenshot={vi.fn()}
       />,

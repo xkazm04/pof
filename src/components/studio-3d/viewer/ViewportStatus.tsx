@@ -23,6 +23,8 @@ export interface ViewportStatusProps {
   loadError: string | null;
   modelName: string | null;
   modelUrl: string | null;
+  /** Meshes in the loaded file; null until measured. */
+  meshCount?: number | null;
 }
 
 const shell = {
@@ -38,10 +40,22 @@ const shell = {
   lineHeight: 1.7,
 };
 
-export function ViewportStatus({ loadState, loadError, modelName, modelUrl }: ViewportStatusProps) {
-  if (loadState !== 'loading' && loadState !== 'error') return null;
+export function ViewportStatus({ loadState, loadError, modelName, modelUrl, meshCount }: ViewportStatusProps) {
+  const empty = loadState === 'loaded' && meshCount === 0;
+  if (loadState !== 'loading' && loadState !== 'error' && !empty) return null;
 
   const label = modelName ?? modelUrl ?? 'this mesh';
+
+  if (empty) {
+    return (
+      <div data-testid="viewport-status" data-state="no-mesh" role="status" style={shell}>
+        <div style={{ color: 'var(--lab-muted, var(--text-muted))' }}>
+          <div>{label} has no mesh in it.</div>
+          <div>It may hold only a skeleton or an animation.</div>
+        </div>
+      </div>
+    );
+  }
 
   if (loadState === 'loading') {
     return (

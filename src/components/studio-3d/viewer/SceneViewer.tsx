@@ -223,6 +223,7 @@ export function SceneViewer({
   const loadState = useViewerStore((s) => s.loadState);
   const loadError = useViewerStore((s) => s.loadError);
   const modelName = useViewerStore((s) => s.modelName);
+  const meshCount = useViewerStore((s) => s.stats?.meshes ?? null);
   const loadAttempt = useViewerStore((s) => s.loadAttempt);
 
   return (
@@ -303,6 +304,7 @@ export function SceneViewer({
         loadError={loadError}
         modelName={modelName}
         modelUrl={modelUrl}
+        meshCount={meshCount}
       />
     </div>
   );

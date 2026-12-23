@@ -34,6 +34,7 @@ export function Studio3D() {
   const showGrid = useViewerStore((s) => s.showGrid);
   const showAxes = useViewerStore((s) => s.showAxes);
   const autoRotate = useViewerStore((s) => s.autoRotate);
+  const modelReady = useViewerStore((s) => s.loadState === 'loaded');
   const setModel = useViewerStore((s) => s.setModel);
   const setRenderMode = useViewerStore((s) => s.setRenderMode);
   const toggleGrid = useViewerStore((s) => s.toggleGrid);
@@ -80,7 +81,7 @@ export function Studio3D() {
         <main aria-label="3D viewport" style={{ display: 'flex', ...(stacked ? { height: '70vh', flexShrink: 0 } : { flex: 1 }), minWidth: 0, flexDirection: 'column' }}>
           <StudioToolbar
             renderMode={renderMode} showGrid={showGrid} showAxes={showAxes} autoRotate={autoRotate}
-            modelName={modelName} onFileLoad={onFileLoad} onRenderModeChange={setRenderMode}
+            modelName={modelName} modelReady={modelReady} onFileLoad={onFileLoad} onRenderModeChange={setRenderMode}
             onToggleGrid={toggleGrid} onToggleAxes={toggleAxes} onToggleAutoRotate={toggleAutoRotate}
             onScreenshot={onScreenshot}
           />

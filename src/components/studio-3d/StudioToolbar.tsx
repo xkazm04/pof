@@ -11,6 +11,8 @@ interface StudioToolbarProps {
   showAxes: boolean;
   autoRotate: boolean;
   modelName: string | null;
+  /** The named model is on screen. False while it loads and after it failed. */
+  modelReady: boolean;
   onFileLoad: (url: string, name: string) => void;
   onRenderModeChange: (mode: RenderMode) => void;
   onToggleGrid: () => void;
@@ -29,7 +31,7 @@ const groupStyle = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', ga
 
 /** Blueprint toolbar for /3d — lab Buttons for load / render-mode / grid·axes·rotate / screenshot. */
 export function StudioToolbar({
-  renderMode, showGrid, showAxes, autoRotate, modelName,
+  renderMode, showGrid, showAxes, autoRotate, modelName, modelReady,
   onFileLoad, onRenderModeChange, onToggleGrid, onToggleAxes, onToggleAutoRotate, onScreenshot,
 }: StudioToolbarProps) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -39,8 +41,6 @@ export function StudioToolbar({
     onFileLoad(URL.createObjectURL(file), file.name);
     e.target.value = '';
   }, [onFileLoad]);
-
-  const hasModel = !!modelName;
 
   return (
     <div role="group" aria-label="Viewport controls" style={{ ...groupStyle, padding: 'var(--lab-s2) var(--lab-s4)', borderBottom: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }}>
@@ -66,9 +66,8 @@ export function StudioToolbar({
       <div style={{ flex: 1 }} />
       <Button
         onClick={onScreenshot}
-        disabled={!hasModel}
-        title={hasModel ? 'Save a PNG of the current viewport' : 'Load a model to capture the viewport'}
-        style={hasModel ? undefined : { opacity: 0.5, cursor: 'not-allowed' }}
+        disabled={!modelReady}
+        title={modelReady ? 'Save a PNG of the current viewport' : 'Load a model to capture the viewport'}
       >
         <Camera size={13} aria-hidden /> Screenshot
       </Button>
