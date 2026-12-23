@@ -28,7 +28,7 @@ reading and writing it.
 | File | Role |
 |------|------|
 | `e2e/catalog-pipeline-walker.spec.ts` | Data-driven walker. Enumerates `allCatalogPipelines()` and, per catalog, opens its first seeded entity and walks every step. |
-| `e2e/catalog-items-reference.spec.ts` | Bespoke deep walk of the 13-step Items reference pipeline. |
+| `e2e/catalog-items-reference.spec.ts` | Deep walk of the Items reference pipeline: the 18 labels of both its specs, each checked on screen and in the stored row (verdict and typed direction), like the general walk. |
 | `e2e/helpers/lab-mode.ts` | Shared helpers: `gotoLab`, `openCatalog`, `selectStep`, `produceStep`, `acceptanceStatus`, `expectPersistedConfigComplete`, `expectPersistedDirection`. |
 | `e2e/helpers/pipeline-coverage.ts` | `WALKER_SKIP` — the single, documented list of pipelines the generic walker skips (and why). |
 | `e2e/helpers/e2e-db.ts` | The hermetic `POF_DB_PATH` seam + per-run reset (above). |
@@ -130,7 +130,7 @@ isolation — the reused server holds the real DB).
 - **35 registered pipelines, 34 walked green** by the generic walker + Items via the reference spec, on a
   hermetic DB. Recorded in `e2e/walk-status.json`. The run of 2026-07-29 (31 walked) took about 5 minutes.
 - `player-movement` is no longer a gap — it has a `NEW_CATALOGS` section + starter and walks like any
-  other pipeline. `items` is the only `WALKER_SKIP` entry: the lab renders its bespoke 13-step UI,
-  not the 11-label registry pipeline the generic walker would enumerate (see `ITEMS_SPEC_DUALITY`),
+  other pipeline. `items` is the only `WALKER_SKIP` entry: the lab renders the 18 labels of both its
+  specs, not the 11-label registry pipeline the generic walker would enumerate (see `ITEMS_SPEC_DUALITY`),
   so it is walked in depth by `catalog-items-reference.spec.ts` and its bespoke produce/accept pair
   is linted by `src/__tests__/catalog/items-spec-duality.test.ts`.

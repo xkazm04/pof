@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import '@/lib/catalog/pipelines/registry.generated'; // side-effect: register all pipelines
 import { catalogManifest, itemsRegistrySteps } from '@/components/layout-lab/catalogManifest';
 import {
-  gotoLab, openCatalog, selectStep, produceStep, acceptanceStatus, type StepStatus,
+  gotoLab, openCatalog, selectStep, produceStep, acceptanceStatus, expectPersistedConfigComplete,
+  expectPersistedDirection, type StepStatus,
 } from './helpers/lab-mode';
 
 /**
@@ -25,7 +26,7 @@ const CONFIG_COMPLETE = new Set<StepStatus>(['pass', 'deferred']);
 const ITEMS_STEPS = catalogManifest('items').steps;
 
 test.describe('catalog pipeline: items (reference)', () => {
-  test('walks every step of the union to config-complete acceptance', async ({ page }) => {
+  test('walks every step of the union to config-complete acceptance', async ({ page, request }) => {
     await gotoLab(page);
     const entityId = await openCatalog(page, 'items');
     expect(entityId).not.toBe('');
@@ -42,24 +43,30 @@ test.describe('catalog pipeline: items (reference)', () => {
       const isGallery =
         (await page.getByTestId('candidate-gallery').count()) > 0 ||
         (await page.getByTestId('candidate-gallery-empty').count()) > 0;
-      await produceStep(page, isGallery);
+      const direction = `reference direction #${i}`;
+      await produceStep(page, isGallery, direction);
 
       const status = await acceptanceStatus(page);
       expect.soft(
         CONFIG_COMPLETE.has(status),
         `items step ${i + 1} ("${ITEMS_STEPS[i]}"): "${status}" not config-complete`,
       ).toBe(true);
+      // The banner is what the operator sees. The stored row is asked for on its own, as the general walk does.
+      await expectPersistedConfigComplete(request, 'items', entityId, ITEMS_STEPS[i], CONFIG_COMPLETE);
+      await expectPersistedDirection(request, 'items', entityId, ITEMS_STEPS[i], direction);
     }
   });
 
   test('Test Gate grades through the registered L3 gate and reaches a terminal status', async ({ page }) => {
     await gotoLab(page);
     await openCatalog(page, 'items');
-    // Test Gate is the 12th step (index 11) in ITEM_STEP_NAMES order. It is registry-owned
+    // Test Gate is found by its label: a step added before it must not move the walk to another step. It is registry-owned
     // (2026-09-29): the registered `entityRuntimeDeferred` gate grades it exactly as the server
     // does — `deferred` at L3 until VSItemsDefinitionsTest reports. The bespoke per-check
     // breakdown (`Result={…}` log) is no longer on screen.
-    await selectStep(page, 11);
+    const testGate = ITEMS_STEPS.indexOf('Test Gate');
+    expect(testGate, 'the Items list has a Test Gate').toBeGreaterThanOrEqual(0);
+    await selectStep(page, testGate);
     await produceStep(page, false);
     const status = await acceptanceStatus(page);
     expect(CONFIG_COMPLETE.has(status), `Test Gate reached "${status}"`).toBe(true);
