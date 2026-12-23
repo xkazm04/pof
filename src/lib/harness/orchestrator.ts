@@ -21,6 +21,7 @@ import type {
   HarnessEvent,
   ModuleArea,
   ProgressEntry,
+  RunEndReason,
   VerificationGate,
   VerificationReport,
 } from './types';
@@ -1287,54 +1288,61 @@ export function createHarnessOrchestrator(
       }
     }
 
-    // Seed the pool
-    fillPool();
-
-    while (active.size > 0) {
-      if (paused) break;
-
-      // Wait for ANY area to complete (streaming, not batched)
-      const result = await Promise.race(active.values());
-      active.delete(result.area.id);
-
-      // Handle result
-      if (result.result !== 'completed') {
-        const retries = getRetryCount(progress, result.area.id);
-        if (retries < maxRetries) {
-          result.area.status = 'pending'; // Retry later
-        } else {
-          // Exhausted retries — roll the bad session's changes back to the last
-          // green checkpoint BEFORE promoting, so this area's broken work can't
-          // corrupt earlier passing areas. Then promote-WITH-GAPS to unblock
-          // deps: the area is marked 'completed-with-gaps' (NOT 'completed') so
-          // it never counts toward the pass-rate numerator.
-          await rollbackBeforePromote(result.area.id, plan.iteration);
-          result.area.status = 'completed-with-gaps';
-          result.area.completedAt = plan.iteration;
-          emit({
-            type: 'harness:area-completed',
-            areaId: result.area.id,
-            iteration: plan.iteration,
-          });
-          emit({
-            type: 'harness:learning',
-            learning: `Area ${result.area.id} promoted-with-gaps after ${retries} retries — dependents unblocked, but excluded from the pass-rate numerator (unverified)`,
-          });
-          raiseFanOutReview(plan, result.area.id, null, gates);
-        }
-      }
-
-      // Save state after each area completes
-      updatePlanStats(plan);
-      savePlan(config.statePath, plan);
-      emit({ type: 'harness:progress', plan });
-
-      // Check pass rate (verified by default; see passRateBasis)
-      const passRate = planRatePct(plan, passRateBasis);
-      if (passRate >= targetPassRatePct) break;
-
-      // Fill pool with newly unblocked areas
+    try {
+      // Seed the pool
       fillPool();
+
+      while (active.size > 0) {
+        if (paused) break;
+
+        // Wait for ANY area to complete (streaming, not batched)
+        const result = await Promise.race(active.values());
+        active.delete(result.area.id);
+
+        // Handle result
+        if (result.result !== 'completed') {
+          const retries = getRetryCount(progress, result.area.id);
+          if (retries < maxRetries) {
+            result.area.status = 'pending'; // Retry later
+          } else {
+            // Exhausted retries — roll the bad session's changes back to the last
+            // green checkpoint BEFORE promoting, so this area's broken work can't
+            // corrupt earlier passing areas. Then promote-WITH-GAPS to unblock
+            // deps: the area is marked 'completed-with-gaps' (NOT 'completed') so
+            // it never counts toward the pass-rate numerator.
+            await rollbackBeforePromote(result.area.id, plan.iteration);
+            result.area.status = 'completed-with-gaps';
+            result.area.completedAt = plan.iteration;
+            emit({
+              type: 'harness:area-completed',
+              areaId: result.area.id,
+              iteration: plan.iteration,
+            });
+            emit({
+              type: 'harness:learning',
+              learning: `Area ${result.area.id} promoted-with-gaps after ${retries} retries — dependents unblocked, but excluded from the pass-rate numerator (unverified)`,
+            });
+            raiseFanOutReview(plan, result.area.id, null, gates);
+          }
+        }
+
+        // Save state after each area completes
+        updatePlanStats(plan);
+        savePlan(config.statePath, plan);
+        emit({ type: 'harness:progress', plan });
+
+        // Check pass rate (verified by default; see passRateBasis)
+        const passRate = planRatePct(plan, passRateBasis);
+        if (passRate >= targetPassRatePct) break;
+
+        // Fill pool with newly unblocked areas
+        fillPool();
+      }
+    } catch (err) {
+      // The run ends here, but the sessions beside the failed step are still editing the tree.
+      paused = true;
+      await Promise.allSettled(active.values());
+      throw err;
     }
 
     // Never abandon in-flight sessions: a pause/target break used to return
@@ -1540,6 +1548,8 @@ export function createHarnessOrchestrator(
     let stoppedForPause = false;
     // The last pass of the pool was cut short by a pause, so it has not used up its iteration.
     let passInterrupted = false;
+    // Why the loop ended. Announced once, by the tail below, after the summary lines are written.
+    let endReason: RunEndReason = 'iterations';
 
     for (;;) {
       if (paused) {
@@ -1562,15 +1572,16 @@ export function createHarnessOrchestrator(
 
       const passRate = planRatePct(plan, passRateBasis);
       if (passRate >= targetPassRatePct) {
-        emit({ type: 'harness:completed', plan, guide });
-        persistTerminal('completed');
-        runId = null;
+        endReason = 'target';
         break;
       }
 
       // Checked after the pause: as the loop condition it let a pause in the last iteration fall
       // through to the completion tail, and a run that was only paused could not be resumed.
-      if (plan.iteration >= config.maxIterations) break;
+      if (plan.iteration >= config.maxIterations) {
+        if (plan.areas.every(a => a.status === 'completed' || a.status === 'completed-with-gaps')) endReason = 'areas-done';
+        break;
+      }
       plan.iteration++;
       emit({ type: 'harness:planning', iteration: plan.iteration });
 
@@ -1610,9 +1621,7 @@ export function createHarnessOrchestrator(
           a => a.status === 'completed' || a.status === 'completed-with-gaps',
         );
         if (allDone || plan.areas.filter(a => a.status === 'pending').length === 0) {
-          emit({ type: 'harness:completed', plan, guide });
-          persistTerminal('completed');
-          runId = null;
+          endReason = 'areas-done';
           break;
         }
 
@@ -1670,13 +1679,13 @@ export function createHarnessOrchestrator(
     // resumable status and resumes instead of forking a new id).
     if (stoppedForPause) return guide;
 
-    emit({ type: 'harness:completed', plan, guide });
+    // An error already ended the run: it has been reported and its row is closed.
+    if (!runId) return guide;
+    emit({ type: 'harness:completed', plan, guide, reason: endReason });
     // Falling out of the loop (maxIterations or all areas resolved) — also a
-    // terminal completion. Idempotent if persistTerminal already fired above.
-    if (runId) {
-      persistTerminal('completed');
-      runId = null;
-    }
+    // terminal completion.
+    persistTerminal('completed');
+    runId = null;
     return guide;
   }
 

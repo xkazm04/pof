@@ -28,7 +28,7 @@ start() → runLoop()
                           session never reported stays 'unverified', never a silent pass
            5. RECORD    — append progress, commit+tag if green, append to guide, update AGENTS.md
        refill the pool as areas complete; enforce the budget on every launch
-  └─ save plan/guide/progress/cost, record the run in SQLite, emit 'harness:completed'
+  └─ save plan/guide/progress/cost, record the run in SQLite, emit 'harness:completed' once, with its reason (target | areas-done | iterations)
 ```
 
 It's a **streaming pool**, not lock-step waves: an area that finishes early frees its slot immediately, and newly-unblocked areas fill it. Wall-clock is the slowest dependency chain, not the sum of phases.

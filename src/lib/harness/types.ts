@@ -387,6 +387,9 @@ export interface HarnessCostTotals {
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
+/** Why a run ended: the target rate was met, every area is done without meeting it, or the iterations ran out. */
+export type RunEndReason = 'target' | 'areas-done' | 'iterations';
+
 export type HarnessEvent =
   | { type: 'harness:started'; config: HarnessConfig; plan: GamePlan }
   | { type: 'harness:iteration'; iteration: number; areaId: string }
@@ -401,7 +404,7 @@ export type HarnessEvent =
   | { type: 'harness:review-request'; areaId: string; iteration: number; dependents: string[]; reason: string }
   | { type: 'harness:guide-updated'; step: GuideStep }
   | { type: 'harness:learning'; learning: string }
-  | { type: 'harness:completed'; plan: GamePlan; guide: GameBuildGuide }
+  | { type: 'harness:completed'; plan: GamePlan; guide: GameBuildGuide; reason: RunEndReason }
   | { type: 'harness:error'; error: string; fatal: boolean }
   | { type: 'harness:paused'; reason: string }
   | { type: 'harness:progress'; plan: GamePlan };

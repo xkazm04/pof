@@ -159,4 +159,51 @@ describe('spend nobody reported', () => {
     expect(readHarnessCost(statePath)).toMatchObject({ spentUsd: 6, sessions: 2, unmeasuredSessions: 1 });
   });
 });
-void [getRun, readHarnessCost, readHarnessPlan, collect, progressOf, feature];
+
+describe('the end of a run', () => {
+  const ends = (events: HarnessEvent[]) => events.flatMap((e) => (e.type === 'harness:completed' ? [e.reason] : []));
+
+  it.each([
+    ['target', [], true], ['iterations', [area('b', { dependsOn: ['c'] }), area('c', { dependsOn: ['b'] })], false], ['areas-done', [], false],
+  ] as const)('is announced once, with its reason: %s', async (reason, stuck, green) => {
+    const { statePath, config } = seed([area('a', { features: [feature('Attack')] }), ...stuck], { maxIterations: 1 });
+    hooks.parse = () => ({ completed: true, features: green ? [{ name: 'Attack', status: 'pass', quality: 4, notes: '' }] : [], learnings: [], summary: '' });
+    const orch = createHarnessOrchestrator(config);
+    const events = collect(orch);
+    await orch.start();
+    expect(ends(events)).toEqual([reason]);
+    expect(getRun(readRunMeta(statePath)!.runId)?.status).toBe('completed');
+  });
+
+  it('a run that ends on an error is not announced as completed after it', async () => {
+    const { statePath, config } = seed([area('a', { features: [feature('Attack')] }), area('b', { dependsOn: ['c'] }), area('c', { dependsOn: ['b'] })]);
+    const orch = createHarnessOrchestrator(config);
+    const events = collect(orch);
+    await orch.start();
+    expect(events.filter((e) => e.type === 'harness:error' && e.fatal)).toHaveLength(1);
+    expect(ends(events)).toEqual([]);
+    expect(getRun(readRunMeta(statePath)!.runId)?.status).toBe('error');
+  });
+});
+
+describe('an error in one area', () => {
+  it('waits for the sessions beside it before the run ends', async () => {
+    const { statePath, config } = seed([area('a'), area('b')], {}, { maxConcurrent: 2 });
+    let live = 0;
+    hooks.execute = async (id) => {
+      live += 1;
+      if (id === 'b') await new Promise((r) => setTimeout(r, 60));
+      live -= 1;
+      return undefined;
+    };
+    const orch = createHarnessOrchestrator(config);
+    // The plan can not be saved once: its path is a folder at that moment.
+    orch.on((e) => {
+      if (e.type !== 'harness:area-completed' || e.areaId !== 'a') return;
+      fs.rmSync(path.join(statePath, 'game-plan.json'));
+      fs.mkdirSync(path.join(statePath, 'game-plan.json'));
+    });
+    await expect(orch.start()).rejects.toThrow();
+    expect(live).toBe(0);
+  });
+});

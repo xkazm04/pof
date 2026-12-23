@@ -47,7 +47,7 @@ import {
   type RunIdentity,
 } from './index';
 import { normalizePassRatePercent } from './orchestrator';
-import type { GamePlan, HarnessConfig, PassRateBasis } from './types';
+import type { GamePlan, HarnessConfig, PassRateBasis, RunEndReason } from './types';
 import { SCENARIOS, scenarioError, scenarioNames } from './scenarios';
 import { numberFieldError, START_NUMBER_RULES, type NumberRule } from './start-fields';
 
@@ -248,12 +248,18 @@ export function formatRateLine(plan: GamePlan): string {
   );
 }
 
+const END_HEADLINE: Record<RunEndReason, string> = {
+  target: 'COMPLETED',
+  'areas-done': 'ENDED BELOW TARGET (every area was tried)',
+  iterations: 'STOPPED at the iteration limit',
+};
+
 /** Terminal summary line — verified first, self-report labeled. */
-export function formatCompletionHeadline(plan: GamePlan): string {
+export function formatCompletionHeadline(plan: GamePlan, reason: RunEndReason = 'target'): string {
   const verified = plan.verifiedFeatures ?? 0;
   const total = plan.totalFeatures;
   return (
-    `COMPLETED — ${verified}/${total} features VERIFIED (${pct(verified, total)}%)`
+    `${END_HEADLINE[reason]} — ${verified}/${total} features VERIFIED (${pct(verified, total)}%)`
     + ` — self-reported (executor's own claim): ${plan.passingFeatures}/${total} (${pct(plan.passingFeatures, total)}%)`
   );
 }
@@ -432,7 +438,7 @@ async function main() {
         break;
       case 'harness:completed':
         console.log(`\n${'═'.repeat(60)}`);
-        console.log(formatCompletionHeadline(event.plan));
+        console.log(formatCompletionHeadline(event.plan, event.reason));
         console.log(`Guide: ${statePath}/guide.md`);
         console.log(`Plan:  ${statePath}/game-plan.json`);
         console.log('═'.repeat(60));
