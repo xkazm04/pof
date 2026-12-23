@@ -211,7 +211,8 @@ export function advanceMotion(state: MotionState, input: MotionInput, contacts: 
     if (gait) {
       const next = stepGait(gait, tick, n === 0 ? input.push : undefined);
       gait = next.gait;
-      root = next.root;
+      // The gait walks on the ground plane; the height the character stands at is the root's own.
+      root = { ...next.root, position: [next.root.position[0], state.root.position[1], next.root.position[2]] };
     }
   }
   return { tick, root, tracks: state.tracks, springs, ...(gait ? { gait } : {}) };
@@ -245,6 +246,9 @@ export function samplePose(state: MotionState, alpha: number, rig: RigInstance):
     else if (base) local.set(base.local.subarray(i * 4, i * 4 + 4), i * 4);
     else local.set(localRotation(rig, name, restAngles(name)), i * 4);
   }
-  if (base) return { root: base.root, local };
+  if (base) {
+    const p = base.root.position;
+    return { root: { ...base.root, position: [p[0], p[1] + state.root.position[1], p[2]] }, local };
+  }
   return { root: { position: [...state.root.position] as Vec3, rotation: [...state.root.rotation] as Quat }, local };
 }

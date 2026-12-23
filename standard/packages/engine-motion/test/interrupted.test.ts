@@ -34,3 +34,24 @@ describe('a shove after the walk has settled', () => {
     expect(apart(s)).toBeLessThan(0.03);
   });
 });
+
+describe('a character on raised ground', () => {
+  it('keeps its height when it starts to walk, is shoved and settles, in the state and in the pose', () => {
+    const at = (y: number): MotionState => createMotionState({ root: { position: [0, y, 0], rotation: [0, 0, 0, 1] } });
+    let low = step(at(0), walkTo([[0, 0], [0, 1]]));
+    let high = step(at(5), walkTo([[0, 0], [0, 1]]));
+    for (let i = 0; i < 101 || (i < 900 && !high.gait!.settled); i++) {
+      expect(high.root.position[1]).toBe(5);
+      if (i % 30 === 0) {
+        const [a, b] = [samplePose(low, 0.5, rig), samplePose(high, 0.5, rig)];
+        expect(b.root.position[1] - a.root.position[1]).toBeCloseTo(5, 9);
+        expect(b.local).toEqual(a.local);
+      }
+      const input = i === 100 ? { push: [0, 0.3] as Vec2 } : {};
+      low = step(low, input);
+      high = step(high, input);
+    }
+    expect(high.gait!.settled).toBeDefined();
+    expect(low.root.position[1]).toBe(0);
+  });
+});
