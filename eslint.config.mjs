@@ -72,6 +72,11 @@ const eslintConfig = defineConfig([
     files: ["src/components/floor/tokens/tokens.ts"],
     rules: { "no-restricted-syntax": ["error", ...LEGIBILITY_FLOOR, NO_DOUBLE_CAST] },
   },
+  // A .cjs file is CommonJS by its extension: `require` is its import syntax, not a legacy habit to fix.
+  {
+    files: ["**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
