@@ -196,8 +196,8 @@ is not on disk, is `binding: 'unbound'` with the reason (`noGameRootReason`), a 
 unknown game id is a 404. Ages are `readAt - builtAt`, so the client never reads a clock. `benchReadings`
 judges the bench `metrics` against the STANDARDS §20 hard limits (`p99CpuMs` ≤ 7, `low1Fps` > 45,
 `worstSwapMs` ≤ 50; `worstFrameMs` is recorded with no hard limit); a missing key reads `missing`, never 0.
-The Game home renders it as the "Build health" panel (`layout-lab/game/gameHomeBuildHealth.tsx`, read hook
-`gameHomeBuildHealthData.ts`): one row per kind with a `StatusTag` (pass / fail / stale / absent / deferred),
+The `BuildHealth` panel (`layout-lab/game/operations/buildHealth.tsx`, read hook `buildHealthData.ts`) shows it as a
+Studio card (`layout-lab/studio/cards/roomCards.tsx`): one row per kind with a `StatusTag` (pass / fail / stale / absent / deferred),
 the detail, the age and the commit, then the bench block. It reads only the API; it never imports `fs`.
 
 ## Engine evidence (any engine)
@@ -226,12 +226,12 @@ case through the default deps (a registered web game in a real git repo).
 
 ## Lanes control room (GTAI day/night runners)
 
-The Game home shows the lane runners that build the game (spark `gtai-control-room`, 2026-11-03): every
+The lanes card in Studio shows the lane runners that build the game (spark `gtai-control-room`, 2026-11-03): every
 `games/gtai/night/night.mjs --root R` root, each lane in it, read-only. Sources: `src/lib/games/runners/`
 (`runnerTypes.ts` wire shape, client-safe; `readRunners.ts`, `laneState.ts`, `frames.ts`, `runnersConfig.ts`),
 the routes `src/app/api/games/[gameId]/lanes/` (`route.ts`, `frame/route.ts`), the panel
-`layout-lab/game/gameHomeLanes*.tsx`, `gameHomeLaneCard.tsx`, `gameHomeLaneDetail.tsx`. Tests:
-`src/__tests__/games/runners/`, `src/__tests__/components/layout-lab/gameHomeLanes.test.tsx`.
+`layout-lab/game/operations/` (`lanes.tsx`, `lanesData.ts`, `laneCard.tsx`, `laneDetail.tsx`). Tests:
+`src/__tests__/games/runners/`, `src/__tests__/components/layout-lab/operations/`.
 
 - **Config, not constants.** `GameDef.runners = { roots, masters }` (GTAI: `../gtai-night`, `../gtai-night-noir`,
   `../gtai-day-d5`, `../gtai-day-pof`; masters `../gtai-masters`), relative to the PoF repo root
@@ -263,13 +263,13 @@ the routes `src/app/api/games/[gameId]/lanes/` (`route.ts`, `frame/route.ts`), t
   a root is `{ root, name, ok, error?, schedule?, phase?, billing?, lanes[] }`; ages are `readAt - t`, so the client
   never reads a clock. A cost of 0 with no session reads "no sessions yet", never "free"; sessions the runner
   recorded no cost for (codex, or killed at the cap) are counted beside the total (`unpricedSessions`).
-- **UI.** `GameHomeLanes` polls with `useSuspendableEffect` every `UI_TIMEOUTS.lanesPoll` (45 s); a failed poll
+- **UI.** `Lanes` polls with `useSuspendableEffect` every `UI_TIMEOUTS.lanesPoll` (45 s); a failed poll
   keeps the last board and says it is stale. A lane card is a button (`StatusTag` for the state: glyph + word); the
   selected lane's detail is a `DataTable`, the REPORT.md in a `<details>`, and the frame thumbnails.
 - **Lane build evidence.** `GET /api/games/<id>/build-health?lane=<id>` reads that lane worktree's
   `build/evidence/` through the same `buildHealthFor` (`BuildHealth.lane` names it). The lane is resolved through the
-  configured roots (`laneCwd`), never a path from the query; an unknown lane or a missing worktree is a 404. The lane
-  detail's "Show this lane's build evidence" switches the Build health panel; "Back to the game root" returns.
+  configured roots (`laneCwd`), never a path from the query; an unknown lane or a missing worktree is a 404. In Studio
+  the `build-health` card takes the lane as its `lane` parameter.
 
 ## The authored-provenance door
 
@@ -415,16 +415,8 @@ both places: a labelled native `<select>` of the built-in `GAMES` titles, then t
 `GET /api/games` (see "Games as data"), plus the lab `Button` toggle "All pipelines"
 (shown only for a game whose manifest is not `'all'`).
 
-**Opening a Godot project from the landing screen.** `SetupWizard` has two engine pills: `UE 5.8` (the one
-version in use; 5.5-5.7 toggles are gone, and older projects still open under the `engineFloor` rule) and
-`Godot`. Godot lists the registered Godot games whose repo root holds a `project.godot`
-(`src/lib/project-setup/godotProjects.ts`, server-only, served by the browse route's `detect-godot-projects`
-action; the root resolves through `gameRootFor`, the project folder is `<root>/project` or the root, the
-label is the file's own `config/name`, so GTAI reads "RTAI: Uprising"). Opening one sets
-`projectName`/`projectPath` (the folder with `project.godot`), `setGame(gameId)` and writes `g`, then
-`completeSetup()`; `NewHome` mounts the lab on that game, never UE-only modules. No engine field was added to
-`useProjectStore`: `ueVersion` keeps its UE default for a Godot project, and re-opening one from the recent list
-restores the path, while the active game comes from `pof-active-game` (known gap).
+**Opening a game.** There is no setup screen: a game comes from the game registry (`poof_game_register`) and is chosen
+in `GameSelector`.
 
 **Scoping.** One pure module, `src/lib/games/scope.ts`, holds every rule:
 - `scopeCatalogIds(gameId, registered, showAll)`: in-manifest catalogs in `registered` order, plus
@@ -445,16 +437,10 @@ game's first one in render, never written back, the way a phantom entity resolve
 a `scope` (the game id): a move in the same commit as a game switch replaces the history entry instead of pushing one.
 An empty manifest renders "No pipelines in <title>'s manifest yet" in the lab (Catalogs/Matrix) and on /status.
 
-**Game view.** A fourth lab view, `v=game` (`LabView` gains `'game'`), at `layout-lab/game/`:
-`gameHome.tsx` (facts strip), `gameHomePipelines.tsx` (`DataTable` rows), `gameHomeData.ts` (reads),
-`gameHomeBuildHealth.tsx` (the build-health panel, see "Engine evidence (Godot)"), `gameHomeLanes.tsx` (the lanes control room, next section).
-Rows are the manifest's built pipelines, then the planned ones. Coverage ("n / expected", or "n · no target
-declared") and readiness are separate columns. Readiness is the best reached rung from the /status model
-(`buildSwimlane` → `readinessOf`) over the game's rows, or "unmeasured", never R0. Planned rows read
-"not built". The strip shows the canon rule count (union of `rulesForProfile` over the game's profiles), the
-pending intake (`GET /api/games/<id>/intake`, or "intake unavailable (<reason>)" with retry), the engine
-(`engineStateOf`: undecided / unbound / bound root / pof's server-side project default / adapter-missing for a locked non-UE engine), and declared
-coverage as a `MeterBar`, shown only when some row declares a target.
+**Game view.** `v=game` opens the Cockpit (`layout-lab/game/cockpit/cockpit.tsx`): the Floor Plan as its Overview, then
+one tab per room the game declares. See [ui-shell.md](ui-shell.md) and [floor-plan.md](floor-plan.md). The older Game home
+(facts strip and pipeline table) is gone; its `ProjectFacts` component stays in `layout-lab/game/operations/`, and no
+screen mounts it.
 
 ## Pitch intake
 
@@ -729,7 +715,7 @@ example lines with `audio: null`; the Voice room proves them, line by line, in c
 ## Decisions room (GTAI)
 
 The day lanes ask the owner design questions while the owner is at the machine; the owner answers here (lane
-pof-arena, 2026-11-03). `?room=decisions` on the Game home, next to the Voice room. Sources:
+pof-arena, 2026-11-03). `?room=decisions` in the Cockpit, next to the Voice room. Sources:
 `src/lib/games/decisions/` (`decisionTypes.ts` wire shape, client-safe; `decisionsConfig.ts`, `readDecisions.ts`,
 `writeAnswer.ts`), routes `src/app/api/games/[gameId]/decisions/` (`route.ts`, `gate/route.ts`, `media/route.ts`), UI
 `layout-lab/game/decisions/`. Tests: `src/__tests__/games/decisions/`, `src/__tests__/api/decisions-gate.test.ts`,
@@ -769,7 +755,7 @@ pof-arena, 2026-11-03). `?room=decisions` on the Game home, next to the Voice ro
 ## Combat lab (GTAI)
 
 Where the owner judges combat design (lane pof-arena, 2026-11-03): the weapon / enemy / power tables the combat lanes
-write, a measured time-to-kill chart and the latest arena telemetry. `?room=combat` on the Game home. Sources:
+write, a measured time-to-kill chart and the latest arena telemetry. `?room=combat` in the Cockpit. Sources:
 `src/lib/games/combatLab/` (`combatTypes.ts` wire shape, client-safe; `parseTable.ts`, `parseSession.ts` pure;
 `combatSources.ts`, `readCombatLab.ts` fs), route `src/app/api/games/[gameId]/combat-lab/route.ts`, UI
 `layout-lab/game/combat/`. Tests: `src/__tests__/games/combatLab/`, `src/__tests__/api/combat-lab-route.test.ts`,
