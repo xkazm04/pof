@@ -54,6 +54,34 @@ describe('the recovery step of a hard shove', () => {
   });
 });
 
+describe('the same walk ordered again', () => {
+  it('goes on as it was: ordering it every few ticks ends in the very state of ordering it once', () => {
+    const path: Vec2[] = [[0, 0], [0, 3], [2, 3]];
+    let once = step(createMotionState({}), walkTo(path));
+    let again = once;
+    for (let i = 1; i < 300; i++) {
+      once = step(once);
+      // As a steering layer does: from where the body stands, over the corners still ahead (the first leg is behind it
+      // once the body is nearer the second).
+      const [x, , z] = again.root.position;
+      again = step(again, i % 20 === 0 ? walkTo([[x, z], ...(3 - z < x ? path.slice(2) : path.slice(1))]) : {});
+    }
+    expect(again.root.position[2]).toBeGreaterThan(2.5);
+    expect(again).toEqual(once);
+  });
+
+  it('is a new walk when the place, the pace or the body differs, or a shove has moved it off its path', () => {
+    const s = step(createMotionState({}), walkTo([[0, 0], [0, 4]]), 100);
+    const started = (n: MotionState): number => n.gait!.startTick;
+    expect(started(step(s, walkTo([[0, 0], [0, 4]])))).toBe(started(s));
+    expect(started(step(s, walkTo([[0, 0], [0, 5]])))).toBe(s.tick);
+    expect(started(step(s, { walk: { path: [[0, 0], [0, 4]], body: MILLER, params: { ...DEFAULT_WALK, speed: 1 } } }))).toBe(s.tick);
+    expect(started(step(s, { walk: { path: [[0, 0], [0, 4]], body: { ...MILLER, armLength: 0.6 } } }))).toBe(s.tick);
+    const shoved = step(s, { push: [0.02, 0] });
+    expect(started(step(shoved, walkTo([[0, 0], [0, 4]])))).toBe(shoved.tick);
+  });
+});
+
 describe('a long walk', () => {
   it('has its steps to the end of the path: the feet stop where the root does', () => {
     const plan = planWalk([[0, 0], [0, 320]], DEFAULT_WALK, { l: { position: [0.05, 0], heading: 0 }, r: { position: [-0.05, 0], heading: 0 } }, { rig });

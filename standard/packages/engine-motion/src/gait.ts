@@ -977,14 +977,26 @@ function remainingPath(g: GaitState, t: number, from: Vec2): Vec2[] {
   return [from, ...path.slice(best + 1).filter((p) => Math.hypot(p[0] - from[0], p[1] - from[1]) > 1e-3)];
 }
 
+/** Whether `g` is already walking what the command asks: the same body at the same pace over the same places still ahead. */
+function walksAlready(g: GaitState, t: number, here: Vec2, params: WalkParams, cmd: WalkCommand): boolean {
+  // A shove has moved the plan's end off the place it was made for: the walk must be planned again to get there.
+  if (Math.hypot(g.offset[0], g.offset[1]) > 1e-6 || g.armAbduction !== cmd.armAbduction) return false;
+  if (JSON.stringify(plain(params)) !== JSON.stringify(g.plan.params) || JSON.stringify(plain(cmd.body)) !== JSON.stringify(g.body)) return false;
+  const ahead = remainingPath(g, t, here).slice(1);
+  const asked = cmd.path.slice(1);
+  return ahead.length === asked.length && ahead.every((p, i) => Math.hypot(p[0] - asked[i][0], p[1] - asked[i][1]) < 1e-6);
+}
+
 /**
  * Starts (or replaces) a walk at `tick` from where the root and the feet are: from standing when there is no gait yet
- * (the feet beside the root, `stepWidth` apart), otherwise from the current feet with any step in the air kept.
+ * (the feet beside the root, `stepWidth` apart), otherwise from the current feet with any step in the air kept. A
+ * command for the walk already under way changes nothing, so a caller may repeat it every tick.
  */
 export function startGait(prev: GaitState | undefined, root: Transform, tick: number, cmd: WalkCommand): GaitState {
   const params = cmd.params ?? DEFAULT_WALK;
   const rig = rigOf(cmd.body);
   const here: Vec2 = [root.position[0], root.position[2]];
+  if (prev && walksAlready(prev, tick - prev.startTick, here, params, cmd)) return prev;
   const path: Vec2[] = [here, ...cmd.path.slice(1)];
   let start: FootState;
   let inFlight: PlannedStep | undefined;
