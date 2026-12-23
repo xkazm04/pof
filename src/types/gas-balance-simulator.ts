@@ -67,22 +67,6 @@ export interface SensitivityPoint {
   ehp: number;
 }
 
-/** Result of sweeping one attribute for sensitivity */
-export interface SensitivityResult {
-  attribute: string;
-  points: SensitivityPoint[];
-  diminishingAt: number | null; // value where returns start diminishing
-}
-
-/** Single data point from a level sweep */
-export interface LevelSweepPoint {
-  level: number;
-  ttk: number;
-  dps: number;
-  survivalRate: number;
-  ehp: number;
-}
-
 /** Configuration for the level sweep engine */
 export interface LevelSweepConfig {
   minLevel: number;

@@ -201,6 +201,3 @@ export type EventHandler<C extends EventChannel> = (event: BusEvent<C>) => void;
 
 /** Wildcard handler receives any event */
 export type WildcardHandler = (event: BusEvent) => void;
-
-/** Namespace prefix for channel matching (e.g., 'cli' matches 'cli.*') */
-export type EventNamespace = EventChannel extends `${infer NS}.${string}` ? NS : never;

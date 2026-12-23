@@ -86,7 +86,7 @@ export const TEXT_SUBTLE = '#7e84a8';
 // Canonical 6-stop scale: 5 / 10 / 20 / 40 / 60 / 80. Any other token below is
 // either a fully-transparent/opaque endpoint (`OPACITY_0`) or a `@deprecated`
 // alias kept for source-compat — new code should use the canonical six. Stops
-// previously at "off-grid" percentages (22, 37, 56, 87) now alias to the
+// previously at "off-grid" percentages (22, 37) now alias to the
 // nearest canonical to slim the scale; tokens that would have caused a visible
 // shift are kept for now but marked deprecated.
 

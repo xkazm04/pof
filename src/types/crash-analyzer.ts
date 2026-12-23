@@ -271,18 +271,3 @@ export function emptyCrashSeverityCounts(): Record<CrashSeverity, number> {
     low: 0,
   };
 }
-
-/** A fully-zeroed `CrashStats` (no crashes recorded). Returns a new object each call. */
-export function emptyCrashStats(): CrashStats {
-  return {
-    totalCrashes: 0,
-    crashesByType: emptyCrashTypeCounts(),
-    crashesBySeverity: emptyCrashSeverityCounts(),
-    crashesByModule: {},
-    patternsDetected: 0,
-    systemicIssues: 0,
-    recentCrashes: 0,
-    mostCommonType: 'unknown',
-    mostAffectedModule: 'none',
-  };
-}

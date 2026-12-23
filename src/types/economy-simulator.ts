@@ -319,20 +319,3 @@ export interface SimulationConfig {
   /** Custom item overrides */
   itemOverrides?: Partial<EconomyItem>[];
 }
-
-// ── API Types ───────────────────────────────────────────────────────────────
-
-export interface RunSimulationRequest {
-  config: SimulationConfig;
-}
-
-export interface RunSimulationResponse {
-  result: SimulationResult;
-}
-
-export interface GetDefaultsResponse {
-  flows: EconomyFlow[];
-  items: EconomyItem[];
-  xpCurve: XPCurvePoint[];
-  defaultConfig: SimulationConfig;
-}

@@ -86,13 +86,3 @@ export interface CharacterGenome {
   /** Optional tags for community search/filtering */
   tags?: string[];
 }
-
-/** Radar axis config for genome visualisation */
-export interface GenomeRadarAxis {
-  key: string;
-  label: string;
-  profile: keyof Pick<CharacterGenome, 'movement' | 'combat' | 'dodge' | 'camera' | 'attributes'>;
-  field: string;
-  min: number;
-  max: number;
-}

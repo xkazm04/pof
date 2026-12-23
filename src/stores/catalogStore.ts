@@ -2,10 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { useShallow } from 'zustand/react/shallow';
-import type {
-  CatalogEntityBase, AbilityEntry, ItemEntry, LifecycleRecord, StoredCatalogEntity,
-} from '@/lib/catalog/types';
+import type { CatalogEntityBase, LifecycleRecord, StoredCatalogEntity } from '@/lib/catalog/types';
 import { seedAllCatalogs } from '@/lib/catalog/sections';
 import { mergePersistedDrafts, type PersistedRow } from '@/lib/catalog/persistedHydration';
 import {
@@ -207,32 +204,3 @@ export const useCatalogStore = create<CatalogState>()(
     },
   ),
 );
-
-/** All entities in a catalog (array). Uses useShallow to keep a stable snapshot. */
-export function useCatalogEntities(catalogId: string): CatalogEntityBase[] {
-  return useCatalogStore(
-    useShallow((s) => Object.values(s.entitiesByCatalog[catalogId] ?? {})),
-  );
-}
-
-/** A single entity by id. */
-export function useCatalogEntity(
-  catalogId: string,
-  id: string,
-): CatalogEntityBase | undefined {
-  return useCatalogStore((s) => s.entitiesByCatalog[catalogId]?.[id]);
-}
-
-/** Typed convenience for the spellbook catalog. */
-export function useSpellbookEntries(): AbilityEntry[] {
-  return useCatalogStore(
-    useShallow((s) => Object.values(s.entitiesByCatalog.spellbook ?? {}) as AbilityEntry[]),
-  );
-}
-
-/** Typed convenience for the items catalog. */
-export function useItemEntries(): ItemEntry[] {
-  return useCatalogStore(
-    useShallow((s) => Object.values(s.entitiesByCatalog.items ?? {}) as ItemEntry[]),
-  );
-}

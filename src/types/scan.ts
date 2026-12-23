@@ -44,10 +44,3 @@ export interface ScanDelta {
   /** Earlier findings whose pass the latest scan did not run: never counted as cleared. */
   notRescanned: string[];
 }
-
-/** What the Scan tab can honestly say about the most recent scan. */
-export type ScanDeltaState =
-  | { status: 'none' }
-  | { status: 'pending' }
-  | { status: 'recorded'; delta: ScanDelta }
-  | { status: 'unrecorded'; reason: string };

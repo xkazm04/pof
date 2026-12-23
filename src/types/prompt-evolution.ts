@@ -322,9 +322,3 @@ export interface PromptEvolutionRequest {
   success?: boolean;
   durationMs?: number;
 }
-
-export interface PromptEvolutionResponse<T = unknown> {
-  success: boolean;
-  data: T;
-  error?: string;
-}

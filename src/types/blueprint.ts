@@ -192,28 +192,3 @@ export interface SemanticDiffResult {
   /** Dimensions it did NOT inspect — surfaced so the empty state stays honest. */
   notCompared: string[];
 }
-
-// ─── Route responses (one request per action) ───────────────────────────────
-
-/** The parse a transpile/diff was computed from, returned with it so no action needs a second request. */
-export interface ParsedBlueprint {
-  asset: BlueprintAsset;
-  summary: string;
-}
-
-export type TranspileResponse = TranspileResult & ParsedBlueprint;
-export type DiffResponse = SemanticDiffResult & ParsedBlueprint;
-
-// ─── Session State ───────────────────────────────────────────────────────────
-
-export type TranspilerTab = 'transpile' | 'diff' | 'history';
-
-export interface TranspileSession {
-  id: string;
-  blueprintPath: string;
-  blueprintAsset: BlueprintAsset | null;
-  transpileResult: TranspileResult | null;
-  diffResult: SemanticDiffResult | null;
-  existingCpp: string | null;   // existing C++ if found on disk
-  createdAt: number;
-}

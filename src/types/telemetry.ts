@@ -138,8 +138,3 @@ export interface TelemetryStats {
 export interface ScanTelemetryPayload {
   projectPath: string;
 }
-
-export interface ResolveSuggestionPayload {
-  suggestionId: string;
-  action: 'accept' | 'dismiss';
-}

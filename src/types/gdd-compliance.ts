@@ -130,16 +130,6 @@ export interface ChecklistMappingStats {
   danglingMappings: number;
 }
 
-/**
- * The all-zero mapping figure — what a scope with no checklist items reports.
- * Frozen, and never used as a stand-in for a scope that HAS a checklist: an
- * un-computed mapping must not read as "nothing to map".
- */
-export const NO_CHECKLIST_MAPPING: Readonly<ChecklistMappingStats> = Object.freeze({
-  itemsTotal: 0, mapped: 0, noFeatureEvidence: 0, multiFeature: 0,
-  heuristic: 0, unmapped: 0, danglingMappings: 0,
-});
-
 export interface ComplianceGap {
   id: string;
   moduleId: SubModuleId;

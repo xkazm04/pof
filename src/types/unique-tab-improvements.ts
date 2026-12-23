@@ -35,31 +35,6 @@ export interface HeatmapConfig {
   colorScale?: [string, string]; // [low, high] colors
 }
 
-/** Live metric gauge data */
-export interface GaugeMetric {
-  label: string;
-  current: number;
-  target: number;
-  unit: string;
-  trend?: 'up' | 'down' | 'stable';
-}
-
-/** Diff entry for before/after comparisons (Save, Progression) */
-export interface DiffEntry {
-  field: string;
-  oldValue: string | number;
-  newValue: string | number;
-  changeType: 'added' | 'removed' | 'changed' | 'unchanged';
-}
-
-/** Tag cloud item */
-export interface TagCloudItem {
-  tag: string;
-  count: number;
-  category?: string;
-  color?: string;
-}
-
 /** Node/edge graph data (reused by multiple graph visualizations) */
 export interface GraphNode {
   id: string;
@@ -105,13 +80,6 @@ export interface SankeyColumn {
   items: SankeyColumnItem[];
 }
 
-/** Pie/donut chart slice */
-export interface PieSlice {
-  label: string;
-  pct: number;
-  color: string;
-}
-
 /** Budget bar data */
 export interface BudgetBar {
   label: string;
@@ -120,31 +88,6 @@ export interface BudgetBar {
   unit?: string;
   color?: string;
   threshold?: { warn: number; danger: number };
-}
-
-/** Curve point for chart visualizations */
-export interface CurvePoint {
-  x: number;
-  y: number;
-  label?: string;
-}
-
-/** Multi-series chart data */
-export interface ChartSeries {
-  id: string;
-  label: string;
-  color: string;
-  points: CurvePoint[];
-  visible?: boolean;
-}
-
-/** Stat comparison row (used by Character, Enemy, Item comparison) */
-export interface StatComparison {
-  stat: string;
-  valueA: number;
-  valueB: number;
-  unit?: string;
-  higherIsBetter?: boolean;
 }
 
 /** Probability entry for loot/affix trees */

@@ -293,10 +293,6 @@ export interface CreateSessionPayload {
   source?: SessionSource;
 }
 
-export interface StartSessionPayload {
-  sessionId: string;
-}
-
 // ─── Confidence ──────────────────────────────────────────────────────────────
 
 /**

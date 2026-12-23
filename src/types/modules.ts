@@ -93,22 +93,6 @@ export interface CategoryDefinition {
   subModules: SubModuleId[];
 }
 
-export interface ModuleHealth {
-  score: number; // 0-100
-  tasksCompleted: number;
-  lastActivity?: number;
-  status: 'not-started' | 'in-progress' | 'healthy' | 'needs-attention';
-}
-
-export interface TaskHistoryEntry {
-  id: string;
-  moduleId: SubModuleId;
-  prompt: string;
-  status: 'completed' | 'failed';
-  timestamp: number;
-  duration?: number;
-}
-
 // ─── Canonical Module Schema ─────────────────────────────────────────────────
 //
 // "Module" means 5 things in this codebase:
@@ -133,12 +117,6 @@ export interface ModuleSchema {
   /** Category this module belongs to */
   categoryId: CategoryId;
 }
-
-/**
- * Requires a value for EVERY SubModuleId — compile error on omission.
- * Use for maps that must be exhaustive (component factory, labels).
- */
-export type ExhaustiveModuleMap<T> = Record<SubModuleId, T>;
 
 /**
  * Allows a value for any SubModuleId — no compile error on omission.

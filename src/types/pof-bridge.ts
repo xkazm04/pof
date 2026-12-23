@@ -9,7 +9,7 @@
  */
 
 import type { SubModuleId } from './modules';
-import type { FeatureSource, FeatureStatus } from './feature-matrix';
+import type { FeatureStatus } from './feature-matrix';
 
 // ── Plugin Status ────────────────────────────────────────────────────────────
 
@@ -401,51 +401,4 @@ export interface VerificationResult {
   written?: boolean;
   /** Set when the batch write failed — the statuses above did NOT persist. */
   writeError?: string;
-}
-
-/** Direction of a proposed flip on the status ladder missing < partial < implemented < improved.
- *  `lateral` = the row had no verdict (`unknown` / no row) and the rule says `missing`. */
-export type VerificationChangeKind = 'upgrade' | 'downgrade' | 'lateral';
-
-/** One proposed status flip, shown to the user before anything is written. */
-export interface VerificationChange {
-  featureName: string;
-  moduleId: SubModuleId;
-  /** The stored status, or null when the feature has no row in this scope yet. */
-  from: FeatureStatus | null;
-  to: FeatureStatus;
-  evidence: string[];
-  kind: VerificationChangeKind;
-  /** False for a downgrade of a `review` or `fix` verdict: a heuristic over asset
-   *  paths must not lower a human-read verdict unless the user picks it. */
-  selectedByDefault: boolean;
-  /** Provenance of the stored row (`FeatureSource`), absent when there is no row. */
-  fromSource?: FeatureSource;
-  /** The stored row's non-status fields, carried so the apply's full upsert keeps them. */
-  base?: {
-    category: string;
-    description: string;
-    filePaths: string[];
-    qualityScore: number | null;
-    nextSteps: string;
-  };
-}
-
-/** A rule whose feature is not declared for its module: never proposed, never written. */
-export interface VerificationRefusal {
-  featureName: string;
-  moduleId: SubModuleId;
-  reason: 'undeclared';
-}
-
-/** Pure output of `planVerification` — the preview the user decides on. */
-export interface VerificationPlan {
-  moduleId: SubModuleId;
-  assetCount: number;
-  changes: VerificationChange[];
-  /** Declared features whose stored status already equals the rule's verdict. */
-  unchanged: VerificationResult[];
-  refused: VerificationRefusal[];
-  /** Every evaluated (declared) rule, changed or not — the per-row badge source. */
-  results: VerificationResult[];
 }

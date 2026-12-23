@@ -67,19 +67,3 @@ export interface ErrorContextEntry {
   occurrences: number;
   errorCode: string | null;
 }
-
-// ── API types ──
-
-export interface ErrorMemoryRequest {
-  action:
-    | 'record-errors'
-    | 'get-module-errors'
-    | 'get-relevant-errors'
-    | 'mark-resolved'
-    | 'get-stats';
-  moduleId?: string;
-  errors?: { message: string; code: string | null; file: string | null; category: string }[];
-  fingerprint?: string;
-  /** Keywords from the current task for relevance matching */
-  taskKeywords?: string[];
-}
