@@ -30,6 +30,7 @@ const walkAt = like(/^(0|[1-9]\d{0,4})$/);
 const rolls = record(walkAt, roll).check(refine((r) => Object.keys(r).length <= 20_000, "at most 20000 rolls"));
 const talkMoves = array(strictObject({ flag: id, op: literal("add"), value: int() })).check(maxLength(8));
 const moves = record(walkAt, talkMoves).check(refine((r) => Object.keys(r).length <= 20_000, "at most 20000 talks"));
+const lands = record(walkAt, screenId).check(refine((r) => Object.keys(r).length <= 20_000, "at most 20000 landings"));
 const step = strictObject({
   screen: screenId,
   flags: record(id, value),
@@ -44,7 +45,7 @@ export const gameSaveSchema = strictObject({
   at,
   playMs: int().check(gte(0)),
   screenId,
-  play: strictObject({ walk: array(step).check(minLength(1), maxLength(20_000)), lineId: optional(id), future: array(id).check(maxLength(20_000)), rolls: optional(rolls), moves: optional(moves) }),
+  play: strictObject({ walk: array(step).check(minLength(1), maxLength(20_000)), lineId: optional(id), future: array(id).check(maxLength(20_000)), rolls: optional(rolls), moves: optional(moves), lands: optional(lands) }),
   run: optional(like(/^r-[0-9a-z]{6,24}$/)),
 });
 export const profileSchema = strictObject({ v: literal(1), slug, lines: keys, screens: keys, choices: keys, endings: keys });

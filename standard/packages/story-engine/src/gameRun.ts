@@ -12,7 +12,8 @@ import { choose as chooseOn, follow, hereOf, offered, routeOf, spoken, startWalk
 // index the step stood at, and forward replays it, so stepping back and on cannot turn a fail into a success. `rolls` goes
 // with the future it belongs to: dropped when the future is. The moves a talk made (spark dating-sim, `via.moves`) are kept
 // the same way in `moves`: they were part of what the player saw, and forward without them lands on other flags. A save
-// keeps both (./gameSave.ts), beside the ones on the walk's own steps.
+// keeps both (./gameSave.ts), beside the ones on the walk's own steps. In a live world a way can land on another screen
+// than the one it names; back keeps that screen in `lands`, so a reload does not forget the scenes that lay ahead.
 
 type RunLine = Pick<Line, "id" | "roleId" | "text" | "when">;
 export type RunScreen = PlayScreen & { readonly lines: readonly RunLine[] };
@@ -27,6 +28,8 @@ export type Play = {
   readonly rolls?: Readonly<Record<number, Roll>>;
   /** The heart moves on the choices back undid, by the same index; absent when there are none. */
   readonly moves?: Readonly<Record<number, readonly Assign[]>>;
+  /** In a live world, where the ways back undid had landed when that is not the screen they name, by the same index. */
+  readonly lands?: Readonly<Record<number, string>>;
 };
 
 const screenAt = (g: RunGame, st: Step | undefined): RunScreen | undefined => (st === undefined ? undefined : g.screens.find((s) => s.id === st.screen));
@@ -48,7 +51,7 @@ export function startPlay(g: RunGame): Play | undefined {
 function onward(p: Play, walk: Walk): Play {
   if (walk === p.walk) return p;
   if (p.future[0] !== wayOf(hereOf(walk))) return { walk, line: 0, future: [] };
-  return { walk, line: 0, future: p.future.slice(1), ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }) };
+  return { walk, line: 0, future: p.future.slice(1), ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }), ...(p.lands === undefined ? {} : { lands: p.lands }) };
 }
 
 /** A choice taken; a checked one (checks on) goes where `roll` says and keeps it, and without one succeeds. */
@@ -60,7 +63,16 @@ export const rollAhead = (p: Play, choiceId: string): Roll | undefined => (p.fut
 /** The moves forward would replay for `choiceId`, as `rollAhead`. */
 export const movesAhead = (p: Play, choiceId: string): readonly Assign[] | undefined => (p.future[0] === choiceId ? p.moves?.[p.walk.length] : undefined);
 
-/** What is kept by walk index (`rolls`, `moves`) with the step at `at` keeping `one`, or keeping none. */
+/** The screen `st` stands on, when a live world led there and the way itself names another. */
+function ledTo(g: RunGame, from: RunScreen | undefined, st: Step): string | undefined {
+  const { via } = st;
+  if (g.mechanics?.world === undefined || from === undefined || via === undefined) return undefined;
+  const c = "choice" in via ? from.choices.find((x) => x.id === via.choice) : undefined;
+  const named = "route" in via ? from.next?.find((r) => r.id === via.route)?.to : via.roll?.ok === false ? c?.check?.fail.to : c?.to;
+  return named === st.screen ? undefined : st.screen;
+}
+
+/** What is kept by walk index (`rolls`, `moves`, `lands`) with the step at `at` keeping `one`, or keeping none. */
 function keep<T>(kept: Readonly<Record<number, T>> | undefined, at: number, one: T | undefined): Readonly<Record<number, T>> | undefined {
   if (one === undefined && kept?.[at] === undefined) return kept;
   const next: Record<number, T> = { ...kept };
@@ -91,7 +103,8 @@ export function back(g: RunGame, p: Play): Play {
   const n = here === undefined || s === undefined ? 0 : linesAt(s, here).length;
   const rolls = keep(p.rolls, walk.length, "choice" in left.via ? left.via.roll : undefined);
   const moves = keep(p.moves, walk.length, "choice" in left.via ? left.via.moves : undefined);
-  return { walk, line: "choice" in left.via ? n : Math.max(0, n - 1), future: [way, ...p.future], ...(rolls === undefined ? {} : { rolls }), ...(moves === undefined ? {} : { moves }) };
+  const lands = keep(p.lands, walk.length, ledTo(g, s, left));
+  return { walk, line: "choice" in left.via ? n : Math.max(0, n - 1), future: [way, ...p.future], ...(rolls === undefined ? {} : { rolls }), ...(moves === undefined ? {} : { moves }), ...(lands === undefined ? {} : { lands }) };
 }
 
 /** One step along what back undid: the rest of the lines here first, then the way taken before. */

@@ -296,7 +296,7 @@ export abstract class Story {
     if (this.landing === undefined || way === undefined) return next;
     const id = standing(this.s.game, p)?.screen.choices.some((c) => c.id === way) === true ? way : undefined;
     const to = this.landing(p, next, id, id === undefined ? undefined : movesAhead(p, id));
-    return to === next ? next : { ...to, future, ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }) };
+    return to === next ? next : { ...to, future, ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }), ...(p.lands === undefined ? {} : { lands: p.lands }) };
   }
   skip(): void {
     if (this.s.skipping) return this.unskip();

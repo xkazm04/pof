@@ -26,7 +26,7 @@ export function saveOf(g: PlayerGame, p: Play, slot: string, at: string, playMs:
     at,
     playMs: Math.round(playMs),
     screenId: here.screen.id,
-    play: { walk: p.walk, ...(here.line === undefined ? {} : { lineId: here.line.id }), future: p.future, ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }) },
+    play: { walk: p.walk, ...(here.line === undefined ? {} : { lineId: here.line.id }), future: p.future, ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }), ...(p.lands === undefined ? {} : { lands: p.lands }) },
     ...(run === undefined ? {} : { run }),
   };
 }

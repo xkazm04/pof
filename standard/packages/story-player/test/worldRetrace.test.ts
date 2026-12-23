@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { hereOf } from "@pof-std/story-engine/gamePlay";
+import type { GameSave } from "@pof-std/story-engine/gameSave";
+import { parseGameSave } from "@pof-std/story-engine/gameSave.schema";
 import type { LiveRun } from "@pof-std/story-engine/gameWorld";
 
 import { Player } from "../src/player.ts";
@@ -54,6 +56,53 @@ describe("a step taken again in a live world", () => {
     expect(walked(p)).toEqual(["s-1", "s-2"]);
     written(p, book);
     p.back();
+    p.forward();
+    expect(walked(p)).toEqual(["s-1", "s-2"]);
+  });
+});
+
+describe("a story stepped back over a live scene, saved and opened again", () => {
+  /** Back to the first scene from past a live one, saved, and opened by a player with a book of its own. */
+  async function reopened(change: (play: GameSave["play"]) => GameSave["play"] = (x) => x, run: LiveRun | null = RUN): Promise<Player> {
+    const { p, book } = await told();
+    written(p, book);
+    await on(p, "in");
+    await on(p, "words");
+    while (walked(p).length > 1) p.back();
+    await p.quickSave();
+    const save = p.snapshot().saves.find((s) => s.slot === "quick-1");
+    if (save === undefined) throw new Error("no save");
+    const door = parseGameSave(JSON.parse(JSON.stringify({ ...save, play: change(save.play) })));
+    if (!door.ok) throw new Error(door.error.message);
+    const store = testStore();
+    await store.putSaves([door.value]);
+    const again = new Player({ game: DATE_GAME, store, runs: () => Promise.resolve(run ?? undefined) });
+    await again.start();
+    const fresh = new AheadBook();
+    again.setLanding((from, next, choiceId, moves) => fresh.settle(again.snapshot().game, from, next, choiceId, moves));
+    again.takeItem("load", "quick-1");
+    await vi.advanceTimersByTimeAsync(0);
+    return again;
+  }
+
+  it("goes forward over the live scene to where it had come", async () => {
+    const p = await reopened();
+    expect(p.snapshot().told).toBeUndefined();
+    p.forward();
+    expect(walked(p)).toEqual(["s-1", "l-1"]);
+    for (let i = 0; i < 3; i++) p.forward();
+    expect(walked(p)).toEqual(["s-1", "l-1", "s-2"]);
+  });
+
+  it("goes the written way where the save does not say, as every save before this one", async () => {
+    const p = await reopened(({ lands: _lands, ...play }) => play);
+    p.forward();
+    expect(walked(p)).toEqual(["s-1", "s-2"]);
+  });
+
+  it("goes the written way when the run is gone", async () => {
+    const p = await reopened((x) => x, null);
+    expect(p.snapshot().play).not.toHaveProperty("lands");
     p.forward();
     expect(walked(p)).toEqual(["s-1", "s-2"]);
   });

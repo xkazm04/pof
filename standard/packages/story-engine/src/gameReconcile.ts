@@ -1,5 +1,5 @@
 import type { FlagState, FlagValue } from "./gameExpr.ts";
-import { applySets, clampTo, hereOf, initialFlags, routeOf, rulesOf, stepsFrom, takenKey, takenOn, wayOf, type PlayRules, type PlayScreen, type Step, type Walk } from "./gamePlay.ts";
+import { applySets, clampTo, hereOf, initialFlags, offered, routeOf, rulesOf, stepsFrom, stepTo, takenKey, takenOn, wayOf, type PlayRules, type PlayScreen, type Roll, type Step, type Walk } from "./gamePlay.ts";
 import { arrive, linesAt, startPlay, type Play, type RunGame } from "./gameRun.ts";
 import type { GameSave } from "./gameSave.ts";
 import { inDomain } from "./gameValidate.flags.ts";
@@ -18,7 +18,9 @@ import { inDomain } from "./gameValidate.flags.ts";
 //              untold, before a checked choice (checks on) whose roll the save did not keep (`play.rolls`), as replaying one as a
 //              success would turn a fail undone into a win. Choosing it again rolls, as choosing anything does.
 //   a roll     on a walk step is kept as saved: the walk replays the outcome the player rolled;
-//   a talk's   moves on the ways ahead (`play.moves`) are kept as saved too, and the ways after them are tried with them.
+//   a talk's   moves on the ways ahead (`play.moves`) are kept as saved too, and the ways after them are tried with them;
+//   a landing  a live world gave a way ahead (`play.lands`) is where that way goes; one whose screen is gone is dropped, as another run may
+//              have a screen of the same id.
 //
 // A flag is told once, whatever the number of steps it changed in. Changes carry ids only; the player's shell words them.
 
@@ -72,11 +74,23 @@ function readThrough(s: PlayScreen, here: Step, w: Walk, lines: number): number 
   return routeOf(s, here.flags, takenOn(w)) === undefined ? lines : Math.max(0, lines - 1);
 }
 
+type Ahead = Pick<Play, "future" | "rolls" | "moves" | "lands">;
+
+/** The step `way` makes from `from` onto `to`, where a live world had led it; undefined when the way is not open. */
+function landed(s: PlayScreen, from: Step, way: string, to: PlayScreen, taken: ReadonlySet<string>, rules: PlayRules, roll: Roll | undefined): Step | undefined {
+  const c = offered(s, from.flags, taken).find((x) => x.id === way);
+  const r = c === undefined ? routeOf(s, from.flags, taken) : undefined;
+  if (c === undefined && r?.id !== way) return undefined;
+  const sets = c === undefined ? r?.sets : roll?.ok === false ? c.check?.fail.sets : c.sets;
+  const via: NonNullable<Step["via"]> = c === undefined ? { route: way } : { choice: c.id, label: c.label, ...(roll === undefined ? {} : { roll }) };
+  return stepTo(to, from.flags, sets === undefined ? { via } : { sets, via }, rules.bounds);
+}
+
 /** How much of the future can still be walked from the end of `w`, and the first way that cannot. */
-function retrace(find: (id: string) => PlayScreen | undefined, w: Walk, future: readonly string[], rules: PlayRules, rolls: Play["rolls"], moves: Play["moves"]): Pick<Play, "future" | "rolls" | "moves"> & { readonly cut?: SaveChange } {
-  const upTo = (n: number): Pick<Play, "future" | "rolls" | "moves"> => {
-    const [r, m] = [ahead(rolls, w.length, n), ahead(moves, w.length, n)];
-    return { future: n === future.length ? future : future.slice(0, n), ...(r === undefined ? {} : { rolls: r }), ...(m === undefined ? {} : { moves: m }) };
+function retrace(find: (id: string) => PlayScreen | undefined, w: Walk, future: readonly string[], rules: PlayRules, { rolls, moves, lands }: Pick<Play, "rolls" | "moves" | "lands">): Ahead & { readonly cut?: SaveChange } {
+  const upTo = (n: number): Ahead => {
+    const [r, m, l] = [ahead(rolls, w.length, n), ahead(moves, w.length, n), ahead(lands, w.length, n, (id) => find(id) !== undefined)];
+    return { future: n === future.length ? future : future.slice(0, n), ...(r === undefined ? {} : { rolls: r }), ...(m === undefined ? {} : { moves: m }), ...(l === undefined ? {} : { lands: l }) };
   };
   let here = hereOf(w);
   const taken = new Set(takenOn(w));
@@ -89,7 +103,9 @@ function retrace(find: (id: string) => PlayScreen | undefined, w: Walk, future: 
     const checked = outs.some((x) => x.via !== undefined && "roll" in x.via && x.via.roll !== undefined);
     // A checked way goes on only where the save kept its roll; without one it ends here, untold.
     if (checked && kept === undefined) return upTo(n);
-    const next: Step | undefined = checked ? outs.find((x) => x.via !== undefined && "roll" in x.via && x.via.roll?.ok === kept?.ok) : outs[0];
+    const named: Step | undefined = checked ? outs.find((x) => x.via !== undefined && "roll" in x.via && x.via.roll?.ok === kept?.ok) : outs[0];
+    const led = find(lands?.[w.length + n] ?? "");
+    const next = (s === undefined || led === undefined ? undefined : landed(s, from, way, led, taken, rules, kept)) ?? named;
     if (next === undefined) return { ...upTo(n), cut: { kind: "future-cut", screen: from.screen, way } };
     if (next.via !== undefined && "choice" in next.via) taken.add(takenKey(from.screen, way));
     here = { ...next, flags: applySets(next.flags, moves?.[w.length + n], rules.bounds) };
@@ -97,13 +113,13 @@ function retrace(find: (id: string) => PlayScreen | undefined, w: Walk, future: 
   return upTo(future.length);
 }
 
-/** What is kept (`rolls`, `moves`) for the first `n` ways ahead of a walk `len` long: it goes with the future it belongs to. */
-function ahead<T>(kept: Readonly<Record<number, T>> | undefined, len: number, n: number): Readonly<Record<number, T>> | undefined {
+/** What is kept (`rolls`, `moves`, `lands`) for the first `n` ways ahead of a walk `len` long: it goes with the future it belongs to. */
+function ahead<T>(kept: Readonly<Record<number, T>> | undefined, len: number, n: number, holds: (one: T) => boolean = () => true): Readonly<Record<number, T>> | undefined {
   if (kept === undefined) return undefined;
   const out: Record<number, T> = {};
   for (let i = 0; i < n; i++) {
     const one = kept[len + i];
-    if (one !== undefined) out[len + i] = one;
+    if (one !== undefined && holds(one)) out[len + i] = one;
   }
   return Object.keys(out).length === 0 ? undefined : out;
 }
@@ -128,7 +144,7 @@ export function reconcile(save: GameSave, g: RunGame): Reconciled {
 
   const lineId = save.play.lineId;
   const found = lineId === undefined ? through : lines.findIndex((l) => l.id === lineId);
-  const { cut, ...on } = retrace((id) => byId.get(id), walk, save.play.future, rulesOf(g), save.play.rolls, save.play.moves);
+  const { cut, ...on } = retrace((id) => byId.get(id), walk, save.play.future, rulesOf(g), save.play);
   return {
     play: { walk, line: Math.max(0, found), ...on },
     changes: [...fitted.changes, ...(lineId !== undefined && found < 0 ? [{ kind: "line-lost", screen: here.screen, line: lineId } as const] : []), ...(cut === undefined ? [] : [cut])],

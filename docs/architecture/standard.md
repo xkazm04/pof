@@ -552,8 +552,9 @@ What a story save holds, and what a step retraced lands on (2026-12-23):
   is a file the older player wrote, and `talkMoves.test.ts` opens every save in it.
 - In a live world the scenes written ahead belong to one story and to the way taken through it (`AheadBook` in
   `story-player/src/world/divert.ts`). Where a way landed is settled the first time it is taken, so back, forward and
-  skip go where a press went. The book lives as long as the page: after a reload, forward from a written screen goes by
-  the written way.
+  skip go where a press went. The book lives as long as the page, so a save keeps where the ways ahead had landed
+  (`play.lands`, by walk index, only where that is not the screen the way names). Without it, as in every save written
+  before it, or when the run is gone, forward goes by the written way.
 - A save that stands in a live scene is opened only with its run. A run that cannot be read (`runs` rejects) leaves the
   save and the page as they are and says so; a run that is gone (`runs` answers `undefined`) cuts the save back to its
   last written screen and tells the player.

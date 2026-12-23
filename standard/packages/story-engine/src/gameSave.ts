@@ -18,8 +18,10 @@ export type GameSave = {
   readonly screenId: string;
   /** `rolls`: the future's checked choices as they were rolled, by the walk index their step stood at (as `Play.rolls`), so
    *  a reload replays them rather than cutting the future there; absent when there are none. `moves`: the heart moves on
-   *  the future's choices, the same way (as `Play.moves`); absent on every save made before 2026-12-23, and it reads. */
-  readonly play: { readonly walk: Walk; readonly lineId?: string; readonly future: readonly string[]; readonly rolls?: Readonly<Record<number, Roll>>; readonly moves?: Readonly<Record<number, readonly Assign[]>> };
+   *  the future's choices, the same way (as `Play.moves`); absent on every save made before 2026-12-23, and it reads.
+   *  `lands`: in a live world, where a way ahead had landed when that is not the screen it names (as `Play.lands`);
+   *  absent on every save made before it, and those go the written way. */
+  readonly play: { readonly walk: Walk; readonly lineId?: string; readonly future: readonly string[]; readonly rolls?: Readonly<Record<number, Roll>>; readonly moves?: Readonly<Record<number, readonly Assign[]>>; readonly lands?: Readonly<Record<number, string>> };
   /** (spark dating-sim) The live run whose `l-` screens the walk stands on (./gameWorld.ts); absent on a written game. */
   readonly run?: string;
 };

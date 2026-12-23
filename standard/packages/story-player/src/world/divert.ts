@@ -51,7 +51,10 @@ export class AheadBook {
     const held = this.of(from.walk);
     const via = next.walk.length > from.walk.length ? hereOf(next.walk)?.via : undefined;
     const way = `${aheadKey(from.walk)} > ${choiceId ?? ""}${via !== undefined && "choice" in via && via.roll?.ok === false ? "!" : ""}`;
-    const was = held?.get(way);
+    // After a reload the book is empty and the save says where a way ahead had landed.
+    const [ahead] = from.future;
+    const retraced = ahead !== undefined && (via === undefined ? choiceId === undefined || choiceId === ahead : wayOf(hereOf(next.walk)) === ahead);
+    const was = held?.get(way) ?? (retraced ? from.lands?.[from.walk.length] : undefined);
     const to = divert(g, from, next, was ?? this.at(from.walk), choiceId, moves, was !== undefined);
     const landed = to.walk.length > from.walk.length ? hereOf(to.walk)?.screen : undefined;
     if (landed !== undefined) held?.set(way, landed);
