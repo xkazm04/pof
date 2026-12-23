@@ -155,7 +155,9 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
   const stepTd = useMemo<React.CSSProperties>(() => ({
     padding: 2, textAlign: 'center', borderBottom: `1px solid ${t.line}`,
   }), [t]);
+  // A row header, so the browser's own bold is taken back; the name inside sets its own weight.
   const nameTd = useMemo<React.CSSProperties>(() => ({
+    fontWeight: 400,
     ...stickyLeft, padding: '6px 12px 6px 4px', borderBottom: `1px solid ${t.line}`,
   }), [stickyLeft, t]);
 
@@ -227,13 +229,13 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
           <table className={t.fontMono} style={{ borderCollapse: 'separate', borderSpacing: 0, fontSize: 'var(--lab-fs-xs)' }}>
             <thead>
               <tr>
-                <th style={{ ...th, ...stickyLeft, zIndex: 3 }}>Entity · progress</th>
+                <th scope="col" style={{ ...th, ...stickyLeft, zIndex: 3 }}>Entity · progress</th>
                 {steps.map((s, i) => {
                   // A column header applies a column predicate: its most urgent status, then the next.
                   const colStatus = predicate?.kind === 'column' && predicate.step === s ? predicate.status : null;
                   const on = colStatus !== null;
                   return (
-                    <th key={s} style={th} title={`${s} — click to filter by this step's status`}>
+                    <th key={s} scope="col" style={th} title={`${s} — click to filter by this step's status`}>
                       <button onClick={() => setPredicate(nextColumnPredicate(rows, s, predicate))} data-testid={`matrix-col-${i}`}
                         aria-pressed={on} aria-label={`${s}: filter by status${on ? ` (showing ${colStatus})` : ''}`}
                         style={{ font: 'inherit', padding: '0 2px', cursor: 'pointer', border: 'none', color: on ? t.inkDeep : 'inherit', background: on ? t.accentBg : 'transparent' }}>
@@ -247,7 +249,7 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id} data-draining={drainState.activeEntityIds.has(r.id) || undefined}>
-                  <td style={drainState.activeEntityIds.has(r.id) ? { ...nameTd, borderLeft: `3px solid ${t.warn}` } : nameTd}>
+                  <th scope="row" style={drainState.activeEntityIds.has(r.id) ? { ...nameTd, borderLeft: `3px solid ${t.warn}` } : nameTd}>
                     <button onClick={() => onOpenStep(catalogId, r.id, 0)} className={t.fontBody}
                       style={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%', textAlign: 'left', cursor: 'pointer', background: 'transparent', border: 'none', color: t.text }}>
                       <span style={{ fontSize: 14, fontWeight: 600, color: t.inkDeep, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
@@ -265,7 +267,7 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
                         )}
                       </span>
                     </button>
-                  </td>
+                  </th>
                   {steps.map((s) => {
                     // A step scoped to other canon profiles is not part of this entity's pipeline
                     // (D18): say so, never paint it "pending" as if it were owed.

@@ -72,6 +72,15 @@ function renderMatrix(onOpenStep = vi.fn(), onSelectCatalog = vi.fn()) {
 afterEach(cleanup);
 beforeEach(() => { vi.clearAllMocks(); _resetArtifactCache(); });
 
+it('names each cell by its row and its column: the step heads are column headers, the entity is the row header', async () => {
+  const { container } = renderMatrix();
+  await waitFor(() => expect(container.querySelector('table')).not.toBeNull());
+  expect([...container.querySelectorAll('thead th')].map((h) => h.getAttribute('scope'))).toEqual(['col', 'col', 'col', 'col']);
+  expect([...container.querySelectorAll('tbody tr')].map((r) => r.querySelector('th[scope="row"]')?.textContent)).toEqual([
+    expect.stringContaining('Entity One'), expect.stringContaining('Entity Two'),
+  ]);
+});
+
 const statusOf = (c: HTMLElement, cell: string) =>
   c.querySelector(`[data-cell="${cell}"]`)?.getAttribute('data-status');
 
