@@ -1,5 +1,3 @@
-import { type ProbeConfig } from '@/lib/bridge-doctor/probes';
-
 /** Highest port a TCP listener can bind to — the upper bound for the port fields. */
 export const PORT_MAX = 65535;
 
@@ -15,16 +13,6 @@ export function isValidPort(raw: string): boolean {
   if (!/^\d+$/.test(trimmed)) return false;
   const n = Number.parseInt(trimmed, 10);
   return Number.isFinite(n) && n > 0 && n <= PORT_MAX;
-}
-
-export function configMatches(cfg: ProbeConfig, good: { host: string; pofPort: number; rcPort: number; wsPort: number; authToken: string }): boolean {
-  return (
-    cfg.host === good.host &&
-    cfg.pofPort === good.pofPort &&
-    cfg.rcPort === good.rcPort &&
-    cfg.wsPort === good.wsPort &&
-    (cfg.authToken ?? '') === good.authToken
-  );
 }
 
 export function formatRelative(iso: string): string {
