@@ -42,6 +42,13 @@ interface BridgeDoctorProps {
   autoRun?: boolean;
 }
 
+/** The panel keeps its dark ground inside the light lab too, whose cockpit sets the text colours to navy. */
+const DARK_INKS: Record<string, string> = {
+  '--text': 'var(--app-text)', '--text-muted': 'var(--app-text-muted)',
+  '--color-text': 'var(--app-text)', '--color-text-muted': 'var(--app-text-muted)',
+  '--border': 'var(--app-border)',
+};
+
 export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorProps) {
   const host = useUE5BridgeStore((s) => s.host);
   const setHost = useUE5BridgeStore((s) => s.setHost);
@@ -130,6 +137,7 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
       aria-label="Bridge Doctor: UE5 connection diagnostics"
       className={`relative overflow-hidden rounded-xl ${className}`}
       style={{
+        ...DARK_INKS,
         backgroundColor: 'var(--surface-card)',
         border: `1px solid ${ACCENT_CYAN}30`,
         boxShadow: `0 10px 20px -10px rgba(0,0,0,0.5), inset 0 0 10px -5px ${ACCENT_CYAN}1f`,

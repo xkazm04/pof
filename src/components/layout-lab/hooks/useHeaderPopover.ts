@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** The least space, in px, between an open panel and the window's left edge. */
+/** The least space, in px, between an open panel and either side of the window. */
 const EDGE_GAP = 8;
 
 /**
@@ -47,8 +47,11 @@ export function useHeaderPopover() {
     const panel = panelRef.current;
     if (!panel) return;
     // A panel hangs from its trigger's right edge. On a phone that edge is mid-screen, so a wide panel would
-    // start left of the window, where nothing can scroll to it.
+    // start left of the window, where nothing can scroll to it. A trigger that runs off the right edge (a header row
+    // that scrolls) takes the panel with it, so that side is checked too; the left one wins when both are short.
     const { left, width } = panel.getBoundingClientRect();
+    const over = left + width - (window.innerWidth - EDGE_GAP);
+    if (width > 0 && over > 0) panel.style.right = `${Math.min(over, left - EDGE_GAP)}px`;
     if (width > 0 && left < EDGE_GAP) panel.style.right = `${left - EDGE_GAP}px`;
     (panel.querySelector<HTMLElement>(FOCUSABLE) ?? panel).focus();
   }, [open]);

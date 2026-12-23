@@ -10,10 +10,14 @@
   --background: #0a0a16;     /* page floor (darkest) */
   --surface: #1e1e3a;        /* raised cards — clearly above the page */
   --surface-hover: #2a2a4e;  /* obvious hover */
-  --border: #30305a;         /* visible separators */
+  --app-border: #30305a;     /* the app's own dark inks: a light scope sets --border, --text and --text-muted anew, and a panel
+                                that keeps its dark ground inside such a scope (Bridge Doctor) goes back to these */
+  --app-text: #e0e4f0;
+  --app-text-muted: #9aa0c4;
+  --border: var(--app-border);         /* visible separators */
   --border-bright: #2e2e5a;
-  --text: #e0e4f0;
-  --text-muted: #9aa0c4;     /* brighter secondary text */
+  --text: var(--app-text);
+  --text-muted: var(--app-text-muted);     /* brighter secondary text */
   --text-muted-hover: #8b8fb0;
   --text-subtle: #7e84a8;    /* de-emphasized tier — still ≥4.5:1 AA on --background;
                                 use instead of text-text-muted/40–/70 (those fail AA) */

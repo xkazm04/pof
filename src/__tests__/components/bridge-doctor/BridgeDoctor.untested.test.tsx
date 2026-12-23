@@ -25,6 +25,16 @@ afterEach(() => {
   usePofBridgeStore.setState({ pofPort: 30040 });
 });
 
+describe('BridgeDoctor inside the light lab', () => {
+  it('keeps the inks of its own dark ground, whatever the page around it sets', () => {
+    render(<div style={{ '--text': 'navy', '--text-muted': 'navy', '--border': 'white' } as React.CSSProperties}><BridgeDoctor /></div>);
+    const panel = screen.getByRole('region', { name: /Bridge Doctor/ });
+    for (const k of ['--text', '--color-text']) expect(panel.style.getPropertyValue(k)).toBe('var(--app-text)');
+    for (const k of ['--text-muted', '--color-text-muted']) expect(panel.style.getPropertyValue(k)).toBe('var(--app-text-muted)');
+    expect(panel.style.getPropertyValue('--border')).toBe('var(--app-border)');
+  });
+});
+
 describe('BridgeDoctor after a setting changed', () => {
   it('drops the result of the changed channel and keeps the others', () => {
     render(<BridgeDoctor />);
