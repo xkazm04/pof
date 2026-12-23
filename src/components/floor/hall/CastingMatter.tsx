@@ -6,6 +6,7 @@
  */
 import { useId, useState } from 'react';
 import { openCasting } from '@/components/layout-lab/game/voice/voiceRoomParam';
+import { Tooltip } from '@/components/ui/Tooltip';
 import AudioPlayer from '../media/AudioPlayer';
 import type { Take } from './docket';
 import { Icon } from './Icon';
@@ -31,7 +32,7 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
       <div className={c.main}>
         <div className={c.tname}>
           <b>{i < 0 ? 'Ref' : i + 1}</b>
-          <strong title={name}>{name}</strong>
+          <strong>{name}</strong>
           {hide || temp ? null : t.verdict === 'cast' ? <Tag tone="success">Cast · R{t.round}</Tag> : t.verdict === 'iterate' ? <Tag>Iterate</Tag> : null}
         </div>
         {temp ? <p>{t.line?.text}</p> : null}
@@ -48,8 +49,10 @@ function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
         {!hide && (t.note || t.description) ? <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`About ${name}`} aria-expanded={about} aria-controls={about ? aboutId : undefined} onClick={() => setAbout(!about)}><Icon name="info" size={17} /></button> : null}
         {temp ? null : (
           <>
-            <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={held} aria-label={held ? 'Release reference' : 'Hold across rounds'} title={held ? 'Release reference' : 'Hold across rounds'}
+            <Tooltip content={held ? 'Release reference' : 'Hold across rounds'}>
+            <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={held} aria-label={held ? 'Release reference' : 'Hold across rounds'}
               onClick={() => update({ hold: held ? '' : t.id })}><Icon name="hold" size={18} /></button>
+            </Tooltip>
             <button type="button" className={`${ui.btn} ${ui.pick} ${c.castBtn}`} aria-pressed={chosen} aria-label={`Cast ${name}`} data-pick={t.id} onClick={() => pick(t.id)}>
               <span>{chosen ? 'Selected' : 'Cast'}</span>
             </button>
@@ -94,11 +97,13 @@ export function CastingMatter(p: MatterProps) {
         <span className={ui.spacer} />
         {takes.length ? (
           <div className={c.buttons}>
-            {rd ? <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.blind} title="Hide names and verdicts" onClick={() => update({ blind: !q.blind })}><Icon name="wave" /> {q.blind ? 'Reveal names' : 'Blind listen'}</button> : null}
+            {rd ? <Tooltip content="Hide names and verdicts"><button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.blind} onClick={() => update({ blind: !q.blind })}><Icon name="wave" /> {q.blind ? 'Reveal names' : 'Blind listen'}</button></Tooltip> : null}
             <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-label={`Playback speed ${q.speed}×, change`} onClick={() => update({ speed: q.speed === 1 ? 1.2 : q.speed === 1.2 ? 1.5 : 1 })}>{q.speed}×</button>
-            <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.link} title="Switch voices at the same elapsed time" onClick={() => update({ link: !q.link })}>
+            <Tooltip content="Switch voices at the same elapsed time">
+            <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.link} onClick={() => update({ link: !q.link })}>
               <Icon name="link" /> {q.link ? 'Linked time' : 'From start'}
             </button>
+            </Tooltip>
           </div>
         ) : null}
       </div>

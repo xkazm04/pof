@@ -3,6 +3,7 @@ import { Icon } from './Icon';
 import { count } from './format';
 import css from './HallApp.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface HallFooterProps {
   voice: boolean;
@@ -24,11 +25,13 @@ export function HallFooter({ voice, recorded, onPlan, onKeys, onSession }: HallF
         {voice ? <span><kbd>P</kbd> Pick voice</span> : <span><kbd>N</kbd> Note</span>}
         <span><kbd>↵</kbd> Confirm</span>
       </span>
-      <button type="button" className={ui.btn} onClick={onKeys} title="Keyboard shortcuts (?)">
+      <Tooltip content="Keyboard shortcuts (?)">
+      <button type="button" className={ui.btn} onClick={onKeys}>
         <Icon name="keys" size={18} /> Shortcuts
       </button>
+      </Tooltip>
       <span className={ui.spacer} />
-      <button type="button" className={`${ui.btn} ${css.session}`} onClick={onSession} title="What this session recorded">
+      <button type="button" className={`${ui.btn} ${css.session}`} onClick={onSession}>
         <Icon name="layers" size={16} />
         <span>Session · {recorded ? `${count(recorded, 'write')} recorded` : 'Nothing sent'}</span>
         <Icon name="right" size={13} />

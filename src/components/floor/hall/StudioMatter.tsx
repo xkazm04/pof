@@ -11,6 +11,7 @@ import { hallDate, cap, count } from './format';
 import { atArr, atStr } from './json';
 import m from './Matters.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface RoundChip { n: number; title?: string }
 
@@ -23,9 +24,11 @@ export function RoundBar({ rounds, current, onRound, extra, children }: {
     <div className={m.rounds} data-role="hall-round-bar">
       <span className={ui.label}>Round</span>
       {rounds.map((r) => (
-        <button key={r.n} type="button" className={`${ui.btn} ${m.rd}`} aria-pressed={r.n === current} title={r.title} onClick={() => onRound(r.n)}>
+        <Tooltip key={r.n} content={r.title} multiline>
+        <button type="button" className={`${ui.btn} ${m.rd}`} aria-pressed={r.n === current} onClick={() => onRound(r.n)}>
           {r.n}{r.n === last && many ? ' · Latest' : ''}
         </button>
+        </Tooltip>
       ))}
       {extra}
       {children}
@@ -47,9 +50,11 @@ export function Provenance({ e, d, jump, record }: { e: Entry; d: Docket; jump: 
     : [e.decision?.answer && !inbox ? 'Confirmed' : '', inbox ? cap(inbox.op?.status) : '', req ? (atStr(req, 'agentReply') ? 'Agent replied' : `Note ${atStr(req, 'state') ?? ''}`) : ''].filter(Boolean).join(' · ');
   if (!words) return null;
   return (
-    <button type="button" className={`${ui.btn} ${m.prov}`} onClick={record} title="Recorded answer and hand-off history">
+    <Tooltip content="Recorded answer and hand-off history">
+    <button type="button" className={`${ui.btn} ${m.prov}`} onClick={record}>
       <Icon name={pending ? 'clock' : 'chat'} size={16} /><span>{words}</span><Icon name="right" size={14} />
     </button>
+    </Tooltip>
   );
 }
 

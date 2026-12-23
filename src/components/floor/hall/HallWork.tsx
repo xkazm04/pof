@@ -19,6 +19,7 @@ import { atNum } from './json';
 import hall from './HallApp.module.css';
 import w from './Work.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface HallWorkProps {
   p: MatterProps | null;
@@ -109,11 +110,11 @@ export function HallWork(props: HallWorkProps) {
         <div key={e.id} className={`${w.content} ${dense ? w.dense : ''} ${w.arrive}`}>
           <div className={w.meta}>
             {onList ? <button type="button" className={`${ui.btn} ${ui.bordered}`} data-role="hall-to-list" onClick={onList}><Icon name="back" size={16} /> All items</button> : null}
-            {back ? <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Back to ${back}`} title={`Back to ${back}`} onClick={onBack}><Icon name="back" size={16} /></button> : null}
+            {back ? <Tooltip content={`Back to ${back}`}><button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Back to ${back}`} onClick={onBack}><Icon name="back" size={16} /></button></Tooltip> : null}
             <span className={w.metaTag}><Tag tone={meta.tone}><Icon name={meta.icon} size={15} />{meta.text}</Tag></span>
             <Place p={p} />
             <span className={ui.spacer} />
-            <button type="button" className={`${ui.btn} ${ui.text}`} onClick={p.record} title="Record, notes and history (H)"><Icon name="clock" size={16} /> Record</button>
+            <Tooltip content="Record, notes and history (H)"><button type="button" className={`${ui.btn} ${ui.text}`} onClick={p.record}><Icon name="clock" size={16} /> Record</button></Tooltip>
             <div className={w.steps}>
               <span>{index < 0 ? '–' : index + 1} <span>/</span> {total}</span>
               <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Previous item (K)" disabled={total < (index < 0 ? 1 : 2)} onClick={() => onStep(-1)}><Icon name="up" size={16} /></button>

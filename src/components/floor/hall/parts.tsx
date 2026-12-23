@@ -7,6 +7,7 @@ import type { Docket, Entry, Variant } from './docket';
 import type { Draft } from './reply';
 import { Icon } from './Icon';
 import { VARIANT_VERDICT } from '@/lib/floor/states';
+import { Tooltip } from '@/components/ui/Tooltip';
 import hall from './HallApp.module.css';
 import work from './Work.module.css';
 import ui from './ui.module.css';
@@ -106,9 +107,9 @@ export function Marks({ v, q, update, edit }: { v: Variant; q: Draft; update: Ma
   };
   return (
     <>
-      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={now === 'keep'} aria-label={`Keep ${v.ref}`} title={`Keep ${v.ref}`} onClick={() => toggle('keep')}><Icon name="keep" size={16} /></button>
-      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={now === 'drop'} aria-label={`Drop ${v.ref}`} title={`Drop ${v.ref}`} onClick={() => toggle('drop')}><Icon name="drop" size={16} /></button>
-      <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={!!q.notes[v.id]} aria-label={`Note on ${v.ref}`} title={`Note on ${v.ref}`} onClick={() => edit(v.id)}><Icon name="note" size={16} /></button>
+      <Tooltip content={`Keep ${v.ref}`}><button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={now === 'keep'} aria-label={`Keep ${v.ref}`} onClick={() => toggle('keep')}><Icon name="keep" size={16} /></button></Tooltip>
+      <Tooltip content={`Drop ${v.ref}`}><button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={now === 'drop'} aria-label={`Drop ${v.ref}`} onClick={() => toggle('drop')}><Icon name="drop" size={16} /></button></Tooltip>
+      <Tooltip content={`Note on ${v.ref}`}><button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={!!q.notes[v.id]} aria-label={`Note on ${v.ref}`} onClick={() => edit(v.id)}><Icon name="note" size={16} /></button></Tooltip>
     </>
   );
 }

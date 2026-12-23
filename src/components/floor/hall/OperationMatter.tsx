@@ -13,6 +13,7 @@ import { at, atArr, atNum, atStr, num } from './json';
 import o from './Ops.module.css';
 import ui from './ui.module.css';
 import { PickStamp } from '@/components/floor/provenance/PickStamp';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export const REVIEW_CHOICES = [['recheck', 'Request recheck', 'Ask for fresh evidence.'], ['review', 'Mark reviewed', 'Leave the failed result on record.']] as const;
 
@@ -20,9 +21,11 @@ function ReviewChoices({ q, pick }: Pick<MatterProps, 'q' | 'pick'>) {
   return (
     <div className={o.review}>
       {REVIEW_CHOICES.map(([id, name, hint], i) => (
-        <button key={id} type="button" className={`${ui.btn} ${o.choice}`} aria-pressed={q.pick === id} title={hint} data-pick={id} onClick={() => pick(id)}>
+        <Tooltip key={id} content={hint} multiline>
+        <button type="button" className={`${ui.btn} ${o.choice}`} aria-pressed={q.pick === id} data-pick={id} onClick={() => pick(id)}>
           <kbd>{i + 1}</kbd>{name}
         </button>
+        </Tooltip>
       ))}
     </div>
   );

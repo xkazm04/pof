@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import css from './Dialog.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface HallDialogProps {
   title: string;
@@ -41,7 +42,7 @@ export function HallDialog({ title, wide, onClose, children, bodyClass = '', tes
       <div className={css.head}>
         <h2 id={id}>{title}</h2>
         <span className={ui.spacer} />
-        <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Close (Esc)" title="Close (Esc)" onClick={onClose}><Icon name="close" size={19} /></button>
+        <Tooltip content="Close (Esc)"><button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Close (Esc)" onClick={onClose}><Icon name="close" size={19} /></button></Tooltip>
       </div>
       <div className={`${css.body} ${ui.scroll} ${bodyClass}`}>{children}</div>
     </dialog>

@@ -9,6 +9,7 @@ import { Prose } from './Prose';
 import { Badges, Marks, PickButton, type MatterProps } from './parts';
 import m from './Matters.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 /** The widest a tile is drawn in a row; the loupe asks for the full picture. */
 const TILE_W = 384;
@@ -60,11 +61,11 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
         <TileMedia v={v} media={media} compare={compare} clips={clips} />
         <div className={m.tilebody}>
           <div className={ui.between}><b className={`${ui.letter} ${m.letterSm}`}>{v.label}</b><Badges v={v} /></div>
-          <button type="button" className={`${ui.btn} ${m.summary}`} title={v.summary} onClick={() => compare(v.id, false)}>{headline(v.summary)}</button>
+          <Tooltip content={v.summary} multiline><button type="button" className={`${ui.btn} ${m.summary}`} onClick={() => compare(v.id, false)}>{headline(v.summary)}</button></Tooltip>
           {hours ? <span className={m.est}>{hours}{mb ? <><br />{mb}</> : null}</span> : null}
           <div className={m.fourfoot}>
             <PickButton id={v.id} n={i + 1} caption="Pick" pressed={chosen} onPick={pick} label={v.ref} className={m.pickSm} />
-            <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Note on ${v.ref}`} title={`Note on ${v.ref}`} aria-pressed={!!q.notes[v.id]} onClick={() => edit(v.id)}><Icon name="note" size={16} /></button>
+            <Tooltip content={`Note on ${v.ref}`}><button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`Note on ${v.ref}`} aria-pressed={!!q.notes[v.id]} onClick={() => edit(v.id)}><Icon name="note" size={16} /></button></Tooltip>
           </div>
         </div>
       </article>
@@ -77,7 +78,7 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
         <Badges v={v} className={m.badgesOver} />
         <div className={m.boardfoot}>
           <b className={`${ui.letter} ${m.letterSm}`}>{v.label}</b>
-          <button type="button" className={`${ui.btn} ${m.boardname}`} title={v.summary} onClick={() => compare(v.id, false)}>{headline(v.summary)}</button>
+          <Tooltip content={v.summary} multiline><button type="button" className={`${ui.btn} ${m.boardname}`} onClick={() => compare(v.id, false)}>{headline(v.summary)}</button></Tooltip>
           <PickButton id={v.id} n={i + 1} caption="Pick" pressed={chosen} onPick={pick} label={v.ref} className={m.pickSm} />
         </div>
       </article>
@@ -92,7 +93,7 @@ export function VariantTile({ v, i, total, pics, q, media, pick, compare, update
           <b className={`${ui.letter} ${m.letterSm}`}>{v.label}</b><Badges v={v} /><span className={ui.spacer} />
           <PickButton id={v.id} n={i + 1} caption="Pick" pressed={chosen} onPick={pick} label={v.ref} className={m.pickSm} />
         </div>
-        <button type="button" className={`${ui.btn} ${m.summary}`} title={v.summary} onClick={() => compare(v.id, false)}>{v.summary}</button>
+        <button type="button" className={`${ui.btn} ${m.summary}`} onClick={() => compare(v.id, false)}>{v.summary}</button>
         {!visual || total === 1 ? <Prose text={v.body} className={m.body} /> : null}
         {v.ownerNote ? <div className={ui.remark}>Your note · {v.ownerNote}</div> : null}
         {!compact ? (

@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { count } from './format';
 import css from './Rail.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface RailProps {
   docket: Docket;
@@ -63,13 +64,15 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
           <kbd>/</kbd>
         </label>
         {cats.length ? (
-          <label className={`${ui.btn} ${css.sort} ${v.area ? css.isset : ''}`} title="Filter list">
+          <Tooltip content="Filter list">
+          <label className={`${ui.btn} ${css.sort} ${v.area ? css.isset : ''}`}>
             <Icon name="filter" size={20} />
             <select aria-label="Filter list" value={v.area} onChange={(ev) => onView({ area: ev.target.value, search: '', id: '' })}>
               <option value="">All {v.tab === 'queue' ? 'groups' : v.tab === 'ops' ? 'kinds' : 'areas'}</option>
               {cats.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </select>
           </label>
+          </Tooltip>
         ) : null}
       </div>
       {v.search ? (
@@ -93,9 +96,11 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
       ) : null}
       {!v.search && stale ? (
         <div className={css.bulk}>
-          <button type="button" className={`${ui.btn} ${ui.bordered}`} disabled title="Open a review to request its recheck">
-            <Icon name="reset" size={16} /> Request rechecks
+          <Tooltip content="Open a review to request its recheck">
+          <button type="button" className={`${ui.btn} ${ui.bordered}`} disabled>
+            <Icon name="reset" size={16} /> Request rechecks<span className="sr-only">. Open a review to request its recheck.</span>
           </button>
+          </Tooltip>
         </div>
       ) : null}
       <div ref={listRef} className={`${css.list} ${ui.scroll}`}>
@@ -111,7 +116,7 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
               const settled = (e.kind === 'decision' && !!e.decision?.settled && !e.fresh) || (e.kind === 'voice' && e.voice?.state === 'picked') || !!rec;
               return (
                 <button key={e.id} type="button" className={`${ui.btn} ${css.item}`} data-role="hall-docket-item" data-entry={e.id}
-                  aria-current={cur} tabIndex={cur ? 0 : -1} title={`${e.name} · ${sub}`} onClick={() => onRow(e.id)}>
+                  aria-current={cur} tabIndex={cur ? 0 : -1} onClick={() => onRow(e.id)}>
                   <Thumb e={e} picture={picture} />
                   <span className={css.txt}><b>{e.name}</b><span>{sub}</span></span>
                   {cur ? <Icon name="right" size={17} /> : settled ? <Icon name="check" size={16} /> : null}

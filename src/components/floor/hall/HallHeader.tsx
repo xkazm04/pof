@@ -3,6 +3,7 @@ import { Icon, type IconName } from './Icon';
 import type { TabInfo, HallTab } from './queue';
 import css from './HallApp.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface HallHeaderProps {
   hallArt: string;
@@ -37,12 +38,14 @@ export function HallHeader({ hallArt, agentArt, pendingText, tabs, active, worki
         ))}
       </nav>
       <div className={css.team}>
-        <button type="button" className={`${ui.btn} ${css.teamBtn}`} onClick={onAgents} title="Agent activity and demo" aria-label={`${working} agents working: agent activity`}>
+        <Tooltip content="Agent activity and demo">
+        <button type="button" className={`${ui.btn} ${css.teamBtn}`} onClick={onAgents} aria-label={`${working} agents working: agent activity`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- theme art served as a plain file */}
           <img src={agentArt} alt="" />
           <span>{working} working</span>
           <Icon name="more" size={14} />
         </button>
+        </Tooltip>
       </div>
     </header>
   );

@@ -42,7 +42,7 @@ export function ConflictMatter({ e, d, q, media, pick, jump, compare }: MatterPr
                 </div>
                 {c.then ? <p>{c.then}</p> : null}
                 {base ? (
-                  <button type="button" className={`${ui.btn} ${ui.link} ${m.base}`} onClick={(ev) => { ev.stopPropagation(); jump(base.id); }} title={`Read the recorded ${base.name} answer`}>
+                  <button type="button" className={`${ui.btn} ${ui.link} ${m.base}`} onClick={(ev) => { ev.stopPropagation(); jump(base.id); }}>
                     <Icon name="link" size={15} /> View {base.name} answer <Icon name="right" size={14} />
                   </button>
                 ) : null}

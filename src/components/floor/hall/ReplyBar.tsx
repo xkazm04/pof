@@ -9,6 +9,7 @@ import { isPlainAnswer, isReadOnly, modesOf } from './reply';
 import { Icon } from './Icon';
 import w from './Work.module.css';
 import ui from './ui.module.css';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface ReplyBarProps {
   e: Entry;
@@ -66,17 +67,19 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
               </label>
             ) : <span className={w.mode}><Icon name="note" size={16} /> {current[1]}</span>}
             <textarea ref={noteRef} className={w.note} rows={1} aria-label={placeholder} placeholder={placeholder} value={q.note} onChange={(ev) => onNote(ev.target.value)} />
-            <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Expand editor" title="Expand editor" onClick={onExpand}><Icon name="expand" size={16} /></button>
+            <Tooltip content="Expand editor"><button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Expand editor" onClick={onExpand}><Icon name="expand" size={16} /></button></Tooltip>
           </div>
         )}
-        <button type="button" className={`${ui.btn} ${ui.skip}`} title="Skip for now (J)" onClick={onSkip}>Skip</button>
+        <Tooltip content="Skip for now (J)"><button type="button" className={`${ui.btn} ${ui.skip}`} onClick={onSkip}>Skip</button></Tooltip>
         <button type="button" className={`${ui.btn} ${ui.primary}`} disabled={!plan.valid || sending} onClick={onConfirm} data-testid="hall-confirm">
           {sending ? 'Sending…' : plan.label} <Icon name="arrow" size={18} />
         </button>
       </div>
-      <div className={w.says} data-testid="hall-says" title={plan.says}>
+      <Tooltip content={plan.says} multiline>
+      <div className={w.says} data-testid="hall-says">
         {plan.write ? null : <b>Not sent · </b>}{plan.says}
       </div>
+      </Tooltip>
     </div>
   );
 });
