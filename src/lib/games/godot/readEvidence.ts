@@ -122,5 +122,9 @@ export function readGodotEvidence(root: string, kind: GodotEvidenceKind, deps: R
   if (evidence.status === 'fail') {
     return { status: 'fail', detail: `${kind}: ${evidence.summary}${countsText(evidence)}`, reason: `${kind} failed at ${sha7(head)}: ${evidence.summary}`, evidence };
   }
+  // A writer that sets the wrong status must not certify a run with failures: the counts are the finer record.
+  if (evidence.counts && evidence.counts.failed > 0) {
+    return { status: 'fail', detail: `${kind}: ${evidence.summary}${countsText(evidence)}`, reason: `${kind} says pass at ${sha7(head)} but counts ${evidence.counts.failed} failed`, evidence };
+  }
   return { status: 'pass', detail: `${kind}: ${evidence.summary}${countsText(evidence)} at ${sha7(head)}`, evidence };
 }

@@ -157,6 +157,7 @@ Optional keys are omitted, never `null`; a `null` optional key is a malformed en
 | the game HEAD cannot be read (`git -C <root> rev-parse HEAD` failed) | `deferred`, the reason says so |
 | `commit` ≠ the game HEAD | `deferred`: "stale: evidence from <sha7>, HEAD <sha7>" |
 | `status: 'fail'` | `fail` |
+| `status: 'pass'` with `counts.failed` above 0 | `fail`: the file contradicts itself |
 | otherwise | `pass` |
 
 **L2 for a godot game.** `staticVerdictForGame` reads the `lint` and `unit-tests` evidence for any step
@@ -209,7 +210,7 @@ WP-H1. The general reader, `src/lib/games/evidence/readEvidence.ts` (server-only
 are the Godot reader's, in the same order: absent → deferred "no evidence yet"; unparseable, an unknown schema,
 a kind or gameId mismatch, a `null` optional or an envelope the contract refuses → fail (the reason names the
 contract issue path); HEAD unknown → deferred; stale commit → deferred "stale: evidence from <sha7>, HEAD
-<sha7>"; `status: 'fail'` → fail; else pass. One addition: the new format allows an abbreviated commit (7..64
+<sha7>"; `status: 'fail'`, or a pass that counts failures → fail; else pass. One addition: the new format allows an abbreviated commit (7..64
 hex), which names HEAD when HEAD starts with it (a legacy file always carries a full SHA, so its verdicts are
 unchanged). `godot/` stays in place as the legacy adapter (Build health, the harness gates).
 

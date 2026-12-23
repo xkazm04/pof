@@ -94,6 +94,13 @@ describe('readGodotEvidence verdicts', () => {
     expect(v.detail).toBe('unit-tests: 2 tests failed (10 passed, 2 failed, 0 skipped)');
   });
 
+  it('status pass with failed counts → fail: the file contradicts itself, so it certifies nothing', () => {
+    write('unit-tests', envelope({ kind: 'unit-tests', summary: 'done', counts: { passed: 10, failed: 3, skipped: 0 } }));
+    const v = read('unit-tests');
+    expect(v.status).toBe('fail');
+    expect(v.reason).toBe('unit-tests says pass at aaaaaaa but counts 3 failed');
+  });
+
   it('status pass at HEAD → pass, carrying the parsed evidence', () => {
     write('lint', envelope({ metrics: { warnings: 0 }, artifacts: ['lint.txt'] }));
     const v = read();
