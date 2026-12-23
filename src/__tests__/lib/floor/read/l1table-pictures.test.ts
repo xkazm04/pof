@@ -5,6 +5,7 @@ import { goneNote, rowPicture } from '@/lib/floor/read/l1/pictures';
 
 const named = (im: unknown) => (typeof im === 'object' && im !== null && 'path' in im && typeof im.path === 'string' ? im.path : undefined);
 vi.mock('@/lib/floor/read/l0/snapshotAreas', () => ({
+  goneCount: (_: unknown, ims: unknown[]) => { const all = ims.filter((im) => named(im)), gone = all.filter((im) => !named(im)?.startsWith('here/')).length; return gone ? `${gone} of ${all.length} picture files are gone from the game folder` : undefined; },
   namedImagePath: (_: unknown, im: unknown) => named(im),
   imagePath: (_: unknown, im: unknown) => (named(im)?.startsWith('here/') ? named(im) : undefined),
 }));

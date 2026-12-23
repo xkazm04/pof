@@ -4,7 +4,7 @@
  * still missing from the game.
  */
 import type { FloorGame } from '../game';
-import { imagePath, namedImagePath } from '../l0/snapshotAreas';
+import { goneCount, imagePath, namedImagePath } from '../l0/snapshotAreas';
 import { isPicture, keptCopy } from '../l2/assetPictures';
 
 export interface RowPicture { image?: string; imageFrom?: string }
@@ -21,10 +21,10 @@ export function rowPicture(game: FloorGame, image: unknown): RowPicture {
 
 /** The room's note when files are gone: how many, and how many of them a kept copy stands in for. */
 export function goneNote(game: FloorGame, images: readonly unknown[], rows: readonly RowPicture[]): string | undefined {
-  const named = images.map((im) => namedImagePath(game, im)).filter((p): p is string => !!p);
+  const count = goneCount(game, images);
+  if (!count) return undefined;
   const gone = images.filter((im) => namedImagePath(game, im) && !imagePath(game, im)).length;
-  if (!gone) return undefined;
   const kept = rows.filter((r) => r.imageFrom).length;
   const shown = !kept ? 'Poof kept no copy' : kept === gone ? 'shown from Poof\u2019s kept copies' : `${kept} shown from Poof\u2019s kept copies`;
-  return `${gone} of ${named.length} picture files are gone from the game folder, ${shown} (moved or deleted since the production was written; the agent rewrites the production to fix them)`;
+  return `${count}, ${shown} (moved or deleted since the agent listed them; the agent lists them again to fix it)`;
 }

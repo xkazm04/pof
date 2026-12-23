@@ -154,7 +154,7 @@ describe('dialogue, codex and missing rooms', () => {
       const g = { ...game(), root };
       const area = FloorL0Schema.parse(buildL0(g)).areas.find((a) => a.id === 'districts');
       expect(area?.items?.map((i) => i.image)).toEqual(['art/cellar.webp', undefined]);
-      expect(area?.note).toMatch(/^1 of 2 pictures .* first: art\/gone\.webp/);
+      expect(area?.note).toBe('1 of 2 picture files are gone from the game folder');
       expect(FloorL1Schema.parse(buildL1(g, 'districts')).rows.map((r) => r.image)).toEqual(['art/cellar.webp', undefined]);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

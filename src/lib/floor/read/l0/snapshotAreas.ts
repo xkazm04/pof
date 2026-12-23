@@ -63,19 +63,18 @@ export function imageServed(game: FloorGame, rel: string): boolean {
 /**
  * A snapshot image as a game path the media route serves, or undefined: a picture the production names but neither
  * place holds (deleted or moved in the game repo since the agent wrote it) is left out, never served as a 404; the
- * area's note counts them (`missingImagesNote`).
+ * area's note counts them (`goneCount`).
  */
 export function imagePath(game: FloorGame, image: unknown): string | undefined {
   const p = namedImagePath(game, image);
   return p && imageServed(game, p) ? p : undefined;
 }
 
-/** "N of M pictures ... are not in the game folder" for a list of image refs, or undefined when all are served. */
-export function missingImagesNote(game: FloorGame, images: readonly unknown[]): string | undefined {
+/** How many of the named pictures are gone, or undefined when all are served: the plan's note, and how the room's begins (`l1/pictures`). */
+export function goneCount(game: FloorGame, images: readonly unknown[]): string | undefined {
   const named = images.map((im) => namedImagePath(game, im)).filter((p): p is string => !!p);
-  const missing = named.filter((p) => !imageServed(game, p));
-  if (!missing.length) return undefined;
-  return `${missing.length} of ${named.length} pictures the production names are not in the game folder or Poof's area (moved or deleted since it was written, first: ${missing[0]}); the agent rewrites the production to fix them`;
+  const gone = named.filter((p) => !imageServed(game, p)).length;
+  return gone ? `${gone} of ${named.length} picture files are gone from the game folder` : undefined;
 }
 
 const metricValue = (v: unknown): number | string | undefined =>
@@ -91,7 +90,7 @@ function inventoryArea(game: FloorGame, inv: Inventory): Area {
     // `na` items count in the breakdown but are not listed as work (the plan's items are done / partial / todo).
     items: inv.items.flatMap((x) => (x.state === 'na' ? [] : [compact({ name: x.name, state: itemState(game, x) as Exclude<typeof x.state, 'na'>, act: x.act, note: trunc(x.note, 4000), image: imagePath(game, x.image) })])),
     source: `status snapshot production.inventory[${inv.id}]`,
-    ...(missingImagesNote(game, inv.items.map((x) => x.image)) ? { note: missingImagesNote(game, inv.items.map((x) => x.image)) } : {}),
+    ...compact({ note: goneCount(game, inv.items.map((x) => x.image)) }),
   };
 }
 
@@ -200,7 +199,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       id: 'characters', group: 'assets', label: 'Characters', state: 'measured',
       metrics: [{ label: 'characters', value: cs.length }, ...facet('visual'), ...facet('animation'), ...facet('sound')],
       roster: cs.map((c) => ({ ...compact({ id: c.id, name: c.name, role: c.role, image: imagePath(game, c.image) }), acts: c.acts ?? [] })),
-      ...(missingImagesNote(game, cs.map((c) => c.image)) ? { note: missingImagesNote(game, cs.map((c) => c.image)) } : {}),
+      ...compact({ note: goneCount(game, cs.map((c) => c.image)) }),
       source: 'status snapshot production.characters',
     });
   }

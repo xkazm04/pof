@@ -8,7 +8,6 @@ import type { Facet, FloorL0Area, FloorL1, Row } from '@/lib/floor/types';
 import { meetsTarget } from '@/lib/floor/model/target';
 import { compact, itemCoverage, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { imagePath } from '../l0/snapshotAreas';
 import { goneNote, rowPicture } from './pictures';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
 import { noteWords, questDocs } from '../l2/quest';
@@ -94,9 +93,10 @@ export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0A
     if (hasVoice) cov.voice = voiceCoverage(voices.get(c.id));
     // Keyed by the coverage column it explains, so a cell can show what stands behind its state.
     const detail = compact(Object.fromEntries(([['art', 'visual'], ['animations', 'animation'], ['audio', 'sound']] as const).map(([col, k]) => [col, trunc(items(k).map((i) => `${i.label.replace(/ \([A-Z][a-z]+[A-Z]\w*\)$/, '')}: ${itemCoverage(i.state)}`).join('; '), 4000)])));
-    return compact({ id: c.id, name: c.name, subtitle: trunc(c.role, 4000), role: trunc(c.role, 4000), acts: c.acts, image: imagePath(game, c.image), coverage: cov, detail }) as Row;
+    return compact({ id: c.id, name: c.name, subtitle: trunc(c.role, 4000), role: trunc(c.role, 4000), acts: c.acts, ...rowPicture(game, c.image), coverage: cov, detail }) as Row;
   });
-  return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: 'The characters in the game\'s status record, with the lore and the voice store.', real: true, kindHint: 'library', rows, facets };
+  const note = goneNote(game, cs.map((c) => c.image), rows);
+  return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: 'The characters in the game\'s status record, with the lore and the voice store.', real: true, kindHint: 'library', rows, facets, ...(note ? { note } : {}) };
 }
 
 /** Acts and beats as nested story rows; quest rows (with their own coverage) join their act. */

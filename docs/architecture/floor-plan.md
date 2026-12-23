@@ -39,7 +39,10 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
 - **Honest states.** `missing`, `unknown` and `not applicable` are three things. A number with no source is absent, never 0.
 - **A step's reason has one author.** `read/stepReason.ts` words why a production step stands where it does, for rooms and
   records alike. The check's original text stays with the record and is read under Sources only.
-- **A name has one author.** `read/recordName.ts` names a catalog row for the room, the record, Browse and Find.
+- **A name has one author.** `read/recordName.ts` names a catalog row for the room, the record, Browse and Find. Every room opens
+  under the plan's own label (`buildL1` passes it on), also after an agent renamed it.
+- **A gone picture has one sentence.** `goneCount` (`l0/snapshotAreas.ts`) for the plan, `goneNote` (`l1/pictures.ts`) for the room;
+  a row's picture is always `rowPicture`, which falls back to the copy Poof kept.
 - **A state has one word everywhere**: Done, Partial, Missing, Unknown, Not applicable; the check mark means Done only. A
   record's heading, its room row and the plan's tile must agree, and tests hold them to it. Decisions keep the Hall's own
   words (Proposed, Confirmed) through `DECISION_STATE`.

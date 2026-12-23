@@ -16,7 +16,7 @@ import type { AchievementsPart, CoverageState, EconomyEntry, StatusSnapshot } fr
 import type { FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { imagePath } from '../l0/snapshotAreas';
+import { goneNote, rowPicture } from './pictures';
 import { questVoices, type VoiceState } from '../l2/questVoice';
 import { voiceCoverage, voiceLines, voicesByCharacter } from '../sources';
 import { F } from './snapshot';
@@ -54,7 +54,7 @@ export function withEconomyRows(c: L1, prod: Prod | undefined): L1 {
   return {
     ...c,
     rows: [...c.rows, ...rows],
-    source: `${c.source} + status snapshot production.economy (setProduction${prod?.by ? `, by ${prod.by}` : ''})`,
+    source: `${c.source.replace(/\.$/, '')}, and the economy items in its status record${prod?.by ? `, written by ${prod.by}` : ''}.`,
     derivedNote: `The ${rows.length} economy items are read out of the decision cards' own sentences and the game's files (quoted on each). Only a value a source states is shown (${valued} of ${rows.length}); the rest stay empty with a reason.`,
   };
 }
@@ -68,15 +68,16 @@ export function achievementsCollection(game: FloorGame, part: AchievementsPart |
   if (!part) return null;
   const b = part.basis;
   const rows = part.items.map((a) => compact({
-    id: a.id, name: a.name, subtitle: a.description, image: imagePath(game, a.image), block: a.block, hidden: a.hidden, missable: a.missable,
+    id: a.id, name: a.name, subtitle: a.description, ...rowPicture(game, a.image), block: a.block, hidden: a.hidden, missable: a.missable,
     stat: a.stat?.id, goal: a.stat?.goal, trigger: a.trigger, iconBrief: a.iconBrief,
     coverage: { icon: COV[a.stages.icon], conditions: COV[a.stages.conditions], difficulty: a.stages.difficulty ? COV[a.stages.difficulty] : 'unknown', implemented: COV[a.stages.implemented] },
   }) as Row);
   const graded = part.items.some((a) => a.stages.difficulty);
+  const note = goneNote(game, part.items.map((a) => a.image), rows);
   return {
     gameId: game.id, node: 'achievements', title: area?.label ?? 'Achievements', real: true, kindHint: 'table',
-    source: `${part.source} (status snapshot production.achievements, setProduction)`,
-    rows,
+    source: `The achievements in the game's status record, read from ${part.source}`,
+    rows, ...(note ? { note } : {}),
     facets: [
       F('icon', 'Icon designed', b.icon, { measured: true }),
       F('conditions', 'Conditions', b.conditions, { measured: true }),
@@ -101,7 +102,6 @@ export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'
   if (!lines.length) return null;
   const said = questVoices(game);
   const voices = voicesByCharacter(game);
-  const ids = [...new Set(lines.map((l) => l.gameId))];
   const rows = lines.map((l) => {
     const text = l.text ?? undefined;
     const who = said.speaker(l.questId, l.speaker);
@@ -116,13 +116,13 @@ export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'
   });
   return {
     gameId: game.id, node: 'dialogue', title, real: true, kindHint: 'table',
-    source: `voice_lines + voice_takes + voice_voices (game ${ids.join(', ')})`,
+    source: 'The voice store: the game\'s lines, their takes and the voices cast for them.',
     rows,
     facets: [
-      F('written', 'Written', 'real: a voice_lines row with text', { measured: true }),
+      F('written', 'Written', 'real: the line has its words in the voice store', { measured: true }),
       F('voiced', 'Final voice', `real: the line's takes in the voice store and its sound file in the game (${rows.filter((r) => r.coverage.voiced === 'done').length} of ${rows.length} lines have an approved take; a recording nobody approved or a temporary voice is partial)`, { measured: true }),
-      F('speakerCast', 'Speaker voice cast', 'real: voice_voices status cast for the speaker id (candidates only -> partial, none -> missing)', { measured: true }),
+      F('speakerCast', 'Speaker voice cast', 'real: the voice store (the speaker\'s voice is cast: done; only candidates: partial; none: missing)', { measured: true }),
     ],
-    note: 'Dialogue and voice are a view of Quests (owner, 2026-12-21).',
+    note: 'Dialogue and voice are part of Quests.',
   };
 }
