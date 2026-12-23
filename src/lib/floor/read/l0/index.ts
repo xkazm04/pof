@@ -11,12 +11,11 @@
  */
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
-import { getSpendDashboard } from '@/lib/cli-spend-db';
 import { found, type FloorBuild } from '../serve';
 import { dependOn } from '../deps';
 import { perRead, type FloorGame } from '../game';
 import { createKeep } from '../keep';
-import { lanesOf } from '../sources';
+import { lanesOf, modelSpend } from '../sources';
 import { buildAgents } from '../hall/agents';
 import { catalogAreas, catalogsOf, LADDER_NAMES } from './catalogAreas';
 import { snapshotAreas } from './snapshotAreas';
@@ -24,7 +23,8 @@ import { applyStructure, storedStructure } from './structure';
 
 /** Studio-wide CLI spend: real, but not this game's cost (partial says what it is not). */
 export function llmCostArea(): FloorL0Area {
-  const s = getSpendDashboard();
+  const s = modelSpend();
+  if (!s) return { id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'no-source', metrics: [], note: 'What the studio spent on models could not be read' };
   return {
     id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'partial',
     metrics: [{ label: 'AI spend to date, all games', value: Math.round(s.totalCostUsd * 100) / 100, unit: 'USD' }],

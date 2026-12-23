@@ -21,6 +21,7 @@ import { readCombatLab, type SourceDir } from '@/lib/games/combatLab/readCombatL
 import { resolveSources } from '@/lib/games/combatLab/combatSources';
 import type { CombatTable, CombatTableKey } from '@/lib/games/combatLab/combatTypes';
 import { contractsLedger } from '@/lib/catalog/pipelines/contracts/contractsSync';
+import { getSpendDashboard } from '@/lib/cli-spend-db';
 import { floorDocRow, type FloorDoc } from '@/lib/game-status/floorWrites';
 import { parseJsonWith } from '@/lib/floor/door';
 import fs from 'node:fs';
@@ -89,6 +90,9 @@ export function combatTables(game: FloorGame): { gameId: string; tables: Partial
     return undefined;
   });
 }
+
+/** The whole studio's model spend, or undefined when its log can not be read (logged). */
+export const modelSpend = () => storeRead('the log of model runs', undefined, getSpendDashboard);
 
 /** Game ids that own a quest ledger today (`GET /api/games/[gameId]/quests` answers for these only). */
 export const QUEST_LEDGER_IDS: readonly string[] = ['gtai'];

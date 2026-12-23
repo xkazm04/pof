@@ -12,7 +12,6 @@ import { listEntitySummaries, type CatalogSummary } from '@/lib/catalog/headless
 import { seededEntities } from '@/lib/catalog/seed';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import { getAllFlows, DEFAULT_ITEMS } from '@/lib/economy/definitions';
-import { getSpendDashboard } from '@/lib/cli-spend-db';
 import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import { compact, roll, trunc } from '../derive';
 import type { RuleStep } from '@/lib/floor/model/l2/rules';
@@ -20,6 +19,7 @@ import { openBecause, stepReader } from '../l2/stepGrade';
 import type { FloorGame } from '../game';
 import { readable } from '../internalWords';
 import { recordName } from '../recordName';
+import { modelSpend } from '../sources';
 import { stepSaid } from '../l2/stepWords';
 import { decisionCards, F } from './snapshot';
 
@@ -234,8 +234,9 @@ export function economyFlowsCollection(game: FloorGame, area: FloorL0Area | unde
 export const MODEL_DECISIONS = ['ship.agents', 'ship.budget', 'tech.playtimeAi'] as const;
 
 /** The whole studio's model spend (partial: not this game's cost). */
-export function llmCostCollection(game: FloorGame, title = 'LLM involvement'): L1 {
-  const s = getSpendDashboard();
+export function llmCostCollection(game: FloorGame, title = 'LLM involvement'): L1 | null {
+  const s = modelSpend();
+  if (!s) return null;
   const cards = game.snapshot ? decisionCards(game, game.snapshot, MODEL_DECISIONS) : [];
   const usd = (n: number) => Math.round(n * 100) / 100;
   return compact({

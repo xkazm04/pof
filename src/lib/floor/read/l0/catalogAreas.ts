@@ -18,6 +18,7 @@ import { getAllFlows } from '@/lib/economy/definitions';
 import type { FloorL0Area } from '@/lib/floor/types';
 import { perRead, type FloorGame } from '../game';
 import { stepReader } from '../l2/stepGrade';
+import { storeRead } from '../storeRead';
 import { sharedRows } from './sharedCatalog';
 
 type Area = FloorL0Area;
@@ -81,12 +82,18 @@ export function catalogsOf(game: FloorGame): CatalogSummary[] {
   return all.filter((c) => ids.has(c.catalogId));
 }
 
+/** The stored results and reviews of a catalog's steps, or undefined when they can not be read (logged): never "none". */
+const laneResults = (catalogId: string) =>
+  storeRead(`the results of ${catalogId}`, undefined, () => ({ artifacts: listArtifactVerdicts(catalogId), verdicts: listVerdicts(catalogId) }));
+
 /**
  * What the lane is graded on: the stored results, read as the room reads them (`stepReader`). A stored pass that the room
  * shows as Partial is no proof here either: its newest review failed (not passed), or its own text says that it is blocked
  * or was never run (not checked). A passing review does not lift such a step. The stored rows and verdicts stay as they are.
  */
 function laneEvidence(catalogId: string) {
+  const stored = laneResults(catalogId);
+  if (!stored) return undefined;
   const read = stepReader(catalogId);
   const seen = new Map<string, ReturnType<typeof read>>();
   const at = (entityId: string, step: string) => {
@@ -95,12 +102,12 @@ function laneEvidence(catalogId: string) {
     return mine.at(step);
   };
   return {
-    artifacts: listArtifactVerdicts(catalogId).map((a) => {
+    artifacts: stored.artifacts.map((a) => {
       const x = a.status === 'pass' ? at(a.entityId, a.step) : undefined;
       if (!x || x.state === 'done') return a;
       return { ...a, status: x.verdict?.passed === false ? 'fail' as const : 'deferred' as const, reason: x.reason };
     }),
-    verdicts: listVerdicts(catalogId).filter((v) => v.verdict === 'fail' || at(v.entityId, v.step).state === 'done'),
+    verdicts: stored.verdicts.filter((v) => v.verdict === 'fail' || at(v.entityId, v.step).state === 'done'),
   };
 }
 
@@ -108,7 +115,9 @@ function laneEvidence(catalogId: string) {
 export function laneHealth(catalogId: string, label: string): Area['health'] {
   const steps = stepsFor(catalogId);
   if (!steps.length) return undefined;
-  const { artifacts, verdicts } = laneEvidence(catalogId);
+  const graded = laneEvidence(catalogId);
+  if (!graded) return undefined;
+  const { artifacts, verdicts } = graded;
   const lane = buildSwimlane(catalogId, label, steps, artifacts, verdicts);
   const rungs: Record<string, number> = Object.fromEntries(LADDER.map((r) => [r, 0]));
   let waiting = 0;
@@ -146,13 +155,14 @@ export function catalogAreas(game: FloorGame): Area[] {
     if (!c) continue;
     const [group, label, note] = CATALOG_AREA[id] ?? ['assets', c.label];
     const health = laneHealth(id, c.label), shared = sharedRows(game, id);
+    const said = !health && stepsFor(id).length ? 'The results of its production steps could not be read' : note;
     out.push({
       id, group, label, state: 'measured',
       metrics: [{ label: 'entities', value: c.entityCount, ...(health ? { breakdown: startedEntries(id) } : {}) }],
       ...(health ? { health } : {}),
       ...(shared ? { shared } : {}),
       source: `catalog ${id} (GET /api/catalog/pipelines; health from pipeline_artifacts + judge verdicts)`,
-      ...(note ? { note } : {}),
+      ...(said ? { note: said } : {}),
     });
   }
   const curves = byId.get('progression-curves');
