@@ -93,6 +93,15 @@ export function upsertLifecycle(rec: LifecycleRecord): LifecycleRecord {
   return getLifecycle(rec.catalogId, rec.entityId)!;
 }
 
+/**
+ * Drop one entity's lifecycle row: a summary of its steps, so it goes when nothing is left to sum up.
+ * Returns the real `changes()`.
+ */
+export function deleteLifecycle(catalogId: string, entityId: string): number {
+  ensureTable();
+  return getDb().prepare('DELETE FROM catalog_lifecycle WHERE catalog_id = ? AND entity_id = ?').run(catalogId, entityId).changes;
+}
+
 // ── Durable catalog entities ────────────────────────────────────────────────
 //
 // A user-created entity used to live ONLY in the browser (`catalogStore.addDraft`,

@@ -13,7 +13,8 @@ vi.hoisted(() => {
 });
 
 import { GET, POST, DELETE } from '@/app/api/catalog-entities/route';
-import { listEntities, deleteEntity, upsertEntity } from '@/lib/catalog-db';
+import { listEntities, deleteEntity, upsertEntity, getLifecycle, upsertLifecycle } from '@/lib/catalog-db';
+import { deleteArtifact, upsertArtifact } from '@/lib/pipeline-artifacts-db';
 import { seededEntities, codeSeededEntities } from '@/lib/catalog/seed';
 
 const CATALOG = 'bestiary';
@@ -146,6 +147,33 @@ describe('DELETE /api/catalog-entities', () => {
 
   it('requires both ids — there is no whole-catalog wipe surface', async () => {
     expect((await del(`catalogId=${CATALOG}`)).status).toBe(400);
+  });
+});
+
+describe('DELETE takes the lifecycle row of an entity that is gone', () => {
+  const stored = (entityId: string) => {
+    upsertEntity({ catalogId: CATALOG, entityId, source: 'user', entity: { id: entityId, catalogId: CATALOG, name: 'X', categoryPath: [], tags: [], lifecycle: 'planned', data: {} } as never });
+    upsertLifecycle({ catalogId: CATALOG, entityId, lifecycle: 'planned', ueAssets: [] });
+  };
+
+  it('a discarded entity leaves no lifecycle row behind', async () => {
+    stored('user-gone');
+    const body = await (await del(`catalogId=${CATALOG}&entityId=user-gone`)).json();
+    expect(body.data.deleted).toBe(1);
+    expect(getLifecycle(CATALOG, 'user-gone')).toBeNull();
+  });
+
+  it('keeps the row while artifacts still stand under it, and for an entity the code seeds', async () => {
+    stored('user-half-gone');
+    upsertArtifact({ catalogId: CATALOG, entityId: 'user-half-gone', step: 'Lore', data: {}, ueAssets: [], status: 'pass', tier: 'L0' });
+    await del(`catalogId=${CATALOG}&entityId=user-half-gone`);
+    expect(getLifecycle(CATALOG, 'user-half-gone')).not.toBeNull();
+    deleteArtifact(CATALOG, 'user-half-gone', 'Lore');
+
+    const seed = codeSeededEntities(CATALOG)[0].id;
+    stored(seed);
+    await del(`catalogId=${CATALOG}&entityId=${seed}`);
+    expect(getLifecycle(CATALOG, seed)).not.toBeNull();
   });
 });
 

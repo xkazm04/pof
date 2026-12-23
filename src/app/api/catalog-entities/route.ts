@@ -23,7 +23,8 @@
 import type { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { listEntities, listAllEntities, getEntity, upsertEntity, deleteEntity, type CatalogEntitySource } from '@/lib/catalog-db';
+import { listEntities, listAllEntities, getEntity, upsertEntity, deleteEntity, deleteLifecycle, type CatalogEntitySource } from '@/lib/catalog-db';
+import { listArtifacts } from '@/lib/pipeline-artifacts-db';
 import { codeSeededEntities, entityCollisions } from '@/lib/catalog/seed';
 import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
 import '@/lib/catalog/pipelines/registry.generated'; // side-effect: register all pipelines
@@ -191,7 +192,8 @@ export async function POST(req: NextRequest) {
 /**
  * DELETE /api/catalog-entities?catalogId=…&entityId=…
  *
- * Removes the entity ROW only, and reports the real `changes()` count. Its pipeline
+ * Removes the entity row, and its lifecycle row once nothing is left for that to describe (no seed in
+ * the code, no artifact), and reports the real `changes()` count of the entity row. Its pipeline
  * artifacts are a separate, already-existing purge (`DELETE /api/pipeline-artifacts`,
  * which removes the live row, its revisions and the judge verdicts in one transaction) —
  * the discard flow calls both so a discarded entity leaves nothing orphaned.
@@ -203,7 +205,11 @@ export async function DELETE(req: NextRequest) {
     const catalogId = req.nextUrl.searchParams.get('catalogId');
     const entityId = req.nextUrl.searchParams.get('entityId');
     if (!catalogId || !entityId) return apiError('catalogId and entityId are required', 400);
-    return apiSuccess({ deleted: deleteEntity(catalogId, entityId) });
+    const deleted = deleteEntity(catalogId, entityId);
+    // Only a delete that took something: an id nobody holds is not a request to clean up after it.
+    const gone = deleted > 0 && !codeSeededEntities(catalogId).some((e) => e.id === entityId) && !listArtifacts(catalogId, entityId).length;
+    if (gone) deleteLifecycle(catalogId, entityId);
+    return apiSuccess({ deleted });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'catalog-entities DELETE failed', 500);
   }

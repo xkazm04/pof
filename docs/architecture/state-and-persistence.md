@@ -406,7 +406,8 @@ version-controlled definition), and a colliding id is reported by `entityCollisi
 direct client DB write, and a code-seed id is refused 409); the browser store is the cache, and a
 draft the server did not accept is flagged `browserOnly` and rendered `BROWSER-ONLY` in the catalog
 tree. `deleteEntity` returns the real `changes()` count, and the lab's discard calls
-`DELETE /api/pipeline-artifacts` first so a discarded entity leaves no orphaned artifact rows.
+`DELETE /api/pipeline-artifacts` first so a discarded entity leaves no orphaned artifact rows. The
+entity's `catalog_lifecycle` row goes with it once no code seed and no artifact is left under that id.
 Reads use an explicit column list (never `SELECT *`).
 **The lab reads these rows back.** `usePersistedEntityHydration` (mounted in `LayoutLab`) calls
 `GET /api/catalog-entities?all=1` once and merges the rows into the draft cache through the pure
