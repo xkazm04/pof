@@ -13,6 +13,11 @@ interface RunOpts {
   maxPolls?: number;
 }
 
+/** Status reads in a row that may fail before the page gives up on a run it cannot see. */
+export const MAX_LOST_POLLS = 3;
+
+type JobStatus = { status: 'running' | 'done' | 'error'; result?: ExperimentResult; error?: string };
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function unwrap<T>(res: Response): Promise<T> {
@@ -30,12 +35,23 @@ export async function runExperimentJob(spec: ExperimentSpec, opts: RunOpts = {})
   // already refused at spawn (no POF_UE_UPROJECT, editor binary missing) still showed
   // "Launching UE 5.8…" for 30 s before reporting a failure that was known immediately.
   const budget = experimentPollBudget(spec, { pollMs: opts.pollMs, maxPolls: opts.maxPolls });
+  let lost = 0;
   for (let i = 0; i < budget.maxPolls; i++) {
-    const s = await unwrap<{ status: 'running' | 'done' | 'error'; result?: ExperimentResult; error?: string }>(
-      await f(`/api/experiment/status/${jobId}`),
-    );
-    if (s.status === 'done' && s.result) return { jobId, result: s.result };
-    if (s.status === 'error') throw new Error(s.error ?? 'experiment failed');
+    // A lost read is not a failed run: the editor works on, and reporting a failure here
+    // invites a second one beside it.
+    let s: JobStatus | null = null;
+    try {
+      s = await unwrap<JobStatus>(await f(`/api/experiment/status/${jobId}`));
+      lost = 0;
+    } catch (e) {
+      lost++;
+      if (lost >= MAX_LOST_POLLS) {
+        const why = e instanceof Error ? e.message : String(e);
+        throw new Error(`Lost track of run ${jobId} (${why}). It may still be running in Unreal: check the history before you start it again.`);
+      }
+    }
+    if (s?.status === 'done' && s.result) return { jobId, result: s.result };
+    if (s?.status === 'error') throw new Error(s.error ?? 'experiment failed');
     if (i < budget.maxPolls - 1) await sleep(budget.pollMs);
   }
   // Never a bare "timed out": say which ceiling was hit and what it was derived from.
