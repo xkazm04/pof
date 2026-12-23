@@ -64,7 +64,11 @@ export function readAsks(root: string): { asks: Ask[]; problems: DecisionProblem
   const asks: Ask[] = [];
   const problems: DecisionProblem[] = [];
   let names: string[];
-  try { names = fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.json')).sort(); } catch { return { asks, problems }; }
+  try { names = fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.json')).sort(); } catch (e) {
+    // No folder yet = nothing asked. Any other refusal hides questions, so it is named.
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') problems.push({ file: 'asks', reason: `the folder can not be listed: ${e instanceof Error ? e.message : 'read failed'}` });
+    return { asks, problems };
+  }
   for (const name of names) {
     try {
       const file = path.join(dir, name);

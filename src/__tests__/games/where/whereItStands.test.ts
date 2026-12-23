@@ -43,6 +43,14 @@ describe('readWhereItStands', () => {
     expect(w.problems).toEqual([expect.stringContaining('nights: n40: lanes.json is unreadable'), BROKEN_ASK]);
   });
 
+  it('an asks folder that can not be listed omits the figure instead of saying 0 open', async () => {
+    fs.rmSync(path.join(dec.root, 'asks'), { recursive: true });
+    fs.writeFileSync(path.join(dec.root, 'asks'), 'x');
+    const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });
+    expect(w.openDecisions).toBeUndefined();
+    expect(w.problems).toEqual([expect.stringContaining('decisions: asks:')]);
+  });
+
   it('an answers.json that can not be read omits the figure and says why, never every ask as open', async () => {
     fs.writeFileSync(path.join(dec.root, 'answers.json'), '{ nope');
     const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });

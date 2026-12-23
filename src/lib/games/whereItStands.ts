@@ -87,8 +87,8 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
   if (decisions) {
     try {
       const board = readDecisionsBoard(decisions, game.id, `/api/games/${game.id}/decisions`, now);
-      // Without the answers every ask looks open: the count is unknown, so the figure is left out and the reason is given.
-      if (!board.problems.some((p) => p.file === 'answers.json')) out.openDecisions = board.open.length;
+      // Without the answers every ask looks open, and without the folder none does: the count is unknown, so the figure is left out and the reason is given.
+      if (!board.problems.some((p) => p.file === 'answers.json' || p.file === 'asks')) out.openDecisions = board.open.length;
       problems.push(...board.problems.map((p) => `decisions: ${p.file}: ${p.reason}`));
     } catch (e) {
       problems.push(`decisions: ${e instanceof Error ? e.message : 'read failed'}`);

@@ -52,6 +52,15 @@ describe('readDecisionsBoard', () => {
   });
 });
 
+describe('an asks folder that can not be listed', () => {
+  it('is a named problem, not an empty board', () => {
+    fx = makeDecisionsFixture();
+    fs.rmSync(path.join(fx.root, 'asks'), { recursive: true });
+    fs.writeFileSync(path.join(fx.root, 'asks'), 'a file where the folder should be');
+    expect(readDecisionsBoard(fx.root, 'gtai', API).problems).toEqual([{ file: 'asks', reason: expect.stringContaining('can not be listed') }]);
+  });
+});
+
 describe('resolveMedia (the media door)', () => {
   it('serves only a path an ask lists, by option key and index', () => {
     fx = makeDecisionsFixture();

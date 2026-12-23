@@ -885,7 +885,8 @@ lists, looked up by base name.
 **Where it stands** (`readWhereItStands`, `GET .../where`). `main` = `git -C <game root> log -1
 --format=%h%x09%s%x09%cI main` through execFile (no shell, 5 s ceiling); `lastNight` = the newest night with a page
 (a newer one whose page can not be read is a line in `problems`);
-`openDecisions` = open asks on the decisions board; `artUnjudged` = images without keep/drop over every round. A reader
+`openDecisions` = open asks on the decisions board, omitted when `asks/` can not be listed or `answers.json` can not be
+read; `artUnjudged` = images without keep/drop over every round. A reader
 that fails (no game root, git error, nights or art root not on disk) adds a named line to `problems` and its figure is
 omitted (absent = unknown, never 0); a room the game does not declare is simply absent.
 
