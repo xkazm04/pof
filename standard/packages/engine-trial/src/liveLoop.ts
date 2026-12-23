@@ -2,6 +2,11 @@
 
 export const reasonOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
+/** What the 3D inspection page says when its view could not start, or stopped after it had been `shown`. */
+export const viewProblem = (error: unknown, shown: boolean): string => shown
+  ? 'The live view stopped: '+reasonOf(error)+'. Reload the page, or use Compare films.'
+  : 'The live view could not start: '+reasonOf(error)+'. Use Compare films to see the captured views.';
+
 /** Runs `step` once a frame while it answers true. A step that throws ends the loop, and `stopped` gets the reason. */
 export function runFrames(
   step: (now: number) => boolean, stopped: (why: string) => void,

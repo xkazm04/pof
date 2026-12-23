@@ -4,6 +4,7 @@
 import { createPoofExecutor } from '@pof-std/engine-exec-poof';
 import { emptyBatch, translateScale } from '@pof-std/engine-render3d';
 import type { Vec3 } from '@pof-std/engine-motion';
+import { viewProblem } from '../src/liveLoop.ts';
 import { courierActor } from '../src/rollActor.ts';
 import { course, DEG, playback } from '../src/rollScore.ts';
 import { standing } from '../src/rollStanding.ts';
@@ -172,8 +173,9 @@ async function loadPaint() {
 }
 
 const ex = createPoofExecutor();
+let shown = false;
 function failed(error:unknown) {
-  $('message').textContent = 'The live view needs WebGL2. Use Compare films to see the captured views.';
+  $('message').textContent = viewProblem(error,shown);
   console.error(error);
   ex.destroy();
 }
@@ -205,7 +207,7 @@ async function begin() {
     const result = ex.applyPoses!({ seq:frame,handles,jointCounts,matrices,boundsRadii });
     if (!result.ok) throw new Error(JSON.stringify(result));
     const f = daylight(camera(),viewport,frame,set.handle,'realistic-v1',tick<0 ? 0 : course(tick)[2]);
-    if (!ex.render(f).drawn) throw new Error('Presentation failed');
+    if (!ex.render(f).drawn) throw new Error(ex.stats().lastRenderError?.message ?? 'the frame could not be drawn');
     labels();
     dirty = false;
   }
@@ -220,6 +222,7 @@ async function begin() {
     requestAnimationFrame(update);
   }
   draw();
+  shown = true;
   $('message').textContent = '';
   requestAnimationFrame(update);
   window.addEventListener('pagehide',e=>{ if (!e.persisted) ex.destroy(); });

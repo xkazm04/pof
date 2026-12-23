@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { afterEach, expect, it, vi } from 'vitest';
-import { runFrames, showProblem } from '../src/liveLoop.ts';
+import { runFrames, showProblem, viewProblem } from '../src/liveLoop.ts';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -33,6 +33,12 @@ it('ends at a frame that cannot be drawn and says why', () => {
   }, stopped, f => queue.push(f)));
   expect(drive(queue)).toBe(3);
   expect(stopped.mock.calls).toEqual([['the graphics context was lost']]);
+});
+
+it('tells a view that stopped from one that could not start, each with its reason', () => {
+  expect(viewProblem(new Error('the WebGL2 context is lost'),true)).toBe('The live view stopped: the WebGL2 context is lost. Reload the page, or use Compare films.');
+  expect(viewProblem(new Error('the canvas gave no WebGL2 context'),false))
+    .toBe('The live view could not start: the canvas gave no WebGL2 context. Use Compare films to see the captured views.');
 });
 
 it('shows the reason inside the window, in the bar at the top', async () => {
