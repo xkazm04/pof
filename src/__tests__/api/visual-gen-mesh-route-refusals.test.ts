@@ -238,6 +238,9 @@ describe('mesh-split fields', () => {
 
 describe('ue-import fields', () => {
   const bad: ReadonlyArray<readonly [string, unknown]> = [
+    ['assetName', undefined],
+    ['assetName', '  '],
+    ['assetName', 'x'.repeat(65)],
     ['assetName', '../Crate'],
     ['assetName', 'SM Crate'],
     ['assetName', 7],
@@ -250,7 +253,7 @@ describe('ue-import fields', () => {
   ];
   for (const [field, value] of bad) {
     it(`refuses ${field}=${JSON.stringify(value)} before the editor launch`, async () => {
-      const res = await ueImport(json({ glbPath: glb, use: 'blocking', [field]: value }));
+      const res = await ueImport(json({ glbPath: glb, use: 'blocking', assetName: 'SM_Crate', [field]: value }));
       expect(res.status).toBe(400);
       expect((await res.json()).error).toContain(field);
       expectNothingStarted();

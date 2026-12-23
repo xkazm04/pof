@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { importAssetName, IMPORT_ASSET_NAME_ERROR } from '@/app/api/visual-gen/_lib/importAssetName';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { critiqueMesh, type CritiqueResult } from '@/lib/visual-gen/mesh-critique';
 import { gateRequestFor } from '@/lib/visual-gen/gate-request';
@@ -11,7 +12,6 @@ import { ASSET_CLASS_IDS } from '@/lib/visual-gen/polycount-presets';
 import { planUeImport, type CollisionUse } from '@/lib/visual-gen/ue-import-plan';
 
 const USES: CollisionUse[] = ['blocking', 'decorative', 'character'];
-const ASSET_NAME_RE = /^[A-Za-z0-9_]{1,64}$/;
 /** How many existing files the replace reason names before it just counts. */
 const NAMED_FILES = 3;
 
@@ -82,13 +82,8 @@ export async function POST(req: NextRequest) {
     }
     const use = body.use as CollisionUse;
 
-    const assetName = typeof body.assetName === 'string' ? body.assetName.trim() : '';
-    if (!ASSET_NAME_RE.test(assetName)) {
-      return apiError(
-        'assetName is required ([A-Za-z0-9_], at most 64 chars) — an unnamed import lands on the shared /Game/Generated/TripoSRMesh and replaces the last one',
-        400,
-      );
-    }
+    const assetName = importAssetName(body.assetName);
+    if (!assetName) return apiError(IMPORT_ASSET_NAME_ERROR, 400);
 
     if (body.components !== undefined && (!Number.isInteger(body.components) || body.components < 1)) {
       return apiError('components, when given, must be a positive integer', 400);
