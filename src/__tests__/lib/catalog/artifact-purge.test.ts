@@ -20,6 +20,7 @@ import {
   totalPurged,
 } from '@/lib/catalog/artifact-purge';
 import { upsertArtifact, listArtifacts, listRevisions } from '@/lib/pipeline-artifacts-db';
+import { getLifecycle, upsertLifecycle } from '@/lib/catalog-db';
 import { upsertVerdict, listVerdicts, listVerdictHistory } from '@/lib/status/judge-verdicts-db';
 import { RUBRIC_VERSION } from '@/lib/judge/rubrics';
 import { upsertCraftVerdict, listCraftVerdicts, listCraftVerdictHistory } from '@/lib/craft/craft-verdicts-db';
@@ -136,7 +137,7 @@ describe('synthetic fixture inventory + purge', () => {
     expect(inv.purged).toBe(false);
     expect(inv.entities.map((e) => e.entityId)).toEqual(['item-mcp-smoke', 'test-headless-mcp']);
     expect(inv.entities.find((e) => e.entityId === 'test-headless-mcp')!.counts)
-      .toEqual({ artifacts: 1, revisions: 1, verdicts: 1, verdictHistory: 2, craftVerdicts: 0, craftHistory: 0 });
+      .toEqual({ artifacts: 1, revisions: 1, verdicts: 1, verdictHistory: 2, craftVerdicts: 0, craftHistory: 0, lifecycle: 0 });
     expect(totalPurged(inv.total)).toBe(7);
 
     // A dry run must not delete: measuring twice gives the same answer.
@@ -158,5 +159,20 @@ describe('synthetic fixture inventory + purge', () => {
 
     // Purging an already-clean DB reports honest zeros rather than pretending to work.
     expect(totalPurged(purgeSyntheticFixtures().total)).toBe(0);
+  });
+
+  it('counts and removes the lifecycle row a fixture leaves, also when nothing else of it is left', () => {
+    const row = (entityId: string) => upsertLifecycle({ catalogId: CAT, entityId, lifecycle: 'wired', ueAssets: [] });
+    row('test-headless-mcp');
+    row('hero-real');
+
+    const inv = inventorySyntheticFixtures();
+    expect(inv.entities).toHaveLength(1);
+    expect(inv.entities[0]).toMatchObject({ entityId: 'test-headless-mcp', catalogIds: [CAT], counts: { artifacts: 0, lifecycle: 1 } });
+    expect(totalPurged(inv.total)).toBe(1);
+
+    expect(purgeSyntheticFixtures().total.lifecycle).toBe(1);
+    expect(getLifecycle(CAT, 'test-headless-mcp')).toBeNull();
+    expect(getLifecycle(CAT, 'hero-real')).not.toBeNull();
   });
 });

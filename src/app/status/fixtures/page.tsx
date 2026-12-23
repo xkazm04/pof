@@ -27,6 +27,7 @@ interface PurgeCounts {
   verdictHistory: number;
   craftVerdicts: number;
   craftHistory: number;
+  lifecycle: number;
 }
 interface FixtureEntity {
   entityId: string;
@@ -43,7 +44,7 @@ interface FixtureInventory {
 const ENDPOINT = '/api/pipeline-artifacts/purge-fixtures';
 
 /**
- * The six tables a produced step writes into (`PURGE_TABLES` in `@/lib/catalog/artifact-purge`),
+ * The tables a test entity leaves rows in (`FIXTURE_TABLES` in `@/lib/catalog/artifact-purge`),
  * in the order the report reads them. Row totals are summed from THIS list, so a column and the
  * total can never disagree about which tables count.
  */
@@ -54,6 +55,7 @@ const COLUMNS: { field: keyof PurgeCounts; label: string; table: string }[] = [
   { field: 'verdictHistory', label: 'Verdict log', table: 'judge_verdict_history' },
   { field: 'craftVerdicts', label: 'Craft', table: 'craft_verdicts' },
   { field: 'craftHistory', label: 'Craft log', table: 'craft_verdict_history' },
+  { field: 'lifecycle', label: 'Lifecycle', table: 'catalog_lifecycle' },
 ];
 
 const cell = { padding: 'var(--lab-s2)', textAlign: 'right' as const, fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)' };
@@ -140,8 +142,8 @@ export default function FixturesPage() {
       </div>
 
       <p style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-muted)', maxWidth: 880, marginBottom: 'var(--lab-s4)' }}>
-        Rows in your database that belong to <strong>test harness entities</strong>, not to your project. Every step writes
-        into four tables, so a fixture does too — this counts all four. The test suite no longer writes here (it runs
+        Rows in your database that belong to <strong>test harness entities</strong>, not to your project. One test
+        entity leaves rows in up to {COLUMNS.length} tables, and all of them are counted here. The test suite no longer writes here (it runs
         against a throwaway database), but whatever earlier runs left behind is still counted by anything that reads these
         tables directly. Reading this page changes nothing; the purge below is a separate, confirmed act.
       </p>
@@ -158,7 +160,7 @@ export default function FixturesPage() {
       {result && (
         <div role="status" data-testid="fixtures-purged" style={{ border: '1px solid var(--lab-ink)', padding: 'var(--lab-s3)', marginBottom: 'var(--lab-s4)', fontSize: 'var(--lab-fs-xs)' }}>
           <strong>Removed {rowTotal(result.total)} rows</strong> across {result.entities.length} fixture{result.entities.length === 1 ? '' : ' entities'} —{' '}
-          {COLUMNS.map((c) => `${result.total[c.field]} ${c.table}`).join(', ')}. These are the counts the database actually
+          {COLUMNS.map((c) => `${result.total[c.field] ?? 0} ${c.table}`).join(', ')}. These are the counts the database actually
           reported, not the number attempted.
         </div>
       )}

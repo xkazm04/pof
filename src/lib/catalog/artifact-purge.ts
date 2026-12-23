@@ -23,7 +23,9 @@
  *
  * It is also the machinery behind the fixture purge (see {@link inventorySyntheticFixtures}):
  * the test harness has been writing synthetic entities into the operator's real DB for
- * months, and removing them is a six-table job for exactly the same reason.
+ * months, and removing them is a six-table job for exactly the same reason. A fixture also
+ * leaves one `catalog_lifecycle` row per catalog. That table has no step column, so only the
+ * fixture purge clears it here; `DELETE /api/pipeline-artifacts` re-derives it from what is left.
  *
  * NOTHING here runs automatically. An operator may be mid-investigation with the fixture
  * rows on screen; the purge is an action they take, never a boot-time sweep.
@@ -42,11 +44,17 @@ export interface PurgeCounts {
   craftHistory: number;
 }
 
+/** What a whole fixture entity holds: the step tables plus its derived lifecycle row. */
+export interface FixtureCounts extends PurgeCounts {
+  lifecycle: number;
+}
+
 export const ZERO_PURGE: PurgeCounts = { artifacts: 0, revisions: 0, verdicts: 0, verdictHistory: 0, craftVerdicts: 0, craftHistory: 0 };
+const ZERO_FIXTURE: FixtureCounts = { ...ZERO_PURGE, lifecycle: 0 };
 
 /** Total rows across every purged table — what an operator means by "how much did that delete?" */
-export function totalPurged(c: PurgeCounts): number {
-  return c.artifacts + c.revisions + c.verdicts + c.verdictHistory + c.craftVerdicts + c.craftHistory;
+export function totalPurged(c: PurgeCounts & Partial<FixtureCounts>): number {
+  return c.artifacts + c.revisions + c.verdicts + c.verdictHistory + c.craftVerdicts + c.craftHistory + (c.lifecycle ?? 0);
 }
 
 export function addPurge(a: PurgeCounts, b: PurgeCounts): PurgeCounts {
@@ -72,6 +80,12 @@ const PURGE_TABLES: ReadonlyArray<{ table: string; field: keyof PurgeCounts }> =
   { table: 'judge_verdict_history', field: 'verdictHistory' },
   { table: 'craft_verdicts', field: 'craftVerdicts' },
   { table: 'craft_verdict_history', field: 'craftHistory' },
+];
+
+/** Every table a fixture entity leaves rows in, keyed by `(catalog_id, entity_id)`: the inventory and the purge read this one list. */
+const FIXTURE_TABLES: ReadonlyArray<{ table: string; field: keyof FixtureCounts }> = [
+  ...PURGE_TABLES,
+  { table: 'catalog_lifecycle', field: 'lifecycle' },
 ];
 
 /**
@@ -116,18 +130,18 @@ export interface FixtureEntity {
   entityId: string;
   /** Which catalogs this fixture entity has rows in — a fixture usually spans many. */
   catalogIds: string[];
-  counts: PurgeCounts;
+  counts: FixtureCounts;
 }
 
 export interface FixtureInventory {
   entities: FixtureEntity[];
-  total: PurgeCounts;
+  total: FixtureCounts;
   /** `true` when these numbers are what WAS deleted; `false` when they are what WOULD be. */
   purged: boolean;
 }
 
 /**
- * Every entity id present in any of the six tables that {@link isSyntheticEntity} calls a
+ * Every entity id present in any of {@link FIXTURE_TABLES} that {@link isSyntheticEntity} calls a
  * fixture.
  *
  * The predicate is READ FROM the shared function rather than re-expressed as a SQL `LIKE`.
@@ -139,7 +153,7 @@ export interface FixtureInventory {
 function syntheticEntityIds(): string[] {
   const db = getDb();
   const ids = new Set<string>();
-  for (const { table } of PURGE_TABLES) {
+  for (const { table } of FIXTURE_TABLES) {
     if (!tableExists(table)) continue;
     for (const row of db.prepare(`SELECT DISTINCT entity_id FROM ${table}`).all() as { entity_id: string }[]) {
       if (isSyntheticEntity(row.entity_id)) ids.add(row.entity_id);
@@ -151,7 +165,7 @@ function syntheticEntityIds(): string[] {
 function catalogsOf(entityId: string): string[] {
   const db = getDb();
   const ids = new Set<string>();
-  for (const { table } of PURGE_TABLES) {
+  for (const { table } of FIXTURE_TABLES) {
     if (!tableExists(table)) continue;
     for (const row of db
       .prepare(`SELECT DISTINCT catalog_id FROM ${table} WHERE entity_id = ?`)
@@ -162,16 +176,21 @@ function catalogsOf(entityId: string): string[] {
   return Array.from(ids).sort();
 }
 
-function countEntity(entityId: string): PurgeCounts {
+function countEntity(entityId: string): FixtureCounts {
   const db = getDb();
-  const counts: PurgeCounts = { ...ZERO_PURGE };
-  for (const { table, field } of PURGE_TABLES) {
+  const counts: FixtureCounts = { ...ZERO_FIXTURE };
+  for (const { table, field } of FIXTURE_TABLES) {
     if (!tableExists(table)) continue;
     const row = db.prepare(`SELECT count(*) AS c FROM ${table} WHERE entity_id = ?`).get(entityId) as { c: number };
     counts[field] = row.c;
   }
   return counts;
 }
+
+const sumFixtures = (entities: readonly FixtureEntity[]): FixtureCounts => entities.reduce<FixtureCounts>(
+  (acc, e) => ({ ...addPurge(acc, e.counts), lifecycle: acc.lifecycle + e.counts.lifecycle }),
+  { ...ZERO_FIXTURE },
+);
 
 /**
  * What a fixture purge WOULD remove — the dry run. Reads only; writes nothing.
@@ -188,13 +207,13 @@ export function inventorySyntheticFixtures(): FixtureInventory {
   }));
   return {
     entities,
-    total: entities.reduce((acc, e) => addPurge(acc, e.counts), { ...ZERO_PURGE }),
+    total: sumFixtures(entities),
     purged: false,
   };
 }
 
 /**
- * Delete every synthetic fixture entity from all six tables and report, per entity and per
+ * Delete every synthetic fixture entity from all of {@link FIXTURE_TABLES} and report, per entity and per
  * table, the rows that ACTUALLY went (`changes()`), so the operator can reconcile the result
  * against the dry run they approved.
  *
@@ -209,8 +228,8 @@ export function purgeSyntheticFixtures(): FixtureInventory {
   const entities: FixtureEntity[] = [];
   const run = db.transaction(() => {
     for (const entityId of ids) {
-      const counts: PurgeCounts = { ...ZERO_PURGE };
-      for (const { table, field } of PURGE_TABLES) {
+      const counts: FixtureCounts = { ...ZERO_FIXTURE };
+      for (const { table, field } of FIXTURE_TABLES) {
         if (!tableExists(table)) continue;
         counts[field] += db.prepare(`DELETE FROM ${table} WHERE entity_id = ?`).run(entityId).changes;
       }
@@ -221,7 +240,7 @@ export function purgeSyntheticFixtures(): FixtureInventory {
 
   return {
     entities,
-    total: entities.reduce((acc, e) => addPurge(acc, e.counts), { ...ZERO_PURGE }),
+    total: sumFixtures(entities),
     purged: true,
   };
 }
