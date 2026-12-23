@@ -19,7 +19,9 @@ export async function expandAllCategories(page: Page): Promise<void> {
   for (let i = 0; i < 30; i++) {
     const collapsed = tree.locator('button[aria-expanded="false"]');
     if ((await collapsed.count()) === 0) break;
-    await collapsed.first().click();
+    // A category can open by itself between the count and the click (the stored tree state arrives after the first
+    // render), and a click on one that is no longer collapsed would wait for the whole test. The loop looks again.
+    await collapsed.first().click({ timeout: 2_000 }).catch(() => undefined);
   }
 }
 
