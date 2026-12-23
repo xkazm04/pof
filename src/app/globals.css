@@ -100,12 +100,16 @@
   --card-gap: 12px;
   --section-gap: 16px;
 
-  /* Type scale */
-  --text-2xs: 0.625rem;  /* 10px — mono labels, badges, timestamps */
+  /* Type scale (the 10px step, --text-2xs, is in the @theme block below: Tailwind makes its class from there) */
   --text-xs:  0.75rem;   /* 12px — secondary labels, descriptions */
   --text-sm:  0.875rem;  /* 14px — body text, button labels */
   --text-base: 1rem;     /* 16px — section headers */
   --text-lg:  1.25rem;   /* 20px — page titles */
+}
+
+/* The one size Tailwind does not have by itself. Static: .md-code-block reads it too. */
+@theme static {
+  --text-2xs: 0.625rem;  /* 10px — mono labels, badges, timestamps */
 }
 
 @theme inline {
@@ -151,7 +155,6 @@
   --color-accent-blue-bold: var(--accent-blue-bold);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-size-2xs: var(--text-2xs);
   --transition-duration-fast: var(--duration-fast);
   --transition-duration-base: var(--duration-base);
   --transition-duration-slow: var(--duration-slow);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * `text-2xs` makes no CSS rule (the theme names it under a key Tailwind 4 does not read), so text that carries it
- * takes whatever size its surroundings have. Code, failure messages and headings state a size that exists.
+ * `text-2xs` is 10px and meant for counts, badges and labels. Code, failure messages and headings are read, so
+ * they are 12px or more.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';

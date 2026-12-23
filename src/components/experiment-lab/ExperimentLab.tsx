@@ -199,7 +199,7 @@ export function ExperimentLab() {
             <option value="">Off: no visual check</option>
             {VISUAL_CHECK_MODES.map((m) => <option key={m} value={m}>{VERIFY_MODE_LABELS[m]}</option>)}
           </select>
-          <p id="experiment-verify-hint" className="mt-1 text-2xs text-text-muted">
+          <p id="experiment-verify-hint" className="mt-1 text-xs text-text-muted">
             Runs the server-owned vision check for the chosen mode on the captured frame. If the judge
             can&apos;t run (no key, an API error), the result is <em>deferred</em> with the reason, never a fail.
           </p>
@@ -222,7 +222,7 @@ export function ExperimentLab() {
         />
         <span>
           Run anyway if an editor is already open
-          <span id="experiment-allow-editor-hint" className="block text-2xs text-text-muted">
+          <span id="experiment-allow-editor-hint" className="block text-xs text-text-muted">
             By default a live UnrealEditor blocks the run and PoF explains why. It will never kill an editor it
             did not start. Ticking this launches a second instance beside yours: it commonly fails to start or
             fights the first for project file locks. Your open editor is left untouched either way.
@@ -285,7 +285,7 @@ export function ExperimentLab() {
           {result.logs.length > 0 && (
             <details>
               <summary className="cursor-pointer text-xs text-text-muted">log ({result.logs.length} lines)</summary>
-              <pre className="mt-1 max-h-64 overflow-auto rounded bg-surface p-2 font-mono text-2xs">{result.logs.join('\n')}</pre>
+              <pre className="mt-1 max-h-64 overflow-auto rounded bg-surface p-2 font-mono text-xs">{result.logs.join('\n')}</pre>
             </details>
           )}
         </section>

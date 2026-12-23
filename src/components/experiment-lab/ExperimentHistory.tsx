@@ -75,12 +75,12 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
 
   if (loading) return <LoadingRow label="Loading run history…" variant="inline" className="text-xs" />;
   if (loadError) return <InlineErrorRetry dense message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />;
-  if (runs.length === 0) return <p className="text-2xs text-text-muted">No past runs yet. Run an experiment to start the history.</p>;
+  if (runs.length === 0) return <p className="text-xs text-text-muted">No past runs yet. Run an experiment to start the history.</p>;
 
   return (
     <section className="space-y-3" aria-label="experiment history">
       <h2 className="text-sm font-semibold">History &amp; compare</h2>
-      <p className="text-2xs text-text-muted">Pick an A and a B run to see their results side by side.</p>
+      <p className="text-xs text-text-muted">Pick an A and a B run to see their results side by side.</p>
       <div className="max-h-56 space-y-1 overflow-auto">
         {runs.map((r) => (
           <div key={r.id} className="flex items-center gap-2 rounded bg-surface p-2 text-xs">
@@ -92,7 +92,7 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
                 being discovered as a broken image inside the compare view. */}
             {r.captureState === 'missing' && (
               <Tooltip multiline content={CAPTURE_GONE}>
-                <span className="rounded bg-amber-500/10 px-1 text-2xs text-amber-500">
+                <span className="rounded bg-amber-500/10 px-1 text-xs text-amber-500">
                   capture gone<span className="sr-only">. {CAPTURE_GONE}</span>
                 </span>
               </Tooltip>
@@ -149,7 +149,7 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
  */
 function MissingCaptureNote({ judged }: { judged: boolean }) {
   return (
-    <p className="rounded border border-amber-500/40 bg-amber-500/5 p-1.5 text-2xs text-amber-500">
+    <p className="rounded border border-amber-500/40 bg-amber-500/5 p-1.5 text-xs text-amber-500">
       Capture no longer on disk.
       {judged ? ' The visual verdict above is UNAUDITABLE: the frame it judged cannot be read again.' : ''}
     </p>
@@ -176,7 +176,7 @@ function CompareColumn({ run, slot }: { run: ExperimentRunDetail; slot: string }
         <span className="rounded bg-surface px-1.5 py-0.5 font-semibold">{slot}</span>
         <span className="text-text-muted">{Math.round(run.durationMs / 1000)}s</span>
       </div>
-      <div className="font-mono text-2xs text-text-muted [overflow-wrap:anywhere]">{run.label}</div>
+      <div className="font-mono text-xs text-text-muted [overflow-wrap:anywhere]">{run.label}</div>
       {runChips(run).map((c) => (
         <div key={c.key} className="flex flex-wrap items-center gap-1.5">
           {c.label && <span className="text-text-muted">{c.label}</span>}
@@ -185,10 +185,10 @@ function CompareColumn({ run, slot }: { run: ExperimentRunDetail; slot: string }
         </div>
       ))}
       {s && (
-        <div className="text-2xs text-text-muted">samples {s.sampleCount} · maxSpeed {s.maxSpeed.toFixed(0)} · disp {s.displacement.toFixed(0)} · montage {s.montagePlayed ? 'yes' : 'no'}</div>
+        <div className="text-xs text-text-muted">samples {s.sampleCount} · maxSpeed {s.maxSpeed.toFixed(0)} · disp {s.displacement.toFixed(0)} · montage {s.montagePlayed ? 'yes' : 'no'}</div>
       )}
       {Object.keys(run.markers).length > 0 && (
-        <pre className="overflow-x-auto rounded bg-surface p-1.5 font-mono text-2xs">{Object.entries(run.markers).map(([k, v]) => `${k}=${v}`).join('\n')}</pre>
+        <pre className="overflow-x-auto rounded bg-surface p-1.5 font-mono text-xs">{Object.entries(run.markers).map(([k, v]) => `${k}=${v}`).join('\n')}</pre>
       )}
       {run.captureState === 'present' && (
         // eslint-disable-next-line @next/next/no-img-element
