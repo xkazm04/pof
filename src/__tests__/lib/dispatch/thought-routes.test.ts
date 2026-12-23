@@ -7,11 +7,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const runner = vi.hoisted(() => ({ calls: [] as unknown[][] }));
+const runner = vi.hoisted(() => ({ calls: [] as unknown[][], stop: { ok: true, data: { stopped: true } } as { ok: boolean; error?: string; data?: unknown } }));
 vi.mock('@/lib/dispatch/runner', () => ({
   startThought: (...a: unknown[]) => { runner.calls.push(['start', ...a]); return { ok: false, error: 'the thought runner is not built yet' }; },
   continueThought: (...a: unknown[]) => { runner.calls.push(['continue', ...a]); return { ok: false, error: 'the thought runner is not built yet' }; },
-  stopThought: async (...a: unknown[]) => { runner.calls.push(['stop', ...a]); return { ok: false, error: 'the thought runner is not built yet' }; },
+  stopThought: async (...a: unknown[]) => { runner.calls.push(['stop', ...a]); return runner.stop; },
 }));
 vi.mock('@/lib/dispatch/recipes', () => ({
   defaultRecipe: () => null,
@@ -26,7 +26,7 @@ import { POST as resumePOST } from '@/app/api/games/[gameId]/thoughts/[id]/resum
 import { POST as writePOST } from '@/app/api/games/[gameId]/status/write/route';
 import { GET as statusGET } from '@/app/api/games/[gameId]/status/route';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
-import { patchThought } from '@/lib/dispatch/thoughtStore';
+import { getThought, patchThought } from '@/lib/dispatch/thoughtStore';
 import { mintGateToken } from '@/lib/voice/gate';
 
 const GAME = 'gtai';
@@ -98,9 +98,16 @@ describe('thoughts routes', () => {
     expect(res.status).toBe(200);
     expect(runner.calls.at(-1)).toEqual(['continue', GAME, id, 'resume']);
     expect((await cancelPOST(req(`/thoughts/${id}/cancel`, {}), ctx(id))).status).toBe(403);
+    // A merge that has begun can not be stopped: the thought is not called cancelled.
+    const could = runner.stop;
+    runner.stop = { ok: false, error: 'the thought is being merged into the game now' };
+    const late = await cancelPOST(req(`/thoughts/${id}/cancel`, {}, gated()), ctx(id));
+    expect([late.status, (await json(late)).error]).toEqual([409, 'the thought is being merged into the game now']);
+    expect(getThought(GAME, id)?.state).not.toBe('cancelled');
+    runner.stop = could;
     const c = await cancelPOST(req(`/thoughts/${id}/cancel`, {}, gated()), ctx(id));
     expect(c.status).toBe(200);
-    expect((await json(c)).data).toMatchObject({ thought: { state: 'cancelled' }, runner: 'the thought runner is not built yet' });
+    expect((await json(c)).data).toMatchObject({ thought: { state: 'cancelled' } });
     expect(runner.calls.at(-1)).toEqual(['stop', GAME, id]);
     expect((await cancelPOST(req(`/thoughts/${id}/cancel`, {}, gated()), ctx(id))).status).toBe(409);
     expect((await cancelPOST(req('/thoughts/t-00000000/cancel', {}, gated()), ctx('t-00000000'))).status).toBe(404);

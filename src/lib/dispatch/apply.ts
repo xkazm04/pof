@@ -7,6 +7,7 @@
  *  3. The merge runs FROM THE GAME'S MAIN CHECKOUT, and only when it is on the main branch with no tracked change
  *     (untracked files do not block: git itself refuses a merge that would overwrite one). Fast-forward when possible,
  *     else a merge commit; a conflict is aborted and reported. The branch is always kept.
+ * A cancel (`signal`) ends the running check and stops the step at any point before the merge.
  * The caller (the runner) moves the thought and removes the worktree; this module never touches the store.
  */
 import { exec } from 'node:child_process';
@@ -20,22 +21,26 @@ export const GATE_TIMEOUT_MS = 15 * 60_000;
 export const REASON_MAX = 400;
 
 export interface GateOutcome { code: number; output: string; timedOut: boolean }
-export type GateRun = (command: string, cwd: string, timeoutMs: number) => Promise<GateOutcome>;
+/** `signal` aborted = the owner cancelled: end the command now. */
+export type GateRun = (command: string, cwd: string, timeoutMs: number, signal?: AbortSignal) => Promise<GateOutcome>;
 
 /**
  * One gate through the platform shell; stdout and stderr together. The time limit is kept here, not by `exec`: its own
  * `timeout` ends only the shell on Windows, and the test runner under it would go on writing in the worktree.
  */
-export const runGateCommand: GateRun = (command, cwd, timeoutMs) => new Promise((resolve) => {
+export const runGateCommand: GateRun = (command, cwd, timeoutMs, signal) => new Promise((resolve) => {
   let timedOut = false;
   const child = exec(command, { cwd, windowsHide: true, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, CI: '1' } }, (e, stdout, stderr) => {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
     const output = `${stdout ?? ''}${stderr ? `\n${stderr}` : ''}`;
-    if (!e && !timedOut) return resolve({ code: 0, output, timedOut });
+    if (!e && !timedOut && !signal?.aborted) return resolve({ code: 0, output, timedOut });
     const code = typeof e?.code === 'number' ? e.code : 1;
     resolve({ code: code === 0 ? 1 : code, output: output || (e?.message ?? ''), timedOut });
   });
-  const timer = setTimeout(() => { timedOut = true; killProcessTree(child); }, timeoutMs);
+  const stop = () => { killProcessTree(child); };
+  const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
+  if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
 });
 
 /** `<head>: <tail of the output>`, cut to the contract's 400 characters. */
@@ -49,7 +54,7 @@ export function boundedReason(head: string, output = ''): string {
 
 export type ApplyOutcome =
   | { merged: true; mode: 'fast-forward' | 'merge'; head: string }
-  | { merged: false; stage: 'gate' | 'commit' | 'main-checkout' | 'merge'; reason: string };
+  | { merged: false; stage: 'gate' | 'commit' | 'main-checkout' | 'merge' | 'stopped'; reason: string };
 
 export interface ApplyInput {
   paths: ThoughtPaths;
@@ -59,7 +64,15 @@ export interface ApplyInput {
   gates: readonly string[];
 }
 
-export interface ApplyDeps { git?: GitRun; runGate?: GateRun; gateTimeoutMs?: number }
+export interface ApplyDeps {
+  git?: GitRun;
+  runGate?: GateRun;
+  gateTimeoutMs?: number;
+  /** Aborted = the owner cancelled: the running check is ended and nothing is merged. */
+  signal?: AbortSignal;
+  /** Called in the same step as the last look at `signal`, right before the merge: from here on it can not be stopped. */
+  onMerge?: () => void;
+}
 
 async function commitPending(worktree: string, message: string, git: GitRun): Promise<Result<boolean, string>> {
   const status = await git(worktree, ['status', '--porcelain']);
@@ -77,9 +90,13 @@ export async function applyThought(input: ApplyInput, deps: ApplyDeps = {}): Pro
   const timeout = deps.gateTimeoutMs ?? GATE_TIMEOUT_MS;
   const { paths, thoughtId, worktree } = input;
   const branch = thoughtBranch(thoughtId);
+  const { signal } = deps;
+  const stopped: ApplyOutcome = { merged: false, stage: 'stopped', reason: 'cancelled before the merge' };
 
   for (const command of input.gates) {
-    const r = await runGate(command, worktree, timeout);
+    if (signal?.aborted) return stopped;
+    const r = await runGate(command, worktree, timeout, signal);
+    if (signal?.aborted) return stopped;
     if (r.code !== 0) {
       const head = r.timedOut ? `gate \`${command}\` timed out` : `gate \`${command}\` exited ${r.code}`;
       return { merged: false, stage: 'gate', reason: boundedReason(head, r.output) };
@@ -97,6 +114,8 @@ export async function applyThought(input: ApplyInput, deps: ApplyDeps = {}): Pro
 
   const before = await git(paths.gameRoot, ['rev-parse', 'HEAD']);
   const ff = await git(paths.gameRoot, ['merge-base', '--is-ancestor', 'HEAD', branch]);
+  if (signal?.aborted) return stopped;
+  deps.onMerge?.();
   const merged = await git(paths.gameRoot, ['merge', '--no-edit', '-m', `Merge thought ${thoughtId}: ${input.thoughtTitle}`.slice(0, 200), branch]);
   if (!merged.ok) {
     await git(paths.gameRoot, ['merge', '--abort']);

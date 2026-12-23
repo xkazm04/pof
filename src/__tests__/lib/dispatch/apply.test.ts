@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { continueThought, setRunnerDeps, thoughtRunSettled } from '@/lib/dispatch/runner';
+import { continueThought, setRunnerDeps, stopThought, thoughtRunSettled } from '@/lib/dispatch/runner';
+import { runGit } from '@/lib/studio/worktree';
 import { boundedReason, runGateCommand } from '@/lib/dispatch/apply';
 import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
 import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos } from './dispatchFixture';
@@ -95,6 +96,44 @@ describe('apply', () => {
     } finally {
       repos.git(repos.game, 'checkout', '--', 'README.md');
     }
+  });
+
+  it('stopThought while the checks run: the check is ended, nothing is merged and the thought is left to the caller', async () => {
+    const store = new FakeStore();
+    const { id, worktree } = await applyingThought(store, ['slow check']);
+    const mainBefore = repos.git(repos.game, 'rev-parse', 'HEAD').trim();
+    let started = () => {};
+    const running = new Promise<void>((r) => { started = r; });
+    const undo = setRunnerDeps({
+      runGate: (_command, _cwd, _ms, signal) => new Promise((r) => {
+        signal?.addEventListener('abort', () => r({ code: 1, output: 'ended', timedOut: false }));
+        started();
+      }),
+    });
+    try {
+      expect(continueThought(GAME, id, 'apply').ok).toBe(true);
+      await running;
+      expect(await stopThought(GAME, id)).toEqual({ ok: true, data: { stopped: true } });
+    } finally { undo(); }
+    expect(store.get(id).thought.state).toBe('applying'); // the route cancels it in the store
+    expect(repos.git(repos.game, 'rev-parse', 'HEAD').trim()).toBe(mainBefore);
+    expect(fs.existsSync(worktree)).toBe(true);
+    expect(store.problems).toHaveLength(0);
+  });
+
+  it('stopThought once the merge has begun: refused, so the caller can not call merged work cancelled', async () => {
+    const store = new FakeStore();
+    const { id } = await applyingThought(store, []);
+    let stop: Promise<Awaited<ReturnType<typeof stopThought>>> | undefined;
+    const undo = setRunnerDeps({
+      git: (cwd, args, ms) => {
+        if (args[0] === 'merge') stop = stopThought(GAME, id);
+        return runGit(cwd, args, ms);
+      },
+    });
+    try { await apply(id); } finally { undo(); }
+    expect(await stop).toMatchObject({ ok: false });
+    expect(store.get(id).thought.state).toBe('done');
   });
 
   it('refuses to apply a thought that is not applying', () => {

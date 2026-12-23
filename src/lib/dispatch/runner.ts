@@ -113,6 +113,9 @@ interface RunCtx {
   stopping: boolean;
   /** The owner answered while this run's session was still closing: what `release` continues with. */
   next?: OwnerAnswer;
+  /** An apply: `stop` ends its running check; once `merging`, it can no longer be stopped. */
+  stop: AbortController;
+  merging?: boolean;
   done: Promise<void>;
   resolveDone: () => void;
 }
@@ -138,7 +141,7 @@ export function liveThoughtTurns(gameId?: string): number {
 function lock(gameId: string, thoughtId: string, job: RunCtx['job']): RunCtx {
   let resolveDone = () => {};
   const done = new Promise<void>((r) => { resolveDone = r; });
-  const ctx: RunCtx = { gameId, thoughtId, job, stopping: false, done, resolveDone };
+  const ctx: RunCtx = { gameId, thoughtId, job, stopping: false, stop: new AbortController(), done, resolveDone };
   runs.set(keyOf(gameId, thoughtId), ctx);
   return ctx;
 }
@@ -216,12 +219,16 @@ export function continueThought(gameId: string, thoughtId: string, why: OwnerAns
   }
 }
 
-/** Stop a running thought (cancel): abort the live turn, keep the worktree and branch. */
+/**
+ * Stop a running thought (cancel): abort the live turn, or the check an apply is running, and wait for the run to end.
+ * The worktree and branch stay. Refused once the merge has begun: work that is going into the game is not cancelled.
+ */
 export async function stopThought(gameId: string, thoughtId: string): Promise<Result<{ stopped: boolean }, string>> {
   const ctx = runs.get(keyOf(gameId, thoughtId));
   if (!ctx) return ok({ stopped: false });
-  if (ctx.job === 'apply') return err('the thought is applying (checks and merge); it cannot be stopped half-way');
+  if (ctx.merging) return err('the thought is being merged into the game now; it can no longer be cancelled');
   ctx.stopping = true;
+  ctx.stop.abort();
   if (ctx.executionId) deps.abortExecution(ctx.executionId);
   await ctx.done;
   return ok({ stopped: true });
@@ -394,8 +401,9 @@ async function runApply(ctx: RunCtx): Promise<void> {
   if (!wt.ok) return fail(`could not open the worktree: ${wt.error}`);
   const out = await applyThought(
     { paths: paths.data, thoughtId: t.id, thoughtTitle: t.title, worktree: wt.data.worktree, gates: rs.recipe.apply.gates },
-    { git: deps.git, runGate: deps.runGate },
+    { git: deps.git, runGate: deps.runGate, signal: ctx.stop.signal, onMerge: () => { ctx.merging = true; } },
   );
+  if (ctx.stopping && !out.merged) return; // cancelled: the caller moves the thought
   if (!out.merged) return fail(out.reason);
   const done = deps.patchThought(ctx.gameId, t.id, { state: 'done', reason: null });
   if (!done.ok) logger.warn(`[dispatch] ${t.id} merged but could not be marked done: ${done.error}`);

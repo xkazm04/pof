@@ -1,8 +1,8 @@
 /**
  * `POST /api/games/[gameId]/thoughts/[id]/cancel` - HUMAN GATED (`statusGateRefusal`): the owner cancels a live
  * thought. The runner stops its live turn first (`stopThought`, the worktree and branch are kept), then the thought
- * is `cancelled` (`cancelThought`). A runner that cannot stop does not block the cancel: the answer carries
- * `runner: "<why>"`. Answers `{ thought, runner? }`; an ended thought is a 409.
+ * is `cancelled` (`cancelThought`). A thought whose merge has begun can not be stopped: that is a 409 and nothing
+ * changes, so merged work is never called cancelled. Answers `{ thought }`; an ended thought is a 409.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
@@ -24,9 +24,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!cur) return apiError(`no thought ${JSON.stringify(id)} for ${gameId}`, 404);
     if (THOUGHT_ENDED.has(cur.state)) return apiError(`thought ${id} has ended (${cur.state}); nothing more can change on it`, 409);
     const stopped = await stopThought(gameId, id);
+    if (!stopped.ok) return apiError(stopped.error, 409);
     const r = cancelThought(gameId, id);
     if (!r.ok) return apiError(r.error, r.status);
-    return apiSuccess({ thought: r.data.thought, ...(stopped.ok ? {} : { runner: stopped.error }) });
+    return apiSuccess({ thought: r.data.thought });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'cancelling the thought failed', 500);
   }

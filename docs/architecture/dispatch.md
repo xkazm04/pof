@@ -52,14 +52,14 @@ Rules the store keeps (`thoughtStore.ts`):
 
 Four routes, each HUMAN GATED exactly like `.../status/actions`: a browser fetch carrying the Floor Plan's page token
 in `x-poof-gate` (`statusGateRefusal`), else 403. Bodies are validated with the contract schemas. Each calls the store,
-then the runner; **a runner refusal never fails the route**: the store write stands and the answer carries
+then the runner; **a runner refusal never fails the route** (except a cancel, below): the store write stands and the answer carries
 `runner: "<why>"`.
 
 | Route | Body | Store | Then the runner |
 | --- | --- | --- | --- |
 | `POST /api/games/[gameId]/thoughts` | `CreateThoughtBody { kind, text }` | `createThought` (the game must resolve) | `startThought` |
 | `POST .../thoughts/[id]/review` | `ReviewThoughtBody { action, partIndex, note?, itemId?, variantId? }` | `reviewThought` | on `next` `continue` / `apply`: `continueThought(gameId, id, 'apply' \| 'sent-back' \| 'approved')` |
-| `POST .../thoughts/[id]/cancel` | none | `cancelThought` (after the stop) | `stopThought` first (the worktree and branch stay) |
+| `POST .../thoughts/[id]/cancel` | none | `cancelThought` (after the stop) | `stopThought` first (the worktree and branch stay); a merge that has begun is a 409 and nothing changes |
 | `POST .../thoughts/[id]/resume` | none | only a `stuck` or `interrupted` thought, else 409 | `continueThought(gameId, id, 'resume')` |
 
 Review rules (`reviewThought`): the part must be the thought's current part and in `review`, else 409.
@@ -142,7 +142,8 @@ current part, the reason), never their items.
   game's main checkout is not clean; branch thought/<id> is ready to merge". Merged -> `done`, the worktree is
   removed (top-level junctions unlinked first, never `--force`), the branch is kept.
 - **Stop** (`stopThought`): aborts the live execution and waits for the run to end; the worktree stays; the route
-  cancels in the store. An apply cannot be stopped half-way.
+  cancels in the store. An apply is stopped while its checks run (the running check's processes are ended, nothing is
+  merged); once the merge has begun it is refused, so merged work is never called cancelled.
 - **Restart.** `instrumentation.ts` calls `markInterruptedThoughts()` once per process: every `running`/`applying`
   thought with no live run (all games, built-in + registered) -> `interrupted` "Poof restarted while this thought ran".
 - Honest limits: the fence detects after the turn, it does not prevent; another process changing the game's main
