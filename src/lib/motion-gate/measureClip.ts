@@ -101,6 +101,13 @@ export function measureClip(bytes: Uint8Array, opts: MeasureClipOptions = {}): R
   const gap = (j: number, k: number) => rel(last, j, k) - rel(0, j, k);
   let worst = 0;
   for (let j = 0; j < J; j++) worst = Math.max(worst, Math.hypot(gap(j, 0), gap(j, 1), gap(j, 2)));
+  // A clip that never moves scores 0 on every seam axis; only this tells it from a perfect loop.
+  let range = 0;
+  for (let t = 1; t < T; t++) {
+    for (let j = 0; j < J; j++) {
+      range = Math.max(range, Math.hypot(rel(t, j, 0) - rel(0, j, 0), rel(t, j, 1) - rel(0, j, 1), rel(t, j, 2) - rel(0, j, 2)));
+    }
+  }
   const velJump = (j: number, k: number) => (rel(1, j, k) - rel(0, j, k)) - (rel(last, j, k) - rel(last - 1, j, k));
   const travel = Math.hypot(root(last, 0) - root(0, 0), root(last, 1) - root(0, 1), root(last, 2) - root(0, 2));
 
@@ -122,6 +129,7 @@ export function measureClip(bytes: Uint8Array, opts: MeasureClipOptions = {}): R
       velJumpMm: rms(velJump, J) * MM,
       rootTravelMm: travel * MM,
       frames: T,
+      motionRangeMm: range * MM,
     },
     source,
   });
