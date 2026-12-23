@@ -326,8 +326,7 @@ functions (`reachability.ts`, `structure.ts`, `choices.ts`, `budgets.ts`, `varia
 exactly one of two codes: `UNDECLARED_TERMINAL` when it has **no way on** (no outgoing traversal edge, no
 enclosing container exit, not in `endings`) — a set difference, never also `NO_ENDING_REACHABLE` — and
 `NO_ENDING_REACHABLE` when it **has** a way on but no ending is reachable from it (a loop with no exit),
-grouped into regions. A node not reachable at all is `ORPHAN_NODE`, never either. Each structural code belongs
-to exactly one acceptance checker (`storyCheckers.ts`, `STORY_SLICE_CODES`); `info` findings never fail one.
+grouped into regions. A node not reachable at all is `ORPHAN_NODE`, never either.
 
 ### State pass — a bounded search, and its findings are **leads**
 
@@ -602,12 +601,8 @@ Stop button on `/story`) ends a waiting walk at once and a running one at its ne
 report, because a sample cut short is not the sample that was asked for.
 Jobs are in memory (the oldest finished ones evicted past 50); nothing is written to the database.
 
-Measured (2026-11-01, one worker, interleaved A/B against the pre-amendment walker, median of 5):
-2,000 walks over the 10,739-node `synthetic-scale` document in ~1.55 s (was ~1.33 s; the 256 walks
-caught in its DEAD1/DEAD2 loops are now two `LIVELOCK_LEAD`s instead of 256 truncations); over a
-10,000-node `generateStoryGraph` document (every walk crosses the whole chain, 17.7 M steps) in
-~4.5 s (was ~4.0 s). Budget: 30 s. The explicit zeros add 5 reach rows (155 bytes) to the
-10,739-node document's report at seed 1.
+Measured on 2026-11-01: 2,000 walks over a document of 10,739 nodes took about 1.5 s, and over a generated story of 10,000 nodes, where
+every walk crosses the whole chain, about 4.5 s. The budget is 30 s.
 
 ---
 
@@ -681,47 +676,28 @@ presents a state-altitude finding as proven.
 4. State `budgets` before authoring more nodes, not after.
 5. Optionally emit `evidence` from your own simulator. Without it, PoF's sampler supplies reach.
 
-PoF stores the result in project-scoped `story_*` tables and grades it through the `story-arcs`
-catalog pipeline; the graph's nodes link out to the `quests`, `dialog-trees`, `cutscenes`, `codex`
-and `factions` rows that realise them via `realises`.
+The nodes may link out to a game's records through `realises`.
 
-**What is live today (2026-11-01).** Import: `POST /api/story/graphs` (zod `storyGraphSchema`,
-operator-guarded; an unreadable `variables` block refuses the whole document; unknown kinds are kept
-and listed in `unknownKinds`; a declared `contentHash` that does not match is refused; `revision` is
-monotonic per `(project, graphId)`). Storage: one `story_graphs` table (`src/lib/story/story-db-conn.ts`),
-the full document as JSON, read, replaced and deleted by `(project, graphId)` (the row id is only a handle). Read: `GET /api/story/graphs[/:graphId]`, drawn by the Orrery at `/story`.
-`/story` reads the list and the body of one story (the active game's own when it has one, else the newest);
-another body is read when it is picked, and a story that cannot be read is named beside the one drawn.
-With no story stored, `/story` takes a `.json` file and sends it to the import route as it is (`StoryImport.tsx`); a refusal is
-shown as a headline and one line per place in the file (`importRefusal.ts` reads the wording of `formatStoryIssues`).
-`/story` follows the active game: with GTAI active it draws the derived GTAI campaign instead
-(`GET /api/games/gtai/story`, not stored; see game-workspaces.md, "Quest loop (GTAI)").
-Validate: `GET /api/story/findings` (every §8 structural code, `src/lib/story/validate.ts`). Walk:
-`POST /api/story/walk` -> 202 `{jobId}`, poll `GET /api/story/walk/:jobId` (§9a, background job). Catalog: the
-`story-arcs` row (Concept Brief, Story Graph graded by `storyGraphAcceptance`, Impact Walk — when the stored walk
-record is stale its verdict walks the CURRENT graph itself and names the record as old). Agents: `pof_story_graph`,
-`pof_story_findings`, `pof_story_walk`, `pof_story_import` (`tools/pof-mcp`). Orrery: the Walk control polls a job, merges
-sampled evidence UNDER imported evidence (`mergeEvidence`), marks stale/unverified cells, and lists walker findings as a
-separate "Leads - reproduce before trusting" group. What is not built is listed under "Still open" below.
+## 13. What Poof does with a graph
 
-**On a phone** (720 px and under, the width at which the Floor Plan folds) `/story` shows one pane at a time. The map has the whole
-width; the inspector is a bar under it (Inspect, Audit, Open) and opens over the map. A tab, the reading guide and a tap on a line
-open it; Close or Esc brings the map back with its zoom and place. The walk result folds to its "sampled" label. All of it is
-`orrery/themes/phone.css`, which reads `data-record` and `data-fold`; a wider window gets none of it. Two fingers
-zoom the wheel at the point between them (`pinchCamera`), at any width.
+| Step | Where |
+|---|---|
+| **Import** | `POST /api/story/graphs`, for the owner or an agent (`pof_story_import`). Refused: a `variables` block that cannot be read, a declared `contentHash` that does not match, an older `revision` for its `(project, graphId)`, or a used one with other content. Unknown kinds are kept and listed in `unknownKinds`. `/story` with nothing stored takes a `.json` file, and a refusal reads as a headline and one line per place in the file (`importRefusal.ts`). |
+| **Store** | the table `story_graphs` (`src/lib/story/story-db-conn.ts`): the whole document as JSON, by `(project, graphId)`; the row id is only a handle |
+| **Read** | `GET /api/story/graphs`, and one body at `GET /api/story/graphs/<graphId>` (`pof_story_graph`) |
+| **Validate** | `GET /api/story/findings` (`pof_story_findings`): every structural code of §8, from `src/lib/story/validate.ts` |
+| **Walk** | `POST /api/story/walk`, then `GET /api/story/walk/<jobId>` (`pof_story_walk`), §9a |
+| **Draw** | `/story`, an orrery (`src/components/story/orrery/`, `src/lib/story/orrery/`) |
 
-**Amendments resolved (2026-11-02):** an edge's writes are made by its source node (§5); `mode: "all"` for parallel
-`then` threads, one-of by default (§5, §9a); lower `precedence` wins (§6); `endings[].floor`, a number or a per-cohort
-record (§6); six structural codes for the MUSTs that had none, and the NO_ENDING_REACHABLE / UNDECLARED_TERMINAL
-partition (§8); `LIVELOCK_LEAD` (§8, §9a); an explicit `0` is a measured zero and absence is unmeasured (§9); mixed-status
-presentation and the cohort union (§9); container exit on the "last line" (§9a); one engine name, `pof-walker@1`.
-Reach paging is a transport concern, not a format rule: the API and MCP tools cap their payloads themselves.
+The routes and the agent's tools cap how much they send; the format does not know about it.
 
-**Resolved since (2026-11-02, second pass):** a gate's unguarded `then` is its default ("else") branch and a gate must still
-branch (§4, §8); `INFLUENCES_UNSUPPORTED` (§8); an unknown `profile.nodeClasses[].coreKind` is reported under `UNKNOWN_KIND` (§8);
-the wheel marks stale (dashed) and unverified (dotted) cells (§9).
+`/story?g=<game>` draws the campaign that Poof composes from the game's quest packages when it has them ([game-workspaces.md](game-workspaces.md),
+"Quest packages"); that one is not stored. Otherwise it draws the newest imported story, and another is read when it is picked. The Walk control
+merges what it sampled **under** imported evidence (`mergeEvidence`), marks stale and unverified cells, and lists the walker's findings apart, as
+leads to reproduce.
 
-**Still open:** the top-left "reach unverified · graphHash null" badge only checks whether runs are pinned, so it cannot say
-"stale" for a plain document; a produce path that can read sibling steps; per-node `story_*` tables; whether `synthetic-scale`'s
-96 decorative `influences` edges and `mage-arena` G2 (three unguarded `then`, nothing guarded) should be fixed in those documents
-(they are true findings; the fix belongs to the producers).
+**On a phone** (720 px and under, the width at which the Floor Plan folds) `/story` shows one pane at a time. The map has the whole width; the
+inspector is a bar under it (Inspect, Audit, Open) and opens over the map. Close or Esc brings the map back with its zoom and place. Two fingers zoom at the
+point between them, at any width. The styles are `orrery/themes/phone.css`.
+
+**Open:** the badge on the map that says reach is unverified only checks whether runs are pinned, so it cannot say "stale" for a plain document.

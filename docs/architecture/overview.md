@@ -1,69 +1,68 @@
 # Architecture overview
 
-PoF (Pillars of Fortune) is a **Next.js 16 / React 19 web app that drives UE5 ARPG game development**. It holds the *authoring* truth (designs, checklists, generated specs, acceptance verdicts) in SQLite, dispatches **Claude Code CLI** sessions to produce real engine artifacts, and validates the result against the live **Unreal Engine 5.8** project through a companion bridge plugin.
+Poof (the package is still named `pof`) is a Next.js app that runs on the owner's computer. It gathers what is known about a
+game and shows it to the person who owns the game, who is often no developer. The work on the game is done by the owner's agent, a Claude
+Code session with its own tools for the engine.
 
-## The system at a glance
+| Poof does | Poof does not |
+|---|---|
+| **reads** a game: its files, its git history, the evidence its tools leave on disk | drive an engine or Blender, or write code into a game |
+| **takes** what agents report, with who said it and what proves it | make images, meshes, animations or C++ |
+| **shows** it on the Floor Plan | run builds or engine tests |
+| **asks** the owner in the Hall, and hands the answer to the agent | mark as proven what its maker says is done |
 
-```
-┌──────────────────────── PoF app — Next.js 16 / React 19 / Tailwind 4 ────────────────────────┐
-│  UI: Floor Plan + lab │  Module data     │  Prompt + CLI/Task system   │  Zustand stores       │
-│            └──────────────── event bus · Lifecycle · server jobs ────────────────┘             │
-└──────────────┬──────────────────────────────────────────────────────────┬─────────────────────┘
-               │ better-sqlite3 (server)                                    │ Claude Code CLI (stream-json)
-       ┌───────▼────────┐                                          ┌────────▼─────────┐
-       │ SQLite ~/.pof  │ ◄────── schema-down / content-up ──────► │  UE 5.8 project   │
-       │ pof.db (WAL)   │   app validates UE schema; content       │ (realized truth)  │
-       │ authoring SoR  │   flows app → UE via seeds / codegen     └────────┬─────────┘
-       └────────────────┘                                   PoF Bridge plugin :30040
-                                                          + headless UnrealEditor-Cmd
-```
+One rule stands behind it: **the agent that made a thing does not mark it proven.** Proven needs a file that Poof can read, from a
+commit that Poof can name. Why the app is cut this way: [floor-first-scope.md](floor-first-scope.md).
 
-**Two halves, one contract.** The app is the **system-of-record for intent** (what should exist, in what shape, and whether it passes). The UE project is the **realized truth** (compiled C++, DataTable rows, assets, maps). They meet at a locked **schema-down / content-up** contract: the app *validates against* the UE schema and never re-authors it; content flows app → UE via seed scripts and generated C++. See [`../catalog/WIRING-AND-ACCEPTANCE.md`](../catalog/WIRING-AND-ACCEPTANCE.md).
-
-## Subsystems
-
-| Subsystem | Doc | What it owns |
-|-----------|-----|--------------|
-| **UI shell** | [ui-shell.md](ui-shell.md) | The page at `/`: the game Cockpit with the Floor Plan ([floor-plan.md](floor-plan.md)) as its Overview, Studio, and Production (Category→Catalog→Entity tree + the Baseline composition screen + step rendering + the server-backed produce→persist→rollup loop + the UE bridge strip). |
-| **Module system** | [module-system.md](module-system.md) | The game-dev domains as data: the sub-module registry (checklists, knowledge tips), the feature dependency graph, and the per-module evaluator passes. Its screens were deleted 2026-12-22. |
-| **Prompts + CLI/tasks** | [prompts-and-cli.md](prompts-and-cli.md) | The composable prompt builder, the unified `CLITask`/`TaskFactory` abstraction, the `@@CALLBACK` result-capture flow, the server doors that start a Claude run, and skills packs. |
-| **State + persistence** | [state-and-persistence.md](state-and-persistence.md) | Zustand v5 stores (+ persist gotchas), the SQLite layer (`*-db.ts`), and the `{success,data}` API envelope (`apiFetch`/`tryApiFetch`). |
-| **Runtime patterns** | [runtime-patterns.md](runtime-patterns.md) | The typed event bus, the `Lifecycle` protocol, server jobs and schedules, and the enforced coding conventions. |
-| **Catalog pipeline** | [../catalog/index.md](../catalog/index.md) | The StepSpec chassis that turns a catalog "row" into a tested, UE-wired pipeline — the bulk of recent work. |
-| **UE integration** | [../ue5-companion-plugin-design.md](../ue5-companion-plugin-design.md) · [../catalog/L3-L4-RUNNER.md](../catalog/L3-L4-RUNNER.md) | The PoF Bridge plugin (HTTP on :30040) and the L3/L4 test-gate runner that drives headless verification. |
-
-## A catalog row's lifecycle (the spine)
-
-1. **Author** — a row is a `StepSpec[]` in `src/lib/catalog/pipelines/<catalogId>.ts`; it renders in the lab (Production) through the generic `ArchetypeStep` ([catalog](../catalog/index.md)).
-2. **Produce** — each step's Produce panel dispatches a CLI task (canon-injected prompt) or generator; the output is persisted to the `pipeline_artifacts` SQLite table via the `@@CALLBACK`/API path.
-3. **Accept** — each step derives a verdict on the acceptance ladder, L0 to L4 (L0 data · L1 selection · L2 static · L3 runtime · L4 visual). **Config-complete = L0–L2 pass or honest L3/L4 deferral.**
-4. **Verify (L3/L4)** — deferred runtime/visual gates drain through the test-gate runner against the live editor ([runner](../catalog/L3-L4-RUNNER.md)).
-5. **Gate** — content fidelity + wiring pass a blocking review ([quality gate](../catalog/QUALITY-GATE.md)) before the row is "done".
-
-## Tech stack
-
-Next.js 16 (App Router) · React 19.2 · Zustand 5 (persist) · better-sqlite3 (WAL, `serverExternalPackages`) · Tailwind CSS 4 · Vitest · TypeScript (strict) · `@/` → `src/` path alias. The UE side is UE 5.8 with the PoF Bridge editor plugin.
-
-## Where things live
+## How the parts meet
 
 ```
-src/
-  app/            Next routes + API handlers ({success,data} envelope)
-  components/
-    floor/        the Floor Plan
-    layout-lab/   the lab shell (cockpit, studio, Baseline, CatalogTree, ArchetypeStep, …)
-    status/ · story/ · studio-3d/ · sim/   the other pages
-  lib/
-    catalog/      the pipeline chassis: pipelines/, acceptance/, canon/, stepSpec.ts
-    test-gate-runner/  the L3/L4 drain runner (bridge / spawn / visual executors)
-    prompts/      per-module prompt builders + prompt-builder.ts
-    claude-terminal/   cli-service.ts (spawns Claude Code)
-    *-db.ts       SQLite access per domain; db.ts is the singleton
-    event-bus.ts · lifecycle.ts · logger.ts · chart-colors.ts · constants.ts
-  stores/         Zustand stores
-  services/       projectTransition.ts
-  hooks/          useSuspend, useLeaveGuard, useDynamicTitle, usePofBridge
-  types/          api.ts, result.ts, modules.ts, event-bus.ts, pof-bridge.ts
+  owner (browser)                        owner's agent (Claude Code session)
+     |  /  /voice  /art  /story  /sim       |  pof-mcp tools, the Poof plugin
+     v                                      v
+  +---------------- Next.js app: pages and /api routes ----------------+
+  |  Floor Plan reads   status writes   Studio and council   thoughts  |
+  +------+--------------------+--------------------------+-------------+
+         |                    |                          |
+   game folders          ~/.pof/pof.db              hidden Claude runs
+   (read)                and media beside it        (thoughts, council seats)
 ```
 
-See [the documentation README](../README.md) for the full document map.
+- **The agent writes facts** (decisions, problems, evidence, assets, work, lore) through the pof-mcp tools, which call the same
+  routes as the pages.
+- **The owner's clicks** land at once and wait in an inbox that the agent reads on the owner's next message. The routes that record an
+  owner's answer take only the page's token.
+- **Poof starts a Claude process** in two cases only: a thought that the owner sent, and the seats of a council.
+
+## The parts
+
+| Part | Document | Code |
+|---|---|---|
+| Pages, work rooms, styling | [ui-shell.md](ui-shell.md) | `src/app`, `src/components`, `src/lib/shell` |
+| Floor Plan and Hall | [floor-plan.md](floor-plan.md) | `src/components/floor`, `src/lib/floor` |
+| The facts about a game: decisions, problems, evidence, assets, work | [project-status.md](project-status.md) | `src/lib/game-status` |
+| Games, their folders, and what is read from them (quests, voice, art, combat) | [game-workspaces.md](game-workspaces.md) | `src/lib/games`, `src/lib/voice` |
+| Explorations, rounds and council runs | [decision-studio.md](decision-studio.md) | `src/lib/decision-studio`, `src/lib/council` |
+| Thoughts: the owner's direction, worked by an agent in its own worktree | [dispatch.md](dispatch.md) | `src/lib/dispatch` |
+| Claude runs, prompts and models | [prompts-and-cli.md](prompts-and-cli.md) | `src/lib/claude-terminal` |
+| Database, media and browser storage | [state-and-persistence.md](state-and-persistence.md) | `src/lib/db.ts`, `src/stores` |
+| API envelope, who may write, coding rules | [runtime-patterns.md](runtime-patterns.md) | `src/lib/api-utils.ts`, `src/lib/api-auth.ts` |
+| The story map | [storygraph-standard.md](storygraph-standard.md) | `src/lib/story`, `src/components/story` |
+| Tests | [test-infrastructure.md](test-infrastructure.md) | `src/__tests__`, `vitest.config.ts` |
+
+`src/lib/catalog` (reading a reference game's sources into records) and `src/lib/seed-data` serve the `/zelda` learning loop and stored
+records, and no page of their own.
+
+## Beside the app
+
+| Folder | What it is |
+|---|---|
+| `tools/pof-mcp` | the tools an agent uses to talk to Poof |
+| `plugins/poof` | the Claude Code plugin that brings those tools and the instructions into a game's repo |
+| `standard/` | the Standard: the browser engine, the shared contracts, framework packs ([standard.md](standard.md)). The app imports its contracts and its command-line runner as `@pof-std/<package>`. |
+| `apps/marketplace` | the public site ([marketplace.md](marketplace.md)) |
+| `games/` | material of games that is kept here, such as `games/gtai` (quests, voices, art direction) |
+| `scripts/visual-gen`, `scripts/showcase-*`, `scripts/codex`, `tools/asset-gen`, `ue/PoFToolset` | an agent's own tools for Blender, Unreal and pictures ([asset-tools.md](../agents/asset-tools.md)). The app does not call them. |
+
+Built with Next.js 16 (App Router), React 19, Zustand 5, better-sqlite3, Tailwind CSS 4 and zod 4; checked with TypeScript 7 and
+Vitest.

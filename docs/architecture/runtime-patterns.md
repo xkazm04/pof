@@ -69,5 +69,5 @@ Two React 19 rules that catch people:
 
 ## Timers and polls
 
-Use `useSuspendableEffect` (`src/hooks/useSuspend.ts`) for a timer or a poll. It is `useEffect` that stops while a parent provides
-`SuspendContext = true`. No parent does today, so every pane counts as visible.
+A poll is a plain `useEffect` with an interval from `UI_TIMEOUTS`. It skips its turn while the tab is hidden
+(`document.visibilityState`) and clears its interval when the component goes.
