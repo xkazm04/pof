@@ -12,7 +12,7 @@ import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { isGameId } from '@/lib/games/registry';
-import { readPitch } from '@/lib/games/intake/files';
+import { readPitch } from '@/lib/catalog/intake/files';
 import { decideProposal, ingestIntakeCallback, listProposals } from '@/lib/game-intake-db';
 // Populates the pipeline registry through THIS route's import graph — the manifest check reads it.
 import '@/lib/catalog/pipelines/registry.generated';

@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import { builtInGame } from '@/lib/games/registry';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { runGit, SUBMODULE_TIMEOUT_MS, WORKTREE_ADD_TIMEOUT_MS, type GitRun } from '@/lib/studio/worktree';
 import { ok, err, type Result } from '@/types/result';
 

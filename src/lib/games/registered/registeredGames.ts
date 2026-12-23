@@ -21,7 +21,7 @@ import type { Result } from '@/types/result';
 import { builtInGame, isBuiltInGameId } from '@/lib/games/registry';
 import { BUILT_IN_GAME_IDS, isWellFormedGameId, type GameDef, type GameId } from '@/lib/games/types';
 import { builtInSummaries, summaryOf, type GameSummary } from '@/lib/games/gameSummary';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { readLaneTextOrNull } from '@/lib/games/laneJson';
 import { toGameDef } from './toGameDef';
 import {

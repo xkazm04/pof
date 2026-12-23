@@ -1,7 +1,7 @@
 'use client';
 
 import type { LabTheme } from '../theme';
-import type { IntakeDecision, IntakeStatus, StoredIntakeProposal } from '@/lib/games/intake/types';
+import type { IntakeDecision, IntakeStatus, StoredIntakeProposal } from '@/lib/catalog/intake/types';
 import type { StatusLevel } from '@/lib/status-token';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { DataTable } from '@/components/layout-lab/ui/DataTable';

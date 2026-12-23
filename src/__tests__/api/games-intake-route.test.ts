@@ -31,8 +31,8 @@ import { decideProposal, listProposals, syncGameDesign } from '@/lib/game-intake
 import { deleteRule, listRules, upsertRule } from '@/lib/project-rules-db';
 import { deleteEntity, getEntity, listEntities } from '@/lib/catalog-db';
 import { getDb } from '@/lib/db';
-import { PITCH_PLACEHOLDER_MARKER } from '@/lib/games/intake/files';
-import type { StoredIntakeProposal } from '@/lib/games/intake/types';
+import { PITCH_PLACEHOLDER_MARKER } from '@/lib/catalog/intake/files';
+import type { StoredIntakeProposal } from '@/lib/catalog/intake/types';
 
 const GAME_DIR = path.join(ROOT, 'games', 'gtai');
 const url = (gameId: string, sub = '') => `http://localhost/api/games/${gameId}/intake${sub}`;

@@ -18,7 +18,7 @@ import path from 'node:path';
 import { RecipeSchema, THOUGHT_KINDS, type Recipe, type ThoughtKind } from '@pof-std/contracts';
 import { err, ok, type Result } from '@/types/result';
 import { logger } from '@/lib/logger';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 
 /** Relative to the Poof repo root. */

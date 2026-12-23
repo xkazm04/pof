@@ -4,7 +4,7 @@
  * repo-relative). A round is one sub-folder; its name is held to a safe alphabet before it is joined to a path.
  */
 import path from 'node:path';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { GameDef, GameId } from '@/lib/games/types';
 
 type Env = Readonly<Record<string, string | undefined>>;

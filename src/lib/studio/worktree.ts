@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getGame } from '@/lib/games/registry';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import type { GameId } from '@/lib/games/types';
 import { STUDIO_SLUG } from '@/lib/studio/studioTypes';
 import { ok, err, type Result } from '@/types/result';

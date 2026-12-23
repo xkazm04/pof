@@ -16,7 +16,7 @@ vi.mock('next/font/google', () => {
 
 import { CanonIntakePanel, runBlockedReason } from '@/components/layout-lab/canon/canonIntakePanel';
 import { LAB_THEMES } from '@/components/layout-lab/theme';
-import type { StoredIntakeProposal } from '@/lib/games/intake/types';
+import type { StoredIntakeProposal } from '@/lib/catalog/intake/types';
 
 const t = LAB_THEMES[0];
 

@@ -23,7 +23,7 @@ import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
 import { CANON_PROFILES, DEFAULT_CANON_PROFILE, allShippedRules } from '@/lib/games/canonProfiles';
 import { canonTextHash, planCanonSync, toCanonDrift, type CanonDrift, type CanonRow, type CanonSyncPlan } from '@/lib/catalog/canon/canonSync';
 import { GAME_IDS, type GameId } from '@/lib/games/types';
-import { readGameCanon } from '@/lib/games/intake/files';
+import { readGameCanon } from '@/lib/catalog/intake/files';
 
 /** Records that this DB has had its one seeding. Presence is the whole contract. */
 const SEED_MARKER = 'project-rules.canon-seeded';

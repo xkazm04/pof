@@ -8,11 +8,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { MAX_INTAKE_PROPOSALS, parseIntakeCallback, type IntakeParseContext } from '@/lib/games/intake/parse';
-import { buildIntakePrompt, intakeCallbackDescriptor, intakeCallbackId } from '@/lib/games/intake/prompt';
+import { MAX_INTAKE_PROPOSALS, parseIntakeCallback, type IntakeParseContext } from '@/lib/catalog/intake/parse';
+import { buildIntakePrompt, intakeCallbackDescriptor, intakeCallbackId } from '@/lib/catalog/intake/prompt';
 import {
   PITCH_PLACEHOLDER_MARKER, gameDesignDir, readGameCanon, readPitch, upsertGameEntityFile, upsertGameRuleFile,
-} from '@/lib/games/intake/files';
+} from '@/lib/catalog/intake/files';
 import { GAMES } from '@/lib/games/registry';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';

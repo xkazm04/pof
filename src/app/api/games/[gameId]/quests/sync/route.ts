@@ -12,7 +12,7 @@ import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { syncContracts } from '@/lib/catalog/pipelines/contracts/contractsSync';
 import { listQuestIds } from '@/lib/catalog/pipelines/contracts/contractsRead';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 const QUEST_ID = /^[a-z0-9][a-z0-9-]*$/;

@@ -8,7 +8,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { loadLedger } from '@/lib/games/gtai-quest/loadContext';
 import { listQuestIds } from '@/lib/catalog/pipelines/contracts/contractsRead';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';

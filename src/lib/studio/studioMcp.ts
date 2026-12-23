@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveDbPath } from '@/lib/db';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { getAppOrigin } from '@/lib/constants';
 import { ok, err, type Result } from '@/types/result';
 

@@ -447,7 +447,7 @@ screen mounts it.
 A model reads `games/<id>/pitch.md` and splits it into **proposals**: scoped canon rules and starter
 entities. Nothing reaches the canon or the catalogs until the operator accepts a proposal.
 
-- **Prompt** (`src/lib/games/intake/prompt.ts`, pure). `buildIntakePrompt` names the game's authoring
+- **Prompt** (`src/lib/catalog/intake/prompt.ts`, pure). `buildIntakePrompt` names the game's authoring
   profile, the `<gameId>-` id prefix, and the usable catalogs (manifest ∩ registered). Planned pipelines
   are listed apart, marked "propose NO entities". The prompt ends in one `@@CALLBACK` block addressed to
   `POST /api/games/<id>/intake`; `runId` is merged in as a static field.

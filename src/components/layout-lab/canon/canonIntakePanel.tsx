@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { LabTheme } from '../theme';
 import type { BuiltInGameId, GameId } from '@/lib/games/types';
-import type { IntakeDecision, IntakeProposalKind, StoredIntakeProposal } from '@/lib/games/intake/types';
+import type { IntakeDecision, IntakeProposalKind, StoredIntakeProposal } from '@/lib/catalog/intake/types';
 import { GAMES } from '@/lib/games/registry';
 import { tryApiFetch } from '@/lib/api-utils';
 import type { Result } from '@/types/result';

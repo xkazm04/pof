@@ -4,7 +4,7 @@
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { createVoiceDb } from '@/lib/voice/voice-db';
 import { createCastingDb } from '@/lib/voice/castingDb';
 

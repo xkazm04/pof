@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { GameId } from './types';
 import { getGame, isBuiltInGameId } from './registry';
-import { resolveGamesRoot } from './intake/files';
+import { resolveGamesRoot } from './gamesRoot';
 import { registeredRootOf } from './registered/registeredGames';
 
 type Env = Readonly<Record<string, string | undefined>>;

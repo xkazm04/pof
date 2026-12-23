@@ -10,7 +10,7 @@
 import { CONTRACT_CHECKERS } from '@/lib/catalog/acceptance/contractsCheckers';
 import { submitStepArtifact } from '@/lib/catalog/headless';
 import { listEntities, upsertEntity } from '@/lib/catalog-db';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { authoringProfileOf } from '@/lib/games/registry';
 import type { AcceptanceResult } from '@/lib/catalog/acceptance/types';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';

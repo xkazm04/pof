@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getGame } from '@/lib/games/registry';
-import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { resolveGamesRoot } from '@/lib/games/gamesRoot';
 import { nightsConfigFor } from '@/lib/games/nights/nightsConfig';
 import type { GameId } from '@/lib/games/types';
 

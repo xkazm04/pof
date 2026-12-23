@@ -5,7 +5,7 @@ import { logger } from '@/lib/logger';
 import { jsonUnsafeKeys } from '@/lib/catalog/entityPayload';
 import type { LifecycleRecord, LifecycleState, StoredCatalogEntity, TestResult } from '@/lib/catalog/types';
 import { GAME_IDS, type GameId } from '@/lib/games/types';
-import { readGameEntities } from '@/lib/games/intake/files';
+import { readGameEntities } from '@/lib/catalog/intake/files';
 
 // The DB connection is a process-level singleton (see getDb), so the DDL only
 // needs to run once per connection instance. Keyed on the live Database handle
