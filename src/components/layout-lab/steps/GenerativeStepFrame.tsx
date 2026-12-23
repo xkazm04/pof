@@ -81,7 +81,7 @@ export function GenerativeStepFrame({
     (dir: string, seq: number) => withGeneratedImages(candidates(dir, seq), imageAssets, seq),
     [candidates, imageAssets],
   );
-  const { art, history, generate, reselect } = useGenerativeStep(entity.id, step, galleryCandidates, base);
+  const { art, history, generate, reselect, waiting } = useGenerativeStep(entity.id, step, galleryCandidates, base, artRead.loading);
   const accept = useCallback(
     (data: Record<string, unknown>, ctx: CheckerContext) => ITEM_STEP_SPECS[step].accept(data, ctx),
     [step],
@@ -104,7 +104,7 @@ export function GenerativeStepFrame({
     // never the acceptance banner, Produce or the Raw artifact window.
     node: (
       <PanelCrashBoundary t={t} panel="candidate gallery" step={step}>
-        <GeneratedArtError read={artRead} />
+        <GeneratedArtError read={artRead} waiting={waiting} />
         <CandidateGallery t={t} history={history} onSelect={reselect} columns={galleryColumns}
           emptyHint={galleryEmptyHint} />
       </PanelCrashBoundary>

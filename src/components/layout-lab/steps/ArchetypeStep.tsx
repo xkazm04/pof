@@ -353,7 +353,7 @@ export function ArchetypeStep({ t, entity, step, spec, catalogId }: { t: LabThem
     },
     [spec, galleryAssets],
   );
-  const { art, history, generate, reselect } = useGenerativeStep(entity.id, step, galleryCandidates, produced);
+  const { art, history, generate, reselect, waiting } = useGenerativeStep(entity.id, step, galleryCandidates, produced, artRead.loading);
 
   const data = art?.data ?? {};
   // Derive acceptance through the SHARED hook (checker → server drain overlay → judge
@@ -490,7 +490,7 @@ export function ArchetypeStep({ t, entity, step, spec, catalogId }: { t: LabThem
         // written by other sessions, the MCP submit path and headless drains. A throw here
         // costs this panel, never the acceptance verdict or the Raw artifact beside it.
         <PanelCrashBoundary t={t} panel="candidate gallery" step={step}>
-          <GeneratedArtError read={artRead} />
+          <GeneratedArtError read={artRead} waiting={waiting} />
           <CandidateGallery t={t} history={history} onSelect={reselect}
             emptyHint="No candidates yet — run Produce to generate the first batch." />
         </PanelCrashBoundary>

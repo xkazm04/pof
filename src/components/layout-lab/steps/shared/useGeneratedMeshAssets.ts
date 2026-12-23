@@ -34,6 +34,7 @@ export function useGeneratedMeshAssets(enabled: boolean): GeneratedAssetsRead {
   const [assets, setAssets] = useState<GenAssetRef[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [answered, setAnswered] = useState(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -41,6 +42,7 @@ export function useGeneratedMeshAssets(enabled: boolean): GeneratedAssetsRead {
     void (async () => {
       const res = await tryApiFetch<{ assets: GeneratedAsset[] }>(GENERATED_ASSETS_ENDPOINT);
       if (!live) return;
+      setAnswered(true);
       setError(res.ok ? null : res.error); // a failed read is not "no meshes": the gallery says so
       if (!res.ok) return;
       // `tryApiFetch` guarantees the envelope, never the payload: a body without an `assets`
@@ -57,5 +59,5 @@ export function useGeneratedMeshAssets(enabled: boolean): GeneratedAssetsRead {
     return () => { live = false; };
   }, [enabled, attempt]);
 
-  return { assets, error, retry: useCallback(() => setAttempt((n) => n + 1), []) };
+  return { assets, loading: enabled && !answered, error, retry: useCallback(() => setAttempt((n) => n + 1), []) };
 }

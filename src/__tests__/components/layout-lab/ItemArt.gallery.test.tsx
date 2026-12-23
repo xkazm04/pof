@@ -14,7 +14,8 @@ const status = () => screen.getByTestId('acceptance-banner').getAttribute('data-
 const generate = (label: RegExp) => fireEvent.click(screen.getByRole('button', { name: label }));
 // Dispatch is async by default: onComplete (the batch append) runs synchronously on the
 // click, but the in-flight guard only clears on the microtask — flush it before the next
-// re-roll so a rapid second click isn't swallowed by the double-dispatch guard.
+// re-roll so a rapid second click isn't swallowed by the double-dispatch guard. It also lets the read of the
+// generated art answer: a produce waits for that list (produceWaitsForArt.test.tsx).
 const settle = () => act(async () => {});
 
 describe('ItemArt persistent candidate gallery', () => {
@@ -24,13 +25,14 @@ describe('ItemArt persistent candidate gallery', () => {
   // NOTE on the expected status: a locally-generated batch carries DETERMINISTIC SWATCHES, not
   // generated art, so Acceptance is `deferred` (L4) — the honest reading. It used to be `pass`
   // on the existence of the projected integer, which claimed art nobody produced.
-  it('Icon 2D: Produce appends a kept batch, flips Acceptance to deferred, and shows the gallery', () => {
+  it('Icon 2D: Produce appends a kept batch, flips Acceptance to deferred, and shows the gallery', async () => {
     render(<ItemIcon2D t={LIGHT} entity={entity} step="Icon 2D Art" />);
     // Before producing: pending + empty gallery hint.
     expect(status()).toBe('pending');
     expect(screen.getByTestId('candidate-gallery-empty')).toBeTruthy();
 
     generate(/Produce via Leonardo/);
+    await settle();
     expect(status()).toBe('deferred');                   // a swatch candidate is not an asset
     expect(screen.getByTestId('candidate-gallery').textContent).toContain('4 candidates · 1 re-roll kept');
     expect((screen.getByTestId('candidate-b0-c0') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true');
@@ -56,10 +58,11 @@ describe('ItemArt persistent candidate gallery', () => {
     expect((persisted.data.genHistory as { selectedId: string }).selectedId).toBe('b0-c2');
   });
 
-  it('3D Generation: Produce yields a batch of tri-budget variants and passes the LOD0 cap', () => {
+  it('3D Generation: Produce yields a batch of tri-budget variants and passes the LOD0 cap', async () => {
     render(<Item3DGen t={LIGHT} entity={entity} step="3D Generation" />);
     expect(status()).toBe('pending');
     generate(/Produce mesh/);
+    await settle();
     // The tri budget (the L0 SHAPE half) is satisfied — but the candidate is a swatch, so the
     // verdict is `deferred`, not a pass on the hardcoded 4200.
     expect(status()).toBe('deferred');
@@ -68,10 +71,11 @@ describe('ItemArt persistent candidate gallery', () => {
     expect(screen.getByTestId('candidate-gallery').textContent).toContain('3 candidates · 1 re-roll kept');
   });
 
-  it('Material / Texture: Produce yields named looks each carrying the required PBR maps', () => {
+  it('Material / Texture: Produce yields named looks each carrying the required PBR maps', async () => {
     render(<ItemMaterial t={LIGHT} entity={entity} step="Material / Texture" />);
     expect(status()).toBe('pending');
     generate(/Produce PBR maps/);
+    await settle();
     expect(status()).toBe('deferred'); // maps present (shape ok), but no generated texture set
     expect(screen.getByText('worn iron')).toBeTruthy();      // candidate caption (look name)
     expect(screen.getByTestId('candidate-gallery').textContent).toContain('3 candidates · 1 re-roll kept');

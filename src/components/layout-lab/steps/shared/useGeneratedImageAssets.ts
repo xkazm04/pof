@@ -18,9 +18,10 @@ import type { GenAssetRef } from '@/lib/catalog/stepSpec';
  *
  * `enabled` gates the fetch so steps that aren't galleries never call it. `assets` is `[]` until
  * the fetch resolves with matches; a FAILED read says so in `error` (it is not "no art"), and
- * `retry` asks again.
+ * `retry` asks again. `loading` is true from the first render until the read has answered or failed, and
+ * false when there is nothing to read (off, or no step to match): a produce waits for it (`useGenerativeStep`).
  */
-export interface GeneratedAssetsRead { assets: GenAssetRef[]; error: string | null; retry: () => void }
+export interface GeneratedAssetsRead { assets: GenAssetRef[]; loading: boolean; error: string | null; retry: () => void }
 
 export function useGeneratedImageAssets(
   enabled: boolean,
@@ -54,7 +55,7 @@ export function useGeneratedImageAssets(
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const mine = loaded?.key === key ? loaded : null;
-  return { assets: mine?.assets ?? EMPTY, error: mine?.error ?? null, retry };
+  return { assets: mine?.assets ?? EMPTY, loading: enabled && !!catalogId && !!step && !mine, error: mine?.error ?? null, retry };
 }
 
 const EMPTY: GenAssetRef[] = [];
