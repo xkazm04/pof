@@ -450,10 +450,9 @@ export function runItemEconomySim(config: ItemEconomyConfig): ItemEconomyResult 
     }
   }
 
-  // Power curve (percentiles)
+  // Power curve: average and percentiles of the SAME samples, the power held while at the level.
   const powerCurve = bracketResults.map((b) => {
-    const agentsHere = agentsAtOrAbove.get(b.level) ?? [];
-    const powers = agentsHere.map((a) => a.equippedPower).sort((a, c) => a - c);
+    const powers = [...brackets.get(b.level)!.powers].sort((a, c) => a - c);
     const p10 = powers[Math.floor(powers.length * 0.1)] ?? 0;
     const p90 = powers[Math.floor(powers.length * 0.9)] ?? 0;
     return { level: b.level, avgPower: b.avgItemPower, p10: Math.round(p10 * 10) / 10, p90: Math.round(p90 * 10) / 10 };
