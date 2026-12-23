@@ -15,6 +15,7 @@ This page covers the data: the contract, the store, the writes, the rules of the
 | `src/lib/game-status/statusDb.ts` | the `gs_*` tables on the shared `getDb()` (`getStatusDb`, `ensureStatusTables`, which also runs the upgrades below) |
 | `src/lib/game-status/writes.ts` | every write: validated, one transaction each, a history line each |
 | `src/lib/game-status/snapshot.ts` | `buildSnapshot(gameId, now)` |
+| `src/lib/game-status/proof.ts`, `stamps.ts` | what proves a claim, and what a named file was when it was written ("Proven", "Changed since it was checked") |
 | `src/lib/game-status/events.ts` | the per-game `status.changed` SSE registry |
 | `src/lib/game-status/recordShape.ts`, `records.ts` | the game's own records: their shape (client-safe), and the store with its reads and writes (below) |
 | `src/lib/game-status/productionWrites.ts`, `floorWrites.ts`, `mediaFacts.ts` | the writes of the production and the metrics, of the plan's structure, lore and maps, and the facts measured from a media file |
@@ -29,8 +30,8 @@ Both contract modules are exported from `@pof-std/contracts` and browser-safe.
 | `gs_meta` | `game_id` | pitch, genre, engine, phase, launch_at, launch_label, milestones_json (sorted by date), onboarded_at, updated_at. **A game has a status once this row exists**; any write creates it. |
 | `gs_decisions` | `game_id, dimension` | state, answer, proposal, reason, source, decided_by, decided_at. A decision with no row is `open`. |
 | `gs_problems` | `game_id, id` | kind, dimension, severity, title, detail, cause, owner, action_json (`ProblemAction`), opened_at, status, fixed_at |
-| `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at |
-| `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files") |
+| `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at, file_path, file_home, file_size, file_mtime, file_hash, file_commit |
+| `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files"), file_at, file_size, file_mtime, file_hash, file_commit |
 | `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
 | `gs_records` | `game_id, collection, id` | seq, name, body_json (`RecordBody`), by, created_at, updated_at, removed_at, removed_why. **Removing marks a record, it does not erase it** |
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
@@ -137,6 +138,29 @@ sentence, or be an absolute path inside one of the two homes. A URL or a command
 
 Readiness, the areas (rooms and tiles), the Hall and the decision page all read the snapshot's state, so they count
 one thing (`proven-needs-file.test.ts`).
+
+## Changed since it was checked
+
+When a check or an asset names a file Poof can read, the write stores what the file was: its path and home, size,
+modified time, SHA-256 and the game's commit (`file_*` columns, all nullable; read-only `git rev-parse HEAD`, never
+fatal). The files are read and hashed **before** the write's transaction opens (`stamps.ts`). On every read
+(`src/lib/floor/read/fingerprint.ts`):
+
+| The file now | Answer |
+|---|---|
+| same size and modified time | `unchanged`, without reading it |
+| another size | `changed` |
+| same size, another time | hashed: `unchanged` or `changed` |
+| not there | `missing` |
+| over 64 MiB with another time | `too-large` ("too large to compare") |
+| no print stored (a row from before), or over the read's hashing budget (128 MiB) | `not-known`, never `unchanged` |
+
+It is a second answer beside `passed`, never a new verdict: the stored result does not move. A passing check whose file
+changed or is gone no longer speaks for the current file, so the decision does not read as proven until a check of that
+name runs again. An asset's change is only a mark (the Asset files room, "Since import", and a record page's file
+list). Importing the asset again takes the file as it is now. Hashes are kept in memory by path, size and time, and a
+server cache is dropped when a file's size or time changes (`deps.ts`). A file rewritten with the same size and time is
+not noticed.
 
 ## Two homes for files
 

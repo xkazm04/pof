@@ -8,6 +8,7 @@
  */
 import { proofFile, NAMES_NO_FILE, type ProofFile } from '@/lib/floor/read/proofFile';
 import { placesOf, type PlacesDeps } from '@/lib/floor/read/places';
+import { contentSince, READ_BUDGET_BYTES, type Content } from '@/lib/floor/read/fingerprint';
 import { DIMENSION_RENAMES, RETIRED_DIMENSIONS } from '@pof-std/contracts';
 import type { EvidenceRow } from './statusDb';
 
@@ -34,10 +35,28 @@ export function latestChecks<R extends EvidenceRow>(rows: readonly R[], dimOf: (
   return out;
 }
 
-/** The file a reference of one game names, with the game's folders looked up once and only when first asked. */
-export function fileReader(gameId: string, places?: PlacesDeps): (ref: string | null | undefined) => ProofFile {
-  let at = places;
-  return (ref) => proofFile(gameId, ref, (at ??= placesOf(gameId)));
+/**
+ * One read of a game's files: the file a reference names, and whether the file a check was written about is still what
+ * it was. The game's folders are looked up once, and only when first asked.
+ */
+export function fileReader(gameId: string, places?: PlacesDeps) {
+  let at = places?.pofDir ? places : undefined;
+  const where = () => (at ??= { ...placesOf(gameId), ...places });
+  const budget = { left: READ_BUDGET_BYTES };
+  return {
+    file: (ref: string | null | undefined): ProofFile => proofFile(gameId, ref, where()),
+    /** Absent for a check that names no file: there is no content to ask about. */
+    content: (e: EvidenceRow): Content | undefined => {
+      const stored = e.file_size != null;
+      // A row with no print is asked where its reference points now: gone is known, unchanged never is.
+      const named = stored ? undefined : proofFile(gameId, e.run_ref, where());
+      if (!e.run_ref || (named && !named.ok && named.why === NAMES_NO_FILE)) return undefined;
+      if (named && !named.ok) return { state: 'missing', words: named.why };
+      return contentSince(gameId, {
+        path: e.file_path ?? (named?.ok ? named.path : e.run_ref), home: e.file_home ?? null, size: e.file_size ?? null, mtime: e.file_mtime ?? null, hash: e.file_hash ?? null, at: e.at,
+      }, where(), budget, 'checked');
+    },
+  };
 }
 
 export type ProofRead = ReturnType<typeof fileReader>;
@@ -45,22 +64,29 @@ export type ProofRead = ReturnType<typeof fileReader>;
 /**
  * Why the checks of a decision do not let it read as proven; empty when nothing stands against it. A failing check
  * always counts. With `claimed` (the decision reads proven or locked, or a write says a check passed), one passing
- * check must also name a file Poof can read.
+ * check must also name a file Poof can read, and no passing check's file may have changed or gone since it was checked:
+ * such a check no longer speaks for the current file.
  */
-export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean, file: ProofRead): string[] {
+export function unprovenReasons(latest: readonly EvidenceRow[], claimed: boolean, read: ProofRead): string[] {
   const failing = latest.filter((e) => e.passed !== 1).map((e) => `The check "${e.name}" fails.`);
   if (!claimed) return failing;
   const passing = latest.filter((e) => e.passed === 1);
-  const read = passing.map((e) => ({ e, f: file(e.run_ref) }));
-  if (read.some((x) => x.f.ok)) return failing;
-  const gaps = read.map(({ e, f }) => (f.ok ? '' : f.why === NAMES_NO_FILE ? `The check "${e.name}" ${f.why}.` : `The check "${e.name}": ${f.why}.`));
+  const moved = passing.flatMap((e) => {
+    // Only a file that was seen when the check was written can have moved since.
+    const c = e.file_size != null ? read.content(e) : undefined;
+    return c && (c.state === 'changed' || c.state === 'missing') ? [`The check "${e.name}": ${c.words.replace(/\.$/, '')}.`] : [];
+  });
+  if (moved.length) return [...failing, ...moved];
+  const found = passing.map((e) => ({ e, f: read.file(e.run_ref) }));
+  if (found.some((x) => x.f.ok)) return failing;
+  const gaps = found.map(({ e, f }) => (f.ok ? '' : f.why === NAMES_NO_FILE ? `The check "${e.name}" ${f.why}.` : `The check "${e.name}": ${f.why}.`));
   // With no pass at all a failing check already says why; without one either, nothing was ever checked.
   return [...failing, ...gaps, ...(passing.length || failing.length ? [] : ['No passing check is recorded.'])];
 }
 
 /** How a game's own record part stands as proof: only a part reported done can be proven. */
-export function partProof(part: { state: string; proof?: string }, file: ProofRead): { proven: boolean; why?: string } {
+export function partProof(part: { state: string; proof?: string }, read: ProofRead): { proven: boolean; why?: string } {
   if (part.state !== 'done') return { proven: false };
-  const f = file(part.proof);
+  const f = read.file(part.proof);
   return f.ok ? { proven: true } : { proven: false, why: f.why };
 }

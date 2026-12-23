@@ -62,7 +62,7 @@ Attach machine-written results (test reports, build logs, evidence JSON) to thei
 - Settled decision: `{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }`.
 - Otherwise: `{ op: "addEvidence", dimension, name, passed, runRef?, checked? }`.
 `checked` is when the check ran; older than what it covers: open a problem.
-Rerun a check under the same `name` (no date or run number in it): while any check's newest result fails, the decision is not proven. `runRef` names the report or log: without a file Poof can read, a pass is only reported.
+Rerun a check under the same `name` (no date or run number in it): while any check's newest result fails, the decision is not proven. `runRef` names the report or log: without a file Poof can read, a pass is only reported. Changed file? Rerun.
 
 ## (f) Import assets
 A file has one of two homes; `pof_game_where` names both folders.

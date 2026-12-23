@@ -91,7 +91,7 @@ describe('dimension pages', () => {
     seed();
     const p = page('play.loop');
     // The check is dated before the confirm (written at T0), so it proves an earlier wording: stale (B4).
-    expect(p.checks).toEqual([{ name: 'Loop walk', passed: false, at: '2026-12-20T10:00:00.000Z', ref: 'runs/1.json', stale: true }]);
+    expect(p.checks).toEqual([{ name: 'Loop walk', passed: false, at: '2026-12-20T10:00:00.000Z', ref: 'runs/1.json', stale: true, content: { state: 'missing', words: 'the file is not there: runs/1.json' } }]);
     expect(p.changedAt).toBe(T0.toISOString());
     expect(p.problems.map((x) => [x.id, x.open])).toEqual([['p-loop', true], ['p-old', false]]);
     expect(p.problems[0]).toMatchObject({ needsYou: true, choices: [{ label: 'Short nights', then: 'the old doc is rewritten' }] });

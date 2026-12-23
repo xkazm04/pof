@@ -5,7 +5,8 @@
 import type { Block, Shown } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { RecordFile } from '@/lib/game-status/recordShape';
 import { mediaKind } from '@/lib/floor/mediaKind';
-import { compact } from '../derive';
+import { assetContents, assetFiles } from '../assetFiles';
+import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { closedWords, lookAt, type Look } from '../looks';
 
@@ -19,13 +20,18 @@ export const HOMES = [
 const STAGE_MAX = 24;
 const FIRST: Readonly<Record<Shown['kind'], number>> = { model: 0, video: 1, picture: 2 };
 
-export interface FileLook { path: string; what?: string; look: Look }
+export interface FileLook { path: string; what?: string; look: Look; since?: string }
 
 /** Two files of one name are told apart by their folders. */
 const tail = (path: string, parts: number): string => path.split('/').slice(-parts).join('/');
 export function looksOf(game: FloorGame, files: readonly RecordFile[]): FileLook[] {
   const twice = (f: RecordFile) => files.some((o) => o !== f && !o.what && tail(o.path, 1) === tail(f.path, 1));
-  return files.map((f) => ({ ...f, look: lookAt(game, f.path, f.what ?? (twice(f) ? tail(f.path, 2) : undefined)) }));
+  // A file that is also an imported asset says when it is no longer what was imported.
+  const imported = new Map(assetFiles(game).map((a) => [a.path, a])), contentOf = assetContents(game);
+  return files.map((f) => {
+    const asset = imported.get(f.path), content = asset && contentOf(asset);
+    return compact({ ...f, look: lookAt(game, f.path, f.what ?? (twice(f) ? tail(f.path, 2) : undefined)), since: content?.state === 'changed' || content?.state === 'too-large' ? content.words : undefined });
+  });
 }
 
 /** The record's own picture first, then its models, its videos and its other pictures. */
@@ -40,7 +46,7 @@ export function fileBlocks(files: readonly FileLook[]): Block[] {
     const own = files.filter((f) => f.look.home === home), closed = closedWords(own);
     return own.length ? [{
       t: 'files', title, note: closed ? `${note} ${closed}` : note, wide: own.length > 4,
-      items: own.map((f) => compact({ path: f.path, name: f.path.split('/').pop() ?? f.path, kind: home ? mediaKind(f.path) : 'file' as const, what: f.what, lost: home ? undefined : true as const, shown: f.look.shown, cannot: f.look.cannot })),
+      items: own.map((f) => compact({ path: f.path, name: f.path.split('/').pop() ?? f.path, kind: home ? mediaKind(f.path) : 'file' as const, what: trunc([f.what, f.since].filter(Boolean).join('. ') || undefined, 600), lost: home ? undefined : true as const, shown: f.look.shown, cannot: f.look.cannot })),
     }] : [];
   });
 }

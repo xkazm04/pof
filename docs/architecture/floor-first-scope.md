@@ -126,9 +126,16 @@ so Track C waits for something nobody can do.
 | **B1** (done) | **See 3D and video.** `.glb` and `.mp4` on a record, with turntable and compare | A `.glb` had no media type and a video was dropped. `.blend` and `.uasset` cannot be drawn, so the agent keeps a preview in Poof's folder ([project-status.md](project-status.md), "What Poof can show of a file"). Not done: a 3D model among the variants of a Studio question in the Hall | M |
 | **B2** | **Direct and review from the Hall.** Send a thought, see its parts, approve, send back, resume | routes and store exist, no component calls them; the Hall says "This cannot be answered from the Hall yet" (`hall/reply.ts:105`). Port from `f0c1cc1ad`. First step, a bug: the Hall reads `recipe.parts`, the server sends `parts` beside it | XL, in four parts |
 | **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Three readers exist and never reach the Floor Plan (`whereItStands.ts`, `evidence/readEvidence.ts`, `godot/buildHealth.ts`, which refuses registered games) | L |
-| **B4** | **Is it still true?** Keep hash and commit with each asset and check; mark what changed since | `gs_assets` keeps neither (`writes.ts:416`); only a missing file is noticed | M |
+| **B4** | **Is it still true?** Keep hash and commit with each asset and check; mark what changed since | first slice landed: see "B4, the first slice" below | M |
 | **B5** | **Time and trend.** Launch date, milestones, earlier values of a metric, licences | stored, and no page reads them | M |
 | **B6** | **A small agent surface.** One brief (what is decided, what is next, what waits for the owner) and one report (what I made, with its files), beside the calls that exist | an agent assembles this from several reads and writes today | M |
+
+**B4, the first slice (landed 2026-12-23).** A check and an asset keep the size, time, hash and commit of the file
+they name; a read says `unchanged`, `changed`, `missing`, `too large to compare` or `not known`, apart from the
+verdict, and a changed file under a passing check stops the decision reading as proven
+([project-status.md](project-status.md) "Changed since it was checked"). With it: a failing check no longer hides
+behind a passing one, and proven needs a file Poof can read. Not in it: fingerprints of a record part's `proof`, the
+Hall and the plan drawing the mark, and facts read from the game's git history (B3).
 
 B1 came first: it makes Blender and Unreal work visible, and it was small. B2 is the centre of managing. B3 and B4 make the facts worth trusting.
 

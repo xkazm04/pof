@@ -238,6 +238,7 @@ export function ensureStatusTables(db: Database.Database): void {
   addMissingAssetColumns(db);
   addMissingThoughtColumns(db);
   addMissingInboxColumns(db);
+  addMissingPrintColumns(db);
   migrateDimensionIds(db);
 }
 
@@ -266,6 +267,16 @@ function addMissingThoughtColumns(db: Database.Database): void {
 /** `gs_inbox.dismissed_at` (2026-12-23): when the owner dismissed a click the agent could not apply. */
 function addMissingInboxColumns(db: Database.Database): void {
   addMissingColumns(db, 'gs_inbox', { dismissed_at: 'TEXT' });
+}
+
+/**
+ * What the file a row names was when the row was written (`@/lib/floor/read/fingerprint`), and the game's commit then.
+ * Every column is nullable: a row from before reads "not known", never "unchanged".
+ */
+const PRINT_COLUMNS = { file_size: 'INTEGER', file_mtime: 'INTEGER', file_hash: 'TEXT', file_commit: 'TEXT' };
+function addMissingPrintColumns(db: Database.Database): void {
+  addMissingColumns(db, 'gs_evidence', { file_path: 'TEXT', file_home: 'TEXT', ...PRINT_COLUMNS });
+  addMissingColumns(db, 'gs_assets', { file_at: 'TEXT', ...PRINT_COLUMNS });
 }
 
 /** Old id -> current id, for every rename and every retired decision (a retired id goes to its home). */
@@ -328,12 +339,17 @@ export interface ProblemRow {
 }
 export interface EvidenceRow {
   game_id: string; dimension: string; name: string; run_ref: string | null; checked: string | null; passed: number; at: string;
+  /** The file `run_ref` named when the check was written, and what it was then. */
+  file_path?: string | null; file_home?: 'game' | 'poof' | null;
+  file_size?: number | null; file_mtime?: number | null; file_hash?: string | null; file_commit?: string | null;
 }
 export interface AssetRow {
   game_id: string; id: string; name: string; category: string | null; stage: string | null; licence: string | null;
   source: string | null; tool: string | null; model: string | null; path: string | null; media_json: string | null;
   /** `game`: the file is in the game's folder; `poof`: Poof's own copy or reference; null: not known (an old row, or in neither). */
   home: 'game' | 'poof' | null;
+  /** What the file was when the asset was imported, and when that was. */
+  file_at?: string | null; file_size?: number | null; file_mtime?: number | null; file_hash?: string | null; file_commit?: string | null;
 }
 export interface HistoryRow {
   id: number; game_id: string; at: string; who: string; kind: string; dimension: string | null;

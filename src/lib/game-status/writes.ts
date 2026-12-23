@@ -26,8 +26,9 @@ import { builtInGame } from '@/lib/games/registry';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
 import { fileReader, latestChecks, unprovenReasons, wireDimension, type ProofRead } from './proof';
+import { stampAssets, stampRef, type AssetStamp, type Stamp } from './stamps';
 import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
-import { homeOf, placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
+import { placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
 import { AssetMediaSchema } from './assetMedia';
 import {
   ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type EvidenceRow, type InboxRow, type ProblemRow,
@@ -172,9 +173,10 @@ function saveDecision(db: Database.Database, row: DecisionRow, at: string): void
       updated_at = excluded.updated_at`).run({ ...row, updated_at: at });
 }
 
-function insertEvidence(db: Database.Database, gameId: string, dimension: string, ev: EvidenceInput, at: string): void {
-  db.prepare(`INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .run(gameId, dimension, ev.name, ev.runRef ?? null, ev.checked ?? null, ev.passed ? 1 : 0, at);
+function insertEvidence(db: Database.Database, gameId: string, dimension: string, ev: EvidenceInput, at: string, stamp: Stamp | undefined): void {
+  db.prepare(`INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at, file_path, file_home, file_size, file_mtime, file_hash, file_commit)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, dimension, ev.name, ev.runRef ?? null, ev.checked ?? null, ev.passed ? 1 : 0, at,
+    stamp?.path ?? null, stamp?.home ?? null, stamp?.size ?? null, stamp?.mtime ?? null, stamp?.hash ?? null, stamp?.commit ?? null);
 }
 
 const hasStatus = (db: Database.Database, gameId: string) => db.prepare('SELECT 1 FROM gs_meta WHERE game_id = ?').get(gameId) !== undefined;
@@ -237,6 +239,8 @@ export interface DecisionResult {
 }
 
 export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteOpts = {}): WriteResult<DecisionResult> {
+  // The named file is read and hashed before the transaction opens.
+  const stamp = input?.action === 'evidence' ? stampRef(gameId, input.evidence?.runRef, opts.places) : undefined;
   return run(gameId, opts, (db, at) => {
     const dimension = dimensionOf(input?.dimension);
     const op = (DECISION_ACTIONS as readonly string[]).includes(input.action) ? input.action : refuse(`action must be one of: ${DECISION_ACTIONS.join(', ')}`);
@@ -302,7 +306,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
       case 'evidence': {
         const ev = evidenceOf(input.evidence);
         if (!SETTLED.includes(cur.state)) refuse(`${dimension} is ${cur.state}; only a settled decision (confirmed, locked or proven) can be proven`, 409);
-        insertEvidence(db, gameId, dimension, ev, at);
+        insertEvidence(db, gameId, dimension, ev, at, stamp);
         // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
         next.state = cur.state === 'locked' ? 'locked' : ev.passed ? 'evidenced' : 'confirmed';
         why = whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places));
@@ -400,12 +404,13 @@ export function fixProblem(gameId: string, input: { id: string; by?: string; not
 
 /** Record a check's result against a decision without moving its state (`writeDecision` action `evidence` moves it). */
 export function addEvidence(gameId: string, input: { dimension: string; name: string; runRef?: string; checked?: string; passed: boolean; by?: string }, opts: WriteOpts = {}): WriteResult<{ historyId: number; notProven?: string }> {
+  const stamp = stampRef(gameId, input?.runRef, opts.places);
   return run(gameId, opts, (db, at) => {
     const dimension = dimensionOf(input?.dimension);
     const ev = evidenceOf(input);
     const who = byOf(input.by);
     touchMeta(db, gameId, at);
-    insertEvidence(db, gameId, dimension, ev, at);
+    insertEvidence(db, gameId, dimension, ev, at, stamp);
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'evidence-added', dimension, what: `Evidence ${ev.passed ? 'passed' : 'failed'}: ${ev.name}${ev.runRef ? ` ${ev.runRef}` : ''}`,
     });
@@ -448,11 +453,29 @@ function homeFor(at: FileHome | undefined, claimed: unknown, field: string, rel:
 }
 
 /**
+ * Carries the stored print over where this import saw nothing new (the file is gone for now, or its content is what it
+ * was); true when the file's content is not what was stored.
+ */
+function keepPrint(next: AssetRow, old: AssetRow): boolean {
+  if (next.file_size === null) {
+    Object.assign(next, { file_at: old.file_at ?? null, file_size: old.file_size ?? null, file_mtime: old.file_mtime ?? null, file_hash: old.file_hash ?? null, file_commit: old.file_commit ?? null });
+    return false;
+  }
+  if (old.file_size === null || old.file_size === undefined) return false;
+  const sameContent = old.file_size === next.file_size && (old.file_mtime === next.file_mtime || (!!old.file_hash && old.file_hash === next.file_hash));
+  if (sameContent) Object.assign(next, { file_at: old.file_at ?? null, file_commit: old.file_commit ?? null, file_hash: next.file_hash ?? old.file_hash ?? null });
+  return !sameContent;
+}
+
+/**
  * Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). An asset
  * may carry `media` (a media file's facts, `AssetMediaSchema`): validated here, stored as `media_json`. Every file is
  * looked for, so `home` says whose it is and the answer names the ones that are nowhere.
  */
 export function importAssets(gameId: string, assets: AssetInput[], opts: ImportOpts = {}): WriteResult<ImportResult> {
+  // Every file is found, read and hashed before the transaction opens, so a large import does not hold the store.
+  const stamps: ReadonlyMap<string, AssetStamp> = Array.isArray(assets) && assets.length <= IMPORT_ASSETS_MAX
+    ? stampAssets(gameId, assets, opts) : new Map();
   return run(gameId, opts, (db, at) => {
     if (!Array.isArray(assets) || assets.length === 0) refuse('assets must be a non-empty array');
     if (assets.length > IMPORT_ASSETS_MAX) refuse(`at most ${IMPORT_ASSETS_MAX} assets per import`);
@@ -460,6 +483,7 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: ImportO
     const seen = new Set<string>();
     const places = opts.places ?? placesOf(gameId);
     const homes = { game: 0, poof: 0, notFound: 0 }, lost: string[] = [];
+    const when = at;
     const rows: AssetRow[] = assets.map((a, i) => {
       const id = typeof a?.id === 'string' && ASSET_ID.test(a.id) ? a.id : refuse(`assets.${i}.id must be a relative path of 1..256 letters, digits, spaces, ".", "_", "-" or "/", without ".."`);
       if (seen.has(id)) refuse(`assets.${i}.id ${JSON.stringify(id)} appears twice`);
@@ -467,26 +491,30 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: ImportO
       const row = { game_id: gameId, id, name: text(a.name, `assets.${i}.name`, true) } as AssetRow;
       for (const f of ASSET_FIELDS) row[f] = text(a[f], `assets.${i}.${f}`) ?? null;
       row.media_json = mediaJson(a.media, `assets.${i}.media`);
-      const rel = row.path ?? row.id, at = homeOf(gameId, rel, places);
+      const rel = row.path ?? row.id, stamp = stamps.get(rel), at = stamp?.home;
       row.home = homeFor(at, a.home, `assets.${i}`, rel, places) ?? null;
+      Object.assign(row, { file_at: stamp ? when : null, file_size: stamp?.size ?? null, file_mtime: stamp?.mtime ?? null, file_hash: stamp?.hash ?? null, file_commit: stamp?.commit ?? null });
       homes[at ?? 'notFound']++;
       if (!at) lost.push(rel);
       return row;
     });
     const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
-    const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path, media_json, home)
-      VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path, @media_json, @home)
+    const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path, media_json, home, file_at, file_size, file_mtime, file_hash, file_commit)
+      VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path, @media_json, @home, @file_at, @file_size, @file_mtime, @file_hash, @file_commit)
       ON CONFLICT(game_id, id) DO UPDATE SET name = excluded.name, category = excluded.category, stage = excluded.stage,
         licence = excluded.licence, source = excluded.source, tool = excluded.tool, model = excluded.model, path = excluded.path,
-        media_json = excluded.media_json, home = excluded.home`);
+        media_json = excluded.media_json, home = excluded.home, file_at = excluded.file_at, file_size = excluded.file_size,
+        file_mtime = excluded.file_mtime, file_hash = excluded.file_hash, file_commit = excluded.file_commit`);
     let added = 0; let updated = 0; let unchanged = 0;
     for (const r of rows) {
       const old = get.get(gameId, r.id) as AssetRow | undefined;
       if (!old) { added++; upsert.run(r); continue; }
       // A file that is gone for now is still whose it was.
       r.home ??= old.home;
-      const same = old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]) && (old.media_json ?? null) === r.media_json && (old.home ?? null) === r.home;
-      if (same) { unchanged++; continue; }
+      const moved = keepPrint(r, old);
+      const same = !moved && old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]) && (old.media_json ?? null) === r.media_json && (old.home ?? null) === r.home;
+      // The same content under a new date, or a row from before prints were kept: stored quietly.
+      if (same) { unchanged++; if ((old.file_mtime ?? null) !== r.file_mtime) upsert.run(r); continue; }
       updated++; upsert.run(r);
     }
     const value: ImportResult = { added, updated, unchanged, homes, ...(lost.length ? { notFound: lost.slice(0, 20) } : {}) };

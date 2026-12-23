@@ -104,6 +104,8 @@ export const EvidenceRefSchema = z.strictObject({
   checked: z.string().min(1).optional(),
   passed: z.boolean(),
   at: IsoTime,
+  /** Whether the file `runRef` names is still what it was when the check was written: a second answer, apart from `passed`. */
+  content: z.strictObject({ state: z.enum(['unchanged', 'changed', 'missing', 'not-known', 'too-large']), words: z.string().min(1) }).optional(),
 });
 export type EvidenceRef = z.infer<typeof EvidenceRefSchema>;
 

@@ -16,6 +16,7 @@ import { isSettled, type DecisionState } from '@/lib/floor/states';
 import type { HallDecision } from '@/lib/floor/types';
 import type { EvidenceRow, ProblemRow } from '@/lib/game-status/statusDb';
 import { wireDimension } from '@/lib/game-status/snapshot';
+import { fileReader } from '@/lib/game-status/proof';
 import { compact, trunc } from '../derive';
 import { hasTable, type FloorGame } from '../game';
 import { areasFor, buildDecisions, decisionId } from '../hall/decisions';
@@ -57,7 +58,7 @@ function index(game: FloorGame): L2IndexEntry[] {
 /** Stored lines on one decision, renamed ids included, newest first. */
 function linesOn<T extends { dimension: string }>(game: FloorGame, table: 'gs_evidence' | 'gs_problems', id: string, at: (r: T) => string): T[] {
   if (!hasTable(game.db, table)) return [];
-  return (game.db.prepare(`SELECT * FROM ${table} WHERE game_id = ?`).all(game.id) as T[])
+  return (game.db.prepare(`SELECT * FROM ${table} WHERE game_id = ? ORDER BY rowid DESC`).all(game.id) as T[])
     .filter((r) => wireDimension(r.dimension) === id)
     .sort((a, b) => at(b).localeCompare(at(a)));
 }
@@ -134,9 +135,11 @@ function page(game: FloorGame, id: string): L2Entry | null {
   const words = (t: string) => problems.reduce((s, p) => s.replaceAll(p.id, `\u201C${p.title}\u201D`), plainIds(t));
   const source = typeof d.source === 'string' ? d.source : undefined;
   const changedAt = wordingChangedAt(d.history);
+  const file = fileReader(game.id, { gameRoot: game.root }), seen = new Set<string>();
   const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => {
-    const at = e.checked ?? e.at;
-    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), stale: isStaleCheck(at, changedAt) || undefined });
+    const at = e.checked ?? e.at, newest = !seen.has(e.name);
+    seen.add(e.name);
+    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), stale: isStaleCheck(at, changedAt) || undefined, content: newest ? file.content(e) : undefined });
   });
   const item = asItem(`${KIND}/${id}`, compact({
     kind: KIND, l1: { node: shows[0] ?? reaches[0] ?? 'vision', id, name: d.label }, title: d.label, dimension: id,

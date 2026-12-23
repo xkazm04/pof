@@ -47,7 +47,10 @@ export const DimensionSchema = Open({
   unproven: z.array(Text).optional(),
   /** The Hall's id for it (`at=hall/decision:<hallId>`). */
   hallId: Id,
-  checks: z.array(z.strictObject({ name: Text, passed: z.boolean(), at: At, ref: Text.optional(), /** Ran before the wording last changed. */ stale: z.boolean().optional() })),
+  checks: z.array(z.strictObject({ name: Text, passed: z.boolean(), at: At, ref: Text.optional(), /** Ran before the wording last changed. */ stale: z.boolean().optional(),
+    /** Whether the file it names is still what it was, apart from whether it passed; on the newest result of each check. */
+    content: z.strictObject({ state: ShortText, words: Text }).optional(),
+  })),
   problems: z.array(z.strictObject({
     id: Id, title: Text, detail: Text.optional(), severity: ShortText, open: z.boolean(), openedAt: At, fixedAt: At.optional(),
     next: Text.optional(), who: ShortText.optional(), needsYou: z.boolean(),

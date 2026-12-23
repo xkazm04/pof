@@ -159,7 +159,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
       decidedBy: row?.decided_by ?? undefined,
       decidedAt: row?.decided_at ?? undefined,
       source: row?.source ?? undefined,
-      evidence: ev ? compact({ name: ev.name, runRef: ev.run_ref ?? undefined, checked: ev.checked ?? undefined, passed: ev.passed === 1, at: ev.at }) : undefined,
+      evidence: ev ? compact({ name: ev.name, runRef: ev.run_ref ?? undefined, checked: ev.checked ?? undefined, passed: ev.passed === 1, at: ev.at, content: file.content(ev) }) : undefined,
     });
     dimensions[d.id] = compact<DecisionView>({
       area: d.area, label: d.label, question: d.question, who: d.who, state,

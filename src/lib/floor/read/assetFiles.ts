@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { lexicalInside } from '@/lib/decision-studio/fileArea';
 import type { AssetRow } from '@/lib/game-status/statusDb';
 import { dependOnFile } from './deps';
+import { contentSince, READ_BUDGET_BYTES, type Content } from './fingerprint';
 import { hasTable, marks, perRead, type FloorGame } from './game';
 import { pofGameDir, type FileHome } from './places';
 import { storeRead } from './storeRead';
@@ -35,6 +36,14 @@ export const assetFiles = (game: FloorGame): AssetFile[] => perRead(game, 'asset
     return { id: shortId(row.id), path: rel, row, ...(home ? { home } : {}) };
   });
 }));
+
+/** Whether each imported file is still what it was at its import. A change is a mark here, never a fault. */
+export function assetContents(game: FloorGame): (f: AssetFile) => Content {
+  const places = { gameRoot: game.root, pofDir: pofGameDir(game.id) }, budget = { left: READ_BUDGET_BYTES };
+  return ({ row, path, home }) => contentSince(game.id, {
+    path, home: home ?? null, size: row.file_size ?? null, mtime: row.file_mtime ?? null, hash: row.file_hash ?? null, at: row.file_at ?? null,
+  }, places, budget, 'imported');
+}
 
 export function countHomes(game: FloorGame): { game: number; poof: number; unknown: number } | undefined {
   const all = assetFiles(game);

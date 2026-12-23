@@ -8,7 +8,7 @@ import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
 import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
 import { NAMES_NO_FILE } from '../proofFile';
-import { assetFiles, ASSET_ROOM, type AssetFile } from '../assetFiles';
+import { assetContents, assetFiles, ASSET_ROOM, type AssetFile } from '../assetFiles';
 import { compact, dayWords, itemCoverage, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { mediaKind, mediaWord } from '@/lib/floor/mediaKind';
@@ -95,26 +95,31 @@ export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area |
 
 export const HOME_WORD = { game: 'In the game', poof: 'Kept by Poof', unknown: 'In neither folder' } as const;
 
-function assetRow(game: FloorGame, f: AssetFile): Row {
+const SINCE_WORD = { unchanged: 'Unchanged', changed: 'Changed', missing: 'Missing', 'not-known': 'Not known', 'too-large': 'Too large to compare' } as const;
+
+function assetRow(game: FloorGame, f: AssetFile, contentOf: ReturnType<typeof assetContents>): Row {
   const { row, path } = f, there = resolveGameFile(game.id, path, { gameRoot: game.root }).ok;
   const made = [row.source, row.tool, row.model].some(Boolean);
+  const content = contentOf(f);
+  const missing = f.home === 'poof' ? 'It is no longer in Poof\u2019s folder for this game.' : 'It is not in the game\u2019s folder.';
+  const since = content.state === 'changed' || content.state === 'too-large' ? content.words : undefined;
   return compact({
     id: f.id, name: row.name, subtitle: path, home: HOME_WORD[f.home ?? 'unknown'], type: mediaWord(path), category: row.category ?? undefined, stage: row.stage ?? undefined,
-    licence: row.licence ?? undefined, madeWith: [row.tool, row.model].filter(Boolean).join(', ') || undefined, from: row.source ?? undefined,
+    sinceImport: SINCE_WORD[content.state], licence: row.licence ?? undefined, madeWith: [row.tool, row.model].filter(Boolean).join(', ') || undefined, from: row.source ?? undefined,
     ...(there ? glanceAt(game, path) : {}),
     // A help file never ships, so its licence is no question of the game.
     coverage: { file: there ? 'done' : 'missing', licence: f.home === 'poof' ? 'n/a' : row.licence ? 'done' : 'unknown', origin: made ? 'done' : 'unknown' },
-    detail: there ? undefined : { file: f.home === 'poof' ? 'It is no longer in Poof\u2019s folder for this game.' : 'It is not in the game\u2019s folder.' },
+    detail: there ? (since ? { file: since } : undefined) : { file: missing },
   }) as Row;
 }
 
 export function assetFilesCollection(game: FloorGame, area: FloorL0Area | undefined): FloorL1 | null {
   const all = assetFiles(game);
   if (!all.length) return null;
-  const rows = all.map((f) => assetRow(game, f));
+  const contentOf = assetContents(game), rows = all.map((f) => assetRow(game, f, contentOf));
   return {
     gameId: game.id, node: ASSET_ROOM, title: area?.label ?? 'Asset files', source: 'The assets an agent imported, each looked for in the game\u2019s folder and in Poof\u2019s own.',
-    real: true, kindHint: 'library', rows, columns: ['home', 'type', 'category', 'stage', 'licence', 'madeWith'],
+    real: true, kindHint: 'library', rows, columns: ['home', 'type', 'category', 'stage', 'licence', 'madeWith', 'sinceImport'],
     facets: [
       F('file', 'File', 'derived: the file was looked for when this page was read', { measured: true }),
       F('licence', 'Licence', 'real: the licence the import states; one it does not state is unknown', { measured: true }),
