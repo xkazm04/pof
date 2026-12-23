@@ -702,7 +702,8 @@ export function PipelinesView({
         )}
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
+      {/* Lanes are wider than most screens, so the scroller is a named, tabbable region (WCAG 2.1.1). */}
+      <div role="group" aria-label="Pipelines, one row each" tabIndex={0} className="focus-ring" style={{ overflowX: 'auto' }}>
         {visibleLanes?.map((lane) => (
           <div key={lane.catalogId} style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s2)', marginBottom: 'var(--lab-s2)', minWidth: 'max-content' }}>
             <button

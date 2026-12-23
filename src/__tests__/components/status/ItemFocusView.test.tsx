@@ -90,6 +90,10 @@ describe('ItemFocusView', () => {
       expect(container.textContent).toContain('Brute Loot'); // reverse dependent
       expect(container.textContent).toContain('Sword Icon');  // forward binding
     });
+    // The strips are wider than a phone: the scroller can be reached and scrolled by keyboard.
+    const scroller = [...container.querySelectorAll<HTMLElement>('*')].find((e) => e.style.overflowX === 'auto')!;
+    expect(scroller.tabIndex).toBe(0);
+    expect(scroller.getAttribute('aria-label')).toBeTruthy();
   });
 
   it('grades the focus entity by its OWN realization (3D-Mesh never produced → unwired)', async () => {

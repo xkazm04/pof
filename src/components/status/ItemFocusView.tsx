@@ -122,6 +122,10 @@ export function ItemFocusView({
       {result && (
         <div
           aria-busy={loading}
+          role="group"
+          aria-label="Steps of this item and of what it connects to"
+          tabIndex={0}
+          className="focus-ring"
           style={{ overflowX: 'auto', opacity: loading ? 0.5 : 1, transition: 'opacity var(--lab-dur-fast) var(--lab-ease)' }}
         >
           <GroupHeading>Origin pipeline · realization</GroupHeading>

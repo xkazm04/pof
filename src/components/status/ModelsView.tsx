@@ -102,7 +102,8 @@ export function ModelsView() {
       </div>
 
       {policy !== null && policy.length > 0 && (
-        <div style={{ overflowX: 'auto', border: '1px solid var(--lab-line)' }}>
+        // Wider than a phone, so the scroller is a named, tabbable region (WCAG 2.1.1).
+        <div role="group" aria-label="Model policy table" tabIndex={0} className="focus-ring" style={{ overflowX: 'auto', border: '1px solid var(--lab-line)' }}>
           <table style={{ borderCollapse: 'collapse', width: '100%', background: 'var(--lab-panel)' }}>
             <caption className="sr-only">
               Model policy by task class: chosen Claude model and thinking effort, where the choice
