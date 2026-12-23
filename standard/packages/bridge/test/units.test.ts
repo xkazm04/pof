@@ -94,6 +94,11 @@ describe('limits', () => {
     expect(l.takeAll(['a', 'g']).ok).toBe(true);
   });
 
+  it('a limit of 0 admits no call', () => {
+    const l = new SlidingWindowLimiter(0, 1000, () => 5);
+    expect(l.takeAll(['a'])).toEqual({ ok: false, retryAfterMs: 1000 });
+  });
+
   it('Semaphore queues past its cap and drops aborted waiters', async () => {
     const s = new Semaphore(1);
     const r1 = await s.acquire(new AbortController().signal);

@@ -31,7 +31,8 @@ export class SlidingWindowLimiter {
     let wait = 0;
     for (const k of keys) {
       const list = this.live(k);
-      if (list.length >= this.limit) wait = Math.max(wait, list[0] + this.windowMs - this.now());
+      // A limit of 0 has no first hit to wait out: it refuses every call.
+      if (list.length >= this.limit) wait = Math.max(wait, (list[0] ?? this.now()) + this.windowMs - this.now());
     }
     if (wait > 0) return { ok: false, retryAfterMs: wait };
     const t = this.now();
