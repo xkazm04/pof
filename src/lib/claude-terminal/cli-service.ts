@@ -675,8 +675,10 @@ export function getExecutionStatus(
   };
 
   const lastEvent = execution.events[execution.events.length - 1];
+  // The CLI exits 0 even when its result is an error (a refused login, a turn limit): that run failed.
+  const errorResult = execution.events.some((e) => e.type === 'result' && e.data.isError === true);
   return {
-    state: stateMap[execution.status],
+    state: execution.status === 'completed' && errorResult ? 'failed' : stateMap[execution.status],
     lastEvent,
     callbackStatus: execution.callbackStatus ?? null,
   };

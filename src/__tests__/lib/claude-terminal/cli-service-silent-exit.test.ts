@@ -11,7 +11,7 @@ vi.mock('child_process', () => {
 });
 
 import { afterAll } from 'vitest';
-import { startExecution, getExecution } from '@/lib/claude-terminal/cli-service';
+import { startExecution, getExecution, getExecutionStatus } from '@/lib/claude-terminal/cli-service';
 import { settleExecution } from '@/lib/claude-terminal/run-settle';
 
 const TMP = makeTempDir('pof-cli-silent-');
@@ -35,6 +35,18 @@ describe('a CLI that exits cleanly without a result still ends the run for every
     expect(recordSpend).toHaveBeenCalledTimes(1);
     expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ taskType: 'checklist', success: false }));
     expect(await settling).toMatchObject({ ok: false, error: { reason: 'no-result' } });
+  });
+
+  it('a run whose result is an error reads as failed, though the CLI exited cleanly', () => {
+    const { id, proc } = start();
+    proc.stdout.emit('data', Buffer.from(resultLine({ is_error: true })));
+    proc.emit('close', 0);
+    expect(getExecutionStatus(id)?.state).toBe('failed');
+    const good = start();
+    good.proc.stdout.emit('data', Buffer.from(resultLine()));
+    expect(getExecutionStatus(good.id)?.state).toBe('running');
+    good.proc.emit('close', 0);
+    expect(getExecutionStatus(good.id)?.state).toBe('completed');
   });
 
   it('a quick run that said something but sent no result line ends with a result event', () => {
