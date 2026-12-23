@@ -1,7 +1,7 @@
 import { gradeGallerySelection } from './galleryArtifact';
 import type { Checker } from './types';
 import { tagRequiredFields } from './requiredFields';
-import { REFERENCE_GAP, isDeclaredGap, readNumber } from './markers';
+import { REFERENCE_GAP, isDeclaredGap, isUnset, readNumber } from './markers';
 import { ELEMENTS_BY_PROFILE, elementsOf, resistanceKey } from '@/lib/catalog/canon/elements';
 
 /**
@@ -24,7 +24,13 @@ export function pickField(data: Record<string, unknown>, field: string): unknown
 export function minLength(field: string, label: string, n: number): Checker {
   // Tagged so the produce prompt NAMES the text field it grades (`requiredFields.ts`).
   return tagRequiredFields((data) => {
-    const len = String(data[field] ?? '').length;
+    // Only TEXT has a length, and blanks around it are not text: 300 spaces used to pass a 300-character
+    // brief, and an object counted as the 15 characters of "[object Object]".
+    const v = data[field];
+    if (v != null && typeof v !== 'string') {
+      return { label, tier: 'L0', status: 'pending', detail: 'not text', reason: `field "${field}" is ${Array.isArray(v) ? 'a list' : `a ${typeof v}`}, not text of ≥ ${n} characters` };
+    }
+    const len = (v ?? '').trim().length;
     const ok = len >= n;
     return { label, tier: 'L0', status: ok ? 'pass' : 'pending', detail: `${len} / ${n} chars`, ...(ok ? {} : { reason: `field "${field}" is ${len} characters, needs ≥ ${n}` }) };
   }, { field, minChars: n });
@@ -34,9 +40,9 @@ export function fieldsPopulated(field: string, label: string, keys: string[]): C
   // Tagged so the produce prompt can NAME the keys it will be graded on (`requiredFields.ts`).
   return tagRequiredFields((data) => {
     const obj = (data[field] ?? {}) as Record<string, unknown>;
-    // A DECLARED gap ("not in the reference") is not a value — it must not read as populated.
-    const missing = keys.filter((k) => obj[k] == null || isDeclaredGap(obj[k]));
-    const gaps = missing.filter((k) => obj[k] != null);
+    // Neither a blank text nor a DECLARED gap ("not in the reference") is a value (`isUnset`).
+    const missing = keys.filter((k) => isUnset(obj[k]));
+    const gaps = missing.filter((k) => isDeclaredGap(obj[k]));
     const ok = missing.length === 0;
     const note = gaps.length ? ` (declared gap: ${gaps.join(', ')} — "${REFERENCE_GAP}")` : '';
     return { label, tier: 'L0', status: ok ? 'pass' : 'pending', detail: `${keys.length - missing.length} / ${keys.length} populated`, ...(ok ? {} : { reason: `field "${field}" missing: ${missing.join(', ')}${note}` }) };
@@ -232,7 +238,7 @@ export function materialShape(field: string, label: string): Checker {
       const req = ['surface', 'parentMaterial', 'textures'];
       for (let i = 0; i < masters.length; i++) {
         const m = (masters[i] ?? {}) as Record<string, unknown>;
-        const missing = req.filter((k) => m[k] == null || isDeclaredGap(m[k]));
+        const missing = req.filter((k) => isUnset(m[k]));
         if (missing.length) {
           return { label, tier: 'L0', status: 'fail', detail: `master[${i}] incomplete`, reason: `field "${field}.parentMaterials[${i}]" missing: ${missing.join(', ')}` };
         }
@@ -240,9 +246,9 @@ export function materialShape(field: string, label: string): Checker {
       return { label, tier: 'L0', status: 'pass', detail: `${masters.length} master(s), each surface / parentMaterial / textures populated` };
     }
     // Legacy single-master shape (parentMaterial + textures), same strictness as fieldsPopulated —
-    // a DECLARED gap ("not in the reference") is not a value on either path.
+    // a blank text or a DECLARED gap ("not in the reference") is not a value on either path.
     const req = ['parentMaterial', 'textures'];
-    const missing = req.filter((k) => obj[k] == null || isDeclaredGap(obj[k]));
+    const missing = req.filter((k) => isUnset(obj[k]));
     const ok = missing.length === 0;
     return { label, tier: 'L0', status: ok ? 'pass' : 'pending', detail: `${req.length - missing.length} / ${req.length} populated`, ...(ok ? {} : { reason: `field "${field}" missing: ${missing.join(', ')}` }) };
   }, { field, keys: ['parentMaterial', 'textures'] });
@@ -278,6 +284,10 @@ export function entriesHaveFields(field: string, label: string, keys: string[]):
       const gaps = keys.filter((k) => isDeclaredGap((arr[i] as Record<string, unknown>)[k]));
       if (gaps.length) {
         return { label, tier: 'L0', status: 'pending', detail: `entry ${i} declares gaps`, reason: `field "${field}"[${i}] missing: ${gaps.join(', ')} (declared gap — "${REFERENCE_GAP}")` };
+      }
+      const blank = keys.filter((k) => isUnset((arr[i] as Record<string, unknown>)[k]));
+      if (blank.length) {
+        return { label, tier: 'L0', status: 'pending', detail: `entry ${i} has blank fields`, reason: `field "${field}"[${i}] missing: ${blank.join(', ')} (blank text)` };
       }
     }
     return { label, tier: 'L0', status: 'pass', detail: `${arr.length} entr${arr.length === 1 ? 'y' : 'ies'} × ${keys.length} field(s)` };
