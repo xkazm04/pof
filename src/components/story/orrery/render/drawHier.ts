@@ -18,12 +18,10 @@
 import { ORRERY_GEOMETRY } from '@/lib/story/orrery/layout';
 import type { NodeIx, OrreryNode } from '@/lib/story/orrery';
 import {
-  TAU,
   dockPoint,
   ringInner,
   sectorAngles,
   sectorTouchesRect,
-  unitSpan,
   wheelOuter,
 } from '@/components/story/orrery/render/geometry';
 import { AGGREGATE_PX, blockFillFor, fillFor, isMeasuredZero } from '@/components/story/orrery/render/lod';
@@ -73,7 +71,6 @@ export function drawHierarchy(ctx: CanvasRenderingContext2D, input: SceneInput):
 
   const labels: LabelSlot[] = [];
   const units: RimUnit[] = [];
-  const span = unitSpan(vs);
   // Stale / unverified outlines, queued per drawn sector and stroked once after the ring pass.
   const marks = newStatusMarks();
 
@@ -148,7 +145,6 @@ export function drawHierarchy(ctx: CanvasRenderingContext2D, input: SceneInput):
 
   visit(view.focus);
   stats.units = units.length;
-  void span;
   strokeStatusMarks(ctx, marks, palette, cam.scale);
 
   if (show.paths) stats.chords = drawHierChords(ctx, input);
@@ -224,5 +220,3 @@ function drawHub(ctx: CanvasRenderingContext2D, input: SceneInput): void {
     ctx.fill();
   }
 }
-
-export { TAU };

@@ -17,7 +17,6 @@
  * The imperative path touches the TRANSFORM only. It never reads or writes the model.
  */
 
-import { ORRERY_GEOMETRY } from '@/lib/story/orrery/layout';
 import type { NodeIx, OrreryCamera, OrreryModel } from '@/lib/story/orrery';
 import {
   clampCameraScale,
@@ -602,5 +601,3 @@ export function createOrreryEngine(
 function now(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
-
-export { ORRERY_GEOMETRY };

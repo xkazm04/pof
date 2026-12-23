@@ -11,7 +11,7 @@
  * depths, so it pays once per depth the user actually reaches.
  */
 
-import type { NodeIx, OrreryEdge, OrreryModel } from '@/lib/story/orrery';
+import type { NodeIx, OrreryModel } from '@/lib/story/orrery';
 import type { StoryEdgeKind } from '@/lib/story/types';
 
 /** Several traversal edges folded into one line between two ancestors. */
@@ -160,7 +160,3 @@ export function chordKindOf(kind: StoryEdgeKind): 'then' | 'option' | 'gate' {
   return kind === 'option' || kind === 'gate' ? kind : 'then';
 }
 
-/** Edges as the overlay wants them: one list per direction, already filtered to traversal. */
-export function relationsOf(model: OrreryModel, i: NodeIx): { out: OrreryEdge[]; inn: OrreryEdge[] } {
-  return { out: model.out[i] ?? [], inn: model.inn[i] ?? [] };
-}

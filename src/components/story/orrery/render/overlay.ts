@@ -14,7 +14,6 @@
 import { ORRERY_GEOMETRY } from '@/lib/story/orrery/layout';
 import type { NodeIx, OrreryCamera } from '@/lib/story/orrery';
 import {
-  TAU,
   angleAt,
   chordControl,
   dockPoint,
@@ -185,5 +184,3 @@ function drawRelations(ctx: CanvasRenderingContext2D, input: OverlayInput, i: No
     }
   }
 }
-
-export { TAU };

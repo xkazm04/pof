@@ -170,14 +170,13 @@ function hitFlat(view: StageView, wx: number, wy: number): Hit | null {
   }
 
   let best: Hit | null = null;
-  for (const [i, item] of flat.items) {
+  for (const [i] of flat.items) {
     const place = flatPlaceOf(model, i);
     if (!place || r < place.r0 || r > place.r1) continue;
     const a = wrapTo(raw, place.a0);
     if (a < place.a0 || a > place.a1) continue;
     // A beat drawn inside its container's arc wins the hit; the container is the fallback.
     if (!best || model.R[i].kind !== 'container') best = { i, zone: 'ring' };
-    void item;
   }
   if (best) return best;
 

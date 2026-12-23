@@ -9,7 +9,7 @@
 
 import { worldToScreen } from '@/components/story/orrery/render/camera';
 import { arcText } from '@/components/story/orrery/render/ctx';
-import { labelCandidates, tailLabel, wrapText } from '@/components/story/orrery/render/labels';
+import { fitText, labelCandidates, tailLabel, wrapText } from '@/components/story/orrery/render/labels';
 import type { LabelSlot, SceneInput } from '@/components/story/orrery/render/scene';
 
 /** Minimum ring thickness, in screen pixels, before a radial label is even tried. */
@@ -42,14 +42,14 @@ export function drawLabelSweep(
 
     let done = false;
     if (arcPx >= thickPx * 0.85 && thickPx >= MIN_THICK_PX) {
-      const t = fit(ctx, labelCandidates(model, n), arcPx - 10);
+      const t = fitText(ctx, labelCandidates(model, n), arcPx - 10);
       if (t) {
         arcText(ctx, t, centre.x, centre.y, rMid * cam.scale, angle);
         done = true;
       }
     }
     if (!done && arcPx >= 15) {
-      const t = fit(ctx, labelCandidates(model, n), thickPx - 8);
+      const t = fitText(ctx, labelCandidates(model, n), thickPx - 8);
       if (t) {
         const p = worldToScreen(cam, Math.cos(angle) * rMid, Math.sin(angle) * rMid);
         ctx.save();
@@ -61,7 +61,7 @@ export function drawLabelSweep(
       }
     }
     if (!done && thickPx >= MIN_THICK_PX && arcPx >= MIN_ARC_PX) {
-      const t = fit(ctx, [tailLabel(model, n)], arcPx - 6);
+      const t = fitText(ctx, [tailLabel(model, n)], arcPx - 6);
       if (t) {
         arcText(ctx, t, centre.x, centre.y, rMid * cam.scale, angle);
         done = true;
@@ -70,24 +70,6 @@ export function drawLabelSweep(
     if (done) drawn++;
   }
   return drawn;
-}
-
-/** `fitText` against the live context. Split out only so the sweep above stays readable. */
-function fit(ctx: CanvasRenderingContext2D, candidates: readonly string[], avail: number): string | null {
-  for (const t of candidates) {
-    if (!t) continue;
-    if (ctx.measureText(t).width <= avail) return t;
-  }
-  const full = candidates.find(Boolean);
-  if (!full || avail < 30) return null;
-  let lo = 0;
-  let hi = full.length;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (ctx.measureText(full.slice(0, mid) + '…').width <= avail) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo >= 3 ? full.slice(0, lo).trimEnd() + '…' : null;
 }
 
 /**

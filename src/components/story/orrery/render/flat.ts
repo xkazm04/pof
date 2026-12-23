@@ -8,7 +8,6 @@
  * is by a sixth of a day.
  */
 
-import { ORRERY_GEOMETRY } from '@/lib/story/orrery/layout';
 import type { FlatItem, FlatLayout, NodeIx, OrreryModel } from '@/lib/story/orrery';
 
 /** Gap between a lane's track and the next, so the tracks read as separate rails. */
@@ -69,25 +68,8 @@ export function flatRimSlice(place: FlatPlace, it: FlatItem): { a0: number; a1: 
   return { a0, a1: a0 + w };
 }
 
-/** Centre of an item's arc in world coordinates — the chord layer's anchor. */
-export function flatAnchor(model: OrreryModel, i: NodeIx): { x: number; y: number } | null {
-  const flat = model.flat;
-  if (!flat) return null;
-  const place = flatPlaceOf(model, i);
-  if (place) {
-    const a = (place.a0 + place.a1) / 2;
-    const r = (place.r0 + place.r1) / 2;
-    return { x: Math.cos(a) * r, y: Math.sin(a) * r };
-  }
-  const dock = model.dockPos.get(i);
-  if (!dock) return null;
-  return { x: Math.cos(dock.a) * dock.rad * flat.Rh, y: Math.sin(dock.a) * dock.rad * flat.Rh };
-}
-
 /** How many axis units the dial spans, and where it starts. Absent axis is not a throw. */
 export function axisOf(model: OrreryModel): { name: string; unit: string; min: number; max: number } | null {
   const axis = model.raw.profile.axis;
   return axis ? { name: axis.name, unit: axis.unit, min: axis.min, max: axis.max } : null;
 }
-
-export { ORRERY_GEOMETRY };

@@ -219,5 +219,3 @@ export function dockPoint(
 ): { x: number; y: number; r: number } {
   return { x: Math.cos(pos.a) * pos.rad * hub, y: Math.sin(pos.a) * pos.rad * hub, r: pos.size * hub };
 }
-
-export { ORRERY_GEOMETRY };

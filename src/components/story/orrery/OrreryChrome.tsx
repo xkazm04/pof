@@ -29,7 +29,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { NodeIx, OrreryModel, OrreryNode } from '@/lib/story/orrery';
 import { TRUST_WORDS, describeNode, describeWhole, reachTrust } from '@/components/story/orrery/render/describe';
-import { climb } from '@/components/story/orrery/render/keyboard';
+import { KEY_ZOOM_STEP, climb } from '@/components/story/orrery/render/keyboard';
 
 export interface OrreryChromeProps {
   model: OrreryModel;
@@ -62,8 +62,6 @@ export interface OrreryChromeProps {
 
 /** The lens value that means "show where the cohorts disagree" rather than one cohort. */
 export const COHORT_DIVERGENCE = '__diverge';
-
-const ZOOM_STEP = 1.6;
 
 /* ------------------------------------------------------------------ the topbar */
 
@@ -647,7 +645,7 @@ function Tools({ model, focus, selected, onFocus, onSelect, onZoom, onFit }: Orr
         title="Zoom out (-)"
         disabled={!onZoom}
         style={{ opacity: onZoom ? 1 : 0.45 }}
-        onClick={() => onZoom?.(1 / ZOOM_STEP)}
+        onClick={() => onZoom?.(1 / KEY_ZOOM_STEP)}
       >
         &minus;
       </button>
@@ -658,7 +656,7 @@ function Tools({ model, focus, selected, onFocus, onSelect, onZoom, onFit }: Orr
         title="Zoom in (+)"
         disabled={!onZoom}
         style={{ opacity: onZoom ? 1 : 0.45 }}
-        onClick={() => onZoom?.(ZOOM_STEP)}
+        onClick={() => onZoom?.(KEY_ZOOM_STEP)}
       >
         +
       </button>

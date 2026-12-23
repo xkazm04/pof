@@ -17,7 +17,6 @@ import {
   chordControl,
   chordTouchesRect,
   impactBarLength,
-  ringInner,
   sectorTouchesRect,
 } from '@/components/story/orrery/render/geometry';
 import { aggregatedEdges, ancestorAtDepth } from '@/components/story/orrery/render/derive';
@@ -238,5 +237,3 @@ export function drawAxisTicks(ctx: CanvasRenderingContext2D, input: SceneInput, 
     lastLabel = label;
   }
 }
-
-export { ringInner };

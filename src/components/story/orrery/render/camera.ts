@@ -32,8 +32,6 @@ import type { WorldRect } from '@/components/story/orrery/render/geometry';
 export const ZOOM_OUT_LIMIT = 0.4;
 export const ZOOM_IN_LIMIT_WHEEL = 36;
 export const ZOOM_IN_LIMIT_DIAL = 14;
-/** Multiplicative step for the zoom buttons and the `+` / `-` keys. */
-export const ZOOM_STEP = 1.6;
 
 /**
  * Chrome at the top of the stage the wheel must not sit under: the breadcrumb row and the honesty
@@ -134,19 +132,6 @@ export function zoomAtScreenPoint(
     cx: sx - (sx - cam.cx) * ratio,
     cy: sy - (sy - cam.cy) * ratio,
   };
-}
-
-/** A camera that puts world point (`wx`, `wy`) at the centre of a `w` x `h` stage at `scale`. */
-export function centreOn(
-  cam: OrreryCamera,
-  scale: number,
-  w: number,
-  h: number,
-  wx: number,
-  wy: number,
-): OrreryCamera {
-  const p = panToCenter(scale, w, h, wx, wy);
-  return { ...cam, scale, cx: p.panX, cy: p.panY };
 }
 
 /**
