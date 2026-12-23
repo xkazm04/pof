@@ -108,3 +108,38 @@ describe('endings found in an earlier visit', () => {
     expect(state().endings).toEqual(['song', 'lost']);
   }, LONG);
 });
+
+/** Reach a button the way Tab does, so `:focus-visible` holds, and press it. */
+async function pressWithKeyboard(button: HTMLButtonElement): Promise<void> {
+  button.focus();
+  button.click();
+  await settle(700);
+}
+
+describe('the keyboard stays with the choices', () => {
+  it.each([
+    ['survival', () => import('../starters/survival/main.ts')],
+    ['dating-sim', () => import('../starters/dating-sim/main.ts')],
+  ] as const)('%s puts it on the next choices after one is made', async (id, load) => {
+    await open(id, load);
+    await settle(500);
+    await pressWithKeyboard(document.querySelector<HTMLButtonElement>('#actions button')!);
+    expect(document.activeElement).toBe(document.querySelector('#actions button'));
+  }, LONG);
+});
+
+it('dating-sim leaves the call ringing while the tab is hidden', async () => {
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  await open('dating-sim', () => import('../starters/dating-sim/main.ts'));
+  const listening = (): boolean => /Listen/.test(document.querySelector('#actions')!.textContent!);
+  await playOn(listening, '#actions button');
+  const call = state().scene;
+  hidden.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle(60_000);
+  expect(state().scene).toBe(call);
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle(10_000);
+  expect(state().scene).not.toBe(call);
+}, LONG);

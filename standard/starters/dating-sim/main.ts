@@ -92,6 +92,8 @@ function choice(label: string, i: number, cue: Stage) {
 
 function render() {
   window.clearTimeout(ring)
+  // The buttons are about to be replaced. A keyboard on one of them moves to the first new one.
+  const keyboard = !!actions.querySelector(':focus-visible')
   lightUp()
   const { step, screen, cue, options } = story()
   if (screen.ending) void collect(screen.id)
@@ -114,6 +116,7 @@ function render() {
     actions.append(b)
     if (screen.ending) actions.append(button('Endings', diary, 'choice gold forward'))
   }
+  if (keyboard) actions.querySelector('button')!.focus({ preventScroll: true })
   if (cue.ringing) waitForAnswer()
   const hint = options.length ? 'Press ' + options.map((_,i) => i+1).join(' / ') + ' or tap a choice'
     : screen.ending ? get('#goal').textContent + '   ·   R to replay' : 'Space or tap to continue'
@@ -121,9 +124,10 @@ function render() {
   get('#game').scrollTop = 0
 }
 
+// The call rings on while nobody is looking, and answers itself once the page is back.
 function waitForAnswer() {
   const ms = theme.tuning.answerMs
-  if (ms > 0) ring = window.setTimeout(() => next(0, true), ms)
+  if (ms > 0 && !document.hidden) ring = window.setTimeout(() => next(0, true), ms)
 }
 
 function modal(title: string, ...content: HTMLElement[]) {
@@ -165,6 +169,11 @@ dialog.onclick = e => { if (e.target === dialog) dialog.close() }
 dialog.onclose = () => {
   if (story().cue.ringing) waitForAnswer()
 }
+
+document.addEventListener('visibilitychange', () => {
+  window.clearTimeout(ring)
+  if (story().cue.ringing && !dialog.open) waitForAnswer()
+})
 
 window.addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return

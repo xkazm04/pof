@@ -148,6 +148,8 @@ function warning() {
 }
 
 function render(before?: Scene, item?: Item) {
+  // The buttons are about to be replaced. A keyboard on one of them moves to the first new one.
+  const keyboard = !!actions.querySelector(':focus-visible')
   const lost = scene.ending === 'bad'
   const { goal } = theme
   updateMeters(before)
@@ -190,6 +192,7 @@ function render(before?: Scene, item?: Item) {
     el('hint').innerHTML = `<span class="key control">${symbol('mouse')}Click or press <span class="enter-frame"><kbd>Tab</kbd> then</span> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to choose</span>
       <span class="touch">Tap a choice</span>${diamond}<span class="tip">${forecast || 'Keep all meters above zero'}</span>`
   }
+  if (keyboard) actions.querySelector('button')!.focus({ preventScroll: true })
   if (before && !reduced.matches) {
     el('chapter').animate([{ opacity: .2, transform: 'translateY(9px)' }, { opacity: 1, transform: 'none' }], {
       duration: 340, easing: 'ease-out',
