@@ -21,6 +21,20 @@ describe('claude spike seat reference copies', () => {
     expect(note).toContain(`${REFS_DIR}/sprite.png`);
     expect(listOutputFiles(seatDir, path.join(root, 'run'), 'index.html')).toEqual(['s1/index.html']);
   });
+  it('two images with one name (every council image is image.png) are two copies, each named in the note', () => {
+    const root = tmp();
+    const refs = ['s1', 's2'].map((seat) => {
+      fs.mkdirSync(path.join(root, 'r1', seat), { recursive: true });
+      const p = path.join(root, 'r1', seat, 'image.png');
+      fs.writeFileSync(p, `picture of ${seat}`);
+      return p;
+    });
+    const seatDir = path.join(root, 'run', 's1'); fs.mkdirSync(seatDir, { recursive: true });
+    const note = copyRefsInto(refs, seatDir);
+    const copies = fs.readdirSync(path.join(seatDir, REFS_DIR)).sort();
+    expect(copies.map((f) => fs.readFileSync(path.join(seatDir, REFS_DIR, f), 'utf8')).sort()).toEqual(['picture of s1', 'picture of s2']);
+    for (const f of copies) expect(note).toContain(`${REFS_DIR}/${f}`);
+  });
   it('adds nothing when there are no refs', () => {
     expect(copyRefsInto([], tmp())).toBe('');
   });

@@ -89,14 +89,19 @@ function fromParsed(stdout: string, wantJson: boolean): SeatResult {
   };
 }
 
-/** Copy reference images into `<seatDir>/_refs/` and return the prompt note naming the copies ('' when none). */
+/**
+ * Copy reference images into `<seatDir>/_refs/` and return the prompt note naming the copies ('' when none). A name that
+ * is taken gets a number (every council image is called `image.png`), so no reference replaces another.
+ */
 export function copyRefsInto(images: readonly string[], seatDir: string): string {
   if (images.length === 0) return '';
   const dir = path.join(seatDir, REFS_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const names: string[] = [];
   for (const src of images) {
-    const name = path.basename(src);
+    const { name: stem, ext } = path.parse(src);
+    let name = `${stem}${ext}`;
+    for (let i = 2; names.some((n) => n.toLowerCase() === `${REFS_DIR}/${name}`.toLowerCase()); i++) name = `${stem}-${i}${ext}`;
     fs.copyFileSync(src, path.join(dir, name));
     names.push(`${REFS_DIR}/${name}`);
   }
