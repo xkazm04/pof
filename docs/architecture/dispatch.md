@@ -138,8 +138,9 @@ current part, the reason), never their items.
   worktree through the shell (15 min each); a non-zero exit -> `failed` (first failing command + output tail,
   <= 400 chars) + problem `thought-apply`. Green: uncommitted worktree changes are committed on the branch, then the
   branch merges into the main branch FROM the main checkout (fast-forward when possible, else a merge commit; a
-  conflict is aborted) only when that checkout is on the main branch with no tracked change, else `failed` "the
-  game's main checkout is not clean; branch thought/<id> is ready to merge". Merged -> `done`, the worktree is
+  conflict is aborted) only when that checkout is on the main branch with no tracked change, else `stuck` "the
+  game's main checkout is not clean; branch thought/<id> is ready to merge. Clean it, then resume" (the part stays
+  approved, so Resume runs the checks again and merges). Merged -> `done`, the worktree is
   removed (top-level junctions unlinked first, never `--force`), the branch is kept.
 - **Stop** (`stopThought`): aborts the live execution and waits for the run to end; the worktree stays; the route
   cancels in the store. An apply is stopped while its checks run (the running check's processes are ended, nothing is

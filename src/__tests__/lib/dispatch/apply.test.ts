@@ -80,7 +80,7 @@ describe('apply', () => {
     expect(store.problems.map((p) => p.kind)).toEqual(['thought-apply']);
   });
 
-  it('a dirty main checkout: failed with the reason, nothing merged', async () => {
+  it('a dirty main checkout: stuck with the reason, nothing merged; Resume merges once it is clean', async () => {
     const store = new FakeStore();
     const { id } = await applyingThought(store, []);
     const readme = path.join(repos.game, 'README.md');
@@ -89,13 +89,17 @@ describe('apply', () => {
       const mainBefore = repos.git(repos.game, 'rev-parse', 'HEAD').trim();
       await apply(id);
       const t = store.get(id).thought;
-      expect(t.state).toBe('failed');
-      expect(t.reason).toBe(`the game's main checkout is not clean; branch thought/${id} is ready to merge`);
+      expect([t.state, t.parts[t.partIndex].state]).toEqual(['stuck', 'approved']);
+      expect(t.reason).toBe(`the game's main checkout is not clean; branch thought/${id} is ready to merge. Clean it, then resume`);
+      expect(store.problems.map((p) => p.kind)).toEqual(['thought-apply']);
       expect(repos.git(repos.game, 'rev-parse', 'HEAD').trim()).toBe(mainBefore);
       expect(branchExists(id)).toBe(true);
     } finally {
       repos.git(repos.game, 'checkout', '--', 'README.md');
     }
+    expect(continueThought(GAME, id, 'resume').ok).toBe(true);
+    await thoughtRunSettled(GAME, id);
+    expect(store.get(id).thought.state).toBe('done');
   });
 
   it('stopThought while the checks run: the check is ended, nothing is merged and the thought is left to the caller', async () => {

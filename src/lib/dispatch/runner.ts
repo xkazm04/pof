@@ -404,6 +404,12 @@ async function runApply(ctx: RunCtx): Promise<void> {
     { git: deps.git, runGate: deps.runGate, signal: ctx.stop.signal, onMerge: () => { ctx.merging = true; } },
   );
   if (ctx.stopping && !out.merged) return; // cancelled: the caller moves the thought
+  if (!out.merged && out.stage === 'main-checkout') {
+    // The work is approved and its checks passed: it waits for the checkout. `failed` would end the thought for good.
+    stuck(ctx, out.reason);
+    problem(ctx, 'thought-apply', `Thought ${ctx.thoughtId} did not merge`, out.reason);
+    return;
+  }
   if (!out.merged) return fail(out.reason);
   const done = deps.patchThought(ctx.gameId, t.id, { state: 'done', reason: null });
   if (!done.ok) logger.warn(`[dispatch] ${t.id} merged but could not be marked done: ${done.error}`);

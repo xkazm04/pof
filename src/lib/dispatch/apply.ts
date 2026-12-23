@@ -106,9 +106,10 @@ export async function applyThought(input: ApplyInput, deps: ApplyDeps = {}): Pro
   const committed = await commitPending(worktree, `thought ${thoughtId}: ${input.thoughtTitle}`.slice(0, 200), git);
   if (!committed.ok) return { merged: false, stage: 'commit', reason: boundedReason('could not commit the worktree', committed.error) };
 
-  const notReady = `the game's main checkout is not clean; branch ${branch} is ready to merge`;
+  const notReady = `the game's main checkout is not clean; branch ${branch} is ready to merge. Clean it, then resume`;
+  const notMain = `the game's main checkout is not on ${paths.mainBranch}; branch ${branch} is ready to merge. Switch it back, then resume`;
   const cur = await git(paths.gameRoot, ['branch', '--show-current']);
-  if (!cur.ok || cur.data.trim() !== paths.mainBranch) return { merged: false, stage: 'main-checkout', reason: notReady };
+  if (!cur.ok || cur.data.trim() !== paths.mainBranch) return { merged: false, stage: 'main-checkout', reason: notMain };
   const dirty = await git(paths.gameRoot, ['status', '--porcelain', '--untracked-files=no']);
   if (!dirty.ok || dirty.data.trim()) return { merged: false, stage: 'main-checkout', reason: notReady };
 
