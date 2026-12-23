@@ -14,6 +14,7 @@ import { Icon } from '../parts/Icon';
 import { progress, type RoomDecision } from './decisionModel';
 import { DecisionGroup, type DecisionRows } from './DecisionViews';
 import { techModel, type Indicator } from './techModel';
+import { TrendLine } from './TrendLine';
 import { showFocused } from './useInfoList';
 import s from './tech.module.css';
 
@@ -22,22 +23,23 @@ const State = ({ meets, words = ['Meets', 'Misses'] }: { meets: boolean; words?:
 
 export function TechView({ collection, rows, all, decisions, query, info, none }: { collection: FloorL1; rows: DecisionRows; all: readonly RoomDecision[]; decisions: readonly RoomDecision[]; query: string; info: string; none: ReactNode }) {
   const m = techModel(collection);
-  const hit = (x: Indicator) => !query || norm(`${x.label} ${x.note ?? ''}`).includes(query);
+  const hit = (x: Indicator) => !query || norm(`${x.label} ${x.device ?? ''} ${x.note ?? ''}`).includes(query);
   const byState = info === 'meets' || info === 'misses';
   const targets = m.targets.filter((x) => hit(x) && (info === 'all' || (byState && x.meets === (info === 'meets'))));
   const plain = info === 'all' ? m.plain.filter(hit) : [];
   // Few readings: the stack joins them and the decisions get the other half, instead of a half-empty column.
   const sparse = m.targets.length + m.plain.length < 7;
   const stack = m.stack.length > 0 && <section><h2>Built with</h2><dl className={s.stack}>{m.stack.map((x) => <div key={x.label} data-hint={x.note}><dt>{x.label}</dt><dd>{x.value}</dd></div>)}</dl></section>;
-  const misses = m.targets.filter((x) => !x.meets).length;
+  const judged = m.targets.filter((x) => x.meets !== undefined);
+  const misses = judged.filter((x) => !x.meets).length;
   if ((query || info !== 'all') && !targets.length && !plain.length && !decisions.length) return none;
   return (
     <div className={s.tech} data-sparse={sparse || undefined}>
       <div className={s.pane} data-role="l1-scroller" data-count={targets.length + plain.length} onFocus={showFocused}>
         {m.targets.length > 0 && (
           <section>
-            <h2>Against targets<span>{misses ? `${misses} of ${m.targets.length} missed` : `all ${m.targets.length} met`}</span></h2>
-            {targets.map((x, i) => <TargetLine key={x.id} x={x} pick={i} />)}
+            <h2>Against targets<span>{misses ? `${misses} of ${judged.length} missed` : `all ${judged.length} met`}</span></h2>
+            {grouped(targets, (x, i) => <TargetLine key={x.id} x={x} pick={i} />)}
             {!targets.length && <p className={s.none}>{query ? 'No target has these words.' : 'None here with this filter.'}</p>}
           </section>
         )}
@@ -45,13 +47,14 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
         {plain.length > 0 && (
           <section>
             <h2>Measured, no target set<span>{plain.length}</span></h2>
-            {plain.map((x, i) => (
+            {grouped(plain, (x, i) => (
               <details key={x.id} className={s.line} data-plain="">
                 <summary data-pick={targets.length + i}>
                   {x.meets === undefined ? <span /> : <State meets={x.meets} words={['Passed', 'Failed']} />}
-                  <b>{x.label}</b>
+                  <b>{x.label}<Device x={x} /></b>
                   <span className={s.value}>{x.meets === undefined && <>{x.shown}{x.unit && <small>{x.unit}</small>}</>}</span>
                   <When x={x} /><Icon name="more" size={14} />
+                  {x.trend && <span className={s.over}><TrendLine trend={x.trend} /></span>}
                 </summary>
                 <p>{noteOf(x)}</p>
               </details>
@@ -69,6 +72,22 @@ export function TechView({ collection, rows, all, decisions, query, info, none }
   );
 }
 
+/** The readings in order; an indicator read on several devices stands as one group under its name. */
+function grouped(list: readonly Indicator[], line: (x: Indicator, i: number) => ReactNode): ReactNode {
+  const out: ReactNode[] = [];
+  for (let i = 0; i < list.length;) {
+    let end = i + 1;
+    while (end < list.length && list[end].label === list[i].label) end++;
+    const lines = list.slice(i, end).map((x, k) => line(x, i + k));
+    out.push(end - i > 1
+      ? <div key={list[i].id} className={s.group} role="group" aria-label={list[i].label}><h3>{list[i].label}<span>{end - i} readings</span></h3>{lines}</div>
+      : lines[0]);
+    i = end;
+  }
+  return out;
+}
+
+const Device = ({ x }: { x: Indicator }) => (x.device ? <span className={s.device}>{x.device}</span> : null);
 const noteOf = (x: Indicator) => [x.behind ? `Read ${x.behind} days before the newest run.` : '', x.note ?? 'No note is recorded.'].filter(Boolean).join(' ');
 const When = ({ x }: { x: Indicator }) => <span className={s.date}>{x.at ? hallDate(x.at) : 'No date'}{x.behind ? ', old' : ''}</span>;
 
@@ -76,9 +95,9 @@ function TargetLine({ x, pick }: { x: Indicator; pick: number }) {
   return (
     <details className={s.line} data-role="l1-indicator" data-said={x.target === undefined ? '' : undefined}>
       <summary data-pick={pick}>
-        <State meets={Boolean(x.meets)} />
-        <span><b>{x.label}</b><When x={x} /></span>
-        {x.target === undefined ? <span className={s.said}>{x.shown}</span> : (
+        {x.meets === undefined ? <span /> : <State meets={x.meets} />}
+        <span><b>{x.label}<Device x={x} /></b><When x={x} /></span>
+        {x.target === undefined ? <span className={s.said}>{x.shown}{x.meets === undefined && x.unit ? ` ${x.unit}, no target set` : ''}</span> : (
           <>
             <span className={s.value}>{x.shown} <small>{x.unit}</small></span>
             <span className={s.track}>
@@ -88,6 +107,7 @@ function TargetLine({ x, pick }: { x: Indicator; pick: number }) {
           </>
         )}
         <Icon name="more" size={14} />
+        {x.trend && <span className={s.over}><TrendLine trend={x.trend} /></span>}
       </summary>
       <p>{noteOf(x)}</p>
     </details>

@@ -1,0 +1,6 @@
+/* A reading over time. Tokens only. */
+.trend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font: 500 12px/1.35 var(--font-label); color: var(--ink-2); min-width: 0; }
+.trend svg { flex: none; overflow: visible; }
+.path { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
+.dot { fill: var(--accent); }
+.target { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }

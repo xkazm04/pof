@@ -139,7 +139,7 @@ export function techInfo(game: FloorGame, snap: Snap, area: FloorL0Area | undefi
   const cards = m.filter((x) => typeof x.value === 'number' && typeof x.target === 'number' && x.better).map((x) => {
     const v = x.value as number;
     const t = x.target as number;
-    return { title: x.label, body: `${v} ${x.unit ?? ''} against target ${t} (${x.better} is better)`.replace(/\s+/g, ' ').trim(), state: x.better && meetsTarget(v, t, x.better) ? 'meets' : 'misses', source: 'The game\'s status record, its measurements' };
+    return { title: x.label, body: `${x.device ? `${x.device}: ` : ''}${v} ${x.unit ?? ''} against target ${t} (${x.better} is better)`.replace(/\s+/g, ' ').trim(), state: x.better && meetsTarget(v, t, x.better) ? 'meets' : 'misses', source: 'The game\'s status record, its measurements' };
   });
   const lists = [
     { title: 'Stack', items: m.filter((x) => x.kind === 'stack').map((x) => `${x.label} ${x.value}`), source: 'The game\'s status record, its measurements' },
@@ -149,7 +149,7 @@ export function techInfo(game: FloorGame, snap: Snap, area: FloorL0Area | undefi
   return {
     gameId: game.id, node: 'tech', title: area?.label ?? 'Tech', real: true, kindHint: 'info',
     source: 'The game\'s status record: its measurements and its tech decisions.', rows: [], facets: [],
-    facts: m.map((x) => compact({ label: x.label, value: typeof x.value === 'number' ? x.value : trunc(String(x.value), 600), unit: x.unit, kind: x.kind, note: trunc(x.note, 4000), at: x.at?.slice(0, 40), ...(typeof x.target === 'number' && x.better ? { target: x.target, better: x.better } : {}), source: `The game's status record, measurement "${x.label}"` })),
+    facts: m.map((x) => compact({ label: x.label, value: typeof x.value === 'number' ? x.value : trunc(String(x.value), 600), unit: x.unit, kind: x.kind, note: trunc(x.note, 4000), at: x.at?.slice(0, 40), device: x.device, ...(typeof x.target === 'number' ? (x.better ? { target: x.target, better: x.better } : {}) : x.better ? { better: x.better } : {}), history: x.history?.map((h) => ({ at: h.at.slice(0, 40), value: h.value })), source: `The game's status record, measurement "${x.label}"${x.device ? ` on ${x.device}` : ''}` })),
     lists, cards: [...cards, ...decisionCards(game, snap, ['tech'])],
   };
 }
@@ -173,8 +173,15 @@ export function decisionInfo(game: FloorGame, snap: Snap, node: string, title: s
   return {
     gameId: game.id, node, title, real: true, kindHint: 'info', source: 'The game\'s decision record.', rows: [], facets: [],
     facts: [{ label: 'decisions shown', value: cards.length, source: 'status dimensions' }, ...Object.entries(byState).map(([k, v]) => ({ label: `state ${k}`, value: v, source: 'status dimensions[].state' }))],
-    cards, ...extra,
+    cards, ...(node === 'vision' ? timelineOf(snap) : {}), ...extra,
   };
+}
+
+/** The launch date and the steps to it, as stored; absent when none is. */
+function timelineOf(snap: Snap): { timeline?: L1['timeline'] } {
+  const { launchAt, launchLabel, milestones } = snap.meta ?? {};
+  if (!launchAt && !launchLabel && !milestones?.length) return {};
+  return { timeline: compact({ launchAt: launchAt?.slice(0, 40), launchLabel, milestones: milestones?.length ? milestones : undefined }) as L1['timeline'] };
 }
 
 /** The decisions each decision room lists: the same table the plan's tiles are counted from. */

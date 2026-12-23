@@ -16,6 +16,7 @@ import { RoomSearch } from '../punchcard/PunchControls';
 import c from '../punchcard/controls.module.css';
 import { decisionsOf, leadFirst, matches } from './decisionModel';
 import { DecisionPane, DecisionSheets, NotMeasured, Tally, VisionView, type DecisionRows } from './DecisionViews';
+import { LaunchPlan } from './LaunchPlan';
 import { roomPurpose } from './roomPurpose';
 import { SpendView } from './SpendView';
 import { TechView } from './TechView';
@@ -70,6 +71,7 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
         {info !== 'all' && <button type="button" className={c.ftag} onClick={() => onInfo('all')}>{word}<Icon name="close" /></button>}
         {all.length > 0 && !tech && !spend && <Tally gameId={collection.gameId} list={all} />}
       </div>
+      {collection.node === 'vision' && collection.timeline && <LaunchPlan timeline={collection.timeline} />}
       {body}
       {unmeasured && all.length > 0 && !tech && !few && collection.node !== 'vision' && later}
     </div>
