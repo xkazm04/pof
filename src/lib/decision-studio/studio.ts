@@ -45,12 +45,12 @@ class Refusal extends Error {
 }
 function refuse(msg: string, status: StudioStatus = 400): never { throw new Refusal(msg, status); }
 
-function guard<T>(fn: () => T): StudioResult<T> {
+function guard<T>(fn: () => T, failed = 'studio write failed, nothing was changed'): StudioResult<T> {
   try {
     return { ok: true, data: fn() };
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
-    return { ok: false, error: `studio write failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
+    return { ok: false, error: `${failed}: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
   }
 }
 
@@ -317,6 +317,8 @@ export interface SubmitResult {
   roundId?: string;
   /** `more` without a preset, or a note alone on an exploring decision: the request queued for the chat agent. */
   requestId?: string;
+  /** Why `more` with a preset became a request: the council run did not start. */
+  note?: string;
 }
 
 /**
@@ -524,6 +526,15 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         stopCouncilRun(started);
         return { ok: false, error: `verdicts and notes were saved, but the council run could not be recorded, so it was stopped: ${why}`, status: 500 };
       }
+      // The owner's words must outlive the run that did not start: the agent serves them as a request instead.
+      const kept = guard(() => {
+        const id = newId('rq');
+        getStudioDb().prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)
+          VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(id, gameId, res.data.exploration.id, c.direction, c.input.brief.kind, at);
+        return id;
+      });
+      logger.warn(`[decision-studio] the council run for ${res.data.exploration.id} did not start: ${why}`);
+      if (kept.ok) return { ok: true, data: { ...res.data, roundId: undefined, requestId: kept.data, note: `the council run did not start (${why}); your direction went to the agent as a request` } };
       // The runner throws `CouncilInputError` for an input it refuses (the caller's fault), anything else is ours.
       const refused = e instanceof Error && e.name === 'CouncilInputError';
       return { ok: false, error: `verdicts and notes were saved, but the council run did not start: ${why}`, status: refused ? 400 : 500 };
@@ -740,7 +751,7 @@ export function listAnswers(gameId: string, since?: string): StudioResult<Studio
     });
     const next = answers.at(-1)?.updatedAt ?? sinceIso;
     return { gameId, ...(sinceIso ? { since: sinceIso } : {}), ...(next ? { next } : {}), answers };
-  });
+  }, 'the answers could not be read');
 }
 
 /** Settle a pending request `done` or `failed` (with an optional note). A settled one answers 409. */

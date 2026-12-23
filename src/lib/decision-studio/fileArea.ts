@@ -148,8 +148,10 @@ export function copyInto(sources: readonly string[], destDir: string, allowedRoo
   }
   const seen = new Set<string>();
   for (const p of plan) {
-    if (seen.has(p.rel)) return { ok: false, error: `copyFrom: two sources both give ${p.rel}` };
-    seen.add(p.rel);
+    // Windows keeps one file for `A.png` and `a.png`.
+    const name = p.rel.toLowerCase();
+    if (seen.has(name)) return { ok: false, error: `copyFrom: two sources both give ${p.rel}` };
+    seen.add(name);
   }
   for (const p of plan) {
     const to = path.join(destDir, ...p.rel.split('/'));

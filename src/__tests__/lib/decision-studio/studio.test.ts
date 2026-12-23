@@ -18,7 +18,8 @@ vi.mock('@/lib/decision-studio/councilPort', () => port);
 
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setMeta } from '@/lib/game-status/writes';
-import { exploreRoot, isInside } from '@/lib/decision-studio/fileArea';
+import { copyInto, exploreRoot, isInside } from '@/lib/decision-studio/fileArea';
+import { getStudioDb } from '@/lib/decision-studio/studioDb';
 import {
   addRound, listAnswers, listCouncilRuns, listExplorations, listRequests, openExploration, settleRequest, submit,
 } from '@/lib/decision-studio/studio';
@@ -311,6 +312,39 @@ describe('submit', () => {
     expect(r.ok).toBe(false);
     expect(port.stopCouncilRun.mock.calls).toEqual([[councilRunId]]);
     if (!r.ok) expect(r.error).toMatch(/could not be recorded, so it was stopped/);
+  });
+
+  it('a council run that does not start keeps the direction as a request the agent can serve', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    runningRuns();
+    port.startCouncilRun.mockImplementation(() => { throw new Error('no seat could be prepared'); });
+    const r = must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'Colder light, wider streets', preset: PRESET, kind: 'text' as const } }));
+    expect(r.councilRunId).toBeUndefined();
+    expect(r.note).toMatch(/did not start.*no seat could be prepared/);
+    expect(listRequests(g)).toMatchObject([{ id: r.requestId, direction: 'Colder light, wider streets', kind: 'text' }]);
+  });
+
+  it('answers that can not be read say so, not that a write failed', () => {
+    const g = freshGame();
+    onboard(g);
+    const broken = vi.spyOn(getStudioDb(), 'prepare').mockImplementation(() => { throw new Error('disk I/O error'); });
+    const r = listAnswers(g);
+    broken.mockRestore();
+    expect(r).toMatchObject({ ok: false, status: 500, error: 'the answers could not be read: disk I/O error' });
+  });
+
+  it('two sources whose names differ only in case are refused: Windows would keep one of them', () => {
+    const g = freshGame();
+    const from = ['one/A.txt', 'two/a.txt'].map((f) => {
+      const p = path.join(exploreRoot(g), '_incoming', f);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, f);
+      return p;
+    });
+    const r = copyInto(from, path.join(exploreRoot(g), 'out'), [fs.realpathSync(exploreRoot(g))]);
+    expect(r).toEqual({ ok: false, error: 'copyFrom: two sources both give a.txt' });
   });
 
   it('work kept from a stopped seat lands as a variant that says it is unfinished', () => {
