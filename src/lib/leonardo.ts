@@ -669,9 +669,14 @@ export async function generateTextureOn3DModel(req: Texture3DRequest): Promise<T
     return { modelAssetId, albedoUrl: t.albedo!, normalUrl: t.normal, roughnessUrl: t.roughness };
   } finally {
     // Cleanup: delete the uploaded model asset (mirrors the cleanup protocol).
-    const del = await fetch(`${LEONARDO_API_BASE}/models-3d/${modelAssetId}`, {
-      method: 'DELETE', headers: authHeaders(),
-    });
-    if (!del.ok) logger.warn(`[leonardo] model asset ${modelAssetId} delete returned ${del.status}`);
+    // A failed delete is logged: it must not replace the maps, or the reason of a failed step.
+    try {
+      const del = await fetch(`${LEONARDO_API_BASE}/models-3d/${modelAssetId}`, {
+        method: 'DELETE', headers: authHeaders(),
+      });
+      if (!del.ok) logger.warn(`[leonardo] model asset ${modelAssetId} delete returned ${del.status}`);
+    } catch (err) {
+      logger.warn(`[leonardo] model asset ${modelAssetId} delete failed, it is still on the account: ${String(err)}`);
+    }
   }
 }

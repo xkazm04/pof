@@ -7,7 +7,7 @@
  * fetch is stubbed entirely: nothing reaches Leonardo.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { generateImage, generateVideoFromPrompt, upscaleImage } from '@/lib/leonardo';
+import { generateImage, generateTextureOn3DModel, generateVideoFromPrompt, upscaleImage } from '@/lib/leonardo';
 
 const CDN = 'https://cdn.leonardo.ai/';
 const FAST = { pollIntervalMs: 1, maxPollAttempts: 3 };
@@ -77,6 +77,18 @@ describe('a delete that fails never costs the paid result', () => {
   it('generateImage still returns the bytes', async () => {
     install({ dropDelete: true });
     await expect(generateImage('wall', { pollIntervalMs: 1 })).resolves.toMatchObject({ imageBase64: b64 });
+  });
+
+  it('a 3D texture job still gives its maps when the model delete drops', async () => {
+    globalThis.fetch = vi.fn(async (url: string, init?: { method?: string }) => {
+      const reply = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+      if (init?.method === 'DELETE') throw new TypeError('fetch failed');
+      if (url.endsWith('/models-3d/upload')) return reply({ uploadModelAsset: { modelId: 'm-1', modelUrl: 'https://s3/x', modelFields: '{}' } });
+      if (url.endsWith('/generations-texture')) return reply({ textureGenerationJob: { id: 'j-1' } });
+      return reply({ texture_generation: { status: 'COMPLETE', albedo: 'https://cdn/albedo.png' } });
+    }) as unknown as typeof fetch;
+    await expect(generateTextureOn3DModel({ objBytes: new Uint8Array([1]), prompt: 'stone', pollIntervalMs: 1 }))
+      .resolves.toMatchObject({ albedoUrl: 'https://cdn/albedo.png' });
   });
 
   it('generateVideoFromPrompt still returns the clip', async () => {

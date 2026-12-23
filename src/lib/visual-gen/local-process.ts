@@ -46,8 +46,10 @@ export interface LocalProcessOptions {
 const DRAIN_GRACE_MS = 2_000;
 
 /**
- * End a child AND what it started. A venv python.exe, wsl.exe and a .cmd shim are launchers: the
- * process doing the work is their child, and killing the launcher alone leaves it on the GPU.
+ * End a child AND what it started. A venv python.exe and a .cmd shim are launchers: the process
+ * doing the work is their child, and killing the launcher alone leaves it on the GPU.
+ * This reaches Windows processes only. What wsl.exe started lives inside the distro and is not a
+ * child here, so a TRELLIS run in WSL may go on after its time limit.
  */
 export function stopTree(child: import('node:child_process').ChildProcess): void {
   try { if (!killProcessTree(child, 'SIGKILL')) child.kill('SIGKILL'); } catch { /* gone */ }
