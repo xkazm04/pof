@@ -12,6 +12,16 @@ const tune = (headers: Record<string, string>) => new NextRequest('http://localh
   body: JSON.stringify({ catalogId, entityId: 'e1', step: 's1', data: { a: 1 }, ueAssets: [], status: 'pending', tier: 'L0' }),
 });
 
+describe('POST /api/preview/tune: what it stores', () => {
+  it('goes through the one artifact door: stamped with who wrote it, and unverified data says so', async () => {
+    upsert.mockClear();
+    expect((await POST(tune({}))).status).toBe(200);
+    const row = upsert.mock.calls[0][0] as { data: { _provenance?: { engine?: string } }; reason?: string };
+    expect(row.data._provenance?.engine).toBeTruthy();
+    expect(row.reason).toMatch(/^UNGRADED:/);
+  });
+});
+
 describe('POST /api/preview/tune: which pages may write', () => {
   it.each(['https://example.com', 'http://localhost.example.com', 'http://192.168.1.20:3000', 'null'])('refuses a page from %s and stores nothing', async (origin) => {
     upsert.mockClear();

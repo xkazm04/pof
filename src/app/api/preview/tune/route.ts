@@ -1,8 +1,8 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
-import { upsertArtifact } from '@/lib/pipeline-artifacts-db';
 import { artifactUpsertSchema } from '@/lib/catalog/artifact-validation';
-import { gradeArtifact } from '@/lib/catalog/headless';
+import { commitArtifact } from '@/lib/catalog/artifactCommit';
+import { artifactCommitDeps } from '@/lib/catalog/headless';
 import { isPreviewHydratable } from '@/lib/preview/browser-mirror';
 
 /**
@@ -59,27 +59,19 @@ export async function POST(req: NextRequest) {
       return withCors(apiError(`catalog "${p.catalogId}" is not preview-tunable`, 403));
     }
 
-    // Persist the PURE checker verdict (`raw`), never the judge-bridged one — same invariant
-    // as POST /api/pipeline-artifacts: the artifact row holds the checker's own truth, judge
-    // state lives apart in judge_verdicts (bridged only on read).
-    const { graded, raw } = gradeArtifact(p.catalogId, p.step, p.data, p.entityId);
-    const status = graded ? (raw?.status ?? 'pending') : p.status;
-    const tier = graded ? (raw?.tier ?? 'L0') : p.tier;
-    const reason = graded
-      ? (raw?.reason ?? (raw ? undefined : 'unverified: acceptance check did not resolve'))
-      : p.reason;
-
-    const saved = upsertArtifact({
-      catalogId: p.catalogId,
-      entityId: p.entityId,
-      step: p.step,
-      data: p.data,
-      ueAssets: p.ueAssets,
-      status,
-      tier,
-      reason,
-    });
-    return withCors(apiSuccess({ saved, regraded: graded, status, tier, reason }));
+    // The one door every artifact writer uses: it stores the PURE checker verdict, stamps who wrote it, refuses a step
+    // the entity's canon profile does not have, and brings the entity's lifecycle up to date.
+    const committed = commitArtifact(
+      {
+        catalogId: p.catalogId, entityId: p.entityId, step: p.step, data: p.data, ueAssets: p.ueAssets,
+        producer: { status: p.status, ...(p.tier ? { tier: p.tier } : {}), ...(p.reason ? { reason: p.reason } : {}) },
+      },
+      { kind: 'lab-post', declaredEngine: p.engine, promptVersion: p.promptVersion },
+      artifactCommitDeps,
+    );
+    if (!committed.ok) return withCors(apiError(committed.error, 404));
+    const { artifact: saved, graded } = committed.data;
+    return withCors(apiSuccess({ saved, regraded: graded, status: saved.status, tier: saved.tier, reason: saved.reason }));
   } catch (e) {
     return withCors(apiError(e instanceof Error ? e.message : 'Preview tune failed', 500));
   }
