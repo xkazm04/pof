@@ -1506,7 +1506,7 @@ export function createHarnessOrchestrator(
       // THIS run's branch (a fork owns a different one).
       const persisted = readCheckpoints(config.statePath);
       const prior = persisted && persisted.branch === checkpointBranch(runId) ? persisted : null;
-      const cp = createCheckpointer(runId, config.projectPath, undefined, prior);
+      const cp = createCheckpointer(runId, config.projectPath, undefined, prior, config.statePath);
       const ok = await cp.init();
       if (ok) {
         checkpointer = cp;

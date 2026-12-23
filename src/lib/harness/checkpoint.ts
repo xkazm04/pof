@@ -18,6 +18,7 @@
  */
 
 import { execFile } from 'child_process';
+import * as path from 'path';
 
 // ── Git runner (injectable) ─────────────────────────────────────────────────
 
@@ -85,6 +86,24 @@ export function resumeSnapshotTag(runId: string, stamp: string): string {
   return `harness/${sanitizeRef(runId)}/resume-${sanitizeRef(stamp)}`;
 }
 
+/** Tag for the work a rollback takes out of the tree: `harness/<runId>/discarded-<stamp>`. Nothing reads it back. */
+export function discardedTag(runId: string, stamp: string): string {
+  return `harness/${sanitizeRef(runId)}/discarded-${sanitizeRef(stamp)}`;
+}
+
+/**
+ * The pathspec every checkpoint command works on: the project without the run's own state folder.
+ * `.harness` sits inside the project by default, so committing it made a rollback rewind the run's
+ * progress log and spend together with the code.
+ */
+export function projectPathspec(projectPath: string, statePath?: string): string[] {
+  if (!statePath) return [];
+  const rel = path.relative(projectPath, statePath).replace(/\\/g, '/');
+  if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return [];
+  // `:(top)`, not `.`: the reset acts on the whole repository, so the commits before it must too.
+  return ['--', ':(top)', `:(exclude)${rel}`];
+}
+
 // ── Checkpoint state (pure) ────────────────────────────────────────────────────
 
 export interface GitCheckpoint {
@@ -137,8 +156,9 @@ export interface Checkpointer {
    */
   commitArea(areaId: string, iteration: number): Promise<GitCheckpoint | null>;
   /**
-   * `git reset --hard` to the most recent green checkpoint, discarding any
-   * changes made since. Returns the SHA reset to, or null when there is nothing
+   * `git reset --hard` to the most recent green checkpoint. Everything changed
+   * or added since is taken out of the tree and kept on a `discarded-*` tag; the
+   * run's own state folder is not touched. Returns the SHA reset to, or null when there is nothing
    * to roll back to (e.g. checkpointing disabled).
    */
   rollbackToLastGreen(): Promise<string | null>;
@@ -178,7 +198,9 @@ export function createCheckpointer(
   projectPath: string,
   runGit: GitRunner = defaultGitRunner,
   initial?: CheckpointState | null,
+  statePath?: string,
 ): Checkpointer {
+  const spec = projectPathspec(projectPath, statePath);
   const branch = checkpointBranch(runId);
   const adopted = initial && initial.branch === branch && initial.checkpoints.length > 0
     ? { branch, checkpoints: [...initial.checkpoints] }
@@ -201,9 +223,9 @@ export function createCheckpointer(
       : await runGit(['checkout', '-B', branch, priorGreen], projectPath); // branch lost; rebuild it at the last green
     if (checkout.exitCode !== 0) return false;
 
-    const status = await runGit(['status', '--porcelain'], projectPath);
+    const status = await runGit(['status', '--porcelain', ...spec], projectPath);
     if (status.exitCode === 0 && status.stdout) {
-      await runGit(['add', '-A'], projectPath);
+      await runGit(['add', '-A', ...spec], projectPath);
       const commit = await runGit(
         ['commit', '-m', `harness resume snapshot: work found on resume (NOT a green checkpoint)`],
         projectPath,
@@ -246,10 +268,10 @@ export function createCheckpointer(
       // the real baseline; if that snapshot cannot be made, refuse to enable
       // checkpointing rather than arm a rollback that destroys it.
       let baselineSha = head.stdout;
-      const status = await runGit(['status', '--porcelain'], projectPath);
+      const status = await runGit(['status', '--porcelain', ...spec], projectPath);
       if (status.exitCode !== 0) return false;
       if (status.stdout) {
-        await runGit(['add', '-A'], projectPath);
+        await runGit(['add', '-A', ...spec], projectPath);
         const commit = await runGit(
           ['commit', '-m', `harness checkpoint: ${BASELINE_AREA_ID} (pre-run dirty tree)`],
           projectPath,
@@ -275,7 +297,7 @@ export function createCheckpointer(
       if (!ready) return null;
       const tag = checkpointTag(runId, areaId, iteration);
 
-      await runGit(['add', '-A'], projectPath);
+      await runGit(['add', '-A', ...spec], projectPath);
       const commit = await runGit(
         ['commit', '--allow-empty', '-m', `harness checkpoint: ${areaId} @ iter ${iteration}`],
         projectPath,
@@ -300,6 +322,17 @@ export function createCheckpointer(
     async rollbackToLastGreen(): Promise<string | null> {
       const sha = lastGreenSha(state);
       if (!sha) return null;
+      // `reset --hard` leaves files git does not know, so a source file the failed area had added
+      // stayed behind and broke the build of every later area. Commit the whole attempt first: the
+      // reset then takes all of it away, and the tag keeps it.
+      const status = await runGit(['status', '--porcelain', ...spec], projectPath);
+      if (status.exitCode === 0 && status.stdout) {
+        await runGit(['add', '-A', ...spec], projectPath);
+        const commit = await runGit(['commit', '-m', 'harness discarded: work rolled back to the last green checkpoint'], projectPath);
+        if (commit.exitCode === 0) await runGit(['tag', '-f', discardedTag(runId, Date.now().toString(36))], projectPath);
+        // Could not be kept: unstage, so the reset does not delete new files nobody has a copy of.
+        else await runGit(['reset', '-q'], projectPath);
+      }
       const reset = await runGit(['reset', '--hard', sha], projectPath);
       if (reset.exitCode !== 0) return null;
       return sha;
