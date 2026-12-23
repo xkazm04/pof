@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState, type CSSProperties } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { CheckCircle2, Copy } from 'lucide-react';
 import {
   STATUS_SUCCESS,
@@ -133,6 +134,7 @@ export function PortInput({
 export function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
+    <Tooltip content={copied ? 'Copied' : 'Copy to clipboard'}>
     <button
       type="button"
       onClick={async () => {
@@ -145,7 +147,6 @@ export function CopyButton({ text }: { text: string }) {
         }
       }}
       aria-label={copied ? `Copied: ${text}` : `Copy: ${text}`}
-      title={copied ? 'Copied' : 'Copy to clipboard'}
       className="focus-ring inline-flex items-center justify-center w-6 h-6 rounded text-text-muted hover:text-text hover:bg-white/5"
     >
       {copied ? (
@@ -154,5 +155,6 @@ export function CopyButton({ text }: { text: string }) {
         <Copy className="w-3.5 h-3.5" aria-hidden="true" />
       )}
     </button>
+    </Tooltip>
   );
 }

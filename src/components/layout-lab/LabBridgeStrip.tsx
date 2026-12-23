@@ -14,6 +14,7 @@
  */
 
 import { BridgeStatusIndicator, type ConnectionStatus } from '@/components/ui/BridgeStatusIndicator';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { usePofBridgeStore } from '@/stores/pofBridgeStore';
 import { BridgeDoctor } from '@/components/bridge-doctor/BridgeDoctor';
 import { Z_INDEX } from '@/lib/constants';
@@ -66,13 +67,13 @@ export function LabBridgeStrip({ t }: LabBridgeStripProps) {
 
   return (
     <span {...wrapperProps} style={{ position: 'relative' }}>
+      <Tooltip content={open ? null : 'Open Bridge Doctor'} placement="bottom">
       <Button
         onClick={toggle}
         aria-haspopup="dialog"
         aria-expanded={open}
         // An aria-label replaces the status text inside the button, so the state rides in it.
         ariaLabel={`Open Bridge Doctor diagnostics — ${detail}`}
-        title="Open Bridge Doctor"
         style={{
           background: 'transparent',
           border: 'none',
@@ -87,6 +88,7 @@ export function LabBridgeStrip({ t }: LabBridgeStripProps) {
           paletteOverride={labPalette}
         />
       </Button>
+      </Tooltip>
 
       {open && (
         <div

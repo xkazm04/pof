@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { Z_INDEX } from '@/lib/constants';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { useDynamicTitle } from '@/hooks/useDynamicTitle';
 import { useOneShotLabStore } from '@/stores/oneShotLabStore';
 import { LANE_GLYPH, LANE_WORD, drainSubject, type ActivityLane, type LaneState } from './activityModel';
@@ -46,6 +47,7 @@ export function ActivityChip({ t, onOpenDrain }: { t: LabTheme; onOpenDrain?: (c
 
   return (
     <span {...wrapperProps} style={{ position: 'relative', display: 'inline-flex' }}>
+      <Tooltip content={open ? null : summary.detail} placement="bottom" multiline>
       <Button
         onClick={toggle}
         mono
@@ -55,12 +57,12 @@ export function ActivityChip({ t, onOpenDrain }: { t: LabTheme; onOpenDrain?: (c
         data-state={summary.state}
         // An aria-label replaces the label text inside the button, so the answer rides in it.
         ariaLabel={`What is running right now — ${summary.label}`}
-        title={summary.detail}
         style={{ color: tone, borderColor: summary.state === 'idle' ? t.line : tone, background: 'transparent' }}
       >
         <span aria-hidden="true" style={{ fontSize: 'var(--lab-fs-xs)' }}>{LANE_GLYPH[summary.state]}</span>
         <span role="status" aria-live="polite">{summary.label}</span>
       </Button>
+      </Tooltip>
 
       {open && (
         <div

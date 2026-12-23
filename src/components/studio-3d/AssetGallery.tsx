@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Boxes } from 'lucide-react';
 import { Button } from '@/components/layout-lab/ui/Button';
 import { Rail } from '@/components/layout-lab/ui/Rail';
@@ -66,8 +67,8 @@ export function AssetGallery({ activeUrl, onPick, stacked = false }: {
           assets.map((a) => {
             const active = activeUrl === a.url;
             return (
+              <Tooltip key={a.url} content={a.name}>
               <button
-                key={a.url}
                 type="button"
                 onClick={() => onPick(a)}
                 aria-pressed={active}
@@ -88,7 +89,7 @@ export function AssetGallery({ activeUrl, onPick, stacked = false }: {
                   )}
                 </div>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ ...mono, color: 'var(--lab-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.name}>{a.name}</div>
+                  <div style={{ ...mono, color: 'var(--lab-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</div>
                   {/* Which generator made it. Basenames repeat across provider dirs (both
                       stores name by timestamp), so the name alone is not an identity. An
                       `_aN` file is labelled as a retry ATTEMPT, never as "rejected" — disk
@@ -100,6 +101,7 @@ export function AssetGallery({ activeUrl, onPick, stacked = false }: {
                   </div>
                 </div>
               </button>
+              </Tooltip>
             );
           })
         )}

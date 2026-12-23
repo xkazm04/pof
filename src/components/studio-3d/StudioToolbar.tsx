@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useCallback } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Upload, Grid3x3, Compass, RotateCcw, Camera } from 'lucide-react';
 import { Button } from '@/components/layout-lab/ui/Button';
 import type { RenderMode } from '@/components/studio-3d/viewer/useViewerStore';
@@ -45,11 +46,15 @@ export function StudioToolbar({
   return (
     <div role="group" aria-label="Viewport controls" style={{ ...groupStyle, padding: 'var(--lab-s2) var(--lab-s4)', borderBottom: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }}>
       <input ref={fileRef} type="file" accept=".glb,.gltf" onChange={onFileChange} style={{ display: 'none' }} />
-      <Button variant="solid" onClick={() => fileRef.current?.click()} title="Open a .glb or .gltf model from your computer"><Upload size={13} aria-hidden /> Load model</Button>
+      <Tooltip content="Open a .glb or .gltf model from your computer">
+        <Button variant="solid" onClick={() => fileRef.current?.click()}><Upload size={13} aria-hidden /> Load model</Button>
+      </Tooltip>
       {modelName && (
-        <span style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-muted)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={modelName}>
-          {modelName}
-        </span>
+        <Tooltip content={modelName}>
+          <span style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-muted)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {modelName}
+          </span>
+        </Tooltip>
       )}
       <Sep />
       <div role="group" aria-label="Render mode" style={groupStyle}>
@@ -64,13 +69,11 @@ export function StudioToolbar({
         <Button active={autoRotate} onClick={onToggleAutoRotate}><RotateCcw size={13} aria-hidden /> Rotate</Button>
       </div>
       <div style={{ flex: 1 }} />
-      <Button
-        onClick={onScreenshot}
-        disabled={!modelReady}
-        title={modelReady ? 'Save a PNG of the current viewport' : 'Load a model to capture the viewport'}
-      >
-        <Camera size={13} aria-hidden /> Screenshot
-      </Button>
+      <Tooltip content={modelReady ? 'Save a PNG of the current viewport' : 'Load a model to capture the viewport'}>
+        <Button onClick={onScreenshot} disabled={!modelReady}>
+          <Camera size={13} aria-hidden /> Screenshot
+        </Button>
+      </Tooltip>
     </div>
   );
 }

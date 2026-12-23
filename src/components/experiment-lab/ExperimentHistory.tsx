@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { logger } from '@/lib/logger';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
@@ -11,6 +12,8 @@ import { experimentChips } from './outcome';
 import type { ExperimentRunSummary, ExperimentRunDetail } from '@/lib/ue-experiment/experiment-db';
 
 /** History list + A-B compare for past experiment runs. Re-fetches when refreshKey changes. */
+const CAPTURE_GONE = 'The captured frame is no longer on disk, so any visual verdict on this run cannot be audited.';
+
 export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
   const [runs, setRuns] = useState<ExperimentRunSummary[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -84,13 +87,15 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
             <span className={r.ok ? 'text-emerald-500' : 'text-red-500'} aria-hidden>{r.ok ? '✓' : '✗'}</span>
             <span className="sr-only">{r.ok ? 'ran' : 'failed'}</span>
             <span className="rounded bg-background px-1 text-2xs text-text-muted">{r.mode}</span>
-            <span className="flex-1 truncate font-mono" title={r.label}>{r.label}</span>
+            <Tooltip content={r.label}><span className="flex-1 truncate font-mono">{r.label}</span></Tooltip>
             {/* Evidence state on the ROW: a run whose capture is gone says so here, rather than
                 being discovered as a broken image inside the compare view. */}
             {r.captureState === 'missing' && (
-              <span className="rounded bg-amber-500/10 px-1 text-2xs text-amber-500" title="The captured frame is no longer on disk, so any visual verdict on this run cannot be audited.">
-                capture gone
-              </span>
+              <Tooltip multiline content={CAPTURE_GONE}>
+                <span className="rounded bg-amber-500/10 px-1 text-2xs text-amber-500">
+                  capture gone<span className="sr-only">. {CAPTURE_GONE}</span>
+                </span>
+              </Tooltip>
             )}
             <span className="text-2xs text-text-muted">{Math.round(r.durationMs / 1000)}s</span>
             <button type="button" onClick={() => pick('a', r.id)} aria-pressed={aId === r.id} className={`focus-ring rounded px-1.5 ${aId === r.id ? 'bg-emerald-700 text-white' : 'bg-background text-text-muted'}`} aria-label={`Compare "${r.label}" as A`}>A</button>
@@ -171,7 +176,7 @@ function CompareColumn({ run, slot }: { run: ExperimentRunDetail; slot: string }
         <span className="rounded bg-surface px-1.5 py-0.5 font-semibold">{slot}</span>
         <span className="text-text-muted">{Math.round(run.durationMs / 1000)}s</span>
       </div>
-      <div className="truncate font-mono text-2xs text-text-muted" title={run.label}>{run.label}</div>
+      <div className="font-mono text-2xs text-text-muted [overflow-wrap:anywhere]">{run.label}</div>
       {runChips(run).map((c) => (
         <div key={c.key} className="flex flex-wrap items-center gap-1.5">
           {c.label && <span className="text-text-muted">{c.label}</span>}

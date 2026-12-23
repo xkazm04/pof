@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useMemo } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import {
   Activity,
   RefreshCw,
@@ -247,9 +248,9 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
               ? `Last run ${formatRelative(latest.finishedAt)}`
               : 'No diagnostics yet. Press "Run diagnostics" to test each channel.'}
         </span>
-        <span title="Ports the tests will use. Edit them in the fields above.">
-          PoF Bridge {pofPort} · Remote Control {rcPort} · WS {wsPort}
-        </span>
+        <Tooltip content="Ports the tests will use. Edit them in the fields above.">
+          <span>PoF Bridge {pofPort} · Remote Control {rcPort} · WS {wsPort}</span>
+        </Tooltip>
       </div>
     </section>
   );

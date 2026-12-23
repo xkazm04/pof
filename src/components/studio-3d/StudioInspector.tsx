@@ -89,7 +89,7 @@ export function StudioInspector({ modelName, stacked = false }: { modelName: str
           </p>
         ) : (
           <>
-            <div style={{ ...mono, color: 'var(--lab-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={modelName ?? undefined}>
+            <div style={{ ...mono, color: 'var(--lab-ink)', overflowWrap: 'anywhere' }}>
               {modelName ?? 'Unnamed asset'}
             </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
@@ -106,6 +107,7 @@ export function ChannelRow({
   return (
     <li className="border-t border-cyan-500/10" aria-busy={running}>
       {remediation ? (
+        <Tooltip content={showRemediation ? 'Hide how to fix this' : 'Show how to fix this'}>
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
@@ -113,7 +115,6 @@ export function ChannelRow({
           /* Only reference the panel while it is mounted — a dangling IDREF is
              worse for AT than none. */
           aria-controls={showRemediation ? panelId : undefined}
-          title={showRemediation ? 'Hide how to fix this' : 'Show how to fix this'}
           className="focus-ring-inset w-full text-left flex items-center gap-3 px-3 py-2.5 hover:bg-white/[0.02]"
         >
           {rowBody}
@@ -123,6 +124,7 @@ export function ChannelRow({
             aria-hidden="true"
           />
         </button>
+        </Tooltip>
       ) : (
         <div className="w-full flex items-center gap-3 px-3 py-2.5">
           {rowBody}
