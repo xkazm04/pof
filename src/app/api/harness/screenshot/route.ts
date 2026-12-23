@@ -10,7 +10,7 @@ import { NextRequest } from 'next/server';
 import * as fs from 'fs';
 import * as path from 'path';
 import { apiError } from '@/lib/api-utils';
-import { statePathError } from '@/lib/harness/state-path';
+import { runFolderError } from '@/lib/harness/state-path';
 
 interface GlobalHarness {
   harnessConfig?: { statePath: string };
@@ -28,7 +28,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/i;
 export async function GET(req: NextRequest) {
   const statePath = getStatePath(req);
   if (!statePath) return apiError('No statePath — start the harness first or pass ?statePath=', 404);
-  const pathError = statePathError(statePath);
+  const pathError = runFolderError(statePath, (globalThis as unknown as GlobalHarness).harnessConfig?.statePath);
   if (pathError) return apiError(pathError, 400);
 
   const iter = req.nextUrl.searchParams.get('iter');

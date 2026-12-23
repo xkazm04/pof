@@ -21,7 +21,7 @@ import { NextRequest } from 'next/server';
 import * as fs from 'fs';
 import * as path from 'path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
-import { statePathError } from '@/lib/harness/state-path';
+import { runFolderError } from '@/lib/harness/state-path';
 import type { VisualGateResult, VisualModuleResult } from '@/lib/harness/visual-gate';
 
 interface GlobalHarness {
@@ -38,7 +38,7 @@ function getStatePath(req: NextRequest): string | null {
 export async function GET(req: NextRequest) {
   const statePath = getStatePath(req);
   if (!statePath) return apiError('No statePath — start the harness first or pass ?statePath=', 404);
-  const pathError = statePathError(statePath);
+  const pathError = runFolderError(statePath, (globalThis as unknown as GlobalHarness).harnessConfig?.statePath);
   if (pathError) return apiError(pathError, 400);
   const screenshotsRoot = path.join(statePath, 'screenshots');
   if (!fs.existsSync(screenshotsRoot)) return apiSuccess({ statePath, baselineSlugs: [], iterations: [] });

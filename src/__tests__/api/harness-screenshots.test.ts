@@ -9,6 +9,7 @@ let tmp: string;
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pof-harness-shots-'));
   fs.mkdirSync(path.join(tmp, 'screenshots'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'game-plan.json'), '{}');
 });
 
 afterEach(() => {
@@ -27,6 +28,20 @@ function imgReq(statePath: string, iter: string, slug: string, kind = 'screensho
   const q = new URLSearchParams({ statePath, iter, slug, kind });
   return new NextRequest(`http://localhost/api/harness/screenshot?${q}`);
 }
+
+describe('a folder no harness run wrote', () => {
+  it('is refused by both picture reads, and accepted once it is the live run', async () => {
+    fs.rmSync(path.join(tmp, 'game-plan.json'));
+    fs.mkdirSync(path.join(tmp, 'screenshots', '1'));
+    fs.writeFileSync(path.join(tmp, 'screenshots', '1', 'items.png'), 'x');
+    for (const res of [await listGET(listReq(tmp)), await imgGET(imgReq(tmp, '1', 'items'))]) {
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('no harness run');
+    }
+    (globalThis as unknown as { harnessConfig?: unknown }).harnessConfig = { statePath: tmp };
+    expect((await imgGET(imgReq(tmp, '1', 'items'))).status).toBe(200);
+  });
+});
 
 describe('GET /api/harness/screenshots', () => {
   it('returns empty iterations when no screenshots exist yet', async () => {
