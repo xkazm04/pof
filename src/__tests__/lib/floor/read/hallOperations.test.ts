@@ -11,7 +11,7 @@ import type { HallOperation } from '@/lib/floor/types';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { logWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
-import { setMeta } from '@/lib/game-status/writes';
+import { openProblem, recordOwnerAction, setMeta, writeDecision } from '@/lib/game-status/writes';
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const AT = NOW.toISOString();
@@ -49,4 +49,30 @@ it('a thought that stopped and waits for the owner is the owner\'s move, with it
   expect(by.get('interrupted')?.needs).toBe('review');
   expect((by.get('interrupted') as Record<string, unknown>).waitingOn).toBe('It was interrupted and waits to be resumed.');
   expect(by.get('running')?.needs).toBe('none');
+});
+
+it('a failed check stops waiting for review once its decision is marked not needed', () => {
+  db.prepare("INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at) VALUES (?, 'look.art', 'Style check', NULL, NULL, 0, ?)").run(G, AT);
+  const gate = () => operations().find((o) => o.kind === 'failing-gate');
+  expect(gate()).toMatchObject({ open: true, needs: 'review', status: 'failing' });
+  expect(writeDecision(G, { dimension: 'look.art', action: 'na', reason: 'A text game', by: 'you' }, { db, now: NOW }).ok).toBe(true);
+  expect(gate()).toMatchObject({ open: false, needs: 'none', status: 'not needed' });
+});
+
+it('a click a later click replaced says so, without claiming both said the same', () => {
+  expect(openProblem(G, {
+    id: 'p-1', kind: 'conflict', dimension: 'look.art', severity: 'attention', title: 'Two answers disagree',
+    action: { who: 'you', what: 'Pick one', needsHuman: true, choices: [{ label: 'Riso', then: 'riso stays' }, { label: 'Painterly', then: 'repaint' }] },
+  }, { db, now: NOW }).ok).toBe(true);
+  for (const choice of ['Riso', 'Painterly']) expect(recordOwnerAction(G, { kind: 'answer', problemId: 'p-1', choice }, { db, now: NOW }).ok).toBe(true);
+  const [first] = operations().filter((o) => o.kind === 'inbox' && !o.open) as (HallOperation & { note?: string })[];
+  expect(first.note).toBe('replaced by your later answer; nothing to do');
+});
+
+it('a judge review is titled with the name the plan gives the room', () => {
+  db.exec(`CREATE TABLE judge_verdicts (catalog_id TEXT, entity_id TEXT, step TEXT, judge TEXT, verdict TEXT, score INTEGER, findings TEXT, model TEXT, judged_at TEXT)`);
+  const put = db.prepare("INSERT INTO judge_verdicts VALUES (?, 'e', 's', 'j', 'fail', 20, 'weak', 'm', ?)");
+  put.run('zone-map', AT);
+  put.run('progression-curves', AT);
+  expect(operations('pof').map((o) => o.title)).toEqual(['Progression curves: 1 of 1 judged steps fail the gate', 'Zones: 1 of 1 judged steps fail the gate']);
 });

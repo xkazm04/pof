@@ -8,10 +8,12 @@
  */
 import { ProblemActionSchema, THOUGHT_ENDED, type ThoughtState, type WorkState } from '@pof-std/contracts';
 import { wireDimension } from '@/lib/game-status/snapshot';
+import { SUPERSEDED_NOTE } from '@/lib/game-status/writes';
 import type { EvidenceRow, InboxRow, ProblemRow, ThoughtPartRow, ThoughtRow, WorkRow } from '@/lib/game-status/statusDb';
 import { jsonOf, looseObject, parseWith } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
 import { hasTable, type FloorGame } from '@/lib/floor/read/game';
+import { CATALOG_AREA } from '@/lib/floor/read/l0/catalogAreas';
 import type { HallOperation } from '@/lib/floor/types';
 import { decisionId } from './decisions';
 
@@ -63,7 +65,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
     for (const q of db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(g) as InboxRow[]) {
       const pl = looseObject(q.payload_json) ?? {};
       const pending = q.state === 'pending';
-      const failedLive = q.state === 'failed' && q.settled_note !== 'superseded';
+      const failedLive = q.state === 'failed' && q.settled_note !== SUPERSEDED_NOTE;
       const dim = q.dimension ? wireDimension(q.dimension) : undefined;
       ops.push(op({
         id: `${g}:inbox:${q.id}`, kind: 'inbox', subKind: q.kind,
@@ -73,7 +75,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,
         at: q.created_at, settledAt: q.settled_at ?? undefined,
         links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, area: dim?.split('.')[0] }),
-        note: q.state === 'failed' && !failedLive ? 'superseded by a later identical answer; nothing to do' : undefined,
+        note: q.state === 'failed' && !failedLive ? 'replaced by your later answer; nothing to do' : undefined,
         src: ['db:gs_inbox'],
       }));
       used.add('db:gs_inbox');
@@ -131,13 +133,15 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
     const ev = db.prepare('SELECT rowid AS rid, * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(g) as (EvidenceRow & { rid: number })[];
     const latest = new Map<string, number>();
     for (const e of ev) latest.set(wireDimension(e.dimension), e.rid);
+    // A decision the owner marked "not needed" takes no new evidence, so its old failure could never be closed: it is no longer asked for.
+    const notNeeded = new Set(Object.entries(game.snapshot?.dimensions ?? {}).filter(([, d]) => d.state === 'na').map(([dim]) => dim));
     for (const e of ev) {
       if (e.passed) continue;
       const dim = wireDimension(e.dimension);
-      const isLatest = latest.get(dim) === e.rid;
+      const isLatest = latest.get(dim) === e.rid && !notNeeded.has(dim);
       ops.push(op({
         id: `${g}:gate:evidence-${e.rid}`, kind: 'failing-gate', subKind: 'evidence', title: trunc(e.name, 4000),
-        needs: isLatest ? 'review' : 'none', open: isLatest, status: isLatest ? 'failing' : 'superseded',
+        needs: isLatest ? 'review' : 'none', open: isLatest, status: isLatest ? 'failing' : notNeeded.has(dim) ? 'not needed' : 'superseded',
         at: e.at, checkedAt: e.checked ?? undefined,
         links: compact({ decision: decisionId(g, dim), area: dim.split('.')[0] }),
         src: ['db:gs_evidence'],
@@ -150,6 +154,9 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
 }
 
 interface Verdict { catalog_id: string; entity_id: string; step: string; judge: string; verdict: string; score: number; findings: string; model: string; judged_at: string }
+
+/** The name the plan gives a catalog's room; a catalog without one reads as its id in words. */
+const catalogName = (id: string): string => CATALOG_AREA[id]?.[1] ?? id.replace(/-/g, ' ').replace(/^\w/, (m) => m.toUpperCase());
 
 /** One operation per catalog whose latest judge verdicts condemn at least one step; staleness measured from now. */
 function judgeGates(game: FloorGame, used: Set<string>): HallOperation[] {
@@ -168,7 +175,7 @@ function judgeGates(game: FloorGame, used: Set<string>): HallOperation[] {
     const worst = fails[0];
     out.push(op({
       id: `${game.id}:gate:judge-${cat}`, kind: 'failing-gate', subKind: 'judge',
-      title: `${cat}: ${fails.length} of ${vs.length} judged steps fail the gate`,
+      title: `${catalogName(cat)}: ${fails.length} of ${vs.length} judged steps fail the gate`,
       detail: trunc(`Worst: ${worst.entity_id} / ${worst.step} scored ${worst.score} (${worst.judge}${worst.model ? `, ${worst.model}` : ''}): ${worst.findings}`, 4000),
       failing: fails.slice(0, 200).map((v) => ({ entity: v.entity_id, step: v.step, score: v.score, judgedAt: v.judged_at })),
       passing: vs.length - fails.length,
