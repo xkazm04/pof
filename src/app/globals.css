@@ -236,29 +236,6 @@ a:active {
   [class~="group-hover:opacity-100"] {
     opacity: 1 !important;
   }
-
-  /* Opt-in minimum 44×44px hit area for compact icon/text controls (WCAG 2.5.5).
-     Applied to controls that are deliberately dense on desktop but need a larger
-     tap area on touch. */
-  .touch-target {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
-/* Disable the browser's touch gesture (scroll/pinch) hijack on draggable canvas
-   surfaces so pointer-drag editors receive the full gesture on touch devices. */
-.touch-none-canvas {
-  touch-action: none;
-}
-
-/* Hide scrollbar utility */
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
 }
 
 /* Custom scrollbar */
@@ -306,48 +283,6 @@ a:active {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
-  /* CLI terminal reveals — drop the slide/scale keyframes so motion-sensitive
-     users get an instant appearance instead of jarring movement. Mirrors the
-     framer-motion useReducedMotion() guards in InlineTerminal / SuggestedActions
-     / WarningAggregator so the whole terminal honours one coherent policy. */
-  .log-enter,
-  .scroll-btn-enter,
-  .selection-toolbar-enter {
-    animation: none;
-  }
-
-  /* The scroll-to-bottom exit is a transition (not a keyframe): drop the slide
-     so it fades rather than slides; the blanket rule above makes it instant. */
-  .scroll-btn-exit {
-    transform: none;
-  }
-
-  /* Cook console active-phase label: drop the gradient sweep entirely and paint
-     the word in the normal text color instead of a frozen mid-shimmer frame. */
-  .cook-phase-shimmer {
-    animation: none;
-    background-image: none;
-    -webkit-text-fill-color: currentColor;
-    color: inherit;
-  }
-}
-
-/* Reverb decay glyph — the envelope redraws from t=0 → t=decay on chip hover.
-   Duration comes from the inline --reverb-dur var (longer tail = slower draw).
-   The reduced-motion block above neutralises the animation automatically. */
-.reverb-glyph-path {
-  stroke-dasharray: 100;
-  stroke-dashoffset: 0;
-}
-
-@keyframes reverb-decay-draw {
-  from { stroke-dashoffset: 100; }
-  to   { stroke-dashoffset: 0; }
-}
-
-.group:hover .reverb-glyph-path {
-  animation: reverb-decay-draw var(--reverb-dur, 0.6s) var(--ease-out, ease-out);
 }
 
 /* Pulse animation for status indicators */
@@ -358,68 +293,6 @@ a:active {
 
 .animate-pulse-glow {
   animation: pulse-glow 2s ease-in-out infinite;
-}
-
-/* Center-anchored tuning slider (buff/nerf). The native track is transparent so
-   the CenterSlider component can paint its own center-origin fill + neutral tick
-   behind the thumb; only the thumb is drawn here. Thumb tint comes from the
-   inline `--center-thumb` var (buff = emerald / nerf = rose / neutral). The
-   global prefers-reduced-motion rule neutralises the drag scale automatically. */
-.center-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-  margin: 0;
-}
-.center-slider::-webkit-slider-runnable-track {
-  height: 100%;
-  background: transparent;
-  border: none;
-}
-.center-slider::-moz-range-track {
-  height: 100%;
-  background: transparent;
-  border: none;
-}
-.center-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -4px; /* centers the 14px thumb on the 6px track */
-  border-radius: 9999px;
-  background: var(--center-thumb, var(--text));
-  border: 2px solid var(--background);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-.center-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background: var(--center-thumb, var(--text));
-  border: 2px solid var(--background);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-/* Tactile feedback: the thumb grows while dragging (pointer down) or focused. */
-.center-slider:active::-webkit-slider-thumb { transform: scale(1.25); }
-.center-slider:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
-.center-slider:active::-moz-range-thumb { transform: scale(1.25); }
-.center-slider:focus-visible::-moz-range-thumb { transform: scale(1.15); }
-.center-slider:focus { outline: none; }
-.center-slider:focus-visible { outline: none; }
-
-/* Progress ring loading spin */
-@keyframes progress-spin {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-}
-
-.animate-progress-spin {
-  transform-origin: center;
-  animation: progress-spin 1.2s linear infinite;
 }
 
 /* Shared MeterBar grow-in (src/components/ui/MeterBar.tsx). The fill carries its
@@ -440,84 +313,6 @@ a:active {
   background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
   background-size: 24px 24px;
   opacity: 0.03;
-}
-
-/* Resize handle cursor */
-.resize-handle {
-  cursor: ns-resize;
-}
-
-/* Terminal font */
-.font-terminal {
-  font-family: var(--font-mono), 'Courier New', monospace;
-}
-
-/* Terminal log entry transitions */
-@keyframes log-slide-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.log-enter {
-  animation: log-slide-in var(--duration-fast) var(--ease-out) both;
-}
-
-/* Scroll-to-bottom button transitions */
-.scroll-btn-enter {
-  animation: log-slide-in var(--duration-fast) var(--ease-out) both;
-}
-
-/* Selection toolbar scale-in (transform-origin set inline based on caret position) */
-@keyframes selection-toolbar-enter {
-  from { opacity: 0; transform: scale(0.92); }
-  to   { opacity: 1; transform: scale(1); }
-}
-
-.selection-toolbar-enter {
-  animation: selection-toolbar-enter var(--duration-fast) var(--ease-out) both;
-}
-
-/* Audio scene painter — UNZONED pill reveal (eases in alongside the relationship cues) */
-@keyframes audio-rel-pill-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.audio-rel-pill {
-  animation: audio-rel-pill-in 200ms var(--ease-out) both;
-}
-
-/* Cook console — active-phase label shimmer (src/components/modules/game-systems/
-   CookProgress.tsx). A faint highlight sweeps across the phase word while a cook
-   is running so the long (up-to-20-minute) wait reads as "alive" rather than
-   frozen. The text color is supplied by the gradient via background-clip:text;
-   the prefers-reduced-motion block above drops the sweep back to a solid label. */
-@keyframes cook-phase-shimmer {
-  from { background-position: 200% 0; }
-  to   { background-position: -200% 0; }
-}
-
-.cook-phase-shimmer {
-  background-image: linear-gradient(
-    100deg,
-    var(--text) 0%,
-    var(--text) 42%,
-    var(--accent-strong) 50%,
-    var(--text) 58%,
-    var(--text) 100%
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  animation: cook-phase-shimmer 2.8s linear infinite;
-}
-
-.scroll-btn-exit {
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity var(--duration-fast) ease-in, transform var(--duration-fast) ease-in;
 }
 
 /* Markdown prose — lightweight styles for rendered Claude output */
