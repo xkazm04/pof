@@ -58,15 +58,16 @@ export const CHANNEL_META: Record<ChannelId, { label: string; defaultPort: numbe
 // ── Remediation table ───────────────────────────────────────────────────────
 
 /**
- * Pure function: given a probe result, return the remediation.
+ * Pure function: given a probe result, return the remediation. `port` is the port that was
+ * probed (the user can change it); without it the advice names the channel's default.
  * Returns null when the probe succeeded (no remediation needed).
  */
-export function remediationFor(result: ProbeResult): Remediation | null {
+export function remediationFor(result: ProbeResult, port?: number): Remediation | null {
   if (result.ok) return null;
-  return buildRemediation(result.channel, result.kind);
+  return buildRemediation(result.channel, result.kind, port ?? CHANNEL_META[result.channel].defaultPort);
 }
 
-function buildRemediation(channel: ChannelId, kind: ProbeFailureKind): Remediation {
+function buildRemediation(channel: ChannelId, kind: ProbeFailureKind, port: number): Remediation {
   const meta = CHANNEL_META[channel];
 
   switch (kind) {
@@ -75,7 +76,7 @@ function buildRemediation(channel: ChannelId, kind: ProbeFailureKind): Remediati
         channel,
         kind,
         title: 'Unreal Editor not reachable',
-        explanation: `Nothing is answering on ${meta.label} at port ${meta.defaultPort}. The editor is probably closed, or it was started without the right plugins enabled.`,
+        explanation: `Nothing is answering on ${meta.label} at port ${port}. The editor is probably closed, or it was started without the right plugins enabled.`,
         steps: [
           { label: 'Open the Unreal Editor on this machine', context: 'unreal-editor' },
           { label: 'Wait for the project to finish loading (the title bar must show your project name)', context: 'unreal-editor' },
@@ -93,10 +94,10 @@ function buildRemediation(channel: ChannelId, kind: ProbeFailureKind): Remediati
         channel,
         kind,
         title: `${meta.label} timed out`,
-        explanation: `A connection attempt to port ${meta.defaultPort} hung past the time budget. Common causes: the editor is mid-startup, a firewall is silently dropping packets, or another process is occupying the port.`,
+        explanation: `A connection attempt to port ${port} hung past the time budget. Common causes: the editor is mid-startup, a firewall is silently dropping packets, or another process is occupying the port.`,
         steps: [
           { label: 'Wait 10–20s if the editor was just launched, then re-run', context: 'app' },
-          { label: 'Check which process owns the port', context: 'console', copyText: `netstat -ano | findstr :${meta.defaultPort}` },
+          { label: 'Check which process owns the port', context: 'console', copyText: `netstat -ano | findstr :${port}` },
           { label: 'Allow the editor through Windows Defender Firewall (inbound TCP rule for the port)', context: 'console' },
           { label: 'Re-run diagnostics from this panel', context: 'app' },
         ],
@@ -120,7 +121,7 @@ function buildRemediation(channel: ChannelId, kind: ProbeFailureKind): Remediati
         channel,
         kind,
         title: 'Listener answered, but the plugin route is missing',
-        explanation: `Port ${meta.defaultPort} is in use but the expected ${meta.transport.toUpperCase()} route returned 404. The companion plugin is probably not enabled in this project, or you're talking to a different service.`,
+        explanation: `Port ${port} is in use but the expected ${meta.transport.toUpperCase()} route returned 404. The companion plugin is probably not enabled in this project, or you're talking to a different service.`,
         steps: [
           channel === 'remote-control'
             ? { label: 'In Unreal: Edit → Plugins → search "Remote Control API" → Enabled, then restart the editor', context: 'unreal-editor' }
@@ -135,9 +136,9 @@ function buildRemediation(channel: ChannelId, kind: ProbeFailureKind): Remediati
         channel,
         kind,
         title: 'Port mismatch — talking to the wrong service',
-        explanation: `Port ${meta.defaultPort} responded, but the payload didn't look like ${meta.label}. You're likely pointed at a different bridge channel, or another tool grabbed the port first.`,
+        explanation: `Port ${port} responded, but the payload didn't look like ${meta.label}. You're likely pointed at a different bridge channel, or another tool grabbed the port first.`,
         steps: [
-          { label: 'Check which process owns the port', context: 'console', copyText: `netstat -ano | findstr :${meta.defaultPort}` },
+          { label: 'Check which process owns the port', context: 'console', copyText: `netstat -ano | findstr :${port}` },
           { label: 'Confirm the port number in Settings matches the plugin\'s configured value', context: 'app' },
           { label: 'If a stale dev server is squatting the port, stop it and re-run', context: 'app' },
         ],

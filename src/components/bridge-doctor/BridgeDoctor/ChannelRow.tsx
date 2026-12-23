@@ -46,7 +46,7 @@ export function ChannelRow({
 }) {
   const meta = CHANNEL_META[id];
   const port = id === 'pof-bridge' ? cfg.pofPort : id === 'remote-control' ? cfg.rcPort : cfg.wsPort;
-  const remediation = result ? remediationFor(result) : null;
+  const remediation = result ? remediationFor(result, port) : null;
   const prefersReduced = useReducedMotion() ?? false;
   const panelId = useId();
 
