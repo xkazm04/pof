@@ -75,6 +75,18 @@ describe('RoomPage: the Punchcard (RTAI characters)', () => {
     expect(props.onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('answers its keys right after the shell opened it: the focus is on the box around the room', async () => {
+    const props: RoomPageProps = { source: fixtureSource, gameId: 'rtai', room: 'characters', onOpen: vi.fn(), onBack: vi.fn(), onRoom: vi.fn(), theme: null };
+    const { container: c, getByTestId } = render(<div tabIndex={-1} data-testid="layer"><RoomPage {...props} /></div>);
+    await ready(c);
+    getByTestId('layer').focus();
+    key('ArrowDown');
+    expect(document.activeElement?.getAttribute('data-pick')).toBe('0');
+    getByTestId('layer').focus();
+    key('f');
+    expect(document.activeElement).toBe(c.querySelector('[data-role="l1-search"]'));
+  });
+
   it('[ and ] step through the wing in plan order', async () => {
     const { container: c, props } = mount('rtai', 'characters');
     await ready(c);

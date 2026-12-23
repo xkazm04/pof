@@ -33,10 +33,12 @@ export function useRoomKeys(a: RoomKeyActions): void {
   const live = useRef(a);
   useEffect(() => { live.current = a; });
   const handlers = useMemo<KeyHandlers>(() => {
+    /** The shell puts the focus on the box around the room when it opens (`FloorApp`), so that box is the room too. */
+    const around = (el: Element) => { const root = live.current.root.current; return root !== null && el !== root && el.contains(root); };
     const here = () => {
       const el = active();
       const root = live.current.root.current;
-      return !el || el === document.body || Boolean(root?.contains(el));
+      return !el || el === document.body || Boolean(root?.contains(el)) || around(el);
     };
     const slider = () => live.current.strip.current?.isSlider(active()) ?? false;
     const inSearch = () => active() !== null && active() === live.current.search.current;
@@ -54,7 +56,7 @@ export function useRoomKeys(a: RoomKeyActions): void {
     /** Focus rests on nothing the reader chose: the page, the room's own container or its title. */
     const unfocused = () => {
       const el = active();
-      return !el || el === document.body || (here() && el.matches('[tabindex="-1"]:not([data-pick])'));
+      return !el || el === document.body || around(el) || (here() && el.matches('[tabindex="-1"]:not([data-pick])'));
     };
     /** The first row in sight: the first arrow in a freshly opened (or scrolled) room goes to it. */
     const firstInSight = (): HTMLElement | null => {
