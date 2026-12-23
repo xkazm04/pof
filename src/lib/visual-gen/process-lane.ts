@@ -19,16 +19,17 @@ export type OnWaiting = (waiting: boolean) => void;
 export async function runInLane<T>(name: string, max: number, work: () => Promise<T>, onWaiting?: OnWaiting): Promise<T> {
   let lane = lanes.get(name);
   if (!lane) lanes.set(name, (lane = { running: 0, waiting: [] }));
-  if (lane.running >= max) {
+  const waited = lane.running >= max;
+  if (waited) {
     logger.info(`[${name}] ${lane.running} active, waiting behind ${lane.waiting.length} more`);
     onWaiting?.(true);
     // The run that ends hands its place over, so `running` does not change for the one it wakes.
     await new Promise<void>((resolve) => lane.waiting.push(resolve));
-    onWaiting?.(false);
   } else {
     lane.running++;
   }
   try {
+    if (waited) onWaiting?.(false); // inside the try: whatever fails from here on gives the place back
     return await work();
   } finally {
     const next = lane.waiting.shift();

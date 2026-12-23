@@ -70,6 +70,19 @@ describe('local generations on one graphics card', () => {
     await third;
   });
 
+  it('a run whose job fails at the moment its turn comes frees the card too', async () => {
+    const first = runTriposr(io, deps);
+    const second = runHunyuan(io, { ...deps, onWaiting: (waiting) => { if (!waiting) throw new Error('job is gone'); } }).catch((e: Error) => e.message);
+    const third = runTrellis(io, deps);
+    await settle();
+    h.end[0].ok(FAILED);
+    await first;
+    expect(await second).toBe('job is gone');
+    await vi.waitFor(() => expect(h.started).toHaveLength(2), { timeout: 2_000 });
+    h.end[1].ok(FAILED);
+    await third;
+  });
+
   it('a rigging run the caller allowed onto the CPU does not wait for the card', async () => {
     const gpu = runTriposr(io, deps);
     const cpu = runSkintokens({ meshPath: 'C:/m.glb', outputPath: 'C:/r.glb', mode: 'rig', device: 'cpu', allowCpu: true, maxAttempts: 1 } as never, deps);
