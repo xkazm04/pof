@@ -3,7 +3,7 @@
  * Critique a captured animation filmstrip via /api/verify/animation.
  * Usage:
  *   node scripts/anim-critique.mjs --dir <frameDir> --intent "<how it should read>" \
- *     [--name AM_SwordSlashC] [--duration 1.2] [--cam main|side] [--model gemini-2.5-pro] [--url http://localhost:3000] \
+ *     [--name AM_SwordSlashC] [--duration 1.2] [--cam main|side] [--model gemini-2.5-pro] [--url http://localhost:3001] \
  *     [--npz <motion.npz>] [--loop-markers <file with pof_loop_closure.py stdout>] [--oneshot]
  *
  * Two tiers, reported side by side and never averaged: INTEGRITY (Tier-1, numeric loop
@@ -16,6 +16,7 @@
 import { argv } from 'node:process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { appOrigin, writeHeaders } from './app.mjs';
 
 const arg = (name, def) => {
   const i = argv.indexOf(`--${name}`);
@@ -29,7 +30,7 @@ const duration = arg('duration');
 const cam = arg('cam', 'main');
 const model = arg('model');
 const provider = arg('provider'); // 'qwen' | 'gemini' (route default: gemini)
-const url = arg('url', 'http://localhost:3000');
+const url = arg('url', appOrigin());
 const loopMarkersFile = arg('loop-markers');
 const npz = arg('npz');
 const oneshot = argv.includes('--oneshot');
@@ -49,7 +50,7 @@ if (npz || loopMarkersFile) body.loopIntent = oneshot ? 'oneshot' : 'loop';
 
 const res = await fetch(`${url}/api/verify/animation`, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', ...(process.env.POF_OPERATOR_TOKEN ? { 'x-operator-token': process.env.POF_OPERATOR_TOKEN } : {}) },
+  headers: writeHeaders(),
   body: JSON.stringify(body),
 });
 const env = await res.json().catch(() => null);

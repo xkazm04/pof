@@ -27,7 +27,7 @@ A strict judge pass at `BANDS.shippable` (≥90) on the **current rubric** is wh
 ## Environment (verify before working)
 
 - PoF dev server origin: verify `curl -s -o /dev/null -w "%{http_code}" <origin>/layout` → **200**. Do NOT start another server if a good one is running; if it 404s, start your own and use that origin.
-- Judge/config scripts default to port 3007 — ALWAYS set `POF_JUDGE_ORIGIN=<origin>` in the env of every `npx tsx scripts/*.ts` call.
+- Judge/config scripts default to port 3001 (`scripts/app.mjs`) — ALWAYS set `POF_JUDGE_ORIGIN=<origin>` in the env of every `npx tsx scripts/*.ts` call, and `POF_OPERATOR_TOKEN` when the app has one. They exit 1 when the app refused.
 - Content lives in the server DB (`~/.pof/pof.db`, `pipeline_artifacts`), **not** in repo files. Round-trip it via the scripts. Content agents touch DB content via the API and do not edit repo source owned by others.
 - DB read (baseline + findings): `node -e` with `better-sqlite3` readonly on `~/.pof/pof.db` — `judge_verdicts` (catalog_id, entity_id, step, score, verdict, findings, rubric_version, judged_at) and `pipeline_artifacts`.
 

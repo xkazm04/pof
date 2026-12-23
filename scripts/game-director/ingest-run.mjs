@@ -23,6 +23,7 @@
 
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeHeaders } from '../app.mjs';
 
 function fail(message) {
   console.error(`ingest-run: ${message}`);
@@ -82,7 +83,7 @@ async function main() {
   const url = `${args.origin.replace(/\/$/, '')}/api/game-director`;
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: writeHeaders(),
     body: JSON.stringify({
       action: 'ingest-external',
       run,

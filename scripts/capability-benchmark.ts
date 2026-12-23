@@ -25,6 +25,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { appOrigin, writeHeaders } from './app.mjs';
 import { fileURLToPath } from 'node:url';
 import { qualityPack } from '../src/lib/prompts/quality';
 import { buildRubricPrompt, parseJudgeResult, RUBRIC_VERSION } from '../src/lib/judge/rubrics';
@@ -34,7 +35,7 @@ import { getModelPolicy, MODEL_IDS, type ClaudeModel, type Effort } from '../src
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRIEFS_PATH = join(HERE, 'capability-bench', 'briefs.json');
 const RESULTS_PATH = join(HERE, '..', 'src', 'lib', 'status', 'capability-benchmarks.json');
-const ORIGIN = process.env.POF_BENCH_ORIGIN ?? 'http://localhost:3001';
+const ORIGIN = appOrigin(['POF_BENCH_ORIGIN']);
 
 const arg = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i >= 0 ? process.argv[i + 1] : undefined; };
 const has = (k: string) => process.argv.includes(`--${k}`);
@@ -164,7 +165,7 @@ async function benchImage(brief: Brief, promptPol: { model: string; effort: stri
   let base64: string | undefined;
   try {
     const r = await fetch(`${ORIGIN}/api/leonardo`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: writeHeaders(),
       body: JSON.stringify({ mode: 'image', prompt: imgPrompt, applyStyleDna: false }),
     });
     const j = await r.json();

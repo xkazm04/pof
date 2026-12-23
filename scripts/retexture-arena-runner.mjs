@@ -2,11 +2,12 @@
 // Usage: node scripts/retexture-arena-runner.mjs
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { appOrigin, writeHeaders } from './app.mjs';
 
 const UE = 'C:/Users/kazda/Documents/Unreal Projects/PoF';
 const OBJ = join(UE, 'Content/ArenaBuild/Arena.obj');
 const OUT = join(UE, 'Content/ArenaBuild/textures_3d');
-const ROUTE = process.env.POF_ORIGIN ?? 'http://localhost:3000';
+const ROUTE = appOrigin();
 const PROMPT = 'dark fantasy dungeon stone, weathered cobblestone and carved pillars, PBR, coherent across the mesh';
 
 async function downloadMap(url, name) {
@@ -24,7 +25,7 @@ async function main() {
   const objBase64 = (await readFile(OBJ)).toString('base64');
   const res = await fetch(`${ROUTE}/api/leonardo`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: writeHeaders(),
     body: JSON.stringify({ mode: 'texture3d', objBase64, prompt: PROMPT }),
   });
   const json = await res.json();

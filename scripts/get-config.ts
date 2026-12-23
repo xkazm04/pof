@@ -9,8 +9,9 @@
  *   npx tsx scripts/get-config.ts --catalog items                         # all siblings
  */
 import { writeFileSync } from 'node:fs';
+import { appData, appOrigin } from './app.mjs';
 
-const ORIGIN = process.env.POF_JUDGE_ORIGIN ?? 'http://localhost:3007';
+const ORIGIN = appOrigin(['POF_JUDGE_ORIGIN']);
 const arg = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i >= 0 ? process.argv[i + 1] : undefined; };
 
 function clean(d: Record<string, unknown>): Record<string, unknown> {
@@ -22,8 +23,8 @@ function clean(d: Record<string, unknown>): Record<string, unknown> {
 async function main() {
   const catalog = arg('catalog'); const step = arg('step'); const entity = arg('entity'); const out = arg('out');
   if (!catalog) { console.error('need --catalog'); process.exit(2); }
-  const j = await (await fetch(`${ORIGIN}/api/pipeline-artifacts?catalogId=${catalog}`)).json();
-  const arts = (j.data?.artifacts ?? j.data ?? []) as { step: string; entityId: string; data: Record<string, unknown> }[];
+  const stored = await appData(`${ORIGIN}/api/pipeline-artifacts?${new URLSearchParams({ catalogId: catalog })}`);
+  const arts = (stored?.artifacts ?? stored ?? []) as { step: string; entityId: string; data: Record<string, unknown> }[];
   // Deterministic order (API order isn't stable) so --step without --entity always picks the same one.
   const scoped = (entity ? arts.filter((a) => a.entityId === entity) : arts)
     .slice().sort((a, b) => a.entityId.localeCompare(b.entityId) || a.step.localeCompare(b.step));
@@ -31,7 +32,9 @@ async function main() {
   let result: unknown;
   if (step) {
     const a = scoped.find((x) => x.step === step);
-    result = a ? clean(a.data) : { error: `no artifact for ${catalog}::${step}` };
+    // On stderr with exit 1, never on stdout: a caller pipes this into a judge, and an error object would be judged as the config.
+    if (!a) { console.error(`no artifact for ${catalog}::${step}${entity ? ` [${entity}]` : ''}`); process.exitCode = 1; return; }
+    result = clean(a.data);
   } else {
     result = Object.fromEntries(scoped.map((a) => [a.step, clean(a.data)]));
   }
@@ -39,4 +42,4 @@ async function main() {
   if (out) { writeFileSync(out, text); console.log(`wrote ${out} (${text.length} chars)`); }
   else console.log(text);
 }
-main().catch((e) => { console.error('FATAL', e); process.exit(1); });
+main().catch((e) => { console.error('FATAL', e instanceof Error ? e.message : e); process.exit(1); });

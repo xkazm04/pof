@@ -69,6 +69,7 @@
  */
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { appData, appOrigin, writeHeaders } from './app.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BANDS, buildRubricPrompt, parseJudgeResult, RUBRIC_VERSION, type JudgeResult } from '../src/lib/judge/rubrics';
@@ -123,7 +124,7 @@ function allCatalogs(): string[] {
   return [...new Set((stepFacts as { steps: { catalogId: string }[] }).steps.map((s) => s.catalogId))].sort();
 }
 
-const ORIGIN = process.env.POF_JUDGE_ORIGIN ?? 'http://localhost:3007';
+const ORIGIN = appOrigin(['POF_JUDGE_ORIGIN']);
 const arg = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i >= 0 ? (process.argv[i + 1]?.startsWith('--') ? '' : process.argv[i + 1]) : undefined; };
 const has = (k: string) => process.argv.includes(`--${k}`);
 const DRY = has('dry');
@@ -206,8 +207,8 @@ function meter(taskType: JudgeTaskType, label: string, m: CliRunMetrics): void {
 }
 
 async function fetchArtifacts(catalogId: string): Promise<Artifact[]> {
-  const j = await (await fetch(`${ORIGIN}/api/pipeline-artifacts?catalogId=${catalogId}`)).json();
-  return (j.data?.artifacts ?? j.data ?? []) as Artifact[];
+  const stored = await appData(`${ORIGIN}/api/pipeline-artifacts?catalogId=${catalogId}`);
+  return (stored?.artifacts ?? stored ?? []) as Artifact[];
 }
 
 /**
@@ -413,7 +414,7 @@ async function judgeOne(catalogId: string, art: Artifact, cls: DeliverableClass,
     contentHash: stepContentHash(art.data ?? {}),
     ...(dimensions ? { dimensions } : {}),
   };
-  const r = await fetch(`${ORIGIN}/api/judge-verdicts`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch(`${ORIGIN}/api/judge-verdicts`, { method: 'POST', headers: writeHeaders(), body: JSON.stringify(body) });
   const ok = (await r.json()).success !== false;
   return { verdict: `${verdict.toUpperCase()} ${res.score} ${catalogId}::${art.step} [${cls}]${spread}${costTag} ${ok ? '' : '(POST FAIL)'}` };
 }
