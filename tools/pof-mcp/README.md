@@ -95,7 +95,8 @@ judged by the app's route. So a schema must never be narrower than its handler.
 
 `src/tools/resultText.ts` turns a handler's answer into text: JSON without indentation, at most 80,000 characters (about
 the 25,000 tokens at which Claude Code stops reading). Past that, long lists, maps and texts are shortened, the shape
-stays, and a second text block says what was left out and which arguments narrow the call. `full: true` turns it off.
+stays, and a second text block says what was left out and which arguments narrow the call. On the tools that
+list a `full` argument, `full: true` turns the cap off; any other tool refuses it.
 
 ### Annotations (blast radius)
 
@@ -105,7 +106,7 @@ of confirming every call: the reads (`pof_get_*`, `pof_list_*`, status/history/e
 are read-only; `pof_submit_artifact`, `pof_ue_compile`/`_run_tests`/`_build`,
 `pof_package_preflight`, `pof_economy_simulate` and `pof_gdd_compliance` write; `pof_drain_gates`,
 `pof_settle_apply`, `pof_harness_start` and `pof_ue_build_control` are destructive (verdict flips, editor boots, an autonomous
-session that spends budget, a running compile stopped); `pof_studio_show` and `pof_studio_ask` write, and `pof_studio_ready` is
+session that spends budget, a running compile stopped), and so are `pof_story_import` and `pof_council_cancel_seat`; `pof_studio_show` and `pof_studio_ask` write, and `pof_studio_ready` is
 destructive (a repeat replaces the thread's review card); `poof_status_write` is destructive (`change`,
 `reopen` and `na` overwrite a stored answer) and `poof_inbox_ack` / `poof_game_register` write. The hints are claims, pinned to behaviour by `annotations.test.ts`: a
 read-only tool may POST only to a route allow-listed in `src/coverage.ts` → `READ_ONLY_POST`,
