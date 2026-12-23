@@ -1,9 +1,9 @@
 # Floor first: the next scope of Poof
 
-**Status: proposed 2026-12-23, waits for the owner's three decisions (last section). Nothing is deleted yet.**
+**Status: accepted by the owner 2026-12-23 (decisions in the last section). Waves run in order; each one is recorded here when it lands.**
 It follows the owner's direction of 2026-12-23: a Claude Code agent works in Blender and Unreal by itself, so Poof stops
 connecting to them, and becomes the layer that gathers facts about a game and the place where a person manages it.
-When accepted, it replaces Track C of [pipelines-descope-plan.md](pipelines-descope-plan.md); that plan's method and its record
+It replaces Track C of [pipelines-descope-plan.md](pipelines-descope-plan.md); that plan's method and its record
 of A0-B4 stay valid.
 
 ## What Poof is after this
@@ -50,11 +50,11 @@ series. Undo is the revert. Tag `before-floor-first` before wave 1. Documents an
 | **1. Engine connection** | the Unreal bridge and Bridge Doctor, builds, packaging and nightly builds, engine test runner, Blueprint transpiler, crash analyzer, live experiments, the jobs in `instrumentation.ts` (the thought restart scan stays) | 148 files, 26,000 lines | `ue` 16 |
 | **2. Asset production** | the Blender connection, image, mesh, rig, animation and texture generation, `/3d`. `GlbViewer` stays (B1) | 248 files, 36,000 lines | `assets` 6 |
 | **3. Old tools** | the module registry and its prompts, harness, evaluator, simulators, game director, `/experiment` | 288 files, 66,000 lines | `harness` 8, `sims` 7, `design` 10 |
-| **4. Production line** (decision 1) | catalogs, pipelines, Production, Studio's lab page, `/status`, judges, the built-in `pof` and `gtai` | 690 files, 108,000 lines, plus 94 small helpers, 11,000 lines | `pipeline` 12 |
+| **4. Production line** | catalogs, pipelines, Production, Studio's lab page, `/status`, judges, the built-in `pof` and `gtai` | 690 files, 108,000 lines, plus 94 small helpers, 11,000 lines | `pipeline` 12 |
 | **5. Data** | tables without a reader: export to `~/.pof/archive/` first, then drop. `reference_wrappers` holds 1,983 Diablo research rows | | |
 
-Waves 1 and 2 need only this direction. Wave 4 changes two standing decisions of 2026-12-19 (the lab retires after the thoughts test; `/status`
-is frozen for its redesign) and ends the loops built on the pipelines: `readiness-loop`, `gap-loop`, `green-loop`, `craft-loop`, `personal-loop`, `diablo`.
+Wave 4 follows decision 1, which lifts two decisions of 2026-12-19 (the lab retires after the thoughts test; `/status`
+is frozen for its redesign), and ends the loops built on the pipelines: `readiness-loop`, `gap-loop`, `green-loop`, `craft-loop`, `personal-loop`, `diablo`.
 
 **The thoughts test cannot happen today.** The page to send and review a thought was deleted with the old Floor Plan (`c7f5cd764`, 2026-12-21),
 so Track C waits for something nobody can do.
@@ -72,7 +72,7 @@ so Track C waits for something nobody can do.
 
 B1 comes first: it makes Blender and Unreal work visible, and it is small. B2 is the centre of managing. B3 and B4 make the facts worth trusting.
 
-**Who works a thought (decision 2).** Today Poof starts a hidden Claude in a separate worktree, with Poof's tools only (`--strict-mcp-config`), so it cannot
+**Who works a thought.** Today Poof starts a hidden Claude in a separate worktree, with Poof's tools only (`--strict-mcp-config`), so it cannot
 reach Unreal. Adding the tool is not enough: Unreal's tool server belongs to the open editor, which has the main checkout open and not that
 worktree. The owner's own session in the game folder does not have this problem, and it already receives the inbox through `poof-inbox-hook`.
 
@@ -105,9 +105,10 @@ One trial that serves both halves: an agent makes one prop in Blender and places
 leaves behind (files, captures, logs) and gives B1 and B3 a real sample. Blender 4.2, Unreal 5.8 and 5.9 are installed here. Epic's tool server is
 in `.mcp.json` and was not running on 2026-12-23. No Blender tool server is configured.
 
-## Decisions for the owner
+## Decisions (owner, 2026-12-23)
 
-1. **Retire Production, `/status` and the built-in samples whole (wave 4)?** Recommended: yes. No registered game uses them. The alternative keeps
-   about 119,000 lines and the `/status` redesign.
-2. **Who works a thought by default?** Recommended: the owner's own Claude Code session, with Poof's hidden run as an option for games without an open editor.
-3. **Browser engine (`standard/`) and marketplace?** Recommended: leave them as they are, outside this plan and outside Floor Plan sweeps.
+1. **`/status` goes away.** The areas of the Floor Plan are designed to hold the metadata of a game. This lifts the freeze of 2026-12-19,
+   and with it Production, the pipelines and the built-in samples retire (wave 4). The alternative was to keep about 119,000 lines and
+   redesign `/status`.
+2. **The owner's own Claude Code session works a thought by default.** Poof's hidden run stays as an option for games without an open editor.
+3. **The browser engine (`standard/`) and the marketplace are separate subprojects.** This plan and the Floor Plan sweeps leave them alone.

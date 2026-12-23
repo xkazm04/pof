@@ -1,7 +1,7 @@
 # Decommission plan: the legacy shell and the catalog pipelines
 
 **Status: A0-A2 built 2026-12-19; A3a (legacy UI) and A3b (its backends) deleted 2026-12-22; Track B in progress; Track C waits for the owner.**
-**2026-12-23:** [floor-first-scope.md](floor-first-scope.md) proposes what follows Track C; it waits for the owner.
+**2026-12-23:** [floor-first-scope.md](floor-first-scope.md) replaces Track C (accepted by the owner).
 **2026-12-21 (Floor Plan v2 cutover):** the new Floor Plan (`src/components/floor/`) is the cockpit's Overview for every
 game at `/` and `/layout?v=cockpit&g=<id>`; the old Floor Plan (`layout-lab/game/floorplan/**`), `/decide`
 (`src/app/decide`, `components/decide/**`) and the built-in Blueprint cockpit (`game/blueprint/**`,
