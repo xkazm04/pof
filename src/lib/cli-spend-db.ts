@@ -282,18 +282,26 @@ export function getRecentSpend(limit = 20): SpendRecord[] {
   return rows.map(rowToRecord);
 }
 
-function getDailySpend(days = 30): DailySpend[] {
+/**
+ * One entry per calendar day of the budget zone, from the first day with a run inside the last `days`
+ * days until today. Idle days are listed at 0: without them "the latest 10" could span months.
+ */
+function getDailySpend(days = 30, now = new Date()): DailySpend[] {
+  const dayAgo = (n: number) => dayKey(new Date(now.getTime() - n * 86_400_000), ENFORCED_BUDGET_ZONE);
   const rows = getDb()
     .prepare(
       `SELECT substr(recorded_at,1,10) AS day, COALESCE(SUM(cost_usd),0) AS cost,
               COALESCE(SUM(tokens_in),0) AS ti, COALESCE(SUM(tokens_out),0) AS to_, COUNT(*) AS runs
-       FROM cli_spend GROUP BY day ORDER BY day DESC LIMIT ?`,
+       FROM cli_spend WHERE recorded_at >= ? GROUP BY day`,
     )
-    .all(days) as { day: string; cost: number; ti: number; to_: number; runs: number }[];
-  // Query is newest-first for the LIMIT; present chronological.
-  return rows
-    .map((r) => ({ day: r.day, costUsd: r.cost, tokensIn: r.ti, tokensOut: r.to_, runs: r.runs }))
-    .reverse();
+    .all(dayAgo(days - 1)) as { day: string; cost: number; ti: number; to_: number; runs: number }[];
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const list = Array.from({ length: days }, (_, i) => dayAgo(days - 1 - i)).map((day): DailySpend => {
+    const r = byDay.get(day);
+    return { day, costUsd: r?.cost ?? 0, tokensIn: r?.ti ?? 0, tokensOut: r?.to_ ?? 0, runs: r?.runs ?? 0 };
+  });
+  const first = list.findIndex((d) => d.runs > 0);
+  return first === -1 ? [] : list.slice(first);
 }
 
 /** Historical average cost for one task type — feeds the pre-flight guardrail. */
