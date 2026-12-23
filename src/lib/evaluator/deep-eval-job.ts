@@ -18,6 +18,7 @@ import { startExecution } from '@/lib/claude-terminal/cli-service';
 import { settleExecution } from '@/lib/claude-terminal/run-settle';
 import { resolveDispatchModelChoice } from '@/lib/model-policy';
 import { logger } from '@/lib/logger';
+import { normalizeProjectId } from '@/lib/project-id';
 import { ok, err } from '@/types/result';
 import type { Result } from '@/types/result';
 import type { ProjectContext } from '@/lib/prompt-context';
@@ -62,6 +63,7 @@ export interface StartDeepEvalJobOptions {
 }
 
 const g = globalThis as typeof globalThis & { __pofDeepEvalJobs?: Map<string, DeepEvalJob> };
+/** Keyed by `normalizeProjectId`: one folder spelled two ways is one project and one paid run. */
 const jobs: Map<string, DeepEvalJob> = (g.__pofDeepEvalJobs ??= new Map());
 
 function cancelledError(): DOMException {
@@ -97,7 +99,7 @@ export function startDeepEvalJob(
   const { projectPath } = opts;
   // Guarded on the run being unsettled, not on status: a cancel flips status to 'cancelled'
   // before the killed passes have settled, and a start then would overlap the old CLI runs.
-  const existing = jobs.get(projectPath);
+  const existing = jobs.get(normalizeProjectId(projectPath));
   if (existing && !existing.settled) return err('already-running');
 
   const scanId = opts.scanId ?? `deep-${Date.now()}`;
@@ -154,13 +156,13 @@ export function startDeepEvalJob(
   const job: DeepEvalJob = { snap, controller, done, settled: false };
   const markSettled = () => { job.settled = true; };
   done.then(markSettled, markSettled);
-  jobs.set(projectPath, job);
+  jobs.set(normalizeProjectId(projectPath), job);
   return ok({ scanId, done });
 }
 
 /** The project's current (or last) job, or null. */
 export function getDeepEvalJob(projectPath: string): DeepEvalJobSnapshot | null {
-  return jobs.get(projectPath)?.snap ?? null;
+  return jobs.get(normalizeProjectId(projectPath))?.snap ?? null;
 }
 
 /**
@@ -169,7 +171,7 @@ export function getDeepEvalJob(projectPath: string): DeepEvalJobSnapshot | null 
  * carries its honest partial result (unfinished modules are failed, never evaluated).
  */
 export async function cancelDeepEvalJob(projectPath: string): Promise<DeepEvalJobSnapshot | null> {
-  const job = jobs.get(projectPath);
+  const job = jobs.get(normalizeProjectId(projectPath));
   if (!job) return null;
   if (job.snap.status === 'running') {
     job.snap.status = 'cancelled';
