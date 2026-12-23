@@ -11,7 +11,7 @@ The authority for every op and field is `poof_status_guide` (sections Rooms, Vie
 run). This page is the order to apply them in and the sources to read for a game that came through the Studio.
 
 ## 0. Start the run
-- `poof_status_write { op: "logWork", id: <the planned run's id>, state: "running", note: "filling rooms" }`. Read the
+- `poof_status_write { gameId, op: "logWork", id: <the planned run's id>, state: "running", note: "filling rooms" }`. Read the
   id from `poof_status_get` (work, state `planned`, title "Fill the Floor Plan rooms").
 
 ## 1. Read, do not invent

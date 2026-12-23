@@ -2,7 +2,7 @@
 
 A headless **MCP server** that exposes PoF's catalog **pipelines** and the autonomous
 **harness** as tools, so you can drive UE5 game-dev tasks directly from the Claude Code
-CLI — the same product pipelines the `/layout` lab UI runs, without the UI.
+CLI: the same pipelines the app's lab runs, without the page.
 
 It is a **thin adapter** over the running PoF Next.js backend: every tool proxies to an
 existing PoF route and unwraps the `{ success, data }` envelope. The backend (its SQLite
@@ -14,7 +14,7 @@ page in the app since 2026-12-22: these tools are where it is started, read and 
 | Server | Owns |
 |--------|------|
 | **pof-mcp** (this) | PoF's *structured* layer: pipelines, derived acceptance, persistence, the harness, the gate-drain |
-| **mcp-unreal** | *Raw* Unreal ops: run a script, capture a viewport, build the project, GAS/material/asset ops |
+| **Unreal's own MCP server** (5.8, `unreal-official` in this repo's `.mcp.json`) | *Raw* Unreal ops in a running editor. It took the place of the retired `mcp-unreal` |
 
 The orchestrating Claude composes both. pof-mcp deliberately does **not** duplicate raw
 UE control.
@@ -22,7 +22,7 @@ UE control.
 ## The model: Claude does the work, PoF provides structure + truth
 
 `pof_get_step` returns a **recipe** (canon-prefixed prompt + acceptance contract + UE
-asset targets), Claude does the actual generation/UE edits itself (using mcp-unreal), then
+asset targets), Claude does the actual generation/UE edits itself (raw Unreal ops through Unreal's own MCP server), then
 `pof_submit_artifact` records the work and the **server** derives the pass/pending/fail/
 deferred verdict — Claude never self-grades.
 
@@ -39,10 +39,10 @@ deferred verdict — Claude never self-grades.
 - `pof_gate_evidence {catalogId, entityId?, step?, tier?}` — the proof behind drained L3/L4 verdicts, and the rows that have none
 - `pof_settle_preview {catalogId, entityId?}` / `pof_settle_apply {…, confirmDrops?}` — re-grade L0-L2 and packaging deferrals from disk (no editor): what would move, then the write, refused when it would drop more verdicts than you confirmed
 - `pof_drain_queue {catalogId?, entityId?, tier?, limit?}` — the deferred gates a drain would run, counted per tier and catalog (runs nothing)
-- `pof_drain_gates {catalogId?, entityId?, entityIds?, tier?, limit?, allowSpawn?}` — run deferred L3/L4 gates on the live editor (no scope = every deferred gate); a scope that does not parse is refused, never widened
+- `pof_drain_gates {catalogId?, entityId?, entityIds?, tier?, limit?, executor?, allowSpawn?, …}` — run deferred L3/L4 gates on the live editor (no scope = every deferred gate); a scope that does not parse is refused, never widened
 
 **Harness loop**
-- `pof_harness_start {projectPath, projectName, ueVersion, …}` — start plan→execute→verify→checkpoint. Steering levers: `statePath` (a start over an existing state path RESUMES that run), `fork`, `targetPassRate`, `passRateBasis` (`verified` default | `self-reported`), `sessionTimeoutMs`, `areaPassThreshold`, `themeDirective` (creative direction, ≤2000 chars), `budgetUsd`/`unlimited`, `maxConcurrent`, `checkpoint`, `ueTests`/`ueTestFilter`, `ueVisual` (the game-runs gate)
+- `pof_harness_start {projectPath, projectName, ueVersion, …}` — start plan→execute→verify→checkpoint. Steering levers: `statePath` (a start over an existing state path RESUMES that run), `fork`, `replacePaused` (start over a paused run), `maxIterations`, `targetPassRate`, `passRateBasis` (`verified` default | `self-reported`), `sessionTimeoutMs`, `areaPassThreshold`, `themeDirective` (creative direction, ≤2000 chars), `budgetUsd`/`unlimited`, `maxConcurrent`, `checkpoint`, `ueTests`/`ueTestFilter`, `ueVisual` (the game-runs gate)
 - `pof_harness_status {feed?, statePath?}` — run state, progress (incl. `verifiedPassRate` + `selfReportedPassRate`), cost, checkpoints, events; `feed: events|progress` swaps in the raw feeds; `statePath` reads the run bound to that dir from disk (`source:'disk'`, `resumable`) so a post-restart status is never a false `idle`
 - `pof_harness_plan` — full game plan
 - `pof_harness_control {action: pause|resume, statePath?}` — pass `statePath` so a resume AFTER A SERVER RESTART rehydrates the same run from disk instead of 409ing
@@ -74,7 +74,7 @@ The `UserPromptSubmit` hook that puts pending clicks in front of the agent on th
 - `pof_decide_list` / `pof_decide_requests` / `pof_decide_answers` / `pof_decide_request_done` — what is open, what the owner asked for and answered, and settling a request
 
 **Model council** (the `council` group): one brief on several model seats. Starting a run spends one model call per seat.
-- `pof_council_presets`, `pof_council_run {mode, brief, preset or seats, outDir}`, then poll `pof_council_get {runId}`; `pof_council_runs` finds a run whose id is lost, `pof_council_cancel_seat` stops one seat
+- `pof_council_presets`, `pof_council_run {mode, kind, prompt, outDir, preset or seats, …}`, then poll `pof_council_get {runId}`; `pof_council_runs` finds a run whose id is lost, `pof_council_cancel_seat` stops one seat
 
 The groups `sims`, `ue`, `design`, `assets` and `story` are listed, like every tool, with their arguments and recorded
 examples in [TOOLS-REFERENCE.md](./TOOLS-REFERENCE.md).
@@ -161,7 +161,7 @@ Tier 2 drains the growth garden's gates against a **live** editor and is gated o
 
 ## Register with Claude Code
 
-Add to the orchestration project's `.mcp.json` (alongside `mcp-unreal`). The PoF backend
+Add to the orchestration project's `.mcp.json`. The PoF backend
 must be running (`npm run dev -- -p 3001` in the app) and `POF_APP_ORIGIN` must match its port.
 Put the path of your own Poof folder in `args`:
 
