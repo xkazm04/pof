@@ -66,7 +66,12 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
           ) : <p className={s.quiet}>No project file writes this file name out. The game may build the name while it runs, so this does not prove the picture is unused.</p>}
           {uses.length > USES ? <p className={s.quiet}>{uses.length - USES} more under Sources.</p> : null}
         </Section>
+      ) : item.usesState ? (
+        <Section title="Named in the project" dataRole="asset-uses">
+          <p className={s.quiet} role="status">{item.usesState === 'measuring' ? 'The project is being searched for this file name.' : 'The project could not be searched for this file name.'}</p>
+        </Section>
       ) : null}
+      {item.framesState ? <p className={s.quiet} role="status">{item.framesState === 'measuring' ? 'Looking for separate drawings inside the file.' : 'The file could not be checked for separate drawings.'}</p> : null}
       {links.length ? <Section title="Connected"><LinksRow links={links} onOpen={ctx.open} /></Section> : null}
     </div>
   );

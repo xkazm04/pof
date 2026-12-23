@@ -17,7 +17,7 @@ import { arr, catalogEntities, catalogsOf, gameCatalogs, obj, stepArtifact, str 
 import { asItem, type L2Entry } from './entry';
 import { some } from './media';
 import { designWords, thingWords } from './noteWords';
-import { soundFacts } from './audioMeasure';
+import { soundFacts, soundShown } from './audioMeasure';
 import { rollSteps } from './rules/record';
 import fs from 'node:fs';
 
@@ -31,7 +31,7 @@ const words = (k: string): string => { const w = k.replace(/([a-z])([A-Z])/g, '$
 const STORE = '/api/audio-asset?relPath=';
 
 /** Every sound file an artifact names in Poof's audio store that is on disk. */
-export function storedTakes(data: unknown, dir: string = resolveAudioDir()): Take[] {
+export function storedTakes(gameId: string, data: unknown, dir: string = resolveAudioDir()): Take[] {
   const out: Take[] = [];
   const walk = (v: unknown, outer: Rec | undefined, depth: number) => {
     if (depth > 6) return;
@@ -45,11 +45,12 @@ export function storedTakes(data: unknown, dir: string = resolveAudioDir()): Tak
       let bytes: number | undefined;
       try { bytes = fs.statSync(abs).size; } catch { bytes = undefined; }
       if (bytes !== undefined) {
-        const f = soundFacts(abs);
+        const now = soundFacts(gameId, abs), f = soundShown(now);
+        const stated = num(o.durationMs) !== undefined ? Number(o.durationMs) / 1000 : undefined;
         const from = { ...outer, ...o };
         out.push(compact({
           id: rel, name: trunc(str(from.name), 200) ? words(String(from.name)) : from.loopable === true || from.loop === true ? 'Loop' : 'Take', url: `${STORE}${encodeURIComponent(rel)}`, bytes,
-          ...(f ?? { durationS: num(o.durationMs) !== undefined ? Number(o.durationMs) / 1000 : undefined }),
+          ...(now.state !== 'known' && stated !== undefined ? { durationS: stated } : {}), ...f,
           origin: str(o.provider) ? 'Generated sound' : undefined, text: undefined,
         }) as Take);
       }
@@ -161,7 +162,7 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
   const subtitle = trunc(designWords(row.subtitle), 600);
   const note = trunc(designWords(typeof row.description === 'string' ? row.description : undefined), 600);
   const takes: Take[] = [];
-  for (const d of data.values()) for (const t of storedTakes(d)) if (!takes.some((x) => x.id === t.id)) takes.push(t);
+  for (const d of data.values()) for (const t of storedTakes(game.id, d)) if (!takes.some((x) => x.id === t.id)) takes.push(t);
   const label = catalogLabel(catalogId);
   const written = design.parts.length || design.brief || design.figures.length;
   return {

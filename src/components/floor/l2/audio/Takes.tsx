@@ -4,7 +4,7 @@
 import type { AudioItem, ScriptLine, Take } from '@/lib/floor/model/l2/audio';
 import { fitPeaks } from '../../media/format';
 import { Glyph } from '../../media/Glyph';
-import { dbWords, groupTakes, groupWords, lengthWords } from './words';
+import { dbWords, groupTakes, groupWords, lengthWords, measureWords } from './words';
 import { fileSize } from '../media';
 import s from './Audio.module.css';
 
@@ -28,7 +28,7 @@ export function TakeTiles({ item, current, onPlay }: { item: AudioItem; current?
             <header><h2>{g.name}</h2><span>{groupWords(g.takes.length, cue)}</span></header>
             <ul className={s.tiles}>
               {g.takes.map((t) => {
-                const facts = [lengthWords(t.durationS), t.levelDb !== undefined ? dbWords(t.levelDb) : undefined].filter(Boolean).join(' \u00b7 ') || fileSize(t.bytes);
+                const facts = [lengthWords(t.durationS), t.levelDb !== undefined ? dbWords(t.levelDb) : undefined].filter(Boolean).join(' \u00b7 ') || measureWords(t) || fileSize(t.bytes);
                 return (
                 <li key={t.id}>
                   <button type="button" className={s.tile} aria-pressed={t.id === current} aria-label={`Play ${t.name}, ${facts}`} onClick={() => onPlay(t)}>
@@ -65,7 +65,7 @@ export function Script({ lines, takes, current, onPlay }: { lines: readonly Scri
               const t = takes.find((x) => x.id === l.take);
               // Where some lines play, one that does not says why; with none at all the page has said it once.
               const silent = t || !takes.length ? undefined : l.voice && l.voice !== 'none' ? 'No file to play' : 'Not recorded';
-              const words = <><b>{l.speaker}</b><span>{l.text}</span><small>{[t ? lengthWords(t.durationS) : silent, l.draft ? 'Draft text' : undefined, t?.temp ? 'Temporary voice' : undefined].filter(Boolean).join(' \u00b7 ')}</small></>;
+              const words = <><b>{l.speaker}</b><span>{l.text}</span><small>{[t ? lengthWords(t.durationS) ?? measureWords(t) : silent, l.draft ? 'Draft text' : undefined, t?.temp ? 'Temporary voice' : undefined].filter(Boolean).join(' \u00b7 ')}</small></>;
               return (
                 <li key={l.id}>
                   {t ? <button type="button" className={s.line} aria-pressed={t.id === current} onClick={() => onPlay(t)}><i aria-hidden="true"><Glyph name="play" /></i>{words}</button>

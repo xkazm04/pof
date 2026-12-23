@@ -23,7 +23,7 @@ export const StoryLineSchema = z.strictObject({
   when: z.array(ShortText).optional(),
   takes: Count,
   voice: z.enum(LINE_VOICES),
-  sound: z.strictObject({ path: z.string().min(1).max(400), durationS: z.number().min(0).optional(), peaks: z.array(z.number().min(0).max(100)).optional() }).optional(),
+  sound: z.strictObject({ path: z.string().min(1).max(400), durationS: z.number().min(0).optional(), peaks: z.array(z.number().min(0).max(100)).optional(), measuring: z.literal(true).optional(), unmeasured: z.literal(true).optional() }).optional(),
 });
 export type StoryLine = z.infer<typeof StoryLineSchema>;
 

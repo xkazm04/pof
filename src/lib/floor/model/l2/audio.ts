@@ -20,6 +20,9 @@ export const TakeSchema = z.strictObject({
   levelDb: z.number().max(0).optional(),
   /** 0-100, one per bar. */
   peaks: z.array(z.number().min(0).max(100)).optional(),
+  /** The measures are being taken (the page is told when they are in), or can not be taken from this file. */
+  measuring: z.literal(true).optional(),
+  unmeasured: z.literal(true).optional(),
   speaker: ShortText.optional(),
   text: Text.optional(),
   /** A stand-in: the game's own record calls it temporary. */

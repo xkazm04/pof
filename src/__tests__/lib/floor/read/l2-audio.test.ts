@@ -17,6 +17,7 @@ import { setProduction } from '@/lib/game-status/productionWrites';
 import { internalWords } from '@/lib/floor/read/internalWords';
 import { cuesInNote, filesInNote, inCue } from '@/lib/floor/read/l2/audioCues';
 import { factsOfPcm, wavPcm } from '@/lib/floor/read/l2/audioMeasure';
+import { measuringDone } from '@/lib/floor/read/measuring';
 import { cueRows, exportsOf, scriptLines } from '@/lib/floor/read/l2/audioSources';
 
 const G = 'lanternfall-audio';
@@ -58,13 +59,16 @@ function page(): AudioItem {
 }
 
 describe('audio pages', () => {
-  it('finds the files a note names, counts them against the note and measures them', () => {
+  it('finds the files a note names, counts them against the note and measures them', async () => {
     put('audio/bell_01.wav', wav(1));
     put('audio/bell_02.wav', wav(0.5));
     put('audio/gong_01.wav', wav(0.25));
     put('data/sound_cues.json', JSON.stringify({ cues: [{ id: 'gate_opens', sound: 'bell', doc: 'the gate swings open' }] }));
     track();
     seed('bell x3 files');
+    // The first read says the files are being measured; the next one has them.
+    expect(page().takes.map((t) => [t.measuring, t.durationS])).toEqual([[true, undefined], [true, undefined]]);
+    await measuringDone();
     const it = page();
     expect(it.takes.map((t) => t.name)).toEqual(['Bell 01', 'Bell 02']);
     expect(it.takes[0]).toMatchObject({ durationS: 1, peakDb: -6, levelDb: -9 });

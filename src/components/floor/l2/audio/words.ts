@@ -15,11 +15,15 @@ export function lengthWords(s: number | undefined): string | undefined {
 /** "−16 dB" with a real minus sign. */
 export const dbWords = (v: number): string => `${v < 0 ? '\u2212' : ''}${Math.abs(Number(v.toFixed(1)))} dB`;
 
+/** Why a sound has no measures yet or at all; nothing for one that has them. */
+export const measureWords = (t: { measuring?: true; unmeasured?: true }): string | undefined =>
+  (t.measuring ? 'Being measured' : t.unmeasured ? 'Can not be measured' : undefined);
+
 /** What was measured of a take, in one line; a measure nobody took is left out. */
 export function takeFacts(t: Take): string {
   return [
     lengthWords(t.durationS), t.peakDb !== undefined ? `loudest ${dbWords(t.peakDb)}` : undefined,
-    t.levelDb !== undefined ? `average ${dbWords(t.levelDb)}` : undefined, fileSize(t.bytes), t.origin,
+    t.levelDb !== undefined ? `average ${dbWords(t.levelDb)}` : undefined, measureWords(t), fileSize(t.bytes), t.origin,
   ].filter(Boolean).join(' \u00b7 ');
 }
 
@@ -40,7 +44,8 @@ export function groupWords(shown: number, cue: Cue | undefined): string {
 export function audioFigures(item: AudioItem): { label: string; value: string | number }[] {
   const own = item.takes.filter((t) => !t.shared);
   const borrowed = item.takes.length - own.length;
-  const total = own.reduce((n, t) => n + (t.durationS ?? 0), 0);
+  // A sum over files still being measured would be too short.
+  const total = own.some((t) => t.measuring) ? 0 : own.reduce((n, t) => n + (t.durationS ?? 0), 0);
   const lines = item.script?.length ?? 0;
   const lineOf = (state: string) => item.script?.filter((l) => (l.voice ?? 'none') === state).length ?? 0;
   return [

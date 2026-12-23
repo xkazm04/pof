@@ -183,6 +183,21 @@ list). Importing the asset again takes the file as it is now. Hashes are kept in
 server cache is dropped when a file's size or time changes (`deps.ts`). A file rewritten with the same size and time is
 not noticed.
 
+## Slow measuring
+
+A page read never waits for `ffmpeg` or for a search of the game's files. It asks `floor/read/measuring.ts`, which
+answers with what is known (`known`, `cannot` or `measuring`) and runs the rest outside the request: two jobs at a
+time, one per file however many readers ask, each with a time limit; `stopMeasuring()` ends them. Three reads use it:
+a sound's length and waveform (`l2/audioMeasure.ts`), the drawings inside a picture (`l2/assetCells.ts`) and the files
+that name an asset (`l2/projectFiles.ts filesNaming`). The page says "being measured" or "can not be measured" and
+shows no number in its place. When a game's batch is done, `status.changed` is published once (not sooner than 1.5 s
+after the first ask, so the page's stream is open) and the open page asks again. An answer built without a measure is
+not kept once the measure is in. A file that failed is not tried again until it changes (a search: until the git
+index changes). Results are kept in memory by path, size and time, so a restart measures again.
+
+The list of a game's files (`git ls-files`, tens of milliseconds, kept per index) is still read with the page: without
+it a page would say a game has no sounds. Tests put their own runner in `floor/read/childRun.ts`.
+
 ## Two homes for files
 
 | Home | Folder | What | Rule |

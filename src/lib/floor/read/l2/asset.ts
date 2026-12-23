@@ -53,16 +53,20 @@ export function useKind(p: string): AssetUse['kind'] {
 }
 const USE_ORDER: readonly AssetUse['kind'][] = ['scene', 'code', 'data', 'style', 'tool', 'test'];
 
-function usesOf(game: FloorGame, own: string, all: readonly string[]): AssetUse[] | undefined {
+type Found = { uses?: AssetUse[]; usesState?: 'measuring' | 'cannot' };
+
+function usesOf(game: FloorGame, own: string, all: readonly string[]): Found {
   const file = (p: string) => p.split('/').pop() ?? p;
-  const files = filesNaming(game.root, all.map(file))?.get(file(own));
-  if (!files) return undefined;
+  const search = filesNaming(game.id, game.root, all.map(file));
+  if (search && search.state !== 'known') return { usesState: search.state };
+  const files = search?.value.get(file(own));
+  if (!files) return {};
   const words = (p: string) => { const w = fileWords(p).replace(/\./g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); };
   // Two files of one name are told apart by their folder.
   const twice = (p: string) => files.filter((x) => words(x) === words(p)).length > 1;
   const folder = (p: string) => p.split('/').slice(0, -1).pop();
-  return files.map((p): AssetUse => ({ name: twice(p) && folder(p) ? `${words(p)} (${folder(p)})` : words(p), kind: useKind(p), path: p }))
-    .sort((a, b) => USE_ORDER.indexOf(a.kind) - USE_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name)).slice(0, 40);
+  return { uses: files.map((p): AssetUse => ({ name: twice(p) && folder(p) ? `${words(p)} (${folder(p)})` : words(p), kind: useKind(p), path: p }))
+    .sort((a, b) => USE_ORDER.indexOf(a.kind) - USE_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name)).slice(0, 40) };
 }
 
 /** The picture of an item: the game's own file, else the copy Poof kept of it. */
@@ -84,16 +88,19 @@ const HOW = {
 } as const;
 
 /** The drawings inside a sheet, as pictures of their own. */
-function framesOf(game: FloorGame, p: Picture): Picture[] | undefined {
+function framesOf(game: FloorGame, p: Picture): { cells?: Picture[]; framesState?: 'measuring' | 'cannot' } {
   const at = p.alpha && p.w && p.h ? resolveGameFile(game.id, p.path, { gameRoot: game.root }) : undefined;
-  const grid = at?.ok && p.w && p.h ? sheetGrid(at.data.abs, p.w, p.h) : undefined;
-  if (!grid || !p.w || !p.h) return undefined;
+  if (!at?.ok || !p.w || !p.h) return {};
+  const look = sheetGrid(game.id, at.data.abs, p.w, p.h);
+  if (look.state !== 'known') return { framesState: look.state };
+  const grid = look.value;
+  if (!grid) return {};
   const { w, h } = p;
   const frames = framesOfGrid(grid);
-  return frames.map((show, index) => ({
+  return { cells: frames.map((show, index) => ({
     ...p, w: Math.round((show[2] - show[0]) * w), h: Math.round((show[3] - show[1]) * h), name: `Drawing ${index + 1} of ${frames.length}`,
     cell: { index, show, ...(grid.ink ? { ink: grid.ink[index] } : {}) },
-  }));
+  })) };
 }
 
 /** The videos and 3D models filed for the item: its picture has the bench, these a stage of their own. */
@@ -102,14 +109,13 @@ function showOf({ game, media }: L2Ctx, node: string, id: string): Shown[] | und
   return some(filed.flatMap((m) => { const x = lookAt(game, m.path, m.name).shown; return x && x.kind !== 'picture' ? [x] : []; }));
 }
 
-function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][number], picture: Picture | undefined): PictureSet[] {
+function setsOf(ctx: L2Ctx, node: string, id: string, item: Inventory['items'][number], picture: Picture | undefined, cells: Picture[] | undefined): PictureSet[] {
   const { game } = ctx;
   const out: PictureSet[] = [];
   const add = (key: PictureSet['key'], label: string, files: readonly string[], cap = 60) => {
     const pictures = files.slice(0, cap).map((f) => pictureOf(game, f, elsewhere(f))).filter((p): p is Picture => p !== undefined);
     if (pictures.length) out.push({ key, label, how: HOW[key], pictures, ...(files.length > cap ? { total: files.length } : {}) });
   };
-  const cells = picture ? framesOf(game, picture) : undefined;
   if (cells) out.push({ key: 'frames', label: 'Drawings in this file', how: HOW.frames, pictures: cells });
   // The same name in a neighbour folder says which folder (`p55`, `colour`), or two files read as one.
   const dir = (p: string) => p.split('/').slice(0, -1).pop() ?? '';
@@ -153,8 +159,9 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
     return { key: rowId.inventory(inv.id, i), name: label, state: artState(game, x).state, ...(p ? { picture: p } : {}) };
   });
   const ownFiles = inv.items.map((x) => namedImagePath(game, x.image)).filter((p): p is string => !!p);
-  const uses = named === undefined && picture ? usesOf(game, picture.path, ownFiles) : undefined;
-  const sets = some(setsOf(ctx, inv.id, id, item, picture)), show = showOf(ctx, inv.id, id);
+  const { uses, usesState } = named === undefined && picture ? usesOf(game, picture.path, ownFiles) : {};
+  const { cells, framesState } = picture ? framesOf(game, picture) : {};
+  const sets = some(setsOf(ctx, inv.id, id, item, picture, cells)), show = showOf(ctx, inv.id, id);
   const why = whyOf(art, item.note, !!show);
   // The measured facet is how far the item is (`artState`, the same answer the room's row gives).
   const checks = l1.facets.map((f: Facet) => (f.measured !== false
@@ -170,7 +177,7 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
       ...(picture ? { picture } : {}), ...(named ? { named } : {}),
       ...(sets ? { sets } : {}), ...(show ? { show } : {}),
       ...(item.act ? { links: [{ kind: 'questmap', key: rowId.act(item.act), desc: 'The act it belongs to' }] } : {}),
-      siblings, ...(uses ? { uses } : {}), checks,
+      siblings, ...(uses ? { uses } : {}), ...(usesState ? { usesState } : {}), ...(framesState ? { framesState } : {}), checks,
       sources: [l1.source, ...(item.note ? [`The production\u2019s note, word for word: ${trunc(item.note, 3000)}`] : []), ...(uses ? ['the game project, searched for the picture\u2019s file name'] : []), ...(picture?.kept ? ['Poof\u2019s own folder for this game (a kept copy)'] : [])],
     }),
   };

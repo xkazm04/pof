@@ -17,6 +17,7 @@ import { graphicsPages } from '@/lib/floor/read/l2/graphics';
 import { buildStory } from '@/lib/floor/read/l2/graph/story';
 import { filesNaming, projectFiles } from '@/lib/floor/read/l2/projectFiles';
 import type { FloorGame } from '@/lib/floor/read/game';
+import { measuringDone } from '@/lib/floor/read/measuring';
 import type { StoredRecord } from '@/lib/records/types';
 
 let base: string;
@@ -43,15 +44,21 @@ describe('the list of a game\'s own files', () => {
     expect(unchanged(first.deps)).toBe(false);
   });
 
-  it('covers the search for a name, from a folder inside the project too', () => {
+  it('covers the search for a name, from a folder inside the project too', async () => {
+    const found = async (root: string) => {
+      filesNaming('fresh-one', root, ['boom_x']);
+      await measuringDone();
+      const now = filesNaming('fresh-one', root, ['boom_x']);
+      return now?.state === 'known' ? now.value.get('boom_x') : undefined;
+    };
     write('game/a.gd', 'play("boom_x")');
     git('init', '-q'); git('add', '.');
     const root = path.join(base, 'game');
-    const first = tracked(() => filesNaming(root, ['boom_x']));
-    expect(first.value?.get('boom_x')).toEqual(['a.gd']);
+    expect(await found(root)).toEqual(['a.gd']);
+    const first = tracked(() => filesNaming('fresh-one', root, ['boom_x']));
     write('game/b.gd', 'play("boom_x")');
     git('add', '.');
-    expect(filesNaming(root, ['boom_x'])?.get('boom_x')).toEqual(['a.gd', 'b.gd']);
+    expect(await found(root)).toEqual(['a.gd', 'b.gd']);
     expect(unchanged(first.deps)).toBe(false);
   });
 
@@ -121,7 +128,7 @@ describe('the files a sound page reads by itself', () => {
     write('src/boom.ts', '/** A sharp crack, then a long echo. */\nexport function boom() {}');
     expect(unchanged(code.deps)).toBe(false);
 
-    const take = tracked(() => storedTakes({ relPath: 'late.wav' }, base));
+    const take = tracked(() => storedTakes('fresh-one', { relPath: 'late.wav' }, base));
     expect(take.value).toEqual([]);
     write('late.wav');
     expect(unchanged(take.deps)).toBe(false);

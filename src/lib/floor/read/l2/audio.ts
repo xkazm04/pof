@@ -21,7 +21,7 @@ import { actOf } from './asset';
 import { fileWords, keptFiles } from './assetPictures';
 import { catalogAudioPage, soundCatalogs } from './audioCatalog';
 import { cuesInNote, filesInNote, inCue, soundBase, soundStem, type NoteCue } from './audioCues';
-import { soundFacts } from './audioMeasure';
+import { soundFacts, soundShown } from './audioMeasure';
 import { soundWhy } from './audioState';
 import { codeSounds, cueTable, namedFile, readScript, soundFiles, type CueRow } from './audioSources';
 import { catalogEntities } from './catalog';
@@ -48,8 +48,10 @@ function takeOf(game: FloorGame, all: readonly RegisteredMedia[], rel: string, e
   const at = resolveGameFile(game.id, rel, { gameRoot: game.root });
   if (!at.ok) return undefined;
   const m = filed(all, rel)?.media;
-  const known = soundFacts(at.data.abs) ?? (m?.type === 'audio' && m.peaks?.length && m.durationMs !== undefined
-    ? { durationS: Math.round(m.durationMs / 10) / 100, peaks: m.peaks.map((p) => Math.round(Math.min(1, Math.max(0, p)) * 100)) } : undefined);
+  const now = soundFacts(game.id, at.data.abs);
+  // What ingest measured stands until this read's own measures are in.
+  const known = now.state !== 'known' && m?.type === 'audio' && m.peaks?.length && m.durationMs !== undefined
+    ? { durationS: Math.round(m.durationMs / 10) / 100, peaks: m.peaks.map((p) => Math.round(Math.min(1, Math.max(0, p)) * 100)) } : soundShown(now);
   return compact({ id: rel, name: cap(fileWords(rel)), path: rel, bytes: at.data.size, ...known, ...(m?.temp ? { temp: true } : {}), ...(m?.text ? { text: trunc(m.text, 4000) } : {}), ...extra }) as Take;
 }
 

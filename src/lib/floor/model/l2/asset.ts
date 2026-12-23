@@ -60,6 +60,9 @@ export const AssetSchema = Open({
   siblings: z.array(AssetSiblingSchema),
   /** Project files naming the picture; an empty list = searched, none; absent = not searched. */
   uses: z.array(AssetUseSchema).optional(),
+  /** The search, or the look for drawings inside the picture, is still running or could not be done. */
+  usesState: z.enum(['measuring', 'cannot']).optional(),
+  framesState: z.enum(['measuring', 'cannot']).optional(),
   /** What the row's coverage measures, and what nothing measures. */
   checks: z.array(z.strictObject({ label: ShortText, state: RawState, measured: z.boolean(), why: Text.optional() })),
 });

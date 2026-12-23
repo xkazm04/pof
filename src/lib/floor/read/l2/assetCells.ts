@@ -3,8 +3,9 @@
  * on an even grid; when every cell holds exactly one of them (or the lines between the cells are empty and the cells
  * are filled alike) the file is that grid. A picture that does not pass is one picture: no grid is guessed.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { childRun } from '../childRun';
+import { measured, type Measured } from '../measuring';
 
 /** Left, top, right and bottom, as shares of the file's width and height. */
 export type Box = [number, number, number, number];
@@ -130,22 +131,22 @@ export function framesOfGrid(g: Grid): Box[] {
   return Array.from({ length: g.cols * g.rows }, (_, i) => { const c = cell(i); return [c[0] - past[0], c[1] - past[1], c[2] + past[2], c[3] + past[3]]; });
 }
 
-const known = new Map<string, Grid | undefined>();
 const SIDE = 480;
 
-/** The grid of a transparent picture file, or undefined (one picture, no alpha, or a file `ffmpeg` cannot read). */
-export function sheetGrid(abs: string, w: number, h: number): Grid | undefined {
+/**
+ * The grid of a transparent picture file (`null`: one picture), looked for outside the page read (`../measuring`).
+ * `cannot`: `ffmpeg` could not read the file.
+ */
+export function sheetGrid(gameId: string, abs: string, w: number, h: number): Measured<Grid | null> {
   try {
     const st = fs.statSync(abs);
-    const key = `${abs}|${st.size}|${st.mtimeMs}`;
-    if (!known.has(key)) {
+    return measured(`grid|${abs}|${st.size}|${st.mtimeMs}`, gameId, async (signal) => {
       const s = Math.min(1, SIDE / Math.max(w, h));
       const [sw, sh] = [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))];
-      const r = spawnSync('ffmpeg', ['-v', 'error', '-nostdin', '-i', abs, '-frames:v', '1', '-vf', `format=rgba,alphaextract,scale=${sw}:${sh}:flags=area`, '-pix_fmt', 'gray', '-f', 'rawvideo', 'pipe:1'], { timeout: 6000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
-      known.set(key, r.status === 0 && r.stdout?.length === sw * sh ? gridOf(r.stdout, sw, sh) : undefined);
-    }
-    return known.get(key);
+      const out = await childRun('ffmpeg', ['-v', 'error', '-nostdin', '-i', abs, '-frames:v', '1', '-vf', `format=rgba,alphaextract,scale=${sw}:${sh}:flags=area`, '-pix_fmt', 'gray', '-f', 'rawvideo', 'pipe:1'], { signal, timeout: 6000, maxBuffer: 8 * 1024 * 1024 });
+      return out.length === sw * sh ? gridOf(out, sw, sh) ?? null : undefined;
+    });
   } catch {
-    return undefined;
+    return { state: 'cannot' };
   }
 }

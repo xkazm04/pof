@@ -12,6 +12,7 @@ import type { DeskContext } from '../L2Page';
 import { ScrollBox, Section, StateFlag, XLink, human, plain } from '../parts';
 import { scrollWithin } from './scrollWithin';
 import s from './story.module.css';
+import { measureWords } from '../audio/words';
 
 export function StoryRail({ heading, name, note, steps, current, onHeading, onStep }: {
   heading: string; name: string; note: string; steps: readonly StoryStep[]; current?: string; onHeading?: () => void; onStep: (key: string) => void;
@@ -54,7 +55,7 @@ export function Line({ ctx, l }: { ctx: DeskContext; l: StoryLine }) {
       <b>{l.speaker}</b>
       <p>{l.text}</p>
       <small>{l.when?.length ? <span>{`Only when: ${l.when.join(', ')}`}</span> : null}{l.sound ? null : <span>{voiceWords(l)}</span>}</small>
-      {l.sound ? <div><AudioPlayer src={ctx.media(l.sound.path)} label={voiceWords(l)} durationS={l.sound.durationS} peaks={l.sound.peaks} /></div> : null}
+      {l.sound ? <div><AudioPlayer src={ctx.media(l.sound.path)} label={[voiceWords(l), measureWords(l.sound)].filter(Boolean).join(' \u00b7 ')} durationS={l.sound.durationS} peaks={l.sound.peaks} /></div> : null}
     </li>
   );
 }

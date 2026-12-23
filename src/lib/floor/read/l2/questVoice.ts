@@ -14,7 +14,7 @@ import type { FloorGame } from '../game';
 import { resolveGameFile } from '../places';
 import { takeKey, voiceTakes } from '../sources';
 import { soundStem } from './audioCues';
-import { soundFacts } from './audioMeasure';
+import { soundFacts, soundShown } from './audioMeasure';
 import { soundFiles } from './audioSources';
 import { registeredMedia, type RegisteredMedia } from './media';
 import { characterRow, questDocs } from './questDocs';
@@ -83,12 +83,13 @@ export function questVoices(game: FloorGame, all: readonly RegisteredMedia[] = r
   };
 }
 
-/** What plays a line, with its measured length and waveform when the file can be read. */
+/** What plays a line, with its length and waveform, or that they are being measured or can not be. */
 export function lineSound(game: FloorGame, file: string | undefined): StoryLine['sound'] {
   if (!file) return undefined;
   const at = resolveGameFile(game.id, file, { gameRoot: game.root });
-  const known = at.ok ? soundFacts(at.data.abs) : undefined;
-  return { path: file, ...(known ? { durationS: known.durationS, peaks: known.peaks } : {}) };
+  if (!at.ok) return { path: file };
+  const known = soundShown(soundFacts(game.id, at.data.abs));
+  return { path: file, ...('peaks' in known ? { durationS: known.durationS, peaks: known.peaks } : known) };
 }
 
 export interface VoiceCount { lines: number; final: number; recorded: number; temporary: number; none: number }
