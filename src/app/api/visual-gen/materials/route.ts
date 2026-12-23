@@ -81,8 +81,8 @@ export async function PUT(request: NextRequest) {
     if (typeof id !== 'string' || !id) {
       return apiError('Missing required field: id', 400);
     }
-    if (name !== undefined && typeof name !== 'string') {
-      return apiError('name must be a string', 400);
+    if (name !== undefined && (typeof name !== 'string' || !name)) {
+      return apiError('name, when given, must be a non-empty string', 400);
     }
     if (params !== undefined && !isParamsObject(params)) {
       return apiError('params must be an object of material parameters', 400);

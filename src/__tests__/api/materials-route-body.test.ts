@@ -24,6 +24,7 @@ describe('materials route classifies caller mistakes', () => {
     ['POST name', () => POST(json('POST', { id: 'x', name: { a: 1 }, params: {} }))],
     ['PUT id', () => PUT(json('PUT', { id: { a: 1 } }))],
     ['PUT name', () => PUT(json('PUT', { id: 'x', name: { a: 1 } }))],
+    ['PUT an empty name', () => PUT(json('PUT', { id: 'x', name: '' }))],
     ['DELETE id', () => DELETE(json('DELETE', { id: { a: 1 } }))],
   ])('refuses a non-string %s', async (_l, call) => {
     expect((await call()).status).toBe(400);
