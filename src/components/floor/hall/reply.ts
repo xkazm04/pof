@@ -59,7 +59,7 @@ export function modesOf(e: Entry): [ReplyMode, string][] {
   return [['pick', 'Note']];
 }
 
-const NO_NOTE = ' Your note is not sent: this door carries no note.';
+const NO_NOTE = ' Your note is not sent with it.';
 const problemIdOf = (e: Entry) => (e.op ? e.op.id.slice(e.op.id.lastIndexOf(':') + 1) : '');
 
 function submitBody(e: Entry, q: Draft, extra: Partial<StudioSubmitBody>): StudioSubmitBody {
@@ -82,7 +82,7 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
 
   if (e.kind === 'voice') {
     return none(e.voiceRounds.length ? 'Cast voice' : 'Request audition',
-      'Casting is recorded in the Voice room under its own gate; the Hall has no casting door yet, so nothing is sent from here.');
+      'A voice cannot be cast from the Hall yet. Cast it in the Voice room.');
   }
   if (e.kind === 'op') {
     const choice = e.choices.find((c) => c.id === q.pick);
@@ -90,13 +90,13 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
       if (!choice) return none('Confirm choice', 'Choose 1 or 2 first.');
       return { label: `Confirm ${choice.label}`, valid: true,
         write: { door: 'status/actions', body: { kind: 'answer', problemId: problemIdOf(e), choice: choice.title }, says: '' },
-        says: `Enter records "${choice.title}" for this conflict (status/actions); the agent applies it.${note ? NO_NOTE : ''}` };
+        says: `Enter records "${choice.title}" for this conflict. The agent applies it.${note ? NO_NOTE : ''}` };
     }
     if (e.gate || e.stale) {
       const lbl = q.pick === 'review' ? 'Mark reviewed' : q.pick === 'recheck' ? 'Request recheck' : 'Confirm review';
-      return none(lbl, 'No door records a gate review or a recheck yet; nothing is sent. The verdict stays on record.');
+      return none(lbl, 'A review or a recheck cannot be recorded from the Hall yet. The verdict stays on record.');
     }
-    return none('Confirm', `No door records "${e.op?.needs ?? 'this'}" on ${e.state.toLowerCase()} items from the Hall yet.`);
+    return none('Confirm', 'This cannot be answered from the Hall yet.');
   }
 
   const dec = e.decision;
@@ -105,15 +105,15 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
   if (q.mode === 'own' || isPlainAnswer(e)) {
     if (!note) return none('Save answer', 'Write your answer first.');
     if (open) return { label: 'Save my answer', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { override: note }), says: '' },
-      says: `Enter writes your own answer to ${label} as an owner variant and picks it (studio/submit).` };
+      says: `Enter writes your own answer to ${label} and picks it.` };
     return { label: 'Save answer', valid: true, write: { door: 'status/actions', body: { kind: 'answer', dimension, value: note }, says: '' },
-      says: `Enter records your answer to ${label} (status/actions); the agent reads it next.` };
+      says: `Enter records your answer to ${label}. The agent reads it next.` };
   }
   if (q.mode === 'ask') {
     if (!open) return none('New round', 'These rounds are closed, so no new one can be added. Write your own answer instead.');
     if (!note) return none('New round', 'Say what the next round should change.');
     return { label: 'Request new round', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { more: { direction: note } }), says: '' },
-      says: `Enter asks the agent for a new round of ${label} with your direction (studio/submit).` };
+      says: `Enter asks the agent for a new round of ${label} with your direction.` };
   }
   const v = e.variants.find((b) => b.id === q.pick);
   if (v && ex && !open) {
@@ -121,17 +121,17 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
   }
   if (v && ex) {
     return { label: `${dec?.settled ? 'Save' : 'Confirm'} ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
-      says: `Enter picks ${v.ref} for ${label} (studio/submit): it becomes the recorded answer${note ? ', with your note' : ''}.` };
+      says: `Enter picks ${v.ref} for ${label}. It becomes the recorded answer${note ? ', with your note' : ''}.` };
   }
   const draft = draftOf(dec);
   if (!ex && draft) {
     const body: ConfirmDraft = { kind: 'move', dimension, value: 'confirmed', ...(draft.length < DRAFT_HELD ? { draft } : {}) };
     return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body, says: '' },
-      says: `Enter confirms the agent's draft as your answer to ${label} (status/actions).${note ? NO_NOTE : ''}` };
+      says: `Enter confirms the agent's draft as your answer to ${label}.${note ? NO_NOTE : ''}` };
   }
   if (ex && (marked || note)) {
     return { label: 'Save feedback', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, {}), says: '' },
-      says: `Enter saves your verdicts and notes on ${label} (studio/submit); nothing is picked.` };
+      says: `Enter saves your verdicts and notes on ${label}. Nothing is picked.` };
   }
   return none('Confirm pick', ex ? 'Choose an option (1-9), mark one, or write a note.' : 'Nothing to confirm here.');
 }

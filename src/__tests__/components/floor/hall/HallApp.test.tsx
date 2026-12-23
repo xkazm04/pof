@@ -42,7 +42,7 @@ describe('HallApp', () => {
     expect(c.textContent).toContain('No decision source');
     expect(c.querySelector('[data-role="hall-evidence"]')).not.toBeNull();
     key('1');
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/No door records/);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/cannot be recorded from the Hall yet/);
     expect((c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -55,7 +55,7 @@ describe('HallApp', () => {
     const { container: c, props } = mount('castra-clausa');
     await ready(c);
     key('2');
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/Keep side view.*status\/actions/);
+    expect(text(c, '[data-testid="hall-says"]')).toBe('Enter records "Keep side view" for this conflict. The agent applies it.');
     key('Enter');
     await waitFor(() => expect(calls.length).toBe(2));
     expect(calls[1].url).toBe('/api/games/castra-clausa/status/actions');
@@ -83,7 +83,7 @@ describe('HallApp', () => {
     const { container: c } = mount('rtai', { item: { kind: 'decision', id: 'rtai:vision.feeling' } });
     await ready(c);
     expect(c.querySelector('[data-role="hall-docket-item"][aria-current="true"]')?.getAttribute('data-entry')).toBe('rtai:vision.feeling');
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/confirms the agent's draft.*status\/actions/);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/^Enter confirms the agent's draft as your answer to [^/]*\.$/);
   });
 
   it('casting: takes play through the shared AudioPlayer; P with nothing playing says so', async () => {
@@ -93,7 +93,7 @@ describe('HallApp', () => {
     expect(c.querySelector('[data-role="hall-audition-take"] audio')).not.toBeNull();
     key('p');
     expect(c.textContent).toContain('Play a candidate to select a voice.');
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/no casting door/);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/Cast it in the Voice room/);
   });
 
   it('casting: the speed button changes how the takes play, and About shows the note on the take', async () => {

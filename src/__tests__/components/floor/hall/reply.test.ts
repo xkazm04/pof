@@ -16,7 +16,7 @@ describe('the reply plan: which door, and what it says before Enter', () => {
     expect(finalPlan(e, newDraft(e)).valid).toBe(false);
     const p = finalPlan(e, { ...newDraft(e), pick: e.choices[1].id });
     expect(p.write).toEqual(expect.objectContaining({ door: 'status/actions', body: { kind: 'answer', problemId: 'p-106d00ce', choice: 'Keep side view' } }));
-    expect(p.says).toMatch(/Keep side view.*status\/actions/);
+    expect(p.says).toMatch(/Keep side view.*The agent applies it/);
   });
 
   it('a Studio pick goes to studio/submit with its verdicts and note', () => {
