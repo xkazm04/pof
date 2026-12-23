@@ -54,7 +54,7 @@ export async function sliced(steps: Generator<void>, ms = SLICE_MS): Promise<voi
 
 async function build(gameId: string, room: string | undefined): Promise<void> {
   const before = state.games.get(gameId);
-  const quiet = before?.done === true;
+  const quiet = before?.done === true && !before.error;
   const put = (s: Partial<GameState>) => {
     const cur = state.games.get(gameId) ?? { index: null, read: 0, of: 0, done: false, failed: 0, at: 0 };
     (state.games as Map<string, GameState>).set(gameId, { ...cur, ...s });
@@ -66,7 +66,7 @@ async function build(gameId: string, room: string | undefined): Promise<void> {
   areaDocs(headOf(gameId, l0), l0, index.add);
   const rooms = [...l0.areas].sort((a, b) => Number(b.id === room) - Number(a.id === room));
   let read = 0, failed = 0;
-  if (!quiet) { put({ index, of: rooms.length, read: 0, failed: 0, done: false }); changed(true); }
+  if (!quiet) { put({ index, of: rooms.length, read: 0, failed: 0, done: false, error: undefined }); changed(true); }
 
   const pages = source.l2Index(gameId);
   const lore = source.lore(gameId), hall = source.hall(gameId);
@@ -105,11 +105,11 @@ async function build(gameId: string, room: string | undefined): Promise<void> {
   changed();
 }
 
-/** Starts (or refreshes) the index of these games, the first one first. */
+/** Starts (or refreshes) the index of these games, the first one first. A game that could not be read is asked for again. */
 export async function loadFind(games: readonly string[], room?: string): Promise<void> {
   for (const [i, id] of games.entries()) {
     const have = state.games.get(id);
-    if (running.has(id) || (have?.done && (i > 0 || Date.now() - have.at < STALE_MS))) continue;
+    if (running.has(id) || (have?.done && !have.error && (i > 0 || Date.now() - have.at < STALE_MS))) continue;
     running.add(id);
     try { await build(id, i === 0 ? room : undefined); } catch (e) {
       (state.games as Map<string, GameState>).set(id, { index: null, read: 0, of: 0, done: true, failed: 0, error: e instanceof Error ? e.message : String(e), at: Date.now() });

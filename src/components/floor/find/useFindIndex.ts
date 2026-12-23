@@ -29,7 +29,7 @@ export function useFindIndex(gameId: string, games: readonly string[], roomId?: 
       own: own?.index ?? undefined,
       version: s.version,
       reading: left ? { games: left, ...(own && !own.done ? { rooms: { read: own.read, of: own.of } } : {}) } : null,
-      failed: ids.reduce((t, id) => t + (s.games.get(id)?.failed ?? 0), 0),
+      failed: ids.reduce((t, id) => t + (s.games.get(id)?.failed ?? 0) + (s.games.get(id)?.error ? 1 : 0), 0),
     };
   }, [s, key, gameId]);
 }
