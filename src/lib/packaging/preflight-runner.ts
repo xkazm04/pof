@@ -143,11 +143,12 @@ export async function resolveCookMaps(
   if (candidates.length === 0) return { source: 'none', checked: [], missing: [] };
 
   const checked = candidates.filter((c) => c.startsWith('/Game/'));
+  const unresolved = candidates.filter((c) => !c.startsWith('/Game/'));
   const missing: string[] = [];
   for (const c of checked) {
     if (!(await umapExists(projectPath, c))) missing.push(c);
   }
-  return { source, checked, missing };
+  return { source, checked, missing, ...(unresolved.length ? { unresolved } : {}) };
 }
 
 /**

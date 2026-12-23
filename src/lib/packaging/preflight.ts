@@ -76,6 +76,8 @@ export interface CookMapCheck {
   checked: string[];
   /** Of `checked`, the ones with no matching `.umap` on disk. */
   missing: string[];
+  /** Entries of the profile's list that are not `/Game/` paths, so no file could be looked up. */
+  unresolved?: string[];
 }
 
 export interface ConfigSanityInput {
@@ -139,6 +141,11 @@ export function checkConfigSanity(input: ConfigSanityInput): PreflightCheckResul
       `${maps.missing.length} of ${maps.checked.length} map(s) from ${where} have no .umap on disk: ${maps.missing.join(', ')}.`,
     );
     status = 'fail';
+  }
+
+  if (maps?.unresolved?.length) {
+    issues.push(`Not checked, because a cook map must be a /Game/ path: ${maps.unresolved.join(', ')}.`);
+    if (status !== 'fail') status = 'warn';
   }
 
   const gameMode = iniValue(input.defaultEngineIni, MAP_SETTINGS, 'GlobalDefaultGameMode');
