@@ -18,7 +18,7 @@ A row is one file: `src/lib/catalog/pipelines/<catalogId>.ts`, a single `registe
 - **`accept`** — a *derived* `Checker` from `src/lib/catalog/acceptance/` (never a manual toggle). See the tiers below.
 - **`staticChecks?`** / **`links?`** — L2 codebase checks (`cppSymbolExists`/`seedRowPresent`) and typed cross-catalog links (resolved / deferred, never silently dangling).
 
-**Rendering is Hybrid** (`Baseline.tsx` precedence): a bespoke per-step component (via `getStepComponent`, used by the data-backed Items reference) → the generic [`ArchetypeStep`](../architecture/ui-shell.md) for any registered `StepSpec` → a placeholder. `ArchetypeStep` auto-injects the scoped Canon into every Produce prompt.
+**Rendering is Hybrid** (`Baseline/index.tsx` precedence): a bespoke per-step component (via `getStepComponent`, used by the data-backed Items reference) → the generic [`ArchetypeStep`](../architecture/ui-shell.md) for any registered `StepSpec` → a placeholder. `ArchetypeStep` auto-injects the scoped Canon into every Produce prompt.
 
 **Self-registration.** Pipelines are discovered through an auto-generated barrel (`pipelines/registry.generated.ts`, gitignored, rebuilt by `npm run gen:pipelines` / predev / prebuild / the vitest global-setup). Authors never edit it — that's what lets many sessions add rows in parallel without collisions.
 
