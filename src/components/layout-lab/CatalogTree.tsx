@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useRovingFocus } from './hooks/useRovingFocus';
 import type { DerivedLifecycleMap } from './useDerivedLifecycle';
+import { SavedEntitiesNotice } from './SavedEntitiesNotice';
 import { SeedDriftNotice } from './SeedDriftNotice';
 
 interface CatalogTreeProps {
@@ -391,6 +392,7 @@ export function CatalogTree({
   });
 
   return (<>
+    <SavedEntitiesNotice />
     <SeedDriftNotice t={t} />
     <div
       role="tree"

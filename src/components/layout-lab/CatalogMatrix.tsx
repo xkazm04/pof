@@ -23,6 +23,8 @@ import { useBatchDrain } from './hooks/useBatchDrain';
 import { useCatalogRefresh } from './hooks/useCatalogRefresh';
 import { useCatalogChanges } from './hooks/useCatalogChanges';
 import { MatrixSkeleton } from './MatrixSkeleton';
+import { SavedEntitiesNotice } from './SavedEntitiesNotice';
+import { usePersistedEntityRead } from './hooks/usePersistedEntityHydration';
 import type { PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import type { LabTheme } from './theme';
 import type { LabGroup } from './useLabCatalogData';
@@ -56,6 +58,7 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
   // and then opening the Catalogs tab lands on the SAME catalog (no stale fork).
   const reduce = useReducedMotion();
   const detail = useLabDetail(catalogId);
+  const savedReadFailed = usePersistedEntityRead((s) => s.error !== null);
 
   // Same manifest step-source Baseline uses, so the matrix columns and the rail can
   // never disagree about a catalog's step list (incl. bespoke Items, which renders
@@ -203,6 +206,7 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
       <MatrixTriageBar t={t} tally={tally} total={rows.length} shown={shown.length} predicate={predicate} onPredicate={setPredicate}
         queueSize={queue?.items.length ?? 0} onWork={onOpenQueue && queue ? () => onOpenQueue(queue) : undefined} />
 
+      <SavedEntitiesNotice />
       {/* ── The grid ── */}
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '0 28px 28px' }} aria-busy={showSkeleton || undefined}>
         {error ? (
@@ -218,7 +222,7 @@ export function CatalogMatrix({ t, groups, catalogId, onSelectCatalog, onOpenSte
         ) : showSkeleton ? (
           <MatrixSkeleton t={t} rows={Math.max(1, (detail?.entities ?? []).length)} cols={steps.length} reduce={!!reduce} />
         ) : rows.length === 0 ? (
-          <p style={{ fontSize: 15, color: t.muted, padding: '24px 0' }}>No entities in this catalog yet.</p>
+          <p style={{ fontSize: 15, color: t.muted, padding: '24px 0' }}>{savedReadFailed ? 'No entities to show.' : 'No entities in this catalog yet.'}</p>
         ) : (
           <table className={t.fontMono} style={{ borderCollapse: 'separate', borderSpacing: 0, fontSize: 'var(--lab-fs-xs)' }}>
             <thead>

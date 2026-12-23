@@ -413,7 +413,9 @@ Reads use an explicit column list (never `SELECT *`).
 `mergePersistedDrafts` (`src/lib/catalog/persistedHydration.ts`): a row never shadows a code seed,
 a server row replaces a stale cached copy, and a browser-only draft the server does not know is kept.
 Before it, the store's "cache of `catalog_entities`" was filled only by the same browser session's
-`addDraft`, so a persisted entity from anywhere else was gate-resolvable and invisible. An `ingest`
+`addDraft`, so a persisted entity from anywhere else was gate-resolvable and invisible. A failed read is kept
+in `usePersistedEntityRead` and stated with Retry by `SavedEntitiesNotice` (beside the tree and in the Matrix):
+a game without code seeds has only these rows, and an unread list is not an empty one. An `ingest`
 row renders an **INGEST** tag in the tree with its provenance and licence note in the tooltip.
 
 **`reference_wrappers` + `reference_ingest_runs`** (`src/lib/catalog/reference/wrappers-db.ts`,
