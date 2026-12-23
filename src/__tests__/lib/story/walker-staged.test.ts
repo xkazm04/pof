@@ -48,7 +48,7 @@ const load = (name: string): StoryGraph => {
 };
 const BUDGET_MS = 30_000;
 
-/** The report as the pre-amendment walker shaped it: no explicit zeros, livelocks counted as truncations. */
+/** The report as the pre-amendment walker shaped it: no explicit zeros, livelocks counted as truncations, no sample size in the run id. */
 function legacyHash(r: WalkerReport): string {
   const reach: Record<string, Record<string, number>> = {};
   for (const [n, row] of Object.entries(r.evidence.reach)) {
@@ -60,7 +60,8 @@ function legacyHash(r: WalkerReport): string {
   for (const [k, v] of Object.entries(r.livelockedAt ?? {})) truncatedAt[k] = (truncatedAt[k] ?? 0) + v;
   const rest: Partial<WalkerReport> = { ...r };
   delete rest.livelockedAt;
-  const legacy = { ...rest, evidence: { ...r.evidence, reach }, outcomes, truncatedAt, findings: r.findings.filter((f) => f.code !== 'LIVELOCK_LEAD') };
+  const runs = r.evidence.runs.map((run) => ({ ...run, runId: run.runId.replace(/:samples-\d+$/, '') }));
+  const legacy = { ...rest, evidence: { ...r.evidence, runs, reach }, outcomes, truncatedAt, findings: r.findings.filter((f) => f.code !== 'LIVELOCK_LEAD') };
   return createHash('sha256').update(canonicalize(legacy)).digest('hex').slice(0, 16);
 }
 /** Pre-amendment report hashes (seed 1, 2,000 walks), measured before the wave-4 change landed. */
