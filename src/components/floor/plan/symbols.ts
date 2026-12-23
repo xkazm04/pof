@@ -29,7 +29,7 @@ const ART: Readonly<Record<string, string>> = {
   'poses-retiarius': 'poses', 'poses-secutor': 'poses', effects: 'vfx', voice: 'voice', battle: 'battle',
 };
 /** Each group's own symbol (an area of the group with no symbol of its own takes it). */
-const GROUP_ART: Readonly<Record<string, string>> = { equipment: 'items', story: 'quests', assets: 'characters', gameplay: 'controls', core: 'tech' };
+const GROUP_ART: Readonly<Record<string, string>> = { equipment: 'items', story: 'quests', assets: 'props', gameplay: 'controls', core: 'tech' };
 
 export function symbolFor(a: Pick<FloorL0Area, 'id' | 'group' | 'symbol'>): string {
   return a.symbol ?? ART[a.id] ?? GROUP_ART[a.group] ?? 'tech';

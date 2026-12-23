@@ -127,7 +127,7 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
             data-hint={`Shows these ${fmt(gap.count)} rows. First: ${gap.first.name}`}>
             <span>Next gap</span>
             <b>{shortLabels[gap.facet]}</b>
-            {`${fmt(gap.count)} of ${fmt(gap.of)} ${gap.state === 'missing' ? 'not started' : 'started, not done'}`}
+            {`${fmt(gap.count)} of ${fmt(gap.of)} ${gap.state !== 'missing' ? 'started, not done' : index.collection.node === 'asset-files' ? 'not found' : 'not started'}`}
             <Icon name="right" size={13} />
           </button>
         ) : <span className={s.gap}><b>{shown.length ? 'No measured gaps' : 'Nothing measures these records yet'}</b></span>}

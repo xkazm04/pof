@@ -24,13 +24,9 @@ export function Files({ ctx, items }: { ctx: DeskContext; items: readonly FileIt
   return (
     <ul className={s.files}>
       {items.map((x) => (
-        <li key={x.path} data-lost={x.lost}>
-          <Shown ctx={ctx} x={x} />
-          <div>
-            <b>{x.what ?? x.name}</b>
-            <code>{x.path}</code>
-            {x.kind === 'sound' ? <AudioPlayer src={ctx.media(x.path)} label={x.what ?? x.name} /> : null}
-          </div>
+        <li key={x.path} data-lost={x.lost} data-sound={x.kind === 'sound' || undefined}>
+          {x.kind === 'sound' ? <AudioPlayer src={ctx.media(x.path)} label={x.what ?? x.name} /> : <Shown ctx={ctx} x={x} />}
+          <div>{x.kind === 'sound' ? null : <b>{x.what ?? x.name}</b>}<code>{x.path}</code></div>
         </li>
       ))}
     </ul>

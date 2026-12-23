@@ -36,6 +36,8 @@ export interface NextMove { d: Entry; text: string }
  */
 export function nextMove(idx: RoomIndex, d: Entry, shortLabels: readonly string[], facet: number): NextMove | null {
   // "Start the beat" of a beat says nothing: the record is the thing itself.
+  // A file is found or lost; nobody starts one.
+  if (idx.collection.node === 'asset-files') return isRowGap(d.states[facet]) ? { d, text: 'find its file' } : null;
   const say = (state: L1Coverage | undefined, label: string): NextMove => ({ d, text: /^(?:Beat|Quest)$/.test(label) ? (state === 'partial' ? 'started, not done' : 'not started yet') : `${state === 'partial' ? 'finish' : 'start'} the ${inSentence(label)}` });
   const step = idx.steps.find((f) => isRowGap(d.row.coverage[f.key]));
   if (step) {

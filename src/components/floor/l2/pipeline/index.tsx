@@ -50,7 +50,8 @@ function emptyWords(x: PipelineStep): { title: string; text: string } {
   if (x.state === 'unknown') return { title: 'Not reported', text: 'Nobody has said yet whether this part is made.' };
   if (x.state === 'n/a') return { title: 'Not needed', text: plain(stepWhy(x) ?? '') };
   if (x.left) return { title: 'Nothing to read here', text: 'What it wrote is for the engine and the tools. It is listed under Sources.' };
-  return { title: 'Nothing to read here', text: x.reported ? 'Only how far it is was reported. That stands on the right.' : 'This step left no text and no picture, only its result, which stands on the right.' };
+  if (x.reported) return { title: 'No data or file yet', text: 'Only how far it is was reported; that stands on the right. An agent adds what this part holds.' };
+  return { title: 'Nothing to read here', text: 'This step left no text and no picture, only its result, which stands on the right.' };
 }
 
 function Empty({ title, text }: { title: string; text: string }) {
@@ -58,12 +59,12 @@ function Empty({ title, text }: { title: string; text: string }) {
 }
 
 /** The record with nothing written on it: what will make it, or that only its name is known. */
-function Unwritten({ ctx, steps }: { ctx: DeskContext; steps: readonly PipelineStep[] }) {
-  if (!steps.length) return <Empty title="Only its name is recorded" text="An agent adds the rest: what it is, its data, its files." />;
+function Unwritten({ ctx, item: { steps, subtitle } }: { ctx: DeskContext; item: PipelineItem }) {
+  if (!steps.length) return subtitle ? <Empty title="Nothing more is written" text="An agent adds the rest: its data, its files." /> : <Empty title="Only its name is recorded" text="An agent adds the rest: what it is, its data, its files." />;
   return (
     <>
       <Empty title="Nothing is written yet" text="These steps make it, in this order. Each one opens from the rail above." />
-      <Blocks ctx={ctx} blocks={[{ t: 'cards', ordered: true, wide: true, items: steps.map((x) => ({ name: x.name, text: stepWhy(x) })) }]} />
+      <Blocks ctx={ctx} blocks={[{ t: 'cards', ordered: true, wide: true, items: steps.map((x) => ({ name: x.name, text: x.state === 'unknown' ? x.purpose : stepWhy(x) })) }]} />
     </>
   );
 }
@@ -75,6 +76,7 @@ function RecordSide({ item }: { item: PipelineItem }) {
     return <div>{said ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{said ? 'As its writer reported it. This collection has no list of parts.' : 'Nobody has said how far it is.'}</p></div>;
   }
   if (item.steps.every((x) => x.state === 'missing')) return <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p>;
+  if (item.steps.every((x) => x.state === 'unknown')) return <p className={s.reason}>Nobody has reported on any of its parts yet.</p>;
   return <Production steps={item.steps} />;
 }
 
@@ -100,7 +102,7 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
         <Sheet columns="minmax(0, 1fr) clamp(320px, 25%, 440px)">
           <Panel key={at} title={step?.name ?? 'The record'} meta={step ? `step ${at + 1} of ${steps.length}` : undefined} more={step ? `More: ${step.name}` : 'More of the record'}>
             {item.caveat && !step ? <p className={s.caveat} role="note">{item.caveat}</p> : null}
-            {main?.length ? <Blocks ctx={ctx} blocks={main} /> : step ? <Empty {...emptyWords(step)} /> : <Unwritten ctx={ctx} steps={steps} />}
+            {main?.length ? <Blocks ctx={ctx} blocks={main} /> : step ? <Empty {...emptyWords(step)} /> : <Unwritten ctx={ctx} item={item} />}
           </Panel>
           <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
             {step ? <StepSide steps={steps} at={at} onPick={walk} /> : <RecordSide item={item} />}

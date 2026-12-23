@@ -48,8 +48,8 @@ function facetsOf(parts: readonly CollectionPart[], records: readonly GameRecord
     facets: parts.map((p) => F(p.id, p.label, `real: what the writer of each record reported for "${p.label}"`, { measured: records.some((r) => r.parts?.[p.id]) })),
     cover: (r) => Object.fromEntries(parts.map((p) => [p.id, partCoverage(r.parts?.[p.id])])),
   };
-  if (records.some((r) => r.state)) return { facets: [F('state', 'State', 'real: how far the writer of each record says it is', { measured: true })], cover: (r) => ({ state: itemCoverage(r.state) }) };
-  return { facets: [F('written', 'Written', 'derived: anything beside its name is recorded (a summary, data, a file)', { measured: true })], cover: (r) => ({ written: written(r) }) };
+  if (records.some((r) => r.state)) return { facets: [F('state', 'Work', 'real: how far the writer of each record says it is', { measured: true })], cover: (r) => ({ state: itemCoverage(r.state) }) };
+  return { facets: [F('written', 'Description', 'derived: anything beside its name is recorded (a summary, data, a file)', { measured: true })], cover: (r) => ({ written: written(r) }) };
 }
 
 export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area | undefined): FloorL1 {

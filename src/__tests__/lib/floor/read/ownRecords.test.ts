@@ -69,7 +69,7 @@ describe('the plan', () => {
   });
 
   it('counts the asset files by whose they are', () => {
-    expect(areaOf('asset-files')?.metrics).toEqual([{ label: 'files in the game', value: 1 }, { label: 'kept by Poof', value: 1 }, { label: 'in neither folder', value: 1 }]);
+    expect(areaOf('asset-files')?.metrics).toEqual([{ label: 'in the game', value: 1, unit: 'files' }, { label: 'kept by Poof', value: 1, unit: 'files' }, { label: 'in neither folder', value: 1, unit: 'files' }]);
   });
 
   it('gives a collection a room beside an inventory group of the same name', () => {

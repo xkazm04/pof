@@ -183,7 +183,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const v = num(m[0].value) ?? 0;
     const lab = m[0].label.toLowerCase();
     s.value = v; s.size = v;
-    s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'pieces');
+    s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'entries');
     s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'], ...(bd(b, 'unknown') ? { unknown: bd(b, 'unknown') } : {}) };
     s.sub = `${bd(b, 'done')} of ${v} done`;
   } else if (a.state === 'partial') {
@@ -201,7 +201,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     } else if (lv !== undefined && second !== undefined && m[1].of !== undefined) {
       s.value = lv; s.unit = noun(lead.label, lv); s.size = lv; s.sub = `${second} of ${m[1].of} ${m[1].label.toLowerCase()}`;
     } else if (lv !== undefined && second !== undefined && !lead.breakdown && !m[1].breakdown) {
-      s.value = lv + second; s.unit = 'moves'; s.size = s.value;
+      s.value = lv + second; s.unit = lead.unit ?? 'moves'; s.size = s.value;
       s.sub = `${lv} ${lead.label} \u00B7 ${second} ${m[1].label}`;
     } else if (lv !== undefined) {
       s.value = lv; s.unit = lead.unit ?? noun(lead.label, lv); s.size = lv;

@@ -3,12 +3,13 @@
  * only a programmer reads (`internalWords`), a data key becomes its words, and a long text ends at a sentence. Pure.
  */
 import { trunc } from '../derive';
+import { withUnit } from '@/lib/floor/unitKey';
 import { isInternalWording, readable } from '../internalWords';
 
 const KEY_WORDS: Readonly<Record<string, string>> = { tcIn: 'From second', tcOut: 'To second', tc: 'At second', skipped: 'Already in the project', created: 'Made by this step' };
-/** A data key as words: `lightAttackReferenceDamage` -> "Light attack reference damage". */
-export function label(k: string): string {
-  if (KEY_WORDS[k]) return KEY_WORDS[k];
+/** A data key as words: `lightAttackReferenceDamage` -> "Light attack reference damage", `sight_m` -> "Sight (m)". */
+export const label = (k: string): string => KEY_WORDS[k] ?? withUnit(k, keyWords);
+function keyWords(k: string): string {
   const w = k.replace(/^b(?=[A-Z][a-z])/, '').replace(/[_-]+/g, ' ').replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').trim();
   const t = w.replace(/\b([a-z]{2,})(\d+)\b/g, '$1 $2').split(' ').map((x) => (/^[A-Z]{2,}\d*$/.test(x) ? x : x.toLowerCase())).join(' ').replace(/\b(hp|ui|sfx|vfx|gpu|vo|npc|hud|uv)\b/g, (x) => x.toUpperCase());
   return t.charAt(0).toUpperCase() + t.slice(1);

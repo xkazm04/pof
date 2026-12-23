@@ -3,6 +3,7 @@
  * `shortFacet`; Q0 duplicates D01, D02, D39-D41 collapse here). Pure, no React.
  */
 import type { Facet } from '@/lib/floor/types';
+import { withUnit } from '@/lib/floor/unitKey';
 
 const NUMBER = new Intl.NumberFormat('en-US');
 /** A count as the owner reads it: `6,476`. */
@@ -20,13 +21,13 @@ export const pad2 = (n: number): string => String(n).padStart(2, '0');
 export const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
 const LABEL: Readonly<Record<string, string>> = {
-  ai: 'AI', inEngine: 'In engine', itemTypes: 'Item types', ueAssets: 'Engine assets', madeWith: 'Made with', home: 'Kept', na: 'N/A', hp: 'HP',
+  ai: 'AI', inEngine: 'In engine', itemTypes: 'Item types', ueAssets: 'Engine assets', madeWith: 'Made with', home: 'Where', na: 'N/A', hp: 'HP',
   perf: 'Performance', size: 'Build size', quality: 'Quality', stack: 'Stack', voice: 'Voice cast', syn: 'Synthetic',
 };
 
 /** A data key as a heading: `inEngine` -> `In engine`, `quest-beat` -> `Quest beat`. */
 export function label(k: string): string {
-  return LABEL[k] ?? cap(String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' '));
+  return LABEL[k] ?? withUnit(String(k), (x) => cap(x.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ')));
 }
 
 /** A row field's value as words (`origin`, booleans and absent values read as words, never as blanks). */

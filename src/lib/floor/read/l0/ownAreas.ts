@@ -27,8 +27,8 @@ function assetArea(game: FloorGame): FloorL0Area[] {
   return [{
     id: ASSET_ROOM, group: 'assets', label: 'Asset files', symbol: 'props', state: 'measured',
     metrics: [
-      { label: 'files in the game', value: n.game }, { label: 'kept by Poof', value: n.poof },
-      ...(n.unknown ? [{ label: 'in neither folder', value: n.unknown }] : []),
+      { label: 'in the game', value: n.game, unit: 'files' }, { label: 'kept by Poof', value: n.poof, unit: 'files' },
+      ...(n.unknown ? [{ label: 'in neither folder', value: n.unknown, unit: 'files' }] : []),
     ],
     source: 'the imported assets (importAssets), by the folder each file is in',
   }];
