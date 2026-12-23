@@ -1,0 +1,60 @@
+'use client';
+
+/**
+ * The plan's way to send a thought: the composer (opened through `handle`) and, after a send, the notice with the link
+ * to the thought in the Hall. Its own state, so opening it never re-renders the plan or an open room.
+ */
+import { useImperativeHandle, useState, type MouseEvent, type Ref } from 'react';
+import s from './Thoughts.module.css';
+import { ThoughtComposer } from './ThoughtComposer';
+import { thoughtMemory, useThoughtMemory } from './thoughtMemory';
+import { hrefWithAt, navigate } from '../shell/route';
+import type { FloorAt } from '@/lib/floor/url';
+
+export interface ThoughtsHandle { open: () => void }
+
+export interface ThoughtsProps {
+  handle: Ref<ThoughtsHandle>;
+  gameId: string;
+  title: string;
+  /** The open room: it names the kind where only one kind is drawn there. */
+  room?: string;
+  /** The page shows staged data: nothing can be sent. */
+  demo?: boolean;
+}
+
+/** The thought's matter in the Hall; without its id, the Hall itself. */
+const thoughtAt = (gameId: string, thoughtId?: string): FloorAt =>
+  (thoughtId ? { layer: 'hall', item: { kind: 'operation', id: `${gameId}:thought:${thoughtId}` } } : { layer: 'hall' });
+
+function Notice({ gameId }: { gameId: string }) {
+  const { sent } = useThoughtMemory(gameId);
+  if (!sent) return null;
+  const at = thoughtAt(gameId, sent.thoughtId);
+  const close = () => thoughtMemory.change(gameId, { sent: null });
+  const go = (e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; // a new tab is the browser's
+    e.preventDefault();
+    close();
+    navigate(at);
+  };
+  return (
+    <div className={s.notice} role="status">
+      <p>{sent.runner ? `The thought is recorded, but the hidden run did not start: ${sent.runner}`
+        : sent.worker === 'session' ? 'Sent. Your session reads it on its next turn.' : 'Sent. The hidden run has started.'}</p>
+      <a href={hrefWithAt(at)} onClick={go}>Open it in the Hall</a>
+      <button type="button" className={s.quiet} onClick={close}>Dismiss</button>
+    </div>
+  );
+}
+
+export function Thoughts({ handle, gameId, title, room, demo }: ThoughtsProps) {
+  const [open, setOpen] = useState(false);
+  useImperativeHandle(handle, () => ({ open: () => setOpen(true) }), []);
+  return (
+    <>
+      <Notice gameId={gameId} />
+      {open && <ThoughtComposer gameId={gameId} title={title} room={room} demo={demo} onClose={() => setOpen(false)} />}
+    </>
+  );
+}

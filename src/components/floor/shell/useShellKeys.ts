@@ -19,6 +19,7 @@ const GAME_KEYS: readonly number[] = [...new Set(FLOOR_BINDINGS.filter((b) => b.
 
 export interface ShellKeyActions {
   openFind: () => void;
+  sendThought: () => void;
   help: () => void;
   mapBack: () => void;
   switchGame: (n: number) => void;
@@ -47,7 +48,7 @@ export function shellScopes(at: FloorAt, findOpen: boolean, loreRoom: boolean): 
 export function useShellKeys(at: FloorAt, findOpen: boolean, loreRoom: boolean, a: ShellKeyActions): void {
   const ctx = shellScopes(at, findOpen, loreRoom);
   const top = ctx.scopes[ctx.scopes.length - 1];
-  const h: KeyHandlers = { 'find.open': a.openFind };
+  const h: KeyHandlers = { 'find.open': a.openFind, 'thought.send': a.sendThought };
   // `?` lists the keys of the open place; the Hall shows its own list.
   if (top === 'map' || top === 'room' || top === 'item') h.help = a.help;
   if (top === 'map') {

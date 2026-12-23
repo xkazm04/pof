@@ -7,13 +7,14 @@
  *   - the move from onboarding to production             -> `POST .../studio/handoff`  (idempotent)
  *   - a whole casting round's verdicts                   -> `POST .../voice/casting/submit` (the Voice room's token)
  *   - a thought's review, resume or cancel               -> `POST .../thoughts/[id]/{review,resume,cancel}`
+ *   - a new thought, sent from any place of the plan     -> `POST .../thoughts` (`sendNewThought`)
  *
  * Neither door has an undo: a recorded write is recorded (a later answer supersedes a pending one). Every call answers
  * a `Result`, never throws and never waits longer than `UI_TIMEOUTS.floorWriteReply`; a write whose reply was lost
  * answers `UNANSWERED`, because it may have been recorded.
  * Client-safe: wire types only.
  */
-import type { ReviewThoughtBody } from '@pof-std/contracts';
+import type { CreateThoughtBody, ReviewThoughtBody } from '@pof-std/contracts';
 import { VOICE_GATE_HEADER } from '@/lib/voice/gateHeader';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
@@ -28,6 +29,7 @@ export const hallDoors = {
   handoff: (id: string) => `${g(id)}/studio/handoff`,
   voiceGate: (id: string) => `${g(id)}/voice/gate`,
   casting: (id: string) => `${g(id)}/voice/casting/submit`,
+  thoughts: (id: string) => `${g(id)}/thoughts`,
   thought: (id: string, thought: string, move: ThoughtMove) => `${g(id)}/thoughts/${encodeURIComponent(thought)}/${move}`,
 } as const;
 
@@ -118,10 +120,10 @@ async function call<T>(url: string, init?: RequestInit, conflict?: string): Prom
 }
 
 /** A page token minted for this click (cheap, never cached across clicks). */
-async function gateToken(url: string): Promise<Result<string, string>> {
+async function gateToken(url: string, kept = 'your answer is still here'): Promise<Result<string, string>> {
   const r = await call<{ token?: unknown }>(url);
   if (r.ok && typeof r.data?.token === 'string') return ok(r.data.token);
-  return err(`${r.ok ? 'Poof gave this page no permission to answer' : r.error.replace(/[.\s]+$/, '')}. Nothing was sent; your answer is still here.`);
+  return err(`${r.ok ? 'Poof gave this page no permission to answer' : r.error.replace(/[.\s]+$/, '')}. Nothing was sent; ${kept}.`);
 }
 
 const post = (body: unknown, token: string, header: string = STATUS_GATE_HEADER): RequestInit => ({
@@ -162,6 +164,22 @@ export async function sendHallWrite(gameId: string, w: HallWrite): Promise<Resul
   if (!r.ok) return r;
   const already = !!r.data && typeof r.data === 'object' && (r.data as Record<string, unknown>).already === true;
   return ok({ door: w.door, refs: pick(r.data, ['workId', 'requestId', 'phase']), summary: already ? 'Already handed off; nothing new was written' : 'Handed off to the agent' });
+}
+
+/** The error of a new thought that left and got no reply. */
+export const THOUGHT_UNANSWERED = 'No reply came back, so the thought may have been recorded. Look in the Hall before you send it again. Your words are still here.';
+
+/** What the door answered to a new thought: its id, and why the hidden run did not start, when it did not. */
+export interface ThoughtSent { thoughtId?: string; runner?: string }
+
+/** A new thought, the owner's words and who works them. */
+export async function sendNewThought(gameId: string, body: CreateThoughtBody): Promise<Result<ThoughtSent, string>> {
+  const t = await gateToken(hallDoors.gate(gameId), 'your words are still here');
+  if (!t.ok) return t;
+  const r = await call<{ thought?: { id?: unknown }; runner?: unknown }>(hallDoors.thoughts(gameId), post(body, t.data));
+  if (!r.ok) return r.error === UNANSWERED ? err(THOUGHT_UNANSWERED) : r;
+  const thoughtId = str(r.data?.thought?.id), runner = str(r.data?.runner);
+  return ok({ ...(thoughtId ? { thoughtId } : {}), ...(runner ? { runner } : {}) });
 }
 
 /** A thought move. A hidden run that refused to start does not undo the owner's answer; its words come back as `warning`. */

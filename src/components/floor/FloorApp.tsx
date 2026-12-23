@@ -19,6 +19,8 @@ import { Header } from './shell/Header';
 import { Footer } from './shell/Footer';
 import { KeysDialog } from './shell/KeysDialog';
 import { ProposeMenu, type ProposeAt } from './shell/ProposeMenu';
+import { AddMenu } from './thoughts/AddMenu';
+import { Thoughts, type ThoughtsHandle } from './thoughts/Thoughts';
 import { FloorBoot, FloorError, LayerSkeleton } from './shell/Boot';
 import { Toast, type ToastHandle } from './shell/Toast';
 import { createZoomStore } from './shell/zoomStore';
@@ -86,6 +88,8 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [keysOpen, setKeysOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [propose, setPropose] = useState<ProposeAt | null>(null);
+  const [adding, setAdding] = useState<DOMRect | null>(null);
+  const thoughts = useRef<ThoughtsHandle>(null);
   const toast = useRef<ToastHandle>(null);
   const [reveal, setReveal] = useState<{ room: string; style: CSSProperties } | null>(null);
 
@@ -167,7 +171,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   });
   const switchGame = useStable((id: string) => {
     if (id === gameId) return;
-    setLens(null); setWingFocus(null); setDemo(false); setKeysOpen(false); setPropose(null); setKept(null); opener.current = null;
+    setLens(null); setWingFocus(null); setDemo(false); setKeysOpen(false); setPropose(null); setAdding(null); setKept(null); opener.current = null;
     if (at.layer !== 'hall' && at.layer !== 'plan') navigate({ layer: 'plan' }, 'replace');
     else if (at.layer === 'hall' && at.item) navigate({ layer: 'hall' }, 'replace');
     chooseGame(id);
@@ -205,8 +209,13 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     if (d.g !== gameId) { navigate(d.at, 'replace'); chooseGame(d.g); return; }
     navigate(d.at, at.layer === 'plan' ? 'push' : 'replace');
   });
+  const sendThought = useCallback(() => { setKeysOpen(false); setPropose(null); setAdding(null); thoughts.current?.open(); }, []);
+  const onAdd = useCallback((rect: DOMRect) => {
+    setKeysOpen(false); setPropose(null);
+    setAdding((a) => (a ? null : rect));
+  }, []);
   const onPropose = useCallback((rect: DOMRect, lot?: Lot) => {
-    setKeysOpen(false);
+    setKeysOpen(false); setAdding(null);
     setPropose((p) => (p && !lot ? null : {
       left: Math.max(10, Math.min(window.innerWidth - 350, lot ? rect.right + 8 : rect.right - 340)),
       top: Math.max(10, Math.min(window.innerHeight - 330, lot ? rect.top : rect.bottom + 8)),
@@ -216,6 +225,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   useShellKeys(at, findOpen, inLore, {
     openFind,
+    sendThought,
     help: () => toggleKeys(),
     mapBack: () => {
       if (keysOpen) { setKeysOpen(false); return; }
@@ -293,10 +303,10 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const hallItem = at.layer === 'hall' ? at.item : undefined;
   return (
     <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-first={at === firstAt || undefined} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
-      <Header at={at} gameId={gameId} games={games} proposeOpen={!!propose}
+      <Header at={at} gameId={gameId} games={games} addOpen={!!adding || !!propose}
         crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
         theme={{ available: !!theme, on: themeOn, hidden: loaded && !theme, label: theme?.label ?? '', reason: !theme ? 'Reading the game\u2026' : themeOn ? `Showing the game\u2019s own look${theme.label ? ` (${theme.label})` : ''}. Switch off to compare with Poof\u2019s.` : 'Showing Poof\u2019s own look. Switch on for the game\u2019s.' }}
-        onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onPropose={onPropose} />
+        onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onAdd={onAdd} />
       <div className={styles.main}>
         {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}
         {picked && !picked.ok && <FloorError title={title} error={picked.error} onRetry={onRetry} />}
@@ -344,6 +354,11 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
       {!model && (at.layer === 'plan' || roomShown) && <div className={styles.footless} />}
       <Toast handle={toast} />
       {keysOpen && at.layer !== 'hall' && <KeysDialog onClose={() => setKeysOpen(false)} />}
+      {adding && (
+        <AddMenu anchor={adding} onClose={() => setAdding(null)} onThought={sendThought} onPropose={() => onPropose(adding)} />
+      )}
+      <Thoughts key={gameId} handle={thoughts} gameId={gameId} title={ok?.l0.meta.title ?? title} demo={ok?.mode === 'fixture'}
+        room={at.layer === 'room' || at.layer === 'item' ? at.room : undefined} />
       {propose && (
         <ProposeMenu at={propose} game={{ id: gameId, title: ok?.l0.meta.title ?? title }} onClose={() => setPropose(null)}
           onCopied={() => { setPropose(null); say('Copied. Paste it to the agent that works on this game.'); }} />

@@ -1,7 +1,7 @@
 # Thoughts: the owner's directions, worked by an agent
 
-> **The Hall reviews, resumes and cancels thoughts; no page sends one yet** (the next wave, feature B2 of
-> [floor-first-scope.md](floor-first-scope.md)). The routes, the store and the runner below work and are tested.
+> **The Floor Plan sends a thought, the Hall reviews, resumes and cancels it.** Sending is described in
+> [floor-plan.md](floor-plan.md) ("Send a thought"); the routes, the store and the runner are described below.
 
 The owner sends a **thought** (a character, quest, gameplay idea, device or other). It is driven by a **recipe** (data,
 `pof.recipe/1`): ordered parts, each ending in the owner's review (`gate: review`) or running on by itself

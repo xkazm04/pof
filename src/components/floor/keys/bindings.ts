@@ -41,6 +41,7 @@ const DIGITS_1_9 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   /* global */
   { scope: 'global', keys: ['/', 'Mod+k'], action: 'find.open', label: 'Find anything', source: 'app.js:1588, 1600' },
+  { scope: 'global', keys: ['t'], action: 'thought.send', label: 'Send a thought', source: 'v2: ThoughtComposer' },
   { scope: 'global', keys: ['?'], action: 'help', label: 'This list of shortcuts', source: 'app.js:1603; hall.js:559' },
 
   /* map: the L0 plan */

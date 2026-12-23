@@ -26,7 +26,8 @@ it('the plan does not render again for a zoom, the Key or typing', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(seen.renders).toBe(before);
   // Propose shows the free lots while it is open: one render to show them, one to hide them, none for the typing.
-  fireEvent.click(screen.getByRole('button', { name: 'Propose area' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Propose an area' }));
   expect(seen.renders).toBe(before + 1);
   fireEvent.change(screen.getByLabelText('The area to propose'), { target: { value: 'Photo mode' } });
   expect(seen.renders).toBe(before + 1);

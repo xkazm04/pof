@@ -250,6 +250,24 @@ The Hall writes the owner's decisions (through the status, Studio and thought do
 - **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game. The log ends with the page; the
   unsent answers are kept in sessionStorage too, so a reload of the tab brings a half-written one back.
 
+## Send a thought
+
+The owner says what to make or change from any place of a game (`floor/thoughts/`); the Hall reviews it
+([dispatch.md](dispatch.md)).
+
+- **Two ways in**: the header's `+` (which also offers Propose an area; a press on a free lot still opens Propose at
+  once) and the key `T`, which does nothing while a text field or an open dialog has the keys. Find lists no actions.
+- **The composer** is a modal dialog: the words (4,000 characters, the count shown only near the limit), the kind, and
+  who works it: the owner's own session (default) or Poof's hidden run, each with what happens, and one line that says
+  what Send will do. A room that draws exactly one kind (`THOUGHT_KIND_ROOM`: Characters, Story, Tech) preselects it;
+  elsewhere it is Other. Nothing is added to the owner's words. A page on staged demo data says why it cannot send.
+- **One press, one write** (`thoughts/thoughtMemory.ts`, `sendNewThought` in `hallWrites.ts`, with the page token).
+  Unsent words, kind and worker are kept per game for the life of the page; a refusal or a lost reply keeps them, and a
+  lost reply says the thought may have been recorded.
+- **After a send** the game is read again and a notice links to the thought in the Hall
+  (`hall/operation:<game>:thought:<id>`). It stays until it is followed or dismissed, and it shows why a hidden run
+  did not start.
+
 ## The plan
 
 Tiles are fitted by the measured width of their words (`plan/planFit.ts`, `plan/detailFit.ts`): a part that does not fit

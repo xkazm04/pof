@@ -2,7 +2,7 @@
 
 /**
  * The page header (owner: "C/1's page header"), and the only header on the Floor Plan: the brand and the breadcrumb
- * down to the open record, the game switcher, Find, the game theme switch and Propose.
+ * down to the open record, the game switcher, Find, the game theme switch and Add (send a thought, or propose an area).
  */
 import { useRef, type ReactNode } from 'react';
 import h from './Header.module.css';
@@ -42,13 +42,13 @@ export interface HeaderProps {
   gameId: string;
   /** `hidden`: the game has no theme of its own, so there is nothing to switch. */
   theme: { available: boolean; on: boolean; label: string; reason: string; hidden?: boolean };
-  proposeOpen: boolean;
+  addOpen: boolean;
   onPlan: () => void;
   onRoom: (room: string) => void;
   onGame: (id: string) => void;
   onFind: () => void;
   onTheme: () => void;
-  onPropose: (anchor: DOMRect) => void;
+  onAdd: (anchor: DOMRect) => void;
 }
 
 const Sep = () => <span className={h.sep} aria-hidden="true">/</span>;
@@ -102,9 +102,9 @@ export function Header(p: HeaderProps) {
           </button>
           </Tooltip>
         )}
-        <Tooltip content="Propose an area: write the request for your agent" multiline>
-        <button type="button" className={`${h.quiet} ${h.plus}`} aria-haspopup="dialog" aria-expanded={p.proposeOpen} aria-label="Propose area"
-          onClick={(e) => p.onPropose(e.currentTarget.getBoundingClientRect())}><span aria-hidden="true">+</span></button>
+        <Tooltip content="Send a thought (T), or propose an area" multiline>
+        <button type="button" className={`${h.quiet} ${h.plus}`} data-role="app-add" aria-haspopup="dialog" aria-expanded={p.addOpen} aria-label="Add"
+          onClick={(e) => p.onAdd(e.currentTarget.getBoundingClientRect())}><span aria-hidden="true">+</span></button>
         </Tooltip>
       </div>
     </header>
