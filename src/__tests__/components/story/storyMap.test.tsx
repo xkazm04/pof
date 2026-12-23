@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { OrreryViewProps } from '@/components/story/orrery/OrreryView';
 import { useActiveGameStore } from '@/stores/activeGameStore';
+import { useGamesListStore } from '@/stores/gamesListStore';
 
 vi.mock('@/components/story/orrery/OrreryView', () => ({
   OrreryView: ({ datasets, options, activeKey, onActiveKeyChange }: OrreryViewProps) => (
@@ -46,6 +47,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   useActiveGameStore.getState().setGame('pof');
+  useGamesListStore.setState({ status: 'idle', registered: [], error: null });
   window.history.replaceState(null, '', '/');
 });
 
@@ -111,6 +113,30 @@ describe('/story over stored stories', () => {
     await pick('gamma');
     await act(async () => { release(); await slow; });
     expect(screen.getByTestId('drawn').textContent).toBe('gamma::main');
+  });
+
+  it('a Retry answered late does not put the story of the game before on the page', async () => {
+    let first = true;
+    let letGo = () => {};
+    const held = new Promise<void>((r) => { letGo = r; });
+    serve({ alpha: held, beta: 'ok' }); // the Retry waits for alpha's body
+    const served = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url !== '/api/story/graphs') return served(url);
+      if (first) { first = false; return new Response(JSON.stringify({ success: false, error: 'busy' }), { status: 500 }); }
+      return served(url);
+    }));
+    const listed = (id: string) => ({ id, title: id, engine: { kind: 'web' as const }, builtIn: false, root: `D:/games/${id}` });
+    useGamesListStore.setState({ status: 'ok', registered: [listed('alpha'), listed('beta')], error: null });
+    window.history.replaceState(null, '', '/story?g=alpha');
+    useActiveGameStore.getState().setGame('alpha');
+    render(<StoryMap />);
+    const retry = await screen.findByRole('button', { name: /Retry/ });
+    await act(async () => { fireEvent.click(retry); });
+    await act(async () => { useActiveGameStore.getState().setGame('beta'); });
+    expect((await screen.findByTestId('drawn')).textContent).toBe('beta::main');
+    await act(async () => { letGo(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByTestId('drawn').textContent).toBe('beta::main');
   });
 
   it('says so only when no story can be read', async () => {

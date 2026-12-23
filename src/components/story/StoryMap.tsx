@@ -89,21 +89,27 @@ export function StoryMap() {
  */
 function StoredStoryMap({ gameId }: { gameId: string }) {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  /** Counts the reads: only the newest one may answer, whether the page or Retry asked. */
+  const reads = useRef(0);
+
+  const read = useCallback(() => {
+    const mine = ++reads.current;
+    void fetchStories(gameId).then((next) => {
+      if (reads.current === mine) setState(next);
+    });
+  }, [gameId]);
 
   useEffect(() => {
-    let cancelled = false;
-    void fetchStories(gameId).then((next) => {
-      if (!cancelled) setState(next);
-    });
+    read();
     return () => {
-      cancelled = true;
+      reads.current++;
     };
-  }, [gameId]);
+  }, [read]);
 
   const retry = useCallback(() => {
     setState({ kind: 'loading' });
-    void fetchStories(gameId).then(setState);
-  }, [gameId]);
+    read();
+  }, [read]);
 
   if (state.kind === 'loading') return <LoadingRow label="Loading story graphs…" />;
   if (state.kind === 'error') {
