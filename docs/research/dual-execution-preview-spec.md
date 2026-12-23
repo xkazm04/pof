@@ -27,7 +27,7 @@ Per-domain preview scenes to grow into: combat sandbox (items/skills/status-effe
 
 ## 4. Thin slice (built with this spec)
 
-- **PoF:** `src/lib/preview/browser-mirror.ts` (pure: deliverable-class → mirror capability; the seed for a/b/c) + CORS-open read-only `GET /api/preview/hydrate?catalogId=` (aggregated per-entity mechanics) + `POST /api/preview/tune` (delegates to the graded upsert path — the caller can never fabricate a pass).
+- **PoF:** `src/lib/preview/browser-mirror.ts` (pure: deliverable-class → mirror capability; the seed for a/b/c) + CORS-open read-only `GET /api/preview/hydrate?catalogId=` (aggregated per-entity mechanics) + `POST /api/preview/tune` (only for a page on a loopback origin or a caller without one, else 403; delegates to the graded upsert path — the caller can never fabricate a pass).
 - **saber-arpg:** `src/data/hydrate.js` fetches the PoF origin (default `http://localhost:3001`, `?pof=` override), maps spellbook `off-arc-fp` (Effect Logic/Targeting/Balance) onto the duel's Force Push (cm→m conversion), shows a "LIVE: PoF spellbook" HUD chip, and a tuning panel (T) whose "Push to PoF" POSTs the merged step data back and displays the server's re-graded status. Silent fallback to built-ins when PoF is down.
 - **Proof of value:** edit/tune Force Push while playing the duel → POST → the artifact in the lab reflects the tuned numbers, re-graded honestly → UE seeds would regenerate from the same row.
 
