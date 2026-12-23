@@ -7,6 +7,7 @@ import type { StatusLevel } from '@/lib/status-token';
 import type { PackageManifest } from '@/lib/catalog/packaging/packageArtifacts';
 import type { LedgerBlocker, LedgerState, LedgerUnverified, PackageLedger } from '@/lib/catalog/packaging/packageLedger';
 import { DataTable } from '@/components/layout-lab/ui/DataTable';
+import { invalidateArtifacts } from '@/components/layout-lab/labArtifactCache';
 import { LabButton } from '@/components/layout-lab/ui/controls';
 import type { LabTheme } from '../theme';
 
@@ -66,6 +67,8 @@ export function PackageLedgerPanel({ t, catalogId, entityId }: { t: LabTheme; ca
         await apiFetch('/api/pipeline-artifacts/verify-packaging', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalogId, entityId }),
         });
+        // The stored verdict moved: the banner, the rail and the matrix must read the new one.
+        invalidateArtifacts(catalogId, entityId);
       }
       setView(await apiFetch<PackageView>(`/api/pipeline-artifacts/package?${qs(catalogId, entityId)}`));
     } catch (e) {

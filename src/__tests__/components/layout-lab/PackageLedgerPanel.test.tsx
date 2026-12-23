@@ -4,6 +4,7 @@ vi.mock('next/font/google', () => { const f = () => ({ className: 'm' }); return
 import { PackageLedgerPanel } from '@/components/layout-lab/steps/PackageLedgerPanel';
 import { ArchetypeStep } from '@/components/layout-lab/steps/ArchetypeStep';
 import { useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
+import { _resetArtifactCache, ensureArtifacts, getCachedArtifacts } from '@/components/layout-lab/labArtifactCache';
 import { LAB_THEMES } from '@/components/layout-lab/theme';
 import { minCount } from '@/lib/catalog/acceptance/dataCheckers';
 import type { StepSpec } from '@/lib/catalog/stepSpec';
@@ -48,6 +49,20 @@ describe('PackageLedgerPanel', () => {
     const [getUrl, getInit] = fetchMock.mock.calls[1] as [string, RequestInit | undefined];
     expect(getUrl).toBe('/api/pipeline-artifacts/package?catalogId=affixes&entityId=e1');
     expect(getInit?.method ?? 'GET').toBe('GET');
+  });
+
+  it('Rebuild drops the cached verdicts of the entity, so the banner reads the one it just stored; Check does not', async () => {
+    _resetArtifactCache();
+    fetchMock.mockImplementation(async (url: string) => (String(url).includes('/package') || String(url).includes('verify-packaging') ? ok(VIEW) : ok([])));
+    ensureArtifacts('affixes', 'e1');
+    await waitFor(() => expect(getCachedArtifacts('affixes', 'e1').loaded).toBe(true));
+    render(<PackageLedgerPanel t={t} catalogId="affixes" entityId="e1" />);
+    fireEvent.click(screen.getByRole('button', { name: /Check package/ }));
+    await screen.findByTestId('package-ledger-verdicts');
+    expect(getCachedArtifacts('affixes', 'e1').loaded).toBe(true);
+    await waitFor(() => expect((screen.getByRole('button', { name: /Rebuild package/ }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: /Rebuild package/ }));
+    await waitFor(() => expect(getCachedArtifacts('affixes', 'e1').loaded).toBe(false));
   });
 
   it('names each blocker by its owing step and the layer that condemned it', async () => {
