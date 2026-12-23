@@ -4,9 +4,9 @@
  * Per game: (1) normal start with real input, (2) 30 s of autoplay with per-frame timing at 1920x1080, (3) a 24 s video at 1280x720.
  * Writes report/data/<id>.json, report/img/<id>-*.jpg, report/video/<id>.mp4. The lanes' own claims are not used here.
  */
-import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { encodeCapture } from './film/encode-capture.cjs'; import { LANES } from './lanes.mjs';
-const req = createRequire('C:/Users/kazda/kiro/pof/package.json'); const { chromium } = req('@playwright/test'); const sharp = req('sharp');
-const out = 'C:/Users/kazda/kiro/poof-showcase/report'; for (const d of ['data', 'img', 'video']) fs.mkdirSync(path.join(out, d), { recursive: true });
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { encodeCapture } from './film/encode-capture.cjs'; import { LANES } from './lanes.mjs'; import { REPO, SHOWCASE } from './roots.mjs';
+const req = createRequire(`${REPO}/package.json`); const { chromium } = req('@playwright/test'); const sharp = req('sharp');
+const out = `${SHOWCASE}/report`; for (const d of ['data', 'img', 'video']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const i = process.argv.indexOf('--only'); const only = i > 0 ? process.argv[i + 1].split(',') : null; const flags = ['--enable-unsafe-webgpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'];
 const state = (p) => p.evaluate(() => { try { return { s: window.__game?.state?.(), i: window.__game?.info?.(), ready: window.__game?.ready }; } catch (e) { return { err: String(e) }; } });
 const watch = (p, errs) => { p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text())); p.on('response', (r) => r.status() >= 400 && errs.push(`${r.status()} ${r.url()}`)); };
@@ -26,6 +26,6 @@ for (const l of LANES) {
   } catch (e) { d.crash = e.message.split('\n')[0]; } finally { await b.close().catch(() => {}); }
   try { const tmp = path.join(out, 'video', `_${l.id}`); fs.rmSync(tmp, { recursive: true, force: true }); const v = await chromium.launch({ args: flags }); const c = await v.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir: tmp, size: { width: 1280, height: 720 } } }); const t = Date.now(); const p = await c.newPage(); await p.goto(`${url}?autoplay=1`); await ready(p); const skip = (Date.now() - t) / 1000; await p.waitForTimeout(25000); await c.close(); await v.close();
     const w = path.join(tmp, fs.readdirSync(tmp)[0]); encodeCapture(tmp, path.join(out, 'video', `${l.id}.mp4`), ['-ss', String(Math.max(0, skip + .3)), '-i', w, '-t', '24', '-an', '-c:v', 'libx264', '-crf', '23', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-movflags', '+faststart']); } catch (e) { d.videoError = e.message.split('\n')[0]; }
-  d.errors = [...new Set(d.errors)].slice(0, 10); d.distMb = +(fs.readdirSync(`C:/Users/kazda/kiro/poof-showcase/games/${l.id}/dist`, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0) / 2 ** 20).toFixed(1);
+  d.errors = [...new Set(d.errors)].slice(0, 10); d.distMb = +(fs.readdirSync(`${SHOWCASE}/games/${l.id}/dist`, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0) / 2 ** 20).toFixed(1);
   fs.writeFileSync(`${out}/data/${l.id}.json`, JSON.stringify(d, null, 1)); console.log(l.id, d.crash || '', d.videoError || '', 'ready', d.readyNormal, d.readyAuto, 'reacted', d.normal?.reacted, 'fps', d.frames?.fps, 'p95', d.frames?.p95, 'errors', d.errors.length, `${d.distMb} MB`);
 }

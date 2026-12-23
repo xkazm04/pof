@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Build the 16 Poof genre starters with Codex lanes (spark marketplace-agent-bridge, WP-D).
- *   node scripts/showcase-build/starters.mjs --root C:/Users/kazda/kiro/poof-showcase/starters [--hours 2] [--parallel 8]
+ *   node scripts/showcase-build/starters.mjs [--root <poof-showcase>/starters] [--hours 2] [--parallel 8]
  *        [--only racing,horror] [--prep-only]
  * Prep per genre (idempotent): <root>/<genre>/ with poof/ (a light copy of THIS repo's HEAD: sparse standard +
  * docs/knowledge, npm install in standard/), game/ (empty git repo the lane fills), tools/ (shot, check, slots),
@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { SHOWCASE, writeKitHome } from './roots.mjs';
 import { writeMarker } from '../storage/scratch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -19,7 +20,7 @@ const REPO = path.resolve(HERE, '..', '..');
 const KIT = path.join(HERE, 'starter-kit');
 const a = process.argv.slice(2);
 const opt = (k, d) => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : d; };
-const root = path.resolve(opt('root', path.join(REPO, '..', 'poof-showcase', 'starters')));
+const root = path.resolve(opt('root', path.join(SHOWCASE, 'starters')));
 const hours = Number(opt('hours', 2)); const parallel = Number(opt('parallel', 8));
 const only = opt('only') ? opt('only').split(',') : null;
 const index = JSON.parse(fs.readFileSync(path.join(REPO, 'standard', 'starters', 'index.json'), 'utf8'));
@@ -65,6 +66,7 @@ function prep(s, i) {
   const game = path.join(dir, 'game');
   if (!fs.existsSync(path.join(game, '.git'))) { fs.mkdirSync(game, { recursive: true }); sh('git', ['init', '-q'], game); }
   fs.cpSync(path.join(KIT, 'tools'), path.join(dir, 'tools'), { recursive: true });
+  writeKitHome(dir);
   const brief = fs.readFileSync(path.join(KIT, 'BRIEF.md'), 'utf8')
     .replaceAll('{{title}}', s.title).replaceAll('{{genre}}', s.genre).replaceAll('{{framework}}', s.framework)
     .replaceAll('{{pitch}}', s.pitch).replaceAll('{{port}}', String(4600 + i))

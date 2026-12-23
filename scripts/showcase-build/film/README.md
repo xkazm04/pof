@@ -1,6 +1,8 @@
 # Showcase film tooling
 
-The 60-second "Behind the build" film (2026-12-18) was made with these four files, working in C:/Users/kazda/kiro/poof-showcase/video.
+The 60-second "Behind the build" film (2026-12-18) was made with these four files, working in `poof-showcase/video`.
+The showcase folder is `poof-showcase` beside this checkout, or `POOF_SHOWCASE_ROOT` (`../roots.mjs`). Run `capture.cjs` and
+`serve-root.mjs` from here; `render.cjs` writes beside itself, so copy it next to `comp.html` and set `POOF_REPO` to this checkout.
 1. `capture.cjs <id...>`: 1080p gameplay through a CDP screencast of each built game's `?autoplay=1` (serve.mjs on :4400 must run), then constant 30 fps H.264.
    Re-encode for editing with short GOPs (`-g 4 -bf 0`) into `video/src/`, or per-frame seeking is slow.
 2. `serve-root.mjs`: a range-capable static server rooted at poof-showcase (Python's http.server stalls on parallel video ranges).

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Serve the owner report and every built game: node serve.mjs [--port 4400]. /  = report, /play/<id>/ = games/<id>/dist, /game/<id>/ = files of the game folder (images only). */
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
-const i = process.argv.indexOf('--port'); const port = i > 0 ? Number(process.argv[i + 1]) : 4400; const root = 'C:/Users/kazda/kiro/poof-showcase';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { SHOWCASE as root } from './roots.mjs';
+const i = process.argv.indexOf('--port'); const port = i > 0 ? Number(process.argv[i + 1]) : 4400;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.wasm': 'application/wasm', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.ktx2': 'image/ktx2' };
 http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; }

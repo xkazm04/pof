@@ -4,11 +4,11 @@
  * judgment.json (the director's reading of the frames). Output: poof-showcase/report/index.html, served by serve.mjs.
  * The page ends in one batch submit that downloads directions.json for the overnight run.
  */
-import fs from 'node:fs'; import path from 'node:path'; import { LANES } from './lanes.mjs';
-const root = 'C:/Users/kazda/kiro/poof-showcase'; const out = `${root}/report`; const read = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+import fs from 'node:fs'; import path from 'node:path'; import { LANES } from './lanes.mjs'; import { REPO, SHOWCASE as root } from './roots.mjs';
+const out = `${root}/report`; const read = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); const J = read(`${root}/review/judgment.json`, { games: {}, summary: [] }); const S = read(`${root}/run/status.json`);
 const genre = { 'mm-dnd-rpg': 'D&D party RPG', 'decision-hero-story': 'Decision story', 'browser-strategy': 'Browser strategy', 'browser-arpg': 'Browser action RPG', 'hex-tbs': 'Turn-based strategy', 'mech-shooter': 'Mech shooter', jrpg: 'jRPG', 'crpg-fallout': 'cRPG', 'wasteland-racing': 'Wasteland racing', 'battle-chess': 'Battle chess' };
-const req = (await import('node:module')).createRequire('C:/Users/kazda/kiro/pof/package.json'); const sharp = req('sharp');
+const req = (await import('node:module')).createRequire(`${REPO}/package.json`); const sharp = req('sharp');
 const games = []; for (const l of LANES) { const j = J.games[l.id] || {}; await sharp(`${root}/games/${l.id}/TARGET.png`).resize(1600, 900, { fit: 'cover' }).jpeg({ quality: 85 }).toFile(`${out}/img/${l.id}-target.jpg`); const posters = [];
   fs.mkdirSync(`${out}/posters`, { recursive: true });
   for (const v of ['hero', 'ensemble', 'collector']) { const src = `${root}/covers/${l.id}--${v}.png`; if (!fs.existsSync(src)) continue; const n = `${l.id}--${v}`; await sharp(src).jpeg({ quality: 88 }).toFile(`${out}/posters/${n}.jpg`); await sharp(src).resize(420).jpeg({ quality: 82 }).toFile(`${out}/posters/${n}-s.jpg`); posters.push(n); }

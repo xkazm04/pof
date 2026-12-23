@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { LANES } from './lanes.mjs';
+import { SHOWCASE as root } from './roots.mjs';
 import { writeMarker } from '../storage/scratch.mjs';
 
 const args = process.argv.slice(2);
@@ -19,7 +20,6 @@ const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i
 const hours = Number(opt('hours', 4));
 const meterStop = Number(opt('meter-stop', 75));
 const only = opt('only') ? opt('only').split(',') : null;
-const root = 'C:/Users/kazda/kiro/poof-showcase';
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const schema = path.join(here, 'report.schema.json').replace(/\\/g, '/');
 const FREEZE_MIN = Math.min(25, hours * 60 * 0.3);

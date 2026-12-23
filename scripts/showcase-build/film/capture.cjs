@@ -1,7 +1,7 @@
 // 1080p gameplay capture through CDP screencast (JPEG q92), one game at a time, idle GPU. Output raw/<id>.mp4 at constant 30 fps.
-const {chromium}=require('C:/Users/kazda/kiro/pof/node_modules/@playwright/test');const fs=require('fs'),path=require('path');const {encodeCapture}=require('./encode-capture.cjs');
-const ids=process.argv.slice(2);const OUT='C:/Users/kazda/kiro/poof-showcase/video/raw';
-(async()=>{for(const id of ids){const dir=path.join(OUT,'_'+id);fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
+const {chromium}=require('@playwright/test');const fs=require('fs'),path=require('path');const {encodeCapture}=require('./encode-capture.cjs');
+const ids=process.argv.slice(2);
+(async()=>{const OUT=(await import('../roots.mjs')).SHOWCASE+'/video/raw';for(const id of ids){const dir=path.join(OUT,'_'+id);fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
 const b=await chromium.launch({args:['--enable-unsafe-webgpu','--use-angle=d3d11','--ignore-gpu-blocklist','--mute-audio']});const p=await b.newPage({viewport:{width:1920,height:1080}});
 await p.goto(`http://127.0.0.1:4400/play/${id}/?autoplay=1`);await p.waitForFunction(()=>window.__game?.ready===true,null,{timeout:60000});await p.waitForTimeout(1500);
 const c=await p.context().newCDPSession(p);const frames=[];c.on('Page.screencastFrame',async f=>{frames.push(f.metadata.timestamp);fs.writeFileSync(path.join(dir,String(frames.length).padStart(5,'0')+'.jpg'),Buffer.from(f.data,'base64'));c.send('Page.screencastFrameAck',{sessionId:f.sessionId}).catch(()=>{})});

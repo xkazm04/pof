@@ -8,8 +8,10 @@
  * --keys: code@start:duration in seconds; --click: x,y@second (page coordinates).
  * Exits 1 on page errors, when never ready, or when a frame looks blank. Other lanes share the GPU.
  */
-import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { take } from './slots.mjs';
-const { chromium } = createRequire('C:/Users/kazda/kiro/pof/package.json')('@playwright/test');
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url'; import { take } from './slots.mjs';
+// Poof's own checkout, for Playwright and the storage rule: POOF_REPO, else tools/poof.json (written when this kit was set up).
+const poof = process.env.POOF_REPO || JSON.parse(fs.readFileSync(new URL('./poof.json', import.meta.url), 'utf8')).repo;
+const { chromium } = createRequire(path.join(poof, 'package.json'))('@playwright/test');
 const a = process.argv.slice(2); const opt = (k, d) => { const i = a.indexOf(`--${k}`); return i >= 0 ? a[i + 1] : d; };
 const url = opt('url'); const at = opt('at', '2,8,20').split(',').map(Number).sort((x, y) => x - y);
 const out = path.resolve(opt('out', 'shots')); const [w, h] = opt('size', '1280x720').split('x').map(Number);
@@ -45,7 +47,7 @@ try {
 // Ring buffer (Poof storage rule): keep the newest POOF_SHOTS_KEEP runs (default 12) under shots/, plus runs with a .keep
 // or named as shots/<run> in STATE.md, ASSETS.md, KNOWHOW.md or REPORT.json. 3,600 frames a lane once filled 84 GB.
 try {
-  const { capRuns } = await import("file:///C:/Users/kazda/kiro/pof/scripts/storage/scratch.mjs");
+  const { capRuns } = await import(pathToFileURL(path.join(poof, 'scripts', 'storage', 'scratch.mjs')).href);
   const cited = ["STATE.md", "ASSETS.md", "KNOWHOW.md", "REPORT.json"].map((n) => path.resolve(n));
   const gone = capRuns(path.dirname(out), { keepNewest: Number(process.env.POOF_SHOTS_KEEP ?? 12), citedIn: cited }).filter((r) => r.verdict === "removed");
   if (gone.length) console.log(`shots: pruned ${gone.length} older run(s) (keep newest ${process.env.POOF_SHOTS_KEEP ?? 12}; .keep or cite a run to hold it)`);

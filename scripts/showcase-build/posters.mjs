@@ -2,12 +2,12 @@
 /**
  * Three game-case cover variants per showcase game, drawn by codex-draw with frames of the RUNNING game as references,
  * so the posters sell what the game really is: node scripts/showcase-build/posters.mjs  -> poof-showcase/covers/queue.json
- * then: node scripts/showcase-concepts/codex-draw.mjs --queue <that> --out C:/Users/kazda/kiro/poof-showcase/covers --workers 4
+ * then: node scripts/showcase-concepts/codex-draw.mjs --queue <that> --out <poof-showcase>/covers --workers 4
  */
 import fs from 'node:fs';
 import { LANES } from './lanes.mjs';
+import { SHOWCASE as root } from './roots.mjs';
 
-const root = 'C:/Users/kazda/kiro/poof-showcase';
 const HERO = {
   'browser-strategy': ['Driftmarket', 'Your best building might sail away tomorrow.', 'a steam tug towing a whole windmill on its raft across a turquoise lagoon toward a lantern-lit floating market town of lashed timber docks, striped awnings and coral below the water'],
   'mm-dnd-rpg': ['The Last Seat Home', 'Bring the dead home. Learn when to let go.', 'a party of five young adventurers on a snowbound night railway platform under paper lanterns, two ghostly conductors in torn uniforms drifting toward them, the last train glowing behind'],
