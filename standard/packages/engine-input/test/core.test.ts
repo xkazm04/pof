@@ -60,6 +60,15 @@ describe('engine-input core', () => {
     expect(core.takeFrames('press', { openFrame: 210, closeFrame: 216 })).toBeUndefined();
   });
 
+  it('a reset between a tap and its synthetic mouse event does not make a second press', () => {
+    const core = createInputCore({ clock: clockAt(0) });
+    core.feed({ action: 'press', source: 'touch', phase: 'down', timeStamp: 100 });
+    core.reset(); // the tap changed the scene
+    expect(core.feed({ action: 'press', source: 'mouse', phase: 'down', timeStamp: 160 })).toEqual({ kept: false, reason: 'synthetic' });
+    expect(core.drain()).toEqual([]);
+    expect(core.feed({ action: 'press', source: 'mouse', phase: 'down', timeStamp: 1000 }).kept).toBe(true);
+  });
+
   it('drops key auto-repeat and debounces contact bounce', () => {
     const core = createInputCore({ clock: clockAt(0), debounceMs: 30 });
     expect(core.feed({ action: 'confirm', source: 'key', phase: 'down', timeStamp: 10 }).kept).toBe(true);

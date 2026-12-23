@@ -164,7 +164,8 @@ export function createInputCore(options: InputCoreOptions): InputCore {
       queue = [];
       history = [];
       lastDownAt.clear();
-      lastTouchAt = Number.NEGATIVE_INFINITY;
+      // `lastTouchAt` stays: the browser sends a tap's mouse events after the touch, so a tap that changed the
+      // scene (and reset the input) would otherwise count again in the new one.
     },
   };
 }
