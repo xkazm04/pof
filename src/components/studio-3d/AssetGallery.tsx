@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Boxes } from 'lucide-react';
+import { Button } from '@/components/layout-lab/ui/Button';
 import { Rail } from '@/components/layout-lab/ui/Rail';
 import { Skeleton } from '@/components/layout-lab/ui/Skeleton';
 import { tryApiFetch } from '@/lib/api-utils';
@@ -21,6 +22,8 @@ export function AssetGallery({ activeUrl, onPick, stacked = false }: {
   // Starts true so the first paint reads as "loading", never as the "no assets" lie.
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
+  // The list stays on screen while it is read again.
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -29,16 +32,23 @@ export function AssetGallery({ activeUrl, onPick, stacked = false }: {
       if (r.ok) { setAssets(r.data.assets); setError(null); }
       else { setError(r.error); logger.error('asset gallery fetch failed', r.error); }
       setLoading(false);
+      setRefreshing(false);
     });
     return () => { live = false; };
   }, [reload]);
 
   // Retry re-enters the loading state from the event handler (never from the effect body).
   const onRetry = useCallback(() => { setError(null); setLoading(true); setReload((n) => n + 1); }, []);
+  const onRefresh = useCallback(() => { setRefreshing(true); setReload((n) => n + 1); }, []);
 
   return (
     <Rail title={loading ? 'Generated' : `Generated (${assets.length})`} style={stacked ? { maxHeight: '32vh', flexShrink: 0, borderRight: 'none', borderBottom: '1px solid var(--lab-line)' } : { width: 240, flexShrink: 0 }}>
-      <div aria-busy={loading || undefined} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 'var(--lab-s2)', display: 'flex', flexDirection: 'column', gap: 'var(--lab-s2)' }}>
+      {!loading && !error && (
+        <div style={{ padding: '0 var(--lab-s2)' }}>
+          <Button onClick={onRefresh} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh'}</Button>
+        </div>
+      )}
+      <div aria-busy={loading || refreshing || undefined} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 'var(--lab-s2)', display: 'flex', flexDirection: 'column', gap: 'var(--lab-s2)' }}>
         {loading ? (
           <>
             <p style={{ ...mono, color: 'var(--lab-muted)', padding: 'var(--lab-s2)' }}>Loading generated assets…</p>
