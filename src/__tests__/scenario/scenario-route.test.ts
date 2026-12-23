@@ -50,6 +50,14 @@ describe('POST /api/scenario', () => {
     expect(json.data.seam).toMatchObject({ hasSeam: true, worstEdge: 'left edge' });
   });
 
+  it.each([[-5], [0], [1.5], [63], [1e9]])('refuses a side of %s pixels before anything is spent', async (side) => {
+    for (const body of [{ prompt: 'stone', width: side }, { prompt: 'stone', height: side }]) {
+      expect((await POST(req(body))).status).toBe(400);
+    }
+    expect(scenario.generateTexture).not.toHaveBeenCalled();
+    expect((await POST(req({ prompt: 'stone', width: 1024, height: 1024 }))).status).toBe(200);
+  });
+
   it('rejects a missing prompt', async () => {
     const res = await POST(req({ modelId: 'flux.1' }));
     expect(res.status).toBe(400);

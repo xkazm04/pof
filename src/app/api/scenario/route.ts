@@ -4,6 +4,11 @@ import { generateTexture, type ScenarioTextureOptions } from '@/lib/scenario';
 import { detectSeamsFromUrl } from '@/lib/visual-gen/seam-check';
 import { logger } from '@/lib/logger';
 
+/** A texture side in whole pixels. Anything outside is a mistake, and is refused before it is paid for. */
+const MIN_SIDE = 64;
+const MAX_SIDE = 4096;
+const isSide = (v: unknown) => v === undefined || (Number.isInteger(v) && (v as number) >= MIN_SIDE && (v as number) <= MAX_SIDE);
+
 export async function POST(request: Request) {
   // Spends Scenario credit: refuse a cross-site POST (a text/plain form skips CORS preflight).
   const denied = requireOperator(request);
@@ -18,6 +23,9 @@ export async function POST(request: Request) {
 
     if (!prompt || typeof prompt !== 'string') {
       return apiError('Missing or invalid "prompt" field', 400);
+    }
+    if (!isSide(body.width) || !isSide(body.height)) {
+      return apiError(`width and height must be whole numbers from ${MIN_SIDE} to ${MAX_SIDE}`, 400);
     }
     if (!process.env.SCENARIO_API_KEY) {
       return apiError('SCENARIO_API_KEY not configured', 500);
