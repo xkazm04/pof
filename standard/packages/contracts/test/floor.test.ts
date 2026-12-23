@@ -152,6 +152,11 @@ describe('pof.theme/1 (pof.theme.json)', () => {
     expect(pathsOf(parsePofTheme({ ...theme, tokens: { 'paper-dark': '#000000' } }))).toContain('tokens.paper-dark');
   });
 
+  it('refuses a value that leaves a quote, a bracket or a comment open', () => {
+    for (const v of ['"abc', "it's", 'rgb(1, 2, 3', 'calc((1px + 2px)', '1px)', '[a)', 'red /*', 'red /* x */']) expect(themeValueProblem(v), v).not.toBeNull();
+    for (const v of [theme.tokens.grain, theme.tokens['font-ui'], 'url(data:image/png;base64,AA/BB)', '"a (b"']) expect(themeValueProblem(v as string), v as string).toBeNull();
+  });
+
   it('refuses every other way a value can load something from elsewhere', () => {
     for (const v of [
       'image-set("https://example.com/x.png" 1x)',

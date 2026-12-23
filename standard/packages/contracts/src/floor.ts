@@ -196,6 +196,20 @@ function loadsByString(v: string): boolean {
   return false;
 }
 
+/** What a value leaves open at its end, or null: joined to the next declaration it would swallow it. */
+function leftOpen(v: string): string | null {
+  // Whole strings and url(...) arguments are gone; a quote or a comment mark still here was never closed.
+  const bare = v.replace(/url\(\s*(?:"[^"\n\r\f]*"|'[^'\n\r\f]*'|[^)"']*)\s*\)/gi, '').replace(/"[^"\n\r\f]*"|'[^'\n\r\f]*'/g, '');
+  if (/["']/.test(bare)) return 'must close its quotes';
+  if (/\/\*|\*\//.test(bare)) return 'must not hold a comment';
+  const open: string[] = [];
+  for (const c of bare.replace(/[^()[\]]/g, '')) {
+    if (c === '(' || c === '[') open.push(c);
+    else if (open.pop() !== (c === ')' ? '(' : '[')) return 'must close its brackets';
+  }
+  return open.length > 0 ? 'must close its brackets' : null;
+}
+
 /**
  * Why a token value is refused, or null. A value is one CSS value: no declaration or block breaks, no markup, and
  * the only picture allowed is an inline `data:` image (a theme never makes the page fetch from elsewhere), whether
@@ -214,7 +228,7 @@ export function themeValueProblem(v: string): string | null {
   }
   if (/url\(/i.test(v.replace(/url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\s*\)/gi, ''))) return 'url() must be closed';
   if (loadsByString(v)) return 'image-set(), image(), cross-fade() and src() must name an inline data:image';
-  return null;
+  return leftOpen(v);
 }
 
 const ThemeValue = z.string().superRefine((v, ctx) => {
