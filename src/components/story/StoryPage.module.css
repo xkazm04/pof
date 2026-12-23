@@ -1,0 +1,8 @@
+/* The page around the story map on a phone, at the width where the map folds (`orrery/themes/phone.css`). */
+@media (max-width: 720px) {
+  /* A small phone, or one on its side, is too low for the map: the page scrolls instead of squashing it. */
+  .page { min-height: 640px; }
+  .page :is(button, a, select, summary) { min-width: 44px; min-height: 44px; }
+  .back { padding: 0 12px; }
+  .back a { display: inline-flex; align-items: center; }
+}

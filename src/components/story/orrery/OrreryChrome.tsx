@@ -429,7 +429,7 @@ export function OrreryStageChrome(props: OrreryStageChromeProps) {
         position: 'absolute',
         top: 'var(--or-topbar-h)',
         right: 'var(--or-panel-w)',
-        bottom: 0,
+        bottom: 'var(--or-bar-h, 0px)',
         left: 0,
         zIndex: 4,
         pointerEvents: 'none',

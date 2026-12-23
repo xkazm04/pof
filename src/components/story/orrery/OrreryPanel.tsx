@@ -23,7 +23,8 @@
  * In every case the controlled value wins when it is supplied; there is never a second authority.
  */
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { onePaneNow } from '@/components/floor/hall/onePane';
 import { AuditBody } from '@/components/story/orrery/panel/AuditBody';
 import { HelpCard } from '@/components/story/orrery/panel/HelpCard';
 import { InspectBody } from '@/components/story/orrery/panel/InspectBody';
@@ -48,6 +49,9 @@ export interface OrreryPanelProps {
   onOpenDetail?: (detail: LineDetail) => void;
   help?: boolean;
   onHelp?: (open: boolean) => void;
+  /** On a phone the panel is a bar under the map until it is opened over it. A wider window always shows it. */
+  open?: boolean;
+  onOpen?: (open: boolean) => void;
 }
 
 export function OrreryPanel({
@@ -62,9 +66,12 @@ export function OrreryPanel({
   onOpenDetail,
   help,
   onHelp,
+  open = false,
+  onOpen,
 }: OrreryPanelProps) {
   const bodyId = useId();
   const body = useRef<HTMLDivElement | null>(null);
+  const openBtn = useRef<HTMLButtonElement | null>(null);
   const [ownDetail, setOwnDetail] = useState<LineDetail | null>(null);
   const [ownHelp, setOwnHelp] = useState(true);
 
@@ -104,6 +111,12 @@ export function OrreryPanel({
     body.current?.focus({ preventScroll: true });
   };
 
+  // The map the record covers held the focus (Enter on a line): it goes to the record, not to the page.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (open && onePaneNow() && at?.closest('[data-role=orrery-stage], [data-role=orrery-overlay]')) body.current?.focus({ preventScroll: true });
+  }, [open]);
+
   const tabId = (t: Tab) => `${bodyId}-${t}`;
 
   // The tablist pattern: one Tab stop, arrows and Home/End move the focus and the tab together.
@@ -132,9 +145,14 @@ export function OrreryPanel({
         if (e.key === 'Escape' && openDetail) {
           e.stopPropagation();
           closeDetail();
+        } else if (e.key === 'Escape' && open && onePaneNow()) {
+          e.stopPropagation();
+          openBtn.current?.focus();
+          onOpen?.(false);
         }
       }}
     >
+      <div data-role="orrery-panelbar">
       <div data-role="orrery-tabs" role="tablist" aria-label="Inspector tabs">
         {TABS.map((t) => (
           <button
@@ -156,6 +174,18 @@ export function OrreryPanel({
             )}
           </button>
         ))}
+      </div>
+      <button
+        ref={openBtn}
+        type="button"
+        data-role="orrery-recordbtn"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        aria-label={open ? 'Close the inspector' : 'Open the inspector'}
+        onClick={() => onOpen?.(!open)}
+      >
+        {open ? 'Close' : 'Open'}
+      </button>
       </div>
       <div data-role="orrery-panelbody" id={bodyId} role="tabpanel" aria-labelledby={tabId(tab)} tabIndex={-1} ref={body}>
         {helpOpen ? <HelpCard onDismissHelp={dismissHelp} /> : null}

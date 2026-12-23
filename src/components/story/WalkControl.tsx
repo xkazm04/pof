@@ -15,7 +15,7 @@
  * it costs the control, not the map; the fetches already never throw (`tryApiFetch`).
  */
 
-import { Component, useEffect, useRef, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -66,6 +66,12 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
   // while the next walk runs, and after one that failed.
   const shown = phase.kind === 'done' ? phase.result : last;
   const run = () => void start();
+  /** On a phone the result lies over the wheel, so it folds to its label; a wider window has no such button. */
+  const [folded, setFolded] = useState(false);
+  const showOnWheel = (cohort: string | null) => {
+    setFolded(true);
+    onLens(cohort);
+  };
 
   /** Stop goes away with the walk it ended, and would take the keyboard's place on the page with it. */
   const walkBtn = useRef<HTMLButtonElement>(null);
@@ -75,7 +81,7 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
   }, [stopped]);
 
   return (
-    <section data-role="orrery-walk" aria-label="Sampled walk" data-phase={phase.kind}>
+    <section data-role="orrery-walk" aria-label="Sampled walk" data-phase={phase.kind} data-fold={folded ? 'closed' : 'open'}>
       <div role="status" className="sr-only">
         {phase.kind === 'done' ? finishedText(phase.result) : phase.kind === 'stopped' ? 'Walk stopped. Nothing was sampled.' : ''}
       </div>
@@ -91,6 +97,11 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
         </Tooltip>
         {!target ? <MicroLabel tone="muted">Not a stored graph: nothing to walk.</MicroLabel> : null}
         {phase.kind === 'idle' && !last && target ? <MicroLabel tone="muted">No sampled walk yet.</MicroLabel> : null}
+        {shown ? (
+          <button type="button" data-role="orrery-walk-fold" aria-expanded={!folded} onClick={() => setFolded((f) => !f)}>
+            {folded ? 'Show result' : 'Hide result'}
+          </button>
+        ) : null}
       </div>
 
       {phase.kind === 'starting' ? <LoadingRow variant="inline" label="Starting the walk…" /> : null}
@@ -113,7 +124,7 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
       {phase.kind === 'stopped' ? <MicroLabel tone="muted" as="div">Walk stopped. Nothing was sampled.</MicroLabel> : null}
       {phase.kind === 'failed' ? <InlineErrorRetry message={`Walk failed: ${phase.message}`} onRetry={run} /> : null}
 
-      {shown ? <WalkSummary result={shown} merged={merged} lens={lens} onLens={onLens} /> : null}
+      {shown ? <WalkSummary result={shown} merged={merged} lens={lens} onLens={showOnWheel} /> : null}
       {shown && merged ? <WalkCells model={model} selected={selected} merged={merged} /> : null}
     </section>
   );

@@ -223,6 +223,22 @@ describe('Walk control', () => {
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
   });
 
+  it('the result folds to its label, and showing a cohort on the lens folds it off the wheel', async () => {
+    stubFetch({ post: started, polls: [done()] });
+    const { container, btn, getByRole } = await mount();
+    expect(container.querySelector('[data-role=orrery-walk-fold]')).toBeNull();
+    fireEvent.click(btn());
+    await flush();
+    await flush(POLL);
+    const fold = () => [container.querySelector('[data-role=orrery-walk]')!.getAttribute('data-fold'), getByRole('button', { name: /(Hide|Show) result/ }).textContent];
+    expect(fold()).toEqual(['open', 'Hide result']);
+    fireEvent.click(getByRole('button', { name: 'Hide result' }));
+    expect(fold()).toEqual(['closed', 'Show result']);
+    fireEvent.click(getByRole('button', { name: 'Show result' }));
+    fireEvent.click(getByRole('button', { name: 'Show uniform on the lens' }));
+    expect(fold()).toEqual(['closed', 'Show result']);
+  });
+
   it('gradeable:false says the sample is optimistic', async () => {
     stubFetch({ post: started, polls: [done(walkReport({ gradeable: false, untypedEdges: ['e2', 'e3'] }))] });
     const { container, btn } = await mount();

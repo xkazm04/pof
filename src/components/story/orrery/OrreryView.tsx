@@ -26,6 +26,7 @@ import { OrreryStage, type OrreryStageControls } from './OrreryStage';
 import { sharedLevel } from './render/derive';
 import './themes/orrery.css';
 import './themes/blueprint.css';
+import './themes/phone.css';
 
 import { buildOrreryModel, type LineDetail, type NodeIx, type OrreryModel } from '@/lib/story/orrery';
 import { buildMergedModel, withLeads } from '@/lib/story/orrery/walk';
@@ -109,6 +110,8 @@ export function OrreryView({
   const [lens, setLens] = useState<string | null>(null);
   const [show, setShow] = useState<OrreryLayerToggles>(DEFAULT_LAYERS);
   const [help, setHelp] = useState(false);
+  /** Whether the record covers the map on a phone (`themes/phone.css`); a wider window shows both. */
+  const [record, setRecord] = useState(false);
 
   // The camera lives in the stage, so the chrome's zoom and fit buttons are wired through the
   // handshake the stage offers rather than by a second copy of the transform. Without this the
@@ -169,6 +172,23 @@ export function OrreryView({
   const handleOpenDetail = useCallback((d: LineDetail) => {
     setDetail(d);
     setSelected(d.i);
+    setRecord(true);
+  }, []);
+
+  const handleTab = useCallback((t: 'inspect' | 'audit') => {
+    setTab(t);
+    setRecord(true);
+  }, []);
+
+  // The guide is read in the panel, so asking for it shows the panel, and it goes when the panel does.
+  const handleHelp = useCallback((open: boolean) => {
+    setHelp(open);
+    if (open) setRecord(true);
+  }, []);
+
+  const handleRecord = useCallback((open: boolean) => {
+    setRecord(open);
+    if (!open) setHelp(false);
   }, []);
 
   const handleCloseDetail = useCallback(() => {
@@ -206,7 +226,7 @@ export function OrreryView({
   const effectiveFocus = focus >= 0 ? focus : model.root;
 
   return (
-    <div className={className} data-orrery-theme={theme} data-role="orrery-root">
+    <div className={className} data-orrery-theme={theme} data-role="orrery-root" data-record={record ? 'open' : 'closed'}>
       <OrreryChrome
         model={model}
         focus={effectiveFocus}
@@ -221,7 +241,7 @@ export function OrreryView({
         onSelect={handleSelect}
         selected={selected}
         help={help}
-        onHelp={setHelp}
+        onHelp={handleHelp}
         onZoom={handleZoom}
         onFit={handleFit}
         extra={renderExtra?.({ model, datasetKey: dataset.key, selected, lens, onLens: setLens })}
@@ -244,13 +264,15 @@ export function OrreryView({
           selected={selected}
           detail={detail}
           tab={tab}
-          onTab={setTab}
+          onTab={handleTab}
           onSelect={handleSelect}
           onCloseDetail={handleCloseDetail}
           focus={effectiveFocus}
           onOpenDetail={handleOpenDetail}
           help={help}
-          onHelp={setHelp}
+          onHelp={handleHelp}
+          open={record}
+          onOpen={handleRecord}
         />
       </div>
     </div>

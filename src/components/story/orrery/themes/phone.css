@@ -1,0 +1,102 @@
+/*
+ * The story map on a phone: 720 px and under, the width at which the Floor Plan folds too
+ * (`src/components/floor/hall/onePane.ts`). Loaded after the two themes. It holds layout only, no colour,
+ * and nothing inside the media query reaches a wider window.
+ *
+ * One pane at a time: the map has the whole width, with the panel's bar under it. `data-record` on the root
+ * says whether the record is open; open, it covers the map and the bar stays where it was. The covered map is
+ * hidden from the keyboard and from a screen reader, and keeps its size, so its zoom and place are kept too.
+ */
+
+/* What only the phone shows. The bar's wrapper draws no box, so the tabs lie as they did. */
+[data-orrery-theme] [data-role='orrery-panelbar'] { display: contents; }
+[data-orrery-theme] [data-role='orrery-recordbtn'],
+[data-orrery-theme] [data-role='orrery-walk-fold'] { display: none; }
+
+@media (max-width: 720px) {
+  [data-orrery-theme] {
+    --or-panel-w: 0px;
+    --or-topbar-h: 159px;   /* three rows of 44, their gaps and padding, the rule */
+    --or-bar-h: 49px;
+  }
+
+  /* A finger needs 44 px. `data-record` is always on the root: it lifts this over the themes' own heights. */
+  [data-orrery-theme][data-record] :is(button, select, input, summary) { min-width: 44px; min-height: 44px; }
+
+  /* ---- the top bar: story and guide, search and lens, the four layers ---- */
+  [data-orrery-theme] [data-role='orrery-topbar'] {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) 44px;
+    grid-template-rows: repeat(3, 44px);
+    gap: 6px;
+    padding: 7px 10px;
+  }
+  [data-orrery-theme] [data-role='orrery-brandrow'],
+  [data-orrery-theme] [data-role='orrery-spacer'] { display: none; }
+  [data-orrery-theme] [data-role='orrery-ctl'] { grid-area: 1 / 1 / 2 / 8; min-width: 0; }
+  [data-orrery-theme] [data-role='orrery-ctl'] [data-role='orrery-select'] { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  [data-orrery-theme] [data-role='orrery-topbar'] > [data-role='orrery-headerbtn'] { grid-row: 3; grid-column: span 2; padding: 0 2px; font-size: var(--or-fs-min); }
+  [data-orrery-theme] [data-role='orrery-topbar'] > [data-role='orrery-headerbtn'][aria-expanded] { grid-area: 1 / 8; font-size: var(--or-fs-body); }
+  [data-orrery-theme] [data-role='orrery-searchbox'] { grid-area: 2 / 1 / 3 / 5; min-width: 0; max-width: none; }
+  [data-orrery-theme] [data-role='orrery-searchbox'] ~ [data-role='orrery-ctl'] { grid-area: 2 / 5 / 3 / 9; }
+  [data-orrery-theme] [data-role='orrery-searchbox'] svg { top: 15px; }
+  [data-orrery-theme] [data-role='orrery-search']:placeholder-shown { text-overflow: ellipsis; }
+  [data-orrery-theme] [data-role='orrery-results'] { top: 48px; right: auto; width: calc(100vw - 20px); max-height: min(340px, 45dvh); }
+  [data-orrery-theme] [data-role='orrery-result'][aria-selected='true'] small { color: var(--or-mut); }
+
+  /* ---- the map, and what floats over it: rows of their own, so nothing lies on a control ---- */
+  [data-orrery-theme] [data-role='orrery-main'] { position: relative; padding-bottom: var(--or-bar-h); }
+  [data-orrery-theme] [data-role='orrery-overlay'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) minmax(0, auto) auto;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  [data-orrery-theme] :is([data-role='orrery-crumbs'], [data-role='orrery-badges'], [data-role='orrery-extra'], [data-role='orrery-legend'], [data-role='orrery-tools']) {
+    position: static;
+    min-width: 0;
+    max-width: none;
+  }
+  /* Every level keeps its place on one line; the names shorten, the current one last. */
+  [data-orrery-theme] [data-role='orrery-crumbs'] { grid-area: 1 / 1 / 2 / 3; flex-wrap: nowrap; }
+  [data-orrery-theme] :is([data-role='orrery-crumb'], [data-role='orrery-crumb-cur']) { flex: 0 1 auto; padding: 0 9px; line-height: 42px; }
+  [data-orrery-theme] [data-role='orrery-crumb-cur'] { flex-shrink: 0.3; }
+  [data-orrery-theme] [data-role='orrery-badges'] { grid-area: 2 / 1 / 3 / 3; }
+  [data-orrery-theme] [data-role='orrery-badges'] [data-role='orrery-chip'] { max-width: 100%; white-space: normal; }
+  /* The walk sits above the tools, in the corner the wheel leaves free, and takes the width once it has more to say. */
+  [data-orrery-theme] [data-role='orrery-extra'] { grid-area: 4 / 1 / 5 / 3; display: flex; flex-direction: column; width: auto; min-height: 0; max-height: 40dvh; }
+  [data-orrery-theme] [data-role='orrery-extra']:has([data-phase='idle']):not(:has([data-walk-done])) { justify-self: end; }
+  [data-orrery-theme] [data-role='orrery-walk'] { min-height: 0; overflow: auto; }
+  [data-orrery-theme] [data-role='orrery-walk'] > * { flex: none; }
+  [data-orrery-theme] [data-role='orrery-walk-fold'] { display: block; margin-left: auto; padding: 0 10px; border: 1px solid var(--or-line2); border-radius: var(--or-r-ctl); background: none; color: var(--or-ink); }
+  [data-orrery-theme] [data-role='orrery-walk'][data-fold='closed'] :is([data-walk-done] > :not([data-walk-label]), [data-role='orrery-walk-cells']) { display: none; }
+  [data-orrery-theme] [data-role='orrery-legend'] { grid-area: 5 / 1; justify-self: start; align-self: end; }
+  [data-orrery-theme] [data-role='orrery-legend'][open] { grid-area: 3 / 1 / 4 / 3; max-height: 100%; overflow: auto; }
+  [data-orrery-theme] [data-role='orrery-legend'][open] > summary { position: sticky; top: 0; background: var(--or-legend-bg); }
+  [data-orrery-theme] [data-role='orrery-tools'] { grid-area: 5 / 2; }
+
+  /* ---- the record ---- */
+  [data-orrery-theme][data-record] [data-role='orrery-panel'] {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 6;
+    flex-direction: column-reverse;
+    width: auto;
+    border-left: 0;
+    border-top: 1px solid var(--or-line);
+  }
+  [data-orrery-theme][data-record='open'] [data-role='orrery-panel'] { top: 0; border-top: 0; }
+  [data-orrery-theme][data-record='closed'] [data-role='orrery-panelbody'] { display: none; }
+  [data-orrery-theme][data-record='open'] :is([data-role='orrery-stage'], [data-role='orrery-overlay']) { visibility: hidden; }
+  /* A walk that ends while the record is open is still spoken. */
+  [data-orrery-theme][data-record='open'] [data-role='orrery-walk'] > [role='status'] { visibility: visible; }
+  [data-orrery-theme] [data-role='orrery-panelbar'] { display: flex; flex: none; height: calc(var(--or-bar-h) - 1px); position: relative; z-index: 1; }
+  [data-orrery-theme][data-record='open'] [data-role='orrery-panelbar'] { height: var(--or-bar-h); border-top: 1px solid var(--or-line); }
+  [data-orrery-theme] [data-role='orrery-tabs'] { flex: 1; border-bottom: 0; }
+  [data-orrery-theme] [data-role='orrery-recordbtn'] { display: block; min-width: 96px; padding: 0 12px; border: 0; border-left: 1px solid var(--or-line); background: none; color: var(--or-ink); }
+  [data-orrery-theme][data-record='closed'] [data-role='orrery-tab-active'] { border-bottom-color: transparent; background: none; }
+}
+@media (max-width: 350px) {
+  [data-orrery-theme] [data-role='orrery-tool'] span { display: none; }
+}

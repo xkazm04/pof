@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { StoryMap } from '@/components/story/StoryMap';
 import { LAB_RETURN } from '@/lib/shell/surfaces';
+import styles from '@/components/story/StoryPage.module.css';
 
 export const metadata: Metadata = {
   title: 'Story map · PoF',
@@ -13,8 +14,8 @@ export const metadata: Metadata = {
  */
 export default function StoryPage() {
   return (
-    <div className="flex h-screen flex-col">
-      <div className="flex justify-end px-6 pt-4">
+    <div className={`flex h-dvh flex-col ${styles.page}`}>
+      <div className={`flex justify-end px-6 pt-4 ${styles.back}`}>
         <a
           href={LAB_RETURN.href}
           aria-label={LAB_RETURN.ariaLabel}
