@@ -123,13 +123,14 @@ describe('NightRoom', () => {
     expect((init.headers as Record<string, string>)['x-voice-gate']).toBe('tok');
   });
 
-  it('a note with no answer is not sent, and it is still there after the submit', async () => {
+  it('says when a note has no answer (it is not sent), and that note survives the submit', async () => {
     const fn = stubFetch();
     room();
     await screen.findByTestId('night-roster');
     fireEvent.click(screen.getAllByTestId('night-roster-item')[2]);
     fireEvent.click(within(call('shared#0')).getByRole('button', { name: /note/i }));
     fireEvent.change(within(call('shared#0')).getByRole('textbox'), { target: { value: 'ask me tomorrow' } });
+    expect(screen.getByTestId('night-submit-bar').textContent).toContain('1 note without an answer (not sent)');
     fireEvent.click(screen.getAllByTestId('night-roster-item')[1]);
     choose('hud#0', 'no');
     await submitReady();

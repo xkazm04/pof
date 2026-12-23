@@ -56,6 +56,11 @@ export function submitBody(page: NightPage, draft: NightDraft): NightVerdictsSub
   return { calls };
 }
 
+/** Notes typed on a call with no answer: they can not be sent (the verdicts file has no note-only row), and the page says so. */
+export function noteOnly(page: NightPage, draft: NightDraft): number {
+  return allCalls(page).filter((c) => { const a = draft[c.key]; return !!a && !a.choice && a.note.trim() !== ''; }).length;
+}
+
 /** The submitted answers that CHANGE an already-recorded choice (a note-only edit does not count). */
 export function overwrites(page: NightPage, body: NightVerdictsSubmit): { verdict: NightVerdict; was: NightChoice }[] {
   const recorded = recordedOf(page);

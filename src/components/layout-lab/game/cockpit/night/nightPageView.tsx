@@ -18,7 +18,7 @@ import { CockpitGateNote } from '../cockpitGateNote';
 import { CockpitRoster, type RosterItem } from '../cockpitRoster';
 import { NightHowToPlay } from './nightHowToPlay';
 import { NightCalls, NightLaneDetail } from './nightLaneDetail';
-import { SHARED_ID, allCalls, answered, initialDraft, overwrites, recordedOf, setNote, submitBody, toggleChoice, type NightAnswer } from './nightDraft';
+import { SHARED_ID, allCalls, answered, initialDraft, noteOnly, overwrites, recordedOf, setNote, submitBody, toggleChoice, type NightAnswer } from './nightDraft';
 import { useCockpitDraft } from '../cockpitDraft';
 
 const NO_ANSWER: NightAnswer = { note: '' };
@@ -28,6 +28,7 @@ export function NightPageView({ t, gameId, page, gate, onSubmitted, initialLane 
 }) {
   const saved = useMemo(() => initialDraft(page), [page]);
   const { draft, setDraft, sent } = useCockpitDraft<NightAnswer>(`pof:night-draft:${gameId}:${page.night}`, saved, NO_ANSWER);
+  const unanswered = noteOnly(page, draft);
   const [selected, setSelected] = useState<string | null>(
     (initialLane && page.lanes.some((l) => l.id === initialLane) ? initialLane : null)
       ?? page.lanes[0]?.id ?? (page.sharedCalls.length ? SHARED_ID : null));
@@ -80,6 +81,7 @@ export function NightPageView({ t, gameId, page, gate, onSubmitted, initialLane 
         <span style={{ fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-ink-deep)' }}>{answered(allCalls(page), draft)} of {total} calls answered</span>
         <span style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-muted)' }}>
           {body.calls.length === 0 ? 'nothing new to send' : `${body.calls.length} new or changed`}
+          {unanswered > 0 ? ` · ${unanswered} ${unanswered === 1 ? 'note' : 'notes'} without an answer (not sent)` : ''}
         </span>
         <CockpitGateNote gate={gate} />
         <Button variant="accent" disabled={body.calls.length === 0 || busy || !gate.token} onClick={submit} data-testid="night-submit" style={{ marginLeft: 'auto' }}>
