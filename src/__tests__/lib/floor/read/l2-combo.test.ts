@@ -5,7 +5,7 @@ import {
   lintCombo,
   asCombo,
   type ComboLike,
-} from '@/lib/combat/combo-analysis';
+} from '@/lib/floor/read/l2/rules/combo';
 
 function combo(over: Partial<ComboLike> = {}): ComboLike {
   return {
