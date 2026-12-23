@@ -18,32 +18,50 @@ function encodeTargets(path: string, fps: number, evenFrames?: string): string[]
   ];
 }
 
+/**
+ * Runs ffmpeg with `args` and pipes the raw RGBA frames to its input, one at a time. `POF_FFMPEG` names the program.
+ * Rejects with one reason: the frame that could not be drawn, else that ffmpeg did not start, else what ffmpeg said. An
+ * ffmpeg that stops early ends the wait for its input, and its broken pipe is never the reason given.
+ */
+export async function pipeFrames(
+  args: readonly string[], width: number, height: number, frames: Iterable<RawImage> | AsyncIterable<RawImage>,
+  cmd = process.env.POF_FFMPEG ?? 'C:/ffmpeg/bin/ffmpeg',
+): Promise<void> {
+  const ff = spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
+  let said = '';
+  let over = false;
+  ff.stderr.on('data', (chunk: Buffer) => { said += chunk.toString(); });
+  // The exit below is what is reported; without a listener the pipe's own error would end the process.
+  ff.stdin.on('error', () => {});
+  const ended = new Promise<string | undefined>(resolve => {
+    ff.once('error', e => resolve(`ffmpeg did not start (${cmd}): ${e.message}. Set POF_FFMPEG to its path.`));
+    ff.once('close', code => resolve(code === 0 ? undefined : `ffmpeg exited ${code}: ${said.trim() || 'it gave no reason'}`));
+  }).finally(() => { over = true; });
+  let failed: { reason: unknown } | undefined;
+  try {
+    for await (const frame of frames) {
+      if (over) break;
+      if (frame.width !== width || frame.height !== height) throw new RangeError('Unexpected film dimensions');
+      if (!ff.stdin.write(frame.rgba)) await Promise.race([once(ff.stdin, 'drain').catch(() => {}), ended]);
+    }
+  } catch (reason) {
+    failed = { reason };
+  }
+  ff.stdin.end();
+  const problem = await ended;
+  if (failed) throw failed.reason;
+  if (problem !== undefined) throw new Error(problem);
+}
+
 /** The encoder reads one frame at a time. No raw image sequence on disk. */
 export async function film(
   path: string, width: number, height: number, fps: number, frames: Iterable<RawImage> | AsyncIterable<RawImage>,
   evenFrames?: string,
 ): Promise<void> {
-  const cmd = process.env.POF_FFMPEG ?? 'C:/ffmpeg/bin/ffmpeg';
-  const ff = spawn(cmd, [
+  await pipeFrames([
     '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', String(fps),
     '-i', '-', ...encodeTargets(path,fps,evenFrames),
-  ], { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
-  let message = '';
-  ff.stderr.on('data', chunk => { message += chunk; });
-  let error: Error | undefined;
-  ff.stdin.on('error', e => { error = e; });
-  const result = once(ff, 'close').catch(e => { error = e; return [-1]; });
-  try {
-    for await (const frame of frames) {
-      if (error) throw error;
-      if (frame.width !== width || frame.height !== height) throw new RangeError('Unexpected film dimensions');
-      if (!ff.stdin.write(frame.rgba)) await once(ff.stdin, 'drain');
-    }
-  } finally {
-    ff.stdin.end();
-    const [exit] = await result;
-    if (exit !== 0 || error) throw new Error(`ffmpeg failed (${exit}). ${message || error}`);
-  }
+  ], width, height, frames);
 }
 
 export function sheet(columns: number, rows: number, width: number, height: number) {

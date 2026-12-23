@@ -13,7 +13,6 @@
  *
  * Exit 0 written, 1 failed, 2 bad arguments.
  */
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MILLER } from '@pof-std/engine-character';
@@ -50,11 +49,10 @@ import {
   type Vec3,
 } from '@pof-std/engine-motion';
 import { figureMeshes, groundTiles, renderView, sackMesh, type CapsuleView, type PreviewMark } from '@pof-std/engine-motion/previewNode';
+import { pipeFrames } from './rollMediaNode.ts';
 
 interface Io { log(s: string): void; error(s: string): void }
 
-/** ffmpeg as the plan names it (C:/ffmpeg/bin/ffmpeg); `POF_FFMPEG` overrides it. */
-const FFMPEG = process.env.POF_FFMPEG ?? 'C:/ffmpeg/bin/ffmpeg';
 const VIEW_W = 480;
 const VIEW_H = 540;
 /** Pixels per metre: the 1.72 m miller is about 380 px tall. */
@@ -420,20 +418,9 @@ export function contactSheet(sides: readonly RawImage[]): RawImage {
   return sheet;
 }
 
-/** Pipes raw RGBA frames into ffmpeg (H.264, yuv420p, crf 18, 30 fps). Resolves when ffmpeg exits 0. */
-async function encode(frames: AsyncIterable<RawImage> | Iterable<RawImage>, width: number, height: number, out: string): Promise<void> {
-  const ff = spawn(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', '30', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'pipe'] });
-  let err = '';
-  ff.stderr.on('data', (d: Buffer) => (err += d.toString()));
-  const done = new Promise<void>((resolve, reject) => {
-    ff.on('error', reject);
-    ff.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}: ${err.trim()}`))));
-  });
-  for await (const f of frames) {
-    if (!ff.stdin.write(Buffer.from(f.rgba.buffer, f.rgba.byteOffset, f.rgba.byteLength))) await new Promise<void>((r) => ff.stdin.once('drain', () => r()));
-  }
-  ff.stdin.end();
-  await done;
+/** Encodes the frames with ffmpeg (H.264, yuv420p, crf 18, 30 fps). Resolves when ffmpeg exits 0. */
+function encode(frames: AsyncIterable<RawImage> | Iterable<RawImage>, width: number, height: number, out: string): Promise<void> {
+  return pipeFrames(['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-r', '30', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', '-movflags', '+faststart', out], width, height, frames);
 }
 
 const USAGE = 'usage: trial:character -- preview --scenario walk|lift-blockout --out <dir>';
