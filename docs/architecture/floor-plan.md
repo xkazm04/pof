@@ -149,7 +149,7 @@ be drawn, and its bar, pager and the plan go on working. A dialog of a record cl
 
 ## The Hall
 
-The Hall writes the owner's decisions, and no door it writes through has an undo. Four rules keep an answer with its question:
+The Hall writes the owner's decisions, and no door it writes through has an undo. Five rules keep an answer with its question:
 
 - **The item on the page stays until the owner leaves it.** A refresh can reorder the queue or settle the item; it never puts
   another one under the note field and Enter (`useHallController.ts`, `held`).
@@ -157,6 +157,9 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
   itself, and a write that lands after the owner moved leaves them where they are.
 - **A decision is answered through its open Studio question.** It can have several; closed ones take no pick, and an own
   answer then goes to the decision itself (`reply.ts`).
+- **An item leaves the queue when it is answered, and comes back when the game moves past the answer**: a newer round or
+  draft, or a click the agent could not apply (`docket.ts`, `recordedNow`). A problem whose choice the agent has not applied
+  yet waits for the agent, also after a reload. **Answer again** opens any of them for another answer.
 - **Unsent answers and the session log live outside the Hall** (`hall/hallMemory.ts`), per game, until the page is reloaded.
 
 ## The plan

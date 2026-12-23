@@ -65,7 +65,7 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit 
       if (el?.tagName === 'SUMMARY') { el.click(); return; }
       void c.confirm();
     },
-    'hall.undo': () => session.flash('Nothing to undo here: the doors keep no undo. Answer again to change a recorded write.'),
+    'hall.undo': () => session.flash('A recorded answer cannot be undone. Open it and press Answer again to change it.'),
     'hall.pickVoice': () => {
       if (c.active?.kind !== 'voice') return;
       if (c.listening) { c.pick(c.listening); focusQuestion(root.current); } else session.flash('Play a candidate to select a voice.');

@@ -10,9 +10,9 @@ import { useMemo, useRef, useState } from 'react';
 import type { FloorHall, FloorL0 } from '@/lib/floor/types';
 import type { HallKind } from '@/lib/floor/url';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import { buildDocket, pendingDecisions, queueOf, type Entry } from './docket';
+import { buildDocket, pendingDecisions, queueOf, recordedNow, type Entry } from './docket';
 import { DEFAULT_VIEW, HALL_TABS, railOf, tabsOf, type HallTab, type HallView } from './queue';
-import { finalPlan, newDraft, type Draft } from './reply';
+import { finalPlan, isReadOnly, newDraft, type Draft } from './reply';
 import { compareItems, openCompare } from './compare';
 import type { CompareState } from './MatchCompare';
 import type { HallSession } from './useHall';
@@ -31,8 +31,14 @@ const tabFor = (e: Entry, tabs: HallTab[]): HallTab => {
 
 export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: HallItem | undefined, onSelect: (i: HallItem | null) => void, session: HallSession) {
   const d = useMemo(() => buildDocket(hall, l0), [hall, l0]);
-  const done = session.done;
-  const doneSet = useMemo(() => new Set(done.keys()), [done]);
+  const { log } = session;
+  const { done, doneSet, decided } = useMemo(() => {
+    const now = recordedNow(d, log.filter((l) => l.status === 'recorded'));
+    return {
+      done: new Map([...now].map(([id, l]) => [id, l.action] as const)), doneSet: new Set(now.keys()),
+      decided: new Set([...now].filter(([, l]) => l.decides).map(([id]) => id)),
+    };
+  }, [d, log]);
   const [view, setView] = useState<HallView>(DEFAULT_VIEW);
   const [history, setHistory] = useState<HallView[]>([]);
   const { drafts } = useHallMemory(hall.gameId);
@@ -45,10 +51,12 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   const rail = railOf(d, view, doneSet);
   // The item on the page stays until the owner leaves it: a refresh that brings a more urgent one, or takes this one out
   // of the view, must not put another item under the owner's note and Enter.
-  const held = view.id && !done.has(view.id) ? d.byId.get(view.id) : undefined;
+  const held = view.id && (!done.has(view.id) || drafts[view.id]?.again) ? d.byId.get(view.id) : undefined;
   const active = rail.visible.find((e) => e.id === view.id) ?? held ?? rail.visible[0];
   const q = active ? drafts[active.id] ?? newDraft(active) : null;
   const plan = active && q ? finalPlan(active, q) : null;
+  /** What this session recorded on the item, unless the owner is answering it again. */
+  const recorded = active && !q?.again ? done.get(active.id) : undefined;
 
   /* The deep link opens its matter (adjusting state during render, the React pattern for "props changed"). */
   const itemKey = item ? `${item.kind}:${item.id}` : '';
@@ -124,23 +132,26 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   };
   const pick = (id: string) => {
     if (!active || !q) return;
-    if (done.has(active.id)) { session.flash('Already recorded this session; the doors keep no undo.'); return; }
+    if (recorded || (active.answered && !q.again)) { session.flash('Already recorded. Press Answer again to change it.'); return; }
     const marks = { ...q.marks };
     if (marks[id] === 'drop') delete marks[id];
     update({ pick: q.mode === 'pick' && q.pick === id ? '' : id, mode: 'pick', marks });
   };
 
+  /** Opens a recorded item for another answer: a settled one takes the owner's words, the others the same choices. */
+  const again = () => { if (active) update({ again: true, mode: active.decision?.settled ? 'own' : 'pick' }); };
+
   /** When a recorded write last brought up the next item by itself. */
-  const broughtAt = useRef(0);
+  const brought = useRef({ id: '', at: 0 });
   const confirm = async () => {
-    if (!active || !plan || done.has(active.id) || session.sending) return;
+    if (!active || !plan || !q || recorded || isReadOnly(active, q) || session.sending) return;
     // The second click of a double click was meant for the item before: this one was not read yet.
-    if (clockNow() - broughtAt.current < UI_TIMEOUTS.arrivalGuard) return;
+    if (brought.current.id === active.id && clockNow() - brought.current.at < UI_TIMEOUTS.arrivalGuard) return;
     if (!plan.valid || !plan.write) { session.flash(plan.says); return; }
     const next = rail.visible[(rail.visible.indexOf(active) + 1) % rail.visible.length];
     const from = moves.current;
     const ok = await session.send(active.id, active.name, plan.label, plan.write);
-    if (ok && next && next !== active && moves.current === from) { broughtAt.current = clockNow(); select(next.id); }
+    if (ok && next && next !== active && moves.current === from) { brought.current = { id: next.id, at: clockNow() }; select(next.id); }
   };
 
   const items = active ? compareItems(active) : [];
@@ -159,12 +170,12 @@ export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: Hal
   };
 
   // A game with no decision source says so; never "0 pending decisions" (SCHEMA-HALL honesty rule 3).
-  const pendingText = d.hasDecisionSource ? count(pendingDecisions(d, doneSet), 'pending decision') : 'No decision source';
+  const pendingText = d.hasDecisionSource ? count(pendingDecisions(d, decided), 'pending decision') : 'No decision source';
 
   return {
-    d, view, rail, active, q, plan, tabs, drafts, dialog, setDialog, compare, setCompare, items, listening, setListening,
+    d, done, recorded, view, rail, active, q, plan, tabs, drafts, dialog, setDialog, compare, setCompare, items, listening, setListening,
     history, pendingText, queueSize: queueOf(d, doneSet).length,
-    select, selectTab, patchView, step, jump, back, update, pick, confirm, openMatch, pickFromMatch,
+    select, selectTab, patchView, step, jump, back, update, pick, again, confirm, openMatch, pickFromMatch,
   };
 }
 

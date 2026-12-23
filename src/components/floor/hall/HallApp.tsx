@@ -85,7 +85,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
   const e = c.active;
   const q = c.q;
   const p: MatterProps | null = e && q ? {
-    e, d: c.d, q, recorded: session.done.get(e.id), update: c.update, media, art, pick: c.pick, jump: c.jump,
+    e, d: c.d, q, recorded: c.recorded, update: c.update, media, art, pick: c.pick, jump: c.jump,
     // Compare opens at the instant the clips reached (they pause there).
     openRoom: onOpen, compare: (focusId, pair) => { clips.toggle(false); c.openMatch(focusId, pair); }, record: () => c.setDialog({ kind: 'record' }), brief: () => c.setDialog({ kind: 'brief' }),
     edit: (variantId) => c.setDialog({ kind: 'edit', variantId }), clips, listening: c.listening, onListen: setListening, play: playTake,
@@ -99,7 +99,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
       <HallHeader hallArt={art('hall')} agentArt={art('agent')} pendingText={c.pendingText} tabs={c.tabs}
         active={c.view.search ? null : c.view.tab} working={hall.agents.measured.value}
         onTab={c.selectTab} onAgents={() => c.setDialog({ kind: 'agents' })} />
-      <HallRail docket={c.d} view={c.view} rail={c.rail} active={e} done={session.done} drafts={c.drafts} areas={hall.areas}
+      <HallRail docket={c.d} view={c.view} rail={c.rail} active={e} done={c.done} drafts={c.drafts} areas={hall.areas}
         searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
         onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })} />
       <HallWork p={p} plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
@@ -113,7 +113,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
         }}
         onBack={c.back} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
         onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent.' }); }}
-        onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
+        onAgain={c.again} onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
         onExpand={() => c.setDialog({ kind: 'edit' })} onConfirm={() => { void c.confirm(); }} />
       <HallFooter voice={e?.kind === 'voice'} recorded={session.log.filter((l) => l.status === 'recorded').length}
         onPlan={onExit} onKeys={() => c.setDialog({ kind: 'keys' })} onSession={() => c.setDialog({ kind: 'session' })} />

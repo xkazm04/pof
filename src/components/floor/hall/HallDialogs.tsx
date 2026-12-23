@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import type { FloorHall } from '@/lib/floor/types';
-import type { Docket, Entry } from './docket';
+import type { Docket, Entry, Recorded } from './docket';
 import type { Draft } from './reply';
 import { HallDialog, Fold, DialogEntry } from './HallDialog';
 import { Related } from './parts';
@@ -18,9 +18,9 @@ import css from './Dialog.module.css';
 import ui from './ui.module.css';
 import { PickStamp } from '@/components/floor/provenance/PickStamp';
 
-export interface LogEntry {
-  key: number; entryId: string; name: string; action: string; says: string;
-  status: 'sending' | 'recorded' | 'refused'; result?: string; at: string;
+export interface LogEntry extends Recorded {
+  key: number; name: string; says: string;
+  status: 'sending' | 'recorded' | 'refused'; result?: string;
 }
 
 export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Docket; hall: FloorHall; onJump: (id: string) => void; onClose: () => void }) {
@@ -121,7 +121,7 @@ export function AgentsDialog({ hall, d, agentArt, onJump, onClose }: { hall: Flo
 export function SessionDialog({ log, title, onJump, onClose }: { log: readonly LogEntry[]; title: string; onJump: (id: string) => void; onClose: () => void }) {
   return (
     <HallDialog title="This session" onClose={onClose} testId="hall-session">
-      <p>What you sent from the Hall of {title} since the page opened. Each write went through its door and is recorded there; the doors keep no undo, so answer again to change one.</p>
+      <p>What you sent from the Hall of {title} since the page opened. It is recorded at once and cannot be undone. To change an answer, open it and press Answer again.</p>
       {log.length ? log.map((l) => (
         <DialogEntry key={l.key} title={`${l.action} · ${l.name}`} meta={`${l.at.slice(11, 16)} UTC · ${l.status === 'recorded' ? 'Recorded' : l.status === 'refused' ? 'Refused' : 'Sending'}`}>
           <p>{l.says}</p>

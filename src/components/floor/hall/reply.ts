@@ -15,6 +15,8 @@ export interface Draft {
   marks: Record<string, 'keep' | 'drop'>; notes: Record<string, string>;
   /** The take or variant held across rounds. */
   hold: string; blind: boolean; link: boolean; speed: number;
+  /** The owner is answering again what was already recorded. */
+  again?: boolean;
 }
 
 export const newDraft = (e: Entry): Draft => ({
@@ -36,7 +38,7 @@ export const isPlainAnswer = (e: Entry) =>
 
 /** Nothing to reply: a closed or agent-side operation, or a settled decision being read. */
 export const isReadOnly = (e: Entry, q: Draft) =>
-  (e.kind === 'op' && !e.waiting) || (e.kind === 'decision' && !e.exploration && !!e.decision?.settled && q.mode === 'pick');
+  (e.kind === 'op' && !e.waiting && !(e.answered && q.again)) || (e.kind === 'decision' && !e.exploration && !!e.decision?.settled && q.mode === 'pick');
 
 /** The matter's Studio question while it still takes a pick, an own answer or a new round (the door refuses all three after). */
 const openStudio = (e: Entry) => (e.exploration?.state === 'exploring' ? e.exploration : undefined);

@@ -32,6 +32,7 @@ export interface HallWorkProps {
   onStep: (n: number) => void;
   onEmpty: () => void;
   onHandoff: () => void;
+  onAgain: () => void;
   onNote: (note: string) => void;
   onMode: (m: ReplyMode) => void;
   onExpand: () => void;
@@ -120,7 +121,7 @@ export function HallWork(props: HallWorkProps) {
         </div>
       </div>
       <ReplyBar ref={noteRef} e={e} q={p.q} plan={plan} recorded={p.recorded} sending={sending}
-        onNote={props.onNote} onMode={props.onMode} onExpand={props.onExpand} onSkip={() => onStep(1)} onConfirm={props.onConfirm}
+        onAgain={props.onAgain} onNote={props.onNote} onMode={props.onMode} onExpand={props.onExpand} onSkip={() => onStep(1)} onConfirm={props.onConfirm}
         onRecord={p.record} onJump={p.jump} />
     </main>
   );

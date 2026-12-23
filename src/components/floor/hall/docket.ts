@@ -40,6 +40,8 @@ export interface Entry {
   decision?: HallDecision; exploration?: HallExploration; rounds: Round[]; variants: Variant[];
   voice?: HallVoice; voiceRounds: VoiceRound[]; temp: Take[];
   op?: HallOperation; linkedId?: string; otherId?: string; choices: Choice[];
+  /** The owner's choice on this problem that the agent has not applied yet, in the door's words. */
+  answered?: string;
 }
 
 export interface Docket {
@@ -207,6 +209,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       return { id: `${o.id}#${i}`, label: String.fromCharCode(65 + i), title: atStr(ch, 'label') ?? `Choice ${i + 1}`, then: atStr(ch, 'then'), study,
         studyOf: otherEntry?.name, baseId: i === 0 ? other?.id : linkedId };
     }) : [];
+    const click = conflict ? hall.operations.find((x) => x.kind === 'inbox' && x.status === 'pending' && atStr(x.links, 'problem') === o.id) : undefined;
     const failing = atArr(o, 'failing');
     const word = OPERATION_KIND[o.kind].word;
     // A judge review names its catalog, which is the area id on a pipeline game's plan.
@@ -217,14 +220,14 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       : stale ? roomName ?? cap(atStr(links, 'catalog')) ?? o.title
         : gate && o.open ? linked?.name ?? `${word} · ${areaName(str(links.area)) ?? o.title}`
           : o.kind === 'inbox' && linked ? linked.name : o.title;
-    const sub = conflict ? [decisionsById.get(linkedId ?? '')?.label, other?.label].filter(Boolean).join(' × ') || word
+    const sub = click ? `${click.title} · With the agent` : conflict ? [decisionsById.get(linkedId ?? '')?.label, other?.label].filter(Boolean).join(' × ') || word
       : stale ? `${count(failing.length, 'failure')} · ${atNum(o, 'ageDays') ?? '?'}d old`
         : `${word} · ${cap(o.status)}`;
     add({
       ...base, id: o.id, kind: 'op', urlKind: 'operation', name, sub, state: word, area: str(links.area), gate, stale,
       bucket: conflict ? 'Conflicting answers' : stale ? 'Stale judge reviews' : gate ? 'Checks to review' : word,
       rank: conflict ? (atNum(at(o, 'urgency'), 'rank') ?? 10) / 10 : 1,
-      waiting: o.open && o.needs !== 'none', pic: conflict ? coverOf(choices[0]?.study)?.path : linked?.pic,
+      waiting: o.open && o.needs !== 'none' && !click, answered: click?.title, pic: conflict ? coverOf(choices[0]?.study)?.path : linked?.pic,
       symbol: (() => { const a = l0Links[0] ? roomOf(c, l0Links[0]) : undefined; return a ? symbolFor(a) : linked?.symbol ?? 'agent'; })(),
       op: o, linkedId, otherId: other?.id, choices,
     }, l0Links, o);
@@ -247,7 +250,28 @@ export function queueOf(d: Docket, done: ReadonlySet<string>): Entry[] {
   return d.entries.filter((e) => e.waiting && !done.has(e.id)).sort((a, b) => a.rank - b.rank || score(a) - score(b));
 }
 
-/** Open, unsettled decisions not recorded this session. */
-export function pendingDecisions(d: Docket, done: ReadonlySet<string>): number {
-  return d.decisions.filter((e) => !e.decision?.settled && !done.has(e.id)).length;
+/** Open, unsettled decisions the session did not decide (feedback and a request for a new round decide nothing). */
+export function pendingDecisions(d: Docket, decided: ReadonlySet<string>): number {
+  return d.decisions.filter((e) => !e.decision?.settled && !decided.has(e.id)).length;
+}
+
+/** What the session recorded on one item. */
+export interface Recorded { entryId: string; action: string; at: string; decides: boolean }
+
+/** The game moved past what was sent: a newer round or draft to look at, or a click the agent could not apply. */
+function cameBack(d: Docket, e: Entry, sentAt: number): boolean {
+  if (e.fresh && Date.parse(e.rounds.at(-1)?.createdAt ?? '') > sentAt) return true;
+  if (e.decision?.proposal && !e.decision.settled && Date.parse(atStr(e.decision, 'updatedAt') ?? '') > sentAt) return true;
+  return d.ops.some((o) => o.op?.kind === 'inbox' && atStr(o.op.links, 'problem') === e.id && (o.op.status === 'failed' || o.op.status === 'expired')
+    && atStr(o.op, 'settledNote') !== 'superseded' && Date.parse(o.op.at ?? '') >= sentAt);
+}
+
+/** Item -> the last thing recorded on it, for the items that are not back with the owner. `log` is newest first. */
+export function recordedNow(d: Docket, log: readonly Recorded[]): Map<string, Recorded> {
+  const last = new Map([...log].reverse().map((l) => [l.entryId, l] as const));
+  for (const [id, l] of last) {
+    const e = d.byId.get(id);
+    if (e && cameBack(d, e, Date.parse(l.at))) last.delete(id);
+  }
+  return last;
 }

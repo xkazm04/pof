@@ -16,6 +16,7 @@ export interface ReplyBarProps {
   plan: ReplyPlan;
   recorded?: string;
   sending: boolean;
+  onAgain: () => void;
   onNote: (note: string) => void;
   onMode: (m: ReplyMode) => void;
   onExpand: () => void;
@@ -26,15 +27,19 @@ export interface ReplyBarProps {
 }
 
 export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function ReplyBar(
-  { e, q, plan, recorded, sending, onNote, onMode, onExpand, onSkip, onConfirm, onRecord, onJump }, noteRef,
+  { e, q, plan, recorded, sending, onAgain, onNote, onMode, onExpand, onSkip, onConfirm, onRecord, onJump }, noteRef,
 ) {
   if (recorded || isReadOnly(e, q)) {
     const linked = e.linkedId ? e.linkedId : undefined;
     return (
       <div className={w.dock} data-role="hall-reply-bar">
         <div className={w.dockRow}>
-          {recorded ? <span className={ui.by}>Recorded · {recorded}. The door keeps no undo; answer again to change it.</span>
-            : e.kind === 'decision' ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onMode('own')}><Icon name="note" /> Revise answer</button>
+          {recorded || e.answered ? (
+            <>
+              <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onAgain}><Icon name="reset" size={16} /> Answer again</button>
+              <span className={ui.by}>{recorded ? `Recorded · ${recorded}` : `${e.answered}. The agent has not applied it yet; a new answer replaces it.`}</span>
+            </>
+          ) : e.kind === 'decision' ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onMode('own')}><Icon name="note" /> Revise answer</button>
               : linked ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onJump(linked)}>Open the decision <Icon name="ext" /></button>
                 : <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onRecord}><Icon name="clock" /> See record</button>}
           <span className={ui.spacer} />

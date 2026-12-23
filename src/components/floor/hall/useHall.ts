@@ -92,13 +92,14 @@ export function useClipClock(resetKey: string, host: RefObject<HTMLElement | nul
 
 export interface HallSession {
   log: readonly LogEntry[];
-  /** Matter id -> what was recorded, for the matters this session wrote. */
-  done: ReadonlyMap<string, string>;
   sending: boolean;
   notice: string | null;
   flash: (msg: string) => void;
   send: (entryId: string, name: string, action: string, w: HallWrite) => Promise<boolean>;
 }
+
+/** Whether a write answers the question (feedback and a request for a new round leave it open). */
+const decides = (w: HallWrite) => w.door === 'status/actions' || (w.door === 'studio/submit' && !!(w.body.pickVariantId || w.body.override));
 
 export function useHallSession(gameId: string): HallSession {
   const held = useHallMemory(gameId);
@@ -116,7 +117,7 @@ export function useHallSession(gameId: string): HallSession {
     if (isSending(was)) return false;
     const key = was.log.length + 1;
     const sent = was.drafts[entryId];
-    hallMemory.change(gameId, (k) => ({ ...k, log: [{ key, entryId, name, action, says: w.says, status: 'sending', at: new Date().toISOString() }, ...k.log] }));
+    hallMemory.change(gameId, (k) => ({ ...k, log: [{ key, entryId, name, action, says: w.says, decides: decides(w), status: 'sending', at: new Date().toISOString() }, ...k.log] }));
     const r = await sendHallWrite(gameId, w);
     hallMemory.change(gameId, (k) => {
       const drafts = { ...k.drafts };
@@ -129,7 +130,5 @@ export function useHallSession(gameId: string): HallSession {
     flash(r.ok ? `Recorded · ${name} · ${r.data.summary}` : `Not recorded · ${r.error}`);
     return r.ok;
   }, [gameId, flash]);
-  // The log is newest first: the last thing recorded on an item is what it says.
-  const done = useMemo(() => new Map([...log].reverse().filter((l) => l.status === 'recorded').map((l) => [l.entryId, l.action] as const)), [log]);
-  return { log, done, sending: isSending(held), notice, flash, send };
+  return { log, sending: isSending(held), notice, flash, send };
 }
