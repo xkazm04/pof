@@ -108,6 +108,8 @@ export function measureClip(bytes: Uint8Array, opts: MeasureClipOptions = {}): R
       range = Math.max(range, Math.hypot(rel(t, j, 0) - rel(0, j, 0), rel(t, j, 1) - rel(0, j, 1), rel(t, j, 2) - rel(0, j, 2)));
     }
   }
+  // The seam reads four frames, so a broken frame anywhere else would go unseen. NaN sticks in Math.max.
+  if (!Number.isFinite(range)) return err('a joint or root position is not a number: the clip is damaged');
   const velJump = (j: number, k: number) => (rel(1, j, k) - rel(0, j, k)) - (rel(last, j, k) - rel(last - 1, j, k));
   const travel = Math.hypot(root(last, 0) - root(0, 0), root(last, 1) - root(0, 1), root(last, 2) - root(0, 2));
 
