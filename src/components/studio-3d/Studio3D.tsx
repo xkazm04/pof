@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { labFontVars } from '@/components/layout-lab/fonts';
 import { LIGHT } from '@/components/layout-lab/theme';
@@ -46,6 +46,17 @@ export function Studio3D() {
 
   const onPick = useCallback((a: GeneratedAsset) => setModel(a.url, a.name), [setModel]);
   const onFileLoad = useCallback((url: string, name: string) => setModel(url, name), [setModel]);
+  const [dropNote, setDropNote] = useState<string | null>(null);
+  // Without these two the browser leaves the studio to open the dropped file itself.
+  const onDragOver = useCallback((e: React.DragEvent) => { e.preventDefault(); }, []);
+  const onDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (!/\.(glb|gltf)$/i.test(file.name)) { setDropNote(`${file.name} is not a model. Drop a .glb or .gltf file.`); return; }
+    setDropNote(null);
+    onFileLoad(URL.createObjectURL(file), file.name);
+  }, [onFileLoad]);
   const onScreenshot = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -78,13 +89,14 @@ export function Studio3D() {
       </header>
       <div data-testid="studio-3d-body" style={stacked ? { display: 'flex', flexDirection: 'column', flexShrink: 0 } : { display: 'flex', flex: 1, minHeight: 0 }}>
         <AssetGallery stacked={stacked} activeUrl={modelUrl} onPick={onPick} />
-        <main aria-label="3D viewport" style={{ display: 'flex', ...(stacked ? { height: '70vh', flexShrink: 0 } : { flex: 1 }), minWidth: 0, flexDirection: 'column' }}>
+        <main aria-label="3D viewport" onDragOver={onDragOver} onDrop={onDrop} style={{ display: 'flex', ...(stacked ? { height: '70vh', flexShrink: 0 } : { flex: 1 }), minWidth: 0, flexDirection: 'column' }}>
           <StudioToolbar
             renderMode={renderMode} showGrid={showGrid} showAxes={showAxes} autoRotate={autoRotate}
             modelName={modelName} modelReady={modelReady} onFileLoad={onFileLoad} onRenderModeChange={setRenderMode}
             onToggleGrid={toggleGrid} onToggleAxes={toggleAxes} onToggleAutoRotate={toggleAutoRotate}
             onScreenshot={onScreenshot}
           />
+          <div role="status" style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-bad)', padding: dropNote ? 'var(--lab-s2) var(--lab-s4) 0' : 0 }}>{dropNote}</div>
           <div style={{ flex: 1, minHeight: 0, padding: 'var(--lab-s2)' }}>
             <SceneViewer
               modelUrl={modelUrl} renderMode={renderMode} showGrid={showGrid} showAxes={showAxes} autoRotate={autoRotate}
