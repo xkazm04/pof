@@ -522,9 +522,11 @@ function computeMetrics(agents: AgentState[], hour: number, avgLevel: number): E
   // Gini coefficient
   const gini = computeGini(golds);
 
-  // Estimate flows from last hour
-  const inflowPerHour = agents.reduce((sum, a) => sum + a.totalGoldEarned, 0) / Math.max(hour, 1);
-  const outflowPerHour = agents.reduce((sum, a) => sum + a.totalGoldSpent, 0) / Math.max(hour, 1);
+  // Mean gold per hour since the start. `hour` is the 0-based index of the hour just simulated, so
+  // hour + 1 hours of gold are in the totals.
+  const elapsedHours = hour + 1;
+  const inflowPerHour = agents.reduce((sum, a) => sum + a.totalGoldEarned, 0) / elapsedHours;
+  const outflowPerHour = agents.reduce((sum, a) => sum + a.totalGoldSpent, 0) / elapsedHours;
   const velocity = totalGold > 0 ? (inflowPerHour + outflowPerHour) / totalGold : 0;
 
   return {
