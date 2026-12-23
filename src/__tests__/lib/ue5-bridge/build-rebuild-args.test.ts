@@ -8,7 +8,7 @@ vi.mock('@/lib/db', async () => {
   return { getDb: () => db };
 });
 
-import { ensureHeadlessBuildsTable, recordQueuedBuild, getBuildRequestById } from '@/lib/ue5-bridge/build-pipeline';
+import { ensureHeadlessBuildsTable, recordQueuedBuild, getBuildRequestById, saveBuildToDb, getBuildHistory } from '@/lib/ue5-bridge/build-pipeline';
 import { getDb } from '@/lib/db';
 import type { BuildRequest } from '@/types/ue5-bridge';
 
@@ -24,6 +24,17 @@ describe('rebuild request round-trip', () => {
   it('keeps additionalArgs', () => {
     recordQueuedBuild('b-args', { ...base, additionalArgs: ['-NoHotReload', '-Foo=1'] }, '2026-11-08T00:00:00Z');
     expect(getBuildRequestById('b-args')?.additionalArgs).toEqual(['-NoHotReload', '-Foo=1']);
+  });
+
+  it('keeps additionalArgs once the build has its result', () => {
+    const request = { ...base, additionalArgs: ['-NoHotReload'] };
+    recordQueuedBuild('b-done', request, '2026-11-08T00:00:00Z');
+    saveBuildToDb({
+      buildId: 'b-done', status: 'success', startedAt: '2026-11-08T00:00:01Z', completedAt: '2026-11-08T00:01:00Z',
+      durationMs: 59_000, exitCode: 0, errorCount: 0, warningCount: 2, diagnostics: [], output: 'log',
+    }, base);
+    expect(getBuildRequestById('b-done')?.additionalArgs).toEqual(['-NoHotReload']);
+    expect(getBuildHistory(base.projectPath)).toMatchObject([{ buildId: 'b-done', status: 'success', warningCount: 2, output: 'log' }]);
   });
 
   it('a build without args rebuilds without args', () => {

@@ -433,18 +433,24 @@ export async function executeBuild(
 // ── DB Persistence ───────────────────────────────────────────────────────────
 
 /**
- * Save a build result to the headless_builds table.
+ * Save a build result to the headless_builds table. A build recorded at enqueue keeps what only that
+ * record holds (additional_args_json, which a rebuild re-reads): the result updates its row, never replaces it.
  */
 export function saveBuildToDb(result: BuildResult, request: BuildRequest): void {
   ensureHeadlessBuildsTable();
   const db = getDb();
 
   db.prepare(`
-    INSERT OR REPLACE INTO headless_builds
+    INSERT INTO headless_builds
       (build_id, project_path, target_name, ue_version, platform,
        configuration, target_type, status, started_at, completed_at,
-       duration_ms, exit_code, error_count, warning_count, output, diagnostics_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       duration_ms, exit_code, error_count, warning_count, output, diagnostics_json, additional_args_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(build_id) DO UPDATE SET
+      status = excluded.status, started_at = excluded.started_at, completed_at = excluded.completed_at,
+      duration_ms = excluded.duration_ms, exit_code = excluded.exit_code, error_count = excluded.error_count,
+      warning_count = excluded.warning_count, output = excluded.output,
+      diagnostics_json = excluded.diagnostics_json, created_at = excluded.created_at
   `).run(
     result.buildId,
     request.projectPath,
@@ -462,6 +468,7 @@ export function saveBuildToDb(result: BuildResult, request: BuildRequest): void 
     result.warningCount,
     result.output,
     JSON.stringify(result.diagnostics),
+    request.additionalArgs?.length ? JSON.stringify(request.additionalArgs) : null,
   );
 }
 
