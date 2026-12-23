@@ -1,4 +1,5 @@
 import { getDb, prepareCached } from './db';
+import { parseJsonColumn, readJsonCell } from './db-utils';
 import { logger } from '@/lib/logger';
 import type {
   PlaytestSession,
@@ -363,7 +364,7 @@ export function getSessionByHarnessRun(runId: string): PlaytestSession | null {
   ensureTables();
   if (!runId) return null;
   const row = prepareCached(
-    `SELECT * FROM game_director_sessions WHERE json_extract(config, '$.harnessRunId') = ? ORDER BY ${SESSION_CHRONOLOGY_ASC} LIMIT 1`
+    `SELECT * FROM game_director_sessions WHERE CASE WHEN json_valid(config) THEN json_extract(config, '$.harnessRunId') END = ? ORDER BY ${SESSION_CHRONOLOGY_ASC} LIMIT 1`
   ).get(runId) as SessionRow | undefined;
   return row ? rowToSession(row) : null;
 }
@@ -679,9 +680,11 @@ export interface HealthTrendPoint {
  * `overallScore` — the writer API's `complete` action stores the caller's summary
  * as sent. Every score reader filters on this one predicate so the average, its
  * denominator, its provenance and the trend all describe the same sessions.
+ * The CASE is needed: json_type raises "malformed JSON" for the whole statement, so one
+ * unreadable summary would take every score with it.
  */
 const SCORED_SESSION_SQL =
-  `status = 'complete' AND summary IS NOT NULL AND json_type(summary, '$.overallScore') IN ('integer','real')`;
+  `status = 'complete' AND CASE WHEN json_valid(summary) THEN json_type(summary, '$.overallScore') END IN ('integer','real')`;
 
 export function getDirectorStats(): DirectorStats {
   ensureTables();
@@ -895,6 +898,14 @@ interface EventRow {
 
 // ─── Row mappers ─────────────────────────────────────────────────────────────
 
+/** Null for a session without a summary, and for one whose summary can not be read (logged). */
+function readSummary(row: SessionRow): PlaytestSummary | null {
+  if (!row.summary) return null;
+  const summary = readJsonCell(row.summary, false) as PlaytestSummary | null;
+  if (!summary) logger.error(`[db] game_director_sessions ${row.id} summary can not be read; the session is shown without a score`);
+  return summary;
+}
+
 function rowToSession(row: SessionRow): PlaytestSession {
   return {
     id: row.id,
@@ -905,8 +916,8 @@ function rowToSession(row: SessionRow): PlaytestSession {
     startedAt: sqliteUtcToIso(row.started_at),
     completedAt: sqliteUtcToIso(row.completed_at),
     durationMs: row.duration_ms,
-    config: JSON.parse(row.config || '{}'),
-    summary: row.summary ? JSON.parse(row.summary) : null,
+    config: parseJsonColumn(row.config, {} as PlaytestConfig, `game_director_sessions ${row.id} config`),
+    summary: readSummary(row),
     systemsTestedCount: row.systems_tested_count || 0,
     findingsCount: row.findings_count || 0,
     // Anything that isn't an explicit 'external' is simulated — an unrecognised
@@ -964,6 +975,6 @@ function rowToEvent(row: EventRow): DirectorEvent {
     timestamp: sqliteUtcToIso(row.timestamp),
     type: row.type as DirectorEvent['type'],
     message: row.message,
-    data: row.data ? JSON.parse(row.data) : undefined,
+    data: row.data ? parseJsonColumn<NonNullable<DirectorEvent['data']>>(row.data, {}, `game_director_events ${row.id} data`) : undefined,
   };
 }
