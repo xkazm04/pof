@@ -1,22 +1,26 @@
 ---
 name: gta
-description: Continue the dual development of the game GTAI: Uprising and the PoF tool that manages it, from wherever the last session ended. Every run reads where the game stands (the game repo's generated WHERE.md and PoF's Cockpit, the last night's VERDICT.md, the design baseline, the newest session record, git, fleet memory), shows the owner a short state brief, agrees today's or tonight's plan with them (the handshake), then executes it so that every game-development operation goes through a PoF pipeline, and any PoF gap the game exposes becomes PoF work. It ends by writing the session record and the PoF gaps back. Invoke with /gta, /gta status, /gta night, /gta morning, /gta --quest [act] [goal].
+description: Continue the dual development of the game GTAI: Uprising and the PoF tool that shows and manages it, from wherever the last session ended. Every run reads where the game stands (the game repo's generated WHERE.md, PoF's inbox and Floor Plan, the last night's VERDICT.md, the design baseline, the newest session record, git, fleet memory), shows the owner a short state brief, agrees today's or tonight's plan with them (the handshake), then does the work with its own tools, reports what is true to PoF, and turns any PoF gap the game exposes into PoF work. It ends by writing the session record and the PoF gaps back. Invoke with /gta, /gta status, /gta night, /gta morning, /gta --quest [act] [goal].
 ---
 
 # /gta: GTAI: Uprising + PoF, developed together
 
-> The game is the proof that PoF works. PoF is how the game gets made.
+> The game is the proof that PoF works. You make the game; PoF shows where it stands and takes the owner's decisions.
+
+PoF reads the game and drives nothing: no engine, no Blender, no image provider. The work is yours, with your own tools
+(`docs/agents/asset-tools.md`). In PoF the game has two ids for one folder: `rtai` is the registered game (the Floor Plan, the
+inbox, the Decision Studio, `/voice`), `gtai` is the built-in id its quests, voices and art are kept under.
 
 Every session continues the same campaign. Nothing important lives only in a conversation:
 - **Where the game stands is generated, never kept by hand.** The hand-kept `games/gtai/STATE.md` was retired on
   2026-12-14 (it is now a pointer; its text up to 2026-11-12 is `games/gtai/history/STATE-2026-11-12.md`). Never
   write state into it again.
-  - The game repo (`C:\Users\kazda\kiro\gtai`): `node tools/where/where.mjs --stdout` (main and origin, CI on main,
+  - The game repo (beside PoF: `../gtai`, or `../rtai` where it has its public name): `node tools/where/where.mjs --stdout` (main and origin, CI on main,
     the last night and its open calls, the last `VERDICT.md`, the worktrees in flight, the launch flags; without
     `--stdout` it writes a git-ignored `WHERE.md`).
-  - PoF's Cockpit (`/?g=gtai`, `GET /api/games/gtai/where`) shows the owner the same files.
-- **Decisions:** the game repo's `docs/decisions.md`; the owner's open asks in `../gtai-masters/decisions` (PoF's
-  Decisions room); the owner's answers to a night's calls in `docs/night/<date>/VERDICT.md`.
+  - `GET /api/games/gtai/where` (`pof_game_where`) counts the same files; the owner sees the game on the Floor Plan (`/?g=rtai`).
+- **Decisions:** the game repo's `docs/decisions.md`; what waits for the owner in PoF's Hall (`/?g=rtai&at=hall`); the
+  owner's answers to a night's calls in `docs/night/<date>/VERDICT.md`.
 - **`games/gtai/pitch.md`** is the design truth: tagged **[owner]**, **[proposal]** and **[open]**, plus the open-decisions table.
 - **`games/gtai/sessions/<date>-<day|night>.md`** is one record per session: the agreed plan first, then what was
   done, the evidence, what is still open and the next steps. Records are never edited after their session.
@@ -42,7 +46,7 @@ Run these and read the results. Do not skip any, and do not trust memory over th
 1. `git fetch -q; git status --porcelain | head -40; git log --oneline -15 -- games/gtai src/lib/games .claude/skills/gta`
    - Note foreign WIP. Never sweep it into a commit.
 2. Where the game stands:
-   - In the game repo: `git -C C:/Users/kazda/kiro/gtai fetch -q`, then `node tools/where/where.mjs --stdout` there.
+   - In the game repo: `git fetch -q`, then `node tools/where/where.mjs --stdout` there.
      Read the newest `docs/night/<date>/VERDICT.md` it names, and `tail -20 docs/decisions.md`.
    - In PoF: the newest record in `games/gtai/sessions/`, the open rows of `games/gtai/pof-gaps.md`, and
      `games/gtai/pitch.md` §10 (open decisions).
@@ -53,7 +57,7 @@ Run these and read the results. Do not skip any, and do not trust memory over th
    - When a lane says `LIMIT` or `BLOCKED`, or the billing line says the key was drained, report it plainly.
 5. Live PoF.
    - Check whether the dev server on :3001 answers: `curl -s -m 5 localhost:3001/api/games/gtai/where`. Port 3000 is Vibeman, not PoF.
-   - If it is up, report what the Cockpit counts as waiting (open night calls, decisions, art not yet judged). If it is down, say so. Do not start one unless the plan needs it.
+   - If it is up, read the inbox first (`poof_inbox { gameId: "rtai" }`, else `GET /api/games/rtai/status/inbox?state=pending`): it holds the owner's clicks since the last session. Report them with what `where` counts as waiting (open night calls, decisions, art not yet judged). If it is down, say so. Do not start one unless the plan needs it.
 6. `df -h /c`. The drive has hit 0 bytes before.
 
 Then print the **state brief**, at most about 15 lines:
@@ -78,12 +82,20 @@ Rules:
 
 ## 3. Execute: dual development
 
-**The game's operations go through PoF.**
-- Canon goes through the pitch intake in the Canon view (`/layout?g=gtai`, then Canon).
-- Missions and branches go through the story-decision-graph (`/story`).
-- Assets go through the catalog pipelines in the GTAI manifest (`src/lib/games/gtai.ts`), and acceptance through the derived acceptance ladder.
+**The owner must be able to open the Floor Plan and see where the game stands.** So what you do lands in PoF the same day, as a fact with its source:
 
-The owner must be able to open the PoF UI and see the current state of each operation in its pipeline page.
+| What | Where it goes |
+|---|---|
+| Canon and design decisions | `pitch.md` and the game's `docs/decisions.md`; the decision itself with `poof_status_write { op: "writeDecision" }` (`confirm` only what the owner said, with `source: "chat"`; else `propose`) |
+| A choice the owner should compare | `pof_decide_open` and `pof_decide_add_round`; the owner picks in the Hall and the pick comes back through the inbox |
+| Characters, art and sound with their state | `poof_status_write` with `setProduction` and `importAssets` |
+| Work, running and done | `poof_status_write { op: "logWork" }` |
+| A test, a run, a measurement | `addEvidence` with the file or run it came from; `recordMetric` |
+| Quests and the campaign | the packages in `games/gtai/quests/`; `/story?g=rtai` draws them |
+| Takes, casting, art rounds | the owner judges them on `/voice?g=rtai` and `/art?g=rtai` |
+| Weapons, enemies, powers, arena telemetry | `/sim?g=rtai` reads the game's own tables |
+
+Never mark your own work proven: point at a file PoF can read, from a commit it can name.
 
 **When PoF cannot do an operation the game needs**, that is the point of the campaign, not an obstacle:
 1. Add a row to `games/gtai/pof-gaps.md`: when, what was needed, what PoF lacked, its severity and state.
@@ -100,7 +112,7 @@ The owner must be able to open the PoF UI and see the current state of each oper
 | A design fork with no agreed shape | `/contest` (all CLI providers with remaining usage may be seated for GTAI; fleet DECISION 2026-11-01) |
 | A PoF feature | `/spark` |
 | Unattended builder lanes (a night, or a day run while the owner is away) | the runner `games/gtai/night/night.mjs` in PoF (`init`, `run`, `status`, `report`, `stop`, `schedule`; its header has every flag), and `tools/night/night.mjs` in the game repo (`setup`, `close`, `verdict`, `clean`; `AGENTS.md` lists them) |
-| Concept art | `POST /api/visual-gen/generate-2d` (Leonardo, or `qwen-image` when Leonardo's API credit is out), or the owner pastes `games/gtai/art-direction/LEONARDO-PROMPTS.md` into Leonardo |
+| Concept art | `node scripts/visual-gen/pof_leonardo.mjs --prompt "..." --output <file>` (needs `LEONARDO_API_KEY`; its header has the flags), or the owner pastes `games/gtai/art-direction/LEONARDO-PROMPTS.md` into Leonardo. A round for the owner to judge is a folder of pictures in `games/gtai/art-direction/`; it shows on `/art` |
 
 The concept-art row is for concept art only. **Production assets are Blender + code** (fleet DECISION 2026-11-01).
 
@@ -126,7 +138,9 @@ Unattended runs need clear briefs. Each lane brief carries the honesty rules: ev
    the night already ran it. `node games/gtai/night/night.mjs report --root <root>` gives the scoreboard and the cost.
    Read every lane's `REPORT.md` and its top frictions.
 2. **Open the evidence files themselves** (the page's clips and stills, `frames.json`, the build). Never accept a scorecard on its own word.
-3. The owner plays the build and answers the page's calls in PoF's Night room (`/?g=gtai&room=night`). Then
+3. The owner plays the build and answers the page's calls in chat. Write their answers, in their words, as
+   `verdicts.json` beside the page's `lanes.json` (`gtai.night-verdicts/1`; the shape is in the header of the game repo's
+   `tools/night/verdict_lib.mjs`). PoF has no room for a night's calls. Then
    `node tools/night/night.mjs verdict --night=<n>` writes `docs/night/<date>/VERDICT.md` in the game repo; commit
    it there. Design decisions also go into pitch.md (move the item from **[open]** to **[owner]**).
 4. Re-plan the day from the verdict.
@@ -193,7 +207,8 @@ filler.** Every voice line must be funny or move a character or the game forward
      point names a real beat, `at` is `start`/`end`, ids are unique, each has a `why`.
    - `verdicts/lines.judge.json` is present.
    - A headless Godot run of the quest reaches completion, with a frame as evidence.
-   - The `contracts` pipeline in PoF shows the quest's state.
+   - `POST /api/games/gtai/quests/sync` with `{ "questId": "<id>" }` copies the quest's five steps into the records the Floor Plan
+     shows (`GET /api/games/gtai/quests` reads them without writing).
 7. **Wrap.** The normal `/gta` wrap below, plus the quest in the session record (quest id, act, title, fingerprint).
    The quest ledger itself is the package folders under `games/gtai/quests/`.
 
@@ -208,7 +223,7 @@ guard without a recorded override blocks; a frame or it did not play.
 
 `/gta --voice` turns quest lines into recorded voice, line by line, in chronological play order. Quest mode is
 unchanged: its example lines stay as they are, with `audio: null`, until this mode proves them. The room is
-`/voice?g=rtai` in PoF (the Voice door in the Quests, Dialogue, Voice lines and Characters rooms opens it too); the headless side is `games/gtai/voice/voice.mjs` (its header has
+`/voice?g=rtai` in PoF; the headless side is `games/gtai/voice/voice.mjs` (its header has
 every command). **Voice is human gated, enforced:** a take verdict and a cast are clicks in the Voice room only.
 The routes refuse any other caller (403), and `voice.mjs` has no approve, reject or cast command.
 
@@ -264,7 +279,7 @@ The routes refuse any other caller (403), and `voice.mjs` has no approve, reject
 2. **pitch.md:** any owner decision taken today moves from **[open]**/**[proposal]** to **[owner]**, with the date.
 3. **Commit your own paths only:** `git add <paths>`, then `git commit --only <paths>`. Never push PoF. Never `git add -A` or `.`. After committing, confirm with `git log --oneline -1`.
    In the game repo, main is pushed after a verified merge, never forced (the owner's standing permission, 2026-11-02); then watch its CI.
-4. **Fleet memory:** at most 2 lines (a DECISION and/or DELIVERED, tagged `[gtai]`), committed with `git commit --only .claude/fleet-memory.md`. If the file is over 200 entries, run `node scripts/fleet-memory-cap.mjs --prune` and commit both files.
+4. **Fleet memory:** at most 2 lines (a DECISION and/or DELIVERED, tagged `[gtai]`), committed with `git commit --only .claude/fleet-memory.md`. If the file is over 300 entries, run `node scripts/fleet-memory-cap.mjs --prune` and commit both files.
 5. **Auto-memory:** keep `project_gtai_uprising.md` current. It holds the phase, the next step and the blockers.
 6. **End with:** what is done, what is next, and what is waiting on the owner.
 
