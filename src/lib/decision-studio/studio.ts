@@ -509,16 +509,24 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
   // Assigned inside the transaction closure, which control-flow narrowing cannot see.
   const c = council as CouncilPlan | null;
   if (c) {
+    let started: string | null = null;
     try {
       fs.mkdirSync(c.input.outDir, { recursive: true });
       const run = startCouncilRun(c.input);
+      started = run.id;
       getStudioDb().prepare(`INSERT INTO studio_council_runs (run_id, game_id, exploration_id, round_id, direction, blind, state, note, created_at, settled_at)
         VALUES (?, ?, ?, ?, ?, ?, 'running', NULL, ?, NULL)`).run(run.id, gameId, res.data.exploration.id, c.roundId, c.direction, c.blind ? 1 : 0, at);
       return { ok: true, data: { ...res.data, councilRunId: run.id } };
     } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      if (started) {
+        // The seats are working but nothing would ever land them: end them rather than let them spend unseen.
+        stopCouncilRun(started);
+        return { ok: false, error: `verdicts and notes were saved, but the council run could not be recorded, so it was stopped: ${why}`, status: 500 };
+      }
       // The runner throws `CouncilInputError` for an input it refuses (the caller's fault), anything else is ours.
       const refused = e instanceof Error && e.name === 'CouncilInputError';
-      return { ok: false, error: `verdicts and notes were saved, but the council run did not start: ${e instanceof Error ? e.message : String(e)}`, status: refused ? 400 : 500 };
+      return { ok: false, error: `verdicts and notes were saved, but the council run did not start: ${why}`, status: refused ? 400 : 500 };
     }
   }
   return res;

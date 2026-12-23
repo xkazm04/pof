@@ -297,6 +297,22 @@ describe('submit', () => {
     expect(listExplorations(g)[0].rounds.map((r) => r.id)).toContain(roundId);
   });
 
+  it('a council run that cannot be recorded is stopped, and the answer says so', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const other = must(openExploration(g, 'look.art', 'Which style?', { now: T0 }));
+    runningRuns();
+    const more = { direction: 'More', preset: PRESET, kind: 'text' as const };
+    const { councilRunId } = must(submit(g, { explorationId: ex.id, verdicts: [], more }));
+    // The same run id a second time: the record is refused by its primary key after the seats have started.
+    port.startCouncilRun.mockReturnValue({ ...port.startCouncilRun.mock.results[0].value });
+    const r = submit(g, { explorationId: other.id, verdicts: [], more });
+    expect(r.ok).toBe(false);
+    expect(port.stopCouncilRun.mock.calls).toEqual([[councilRunId]]);
+    if (!r.ok) expect(r.error).toMatch(/could not be recorded, so it was stopped/);
+  });
+
   it('a note travels with a pick: stored on the exploration and appended to the decision answer', () => {
     const g = freshGame();
     onboard(g);
