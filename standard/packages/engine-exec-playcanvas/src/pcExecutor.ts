@@ -87,6 +87,7 @@ import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshDecode, MeshLayout, UnskinnedLayout,
   PassStats, RenderWorld, ResourceBatch, ResourceLedger, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
+import { openErrorScopes, type ErrorScopes } from './errorScopes.ts';
 import { createBatchGate, createLives } from './lives.ts';
 import {
   PINNED_PLAYCANVAS, deviceContextLost, initWebgpuDevice, layerForwardDrawCalls, limitWebglMipLevels, loseWebglContext, releaseTextureSources,
@@ -204,19 +205,10 @@ function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
-/** Pops `n` error scopes and answers the first error, or undefined. Never rejects: a rejected pop is an error with its reason. */
-function popScopes(dev: GPUDevice, n: number): Promise<string | undefined> {
-  const pops: Promise<string | undefined>[] = [];
-  for (let i = 0; i < n; i++) {
-    let p: Promise<GPUError | null>;
-    try {
-      p = dev.popErrorScope();
-    } catch (e) {
-      p = Promise.reject(e);
-    }
-    pops.push(p.then((e) => (e ? e.message : undefined), (e: unknown) => `popErrorScope rejected: ${message(e)}`));
-  }
-  return Promise.all(pops).then((all) => all.find((x) => x !== undefined));
+/** The error scopes of one operation on WebGPU; undefined on WebGL2. */
+function scopesOf(g: Gpu): ErrorScopes | undefined {
+  const dev = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
+  return dev && openErrorScopes(dev);
 }
 
 function shaderMaterial(layout: MeshLayout, ids: boolean): ShaderMaterial {
@@ -856,9 +848,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     const held = { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() };
     const checked = ledger.check(b, held, { maxTextureSize: g.maxTextureSize, textureTargets: g.textureTargets });
     if (!checked.ok) return checked;
-    const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
-    gpuDevice?.pushErrorScope('out-of-memory');
-    gpuDevice?.pushErrorScope('validation');
+    const scopes = scopesOf(g);
     let staged: ReturnType<typeof stageResources<PcMesh, PcMaterial, PcTexture>>;
     let errors: Promise<string | undefined> | undefined;
     const created = new Map<number, PcTexture>();
@@ -886,7 +876,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       }
     } finally {
       // Popped whatever happened, so no scope is left pushed.
-      if (gpuDevice) errors = popScopes(gpuDevice, 2);
+      errors = scopes?.close();
     }
     let gpuError: string | undefined;
     if (errors) {
@@ -1044,9 +1034,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       // As in Poof's WebGL2 backend: a drawing buffer the browser made smaller would cut the frame off at its edge.
       const { drawingBufferWidth: bw = w, drawingBufferHeight: bh = h } = g.glContext ?? {};
       if (bw < w || bh < h) return notDrawn(f.frame, `the browser gave the canvas a ${bw}x${bh} drawing buffer for a ${w}x${h} frame`);
-      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
-      gpuDevice?.pushErrorScope('out-of-memory');
-      gpuDevice?.pushErrorScope('validation');
+      const scopes = scopesOf(g);
       let error: Promise<string | undefined> | undefined;
       try {
         last = colourPass(g, world!, f, null, false);
@@ -1057,7 +1045,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         dropFrameObjects(g);
         return notDrawn(f.frame, `PlayCanvas failed to draw the frame: ${message(e)}`);
       } finally {
-        if (gpuDevice) error = popScopes(gpuDevice, 2);
+        error = scopes?.close();
       }
       // A WebGPU error (no memory, or a call it refused) surfaces after this call returns: it is kept for stats().lastRenderError under the
       // number of the frame that was submitted, and only while no newer render has been issued.
@@ -1087,10 +1075,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       const bad = frameViolation(f, { maxTextureSize: g.maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
-      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
-      gpuDevice?.pushErrorScope('out-of-memory');
-      gpuDevice?.pushErrorScope('validation');
-      let scopes: Promise<string | undefined> | undefined;
+      const scopes = scopesOf(g);
+      let gpuError: Promise<string | undefined> | undefined;
       let t: Targets;
       try {
         if (!targets || targets.width !== w || targets.height !== h) {
@@ -1112,7 +1098,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         dropFrameObjects(g);
         throw new Error(`capture failed: ${message(e)}`);
       } finally {
-        if (gpuDevice) scopes = popScopes(gpuDevice, 2);
+        gpuError = scopes?.close();
       }
       // WebGL2: the capture's one error check, after its two passes and before the readback is awaited.
       const glError = glErrorOf(g.glContext);
@@ -1122,7 +1108,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       }
       let raw: { color: Uint8Array; ids: Uint32Array };
       try {
-        const [read, scope] = await Promise.race([Promise.all([readTargets(t), scopes]), g.lostRejection]);
+        const [read, scope] = await Promise.race([Promise.all([readTargets(t), gpuError]), g.lostRejection]);
         if (scope !== undefined) throw new Error(scope);
         raw = read;
       } catch (e) {
