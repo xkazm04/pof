@@ -28,7 +28,7 @@ import { runVisualGate, createVisualGate } from './visual-gate';
 import { detectUeGates, deriveUeTestCommand, parseAutomationLog, resolveUeEnv, type UeGateOptions } from './ue-gates';
 import { runUeVisualGate, createUeVisualGate } from './ue-visual-gate';
 import { isGodotGate, planGodotGate, runGodotGate } from './godot-gates';
-import { runGateCommand, gateTimeoutMs } from './gate-command';
+import { fileStamp, runGateCommand, gateTimeoutMs } from './gate-command';
 
 // ── Gate Execution ──────────────────────────────────────────────────────────
 
@@ -244,10 +244,12 @@ async function runUeTestGate(
   const start = Date.now();
   const abslog = path.join(statePath, `ue-tests-${iteration}.log`);
   const command = deriveUeTestCommand(env, gate.filter ?? 'Project', abslog);
+  const before = fileStamp(abslog);
   await runGateCommand(command, cwd, gateTimeoutMs(gate.type));
-  // Judge by the abslog UE wrote, NOT the exec exit code.
+  // Judge by the abslog UE wrote, NOT the exec exit code - and only when THIS run wrote it: areas of
+  // one pool share the iteration number, so an earlier area's log sits at the same path.
   let logContent = '';
-  try { logContent = fs.readFileSync(abslog, 'utf-8'); } catch { /* missing log → unverifiable below */ }
+  try { if (fileStamp(abslog) !== before) logContent = fs.readFileSync(abslog, 'utf-8'); } catch { /* missing log → unverifiable below */ }
   const verdict = parseAutomationLog(logContent);
   return {
     gate: gate.name,

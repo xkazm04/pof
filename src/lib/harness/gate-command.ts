@@ -5,6 +5,7 @@
  * judges a repair can never be stricter than the gate that asked for it.
  */
 
+import * as fs from 'fs';
 import { exec } from 'child_process';
 import { killProcessTree } from './claude-session';
 import type { VerificationGate } from './types';
@@ -19,6 +20,19 @@ export const ENGINE_GATE_TIMEOUT_MS = 30 * 60 * 1000;
 /** How long a gate of this type may run before it is stopped. */
 export function gateTimeoutMs(type: VerificationGate['type'] | undefined): number {
   return type?.startsWith('ue-') || type?.startsWith('godot-') ? ENGINE_GATE_TIMEOUT_MS : DEFAULT_GATE_TIMEOUT_MS;
+}
+
+/**
+ * How an evidence file looks right now. Taken before and after a run: the same stamp means this
+ * run did not write it, so whatever it says was said by an earlier run at the same path.
+ */
+export function fileStamp(filePath: string): string | null {
+  try {
+    const s = fs.statSync(filePath);
+    return `${s.mtimeMs}:${s.size}`;
+  } catch {
+    return null;
+  }
 }
 
 export interface GateCommandResult {

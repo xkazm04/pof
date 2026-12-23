@@ -21,7 +21,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { VISUAL_GATE_MODULES, HARNESS_LAB_READY_TESTID } from './visual-modules';
-import { runGateCommand } from './gate-command';
+import { fileStamp, runGateCommand } from './gate-command';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -324,6 +324,8 @@ export async function executeVisualGate(
     generateVisualCheckScript(screenshotDir, baselineDir, VISUAL_GATE_MODULES, cfg),
   );
 
+  const resultPath = path.join(screenshotDir, 'result.json');
+  const before = fileStamp(resultPath);
   const run = await runGateCommand(
     `npx playwright test "${scriptPath}" --reporter=line --timeout=180000`,
     projectPath,
@@ -332,10 +334,10 @@ export async function executeVisualGate(
   const durationMs = Date.now() - start;
   const combinedOutput = [run.stdout, run.stderr].filter(Boolean).join('\n');
 
-  const resultPath = path.join(screenshotDir, 'result.json');
+  // Areas of one pool share the iteration number, so an earlier area's result sits at this path.
   let parsed: VisualGateResult | null = null;
   try {
-    if (fs.existsSync(resultPath)) parsed = JSON.parse(fs.readFileSync(resultPath, 'utf-8'));
+    if (fileStamp(resultPath) !== before) parsed = JSON.parse(fs.readFileSync(resultPath, 'utf-8'));
   } catch { /* parse error → fall through */ }
 
   if (parsed) {
