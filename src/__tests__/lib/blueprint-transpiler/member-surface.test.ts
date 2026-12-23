@@ -77,6 +77,14 @@ describe('the parent class decides what compiles', () => {
     expect(r.headerCode).not.toContain('UThing();');
   });
 
+  it('includes a project base class by the file name Unreal gives it, and says that it is a guess', () => {
+    const r = transpile([], { ParentClass: 'ADoorBase' });
+    expect(r.includes).toEqual(['CoreMinimal.h', 'DoorBase.h', 'ADoor.generated.h']);
+    expect(r.warnings.map((w) => w.message).join()).toMatch(/"ADoorBase".*"DoorBase\.h"/);
+    // Without a class prefix there is no file name to derive.
+    expect(transpile([], { ParentClass: 'Doorish' }).includes).toEqual(['CoreMinimal.h', 'ADoor.generated.h']);
+  });
+
   it('overrides the widget events by their native names and refuses events the class does not have', () => {
     const tick = (parent: string) => transpile([node('t', 'K2Node_Event', [exec('then', 'out')], { MemberName: 'Tick' })], { ParentClass: parent });
     expect(tick('UUserWidget').headerCode).toContain('virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;');

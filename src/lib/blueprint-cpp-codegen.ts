@@ -155,6 +155,15 @@ export function generateCppFromBlueprint(
   const parentInclude = parentIncludeFor(parentClass, isComponent);
   if (parentInclude) {
     includes.add(parentInclude);
+  } else if (/^[AU][A-Z]\w*$/.test(parentClass)) {
+    // A project class. Unreal names its header after the class without the prefix;
+    // with no include at all the generated class certainly does not compile.
+    const guess = `${parentClass.slice(1)}.h`;
+    includes.add(guess);
+    warnings.push({
+      message: `"${parentClass}" is not an engine class known here, so its header was taken to be "${guess}". Correct the #include if the file has another name or folder.`,
+      severity: 'warning',
+    });
   } else {
     warnings.push({
       message: `No known header for parent class "${parentClass}" — add its #include to the generated header `
