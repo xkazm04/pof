@@ -107,6 +107,20 @@ decision, tech, spend and economy rooms write the same grammar through `rooms/re
 History: opening a room or a record pushes an entry; `[` and `]` replace it; Esc always goes one layer up (record, room,
 plan), whatever was visited before.
 
+## L1: a room
+
+`rooms/RoomPage.tsx` draws the rail and, beside it, `RoomBody` (a list, the economy ledger or a report) or `EmptyRoom`.
+A room nothing measures offers a request for the agent; an address that names no room of the game offers none.
+
+- **One index per collection** (`rooms/model/visibleIds.ts`, `roomIndex`), shared by the room and the record page's pager.
+- **What a filter offers is what the list holds.** Acts head a story room and are not rows of it (`storyEntries`), so they
+  are not counted. A value is worded by `filterWords` (`rooms/model/columns.ts`), in the form and on the tag alike.
+- **The keys walk `data-pick`** (`rooms/useRoomKeys.ts`): the number of a record in its list. Each one takes the focus, also
+  a record without a page, and the scroller's `data-count` tells End where the list stops. A run of small marks is one
+  Tab stop (`data-marks`, `data-mark`).
+- **A hint is `data-hint`** (`rooms/parts/useHint.tsx`), never `title`: it shows under the pointer and on a control the
+  keyboard reaches. With `data-hint-clip` it speaks only when the words are cut off.
+
 ## L2: a record of any kind
 
 Every row of every room opens a record. A kind is four files:
@@ -171,8 +185,10 @@ The Hall writes the owner's decisions, and no door it writes through has an undo
 
 Tiles are fitted by the measured width of their words (`plan/planFit.ts`, `plan/detailFit.ts`): a part that does not fit
 whole is said shorter or left out, nothing is cut. During a gesture one transform is written; the building is redrawn at
-rest. There is no entrance animation: the first painted frame has every name and number. The stage clips
-(`overflow: clip`) and moves itself: what the keyboard reaches off the stage is brought into view by the plan.
+rest. Two fingers zoom on a touch screen (the stage turns the browser's pinch off). There is no entrance animation: the first painted frame has every name and number. The stage clips
+(`overflow: clip`) and moves itself: what the keyboard reaches off the stage is brought into view by the plan. It is one Tab
+stop, on the room last visited, or on the Hall when that room is gone. A live refresh keeps a zoom the owner chose.
+`plan/seen.ts` marks what changed in a room since it was last opened, by whatever way.
 
 ## Keys and Find
 
