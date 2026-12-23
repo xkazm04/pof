@@ -3,8 +3,10 @@
  * Game run hygiene (docs/agents/run-hygiene.md).
  *   node scripts/runs/game-runs.mjs footprint <game-id>
  *   node scripts/runs/game-runs.mjs close <game-id> <run-id>
- * A run lives in ~/.pof/games/<game-id>/runs/<run-id>/{scratch,deliverables}. Close deletes scratch/ and removes the
- * run's worktrees (listed in <run>/worktrees.json as absolute paths) once each is clean; branches stay.
+ * A run lives in ~/.pof/games/<game-id>/runs/<run-id>/{scratch,deliverables}. Close removes the run's worktrees (listed
+ * in <run>/worktrees.json as absolute paths, or made inside scratch/) once each is clean, then deletes scratch/; branches
+ * stay. A worktree with uncommitted changes, or one git cannot read, is kept, and so is the scratch/ around it. Exit 1
+ * when anything was left behind.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,6 +14,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const [cmd, gameId, runId] = process.argv.slice(2);
+/** An id is one folder name. Anything that climbs or nests would point close at a folder outside the run. */
+const isId = (s) => !/[\\/:]/.test(s) && !/^[. ]*$/.test(s);
+if (gameId && !isId(gameId)) { process.stderr.write(`not a game id: ${gameId}\n`); process.exit(1); }
 const GAME_AREA = gameId ? path.join(os.homedir(), '.pof', 'games', gameId) : '';
 const out = (s = '') => process.stdout.write(`${s}\n`);
 const fail = (s) => { process.stderr.write(`${s}\n`); process.exit(1); };
@@ -71,26 +76,52 @@ function isFinished(r) {
   try { return Boolean(JSON.parse(fs.readFileSync(st, 'utf8')).finishedAt); } catch { return false; }
 }
 
+/** Linked worktrees under `dir` (their .git is a file), without following links. */
+function worktreesIn(dir) {
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; }
+  if (entries.some((e) => e.name === '.git' && e.isFile())) return [dir];
+  return entries.filter((e) => e.isDirectory() && e.name !== 'node_modules' && e.name !== '.git').flatMap((e) => worktreesIn(path.join(dir, e.name)));
+}
+
+/** The worktrees worktrees.json lists. A list that cannot be read stops the close: it says what must not be lost. */
+function listedWorktrees(run) {
+  const file = path.join(run, 'worktrees.json');
+  if (!fs.existsSync(file)) return [];
+  let list;
+  try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return fail(`cannot read ${file}: ${e.message}. Nothing was deleted.`); }
+  if (!Array.isArray(list) || list.some((w) => typeof w !== 'string')) return fail(`${file} is not a list of paths. Nothing was deleted.`);
+  return list.map((w) => path.resolve(w));
+}
+
+/** Remove one worktree if it is clean. Returns whether it is gone. */
+function dropWorktree(w) {
+  const st = git(w, 'status', '--porcelain');
+  if (st.status !== 0) { out(`kept worktree ${w}: git could not read it (${(st.stderr || st.error?.message || '').trim().split('\n')[0]})`); return false; }
+  if (st.stdout.trim()) { out(`kept worktree ${w}: uncommitted changes, commit or discard them first`); return false; }
+  const main = path.dirname(path.resolve(w, git(w, 'rev-parse', '--git-common-dir').stdout.trim()));
+  // Without --force, so git itself refuses when a file changed since the look above.
+  const r = git(main, 'worktree', 'remove', w);
+  out(r.status === 0 ? `removed worktree ${w} (branch kept)` : `could not remove ${w}: ${r.stderr.trim()}`);
+  return r.status === 0;
+}
+
 function close() {
   if (!runId) fail('usage: close <game-id> <run-id>');
+  if (!isId(runId)) fail(`not a run id: ${runId}`);
   const run = path.join(GAME_AREA, 'runs', runId);
   if (!fs.existsSync(run)) fail(`no run at ${run}`);
   if (!isFinished(runId)) fail(`${runId} is still running (status.json has no finishedAt): stop it first`);
-  const scratch = path.join(run, 'scratch'); const freed = size(scratch);
-  fs.rmSync(scratch, { recursive: true, force: true });
-  out(`deleted scratch: ${gb(freed)}`);
-  const wtFile = path.join(run, 'worktrees.json');
-  const wts = fs.existsSync(wtFile) ? JSON.parse(fs.readFileSync(wtFile, 'utf8')) : [];
-  for (const w of wts) {
-    if (!fs.existsSync(w)) continue;
-    const dirty = (git(w, 'status', '--porcelain').stdout || '').trim();
-    if (dirty) { out(`kept worktree ${w}: uncommitted changes, commit or discard them first`); continue; }
-    const main = path.dirname(path.resolve(w, (git(w, 'rev-parse', '--git-common-dir').stdout || '').trim()));
-    const r = git(main, 'worktree', 'remove', '--force', w);
-    out(r.status === 0 ? `removed worktree ${w} (branch kept)` : `could not remove ${w}: ${r.stderr.trim()}`);
-  }
+  const scratch = path.join(run, 'scratch');
+  const listed = listedWorktrees(run);
+  // Worktrees first: one made inside scratch/ would otherwise go with it, uncommitted work included.
+  const left = [...new Set([...listed, ...worktreesIn(scratch)])].filter((w) => fs.existsSync(w) && !dropWorktree(w));
+  const inScratch = left.filter((w) => w.toLowerCase().startsWith((scratch + path.sep).toLowerCase()));
+  if (inScratch.length) out(`kept scratch: it holds ${inScratch.join(', ')}`);
+  else { const freed = size(scratch); fs.rmSync(scratch, { recursive: true, force: true }); out(`deleted scratch: ${gb(freed)}`); }
   const keep = path.join(run, 'deliverables');
   out(`kept deliverables: ${fs.existsSync(keep) ? gb(size(keep)) : 'none'}`);
+  if (left.length) process.exit(1);
 }
 
 if (!gameId) fail('usage: game-runs.mjs footprint|close <game-id> [run-id]');

@@ -35,8 +35,9 @@ When the run's deliverables are in (or the owner stops it), the director closes 
 node scripts/runs/game-runs.mjs close <game-id> <run-id>
 ```
 
-Close deletes `scratch/`, lists what `deliverables/` keeps, and removes the run's git worktrees once each one has no
-uncommitted changes (the branches stay). It refuses to touch a run whose supervisor is still running (`status.json`
+Close removes the run's git worktrees once each one has no uncommitted changes (the branches stay), deletes `scratch/`,
+and lists what `deliverables/` keeps. A worktree with uncommitted changes, or one git cannot read, is kept together with
+the `scratch/` it sits in, and close exits 1: commit or discard the changes, then close again. It refuses to touch a run whose supervisor is still running (`status.json`
 without `finishedAt`). Before deleting anything you did not make, look at it.
 
 Check a game's footprint at any time:
