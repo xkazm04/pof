@@ -221,7 +221,13 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
   };
 
   const onStory = (c: Command): boolean => {
-    if (typeof c === "object") return player.chooseAt(c.choice), true;
+    if (typeof c === "object") {
+      // By the path a press takes, over the choices that are up: what a talk moved rides along, and on the ask only the
+      // verdict is there to take. Under a talk none is up.
+      const picked = talking ? undefined : choices.find((x) => x.key === c.choice);
+      if (picked !== undefined) choose(picked.id);
+      return true;
+    }
     const all = pressable();
     const now = root.current === null ? null : deepFocus(root.current);
     if (c === "take") {

@@ -4,6 +4,7 @@ import { playedTake } from "@pof-std/story-engine/gameRoom";
 import { advance, back, choose, forward, movesAhead, type Play } from "@pof-std/story-engine/gameRun";
 import { DEFAULT_PREFS, emptyProfile } from "@pof-std/story-engine/gameSave";
 
+import { askShown, leaving } from "./date/said.ts";
 import { coverOf, standing, type PlayerGame } from "./game.ts";
 import { rollFor } from "./hud/checks.ts";
 import { cuesFor, lineCues, reducedMotion, type How, type ScreenCues } from "./stage/cues.ts";
@@ -249,9 +250,12 @@ export abstract class Story {
   choose(id: string, moves?: readonly Assign[]): void {
     if (this.ripe) this.take(id, moves);
   }
-  private take(id: string, moves?: readonly Assign[]): void {
+  private take(asked: string, moves?: readonly Assign[]): void {
     const p = this.s.play;
-    if (p === undefined || this.page !== "play" || this.s.replay || standing(this.s.game, p)?.line !== undefined) return;
+    const here = standing(this.s.game, p);
+    if (p === undefined || this.page !== "play" || this.s.replay || here?.line !== undefined) return;
+    // On the ask of a heart game the way on is the engine's verdict, however it was asked for: a press, a key or the clock.
+    const [id] = leaving(this.s.game, here, undefined, asked);
     // A checked choice rolls here, once; the roll is kept on the walk, so a reload, back and forward never roll again.
     // The moves of the talk that led on from here before back undid it ride again, unless a talk brings its own.
     const rode = moves ?? movesAhead(p, id);
@@ -259,9 +263,9 @@ export abstract class Story {
     const next = this.landing?.(p, chosen, id, rode) ?? chosen;
     if (next !== p) this.go(next, "play");
   }
-  /** The open choice at this number, from 1. */
+  /** The open choice at this number, from 1; on the ask, only the one that is offered. */
   chooseAt(n: number): void {
-    const c = choicesAt(this.s.game, this.s.play).find((x) => x.key === n);
+    const c = askShown(this.s.game, standing(this.s.game, this.s.play), choicesAt(this.s.game, this.s.play)).find((x) => x.key === n);
     if (c !== undefined) this.choose(c.id);
   }
   back(): void {
