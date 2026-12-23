@@ -87,8 +87,8 @@ function bootstrap(conn: Database.Database): void {
     applySchema(conn, false);
     return;
   }
-  // An upgrade looks at the columns and then adds the missing ones. Scripts and pof-mcp open this
-  // file too, so it holds the write lock from the first look to the version stamp, and asks for the
+  // An upgrade looks at the columns and then adds the missing ones. Scripts and the command-line
+  // harness open this file too, so it holds the write lock from the first look to the version stamp, and asks for the
   // version again once it has the lock: whoever came second finds the work done. The migrations'
   // own transactions become savepoints inside this one.
   conn.transaction(() => applySchema(conn, isBehind())).immediate();

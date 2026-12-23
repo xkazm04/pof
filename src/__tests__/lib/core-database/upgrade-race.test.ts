@@ -1,5 +1,5 @@
 /**
- * The server, the scripts and pof-mcp open the same file. The upgrade asked which columns exist and then
+ * The server, the scripts and the command-line harness open the same file. The upgrade asked which columns exist and then
  * added the missing ones without holding the write lock, so of two processes that met an older database
  * at once, the slower one died on "duplicate column name".
  */
