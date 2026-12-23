@@ -1,7 +1,7 @@
 """
 Convert a rigged .glb to a UE-importable FBX (/diablo W05) — Blender headless.
 
-  blender -b -P scripts/diablo/glb_to_fbx.py -- <in.glb> <out.fbx> [target_height_units]
+  blender -b -P scripts/visual-gen/pof_glb_to_fbx.py -- <in.glb> <out.fbx> [target_height_units]
 
 UE's proven skeletal import in this project is the FBX importer (ardy_import.py). Armature, skin
 weights and the baked animation are exported; no leaf bones (UE rejects the extra joints).

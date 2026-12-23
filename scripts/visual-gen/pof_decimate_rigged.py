@@ -1,7 +1,7 @@
 """
 Budget a RIGGED .glb to a triangle count, keeping its skin (/diablo W05) — Blender headless.
 
-  blender -b -P scripts/diablo/decimate_rigged.py -- <in.glb> <out.glb> <triangle_budget>
+  blender -b -P scripts/visual-gen/pof_decimate_rigged.py -- <in.glb> <out.glb> <triangle_budget>
 
 Image-to-3D services deliver dense meshes (the Zombie: 186k vertices) — right for generation, wrong
 for a runtime. The registry standard (asset-class-poly-budgeting) is followed literally: the budget

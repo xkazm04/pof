@@ -1,7 +1,7 @@
 """
 Prerendered-sprite render of a rigged .glb (/diablo W04, decision D16) — Blender headless.
 
-  blender -b -P scripts/diablo/sprite_render.py -- <in.glb> <out_dir> [--size 96] [--frame 1] [--render 384]
+  blender -b -P scripts/visual-gen/pof_sprite_render.py -- <in.glb> <out_dir> [--size 96] [--frame 1] [--render 384]
 
 Diablo I's look is PRERENDERED: 3D models rendered from ONE fixed diagonal camera and reduced to
 sprite resolution. A text-to-image prompt cannot reach it (W03: 0/5). This renders the model the
