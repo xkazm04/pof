@@ -14,7 +14,7 @@
  * Client-safe: wire types only.
  */
 import type { ReviewThoughtBody } from '@pof-std/contracts';
-import { VOICE_GATE_HEADER } from '@/components/workroom/gate';
+import { VOICE_GATE_HEADER } from '@/lib/voice/gateHeader';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { err, ok, type Result } from '@/types/result';

@@ -18,10 +18,11 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { unknownHostReason } from '@/lib/api-auth';
+import { VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
 
-export const GATE_HEADER = 'x-voice-gate';
+export const GATE_HEADER = VOICE_GATE_HEADER;
 /** A page token lives 10 minutes; the room refreshes it at half-life. */
-export const GATE_TTL_MS = 10 * 60 * 1000;
+export const GATE_TTL_MS = VOICE_GATE_TTL_MS;
 
 // One secret per server PROCESS, not per module instance: the dev server can evaluate this module more than once
 // (one copy per route bundle after a hot reload), and a token minted by one gate route must verify in another.

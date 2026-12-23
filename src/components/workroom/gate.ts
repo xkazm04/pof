@@ -3,14 +3,14 @@
 /**
  * The human gate as a page uses it. A gated page (Voice, Art) holds a short-lived token that the server mints only for
  * a browser's own fetch; the token is refreshed at half its life, and each owner verdict
- * carries it in `x-voice-gate`. The server side is `@/lib/voice/gate` (node:crypto, so it cannot be imported here):
- * keep the header and the lifetime in step with `GATE_HEADER` / `GATE_TTL_MS` there; `voiceRoom.test.tsx` pins both.
+ * carries it in `x-voice-gate`. The server side is `@/lib/voice/gate` (node:crypto, so it cannot be imported here);
+ * the header and the lifetime both sides use are in `@/lib/voice/gateHeader`, and `voiceRoom.test.tsx` pins them.
  */
 import { useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
+import { VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
 
-export const VOICE_GATE_HEADER = 'x-voice-gate';
-export const VOICE_GATE_TTL_MS = 10 * 60 * 1000;
+export { VOICE_GATE_HEADER, VOICE_GATE_TTL_MS };
 
 /** The token (null until minted), or why there is none. */
 export interface GateState { token: string | null; error: string | null }
