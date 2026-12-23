@@ -35,6 +35,7 @@ const page = (key: string) => { const p = buildL2Page(read(), 'pipeline', key); 
 beforeAll(() => {
   put(ROOT, 'Assets/Art/lantern.png');
   put(ROOT, 'Assets/Audio/hum.ogg');
+  put(ROOT, 'docs/tides.md');
   put(pofGameDir(G), 'concepts/lantern-sketch.png');
   fs.writeFileSync(path.join(ROOT, 'pof.game.json'), JSON.stringify({ format: 'pof.game/1', id: G, title: 'Lantern Bay', engine: { kind: 'unity' } }));
   ok(registerGame(ROOT));

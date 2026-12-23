@@ -334,8 +334,8 @@ Every problem gets \`action: { who, what, needsHuman, choices }\`. Set \`needsHu
 Attach machine-written results (test reports, build logs, evidence JSON) to their decision.
 - Settled decision: \`{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }\`.
 - Otherwise: \`{ op: "addEvidence", dimension, name, passed, runRef?, checked? }\`.
-\`checked\` is when the check ran. Older than what it covers: say so in \`name\` and open a problem.
-Rerun a check under the same \`name\`: while any check's newest result fails, the decision is not proven.
+\`checked\` is when the check ran; older than what it covers: open a problem.
+Rerun a check under the same \`name\` (no date or run number in it): while any check's newest result fails, the decision is not proven. \`runRef\` names the report or log: without a file Poof can read, a pass is only reported.
 
 ## (f) Import assets
 A file has one of two homes; \`pof_game_where\` names both folders.
@@ -347,7 +347,7 @@ Import both with \`{ op: "importAssets", assets: [{ id, name, category?, stage?,
 A picture, clip, recording or model a record page shows is registered with \`media\`, its facts measured at ingest: \`{ type: image|gif|audio|video|model, basis: real|derived, from, for?: { node, id, stage? }, kind?, frames?, durationMs?, poster?, peaks?, w?, h?, bytes?, timing?, text?, temp?, concept? }\`. \`for\` names the room (\`node\`), its row (\`id\`) and the stage it is evidence of (\`concept\`, \`ingame\`, \`animation\`, \`voice\`); \`peaks\` (0..1) are the waveform of a recording. Derived files (GIF cuts) go in Poof's folder under \`media/\`.
 
 ## (g) Mark what does not apply
-For a decision that does not fit this game, write \`{ op: "writeDecision", dimension, action: "na", reason }\`, the reason in one line.
+For a decision that does not fit this game, write \`{ op: "writeDecision", dimension, action: "na", reason }\`.
 
 ## (h) Ask in chat, one question at a time
 After drafting, ask in chat about decisions no file answers, one question per message, starting with the dominant item \`poof_status_get\` names. Mark the one you are asking with \`action: "ask"\`. When they answer, write \`action: "confirm"\` with \`value\` and \`source: "chat"\`. Never ask what a file already answers; propose it instead.
@@ -373,7 +373,7 @@ Never restate what Poof derives: decisions by state, problems, evidence freshnes
 ## The game's records
 What the game is made of (items, enemies, levels, tracks: whatever it has) goes into collections you name in its own words. Poof draws a room for each collection and a page for each record.
 \`{ op: "setRecords", collection: "<slug>", label, one?, group?, about?, parts?: ["Concept", "Model", "Prefab"], records: [{ id, name, category?, tags?, summary?, image?, files?, links?, data?, parts?, source? }] }\`
-- \`parts\` are the steps every record goes through, in order. A record reports each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names what shows it (a test, a capture). A part you do not know stays out: it reads unknown, not missing. No parts: give the record a \`state\`.
+- \`parts\` are the steps every record goes through, in order. A record reports each: \`{ "Model": { state: done|partial|todo|na, note?, proof?, data? } }\`. \`proof\` names the file showing it. A part you do not know stays out: it reads unknown, not missing. No parts: give the record a \`state\`.
 - \`data\` is free: the values the game itself uses, under its own names. Short values become columns and filters. \`links: [{ collection, id, why? }]\` join records.
 - \`files\` and \`image\` are paths (f). The answer's \`notFound\` names those in neither folder: fix them.
 - A field left out stays, \`null\` clears it. At most 500 records a call. \`group\`: equipment, story, assets, gameplay or core.

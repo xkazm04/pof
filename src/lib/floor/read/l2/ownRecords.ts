@@ -8,6 +8,7 @@ import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, JsonObject, RecordFile, StoredPart } from '@/lib/game-status/recordShape';
+import { fileReader, partProof } from '@/lib/game-status/proof';
 import { compact, dayWords, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { namedImagePath } from '../l0/snapshotAreas';
@@ -28,11 +29,12 @@ const filed = ({ media }: L2Ctx, own: OwnRoom, id: string, part?: string): Recor
 const dataBlocks = (data: JsonObject | undefined): Block[] => (data ? plainBlocks(data) : []);
 
 function stepOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord, part: CollectionPart, p: StoredPart | undefined, extra?: boolean): PipelineStep {
+  const file = fileReader(ctx.game.id, { gameRoot: ctx.game.root });
   const files = looksOf(ctx.game, filed(ctx, own, r.id, part.id)), blocks = [...stageBlock(files), ...dataBlocks(p?.data), ...fileBlocks(files)];
   const reason = p?.note ?? (!p ? 'Nobody has reported on it yet.' : p.state === 'todo' ? 'Not started.' : p.state === 'na' ? 'This one does not need it.' : p.state === 'done' ? 'Done, by its writer\u2019s word.' : 'Started. What is still open is not recorded.');
   return compact({
     name: part.label, state: partCoverage(p), reason, purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
-    reported: p ? { words: reportedWords(p), proven: p.state === 'done' && !!p.proof } : undefined,
+    reported: p ? { words: reportedWords(p, file), proven: partProof(p, file).proven } : undefined,
   });
 }
 

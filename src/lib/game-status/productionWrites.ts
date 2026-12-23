@@ -69,7 +69,16 @@ function storeBody(db: Database.Database, gameId: string, json: string, who: str
   touchMeta(db, gameId, at);
 }
 
-export interface ProductionWriteResult { changed: string[]; historyId?: number }
+export interface ProductionWriteResult {
+  changed: string[]; historyId?: number;
+  /** Said when this write reports achievements built: no such report counts as proven. */
+  notProven?: string;
+}
+
+function achievementsNotProven(given: readonly string[], body: Body): { notProven?: string } {
+  const built = given.includes('achievements') ? body.achievements?.items.filter((a) => a.stages.implemented === 'done').length ?? 0 : 0;
+  return built ? { notProven: `Recorded. ${built} of the achievements are reported built, and Poof shows them as reported, not proven: an achievement has no field that names a file.` } : {};
+}
 
 export function setProduction(gameId: string, input: ProductionInput, opts: WriteOpts = {}): WriteResult<ProductionWriteResult> {
   return run<ProductionWriteResult>(gameId, opts, (db, at) => {
@@ -95,7 +104,7 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'production-set', what: `Production set: ${changed.length ? changed.join(', ') : 'unchanged parts rewritten'} (${counts})`,
     });
-    return { value: { changed, historyId }, changed: true };
+    return { value: { changed, historyId, ...achievementsNotProven(given, body) }, changed: true };
   });
 }
 

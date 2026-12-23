@@ -25,7 +25,7 @@ import { z } from 'zod';
 import { builtInGame } from '@/lib/games/registry';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
-import { latestChecks, unprovenReasons } from './proof';
+import { fileReader, latestChecks, unprovenReasons, wireDimension, type ProofRead } from './proof';
 import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
 import { homeOf, placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
 import { AssetMediaSchema } from './assetMedia';
@@ -38,6 +38,8 @@ export interface WriteOpts {
   db?: Database.Database;
   /** Default `new Date()`. Every timestamp of one write is this instant. */
   now?: Date;
+  /** Tests: the folders a named file is looked for in. Default: the game's own and Poof's area for it. */
+  places?: PlacesDeps;
 }
 
 /** A pending inbox item the agent has not settled expires after this. */
@@ -210,14 +212,20 @@ function evidenceOf(v: unknown): EvidenceInput {
   return { name: text(e.name, 'evidence.name', true), runRef: text(e.runRef, 'evidence.runRef'), checked: text(e.checked, 'evidence.checked'), passed: e.passed };
 }
 
+/** A decision's checks read as the snapshot reads them: stored ids through `wireDimension`, oldest first. */
+function evidenceOn(db: Database.Database, gameId: string, dimension: string): (EvidenceRow & { rid: number })[] {
+  const rows = db.prepare('SELECT rowid AS rid, * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(gameId) as (EvidenceRow & { rid: number })[];
+  return rows.filter((e) => wireDimension(e.dimension) === dimension);
+}
+
 /** Why the decision's checks do not prove it, as they stand now (`./proof`). */
-function whyUnproven(db: Database.Database, gameId: string, dimension: string): string[] {
-  const rows = db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? AND dimension = ? ORDER BY at, rowid').all(gameId, dimension) as EvidenceRow[];
-  return unprovenReasons(latestChecks(rows, (id) => id).get(dimension) ?? []);
+function whyUnproven(db: Database.Database, gameId: string, dimension: string, file: ProofRead): string[] {
+  return unprovenReasons(latestChecks(evidenceOn(db, gameId, dimension), wireDimension).get(dimension) ?? [], true, file);
 }
 
 /** What a write tells the agent when its passing check does not make the decision proven. */
-const notProvenYet = (why: readonly string[]) => `Recorded, but not proven yet. ${why.join(' ')}`;
+const notProvenYet = (why: readonly string[]) => `Recorded, but not proven yet. ${why.join(' ')}`
+  + ' A pass is proof when it names a report or log file in the game\'s folder or Poof\'s (runRef) and every check of the decision passes.';
 
 export interface DecisionResult {
   dimension: string;
@@ -297,7 +305,7 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
         insertEvidence(db, gameId, dimension, ev, at);
         // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
         next.state = cur.state === 'locked' ? 'locked' : ev.passed ? 'evidenced' : 'confirmed';
-        why = whyUnproven(db, gameId, dimension);
+        why = whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places));
         line = !ev.passed
           ? { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state, what: `Evidence failed: ${label} (${ev.name})` }
           : why.length
@@ -391,7 +399,7 @@ export function fixProblem(gameId: string, input: { id: string; by?: string; not
 }
 
 /** Record a check's result against a decision without moving its state (`writeDecision` action `evidence` moves it). */
-export function addEvidence(gameId: string, input: { dimension: string; name: string; runRef?: string; checked?: string; passed: boolean; by?: string }, opts: WriteOpts = {}): WriteResult<{ historyId: number }> {
+export function addEvidence(gameId: string, input: { dimension: string; name: string; runRef?: string; checked?: string; passed: boolean; by?: string }, opts: WriteOpts = {}): WriteResult<{ historyId: number; notProven?: string }> {
   return run(gameId, opts, (db, at) => {
     const dimension = dimensionOf(input?.dimension);
     const ev = evidenceOf(input);
@@ -401,7 +409,8 @@ export function addEvidence(gameId: string, input: { dimension: string; name: st
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'evidence-added', dimension, what: `Evidence ${ev.passed ? 'passed' : 'failed'}: ${ev.name}${ev.runRef ? ` ${ev.runRef}` : ''}`,
     });
-    return { value: { historyId }, changed: true };
+    const why = ev.passed ? whyUnproven(db, gameId, dimension, fileReader(gameId, opts.places)) : [];
+    return { value: { historyId, ...(why.length ? { notProven: notProvenYet(why) } : {}) }, changed: true };
   });
 }
 
@@ -678,8 +687,8 @@ function failedCheck(db: Database.Database, gameId: string, gate: string, seen: 
     const e = db.prepare('SELECT rowid AS rid, * FROM gs_evidence WHERE game_id = ? AND rowid = ?').get(gameId, Number(key)) as (EvidenceRow & { rid: number }) | undefined;
     if (!e) refuse(`no check ${JSON.stringify(gate)} for ${gameId}`, 404);
     if (e.passed) refuse('that check passed; there is nothing to review', 409);
-    const newest = db.prepare('SELECT rowid AS rid FROM gs_evidence WHERE game_id = ? AND dimension = ? AND name = ? ORDER BY at DESC, rowid DESC LIMIT 1').get(gameId, e.dimension, e.name) as { rid: number };
-    if (newest.rid !== e.rid) refuse('there is a newer result for this check; read it first', 409);
+    const newest = evidenceOn(db, gameId, wireDimension(e.dimension)).filter((x) => x.name === e.name).at(-1);
+    if (newest?.rid !== e.rid) refuse('there is a newer result for this check; read it first', 409);
     return { title: e.name, dimension: currentDimensionId(e.dimension) };
   }
   if (builtInGame(gameId)?.records !== 'all' || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'judge_verdicts'").get()) refuse(`${gameId} has no judge reviews`, 404);

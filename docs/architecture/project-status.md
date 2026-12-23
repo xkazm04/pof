@@ -117,6 +117,27 @@ kinds, engines or genres is assumed. Poof draws one room for each collection and
 Readers: `src/lib/floor/read/ownRecords.ts` and its three layers ([floor-plan.md](floor-plan.md)). The stored catalogs of the two
 built-in games are another, older store (`src/lib/records/`); a registered game has none.
 
+## Proven
+
+The writer's word proves nothing: a claim is **proven** only while it names a file that `places.ts` resolves in one of
+the game's two homes. It is derived on every read (`proof.ts` `unprovenReasons` and `partProof`, over
+`src/lib/floor/read/proofFile.ts`), so old rows are treated the same and a file that comes back counts again.
+Everything else stays recorded and reads as **reported**, with its reason: `names no file`, or
+`the file is not there: <path>`. The write still succeeds and its answer says what is missing (`notProven`).
+
+| Claim | Where the file is named | How it reads without one |
+|---|---|---|
+| a decision's passing check | `runRef` (one readable file among the passing checks is enough) | the decision reads `confirmed` |
+| a record's part reported `done` | `proof` | `reported.proven` is false, and its words say why |
+| an achievement reported built | no field | never proven: the plan counts it as reported (`achievementsArea`) |
+
+A reference may carry a line, a range or an anchor (`a.json:12`, `a.md#part`, `test_x.py::case`), stand inside a
+sentence, or be an absolute path inside one of the two homes. A URL or a command line is not a file. A word with no
+`/` and no extension counts only when it is the whole reference.
+
+Readiness, the areas (rooms and tiles), the Hall and the decision page all read the snapshot's state, so they count
+one thing (`proven-needs-file.test.ts`).
+
 ## Two homes for files
 
 | Home | Folder | What | Rule |
@@ -202,7 +223,9 @@ facts themselves. An agent has no reason to write one today.
   that result) until the same check passes, the owner marks it reviewed, or the decision is "not needed".
   - **Reviewed** closes the Hall item only. The owner looked, and the check still fails, so the decision stays unproven.
   - The `evidence` action answers the state as it reads, and `notProven` when its pass does not prove the decision;
-    its history line is then `evidence-added`, not `proven`.
+    its history line is then `evidence-added`, not `proven`. `addEvidence` of a pass answers `notProven` the same way.
+- **Proven needs a file Poof can read** ("Proven" below). A decision stored `evidenced` with no passing check that names
+  one reads `confirmed`, with the reason in `unproven`.
 - **Readiness** over the decisions that apply (every state but `na`): settled = confirmed + locked + evidenced,
   proven = evidenced, `pct = readinessPct(settled, proven, total)` = (settled + proven) / (2 x total), rounded half to even.
 - **Ranking** of open problems: blocked before attention, then `PROBLEM_IMPACT` by kind (a kind not in the table ranks

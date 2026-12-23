@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import {
   INBOX_TTL_MS, SUPERSEDED_NOTE, ackInbox, addEvidence, expireInbox, fixProblem, importAssets, listInbox, openProblem,
   recordOwnerAction, setMeta, writeDecision,
 } from '@/lib/game-status/writes';
+import { dropReports, keptReport } from '@/__tests__/helpers/keptReport';
 import { subscribeStatus } from '@/lib/game-status/events';
 
 let n = 0;
@@ -14,6 +15,7 @@ let n = 0;
 const freshGame = () => `gs-w-${process.pid}-${Date.now().toString(36)}-${++n}`;
 
 const db = () => getStatusDb();
+afterAll(dropReports);
 const count = (table: string, gameId: string) => (db().prepare(`SELECT count(*) AS c FROM ${table} WHERE game_id = ?`).get(gameId) as { c: number }).c;
 const decision = (gameId: string, dim: string) => db().prepare('SELECT * FROM gs_decisions WHERE game_id = ? AND dimension = ?').get(gameId, dim) as Record<string, string | null> | undefined;
 const inbox = (id: string) => db().prepare('SELECT * FROM gs_inbox WHERE id = ?').get(id) as Record<string, string | null>;
@@ -246,7 +248,7 @@ describe('validation', () => {
     onboard(g);
     expect(writeDecision(g, { dimension: 'play.loop', action: 'evidence', evidence: { name: 'Bot run', passed: true } })).toMatchObject({ ok: false, status: 409 });
     writeDecision(g, { dimension: 'play.loop', action: 'confirm', value: 'Explore, solve, earn' });
-    expect(writeDecision(g, { dimension: 'play.loop', action: 'evidence', evidence: { name: 'Bot run', runRef: '#345', passed: true } })).toMatchObject({ ok: true, data: { state: 'evidenced' } });
+    expect(writeDecision(g, { dimension: 'play.loop', action: 'evidence', evidence: { name: 'Bot run', runRef: keptReport(g), passed: true } })).toMatchObject({ ok: true, data: { state: 'evidenced' } });
     expect(writeDecision(g, { dimension: 'play.loop', action: 'evidence', evidence: { name: 'Bot run', runRef: '#346', passed: false } })).toMatchObject({ ok: true, data: { state: 'confirmed' } });
   });
 

@@ -6,7 +6,8 @@
  *  - Effective state: an open `blocked` problem shows its decision as `blocked`; any open problem on a `proven`
  *    decision, or a check of it whose newest result fails (`./proof`), shows it as `confirmed` (the proof does not
  *    stand). All are derived, never stored, so fixing the problem or passing the check restores the decision with no
- *    second write. `unproven` says which check fails.
+ *    second write. So does a stored `evidenced` with no passing check that names a file Poof can read. `unproven` says
+ *    which check fails or what is missing.
  *  - Readiness over the decisions that apply (every state but `na`): settled = confirmed + locked + evidenced,
  *    proven = evidenced, pct = `readinessPct` = (settled + proven) / (2 x total), rounded half to even.
  *  - Ranking of open problems: blocked before attention, then `PROBLEM_IMPACT` by kind, then oldest first (then id).
@@ -24,13 +25,14 @@
  */
 import type Database from 'better-sqlite3';
 import {
-  DEFAULT_DIMENSIONS, DIMENSION_RENAMES, MilestoneSchema, PROBLEM_IMPACT, RETIRED_DIMENSIONS, STATUS_RANKING_RULE,
+  DEFAULT_DIMENSIONS, MilestoneSchema, PROBLEM_IMPACT, STATUS_RANKING_RULE,
   STATUS_SNAPSHOT_FORMAT, StatusViewSchema, UNLISTED_PROBLEM_IMPACT, orderedDimensions, readinessPct,
   ProductionSchema, WORK_MAX, WORK_WINDOW_MS, WorkRunSchema, type Production, type WorkRun,
   type AreaRollup, type AreaStatus, type Blocker, type DecisionState, type DecisionView, type Dominant, type HistoryEntry,
   type HistoryKind, type Milestone, type Provenance, type StatusSnapshot, type StatusView,
 } from '@pof-std/contracts';
-import { latestChecks, unprovenReasons } from './proof';
+import type { PlacesDeps } from '@/lib/floor/read/places';
+import { fileReader, latestChecks, unprovenReasons, wireDimension } from './proof';
 import { expireInbox, storedAction } from './writes';
 import { readThoughts } from '@/lib/dispatch/thoughtStore';
 import {
@@ -48,10 +50,7 @@ function compact<T extends Record<string, unknown>>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '')) as T;
 }
 
-/** The id a reader shows for a stored id: its rename, a retired id's home, or itself. */
-export function wireDimension(id: string): string {
-  return DIMENSION_RENAMES[id] ?? RETIRED_DIMENSIONS[id] ?? id;
-}
+export { wireDimension };
 
 const AREA_IDS = new Set(DEFAULT_DIMENSIONS.areas.map((a) => a.id));
 const DIMENSION_IDS = new Set(DEFAULT_DIMENSIONS.dimensions.map((d) => d.id));
@@ -122,7 +121,7 @@ export function hasStatus(gameId: string, opts: { db?: Database.Database } = {})
 }
 
 /** The snapshot, or `null` when the game has no status. Throws only if the store itself cannot be read. */
-export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database } = {}): StatusSnapshot | null {
+export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database; places?: PlacesDeps } = {}): StatusSnapshot | null {
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
   const exp = expireInbox(now, { db, gameId });
@@ -139,6 +138,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   const evidence = db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(gameId) as EvidenceRow[];
   for (const e of evidence) latestEvidence.set(wireDimension(e.dimension), e);
   const checks = latestChecks(evidence, wireDimension);
+  const file = fileReader(gameId, opts.places);
 
   // Decisions, in display order, with the derived (effective) state.
   const order = orderedDimensions(DEFAULT_DIMENSIONS);
@@ -149,7 +149,10 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     let state = (row?.state ?? 'open') as DecisionState;
     const onDim = openProblems.filter((p) => p.dimension === d.id);
     if (state !== 'na' && onDim.some((p) => p.severity === 'blocked')) state = 'blocked';
-    const unproven = state === 'na' ? [] : unprovenReasons(checks.get(d.id) ?? []);
+    const mine = checks.get(d.id) ?? [];
+    // What claims proof: a decision stored as proven, and a locked one that has a passing check.
+    const claimed = row?.state === 'evidenced' || (row?.state === 'locked' && mine.some((e) => e.passed === 1));
+    const unproven = state === 'na' ? [] : unprovenReasons(mine, claimed, file);
     if (state === 'evidenced' && (onDim.length > 0 || unproven.length > 0)) state = 'confirmed';
     const ev = latestEvidence.get(d.id);
     const provenance = compact<Provenance>({

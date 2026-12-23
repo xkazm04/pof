@@ -17,6 +17,7 @@ import { runParse } from '@pof-std/contracts';
 import { jsonOf } from '@/lib/floor/door';
 import { placesOf, resolveGameFile, type PlacesDeps } from '@/lib/floor/read/places';
 import { catalogDecl, catalogLabel } from '@/lib/records/vocabulary';
+import { fileReader, partProof } from './proof';
 import type { CollectionRow, RecordRow } from './statusDb';
 import {
   CollectionId, RECORD_CHARS_MAX, RECORDS_MAX, RecordId, SetRecordsSchema, TAKEN_ROOMS, partId,
@@ -74,6 +75,17 @@ export interface SetRecordsResult {
   total: number;
   /** Paths the records name that are in neither folder (the first 20). */
   notFound?: string[];
+  /** Parts reported done by this call that are not proven, and what each is missing. */
+  notProven?: string;
+}
+
+const NOT_PROVEN_SHOWN = 12;
+
+/** What the answer says about the parts this call reported done with no file Poof can read. */
+function notProvenWords(gaps: readonly string[]): string {
+  const more = gaps.length - NOT_PROVEN_SHOWN;
+  return `Recorded, but not proven yet: ${gaps.slice(0, NOT_PROVEN_SHOWN).join('; ')}${more > 0 ? ` (and ${more} more)` : ''}.`
+    + ' Name a file in the game\'s folder or Poof\'s in that part\'s proof.';
 }
 
 const ISSUES_SHOWN = 12;
@@ -156,6 +168,7 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
 
     const seen = new Set<string>(), paths = new Set<string>();
     const count = { added: 0, updated: 0, unchanged: 0 };
+    const places = opts.places ?? placesOf(gameId), file = fileReader(gameId, places), gaps: string[] = [];
     const rowOf = db.prepare('SELECT * FROM gs_records WHERE game_id = ? AND collection = ? AND id = ?');
     const assetOf = db.prepare('SELECT 1 FROM gs_assets WHERE game_id = ? AND id = ?');
     const save = db.prepare(`INSERT INTO gs_records (game_id, collection, id, name, body_json, by, created_at, updated_at, removed_at, removed_why, seq)
@@ -173,14 +186,21 @@ export function setRecords(gameId: string, input: unknown, opts: RecordsWriteOpt
       if (json.length > RECORD_CHARS_MAX) refuse(`${where} ("${r.id}") is ${json.length} characters; one record holds at most ${RECORD_CHARS_MAX}. Keep the file in the game and name it in files`);
       if (body.image && 'asset' in body.image && !assetOf.get(gameId, body.image.asset)) refuse(`${where}.image: no asset "${body.image.asset}" is imported for this game`);
       for (const p of pathsOf(body)) paths.add(p);
+      for (const name of Object.keys(r.parts ?? {})) {
+        const part = body.parts?.[partId(name)];
+        const why = part && partProof(part, file).why;
+        if (why) gaps.push(`"${r.id}" ${partId(name)}: ${why}`);
+      }
       if (was && was.name === name && JSON.stringify(bodyOf(was)) === json) { count.unchanged++; return; }
       count[was ? 'updated' : 'added']++;
       save.run({ game_id: gameId, collection: id, id: r.id, name, body_json: json, by, at });
     });
 
     const total = (db.prepare('SELECT count(*) AS n FROM gs_records WHERE game_id = ? AND collection = ? AND removed_at IS NULL').get(gameId, id) as { n: number }).n;
-    const places = opts.places ?? placesOf(gameId), missing = [...paths].filter((p) => !resolveGameFile(gameId, p, places).ok);
-    const value: SetRecordsResult = { collection: id, ...count, total, ...(missing.length ? { notFound: missing.slice(0, 20) } : {}) };
+    const missing = [...paths].filter((p) => !resolveGameFile(gameId, p, places).ok);
+    const value: SetRecordsResult = {
+      collection: id, ...count, total, ...(missing.length ? { notFound: missing.slice(0, 20) } : {}), ...(gaps.length ? { notProven: notProvenWords(gaps) } : {}),
+    };
     if (!redeclared && !count.added && !count.updated) return { value, changed: false };
     db.prepare(`INSERT INTO gs_collections (game_id, id, label, one, plan_group, about, parts_json, by, created_at, updated_at) VALUES (@game_id, @id, @label, @one, @group, @about, @parts, @by, @at, @at)
       ON CONFLICT(game_id, id) DO UPDATE SET label = excluded.label, one = excluded.one, plan_group = excluded.plan_group, about = excluded.about, parts_json = excluded.parts_json, by = excluded.by, updated_at = excluded.updated_at`)

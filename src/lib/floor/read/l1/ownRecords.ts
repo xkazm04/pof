@@ -6,6 +6,8 @@
 import type { Facet, FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
 import type { GameRecord } from '@/lib/game-status/records';
 import type { CollectionPart, StoredPart } from '@/lib/game-status/recordShape';
+import { fileReader, partProof, type ProofRead } from '@/lib/game-status/proof';
+import { NAMES_NO_FILE } from '../proofFile';
 import { assetFiles, ASSET_ROOM, type AssetFile } from '../assetFiles';
 import { compact, dayWords, itemCoverage, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
@@ -29,10 +31,17 @@ export function dataColumns(records: readonly GameRecord[]): string[] {
   return [...n].filter(([, c]) => c >= records.length * 0.5).sort((a, b) => b[1] - a[1]).slice(0, COLUMNS_MAX).map(([k]) => k);
 }
 
+/** What a done part's proof amounts to: the file that shows it, or why the report is all there is. */
+function proofWords(p: StoredPart, file: ProofRead): string {
+  if (!p.proof) return 'No proof is named.';
+  const { proven, why } = partProof(p, file);
+  return proven ? `Shown by ${p.proof}.` : why === NAMES_NO_FILE ? `Not proven: "${p.proof}" names no file.` : `Not proven: ${why}.`;
+}
+
 /** Who said it, when, and what shows it. */
-export function reportedWords(p: StoredPart): string {
+export function reportedWords(p: StoredPart, file: ProofRead): string {
   const word = p.state === 'done' ? 'Reported done' : p.state === 'partial' ? 'Reported started' : p.state === 'na' ? 'Reported as not needed' : 'Reported as not started';
-  return `${word} by ${p.by} on ${dayWords(p.at)}.${p.state === 'done' ? (p.proof ? ` Shown by ${p.proof}.` : ' No proof is named.') : ''}`;
+  return `${word} by ${p.by} on ${dayWords(p.at)}.${p.state === 'done' ? ` ${proofWords(p, file)}` : ''}`;
 }
 
 /**
@@ -64,9 +73,9 @@ function facetsOf(parts: readonly CollectionPart[], records: readonly GameRecord
 
 export function ownCollection(game: FloorGame, own: OwnRoom, area: FloorL0Area | undefined): FloorL1 {
   const { collection: c, room } = own, records = ownRecords(game, c.id);
-  const { facets, cover } = facetsOf(c.parts, records), columns = dataColumns(records);
+  const { facets, cover } = facetsOf(c.parts, records), columns = dataColumns(records), file = fileReader(game.id, { gameRoot: game.root });
   const rows = records.map((r): Row => {
-    const detail = Object.fromEntries(c.parts.flatMap((p) => { const x = r.parts?.[p.id]; return x ? [[p.id, trunc([x.note, reportedWords(x)].filter(Boolean).join(' '), 4000) ?? '']] : []; }));
+    const detail = Object.fromEntries(c.parts.flatMap((p) => { const x = r.parts?.[p.id]; return x ? [[p.id, trunc([x.note, reportedWords(x, file)].filter(Boolean).join(' '), 4000) ?? '']] : []; }));
     return compact({
       id: r.id, name: r.name, subtitle: trunc(r.summary, 400) ?? r.category, category: r.category, tags: r.tags?.length ? r.tags : undefined,
       ...Object.fromEntries(columns.flatMap((k) => { const v = r.data?.[k]; return shown(v) ? [[k, v]] : []; })),

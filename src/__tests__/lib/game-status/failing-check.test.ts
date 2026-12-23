@@ -1,6 +1,6 @@
 /** A failing check cannot hide behind another one: each check's newest result speaks, until it passes. */
 import Database from 'better-sqlite3';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, it } from 'vitest';
 import { parseStatusSnapshot } from '@pof-std/contracts';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildDecisions } from '@/lib/floor/read/hall/decisions';
@@ -8,6 +8,7 @@ import { buildOperations } from '@/lib/floor/read/hall/operations';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { ensureStatusTables } from '@/lib/game-status/statusDb';
 import { addEvidence, recordOwnerAction, writeDecision } from '@/lib/game-status/writes';
+import { dropReports, keptReport } from '@/__tests__/helpers/keptReport';
 
 const G = 'gtai';
 const DIM = 'look.art';
@@ -26,8 +27,9 @@ beforeEach(() => {
   must(writeDecision(G, { dimension: DIM, action: 'confirm', value: 'Riso' }, at(0)));
 });
 afterEach(() => { db.close(); });
+afterAll(dropReports);
 
-const check = (name: string, passed: boolean, min: number) => must(addEvidence(G, { dimension: DIM, name, passed }, at(min)));
+const check = (name: string, passed: boolean, min: number) => must(addEvidence(G, { dimension: DIM, name, passed, runRef: passed ? keptReport(G) : undefined }, at(min)));
 const snap = () => {
   const s = buildSnapshot(G, at(99).now, { db });
   const parsed = parseStatusSnapshot(s);
@@ -43,7 +45,7 @@ const open = () => gates().filter((o) => o.open).map((o) => o.title).sort();
 
 it('a passing check does not hide a failing check of the same decision', () => {
   check('A', false, 1);
-  must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true } }, at(2)));
+  must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true, runRef: keptReport(G) } }, at(2)));
   expect(open()).toEqual(['A']);
   expect(snap().dimensions[DIM]).toMatchObject({ state: 'confirmed', unproven: ['The check "A" fails.'] });
   expect(snap().readiness.proven).toBe(0);
@@ -51,7 +53,7 @@ it('a passing check does not hide a failing check of the same decision', () => {
 
 it('the answer of the evidence write says the decision is not proven and why', () => {
   check('A', false, 1);
-  const r = must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true } }, at(2)));
+  const r = must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true, runRef: keptReport(G) } }, at(2)));
   expect(r.state).toBe('confirmed');
   expect(r.notProven).toContain('The check "A" fails.');
   const line = db.prepare('SELECT kind, what FROM gs_history ORDER BY id DESC LIMIT 1').get() as { kind: string; what: string };
@@ -60,14 +62,14 @@ it('the answer of the evidence write says the decision is not proven and why', (
 });
 
 it('a proven decision stops reading proven when addEvidence records a failure, and the row is not rewritten', () => {
-  must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true } }, at(1)));
+  must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true, runRef: keptReport(G) } }, at(1)));
   check('A', false, 2);
   expect(snap().dimensions[DIM].state).toBe('confirmed');
   expect((db.prepare('SELECT state FROM gs_decisions WHERE dimension = ?').get(DIM) as { state: string }).state).toBe('evidenced');
 });
 
 it('the failure closes when that same check passes', () => {
-  must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true } }, at(1)));
+  must(writeDecision(G, { dimension: DIM, action: 'evidence', evidence: { name: 'B', passed: true, runRef: keptReport(G) } }, at(1)));
   check('A', false, 2);
   check('A', true, 3);
   expect(open()).toEqual([]);

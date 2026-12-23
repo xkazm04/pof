@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { parseStatusSnapshot, STATUS_RANKING_RULE } from '@pof-std/contracts';
 import { buildSnapshot, rankProblems } from '@/lib/game-status/snapshot';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { INBOX_TTL_MS, fixProblem, importAssets, openProblem, recordOwnerAction, setMeta, writeDecision } from '@/lib/game-status/writes';
+import { dropReports, keptReport } from '@/__tests__/helpers/keptReport';
 
 let n = 0;
 const freshGame = () => `gs-s-${process.pid}-${Date.now().toString(36)}-${++n}`;
@@ -13,6 +14,8 @@ function must<T>(r: { ok: true; data: T } | { ok: false; error: string }): T {
   if (!r.ok) throw new Error(r.error);
   return r.data;
 }
+
+afterAll(dropReports);
 
 describe('buildSnapshot', () => {
   it('is null for a game with no status', () => {
@@ -25,8 +28,9 @@ describe('buildSnapshot', () => {
     for (const d of ['vision.pitch', 'vision.feeling', 'vision.scope', 'vision.goal', 'play.loop', 'play.genre']) {
       must(writeDecision(g, { dimension: d, action: 'confirm', value: `answer for ${d}`, by: 'you' }, { now: T0 }));
     }
+    const runRef = keptReport(g);
     for (const d of ['play.loop', 'play.genre']) {
-      must(writeDecision(g, { dimension: d, action: 'evidence', evidence: { name: 'Bot run', runRef: '#1', passed: true } }, { now: T0 }));
+      must(writeDecision(g, { dimension: d, action: 'evidence', evidence: { name: 'Bot run', runRef, passed: true } }, { now: T0 }));
     }
     must(writeDecision(g, { dimension: 'look.art', action: 'lock', value: 'Hand-drawn', by: 'you' }, { now: T0 }));
     must(writeDecision(g, { dimension: 'systems.multiplayer', action: 'na', reason: 'Single player' }, { now: T0 }));
@@ -39,7 +43,7 @@ describe('buildSnapshot', () => {
     expect(s.readiness).toEqual({ total: 63, settled: 7, proven: 2, pct: 7 });
     expect(parseStatusSnapshot(s)).toMatchObject({ ok: true });
     expect(s.meta).toMatchObject({ pitch: 'A keeper trades memories with the sea.', engine: 'Godot', phase: 'production', launchAt: '2027-04-16T00:00:00.000Z' });
-    expect(s.dimensions['play.loop']).toMatchObject({ state: 'evidenced', provenance: { decidedBy: 'you', evidence: { name: 'Bot run', runRef: '#1', passed: true } } });
+    expect(s.dimensions['play.loop']).toMatchObject({ state: 'evidenced', provenance: { decidedBy: 'you', evidence: { name: 'Bot run', runRef: 'report.json', passed: true } } });
     expect(s.dimensions['ship.rating']).toEqual({
       area: 'ship', label: 'Content rating', question: 'Everyone, teen or mature, and why?', who: 'propose', state: 'proposed', proposal: 'PEGI 12',
     });
