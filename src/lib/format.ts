@@ -26,8 +26,10 @@ export interface FormatBytesOptions {
 export function formatBytes(bytes: number, options: FormatBytesOptions = {}): string {
   const tier = options.signed ? Math.abs(bytes) : bytes;
   if (tier < 1024) return `${bytes} B`;
-  if (tier < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (tier < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  // Compare what will be PRINTED: one byte under a megabyte is 1.0 MB, not 1024.0 KB.
+  const fits = (unit: number) => Math.round((tier / unit) * 10) < 10_240;
+  if (fits(1024)) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (fits(1024 ** 2)) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
@@ -41,7 +43,7 @@ export function formatBytes(bytes: number, options: FormatBytesOptions = {}): st
  * elapsed time looks identical in every panel.
  */
 export function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms}ms`;
+  if (Math.round(ms) < 1000) return `${Math.round(ms)}ms`;
   if (ms < 59_950) return `${(ms / 1000).toFixed(1)}s`;
   // Round to the displayed unit BEFORE splitting, so a remainder never prints as
   // 60 of the unit below (119 600 ms is 2m 0s, not 1m 60s).

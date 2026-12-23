@@ -23,6 +23,13 @@ describe('formatBytes (packaging style)', () => {
     expect(formatBytes(1024 ** 3 * 2.5)).toBe('2.50 GB');
   });
 
+  it('never prints a full unit of the smaller kind', () => {
+    expect(formatBytes(1024 ** 2 - 1)).toBe('1.0 MB');
+    expect(formatBytes(1024 ** 3 - 1)).toBe('1.00 GB');
+    expect(formatBytes(-(1024 ** 2 - 1), { signed: true })).toBe('-1.0 MB');
+    expect(formatBytes(1023.9 * 1024)).toBe('1023.9 KB');
+  });
+
   it('without the signed option, negative sizes stay in the bytes tier', () => {
     // Default (unsigned) variant: any negative value is < 1024, so it renders as bytes.
     expect(formatBytes(-1536)).toBe('-1536 B');
@@ -45,6 +52,8 @@ describe('formatDuration', () => {
   it('formats sub-second durations in milliseconds', () => {
     expect(formatDuration(500)).toBe('500ms');
     expect(formatDuration(999)).toBe('999ms');
+    expect(formatDuration(123.456)).toBe('123ms');
+    expect(formatDuration(999.7)).toBe('1.0s');
   });
 
   it('formats sub-minute durations in seconds to one decimal', () => {
