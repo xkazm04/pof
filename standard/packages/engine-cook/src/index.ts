@@ -11,6 +11,7 @@ export * from './texture.ts';
 export * from './fakeKtx.ts';
 export * from './verify/transcode.ts';
 export * from './catalogWriter.ts';
+export * from './writeAtomic.ts';
 export * from './verify/verify.ts';
 export * from './verify/report.ts';
 export * from './bitmapFont.ts';

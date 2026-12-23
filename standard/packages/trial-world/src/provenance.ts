@@ -7,9 +7,9 @@
  * file.
  */
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { canonicalJson } from '@pof-std/engine-cook';
+import { canonicalJson, writeAtomic } from '@pof-std/engine-cook';
 import type { GroundSet } from './groundSets.ts';
 import type { KitAsset } from './kits/kitTypes.ts';
 
@@ -80,6 +80,6 @@ export async function buildProvenance(o: {
 
 export async function writeProvenance(root: string, p: Provenance): Promise<string> {
   const path = join(root, 'provenance.json');
-  await writeFile(path, canonicalJson(p));
+  await writeAtomic(path, canonicalJson(p));
   return path;
 }

@@ -282,9 +282,8 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
       mutationSites: [layout.bridge],
       toolchain: { node: process.version, ktx: tool.version, meshoptimizer: meshLibraryVersion(), sharp: sharp.versions.sharp ?? 'unknown' },
     };
-    const done = await writer.finish({ world, root });
 
-    /* -- provenance */
+    /* -- provenance, then the world: `world.json` is the last file written, so a finished world always has its record */
     const provenance = await buildProvenance({
       world: recipe.id,
       synthetic,
@@ -297,6 +296,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
       })),
     });
     await writeProvenance(o.out, provenance);
+    const done = await writer.finish({ world, root });
     return result(done.catalogSha256);
   } catch (e) {
     // A refusal the texture cooker logged surfaces as a rejection carrying its detail: report the findings.

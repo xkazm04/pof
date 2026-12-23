@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -266,6 +266,14 @@ describe('generateWorld on the synthetic miniature world', () => {
       },
     });
     await expect(run).rejects.toThrow('a defect in the cook');
+  }, MINUTE);
+
+  it('writes no world when its provenance cannot be written', async () => {
+    const other = join(tmp, 'f');
+    await mkdir(join(other, 'provenance.json'), { recursive: true }); // a folder holds the name
+    await expect(generateWorld({ recipe: { ...recipe('mini'), cells: { x0: 0, z0: 0, x1: 0, z1: 0 } }, out: other, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool })).rejects.toThrow(/provenance/);
+    expect(existsSync(join(other, 'world.json'))).toBe(false);
+    expect((await readdir(other)).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   }, MINUTE);
 
   it('without a usable ktx refuses once, encodes nothing and writes no world', async () => {

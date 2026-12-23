@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { CATALOG_FORMAT, CATALOG_SHARD_FORMAT, WORLD_FORMAT, parseCatalog, parseCatalogShard, parseWorld } from '@pof-std/contracts';
 import type { CatalogShard, CellEntry, LayerEntry, MaterialEntry, MaterialKind, Placement, ResourceDescriptor, World } from '@pof-std/contracts';
 import { shardOf } from '@pof-std/engine-world';
@@ -8,6 +8,7 @@ import type { Grid } from '@pof-std/engine-world';
 import { canonicalJson } from './cache.ts';
 import { retryTransient } from './retry.ts';
 import { openBlobStore } from './store.ts';
+import { writeAtomic } from './writeAtomic.ts';
 
 export interface SimDraft {
   heightfield: ResourceDescriptor;
@@ -155,18 +156,6 @@ function claim(seen: Set<number>, entities: number[], where: string): void {
     if (seen.has(e)) throw new Error(`${where}: entity ${e} is used twice in the shard`);
   }
   for (const e of entities) seen.add(e);
-}
-
-async function writeAtomic(path: string, bytes: Uint8Array): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
-  try {
-    await writeFile(tmp, bytes);
-    await retryTransient(`rename ${path}`, () => rename(tmp, path));
-  } catch (err) {
-    await unlink(tmp).catch(() => {});
-    throw err;
-  }
 }
 
 const sha256Of = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
