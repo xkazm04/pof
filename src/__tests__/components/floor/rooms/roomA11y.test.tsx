@@ -73,6 +73,17 @@ describe('an act list by Tab', () => {
   });
 });
 
+describe('the wing\u2019s rooms', () => {
+  it('bring the open room into their row, which scrolls on a phone', async () => {
+    const seen: string[] = [], was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.textContent ?? ''); };
+    try {
+      await open('characters');
+      expect(seen.filter((x) => x.startsWith('Characters')).length).toBe(1);
+    } finally { Element.prototype.scrollIntoView = was; }
+  });
+});
+
 describe('what is on is said', () => {
   it('a figure that filters the room says whether it is pressed', () => {
     const { container: c } = render(<MastKpis items={[{ key: 'misses', n: '2', label: 'Misses' }, { key: 'meets', n: '5', label: 'Meets' }]} picked="misses" onPick={vi.fn()} />);

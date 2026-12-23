@@ -4,6 +4,7 @@
  * Graphics door, and the Combat lab door for a room built from the combat lab's tables. The rail keeps its locator; only the L0 minimap was removed (owner). `[ ]` is named in the footer,
  * beside the rooms it goes to.
  */
+import { useEffect, useRef } from 'react';
 import type { PlacedRoom, Plan } from '../../plan/draft';
 import type { ArtResolver } from '../../plan/symbols';
 import { variantFor } from '../../plan/symbols';
@@ -34,6 +35,9 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
   const door = art('graphics');
   /** The wing's rooms are one tab stop, on the open room; the arrows move among them. */
   const onRail = rooms.some((r) => r.id === current);
+  // On a phone the wing is one scrolling row: the open room is brought into it.
+  const here = useRef<HTMLButtonElement>(null);
+  useEffect(() => { here.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [current, onRail]);
   return (
     <section className={s.rail} aria-label="Where you are" data-role="l1-rail">
       <button type="button" className={s.back} onClick={onBack} aria-label="Back to the Floor Plan" data-hint="Back to the floor plan (Esc)">
@@ -59,6 +63,7 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
           return (
             <button
               key={r.id}
+              ref={r.id === current ? here : undefined}
               type="button"
               className={s.sib}
               data-state={r.s.state}
