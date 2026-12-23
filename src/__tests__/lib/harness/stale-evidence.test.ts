@@ -61,3 +61,26 @@ describe('a runner that failed is not judged by an earlier area\'s file', () => 
     expect((await run('ue-test')).passed).toBe(true);
   });
 });
+
+describe('a visual gate that produced no result judged nothing', () => {
+  it('is unverifiable when the runner failed, with the runner\'s own words', async () => {
+    const r = await run('visual');
+    expect(r).toMatchObject({ passed: false, unverifiable: true });
+    expect(r.output).toContain('runner failed to start');
+  });
+  it('is unverifiable, not a pass, when the runner exited 0 without writing one', async () => {
+    Object.assign(hooks, { error: null, stderr: '' });
+    expect(await run('visual')).toMatchObject({ passed: false, unverifiable: true });
+  });
+  it('is unverifiable when the result it wrote can not be read', async () => {
+    hooks.error = null;
+    hooks.onRun = () => write(resultFile(), '{"passed": tr');
+    expect(await run('visual')).toMatchObject({ passed: false, unverifiable: true });
+  });
+  it('a result that names errors is still a real failure', async () => {
+    hooks.onRun = () => write(resultFile(), JSON.stringify({ passed: false, modulesChecked: 5, errors: ['BLANK_SCREEN: items'], screenshots: [], modules: [], a11yViolations: 0 }));
+    const r = await run('visual');
+    expect(r.passed).toBe(false);
+    expect(r.unverifiable).toBeUndefined();
+  });
+});

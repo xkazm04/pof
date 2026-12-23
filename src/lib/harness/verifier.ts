@@ -346,6 +346,7 @@ export async function verify(
       results.push({
         gate: gate.name,
         passed: vResult.passed,
+        ...(vResult.unverifiable ? { unverifiable: true } : {}),
         output: vResult.output,
         durationMs: vResult.durationMs,
         errors: vResult.errors,

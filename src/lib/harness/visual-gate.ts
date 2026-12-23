@@ -239,6 +239,8 @@ test.describe('Visual Gate', () => {
 
 export interface VisualGateRunResult {
   passed: boolean;
+  /** The walk gave no readable result: nothing was judged, so neither a pass nor a failure. */
+  unverifiable?: boolean;
   output: string;
   durationMs: number;
   errors?: Array<{ message: string }>;
@@ -354,14 +356,14 @@ export async function executeVisualGate(
       result: parsed,
     };
   }
-  const passed = run.exitCode === 0;
+  // No readable result from this run: no page was judged, whatever the runner's exit code says.
+  const why = run.timedOut ? 'the page walk timed out' : `the page walk wrote no readable result (exit ${run.exitCode})`;
   return {
-    passed,
-    output: passed
-      ? `Visual gate passed (no result file). ${combinedOutput.slice(0, 500)}`
-      : `Visual gate failed to run: ${combinedOutput.slice(0, 1000)}`,
+    passed: false,
+    unverifiable: true,
+    output: `Visual gate UNVERIFIABLE — ${why}, so no page was judged. ${combinedOutput.slice(0, 1000)}`.trim(),
     durationMs,
-    errors: passed ? undefined : [{ message: combinedOutput.slice(0, 500) }],
+    errors: [{ message: `${why}${combinedOutput ? `: ${combinedOutput.slice(0, 500)}` : ''}` }],
   };
 }
 
