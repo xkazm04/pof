@@ -63,6 +63,16 @@ describe('combat-derived SOURCED seeds', () => {
     expect(seed.gaps.join(' ')).toMatch(/moveSpeed/);
   });
 
+  it('seeds a class whose flags cell is blank: no flags is an answer, a missing column is not', () => {
+    const { classFlags: _none, ...data } = warrior.entity.data;
+    void _none;
+    const seedOf = (raw: Record<string, string>) => {
+      try { return seedCharacterCombatSteps(wrapper('d1-class-sorcerer', 'characters', data, raw)).map((s) => s.step); } catch (e) { return (e as Error).message; }
+    };
+    expect(seedOf({ classFlags: '' })).toEqual(['Stat Block']);
+    expect(seedOf({})).toBe('d1-class-sorcerer has no string data.classFlags list');
+  });
+
   it('carries duel outputs into Encounter Balance and gaps the unrelated threat score', () => {
     const [seed] = seedBestiaryCombatSteps(monster, warrior);
     const balance = seed.data.balance as Record<string, unknown>;

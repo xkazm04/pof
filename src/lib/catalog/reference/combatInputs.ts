@@ -81,7 +81,8 @@ export function classCoefficients(classWrapper: ReferenceWrapper): ClassCoeffici
   classOf(classWrapper);
   const data = classWrapper.entity.data;
   const owner = classWrapper.entity.id;
-  const flags = data.classFlags;
+  // A blank cell is a class with no flags (Sorcerer, Monk): the mapping writes no field for it. A table without the column still throws.
+  const flags = data.classFlags ?? (classWrapper.raw.classFlags?.trim() === '' ? [] : undefined);
   if (!Array.isArray(flags) || flags.some((flag) => typeof flag !== 'string')) {
     throw new Error(`${owner} has no string data.classFlags list`);
   }
