@@ -21,10 +21,6 @@ import type { BuildProgress, BuildQueueItem, BuildRequest, BuildStatus } from '@
 
 export const TERMINAL_BUILD_STATUSES: readonly BuildStatus[] = ['success', 'failed', 'aborted'];
 
-export function isTerminalBuildStatus(status: string): boolean {
-  return (TERMINAL_BUILD_STATUSES as readonly string[]).includes(status);
-}
-
 /** The summary columns of a `headless_builds` row: everything except the log and diagnostics. */
 export interface BuildStatusRow {
   build_id: string;
