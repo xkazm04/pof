@@ -160,6 +160,8 @@ export class TaskDAGOrchestrator {
 
         const timer = setTimeout(() => {
           this.retryTimers.delete(nodeId);
+          // Paused: put the step back in line, resume() picks it up with the rest.
+          if (this.execution.status === 'paused') { state.status = 'pending'; return; }
           state.status = 'queued';
           this.emit({ type: 'node:ready', nodeId, node });
           this.emitProgress();
