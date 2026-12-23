@@ -35,7 +35,12 @@ export async function POST(req: NextRequest) {
     if (body.data == null || typeof body.data !== 'object' || Array.isArray(body.data)) {
       return apiError('data (object) is required', 400);
     }
-    const ueAssets = Array.isArray(body.ueAssets) ? body.ueAssets.filter((a): a is string => typeof a === 'string') : [];
+    // Refused, not filtered: dropping a malformed list under a 200 told the caller its assets were
+    // recorded while the row held none.
+    const ueAssets = body.ueAssets ?? [];
+    if (!Array.isArray(ueAssets) || !ueAssets.every((a): a is string => typeof a === 'string')) {
+      return apiError('ueAssets must be an array of asset path strings', 400);
+    }
     return apiSuccess(
       submitStepArtifact(body.catalogId, body.entityId, body.step, body.data as Record<string, unknown>, ueAssets, {
         policy: 'mcp-submit',
