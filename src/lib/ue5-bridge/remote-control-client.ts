@@ -24,6 +24,19 @@ import type {
   UE5BatchResponse,
 } from '@/types/ue5-bridge';
 
+/** Unreal answers `{ Assets: [{ Name, Class, Path }] }`. Null when the reply holds no list. */
+function readAssetList(reply: unknown): UE5AssetSearchResult[] | null {
+  const { Assets, assets } = (reply ?? {}) as { Assets?: unknown; assets?: unknown };
+  const list = Assets ?? assets;
+  if (!Array.isArray(list)) return null;
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  return (list as Record<string, unknown>[]).map((a) => ({
+    assetPath: text(a.Path ?? a.assetPath),
+    assetClass: text(a.Class ?? a.assetClass),
+    assetName: text(a.Name ?? a.assetName),
+  }));
+}
+
 // ── Client ──────────────────────────────────────────────────────────────────
 
 export class RemoteControlClient {
@@ -104,14 +117,19 @@ export class RemoteControlClient {
       body.filter = { classNames: [className] };
     }
 
-    const result = await this.request<{ assets?: UE5AssetSearchResult[] }>(
+    const result = await this.request<unknown>(
       'PUT',
       '/remote/search/assets',
       body,
     );
 
     if (!result.ok) return result;
-    return { ok: true, data: result.data.assets ?? [] };
+    const assets = readAssetList(result.data);
+    if (assets) return { ok: true, data: assets };
+    return {
+      ok: false, kind: 'malformed-body', reachable: true, indeterminate: false, status: 502,
+      error: 'UE5 Remote Control answered the asset search without an asset list',
+    };
   }
 
   /** Describe a UObject's exposed properties and functions. */
