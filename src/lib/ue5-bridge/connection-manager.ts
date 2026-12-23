@@ -172,12 +172,15 @@ class UE5ConnectionManager {
     this.lifecycle.clearTimers();
     this.lifecycle.resetFailures();
 
-    this.client = new RemoteControlClient(host, httpPort);
+    const client = new RemoteControlClient(host, httpPort);
+    this.client = client;
     this.setStatus('connecting', { error: null, reconnectAttempts: 0 });
 
     logger.info('[UE5-CM] Connecting to', `${host}:${httpPort}`);
 
-    const result = await this.client.ping();
+    const result = await client.ping();
+    // Disconnected, or pointed somewhere else, while this one was on its way.
+    if (this.client !== client) return;
 
     if (!result.ok) {
       this.setStatus('error', { error: result.error });

@@ -124,12 +124,15 @@ class PofBridgeConnectionManager {
     this.lifecycle.clearTimers();
     this.lifecycle.resetFailures();
 
-    this.client = new PofBridgeClient(host, port, authToken);
+    const client = new PofBridgeClient(host, port, authToken);
+    this.client = client;
     this.setStatus('connecting', { error: null, reconnectAttempts: 0 });
 
     logger.info('[PoF-CM] Connecting to', `${host}:${port}`);
 
-    const result = await this.client.getStatus();
+    const result = await client.getStatus();
+    // Disconnected, or pointed somewhere else, while this one was on its way.
+    if (this.client !== client) return;
 
     if (!result.ok) {
       this.setStatus('error', { error: result.error });

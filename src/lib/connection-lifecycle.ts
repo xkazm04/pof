@@ -193,6 +193,11 @@ export function createConnectionLifecycle<T>(
 
   let healthInterval: ReturnType<typeof setInterval> | null = null;
   let consecutiveFailures = 0;
+  /**
+   * Bumped by every `clearTimers` (connect, disconnect, a lost connection). A probe can answer long after
+   * the connection it was sent for is gone: it compares its own episode and, when that has passed, does nothing.
+   */
+  let episode = 0;
 
   // The retry policy is shared (see `createReconnectScheduler`); this engine
   // only supplies what "one attempt" means for a request/response transport:
@@ -205,7 +210,9 @@ export function createConnectionLifecycle<T>(
     setAttempt: onReconnecting,
     shouldRetry: hasClient,
     attempt: async () => {
+      const sentIn = episode;
       const result = await probe();
+      if (sentIn !== episode) return;
 
       if (result.ok) {
         consecutiveFailures = 0;
@@ -218,6 +225,7 @@ export function createConnectionLifecycle<T>(
   });
 
   function clearTimers(): void {
+    episode++;
     if (healthInterval) {
       clearInterval(healthInterval);
       healthInterval = null;
@@ -230,10 +238,13 @@ export function createConnectionLifecycle<T>(
   }
 
   function startHealthCheck(): void {
+    if (healthInterval) clearInterval(healthInterval);
     healthInterval = setInterval(async () => {
       if (!hasClient() || getStatus() !== 'connected') return;
 
+      const sentIn = episode;
       const result = await probe();
+      if (sentIn !== episode) return;
 
       if (result.ok) {
         consecutiveFailures = 0;
