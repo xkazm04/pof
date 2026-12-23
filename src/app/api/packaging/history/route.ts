@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { apiSuccess, apiError, withRoute, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   getBuilds, getBuild, insertBuild, deleteBuild,
@@ -123,11 +123,10 @@ export const GET = withRoute(async (request: NextRequest) => {
 export const POST = withRoute(async (request: NextRequest) => {
   const denied = refuseCrossSite(request);
   if (denied) return denied;
-  const body = await request.json().catch(() => undefined);
-  // A body that is not a JSON object is the caller's error (400), not a server fault.
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return apiError('Request body must be a JSON object', 400);
-  }
+  const body = (await readJsonObjectOrNull(request)) as (Omit<BuildRecordInput, 'projectId'> & {
+    action?: string; projectPath?: unknown; type?: unknown; budgetBytes: number; growthPercent: number;
+  }) | null;
+  if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
   const action = body.action ?? 'record';
 
   switch (action) {

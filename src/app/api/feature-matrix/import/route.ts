@@ -7,7 +7,7 @@ import { MODULE_FEATURE_DEFINITIONS } from '@/lib/feature-definitions';
 import { checkIdempotencyKey, saveIdempotencyResult } from '@/lib/request-log';
 import { FEATURE_STATUSES } from '@/types/feature-matrix';
 import type { CLIFeatureReport } from '@/types/feature-matrix';
-import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { apiSuccess, apiError, withRoute, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import { logger } from '@/lib/logger';
@@ -151,11 +151,8 @@ export const POST = withRoute(async (request: NextRequest) => {
     }
   }
 
-  const body = await request.json().catch(() => undefined);
-  // A body that is not a JSON object is the caller's error (400), not a server fault.
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return apiError('Request body must be a JSON object', 400);
-  }
+  const body = (await readJsonObjectOrNull(request)) as { reviewedAt: string; [field: string]: unknown } | null;
+  if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
   const { moduleId: rawModuleId } = body;
 
   if (!rawModuleId || typeof rawModuleId !== 'string') {

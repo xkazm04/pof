@@ -1,4 +1,4 @@
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import {
   createSession,
@@ -278,16 +278,13 @@ export async function POST(req: Request) {
   const denied = requireOperator(req);
   if (denied) return denied;
   try {
-    const body = await req.json().catch(() => undefined);
-    // A body that is not a JSON object is the caller's error (400), not a server fault.
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    const body = await readJsonObjectOrNull(req);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const action = body.action as string;
 
     switch (action) {
       case 'create': {
-        const { name, buildPath, config, source } = body as CreateSessionPayload & { action: string };
+        const { name, buildPath, config, source } = body as Partial<CreateSessionPayload>;
         if (typeof name !== 'string' || !name.trim() || typeof buildPath !== 'string') {
           return apiError('name and buildPath are required', 400);
         }
@@ -353,7 +350,7 @@ export async function POST(req: Request) {
       case 'update-triage': {
         const {
           findingId, triageStatus, triageNote, snoozedUntil, reproAttempts, reproBuildId,
-        } = body as UpdateTriagePayload & { action: string };
+        } = body as Partial<UpdateTriagePayload>;
         if (!findingId || !triageStatus) return apiError('findingId and triageStatus required', 400);
         if (!isTriageStatus(triageStatus)) return apiError(`Unknown triage status: ${triageStatus}`, 400);
         // An 'unreproducible' verdict must state how many attempts it is speaking

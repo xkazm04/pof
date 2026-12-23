@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   saveSnapshot,
@@ -94,15 +94,13 @@ export async function POST(req: Request) {
   const crossSite = refuseCrossSite(req);
   if (crossSite) return crossSite;
   try {
-    const body = await req.json().catch(() => undefined);
-    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-      return apiError('Request body must be a JSON object', 400);
-    }
+    const body = await readJsonObjectOrNull(req);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const action = body.action as string;
 
     switch (action) {
       case 'scan': {
-        const { projectPath, dynamicContext } = body as ScanTelemetryPayload & {
+        const { projectPath, dynamicContext } = body as Partial<ScanTelemetryPayload> & {
           dynamicContext: DynamicProjectContext | null;
         };
         if (typeof projectPath !== 'string' || !projectPath) {
