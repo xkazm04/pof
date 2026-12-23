@@ -198,6 +198,26 @@ describe('battle flow', () => {
     expect(r.state).toMatchObject({ phase: 'ended', winner: 'none', round: 3 });
   });
 
+  it('a shorter status over a longer one reports the time that is left', () => {
+    const c = mini({
+      statuses: [{ id: 'burn', name: 'Burn' }],
+      units: [
+        { id: 'hero', name: 'Hero', stats: { hp: 500, atk: 1, def: 0, mag: 0, res: 0, spd: 5 }, skills: ['long', 'short'] },
+        { id: 'caller', name: 'Caller', stats: { hp: 500, atk: 1, def: 0, mag: 0, res: 0, spd: 1 }, skills: ['long'] },
+      ],
+      skills: [
+        { id: 'long', name: 'Long', cost: 0, target: 'enemy', effects: [{ kind: 'status', id: 'burn', turns: 9 }] },
+        { id: 'short', name: 'Short', cost: 0, target: 'enemy', effects: [{ kind: 'status', id: 'burn', turns: 1 }] },
+      ],
+      battles: [{ id: 'tie', allies: ['hero', 'hero'], foes: ['caller'], arena: 'yard', rules: { telegraphFrames: 0, spread: 0 } }],
+    });
+    const o = createBattle(c, 'tie', 1);
+    if (!o.ok) throw new Error('open failed');
+    const first = step(o.value, { kind: 'choose', actor: 'a0', skill: 'long', targets: ['f0'] }, c);
+    const second = step(first.state, { kind: 'choose', actor: 'a1', skill: 'short', targets: ['f0'] }, c);
+    expect(second.events.find((e) => e.kind === 'statusApplied')).toMatchObject({ target: 'f0', turns: 9 });
+  });
+
   it('createBattle refuses an unknown battle or a bad seed', () => {
     expect(createBattle(content, 'nope', 1).ok).toBe(false);
     expect(createBattle(content, 'first-gate', -1).ok).toBe(false);

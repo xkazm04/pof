@@ -69,7 +69,7 @@ export function applyEffect(w: Work, e: PrimitiveEffect, actor: string, targets:
           held.turns = Math.max(held.turns, e.turns);
           held.source = actor;
         } else t.statuses.push({ id: e.id, turns: e.turns, source: actor });
-        w.events.push({ kind: 'statusApplied', source: actor, target: t.uid, status: e.id, turns: e.turns });
+        w.events.push({ kind: 'statusApplied', source: actor, target: t.uid, status: e.id, turns: held?.turns ?? e.turns });
       }
       break;
     case 'modifyStat':
