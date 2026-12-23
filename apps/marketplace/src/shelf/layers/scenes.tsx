@@ -189,7 +189,7 @@ export function DevScene({ real, index, act }: { real: RealGame; index: number; 
         ))}
       </div>
       <p>
-        The first real game being made with Poof. A top-down crime sandbox with a cast of about 30 and a branching campaign, where soul-ghosts trail Rivet
+        A longer game, still being made with Poof. A top-down crime sandbox with a cast of about 30 and a branching campaign, where soul-ghosts trail Rivet
         through a city printed in two inks. A Godot project.
       </p>
       <p className="fine">Concept art and target frames, not gameplay. It is not on the marketplace.</p>

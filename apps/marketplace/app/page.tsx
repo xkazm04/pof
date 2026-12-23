@@ -2,6 +2,7 @@
 import type { Metadata } from 'next';
 import { BackCover } from '@m/shelf/BackCover';
 import { Cover } from '@m/shelf/cover/Cover';
+import { RealGames } from '@m/shelf/cover/RealGames';
 import { Arrival } from '@m/shelf/runtime/Arrival';
 import { duoPanels, frameworkPair, ShelfPage } from '@m/shelf/ShelfPage';
 
@@ -11,6 +12,7 @@ export default function Home() {
   return (
     <ShelfPage stage="A" view="home" before={<Arrival />}>
       <Cover frameworks={frameworkPair()} panels={duoPanels(['Choices that change the story', 'Role-playing, shooters, tactics, mechs'])} />
+      <RealGames />
       <BackCover stage="A" />
     </ShelfPage>
   );

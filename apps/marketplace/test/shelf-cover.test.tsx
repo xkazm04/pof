@@ -1,8 +1,13 @@
 // What the home page and the back cover tell a first-time visitor, rendered: the steps describe the hand-off as it
-// works today (one sentence, no files).
+// works today (one sentence, no files), and the ten finished games of /showcase/ are never called samples.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { getShowcase } from '@m/data/showcase';
+import { BackCover } from '@m/shelf/BackCover';
 import { Cover } from '@m/shelf/cover/Cover';
+import { RealGames } from '@m/shelf/cover/RealGames';
+import { realGame } from '@m/shelf/data';
+import { DevScene } from '@m/shelf/layers/scenes';
 
 // The router dependency of every shelf link needs a mounted app router.
 vi.mock('@m/shelf/runtime/ShelfLink', () => ({
@@ -31,5 +36,27 @@ describe('the cover', () => {
     const words = text(cover());
     expect(words).toContain('One sentence for your AI coding agent');
     expect(words).not.toMatch(/one file for|one prompt for|brief\b/i);
+  });
+});
+
+describe('real games and samples', () => {
+  it('the home page shows the ten real games and leads to them', () => {
+    const html = renderToStaticMarkup(<RealGames />);
+    expect(html).toContain('href="/showcase/"');
+    expect(html).toContain(`/art/showcase/frames/${getShowcase().featured}.webp`);
+    expect(text(html)).toContain('Ten real games');
+    expect(getShowcase().games).toHaveLength(10);
+  });
+
+  it('no page calls every game a sample, and the back cover leads to the real ones', () => {
+    const back = renderToStaticMarkup(<BackCover stage="A" />);
+    expect(back).toContain('href="/showcase/"');
+    for (const words of [text(back), text(cover())]) expect(words).not.toMatch(/every game shown is a sample|its games are samples/i);
+    expect(text(back)).toMatch(/the ten in the Showcase are real/);
+  });
+
+  it('the game in development is not called the first real one', () => {
+    const act = { open() {}, back() {}, frame() {}, tag() {} };
+    expect(text(renderToStaticMarkup(<DevScene real={realGame()} index={0} act={act} />))).not.toMatch(/first real game/i);
   });
 });

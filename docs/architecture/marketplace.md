@@ -56,7 +56,7 @@ apps/marketplace/
 
 | Route | Surface | Owner package |
 |-------|---------|---------------|
-| `/` | Stage A, the cover (home) | SHELF |
+| `/` | Stage A, the cover (home): the two frameworks, three moves, and a band leading to the ten real games | SHELF |
 | `/make/[framework]/` | The genre spread of `decision-story` or `web-action` | SHELF |
 | `/make/[framework]/[genre]/` | The genre scene (8 genres per framework, 16 pages) | SHELF |
 | `/preview/featured/` | Stage B, the first collection, marked "Preview · sample games" | SHELF |

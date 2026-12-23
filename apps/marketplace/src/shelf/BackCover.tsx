@@ -15,6 +15,9 @@ export function BackCover({ stage }: { stage: Stage }) {
           <ShelfLink className="as-btn" href="/" data-turn={stage === 'A' ? 'ink' : 'stage'}>
             Make a game
           </ShelfLink>
+          <ShelfLink className="as-btn" href="/showcase/" data-turn="ink">
+            See ten finished games
+          </ShelfLink>
           <a className="as-btn" href="/what-poof-does/">
             What Poof does
           </a>
@@ -26,8 +29,8 @@ export function BackCover({ stage }: { stage: Stage }) {
           </button>
         </div>
         <p className="bc-fine">
-          A preview. Every game shown is a sample with stylised gameplay art. Start with an agent gives you one sentence for your AI coding agent,
-          which then sets Poof up on your computer from its GitHub repository.
+          A preview. The games in the first collection and the store are samples with stylised gameplay art; the ten in the Showcase are real. Start with
+          an agent gives you one sentence for your AI coding agent, which then sets Poof up on your computer from its GitHub repository.
         </p>
       </div>
     </footer>
