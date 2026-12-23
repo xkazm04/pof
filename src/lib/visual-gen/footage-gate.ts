@@ -66,16 +66,26 @@ export function buildFfmpegSampleArgs(
   return ['-i', videoPath, '-vf', `fps=${fps.toFixed(6)}`, '-frames:v', String(count), '-y', outPattern];
 }
 
+/** Longest either video tool may run. Sampling decodes the whole clip, so this is minutes, not seconds. */
+export const FOOTAGE_PROCESS_TIMEOUT_MS = 300_000;
+
+/** Run one video tool to its end, or kill it at the limit: a hung decoder would hold the request open for good. */
 async function runCommand(cmd: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const { spawn } = await import('node:child_process');
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { windowsHide: true });
     let stdout = '';
     let stderr = '';
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, FOOTAGE_PROCESS_TIMEOUT_MS);
     child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
-    child.on('error', reject);
-    child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }));
+    child.on('error', (e) => { clearTimeout(timer); reject(e); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (timedOut) reject(new Error(`${cmd} did not finish within ${FOOTAGE_PROCESS_TIMEOUT_MS / 1000} s and was stopped`));
+      else resolve({ code: code ?? -1, stdout, stderr });
+    });
   });
 }
 
