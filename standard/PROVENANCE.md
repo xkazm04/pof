@@ -18,7 +18,7 @@
 | `packages/domain/test/fixtures/game.clean.ts`, `game.date.ts` | `standard/packages/story-engine/test/fixtures/` | the helpers those tests import |
 | `tests/fixtures/games/night-clerk/game.json` | `standard/packages/story-engine/fixtures/night-clerk/game.json` | the fixture game, byte for byte |
 | `packages/player/src/**` (72 files) | `standard/packages/story-player/src/**` (same tree) | the player |
-| `packages/player/test/**` (17 files: 14 tests, 3 helpers) | `standard/packages/story-player/test/**` | its tests, less `store.test.ts` (below) |
+| `packages/player/test/**` (17 files: 14 tests, 3 helpers) | `standard/packages/story-player/test/**` | its tests, `store.test.ts` written anew (below) |
 | `app/(studio)/games/[slug]/_player/PlayFrame.tsx` | `standard/packages/story-player/src/components/DefaultFrame.tsx` | ported, not copied (below) |
 | `app/(studio)/games/[slug]/_look/hud.ts` | `standard/packages/story-player/src/components/frameLook.ts` | ported, not copied |
 | `app/(studio)/games/[slug]/_look/hud.module.css` + `_player/frame.module.css` | `standard/packages/story-player/src/components/frame.css.ts` | ported into one string stylesheet |
@@ -115,6 +115,6 @@ import it, so it is no part of drawing a play).
 |---|---|---|
 | `story-engine/test/gameMechanics.test.ts` "reads a game with every new key back exactly" | input is now `{ ...MECHANICAL, format: DECISION_GAME_FORMAT }`, expected `{ ok: true, value: <the same> }` | the door now writes `format` into every value and marks an unversioned read; the exact round trip is kept, of a versioned document. The unversioned case is held in `gameFormat.test.ts`. |
 | `story-engine/test/gameValidate.secrets.test.ts` | fixture path `../../../tests/fixtures/games/night-clerk/game.json` -> `../fixtures/night-clerk/game.json` | the fixture moved with the package |
-| `story-player/test/store.test.ts` (6 tests) | **dropped** (not carried) | it imports `fake-indexeddb` (an in-memory IndexedDB), which the PoF root `node_modules` lacks; nothing was installed. It tests `src/state/store.ts` `browserStore` and `src/state/slots.ts` over IndexedDB. Restore it from `packages/player/test/store.test.ts` once `fake-indexeddb` is a dev dependency. |
+| `story-player/test/store.test.ts` (6 tests) | **written anew** (8 tests, 2026-12-23) | the original imports `fake-indexeddb` (an in-memory IndexedDB), which the PoF root `node_modules` lacks; nothing was installed. The new one tests `src/state/store.ts` `browserStore` over `test/memoryIdb.ts`, a stand-in with only what that store uses. The original also covers `src/state/slots.ts` over IndexedDB; `packages/player/test/store.test.ts` can still take its place once `fake-indexeddb` is a dev dependency. |
 
 No test was skipped (`it.skip`) and no assertion was loosened.
