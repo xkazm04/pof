@@ -15,6 +15,7 @@
 import type { SpeechDesignRequest, SpeechDesignResult, SpeechRequest, SpeechResult } from '@/lib/audio-gen/types';
 import { logger } from '@/lib/logger';
 import { ProviderNotConfiguredError } from '@/lib/audio-gen/errors';
+import { elevenLabsFetch } from './elevenLabsFetch';
 
 const API = 'https://api.elevenlabs.io';
 export const DEFAULT_SPEECH_MODEL = 'eleven_v3';
@@ -43,7 +44,7 @@ function key(): string {
 }
 
 async function post(pathAndQuery: string, body: unknown): Promise<Response> {
-  const res = await fetch(`${API}${pathAndQuery}`, {
+  const res = await elevenLabsFetch(`${API}${pathAndQuery}`, {
     method: 'POST',
     headers: { 'xi-api-key': key(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

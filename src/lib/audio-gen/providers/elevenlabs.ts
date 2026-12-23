@@ -6,6 +6,7 @@ import type {
 import { refusalMessage, supportsKind } from '@/lib/audio-gen/capabilities';
 import { logger } from '@/lib/logger';
 import { ProviderNotConfiguredError } from '@/lib/audio-gen/errors';
+import { elevenLabsFetch } from './elevenLabsFetch';
 
 const ENDPOINT = 'https://api.elevenlabs.io/v1/sound-generation';
 
@@ -64,7 +65,7 @@ export const ElevenLabsProvider: AudioProvider = {
     body.prompt_influence = 0.3;
 
     const url = `${ENDPOINT}?output_format=${outputFormatQuery}`;
-    const res = await fetch(url, {
+    const res = await elevenLabsFetch(url, {
       method: 'POST',
       headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
