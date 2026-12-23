@@ -158,8 +158,10 @@ export function getExperimentRun(id: string): ExperimentRunDetail | null {
 export function deleteExperimentRun(id: string): boolean {
   ensureTable();
   const removed = getDb().prepare('DELETE FROM experiment_runs WHERE id = ?').run(id).changes > 0;
+  // No row, no deletion: the picture may belong to a run that has not been saved yet.
+  if (!removed) return false;
   // Evidence follows its row: leaving the PNG behind would accumulate captures nothing can
   // reach. Only ever inside the durable root.
   deleteCaptureFor(id);
-  return removed;
+  return true;
 }
