@@ -404,6 +404,18 @@ function resolveStep(catalogId: string, step: string): StepSpec {
   return spec;
 }
 
+/** The catalog's entity with this id (code seed or persisted), or throw a 404 naming the ids it holds. */
+function resolveEntity(catalogId: string, entityId: string): StoredCatalogEntity {
+  const entities = seededEntities(catalogId);
+  const entity = entities.find((e) => e.id === entityId);
+  if (!entity) {
+    throw new CatalogNotFoundError(
+      `Unknown entity "${entityId}" in catalog ${catalogId}. Entities: ${entities.map((e) => e.id).join(', ') || '(none seeded)'}`,
+    );
+  }
+  return entity;
+}
+
 /**
  * Build the headless recipe for one (catalog, entity, step): the canon-prefixed
  * prompt, the declarative View, the Acceptance contract, the UE asset targets, and
@@ -419,13 +431,7 @@ export function buildStepRecipe(
 ): StepRecipe {
   const spec = resolveStep(catalogId, step);
 
-  const entity = seededEntities(catalogId).find((e) => e.id === entityId);
-  if (!entity) {
-    const ids = seededEntities(catalogId).map((e) => e.id);
-    throw new CatalogNotFoundError(
-      `Unknown entity "${entityId}" in catalog ${catalogId}. Entities: ${ids.join(', ') || '(none seeded)'}`,
-    );
-  }
+  const entity = resolveEntity(catalogId, entityId);
   const labEntity = toLabEntity(entity);
 
   // The SAME builder the `/layout` panel previews and the one-shot route dispatches
@@ -576,6 +582,9 @@ export function submitStepArtifact(
   opts: SubmitOptions = {},
 ): SubmitResult {
   resolveStep(catalogId, step); // throws CatalogNotFoundError for unknown catalog/step
+  // The MCP door gives the recipe's answer for an id the catalog does not hold: work filed under a
+  // mistyped id is read by no list, tree or judge run. In-process producers keep their own ids.
+  if (opts.policy === 'mcp-submit') resolveEntity(catalogId, entityId);
   const committed = commitArtifact(
     { catalogId, entityId, step, data, ueAssets },
     opts.policy === 'mcp-submit' ? { kind: 'mcp-submit' } : { kind: 'in-process', ...(opts.attest ? { attest: opts.attest } : {}) },
