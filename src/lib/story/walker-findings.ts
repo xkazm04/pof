@@ -11,7 +11,8 @@
  *                         own moves, guards ignored — so never WP2's ORPHAN_NODE / an unknown-kind
  *                         island) that no walk of any cohort reached; its reach row is the explicit
  *                         measured 0 the report carries for it. Only when samples > 0.
- *   ENDING_BELOW_FLOOR    an ending's arrivals in a cohort under its floor for that cohort: the
+ *   ENDING_BELOW_FLOOR    an ending's arrivals in a cohort (its reach: a walk may arrive and go on)
+ *                         under its floor for that cohort: the
  *                         `WalkerOptions.floors` override by ending id, else `endings[].floor` (a
  *                         number: every cohort; a record: only the cohorts it names). Arrivals AT the
  *                         floor are not under it.
@@ -22,7 +23,7 @@
  * Pure.
  */
 
-import type { Cond, StoryFinding, StoryFindingCode, StoryLead, WalkerCohort, WalkerCohortOutcome } from '@/lib/story/types';
+import type { Cond, StoryFinding, StoryFindingCode, StoryLead, WalkerCohort } from '@/lib/story/types';
 import { STORY_FINDING_CODES } from '@/lib/story/types';
 import { bfsTree, pathTo } from '@/lib/story/reachability';
 import { walkCond } from '@/lib/story/variables';
@@ -60,7 +61,6 @@ export interface FindingContext {
   cohorts: readonly WalkerCohort[];
   engine: string;
   floors?: Readonly<Record<string, number>>;
-  outcomes: Readonly<Record<string, WalkerCohortOutcome>>;
 }
 
 export const STATE_SEVERITY: Readonly<Partial<Record<StoryFindingCode, StoryFinding['severity']>>> = {
@@ -146,11 +146,12 @@ export function buildWalkerFindings(model: WalkModel, stats: WalkStats, ctx: Fin
       state('NODE_NEVER_REACHED', [id], `${id} is structurally reachable but no walk reached it (0 of ${walks}). The path is a structural witness; the state is the declared start. ${LEAD}`,
         lead(start, witness(id)));
     });
+    const indexOf = new Map(stats.ids.map((id, i) => [id, i]));
     for (const e of graph.endings) {
-      for (const co of ctx.cohorts) {
+      for (const [c, co] of ctx.cohorts.entries()) {
         const floor = floorFor(e.node, e.floor, co.id, ctx.floors);
         if (floor === undefined) continue;
-        const got = ((ctx.outcomes[co.id]?.endings[e.node] ?? 0) * 100) / ctx.samples;
+        const got = ((stats.reach[c][indexOf.get(e.node) ?? -1] ?? 0) * 100) / ctx.samples;
         if (got >= floor) continue;
         state('ENDING_BELOW_FLOOR', [e.node], `ending ${e.node} reached by ${Math.round(got * 100) / 100}% of ${co.id} walks (${ctx.samples}), under its floor ${floor}%. ${LEAD}`,
           lead({}, witness(e.node)));

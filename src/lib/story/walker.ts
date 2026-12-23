@@ -111,7 +111,7 @@ export function createWalker(graph: StoryGraph, opts: WalkerOptions): Walker {
         const out: WalkerCohortOutcome = { samples, endings: Object.fromEntries(o.endings), stalled: o.stalled, terminal: o.terminal, truncated: o.truncated };
         outs[co.id] = o.livelocked > 0 ? { ...out, livelocked: o.livelocked } : out;
       });
-      const findings = buildWalkerFindings(model, sink.stats, { seed, samples, cohorts, engine: WALKER_ENGINE, floors: opts.floors, outcomes: outs });
+      const findings = buildWalkerFindings(model, sink.stats, { seed, samples, cohorts, engine: WALKER_ENGINE, floors: opts.floors });
       const livelockedAt = sink.livelockedAt.size > 0 ? { livelockedAt: Object.fromEntries(sink.livelockedAt) } : {};
       return {
         engine: WALKER_ENGINE,
