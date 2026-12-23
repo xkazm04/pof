@@ -103,6 +103,19 @@ describe('the hover', () => {
   });
 });
 
+describe('the zoom buttons', () => {
+  it('three quick presses zoom as far as three slow ones', () => {
+    const { engine } = mountEngine();
+    const start = engine.camera().scale;
+    for (let k = 0; k < 3; k++) {
+      engine.zoomBy(1.6);
+      vi.advanceTimersByTime(20);
+    }
+    vi.advanceTimersByTime(600);
+    expect(engine.camera().scale / start).toBeCloseTo(1.6 ** 3, 5);
+  });
+});
+
 describe('a wheel that was hidden', () => {
   it('paints again when it is shown, on the act it was diving into', () => {
     const { engine, model, props } = mountEngine();

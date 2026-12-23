@@ -518,8 +518,10 @@ export function createOrreryEngine(
       gestureTick();
     },
     zoomBy(factor) {
+      // Aim from where the running glide is going, so quick presses add up instead of being lost.
+      const aim = anim?.kind === 'camera' ? anim.to : null;
       landGlide();
-      const target = zoomAtScreenPoint(cam, factor, width / 2, height / 2, limits());
+      const target = zoomAtScreenPoint(aim ?? cam, factor, width / 2, height / 2, limits());
       atFit = false;
       startAnim({ kind: 'camera', from: { ...cam }, to: target, duration: 220 });
     },
