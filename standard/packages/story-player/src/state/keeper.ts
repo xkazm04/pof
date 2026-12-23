@@ -56,9 +56,13 @@ export class Keeper {
       if (next !== undefined) this.saves.delete(next.slot);
       this.out = next;
       const r = next !== undefined ? await this.store.putSaves([next], seen) : seen !== undefined ? await this.store.mergeProfile(seen) : undefined;
+      // The two go as one write, but a record of what was seen that cannot be written over (a newer player's) must not cost
+      // the player the save: it is tried once more alone.
+      const alone = r !== undefined && !r.ok && next !== undefined && seen !== undefined ? await this.store.putSaves([next]) : undefined;
       this.out = undefined;
       if (r === undefined) return;
       if (!r.ok) {
+        if (alone?.ok === true && next !== undefined) this.onKept(next);
         if (r.error.message !== this.told) this.onTrouble(r.error.message);
         this.told = r.error.message;
         continue;
