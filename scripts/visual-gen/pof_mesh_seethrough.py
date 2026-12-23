@@ -29,7 +29,12 @@ fixture = argv[argv.index('--fixture') + 1] if '--fixture' in argv else None
 os.makedirs(out_dir, exist_ok=True)
 RES = 192
 
-arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+def fail(reason):
+    print('POF_SEETHROUGH_ERROR=' + reason)
+    sys.exit(1)
+
+arm = next((o for o in bpy.data.objects if o.type == 'ARMATURE'), None)
+if arm is None: fail('no armature in the file')
 
 GROUPS = {'arms': ['upperarm_l', 'upperarm_r'], 'forearms': ['lowerarm_l', 'lowerarm_r'],
           'thighs': ['thigh_l', 'thigh_r'], 'calves': ['calf_l', 'calf_r'],
@@ -38,8 +43,7 @@ GROUPS = {'arms': ['upperarm_l', 'upperarm_r'], 'forearms': ['lowerarm_l', 'lowe
 # nothing and reports the rest pose as a clean posed result.
 blind = [g for g, bones in GROUPS.items() if not any(b in arm.pose.bones for b in bones)]
 if blind and '--quick' not in argv:
-    print('POF_SEETHROUGH_ERROR=rig has none of the swept bones for: ' + ', '.join(blind))
-    sys.exit(0)
+    fail('rig has none of the swept bones for: ' + ', '.join(blind))
 
 def build_fixture(holed):
     # closed-by-construction copy of the file's own mesh: voxel remesh at rest, weights
@@ -71,6 +75,7 @@ def build_fixture(holed):
 
 if fixture: build_fixture(fixture.endswith('holed'))
 meshes = [o for o in bpy.data.objects if o.type == 'MESH' and o.visible_get()]
+if not meshes: fail('no visible mesh in the file')
 
 # unlit two-sided material: front grey, back magenta
 mat = bpy.data.materials.new('st'); mat.use_nodes = True; nt = mat.node_tree; nt.nodes.clear()
@@ -99,6 +104,8 @@ lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] f
 ctr = (lo + hi) / 2; H = max(hi - lo)
 tgt = bpy.data.objects.new('tgt', None); sc.collection.objects.link(tgt); tgt.location = ctr
 cam_d = bpy.data.cameras.new('c'); cam_d.type = 'ORTHO'; cam_d.ortho_scale = H * 1.5
+# The camera stands H * 3 away; Blender's own range is fixed, so a rig in centimetres sat past its end.
+cam_d.clip_start, cam_d.clip_end = H * 0.5, H * 6
 cam = bpy.data.objects.new('cam', cam_d); sc.collection.objects.link(cam); sc.camera = cam
 cam.constraints.new('TRACK_TO').target = tgt
 CAMS = {'front': (0, -1, 0), 'back': (0, 1, 0), 'left': (-1, 0, 0), 'right': (1, 0, 0),
@@ -151,8 +158,11 @@ for pname, spec in POSES:
                      'backface_share': round(mag / opaque, 5) if opaque else None})
 json.dump({'fixture': fixture, 'meshes': [o.name for o in meshes], 'res': RES, 'rows': rows},
           open(os.path.join(out_dir, 'result.json'), 'w'), indent=1)
-rest = [r['backface_share'] or 0 for r in rows if r['pose'] == 'rest']
-posed = [r['backface_share'] or 0 for r in rows if r['pose'] != 'rest']
+# A blank view has no share; counted as 0 it would read as a character with no holes.
+blank = [r for r in rows if not r['opaque']]
+if blank: fail(f"{len(blank)} of {len(rows)} views are blank, first {blank[0]['pose']} from {blank[0]['cam']}")
+rest = [r['backface_share'] for r in rows if r['pose'] == 'rest']
+posed = [r['backface_share'] for r in rows if r['pose'] != 'rest']
 print(f'POF_SEETHROUGH_VIEWS={len(rows)}')
 print(f'POF_SEETHROUGH_REST_MAX={max(rest):.5f}')
 if posed: print(f'POF_SEETHROUGH_POSED_MAX={max(posed):.5f}')
