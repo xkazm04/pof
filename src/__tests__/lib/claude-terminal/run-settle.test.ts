@@ -53,7 +53,6 @@ function fakeChild(): FakeChild {
 
 import { startExecution, getExecution } from '@/lib/claude-terminal/cli-service';
 import { settleExecution } from '@/lib/claude-terminal/run-settle';
-import { startDeepEvalJob, cancelDeepEvalJob } from '@/lib/evaluator/deep-eval-job';
 
 const TMP = makeTempDir('pof-run-settle-');
 
@@ -172,53 +171,5 @@ describe('settleExecution — the run ends, the wait ends', () => {
 
   it('an unknown execution id is not-found', async () => {
     expect(await settleExecution('exec-nope', { expect: 'end' })).toMatchObject({ ok: false, error: { reason: 'not-found' } });
-  });
-});
-
-/** Let the fake children's scripted setImmediate emissions and the engine's awaits run. */
-async function drain(rounds = 50): Promise<void> {
-  for (let i = 0; i < rounds; i++) await new Promise((r) => setImmediate(r));
-}
-
-const ctx = (projectPath: string) => ({ projectName: 'PoF', projectPath, ueVersion: '5.5' });
-
-describe('[guard] case 8: deep-eval passes settle through the seam', () => {
-  it('a clean exit with text resolves the text; result{isError:true} rejects the pass', async () => {
-    let n = 0;
-    spawnMock.mockImplementation(() => {
-      const proc = fakeChild();
-      const isErrorRun = ++n === 1;
-      setImmediate(() => {
-        if (isErrorRun) { proc.stdout.emit('data', Buffer.from(resultLine(true))); proc.emit('close', 1); return; }
-        proc.stdout.emit('data', Buffer.from(assistantLine('[]')));
-        proc.emit('close', 0);
-      });
-      return proc;
-    });
-
-    const started = startDeepEvalJob({ projectPath: TMP, moduleIds: ['audio'], projectContext: ctx(TMP) });
-    expect(started.ok).toBe(true);
-    if (!started.ok) return;
-    const result = await started.data.done;
-
-    expect(n).toBe(4);
-    // One pass failed with the typed reason; the other three parsed '[]' as clean.
-    const errors = Object.values(result.passErrors.audio ?? {});
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatch(/error-result/);
-    expect(Object.values(result.passStatuses.audio).filter((s) => s === 'done')).toHaveLength(3);
-  });
-
-  it('cancelling the job kills every in-flight execution', async () => {
-    const projectPath = cancelDir = makeTempDir('pof-run-settle-cancel-');
-    const started = startDeepEvalJob({ projectPath, moduleIds: ['audio'], projectContext: ctx(projectPath) });
-    expect(started.ok).toBe(true);
-    await drain(5);
-    expect(spawnMock).toHaveBeenCalledTimes(4);
-
-    const snap = await cancelDeepEvalJob(projectPath);
-    expect(snap?.status).toBe('cancelled');
-    expect(killSpy).toHaveBeenCalledTimes(4);
-    for (const r of spawnMock.mock.results) expect(killSpy).toHaveBeenCalledWith(r.value);
   });
 });

@@ -62,20 +62,6 @@ export const SHELL_SURFACES: readonly ShellSurface[] = [
     },
   },
   {
-    route: '/experiment',
-    name: 'UE Experiment Lab',
-    detail: 'run a concept on the connected UE 5.8 project and see the output',
-    isHome: false,
-    navigable: true,
-    crash: {
-      headline: 'The UE Experiment Lab crashed',
-      body:
-        'Something in the experiment lab threw while rendering — the run form, a result panel, or the run history.',
-      stateClaim:
-        'A run already dispatched keeps going on the server; this crash only ended the page watching it. Finished runs are recorded in Run history.',
-    },
-  },
-  {
     route: '/sim',
     name: 'Combat lab',
     detail: "a game's own combat tables, time to kill (measured and designed) and arena telemetry",

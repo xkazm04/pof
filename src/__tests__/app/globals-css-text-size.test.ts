@@ -3,7 +3,7 @@
  * A size class of the type scale must make a CSS rule. `text-2xs` was named under a theme key Tailwind 4
  * does not read, so every element that carried it took the size of whatever it stood in.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compile } from '@tailwindcss/node';
 import { describe, expect, it } from 'vitest';
@@ -24,13 +24,5 @@ describe('the type scale in the built CSS', () => {
     expect(rule(css, TEXT_SCALE.meta)).toContain('font-size: var(--text-2xs)');
     const values = [...css.matchAll(/--text-2xs:\s*([^;]+);/g)].map((m) => m[1].trim());
     expect(values).toEqual(['0.625rem']);
-  });
-
-  it('the experiment lab keeps the 10px size for badges and labels: sentences are 12px', () => {
-    const dir = join(process.cwd(), 'src', 'components', 'experiment-lab');
-    const small = readdirSync(dir).filter((f) => f.endsWith('.tsx')).flatMap((f) =>
-      [...readFileSync(join(dir, f), 'utf8').matchAll(/<(\w+)[^>]*className="[^"]*\btext-2xs\b[^"]*"/g)].map((m) => m[1]));
-    expect(small.length).toBeGreaterThan(0);
-    expect(small.filter((tag) => tag === 'p' || tag === 'pre')).toEqual([]);
   });
 });

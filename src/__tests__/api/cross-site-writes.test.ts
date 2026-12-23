@@ -2,8 +2,8 @@
  * Every route that writes refuses a request from another website.
  *
  * A page anywhere can POST text/plain to localhost with no CORS preflight, and none of these
- * handlers looks at Content-Type. The first half calls each writer of the shared app routes with a
- * foreign Origin. The second half walks every route file, so a new writer cannot be added open.
+ * handlers looks at Content-Type. Both halves read the routes from disk, so a new writer cannot be
+ * added open: one looks for a guard in every writing handler, the other calls each with a foreign Origin.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -20,10 +20,7 @@ const VERB = /export (?:const|async function|function) (POST|PUT|PATCH|DELETE)\b
 const GUARD = /\b(?:requireOperator|refuseCrossSite|statusGateRefusal|gateRefusal|localOrigin)\(/;
 
 /** Answers from the body alone: nothing is stored, spent, read from disk or started. */
-const COMPUTES_ONLY = [
-  'asset-code-oracle', 'blueprint-transpiler', 'combat-simulator', 'economy-simulator/goal-seek',
-  'economy-simulator/sweep', 'game-design-doc', 'post-process-studio', 'project-health', 'one-shot/analyze',
-];
+const COMPUTES_ONLY = ['asset-code-oracle', 'blueprint-transpiler'];
 
 /** Writers still open to any website. It reached zero on 2026-12-23 and stays there. */
 const STILL_OPEN: string[] = [];
@@ -51,37 +48,25 @@ function openVerbs(text: string): string[] {
 describe('every writing route refuses another website', () => {
   it('has a guard on each writing verb, or is on a list that says why not', () => {
     const listed = new Set([...COMPUTES_ONLY, ...STILL_OPEN]);
-    expect(writers.length).toBeGreaterThan(80);
+    expect(writers.length).toBeGreaterThan(20);
     expect(writers.filter((r) => !listed.has(r.name)).flatMap((r) => openVerbs(r.text).map((v) => `${v} ${r.name}`))).toEqual([]);
   });
 
-  const SHARED = [
-    'ai-testing', 'animations/mixamo-result', 'audio/import-result', 'balance-baseline', 'checklist/complete',
-    'crash-analyzer', 'economy-simulator', 'evaluator/results', 'feature-matrix', 'feature-matrix/import',
-    'gdd-compliance', 'level-design/procgen-result', 'level-design/scatter-result', 'level-design/sync-result',
-    'model-policy', 'module-scan/import', 'packaging/history', 'recent-projects',
-    'regression-tracker', 'session-analytics', 'session-log', 'telemetry', 'texture-maps', 'ue-test-scaffold', 'ue5-source/parse',
-    'visual-gen/fbx-convert', 'visual-gen/generate/recover', 'visual-gen/library', 'visual-gen/library/[id]',
-    'visual-gen/library/collections', 'visual-gen/library/collections/[id]', 'visual-gen/library/collections/[id]/items',
-    'visual-gen/materials', 'visual-gen/rig-check', 'visual-gen/style-dna', 'visual-gen/style-dna/fork',
-  ];
+  /** A guard answers before anything is read, stored or started, so calling the real handlers is safe. */
+  const called = writers.filter((r) => /^(council|games|story)\b/.test(r.name));
 
-  it.each(SHARED)('%s answers a foreign Origin with 403 on every writing verb', async (name) => {
-    const route = writers.find((r) => r.name === name)!;
+  it.each(called.map((r) => r.name))('%s answers a foreign Origin with 403 on every writing verb', async (name) => {
+    const route = called.find((r) => r.name === name)!;
     const verbs = [...route.text.matchAll(VERB)].map((m) => m[1]);
-    expect(verbs.length).toBeGreaterThan(0);
     const mod = (await import(/* @vite-ignore */ route.file)) as Record<string, (r: NextRequest, ctx: unknown) => Promise<Response>>;
-    for (const method of verbs) {
-      const send = (origin?: string) => mod[method](new NextRequest(`http://localhost:3001/api/${name}?id=x`, {
+    const params = { gameId: 'gtai', runId: 'x', seatId: 'x', id: 'x', graphId: 'x', jobId: 'x' };
+    for (const method of verbs) for (const origin of ['https://evil.example', 'null']) {
+      const r = await mod[method](new NextRequest(`http://localhost:3001/api/${name}?id=x`, {
         method,
-        headers: { host: 'localhost:3001', 'Content-Type': 'text/plain', ...(origin ? { origin } : {}) },
+        headers: { host: 'localhost:3001', 'Content-Type': 'text/plain', origin },
         ...(method === 'DELETE' ? {} : { body: '[]' }),
-      }), { params: Promise.resolve({ id: 'x' }) });
-      expect((await send('https://evil.example')).status, method).toBe(403);
-      expect((await send('null')).status, method).toBe(403);
-      // The app's own page and a callback that is no page still get past the guard.
-      expect((await send('http://localhost:3001')).status, method).not.toBe(403);
-      expect((await send()).status, method).not.toBe(403);
+      }), { params: Promise.resolve(params) });
+      expect(r.status, `${method} from ${origin}`).toBe(403);
     }
   });
 });

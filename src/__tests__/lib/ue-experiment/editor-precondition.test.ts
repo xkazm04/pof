@@ -102,7 +102,7 @@ describe('no image-name kill survives anywhere in the subsystem', () => {
   const code = (src: string) =>
     src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-  it.each(['runner.ts', 'editor-process.ts', 'editor-precondition.ts', 'job-store.ts', 'experiment-db.ts'])(
+  it.each(['runner.ts', 'editor-process.ts', 'editor-precondition.ts'])(
     '%s issues no taskkill /IM',
     (file) => {
       const src = code(readFileSync(join(SRC, file), 'utf-8'));

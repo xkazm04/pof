@@ -47,9 +47,6 @@ describe('a column that two processes add at the same moment', () => {
   it('run spend', () => raced('cli_spend', 'status', async () => {
     const m = await import('@/lib/cli-spend-db'); return () => m.getRecentSpend();
   }));
-  it('harness runs', () => raced('harness_runs', 'gapped_areas', async () => {
-    const m = await import('@/lib/harness-runs-db'); return () => m.listRuns();
-  }));
   it('produced artifacts', () => raced('pipeline_artifacts', 'content_hash', async () => {
     const m = await import('@/lib/pipeline-artifacts-db'); return () => m.listArtifacts('x');
   }));

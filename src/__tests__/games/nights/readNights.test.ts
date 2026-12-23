@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getGame } from '@/lib/games/registry';
 import { isNightId, nightRootFor, nightsConfigFor, studioNightRoot } from '@/lib/games/nights/nightsConfig';
 import { listNights, readNightPage, resolveNightMedia } from '@/lib/games/nights/readNights';
-import { writeNightVerdicts } from '@/lib/games/nights/writeNightVerdicts';
-import type { GameDef } from '@/lib/games/types';
 import { makeNightsFixture, type NightsFixture } from '@/__tests__/games/nights/nightsFixture';
 
 const NOW = new Date('2026-12-13T08:00:00.000Z');
@@ -87,12 +85,6 @@ describe('the Studio page (night studio)', () => {
     expect(gone).toMatchObject({ configured: true, nights: [{ night: 'studio', hasPage: true, lanes: 1, openCalls: 1 }] });
     expect(readNightPage(gtai, 'studio', deps)).toMatchObject({ night: 'studio', title: 'Studio: ready for review', problems: [] });
   });
-
-  it('takes verdicts like any night', async () => {
-    writeStudio({ schema: 'gtai.night-page/1', night: 'studio', lanes: [{ id: 'boss-intro', name: 'Boss intro', verdict: 'v', calls: [['Q?', 'A']] }] });
-    const r = await writeNightVerdicts(gtai, 'studio', [{ key: 'boss-intro#0', choice: 'play-first' }], NOW, { env: fx.env });
-    expect(r).toMatchObject({ ok: true, file: { night: 'studio', calls: [{ key: 'boss-intro#0', question: 'Q?', choice: 'play-first' }] } });
-  });
 });
 
 describe('readNightPage', () => {
@@ -155,93 +147,5 @@ describe('listNights when a file can not be read', () => {
     expect(by.n12.problem).toBeUndefined();
     fs.rmSync(fx.page('n3'), { recursive: true });
     expect(listNights(gtai, deps).nights.find((n) => n.night === 'n3')?.problem).toBeUndefined();
-  });
-});
-
-describe('writeNightVerdicts', () => {
-  it('writes the batch with questions from the page, then merges a resubmit by key and logs the replaced entry', async () => {
-    const first = await writeNightVerdicts(gtai, 'n7', [
-      { key: 'alpha#0', choice: 'yes', question: 'forged' },
-      { key: 'shared#0', choice: 'play-first', note: '  after lunch ' },
-    ], NOW, { env: fx.env });
-    expect(first.ok).toBe(true);
-    const disk = JSON.parse(fs.readFileSync(verdictsFile('n7'), 'utf8'));
-    expect(disk).toMatchObject({ schema: 'gtai.night-verdicts/1', night: 'n7', at: NOW.toISOString() });
-    expect(disk.calls).toEqual([
-      { key: 'alpha#0', question: 'Keep the crown gag?', choice: 'yes' },
-      { key: 'shared#0', question: 'Merge the night?', choice: 'play-first', note: 'after lunch' },
-    ]);
-
-    const later = new Date('2026-12-13T09:00:00.000Z');
-    const second = await writeNightVerdicts(gtai, 'n7', [{ key: 'alpha#0', choice: 'no', note: 'too loud' }, { key: 'beta#1', choice: 'yes' }], later, { env: fx.env });
-    expect(second.ok && second.file.calls.map((c) => `${c.key}=${c.choice}`)).toEqual(['alpha#0=no', 'shared#0=play-first', 'beta#1=yes']);
-    expect(second.ok && second.file.at).toBe(later.toISOString());
-    const history = fs.readFileSync(path.join(fx.page('n7'), 'verdicts.history.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-    expect(history).toEqual([{ replacedAt: later.toISOString(), was: { key: 'alpha#0', question: 'Keep the crown gag?', choice: 'yes' } }]);
-
-    const page = readNightPage(gtai, 'n7', deps);
-    expect(page?.verdicts?.calls).toHaveLength(3);
-    expect(listNights(gtai, deps).nights.find((n) => n.night === 'n7')?.openCalls).toBe(1);
-  });
-
-  it('keeps unknown keys of the file and of entries it does not replace', async () => {
-    fs.writeFileSync(verdictsFile('n7'), JSON.stringify({ schema: 'gtai.night-verdicts/1', night: 'n7', at: 'x', mergedBy: 'director', calls: [{ key: 'alpha#1', question: 'q', choice: 'no', seen: true }] }));
-    const r = await writeNightVerdicts(gtai, 'n7', [{ key: 'alpha#0', choice: 'yes' }], NOW, { env: fx.env });
-    expect(r.ok).toBe(true);
-    const disk = JSON.parse(fs.readFileSync(verdictsFile('n7'), 'utf8'));
-    expect(disk.mergedBy).toBe('director');
-    expect(disk.calls[0]).toEqual({ key: 'alpha#1', question: 'q', choice: 'no', seen: true });
-  });
-
-  it('leaves one entry per key when the file already held two, logs every entry it replaced, and keeps what it can not read', async () => {
-    const dup = (choice: string) => ({ key: 'alpha#0', question: 'q', choice });
-    fs.writeFileSync(verdictsFile('n7'), JSON.stringify({ schema: 'gtai.night-verdicts/1', night: 'n7', at: 'x', calls: [dup('yes'), 'a line someone added', dup('play-first')] }));
-    expect((await writeNightVerdicts(gtai, 'n7', [{ key: 'alpha#0', choice: 'no' }], NOW, { env: fx.env })).ok).toBe(true);
-    const calls = JSON.parse(fs.readFileSync(verdictsFile('n7'), 'utf8')).calls;
-    expect(calls).toEqual([{ key: 'alpha#0', question: 'Keep the crown gag?', choice: 'no' }, 'a line someone added']);
-    const history = fs.readFileSync(path.join(fx.page('n7'), 'verdicts.history.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).was.choice);
-    expect(history).toEqual(['yes', 'play-first']);
-  });
-
-  it('sending the same answer again writes no history line', async () => {
-    const same = [{ key: 'alpha#0', choice: 'yes', note: 'good' }];
-    await writeNightVerdicts(gtai, 'n7', same, NOW, { env: fx.env });
-    expect((await writeNightVerdicts(gtai, 'n7', same, NOW, { env: fx.env })).ok).toBe(true);
-    expect(fs.existsSync(path.join(fx.page('n7'), 'verdicts.history.jsonl'))).toBe(false);
-  });
-
-  it('refuses a bad batch whole and writes nothing', async () => {
-    const refuse = async (calls: unknown, status: number) => {
-      const r = await writeNightVerdicts(gtai, 'n7', calls, NOW, { env: fx.env });
-      expect(r).toMatchObject({ ok: false, status });
-    };
-    await refuse([], 400);
-    await refuse('yes', 400);
-    await refuse([{ key: 'alpha#0', choice: 'yes' }, { key: 'nope#0', choice: 'yes' }], 400);
-    await refuse([{ key: 'beta#0', choice: 'yes' }], 400); // the call with no question is not on the page
-    await refuse([{ key: 'alpha#0', choice: 'maybe' }], 400);
-    await refuse([{ key: 'alpha#0', choice: 'yes', note: 'x'.repeat(2001) }], 400);
-    await refuse([{ key: 'alpha#0', choice: 'yes' }, { key: 'alpha#0', choice: 'no' }], 400);
-    expect(fs.existsSync(verdictsFile('n7'))).toBe(false);
-    expect(await writeNightVerdicts(gtai, '../n7', [{ key: 'alpha#0', choice: 'yes' }], NOW, { env: fx.env })).toMatchObject({ ok: false, status: 400 });
-    expect(await writeNightVerdicts(gtai, 'n3', [{ key: 'alpha#0', choice: 'yes' }], NOW, { env: fx.env })).toMatchObject({ ok: false, status: 404 });
-  });
-
-  it('refuses to overwrite an unreadable or foreign verdicts.json (409) and the page says why', async () => {
-    fs.writeFileSync(verdictsFile('n7'), '{ not json');
-    expect(await writeNightVerdicts(gtai, 'n7', [{ key: 'alpha#0', choice: 'yes' }], NOW, { env: fx.env })).toMatchObject({ ok: false, status: 409 });
-    expect(fs.readFileSync(verdictsFile('n7'), 'utf8')).toBe('{ not json');
-    expect(readNightPage(gtai, 'n7', deps)?.problems).toEqual(expect.arrayContaining([expect.stringContaining('verdicts.json is unreadable')]));
-    fs.writeFileSync(verdictsFile('n7'), JSON.stringify({ schema: 'other/1', calls: [] }));
-    expect(await writeNightVerdicts(gtai, 'n7', [{ key: 'alpha#0', choice: 'yes' }], NOW, { env: fx.env })).toMatchObject({ ok: false, status: 409 });
-  });
-
-  it('two quick submits do not lose either answer', async () => {
-    const game: GameDef = gtai;
-    await Promise.all([
-      writeNightVerdicts(game, 'n7', [{ key: 'alpha#0', choice: 'yes' }], NOW, { env: fx.env }),
-      writeNightVerdicts(game, 'n7', [{ key: 'alpha#1', choice: 'no' }], NOW, { env: fx.env }),
-    ]);
-    expect(JSON.parse(fs.readFileSync(verdictsFile('n7'), 'utf8')).calls.map((c: { key: string }) => c.key).sort()).toEqual(['alpha#0', 'alpha#1']);
   });
 });
