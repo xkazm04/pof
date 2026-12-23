@@ -473,7 +473,9 @@ function Breadcrumbs({ model, focus, selected, lane, onLane, onFocus, onSelect, 
   } else {
     path.forEach((i, q) => {
       const last = q === path.length - 1 && (sel < 0 || sel === focus);
-      crumbs.push({ key: `n${i}`, text: label(R[i]), onClick: last ? undefined : () => onFocus(i) });
+      // The level you are on is already the centre: going back to it means letting the selection go.
+      const go = i === focus ? () => onSelect(-1) : () => onFocus(i);
+      crumbs.push({ key: `n${i}`, text: label(R[i]), onClick: last ? undefined : go });
     });
   }
   if (sel >= 0 && sel !== focus && R[sel]) crumbs.push({ key: `s${sel}`, text: R[sel].title });

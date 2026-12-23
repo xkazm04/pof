@@ -44,6 +44,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('the breadcrumbs', () => {
+  it('the crumb of the level you are on takes you back to it from a selected line', () => {
+    const { key, crumbs, q } = mount();
+    ['ArrowRight', 'Enter', 'ArrowDown'].forEach(key);
+    expect(crumbs()).toEqual(['The Arc', 'Act 1', 'Line 1.1']);
+    const act1 = [...q('[data-role=orrery-crumbs]').querySelectorAll('button')].find((b) => b.textContent === 'Act 1');
+    act(() => { fireEvent.click(act1!); });
+    expect(crumbs()).toEqual(['The Arc', 'Act 1']);
+  });
+});
+
 describe('selecting a node that is outside the current centre', () => {
   it('a search result climbs to the level that holds it, and the breadcrumbs stay true', () => {
     const { key, crumbs, search, q } = mount();
