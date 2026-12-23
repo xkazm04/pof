@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * poof-inbox-hook: a Claude Code `UserPromptSubmit` hook that adds the owner's pending Floor Plan clicks to the
- * user's next message, so the agent processes them before anything else. Plain Node ESM, no dependencies.
+ * poof-inbox-hook: a Claude Code `UserPromptSubmit` hook that adds the owner's pending Floor Plan clicks and Studio
+ * requests to the user's next message, so the agent processes them before anything else. Plain Node ESM, no
+ * dependencies.
  *
  * Contract (Claude Code hooks reference, https://code.claude.com/docs/en/hooks):
  *  - stdin: JSON with `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`, `prompt`.
@@ -14,10 +15,12 @@
  *    (then `CLAUDE_PROJECT_DIR`, then the process cwd). No game found: prints nothing.
  *  - GET `<origin>/api/games/<gameId>/status/inbox?state=pending`, origin `POOF_APP_ORIGIN`, else `POF_APP_ORIGIN`,
  *    else `http://127.0.0.1:3001`; `x-operator-token: $POF_OPERATOR_TOKEN` when set (what `requireOperator` reads).
- *    The fetch gives up after 1.5 s.
- *  - No pending items: prints nothing. Items: lists them and tells the agent to process and ack them.
- *    Poof unreachable or answering an error: one line of context saying so.
- *  - It never acks anything.
+ *  - At the same time, GET `<origin>/api/games/<gameId>/studio/requests` (the pending "more" requests). Each read
+ *    gives up after 1.5 s, so both together take no longer than that.
+ *  - Nothing pending: prints nothing. Clicks: lists them and tells the agent to process and ack them. Requests: names
+ *    the count, each direction in one line, and the tools that serve them.
+ *    Poof unreachable or answering an error: one line of context saying which read was not made; the other still shows.
+ *  - It never acks or settles anything.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +30,7 @@ export const FETCH_TIMEOUT_MS = 1500;
 export const DEFAULT_ORIGIN = 'http://127.0.0.1:3001';
 const GAME_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const MAX_ITEMS = 20;
+const MAX_REQUESTS = 10;
 const MAX_CHARS = 9000;
 
 /** The nearest `pof.game.json` id at or above `start`, or null. Never throws. */
@@ -68,11 +72,12 @@ function describe(item) {
   const target = item.problemId ? `problem ${item.problemId}` : item.dimension ? `decision ${item.dimension}` : 'the game';
   const p = item.payload && typeof item.payload === 'object' ? item.payload : {};
   const what = p.applied ?? (p.choice ? `Chose: ${p.choice}` : p.value ? `Answered: ${p.value}` : item.kind);
-  return `- id ${item.id} · ${item.kind} on ${target} · ${oneLine(what)} · at ${item.createdAt}`;
+  const note = p.note ? ` · owner's note: ${oneLine(p.note)}` : '';
+  return `- id ${item.id} · ${item.kind} on ${target} · ${oneLine(what)}${note} · at ${item.createdAt}`;
 }
 
 /** The context text for a list of pending items (empty string when there are none). */
-export function contextFor(gameId, items, origin = DEFAULT_ORIGIN) {
+export function contextFor(gameId, items, origin = DEFAULT_ORIGIN, maxChars = MAX_CHARS) {
   if (!items.length) return '';
   const base = `${origin}/api/games/${gameId}/status/inbox`;
   const head =
@@ -87,7 +92,7 @@ export function contextFor(gameId, items, origin = DEFAULT_ORIGIN) {
   const shown = items.slice(0, MAX_ITEMS);
   for (const it of shown) {
     const l = describe(it);
-    if (len + l.length > MAX_CHARS) break;
+    if (len + l.length > maxChars) break;
     lines.push(l);
     len += l.length + 1;
   }
@@ -95,6 +100,60 @@ export function contextFor(gameId, items, origin = DEFAULT_ORIGIN) {
   if (left > 0) lines.push(`- …and ${left} more (poof_inbox lists them all).`);
   return lines.join('\n');
 }
+
+/** The context text for the pending Studio requests (empty string when there are none). */
+export function requestsFor(gameId, requests, origin = DEFAULT_ORIGIN) {
+  if (!requests.length) return '';
+  const url = `${origin}/api/games/${gameId}/studio/requests`;
+  const lines = [
+    `Poof: ${requests.length} Studio request(s) from the owner for game "${gameId}" wait for you. `
+    + `Call pof_decide_requests { gameId: "${gameId}" } for each one in full, read its question with pof_decide_list { gameId: "${gameId}", explorationId }, `
+    + 'answer it (a new round with pof_decide_add_round), then settle it with '
+    + `pof_decide_request_done { gameId: "${gameId}", id, state: "done" | "failed", note }. `
+    + `Without the pof_decide_* tools, use HTTP: GET ${url}, then POST ${url} with JSON { id, state, note }.`,
+    'Waiting requests, oldest first:',
+  ];
+  for (const r of requests.slice(0, MAX_REQUESTS)) {
+    const on = r.explorationId ? ` · question ${oneLine(r.explorationId, 40)}` : '';
+    lines.push(`- request ${oneLine(r.id, 40)}${on} · ${oneLine(r.direction)}`);
+  }
+  if (requests.length > MAX_REQUESTS) lines.push(`- …and ${requests.length - MAX_REQUESTS} more (pof_decide_requests lists them all).`);
+  return lines.join('\n');
+}
+
+/** One read of Poof: `{ data }`, or `{ failure }` saying why there is none. Never throws. */
+async function read(url, headers, fetchImpl) {
+  try {
+    const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    let json;
+    try {
+      json = await res.json();
+    } catch {
+      return { failure: { kind: 'no-json', why: `HTTP ${res.status}` } };
+    }
+    if (!json || json.success !== true) return { failure: { kind: 'refused', why: `HTTP ${res.status}: ${oneLine(json && json.error)}` } };
+    return { data: json.data };
+  } catch (e) {
+    const why = e && e.name === 'TimeoutError' ? `no answer in ${FETCH_TIMEOUT_MS} ms` : oneLine(e && e.cause && e.cause.code ? e.cause.code : e && e.message);
+    return { failure: { kind: 'unreachable', why } };
+  }
+}
+
+const WHAT = {
+  inbox: { read: 'inbox', unchecked: "the owner's Floor Plan clicks", call: 'poof_inbox' },
+  requests: { read: 'Studio requests', unchecked: "the owner's Studio requests", call: 'pof_decide_requests' },
+};
+
+/** One line for reads that failed the same way. */
+function failureLine(gameId, origin, { kind, why }, whats) {
+  const unchecked = whats.map((w) => w.unchecked).join(' and ');
+  const calls = whats.map((w) => `${w.call} { gameId: "${gameId}" }`).join(' and ');
+  if (kind === 'refused') return `Poof at ${origin} refused the ${whats.map((w) => w.read).join(' and ')} read for "${gameId}" (${why}), so ${unchecked} were not checked this turn.`;
+  if (kind === 'no-json') return `Poof at ${origin} answered ${why} without JSON, so ${unchecked} for "${gameId}" were not checked this turn; call ${calls} when it is back.`;
+  return `Poof is not reachable at ${origin} (${why}), so ${unchecked} for "${gameId}" were not checked this turn; call ${calls} once Poof is running.`;
+}
+
+const listOf = (v) => (Array.isArray(v) ? v.filter((i) => i && typeof i === 'object') : []);
 
 /**
  * Run the hook once. Returns the additionalContext text, or '' to print nothing. Never throws.
@@ -104,25 +163,22 @@ export async function runHook(input, env = process.env, fetchImpl = globalThis.f
   const gameId = resolveGameId(input, env);
   if (!gameId) return '';
   const origin = originOf(env);
-  const url = `${origin}/api/games/${gameId}/status/inbox?state=pending`;
+  const base = `${origin}/api/games/${gameId}`;
   const headers = { accept: 'application/json', ...(env.POF_OPERATOR_TOKEN ? { 'x-operator-token': env.POF_OPERATOR_TOKEN } : {}) };
-  let json;
-  try {
-    const res = await fetchImpl(url, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-    try {
-      json = await res.json();
-    } catch {
-      return `Poof at ${origin} answered HTTP ${res.status} without JSON, so the owner's Floor Plan clicks for "${gameId}" were not checked this turn; call poof_inbox { gameId: "${gameId}" } when it is back.`;
-    }
-    if (!json || json.success !== true) {
-      return `Poof at ${origin} refused the inbox read for "${gameId}" (HTTP ${res.status}: ${oneLine(json && json.error)}), so the owner's Floor Plan clicks were not checked this turn.`;
-    }
-  } catch (e) {
-    const why = e && e.name === 'TimeoutError' ? `no answer in ${FETCH_TIMEOUT_MS} ms` : oneLine(e && e.cause && e.cause.code ? e.cause.code : e && e.message);
-    return `Poof is not reachable at ${origin} (${why}), so the owner's Floor Plan clicks for "${gameId}" were not checked this turn; call poof_inbox { gameId: "${gameId}" } once Poof is running.`;
+  const [inbox, studio] = await Promise.all([
+    read(`${base}/status/inbox?state=pending`, headers, fetchImpl),
+    read(`${base}/studio/requests`, headers, fetchImpl),
+  ]);
+  const asked = studio.failure ? '' : requestsFor(gameId, listOf(studio.data && studio.data.requests), origin);
+  const clicked = inbox.failure ? '' : contextFor(gameId, listOf(inbox.data && inbox.data.items), origin, MAX_CHARS - asked.length);
+  const failed = [];
+  if (inbox.failure && studio.failure && inbox.failure.kind === studio.failure.kind && inbox.failure.why === studio.failure.why) {
+    failed.push(failureLine(gameId, origin, inbox.failure, [WHAT.inbox, WHAT.requests]));
+  } else {
+    if (inbox.failure) failed.push(failureLine(gameId, origin, inbox.failure, [WHAT.inbox]));
+    if (studio.failure) failed.push(failureLine(gameId, origin, studio.failure, [WHAT.requests]));
   }
-  const items = Array.isArray(json.data && json.data.items) ? json.data.items.filter((i) => i && typeof i === 'object') : [];
-  return contextFor(gameId, items, origin);
+  return [clicked, asked, ...failed].filter(Boolean).join('\n\n');
 }
 
 function readStdin(timeoutMs = 1000) {
