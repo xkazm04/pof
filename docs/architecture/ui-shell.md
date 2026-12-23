@@ -106,7 +106,8 @@ Renders a `100vh` flex column:
   `RegisteredGameOverview`'s reason instead. On the Floor Plan the lab hides its own bar and lends
   its controls (Studio, Production, running activity, More) to the Floor Plan's header through `FloorHostContext`
   (`floor/shell/host.ts`); `floor/shell/Boot.tsx` and `shell/paint.ts` paint the remembered theme first, and
-  `useHeaderFit` drops middle breadcrumb levels before it shrinks the game tabs. How the page works:
+  `useHeaderFit` drops middle breadcrumb levels before it shrinks the game tabs. Under 720 px the header has two lines
+  (the game switcher with the tools, then the breadcrumb with Studio and Production). How the page works:
   [floor-plan.md](floor-plan.md). The Floor Plan draws its own header, so the cockpit's title and the
   **where it stands** strip head only a built-in game's room tabs and the broken-registration view. The strip (`cockpitWhere.tsx`, `GET /api/games/<id>/where` → `WhereItStands`: main sha + subject,
   last night's lanes + open calls, open asks, unjudged images — an absent figure is NOT shown, never 0;
