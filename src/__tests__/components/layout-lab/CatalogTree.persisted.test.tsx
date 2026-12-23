@@ -18,6 +18,7 @@ import { LIGHT } from '@/components/layout-lab/theme';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { mergePersistedDrafts, type PersistedRow } from '@/lib/catalog/persistedHydration';
 import type { EntityProvenance, StoredCatalogEntity } from '@/lib/catalog/types';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 afterEach(() => {
   cleanup();
@@ -71,9 +72,9 @@ describe('CatalogTree — ingested entities', () => {
       />,
     );
     const tag = screen.getByTestId('entity-ingested-d1-MT_NZOMBIE');
-    expect(tag.textContent).toBe('INGEST');
-    expect(tag.getAttribute('title')).toContain('Diablo I (1996)');
-    expect(tag.getAttribute('title')).toContain('_monster_id=MT_NZOMBIE');
+    expect(tag.textContent).toMatch(/^INGEST/);
+    expect(hintOf(tag)).toContain('Diablo I (1996)');
+    expect(hintOf(tag)).toContain('_monster_id=MT_NZOMBIE');
   });
 
   it('an authored entity carries no INGEST tag', () => {

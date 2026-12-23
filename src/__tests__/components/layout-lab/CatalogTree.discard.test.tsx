@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { CatalogTree, discardDraftEntity, describeDiscard } from '@/components/layout-lab/CatalogTree';
 import { LIGHT } from '@/components/layout-lab/theme';
 import { useCatalogStore } from '@/stores/catalogStore';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 afterEach(() => {
   cleanup();
@@ -122,9 +123,9 @@ describe('CatalogTree draft rows', () => {
     renderTree([{ id: DRAFT_ID, name: 'Iron Hatchet' }]);
 
     const badge = screen.getByTestId(`entity-browser-only-${DRAFT_ID}`);
-    expect(badge.textContent).toBe('BROWSER-ONLY');
-    expect(badge.getAttribute('title')).toMatch(/gates can run/i);
-    expect(badge.getAttribute('title')).toContain('catalog_entities unwritable');
+    expect(badge.textContent).toMatch(/^BROWSER-ONLY/);
+    expect(hintOf(badge)).toMatch(/gates can run/i);
+    expect(hintOf(badge)).toContain('catalog_entities unwritable');
   });
 
   it('a persisted draft carries no browser-only badge', () => {

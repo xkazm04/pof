@@ -3,6 +3,7 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRovingFocus } from './hooks/useRovingFocus';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { StepSource } from './catalogManifest';
 
 type NodeStatus = 'pass' | 'fail' | 'deferred' | 'pending' | 'unproduced';
@@ -237,17 +238,25 @@ export function PipelineRail({
         ]
           .filter(Boolean)
           .join(', ');
+        // One hint for the row: what the dot says, then a line for each badge that needs a word.
+        const hint = [
+          unknown ? UNKNOWN_TOOLTIP : isLoading ? LOADING_TOOLTIP : tooltipFor(step, i),
+          sourceTag?.title,
+          drifted && 'Server verdict differs: open this step to adopt server truth',
+          produceBroke && 'Last produce failed: open this step to read the recorded reason',
+          notSynced && (notSyncedWhy ?? "Not synced to server: this step's produce failed to save, so it may be missing on other devices or sessions"),
+        ].filter((line): line is string => Boolean(line));
 
         return (
           <motion.div key={step} role="listitem"
             initial={reduce ? false : { opacity: 0, x: -6 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: reduce ? 0 : i * 0.02, duration: reduce ? 0 : 0.16 }}>
+          <Tooltip multiline content={hint.map((line) => <span key={line} className="block">{line}</span>)}>
           <button
             {...roving.itemProps(i)}
             ref={(el) => { itemRefs.current[i] = el; }}
             onClick={() => onSelectStep(i)}
-            title={unknown ? UNKNOWN_TOOLTIP : isLoading ? LOADING_TOOLTIP : tooltipFor(step, i)}
             aria-label={label}
             aria-current={current ? 'step' : undefined}
             className="focus-ring-inset"
@@ -338,7 +347,6 @@ export function PipelineRail({
                 <span
                   data-step-source={source ?? undefined}
                   aria-hidden="true"
-                  title={sourceTag.title}
                   style={{
                     flexShrink: 0,
                     fontFamily: 'var(--lab-font-mono)',
@@ -363,14 +371,12 @@ export function PipelineRail({
                     background: 'var(--lab-ok)',
                     flexShrink: 0,
                   }}
-                  title="Prototyped"
                 />
               )}
               {drifted && (
                 <span
                   data-step-drift="true"
                   aria-hidden="true"
-                  title="Server verdict differs — open this step to adopt server truth"
                   style={{
                     flexShrink: 0,
                     fontFamily: 'var(--lab-font-mono)',
@@ -387,7 +393,6 @@ export function PipelineRail({
                 <span
                   data-step-produce-failed="true"
                   aria-hidden="true"
-                  title="Last produce failed — open this step to read the recorded reason"
                   style={{
                     flexShrink: 0,
                     fontFamily: 'var(--lab-font-mono)',
@@ -404,7 +409,6 @@ export function PipelineRail({
                 <span
                   data-step-sync-failed="true"
                   aria-hidden="true"
-                  title={notSyncedWhy ?? "Not synced to server — this step's produce failed to save; it may be missing on other devices/sessions"}
                   style={{
                     flexShrink: 0,
                     fontSize: 'var(--lab-fs-xs)',
@@ -417,6 +421,7 @@ export function PipelineRail({
               )}
             </span>
           </button>
+          </Tooltip>
           </motion.div>
         );
       })}

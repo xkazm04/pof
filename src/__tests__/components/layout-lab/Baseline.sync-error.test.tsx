@@ -20,6 +20,7 @@ vi.mock('@/components/layout-lab/steps', () => ({ getStepComponent: vi.fn().mock
 import { Baseline } from '@/components/layout-lab/Baseline';
 import { LIGHT } from '@/components/layout-lab/theme';
 import { useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 const groups = [{ category: 'Core', catalogs: [{ catalogId: 'items', label: 'Items', description: '', verified: 0, total: 1 }] }];
 const detail = {
@@ -79,6 +80,6 @@ describe('Baseline — a failed write-through speaks', () => {
   it('the rail dot carries the same reason instead of a generic "not synced"', () => {
     const { container } = renderBaseline();
     const flag = container.querySelector('[data-step-sync-failed="true"]');
-    expect(flag?.getAttribute('title')).toBe(SERVER_REASON);
+    expect(hintOf(flag!)).toContain(SERVER_REASON);
   });
 });

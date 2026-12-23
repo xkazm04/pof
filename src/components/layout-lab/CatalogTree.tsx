@@ -10,6 +10,8 @@ import { useCatalogStore } from '@/stores/catalogStore';
 import { tryApiFetch } from '@/lib/api-utils';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { useRovingFocus } from './hooks/useRovingFocus';
 import type { DerivedLifecycleMap } from './useDerivedLifecycle';
 import { SavedEntitiesNotice } from './SavedEntitiesNotice';
@@ -41,13 +43,10 @@ interface CatalogTreeProps {
  * catalog reports that it has no derivation instead of borrowing the seed's structural zero.
  */
 const UNKNOWN_VERIFIED_TITLE =
-  'Verified count unknown — the lifecycle derivation is read per catalog, and only the open '
-  + 'catalog is derived. Open this catalog to count what its pipeline has actually proven. '
-  + '(A “0” here would be the seeded default, not a measurement.)';
+  'Verified count unknown: only the open catalog is counted. Open it to count what its pipeline has proven.';
 
 const verifiedTitle = (n: number, total: number) =>
-  `${n} of ${total} entities derive as verified — config-complete AND a drained L3/L4 gate `
-  + 'passes. Derived from persisted pipeline artifacts; display only.';
+  `${n} of ${total} entities are verified: every step is complete and an L3 or L4 gate passed.`;
 
 /** What a discard actually removed. Every number is a real server `changes()` count. */
 export interface DiscardResult {
@@ -128,7 +127,7 @@ function lifecycleColor(status: StatusKind, t: LabTheme, isDraft: boolean): stri
 }
 
 /**
- * The dot's tooltip: the state, then the evidence sentence behind it. A derived
+ * The row's tooltip: the state, then the evidence sentence behind it. A derived
  * `wired` says its runtime is unproven, so a shape-only all-`pass` entity can never
  * read as verified; with no derivation the tooltip says the state is the seed's.
  */
@@ -164,6 +163,7 @@ function CatalogRow({
   const [discarding, setDiscarding] = useState<LabEntity | null>(null);
   return (
     <>
+      <Tooltip multiline content={verified === null ? UNKNOWN_VERIFIED_TITLE : verifiedTitle(verified, catalog.total)}>
       <button
         role="treeitem"
         aria-level={2}
@@ -199,12 +199,12 @@ function CatalogRow({
           className={t.fontMono}
           data-testid={`catalog-verified-${catalog.catalogId}`}
           data-derived={verified === null ? 'unknown' : 'derived'}
-          title={verified === null ? UNKNOWN_VERIFIED_TITLE : verifiedTitle(verified, catalog.total)}
           style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, flexShrink: 0, marginLeft: 8 }}
         >
           {verified === null ? '—' : verified}/{catalog.total}
         </span>
       </button>
+      </Tooltip>
       {isSelected && entities.length > 0 && <div role="group" aria-label={`${catalog.label} entities`}>{entities.map((entity) => {
         const isDraft = entity.id.startsWith('draft-');
         // A draft whose server persist failed is BROWSER-ONLY: nothing on the server can
@@ -231,6 +231,7 @@ function CatalogRow({
               transition: 'background-color 160ms ease-out',
             }}
           >
+            <Tooltip multiline content={lifecycleTitle(entity.name, lifecycle, derived?.summary)}>
             <button
               role="treeitem"
               aria-level={3}
@@ -252,7 +253,6 @@ function CatalogRow({
                 aria-hidden="true"
                 data-testid={`entity-lifecycle-${entity.id}`}
                 data-lifecycle={lifecycle}
-                title={lifecycleTitle(entity.name, lifecycle, derived?.summary)}
                 style={{
                   minWidth: 14, height: 14, padding: isPass ? 0 : '0 3px',
                   flexShrink: 0, borderRadius: isPass ? '50%' : 4,
@@ -267,10 +267,11 @@ function CatalogRow({
                 {entity.name}
               </span>
             </button>
+            </Tooltip>
             {browserOnly && (
+              <Noted note={draft?.persistError ? `${BROWSER_ONLY_TITLE} (${draft.persistError})` : BROWSER_ONLY_TITLE}>
               <span
                 data-testid={`entity-browser-only-${entity.id}`}
-                title={draft?.persistError ? `${BROWSER_ONLY_TITLE} (${draft.persistError})` : BROWSER_ONLY_TITLE}
                 className={t.fontMono}
                 style={{
                   flexShrink: 0, fontSize: 'var(--lab-fs-xs)', fontWeight: 700, letterSpacing: 0.4,
@@ -279,11 +280,12 @@ function CatalogRow({
               >
                 BROWSER-ONLY
               </span>
+              </Noted>
             )}
             {draft?.provenance?.kind === 'ingest' && (
+              <Noted note={ingestTitle(draft.provenance)}>
               <span
                 data-testid={`entity-ingested-${entity.id}`}
-                title={ingestTitle(draft.provenance)}
                 className={t.fontMono}
                 style={{
                   flexShrink: 0, fontSize: 'var(--lab-fs-xs)', fontWeight: 700, letterSpacing: 0.4, marginRight: 8,
@@ -292,6 +294,7 @@ function CatalogRow({
               >
                 INGEST
               </span>
+              </Noted>
             )}
             {isDraft && (
               <button

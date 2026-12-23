@@ -18,6 +18,7 @@ vi.mock('next/font/google', () => {
 import { CatalogTree } from '@/components/layout-lab/CatalogTree';
 import { LIGHT } from '@/components/layout-lab/theme';
 import type { DerivedLifecycleMap } from '@/components/layout-lab/useDerivedLifecycle';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 afterEach(cleanup);
 
@@ -66,15 +67,15 @@ describe('CatalogTree — derived lifecycle dots', () => {
 
   it('the dot tooltip names the evidence, and says when runtime is unproven', () => {
     renderTree(derived);
-    expect(screen.getByTestId('entity-lifecycle-e-shape').getAttribute('title')).toMatch(/UNPROVEN/);
-    expect(screen.getByTestId('entity-lifecycle-e-gated').getAttribute('title')).toMatch(/drained L3\/L4 gate/);
+    expect(hintOf(screen.getByTestId('entity-lifecycle-e-shape'))).toMatch(/UNPROVEN/);
+    expect(hintOf(screen.getByTestId('entity-lifecycle-e-gated'))).toMatch(/drained L3\/L4 gate/);
   });
 
   it('falls back to the seed lifecycle — and SAYS it is the seeded default — when nothing was derived', () => {
     renderTree(derived);
     const none = screen.getByTestId('entity-lifecycle-e-none');
     expect(none.getAttribute('data-lifecycle')).toBe('planned');
-    expect(none.getAttribute('title')).toMatch(/seeded default/i);
+    expect(hintOf(none)).toMatch(/seeded default/i);
   });
 
   it('renders unchanged when no derivation is supplied at all', () => {
@@ -105,7 +106,7 @@ describe('CatalogTree — catalog verified counter', () => {
     renderTree(undefined);
     expect(count('items').textContent).toBe('—/3');
     expect(count('items').getAttribute('data-derived')).toBe('unknown');
-    expect(count('items').getAttribute('title') ?? '').toMatch(/unknown/i);
+    expect(hintOf(count('items'))).toMatch(/unknown/i);
   });
 
   it('marks every UNOPENED catalog unknown — the derivation is per-catalog and is not fanned out', () => {

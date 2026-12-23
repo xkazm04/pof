@@ -22,6 +22,7 @@
 
 import { NAVIGABLE_SURFACES } from '@/lib/shell/surfaces';
 import { Button } from './ui/Button';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 /** Stable test id for one route button (`lab-route-3d`, `lab-route-experiment`, …). */
 export const routeButtonTestId = (route: string) => `lab-route-${route.replace(/^\//, '')}`;
@@ -34,18 +35,18 @@ export function LabRouteLinks() {
         style={{ width: 1, alignSelf: 'stretch', background: 'var(--lab-line)', margin: `0 var(--lab-s1)` }}
       />
       {NAVIGABLE_SURFACES.map((s) => (
+        <Tooltip key={s.route} content={s.detail} multiline>
         <Button
-          key={s.route}
           mono
           data-testid={routeButtonTestId(s.route)}
           data-route={s.route}
           ariaLabel={`Open ${s.name} — leaves the lab`}
-          title={s.detail}
           onClick={() => { window.location.href = s.route; }}
           style={{ borderStyle: 'dashed', color: 'var(--lab-muted)' }}
         >
           {s.name} <span aria-hidden="true">↗</span>
         </Button>
+        </Tooltip>
       ))}
     </>
   );

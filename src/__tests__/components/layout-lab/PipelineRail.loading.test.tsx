@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { PipelineRail } from '@/components/layout-lab/PipelineRail';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 vi.mock('next/font/google', () => { const f = () => ({ className: 'm', variable: '--m' }); return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f }; });
 afterEach(cleanup);
@@ -60,7 +61,7 @@ describe('PipelineRail loading state', () => {
       <PipelineRail {...baseProps} loading displayStatus={() => 'unproduced'} tooltipFor={() => 'status: unproduced'} />,
     );
     const btn = container.querySelectorAll('[role="listitem"] button')[0] as HTMLElement;
-    expect(btn.getAttribute('title')).toBe('Loading server status…');
+    expect(hintOf(btn)).toBe('Loading server status…');
     expect(btn.getAttribute('aria-label')).toContain('status loading');
   });
 

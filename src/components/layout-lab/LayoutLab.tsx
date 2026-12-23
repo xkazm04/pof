@@ -25,6 +25,7 @@ import { LAB_VIEWS, PRODUCTION_TABS } from '@/lib/shell/labViews';
 import { useLabLocation } from './hooks/useLabLocation';
 import { useLabAddress } from './hooks/useLabRouteSync';
 import { Button } from './ui/Button';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { IconButton } from './ui/IconButton';
 import { GameSelector } from './GameSelector';
 import { GameCockpit, useFloorPlanShown } from './game/cockpit/cockpit';
@@ -101,7 +102,7 @@ export function LayoutLab() {
     bridge: ue ? <LabBridgeStrip t={theme} /> : null,
     more: (
       <LabOverflowMenu>
-        <Button onClick={() => setSearchOpen(true)} data-testid="lab-search-open" title="Search the pipelines: catalogs, entities, steps and pages">Search pipelines and pages</Button>
+        <Button onClick={() => setSearchOpen(true)} data-testid="lab-search-open">Search pipelines and pages</Button>
         <Button onClick={() => setPanelOpen(true)}>+ One-shot</Button>
         <LabRouteLinks />
       </LabOverflowMenu>
@@ -154,14 +155,15 @@ export function LayoutLab() {
         </div>
         {/* Right zone: search, what is running, the bridge, the theme — then everything else behind More. */}
         <div style={{ ...HEADER_ZONE, justifyContent: 'flex-end', gap: 'var(--lab-s2)' }}>
+          <Tooltip content="Search (Ctrl+K)" placement="bottom">
           <Button
             onClick={() => setSearchOpen(true)}
             data-testid="lab-search-open"
             ariaLabel="Search catalogs, entities, pipeline steps and pages"
-            title="Search (Ctrl+K)"
           >
             Search <span aria-hidden="true" style={{ color: 'var(--lab-muted)' }}>⌘K</span>
           </Button>
+          </Tooltip>
           {/* ONE affordance for "what is running right now" — the UE drain lease, the
               one-shot orchestrator in one vocabulary.
               (Replaces the old RunnerChip + LabJobsChip pair, which shared nothing.) */}

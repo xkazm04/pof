@@ -43,6 +43,7 @@ vi.mock('@/lib/catalog/pipeline-registry', async (importOriginal) => {
 import { Baseline } from '@/components/layout-lab/Baseline';
 import { LIGHT } from '@/components/layout-lab/theme';
 import { useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 const groups = [{ category: 'Test', catalogs: [{ catalogId: 'fixtures', label: 'Fixtures', description: '', verified: 0, total: 1 }] }];
 const detail = {
@@ -82,7 +83,7 @@ describe('Baseline timeline status indicators', () => {
     const { container } = render(
       <Baseline theme={LIGHT} groups={groups} detail={detail} onSelectCatalog={() => {}} entityId="fix-1" onSelectEntity={() => {}} />,
     );
-    const titles = [...container.querySelectorAll('[title*="status:"]')].map((el) => el.getAttribute('title')!);
+    const titles = [...container.querySelectorAll('[role="listitem"] button')].map(hintOf);
     expect(titles).toHaveLength(5);
     for (const title of titles) {
       expect(title).toMatch(/^Working step/);

@@ -181,8 +181,7 @@ export function NextStepCoach({
         <span role="status" aria-live="polite" data-testid="next-step-coach-live" style={{ flex: '1 1 220px', minWidth: 0, display: 'flex' }}>
         {next ? (
           <span
-            title={`${next.actionWord}: ${next.step} — ${shownHint}`}
-            style={{ flex: 1, minWidth: 0, fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+            style={{ flex: 1, minWidth: 0, fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-text)', overflowWrap: 'anywhere' }}
           >
             <strong style={{ color: 'var(--lab-ink-deep)', fontWeight: 600 }}>{next.actionWord}:</strong>{' '}
             <span data-testid="next-step-name">{next.step}</span>
@@ -192,8 +191,7 @@ export function NextStepCoach({
           <span
             data-testid="coach-done"
             data-verified={heldOut ? 'false' : done ? String(done.verified) : 'unknown'}
-            title={done && !done.verified ? done.detail : undefined}
-            style={{ flex: 1, minWidth: 0, fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+            style={{ flex: 1, minWidth: 0, fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-text)', overflowWrap: 'anywhere' }}
           >
             <strong style={{ color: 'var(--lab-ink-deep)', fontWeight: 600 }}>
               {heldOut ? 'Nothing left the coach can settle.' : done ? done.headline : 'All done.'}

@@ -15,6 +15,7 @@
  */
 import { useId } from 'react';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { GAMES } from '@/lib/games/registry';
 import { GAME_IDS, type GameId } from '@/lib/games/types';
 import { useActiveGame, useActiveGameStore } from '@/stores/activeGameStore';
@@ -71,16 +72,17 @@ export function GameSelector({ hideShowAll = false, onRegisteredPicked }: GameSe
         <InlineErrorRetry dense message={`registered games unavailable (${list.error})`} onRetry={() => { void list.load({ force: true }); }} />
       )}
       {!hideShowAll && canReveal && (
+        <Tooltip multiline content="Also show, greyed, the pipelines this game does not use">
         <Button
           mono
           active={showAllPipelines}
           onClick={() => setShowAll(!showAllPipelines)}
           data-testid="game-show-all"
           ariaLabel={showAllPipelines ? `Hide pipelines not in ${game.title}` : `Show all pipelines, including those not in ${game.title}`}
-          title="Reveal the registered pipelines this game's manifest does not use (greyed)"
         >
           All pipelines
         </Button>
+        </Tooltip>
       )}
     </div>
   );

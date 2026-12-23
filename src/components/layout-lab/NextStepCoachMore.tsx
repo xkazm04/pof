@@ -2,6 +2,7 @@
 
 import type { LabTheme } from './theme';
 import { Button } from './ui/Button';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 interface NextStepCoachMoreProps {
   t: LabTheme;
@@ -30,16 +31,17 @@ export function NextStepCoachMore({ t, plainMode, onTogglePlainMode, drain, summ
         paddingTop: 'var(--lab-s2)', borderTop: '1px dashed var(--lab-line)',
       }}
     >
+      <Tooltip content={plainMode ? 'Switch to technical labels' : 'Switch to plain-language labels'}>
       <Button
         onClick={onTogglePlainMode}
         data-testid="plain-mode-toggle"
         active={plainMode}
-        title={plainMode ? 'Switch to technical labels' : 'Switch to plain-language labels'}
         mono
         style={{ flexShrink: 0 }}
       >
         {plainMode ? '✓ plain-language' : 'plain-language'}
       </Button>
+      </Tooltip>
 
       {drain && (
         <Button

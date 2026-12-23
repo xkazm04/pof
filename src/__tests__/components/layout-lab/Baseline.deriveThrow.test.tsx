@@ -39,6 +39,7 @@ import { LIGHT } from '@/components/layout-lab/theme';
 import { useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
 import { UNGRADED_PREFIX } from '@/components/layout-lab/hooks/useEntityArtifacts';
 import type { StepSpec } from '@/lib/catalog/stepSpec';
+import { hintOf } from '@/__tests__/helpers/hint';
 
 const CATALOG = 'ungraded-lab';
 const BOOM_MESSAGE = 'data.rows.map is not a function';
@@ -120,7 +121,7 @@ describe('Baseline — a checker that throws during derivation cannot take down 
     renderBaseline();
     // The rail's own tooltip carries the derived artifact's `reason` verbatim, so the user
     // reads WHY the step has no grade rather than an unexplained red dot.
-    const titles = [...document.querySelectorAll('button[title]')].map((el) => el.getAttribute('title') ?? '');
+    const titles = [...document.querySelectorAll('[role="listitem"] button')].map(hintOf);
     const ungraded = titles.find((t) => t.includes(UNGRADED_PREFIX));
     expect(ungraded).toBeTruthy();
     expect(ungraded).toContain(BOOM_MESSAGE);
