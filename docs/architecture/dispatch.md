@@ -1,7 +1,9 @@
 # Thoughts: the owner's directions, worked by an agent run
 
-The owner sends a **thought** (a character, quest, gameplay idea, device or other) from the Thought button in the Floor
-Plan's hall header. Poof starts a headless agent run for it in its own game worktree, driven by a **recipe** (data,
+> **No page sends or reviews a thought today.** The routes, the store and the runner below work and are tested; the owner's
+> side of them in the Hall is feature B2 of [floor-first-scope.md](floor-first-scope.md).
+
+The owner sends a **thought** (a character, quest, gameplay idea, device or other). Poof starts a headless agent run for it in its own game worktree, driven by a **recipe** (data,
 `pof.recipe/1`): ordered parts, each ending in the owner's review (`gate: review`) or running on by itself
 (`gate: auto`), then an apply step that merges the branch into the game after the recipe's gates pass.
 
@@ -20,7 +22,7 @@ table), keyed by `game_id`:
 | `gs_thoughts` | one thought: `id` (`t-<8 hex>`), `kind`, `text`, `title`, `room`, `state`, `part_index`, `reason`, `branch`, `work_run_id`, `created_at`, `updated_at`, `ended_at` | plus the runner's private columns, never in the snapshot: `fitting` (1 when part 0 is the recipe fit), `recipe_json` (the recipe the thought follows; a fit's stays empty until `setRecipe`), `session_id`, `worktree`, `turns` (agent turns spent on the current part) |
 | `gs_thought_parts` | one part: `idx`, `part_id`, `title`, `gate`, `state`, `items_json`, `note`, `updated_at` | `note` is the owner's send-back note |
 
-`gs_work` gained `thought_id` (added by `PRAGMA table_info` check on existing databases): every thought has exactly
+`gs_work.thought_id` links the two: every thought has exactly
 one Daily run entry, created in the same transaction as the thought and moved with it.
 
 Rules the store keeps (`thoughtStore.ts`):
@@ -71,8 +73,7 @@ Review rules (`reviewThought`): the part must be the thought's current part and 
 - `pick`: `itemId` + `variantId` (400 without them); the item must exist and carry `variants` (the variant must be one of them, else 400) or an `explorationId`. The variant is
   stored as the item's `picked` (`next: 'wait'`).
 
-Answers: `{ thought, next?, runner? }`. No page calls these routes at the moment
-(the Floor Plan rebuild removed the thoughts page).
+Answers: `{ thought, next?, runner? }`.
 
 ## Agent ops
 
@@ -89,13 +90,12 @@ them through, and `poof_status_guide` carries a `## Thoughts` section on how a t
 `logWork` also takes an optional `thoughtId` (a run linked to a thought keeps it when an update leaves it out).
 
 The runner's own door is `patchThought(gameId, id, { state?, reason?, branch?, sessionId?, worktree?, turns?, partState? })`
-(history line on a state change, written by `Poof`), `getRunState` (recipe, session, worktree, turns),
-`listLiveThoughts(gameId?)` and `liveThoughtGames()` (the game id of every live thought, for the restart scan; a
-`Thought` carries no game id).
+(history line on a state change, written by `Poof`), `getRunState` (recipe, session, worktree, turns)
+and `listLiveThoughts(gameId?)`.
 
 ## Files
 
-`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder; the same path guards as `files/image` (relative, no `..`, inside the root after links are followed). The hall's package review reads item and variant pictures and the audio player through it.
+`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder. The path must be relative, without `..`, and inside the root after links are followed.
 
 ## Snapshot
 
@@ -115,14 +115,13 @@ current part, the reason), never their items.
   on that run and acted on when it ends, so it is never refused or lost.
   `liveThoughtTurns(gameId?)` counts live runs (an apply counts as one). No cap: each part's `budgetTurns`
   (default `RECIPE_DEFAULT_BUDGET` = 40) is the bound.
-- **Worktree.** `<game root>-wt/thought-<id>` on branch `thought/<id>`, cut from the game's main branch (Studio
-  `base`, else `main`, else `master`, else the main checkout's branch). Any game: `gameRootFor` covers built-in and
+- **Worktree.** `<game root>-wt/thought-<id>` on branch `thought/<id>`, cut from the game's main branch (the
+  built-in game's configured `base`, else `main`, else `master`, else the main checkout's branch). Any game: `gameRootFor` covers built-in and
   `pof.game.json` games. A kept branch with no worktree gets one again; an existing worktree is reused.
 - **A turn.** Prepare the worktree, snapshot the fence (`thoughtFence.ts`: the game's main checkout's uncommitted changes and the worktree's branch only; not the Poof repo, which parallel sessions edit, and not the game's HEAD, which other thoughts' merges move), build the brief, spawn with cli-service
   `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the MCP config of `dispatch/pofMcpConfig.ts` (pof-mcp only,
   `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
-  `resolveDispatchModelChoice({ taskType: 'thought-part' })` (task class `agent-session`, opus/medium; Studio's
-  `studio-turn` maps there too). The session id is saved on `init`; `turns + 1` before each spawn.
+  `thoughtModel()` (Opus at medium effort, unless `model_policy` holds another choice). The session id is saved on `init`; `turns + 1` before each spawn.
 - **After a turn.** (A recipe Poof saved in the game folder during the turn is not a breach: `isSavedRecipe`.) Fence breach -> `stuck` with the paths named + problem `thought-fence` (dimension `ship.agents`).
   A turn that errors or ends without a result -> `stuck`, unless the part was already handed in: then it keeps waiting
   for the owner and the error is logged. Else read the thought: part in `review` -> wait; the part

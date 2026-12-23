@@ -1,21 +1,18 @@
 # Decision Studio and the council
 
-The Decision Studio is how a game's owner settles design decisions by comparing variants side by
-side (text, images, runnable spike pages), picking one, writing their own answer, or asking for
-another round with a direction. Variants come from the owner's chat agent or from the **council**:
-the same brief run on several model x effort seats. Since 2026-12-21 the owner answers in the
-**Floor Plan's Hall** (`/layout?v=cockpit&g=<id>&at=hall`, one decision at
-`&at=hall/decision:<id>:<dimension>`); the standalone `/decide` page was deleted outright (owner
-decision 2, `floorplan-v2-port.md`). A pick writes the decision's answer through the Floor Plan's own
-owner door, so the status and the Studio always agree.
-
-Design record: Obsidian `Spark/ideas/decision-studio.md`.
+The Decision Studio is how a game's owner settles design decisions by comparing variants side
+by side (text, images, runnable spike pages), picking one, writing their own answer, or asking for
+another round with a direction. Variants come from the owner's agent or from the **council**:
+the same brief run on several model x effort seats. The owner answers in the Floor Plan's **Hall**
+(`/?g=<id>&at=hall`, one decision at `&at=hall/decision:<id>:<dimension>`); the Studio has no page of
+its own. A pick writes the decision's answer through the Floor Plan's own owner door, so the status and the
+Studio always agree.
 
 ## Where things live
 
 - **Metadata in Poof's DB, media in a file area, nothing in the game repo.** The game repo carries
   only the game. Tables `studio_explorations`, `studio_rounds`, `studio_variants`, `studio_requests`,
-  `studio_council_runs` (`src/lib/decision-studio/studioDb.ts`) and `council_runs`, `council_outputs`
+  `studio_council_runs`, `studio_notes` (`src/lib/decision-studio/studioDb.ts`) and `council_runs`, `council_outputs`
   (`src/lib/council/councilDb.ts`), both on the shared `getDb()`.
 - **File area**: `<db dir>/games/<gameId>/explore/<explorationId>/<roundId>/<label>/...`
   (`~/.pof/games/<id>/explore/` by default; `src/lib/decision-studio/fileArea.ts` refuses `..`,
@@ -43,7 +40,7 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
 - `GET /api/games/[gameId]/studio` lists explorations and pending requests, and lands finished
   studio-origin council runs as rounds (`syncRounds`). A seat that was stopped with work on disk (`partial`) lands as a
   variant whose summary starts with "Unfinished:".
-- **Notes and answers** (2026-12-18): `StudioSubmit.note` travels with any submit, stored as
+- **Notes and answers**: `StudioSubmit.note` travels with any submit, stored as
   `Exploration.ownerNote` (latest wins, history in `studio_notes`), appended to the answer on a pick
   and added to the council prompt on "more"; a note with no pick queues a `studio_requests` row whose
   direction is the note. The agent reads `GET /api/games/[gameId]/studio/answers?since=` (pof-mcp
@@ -74,51 +71,29 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group
   (`pof_council_presets`, `_run`, `_runs`, `_get`, `_cancel_seat`).
 
-## The page is the Hall (2026-12-21)
+## The Hall and the Studio
 
-The Studio has no page of its own any more. The Hall (`src/components/floor/hall/`, "Match Cut", see
-`project-status.md` "The page") reads the Studio through the Floor Plan's hall read model
-(`src/lib/floor/read/hall/explorations.ts`: explorations, rounds and variants with file URLs from
-`studioFileUrl`) and writes through the same doors the `/decide` page used (`src/lib/floor/hallWrites.ts`):
-`studio/submit` for a pick, an override, verdicts and notes, `more` (a new round with a direction) or `park`
-(true sets the question aside: state `parked`, its council run is stopped, it leaves the owner's queue and shows
-under Settled as "Set aside"; false takes it up again, unless the decision has another open question),
-and `studio/handoff` for the move to production. Every link to a decision is `hallUrl(gameId,
-dimension)` (`src/lib/decision-studio/urls.ts`, over the Floor Plan's `floorHref`).
+The Hall (`src/components/floor/hall/`) reads the Studio through `src/lib/floor/read/hall/explorations.ts` (explorations, rounds and
+variants, with file URLs from `studioFileUrl`) and writes through `src/lib/floor/hallWrites.ts`: `studio/submit` for a pick, an own
+answer, verdicts and notes, `more` (a new round with a direction) or `park`, and `studio/handoff`. `park: true` sets the question
+aside: state `parked`, its council run is stopped, and it moves from the queue to Settled as "Set aside". `false` takes it up again,
+unless the decision has another open question. Every link to a decision is `hallUrl(gameId, dimension)`
+(`src/lib/decision-studio/urls.ts`).
 
-History (deleted 2026-12-21, see git): the `/decide` page (`src/app/decide`, `src/components/decide/`,
-2026-12-18..19) drew one decision per screen with option cards, a note-only dock, a board for large
-rounds, a derived per-decision status, a completion sheet and hand-offs to desktop chat apps. The
-Hall absorbed its reading order and its writes; its option-card parser and desktop hand-offs were not
-ported.
+## The hand-off to production
 
-## Decide -> Floor Plan (2026-12-19, spark decide-to-floor-plan)
+- **When.** The Hall's queue is empty and the game has decisions: the empty state offers **Move to production: hand off to
+  the agent** (`HallWork`).
+- **What.** `POST /api/games/[gameId]/studio/handoff` `{}` (owner's page token; `src/lib/decision-studio/floorPlanHandoff.ts`) does three
+  things in one transaction: it sets the phase to `production` when it was empty or `concept`, logs the planned run "Fill the
+  Floor Plan rooms" (an existing run with that title is reused), and queues a request of kind `handoff` that tells the agent to
+  follow [floor-plan-handoff.md](../agents/floor-plan-handoff.md), move the run and settle the request naming the rooms that
+  stayed empty. It answers `{ floorPlanUrl, phase, workId, requestId }`.
+- **Once.** That request remembers it, in any state: a repeat answers the same refs with `already: true` and writes nothing.
 
-- **Studio media** (`GET /api/games/[gameId]/studio/media`, read-only, not guarded;
-  `src/lib/decision-studio/media.ts`, `pof.studio-media/1`): per dimension with an exploration, the
-  NEWEST exploration that is not parked speaks: `picked` (the picked variant plus its round number)
-  or `exploring` (`current`: the newest round's variants). Each `MediaItem` carries `thumb` (file URL
-  of the variant's first png/jpg/jpeg/webp/gif) and, for a spike, `entry` (its first .html). No
-  `source` ever (blind rounds stay blind). Optional keys are omitted, never null. The file URLs come
-  from `src/lib/decision-studio/urls.ts` (`studioFileUrl`), the one encoding the Hall's read model
-  also uses. No page reads this route since the old Floor Plan retired (2026-12-21); it stays for
-  agents and tools.
-- **Completion** (`src/lib/decision-studio/completion.ts`, pure, client-safe): `completionOf(snapshot)`
-  over EVERY decision (the 65 of `DEFAULT_DIMENSIONS`, plus any a genre pack adds), explored or not;
-  settled = `confirmed | locked | evidenced | na`, a decision the snapshot lacks is `open`. Answers
-  `{ total, settled, open[], byArea[] }` in area order.
-- **The hand-off button** is the Hall's: when its queue is empty and the game has a decision
-  source, the empty state offers **Move to production: hand off to the agent** (`HallWork`), which
-  posts the handoff below once and says so. (The `/decide` completion sheet that did this before was
-  deleted with the page.)
-- **Handoff** (`POST /api/games/[gameId]/studio/handoff` `{}`, human-gated with the `x-poof-gate`
-  page token like submit; `src/lib/decision-studio/floorPlanHandoff.ts`): in one transaction,
-  `setMeta { phase: 'production' }` only when the phase is empty or `concept` (a later phase is
-  kept), `logWork { title: 'Fill the Floor Plan rooms', state: 'planned' }` by the agent (an existing
-  run with that title is reused), and a `studio_requests` row with `kind = 'handoff'` and
-  `exploration_id = ''` whose direction tells the agent to run `docs/agents/floor-plan-handoff.md`
-  for the game, move the run, and settle the request naming the rooms that stayed empty. Answers
-  `HandoffResult { floorPlanUrl, phase, workId, requestId }` (`floorPlanUrl` from `floorHref`).
-  **Idempotent: "already handed off" is remembered by that `kind = 'handoff'` request** (any
-  state): a repeat answers the same refs with `already: true` and writes nothing. The work row is not
-  the record (an agent may log or finish one itself); it is only reused.
+## Studio media for agents and tools
+
+`GET /api/games/[gameId]/studio/media` (read only; `src/lib/decision-studio/media.ts`, `pof.studio-media/1`) gives, for each
+decision with an exploration, the newest one that is not set aside: `picked` with its round number, or `exploring` with the newest
+round's variants. Each item carries `thumb` (the variant's first picture) and, for a spike, `entry` (its first page). It never
+names a source, so a blind round stays blind. No page reads it.

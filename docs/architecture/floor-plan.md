@@ -1,6 +1,6 @@
 # Floor Plan: how it works
 
-The Floor Plan is the cockpit's Overview for every game (`/`, `/layout?v=cockpit&g=<game>`). It answers three questions:
+The Floor Plan is Poof's start page, for every game (`/`, `/?g=<game>`). It answers three questions:
 where does the game stand, what needs the owner, where to go. This page describes the code as it is.
 [floorplan-v2-port.md](floorplan-v2-port.md) is the history: the owner's design decisions and the port from the prototype.
 
@@ -12,9 +12,8 @@ where does the game stand, what needs the owner, where to go. This page describe
 | Lore | the room `codex`, the Stripboard | `floor/lore/` | the game's agent-written lore document |
 | Hall | what waits for the owner | `floor/hall/` | `read/hall/` |
 
-The shell (`FloorApp.tsx`, `floor/shell/`) owns the header, the footer, the address and which layer is mounted. On the
-cockpit's Overview its header is the only bar: it carries the doors to Studio and Production that the lab's own bar
-shows on the other tabs.
+The shell (`FloorApp.tsx`, `floor/shell/`) owns the header, the footer, the address and which layer is mounted. Its header is
+the only bar of the page.
 
 A room's rail ends in doors: Graphics, and **Combat lab** for a room the combat lab's tables built (its L0 area
 `source` starts with `combat lab`: Enemies, Abilities). That door leaves the Floor Plan for `/sim?g=<game>&from=<room>`
@@ -41,8 +40,7 @@ never claims the owner's choice), or `Picker not recorded`. A check is **stale**
 wording last changed (`wordingChangedAt` over the append-only `gs_history`: a draft, a changed answer, a confirm or lock
 with new words, or "not needed"); the reader sets `checks[].stale` and `changedAt` on the decision page. The **decision
 legend** folds the ladder (Not started, Asked now, Proposed, Confirmed, Locked, Proven) and the two states that are not
-rungs (Blocked, Not needed) in the Hall's own words, with the current state marked. The R0-R5 pipeline ladder of
-`lib/status/readiness` is not part of the Floor Plan: a catalog's tile counts records, the steps are graded in its room.
+rungs (Blocked, Not needed) in the Hall's own words, with the current state marked.
 
 ## Data: one direction
 
