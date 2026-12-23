@@ -17,6 +17,7 @@ export function SpendView({ collection, rows, all, decisions, query }: { collect
   const m = spendModel(collection);
   const tasks = m.tasks.filter((t) => !query || norm(`${t.label} ${t.what ?? ''}`).includes(query));
   const days = [...m.days].reverse().filter((d) => !query || norm(`${d.label} ${hallDate(d.label)}`).includes(query));
+  const rest = m.rest.filter((t) => !query || norm(t).includes(query));
   const maxTask = Math.max(0, ...m.tasks.map((t) => t.usd));
   const maxDay = Math.max(0, ...m.days.map((d) => d.usd));
   return (
@@ -33,6 +34,7 @@ export function SpendView({ collection, rows, all, decisions, query }: { collect
         {tasks.length ? <ul className={s.rows}>{tasks.map((t) => (
           <li key={t.key}><span><b>{t.label}</b>{t.what && <small>{t.what}</small>}</span><Bar r={t} max={maxTask} /><span className={s.money}>{usd(t.usd)}</span><span className={s.runs}>{fmt(t.runs)} {t.runs === 1 ? 'run' : 'runs'}</span></li>
         ))}</ul> : <p className={s.none}>No task recorded{query ? ' with these words' : ''}.</p>}
+        {rest.length > 0 && <><h2>Recorded without an amount</h2><ul className={s.rows}>{rest.map((t) => <li key={t}><span style={{ gridColumn: '1 / -1' }}>{t}</span></li>)}</ul></>}
         {decisions.length > 0 && <DecisionGroup rows={rows} title="Decisions about models" items={decisions} of={progress(all)} />}
       </section>
       <section className={s.pane}>

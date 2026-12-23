@@ -6,7 +6,7 @@
  * full sheets (a few decisions) or rows (many). Bookkeeping ("decisions shown 25") and raw sources stay in the
  * Sources sheet. The mast's state figures filter through `info` (`all` or a raw state word).
  */
-import { useDeferredValue, useMemo, useRef, type Ref } from 'react';
+import { useDeferredValue, useMemo, useRef, type ReactNode, type Ref } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
 import { DECISION_STATE } from '@/lib/floor/states';
 import { cap, fmt, norm } from '../model/text';
@@ -52,11 +52,13 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
 
   const later = <NotMeasured purpose={roomPurpose(collection.node, collection.title)} />;
 
+  const none = <div className={s.lines}><NoMatch q={q} onClearSearch={() => onQuery('')} filters={info === 'all' ? [] : [word]} onClearFilters={() => onInfo('all')} onReset={reset} /></div>;
+
   let body;
-  if (tech) body = <TechView collection={collection} rows={rows} all={all} decisions={list} query={query} info={info} />;
+  if (tech) body = <TechView collection={collection} rows={rows} all={all} decisions={list} query={query} info={info} none={none} />;
   else if (spend) body = <SpendView collection={collection} rows={rows} all={all} decisions={list} query={query} />;
-  else if (!all.length) body = <PlainRecord collection={collection} query={query} />;
-  else if (!list.length) body = <div className={s.lines}><NoMatch q={q} onClearSearch={() => onQuery('')} filters={info === 'all' ? [] : [word]} onClearFilters={() => onInfo('all')} onReset={reset} /></div>;
+  else if (!all.length) body = <PlainRecord collection={collection} query={query} none={none} />;
+  else if (!list.length) body = none;
   else if (collection.node === 'vision') body = <VisionView rows={rows} all={all} list={list} />;
   else if (few) body = <div className={v.few}><DecisionSheets rows={rows} list={list} />{later}</div>;
   else body = <DecisionPane rows={rows} all={all} list={list} />;
@@ -75,15 +77,17 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
 }
 
 /** Facts and lists of a room with no view of its own. */
-function PlainRecord({ collection, query }: { collection: FloorL1; query: string }) {
+function PlainRecord({ collection, query, none }: { collection: FloorL1; query: string; none: ReactNode }) {
   const hit = (t: string) => !query || norm(t).includes(query);
   const facts = (collection.facts ?? []).filter((f) => hit(f.label));
+  const lists = (collection.lists ?? []).map((l) => ({ title: l.title, items: l.items.filter(hit) })).filter((l) => l.items.length > 0);
+  if (query && !facts.length && !lists.length) return none;
   return (
     <div className={s.lines}>
       {facts.length > 0 && (
         <section><h2>Facts</h2><dl>{facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value === undefined ? 'Not stated' : `${typeof f.value === 'number' ? fmt(f.value) : f.value}${f.unit ? ` ${f.unit}` : ''}`}</dd></div>)}</dl></section>
       )}
-      {(collection.lists ?? []).map((l) => <section key={l.title}><h2>{l.title}</h2><ul>{l.items.filter(hit).map((x) => <li key={x}>{x}</li>)}</ul></section>)}
+      {lists.map((l) => <section key={l.title}><h2>{l.title}</h2><ul>{l.items.map((x) => <li key={x}>{x}</li>)}</ul></section>)}
     </div>
   );
 }

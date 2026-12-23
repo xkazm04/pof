@@ -5,6 +5,7 @@
  * first), the readings nobody set a target for, and beside them the stack, open problems and the tech decisions. A
  * reading opens to its note; a reading taken long before the newest run says so.
  */
+import type { ReactNode } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
 import { hallDate } from '../../hall/format';
 import { fmt, norm } from '../model/text';
@@ -19,7 +20,7 @@ import s from './tech.module.css';
 /** A reading against its target, or a check's result: a verdict in a word, not a state (the check mark means Done). */
 const State = ({ meets, words = ['Meets', 'Misses'] }: { meets: boolean; words?: readonly [string, string] }) => <span className={s.state} data-miss={!meets || undefined}><i aria-hidden="true">{meets ? '\u25CF' : '\u00D7'}</i>{meets ? words[0] : words[1]}</span>;
 
-export function TechView({ collection, rows, all, decisions, query, info }: { collection: FloorL1; rows: DecisionRows; all: readonly RoomDecision[]; decisions: readonly RoomDecision[]; query: string; info: string }) {
+export function TechView({ collection, rows, all, decisions, query, info, none }: { collection: FloorL1; rows: DecisionRows; all: readonly RoomDecision[]; decisions: readonly RoomDecision[]; query: string; info: string; none: ReactNode }) {
   const m = techModel(collection);
   const hit = (x: Indicator) => !query || norm(`${x.label} ${x.note ?? ''}`).includes(query);
   const byState = info === 'meets' || info === 'misses';
@@ -29,6 +30,7 @@ export function TechView({ collection, rows, all, decisions, query, info }: { co
   const sparse = m.targets.length + m.plain.length < 7;
   const stack = m.stack.length > 0 && <section><h2>Built with</h2><dl className={s.stack}>{m.stack.map((x) => <div key={x.label} data-hint={x.note}><dt>{x.label}</dt><dd>{x.value}</dd></div>)}</dl></section>;
   const misses = m.targets.filter((x) => !x.meets).length;
+  if ((query || info !== 'all') && !targets.length && !plain.length && !decisions.length) return none;
   return (
     <div className={s.tech} data-sparse={sparse || undefined}>
       <div className={s.pane} data-role="l1-scroller" data-count={targets.length + plain.length} onFocus={showFocused}>
@@ -36,9 +38,10 @@ export function TechView({ collection, rows, all, decisions, query, info }: { co
           <section>
             <h2>Against targets<span>{misses ? `${misses} of ${m.targets.length} missed` : `all ${m.targets.length} met`}</span></h2>
             {targets.map((x, i) => <TargetLine key={x.id} x={x} pick={i} />)}
-            {!targets.length && <p className={s.none}>None here with this filter.</p>}
+            {!targets.length && <p className={s.none}>{query ? 'No target has these words.' : 'None here with this filter.'}</p>}
           </section>
         )}
+        {!m.targets.length && !plain.length && m.plain.length > 0 && <p className={s.none}>{query ? 'No reading has these words.' : 'None here with this filter.'}</p>}
         {plain.length > 0 && (
           <section>
             <h2>Measured, no target set<span>{plain.length}</span></h2>
