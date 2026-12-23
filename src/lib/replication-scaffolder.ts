@@ -14,7 +14,7 @@
  * MultiplayerView replication panel.
  */
 
-import { blueprintTypeToCpp } from '@/lib/blueprint-parser';
+import { blueprintTypeToCpp, cppMemberName } from '@/lib/blueprint-parser';
 import type {
   BlueprintAsset,
   ReplicatedPropertyInfo,
@@ -49,11 +49,12 @@ export function getReplicatedProperties(asset: BlueprintAsset): ReplicatedProper
     .filter((v) => v.isReplicated || v.isRepNotify)
     .map((v) => {
       const repNotify = v.isRepNotify;
+      const name = cppMemberName(v.name);
       return {
-        name: v.name,
+        name,
         cppType: blueprintTypeToCpp(v.type),
         repNotify,
-        ...(repNotify ? { onRepHandler: onRepHandlerName(v.name) } : {}),
+        ...(repNotify ? { onRepHandler: onRepHandlerName(name) } : {}),
       };
     });
 }

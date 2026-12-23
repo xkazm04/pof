@@ -109,6 +109,15 @@ export function blueprintTypeToCpp(bpType: string): string {
   return bpType;
 }
 
+/**
+ * A Blueprint member name as a C++ identifier. Blueprint names may hold spaces
+ * and punctuation (`Current Health`, `Is Open?`); C++ names may not.
+ */
+export function cppMemberName(name: string): string {
+  const cleaned = name.replace(/[^A-Za-z0-9_]/g, '');
+  return /^[A-Za-z_]/.test(cleaned) ? cleaned : `Member${cleaned}`;
+}
+
 // ─── Parser ─────────────────────────────────────────────────────────────────
 
 interface RawBlueprintJson {

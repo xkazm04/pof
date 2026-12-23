@@ -15,7 +15,7 @@
  */
 
 import { buildEndpointIndex } from '@/lib/blueprint-parser';
-import { deriveCppSurface, type CppSurfaceFunction, type EventOverride } from '@/lib/blueprint-cpp-surface';
+import { bodyParameters, cppFunctionOutputs, deriveCppSurface, parentIncludeFor, type CppSurfaceFunction, type EventOverride } from '@/lib/blueprint-cpp-surface';
 import {
   REPLICATION_INCLUDE,
   lifetimeReplicatedPropsDeclaration,
@@ -61,55 +61,8 @@ export function apiMacroFor(moduleName: string): string {
  * only RENDERS it. The semantic diff compares against the same record, so the
  * transpiler's own output round-trips clean. Re-exported for existing callers.
  */
-export { resolveEventOverride, deriveFunctionSignature } from '@/lib/blueprint-cpp-surface';
+export { resolveEventOverride, deriveFunctionSignature, parentIncludeFor } from '@/lib/blueprint-cpp-surface';
 export type { EventOverride } from '@/lib/blueprint-cpp-surface';
-
-/**
- * Engine header for each common Blueprint parent class, keyed by the prefixed
- * UE name. Unprefixed Blueprint spellings (`Character`, `Pawn`) resolve by
- * trying both prefixes.
- */
-const PARENT_INCLUDES: Readonly<Record<string, string>> = {
-  AActor: 'GameFramework/Actor.h',
-  APawn: 'GameFramework/Pawn.h',
-  ADefaultPawn: 'GameFramework/DefaultPawn.h',
-  ACharacter: 'GameFramework/Character.h',
-  AController: 'GameFramework/Controller.h',
-  APlayerController: 'GameFramework/PlayerController.h',
-  AAIController: 'AIController.h',
-  AGameModeBase: 'GameFramework/GameModeBase.h',
-  AGameMode: 'GameFramework/GameMode.h',
-  AGameStateBase: 'GameFramework/GameStateBase.h',
-  AGameState: 'GameFramework/GameState.h',
-  APlayerState: 'GameFramework/PlayerState.h',
-  AHUD: 'GameFramework/HUD.h',
-  AInfo: 'GameFramework/Info.h',
-  UObject: 'UObject/Object.h',
-  UActorComponent: 'Components/ActorComponent.h',
-  USceneComponent: 'Components/SceneComponent.h',
-  UPrimitiveComponent: 'Components/PrimitiveComponent.h',
-  UStaticMeshComponent: 'Components/StaticMeshComponent.h',
-  USkeletalMeshComponent: 'Components/SkeletalMeshComponent.h',
-  UGameInstance: 'Engine/GameInstance.h',
-  UGameInstanceSubsystem: 'Subsystems/GameInstanceSubsystem.h',
-  UWorldSubsystem: 'Subsystems/WorldSubsystem.h',
-  UDataAsset: 'Engine/DataAsset.h',
-  UPrimaryDataAsset: 'Engine/DataAsset.h',
-  USaveGame: 'GameFramework/SaveGame.h',
-  UUserWidget: 'Blueprint/UserWidget.h',
-  UAnimInstance: 'Animation/AnimInstance.h',
-};
-
-/**
- * The header a class deriving from `parentClass` must include, or null when the
- * parent is not a known engine class. Any other `*Component` parent falls back
- * to the ActorComponent header (the surface treats it as a component).
- */
-export function parentIncludeFor(parentClass: string, isComponent = false): string | null {
-  const hit = PARENT_INCLUDES[parentClass] ?? PARENT_INCLUDES[`A${parentClass}`] ?? PARENT_INCLUDES[`U${parentClass}`];
-  if (hit) return hit;
-  return isComponent ? 'Components/ActorComponent.h' : null;
-}
 
 export function overrideDeclaration(o: EventOverride): string {
   return `virtual void ${o.name}(${o.params}) override;`;
@@ -150,13 +103,22 @@ export function generateCppFromBlueprint(
   // GetLifetimeReplicatedProps body, ReplicatedUsing, OnRep handlers) rides on
   // `surface.replication` from `replication-scaffolder.ts`.
   const surface = deriveCppSurface(asset);
-  const { cppClassName, prefix, isComponent, replication, overrides, unknownEvents } = surface;
+  const { cppClassName, prefix, isComponent, parentClass, replication, overrides, unknownEvents } = surface;
   const repProps = replication.properties;
   const bpFunctions = surface.functions.filter((f) => f.origin === 'bp-function');
   const customEvents = surface.functions.filter((f) => f.origin === 'custom-event');
   const onRepHandlers = surface.functions.filter((f) => f.origin === 'onrep-handler');
 
-  const parentClass = asset.parentClass;
+  // Two Blueprint names can become one identifier once spaces are removed.
+  for (const kind of [surface.properties, surface.functions]) {
+    const taken = new Set<string>();
+    for (const m of kind) {
+      if (taken.has(m.name)) {
+        warnings.push({ message: `Two members become "${m.name}" in C++. Rename one in the Blueprint, or the class does not compile.`, severity: 'error' });
+      }
+      taken.add(m.name);
+    }
+  }
 
   // An explicitly-prefixed source name we must not rewrite can still disagree
   // with the parent — say so rather than emitting a header UHT will reject.
@@ -217,7 +179,10 @@ export function generateCppFromBlueprint(
   headerLines.push('\tGENERATED_BODY()');
   headerLines.push('');
   headerLines.push('public:');
-  headerLines.push(`\t${cppClassName}();`);
+  // Only an actor or a component has a tick flag to set. A widget has no default
+  // constructor to call, so the other classes get none of their own.
+  const hasTickField = isComponent || prefix === 'A';
+  if (hasTickField) headerLines.push(`\t${cppClassName}();`);
   headerLines.push('');
 
   // Variables → UPROPERTY
@@ -306,15 +271,17 @@ export function generateCppFromBlueprint(
   // DOREPLIFETIME macros live in Net/UnrealNetwork.h — mandatory for replicated classes.
   if (replication.hasReplication) sourceLines.push(`#include "${REPLICATION_INCLUDE}"`);
   sourceLines.push('');
-  sourceLines.push(`${cppClassName}::${cppClassName}()`);
-  sourceLines.push('{');
-  // A UActorComponent has no PrimaryActorTick — its tick function is
-  // PrimaryComponentTick, and naming the wrong one is a compile error.
-  const tickField = isComponent ? 'PrimaryComponentTick' : 'PrimaryActorTick';
-  const ticks = overrides.some((o) => o.override.name === 'Tick' || o.override.name === 'TickComponent');
-  sourceLines.push(`\t${tickField}.bCanEverTick = ${ticks ? 'true' : 'false'};`);
-  sourceLines.push('}');
-  sourceLines.push('');
+  if (hasTickField) {
+    sourceLines.push(`${cppClassName}::${cppClassName}()`);
+    sourceLines.push('{');
+    // A UActorComponent has no PrimaryActorTick — its tick function is
+    // PrimaryComponentTick, and naming the wrong one is a compile error.
+    const tickField = isComponent ? 'PrimaryComponentTick' : 'PrimaryActorTick';
+    const ticks = overrides.some((o) => o.override.name === 'Tick' || o.override.name === 'TickComponent');
+    sourceLines.push(`\t${tickField}.bCanEverTick = ${ticks ? 'true' : 'false'};`);
+    sourceLines.push('}');
+    sourceLines.push('');
+  }
 
   // Event implementations — one per DECLARED override, from the same resolved
   // list the header used, so nothing can be declared without being defined.
@@ -323,7 +290,7 @@ export function generateCppFromBlueprint(
     sourceLines.push('{');
     sourceLines.push(`\tSuper::${override.name}(${override.args});`);
     sourceLines.push('');
-    sourceLines.push(generateNodeLogic(asset.eventGraph, ev, cppClassName, warnings, ledger));
+    sourceLines.push(generateNodeLogic(asset.eventGraph, ev, cppClassName, warnings, ledger, override.args.split(', ').filter(Boolean)));
     sourceLines.push('}');
     sourceLines.push('');
   }
@@ -533,6 +500,12 @@ export function renderPropertyDefault(name: string, type: string, raw: string): 
   return renderPinLiteral({ name, type, direction: 'input', defaultValue: raw });
 }
 
+/** The event or function whose body is being written. Only ITS parameters are in scope. */
+interface BodyScope {
+  entry: BlueprintNode;
+  params: { id?: string; name: string }[];
+}
+
 /**
  * Resolve what an input pin evaluates to: its own literal, or — when it is fed
  * by a variable read — the NAME OF THAT VARIABLE, which is real graph data and
@@ -542,19 +515,26 @@ export function renderPropertyDefault(name: string, type: string, raw: string): 
 function resolveInputExpression(
   pin: BlueprintPin,
   endpointIndex: Map<string, BlueprintNode>,
+  scope: BodyScope,
 ): PinExpression {
   const links = pin.linkedTo ?? [];
   if (links.length === 0) return renderPinLiteral(pin);
 
   for (const id of links) {
     const src = endpointIndex.get(id);
+    if (src && src === scope.entry) {
+      const { params } = scope;
+      const hit = params.find((p) => p.id === id) ?? (id === src.id && params.length === 1 ? params[0] : undefined);
+      if (hit) return { ok: true, code: hit.name };
+    }
     if (src?.type === 'K2Node_Self') return { ok: true, code: 'this', source: src };
-    if (src?.type.includes('VariableGet') && src.memberName && CPP_IDENTIFIER.test(src.memberName)) {
+    const member = src?.type.includes('VariableGet') ? memberIdentifier(src.memberName) : null;
+    if (src && member) {
       // A read with a wired target is another object's member, not ours.
       if (targetPin(src)?.linkedTo?.length) {
-        return { ok: false, reason: `pin "${pin.name}" reads "${src.memberName}" from another object` };
+        return { ok: false, reason: `pin "${pin.name}" reads "${member}" from another object` };
       }
-      return { ok: true, code: src.memberName, source: src };
+      return { ok: true, code: member, source: src };
     }
   }
   const driver = endpointIndex.get(links[0]);
@@ -564,6 +544,15 @@ function resolveInputExpression(
       ? `pin "${pin.name}" is driven by [${driver.type}] ${driver.name} — the expression is not derivable`
       : `pin "${pin.name}" is connected to an unresolved endpoint`,
   };
+}
+
+/**
+ * A referenced member's C++ name. Spaces go, as in its declaration; any other
+ * character that cannot stand in an identifier returns null and is refused.
+ */
+function memberIdentifier(name: string | undefined): string | null {
+  const compact = (name ?? '').replace(/\s+/g, '');
+  return CPP_IDENTIFIER.test(compact) ? compact : null;
 }
 
 /** The `self` input: the object a call, Get or Set acts on. Unwired means this object. */
@@ -576,14 +565,14 @@ function targetPin(node: BlueprintNode): BlueprintPin | undefined {
  * A wired target used to be ignored, so `Mesh.SetVisibility` became a call on
  * this. A null target is skipped by Blueprint and crashes in C++, hence `guard`.
  */
-function resolveTarget(node: BlueprintNode, endpointIndex: Map<string, BlueprintNode>):
+function resolveTarget(node: BlueprintNode, endpointIndex: Map<string, BlueprintNode>, scope: BodyScope):
   | { ok: true; guard: string; prefix: string; read?: PinExpression }
   | { ok: false; reason: string } {
   const pin = targetPin(node);
   const links = pin?.linkedTo ?? [];
   if (!pin || links.length === 0) return { ok: true, guard: '', prefix: '' };
   if (links.length > 1) return { ok: false, reason: `its target is ${links.length} objects at once` };
-  const read = resolveInputExpression(pin, endpointIndex);
+  const read = resolveInputExpression(pin, endpointIndex, scope);
   if (!read.ok) return { ok: false, reason: `target not derivable: ${read.reason}` };
   if (read.code === 'this') return { ok: true, guard: '', prefix: '', read };
   return { ok: true, guard: `if (${read.code}) `, prefix: `${read.code}->`, read };
@@ -669,7 +658,15 @@ export function generateNodeLogic(
   _className: string,
   warnings: TranspileWarning[],
   ledger?: NodeLedger,
+  /** C++ parameter names by position, when they differ from the pins (`DeltaSeconds` is `DeltaTime` in Tick). */
+  paramNames?: string[],
 ): string {
+  const scope: BodyScope = {
+    entry: startNode,
+    params: bodyParameters(startNode)
+      .slice(0, paramNames?.length)
+      .map((p, i) => ({ id: p.id, name: paramNames?.[i] ?? p.name })),
+  };
   const lines: string[] = [];
   // Cycle guard, scoped to the CURRENT exec path. It used to be one set for the
   // whole walk, so a node reached by both arms of a Branch (the "do A or B,
@@ -812,16 +809,17 @@ export function generateNodeLogic(
       // `memberParent` is a UE object path (`/Script/Engine.KismetSystemLibrary`),
       // not a C++ scope — it used to be emitted verbatim in front of `::`.
       // A wired target needs no scope: the call goes through the object.
-      const target = resolveTarget(node, endpointIndex);
+      const target = resolveTarget(node, endpointIndex, scope);
+      const fnName = memberIdentifier(node.memberName);
       const parent = target.ok && target.prefix ? undefined : node.memberParent;
       if (!target.ok) {
         untranslated(node, indent, target.reason);
       } else if (parent !== undefined && !CPP_IDENTIFIER.test(parent)) {
         untranslated(node, indent, `call target "${parent}" is a Blueprint object path, not a C++ scope`);
-      } else if (!CPP_IDENTIFIER.test(node.memberName)) {
+      } else if (!fnName) {
         untranslated(node, indent, `function name "${node.memberName}" is not a C++ identifier`);
       } else {
-        const exprs = valueInputPins(node).map((p) => resolveInputExpression(p, endpointIndex));
+        const exprs = valueInputPins(node).map((p) => resolveInputExpression(p, endpointIndex, scope));
         const unresolved = exprs.find((e) => !e.ok);
         if (unresolved && !unresolved.ok) {
           // Emitting the call with a hole (or with the pin's own name in the
@@ -829,14 +827,14 @@ export function generateNodeLogic(
           untranslated(node, indent, `argument not derivable — ${unresolved.reason}`);
         } else {
           const args = exprs.map((e) => (e.ok ? e.code : '')).join(', ');
-          lines.push(`${indent}${target.guard}${parent ? `${parent}::` : target.prefix}${node.memberName}(${args});`);
+          lines.push(`${indent}${target.guard}${parent ? `${parent}::` : target.prefix}${fnName}(${args});`);
           emitted(node, target.read ? [...exprs, target.read] : exprs);
         }
       }
     } else if (node.type.includes('IfThenElse')) {
       const condPin = node.pins.find((p) => p.direction === 'input' && p.name === 'Condition');
       const cond = condPin
-        ? resolveInputExpression(condPin, endpointIndex)
+        ? resolveInputExpression(condPin, endpointIndex, scope)
         : { ok: false as const, reason: 'no Condition pin' };
       if (!cond.ok) {
         // Neither branch is emitted. An invented condition (the old
@@ -870,19 +868,20 @@ export function generateNodeLogic(
     } else if (node.type.includes('VariableSet') && node.memberName) {
       const valuePin = valueInputPins(node)[0];
       const value = valuePin
-        ? resolveInputExpression(valuePin, endpointIndex)
+        ? resolveInputExpression(valuePin, endpointIndex, scope)
         : { ok: false as const, reason: 'no value pin' };
-      const target = resolveTarget(node, endpointIndex);
+      const target = resolveTarget(node, endpointIndex, scope);
+      const varName = memberIdentifier(node.memberName);
       if (!target.ok) {
         untranslated(node, indent, target.reason);
-      } else if (!CPP_IDENTIFIER.test(node.memberName)) {
+      } else if (!varName) {
         untranslated(node, indent, `variable name "${node.memberName}" is not a C++ identifier`);
       } else if (!value.ok) {
         // `/* value */` used to stand in for the right-hand side, producing an
         // assignment statement with no assignment in it.
         untranslated(node, indent, `assignment not emitted — ${value.reason}`);
       } else {
-        lines.push(`${indent}${target.guard}${target.prefix}${node.memberName} = ${value.code};`);
+        lines.push(`${indent}${target.guard}${target.prefix}${varName} = ${value.code};`);
         emitted(node, target.read ? [value, target.read] : [value]);
       }
     } else if (node.type.includes('SpawnActor')) {
@@ -891,18 +890,22 @@ export function generateNodeLogic(
       warn({ nodeId: node.id, message: 'SpawnActor requires manual completion', severity: 'info' });
     } else if (node.type.includes('FunctionResult')) {
       // The result node is where the graph says what the function returns. The
-      // signature already takes its type from the first value pin, so the same
-      // pin supplies the value; an underivable one is refused, never defaulted.
-      const returnPin = valueInputPins(node)[0];
-      if (!returnPin) {
+      // signature takes its type from the first value pin and hands the others
+      // back by reference; an underivable value is refused, never defaulted.
+      const pins = valueInputPins(node);
+      if (pins.length === 0) {
         recordDisposition(ledger, node.id, 'structural');
       } else {
-        const value = resolveInputExpression(returnPin, endpointIndex);
-        if (value.ok) {
-          lines.push(`${indent}return ${value.code};`);
-          emitted(node, [value]);
+        const values = pins.map((p) => resolveInputExpression(p, endpointIndex, scope));
+        const missing = values.find((v) => !v.ok);
+        if (missing && !missing.ok) {
+          untranslated(node, indent, `return value not emitted — ${missing.reason}`);
         } else {
-          untranslated(node, indent, `return value not emitted — ${value.reason}`);
+          const codes = values.map((v) => (v.ok ? v.code : ''));
+          const outs = cppFunctionOutputs(startNode, node);
+          outs.forEach((o, i) => lines.push(`${indent}${o.name} = ${codes[i + 1]};`));
+          lines.push(`${indent}return ${codes[0]};`);
+          emitted(node, values);
         }
       }
     } else if (!node.type.includes('Event') && !node.type.includes('FunctionEntry')) {

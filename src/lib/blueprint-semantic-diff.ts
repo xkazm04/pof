@@ -129,7 +129,7 @@ export function computeSemanticDiff(
   // Check Blueprint variables vs C++ variables
   for (const prop of surface.properties) {
     const v = prop.variable;
-    const cppProp = cppProperties.get(v.name);
+    const cppProp = cppProperties.get(prop.name);
     if (cppProp !== undefined) {
       const cppType = cppProp.type;
       // Declared flags — a replicated Blueprint variable whose UPROPERTY
@@ -145,7 +145,7 @@ export function computeSemanticDiff(
           blueprintSide: `${v.name}: ${rep.label}`,
           cppSide: `UPROPERTY(${cppProp.specifiers.join(', ')})`,
           conflictLevel: 'conflict',
-          resolution: `Add ${rep.required[0]}${v.isRepNotify ? ` = ${onRepHandlerName(v.name)}` : ''} to the UPROPERTY and register it in GetLifetimeReplicatedProps`,
+          resolution: `Add ${rep.required[0]}${v.isRepNotify ? ` = ${onRepHandlerName(prop.name)}` : ''} to the UPROPERTY and register it in GetLifetimeReplicatedProps`,
         });
       } else if (!rep && cppProp.specifiers.some((s) => hasSpecifier([s], 'Replicated') || hasSpecifier([s], 'ReplicatedUsing'))) {
         changes.push({
@@ -205,7 +205,7 @@ export function computeSemanticDiff(
         description: `Variable "${v.name}" exists in Blueprint but not in C++`,
         blueprintSide: `${v.name}: ${v.type}`,
         conflictLevel: 'compatible',
-        resolution: `Add UPROPERTY ${prop.cppType} ${v.name} to header`,
+        resolution: `Add UPROPERTY ${prop.cppType} ${prop.name} to header`,
       });
     }
   }
@@ -228,8 +228,8 @@ export function computeSemanticDiff(
 
   // Check every UFUNCTION the Blueprint becomes against the C++ — Blueprint
   // functions by name AND signature; custom events and OnRep handlers by
-  // presence (codegen emits them parameterless; UE also accepts an OnRep that
-  // takes the old value, so their parameter lists are not compared).
+  // presence (UE also accepts an OnRep that takes the old value, so their
+  // parameter lists are not compared).
   const expectedFnNames = new Set(surface.functions.map((f) => f.name));
   for (const fn of surface.functions) {
     const cppFn = cppFunctions.get(fn.name);
@@ -244,7 +244,7 @@ export function computeSemanticDiff(
           description: `Custom event "${fn.name}" exists in Blueprint but the C++ declares no UFUNCTION for it`,
           blueprintSide: `Custom event ${fn.name}`,
           conflictLevel: 'compatible',
-          resolution: `Declare UFUNCTION(BlueprintCallable) void ${fn.name}() so callers of the event still resolve`,
+          resolution: `Declare UFUNCTION(BlueprintCallable) void ${fn.name}(${fn.params.join(', ')}) so callers of the event still resolve`,
         });
       }
       continue;

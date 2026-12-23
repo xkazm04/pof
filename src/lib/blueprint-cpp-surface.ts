@@ -18,7 +18,7 @@
  * Pure (no React/I/O), like `replication-scaffolder.ts`.
  */
 
-import { blueprintTypeToCpp, editSpecifier } from '@/lib/blueprint-parser';
+import { blueprintTypeToCpp, cppMemberName, editSpecifier } from '@/lib/blueprint-parser';
 import { hasSpecifier } from '@/lib/cpp-semantic-parser';
 import { buildReplicationInfo, onRepHandlerName, replicationSpecifier } from '@/lib/replication-scaffolder';
 import type {
@@ -41,6 +41,62 @@ export function isEditorExposed(specifiers: string[]): boolean {
 }
 
 /**
+ * Engine header for each common Blueprint parent class, keyed by the prefixed
+ * UE name. Unprefixed Blueprint spellings (`Character`, `Pawn`) resolve by
+ * trying both prefixes.
+ */
+const PARENT_INCLUDES: Readonly<Record<string, string>> = {
+  AActor: 'GameFramework/Actor.h',
+  APawn: 'GameFramework/Pawn.h',
+  ADefaultPawn: 'GameFramework/DefaultPawn.h',
+  ACharacter: 'GameFramework/Character.h',
+  AController: 'GameFramework/Controller.h',
+  APlayerController: 'GameFramework/PlayerController.h',
+  AAIController: 'AIController.h',
+  AGameModeBase: 'GameFramework/GameModeBase.h',
+  AGameMode: 'GameFramework/GameMode.h',
+  AGameStateBase: 'GameFramework/GameStateBase.h',
+  AGameState: 'GameFramework/GameState.h',
+  APlayerState: 'GameFramework/PlayerState.h',
+  AHUD: 'GameFramework/HUD.h',
+  AInfo: 'GameFramework/Info.h',
+  UObject: 'UObject/Object.h',
+  UActorComponent: 'Components/ActorComponent.h',
+  USceneComponent: 'Components/SceneComponent.h',
+  UPrimitiveComponent: 'Components/PrimitiveComponent.h',
+  UStaticMeshComponent: 'Components/StaticMeshComponent.h',
+  USkeletalMeshComponent: 'Components/SkeletalMeshComponent.h',
+  UGameInstance: 'Engine/GameInstance.h',
+  UGameInstanceSubsystem: 'Subsystems/GameInstanceSubsystem.h',
+  UWorldSubsystem: 'Subsystems/WorldSubsystem.h',
+  UDataAsset: 'Engine/DataAsset.h',
+  UPrimaryDataAsset: 'Engine/DataAsset.h',
+  USaveGame: 'GameFramework/SaveGame.h',
+  UUserWidget: 'Blueprint/UserWidget.h',
+  UAnimInstance: 'Animation/AnimInstance.h',
+};
+
+/**
+ * The C++ name of a parent class. An export may say `Character` or
+ * `/Script/Engine.Character`; `: public Character` names no type.
+ */
+export function cppParentName(parent: string): string {
+  const bare = parent.replace(/'$/, '').replace(/^.*[./]/, '') || parent;
+  return [bare, `A${bare}`, `U${bare}`].find((n) => Object.hasOwn(PARENT_INCLUDES, n)) ?? bare;
+}
+
+/**
+ * The header a class deriving from `parentClass` must include, or null when the
+ * parent is not a known engine class. Any other `*Component` parent falls back
+ * to the ActorComponent header (the surface treats it as a component).
+ */
+export function parentIncludeFor(parentClass: string, isComponent = false): string | null {
+  const hit = PARENT_INCLUDES[parentClass] ?? PARENT_INCLUDES[`A${parentClass}`] ?? PARENT_INCLUDES[`U${parentClass}`];
+  if (hit) return hit;
+  return isComponent ? 'Components/ActorComponent.h' : null;
+}
+
+/**
  * A UE engine event this transpiler knows how to override, resolved to the ONE
  * signature used by both the declaration and the definition.
  *
@@ -58,7 +114,32 @@ export interface EventOverride {
   args: string;
 }
 
-export function resolveEventOverride(eventName: string, isComponent = false): EventOverride | null {
+/**
+ * Widgets, game instances and anim instances are no actors: the same event name
+ * lands on another function there, and BeginPlay or Tick does not exist at all.
+ * Signatures read from the UE 5.8 headers.
+ */
+const OBJECT_OVERRIDES: Readonly<Record<string, Readonly<Record<string, EventOverride>>>> = {
+  UUserWidget: {
+    PreConstruct: { name: 'NativePreConstruct', params: '', args: '' },
+    Construct: { name: 'NativeConstruct', params: '', args: '' },
+    Destruct: { name: 'NativeDestruct', params: '', args: '' },
+    Tick: { name: 'NativeTick', params: 'const FGeometry& MyGeometry, float InDeltaTime', args: 'MyGeometry, InDeltaTime' },
+  },
+  UGameInstance: {
+    Init: { name: 'Init', params: '', args: '' },
+    Shutdown: { name: 'Shutdown', params: '', args: '' },
+  },
+  UAnimInstance: {
+    BlueprintInitializeAnimation: { name: 'NativeInitializeAnimation', params: '', args: '' },
+    BlueprintUpdateAnimation: { name: 'NativeUpdateAnimation', params: 'float DeltaSeconds', args: 'DeltaSeconds' },
+    BlueprintBeginPlay: { name: 'NativeBeginPlay', params: '', args: '' },
+  },
+};
+
+/** `objectParent` is the parent of a class that is neither an actor nor a component. */
+export function resolveEventOverride(eventName: string, isComponent = false, objectParent?: string): EventOverride | null {
+  if (objectParent !== undefined) return OBJECT_OVERRIDES[objectParent]?.[eventName.replace(/^Receive/, '')] ?? null;
   // UE names the Blueprint-side node `ReceiveBeginPlay`; the C++ override is `BeginPlay`.
   switch (eventName.replace(/^Receive/, '')) {
     case 'BeginPlay':
@@ -78,6 +159,29 @@ export function resolveEventOverride(eventName: string, isComponent = false): Ev
   }
 }
 
+/** The parameters an event or function entry hands to its body (its value output pins). */
+export function bodyParameters(entry: BlueprintNode): { id?: string; name: string; cppType: string }[] {
+  return entry.pins
+    .filter((p) => p.direction === 'output' && p.type !== 'exec' && p.type !== 'delegate')
+    .map((p) => ({ id: p.id, name: cppMemberName(p.name), cppType: blueprintTypeToCpp(p.type) }));
+}
+
+/**
+ * Every output of a function after the first, which is the return value. C++
+ * returns one value, so these are reference parameters. An output that shares
+ * its name with an input gets an `Out` prefix.
+ */
+export function cppFunctionOutputs(entry: BlueprintNode | undefined, result: BlueprintNode): { name: string; cppType: string }[] {
+  const inputs = new Set(entry ? bodyParameters(entry).map((p) => p.name) : []);
+  return result.pins
+    .filter((p) => p.direction === 'input' && p.type !== 'exec' && p.name.toLowerCase() !== 'self')
+    .slice(1)
+    .map((p) => {
+      const name = cppMemberName(p.name);
+      return { name: inputs.has(name) ? `Out${name}` : name, cppType: blueprintTypeToCpp(p.type) };
+    });
+}
+
 /**
  * Derive the C++ parameter list and return type for a Blueprint function from
  * its entry/result nodes. Also returns the entry node, which the source pass
@@ -92,16 +196,13 @@ export function deriveFunctionSignature(fn: BlueprintGraph): {
   const resultNode = fn.nodes.find((n) => n.type.includes('FunctionResult'));
 
   const params: string[] = [];
-  if (entryNode) {
-    for (const pin of entryNode.pins.filter((p) => p.direction === 'output' && p.type !== 'exec')) {
-      params.push(`${blueprintTypeToCpp(pin.type)} ${pin.name}`);
-    }
-  }
+  if (entryNode) for (const p of bodyParameters(entryNode)) params.push(`${p.cppType} ${p.name}`);
 
   let returnType = 'void';
   if (resultNode) {
     const returnPin = resultNode.pins.find((p) => p.direction === 'input' && p.type !== 'exec');
     if (returnPin) returnType = blueprintTypeToCpp(returnPin.type);
+    for (const o of cppFunctionOutputs(entryNode, resultNode)) params.push(`${o.cppType}& ${o.name}`);
   }
 
   return { params, returnType, entryNode };
@@ -137,6 +238,8 @@ export interface CppSurface {
   /** Prefix UHT requires for this parent: `U` (UObject-rooted) or `A` (AActor-rooted). */
   prefix: 'A' | 'U';
   isComponent: boolean;
+  /** The parent as a C++ type name, prefix included. */
+  parentClass: string;
   properties: CppSurfaceProperty[];
   /** Emission order: Blueprint functions, then custom events, then OnRep handlers. */
   functions: CppSurfaceFunction[];
@@ -149,7 +252,7 @@ export interface CppSurface {
 
 /** The C++ name of a Blueprint function graph (Blueprint allows spaces). */
 export function cppFunctionName(fn: BlueprintGraph): string {
-  return fn.name.replace(/\s+/g, '');
+  return cppMemberName(fn.name);
 }
 
 function isCustomEventNode(n: BlueprintNode): boolean {
@@ -157,15 +260,16 @@ function isCustomEventNode(n: BlueprintNode): boolean {
 }
 
 export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
-  const parentClass = asset.parentClass;
+  const parentClass = cppParentName(asset.parentClass);
   // UHT derives the required class prefix from the parent: UObject-rooted
   // (components included) take `U`, AActor-rooted take `A`.
   const isComponent = parentClass === 'UActorComponent' || parentClass.includes('Component');
-  const prefix = isComponent || parentClass.startsWith('U') ? 'U' : 'A';
+  const prefix = isComponent || /^U[A-Z]/.test(parentClass) ? 'U' : 'A';
   // Strip BP_ prefix for the C++ class name.
   const cppClassName = asset.className.startsWith('BP_')
     ? `${prefix}${asset.className.slice(3)}`
-    : asset.className.startsWith('A') || asset.className.startsWith('U')
+    // A prefix is followed by a capital: `ADoor` has one, `AmmoBox` does not.
+    : /^[AU][A-Z]/.test(asset.className)
       ? asset.className
       : `${prefix}${asset.className}`;
 
@@ -174,10 +278,10 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
     // Narrowed by the export's CPF_DisableEditOn* flags — always emitting
     // EditAnywhere widened every default-only variable to per-instance editing.
     if (v.isExposedToEditor) specifiers.push(editSpecifier(v));
-    if (v.isReplicated) specifiers.push(replicationSpecifier({ name: v.name, repNotify: v.isRepNotify }));
+    if (v.isReplicated) specifiers.push(replicationSpecifier({ name: cppMemberName(v.name), repNotify: v.isRepNotify }));
     specifiers.push('BlueprintReadWrite');
     if (v.category) specifiers.push(`Category = "${v.category}"`);
-    return { name: v.name, cppType: blueprintTypeToCpp(v.type), specifiers, tooltip: v.tooltip, defaultValue: v.defaultValue, variable: v };
+    return { name: cppMemberName(v.name), cppType: blueprintTypeToCpp(v.type), specifiers, tooltip: v.tooltip, defaultValue: v.defaultValue, variable: v };
   });
 
   const functions: CppSurfaceFunction[] = [];
@@ -190,7 +294,8 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
   }
   for (const node of asset.eventGraph.nodes.filter(isCustomEventNode)) {
     functions.push({
-      origin: 'custom-event', name: node.memberName ?? node.name, returnType: 'void', params: [],
+      origin: 'custom-event', name: cppMemberName(node.memberName ?? node.name), returnType: 'void',
+      params: bodyParameters(node).map((p) => `${p.cppType} ${p.name}`),
       specifiers: ['BlueprintCallable', 'Category = "Events"'], node,
     });
   }
@@ -210,7 +315,7 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
   for (const node of asset.eventGraph.nodes) {
     if (!node.type.includes('Event') || node.type.includes('Custom')) continue;
     const name = node.memberName ?? node.name;
-    const override = resolveEventOverride(name, isComponent);
+    const override = resolveEventOverride(name, isComponent, prefix === 'U' && !isComponent ? parentClass : undefined);
     if (!override) unknownEvents.push({ name, node });
     else if (seen.has(override.name)) duplicateEvents.push({ name, overrideName: override.name, node });
     else {
@@ -219,5 +324,5 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
     }
   }
 
-  return { cppClassName, prefix, isComponent, properties, functions, overrides, unknownEvents, duplicateEvents, replication };
+  return { cppClassName, prefix, isComponent, parentClass, properties, functions, overrides, unknownEvents, duplicateEvents, replication };
 }
