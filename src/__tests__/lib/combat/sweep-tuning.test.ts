@@ -41,7 +41,7 @@ describe('solveCellTuning — one cell, one lever, on the sweep job', () => {
     expect(r.applicable).toBe(true);
     expect(r.converged).toBe(true);
     expect(Math.abs(r.achieved! - 0.8)).toBeLessThanOrEqual(1 / D.iterations + 1e-9);
-    expect(r.solvedValue).toBeCloseTo(3.986, 3);
+    expect(r.solvedValue).toBeCloseTo(3.488, 3);
     // One onEval per engine evaluation, counting up from 1.
     expect(evals).toEqual(Array.from({ length: r.evals }, (_, i) => i + 1));
 
@@ -69,7 +69,7 @@ describe('solveCellTuning — one cell, one lever, on the sweep job', () => {
     expect(r.converged).toBe(false);
     expect(r.applicable).toBe(false);
     expect(r.solvedValue).toBeNull();
-    expect(r.reason).toContain('[100%, 100%]');
+    expect(r.reason).toMatch(/outside the achievable range \[9\d(\.\d)?%, 100%\]/);
   });
 
   it('sweeps before solving: a non-monotonic lever is refused after the 5-point pre-sweep', async () => {

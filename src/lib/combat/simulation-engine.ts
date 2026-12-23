@@ -407,11 +407,13 @@ function simulateFight(
       if (player.attrs.health <= 0) break;
       if (time < enemy.nextActionTime || time < enemy.stunUntil) continue;
 
-      // Pick ability (first off cooldown and affordable)
-      const ability = enemy.abilities.find((a) =>
+      // A ready special (one with a cooldown) goes before the free basic attack, which is always
+      // ready and would otherwise keep every special listed after it from ever being used.
+      const ready = enemy.abilities.filter((a) =>
         (enemy.cooldowns[a.id] ?? 0) <= time &&
         (a.manaCost <= enemy.attrs.mana),
       );
+      const ability = ready.find((a) => a.cooldownSec > 0) ?? ready[0];
       if (!ability) {
         // Nothing is off cooldown and affordable: wait a beat, as the player does.
         enemy.nextActionTime = time + dt;
@@ -427,6 +429,7 @@ function simulateFight(
         );
         player.attrs.health -= damage;
         totalDamageTaken += damage;
+        if (ability.appliesStun) player.stunUntil = Math.max(player.stunUntil, time + ability.appliesStun);
 
         // Per-source damage tracking (aggregate by archetype, not "#N" instance)
         const archetypeName = enemy.archetypeName ?? enemy.name;
