@@ -49,7 +49,7 @@ export function InlineErrorRetry({
     >
       <div className="flex items-center gap-1.5 min-w-0">
         <AlertTriangle className={`${dense ? 'w-3 h-3' : 'w-3.5 h-3.5'} flex-shrink-0`} />
-        <span className="truncate" title={message}>{message}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">
         <button

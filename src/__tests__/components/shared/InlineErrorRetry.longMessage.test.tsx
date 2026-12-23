@@ -5,10 +5,13 @@ import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 afterEach(cleanup);
 
 describe('InlineErrorRetry with a long message', () => {
-  it('keeps the full text reachable on the truncated span', () => {
+  it('shows the whole message: it wraps, and nothing waits behind a mouse hint', () => {
     const message = `EACCES: permission denied, scandir ${'very/'.repeat(30)}deep`;
     render(<InlineErrorRetry message={message} onRetry={vi.fn()} />);
-    expect(screen.getByText(message).getAttribute('title')).toBe(message);
+    const text = screen.getByText(message);
+    expect(text.className).not.toContain('truncate');
+    expect(text.className).toContain('[overflow-wrap:anywhere]');
+    expect(text.hasAttribute('title')).toBe(false);
   });
 
   it('does not submit a surrounding form', () => {
