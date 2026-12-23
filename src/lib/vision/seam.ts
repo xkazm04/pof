@@ -26,7 +26,7 @@ export function makeRoutedVision(opts: RecognizeOptions = {}) {
   return async (images: VisionImage[], prompt: string): Promise<VisionAnswer> => {
     const routed = await recognize(
       { images, prompt },
-      { providers: opts.providers ?? defaultProviders(), ...opts },
+      { ...opts, providers: opts.providers ?? defaultProviders() },
     );
     return {
       text: routed.text,
