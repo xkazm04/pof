@@ -60,6 +60,12 @@ describe('POST /api/catalog-entities', () => {
     expect(listEntities(CATALOG)).toHaveLength(0);
   });
 
+  it('refuses a catalog that does not exist, where no list would ever show the entity', async () => {
+    const res = await post({ catalogId: 'bestiarry', entityId: 'user-lost', name: 'Lost' });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain('bestiarry');
+  });
+
   it('requires catalogId, entityId and name', async () => {
     expect((await post({ catalogId: CATALOG, entityId: 'x' })).status).toBe(400);
   });

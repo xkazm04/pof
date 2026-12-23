@@ -25,6 +25,9 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { listEntities, listAllEntities, getEntity, upsertEntity, deleteEntity, type CatalogEntitySource } from '@/lib/catalog-db';
 import { codeSeededEntities, entityCollisions } from '@/lib/catalog/seed';
+import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
+import '@/lib/catalog/pipelines/registry.generated'; // side-effect: register all pipelines
+import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import type { AuthoredProvenance, EntityProvenance, StoredCatalogEntity } from '@/lib/catalog/types';
 import { CANON_PROFILES } from '@/lib/games/canonProfiles';
 import type { Result } from '@/types/result';
@@ -133,6 +136,10 @@ export async function POST(req: NextRequest) {
     // persisted verbatim and every reader that maps the arrays then threw on the row.
     if (typeof catalogId !== 'string' || typeof entityId !== 'string' || typeof name !== 'string') {
       return apiError('catalogId, entityId and name must be strings', 400);
+    }
+    // An entity filed under a catalog that is not there is in no tree, list or pipeline.
+    if (!getCatalogPipeline(catalogId) && !CATALOG_SECTIONS.some((s) => s.catalogId === catalogId)) {
+      return apiError(`Unknown catalog "${catalogId}"`, 400);
     }
     for (const key of ['tags', 'categoryPath'] as const) {
       const v: unknown = body[key];
