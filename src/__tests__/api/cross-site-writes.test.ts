@@ -27,11 +27,11 @@ const COMPUTES_ONLY = [
 
 /** Writers still open to any website. This list may only get shorter. */
 const STILL_OPEN = [
-  'claude-terminal/query', 'cli-spend', 'cli-task-registry', 'one-shot/analyze', 'one-shot/propose',
-  'one-shot/refine', 'one-shot/step', 'packaging/history', 'prompt-evolution', 'ue-test-scaffold',
+  'cli-spend', 'cli-task-registry', 'one-shot/analyze', 'packaging/history', 'prompt-evolution', 'ue-test-scaffold',
   'visual-gen/fbx-convert', 'visual-gen/generate/recover', 'visual-gen/library', 'visual-gen/library/[id]',
-  'visual-gen/library/collections', 'visual-gen/library/collections/[id]', 'visual-gen/library/collections/[id]/items',
-  'visual-gen/materials', 'visual-gen/rig-check', 'visual-gen/style-dna/fork',
+  'visual-gen/library/collections', 'visual-gen/library/collections/[id]',
+  'visual-gen/library/collections/[id]/items', 'visual-gen/materials', 'visual-gen/rig-check',
+  'visual-gen/style-dna/fork',
 ];
 
 function routes(dir: string): string[] {
