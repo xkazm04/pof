@@ -14,6 +14,7 @@
  */
 import type { VisionImage } from '@/lib/anim-critique/critique';
 import { makeRoutedVisionText } from '@/lib/vision/seam';
+import { stopTree } from './local-process';
 import { parseGateReply, scoreInputGate, type GateThresholds } from './input-gate';
 import type { Scorecard } from './mesh-critique';
 
@@ -77,7 +78,7 @@ async function runCommand(cmd: string, args: string[]): Promise<{ code: number; 
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, FOOTAGE_PROCESS_TIMEOUT_MS);
+    const timer = setTimeout(() => { timedOut = true; stopTree(child); }, FOOTAGE_PROCESS_TIMEOUT_MS);
     child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
     child.on('error', (e) => { clearTimeout(timer); reject(e); });
@@ -107,6 +108,11 @@ export async function sampleFootageFrames(videoPath: string, count: number): Pro
     const run = await runCommand('ffmpeg', buildFfmpegSampleArgs(videoPath, pattern, count, duration));
     if (run.code !== 0) throw new Error(`ffmpeg frame sampling failed: ${run.stderr.trim().slice(-300)}`);
     const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.png')).sort();
+    // A cut-off file still states its full length, so ffmpeg exits 0 with frames of the start only.
+    // Rounding can cost one frame; a quarter missing means the rest of the clip was never seen.
+    if (files.length > 0 && files.length * 4 < count * 3) {
+      throw new Error(`the clip gave ${files.length} of ${count} frames; it is cut off or damaged, so it was not graded`);
+    }
     const frames: VisionImage[] = [];
     for (const f of files) {
       frames.push({ mime: 'image/png', base64: (await fs.readFile(path.join(dir, f))).toString('base64') });

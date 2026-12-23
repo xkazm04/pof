@@ -16,6 +16,8 @@
  * What a script's markers MEAN is declared per script in `script-markers.ts`.
  */
 
+import { killProcessTree } from '@/lib/process-tree-kill';
+
 export { readMarker } from '@/lib/visual-gen/script-markers';
 
 /** How a local process ended. `timedOut` / `spawnError` are optional so a runner's test
@@ -43,7 +45,15 @@ export interface LocalProcessOptions {
  *  the pipe must not hang the caller, hence a bound rather than waiting on `close` alone. */
 const DRAIN_GRACE_MS = 2_000;
 
-/** Spawn `cmd args`, merge its output, kill it at `timeoutMs`, and say how it ended. */
+/**
+ * End a child AND what it started. A venv python.exe, wsl.exe and a .cmd shim are launchers: the
+ * process doing the work is their child, and killing the launcher alone leaves it on the GPU.
+ */
+export function stopTree(child: import('node:child_process').ChildProcess): void {
+  try { if (!killProcessTree(child, 'SIGKILL')) child.kill('SIGKILL'); } catch { /* gone */ }
+}
+
+/** Spawn `cmd args`, merge its output, kill it and its children at `timeoutMs`, and say how it ended. */
 export async function runLocalProcess(
   cmd: string,
   args: string[],
@@ -61,7 +71,8 @@ export async function runLocalProcess(
       settled = true;
       clearTimeout(timer);
       if (grace) clearTimeout(grace);
-      resolve({ stdout, code, ...(timedOut ? { timedOut } : {}), ...extra });
+      // taskkill ends a process with exit code 1; that is our kill, not the tool's own answer.
+      resolve({ stdout, code: timedOut ? null : code, ...(timedOut ? { timedOut } : {}), ...extra });
     };
     const armGrace = () => { if (!grace) grace = setTimeout(() => settle(), DRAIN_GRACE_MS); };
 
@@ -78,7 +89,7 @@ export async function runLocalProcess(
     child.stderr?.on('data', (d) => { stdout += d.toString(); });
     const timer = setTimeout(() => {
       timedOut = true;
-      try { child.kill('SIGKILL'); } catch { /* gone */ }
+      stopTree(child);
       armGrace(); // a kill that never yields `exit` must still settle
     }, opts.timeoutMs);
     child.on('exit', (c: number | null) => { code = c; armGrace(); });
