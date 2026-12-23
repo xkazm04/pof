@@ -117,6 +117,7 @@ import { buildSiblingContext } from '../src/lib/judge/siblingContext';
 import { stripNonContent } from '../src/lib/judge/payload';
 import { stepContentHash } from '../src/lib/judge/contentHash';
 import { STORED_FINDINGS_CAP } from '../src/components/layout-lab/steps/ux/judgeVerdictRecord';
+import { runOutcome, storeVerdict, tallyOutcomes, type JudgeOutcome } from './judge/recordVerdict';
 import stepFacts from '../src/lib/status/step-facts.json';
 
 /** All catalog ids (for --all), from the authoritative step-facts map. */
@@ -377,7 +378,7 @@ async function drawJudge(prompt: string, taskType: JudgeTaskType, label: string,
   };
 }
 
-async function judgeOne(catalogId: string, art: Artifact, cls: DeliverableClass, entityArtifacts: Artifact[], tmpDir: string, policy: { cliModel: string; effort: string; modelId: string }) {
+async function judgeOne(catalogId: string, art: Artifact, cls: DeliverableClass, entityArtifacts: Artifact[], tmpDir: string, policy: { cliModel: string; effort: string; modelId: string }): Promise<JudgeOutcome> {
   const prep = prepareJudge(catalogId, art, cls, entityArtifacts, tmpDir);
   if (!prep) return { skipped: `${catalogId}::${art.step} — no judgeable ${cls} payload` };
   if (DRY) return { dry: `${catalogId}::${art.step} [${cls}] canon=${prep.canon ? 'y' : 'n'} sib=${prep.sibling ? 'y' : 'n'} → ${prep.imageFile ?? 'text'} (${prep.prompt.length} chars)` };
@@ -414,9 +415,9 @@ async function judgeOne(catalogId: string, art: Artifact, cls: DeliverableClass,
     contentHash: stepContentHash(art.data ?? {}),
     ...(dimensions ? { dimensions } : {}),
   };
-  const r = await fetch(`${ORIGIN}/api/judge-verdicts`, { method: 'POST', headers: writeHeaders(), body: JSON.stringify(body) });
-  const ok = (await r.json()).success !== false;
-  return { verdict: `${verdict.toUpperCase()} ${res.score} ${catalogId}::${art.step} [${cls}]${spread}${costTag} ${ok ? '' : '(POST FAIL)'}` };
+  const line = `${verdict.toUpperCase()} ${res.score} ${catalogId}::${art.step} [${cls}]${spread}${costTag}`;
+  const refused = await storeVerdict(ORIGIN, writeHeaders(), body);
+  return refused ? { error: `${line} (NOT STORED: ${refused})` } : { verdict: line };
 }
 
 // ── Calibration (--calibrate) ────────────────────────────────────────────────
@@ -587,7 +588,7 @@ async function main() {
     return;
   }
 
-  let n = 0;
+  const total = { judged: 0, notRecorded: 0 };
   let skipped = 0;
   let drainedAtStop = 0;
   let unstarted = 0;
@@ -610,7 +611,7 @@ async function main() {
         if (p.text.startsWith('SKIP ')) skipped++;
         continue;
       }
-      if (n + targets.length >= limit) break;
+      if (total.judged + total.notRecorded + targets.length >= limit) break;
       targets.push({ art: a, cls: p.cls });
     }
 
@@ -628,14 +629,17 @@ async function main() {
     for (const res of pool.results) {
       if (!res) continue;
       console.log('  ' + (res.verdict ?? res.skipped ?? res.dry ?? res.error));
-      if (res.verdict || res.error) n++;
     }
+    const t = tallyOutcomes(pool.results);
+    total.judged += t.judged;
+    total.notRecorded += t.notRecorded;
   }
   const skipLine = skipped
     ? `, ${skipped} skipped (verdict still bound to unchanged content — re-run with --rejudge to force)`
     : '';
   const unstartedLine = unstarted ? `, ${unstarted} target(s) never started` : '';
-  console.log(`done — ${n} judged${skipLine}${unstartedLine} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  const outcome = runOutcome(total);
+  console.log(`done — ${outcome.line}${skipLine}${unstartedLine} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   // Spend is reported against the ceiling, with any overshoot named — a run that blew past a
   // configured budget must not print a line that reads as if the budget held.
   if (!DRY) {
@@ -652,5 +656,7 @@ async function main() {
     console.error(`STOPPED — ${budgetStop}`);
     process.exit(3);
   }
+  // A target without a verdict on record is work still owed: the caller must be able to see it and run it again.
+  if (outcome.exitCode) process.exit(outcome.exitCode);
 }
 main().catch((e) => { console.error('FATAL', e); process.exit(1); });
