@@ -131,6 +131,8 @@ export interface SizeTrendPoint {
   /** Normalized project the build belongs to; `''` = unattributed. Lets a verdict NAME its baseline. */
   projectId: string;
   platform: string;
+  /** Shipping and Development packages differ in size by nature: compare like with like. */
+  config: string;
   sizeBytes: number;
   version: string | null;
   createdAt: string;
@@ -511,19 +513,20 @@ export function getSizeTrend(platform?: string, limit = 30, projectId?: string |
   // The NEWEST window, returned oldest-first for drawing. `ORDER BY created_at ASC LIMIT`
   // returned the OLDEST N, so the newest builds never reached the chart; `id DESC`
   // breaks same-second ties the way insertion order does.
-  const query = `SELECT id, project_id, platform, size_bytes, version, created_at FROM build_history ${s.where} ORDER BY created_at DESC, id DESC LIMIT ?`;
+  const query = `SELECT id, project_id, platform, config, size_bytes, version, created_at FROM build_history ${s.where} ORDER BY created_at DESC, id DESC LIMIT ?`;
 
   const params: (string | number)[] = platform
     ? [...s.params, normalizePlatformId(platform), limit]
     : [...s.params, limit];
   const rows = db.prepare(query).all(...params) as Array<{
-    id: number; project_id: string | null; platform: string; size_bytes: number; version: string | null; created_at: string;
+    id: number; project_id: string | null; platform: string; config: string; size_bytes: number; version: string | null; created_at: string;
   }>;
 
   return rows.reverse().map((r) => ({
     id: r.id,
     projectId: r.project_id ?? '',
     platform: r.platform,
+    config: r.config,
     sizeBytes: r.size_bytes,
     version: r.version,
     createdAt: r.created_at,
