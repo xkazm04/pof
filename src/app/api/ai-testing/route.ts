@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, readJsonObject } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   getAllSuites,
@@ -22,6 +22,20 @@ import { readReport } from '@/lib/test-gate-runner/batchAutomation';
 const SCENARIO_STATUSES: ReadonlySet<ScenarioStatus> = new Set([
   'draft', 'ready', 'running', 'passed', 'failed', 'error',
 ]);
+
+const TEXT_FIELDS = ['name', 'description', 'targetClass', 'lastRunOutput', 'lastRunAt'] as const;
+
+/** Why a suite or scenario body cannot be stored, or null. A wrong kind used to reach SQLite as a 500. */
+function badField(body: Record<string, unknown>): string | null {
+  for (const f of TEXT_FIELDS) {
+    if (body[f] != null && typeof body[f] !== 'string') return `${f} must be text`;
+  }
+  for (const f of ['stimuli', 'expectedActions']) {
+    if (body[f] !== undefined && !Array.isArray(body[f])) return `${f} must be a list`;
+  }
+  if (body.status !== undefined && !SCENARIO_STATUSES.has(body.status as ScenarioStatus)) return 'valid status is required';
+  return null;
+}
 
 // GET /api/ai-testing
 // ?suiteId=<number> → single suite
@@ -52,11 +66,16 @@ export async function POST(req: NextRequest) {
   const crossSite = refuseCrossSite(req);
   if (crossSite) return crossSite;
   try {
-    const body = await req.json();
-    const action = body.action as string;
+    const parsed = await readJsonObject(req);
+    if (!parsed.ok) return parsed.error;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each action checks its own fields below
+    const body = parsed.data as Record<string, any>;
+    const action = body.action;
 
     if (action === 'create-suite') {
       if (!body.name) return apiError('name is required', 400);
+      const bad = badField(body);
+      if (bad) return apiError(bad, 400);
       const suite = createSuite({
         name: body.name,
         description: body.description ?? '',
@@ -69,6 +88,10 @@ export async function POST(req: NextRequest) {
       if (!body.suiteId || !body.name) {
         return apiError('suiteId and name are required', 400);
       }
+      const bad = badField(body);
+      if (bad) return apiError(bad, 400);
+      // The insert's foreign key would fail as a 500.
+      if (!Number.isInteger(body.suiteId) || !getSuite(body.suiteId)) return apiError('Suite not found', 404);
       const scenario = createScenario({
         suiteId: body.suiteId,
         name: body.name,
@@ -137,19 +160,26 @@ export async function PUT(req: NextRequest) {
   const crossSite = refuseCrossSite(req);
   if (crossSite) return crossSite;
   try {
-    const body = await req.json();
-    const action = body.action as string;
+    const parsed = await readJsonObject(req);
+    if (!parsed.ok) return parsed.error;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each action checks its own fields below
+    const body = parsed.data as Record<string, any>;
+    const action = body.action;
+
+    if (action === 'update-suite' || action === 'update-scenario') {
+      if (!Number.isInteger(body.id)) return apiError('id is required', 400);
+      const bad = badField(body);
+      if (bad) return apiError(bad, 400);
+    }
 
     if (action === 'update-suite') {
-      if (!body.id) return apiError('id is required', 400);
-      const suite = updateSuite(body);
+      const suite = updateSuite({ ...body, id: body.id });
       if (!suite) return apiError('Not found', 404);
       return apiSuccess({ suite });
     }
 
     if (action === 'update-scenario') {
-      if (!body.id) return apiError('id is required', 400);
-      const scenario = updateScenario(body);
+      const scenario = updateScenario({ ...body, id: body.id });
       if (!scenario) return apiError('Not found', 404);
       return apiSuccess({ scenario });
     }
