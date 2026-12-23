@@ -26,7 +26,7 @@ import type { Pose, Transform } from './pose.ts';
 import { quatConjugate, quatFromAxisAngle, quatMultiply, quatRotate, type Quat, type Vec3 } from './quat.ts';
 import { clampJoint, jointRotation, solveTwoBone, worldJoints, type Diagnostic } from './solvers.ts';
 import type { Vec2 } from './balance.ts';
-import { footAt, frontalOmega, holdLock, OVER_FOOT, locksAt, planWalk, rootAt, standingFeet, type FootHistory, type FootLock, type FootPlace, type FootState, type PlannedStep, type PlanOptions, type Side, type WalkPlan } from './steps.ts';
+import { footAt, frontalOmega, holdLock, LOCK_TWIST, OVER_FOOT, locksAt, planWalk, rootAt, standingFeet, type FootHistory, type FootLock, type FootPlace, type FootState, type PlannedStep, type PlanOptions, type Side, type WalkPlan } from './steps.ts';
 
 /** A load carried while walking: its mass and the socket it bears on. */
 export interface WalkLoad {
@@ -927,6 +927,8 @@ export interface GaitState {
    * every tick: its joint rotations (4 numbers per joint) and its placement.
    */
   readonly settled?: { readonly local: readonly number[]; readonly root: Transform };
+  /** The foot the plan has a recovery step for: while that step waits for the other foot to land, the twist it takes out does not plan another. */
+  readonly recovering?: Side;
 }
 
 const rigCache = new Map<string, RigInstance>();
@@ -1048,7 +1050,8 @@ export function startGait(prev: GaitState | undefined, root: Transform, tick: nu
  * The gait at `tick` (one tick after its last): the root moved by the simulation (the plan's timeline plus what the
  * world pushed), then every lock checked against the body's hips lowered as far as the gait crouches (`lowestHips`):
  * a lock the leg could hold only beyond 98 % of its length even then releases with `RECOVERY_STEP`, and the walk is replanned from here with a recovery step for that foot (under
- * the extrapolated centre of mass) and the rest of the path. At most one lock releases a tick.
+ * the extrapolated centre of mass) and the rest of the path. At most one lock releases a tick, and a twisted foot
+ * whose recovery step waits for the other foot to land does not release again (a shove does: its speed changes).
  */
 export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitState; root: Transform } {
   const offset: Vec2 = push ? [g.offset[0] + push[0], g.offset[1] + push[1]] : [g.offset[0], g.offset[1]];
@@ -1074,6 +1077,8 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
   for (const lock of locks) {
     const d = holdLock(lock, sample.lowestHips[lock.side], sample.feet[lock.side].ankle, g.plan.legLength, { body: root.heading, toeOut: g.plan.timing.toeOut });
     if (!d) continue;
+    // Twisted, with its recovery step planned and waiting for the other foot to land: planning again would find nothing new.
+    if (d.bound === LOCK_TWIST && !push && g.recovering === lock.side && (g.plan.steps.find((s) => s.side === lock.side)?.lift ?? t) > t) continue;
     // The root's velocity (m/s) over the last tick, the push included: what the recovery step must catch.
     const prev = rootAt(g.plan, t - 1);
     const pushed = push ?? [0, 0];
@@ -1093,7 +1098,7 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
     }));
     // From `rest`, not `g`: a settled pose belongs to the plan that ended, and kept here it would stop the lock checks
     // of the recovery and be drawn again, at the place the body was shoved from, once the new plan ends.
-    next = { ...rest, plan, startTick: tick, offset: [0, 0], locks: plain(locksAt(plan, 0)), diagnostics: [...g.diagnostics.slice(1 - DIAGNOSTICS_KEPT), plain({ ...d, tick })] };
+    next = { ...rest, plan, startTick: tick, recovering: lock.side, offset: [0, 0], locks: plain(locksAt(plan, 0)), diagnostics: [...g.diagnostics.slice(1 - DIAGNOSTICS_KEPT), plain({ ...d, tick })] };
     break;
   }
   return { gait: next, root: placed };

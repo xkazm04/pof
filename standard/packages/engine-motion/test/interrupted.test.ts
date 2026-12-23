@@ -243,6 +243,20 @@ describe('a walk another way, ordered while walking', () => {
     }
   });
 
+  it('plans one recovery step for a foot that must wait for the other to land, not one every tick', () => {
+    const toward = (s: MotionState, degrees: number, metres: number, ticks: number): MotionState => {
+      const a = (degrees * Math.PI) / 180;
+      const [x, z] = [s.root.position[0], s.root.position[2]];
+      return step(s, walkTo([[x, z], [x + Math.sin(a) * metres, z + Math.cos(a) * metres]]), ticks);
+    };
+    // Three turns in quick succession, the last over a foot still landing for the turn before.
+    let s = toward(createMotionState({}), 177, 4.1, 6);
+    s = toward(toward(s, 20, 1.8, 69), 288, 4.4, 48);
+    expect(s.gait!.diagnostics).toEqual([]);
+    s = toward(s, 18, 4.8, 90);
+    expect(s.gait!.diagnostics.length).toBeLessThanOrEqual(4);
+  });
+
   it('turns round without a jerk when it had only just set out', () => {
     const start = step(createMotionState({}), walkTo([[0, 0], [0, 6]]));
     for (let after = 0; after <= 24; after += 2) {
