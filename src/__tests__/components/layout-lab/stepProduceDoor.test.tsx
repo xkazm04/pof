@@ -141,6 +141,17 @@ describe('useStaticStep → the shared produce door', () => {
   });
 });
 
+describe('the VFX budget panel', () => {
+  it('shows no number and no green meter until a GPU cost is recorded', () => {
+    quietFetch();
+    render(<ItemVFX t={t} entity={ITEM_1} step="VFX" />);
+    expect(screen.queryByRole('meter', { name: /VFX GPU cost/ }) ?? screen.queryByLabelText(/VFX GPU cost/)).toBeNull();
+    expect(screen.getByTestId('vfx-gpu-cost').textContent).toMatch(/No GPU cost recorded yet/);
+    fireEvent.click(screen.getByTestId('cli-produce-run'));
+    expect(screen.getByLabelText(/VFX GPU cost/)).toBeTruthy();
+  });
+});
+
 describe('the bespoke Produce panels', () => {
   const TEXT: [string, ComponentType<StepProps>][] = [
     ['Animations', ItemAnimations], ['VFX', ItemVFX], ['SFX', ItemSFX], ['Inventory UI Integration', ItemInventoryUI],

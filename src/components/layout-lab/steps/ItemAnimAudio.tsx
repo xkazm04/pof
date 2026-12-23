@@ -65,15 +65,20 @@ export function ItemVFX({ t, entity, step }: StepProps) {
     <StaticStepFrame t={t} entity={entity} step={step} panels={({ art, runProduce, liveEligible, live, stepPrompt }) => {
       const variants = (art?.data?.variants ?? []) as [string, string][];
       const made = variants.length > 0;
-      const cost = Number((art?.data?.cost as number) ?? 0);
+      // No recorded cost is not a cost of 0 ms: no number and no green meter until there is one.
+      const cost = typeof art?.data?.cost === 'number' && Number.isFinite(art.data.cost) ? art.data.cost : null;
       const CAP = Number((art?.data?.cap as number) ?? 0.8);
       return [
         { label: 'Variants', node: <div>{(made ? variants : DEFAULT_VFX_VARIANTS).map(([n, s]) => <Row key={n} t={t} name={n} right={s} on={made} />)}</div> },
         { label: 'GPU budget', node: (
           <div style={{ display: 'grid', gap: 8 }}>
-            <MeterBar value={cost} max={CAP} overflow height={16} color={cost <= CAP ? t.ok : t.bad}
-              ariaLabel="VFX GPU cost vs frame budget" valueText={`${formatGpuMs(cost, CAP)} ms of ${CAP} ms`} />
-            <span className={t.fontMono} style={{ fontSize: 14, color: t.muted }}>{formatGpuMs(cost, CAP)} ms of {CAP} ms frame budget</span>
+            {cost !== null && (
+              <MeterBar value={cost} max={CAP} overflow height={16} color={cost <= CAP ? t.ok : t.bad}
+                ariaLabel="VFX GPU cost vs frame budget" valueText={`${formatGpuMs(cost, CAP)} ms of ${CAP} ms`} />
+            )}
+            <span data-testid="vfx-gpu-cost" className={t.fontMono} style={{ fontSize: 14, color: t.muted }}>
+              {cost === null ? `No GPU cost recorded yet. The frame budget is ${CAP} ms.` : `${formatGpuMs(cost, CAP)} ms of ${CAP} ms frame budget`}
+            </span>
           </div>
         ) },
         { label: 'Produce', node: (
