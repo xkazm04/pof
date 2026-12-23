@@ -313,6 +313,11 @@ interface HealthBuildRow {
   diagnostics_json: string | null;
 }
 
+/** SQLite's `datetime('now')` is UTC without saying so; `new Date` would read it as local time. */
+function utcIso(stamp: string): string {
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(stamp) ? `${stamp.replace(' ', 'T')}Z` : stamp;
+}
+
 /**
  * Fetch recent headless builds for a project as normalized {@link HealthBuild}
  * records, most-recent first (the analytics functions re-sort as needed).
@@ -346,7 +351,7 @@ export function getHealthBuilds(projectPath: string, limit = 200): HealthBuild[]
     durationMs: r.duration_ms,
     errorCount: r.error_count ?? 0,
     warningCount: r.warning_count ?? 0,
-    createdAt: r.created_at,
+    createdAt: utcIso(r.created_at),
     targetType: r.target_type,
     diagnosticsJson: r.diagnostics_json,
   }));
