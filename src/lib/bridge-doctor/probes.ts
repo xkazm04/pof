@@ -284,7 +284,7 @@ export async function probeWsLiveState(cfg: ProbeConfig): Promise<ProbeResult> {
         ok: false,
         latencyMs: Math.round(nowMs() - started),
         kind: 'editor-not-running',
-        rawError: 'WebSocket error before open — likely no listener on the port',
+        rawError: 'WebSocket error before open, likely no listener on the port',
       });
     };
 

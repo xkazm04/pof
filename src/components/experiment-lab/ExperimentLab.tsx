@@ -28,10 +28,10 @@ const ASSERT_KINDS: { key: keyof AssertionToggles; label: string }[] = [
 /** What each server-owned check actually looks for (route.ts:33-89) — named so the choice is
  *  informed rather than a bare mode word. */
 const VERIFY_MODE_LABELS: Record<VisualCheckMode, string> = {
-  character: 'Character — a humanoid renders, not missing / T-posed',
-  hud: 'HUD — no UI element reads empty or zero-width',
-  lighting: 'Lighting — the scene is lit, not black / un-lit',
-  texture: 'Texture — seamless / tileable, no seam or baked lighting',
+  character: 'Character: a humanoid renders, not missing / T-posed',
+  hud: 'HUD: no UI element reads empty or zero-width',
+  lighting: 'Lighting: the scene is lit, not black / un-lit',
+  texture: 'Texture: seamless / tileable, no seam or baked lighting',
 };
 
 const STARTER = "unreal.log('RESULT=' + unreal.SystemLibrary.get_engine_version())";
@@ -163,12 +163,12 @@ export function ExperimentLab() {
             <input className="mt-1 w-full rounded border border-border bg-surface p-2 font-mono text-xs" value={scenarioMap} onChange={(e) => setScenarioMap(e.target.value)} aria-label="Scenario map" />
           </label>
           <label className="block">
-            <span className="text-xs text-text-muted">Inputs — JSON; prefer {`{ action, value:[x,y], start, duration }`} (reliable) over {`{ key }`}</span>
+            <span className="text-xs text-text-muted">Inputs (JSON); prefer {`{ action, value:[x,y], start, duration }`} (reliable) over {`{ key }`}</span>
             <textarea className="mt-1 h-32 w-full rounded border border-border bg-surface p-2 font-mono text-xs" value={scenarioInputs} onChange={(e) => setScenarioInputs(e.target.value)} aria-label="Scenario inputs" spellCheck={false} />
           </label>
           <label className="flex items-center gap-2 text-xs">
             <input type="checkbox" checked={removeEnemies} onChange={(e) => setRemoveEnemies(e.target.checked)} aria-label="Remove enemies" />
-            <span>Remove enemies (isolate movement — uncheck to test combat)</span>
+            <span>Remove enemies (isolates movement; uncheck to test combat)</span>
           </label>
           <div className="flex flex-wrap items-center gap-4" aria-label="behavioral assertions">
             <span className="text-xs text-text-muted">Assert behavior:</span>
@@ -196,12 +196,12 @@ export function ExperimentLab() {
             value={verifyMode}
             onChange={(e) => setVerifyMode(e.target.value as VisualCheckMode | '')}
           >
-            <option value="">Off — no visual check</option>
+            <option value="">Off: no visual check</option>
             {VISUAL_CHECK_MODES.map((m) => <option key={m} value={m}>{VERIFY_MODE_LABELS[m]}</option>)}
           </select>
           <p id="experiment-verify-hint" className="mt-1 text-2xs text-text-muted">
             Runs the server-owned vision check for the chosen mode on the captured frame. If the judge
-            can&apos;t run (no key, an API error), the result is <em>deferred</em> with the reason — never a fail.
+            can&apos;t run (no key, an API error), the result is <em>deferred</em> with the reason, never a fail.
           </p>
         </div>
         <button type="button" onClick={onRun} disabled={status === 'running'} aria-busy={status === 'running'} className="focus-ring rounded bg-emerald-600 px-4 py-2 font-medium text-white disabled:opacity-50">
@@ -223,7 +223,7 @@ export function ExperimentLab() {
         <span>
           Run anyway if an editor is already open
           <span id="experiment-allow-editor-hint" className="block text-2xs text-text-muted">
-            By default a live UnrealEditor blocks the run and PoF explains why — it will never kill an editor it
+            By default a live UnrealEditor blocks the run and PoF explains why. It will never kill an editor it
             did not start. Ticking this launches a second instance beside yours: it commonly fails to start or
             fights the first for project file locks. Your open editor is left untouched either way.
           </span>
@@ -234,7 +234,7 @@ export function ExperimentLab() {
           screen-reader user must hear it start, and an error must interrupt. */}
       <p role="status" aria-live="polite" className="text-text-muted empty:hidden">
         {status === 'running'
-          ? `Launching UE 5.8 — status is read immediately and then every ${formatDurationMs(runBudget.pollMs)}. `
+          ? `Launching UE 5.8. Status is read immediately and then every ${formatDurationMs(runBudget.pollMs)}. `
             + `The editor gets ${formatDurationMs(runBudget.ceilingMs)} (${runBudget.ceilingSource}); this page gives up after `
             + `${formatDurationMs(runBudget.waitMs)} and says so.`
           : ''}
@@ -245,7 +245,7 @@ export function ExperimentLab() {
           observed. It gets its own state so it can never read as an observed defect. */}
       {result?.refused && (
         <section role="alert" className="space-y-1 rounded border border-amber-500/60 bg-amber-500/5 p-4">
-          <p className="font-medium text-amber-500">⚠ Refused — nothing ran</p>
+          <p className="font-medium text-amber-500">⚠ Refused: nothing ran</p>
           <p className="text-xs text-text-muted">{result.error}</p>
         </section>
       )}

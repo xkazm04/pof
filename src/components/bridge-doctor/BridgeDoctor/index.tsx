@@ -126,7 +126,7 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
   return (
     <section
       role="region"
-      aria-label="Bridge Doctor — UE5 connection diagnostics"
+      aria-label="Bridge Doctor: UE5 connection diagnostics"
       className={`relative overflow-hidden rounded-xl ${className}`}
       style={{
         backgroundColor: 'var(--surface-card)',
@@ -245,9 +245,9 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
             ? 'Probing all three channels…'
             : latest
               ? `Last run ${formatRelative(latest.finishedAt)}`
-              : 'No diagnostics yet — press "Run diagnostics" to probe each channel.'}
+              : 'No diagnostics yet. Press "Run diagnostics" to test each channel.'}
         </span>
-        <span title="Ports the probes will use — edit them in the fields above">
+        <span title="Ports the tests will use. Edit them in the fields above.">
           PoF Bridge {pofPort} · Remote Control {rcPort} · WS {wsPort}
         </span>
       </div>

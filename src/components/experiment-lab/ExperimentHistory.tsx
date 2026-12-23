@@ -72,7 +72,7 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
 
   if (loading) return <LoadingRow label="Loading run history…" variant="inline" className="text-xs" />;
   if (loadError) return <InlineErrorRetry dense message={loadError} onRetry={() => setRetryKey((k) => k + 1)} />;
-  if (runs.length === 0) return <p className="text-2xs text-text-muted">No past runs yet — run an experiment to start the history.</p>;
+  if (runs.length === 0) return <p className="text-2xs text-text-muted">No past runs yet. Run an experiment to start the history.</p>;
 
   return (
     <section className="space-y-3" aria-label="experiment history">
@@ -88,7 +88,7 @@ export function ExperimentHistory({ refreshKey = 0 }: { refreshKey?: number }) {
             {/* Evidence state on the ROW: a run whose capture is gone says so here, rather than
                 being discovered as a broken image inside the compare view. */}
             {r.captureState === 'missing' && (
-              <span className="rounded bg-amber-500/10 px-1 text-2xs text-amber-500" title="The captured frame is no longer on disk — any visual verdict on this run cannot be audited.">
+              <span className="rounded bg-amber-500/10 px-1 text-2xs text-amber-500" title="The captured frame is no longer on disk, so any visual verdict on this run cannot be audited.">
                 capture gone
               </span>
             )}
@@ -146,7 +146,7 @@ function MissingCaptureNote({ judged }: { judged: boolean }) {
   return (
     <p className="rounded border border-amber-500/40 bg-amber-500/5 p-1.5 text-2xs text-amber-500">
       Capture no longer on disk.
-      {judged ? ' The visual verdict above is UNAUDITABLE — the frame it judged cannot be re-read.' : ''}
+      {judged ? ' The visual verdict above is UNAUDITABLE: the frame it judged cannot be read again.' : ''}
     </p>
   );
 }

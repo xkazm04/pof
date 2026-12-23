@@ -84,7 +84,7 @@ function buildRemediation(channel: ChannelId, kind: ProbeFailureKind, port: numb
             ? { label: 'In Edit → Plugins, enable "Pillars of Fortune Bridge"', context: 'unreal-editor' }
             : channel === 'remote-control'
               ? { label: 'In Edit → Plugins, enable "Remote Control API" (the built-in plugin)', context: 'unreal-editor' }
-              : { label: 'The WebSocket is provided by the PoF Bridge plugin — confirm it is enabled', context: 'unreal-editor' },
+              : { label: 'The WebSocket is provided by the PoF Bridge plugin. Confirm it is enabled', context: 'unreal-editor' },
           { label: 'Re-run diagnostics from this panel', context: 'app' },
         ],
       };
@@ -135,7 +135,7 @@ function buildRemediation(channel: ChannelId, kind: ProbeFailureKind, port: numb
       return {
         channel,
         kind,
-        title: 'Port mismatch — talking to the wrong service',
+        title: 'Port mismatch: talking to the wrong service',
         explanation: `Port ${port} responded, but the payload didn't look like ${meta.label}. You're likely pointed at a different bridge channel, or another tool grabbed the port first.`,
         steps: [
           { label: 'Check which process owns the port', context: 'console', copyText: `netstat -ano | findstr :${port}` },

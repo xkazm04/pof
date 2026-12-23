@@ -61,7 +61,7 @@ export function experimentChips(r: ChipSource, scenario: boolean = isScenario(r)
       level: contradicted ? 'warn' : 'ok',
       word: scenario ? `${n} SAMPLES OBSERVED` : 'PROBE COMPLETED',
       detail: scenario
-        ? `the scenario ran and produced ${n} observation sample${n === 1 ? '' : 's'} — that it ran is not that it passed`
+        ? `the scenario ran and produced ${n} observation sample${n === 1 ? '' : 's'}; that it ran is not that it passed`
         : 'the Python probe ran to completion without raising',
     });
   }
@@ -81,7 +81,7 @@ export function experimentChips(r: ChipSource, scenario: boolean = isScenario(r)
             label: 'behavior',
             level: 'warn',
             word: 'UNVERIFIED',
-            detail: 'no assertions were checked, so nothing judged this run\'s behaviour — tick "moved" / "animated" / "montage played" before running to get a verdict',
+            detail: 'no assertions were checked, so nothing judged this run\'s behaviour. Tick "moved" / "animated" / "montage played" before running to get a verdict',
           },
     );
   }
