@@ -21,8 +21,19 @@ export const UNKNOWN_LOAD_ERROR = 'the loader failed without reporting a reason'
 /**
  * Turn whatever `GLTFLoader`/`fetch` rejected with into one reportable line. Never returns
  * an empty string — an unexplained failure must still say that it failed.
+ *
+ * `file` names what was opened. A `.gltf` picked from the computer reaches the browser alone, so
+ * one that keeps its geometry in a `.bin` beside it can never load; that gets its own sentence.
  */
-export function describeLoadError(error: unknown): string {
+export function describeLoadError(error: unknown, file?: { url: string; name: string | null }): string {
+  const reason = loaderReason(error);
+  const alone = file?.url.startsWith('blob:') && /\.gltf$/i.test(file.name ?? '');
+  return alone && /failed to load buffer/i.test(reason)
+    ? 'This .gltf keeps its data in separate files, and only the one file was opened. Export it as .glb and open that.'
+    : reason;
+}
+
+function loaderReason(error: unknown): string {
   if (typeof error === 'string' && error.trim()) return error.trim();
   if (error && typeof error === 'object') {
     const m = (error as { message?: unknown }).message;

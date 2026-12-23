@@ -2,7 +2,7 @@
 
 import { Suspense, useRef, useEffect, useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Grid, GizmoHelper, GizmoViewport, Environment, Center } from '@react-three/drei';
+import { OrbitControls, Grid, GizmoHelper, GizmoViewport, Center } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { logger } from '@/lib/logger';
@@ -10,6 +10,7 @@ import type { RenderMode } from './useViewerStore';
 import { useViewerStore } from './useViewerStore';
 import { computeAssetStats } from './assetStats';
 import { describeLoadError } from './loadStatus';
+import { StudioReflections } from './StudioReflections';
 import { ViewportStatus } from './ViewportStatus';
 
 // ── Model component that loads from URL ──────────────────────────────────────
@@ -148,7 +149,7 @@ export function LoadedModel({ url, renderMode }: { url: string; renderMode: Rend
         if (stale) return;
         // A 404, a bad ?dir=, or a corrupt mesh used to end here as a console line and
         // nothing else — an empty studio the user could not tell from "still loading".
-        const reason = describeLoadError(error);
+        const reason = describeLoadError(error, { url, name: useViewerStore.getState().modelName });
         logger.error('asset viewer: failed to load model', url, reason);
         reportLoadError(url, reason);
       },
@@ -249,8 +250,7 @@ export function SceneViewer({
           <directionalLight position={[-3, 4, -2]} intensity={0.5} />
           <directionalLight position={[0, 2, -5]} intensity={0.3} />
 
-          {/* Environment for reflections */}
-          <Environment preset="studio" />
+          <StudioReflections />
 
           {/* Model or placeholder */}
           {modelUrl ? (
