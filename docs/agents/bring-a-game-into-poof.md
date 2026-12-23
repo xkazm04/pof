@@ -124,7 +124,7 @@ Every state comes from a file you opened. Then:
 - **Work:** log each piece of work with `{ op: "logWork", title, state: "planned" | "running" }` and finish it the same way. It shows in the Hall, under Operations.
 - **Vision:** this room lists the vision, ship and rights decisions. It needs no write of its own.
 
-`setView` and the launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) are stored, but no page has drawn them since 2026-12-21. The guide still asks for them. Do them last, if at all, and do not tell the user they will see them. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
+`setView` and the launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) are stored, but no page has drawn them since 2026-12-21. Do them last, if at all, and do not tell the user they will see them. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
 
 **A game that is already built into Poof** (`pof`, `gtai`) is still onboarded this way, under a new id of its own, for example `rtai-uprising`. Poof refuses the built-in ids for registration. The built-in wiring is older and has no project status.
 
