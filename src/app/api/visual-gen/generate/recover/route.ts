@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { runnerDispatchFor, recoverRefusal } from '@/lib/visual-gen/runner-dispatch';
 
 /**
@@ -18,9 +19,8 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const body = (await request.json().catch(() => ({}))) as {
-      providerId?: unknown; taskId?: unknown; assetClass?: unknown;
-    };
+    const body = await readJsonObject(request);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const { providerId, taskId, assetClass } = body;
     if (typeof providerId !== 'string' || typeof taskId !== 'string') {
       return apiError('Missing required fields: providerId, taskId', 400);

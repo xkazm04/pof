@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
+import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { safeAssetDir, safeAssetName } from '@/lib/visual-gen/generated-assets';
 import { gateRig } from '@/lib/visual-gen/rig-gate';
 import { RIG_PRESETS } from '@/lib/visual-gen/rig-presets';
@@ -33,7 +34,8 @@ export async function POST(request: NextRequest) {
   const denied = refuseCrossSite(request);
   if (denied) return denied;
   try {
-    const body = (await request.json()) as { name?: unknown; dir?: unknown; morphology?: unknown };
+    const body = await readJsonObject(request);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const rawName = typeof body.name === 'string' ? body.name.trim() : '';
     const name = safeAssetName(rawName);
     if (!name || !/\.glb$/i.test(name)) {

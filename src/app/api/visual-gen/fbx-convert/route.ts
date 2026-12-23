@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { runFbxConvert, type FbxConvertResponse } from '@/lib/visual-gen/fbx-convert';
 import { assetUrl, safeAssetName } from '@/lib/visual-gen/generated-assets';
 
@@ -39,7 +40,8 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const body = (await request.json()) as { inputPath?: unknown; draco?: unknown };
+    const body = await readJsonObject(request);
+    if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const inputPath = typeof body.inputPath === 'string' ? body.inputPath.trim().replace(/\\/g, '/') : '';
 
     if (!/\.fbx$/i.test(inputPath)) return apiError('inputPath must name an .fbx file', 400);
