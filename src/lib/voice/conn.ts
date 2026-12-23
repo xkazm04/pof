@@ -8,14 +8,15 @@ import { resolveGamesRoot } from '@/lib/games/intake/files';
 import { createVoiceDb } from '@/lib/voice/voice-db';
 import { createCastingDb } from '@/lib/voice/castingDb';
 
-let ready = false;
+/** The connection the tables were last made on; a new one (another database file) needs them too. */
+let readyDb: Database.Database | null = null;
 
 export function getVoiceDb(): Database.Database {
   const db = getDb();
-  if (!ready) {
+  if (readyDb !== db) {
     createVoiceDb(db);
     createCastingDb(db);
-    ready = true;
+    readyDb = db;
   }
   return db;
 }
