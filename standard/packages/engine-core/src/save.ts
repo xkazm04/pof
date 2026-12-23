@@ -65,6 +65,12 @@ export function fromSavePayload(payload: unknown, content: Content): Result<Batt
     a.targets.forEach((t, i) => known(`state.${key}.targets.${i}`, t));
     if (content.skills[a.skill] === undefined) issues.push(issue(`state.${key}.skill`, `content has no skill ${JSON.stringify(a.skill)}`, 'unknown-ref'));
   }
+  // A phase nobody could continue is refused here, not found out by a player whose every choice is turned down.
+  if (s.phase === 'command') {
+    const actor = s.units.find((u) => u.uid === s.active);
+    if (actor === undefined || actor.side !== 'allies' || actor.hp <= 0) issues.push(issue('state.active', 'a command phase needs a living ally whose turn it is'));
+  }
+  if (s.phase === 'ended' && s.winner === undefined) issues.push(issue('state.winner', 'an ended battle needs its winner'));
   if (s.phase === 'timing' && (s.timing === undefined || s.action === undefined)) issues.push(issue('state.timing', 'a timing phase needs timing and action'));
   if (s.phase === 'intent' && (s.intent === undefined || s.resumeAt === undefined)) issues.push(issue('state.intent', 'an intent phase needs intent and resumeAt'));
   return issues.length > 0 ? fail(issues) : ok(s);
