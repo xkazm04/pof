@@ -107,6 +107,12 @@ export function parseTsv(text: string, overrides: Partial<TsvLimits> = {}): TsvT
 
   const rows: Record<string, string>[] = [];
   const malformed: MalformedRow[] = [];
+  // One record can not carry two values for one column: keep the first and report the header, as `parseTsvKv` does for
+  // a repeated attribute. The later cell used to overwrite the earlier one with nothing said.
+  const twice = [...new Set(columns.filter((c, j) => columns.indexOf(c) !== j))];
+  if (twice.length > 0) {
+    malformed.push({ line: headerIdx + 1, expected: new Set(columns).size, actual: columns.length, raw: `column named twice: ${twice.join(', ')}` });
+  }
 
   for (let i = headerIdx + 1; i < lines.length; i++) {
     const raw = lines[i];
@@ -117,7 +123,7 @@ export function parseTsv(text: string, overrides: Partial<TsvLimits> = {}): TsvT
       continue;
     }
     const row: Record<string, string> = {};
-    columns.forEach((c, j) => { row[c] = cells[j]; });
+    columns.forEach((c, j) => { if (!Object.hasOwn(row, c)) row[c] = cells[j]; });
     rows.push(row);
   }
 

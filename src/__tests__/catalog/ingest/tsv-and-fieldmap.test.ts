@@ -58,6 +58,14 @@ describe('parseTsv', () => {
   });
 });
 
+describe('a header that names one column twice', () => {
+  it('keeps the first value and reports the header, never the last value in silence', () => {
+    const t = parseTsv('id\tdamage\tid\nA\t5\tB');
+    expect(t.rows).toEqual([{ id: 'A', damage: '5' }]);
+    expect(t.malformed).toEqual([{ line: 1, expected: 2, actual: 3, raw: 'column named twice: id' }]);
+  });
+});
+
 describe('auditColumns — the derived gap report', () => {
   const MAP: FieldMap = {
     id: mapped('id'),
