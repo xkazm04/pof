@@ -12,6 +12,7 @@
  */
 
 import { getDb } from '@/lib/db';
+import { normalizeProjectId } from '@/lib/project-id';
 import type { EvalFinding } from './finding-collector';
 import { isEvalPass } from './module-eval-prompts';
 import type { PassOutcome } from './deep-eval-engine';
@@ -70,10 +71,11 @@ export function recordPassOutcome(scanId: string, projectId: string, outcome: Pa
       error = excluded.error,
       findings_json = excluded.findings_json,
       finished_at = datetime('now')
-  `).run(scanId, projectId, outcome.moduleId, outcome.pass, outcome.status, outcome.error, JSON.stringify(outcome.findings));
+  `).run(scanId, normalizeProjectId(projectId), outcome.moduleId, outcome.pass, outcome.status, outcome.error, JSON.stringify(outcome.findings));
 }
 
 interface PassRow {
+  project_id: string;
   module_id: string;
   pass: string;
   status: string;
@@ -84,17 +86,16 @@ interface PassRow {
 /**
  * Every recorded pass of a scan, in the order they finished. With `projectId`, only the
  * rows recorded for that project: a resume must never replay one project's findings
- * into another's scan (the same rule as the client baseline's `baselineFor`).
+ * into another's scan (the same rule as the client baseline's `baselineFor`). One project has
+ * one identity however its path is spelled (`normalizeProjectId`, as the job map folds it);
+ * compared here rather than in SQL so rows stored under a raw path are still found.
  */
 export function readPassLedger(scanId: string, projectId?: string): PassOutcome[] {
   ensureTable();
-  const rows = (projectId === undefined
-    ? getDb()
-      .prepare('SELECT module_id, pass, status, error, findings_json FROM deep_eval_passes WHERE scan_id = ? ORDER BY id')
-      .all(scanId)
-    : getDb()
-      .prepare('SELECT module_id, pass, status, error, findings_json FROM deep_eval_passes WHERE scan_id = ? AND project_id = ? ORDER BY id')
-      .all(scanId, projectId)) as PassRow[];
+  const all = getDb()
+    .prepare('SELECT project_id, module_id, pass, status, error, findings_json FROM deep_eval_passes WHERE scan_id = ? ORDER BY id')
+    .all(scanId) as PassRow[];
+  const rows = projectId === undefined ? all : all.filter((r) => normalizeProjectId(r.project_id) === normalizeProjectId(projectId));
   const out: PassOutcome[] = [];
   for (const r of rows) {
     // A pass outside the vocabulary can never match a cell of this run: not read.
