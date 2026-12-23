@@ -42,22 +42,24 @@ async function write(root: string, input: { id: string; choice: string; note: st
   const cur = readAnswers(root);
   if (!cur.ok) return { ok: false, status: 409, reason: `${cur.reason}; not overwriting it` };
   const answer: RawAnswer = { id: input.id, choice: input.choice, note: input.note, at: now.toISOString() };
-  const previous = cur.answers.find((a) => a.id === input.id);
   const file = path.join(root, 'answers.json');
   // Re-read the raw entries from the document so unknown per-entry fields of other answers survive untouched.
   const rawEntries = cur.doc.answers as unknown[];
-  const kept = rawEntries.filter((e) => (e as { id?: unknown } | null)?.id !== input.id);
-  const next = previous ? rawEntries.map((e) => ((e as { id?: unknown } | null)?.id === input.id ? answer : e)) : [...kept, answer];
+  const isThis = (e: unknown) => (e as { id?: unknown } | null)?.id === input.id;
+  const previous = rawEntries.filter(isThis);
+  const first = rawEntries.findIndex(isThis);
+  // One entry per ask: the answer takes the first one's place, and any further one leaves with it (both are logged).
+  const next = first < 0 ? [...rawEntries, answer] : rawEntries.flatMap((e, i) => (i === first ? [answer] : isThis(e) ? [] : [e]));
   const tmp = path.join(root, `.answers.${process.pid}.${randomUUID()}.tmp`);
   try {
-    if (previous) fs.appendFileSync(path.join(root, 'answers.history.jsonl'), `${JSON.stringify({ replacedAt: answer.at, was: previous })}\n`);
+    if (previous.length) fs.appendFileSync(path.join(root, 'answers.history.jsonl'), previous.map((was) => `${JSON.stringify({ replacedAt: answer.at, was })}\n`).join(''));
     fs.writeFileSync(tmp, `${JSON.stringify({ ...cur.doc, answers: next }, null, 2)}\n`);
     await renameWithRetry(tmp, file);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch { /* nothing to clean */ }
     return { ok: false, status: 500, reason: `could not write answers.json: ${e instanceof Error ? e.message : 'write failed'}` };
   }
-  return { ok: true, answer, replaced: previous !== undefined };
+  return { ok: true, answer, replaced: previous.length > 0 };
 }
 
 export function writeAnswer(root: string, input: { id: string; choice: string; note?: string }, now = new Date()): Promise<WriteResult> {

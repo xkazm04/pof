@@ -125,6 +125,14 @@ describe('writeAnswer', () => {
     expect(answersOf(fx.root).answers).toHaveLength(1);
   });
 
+  it('leaves one entry per ask when the file already held two, and logs both', async () => {
+    fx = makeDecisionsFixture({ answers: JSON.stringify({ answers: [{ id: 'arena-1', choice: 'shotgun' }, { id: 'old-0', choice: 'a' }, { id: 'arena-1', choice: 'pistol', by: 'x' }] }) });
+    expect(await writeAnswer(fx.root, { id: 'arena-1', choice: 'shotgun' })).toMatchObject({ ok: true, replaced: true });
+    expect(answersOf(fx.root).answers.map((a) => `${a.id}=${a.choice}`)).toEqual(['arena-1=shotgun', 'old-0=a']);
+    const hist = fs.readFileSync(path.join(fx.root, 'answers.history.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).was);
+    expect(hist).toEqual([{ id: 'arena-1', choice: 'shotgun' }, { id: 'arena-1', choice: 'pistol', by: 'x' }]);
+  });
+
   it('refuses a note over the limit and writes nothing, instead of cutting its end off', async () => {
     fx = makeDecisionsFixture();
     const before = fs.readFileSync(path.join(fx.root, 'answers.json'), 'utf8');

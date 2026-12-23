@@ -7,7 +7,8 @@
  *    `NIGHT_CHOICES`, every note at most `NIGHT_NOTE_MAX` characters, no key twice in one batch. The question is
  *    copied from the page, never from the request. Anything wrong refuses the WHOLE batch and writes nothing.
  *  - Merged by key: a resubmitted key replaces its entry in place (the replaced entry is appended to
- *    `verdicts.history.jsonl`); every other entry and every unknown key of the file stays.
+ *    `verdicts.history.jsonl`, unless the answer is the same); a second entry with that key goes to the history too,
+ *    so one key has one answer; every other entry and every unknown key of the file stays.
  *  - Never repairs: a verdicts.json that exists but cannot be read is refused (409), not overwritten.
  *  - Atomic and serialised (`atomicJson.ts`). lanes.json is never opened for write.
  */
@@ -55,15 +56,19 @@ async function write(game: GameDef, night: string, calls: unknown, now: Date, de
 
   const at = now.toISOString();
   const byKey = new Map(batch.map((v) => [v.key, v]));
+  const written = new Set<string>();
   const replaced: unknown[] = [];
-  const next: Record<string, unknown>[] = cur.raw.map((e) => {
-    const v = typeof e.key === 'string' ? byKey.get(e.key) : undefined;
-    if (!v) return e;
-    byKey.delete(v.key);
-    replaced.push({ replacedAt: at, was: e });
-    return { ...v };
-  });
-  for (const v of byKey.values()) next.push({ ...v });
+  const next: unknown[] = [];
+  for (const e of cur.raw) {
+    const v = isObj(e) && typeof e.key === 'string' ? byKey.get(e.key) : undefined;
+    if (!isObj(e) || !v) { next.push(e); continue; }
+    const same = !written.has(v.key) && e.choice === v.choice && (e.note ?? '') === (v.note ?? '') && e.question === v.question;
+    if (!same) replaced.push({ replacedAt: at, was: e });
+    if (written.has(v.key)) continue;
+    written.add(v.key);
+    next.push(same ? e : { ...v });
+  }
+  for (const v of batch) if (!written.has(v.key)) next.push({ ...v });
   const doc = { ...(cur.doc ?? {}), schema: NIGHT_VERDICTS_SCHEMA, night, at, calls: next };
   try {
     appendHistory(path.join(r.pageDir, 'verdicts.history.jsonl'), replaced);

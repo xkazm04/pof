@@ -179,6 +179,23 @@ describe('writeNightVerdicts', () => {
     expect(disk.calls[0]).toEqual({ key: 'alpha#1', question: 'q', choice: 'no', seen: true });
   });
 
+  it('leaves one entry per key when the file already held two, logs every entry it replaced, and keeps what it can not read', async () => {
+    const dup = (choice: string) => ({ key: 'alpha#0', question: 'q', choice });
+    fs.writeFileSync(verdictsFile('n7'), JSON.stringify({ schema: 'gtai.night-verdicts/1', night: 'n7', at: 'x', calls: [dup('yes'), 'a line someone added', dup('play-first')] }));
+    expect((await writeNightVerdicts(gtai, 'n7', [{ key: 'alpha#0', choice: 'no' }], NOW, { env: fx.env })).ok).toBe(true);
+    const calls = JSON.parse(fs.readFileSync(verdictsFile('n7'), 'utf8')).calls;
+    expect(calls).toEqual([{ key: 'alpha#0', question: 'Keep the crown gag?', choice: 'no' }, 'a line someone added']);
+    const history = fs.readFileSync(path.join(fx.page('n7'), 'verdicts.history.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).was.choice);
+    expect(history).toEqual(['yes', 'play-first']);
+  });
+
+  it('sending the same answer again writes no history line', async () => {
+    const same = [{ key: 'alpha#0', choice: 'yes', note: 'good' }];
+    await writeNightVerdicts(gtai, 'n7', same, NOW, { env: fx.env });
+    expect((await writeNightVerdicts(gtai, 'n7', same, NOW, { env: fx.env })).ok).toBe(true);
+    expect(fs.existsSync(path.join(fx.page('n7'), 'verdicts.history.jsonl'))).toBe(false);
+  });
+
   it('refuses a bad batch whole and writes nothing', async () => {
     const refuse = async (calls: unknown, status: number) => {
       const r = await writeNightVerdicts(gtai, 'n7', calls, NOW, { env: fx.env });

@@ -112,9 +112,9 @@ export function readPageFile(r: NightRoot): PageRead {
   }
 }
 
-/** `doc` is the raw document (kept whole so a writer preserves unknown keys); `ok: false` = present but unusable. */
+/** `doc` and `raw` (its `calls`, unfiltered) are kept whole so a writer preserves what it does not know; `ok: false` = present but unusable. */
 export type VerdictsRead =
-  | { ok: true; file?: NightVerdictsFile; doc?: Record<string, unknown>; raw: Record<string, unknown>[] }
+  | { ok: true; file?: NightVerdictsFile; doc?: Record<string, unknown>; raw: unknown[] }
   | { ok: false; reason: string };
 
 export function readVerdictsFile(pageDir: string, night: string): VerdictsRead {
@@ -126,8 +126,8 @@ export function readVerdictsFile(pageDir: string, night: string): VerdictsRead {
   }
   if (!isObj(doc) || !Array.isArray(doc.calls)) return { ok: false, reason: 'verdicts.json has no "calls" list' };
   if (doc.schema !== NIGHT_VERDICTS_SCHEMA) return { ok: false, reason: `verdicts.json schema is ${JSON.stringify(doc.schema ?? null)}, expected ${NIGHT_VERDICTS_SCHEMA}` };
-  const raw = doc.calls.filter(isObj);
-  const calls: NightVerdict[] = raw
+  const raw: unknown[] = doc.calls;
+  const calls: NightVerdict[] = raw.filter(isObj)
     .filter((c) => typeof c.key === 'string' && (NIGHT_CHOICES as readonly string[]).includes(str(c.choice)))
     .map((c) => ({ key: str(c.key), question: str(c.question), choice: c.choice as NightVerdict['choice'], ...(str(c.note) ? { note: str(c.note) } : {}) }));
   return { ok: true, doc, raw, file: { schema: NIGHT_VERDICTS_SCHEMA, night: str(doc.night) || night, at: str(doc.at), calls } };
