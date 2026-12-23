@@ -8,6 +8,7 @@
  */
 
 import { getDb } from '@/lib/db';
+import { pidAlive } from '@/lib/council/slots';
 import { addMissingColumns } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import type {
@@ -110,7 +111,7 @@ function ensureTable(): void {
     )
   `);
   migrateInterruptedStatus();
-  migrateGappedAreasColumn();
+  addLaterColumns();
   getDb().exec(`
     CREATE INDEX IF NOT EXISTS idx_harness_runs_started
     ON harness_runs(started_at DESC)
@@ -193,12 +194,13 @@ function migrateInterruptedStatus(): void {
   }
 }
 
-/**
- * Add the `gapped_areas` column to a table that already has the current CHECK
- * (e.g. created before promote-with-gaps landed) but predates the column.
- */
-function migrateGappedAreasColumn(): void {
-  addMissingColumns(getDb(), 'harness_runs', { gapped_areas: 'INTEGER NOT NULL DEFAULT 0' });
+/** Columns that came after the table: a table may have the current CHECK and still predate them. */
+function addLaterColumns(): void {
+  addMissingColumns(getDb(), 'harness_runs', {
+    gapped_areas: 'INTEGER NOT NULL DEFAULT 0',
+    // The process working on the run (NULL = recorded before this column existed).
+    owner_pid: 'INTEGER',
+  });
 }
 
 // ── Stranded-run reaper ───────────────────────────────────────────────────────
@@ -208,7 +210,9 @@ function migrateGappedAreasColumn(): void {
 // in-process `finalizeRun` ever advances it. `liveRuns` tracks the runIds that
 // ARE currently owned by an orchestrator in THIS process — `startRun` registers,
 // `finalizeRun` releases — so the reaper can mark every OTHER 'running' row as
-// 'interrupted' without touching a genuinely-active run.
+// 'interrupted' without touching a genuinely-active run. A run can also belong to
+// another process on this database (the command line, `run-harness.ts`): its row
+// carries that process's id, and it is left alone while the process is alive.
 
 const liveRuns = new Set<string>();
 let reapedOnce = false;
@@ -216,14 +220,16 @@ let reapedOnce = false;
 /**
  * Mark rows stuck in 'running' that no live orchestrator owns as 'interrupted'
  * (a terminal status) with a reason. Excludes `liveRuns` so an active run in
- * this process is never falsely reaped. Returns the number of rows reaped.
+ * this process is never falsely reaped, and runs whose owner is another process
+ * that is still alive. Returns the number of rows reaped.
  */
 export function reapStrandedRuns(): number {
   ensureTable();
   const rows = getDb()
-    .prepare(`SELECT run_id FROM harness_runs WHERE status = 'running'`)
-    .all() as Array<{ run_id: string }>;
-  const stranded = rows.map((r) => r.run_id).filter((id) => !liveRuns.has(id));
+    .prepare(`SELECT run_id, owner_pid FROM harness_runs WHERE status = 'running'`)
+    .all() as Array<{ run_id: string; owner_pid: number | null }>;
+  const heldElsewhere = (pid: number | null) => pid !== null && pid !== process.pid && pidAlive(pid);
+  const stranded = rows.filter((r) => !liveRuns.has(r.run_id) && !heldElsewhere(r.owner_pid)).map((r) => r.run_id);
   if (stranded.length === 0) return 0;
 
   const now = new Date().toISOString();
@@ -263,9 +269,9 @@ export function reopenRun(runId: string): boolean {
   // unowned 'running' row.
   liveRuns.add(runId);
   getDb().prepare(`
-    UPDATE harness_runs SET status = 'running', ended_at = NULL, error_message = NULL
+    UPDATE harness_runs SET status = 'running', ended_at = NULL, error_message = NULL, owner_pid = @owner_pid
     WHERE run_id = @run_id
-  `).run({ run_id: runId });
+  `).run({ run_id: runId, owner_pid: process.pid });
   return true;
 }
 
@@ -322,14 +328,14 @@ export function startRun(input: RunStartInput): void {
       iteration, total_features, passing_features, pass_rate,
       total_areas, completed_areas, failed_areas, gapped_areas,
       spent_usd, budget_usd, sessions,
-      theme_directive,
+      theme_directive, owner_pid,
       plan_json, progress_json, guide_json, cost_json
     ) VALUES (
       @run_id, @project_name, @project_path, 'running', @started_at,
       @iteration, @total_features, @passing_features, @pass_rate,
       @total_areas, @completed_areas, @failed_areas, @gapped_areas,
       @spent_usd, @budget_usd, @sessions,
-      @theme_directive,
+      @theme_directive, @owner_pid,
       @plan_json, '[]', NULL, @cost_json
     )
   `).run({
@@ -349,6 +355,7 @@ export function startRun(input: RunStartInput): void {
     budget_usd: s.budgetUsd,
     sessions: s.sessions,
     theme_directive: input.themeDirective ?? null,
+    owner_pid: process.pid,
     plan_json: JSON.stringify(input.plan ?? {}),
     cost_json: JSON.stringify(input.cost ?? {}),
   });
