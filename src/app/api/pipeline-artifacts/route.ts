@@ -6,6 +6,7 @@ import { purgeEntity } from '@/lib/catalog/artifact-purge';
 import { artifactUpsertSchema } from '@/lib/catalog/artifact-validation';
 import { artifactCommitDeps } from '@/lib/catalog/headless';
 import { logger } from '@/lib/logger';
+import { acquireLeases, releaseLeases, scopeFromKey, leaseKeysForFilter } from '@/lib/test-gate-runner/drain-lease';
 import { commitArtifact } from '@/lib/catalog/artifactCommit';
 
 /** Max issues named in the error string — enough to fix the payload, short enough to render. */
@@ -138,17 +139,28 @@ export async function DELETE(req: NextRequest) {
     const step = req.nextUrl.searchParams.get('step') ?? undefined;
     if (!catalogId || !entityId) return apiError('catalogId and entityId are required', 400);
 
-    const counts = purgeEntity(catalogId, entityId, step);
-    // The lifecycle stands on the rows just removed: re-derive it, or a reset entity keeps its
-    // `verified` state and date. Best-effort, as in `commitArtifact` (the delete is the job).
-    if (counts.artifacts > 0) {
-      try {
-        artifactCommitDeps.syncLifecycle(catalogId, entityId);
-      } catch (e) {
-        logger.warn('pipeline-artifacts DELETE: could not sync derived lifecycle', e);
-      }
+    // A drain in flight writes its verdict back when the gate returns: deleting the row underneath
+    // it brought the step back as a verdict on an empty artifact. Same lease as the restore.
+    const keys = leaseKeysForFilter({ catalogId, entityId });
+    const acquired = acquireLeases(keys);
+    if (!acquired.ok) {
+      return apiError(`drain in flight for ${scopeFromKey(acquired.conflict)} — refusing to reset under it; try again when it finishes`, 409);
     }
-    return apiSuccess({ deleted: counts.artifacts, ...counts });
+    try {
+      const counts = purgeEntity(catalogId, entityId, step);
+      // The lifecycle stands on the rows just removed: re-derive it, or a reset entity keeps its
+      // `verified` state and date. Best-effort, as in `commitArtifact` (the delete is the job).
+      if (counts.artifacts > 0) {
+        try {
+          artifactCommitDeps.syncLifecycle(catalogId, entityId);
+        } catch (e) {
+          logger.warn('pipeline-artifacts DELETE: could not sync derived lifecycle', e);
+        }
+      }
+      return apiSuccess({ deleted: counts.artifacts, ...counts });
+    } finally {
+      releaseLeases(keys);
+    }
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Artifacts DELETE failed', 500);
   }
