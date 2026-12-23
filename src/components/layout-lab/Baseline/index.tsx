@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import '@/lib/catalog/pipelines/registry.generated';
 import { getStepComponent } from '../steps';
 import { ArchetypeStep } from '../steps/ArchetypeStep';
+import { StepPlaceProvider } from '../steps/shared/stepPlace';
 import { populateItemDemo } from '../steps/itemsSteps';
 import { useLabPipelineStore } from '../labPipelineStore';
 import { CatalogTree } from '../CatalogTree';
@@ -19,6 +20,7 @@ import { RefreshFromServer } from '../RefreshFromServer';
 import { StepCrashBoundary, type AdoptOutcome } from '../StepCrashBoundary';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { Noted } from '@/components/ui/Noted';
 import { Button } from '../ui/Button';
 import { Rail } from '../ui/Rail';
 import { Stat } from '../ui/Stat';
@@ -224,15 +226,16 @@ export function Baseline(props: Props) {
         {/* stat strip (moved from the title block) */}
         <div style={{ marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
           {/* The state derived from this entity's own artifacts when the server has one,
-              otherwise the seeded default — the wrapper's tooltip names which, and the
+              otherwise the seeded default — the note names which, and the
               evidence behind it, so a config-complete `wired` never reads as verified. */}
+          <Noted note={entityLifecycle?.summary || 'The starting value: nothing is derived from pipeline artifacts yet'}>
           <span
             data-testid="entity-lifecycle-stat"
             data-lifecycle={entityLifecycle?.lifecycle ?? entity?.lifecycle ?? ''}
-            title={entityLifecycle?.summary || 'seeded default — no pipeline artifacts derived yet'}
           >
             <Stat label="lifecycle" value={entityLifecycle?.lifecycle ?? entity?.lifecycle ?? '—'} accent />
           </span>
+          </Noted>
           {isItems && <Stat label="pipeline" value={`${done}/${steps.length}`} accent />}
           {isItems && ueAssetCount > 0 && <Stat label="ue assets" value={String(ueAssetCount)} />}
           {fields.map((f) => <Stat key={f.label} label={f.label} value={f.value} />)}
@@ -335,22 +338,24 @@ export function Baseline(props: Props) {
                     onAdopt={(opts) => adoptServerStep(stepName, opts)}
                   />
                 )}
-                {Bespoke && entity ? (
-                  <Bespoke key={`${entity.id}:${stepName}`} t={t} entity={entity} step={stepName} />
-                ) : spec && entity ? (
-                  <ArchetypeStep key={`${entity.id}:${stepName}`} t={t} entity={entity} step={stepName} spec={spec} catalogId={detail?.catalog.catalogId} />
-                ) : (
-                  <div style={labPanelStyle(t, { borderRadius: t.glass ? 12 : 0, padding: 28, minHeight: 360 })}>
-                    <div className={t.fontMono} style={{ fontSize: 14, color: t.muted, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 10 }}>Compose</div>
-                    <p data-testid={entity ? undefined : 'step-needs-entity'} style={{ fontSize: 15, color: t.muted, maxWidth: 520, lineHeight: 1.6 }}>
-                      {entity
-                        ? 'This step has no work page: no registered pipeline declares it.'
-                        : detail?.entities.length
-                          ? 'No entity is selected. Pick one from the list to work on this step.'
-                          : 'This catalog has no entity yet, so there is nothing to work on in this step.'}
-                    </p>
-                  </div>
-                )}
+                <StepPlaceProvider value={entity && catId ? `${catId}/${entity.id}/${stepName}` : null}>
+                  {Bespoke && entity ? (
+                    <Bespoke key={`${entity.id}:${stepName}`} t={t} entity={entity} step={stepName} />
+                  ) : spec && entity ? (
+                    <ArchetypeStep key={`${entity.id}:${stepName}`} t={t} entity={entity} step={stepName} spec={spec} catalogId={detail?.catalog.catalogId} />
+                  ) : (
+                    <div style={labPanelStyle(t, { borderRadius: t.glass ? 12 : 0, padding: 28, minHeight: 360 })}>
+                      <div className={t.fontMono} style={{ fontSize: 14, color: t.muted, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 10 }}>Compose</div>
+                      <p data-testid={entity ? undefined : 'step-needs-entity'} style={{ fontSize: 15, color: t.muted, maxWidth: 520, lineHeight: 1.6 }}>
+                        {entity
+                          ? 'This step has no work page: no registered pipeline declares it.'
+                          : detail?.entities.length
+                            ? 'No entity is selected. Pick one from the list to work on this step.'
+                            : 'This catalog has no entity yet, so there is nothing to work on in this step.'}
+                      </p>
+                    </div>
+                  )}
+                </StepPlaceProvider>
               </StepCrashBoundary>
             );
           })() : (

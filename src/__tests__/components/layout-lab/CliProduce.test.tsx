@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
 vi.mock('next/font/google', () => { const f = () => ({ className: 'm' }); return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f }; });
 import { CliProduce } from '@/components/layout-lab/steps/shared/CliProduce';
+import { StepPlaceProvider } from '@/components/layout-lab/steps/shared/stepPlace';
 import { LAB_THEMES } from '@/components/layout-lab/theme';
 
 const t = LAB_THEMES[0];
@@ -161,5 +162,22 @@ describe('CliProduce prompt logic that throws', () => {
     expect(screen.getByTestId('cli-produce-result').textContent).toContain('sibling step unreadable');
     expect(onComplete).not.toHaveBeenCalled();
     expect(screen.queryByTestId('cli-produce-retry')).toBeNull();
+  });
+});
+
+describe('CliProduce keeps the typed direction', () => {
+  afterEach(() => { cleanup(); window.sessionStorage.clear(); });
+  const at = (place: string) => render(<StepPlaceProvider value={place}><CliProduce t={t} label="Run It" buildPrompt={(d) => d} onComplete={vi.fn()} defaultDirection="tone: earned" /></StepPlaceProvider>);
+  const field = () => screen.getByTestId('cli-produce-direction') as HTMLTextAreaElement;
+
+  it('for its own step and entity, after the owner looked elsewhere', () => {
+    at('items/item-1/Economy');
+    fireEvent.change(field(), { target: { value: 'a price for a tired ranger' } });
+    cleanup();
+    at('items/item-2/Economy');
+    expect(field().value).toBe('tone: earned');
+    cleanup();
+    at('items/item-1/Economy');
+    expect(field().value).toBe('a price for a tired ranger');
   });
 });

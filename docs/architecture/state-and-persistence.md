@@ -161,6 +161,15 @@ copy reads `edited` until the code moves again). **Persist version stays 0** —
 and zustand 5 discards a version-mismatched blob that has no `migrate`, so a bump would make a
 revert silently drop local rows and browser-only drafts.
 
+## Text the owner has not sent
+
+`src/hooks/useUnsent.ts` is `useState` for something typed and not sent. The value is kept in sessionStorage under a name
+the caller gives, so another screen, a reload or a crash does not lose it, and it is dropped when it is changed back,
+saved or cancelled. A copy typed over another starting value is not shown. Users: the direction of a production step
+(`CliProduce`, one per catalog, entity and step through `steps/shared/stepPlace.ts`) and a canon rule in the editor.
+`useHasUnsent` tells which names hold text, so the button that leads back to it can say so. The Hall
+(`hall/hallMemory.ts`), the Night, Decisions and Art rooms (`cockpitDraft.ts`) and a casting round keep their own.
+
 ### 2. Project-flip owner (`src/services/projectTransition.ts`)
 
 Everything that must happen to the OUTGOING project when the open project changes lives in one

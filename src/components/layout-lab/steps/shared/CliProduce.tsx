@@ -4,6 +4,8 @@ import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { LabButton, LabTextarea, LabToggle } from '@/components/layout-lab/ui/controls';
 import { useLiveProduceMode, type ProduceOutcome } from '@/components/layout-lab/labProduceMode';
+import { useUnsent } from '@/hooks/useUnsent';
+import { useStepPlace } from './stepPlace';
 import { useDispatchPlan } from './useDispatchPlan';
 import { describeDispatchPlan, ONE_SHOT_STEP_TASK_TYPE } from '@/lib/cli-spend/dispatchPlan';
 import type { LabTheme } from '../../theme';
@@ -98,7 +100,9 @@ function resultOf(outcome: ProduceOutcome | void, successMsg: string): { ok: boo
 }
 
 export function CliProduce({ t, label, buildPrompt, onComplete, note, placeholder, defaultDirection, rows = 4, fields, validate, sync, minDispatchMs, liveEligible, attachments }: CliProduceProps) {
-  const [direction, setDirection] = useState(defaultDirection ?? '');
+  // Kept per step until it is changed back: a look at another step, the Matrix or a reload does not lose it.
+  const place = useStepPlace();
+  const [direction, setDirection] = useUnsent(place && `direction:${place}:${label}`, defaultDirection ?? '');
   const [showPrompt, setShowPrompt] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [dispatching, setDispatching] = useState(false);
