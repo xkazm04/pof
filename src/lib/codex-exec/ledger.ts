@@ -53,6 +53,15 @@ export function summarizeLedger(entries: LedgerEntry[]): LedgerStat[] {
     .sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
 }
 
+/** Every readable entry. A torn line (a dispatcher that died mid-write) is skipped and counted aloud. */
 export function parseLedger(jsonl: string): LedgerEntry[] {
-  return jsonl.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l) as LedgerEntry);
+  const lines = jsonl.split(/\r?\n/).filter((l) => l.trim());
+  const entries = lines.flatMap((l): LedgerEntry[] => {
+    try {
+      const e = JSON.parse(l) as LedgerEntry | null;
+      return e && typeof e === 'object' ? [e] : [];
+    } catch { return []; }
+  });
+  if (entries.length < lines.length) console.error(`[codex-ledger] skipped ${lines.length - entries.length} unreadable line(s)`);
+  return entries;
 }
