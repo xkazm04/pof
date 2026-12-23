@@ -36,6 +36,13 @@ describe('the motion check sends pictures only', () => {
     expect(critique).not.toHaveBeenCalled();
   });
 
+  it('refuses more frames than one judgement needs before it is paid for', async () => {
+    const one = join(dir, 'frame_00.png');
+    expect((await send({ framePaths: Array(65).fill(one) })).status).toBe(400);
+    expect((await send({ frameDir: dir, maxFrames: 65 })).status).toBe(400);
+    expect(critique).not.toHaveBeenCalled();
+  });
+
   it('sends real frames', async () => {
     expect((await send({ framePaths: [join(dir, 'frame_00.png')] })).status).toBe(200);
     expect(critique).toHaveBeenCalledTimes(1);

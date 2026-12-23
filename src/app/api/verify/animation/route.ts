@@ -22,6 +22,9 @@ import { defaultProviders } from '@/lib/vision/providers';
 import type { RoutedVisionAnswer } from '@/lib/vision/types';
 import type { LoopIntent } from '@/lib/motion-gate';
 
+/** Every frame is an image the judge bills for; a strip is sampled to 10 unless the caller asks for more. */
+const MAX_FRAMES = 64;
+
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function isPng(file: string): boolean {
@@ -89,8 +92,11 @@ export async function POST(request: NextRequest) {
       return apiError(`Invalid "${field}": expected one of ${allowed.join(' | ')}`, 400);
     }
   }
-  if (body.maxFrames !== undefined && (!Number.isInteger(body.maxFrames) || body.maxFrames < 1)) {
-    return apiError('"maxFrames" must be an integer >= 1', 400);
+  if (body.maxFrames !== undefined && (!Number.isInteger(body.maxFrames) || body.maxFrames < 1 || body.maxFrames > MAX_FRAMES)) {
+    return apiError(`"maxFrames" must be an integer >= 1 and <= ${MAX_FRAMES}`, 400);
+  }
+  if (Array.isArray(framePaths) && framePaths.length > MAX_FRAMES) {
+    return apiError(`"framePaths" lists ${framePaths.length} frames; the most one judgement takes is ${MAX_FRAMES}`, 400);
   }
 
   // Every path names a file on this computer: a share would be opened with the owner's sign-in.
