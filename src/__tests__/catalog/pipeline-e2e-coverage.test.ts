@@ -4,7 +4,8 @@ import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
 import { CATALOG_SECTIONS, seedAllCatalogs } from '@/lib/catalog/sections';
 // Relative import (no @/ for an e2e helper): src/__tests__/catalog -> repo-root e2e/helpers.
 import { WALKER_SKIP } from '../../../e2e/helpers/pipeline-coverage';
-import { readWalkStatus } from '../../../e2e/helpers/walk-status';
+import { readWalkStatus, referenceWalkProblem } from '../../../e2e/helpers/walk-status';
+import { catalogManifest } from '@/components/layout-lab/catalogManifest';
 
 /**
  * Gap guard (runs in `npm run validate`). Fails fast when a registered catalog
@@ -76,6 +77,18 @@ describe('catalog-pipeline e2e coverage guard', () => {
         `pipelines with no recorded green e2e walk: ${unwalked.join(', ')}. ${RERUN}`,
       ).toEqual([]);
     });
+
+    // A skipped pipeline has a walk of its own. Until that walk has run once with the recorder in it there is no
+    // result to hold it to, and the test shows as skipped; from then on a failed or outdated walk is red.
+    for (const id of Object.keys(WALKER_SKIP)) {
+      const walk = status?.reference?.[id];
+      it.skipIf(!walk)(`${id}: its own walk passed, over the steps it has now`, () => {
+        expect(
+          referenceWalkProblem(walk!, catalogManifest(id).steps),
+          `${id} is not vouched for. Run its own walk (named in WALKER_SKIP); it rewrites its entry in e2e/walk-status.json.`,
+        ).toBeNull();
+      });
+    }
 
     it('was recorded against the current WALKER_SKIP set (no silently-skipped pipeline)', () => {
       if (!status) return;

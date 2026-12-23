@@ -30,6 +30,11 @@ describe('Items reference walk', () => {
     }
   });
 
+  it('records its result where the validate guard reads it', () => {
+    expect(SPEC).toMatch(/writeReferenceWalk\('items', ITEMS_STEPS, true\)/);
+    expect(SPEC).toMatch(/writeReferenceWalk\('items', ITEMS_STEPS, false\)/);
+  });
+
   it.each(STEPS)('%s: the server grades what a produce stores as pass or deferred, and the direction stays on it', (label) => {
     // The walk opens the first seeded item.
     const first = CATALOG_SECTIONS.find((s) => s.catalogId === 'items')!.seed()[0];

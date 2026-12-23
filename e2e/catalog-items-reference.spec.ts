@@ -5,6 +5,7 @@ import {
   gotoLab, openCatalog, selectStep, produceStep, acceptanceStatus, expectPersistedConfigComplete,
   expectPersistedDirection, type StepStatus,
 } from './helpers/lab-mode';
+import { writeReferenceWalk } from './helpers/walk-status';
 
 /**
  * Items is the REFERENCE pipeline. It renders the ORDERED UNION of its two step specs
@@ -26,6 +27,14 @@ const CONFIG_COMPLETE = new Set<StepStatus>(['pass', 'deferred']);
 const ITEMS_STEPS = catalogManifest('items').steps;
 
 test.describe('catalog pipeline: items (reference)', () => {
+  // The result of the full walk, green or red, is what the validate-time guard reads (helpers/walk-status.ts).
+  // Playwright reads the first argument as a list of fixtures, so it has to be a pattern.
+  test.afterEach(({}, testInfo) => {
+    if (!testInfo.title.startsWith('walks ')) return;
+    if (testInfo.status === 'passed') writeReferenceWalk('items', ITEMS_STEPS, true);
+    else if (testInfo.status === 'failed' || testInfo.status === 'timedOut') writeReferenceWalk('items', ITEMS_STEPS, false);
+  });
+
   test('walks every step of the union to config-complete acceptance', async ({ page, request }) => {
     await gotoLab(page);
     const entityId = await openCatalog(page, 'items');

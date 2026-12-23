@@ -82,6 +82,10 @@ the record) and the guard fails when a registered, non-skipped pipeline has no g
 or when the recorded `WALKER_SKIP` set no longer matches the code. Adding or breaking a pipeline is
 therefore a red `validate` until the walker is re-run.
 
+The Items reference walk keeps its own entry in the same file (`reference.items`: time, passed or failed, the steps
+it walked), and a full general run leaves that entry in place. A failed Items walk, or an Items step list that changed
+since the last walk, is a red `validate`. Until that walk has run once with the recorder the check shows as skipped.
+
 ## The fleet spec linter (enforced in `npm run validate`)
 
 `pipeline-spec-linter.test.ts` is a pure vitest walker (no dev server) that asserts the
