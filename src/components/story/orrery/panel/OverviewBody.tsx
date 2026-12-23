@@ -2,24 +2,17 @@
 /**
  * The Inspect tab with nothing selected: what this document IS, and the two ways into it the winner
  * offers — its declared endings and its biggest decisions.
- *
- * The help card is the winner's `.wcard`. Its heading is a `CardHead`, NOT a `panelSect`: the style
- * contract resolves `panelSect` with `querySelector`, and nested in this card the same role measures
- * 309px instead of 339px — a 30px failure on a property nobody changed. The section heads below it
- * are the real `panelSect`s, and they are direct children of the panel body.
  */
 
-import { CardHead, Note, RelRow, Rels, SectHead, condText, nf, pathText } from '@/components/story/orrery/panel/parts';
+import { Note, RelRow, Rels, SectHead, condText, nf, pathText } from '@/components/story/orrery/panel/parts';
 import type { NodeIx, OrreryModel } from '@/lib/story/orrery';
 
 export interface OverviewBodyProps {
   model: OrreryModel;
-  help: boolean;
-  onDismissHelp: () => void;
   onSelect: (i: NodeIx) => void;
 }
 
-export function OverviewBody({ model, help, onDismissHelp, onSelect }: OverviewBodyProps) {
+export function OverviewBody({ model, onSelect }: OverviewBodyProps) {
   const R = model.R;
   const raw = model.raw;
   const root = R[model.root];
@@ -33,41 +26,6 @@ export function OverviewBody({ model, help, onDismissHelp, onSelect }: OverviewB
 
   return (
     <>
-      {help ? (
-        <div data-role="orrery-wcard" role="region" aria-label="How to read the wheel">
-          <button
-            type="button"
-            data-role="orrery-wcard-close"
-            onClick={onDismissHelp}
-            aria-label="Dismiss help"
-          >
-            &times;
-          </button>
-          <CardHead>How to read the wheel</CardHead>
-          <ul>
-            <li>
-              <b>Clockwise is story time.</b> Each ring is one level of containment (acts, quests,
-              conversations, lines); a sector&rsquo;s width is how much story sits inside it.
-            </li>
-            <li>
-              <b>Amber spikes on the rim are decisions.</b> Taller means the options change more
-              state. A hollow dashed tick is a choice that changes nothing.
-            </li>
-            <li>
-              <b>Click a sector to dive in</b>; click the centre or press Esc to climb out. Hatching
-              means &ldquo;never measured&rdquo;, which is not zero.
-            </li>
-            <li>
-              <b>Click a line to descend one more ring</b> &mdash; where it sits, what led there, and
-              what it changes.
-            </li>
-          </ul>
-          <button type="button" data-role="orrery-wcard-go" onClick={onDismissHelp}>
-            Got it
-          </button>
-        </div>
-      ) : null}
-
       <h2 data-role="orrery-panel-title">{raw.project || raw.graphId || root.title}</h2>
       <div data-role="orrery-mono">
         {raw.graphId} &middot; revision {raw.revision}

@@ -166,6 +166,8 @@ export function OrreryChrome(props: OrreryChromeProps) {
         <button
           type="button"
           data-role="orrery-headerbtn"
+          aria-label="How to read the wheel"
+          aria-expanded={Boolean(help)}
           title="How to read the wheel"
           onClick={() => onHelp?.(!help)}
         >

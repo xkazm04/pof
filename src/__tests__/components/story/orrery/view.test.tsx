@@ -44,6 +44,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('the help button', () => {
+  it.each([
+    ['nothing is selected', [] as string[], false],
+    ['a line is selected', ['ArrowRight', 'Enter', 'ArrowDown'], false],
+    ['the Audit tab is open', [] as string[], true],
+  ])('opens the reading guide when %s, and closes it again', (_name, keys, audit) => {
+    const { q, key, container } = mount();
+    keys.forEach(key);
+    if (audit) act(() => { fireEvent.click([...container.querySelectorAll('[role=tab]')].find((t) => t.textContent?.startsWith('Audit'))!); });
+    const btn = q('button[aria-label="How to read the wheel"]');
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    act(() => { fireEvent.click(btn); });
+    expect(q('[data-role=orrery-wcard]')?.textContent).toContain('Clockwise is story time');
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    act(() => { fireEvent.click(q('[data-role=orrery-wcard-go]')); });
+    expect(q('[data-role=orrery-wcard]')).toBeNull();
+    // Focus is not dropped on the page when the button that held it goes away.
+    expect(document.activeElement).toBe(q('[data-role=orrery-panelbody]'));
+  });
+});
+
 describe('the breadcrumbs', () => {
   it('the crumb of the level you are on takes you back to it from a selected line', () => {
     const { key, crumbs, q } = mount();

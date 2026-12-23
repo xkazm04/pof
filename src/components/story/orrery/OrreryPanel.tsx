@@ -23,8 +23,9 @@
  * In every case the controlled value wins when it is supplied; there is never a second authority.
  */
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AuditBody } from '@/components/story/orrery/panel/AuditBody';
+import { HelpCard } from '@/components/story/orrery/panel/HelpCard';
 import { InspectBody } from '@/components/story/orrery/panel/InspectBody';
 import { OverviewBody } from '@/components/story/orrery/panel/OverviewBody';
 import { buildLineDetail } from '@/lib/story/orrery';
@@ -60,6 +61,7 @@ export function OrreryPanel({
   onHelp,
 }: OrreryPanelProps) {
   const bodyId = useId();
+  const body = useRef<HTMLDivElement | null>(null);
   const [ownDetail, setOwnDetail] = useState<LineDetail | null>(null);
   const [ownHelp, setOwnHelp] = useState(true);
 
@@ -95,6 +97,8 @@ export function OrreryPanel({
   const dismissHelp = () => {
     if (onHelp) onHelp(false);
     else setOwnHelp(false);
+    // The card held the focus and is about to go: hand it to the panel, not to the page.
+    body.current?.focus({ preventScroll: true });
   };
 
   const fromAudit = (i: NodeIx) => {
@@ -137,7 +141,8 @@ export function OrreryPanel({
           Audit <span data-role="orrery-tabcount">{model.auditTotal}</span>
         </button>
       </div>
-      <div data-role="orrery-panelbody" id={bodyId} role="tabpanel" tabIndex={-1}>
+      <div data-role="orrery-panelbody" id={bodyId} role="tabpanel" tabIndex={-1} ref={body}>
+        {helpOpen ? <HelpCard onDismissHelp={dismissHelp} /> : null}
         {tab === 'audit' ? (
           <AuditBody model={model} onActivate={fromAudit} />
         ) : shown >= 0 ? (
@@ -150,7 +155,7 @@ export function OrreryPanel({
             onCloseDetail={closeDetail}
           />
         ) : (
-          <OverviewBody model={model} help={helpOpen} onDismissHelp={dismissHelp} onSelect={select} />
+          <OverviewBody model={model} onSelect={select} />
         )}
       </div>
     </aside>
