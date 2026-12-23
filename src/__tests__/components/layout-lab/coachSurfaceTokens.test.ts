@@ -13,6 +13,11 @@ const FILES = [
   'DriftBanner.tsx', 'ProduceErrorBanner.tsx', 'ProduceLogPanel.tsx',
   'RefreshFromServer.tsx', 'RefreshCatalogFromServer.tsx', 'CatalogChangesDigest.tsx',
 ];
+/** Not on the full token set yet, but nothing in them may be smaller than the floor. */
+const FLOOR_ONLY = [
+  'CanonDriftPanel.tsx', 'CanonRuleEditor.tsx', 'DrainFrameLinks.tsx', 'EntityDrainResult.tsx',
+  'MatrixSettle.tsx', 'MatrixTriageBar.tsx', 'SeedDriftNotice.tsx',
+];
 const RAW = /(?:fontSize|gap|borderRadius):\s*\d+|padding:\s*'[^']*\d+px/g;
 const LOW_TEXT = /fontSize:\s*(?:\d|1[0-3])\b(?!\d)/g;
 
@@ -23,7 +28,7 @@ describe('coach-adjacent surfaces use the lab tokens', () => {
     expect(read(f).match(RAW) ?? []).toEqual([]);
   });
 
-  it.each(FILES)('%s has no text below the lab type floor', (f) => {
+  it.each([...FILES, ...FLOOR_ONLY])('%s has no text below the lab type floor', (f) => {
     expect(read(f).match(LOW_TEXT) ?? []).toEqual([]);
   });
 

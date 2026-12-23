@@ -83,7 +83,7 @@ export function CanonRuleEditor({ t, rule, onSave, onCancel }: {
         </div>
       </div>
       <p aria-label="Prompt reach" className={t.fontMono}
-        style={{ fontSize: 13, margin: '0 0 12px', lineHeight: 1.5, color: reach.stepCount ? t.muted : t.warn }}>
+        style={{ fontSize: 'var(--lab-fs-xs)', margin: '0 0 12px', lineHeight: 1.5, color: reach.stepCount ? t.muted : t.warn }}>
         {reachSummary(reach)}
       </p>
       {error && (

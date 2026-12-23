@@ -77,7 +77,7 @@ function SettlePanel({ t, catalogId }: { t: LabTheme; catalogId: string }) {
   const drops = preview?.plan.totals.drops ?? 0;
   return (
     <div data-testid="matrix-settle" className={t.fontMono}
-      style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13, color: t.muted }}>
+      style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 'var(--lab-fs-xs)', color: t.muted }}>
       <Button mono onClick={() => void runPreview()} disabled={busy} data-testid="settle-preview"
         ariaLabel={`Preview re-settling ${catalogId} — a dry run that writes nothing`}>
         {phase === 'previewing' ? '⏳ Previewing…' : '👁 Preview settle'}
@@ -87,20 +87,20 @@ function SettlePanel({ t, catalogId }: { t: LabTheme; catalogId: string }) {
         {phase === 'applying' ? '⏳ Applying…' : drops > 0 ? `⚖ Apply · confirm ${drops} drop${drops === 1 ? '' : 's'}` : '⚖ Apply settle'}
       </Button>
 
-      <span data-testid="settle-needs" style={{ flexBasis: '100%', fontSize: 12 }}>
+      <span data-testid="settle-needs" style={{ flexBasis: '100%', fontSize: 'var(--lab-fs-xs)' }}>
         Re-runs bind-icons → verify-static → verify-packaging for <code>{catalogId}</code> only. Preview writes
         nothing; Apply writes through each pass&apos;s own writer and must confirm every drop the preview showed.
       </span>
 
       {error && (
-        <span data-testid="settle-error" role="status" aria-live="polite" style={{ flexBasis: '100%', fontSize: 12, color: t.bad }}>
+        <span data-testid="settle-error" role="status" aria-live="polite" style={{ flexBasis: '100%', fontSize: 'var(--lab-fs-xs)', color: t.bad }}>
           Settle refused or failed — {error}
         </span>
       )}
 
       {shown && (
         <div data-testid={applied ? 'settle-applied' : 'settle-plan'} role="status" aria-live="polite"
-          style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+          style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--lab-fs-xs)' }}>
           <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <StatusTag level={shown.plan.totals.drops > 0 ? 'warn' : 'ok'} word={applied ? 'APPLIED' : 'DRY RUN'} />
             <span style={{ color: t.text }}>

@@ -22,7 +22,7 @@ export function driftCount(byVerdict: Partial<Record<FindingVerdict, CanonFindin
 function SmallButton({ t, label, aria, onClick, tone }: { t: LabTheme; label: string; aria: string; onClick: () => void; tone?: string }) {
   return (
     <button onClick={onClick} aria-label={aria} className={t.fontMono}
-      style={{ fontSize: 13, cursor: 'pointer', background: 'transparent', border: `1px solid ${tone ?? t.line}`, color: tone ?? t.text, padding: '3px 10px', borderRadius: t.glass ? 6 : 0 }}>
+      style={{ fontSize: 'var(--lab-fs-xs)', cursor: 'pointer', background: 'transparent', border: `1px solid ${tone ?? t.line}`, color: tone ?? t.text, padding: '3px 10px', borderRadius: t.glass ? 6 : 0 }}>
       {label}
     </button>
   );
@@ -31,7 +31,7 @@ function SmallButton({ t, label, aria, onClick, tone }: { t: LabTheme; label: st
 function TextColumn({ t, heading, body }: { t: LabTheme; heading: string; body: string | null }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div className={t.fontMono} style={{ fontSize: 12, letterSpacing: '0.08em', textTransform: 'uppercase', color: t.muted, marginBottom: 4 }}>{heading}</div>
+      <div className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', letterSpacing: '0.08em', textTransform: 'uppercase', color: t.muted, marginBottom: 4 }}>{heading}</div>
       {body === null
         ? <p className={t.fontBody} style={{ fontSize: 14, color: t.muted, fontStyle: 'italic', margin: 0 }}>(none)</p>
         : <p className={t.fontBody} style={{ fontSize: 14, color: t.text, margin: 0, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{body}</p>}
@@ -44,7 +44,7 @@ function DriftRow({ t, f, onAdopt, onKeep }: { t: LabTheme; f: CanonFinding; onA
     <div style={{ border: `1px solid ${t.line}`, borderRadius: t.glass ? 10 : 0, padding: '12px 14px', background: t.panel, marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <span className={t.fontBody} style={{ fontSize: 15, fontWeight: 600, color: t.inkDeep, flex: 1, minWidth: 160 }}>{f.title}</span>
-        <span className={t.fontMono} style={{ fontSize: 12, color: t.muted }}>{f.id}</span>
+        <span className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>{f.id}</span>
         {f.verdict !== 'orphaned' && <SmallButton t={t} label={f.verdict === 'missing' ? 'Add shipped' : 'Adopt shipped'} aria={`Adopt shipped ${f.id}`} onClick={onAdopt} tone={t.ink} />}
         {f.verdict !== 'orphaned' && <SmallButton t={t} label={f.verdict === 'missing' ? 'Dismiss' : 'Keep mine'} aria={`Keep mine ${f.id}`} onClick={onKeep} />}
       </div>
@@ -81,7 +81,7 @@ export function CanonDriftPanel({ t, profileId }: { t: LabTheme; profileId: stri
       <p className={t.fontBody} style={{ fontSize: 14, color: t.text, margin: '0 0 12px' }}>
         {driftCount(byVerdict)} rule(s) need a decision. Produce prompts cite the DB text on the left; the checkers grade by the shipped law on the right.
       </p>
-      {reviewError && <p role="alert" className={t.fontMono} style={{ fontSize: 13, color: t.bad, margin: '0 0 12px' }}>{reviewError}</p>}
+      {reviewError && <p role="alert" className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', color: t.bad, margin: '0 0 12px' }}>{reviewError}</p>}
 
       {unrecordedIds.length > 0 && (confirming ? (
         <div style={{ border: `1px solid ${t.ink}`, padding: '12px 14px', marginBottom: 16, borderRadius: t.glass ? 8 : 0 }}>
@@ -104,8 +104,8 @@ export function CanonDriftPanel({ t, profileId }: { t: LabTheme; profileId: stri
         if (!findings.length) return null;
         return (
           <div key={verdict} style={{ marginBottom: 18 }}>
-            <h4 className={t.fontMono} style={{ fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase', color: t.ink, margin: '0 0 2px' }}>{VERDICT_COPY[verdict].label} ({findings.length})</h4>
-            <p className={t.fontBody} style={{ fontSize: 13, color: t.muted, margin: '0 0 8px' }}>{VERDICT_COPY[verdict].hint}</p>
+            <h4 className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', letterSpacing: '0.1em', textTransform: 'uppercase', color: t.ink, margin: '0 0 2px' }}>{VERDICT_COPY[verdict].label} ({findings.length})</h4>
+            <p className={t.fontBody} style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, margin: '0 0 8px' }}>{VERDICT_COPY[verdict].hint}</p>
             {findings.map((f) => <DriftRow key={f.id} t={t} f={f} onAdopt={() => void adopt([f.id])} onKeep={() => void keep([f.id])} />)}
           </div>
         );
@@ -113,10 +113,10 @@ export function CanonDriftPanel({ t, profileId }: { t: LabTheme; profileId: stri
 
       {adopted.length > 0 && (
         <div>
-          <h4 className={t.fontMono} style={{ fontSize: 13, letterSpacing: '0.1em', textTransform: 'uppercase', color: t.ink, margin: '0 0 8px' }}>Adopted (undoable)</h4>
+          <h4 className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', letterSpacing: '0.1em', textTransform: 'uppercase', color: t.ink, margin: '0 0 8px' }}>Adopted (undoable)</h4>
           {adopted.map((a) => (
             <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <span className={t.fontMono} style={{ fontSize: 13, color: t.text, flex: 1 }}>{a.id} <span style={{ color: t.muted }}>{a.adoptedAt}</span></span>
+              <span className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', color: t.text, flex: 1 }}>{a.id} <span style={{ color: t.muted }}>{a.adoptedAt}</span></span>
               <SmallButton t={t} label="Undo" aria={`Undo adopt ${a.id}`} onClick={() => void undoAdopt([a.id])} />
             </div>
           ))}

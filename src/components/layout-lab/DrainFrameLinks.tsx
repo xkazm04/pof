@@ -20,7 +20,7 @@ export function DrainFrameLinks({ t, frames, testIdPrefix }: Props) {
   if (frames.length === 0) return null;
   return (
     <div data-testid={`${testIdPrefix}-frames`} style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ fontSize: 12, color: t.muted }}>
+      <span style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>
         {frames.length} captured frame{frames.length > 1 ? 's' : ''} — open one and judge the render yourself:
       </span>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -31,7 +31,7 @@ export function DrainFrameLinks({ t, frames, testIdPrefix }: Props) {
               <a href={drainFrameUrl(shot)} target="_blank" rel="noreferrer"
                 data-testid={`${testIdPrefix}-frame-link`} title={shot}
                 className="focus-ring"
-                style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: t.ink, textDecoration: 'none' }}>
+                style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 'var(--lab-fs-xs)', color: t.ink, textDecoration: 'none' }}>
                 <img src={drainFrameUrl(shot)} alt={`Captured gate frame ${label}`}
                   loading="lazy" width={128} height={72}
                   style={{ width: 128, height: 72, objectFit: 'cover', border: `1px solid ${t.line}`, borderRadius: t.glass ? 4 : 0, background: t.panel }} />

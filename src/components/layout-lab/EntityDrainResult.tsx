@@ -37,7 +37,7 @@ export function EntityDrainResult({ t, outcome, onJump, onRetry, onDismiss, drai
       className={t.fontMono}
       style={{
         display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,
-        padding: '8px 12px', marginBottom: 16, fontSize: 13,
+        padding: '8px 12px', marginBottom: 16, fontSize: 'var(--lab-fs-xs)',
         borderLeft: `4px solid ${tone}`, background: t.panel, color: t.text,
       }}
     >
@@ -51,7 +51,7 @@ export function EntityDrainResult({ t, outcome, onJump, onRetry, onDismiss, drai
         </Button>
       )}
       <Button mono onClick={onDismiss} data-testid="entity-drain-dismiss"
-        ariaLabel="Dismiss this drain result" style={{ padding: '2px 6px', fontSize: 12 }}>
+        ariaLabel="Dismiss this drain result" style={{ padding: '2px 6px', fontSize: 'var(--lab-fs-xs)' }}>
         ✕ Dismiss
       </Button>
       {outcome.state === 'ran' && outcome.fails.length > 0 && (
@@ -72,12 +72,12 @@ function GateNotes({ t, testId, tone, notes, onJump }: {
   return (
     <ul data-testid={testId} style={{ listStyle: 'none', margin: 0, padding: 0, flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 4 }}>
       {notes.map((n) => (
-        <li key={n.step} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: tone }}>
+        <li key={n.step} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--lab-fs-xs)', color: tone }}>
           <span style={{ color: t.inkDeep, fontWeight: 600 }}>{n.step}</span>
           <span style={{ flex: 1 }}>— {n.reason}</span>
           {n.index !== null && (
             <Button mono onClick={() => onJump(n.index!)} data-testid="entity-drain-open-step"
-              ariaLabel={`Open step ${n.step}`} style={{ padding: '2px 6px', fontSize: 12 }}>
+              ariaLabel={`Open step ${n.step}`} style={{ padding: '2px 6px', fontSize: 'var(--lab-fs-xs)' }}>
               Open step →
             </Button>
           )}

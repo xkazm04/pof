@@ -33,8 +33,8 @@ export function MatrixTriageBar({ t, tally, total, shown, predicate, onPredicate
   const activeRung = predicate?.kind === 'rung' ? predicate.rung : null;
   return (
     <div data-testid="matrix-triage" className={t.fontMono}
-      style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '10px 28px', borderBottom: `1px solid ${t.line}`, fontSize: 13 }}>
-      <span style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: t.muted }}>Triage</span>
+      style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '10px 28px', borderBottom: `1px solid ${t.line}`, fontSize: 'var(--lab-fs-xs)' }}>
+      <span style={{ fontSize: 'var(--lab-fs-xs)', letterSpacing: '0.12em', textTransform: 'uppercase', color: t.muted }}>Triage</span>
       {TRIAGE_RUNGS.map((r) => {
         const active = activeRung === r;
         return (

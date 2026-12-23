@@ -41,7 +41,7 @@ export function SeedDriftNotice({ t }: { t: LabTheme }) {
         {drift.length} {drift.length === 1 ? 'entity' : 'entities'} in this browser differ from the shipped seed. The lab
         previews and grades this copy; the server uses the shipped seed.
       </p>
-      <details className={t.fontMono} style={{ fontSize: 13, color: t.muted, marginBottom: 10 }}>
+      <details className={t.fontMono} style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, marginBottom: 10 }}>
         <summary style={{ cursor: 'pointer' }}>Which, and why</summary>
         {[...byVerdict].map(([verdict, fs]) => (
           <div key={verdict} style={{ marginTop: 8 }}>
