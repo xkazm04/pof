@@ -123,13 +123,17 @@ async function ready(game: GameDef, slug: string, raw: unknown, deps: StudioRead
   };
   const lanes = (doc.lanes as unknown[]).filter((l) => !(isObj(l) && l.id === slug));
   const next = { ...doc, schema: NIGHT_PAGE_SCHEMA, night: STUDIO_NIGHT_ID, title: typeof doc.title === 'string' ? doc.title : READY_TITLE, lanes: [...lanes, lane] };
+  // Copied beside the old ones first: a copy that fails (a full disk) must leave the live page and its pictures alone.
+  const staged = media.map((m, i) => ({ from: sources[i].file, to: path.join(vDir, `${m.id}${m.ext}`), part: path.join(vDir, `${m.id}${m.ext}.part`) }));
   try {
     fs.mkdirSync(vDir, { recursive: true });
+    for (const s of staged) fs.copyFileSync(s.from, s.part);
     const own = new RegExp(`^${slug}-\\d+\\.[A-Za-z0-9]+$`);
     for (const n of fs.readdirSync(vDir)) if (own.test(n)) fs.rmSync(path.join(vDir, n), { force: true });
-    media.forEach((m, i) => fs.copyFileSync(sources[i].file, path.join(vDir, `${m.id}${m.ext}`)));
+    for (const s of staged) fs.renameSync(s.part, s.to);
     await writeTextAtomic(lanesFile, `${JSON.stringify(next, null, 2)}\n`);
   } catch (e) {
+    for (const s of staged) { try { fs.rmSync(s.part, { force: true }); } catch { /* a leftover copy is harmless */ } }
     return { ok: false, status: 500, reason: `could not write the Studio page: ${e instanceof Error ? e.message : 'write failed'}` };
   }
   const op = recordReadyOp(game.id, slug, `Filed "${thread.title}" on the Studio page for review.`);

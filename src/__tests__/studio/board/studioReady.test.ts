@@ -83,6 +83,23 @@ describe('fileStudioReady', () => {
     expect(fs.readFileSync(path.join(pageDir, 'verdicts.json'), 'utf8')).toBe(verdicts);
   });
 
+  it('a refile whose copy fails leaves the page as it was, pictures included', async () => {
+    expect((await ready()).ok).toBe(true);
+    const files = () => fs.readdirSync(path.join(pageDir, 'v')).sort();
+    const page = fs.readFileSync(path.join(pageDir, 'lanes.json'), 'utf8');
+    const real = fs.copyFileSync;
+    let copies = 0;
+    const copy = vi.spyOn(fs, 'copyFileSync').mockImplementation((...a) => {
+      if (++copies === 2) throw new Error('ENOSPC: no space left on device');
+      real(...a);
+    });
+    const r = await ready({ verdict: 'second look' });
+    copy.mockRestore();
+    expect(r).toMatchObject({ ok: false, status: 500, reason: expect.stringContaining('ENOSPC') });
+    expect(fs.readFileSync(path.join(pageDir, 'lanes.json'), 'utf8')).toBe(page);
+    expect(files()).toEqual([`${t.slug}-1.png`, `${t.slug}-2.md`]);
+  });
+
   it('refuses bad bodies, media outside the worktree, a thread with no turn running, and an unreadable page', async () => {
     expect(await ready({ verdict: ' ' })).toMatchObject({ ok: false, status: 400 });
     expect(await ready({ got: Array.from({ length: 13 }, () => 'x') })).toMatchObject({ ok: false, status: 400 });
