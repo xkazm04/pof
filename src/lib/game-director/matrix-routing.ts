@@ -142,7 +142,11 @@ export async function routeFindingsToMatrix(
   const byModule = new Map<SubModuleId, PlaytestFinding[]>();
   const unrouted: RoutingMiss[] = [];
 
-  for (const finding of args.findings) {
+  // Praise is not work: a positive finding stays in the session and is only counted here.
+  const work = args.findings.filter((f) => f.severity !== 'positive' && f.category !== 'positive-feedback');
+  const praise = args.findings.length - work.length;
+
+  for (const finding of work) {
     const moduleId = findingRouteModuleId(finding);
     if (!moduleId) {
       unrouted.push({
@@ -202,6 +206,7 @@ export async function routeFindingsToMatrix(
   const parts = [`${updated.length} matrix row${updated.length === 1 ? '' : 's'} updated`];
   if (alreadyPresent.length > 0) parts.push(`${alreadyPresent.length} already carried this session's line`);
   if (unrouted.length > 0) parts.push(`${unrouted.length} finding(s) or module(s) could not be routed`);
+  if (praise > 0) parts.push(praise === 1 ? '1 positive finding needs no work' : `${praise} positive findings need no work`);
 
   return ok({
     updated,

@@ -67,6 +67,19 @@ const BASE = {
 };
 
 describe('routeFindingsToMatrix — routing a finding into work somebody owns', () => {
+  it('does not file praise as work to do, and says it left it out', async () => {
+    const { deps, writes } = fakeDeps({ 'arpg-combat': [row({ moduleId: 'arpg-combat', featureName: 'Dodge' })] });
+    const praise = finding({ id: 'f2', category: 'positive-feedback', severity: 'positive', relatedModule: 'arpg-combat', title: 'Weapon trail is excellent' });
+
+    const only = await routeFindingsToMatrix({ ...BASE, source: 'external', findings: [praise] }, deps);
+    expect(writes).toEqual([]);
+    expect(only.ok && only.data).toMatchObject({ updated: [], unrouted: [], disclosure: '0 matrix rows updated · 1 positive finding needs no work' });
+
+    await routeFindingsToMatrix({ ...BASE, source: 'external', findings: [praise, finding({})] }, deps);
+    expect(writes[0].rows[0].nextSteps).toContain('1 finding(s) routed here');
+    expect(writes[0].rows[0].nextSteps).not.toContain('Weapon trail');
+  });
+
   it('appends a nextSteps line on the mapped module and leaves other modules alone', async () => {
     const { deps, writes } = fakeDeps({
       'arpg-combat': [
