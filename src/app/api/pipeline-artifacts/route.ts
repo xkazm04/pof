@@ -5,6 +5,7 @@ import { listArtifacts } from '@/lib/pipeline-artifacts-db';
 import { purgeEntity } from '@/lib/catalog/artifact-purge';
 import { artifactUpsertSchema } from '@/lib/catalog/artifact-validation';
 import { artifactCommitDeps } from '@/lib/catalog/headless';
+import { logger } from '@/lib/logger';
 import { commitArtifact } from '@/lib/catalog/artifactCommit';
 
 /** Max issues named in the error string — enough to fix the payload, short enough to render. */
@@ -116,12 +117,13 @@ export async function POST(req: NextRequest) {
  * the server rows on the next load, silently un-doing the reset. `entityId` is required,
  * so there is no whole-catalog wipe surface here.
  *
- * A step lives in FOUR tables, not one — the live row, its superseded revisions, the current
- * judge verdicts and the bounded judgment log — so the delete goes through `purgeEntity`,
- * which removes all four in one transaction. Leaving the other three behind is what made a
- * "reset" step come back condemned by a judge that had read content it no longer held.
+ * A step lives in SIX tables, not one (`PURGE_TABLES` in `artifact-purge.ts`: the live row, its
+ * superseded revisions, the judge and craft verdicts and both their logs), so the delete goes
+ * through `purgeEntity`, which removes all of them in one transaction. Leaving the others behind
+ * is what made a "reset" step come back condemned by a judge that had read content it no longer
+ * held. The entity's lifecycle is then re-derived from what is left.
  *
- * Returns `{ deleted, artifacts, revisions, verdicts, verdictHistory }` — every number a real
+ * Returns `{ deleted, artifacts, revisions, verdicts, verdictHistory, craftVerdicts, craftHistory }` — every number a real
  * `changes()` from the statement that ran. It used to return `targets.length`, the number of
  * rows *attempted*, while documenting itself as "the number of rows actually removed": a count
  * that could not be wrong in any observable way because nothing ever looked. `deleted` is kept
@@ -137,6 +139,15 @@ export async function DELETE(req: NextRequest) {
     if (!catalogId || !entityId) return apiError('catalogId and entityId are required', 400);
 
     const counts = purgeEntity(catalogId, entityId, step);
+    // The lifecycle stands on the rows just removed: re-derive it, or a reset entity keeps its
+    // `verified` state and date. Best-effort, as in `commitArtifact` (the delete is the job).
+    if (counts.artifacts > 0) {
+      try {
+        artifactCommitDeps.syncLifecycle(catalogId, entityId);
+      } catch (e) {
+        logger.warn('pipeline-artifacts DELETE: could not sync derived lifecycle', e);
+      }
+    }
     return apiSuccess({ deleted: counts.artifacts, ...counts });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'Artifacts DELETE failed', 500);
