@@ -51,7 +51,7 @@
 /* section */
 .section { min-width: 0; }
 .section > header { display: flex; align-items: baseline; gap: 9px; margin-bottom: 10px; }
-.section > header h3 { font: 700 13px/1.35 var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
+.section > header h3 { overflow-wrap: break-word; font: 700 13px/1.35 var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
 .section > header > span { font: 600 13px var(--font-label); color: var(--ink-3); }
 .section > header > div { margin-left: auto; }
 
