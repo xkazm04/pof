@@ -166,7 +166,8 @@ revert silently drop local rows and browser-only drafts.
 `src/hooks/useUnsent.ts` is `useState` for something typed and not sent. The value is kept in sessionStorage under a name
 the caller gives, so another screen, a reload or a crash does not lose it, and it is dropped when it is changed back,
 saved or cancelled. A copy typed over another starting value is not shown. Users: the direction of a production step
-(`CliProduce`, one per catalog, entity and step through `steps/shared/stepPlace.ts`) and a canon rule in the editor.
+(`CliProduce`, one per catalog, entity and step through `steps/shared/stepPlace.ts`), a canon rule in the editor, and in
+Studio the message of each thread and the name of a new one. The Matrix keeps its filter the same way, one per catalog.
 `useHasUnsent` tells which names hold text, so the button that leads back to it can say so. The Hall
 (`hall/hallMemory.ts`), the Night, Decisions and Art rooms (`cockpitDraft.ts`) and a casting round keep their own.
 

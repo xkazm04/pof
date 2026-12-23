@@ -16,6 +16,7 @@ import { Button } from '@/components/layout-lab/ui/Button';
 import { Textarea } from '@/components/layout-lab/ui/Field';
 import { useHeaderPopover } from '@/components/layout-lab/hooks/useHeaderPopover';
 import type { LabTheme } from '@/components/layout-lab/theme';
+import { useUnsent } from '@/hooks/useUnsent';
 import type { Result } from '@/types/result';
 import { STUDIO_MESSAGE_MAX, type StudioControl, type StudioThread } from '@/lib/studio/studioTypes';
 import type { StudioSession } from './studioSession';
@@ -57,7 +58,8 @@ export function StudioChat({ t, session, connected, gateReason, send, control }:
   control: (body: StudioControl) => Promise<Result<unknown, string>>;
 }) {
   const composerId = useId();
-  const [text, setText] = useState('');
+  // Each thread keeps its own unsent message: it is never carried into another one.
+  const [text, setText, forgetText] = useUnsent(session.thread ? `studio-message:${session.thread.gameId}:${session.thread.slug}` : null, '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { open: menu, toggle, close, panelRef, wrapperProps } = useHeaderPopover();
@@ -78,7 +80,7 @@ export function StudioChat({ t, session, connected, gateReason, send, control }:
   const submit = async () => {
     const body = text.trim();
     if (!body || !canSend || gateReason || busy) return;
-    if (await act(send(body))) setText('');
+    if (await act(send(body))) forgetText();
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); }

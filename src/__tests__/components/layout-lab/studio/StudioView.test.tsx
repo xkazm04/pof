@@ -61,7 +61,7 @@ const posts = (fn: ReturnType<typeof stubFetch>) =>
   fn.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST') as [string, RequestInit][];
 
 beforeEach(() => { FakeES.all = []; vi.stubGlobal('EventSource', FakeES); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
 describe('StudioView', () => {
   it('says plainly that PoF has no Studio, with nothing to click', () => {
@@ -102,6 +102,29 @@ describe('StudioView', () => {
     expect(url).toBe('/api/studio/gtai/threads/boss/messages');
     expect(JSON.parse(init.body as string)).toEqual({ text: 'Make the boss harder' });
     expect((init.headers as Record<string, string>)['x-voice-gate']).toBe('tok');
+  });
+
+  it('keeps a half-written message with its own thread, and a half-named thread, while another screen is looked at', async () => {
+    stubFetch({ threads: [thread(), thread({ slug: 'inn', title: 'The inn', branch: 'studio/inn' })] });
+    const composer = async (title: string) => { await screen.findByRole('heading', { name: title }); return screen.getByTestId('studio-composer') as HTMLTextAreaElement; };
+    const pick = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
+    const first = render(<StudioView t={LIGHT} gameId="gtai" />);
+    await pick(/^Boss fight/);
+    fireEvent.change(await composer('Boss fight'), { target: { value: 'give the boss' } });
+    await pick(/^The inn/);
+    expect((await composer('The inn')).value).toBe(''); // it was carried over, one Enter from the wrong thread
+    fireEvent.click(screen.getByTestId('studio-new-thread'));
+    fireEvent.change(screen.getByTestId('studio-new-title'), { target: { value: 'Harbour at night' } });
+    first.unmount();
+
+    render(<StudioView t={LIGHT} gameId="gtai" />);
+    await pick(/^Boss fight/);
+    expect((await composer('Boss fight')).value).toBe('give the boss');
+    expect(screen.getByTestId('studio-new-thread').textContent).toContain('unsaved text');
+    fireEvent.click(screen.getByTestId('studio-new-thread'));
+    expect((screen.getByTestId('studio-new-title') as HTMLInputElement).value).toBe('Harbour at night');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('studio-new-thread').textContent).toBe('New thread');
   });
 
   it('keeps the text and shows the reason when the server refuses a turn', async () => {
