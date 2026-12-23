@@ -9,8 +9,8 @@
 import { useCallback, useMemo, type RefObject } from 'react';
 import type { Facet, FloorL1 } from '@/lib/floor/types';
 import type { Entry, RoomIndex } from '../model/catalog';
-import { attributeColumns, modesOf, sortKind, sortWords } from '../model/columns';
-import { fieldText, fmt, label } from '../model/text';
+import { attributeColumns, filterWords, modesOf, sortKind, sortWords } from '../model/columns';
+import { fmt, label } from '../model/text';
 import { patternName, PAGE_SIZE, type Order } from '../model/view';
 import { Icon } from '../parts/Icon';
 import { ActsOverview } from './ActsOverview';
@@ -85,7 +85,7 @@ export function Punchcard(p: PunchcardProps) {
   const filters = Object.entries(view.filter).map(([k, v]) => {
     const f: Facet | undefined = k.startsWith('@') ? idx.fs.find((x) => x.key === k.slice(1)) : undefined;
     const what = f ? ctx.shortLabels[idx.fs.indexOf(f)] : label(k);
-    return { k, words: `${what} \u00B7 ${f ? (v === 'gap' ? 'Incomplete' : label(v)) : fieldText(v, k)}` };
+    return { k, words: `${what} \u00B7 ${f ? (v === 'gap' ? 'Incomplete' : label(v)) : filterWords(idx, k, v)}` };
   });
   const tags = filters.map(({ k, words }) => (
     <button key={k} type="button" className={c.ftag} onClick={() => punch.removeFilter(k)}>{words}<Icon name="close" size={14} /></button>

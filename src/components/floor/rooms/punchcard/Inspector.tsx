@@ -80,7 +80,7 @@ export interface InspectorProps {
 
 export function Inspector({ d, idx, ctx, actName, onAct, onPattern, onImage }: InspectorProps) {
   const r = d.row;
-  const same = idx.entries.filter((x) => x.sig === d.sig).length;
+  const same = idx.storyEntries.filter((x) => x.sig === d.sig).length;
   const act = str(r.act);
   return (
     <div className={s.inspector}>

@@ -99,6 +99,14 @@ export function attributeText(row: Row, key: string): string {
   return typeof v === 'string' && /^[\w-]+$/.test(v) ? label(v) : cap(fieldText(v, key));
 }
 
+/** A filter's value as the room says it: an act by its name, a yes or no as one, a token (`quest-beat`) as words. */
+export function filterWords(idx: RoomIndex, key: string, v: string): string {
+  const act = /act$/i.test(key) ? idx.acts.find((d) => String(d.row.act) === v)?.name : undefined;
+  if (act) return act;
+  if (v === 'true' || v === 'false') return v === 'true' ? 'Yes' : 'No';
+  return key !== 'origin' && /^[a-z][\w-]*$/i.test(v) ? label(v) : cap(fieldText(v, key));
+}
+
 /* ------------------------------------------------------------------ presentation */
 
 /** Up to this many records a room shows cards: a table of three rows compares nothing. */

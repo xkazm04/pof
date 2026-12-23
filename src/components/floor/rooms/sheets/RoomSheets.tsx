@@ -9,7 +9,8 @@ import { useState } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
 import { COVERAGE_STATE } from '@/lib/floor/states';
 import { passes, type Entry, type Filters, type RoomIndex } from '../model/catalog';
-import { fieldText, fmt, label } from '../model/text';
+import { filterWords } from '../model/columns';
+import { fmt, label } from '../model/text';
 import { ArtImg } from '../parts/ArtImg';
 import { Sheet } from '../parts/Sheet';
 import { StateWord } from '../parts/StateMark';
@@ -24,13 +25,13 @@ export function LensSheet({ idx, facet, active, onPick, onClose }: {
 }) {
   const f = idx.fs[facet];
   const k = `@${f.key}`;
-  const total = idx.entries.length || 1;
+  const total = idx.storyEntries.length || 1;
   return (
     <Sheet title={f.label} onClose={onClose}>
       {f.derivedFrom && f.derivedFrom.length > 0 && <p>{`From the ${f.derivedFrom.length === 1 ? 'step' : 'steps'} ${f.derivedFrom.join(', ')}`}</p>}
       <div className={s.lens}>
         {LENS_VALUES.map((v, j) => {
-          const n = idx.entries.filter((d) => !v || passes(d, { [k]: v })).length;
+          const n = idx.storyEntries.filter((d) => !v || passes(d, { [k]: v })).length;
           return (
             <button key={v || 'all'} type="button" disabled={!n} className={(active[k] ?? '') === v ? s.chosen : undefined} onClick={() => onPick(v)}>
               {j < 2 ? (j === 0 ? 'All states' : 'Incomplete') : <StateWord raw={v} />}
@@ -53,7 +54,7 @@ export function FilterSheet({ idx, title, active, onApply, onClose }: {
     if (v) next[k] = v; else delete next[k];
     return next;
   });
-  const pictures = idx.entries.some((d) => Boolean(d.row.image));
+  const pictures = idx.storyEntries.some((d) => Boolean(d.row.image));
   return (
     <Sheet title={`Filter ${title}`} onClose={onClose}>
       <form className={s.form} onSubmit={(e) => { e.preventDefault(); onApply(draft); }}>
@@ -62,7 +63,7 @@ export function FilterSheet({ idx, title, active, onApply, onClose }: {
             <label key={k}>{label(k)}
               <select className={c.select} value={draft[k] ?? ''} onChange={(e) => set(k, e.target.value)}>
                 <option value="">All</option>
-                {values.map((v) => <option key={v} value={v}>{fieldText(v, k)}</option>)}
+                {values.map((v) => <option key={v} value={v}>{filterWords(idx, k, v)}</option>)}
               </select>
             </label>
           ))}

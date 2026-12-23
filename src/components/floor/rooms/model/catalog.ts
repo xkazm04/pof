@@ -111,8 +111,11 @@ export function indexRoom(collection: FloorL1): RoomIndex {
   const fs = owner.length ? owner : stepFacets;
   const steps = owner.length ? stepFacets : [];
   const entries = collection.rows.map((r, i) => entryOf(r, i, fs));
+  const hasActs = entries.some((d) => d.row.kind === 'act');
+  const storyEntries = hasActs ? entries.filter((d) => d.row.kind !== 'act') : entries;
+  // The acts head the list and are never rows of it: a choice only they hold would empty it.
   const options = new Map<string, Set<string>>();
-  for (const r of collection.rows) {
+  for (const { row: r } of storyEntries) {
     for (const k of FILTER_KEYS) {
       const v = r[k];
       if (v === undefined || v === null) continue;
@@ -125,8 +128,6 @@ export function indexRoom(collection: FloorL1): RoomIndex {
   // A column nothing measures is the room's fact (the mast names it), not every record's: only a hole in a measured
   // column makes a record unknown.
   if (measured.includes(true)) for (const d of entries) d.unsure = d.states.some((s, i) => s === 'unknown' && measured[i]);
-  const hasActs = entries.some((d) => d.row.kind === 'act');
-  const storyEntries = hasActs ? entries.filter((d) => d.row.kind !== 'act') : entries;
   return {
     collection, fs, steps, entries, hasActs,
     measured,
