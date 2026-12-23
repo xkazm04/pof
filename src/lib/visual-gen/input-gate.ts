@@ -55,7 +55,7 @@ export function parseGateReply(text: string): GateReply {
   // generation, so it is unparseable (gate unavailable), never a verdict.
   if (Number(score[1]) > 10) return { ok: false, error: `SCORE=${score[1]} is outside the 0-10 protocol` };
   const defectsRaw = text.match(/DEFECTS=\s*([^;\n]+)/)?.[1]?.trim() ?? '';
-  const defects = /^(none|n\/a|-)?$/i.test(defectsRaw)
+  const defects = /^(none|n\/a|-)?[.!]?$/i.test(defectsRaw)
     ? []
     : defectsRaw.split(',').map((d) => d.trim()).filter(Boolean);
   const verdict = text.match(/VERDICT=\s*([^\n`]+)/)?.[1]?.trim();
