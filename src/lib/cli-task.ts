@@ -133,13 +133,11 @@ ${staticNote}
  * - The body is everything up to the closing marker; surrounding whitespace and the
  *   trailing newline are tolerated and trimmed off.
  *
- * The pattern lives in ONE source string so the single-match and global variants
- * can never drift: {@link parseCallbackMarker} reads the first marker (server-side
+ * Both readers share it: {@link parseCallbackMarker} picks the first valid marker (server-side
  * `awaitCallback` only wants one), while {@link parseAllCallbackMarkers} iterates
  * every marker in a run (the client resolves them all — no marker is silently lost).
  */
 const CALLBACK_MARKER_SRC = String.raw`@@CALLBACK:(\S+)\s*\n([\s\S]*?)\s*@@END_CALLBACK`;
-const CALLBACK_MARKER_RE = new RegExp(CALLBACK_MARKER_SRC);
 
 /**
  * The confirmation status of a run's structured callback(s), threaded into the
@@ -160,17 +158,16 @@ export interface ParsedCallbackMarker {
   data: unknown;
 }
 
-/**
- * Parse a `@@CALLBACK…@@END_CALLBACK` marker out of assistant output text.
- *
- * The single shared marker parser (regex + `JSON.parse`). Returns `null` when no
- * marker is present; on a marker whose body is malformed JSON, returns the marker
- * with `data: null` (callers that only need the raw `payload` are unaffected).
- */
-export function parseCallbackMarker(text: string): ParsedCallbackMarker | null {
-  const match = text.match(CALLBACK_MARKER_RE);
-  if (!match) return null;
-  const payload = match[2].trim();
+/** A model often wraps the body in a Markdown code fence; the fence is not part of the JSON. */
+function unfence(body: string): string {
+  const trimmed = body.trim();
+  const fenced = /^```[a-z0-9]*[ \t]*\r?\n([\s\S]*)\n[ \t]*```$/i.exec(trimmed);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+/** One regex match as a marker; `data` is null when the body is not JSON. */
+function readMarker(match: RegExpMatchArray): ParsedCallbackMarker {
+  const payload = unfence(match[2]);
   let data: unknown = null;
   try {
     data = JSON.parse(payload);
@@ -178,6 +175,18 @@ export function parseCallbackMarker(text: string): ParsedCallbackMarker | null {
     data = null;
   }
   return { callbackId: match[1], payload, data };
+}
+
+/**
+ * Parse a `@@CALLBACK…@@END_CALLBACK` marker out of assistant output text.
+ *
+ * Returns the first marker whose body is valid JSON, so a corrected block after a
+ * malformed one counts. With none valid it returns the first marker with `data: null`
+ * (its raw `payload` is kept for a retry), and `null` when no marker is present.
+ */
+export function parseCallbackMarker(text: string): ParsedCallbackMarker | null {
+  const markers = parseAllCallbackMarkers(text);
+  return markers.find((m) => m.data !== null) ?? markers[0] ?? null;
 }
 
 /**
@@ -201,19 +210,7 @@ export function extractCallbackPayload(text: string): { callbackId: string; payl
  * document order. Returns `[]` when none are present.
  */
 export function parseAllCallbackMarkers(text: string): ParsedCallbackMarker[] {
-  const re = new RegExp(CALLBACK_MARKER_SRC, 'g');
-  const out: ParsedCallbackMarker[] = [];
-  for (const match of text.matchAll(re)) {
-    const payload = match[2].trim();
-    let data: unknown = null;
-    try {
-      data = JSON.parse(payload);
-    } catch {
-      data = null;
-    }
-    out.push({ callbackId: match[1], payload, data });
-  }
-  return out;
+  return [...text.matchAll(new RegExp(CALLBACK_MARKER_SRC, 'g'))].map(readMarker);
 }
 
 /**
@@ -249,7 +246,7 @@ export function mergeCallbackBody(
 ): { ok: true; body: Record<string, unknown> } | { ok: false; error: string } {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawPayload);
+    parsed = JSON.parse(unfence(rawPayload));
   } catch {
     return { ok: false, error: 'Invalid JSON in callback payload' };
   }

@@ -21,6 +21,7 @@ import {
   type TaskCallback,
   type CallbackStatus,
   type CallbackPostResult,
+  type ParsedCallbackMarker,
 } from '@/lib/cli-task';
 import { UI_TIMEOUTS } from '@/lib/constants';
 
@@ -94,7 +95,8 @@ const defaultPost: CallbackPost = (req) =>
  * - no callbacks declared → `{ status: null }`, nothing POSTed;
  * - declared but no declared marker emitted → `missing`;
  * - every emitted declared marker POSTed with success → `confirmed`, else `failed`.
- * Markers whose id was not declared are ignored; a repeated id POSTs once.
+ * Markers whose id was not declared are ignored; a repeated id POSTs once: its first usable
+ * body (a JSON object), so a corrected block after a malformed one is the one that lands.
  */
 export async function settleRunCallbacks(input: {
   text: string;
@@ -106,12 +108,13 @@ export async function settleRunCallbacks(input: {
   if (callbacks.length === 0) return { status: null, failed: [] };
 
   const declared = new Map(callbacks.map((c) => [c.id, c]));
-  const seen = new Set<string>();
-  const markers = parseAllCallbackMarkers(text).filter((m) => {
-    if (!declared.has(m.callbackId) || seen.has(m.callbackId)) return false;
-    seen.add(m.callbackId);
-    return true;
-  });
+  const chosen = new Map<string, ParsedCallbackMarker>();
+  for (const m of parseAllCallbackMarkers(text)) {
+    if (!declared.has(m.callbackId)) continue;
+    const held = chosen.get(m.callbackId);
+    if (!held || (!isPlainObject(held.data) && isPlainObject(m.data))) chosen.set(m.callbackId, m);
+  }
+  const markers = [...chosen.values()];
   if (markers.length === 0) return { status: 'missing', failed: [] };
 
   const outcomes = await Promise.all(markers.map(async (m): Promise<FailedCallback | null> => {
