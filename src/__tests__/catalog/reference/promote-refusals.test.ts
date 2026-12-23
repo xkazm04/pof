@@ -1,6 +1,6 @@
 // Promotion writes the operator's catalogs, so what it did not write must be said, and said truly.
 import { describe, it, expect } from 'vitest';
-import { promoteWrappers } from '@/lib/catalog/reference/promote';
+import { promoteWrappers, refuseUnmatched } from '@/lib/catalog/reference/promote';
 import type { ReferenceWrapper } from '@/lib/catalog/reference/wrapper';
 
 const wrap = (id: string, canonProfile: string, row = 1): ReferenceWrapper => ({
@@ -30,5 +30,14 @@ describe('promoteWrappers', () => {
     const ok = promoteWrappers([wrap('twin', 'pof', 1), wrap('twin', 'pof', 2)], () => {});
     expect(ok.promoted).toEqual(['twin']);
     expect(ok.refused[0].reason).toContain('first row was promoted');
+  });
+
+  it('names a requested id that no wrapped row projects to, and only that one', () => {
+    const pool = [wrap('a', 'pof'), wrap('b', 'pof')];
+    const r = promoteWrappers([pool[0]], () => {});
+    refuseUnmatched(r, ['a', 'b', 'typo'], pool);
+    expect(r.refused).toEqual([{ entityId: 'typo', reason: expect.stringContaining('no wrapped row') }]);
+    refuseUnmatched(r, undefined, pool);
+    expect(r.refused).toHaveLength(1);
   });
 });

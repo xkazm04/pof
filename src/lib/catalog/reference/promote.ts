@@ -71,3 +71,14 @@ export function promoteWrappers(wrappers: ReferenceWrapper[], upsert: EntityUpse
   }
   return report;
 }
+
+/**
+ * Add a refusal for every REQUESTED id that no wrapper of `known` projects to: a mistyped `--ids` entry used to promote
+ * nothing and say nothing. An id that is known but was filtered later (a limit, an unresolved unique) is not reported here.
+ */
+export function refuseUnmatched(report: PromoteReport, requested: readonly string[] | undefined, known: readonly ReferenceWrapper[]): void {
+  const ids = new Set(known.map((w) => w.entity.id));
+  for (const entityId of new Set(requested ?? [])) {
+    if (!ids.has(entityId)) report.refused.push({ entityId, reason: 'no wrapped row projects to this id (mistyped, or its table was not ingested)' });
+  }
+}

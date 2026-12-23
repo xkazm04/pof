@@ -4,7 +4,7 @@ import { deleteEntity, listEntities, upsertEntity } from '@/lib/catalog-db';
 import { codeSeededEntities } from '@/lib/catalog/seed';
 import { getDb } from '@/lib/db';
 import { ingestSourceFromDir } from '@/lib/catalog/reference/ingestSource';
-import { promoteWrappers, selectForPromotion } from '@/lib/catalog/reference/promote';
+import { promoteWrappers, refuseUnmatched, selectForPromotion } from '@/lib/catalog/reference/promote';
 import { unresolvedQuestTalk } from '@/lib/catalog/reference/questTalk';
 import type { ReferenceWrapper } from '@/lib/catalog/reference/wrapper';
 import { listWrappers } from '@/lib/catalog/reference/wrappers-db';
@@ -57,12 +57,14 @@ if (seedCatalog) {
   process.exit(0);
 }
 
-function promotePool(catalogId: string, pool: ReferenceWrapper[]) {
+function promotePool(catalogId: string, pool: ReferenceWrapper[], stored: ReferenceWrapper[] = []) {
   const picked = selectForPromotion(pool, promotionOptions(catalogId));
-  return promoteWrappers(picked, upsertEntity, (targetCatalog, entityId) => {
+  const report = promoteWrappers(picked, upsertEntity, (targetCatalog, entityId) => {
     const seed = codeSeededEntities(targetCatalog).find((entity) => entity.id === entityId);
     return seed ? `id is already the code seed "${seed.name}" in ${targetCatalog} — the seed always wins` : null;
   });
+  refuseUnmatched(report, requestedIds(), [...pool, ...stored.filter((wrapper) => wrapper.catalogId === catalogId)]);
+  return report;
 }
 
 const promoteCatalog = arg('promote');
@@ -92,7 +94,7 @@ if (promoteCatalog) {
   const allWrappers = listWrappers(db, { sourceId });
   const pool = promoteHandler?.pool?.(db, sourceId, allWrappers)
     ?? allWrappers.filter((wrapper) => wrapper.catalogId === promoteCatalog);
-  promotion = promotePool(promoteCatalog, pool);
+  promotion = promotePool(promoteCatalog, pool, allWrappers);
   report = promoteHandler?.report?.() ?? {};
   for (const line of report.beforeSummary ?? []) console.log(line);
 }
