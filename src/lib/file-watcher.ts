@@ -9,6 +9,7 @@
 import fs from 'fs';
 import fsPromises from 'fs/promises';
 import path from 'path';
+import { UE_MACRO_ARGS } from '@/lib/ue-source/macro-args';
 import { clearSelfWrites, consumeSelfWrite } from './self-write-ledger';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -41,7 +42,7 @@ type Subscriber = (events: FileChangeEvent[]) => void;
 
 // ─── Header Parser ───────────────────────────────────────────────────────────
 
-const DECORATOR_REGEX = /U(CLASS|STRUCT|ENUM)\s*\([^)]*\)\s*(?:class|struct|enum)\s+(?:class\s+)?(?:\w+_API\s+)?(\w+)/g;
+const DECORATOR_REGEX = new RegExp(String.raw`U(CLASS|STRUCT|ENUM)\s*${UE_MACRO_ARGS}\s*(?:class|struct|enum)\s+(?:class\s+)?(?:\w+_API\s+)?(\w+)`, 'g');
 
 /** Read a file, or null when it is unreadable or gone. */
 async function readIfExists(filePath: string): Promise<string | null> {

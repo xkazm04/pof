@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { MALFORMED_BODY_ERROR, readJsonObject } from '@/app/api/blender-mcp/_lib/body';
 import { checkLocalPath, checkModuleName } from '@/app/api/filesystem/_lib/pathGuard';
+import { UE_MACRO_ARGS } from '@/lib/ue-source/macro-args';
 import type { ProjectType } from '@/lib/prompt-context';
 
 // ── Types ──
@@ -139,7 +140,7 @@ async function extractClassesFromHeader(headerPath: string, sourceRoot: string):
 
     // Match UCLASS(), USTRUCT(), UENUM() decorated types
     // Pattern: UCLASS/USTRUCT/UENUM(...)  then class/struct/enum [class] NAME
-    const decoratorRegex = /U(?:CLASS|STRUCT|ENUM)\s*\([^)]*\)\s*(?:class|struct|enum)\s+(?:class\s+)?(?:\w+_API\s+)?(\w+)/g;
+    const decoratorRegex = new RegExp(String.raw`U(?:CLASS|STRUCT|ENUM)\s*${UE_MACRO_ARGS}\s*(?:class|struct|enum)\s+(?:class\s+)?(?:\w+_API\s+)?(\w+)`, 'g');
     let match;
     while ((match = decoratorRegex.exec(content)) !== null) {
       const name = match[1];

@@ -7,6 +7,8 @@
  * implemented or just a hollow stub.
  */
 
+import { UE_MACRO_ARGS } from '@/lib/ue-source/macro-args';
+
 // ── Types ───────────────────────────────────────────────────────────────────
 
 export interface ParsedClass {
@@ -69,7 +71,7 @@ export interface HeaderParseResult {
 // ── Regex patterns ──────────────────────────────────────────────────────────
 
 /** Match UCLASS/USTRUCT declaration and capture class name + base class */
-const CLASS_REGEX = /U(?:CLASS|STRUCT)\s*\([^)]*\)\s*(?:class|struct)\s+(?:\w+_API\s+)?(\w+)\s*(?::\s*public\s+(\w+))?/g;
+const CLASS_REGEX = new RegExp(String.raw`U(?:CLASS|STRUCT)\s*${UE_MACRO_ARGS}\s*(?:class|struct)\s+(?:\w+_API\s+)?(\w+)\s*(?::\s*public\s+(\w+))?`, 'g');
 
 /** Simpler fallback: pointer members that look like UE components */
 const COMPONENT_PTR_REGEX = /\b(U\w+Component)\s*\*\s+(\w+)/g;
