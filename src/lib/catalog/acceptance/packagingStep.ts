@@ -4,12 +4,9 @@
  * leave that step alone (two sweeps writing one status let the last writer launder the other).
  */
 import { getCatalogPipeline } from '../pipeline-registry';
+import { isPackagingStep } from '../packaging/packagingClaim';
 
-/** A step is a packaging step via the explicit StepSpec flag, or the canonical
- *  "UE Packaging" label every catalog pipeline ends with (no 30-file rollout needed). */
-export function isPackagingStep(spec: { packaging?: boolean; label: string }): boolean {
-  return spec.packaging === true || spec.label === 'UE Packaging';
-}
+export { isPackagingStep };
 
 /** The same answer for a stored (catalog, step) — the registered spec when there is one, else the
  *  canonical label. BOTH sweeps' default deps ask this one resolver. */
