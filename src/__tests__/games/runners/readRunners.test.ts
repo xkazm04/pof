@@ -78,6 +78,31 @@ describe('readRunnerRoot', () => {
     expect(v.billing?.line).toContain('subscription blocked until');
   });
 
+  it('a backup API key the runner has used keeps lanes open while it is free, and its spend is API key spend', () => {
+    const { root } = fixture();
+    const until = NOW.getTime() + 1e6;
+    w('runner/logs/lane-b/state.json', JSON.stringify({ lane: 'lane-b', iterations: [it0({ billing: 'api2', costUsd: 2 }), it0({ n: 2, billing: 'api3', costUsd: 1 })] }));
+    const read = (blocked: Record<string, number>) => {
+      w('runner/billing.json', JSON.stringify({ blocked }));
+      return readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git });
+    };
+    const free = read({ api: until, api2: 0, api3: until, subscription: until });
+    expect(free.lanes[1].apiCostUsd).toBe(3);
+    expect(free.lanes[1].state).toBe('building');
+    expect(free.billing?.line).toMatch(/^API key blocked until \d\d:\d\d, backup API key free, second backup API key blocked until \d\d:\d\d, subscription blocked until \d\d:\d\d$/);
+    expect(read({ api: until, api2: until, api3: until, subscription: until }).lanes[1].state).toBe('blocked');
+  });
+
+  it('a backup key nobody has used or blocked may not exist, so it neither shows nor keeps a lane open', () => {
+    const { root } = fixture();
+    const until = NOW.getTime() + 1e6;
+    w('runner/logs/lane-b/state.json', JSON.stringify({ lane: 'lane-b', iterations: [it0()] }));
+    w('runner/billing.json', JSON.stringify({ blocked: { api: until, api2: 0, api3: 0, subscription: until } }));
+    const v = readRunnerRoot(root, 'gtai', undefined, { now: () => NOW, git });
+    expect(v.lanes[1].state).toBe('blocked');
+    expect(v.billing?.line).not.toContain('backup');
+  });
+
   it('reports an unreadable root, a missing night.json and an invalid one as honest rows', () => {
     expect(readRunnerRoot(path.join(tmp, 'nope'), 'gtai', undefined, { now: () => NOW })).toMatchObject({ ok: false, lanes: [], error: expect.stringContaining('not on disk') });
     fs.mkdirSync(path.join(tmp, 'empty'));

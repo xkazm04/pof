@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { getGame } from '@/lib/games/registry';
 import type { GameId } from '@/lib/games/types';
 // The runner's pure parsing, shared with night.mjs so the two cannot drift (`@/` is `src/`; the runner lives beside it).
-import { parseConfig, phaseAt, planTimes } from '@/../games/gtai/night/lib.mjs';
+import { API_PATHS, isApi, parseConfig, phaseAt, planTimes } from '@/../games/gtai/night/lib.mjs';
 import { countFailedSessions, deriveLaneState, lastJournalLine } from '@/lib/games/runners/laneState';
 import { readFrames } from '@/lib/games/runners/frames';
 import { runnersConfigFor, type RunnersConfig } from '@/lib/games/runners/runnersConfig';
@@ -65,17 +65,25 @@ export function scheduleOf(root: string, now: Date, reportedFor: readonly string
   } catch { return undefined; }
 }
 
-interface BillingFile { blocked?: { api?: number; subscription?: number }; reasons?: { api?: string } }
+interface BillingFile { blocked?: Record<string, number | undefined>; reasons?: { api?: string } }
 
-export function billingOf(root: string, nowMs: number): (RunnerBilling & { allBlocked: boolean }) | undefined {
+const API_PATH_WORDS: Record<string, string> = { api: 'API key', api2: 'backup API key', api3: 'second backup API key' };
+
+/**
+ * The runner's billing paths at `nowMs`. billing.json lists the two backup keys whether or not they exist (0 = free
+ * OR no such key), so a backup counts only once it was blocked or a session in `used` was billed to it.
+ */
+export function billingOf(root: string, nowMs: number, used: ReadonlySet<string> = new Set()): (RunnerBilling & { allBlocked: boolean }) | undefined {
   const b = readJson<BillingFile>(path.join(root, 'billing.json'));
   if (!b?.blocked) return undefined;
   const api = Number(b.blocked.api ?? 0);
   const sub = Number(b.blocked.subscription ?? 0);
-  const word = (name: string, ms: number) => (ms > nowMs ? `${name} blocked until ${hhmm(new Date(ms).toISOString())}` : `${name} free`);
+  const blocked = b.blocked;
+  const paths = API_PATHS.filter((p) => p === 'api' || Number(blocked[p] ?? 0) > 0 || used.has(p)).map((p) => ({ name: API_PATH_WORDS[p] ?? p, until: Number(blocked[p] ?? 0) }));
+  paths.push({ name: 'subscription', until: sub });
   return {
-    line: `${word('API key', api)}, ${word('subscription', sub)}`,
-    allBlocked: api > nowMs && sub > nowMs,
+    line: paths.map((p) => (p.until > nowMs ? `${p.name} blocked until ${hhmm(new Date(p.until).toISOString())}` : `${p.name} free`)).join(', '),
+    allBlocked: paths.every((p) => p.until > nowMs),
     ...(api > nowMs ? { apiBlockedUntil: new Date(api).toISOString() } : {}),
     ...(sub > nowMs ? { subscriptionBlockedUntil: new Date(sub).toISOString() } : {}),
     ...(api > nowMs && b.reasons?.api ? { apiReason: b.reasons.api.slice(0, 160) } : {}),
@@ -138,7 +146,7 @@ function laneOf(root: string, l: CfgLane, c: RootCtx): LaneView {
     n: Number(last.n ?? its.length), phase: String(last.phase ?? ''), billing: String(last.billing ?? ''), code: typeof last.code === 'number' ? last.code : null,
     timedOut: last.timedOut === true, limited: last.limited === true, drained: last.drained === true, wallS: Number(last.wallS ?? 0), start: String(last.start ?? ''),
   };
-  const apiCostUsd = its.filter((i) => i.billing === 'api').reduce((s, i) => s + (i.costUsd ?? 0), 0);
+  const apiCostUsd = its.filter((i) => isApi(i.billing)).reduce((s, i) => s + (i.costUsd ?? 0), 0);
   const log = liveLog(path.join(root, 'logs', l.id), c.nowMs);
   const age = log?.ageS;
   const { state, note } = deriveLaneState({
@@ -173,9 +181,11 @@ export function readRunnerRoot(root: string, gameId: string, masters: string | u
   if (!fs.existsSync(configFile)) return bad('no night.json in this root');
   const cfg = parseConfig(readText(configFile), root);
   if (cfg.errors.length) return bad(`night.json is invalid: ${cfg.errors[0]}`);
-  const reported = cfg.lanes.map((l: CfgLane) => readJson<StateFile>(path.join(root, 'logs', l.id, 'state.json'))?.reportedFor).filter((x: string | undefined): x is string => !!x);
+  const states = cfg.lanes.map((l: CfgLane) => readJson<StateFile>(path.join(root, 'logs', l.id, 'state.json')));
+  const reported = states.map((s: StateFile | undefined) => s?.reportedFor).filter((x: string | undefined): x is string => !!x);
+  const used = new Set<string>(states.flatMap((s: StateFile | undefined) => (s?.iterations ?? []).map((i) => String(i.billing ?? ''))));
   const sched = scheduleOf(root, now, reported);
-  const billing = billingOf(root, now.getTime());
+  const billing = billingOf(root, now.getTime(), used);
   const ctx: RootCtx = { name, nowMs: now.getTime(), ...(masters ? { masters } : {}), gameId, git: deps.git ?? defaultGit, sched, billing };
   return {
     root, name, ok: true, ...(sched ? { schedule: sched.schedule, phase: sched.phase } : {}),
