@@ -11,10 +11,10 @@ rollup strip.
 
 | File | Role |
 |------|------|
-| `src/app/page.tsx` | Root page: mounts `useLeaveGuard()` and renders `<NewHome />`. The legacy shell (`AppShell`, `?legacy=1`) was deleted 2026-12-22 |
+| `src/app/page.tsx` | Root page: mounts `useLeaveGuard()` and renders `<NewHome />`. |
 | `src/lib/shell/leaveRisk.ts` + `src/hooks/useLeaveGuard.ts` | The leave guard (§1 "Leaving"): pure `leaveRisk(kind, sources)` / `describeLeaveRisk`; `useLeaveGuard()` (the one `beforeunload`, mounted in `page.tsx`) |
 | `src/components/layout-lab/NewHome.tsx` | Calls `usePofBridge()`, waits for persist hydration, then renders `<LayoutLab />` (no setup gate) |
-| `src/components/layout-lab/LayoutLab.tsx` | Top-level shell: 3-zone header bar (brand · centered Catalogs/Matrix/Canon/One-shot/Legacy actions · right-corner status + icon theme toggle), `<LabBridgeStrip>` |
+| `src/components/layout-lab/LayoutLab.tsx` | Top-level shell: 3-zone header bar (brand · centered Catalogs/Matrix/Canon/One-shot actions · right-corner status + icon theme toggle), `<LabBridgeStrip>` |
 | `src/components/layout-lab/labLocation.ts` (+ `hooks/useLabLocation.ts`) | The lab's ONE navigate door (pure): `LabLocation` (catalog · entity · step · view · Production tab), `reduceLocation(loc, action)` → `{ loc, patch }` for `catalog`/`entity`/`step`/`view`/`tab`/`open`, `resolveLocation` (phantom-entity reconcile + step clamp as a render derivation), `adoptPrefs` (the one-time restore). `useLabLocation()` holds it, adopts once, persists each action's patch, and consumes `pendingNavigation` |
 | `src/lib/shell/labRoute.ts` (+ `layout-lab/hooks/useLabRouteSync.ts`) | The lab's address codec (pure): `parseLabRoute(search)` → `{ catalogId, entityId?, step?, view?, tab? }` (catalog validated against `CATALOG_SECTIONS` — an unknown one refuses the whole address, and a link that names a view but no catalog uses the one the lab holds; an unknown view/tab is dropped; legacy `v=catalogs|matrix|canon|game` parse via `labViews.legacyView`), `labHref(route)` (`/?legacy=0&c=&e=&s=<step LABEL>&v=&t=`), `labUrl(href, route)` (keeps the pathname, so `/layout` stays `/layout`). `useLabRouteSync(location, apply, universe?)` keeps the location and the address in step; `useLabAddress(loc, detail, nav)` is LayoutLab's binding |
 | `src/components/layout-lab/Baseline/index.tsx` (+ `Baseline/useBaseline.ts`, `constants.ts`, `types.ts`) | 3-column composition screen: tree / pipeline timeline / work canvas. `index.tsx` is layout only; every produce→persist→render hook lives in `useBaseline.ts`. **Controlled** step position via `stepIdx` + `onSelectStep` (parent-owned so it survives view-toggle remounts); falls back to internal state when `onSelectStep` is omitted |
@@ -52,11 +52,8 @@ rollup strip.
 
 ### 1. Page entry (`src/app/page.tsx`)
 
-`/` renders `<NewHome />`. Until 2026-12-22 the page chose between the lab and the legacy
-7-category shell (`AppShell`, `?legacy=1` / `localStorage['pof.shell']`); that shell, its
-address codec (`shellRoute.ts`, `shell-pref.ts`, `useShellRouteSync`) and the "Legacy shell"
-button were deleted with `components/modules/**` (descope plan A3a). Lab links still carry
-`legacy=0`; it is ignored.
+`/` renders `<NewHome />`. The old 7-category shell and its address codec were deleted on 2026-12-22
+(descope plan A3a). Lab links still carry `legacy=0`; it is ignored.
 
 **Leaving — one root guard over declared in-flight work.** `useLeaveGuard()`
 (`src/hooks/useLeaveGuard.ts`) is mounted in `page.tsx` — the ONE `beforeunload` listener in
@@ -72,8 +69,7 @@ never a block. The drain lane is a server lease and is never a reason.
 `NewHome` calls `usePofBridge()` at the subtree root, waits for the Zustand persist hydration
 (`onFinishHydration` + `hasHydrated()`, showing `NewHomeSkeleton` meanwhile) and renders
 `<LayoutLab />`. There is no setup gate: games come from the game registry (`poof_game_register`),
-so the lab opens on the active game's Floor Plan. The legacy `SetupWizard` gate went with the
-legacy shell. The `/layout` route (`src/app/layout/page.tsx`) renders `<LayoutLab />` directly —
+so the lab opens on the active game's Floor Plan. The `/layout` route (`src/app/layout/page.tsx`) renders `<LayoutLab />` directly —
 it is the entry the e2e catalog walker uses.
 
 ### 3. Top-level shell — `LayoutLab` (`src/components/layout-lab/LayoutLab.tsx`)
@@ -233,9 +229,7 @@ Default `catalogId` is `'items'`; `useLabCatalogData()` and `useLabDetail(catalo
 
 #### Activity chip — `ActivityChip` (`src/components/layout-lab/ActivityChip.tsx` + `hooks/useLabActivity.ts`, `activityModel.ts`)
 
-(Corrected 2026-09-30: this section used to describe `RunnerChip.tsx`, which no longer exists.
-`ActivityChip` replaced the unrelated `RunnerChip` (drain lease) + `LabJobsChip` (one-shot) pair
-with ONE header answer to "is anything running right now?".)
+One header answer to "is anything running right now?".
 
 It is a unified READ, not a merged runtime: `useLabActivity()` subscribes to the stores each engine
 already publishes and `summarizeActivity` (pure, `activityModel.ts`) renders them as lanes in one
@@ -298,9 +292,8 @@ kept, so reopening is instant.
   pipeline does — then `navigateTo(catalog, entity, <that entity's own index>)` (no entity has the
   step → the hit degrades to selecting the catalog). Every path runs the lifted callbacks, so
   last-location persistence is unchanged.
-- **Pages + modules**: `NAVIGABLE_SURFACES` rows (badge `page`) and one row per legacy-shell
-  module from `MODULE_DESTINATIONS` (badge `module`) both reuse the `route` hit kind — a
-  full-page jump (`window.location.href`), e.g. `packag` → `/?legacy=1&module=packaging`.
+- **Pages**: `NAVIGABLE_SURFACES` rows (badge `page`) use the `route` hit kind, a full-page jump
+  (`window.location.href`).
 - **Keyboard**: ↓/↑ (wrapping) · Home/End · Enter opens · Escape clears the query, then closes
   the overlay (the first Escape is `stopPropagation`'d so clearing never also closes the Modal).
 - **Recall** (`SearchCombobox` `recall`, also on `status/EntitySearch` under its own `idPrefix`):
@@ -314,7 +307,7 @@ Search+jump only — deliberately not a command palette with actions.
 
 The browser tab is the operator's ambient signal while minutes-long work runs in another window.
 `tabAttention` is a pure reducer `(prev, signal, visible, now) -> { title, tone, latched }` fed by two
-adapters over consecutive snapshots: `fromCliSessions` (legacy shell, cliPanelStore: per-session
+adapters over consecutive snapshots: `fromCliSessions` (cliPanelStore: per-session
 `isRunning` edge + `lastTaskSuccess` + `lastCallbackStatus`) and `fromLabActivity` (lab shell,
 `activityModel` lanes: `running-here` -> `attention` is `(Failed)` for a lane whose label ends `· failed` (a failed one-shot, or a drain whose batch failed / ran
 nothing / was refused), else `(Needs you)`; -> `idle` is `(Done)`). A failed run is `(Failed)`, never `(Done)`; a run that exited 0
@@ -322,7 +315,7 @@ but whose asked-for `@@CALLBACK` failed or went missing is `(Not landed)` (only 
 prompt carried callback ids — the `suggestionIntents` rule); one failure among running sessions reads
 `(Running · 1 failed)`. A first snapshot is never an edge. An outcome latches while
 `document.visibilityState` is hidden; the `UI_TIMEOUTS.tabOutcomeLinger` countdown starts only once
-the tab is visible. `useDynamicTitle()` (AppShell) keeps base `POF` and the `(N sessions)` /
+the tab is visible. `useDynamicTitle()` without a summary keeps base `POF` and the `(N sessions)` /
 `(Running)` / `(N running)` strings; `useDynamicTitle(summary)` is called by `ActivityChip` (always
 mounted in the lab header) with the document's own title as base, left untouched while nothing runs
 or ends. The favicon (STATUS_* from chart-colors) repaints only when the tone changes.
@@ -350,7 +343,7 @@ scrolls to it. The two zones of the lab header wrap inside themselves, and `useH
 panel back inside the window. `/3d` stacks its two rails around the viewport below 760 px.
 
 **Step source**: `getCatalogPipeline(detail.catalog.catalogId)` wins if the registry has a pipeline;
-otherwise falls back to `detail.steps` (line 47–48). The `live` flag on each step button is set when
+otherwise falls back to `detail.steps`. The `live` flag on each step button is set when
 `getStepComponent(catalogId, step)` returns non-null, and is shown as a green dot.
 
 ### 6. Step-render precedence (work canvas, `Baseline/index.tsx`)
@@ -391,8 +384,8 @@ setLabSync((entityId, step, art) => {
 });
 ```
 
-`_labSync` is a module-level function pointer in `labPipelineStore.ts` (line 91–92). When
-`store.produce()` runs (line 51), it calls `_labSync?.(entityId, step, artifact)`, which fires
+`_labSync` is a module-level function pointer in `labPipelineStore.ts`. When
+`store.produce()` runs, it calls `_labSync?.(entityId, step, artifact)`, which fires
 `postArtifact` → `POST /api/pipeline-artifacts`.
 
 #### Hydrate on entity-open (via the shared artifact cache, `labArtifactCache.ts`)
@@ -445,10 +438,8 @@ server would spin a fetch loop through every subscriber's effect.
 - `pending` — an artifact EXISTS but its acceptance is still resolving.
 - `unproduced` — NO artifact exists for the step (nothing has been produced here).
 
-`unproduced` is the honest replacement for the old **lifecycle-fraction pseudo-progress** — a step
-with no artifact used to be mapped to a fabricated `pass`/`pending` from `labStepsDone(lifecycle)`,
-so the rail, matrix, and both coaches showed progress that never happened (and the global coach
-ranked those fake pendings). That heuristic is gone: `deriveEntityArtifacts` now reads real produce
+`unproduced` is never derived from an entity's lifecycle. An older heuristic did that, and the rail, the
+matrix and both coaches showed progress that never happened. `deriveEntityArtifacts` now reads real produce
 state for EVERY catalog (`stepDone = has an artifact`) and a no-artifact step displays as
 `unproduced` — a distinct, colorblind-safe cue (dotted dimmed dot / `·` glyph / "not produced" word,
 via `UNPRODUCED_GLYPH`/`UNPRODUCED_WORD` in `statusLanguage.ts`; kept OUT of the exact 4-status
@@ -528,9 +519,8 @@ already the compact CTA.
 
 #### Entity rollup — `summarizeEntity`
 
-There is no rollup COMPONENT any more (the old in-canvas `PipelineRollup.tsx` strip was deleted —
-the left pipeline rail is the status display). `summarizeEntity(artifacts, steps.length)` in
-`@/lib/catalog/rollup` still produces `{ done, total, deferred, pending, failed, highestTier,
+The left pipeline rail is the status display; there is no rollup component. `summarizeEntity(artifacts, steps.length)` in
+`@/lib/catalog/rollup` produces `{ done, total, deferred, pending, failed, highestTier,
 configComplete }`, and `NextStepCoach` consumes it for the plain-language summary + the drain count.
 
 ---
@@ -552,7 +542,7 @@ themes are:
 
 ### ArchetypeStep canon injection
 
-`ArchetypeStep` (line 15–24) maps `spec.archetype` → a fixed set of `RuleCategory[]`:
+`ArchetypeStep` maps `spec.archetype` → a fixed set of `RuleCategory[]`:
 
 ```typescript
 const ARCHETYPE_CANON: Record<string, RuleCategory[]> = {
@@ -698,7 +688,7 @@ to one rung (`{kind:'rung'}`, `none` = every own step passes) with per-rung coun
 board; a column header applies `{kind:'column', step, status}` (most urgent status present, click
 again for the next) and never matches a row whose own pipeline lacks the step. The filtered board is
 captioned with its predicate (`2 of 5 · deferred`). `Work these N` builds a `WorkQueue` of stops
-(entity, step by label, that row's OWN index) and `LayoutLab` opens each through `openFromMatrix`.
+(entity, step by label, that row's OWN index) and `LayoutLab` opens each through `nav.open`, the way a cell click does.
 `useLabWorkQueue` re-anchors the queue on the lab location during render (`reconcileQueue`): on a
 queued entity the cursor follows it; a tree / search / coach jump anywhere else ends the queue.
 Next/Prev never wrap (Next on the last stop reads Finish). Pinned by `matrixTriage.test.ts`,
@@ -752,7 +742,7 @@ The lab's normal authoring flow requires opening an entity, selecting each step 
 ### UI surfaces
 
 - **`+ One-shot` button** — rendered in the `Baseline` header; visible when no job is in flight (`canStart()` true).
-- **`LabJobsChip`** (`src/components/layout-lab/LabJobsChip.tsx`) — header chip showing live phase + step progress during a run; click opens the panel.
+- **`ActivityChip`** (section 3) — shows the live phase and step progress during a run.
 - **`OneShotPanel`** (`src/components/layout-lab/one-shot/OneShotPanel.tsx`) — right-rail slide-over with the proposal form, refinement input, approve/cancel buttons, and the per-step results list after the run.
 - **Completion toast** — fires on `oneshot.completed`; click navigates to the new draft entity in the catalog tree via `pendingNavigation`.
 
@@ -809,9 +799,7 @@ in source control; every future AnimBP becomes a ~30-line Python script.
 filenames + flags missing; step 03 batch-imports + the rest of the pipeline
 takes over.
 
-See:
-- Spec: `docs/superpowers/specs/2026-05-27-player-movement-design.md`
-- Plan: `docs/superpowers/plans/2026-05-27-player-movement.md`
+The Unreal side lives in the game project, not in this repository:
 - Python modules: `Content/Python/player_movement/` (UE pof-exp repo)
 - AnimBP library: `Source/PoFEditor/{Public,Private}/PoFAnimBPAuthoringLibrary.{h,cpp}`
 - Acceptance gate: `Source/PoF/Test/Character/VSPlayerMovementTest.cpp` (Wiring + Playable)
@@ -874,17 +862,14 @@ All generic controls live in `src/components/layout-lab/ui/` and consume the tok
 | `IconButton` | Square variant of Button for icon-only actions (required `ariaLabel` → `aria-label`, also shown in the shared `Tooltip` on hover and keyboard focus) |
 | `Stat` | Label+value pair used in the composition-screen header strip |
 | `Field` / `Input` / `Textarea` | Labeled form controls; min font-size `var(--lab-fs-sm)` (≥ 14 px). `Input`/`Textarea` carry `focus-ring-inset` and merge the caller's className, so `ui/controls.tsx` `LabInput`/`LabTextarea` ride them as the themed adapter (name required: `label` or `ariaLabel`) |
-| `controls` / `ChartPanel` / `DataTable` | `Lbl`/`LabButton`/`LabInput`/`LabTextarea`, the shared chart (bars/scatter/histogram/waveform) and the key·value/row table. Moved here from `steps/controls.tsx` and `steps/shared/` (2026-12-19) because surfaces that outlive the workflow lab import them |
+| `controls` / `ChartPanel` / `DataTable` | `Lbl`/`LabButton`/`LabInput`/`LabTextarea`, the shared chart (bars/scatter/histogram/waveform) and the key·value/row table. They live here because surfaces outside the workflow lab import them |
 | `Rail` | Titled scrollable column shell used by the catalog tree and pipeline timeline |
 
-**Keeper homes (decommission prep, 2026-12-19).** Shared pieces that the surviving surfaces (Floor Plan,
-`/decide` (deleted 2026-12-21), `/status`, `/story`, lib, hooks, stores, API routes) imported from the doomed trees now live outside them:
-`src/components/ui/InlineErrorRetry.tsx` (was `modules/shared/`), `src/components/ui/three/` (`GlbViewer`, `GlbPreviewPanel`,
-was `layout-lab/steps/shared/`), `src/components/layout-lab/ui/` (`ChartPanel`, `DataTable`, `controls`), `src/lib/seed-data/<sub_module>/`
-(the modules' `_shared/data*.ts` seed tables + `sub_ui/hudRegistry`), `src/lib/legacy-types/<area>/` (pure types/constants
-lifted from module folders), `src/lib/hud-theme/` (HUD theme schema/diff/defaults), `src/lib/game-director/findingFix.ts`,
-`src/lib/feature-matrix/matrixScope.ts`, `src/hooks/useInventoryItems.ts`, and `src/lib/games/canonProfiles.ts`
-(`lib/catalog/canon/profiles.ts` is a one-line re-export until the catalog tree goes). `resolveUeRoot`/`ueRootExists` are owned by
+**Shared pieces live outside the lab's step folders**, so `/status`, `/story`, lib and API routes can import them:
+`src/components/ui/InlineErrorRetry.tsx`, `src/components/ui/three/` (`GlbViewer`, `GlbPreviewPanel`),
+`src/components/layout-lab/ui/` (`ChartPanel`, `DataTable`, `controls`), `src/lib/seed-data/` (seed tables),
+`src/lib/legacy-types/<area>/` (pure types and constants), `src/lib/game-director/findingFix.ts` and
+`src/lib/games/canonProfiles.ts`. `resolveUeRoot`/`ueRootExists` are owned by
 `src/lib/games/ueBinding.ts` (re-exported by `ueStaticCheckers`), with the lazy server-only fs accessor in `src/lib/server-node-modules.ts`.
 New code imports these homes, never the old module paths.
 
@@ -935,13 +920,12 @@ SVG `r` — **keep animating by framer's design** and must gate themselves with
 zeroes every CSS animation/transition *duration* app-wide (progress fills like the shared `MeterBar`
 grow-in `.meter-fill-grow`, grid-row expand/collapse, chip tweens, `animate-pulse` skeletons snap
 instantly); (2) JS entrance motion collapses via
-`useReducedMotion()` in `components/ui/Stagger.tsx`; (3) instant scale *transforms* a zeroed duration
-can't remove (hover/active `scale`) are gated behind Tailwind's `motion-safe:` variant at each site
-(e.g. `FeatureCard`, `FeatureMatrix` row actions), leaving only opacity/brightness feedback;
+`useReducedMotion()`; (3) instant scale *transforms* a zeroed duration
+can't remove (hover/active `scale`) are gated behind Tailwind's `motion-safe:` variant at each site,
+leaving only opacity/brightness feedback;
 (4) SMIL `<animate>` elements are **not** affected by the CSS duration rule, so looping SVG
 animations gate on `useReducedMotion()` in JS — only rendering the `<animate>` when motion is
-allowed and otherwise falling back to a static stroke/dash highlight (e.g. the marching-ants and
-modified-edge blink in `AnimationStateMachine`).
+allowed and otherwise falling back to a static stroke/dash highlight.
 
 ### Accessibility
 
@@ -956,15 +940,8 @@ modified-edge blink in `AnimationStateMachine`).
   resolves to `--lab-accent`, so focus rings inherit the active theme automatically.
 - **Aria roles**: `PipelineRail` renders a `role="list"` with an accessible name; each step
   button carries the aria label returned by the `ariaFor` callback (step name + status + tier).
-- **Disclosures**: icon-only expand/collapse toggles use the shared `useDisclosure` hook
-  (`src/hooks/useDisclosure.ts`) — it owns the open state and returns matched `buttonProps`
-  (`aria-expanded` + `aria-controls`) and `panelProps` (`id` via `useId`) so screen-reader and
-  keyboard users know whether a region is open and which one the button controls. For
-  parent-owned open state (a card driven by a prop), use the `disclosureA11y(open, panelId)`
-  helper. Applied across the GDD compliance + design-doc views (gap rows, section cards,
-  subsections, suggestions panel, module cards); decorative chevrons are `aria-hidden`. Score
-  rings and Mermaid diagram blocks carry `role="img"` + an `aria-label` (e.g. "Compliance score
-  82 out of 100", "<section> diagram") so the headline number / diagram isn't lost to AT.
+- **Disclosures**: an expand/collapse toggle carries `aria-expanded` and `aria-controls`, and decorative
+  chevrons are `aria-hidden`.
 - **Accessible dialogs**: the shared `Modal` shell (`src/components/ui/Modal.tsx`) owns every
   cross-cutting dialog concern so individual modals only supply content — an `AnimatePresence`
   fade backdrop + scale-0.96→1 / opacity spring panel (gated on `useReducedMotion()`),
