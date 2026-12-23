@@ -51,6 +51,9 @@ export function readDispatch(data: Record<string, unknown> | undefined): PythonD
   return { module, function: fn };
 }
 
+/** What a module's answer is graded on. A new run replaces ALL of it, whatever keys it returns. */
+const RESULT_KEYS = ['created', 'skipped', 'failed', 'ok', 'issues'] as const;
+
 /** True once a module's return has been written back — used to skip already-drained steps. */
 export function hasResult(data: Record<string, unknown> | undefined): boolean {
   const d = data ?? {};
@@ -192,7 +195,10 @@ export async function drainPythonAll(
           : 'the step was deleted while its module ran; nothing written', a.status, dispatch.module);
         continue;
       }
-      const merged = { ...now, ...returned };
+      // The last run's answer goes first: a module that returned nothing used to be graded on it.
+      const kept: Record<string, unknown> = { ...now };
+      for (const k of RESULT_KEYS) delete kept[k];
+      const merged = { ...kept, ...returned };
       const verdict = deps.grade(a.catalogId, a.step, merged, a.entityId);
       if (!verdict) { skipped++; row('not-gradable', 'no server checker — nothing written', a.status, dispatch.module); continue; }
 
@@ -203,7 +209,9 @@ export async function drainPythonAll(
       else if (verdict.status === 'deferred') stillDeferred++;
       if (verdict.status !== a.status) changed++;
       if (apply) deps.save(a.catalogId, a.entityId, a.step, merged, verdict);
-      row('drained', verdict.reason ?? verdict.detail ?? verdict.status, verdict.status, dispatch.module);
+      row('drained', hasResult(returned)
+        ? verdict.reason ?? verdict.detail ?? verdict.status
+        : `the module ran but returned no result to grade (${RESULT_KEYS.slice(0, 4).join(', ')})`, verdict.status, dispatch.module);
     }
   }
 

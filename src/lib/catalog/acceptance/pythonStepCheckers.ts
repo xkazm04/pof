@@ -11,6 +11,9 @@
 
 import type { Checker } from './types';
 
+/** One failure or issue in words: an object used to read "[object Object]". */
+const said = (x: unknown): string => (typeof x === 'object' && x !== null ? JSON.stringify(x) : String(x));
+
 /**
  * L2 checker: the python step succeeded — no entries in `failed`, and at least one entry
  * across created+skipped (so we know it actually ran, not that we never tried).
@@ -20,7 +23,8 @@ import type { Checker } from './types';
  */
 export function pythonStepSuccess(label: string, expectAtLeast = 1): Checker {
   return (data) => {
-    const failed = Array.isArray(data.failed) ? (data.failed as unknown[]) : [];
+    // A failure reported as a text or an object is still a failure, not an empty list.
+    const failed = Array.isArray(data.failed) ? (data.failed as unknown[]) : data.failed ? [data.failed] : [];
     const created = Array.isArray(data.created) ? (data.created as unknown[]) : [];
     const skipped = Array.isArray(data.skipped) ? (data.skipped as unknown[]) : [];
     const total = created.length + skipped.length;
@@ -37,7 +41,7 @@ export function pythonStepSuccess(label: string, expectAtLeast = 1): Checker {
         tier: 'L2',
         status: 'fail',
         detail: `${failed.length} failure${failed.length === 1 ? '' : 's'}`,
-        reason: failed.map(String).join(' · '),
+        reason: failed.map(said).join(' · '),
       };
     }
     if (total < expectAtLeast) {
@@ -75,7 +79,7 @@ export function pythonStepOk(label: string): Checker {
       tier: 'L2',
       status: 'fail',
       detail: `${issues.length} issue${issues.length === 1 ? '' : 's'}`,
-      reason: issues.map(String).join(' · '),
+      reason: issues.map(said).join(' · ') || 'the module reported a failure and named no issue',
     };
   };
 }
