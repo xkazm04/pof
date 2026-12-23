@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import type Database from 'better-sqlite3';
+import { SUB_MODULE_IDS } from '@/types/modules';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { getDb } from '@/lib/db';
@@ -24,7 +25,8 @@ const findingSchema = z.object({
 });
 
 const importSchema = z.object({
-  moduleId: z.string().min(1),
+  // The finding list is read per module: a row for a module nobody has could never be shown.
+  moduleId: z.enum(SUB_MODULE_IDS, { error: 'unknown moduleId' }),
   /** Injected by the scan callback's staticFields. Absent (a legacy caller) → the
    *  passes the findings name, so an unreported pass never clears anything. */
   passes: z.array(passSchema).optional(),
