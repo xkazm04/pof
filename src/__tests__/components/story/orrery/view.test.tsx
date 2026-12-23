@@ -68,6 +68,11 @@ describe('the help button', () => {
 });
 
 describe('what a screen reader is told', () => {
+  it('the wheel is named with the size of the story, not of the part drawn', () => {
+    const { q } = mount();
+    expect(q('[data-role=orrery-canvas]').getAttribute('aria-label')).toMatch(/^Story wheel, 13 nodes\. Arrow keys/);
+  });
+
   it('starts with how to begin, then speaks the tested sentence for the selected node', () => {
     const { q, key } = mount();
     const live = () => q('[data-role=orrery-sr]').textContent;

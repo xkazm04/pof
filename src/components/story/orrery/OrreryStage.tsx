@@ -41,7 +41,7 @@ import { buildLineDetail } from '@/lib/story/orrery';
 import type { LineDetail, NodeIx, OrreryModel } from '@/lib/story/orrery';
 import { useOrreryCamera } from '@/components/story/orrery/useOrreryCamera';
 import type { DrawStats } from '@/components/story/orrery/render/ctx';
-import { describeHub, describeShort, STAGE_LABEL } from '@/components/story/orrery/render/describe';
+import { describeHub, describeShort, stageLabel } from '@/components/story/orrery/render/describe';
 import { displayRoot } from '@/components/story/orrery/render/derive';
 import { KEY_ZOOM_STEP, climb, resolveKey } from '@/components/story/orrery/render/keyboard';
 import type { Hit } from '@/components/story/orrery/render/hitTest';
@@ -361,7 +361,7 @@ export function OrreryStage({
         role="application"
         tabIndex={0}
         aria-roledescription="story wheel"
-        aria-label={STAGE_LABEL}
+        aria-label={stageLabel(model)}
         data-drag="0"
         data-hand="0"
         onPointerDown={onPointerDown}

@@ -173,7 +173,11 @@ export function describeHub(model: OrreryModel, focus: NodeIx, rootIx: NodeIx): 
   return focus === rootIx ? 'centre: the whole story' : 'centre: click to go up one level';
 }
 
-/** The stage's own `aria-label`. States the controls, because the canvas cannot show them. */
-export const STAGE_LABEL =
-  'Orrery story wheel. Arrow keys move between nodes, Enter opens the one you are on, ' +
+/**
+ * The stage's own `aria-label`. States the controls, because the canvas cannot show them, and the
+ * size of the whole story, because the wheel folds what is too small to draw.
+ */
+export const stageLabel = (model: OrreryModel): string =>
+  `Story wheel, ${count(model.raw.nodes.length)} nodes. ` +
+  'Arrow keys move between nodes, Enter opens the one you are on, ' +
   'Escape goes up a level, plus and minus zoom, zero fits the whole story.';
