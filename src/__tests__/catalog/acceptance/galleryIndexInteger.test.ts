@@ -10,6 +10,14 @@ describe('gradeGallerySelection requires an integer candidate index', () => {
       expect(r.status).toBe('pending');
     });
   }
+  it('says so when the selected candidate carries no index to compare with', () => {
+    const seed = JSON.parse(JSON.stringify(gallerySeed('selected', 3)));
+    expect(gradeGallerySelection(seed, 'selected', 'L').detail).not.toContain('not compared');
+    for (const b of seed.genHistory.batches) for (const c of b.candidates) delete c.payload.selected;
+    const r = gradeGallerySelection({ ...seed, selected: 2 }, 'selected', 'L');
+    expect(r.status).toBe('deferred');
+    expect(r.detail).toContain('candidate 2 (index not compared: the candidate carries none)');
+  });
   it('an integer index grades as before', () => {
     expect(gradeGallerySelection(gallerySeed('selected', 3), 'selected', 'L').status).toBe('deferred');
   });

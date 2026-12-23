@@ -154,7 +154,6 @@ export function gradeSelectedCandidate(
   where?: { idx: number; field: string },
 ): AcceptanceResult {
   const history = readHistory(data);
-  const at = where ? `candidate ${where.idx} · ` : '';
   if (history.batches.length === 0) {
     return {
       label,
@@ -201,6 +200,9 @@ export function gradeSelectedCandidate(
 
   const asset = candidateAsset(cand);
   const named = cand.caption ?? cand.id;
+  const at = !where ? '' : typeof projected === 'number'
+    ? `candidate ${where.idx} · `
+    : `candidate ${where.idx} (index not compared: the candidate carries none) · `;
   if (asset) {
     return {
       label,
