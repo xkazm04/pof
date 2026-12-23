@@ -4,6 +4,7 @@ import { LAB_CATALOG_IDS, useGameCatalogScope, useLabDetail } from '@/components
 import { entityStepList } from '@/components/layout-lab/entityPipeline';
 import { useOneShotLabStore } from '@/stores/oneShotLabStore';
 import { setLabPrefs, useLabPrefs, type LabView, type ProductionTab } from '@/components/layout-lab/hooks/useLabPrefs';
+import { useViewFocus } from '@/components/layout-lab/hooks/useViewFocus';
 import {
   DEFAULT_LOCATION, adoptPrefs, locationPatch, reduceLocation, resolveCatalogForGame, resolveLocation,
   type LabLocation, type LabNavAction,
@@ -39,6 +40,8 @@ export function useLabLocation() {
     () => resolveLocation(raw, detail?.entities, (e) => (detail ? entityStepList(raw.catalogId, e, detail.steps).length : 0)),
     [raw, detail],
   );
+
+  useViewFocus(loc.view);
 
   // An explicit move also counts as adopted: a user's action outranks a late stored location.
   const dispatch = useCallback((action: LabNavAction) => {
