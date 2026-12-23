@@ -1,13 +1,14 @@
 /**
  * F-11: /story with `?g=gtai` renders the GTAI campaign from `GET /api/games/gtai/story` instead of
  * the stored graphs. With no quest packages the skeleton shows every act, "no contracts yet", and
- * the protected beats (the betrayal, soul 4) as locked. A placed quest shows on its beat. The Orrery
+ * the open-canon beats (`OPEN_CANON_BEATS`: the betrayal) as locked. A placed quest shows on its beat. The Orrery
  * is stubbed (canvas); the graph it is handed is asserted instead. Plain DOM, own cleanup.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { OrreryDataset } from '@/components/story/orrery/OrreryView';
 import { campaignMapOf } from '@/lib/games/story/campaignMap';
+import { OPEN_CANON_BEATS } from '@/lib/games/gtai-quest/storyGuard';
 import { LEDGER_QUEST } from '@/__tests__/games/gtai-quest/fixtures';
 import { useActiveGameStore } from '@/stores/activeGameStore';
 
@@ -50,12 +51,15 @@ describe('/story for GTAI', () => {
     for (const act of ['prologue', 'clock-out', 'act1', 'act2', 'act3', 'act4', 'finale']) {
       expect(screen.getByTestId(`campaign-act-${act}`)).toBeTruthy();
     }
-    for (const id of ['act3.betrayal', 'act4.soul-4']) {
+    expect(OPEN_CANON_BEATS.length).toBeGreaterThan(0);
+    for (const id of OPEN_CANON_BEATS) {
       const b = screen.getByTestId(`campaign-beat-${id}`);
       expect(b.getAttribute('data-state')).toBe('locked');
       expect(b.querySelector('[data-status="bad"]')?.textContent?.toLowerCase()).toContain('locked');
     }
-    expect(screen.getByTestId('campaign-beat-act1.soul-1').getAttribute('data-state')).toBe('open');
+    for (const id of ['act1.soul-1', 'act4.soul-4']) {
+      expect(screen.getByTestId(`campaign-beat-${id}`).getAttribute('data-state')).toBe('open');
+    }
     expect(seen.datasets[0].graph.graphId).toBe('gtai-campaign');
     expect(seen.datasets[0].project).toBeUndefined(); // not a stored graph: no walk target
   });

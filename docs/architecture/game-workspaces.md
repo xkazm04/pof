@@ -565,7 +565,7 @@ entities. Nothing reaches the canon or the catalogs until the operator accepts a
   (`src/lib/games/story/campaignMap.ts`, pure) plus `hash` (`storyContentHash`) and `source`:
   `{ gameId, graph, acts, contractCount, notLoaded, protectedVars, protectedBeats, findings: { errors,
   warnings, codes }, hash, source }`. Each act is `{ act, title, beats, quests }`; a beat is `open`, `locked`
-  (`OPEN_CANON_BEATS`: the betrayal and soul 4, with the reason) or `claimed` (`claimedBy`), read back from the
+  (`OPEN_CANON_BEATS`: the betrayal, with the reason) or `claimed` (`claimedBy`), read back from the
   graph (a claimed beat leaves the node chain and its variable's writer becomes the quest node). A quest is
   `{ id, title, act, status, logline, claimsBeat?, placedOn }`; `placedOn: null` means it sits in its act
   (it claims no beat, or its claim was refused). `notLoaded` lists quest folders whose `quest.json` is missing
