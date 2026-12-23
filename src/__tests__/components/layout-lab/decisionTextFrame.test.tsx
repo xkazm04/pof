@@ -36,12 +36,15 @@ describe('DecisionMediaItem text frame', () => {
   });
 
   it('a file that loads on the second try shows its text, not the old error', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValue({ ok: true, text: () => Promise.resolve('row one') }));
+    // By state, not by call: setting `open` sends a toggle of its own, so the first opening may ask twice.
+    let up = false;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(up ? { ok: true, text: () => Promise.resolve('row one') } : { ok: false, status: 503 })));
     const { container } = render(<DecisionMediaItem t={LIGHT} media={media} />);
     const details = container.querySelector('details') as HTMLDetailsElement;
     const open = (on: boolean) => { details.open = on; fireEvent(details, new Event('toggle')); };
     open(true);
     await waitFor(() => expect(container.textContent).toContain('HTTP 503'));
+    up = true;
     open(false);
     open(true);
     await waitFor(() => expect(container.textContent).toContain('row one'));

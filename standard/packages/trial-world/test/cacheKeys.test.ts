@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson, ktxArgs, meshCodeDigest, sourceDigest, type MeshRecipe } from '@pof-std/engine-cook';
@@ -7,6 +8,16 @@ import { BAKE_CODE_FILES, BAKE_VERSION, bakeCacheKey, bakeCodeDigest, createTerr
 import { defaultRelief } from '../src/relief.ts';
 import { meshCacheKey } from '../src/cookAssets.ts';
 import { MINI } from './testRecipes.ts';
+
+/** The version in the package.json of the installed package `name`, reached through a file it exports. */
+function installedVersion(name: string, entry: string): string {
+  for (let dir = dirname(createRequire(import.meta.url).resolve(entry)); dir !== dirname(dir); dir = dirname(dir)) {
+    const file = resolve(dir, 'package.json');
+    const pkg = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { name?: string; version?: string }) : {};
+    if (pkg.name === name && pkg.version) return pkg.version;
+  }
+  throw new Error(`${name} is not installed`);
+}
 
 /** Relative imports that bring code (not `import type`) into `file`, followed transitively. */
 function codeClosure(file: string): string[] {
@@ -90,7 +101,8 @@ describe('the mesh cache key', () => {
   });
 
   it('holds the version of the mesh library that is installed', () => {
-    const installed = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../../node_modules/meshoptimizer/package.json', import.meta.url)), 'utf8')) as { version: string }).version;
+    // Found the way Node finds it: a worktree has no node_modules of its own and uses the main checkout's.
+    const installed = installedVersion('meshoptimizer', 'meshoptimizer/encoder');
     const key = (library?: string) => canonicalJson(meshCacheKey(recipe, 's'.repeat(64), undefined, library));
     expect(key()).toContain(`"library":"${installed}"`);
     expect(key('0.0.1')).not.toBe(key());
