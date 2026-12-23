@@ -410,7 +410,10 @@ useCachedArtifacts(catalogId, entity.id) → { arts, loading, loaded, error }
 Key properties: **concurrent readers of a key share one fetch** (no storm); a per-key request
 sequence **discards stale in-flight responses**; and `invalidateArtifacts(catalogId[, entityId])` —
 called on **produce** (write-through) and **drain** — drops the matching keys so the next read
-refetches the server-graded verdict. `hydrateEntity` (store) only adds steps not already present in
+refetches the server-graded verdict. A whole-catalog `refreshArtifacts` drops that catalog's entity keys
+too, and `retryArtifacts` re-issues only what was read (the coach's Retry costs one summary request, never the
+full rows). Each of these moves also bumps the catalog's epoch (`useCatalogEpoch`), which is what makes
+`useDerivedLifecycle` ask again; a fetch that merely lands does not. `hydrateEntity` (store) only adds steps not already present in
 the local cache; it never overwrites or clears existing local state — the explicit
 `refreshArtifacts` + `refreshEntity` pair is the one path that can adopt content or reconcile a
 deletion (see "Refresh from server" below).

@@ -195,20 +195,20 @@ function dropSummary(catalogId: string): boolean {
  * Explicit retry after a failed fetch: drop the stored error (and any cached data for
  * the key) and re-issue. Backs the "Retry" affordance every errored surface offers.
  *
- * It retries BOTH halves for the catalog. The coach's own "status unknown for N catalogs —
- * retry" control calls this with a bare `catalogId`, and after the coach moved to the
- * blob-free read that button would otherwise re-issue a fetch nobody is waiting on while
- * leaving the failure it is pointing at in place.
+ * It retries what was READ. The coach's own "status unknown for N catalogs — retry" control
+ * calls this with a bare `catalogId`, and the coach reads only the blob-free summary: asking for
+ * the full rows too would download every failed catalog's produce bodies for nobody.
  */
 export function retryArtifacts(catalogId: string, entityId?: string): void {
   const key = keyFor(catalogId, entityId);
+  const hadRows = store.has(key);
   seqByKey.set(key, (seqByKey.get(key) ?? 0) + 1);
   store.delete(key);
-  // Only RE-issue a summary that existed: a per-entity retry from the Baseline must not
-  // conjure a whole-catalog summary fetch nobody is reading.
+  // Only RE-issue a half that existed: a per-entity retry from the Baseline must not conjure a
+  // whole-catalog summary fetch nobody is reading, nor the coach's retry the full rows.
   const hadSummary = dropSummary(catalogId);
   emit();
-  ensureArtifacts(catalogId, entityId);
+  if (hadRows || !hadSummary) ensureArtifacts(catalogId, entityId);
   if (hadSummary) ensureSummary(catalogId);
 }
 

@@ -40,6 +40,20 @@ describe('refreshArtifacts for a whole catalog', () => {
   });
 });
 
+describe('retryArtifacts', () => {
+  it('re-reads only the summary when only the summary was read (the Do next row)', async () => {
+    summary.mockResolvedValue({ ok: false, error: 'HTTP 500' });
+    ensureSummary('items');
+    await settle();
+    summary.mockResolvedValue({ ok: true, data: [] });
+    full.mockResolvedValue({ ok: true, data: [] });
+    retryArtifacts('items');
+    await settle();
+    expect(getCachedSummary('items').loaded).toBe(true);
+    expect(full).toHaveBeenCalledTimes(0);
+  });
+});
+
 describe('useDerivedLifecycle', () => {
   it('asks again when the catalog it shows has moved, and not when another one has', async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: [] }) }) as unknown as Response);
