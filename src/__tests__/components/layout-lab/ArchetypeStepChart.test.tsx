@@ -51,6 +51,17 @@ describe('ArchetypeStep chart view', () => {
     expect(screen.getByTestId('acceptance-banner').getAttribute('data-status')).toBe('pass');
   });
 
+  it('names a histogram bucket with no recorded number: its empty slot is not a measured zero', () => {
+    const hist = {
+      ...spec,
+      view: { kind: 'chart', variant: 'histogram', field: 'rarity', keys: ['common', 'rare', 'epic'] },
+      produce: () => ({ data: { rarity: { common: 5, rare: 0 }, instructionCount: 180 } }),
+    } as unknown as StepSpec;
+    render(<ArchetypeStep t={t} entity={entity} step="LOD/Perf Budget" spec={hist} />);
+    fireEvent.click(screen.getByRole('button', { name: /Produce LOD\/Perf Budget/ }));
+    expect(screen.getByTestId('histogram-unrecorded').textContent).toBe('Not recorded: epic');
+  });
+
   it('names an unsupported view kind instead of silently showing a gallery count', () => {
     // A spec with an unknown view kind must render an honest placeholder.
     const bad = { ...spec, view: { kind: 'bogus', field: 'x' } } as unknown as StepSpec;

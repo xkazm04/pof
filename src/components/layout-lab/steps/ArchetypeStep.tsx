@@ -169,9 +169,17 @@ export function ViewPanel({ t, view, data }: { t: LabTheme; view: ViewDescriptor
     }
     if (view.variant === 'histogram') {
       const bars = view.keys.map((k) => ({ value: num(rec[k]) ?? 0, highlight: k === view.highlightKey }));
-      return bars.length
-        ? <ChartPanel t={t} variant="histogram" bars={bars} max={view.max} ariaLabel={`${view.field} histogram`} />
-        : noData;
+      if (!bars.length) return noData;
+      // The slot stays (the bucket order carries meaning), so the reader is told which bars are gaps, not zeros.
+      const unrecorded = view.keys.filter((k) => num(rec[k]) == null);
+      return (
+        <>
+          <ChartPanel t={t} variant="histogram" bars={bars} max={view.max} ariaLabel={`${view.field} histogram`} />
+          {unrecorded.length > 0 && (
+            <span data-testid="histogram-unrecorded" style={{ display: 'block', marginTop: 8, fontSize: 14, color: t.muted }}>Not recorded: {unrecorded.join(', ')}</span>
+          )}
+        </>
+      );
     }
     if (view.variant === 'scatter') {
       // Read `field[referenceKey]` / `field[pointsKey]` as arrays of {x,y[,label]}; coerce
