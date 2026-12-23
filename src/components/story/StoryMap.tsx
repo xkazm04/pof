@@ -1,12 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { GitBranch } from 'lucide-react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { OrreryView, type OrreryDataset, type OrreryExtraContext } from '@/components/story/orrery/OrreryView';
+import { StoryImport } from '@/components/story/StoryImport';
 import { WalkControl } from '@/components/story/WalkControl';
 import type { WalkResult, WalkStart } from '@/components/story/useStoryWalk';
 import { mergeWalkEvidence } from '@/lib/story/orrery/walk';
@@ -82,7 +81,7 @@ export function StoryMap() {
  * `story_graphs` table (via `/api/story/graphs`) and renders them in the Orrery.
  *
  * PoF is a READER of the standard: graphs arrive through `POST /api/story/graphs`
- * (the importer validates them); this surface never authors or edits one. The Walk control runs
+ * (the importer validates them; with no story yet, `StoryImport` offers it here); this surface never authors or edits one. The Walk control runs
  * the bounded walker over a stored graph (`POST /api/story/walk`, in memory, writes nothing); its
  * SAMPLED evidence is merged under the document's imported evidence for the lens, and its findings
  * show as leads.
@@ -111,6 +110,13 @@ function StoredStoryMap({ gameId }: { gameId: string }) {
     read();
   }, [read]);
 
+  /** A story was just imported here: the control that held the focus is gone, so the map takes it. */
+  const [arrived, setArrived] = useState(false);
+  const showImported = useCallback(() => {
+    setArrived(true);
+    retry();
+  }, [retry]);
+
   if (state.kind === 'loading') return <LoadingRow label="Loading story graphs…" />;
   if (state.kind === 'error') {
     return (
@@ -120,19 +126,17 @@ function StoredStoryMap({ gameId }: { gameId: string }) {
     );
   }
   if (state.kind === 'empty') {
-    return (
-      <EmptyState
-        icon={GitBranch}
-        title="No story graphs imported yet"
-        description="POST a pof.storygraph/1 document to /api/story/graphs (see docs/architecture/storygraph-standard.md). Imported graphs appear here."
-      />
-    );
+    return <StoryImport onImported={showImported} />;
   }
-  return <StoryOrrery key={state.first.key} summaries={state.summaries} first={state.first} failed={state.failed} />;
+  return <StoryOrrery key={state.first.key} summaries={state.summaries} first={state.first} failed={state.failed} arrived={arrived} />;
 }
 
 /** The Orrery, the stories read so far, and the per-story walk results it reads. */
-function StoryOrrery({ summaries, first, failed }: { summaries: StoryGraphSummary[]; first: OrreryDataset; failed: FailedStory | null }) {
+function StoryOrrery({ summaries, first, failed, arrived }: { summaries: StoryGraphSummary[]; first: OrreryDataset; failed: FailedStory | null; arrived: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (arrived && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, [arrived]);
   const [loaded, setLoaded] = useState<OrreryDataset[]>(() => [first]);
   const [activeKey, setActiveKey] = useState(first.key);
   const [reading, setReading] = useState<StoryGraphSummary | null>(null);
@@ -212,7 +216,7 @@ function StoryOrrery({ summaries, first, failed }: { summaries: StoryGraphSummar
 
   return (
     <div className="flex h-full flex-col">
-      <h1 className="sr-only">Story map</h1>
+      <h1 ref={heading} tabIndex={-1} className="sr-only">Story map</h1>
       {reading ? <LoadingRow variant="inline" className="px-6 pb-2" label={`Loading ${reading.name}…`} /> : null}
       {problem ? (
         <div className="px-6 pb-2">

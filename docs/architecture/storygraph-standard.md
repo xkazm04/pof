@@ -692,6 +692,8 @@ monotonic per `(project, graphId)`). Storage: one `story_graphs` table (`src/lib
 the full document as JSON, read, replaced and deleted by `(project, graphId)` (the row id is only a handle). Read: `GET /api/story/graphs[/:graphId]`, drawn by the Orrery at `/story`.
 `/story` reads the list and the body of one story (the active game's own when it has one, else the newest);
 another body is read when it is picked, and a story that cannot be read is named beside the one drawn.
+With no story stored, `/story` takes a `.json` file and sends it to the import route as it is (`StoryImport.tsx`); a refusal is
+shown as a headline and one line per place in the file (`importRefusal.ts` reads the wording of `formatStoryIssues`).
 `/story` follows the active game: with GTAI active it draws the derived GTAI campaign instead
 (`GET /api/games/gtai/story`, not stored; see game-workspaces.md, "Quest loop (GTAI)").
 Validate: `GET /api/story/findings` (every §8 structural code, `src/lib/story/validate.ts`). Walk:
