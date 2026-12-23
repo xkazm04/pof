@@ -479,8 +479,14 @@ export async function writeReferences(o: {
     };
     writeFileSync(join(tmp, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
     rmSync(aside, { recursive: true, force: true });
-    if (existsSync(out)) renameSync(out, aside);
-    renameSync(tmp, out);
+    const replaced = existsSync(out);
+    if (replaced) renameSync(out, aside);
+    try {
+      renameSync(tmp, out);
+    } catch (e) {
+      if (replaced) renameSync(aside, out);
+      throw e;
+    }
     rmSync(aside, { recursive: true, force: true });
     return index;
   } catch (e) {
