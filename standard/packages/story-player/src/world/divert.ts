@@ -1,5 +1,5 @@
 import type { Assign, Screen } from "@pof-std/story-engine/game";
-import { applySets, hereOf, offered, routeOf, rulesOf, stepTo, takenOn, type PlayGame, type PlayScreen, type Step, type Walk } from "@pof-std/story-engine/gamePlay";
+import { applySets, hereOf, offered, routeOf, rulesOf, stepTo, takenOn, wayOf, type PlayGame, type PlayScreen, type Step, type Walk } from "@pof-std/story-engine/gamePlay";
 import { arrive, linesAt, type Play, type RunScreen } from "@pof-std/story-engine/gameRun";
 import { LIVE_SCREEN_RE, nextLandmark, type LiveScreen } from "@pof-std/story-engine/gameWorld";
 
@@ -11,8 +11,44 @@ import { LIVE_SCREEN_RE, nextLandmark, type LiveScreen } from "@pof-std/story-en
 
 type DivertGame = Pick<PlayGame, "flags" | "mechanics"> & { readonly screens: readonly (RunScreen & Pick<Screen, "landmark">)[] };
 
-/** The key a write-ahead is kept under: the step the player stands on, by its place on the walk. */
-export const aheadKey = (walk: Walk): string => `${walk.length} ${hereOf(walk)?.screen ?? ""}`;
+/** The key a write-ahead is kept under: the step the player stands on, by its place on the walk and the ways that led
+ *  there. A scene is written for what was done, so the same screen come to another way is another step. */
+export const aheadKey = (walk: Walk): string =>
+  [String(walk.length), hereOf(walk)?.screen ?? "", ...walk.slice(1).map((st) => {
+    const via = st.via !== undefined && "choice" in st.via ? st.via : undefined;
+    return `${wayOf(st) ?? ""}${via?.roll?.ok === false ? "!" : ""}${via?.moves === undefined ? "" : JSON.stringify(via.moves)}`;
+  })].join(" ");
+
+/** The scenes written ahead, each for a step of one story. A story is known by its first step, which back, forward and a
+ *  save of it keep: a new game begins another, and nothing written for the last one is waiting there. */
+export class AheadBook {
+  private readonly stories = new WeakMap<Step, Map<string, string>>();
+  private of(walk: Walk): Map<string, string> | undefined {
+    const first = walk[0];
+    if (first === undefined) return undefined;
+    const held = this.stories.get(first) ?? new Map<string, string>();
+    this.stories.set(first, held);
+    return held;
+  }
+  /** The step is asked about, from now on: true the first time only. */
+  ask(walk: Walk): boolean {
+    const held = this.of(walk);
+    const key = aheadKey(walk);
+    if (held === undefined || held.has(key)) return false;
+    held.set(key, "");
+    return true;
+  }
+  put(walk: Walk, target: string): void {
+    this.of(walk)?.set(aheadKey(walk), target);
+  }
+  /** The screen written ahead for the step a walk stands on; "" or undefined while there is none. */
+  at(walk: Walk): string | undefined {
+    return this.of(walk)?.get(aheadKey(walk));
+  }
+}
+
+/** Whether two walks are of one story: they began with the same step. */
+export const sameStory = (a: Walk | undefined, b: Walk | undefined): boolean => a?.[0] !== undefined && a[0] === b?.[0];
 
 /** The screen a write-ahead names. */
 export const targetOf = (next: LiveScreen | { readonly landmark: string }): string => ("id" in next ? next.id : next.landmark);

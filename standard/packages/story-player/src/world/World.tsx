@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 
 import { standing } from "../game.ts";
 import type { Player } from "../player.ts";
 import type { PlayerState } from "../state/state.ts";
-import { aheadKey, divert, targetOf } from "./divert.ts";
+import { AheadBook, aheadKey, divert, sameStory, targetOf } from "./divert.ts";
 import { paints, paintStep, PAINT_EVERY_MS, type Painted } from "./paint.ts";
 import type { PaintSeam, WorldSeam } from "./seam.ts";
 
 // THE LIVE WORLD WHILE IT IS PLAYED (spark dating-sim WP-D): nothing drawn, two jobs. WRITE-AHEAD: on each screen the
-// player stands on (once per step), the world seam writes the next scene while the player reads; its run's scenes join
+// player stands on (once per step of a story), the world seam writes the next scene while the player reads; its run's scenes join
 // the played game (Player.setRun: the walk is kept) and the player's next way on lands there (./divert.ts). No answer, or
-// a late one, and the written way on is taken. LATE PAINT: a live scene asks the paint seam on arrival and again while
+// a late one, and the written way on is taken; one that comes after another story was begun is let go. LATE PAINT: a live scene asks the paint seam on arrival and again while
 // its picture is drawn (./paint.ts), and hands what it has to `onPaint`.
 
 export type WorldProps = {
@@ -24,31 +24,36 @@ export type WorldProps = {
 };
 
 export function World({ player, s, seam, paint, onPaint }: WorldProps) {
-  const ahead = useRef(new Map<string, string>());
+  const [ahead] = useState(() => new AheadBook());
   const on = seam !== undefined && !s.replay;
   useEffect(() => {
     if (!on) return;
-    player.setLanding((from, next, choiceId, moves) => divert(player.snapshot().game, from, next, ahead.current.get(aheadKey(from.walk)), choiceId, moves));
+    player.setLanding((from, next, choiceId, moves) => divert(player.snapshot().game, from, next, ahead.at(from.walk), choiceId, moves));
     return () => player.setLanding(undefined);
-  }, [on, player]);
+  }, [on, player, ahead]);
 
   const here = standing(s.game, s.play);
   const walk = s.play?.walk;
+  const first = walk?.[0];
   const key = walk === undefined ? undefined : aheadKey(walk);
   const writes = on && here !== undefined && here.screen.ending === undefined && here.screen.ask === undefined;
   useEffect(() => {
-    if (!writes || seam === undefined || walk === undefined || key === undefined || ahead.current.has(key)) return;
-    ahead.current.set(key, "");
+    if (!writes || seam === undefined || walk === undefined || !ahead.ask(walk)) return;
     const runId = player.runId;
     seam({ ...(runId === undefined ? {} : { runId }), walk }).then(
       (r) => {
         if (r === null) return;
+        const now = player.snapshot();
+        // A scene played again stands over the story it belongs to; any other walk is another story.
+        if (!now.replay && !sameStory(now.play?.walk, walk)) return;
         player.setRun(r.run);
-        ahead.current.set(key, targetOf(r.next));
+        ahead.put(walk, targetOf(r.next));
       },
       () => /* drop: a failed write-ahead is no scene; the written way on is taken */ undefined,
     );
-  }, [writes, seam, walk, key, player]);
+    // `first` and `key` name the step: a walk is a new list on every line.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writes, seam, first, key, player, ahead]);
 
   const screenId = here?.screen.id;
   const runId = player.runId;
