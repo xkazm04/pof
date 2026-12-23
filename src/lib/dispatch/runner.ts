@@ -102,12 +102,17 @@ export function setRunnerDeps(over: Partial<RunnerDeps>): () => void {
 
 /* ------------------------------------------------------------ the live runs */
 
+/** An owner's review of the current part, as the door receives it. */
+type OwnerAnswer = 'approved' | 'sent-back' | 'apply';
+
 interface RunCtx {
   gameId: string;
   thoughtId: string;
   job: 'turns' | 'apply';
   executionId?: string;
   stopping: boolean;
+  /** The owner answered while this run's session was still closing: what `release` continues with. */
+  next?: OwnerAnswer;
   done: Promise<void>;
   resolveDone: () => void;
 }
@@ -140,6 +145,10 @@ function lock(gameId: string, thoughtId: string, job: RunCtx['job']): RunCtx {
 
 function release(ctx: RunCtx): void {
   if (runs.get(keyOf(ctx.gameId, ctx.thoughtId)) === ctx) runs.delete(keyOf(ctx.gameId, ctx.thoughtId));
+  if (ctx.next && !ctx.stopping) {
+    const c = continueThought(ctx.gameId, ctx.thoughtId, ctx.next);
+    if (!c.ok) logger.warn(`[dispatch] ${ctx.thoughtId}: the owner's answer (${ctx.next}) did not start a run: ${c.error}`);
+  }
   ctx.resolveDone();
 }
 
@@ -173,8 +182,16 @@ export function startThought(gameId: string, thoughtId: string): Result<{ starte
   return admit(d.data, gameId, 'turns', null, { kind: 'next-part' });
 }
 
-/** Run the thought on after the owner approved or sent back a part, or pressed Resume. Returns at once. */
-export function continueThought(gameId: string, thoughtId: string, why: 'approved' | 'sent-back' | 'resume' | 'apply'): Result<{ started: true }, string> {
+/**
+ * Run the thought on after the owner approved or sent back a part, or pressed Resume. Returns at once. An answer given
+ * while the session that handed the part in is still closing is kept on that run and acted on the moment it ends.
+ */
+export function continueThought(gameId: string, thoughtId: string, why: OwnerAnswer | 'resume'): Result<{ started: true }, string> {
+  const live = runs.get(keyOf(gameId, thoughtId));
+  if (live?.job === 'turns' && !live.stopping && why !== 'resume') {
+    live.next = why;
+    return ok({ started: true });
+  }
   const d = doorThought(gameId, thoughtId);
   if (!d.ok) return d;
   const t = d.data;
@@ -270,7 +287,10 @@ function runOneTurn(ctx: RunCtx, cwd: string, prompt: string, resume: string | u
 }
 
 function stuck(ctx: RunCtx, reason: string): void {
-  const p = deps.patchThought(ctx.gameId, ctx.thoughtId, { state: 'stuck', reason: boundedReason(reason), partState: 'stuck' });
+  const t = deps.getThought(ctx.gameId, ctx.thoughtId);
+  // An approval is the owner's: a stop never takes it back (Resume then applies instead of redoing the part).
+  const approved = t?.parts[t.partIndex]?.state === 'approved';
+  const p = deps.patchThought(ctx.gameId, ctx.thoughtId, { state: 'stuck', reason: boundedReason(reason), ...(approved ? {} : { partState: 'stuck' as const }) });
   if (!p.ok) logger.warn(`[dispatch] could not mark ${ctx.thoughtId} stuck (${reason}): ${p.error}`);
 }
 
@@ -328,6 +348,10 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
       return;
     }
     if (ctx.stopping) return;
+    if (ctx.next) { // the owner has answered this part already: `release` runs the thought on
+      if (!outcome.ok) logger.warn(`[dispatch] ${t.id}: the session failed after the owner answered: ${outcome.error}`);
+      return;
+    }
     const after = deps.getThought(ctx.gameId, t.id);
     if (!outcome.ok) {
       // A part handed in before the session failed is the owner's to review: the failure must not throw it away.

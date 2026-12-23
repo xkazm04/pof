@@ -30,6 +30,11 @@ async function settled(id: string): Promise<void> {
   await p;
 }
 
+/** Until no run of the thought is live (a run may hand over to the next one). */
+async function allSettled(id: string): Promise<void> {
+  for (let p = thoughtRunSettled(GAME, id); p; p = thoughtRunSettled(GAME, id)) await p;
+}
+
 describe('thought runner: turns', () => {
   it('runs part by part: brief, auto chain, stop at review, next turn after approval', async () => {
     const store = new FakeStore();
@@ -144,6 +149,60 @@ describe('thought runner: turns', () => {
     const after = store.get(t.id).thought;
     expect([after.state, after.parts[1].state]).toEqual(['stuck', 'stuck']);
     expect(after.reason).toContain('the session reported an error result');
+  });
+
+  it('an approval of the last part given while the session still closes starts the apply when it ends', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 2 });
+    let door: ReturnType<typeof continueThought> | undefined;
+    wire(store, () => {
+      store.submit(t.id);
+      store.approve(t.id); // the owner clicks before the session has ended
+      door = continueThought(GAME, t.id, 'apply');
+    });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await allSettled(t.id);
+    expect(door).toEqual({ ok: true, data: { started: true } });
+    expect(store.get(t.id).thought.state).toBe('done');
+  });
+
+  it('a send-back given while the session still closes reaches the agent with its note', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const exec = wire(store, (turn) => {
+      store.submit(t.id);
+      if (turn > 1) return;
+      store.sendBack(t.id, 'the helmet hides the scar');
+      continueThought(GAME, t.id, 'sent-back');
+    });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await allSettled(t.id);
+    expect(exec.spawns).toHaveLength(2);
+    expect(exec.spawns[1].prompt).toContain('the helmet hides the scar');
+    expect(store.get(t.id).thought.state).toBe('review');
+  });
+
+  it('a fence breach keeps an approval already given: Resume applies instead of redoing the part', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 2 });
+    const stray = path.join(repos.game, 'STRAY.md');
+    wire(store, () => {
+      store.submit(t.id);
+      store.approve(t.id);
+      continueThought(GAME, t.id, 'apply');
+      fs.writeFileSync(stray, 'outside the worktree\n');
+    });
+    try {
+      expect(startThought(GAME, t.id).ok).toBe(true);
+      await allSettled(t.id);
+    } finally {
+      fs.rmSync(stray, { force: true });
+    }
+    const after = store.get(t.id).thought;
+    expect([after.state, after.parts[2].state]).toEqual(['stuck', 'approved']);
+    expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
+    await allSettled(t.id);
+    expect(store.get(t.id).thought.state).toBe('done');
   });
 
   it('stopThought aborts the live turn and keeps the worktree', async () => {

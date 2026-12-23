@@ -127,6 +127,14 @@ export class FakeStore {
     t.state = 'running';
   }
 
+  /** Owner send-back: the part `sent-back` with the note, the thought running, its turns reset. */
+  sendBack(id: string, note: string): void {
+    const { thought: t, run } = this.get(id);
+    Object.assign(t.parts[t.partIndex], { state: 'sent-back', note });
+    t.state = 'running';
+    run.turns = 0;
+  }
+
   deps(): Pick<RunnerDeps, 'getThought' | 'getRunState' | 'patchThought' | 'listLiveThoughts' | 'openProblem'> {
     return {
       getThought: (_g, id) => this.rows.get(id)?.thought,

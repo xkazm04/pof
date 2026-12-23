@@ -111,6 +111,8 @@ current part, the reason), never their items.
 
 - **One door.** `startThought` / `continueThought(why)` are the only entry points. The door registers the run
   synchronously (before any await), so a second call for the same thought refuses ("a turn is already running").
+  An owner's answer (approve, send back) that arrives while the session that handed the part in is still closing is kept
+  on that run and acted on when it ends, so it is never refused or lost.
   `liveThoughtTurns(gameId?)` counts live runs (an apply counts as one). No cap: each part's `budgetTurns`
   (default `RECIPE_DEFAULT_BUDGET` = 40) is the bound.
 - **Worktree.** `<game root>-wt/thought-<id>` on branch `thought/<id>`, cut from the game's main branch (Studio
