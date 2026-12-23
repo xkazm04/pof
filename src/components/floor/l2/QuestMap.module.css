@@ -78,7 +78,7 @@
 .indexOnly .station:is(:focus-visible, :hover) { width: 134px; height: auto; min-height: 44px; padding: 5px 7px; }
 .indexOnly .station:is(:focus-visible, :hover) b { display: block; }
 .apart { display: flex; align-items: stretch; gap: 7px; border-top: 1px dashed var(--line-2); padding: 10px var(--pad); background: var(--ground); overflow: auto; flex: none; }
-.apart small { font-weight: 650; align-self: center; white-space: nowrap; color: var(--ink-2); margin-right: 9px; }
+.apart small { flex: none; font-weight: 650; align-self: center; white-space: nowrap; color: var(--ink-2); margin-right: 9px; }
 .apartNode { display: flex; flex: 1; min-width: 112px; flex-direction: column; gap: 4px; border: var(--rim); background: var(--paper); padding: 6px 10px; border-radius: var(--radius-s); font: 550 13px/1.22 var(--font-ui); text-align: left; }
 
 .detail { height: clamp(176px, 24vh, 300px); display: grid; grid-template-columns: .82fr 1.62fr .86fr; border-top: var(--edge); min-height: 0; flex: none; }
