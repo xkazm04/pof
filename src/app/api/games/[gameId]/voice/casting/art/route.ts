@@ -20,9 +20,11 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const file = resolveArt(questRoot(), q.get('character') ?? '', Number(q.get('n') ?? '0'));
     if (!file) return apiError('no such casting art', 404);
     const ext = file.split('.').pop()!.toLowerCase();
-    return new Response(new Uint8Array(fs.readFileSync(file)), {
-      headers: { 'Content-Type': MIME[ext] ?? 'application/octet-stream', 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' },
-    });
+    // Asked for every time and answered 304 while the file is the same, so a replaced picture is never shown old.
+    const st = fs.statSync(file);
+    const headers = { 'Content-Type': MIME[ext] ?? 'application/octet-stream', 'Cache-Control': 'private, no-cache', ETag: `"${st.mtimeMs}-${st.size}"`, 'X-Content-Type-Options': 'nosniff' };
+    if (req.headers.get('if-none-match') === headers.ETag) return new Response(null, { status: 304, headers });
+    return new Response(new Uint8Array(fs.readFileSync(file)), { headers });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'voice casting art GET failed', 500);
   }

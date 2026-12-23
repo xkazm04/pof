@@ -11,12 +11,14 @@
  * (`../data/floorCache`), so reading again is free.
  *
  * `useFloorData` hands out a new `source` object when something the page shows changed (a write of the page, or a
- * change on the server heard through `../data/live`), so every effect that depends on `source` reads again by itself.
+ * change on the server heard through `../data/live`, or a file on the page replaced on disk, `../data/mediaWatch`), so
+ * every effect that depends on `source` reads again by itself.
  */
 import { useEffect, useState } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
 import { apiSource, fixtureSource, refreshFloor, subscribeFloor, type FloorSource } from '../data/floorSource';
 import { watchGame } from '../data/live';
+import { subscribeMedia, watchMedia } from '../data/mediaWatch';
 import { modelsOf, placeInAddress, prefetchPlace } from '../data/prefetch';
 import { FLOOR_PATH, gameInAddress } from '@/lib/floor/url';
 import type { FloorL0 } from '@/lib/floor/types';
@@ -102,9 +104,12 @@ export function useFloorData(gameId: string): Picked | null {
     if (sampleAsked()) return () => { live = false; };
     prefetchPlace(apiSource, gameId, placeInAddress(window.location.search));
     let soon: ReturnType<typeof setTimeout> | null = null;
-    const unsubscribe = subscribeFloor(gameId, () => { soon ??= setTimeout(() => { soon = null; read(true); }, 0); });
+    const renew = () => { soon ??= setTimeout(() => { soon = null; read(true); }, 0); };
+    const unsubscribe = subscribeFloor(gameId, renew);
+    const unmedia = subscribeMedia(gameId, renew);
+    const unwatchMedia = watchMedia(gameId);
     const unwatch = watchGame(gameId, () => refreshFloor(gameId, modelsOf(gameId, placeInAddress(window.location.search))));
-    return () => { live = false; unsubscribe(); unwatch(); if (soon) clearTimeout(soon); };
+    return () => { live = false; unsubscribe(); unmedia(); unwatchMedia(); unwatch(); if (soon) clearTimeout(soon); };
   }, [gameId]);
   if (got?.gameId === gameId) return got;
   // Switching to a game the session holds shows it in the same frame (never on the first render: the server's was empty).

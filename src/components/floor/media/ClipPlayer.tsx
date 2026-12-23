@@ -26,6 +26,7 @@ import { frameAt, frameStart, two } from './format';
 import { useImageState } from './useImageState';
 import { useReducedMotion } from './useReducedMotion';
 import { useShown } from './useShown';
+import { useSteady } from './useSteady';
 import styles from './ClipPlayer.module.css';
 import { Tooltip } from '@/components/ui/Tooltip';
 
@@ -83,6 +84,7 @@ export default function ClipPlayer(props: ClipPlayerProps) {
   const stripState = useImageState(strip?.src);
 
   const playing = syncGroup ? syncGroup.playing : running && (touched || !reduced);
+  const clip = useSteady(src, playing && kind === 'video');
   const shown = syncGroup && stepping ? frameAt(syncGroup.t * 1000, ms.length ? ms : Array(n).fill(100)) : i;
 
   /* the clock: one timeout per frame, at the frame's own duration */
@@ -124,7 +126,7 @@ export default function ClipPlayer(props: ClipPlayerProps) {
   useImperativeHandle(ref, () => ({ show, run }));
 
   const picture = kind === 'video'
-    ? <video ref={video} className={styles.media} src={src} poster={poster} muted playsInline preload="none" loop aria-label={label} />
+    ? <video ref={video} className={styles.media} src={clip} poster={poster} muted playsInline preload="none" loop aria-label={label} />
     : frames?.length
       // Frames are plain files; next/image would re-encode them. Media facts come from ingest.
       // eslint-disable-next-line @next/next/no-img-element

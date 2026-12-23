@@ -14,6 +14,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { publishStatusChanged } from '@/lib/game-status/events';
 import { logWork } from '@/lib/game-status/productionWrites';
 import { getStatusDb } from '@/lib/game-status/statusDb';
 import { setMeta } from '@/lib/game-status/writes';
@@ -59,7 +60,7 @@ export function handOff(gameId: string, opts: { now?: Date } = {}): StudioResult
   const now = opts.now ?? new Date();
   const url = floorPlanUrl(gameId);
   try {
-    return db.transaction((): StudioResult<HandoffResult> => {
+    const res = db.transaction((): StudioResult<HandoffResult> => {
       const cur = refsOf(db, gameId);
       if (cur.requestId) {
         return { ok: true, data: { floorPlanUrl: url, phase: cur.phase, ...(cur.workId ? { workId: cur.workId } : {}), requestId: cur.requestId, already: true } };
@@ -82,6 +83,9 @@ export function handOff(gameId: string, opts: { now?: Date } = {}): StudioResult
         VALUES (?, ?, '', ?, ?, 'pending', ?, NULL, NULL)`).run(requestId, gameId, handoffDirection(gameId, workId), HANDOFF_KIND, now.toISOString());
       return { ok: true, data: { floorPlanUrl: url, phase, workId, requestId } };
     })();
+    // The request row is not a status write: the page is told once everything is in.
+    if (res.ok && !res.data.already && !db.inTransaction) publishStatusChanged(gameId, now.toISOString());
+    return res;
   } catch (e) {
     if (e instanceof HandoffRefusal) return { ok: false, error: e.message, status: e.status };
     return { ok: false, error: `the handoff failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };

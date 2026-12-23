@@ -117,6 +117,19 @@ After a successful write call `invalidateFloor(gameId)`. A surface starts from `
 of `source`, and keeps what it shows when a background check fails. A room keeps each part it already has the same way
 (`rooms/useRoomData.ts`); with nothing to keep it says that the read failed, with **Try again**, never that the room is empty.
 
+**New things appear by themselves.** Every write that changes what a floor route answers tells the page after it
+committed (`publishStatusChanged`, `lib/game-status/events.ts`): the status writes, the Decision Studio (also when a
+council run it started ends and lands as a round) and the voice stores (`lib/voice/announce.ts`). A write that changed
+nothing says nothing, and a read says something only when it wrote. The stream of a game also follows the built-in ids
+that share its folder, under which the voice stores are kept.
+
+**A file replaced on disk** under the same name is announced by nobody, so `data/mediaWatch.ts` looks: every 10 s while
+the tab is visible, one request (`POST /files/stamps`) names the media files on the page and gets their time and size.
+Only a changed file gets a new address (`&r=`), so nothing else is downloaded again; `files/media` lets the browser keep
+an unversioned file for 10 s. A player that is playing keeps its file until it stops (`media/useSteady.ts`); an element
+keyed on an address is keyed on `fileOf(url)`, so the old picture stays until the new one is there. An element that loads
+its file by script says which in `data-media`. There is no watcher over a game's folder.
+
 `data/prefetch.ts` reads a room or a record on intent (70 ms of hover or focus). Pictures are asked for at the width they
 are drawn at: `source.mediaUrl(game, path, { w })`, or `sizedPicture(url, w)` for a URL that came with a model.
 

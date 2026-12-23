@@ -11,6 +11,7 @@ import { Glyph } from './Glyph';
 import { Icon } from './Icon';
 import { claimSound, releaseSound } from './soleSound';
 import { useShown } from './useShown';
+import { useSteady } from './useSteady';
 import s from './VideoPlayer.module.css';
 
 export type VideoPeers = Set<HTMLVideoElement>;
@@ -46,6 +47,7 @@ export default function VideoPlayer({ src, poster, label, peers, quiet = false, 
   const [muted, setMuted] = useState(quiet);
   const [failed, setFailed] = useState(false);
   const shown = useShown(box);
+  const address = useSteady(src, playing);
 
   useEffect(() => {
     const v = video.current;
@@ -92,7 +94,7 @@ export default function VideoPlayer({ src, poster, label, peers, quiet = false, 
     <div ref={box} className={s.player} data-role="video-player" data-playing={playing || undefined}>
       <div className={s.screen}>
         <video
-          ref={video} src={src} poster={poster} preload="metadata" playsInline muted={muted} aria-label={label} onClick={toggle}
+          ref={video} src={address} poster={poster} preload="metadata" playsInline muted={muted} aria-label={label} onClick={toggle}
           onPlay={(e) => { setPlaying(true); if (!e.currentTarget.muted) claimSound(e.currentTarget); }}
           onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onTimeUpdate={onTime} onSeeked={onTime}
           onRateChange={(e) => setRate(e.currentTarget.playbackRate)}
@@ -103,6 +105,7 @@ export default function VideoPlayer({ src, poster, label, peers, quiet = false, 
             setLength(duration);
             onMeasured?.({ w, h, seconds: duration });
           }}
+          onEmptied={() => { setT(0); setPlaying(false); }}
           onError={() => setFailed(true)}
         />
         {failed ? <p className={s.failed} role="alert">This browser cannot play this video. An MP4 with H.264 plays everywhere.</p> : !playing && t === 0 ? <button type="button" className={s.big} aria-label={`Play ${label}`} onClick={toggle}><Glyph name="play" size={26} /></button> : null}

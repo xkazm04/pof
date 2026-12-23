@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { loadLedger, readLedger } from '@/lib/games/gtai-quest/loadContext';
 import type { QuestPackage } from '@/lib/games/gtai-quest/types';
+import { announceVoice } from '@/lib/voice/announce';
 import { isUnscreened } from '@/lib/voice/readbackState';
 import { profileMatches } from '@/lib/voice/takeProfile';
 import { listLines, listTakes, listVoices, markAbsentExcept, upsertLine } from '@/lib/voice/voice-db';
@@ -60,6 +61,9 @@ export function syncQueue(db: Database.Database, gameId: string, root: string, a
   const seen = lastSynced.get(db) ?? new Map<string, string>();
   lastSynced.set(db, seen);
   if (seen.get(`${gameId}|${root}`) === stamp) return listLines(db, gameId);
+  // The first sync of a process rewrites every line; only a line that says something new is news to the page.
+  const said = () => JSON.stringify(listLines(db, gameId).map((l) => ({ ...l, syncedAt: 0 })));
+  const before = said();
   const keep = new Set(unloaded.length ? listLines(db, gameId).filter((l) => unloaded.includes(l.questId)).map((l) => `${l.questId}/${l.lineId}`) : []);
   db.transaction(() => {
     quests.forEach((q, qi) => {
@@ -78,6 +82,7 @@ export function syncQueue(db: Database.Database, gameId: string, root: string, a
     });
     markAbsentExcept(db, gameId, keep, at);
   })();
+  if (said() !== before) announceVoice(db, gameId, at);
   seen.set(`${gameId}|${root}`, stamp);
   return listLines(db, gameId);
 }

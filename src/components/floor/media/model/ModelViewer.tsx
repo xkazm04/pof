@@ -43,7 +43,8 @@ const squareWords = (f: ModelFacts): string => {
 
 export default function ModelViewer(props: ModelViewerProps) {
   const [turn, setTurn] = useState(0);
-  return <Viewer key={`${props.path}\u0000${turn}`} {...props} again={() => setTurn((n) => n + 1)} />;
+  // The address, not the path: a new version of the file opens again.
+  return <Viewer key={`${props.urlOf(props.path)}\u0000${turn}`} {...props} again={() => setTurn((n) => n + 1)} />;
 }
 
 function Viewer({ path, urlOf, name, roomy = false, link, frame, onReady, again }: ModelViewerProps & { again: () => void }) {
@@ -117,7 +118,7 @@ function Viewer({ path, urlOf, name, roomy = false, link, frame, onReady, again 
   const facts = ready ? state.facts : undefined, notes = ready ? modelNotes(state.facts, state.lost) : [];
 
   return (
-    <div className={s.viewer} data-role="model-viewer" data-state={state.at} data-roomy={roomy || undefined}>
+    <div className={s.viewer} data-role="model-viewer" data-media={urlOf(path)} data-state={state.at} data-roomy={roomy || undefined}>
       <div ref={box} className={s.stage}>
         {state.at === 'loading' ? (
           <div className={s.wait} role="status">

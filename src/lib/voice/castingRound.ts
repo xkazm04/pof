@@ -10,6 +10,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { designVoice, DESIGN_MODEL_V3 } from '@/lib/audio-gen/providers/elevenlabs-speech';
 import type { SpeechDesignRequest, SpeechDesignResult } from '@/lib/audio-gen/types';
+import { announceVoice } from '@/lib/voice/announce';
 import { ORIGINAL_VOICE_CLAUSE, previewText } from '@/lib/voice/design';
 import { insertVoice } from '@/lib/voice/voice-db';
 import { writeVoiceFile } from '@/lib/voice/storage';
@@ -138,6 +139,7 @@ async function designAdmitted(db: Database.Database, req: RoundRequest, deps: Ro
       if (!closed) insertCandidate(db, { voiceId: m.voice.id, roundId: round.id, label: m.spec.label.trim(), seed: m.seed, parentVoiceId: m.spec.parentVoiceId ?? null, verdict: 'pending', note: null, verdictAt: null });
     }
   })();
+  announceVoice(db, req.gameId);
   return {
     ok: true,
     data: {

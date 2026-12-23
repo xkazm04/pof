@@ -38,7 +38,7 @@ describe('media: conditional requests, versions and widths', () => {
 
   it('keeps a versioned address for good, and only that', async () => {
     const v = await ask('small.png', { v: 'x1' }); await v.arrayBuffer(); expect(v.headers.get('cache-control')).toContain('immutable');
-    const plain = await ask('small.png'); await plain.arrayBuffer(); expect(plain.headers.get('cache-control')).toBe('private, max-age=300');
+    const plain = await ask('small.png'); await plain.arrayBuffer(); expect(plain.headers.get('cache-control')).toBe('private, max-age=10');
     expect(floorRoutes.media('g', 'a.png', { w: 40 })).toMatch(/&w=96$/); expect(floorRoutes.media('g', 'a.png', { w: 900 })).not.toContain('&w');
   });
 });

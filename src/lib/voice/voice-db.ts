@@ -5,6 +5,7 @@
  */
 import type Database from 'better-sqlite3';
 import { addMissingColumns } from '@/lib/db-utils';
+import { announceVoice } from '@/lib/voice/announce';
 import { readbackStateOf } from '@/lib/voice/readbackState';
 import type { QueueLine, ReadbackStatus, TakeProfile, TakeRow, VerdictEvent, VerdictFeedItem, VoiceChange, VoiceRow } from '@/lib/voice/types';
 
@@ -95,6 +96,8 @@ export function setTakeProfile(db: Db, id: string, profile: TakeProfile | null, 
     if (v) recordChange(db, v, 'profile', v.takeProfile, profile, at);
     db.prepare('UPDATE voice_voices SET takeProfile=?, updatedAt=? WHERE id=?').run(profile ? JSON.stringify(profile) : null, at, id);
   })();
+  const v = getVoice(db, id);
+  if (v) announceVoice(db, v.gameId, at);
 }
 /** Cast `id` for its character; a previously cast voice of that character returns to candidate. */
 export function castVoice(db: Db, id: string, at = Date.now()): VoiceRow | null {
@@ -106,6 +109,7 @@ export function castVoice(db: Db, id: string, at = Date.now()): VoiceRow | null 
     db.prepare("UPDATE voice_voices SET status='candidate', updatedAt=? WHERE gameId=? AND characterId=? AND status='cast'").run(at, v.gameId, v.characterId);
     db.prepare("UPDATE voice_voices SET status='cast', updatedAt=? WHERE id=?").run(at, id);
   })();
+  announceVoice(db, v.gameId, at);
   return getVoice(db, id);
 }
 
@@ -178,6 +182,7 @@ export function setVerdict(db: Db, takeId: string, verdict: 'approved' | 'reject
     db.prepare('UPDATE voice_takes SET verdict=?, verdictNote=?, verdictAt=? WHERE id=?').run(verdict, note, at, takeId);
     log.run(takeId, verdict, note, at);
   })();
+  announceVoice(db, t.gameId, at);
   return getTake(db, takeId);
 }
 export function verdictHistory(db: Db, takeIds: readonly string[]): VerdictEvent[] {

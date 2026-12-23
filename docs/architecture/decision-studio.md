@@ -85,7 +85,13 @@ settled, and the agent's note as `agentReply`), so what the Hall says does not d
 is pending and no round has come in since it, or a council run is working (`studioStatus` `with-agent` / `generating`), the
 question does not wait for the owner: the docket puts it in "With the agent", and it can still be opened and answered. It
 comes back when a round is added, or when the agent settles the request without one; the Record dialog shows the reply.
-The Hall only reads: a finished council run becomes a round on the next `GET /studio` (`syncRounds`), not on a Hall read.
+The Hall only reads. A finished council run becomes a round through `syncRounds`: at once when the process that started
+it sees it end (`councilPort.startCouncilRun`), else (after a restart) on the next `GET /studio`; a Hall read lands
+nothing.
+
+**The open page hears of it.** Opening an exploration, a round, a submit that changed something, a settled request, a
+council run that landed or failed and the hand-off each publish one `status.changed` for the game after their commit
+([floor-plan.md](floor-plan.md), "What the browser keeps").
 
 ## The hand-off to production
 

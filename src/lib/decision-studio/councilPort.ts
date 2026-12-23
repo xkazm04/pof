@@ -3,7 +3,7 @@
  * Studio needs from it goes through here, so the service is tested with this module mocked and a change in the
  * runner's surface touches one file.
  */
-import { cancelRun, getRun, revealRun, startRun } from '@/lib/council/runner';
+import { cancelRun, getRun, revealRun, startRun, waitForRun } from '@/lib/council/runner';
 import { drawn, findPreset, seatsFrom } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, Seat } from '@/lib/council/types';
 import { logger } from '@/lib/logger';
@@ -14,8 +14,14 @@ export function presetSeats(presetId: string): Seat[] | null {
   return p ? seatsFrom(drawn(p.seats)) : null;
 }
 
-export function startCouncilRun(input: CouncilRunInput): CouncilRun {
-  return startRun(input);
+/** `onEnd` is called once this process saw the run finish (a restart loses it; the next list lands the run). */
+export function startCouncilRun(input: CouncilRunInput, onEnd?: () => void): CouncilRun {
+  const run = startRun(input);
+  if (onEnd) {
+    waitForRun(run.id).then(() => onEnd())
+      .catch((e) => logger.warn(`[decision-studio] the end of council run ${run.id} was not handled: ${e instanceof Error ? e.message : String(e)}`));
+  }
+  return run;
 }
 
 /** The run with seat identity (the Studio stores it and hides it itself while a round is blind). */

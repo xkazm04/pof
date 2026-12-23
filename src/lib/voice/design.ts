@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { designVoice } from '@/lib/audio-gen/providers/elevenlabs-speech';
 import type { SpeechDesignRequest, SpeechDesignResult } from '@/lib/audio-gen/types';
+import { announceVoice } from '@/lib/voice/announce';
 import { insertVoice, listLines, listVoices } from '@/lib/voice/voice-db';
 import { writeVoiceFile } from '@/lib/voice/storage';
 import type { VoiceRow } from '@/lib/voice/types';
@@ -76,6 +77,7 @@ export async function designForCharacter(
       };
     });
     for (const v of voices) insertVoice(db, v);
+    if (voices.length) announceVoice(db, gameId);
     return { ok: true, data: { voices, chars: r.chars } };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -92,5 +94,6 @@ export function addStockCandidate(db: Database.Database, gameId: string, charact
     status: 'candidate', createdAt: at, updatedAt: at,
   };
   insertVoice(db, v);
+  announceVoice(db, gameId, at);
   return v;
 }

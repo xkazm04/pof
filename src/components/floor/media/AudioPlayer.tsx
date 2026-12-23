@@ -18,6 +18,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import { fitPeaks, soundTime } from './format';
 import { claimSound, releaseSound } from './soleSound';
 import { Glyph } from './Glyph';
+import { useSteady } from './useSteady';
 import styles from './AudioPlayer.module.css';
 
 export interface AudioPlayerProps {
@@ -61,6 +62,7 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
   const live = useRef({ linkedTime, onPlay, duration });
   useEffect(() => { live.current = { linkedTime, onPlay, duration }; });
   const wanted = useRef(autoPlay);
+  const address = useSteady(src, playing);
 
   useEffect(() => {
     const a = audio.current;
@@ -118,7 +120,7 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
       {tag ? <div className={styles.lineType}>{tag}</div> : null}
       <audio
         ref={audio}
-        src={src}
+        src={address}
         preload="none"
         onPlay={(e) => {
           claimSound(e.currentTarget);

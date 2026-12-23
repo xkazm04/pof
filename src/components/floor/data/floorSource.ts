@@ -24,6 +24,7 @@ import type { FloorHall, FloorL0, FloorL1, FloorL2, FloorL2Index, FloorLore } fr
 import type { FloorDirectory } from '@/lib/floor/model/directory';
 import type { PofTheme } from '@pof-std/contracts';
 import { createFloorCache, type Fetched, type ReadOpts } from './floorCache';
+import { revisionOf } from './mediaWatch';
 
 /** What a source already holds, without waiting (`undefined` = not held). */
 export interface FloorPeek {
@@ -106,7 +107,9 @@ export const apiSource: FloorSource = {
   directory: directoryOf,
   mediaUrl: (g, path, size) => {
     const art = artVersions.get(floorRoutes.theme(g));
-    return floorRoutes.media(g, path, { ...size, ...(art && path.startsWith(`${art.dir}/`) ? { v: art.v } : {}) });
+    const url = floorRoutes.media(g, path, { ...size, ...(art && path.startsWith(`${art.dir}/`) ? { v: art.v } : {}) });
+    const revision = revisionOf(g, path);
+    return revision ? `${url}&r=${revision}` : url;
   },
   peek: {
     l0: (g) => held(floorRoutes.l0(g)),

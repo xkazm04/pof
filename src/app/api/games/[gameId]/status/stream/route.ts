@@ -4,14 +4,23 @@
  * `{ type: 'heartbeat', seq }` every `UI_TIMEOUTS.sseKeepalive`. Replays buffered events with `seq > after` (or the
  * `Last-Event-ID` an EventSource sends on reconnect). The page re-reads `GET .../status` on each event; the frame
  * itself carries no status. A client disconnect unsubscribes at once. The Studio stream route is the pattern.
+ * A game that shares its folder with a built-in game reads that id's voice stores too (`FloorGame.dataIds`), so those
+ * channels are followed as well, from now on.
  */
 import type { NextRequest } from 'next/server';
 import { apiError } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { lastStatusSeq, subscribeStatus, type StatusChangedEvent } from '@/lib/game-status/events';
+import { floorGame } from '@/lib/floor/read/game';
 
 type Ctx = { params: Promise<{ gameId: string }> };
+
+/** The other ids whose stores this game's pages read. */
+function otherIds(gameId: string): string[] {
+  const game = floorGame(gameId, { snapshot: null });
+  return game.ok ? game.data.dataIds.filter((id) => id !== gameId) : [];
+}
 
 function cursorOf(req: NextRequest): number {
   const raw = new URL(req.url).searchParams.get('after') ?? req.headers.get('last-event-id') ?? '0';
@@ -43,7 +52,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
         try { controller.enqueue(encoder.encode(frame)); } catch { cleanup(); }
       };
       const send = (ev: StatusChangedEvent) => write(`id: ${ev.seq}\ndata: ${JSON.stringify(ev)}\n\n`);
-      unsubscribe = subscribeStatus(gameId, after, send);
+      const offs = [subscribeStatus(gameId, after, send), ...otherIds(gameId).map((id) => subscribeStatus(id, lastStatusSeq(id), send))];
+      unsubscribe = () => { for (const off of offs) off(); };
       heartbeat = setInterval(() => {
         write(`data: ${JSON.stringify({ type: 'heartbeat', seq: lastStatusSeq(gameId) })}\n\n`);
       }, UI_TIMEOUTS.sseKeepalive);

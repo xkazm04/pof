@@ -8,7 +8,7 @@
  * - `..`, an absolute path and a link that leaves its root are 400; a file in neither place is 404.
  * - Range: one `bytes=a-b`, `bytes=a-` or `bytes=-n` range answers 206 with `Content-Range`; an unsatisfiable or
  *   malformed range answers 416 with `Content-Range: bytes * /<size>`; several ranges are served whole (200).
- * - Every answer: `Accept-Ranges: bytes`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=300`,
+ * - Every answer: `Accept-Ranges: bytes`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=10`,
  *   `ETag` and `Last-Modified` from the file's time and size; `If-None-Match` / `If-Modified-Since` answer 304, and a
  *   Range whose `If-Range` names another version is served whole.
  * - `?v=` (a content version the page got with the model, `theme.ts` `artHeaders`): the answer is kept for good.
@@ -85,7 +85,7 @@ export async function serveMedia(gameId: string, rel: string | null, rangeHeader
     ETag: tag,
     'Last-Modified': modified.toUTCString(),
     'Accept-Ranges': 'bytes',
-    'Cache-Control': ask.v ? 'private, max-age=31536000, immutable' : 'private, max-age=300',
+    'Cache-Control': ask.v ? 'private, max-age=31536000, immutable' : 'private, max-age=10',
     'X-Content-Type-Options': 'nosniff',
   };
   if (unchanged(ask, tag, modified)) return new Response(null, { status: 304, headers });
@@ -106,4 +106,19 @@ export async function serveMedia(gameId: string, rel: string | null, rangeHeader
     status: 206,
     headers: { ...headers, 'Content-Length': String(range.end - range.start + 1), 'Content-Range': `bytes ${range.start}-${range.end}/${size}` },
   });
+}
+
+/** Most files one look answers for. */
+const STAMPS_MAX = 2000;
+
+/** `[time:size, time]` of each named media file the page may be served; the others are left out. No file is read. */
+export function mediaStamps(gameId: string, paths: readonly string[], deps: PlacesDeps = {}): Record<string, [string, number]> {
+  const files: Record<string, [string, number]> = {};
+  for (const rel of paths.slice(0, STAMPS_MAX)) {
+    if (!mediaType(rel)) continue;
+    const found = resolveGameFile(gameId, rel, deps);
+    const st = found.ok ? fs.statSync(found.data.abs, { throwIfNoEntry: false }) : undefined;
+    if (st) files[rel] = [`${st.mtimeMs}:${st.size}`, st.mtimeMs];
+  }
+  return files;
 }

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { createDesignedVoice, DEFAULT_SPEECH_MODEL, SPEECH_MODELS, synthesizeSpeech } from '@/lib/audio-gen/providers/elevenlabs-speech';
 import type { SpeechRequest, SpeechResult } from '@/lib/audio-gen/types';
+import { announceVoice } from '@/lib/voice/announce';
 import { getLine, getVoice, insertTake, listVoices, setProviderVoiceId } from '@/lib/voice/voice-db';
 import { withProfile } from '@/lib/voice/takeProfile';
 import { measureAudio, writeVoiceFile, type AudioMeasure } from '@/lib/voice/storage';
@@ -102,9 +103,11 @@ export async function generateTakes(db: Database.Database, req: TakeRequest, dep
       insertTake(db, take);
       out.push(take);
     }
+    announceVoice(db, req.gameId);
     return { ok: true, data: out };
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
+    if (out.length) announceVoice(db, req.gameId);
     return out.length ? { ok: true, data: out, stopped: `${out.length} of ${n} takes made, then: ${why}` } : { ok: false, error: why };
   }
 }

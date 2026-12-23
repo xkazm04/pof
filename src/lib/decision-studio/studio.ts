@@ -16,12 +16,15 @@
  *  - `listExplorations` hides `source` on blind rounds until the exploration is picked.
  *  - `listAnswers`      the agent's one place to gather: per exploration changed since a time, the pick, override,
  *                       owner note(s), verdicts with notes and pending "more" requests.
+ *
+ * Every write tells the open page after it committed (`announce`); a read that lands nothing tells nobody.
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
 import { logger } from '@/lib/logger';
+import { publishStatusChanged } from '@/lib/game-status/events';
 import { labelFor } from '@/lib/council/presets';
 import type { CouncilRun, CouncilRunInput, OutputKind } from '@/lib/council/types';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -130,6 +133,11 @@ function explorationRow(db: Database.Database, gameId: string, explorationId: un
   return row ?? refuse(`no exploration ${explorationId} for ${gameId}`, 404);
 }
 
+/** The committed facts of a game changed: the open page reads again. Inside a transaction the outer write says it. */
+function announce(gameId: string, at: Date = new Date()): void {
+  if (!getStudioDb().inTransaction) publishStatusChanged(gameId, at.toISOString());
+}
+
 /** Every exploration of a game, newest first (after landing any finished council runs). */
 export function listExplorations(gameId: string, filter: { dimension?: string } = {}): Exploration[] {
   if (!isWellFormedGameId(gameId)) return [];
@@ -144,7 +152,7 @@ export function listExplorations(gameId: string, filter: { dimension?: string } 
 // ── open ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function openExploration(gameId: string, dimension: string, question: string, opts: { now?: Date } = {}): StudioResult<Exploration> {
-  return guard(() => {
+  const res = guard(() => {
     gameOf(gameId);
     if (!isKnownDimension(dimension)) refuse(`unknown dimension ${JSON.stringify(dimension)}: give a decision id of the status set (e.g. "look.animation")`);
     const q = str(question, 'question', DIRECTION_MAX, true);
@@ -160,6 +168,8 @@ export function openExploration(gameId: string, dimension: string, question: str
       return toExploration(db, explorationRow(db, gameId, id));
     })();
   });
+  if (res.ok) announce(gameId, opts.now);
+  return res;
 }
 
 // ── rounds ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -297,6 +307,7 @@ export function addRound(
   if (!res.ok && createdDir) {
     try { fs.rmSync(createdDir, { recursive: true, force: true }); } catch { /* best effort */ }
   }
+  if (res.ok) announce(gameId, opts.now);
   return res;
 }
 
@@ -373,6 +384,9 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
   let reveal: string[] = [];
   let stop: string[] = [];
   let council: CouncilPlan | null = null;
+  /** The transaction changed a row: an empty submit tells the page nothing. */
+  let wrote = false;
+  const changes = () => (getStudioDb().prepare('SELECT total_changes() AS n').get() as { n: number }).n;
   const at = (opts.now ?? new Date()).toISOString();
   const res = guard((): SubmitResult => {
     gameOf(gameId);
@@ -435,6 +449,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
     }
 
     return db.transaction((): SubmitResult => {
+      const before = changes();
       const out: Omit<SubmitResult, 'exploration'> = {};
       const setVerdict = db.prepare('UPDATE studio_variants SET verdict = ? WHERE id = ?');
       const setNote = db.prepare('UPDATE studio_variants SET note = ? WHERE id = ?');
@@ -508,48 +523,54 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       }
       // Any change moves `updated_at`: the agent's answers read (`listAnswers`) is keyed on it.
       if (cleanVerdicts.length || override || note || more) db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, ex.id);
+      wrote = changes() !== before;
       return { ...out, exploration: toExploration(db, explorationRow(db, gameId, ex.id)) };
     })();
   });
   if (!res.ok) return res;
 
-  for (const runId of stop) stopCouncilRun(runId);
-  for (const runId of reveal) {
-    try { revealCouncilRun(runId); } catch (e) { logger.warn(`[decision-studio] reveal of council run ${runId} failed: ${e instanceof Error ? e.message : String(e)}`); }
-  }
-  // Assigned inside the transaction closure, which control-flow narrowing cannot see.
-  const c = council as CouncilPlan | null;
-  if (c) {
-    let started: string | null = null;
-    try {
-      fs.mkdirSync(c.input.outDir, { recursive: true });
-      const run = startCouncilRun(c.input);
-      started = run.id;
-      getStudioDb().prepare(`INSERT INTO studio_council_runs (run_id, game_id, exploration_id, round_id, direction, blind, state, note, created_at, settled_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'running', NULL, ?, NULL)`).run(run.id, gameId, res.data.exploration.id, c.roundId, c.direction, c.blind ? 1 : 0, at);
-      return { ok: true, data: { ...res.data, councilRunId: run.id } };
-    } catch (e) {
-      const why = e instanceof Error ? e.message : String(e);
-      if (started) {
-        // The seats are working but nothing would ever land them: end them rather than let them spend unseen.
-        stopCouncilRun(started);
-        return { ok: false, error: `verdicts and notes were saved, but the council run could not be recorded, so it was stopped: ${why}`, status: 500 };
-      }
-      // The owner's words must outlive the run that did not start: the agent serves them as a request instead.
-      const kept = guard(() => {
-        const id = newId('rq');
-        getStudioDb().prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)
-          VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(id, gameId, res.data.exploration.id, c.direction, c.input.brief.kind, at);
-        return id;
-      });
-      logger.warn(`[decision-studio] the council run for ${res.data.exploration.id} did not start: ${why}`);
-      if (kept.ok) return { ok: true, data: { ...res.data, roundId: undefined, requestId: kept.data, note: `the council run did not start (${why}); your direction went to the agent as a request` } };
-      // The runner throws `CouncilInputError` for an input it refuses (the caller's fault), anything else is ours.
-      const refused = e instanceof Error && e.name === 'CouncilInputError';
-      return { ok: false, error: `verdicts and notes were saved, but the council run did not start: ${why}`, status: refused ? 400 : 500 };
+  // Said once, after the council run of a `more` is recorded or its direction kept.
+  try {
+    for (const runId of stop) stopCouncilRun(runId);
+    for (const runId of reveal) {
+      try { revealCouncilRun(runId); } catch (e) { logger.warn(`[decision-studio] reveal of council run ${runId} failed: ${e instanceof Error ? e.message : String(e)}`); }
     }
+    // Assigned inside the transaction closure, which control-flow narrowing cannot see.
+    const c = council as CouncilPlan | null;
+    if (c) {
+      let started: string | null = null;
+      try {
+        fs.mkdirSync(c.input.outDir, { recursive: true });
+        const run = startCouncilRun(c.input, () => { syncRounds(gameId); });
+        started = run.id;
+        getStudioDb().prepare(`INSERT INTO studio_council_runs (run_id, game_id, exploration_id, round_id, direction, blind, state, note, created_at, settled_at)
+          VALUES (?, ?, ?, ?, ?, ?, 'running', NULL, ?, NULL)`).run(run.id, gameId, res.data.exploration.id, c.roundId, c.direction, c.blind ? 1 : 0, at);
+        return { ok: true, data: { ...res.data, councilRunId: run.id } };
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        if (started) {
+          // The seats are working but nothing would ever land them: end them rather than let them spend unseen.
+          stopCouncilRun(started);
+          return { ok: false, error: `verdicts and notes were saved, but the council run could not be recorded, so it was stopped: ${why}`, status: 500 };
+        }
+        // The owner's words must outlive the run that did not start: the agent serves them as a request instead.
+        const kept = guard(() => {
+          const id = newId('rq');
+          getStudioDb().prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(id, gameId, res.data.exploration.id, c.direction, c.input.brief.kind, at);
+          return id;
+        });
+        logger.warn(`[decision-studio] the council run for ${res.data.exploration.id} did not start: ${why}`);
+        if (kept.ok) return { ok: true, data: { ...res.data, roundId: undefined, requestId: kept.data, note: `the council run did not start (${why}); your direction went to the agent as a request` } };
+        // The runner throws `CouncilInputError` for an input it refuses (the caller's fault), anything else is ours.
+        const refused = e instanceof Error && e.name === 'CouncilInputError';
+        return { ok: false, error: `verdicts and notes were saved, but the council run did not start: ${why}`, status: refused ? 400 : 500 };
+      }
+    }
+    return res;
+  } finally {
+    if (wrote) announce(gameId, opts.now);
   }
-  return res;
 }
 
 // ── council runs -> rounds ──────────────────────────────────────────────────────────────────────────────────
@@ -606,6 +627,7 @@ function landRun(row: CouncilRunRow, run: CouncilRun, now: Date): { state: 'land
 /** Turn every finished Studio-origin council run of a game into its round. Never throws. */
 export function syncRounds(gameId: string, now: Date = new Date()): number {
   let landed = 0;
+  let settled = 0;
   try {
     const db = getStudioDb();
     const rows = db.prepare(`SELECT * FROM studio_council_runs WHERE game_id = ? AND state = 'running'`).all(gameId) as CouncilRunRow[];
@@ -616,7 +638,7 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
         logger.warn(`[decision-studio] council run ${row.run_id} could not be read: ${e instanceof Error ? e.message : String(e)}`);
         continue;
       }
-      if (!run) { settle.run('failed', 'the council run no longer exists', now.toISOString(), row.run_id); continue; }
+      if (!run) { settle.run('failed', 'the council run no longer exists', now.toISOString(), row.run_id); settled += 1; continue; }
       if (!FINISHED.has(run.state)) continue;
       try {
         // The round and its settled row are one write, so a run is never landed and then called failed.
@@ -625,17 +647,21 @@ export function syncRounds(gameId: string, now: Date = new Date()): number {
           settle.run(o.state, o.note ?? null, now.toISOString(), row.run_id);
           return o;
         })();
+        settled += 1;
         if (out.state === 'landed') landed += 1;
       } catch (e) {
         // One run that cannot be landed must not hold back the ones after it, nor block its decision for ever.
         const why = e instanceof Error ? e.message : String(e);
         logger.warn(`[decision-studio] council run ${row.run_id} could not be landed: ${why}`);
         settle.run('failed', `could not be landed: ${why}`, now.toISOString(), row.run_id);
+        settled += 1;
       }
     }
   } catch (e) {
     logger.warn(`[decision-studio] syncRounds(${gameId}) failed: ${e instanceof Error ? e.message : String(e)}`);
   }
+  // Only a run that was still open counts, so a list that the page asks for cannot make it ask again.
+  if (settled) announce(gameId, now);
   return landed;
 }
 
@@ -767,7 +793,7 @@ export function listAnswers(gameId: string, since?: string): StudioResult<Studio
 export function settleRequest(
   gameId: string, input: { id: string; state: 'done' | 'failed'; note?: string }, opts: { now?: Date } = {},
 ): StudioResult<StudioRequest> {
-  return guard(() => {
+  const res = guard(() => {
     gameOf(gameId);
     if (!input || typeof input.id !== 'string' || !input.id) refuse('id is required');
     if (input.state !== 'done' && input.state !== 'failed') refuse('state must be done or failed');
@@ -780,4 +806,6 @@ export function settleRequest(
     db.prepare('UPDATE studio_requests SET state = ?, note = ?, settled_at = ? WHERE id = ?').run(input.state, note ?? null, at, input.id);
     return toRequest(db.prepare('SELECT * FROM studio_requests WHERE id = ?').get(input.id) as RequestRow);
   });
+  if (res.ok) announce(gameId, opts.now);
+  return res;
 }

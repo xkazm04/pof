@@ -65,16 +65,17 @@ function facesOf(source: FloorSource, gameId: string, rooms: readonly { node: st
 }
 
 export function useFaces(source: FloorSource, gameId: string, lore: Lore, wanted: boolean): Faces {
-  const [got, setGot] = useState<{ gameId: string; faces: Faces } | null>(null);
-  const done = got?.gameId === gameId;
+  const [got, setGot] = useState<{ gameId: string; source: FloorSource; faces: Faces } | null>(null);
+  // A renewed source may address a picture anew: read again behind the faces on the page.
+  const mine = got?.gameId === gameId ? got : null, done = mine?.source === source;
   const nodes = useMemo(() => [...new Set([...lore.characters, ...lore.places].map((x) => x.l1?.node).filter((n): n is string => !!n))], [lore]);
   const held = useMemo(() => (wanted && !done && source.peek ? facesOf(source, gameId, nodes.map((node) => ({ node, l1: source.peek?.l1(gameId, node) }))) : NO_FACES), [source, gameId, nodes, wanted, done]);
   useEffect(() => {
     if (!wanted || done) return;
     let live = true;
     void Promise.all(nodes.map(async (node) => { const r = await source.l1(gameId, node); return { node, l1: r.ok ? r.data : null }; }))
-      .then((all) => { if (live) setGot({ gameId, faces: facesOf(source, gameId, all) }); });
+      .then((all) => { if (live) setGot({ gameId, source, faces: facesOf(source, gameId, all) }); });
     return () => { live = false; };
   }, [source, gameId, nodes, wanted, done]);
-  return done ? got.faces : held;
+  return mine ? mine.faces : held;
 }

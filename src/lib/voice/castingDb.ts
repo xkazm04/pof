@@ -7,6 +7,7 @@
  * its round, label, design seed and lineage (`parentVoiceId` = the iterated voice it was derived from).
  */
 import type Database from 'better-sqlite3';
+import { announceVoice } from '@/lib/voice/announce';
 import { castVoice, getVoice, listVoices } from '@/lib/voice/voice-db';
 import type { VoiceRow } from '@/lib/voice/types';
 
@@ -130,6 +131,7 @@ export function submitRound(db: Db, roundId: string, verdicts: readonly Submitte
     if (casts[0]) castVoice(db, casts[0].voiceId, at);
     db.prepare('UPDATE voice_cast_rounds SET status=?, ownerNote=?, closedAt=? WHERE id=?').run(casts[0] ? 'cast' : 'closed', note, at, roundId);
   })();
+  announceVoice(db, round.gameId, at);
   return { ok: true, round: getRound(db, roundId)! };
 }
 
