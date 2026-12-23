@@ -366,9 +366,16 @@ export function syncEntityLifecycle(
   catalogId: string,
   entityId: string,
 ): { record: LifecycleRecord; derived: EntityLifecycleView; changed: boolean } {
-  const derived = deriveCatalogLifecycle(catalogId, entityId)[0];
+  return persistDerived(deriveCatalogLifecycle(catalogId, entityId)[0], listArtifacts(catalogId, entityId));
+}
+
+/** Store one derived view; `arts` are that entity's artifacts (their UE assets are recorded with it). */
+function persistDerived(
+  derived: EntityLifecycleView,
+  arts: readonly { ueAssets: string[] }[],
+): { record: LifecycleRecord; derived: EntityLifecycleView; changed: boolean } {
+  const { catalogId, entityId } = derived;
   const existing = getLifecycle(catalogId, entityId);
-  const arts = listArtifacts(catalogId, entityId);
   const ueAssets = Array.from(new Set([
     ...(existing?.ueAssets ?? []),
     ...arts.flatMap((a) => a.ueAssets),
@@ -389,7 +396,10 @@ export function syncEntityLifecycle(
 
 /** Persist the derived lifecycle for every entity of a catalog. */
 export function syncCatalogLifecycle(catalogId: string): ReturnType<typeof syncEntityLifecycle>[] {
-  return deriveCatalogLifecycle(catalogId).map((v) => syncEntityLifecycle(catalogId, v.entityId));
+  const arts = new Map<string, { ueAssets: string[] }[]>();
+  for (const a of listArtifacts(catalogId)) arts.set(a.entityId, [...(arts.get(a.entityId) ?? []), a]);
+  // Persist the views already derived: re-deriving per entity walked the whole catalog once for each.
+  return deriveCatalogLifecycle(catalogId).map((v) => persistDerived(v, arts.get(v.entityId) ?? []));
 }
 
 /** Resolve the pipeline + step spec for a (catalog, step), or throw a 404 with hints. */
