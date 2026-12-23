@@ -123,6 +123,13 @@ describe('dialogue, codex and missing rooms', () => {
     expect(buildL0(game()).areas.some((a) => a.id === 'dialogue')).toBe(false);
   });
 
+  it('a line id two quests use is two rows, each addressed by its quest; every other id stays as it is', () => {
+    seed();
+    db.exec(`CREATE TABLE voice_lines (gameId TEXT, questId TEXT, lineId TEXT, speaker TEXT, text TEXT, lineClass TEXT, beatId TEXT, beatTitle TEXT, questOrder INTEGER, lineOrder INTEGER, present INTEGER NOT NULL DEFAULT 1);
+      INSERT INTO voice_lines VALUES ('${G}', 'q1', 'hello', 'ines', 'Hello.', 'story', 'b1', 'Wake', 0, 0, 1), ('${G}', 'q1', 'bye', 'ines', 'Bye.', 'story', 'b1', 'Wake', 0, 1, 1), ('${G}', 'q2', 'hello', 'odo', 'Hey.', 'story', 'b1', 'Leave', 1, 0, 1);`);
+    expect(buildL1(game(), 'dialogue')?.rows.map((r) => [r.id, r.quest])).toEqual([['q1:hello', 'q1'], ['bye', 'q1'], ['q2:hello', 'q2']]);
+  });
+
   it('folds a dialogue area into Quests: no tile of its own, its figures carried by Quests', () => {
     const area = (id: string, label: string, metric: string): FloorL0Area => ({ id, group: 'story', label, state: 'measured', metrics: [{ label: metric, value: 3 }] });
     const out = foldMergedAreas([area('quests', 'Quests', 'authored quests'), area('dialogue', 'Dialogue and voice', 'dialogue lines'), area('acts', 'Acts', 'acts')]);

@@ -14,7 +14,7 @@
  */
 import type { AchievementsPart, CoverageState, EconomyEntry, StatusSnapshot } from '@pof-std/contracts';
 import type { FloorL0Area, FloorL1, L1Coverage, Row } from '@/lib/floor/types';
-import { compact, trunc } from '../derive';
+import { compact, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { goneNote, rowPicture } from './pictures';
 import { questVoices, type VoiceState } from '../l2/questVoice';
@@ -102,13 +102,15 @@ export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'
   if (!lines.length) return null;
   const said = questVoices(game);
   const voices = voicesByCharacter(game);
+  // Two quests may use one line id: such a row is addressed by its quest too, so opening one never opens both.
+  const uses = tally(lines, (l) => l.lineId);
   const rows = lines.map((l) => {
     const text = l.text ?? undefined;
     const who = said.speaker(l.questId, l.speaker);
     const voice = said.line(l.questId, l.lineId);
     const name = text ? (text.length > 90 ? `${text.slice(0, 89).trimEnd()}\u2026` : text) : l.lineId;
     return compact({
-      id: l.lineId, name, subtitle: [who.name, l.beatTitle].filter(Boolean).join(' \u00B7 '),
+      id: uses[l.lineId] > 1 ? `${l.questId}:${l.lineId}` : l.lineId, name, subtitle: [who.name, l.beatTitle].filter(Boolean).join(' \u00B7 '),
       speaker: who.character ?? l.speaker, lineClass: l.lineClass ?? undefined, quest: l.questId, beat: l.beatTitle ?? undefined, text: trunc(text, 4000),
       takes: voice.takes || undefined, detail: { voiced: VOICE_WORDS[voice.state] },
       coverage: { written: text ? 'done' : 'missing', voiced: voice.state === 'final' ? 'done' : voice.state === 'none' ? 'missing' : 'partial', speakerCast: voiceCoverage({ ...voices.get(who.character ?? l.speaker), ...voices.get(l.speaker) }) },
