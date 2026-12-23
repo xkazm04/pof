@@ -21,4 +21,14 @@ describe('promoteWrappers', () => {
     expect(r.refused[0]).toMatchObject({ entityId: 'b-1' });
     expect(r.refused[0].reason).toContain('"botw"');
   });
+
+  it('says the first row was promoted only when it was', () => {
+    const r = promoteWrappers([wrap('twin', 'botw', 1), wrap('twin', 'botw', 2)], () => {});
+    expect(r.promoted).toEqual([]);
+    expect(r.refused.map((x) => /first row was promoted/.test(x.reason))).toEqual([false, false]);
+
+    const ok = promoteWrappers([wrap('twin', 'pof', 1), wrap('twin', 'pof', 2)], () => {});
+    expect(ok.promoted).toEqual(['twin']);
+    expect(ok.refused[0].reason).toContain('first row was promoted');
+  });
 });

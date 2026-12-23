@@ -51,7 +51,6 @@ export function promoteWrappers(wrappers: ReferenceWrapper[], upsert: EntityUpse
       report.refused.push({ entityId: w.entity.id, reason: `duplicate entity id in this promotion (${w.wrapperId}) — its source rows share a key; the first row was promoted` });
       continue;
     }
-    seen.add(`${w.catalogId}:${w.entity.id}`);
     const unsafe = jsonUnsafeKeys(w.entity);
     if (unsafe.length) {
       report.refused.push({ entityId: w.entity.id, reason: 'payload would not survive JSON persistence', unsafeKeys: unsafe });
@@ -67,6 +66,7 @@ export function promoteWrappers(wrappers: ReferenceWrapper[], upsert: EntityUpse
     const denied = guard?.(w.catalogId, w.entity.id);
     if (denied) { report.refused.push({ entityId: w.entity.id, reason: denied }); continue; }
     upsert({ catalogId: w.catalogId, entityId: w.entity.id, source: 'ingest', entity: w.entity });
+    seen.add(`${w.catalogId}:${w.entity.id}`);
     report.promoted.push(w.entity.id);
   }
   return report;
