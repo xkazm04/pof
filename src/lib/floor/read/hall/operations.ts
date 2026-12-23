@@ -37,10 +37,38 @@ function thoughtWait(state: string, reason: string | null, parts: readonly Thoug
   return { needs: parts.some((x) => x.state === 'review') ? 'approve' : 'none' };
 }
 
+type GateAnswer = Pick<InboxRow, 'kind' | 'state' | 'created_at'>;
+
+/** The owner's last answer to each failed check (`payload.gate`), the replaced ones left out. */
+function gateAnswers(db: FloorGame['db'], g: string): Map<string, GateAnswer> {
+  const out = new Map<string, GateAnswer>();
+  if (!hasTable(db, 'gs_inbox')) return out;
+  const rows = db.prepare("SELECT * FROM gs_inbox WHERE game_id = ? AND kind IN ('recheck', 'reviewed') ORDER BY created_at, rowid").all(g) as InboxRow[];
+  for (const r of rows) {
+    const gate = str(looseObject(r.payload_json)?.gate);
+    if (gate && r.settled_note !== SUPERSEDED_NOTE) out.set(gate, r);
+  }
+  return out;
+}
+
+/**
+ * How an open failed check reads after the owner answered it. The answer holds for the result it was given on: a newer
+ * failure waits for the owner again. A review closes it; a recheck is the agent's until the agent settles it.
+ */
+function gateState(a: GateAnswer | undefined, resultAt: string): Record<string, unknown> {
+  const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(resultAt) ? resultAt : `${resultAt.replace(' ', 'T')}Z`);
+  if (a && !(Date.parse(a.created_at) < t)) {
+    if (a.kind === 'reviewed') return { needs: 'none', open: false, status: 'reviewed', ownerAnswer: 'Marked reviewed', settledAt: a.created_at };
+    if (a.state === 'pending') return { needs: 'none', open: true, status: 'recheck requested', ownerAnswer: 'Recheck requested', lane: 'agent', waitingOn: 'the agent has not checked it again yet' };
+  }
+  return { needs: 'review', open: true, status: 'failing' };
+}
+
 export function buildOperations(game: FloorGame): { operations: HallOperation[]; used: Set<string> } {
   const used = new Set<string>();
   const ops: HallOperation[] = [];
   const { db, id: g } = game;
+  const answers = gateAnswers(db, g);
   const blockerRank = new Map((game.snapshot?.blockers ?? []).map((b) => [b.id, b.rank]));
 
   if (hasTable(db, 'gs_problems')) {
@@ -76,7 +104,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         waitingOn: pending ? 'the agent has not applied it yet' : undefined,
         open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,
         at: q.created_at, settledAt: q.settled_at ?? undefined,
-        links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, area: dim?.split('.')[0] }),
+        links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, gate: str(pl.gate) ? `${g}:gate:${str(pl.gate)}` : undefined, area: dim?.split('.')[0] }),
         note: q.state === 'failed' && !failedLive ? 'replaced by your later answer; nothing to do' : q.state === 'expired' ? EXPIRED_NOTE : undefined,
         src: ['db:gs_inbox'],
       }));
@@ -143,7 +171,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       const isLatest = latest.get(dim) === e.rid && !notNeeded.has(dim);
       ops.push(op({
         id: `${g}:gate:evidence-${e.rid}`, kind: 'failing-gate', subKind: 'evidence', title: trunc(e.name, 4000),
-        needs: isLatest ? 'review' : 'none', open: isLatest, status: isLatest ? 'failing' : notNeeded.has(dim) ? 'not needed' : 'superseded',
+        ...(isLatest ? gateState(answers.get(`evidence-${e.rid}`), e.at) : { needs: 'none', open: false, status: notNeeded.has(dim) ? 'not needed' : 'superseded' }),
         at: e.at, checkedAt: e.checked ?? undefined,
         links: compact({ decision: decisionId(g, dim), area: dim.split('.')[0] }),
         src: ['db:gs_evidence'],
@@ -151,7 +179,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
       used.add('db:gs_evidence');
     }
   }
-  if (game.def.manifest === 'all' && hasTable(db, 'judge_verdicts')) ops.push(...judgeGates(game, used));
+  if (game.def.manifest === 'all' && hasTable(db, 'judge_verdicts')) ops.push(...judgeGates(game, used, answers));
   return { operations: ops, used };
 }
 
@@ -161,7 +189,7 @@ interface Verdict { catalog_id: string; entity_id: string; step: string; judge: 
 const catalogName = (id: string): string => CATALOG_AREA[id]?.[1] ?? id.replace(/-/g, ' ').replace(/^\w/, (m) => m.toUpperCase());
 
 /** One operation per catalog whose latest judge verdicts condemn at least one step; staleness measured from now. */
-function judgeGates(game: FloorGame, used: Set<string>): HallOperation[] {
+function judgeGates(game: FloorGame, used: Set<string>, answers: ReadonlyMap<string, GateAnswer>): HallOperation[] {
   const rows = game.db.prepare(`SELECT j.* FROM judge_verdicts j JOIN (SELECT catalog_id, entity_id, step, max(judged_at) m FROM judge_verdicts GROUP BY 1, 2, 3) x
     ON x.catalog_id = j.catalog_id AND x.entity_id = j.entity_id AND x.step = j.step AND x.m = j.judged_at ORDER BY j.catalog_id`).all() as Verdict[];
   // Verdict times are whole seconds, so two judges may tie on one step: it is still one step, and a failure decides it.
@@ -187,7 +215,7 @@ function judgeGates(game: FloorGame, used: Set<string>): HallOperation[] {
       detail: trunc(`Worst: ${worst.entity_id} / ${worst.step} scored ${worst.score} (${worst.judge}${worst.model ? `, ${worst.model}` : ''}): ${worst.findings}`, 4000),
       failing: fails.slice(0, 200).map((v) => ({ entity: v.entity_id, step: v.step, score: v.score, judgedAt: v.judged_at })),
       passing: vs.length - fails.length,
-      needs: 'review', open: true, status: 'failing', stale: ageDays !== undefined && ageDays > 30, ageDays, at: last,
+      ...gateState(answers.get(`judge-${cat}`), last), stale: ageDays !== undefined && ageDays > 30, ageDays, at: last,
       links: { catalog: cat },
       src: ['db:judge_verdicts'],
     }));

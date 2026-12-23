@@ -44,7 +44,8 @@ export type ProblemSeverity = z.infer<typeof ProblemSeveritySchema>;
 export const ProblemStatusSchema = z.enum(['open', 'fixed']);
 export type ProblemStatus = z.infer<typeof ProblemStatusSchema>;
 
-export const InboxKindSchema = z.enum(['answer', 'decide-for-me', 'move']);
+/** `recheck` and `reviewed` answer a failed check (`payload.gate` names it); the others answer a decision or a problem. */
+export const InboxKindSchema = z.enum(['answer', 'decide-for-me', 'move', 'recheck', 'reviewed']);
 export type InboxKind = z.infer<typeof InboxKindSchema>;
 
 export const InboxStateSchema = z.enum(['pending', 'applied', 'expired', 'failed']);

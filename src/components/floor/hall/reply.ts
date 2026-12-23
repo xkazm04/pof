@@ -1,8 +1,7 @@
 /**
  * The reply bar's logic (prototype `hall.js` `changes` / `readonly` / `submitLabel`), pure: from the matter and the
  * owner's draft it decides the action, whether Confirm is enabled, and the ONE write it will send through which door,
- * with a sentence saying what that write does (shown before Enter). Where no door records an action (casting, gate
- * reviews, judge rechecks) the plan says so and Confirm stays off: nothing is pretended.
+ * with a sentence saying what that write does (shown before Enter). Where no door records an action (casting) the plan says so and Confirm stays off: nothing is pretended.
  */
 import type { HallWrite, StatusActionBody, StudioSubmitBody } from '@/lib/floor/hallWrites';
 import type { HallDecision } from '@/lib/floor/types';
@@ -61,6 +60,7 @@ export function modesOf(e: Entry): [ReplyMode, string][] {
 }
 
 const NO_NOTE = ' Your note is not sent with it.';
+/** The tail of an operation's Hall id: a problem's own id, or the name of a failed check. */
 const problemIdOf = (e: Entry) => (e.op ? e.op.id.slice(e.op.id.lastIndexOf(':') + 1) : '');
 
 function submitBody(e: Entry, q: Draft, extra: Partial<StudioSubmitBody>): StudioSubmitBody {
@@ -94,8 +94,13 @@ export function planOf(e: Entry, q: Draft): ReplyPlan {
         says: `Enter records "${choice.title}" for this conflict. The agent applies it.${note ? NO_NOTE : ''}` };
     }
     if (e.gate || e.stale) {
-      const lbl = q.pick === 'review' ? 'Mark reviewed' : q.pick === 'recheck' ? 'Request recheck' : 'Confirm review';
-      return none(lbl, 'A review or a recheck cannot be recorded from the Hall yet. The verdict stays on record.');
+      const kind = q.pick === 'review' ? 'reviewed' : q.pick === 'recheck' ? 'recheck' : undefined;
+      if (!kind) return none('Confirm review', 'Choose 1 or 2 first.');
+      const seen = e.op?.id.includes(':gate:judge-') ? e.op.at : undefined;
+      return { label: kind === 'recheck' ? 'Request recheck' : 'Mark reviewed', valid: true,
+        write: { door: 'status/actions', body: { kind, gate: problemIdOf(e), ...(seen ? { seen } : {}) }, says: '' },
+        says: (kind === 'recheck' ? 'Enter asks the agent for a fresh result. This one stays on record.'
+          : 'Enter marks this result reviewed. It stays on record, and only a newer failure comes back to you.') + (note ? NO_NOTE : '') };
     }
     return none('Confirm', 'This cannot be answered from the Hall yet.');
   }

@@ -37,14 +37,14 @@ describe('HallApp', () => {
     expect(text(c, '[data-testid="hall-says"]')).toMatch(/Choose 1 or 2 first/);
   });
 
-  it('Pillars of Fortune has no decision source and says so; its stale reviews have no door', async () => {
+  it('Pillars of Fortune has no decision source and says so; its stale reviews take a recheck', async () => {
     const { container: c } = mount('pof');
     await ready(c);
     expect(c.textContent).toContain('No decision source');
     expect(c.querySelector('[data-role="hall-evidence"]')).not.toBeNull();
     key('1');
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/cannot be recorded from the Hall yet/);
-    expect((c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(text(c, '[data-testid="hall-says"]')).toBe('Enter asks the agent for a fresh result. This one stays on record.');
+    expect((c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('keyboard: 1 chooses, the reply says the write, Enter sends it through status/actions with the gate header', async () => {

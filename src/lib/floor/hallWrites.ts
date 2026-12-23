@@ -26,11 +26,14 @@ export const hallDoors = {
 
 export type HallDoor = 'status/actions' | 'studio/submit' | 'studio/handoff';
 
-/** `POST .../status/actions` body (`OwnerAction`): exactly one of `dimension` or `problemId`. */
+/** `POST .../status/actions` body (`OwnerAction`): exactly one of `dimension`, `problemId` or `gate` (a failed check). */
 export interface StatusActionBody {
-  kind: 'answer' | 'decide-for-me' | 'move';
+  kind: 'answer' | 'decide-for-me' | 'move' | 'recheck' | 'reviewed';
   dimension?: string;
   problemId?: string;
+  gate?: string;
+  /** A judge review: the time of the newest failure on the page, so a newer one is never answered unread. */
+  seen?: string;
   value?: string;
   choice?: string;
 }

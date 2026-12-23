@@ -22,11 +22,12 @@ import {
   type DecisionState, type HistoryKind, type InboxKind, type Milestone, type ProblemAction, type ViewBlock,
 } from '@pof-std/contracts';
 import { z } from 'zod';
+import { builtInGame } from '@/lib/games/registry';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
 import { AssetMediaSchema } from './assetMedia';
 import {
-  ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type InboxRow, type ProblemRow,
+  ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type EvidenceRow, type InboxRow, type ProblemRow,
 } from './statusDb';
 
 export interface WriteOpts {
@@ -591,11 +592,69 @@ export interface OwnerAction {
   value?: string;
   /** `answer` on a problem: one of its action's choice labels. */
   choice?: string;
+  /** `recheck` / `reviewed`: the failed check, `evidence-<row>` or `judge-<catalog>` (the tail of its Hall id). */
+  gate?: string;
+  /** `recheck` / `reviewed` on a judge review: the time of the newest failure the owner read. Refused when there is a newer one. */
+  seen?: string;
   /** `move` to confirmed or locked: the draft the owner read. It becomes the answer; refused when the stored draft is another. */
   draft?: string;
 }
 
 export const OWNER_MOVES = ['open', 'confirmed', 'locked', 'na'] as const;
+
+export const GATE_KINDS = ['recheck', 'reviewed'] as const;
+export type GateKind = (typeof GATE_KINDS)[number];
+export const isGateKind = (k: unknown): k is GateKind => (GATE_KINDS as readonly unknown[]).includes(k);
+
+interface FailedCheck { title: string; dimension?: string; catalog?: string }
+
+/** The failed check a gate id names, when it still is the newest result; else a refusal that says what changed. */
+function failedCheck(db: Database.Database, gameId: string, gate: string, seen: string | undefined): FailedCheck {
+  const [, sort, key] = /^(evidence|judge)-(.+)$/.exec(gate) ?? refuse('gate must be evidence-<row> or judge-<catalog>');
+  if (sort === 'evidence') {
+    const e = db.prepare('SELECT rowid AS rid, * FROM gs_evidence WHERE game_id = ? AND rowid = ?').get(gameId, Number(key)) as (EvidenceRow & { rid: number }) | undefined;
+    if (!e) refuse(`no check ${JSON.stringify(gate)} for ${gameId}`, 404);
+    if (e.passed) refuse('that check passed; there is nothing to review', 409);
+    const newest = db.prepare('SELECT rowid AS rid FROM gs_evidence WHERE game_id = ? AND dimension = ? ORDER BY at DESC, rowid DESC LIMIT 1').get(gameId, e.dimension) as { rid: number };
+    if (newest.rid !== e.rid) refuse('there is a newer result for this check; read it first', 409);
+    return { title: e.name, dimension: currentDimensionId(e.dimension) };
+  }
+  if (builtInGame(gameId)?.manifest !== 'all' || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'judge_verdicts'").get()) refuse(`${gameId} has no judge reviews`, 404);
+  const f = db.prepare(`SELECT count(*) AS n, max(j.judged_at) AS last FROM judge_verdicts j WHERE j.catalog_id = ? AND j.verdict = 'fail' AND j.judged_at =
+    (SELECT max(m.judged_at) FROM judge_verdicts m WHERE m.catalog_id = j.catalog_id AND m.entity_id = j.entity_id AND m.step = j.step)`).get(key) as { n: number; last: string | null };
+  if (!f.n) refuse(`no judged step of ${key} fails now; there is nothing to review`, 409);
+  if (seen !== undefined && seen !== f.last) refuse('there is a newer judge review; read it first', 409);
+  return { title: `the judge review of ${key}`, catalog: key };
+}
+
+/** The owner's answer to a failed check: ask for a fresh result, or mark it reviewed. The stored result never changes. */
+function recordGateAction(db: Database.Database, gameId: string, at: string, kind: GateKind, input: OwnerAction): { inboxId: string; supersededId?: string; historyId: number } {
+  if (input.dimension !== undefined || input.problemId !== undefined) refuse('a check is named by gate alone');
+  const gate = text(input.gate, 'gate', true);
+  const c = failedCheck(db, gameId, gate, text(input.seen, 'seen'));
+  const old = db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND kind IN ('recheck', 'reviewed') AND json_extract(payload_json, '$.gate') = ?`).all(gameId, gate) as { id: string }[];
+  const payload = { gate, check: c.title, ...(c.catalog ? { catalog: c.catalog } : {}), applied: kind === 'recheck' ? `Asked for a recheck: ${c.title}` : `Marked reviewed: ${c.title}` };
+  const inboxId = queueClick(db, gameId, at, { kind, dimension: c.dimension, payload, superseded: old.map((s) => s.id) });
+  // PoF's own judge reviews exist without a project status: the click must not onboard one.
+  if (hasStatus(db, gameId)) touchMeta(db, gameId, at);
+  const historyId = appendHistory(db, gameId, at, {
+    who: DECIDED_BY_OWNER, kind: 'owner-action', dimension: c.dimension,
+    what: kind === 'recheck' ? `You asked for a recheck: ${c.title}` : `You marked a failed check reviewed: ${c.title}`,
+  });
+  return { inboxId, historyId, ...(old[0] ? { supersededId: old[0].id } : {}) };
+}
+
+/** One pending click for the agent; the still-pending clicks it replaces are settled as superseded. */
+function queueClick(db: Database.Database, gameId: string, at: string, c: { kind: InboxKind; dimension?: string; problemId?: string; payload: Record<string, unknown>; superseded: string[] }): string {
+  for (const id of c.superseded) {
+    db.prepare(`UPDATE gs_inbox SET state = 'failed', settled_at = ?, settled_note = ? WHERE id = ? AND state = 'pending'`).run(at, SUPERSEDED_NOTE, id);
+  }
+  const inboxId = randomUUID();
+  const expiresAt = new Date(Date.parse(at) + INBOX_TTL_MS).toISOString();
+  db.prepare(`INSERT INTO gs_inbox (id, game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(inboxId, gameId, at, c.kind, c.dimension ?? null, c.problemId ?? null, JSON.stringify(c.payload), expiresAt);
+  return inboxId;
+}
 
 /**
  * The UI click. In ONE transaction: the decision change (when the click makes one), a history line, and a pending
@@ -605,7 +664,8 @@ export const OWNER_MOVES = ['open', 'confirmed', 'locked', 'na'] as const;
 export function recordOwnerAction(gameId: string, input: OwnerAction, opts: WriteOpts = {}): WriteResult<{ inboxId: string; supersededId?: string; historyId: number }> {
   return run(gameId, opts, (db, at) => {
     const kind = input?.kind;
-    if (kind !== 'answer' && kind !== 'decide-for-me' && kind !== 'move') refuse('kind must be answer, decide-for-me or move');
+    if (isGateKind(kind)) return { value: recordGateAction(db, gameId, at, kind, input), changed: true };
+    if (kind !== 'answer' && kind !== 'decide-for-me' && kind !== 'move') refuse('kind must be answer, decide-for-me, move, recheck or reviewed');
     if (!hasStatus(db, gameId)) refuse(`${gameId} has no status yet; nothing to act on`, 404);
     const hasDim = input.dimension !== undefined;
     const hasProblem = input.problemId !== undefined;
@@ -678,14 +738,8 @@ export function recordOwnerAction(gameId: string, input: OwnerAction, opts: Writ
 
     const superseded = (problemId
       ? db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND problem_id = ?`).all(gameId, problemId)
-      : db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND dimension = ? AND problem_id IS NULL`).all(gameId, dimension)) as { id: string }[];
-    for (const s of superseded) {
-      db.prepare(`UPDATE gs_inbox SET state = 'failed', settled_at = ?, settled_note = ? WHERE id = ? AND state = 'pending'`).run(at, SUPERSEDED_NOTE, s.id);
-    }
-    const inboxId = randomUUID();
-    const expiresAt = new Date(Date.parse(at) + INBOX_TTL_MS).toISOString();
-    db.prepare(`INSERT INTO gs_inbox (id, game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(inboxId, gameId, at, kind, problemId ? null : dimension ?? null, problemId ?? null, JSON.stringify(payload), expiresAt);
+      : db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND dimension = ? AND problem_id IS NULL AND kind NOT IN ('recheck', 'reviewed')`).all(gameId, dimension)) as { id: string }[];
+    const inboxId = queueClick(db, gameId, at, { kind, dimension: problemId ? undefined : dimension, problemId, payload, superseded: superseded.map((s) => s.id) });
     touchMeta(db, gameId, at);
     const historyId = appendHistory(db, gameId, at, line);
     return { value: { inboxId, historyId, ...(superseded[0] ? { supersededId: superseded[0].id } : {}) }, changed: true };

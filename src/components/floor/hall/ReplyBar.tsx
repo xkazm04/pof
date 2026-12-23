@@ -37,7 +37,7 @@ export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function 
           {recorded || e.answered ? (
             <>
               <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onAgain}><Icon name="reset" size={16} /> Answer again</button>
-              <span className={ui.by}>{recorded ? `Recorded · ${recorded}` : `${e.answered}. The agent has not applied it yet; a new answer replaces it.`}</span>
+              <span className={ui.by}>{recorded ? `Recorded · ${recorded}` : `${e.answered}. ${e.op?.status === 'reviewed' ? 'Only a newer failure comes back to you.' : 'The agent has not applied it yet; a new answer replaces it.'}`}</span>
             </>
           ) : e.kind === 'decision' ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onMode('own')}><Icon name="note" /> Revise answer</button>
               : linked ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onJump(linked)}>Open the decision <Icon name="ext" /></button>

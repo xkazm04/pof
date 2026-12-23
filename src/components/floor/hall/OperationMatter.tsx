@@ -166,7 +166,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
 
 export function OperationMatter(p: MatterProps) {
   if (p.e.stale) return <Judge {...p} />;
-  if (p.e.gate && p.e.op?.open) return <Evidence {...p} />;
+  if (p.e.gate && (p.e.op?.open || p.e.answered)) return <Evidence {...p} />;
   return <Generic {...p} />;
 }
 

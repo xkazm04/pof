@@ -40,13 +40,24 @@ describe('the reply plan: which door, and what it says before Enter', () => {
       .toEqual(expect.objectContaining({ body: { kind: 'answer', dimension: e.decision.dimension, value: 'Mine' } }));
   });
 
-  it('casting and gate reviews say no door records them, and send nothing', () => {
+  it('a failed check takes a recheck or a review, through the status door, naming the result that was read', () => {
+    const judge = pof.ops.find((x) => x.op?.id.includes(':gate:judge-') && x.op.open);
+    if (!judge?.op) throw new Error('fixture judge review missing');
+    const gate = judge.op.id.split(':').at(-1);
+    expect(finalPlan(judge, newDraft(judge))).toMatchObject({ valid: false, write: null });
+    expect(finalPlan(judge, { ...newDraft(judge), pick: 'recheck' })).toMatchObject({
+      valid: true, label: 'Request recheck', write: { door: 'status/actions', body: { kind: 'recheck', gate, seen: judge.op.at } },
+    });
+    expect(finalPlan(judge, { ...newDraft(judge), pick: 'review' })).toMatchObject({
+      valid: true, label: 'Mark reviewed', write: { door: 'status/actions', body: { kind: 'reviewed', gate } },
+    });
+  });
+
+  it('casting says no door records it, and sends nothing', () => {
     const v = rtai.voices[0];
     const plan = finalPlan(v, { ...newDraft(v), pick: v.voiceRounds[0]?.takes[0]?.id ?? '' });
     expect(plan.valid).toBe(false);
     expect(plan.write).toBeNull();
-    const judge = pof.ops[0];
-    expect(finalPlan(judge, { ...newDraft(judge), pick: 'recheck' })).toEqual(expect.objectContaining({ valid: false, write: null, label: 'Request recheck' }));
   });
 });
 

@@ -93,7 +93,7 @@ export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas
       ) : null}
       {!v.search && stale ? (
         <div className={css.bulk}>
-          <button type="button" className={`${ui.btn} ${ui.bordered}`} disabled title="A recheck cannot be requested from the Hall yet">
+          <button type="button" className={`${ui.btn} ${ui.bordered}`} disabled title="Open a review to request its recheck">
             <Icon name="reset" size={16} /> Request rechecks
           </button>
         </div>

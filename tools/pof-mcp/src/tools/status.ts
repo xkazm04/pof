@@ -176,6 +176,26 @@ export function phraseInboxItem(item: Rec, snap?: unknown): Rec {
   const problemId = str(item.problemId);
   const base = { id, kind: item.kind, createdAt: item.createdAt, expiresAt: item.expiresAt };
 
+  if (item.kind === 'recheck' || item.kind === 'reviewed') {
+    const catalog = str(p.catalog);
+    const check = catalog ? `the judge review of catalog "${catalog}"` : `the check "${String(p.check ?? p.gate ?? '')}"${dimension ? ` (${dimension})` : ''}`;
+    const target = { gate: p.gate, ...(dimension ? { dimension } : {}), ...(catalog ? { catalog } : {}) };
+    if (item.kind === 'reviewed') {
+      return {
+        ...base, target,
+        said: `The owner read ${check}, which failed, and leaves the result on record.`,
+        todo: `Do not raise this result again; a new failing result is a new matter. ${ack}`,
+      };
+    }
+    return {
+      ...base, target,
+      said: `The owner asked for a fresh result of ${check}, which failed.`,
+      todo: (catalog
+        ? 'Fix what the findings name if you can, then judge the failed steps again so new verdicts are stored; '
+        : `Run that check again and record what it says now with poof_status_write { op: "addEvidence", dimension: "${dimension ?? ''}", name, passed, runRef }, also when it still fails; `) + ack,
+    };
+  }
+
   if (problemId) {
     const b = arr(s.blockers).find((x) => isObj(x) && x.id === problemId) as Rec | undefined;
     const name = b?.title ? `problem ${problemId} "${String(b.title)}"` : `problem ${problemId}`;

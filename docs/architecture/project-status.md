@@ -141,12 +141,18 @@ when that room is open) or a dimension id (the hall when that decision is open, 
 ## The click -> inbox -> agent loop
 
 1. The page fetches `GET .../status/gate` (browser only) and holds the token.
-2. A click posts `POST .../status/actions` with `x-poof-gate: <token>` and `{ kind, dimension? | problemId?, value?, choice?, draft? }`.
+2. A click posts `POST .../status/actions` with `x-poof-gate: <token>` and `{ kind, dimension? | problemId? | gate?, value?, choice?, draft?, seen? }`.
    `recordOwnerAction` commits, in **one transaction**: the decision change, an `owner-action` history line, and a
    `pending` inbox item (`expires_at` = now + 7 days). A still-pending item for the same decision (or problem) is
    settled `failed` with the note `superseded`, so exactly one click per target waits.
    - `answer` + dimension + `value`: the owner's answer, `confirmed` (a locked decision stays locked), decided by `you`.
    - `answer` + problemId + `choice`: one of the problem's `action.choices` labels; the problem itself is unchanged.
+   - `recheck` / `reviewed` + `gate` (`evidence-<row>` or `judge-<catalog>`, the tail of the check's Hall id): the
+     owner's answer to a failed check. The stored result never changes. The item's `payload.gate` names the check, a
+     newer click on the same check replaces a pending one, and an answer on its decision does not. Refused 409 when
+     the check has a newer result (`seen` = the judged time the page showed). In the Hall a recheck is with the agent
+     until it is settled, then the check waits for the owner again; a review closes it until a newer failure.
+     `poof_inbox` phrases both for the agent.
    - `decide-for-me`: with a proposal, the proposal is confirmed (decided by `Claude Code`); without one, only the inbox item.
    - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision. Confirming a
      proposed decision makes its draft the answer, also when an earlier answer is still stored. `draft` is the text the

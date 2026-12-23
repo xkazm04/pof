@@ -359,6 +359,13 @@ test('each kind of click is phrased with what the owner did and what to do next'
   assert.match(String(choice.todo), /op: "fixProblem", id: "p-build"/);
   assert.deepEqual(choice.target, { problemId: 'p-build', title: 'Build is red', dimension: 'tech.item5' });
 
+  const recheck = phraseInboxItem(item({ kind: 'recheck', dimension: 'play.item1', payload: { gate: 'evidence-4', check: 'Balance run', applied: 'Asked for a recheck: Balance run' } }), snap);
+  assert.equal(recheck.said, 'The owner asked for a fresh result of the check "Balance run" (play.item1), which failed.');
+  assert.match(String(recheck.todo), /op: "addEvidence", dimension: "play.item1".*poof_inbox_ack/);
+  const reviewed = phraseInboxItem(item({ kind: 'reviewed', payload: { gate: 'judge-zones', check: 'the judge review of zones', catalog: 'zones', applied: 'Marked reviewed' } }), snap);
+  assert.equal(reviewed.said, 'The owner read the judge review of catalog "zones", which failed, and leaves the result on record.');
+  assert.match(String(reviewed.todo), /Do not raise this result again/);
+
   const decideProblem = phraseInboxItem(item({ kind: 'decide-for-me', problemId: 'p-doc', payload: { applied: 'Asked Claude Code to decide' } }), snap);
   assert.match(String(decideProblem.said), /decide how to handle problem p-doc "Pitch differs"/);
 });

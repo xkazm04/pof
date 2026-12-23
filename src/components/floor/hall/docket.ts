@@ -43,7 +43,7 @@ export interface Entry {
   /** The character to open in the game's Voice room; absent when the game has no such room. */
   castIn?: string;
   op?: HallOperation; linkedId?: string; otherId?: string; choices: Choice[];
-  /** The owner's choice on this problem that the agent has not applied yet, in the door's words. */
+  /** What the owner already answered here, in the door's words: a choice the agent has not applied yet, or a failed check. */
   answered?: string;
 }
 
@@ -233,7 +233,7 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
       ...base, id: o.id, kind: 'op', urlKind: 'operation', name, sub, state: word, area: str(links.area), gate, stale,
       bucket: conflict ? 'Conflicting answers' : stale ? 'Stale judge reviews' : gate ? 'Checks to review' : word,
       rank: conflict ? (atNum(at(o, 'urgency'), 'rank') ?? 10) / 10 : 1,
-      waiting: o.open && o.needs !== 'none' && !click, answered: click?.title, pic: conflict ? coverOf(choices[0]?.study)?.path : linked?.pic,
+      waiting: o.open && o.needs !== 'none' && !click, answered: click?.title ?? atStr(o, 'ownerAnswer'), pic: conflict ? coverOf(choices[0]?.study)?.path : linked?.pic,
       symbol: (() => { const a = l0Links[0] ? roomOf(c, l0Links[0]) : undefined; return a ? symbolFor(a) : linked?.symbol ?? 'agent'; })(),
       op: o, linkedId, otherId: other?.id, choices,
     }, l0Links, o);
@@ -264,11 +264,19 @@ export function pendingDecisions(d: Docket, decided: ReadonlySet<string>): numbe
 /** What the session recorded on one item. */
 export interface Recorded { entryId: string; action: string; at: string; decides: boolean }
 
+/** When a failed check's newest result came in. The judge's store writes UTC times without a zone. */
+const resultTime = (e: Entry) => {
+  const at = e.op?.at ?? '';
+  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(at) ? at : `${at.replace(' ', 'T')}Z`);
+};
+
 /** The game moved past what was sent: a newer round or draft to look at, or a click the agent could not apply. */
 function cameBack(d: Docket, e: Entry, sentAt: number): boolean {
   if (e.fresh && Date.parse(e.rounds.at(-1)?.createdAt ?? '') > sentAt) return true;
   if (e.decision?.proposal && !e.decision.settled && Date.parse(atStr(e.decision, 'updatedAt') ?? '') > sentAt) return true;
-  return d.ops.some((o) => o.op?.kind === 'inbox' && atStr(o.op.links, 'problem') === e.id && (o.op.status === 'failed' || o.op.status === 'expired')
+  // A failed check waits again: its answer ran out, or a newer failure came in.
+  if (e.gate && e.waiting && resultTime(e) > sentAt) return true;
+  return d.ops.some((o) => o.op?.kind === 'inbox' && (atStr(o.op.links, 'problem') === e.id || atStr(o.op.links, 'gate') === e.id) && (o.op.status === 'failed' || o.op.status === 'expired')
     && atStr(o.op, 'settledNote') !== 'superseded' && Date.parse(o.op.at ?? '') >= sentAt);
 }
 
