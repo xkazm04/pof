@@ -1,5 +1,6 @@
 # PoF: Blender headless — import ARDY BVH, render a filmstrip (scramble check), export FBX.
-# Usage: blender --background --python pof_bvh_blender.py -- <in.bvh> <out.fbx> <strip.png>
+# Usage: blender --background --python-exit-code 1 --python pof_bvh_blender.py -- <in.bvh> <out.fbx> <strip.png>
+# Always pass --python-exit-code 1: Blender exits 0 after a script exception by default.
 import math
 import os
 import sys
@@ -20,6 +21,13 @@ bpy.ops.import_anim.bvh(
 )
 arm = bpy.context.object
 scene = bpy.context.scene
+act = arm.animation_data.action if arm.animation_data else None
+if act is None:
+    print("POF_RENDER_ERROR=no animation action on the imported armature")
+    sys.exit(1)
+# Clamp to the clip before anything reads the range: the importer can leave frame_end at the
+# default 250, and both the tiles and the FBX bake would then hold the frozen last pose.
+scene.frame_start, scene.frame_end = int(act.frame_range[0]), int(act.frame_range[1])
 n_frames = scene.frame_end - scene.frame_start + 1
 
 # --- filmstrip: 6 frames, OpenGL-free stills via EEVEE
@@ -85,9 +93,6 @@ bpy.ops.object.select_all(action="DESELECT")
 arm.select_set(True)
 proxy.select_set(True)  # the skinned mesh must be IN the export or UE sees no skeletal mesh
 bpy.context.view_layer.objects.active = arm
-# clamp the bake range to the actual clip (BVH import leaves scene_end at the default 250)
-act = arm.animation_data.action
-scene.frame_start, scene.frame_end = int(act.frame_range[0]), int(act.frame_range[1])
 bpy.ops.export_scene.fbx(
     filepath=fbx_path,
     use_selection=True,
