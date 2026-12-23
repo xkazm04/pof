@@ -91,6 +91,13 @@ export function useRoomKeys(a: RoomKeyActions): void {
       const at = all.findIndex((x) => x === inRail());
       if (at >= 0) all[at + step]?.focus();
     };
+    /** An act's beats and quests, likewise. */
+    const inMarks = () => { const el = active(); return el instanceof HTMLElement && el.matches('[data-mark]') && here() ? el : null; };
+    const moveMark = (step: 1 | -1): Run => () => {
+      const all = [...(inMarks()?.closest('[data-marks]')?.querySelectorAll<HTMLElement>('[data-mark]') ?? [])];
+      const at = all.findIndex((x) => x === inMarks());
+      if (at >= 0) all[at + step]?.focus();
+    };
     const when = (ok: () => boolean, run: Run): Run | undefined => (ok() ? run : undefined);
     return {
       get 'room.back'() {
@@ -103,8 +110,8 @@ export function useRoomKeys(a: RoomKeyActions): void {
       },
       get 'room.up'() { return slider() ? () => live.current.strip.current?.step(1) : inRail() ? moveRail(-1) : row() ? moveRow(-columns()) : enterList(); },
       get 'room.down'() { return slider() ? () => live.current.strip.current?.step(-1) : inRail() ? moveRail(1) : row() ? moveRow(columns()) : enterList(); },
-      get 'room.stripNext'() { return slider() ? () => live.current.strip.current?.step(1) : grid() ? moveRow(1) : undefined; },
-      get 'room.stripPrev'() { return slider() ? () => live.current.strip.current?.step(-1) : grid() ? moveRow(-1) : undefined; },
+      get 'room.stripNext'() { return slider() ? () => live.current.strip.current?.step(1) : grid() ? moveRow(1) : inMarks() ? moveMark(1) : undefined; },
+      get 'room.stripPrev'() { return slider() ? () => live.current.strip.current?.step(-1) : grid() ? moveRow(-1) : inMarks() ? moveMark(-1) : undefined; },
       get 'room.stripStart'() { return slider() ? () => live.current.strip.current?.ends('start') : row() ? toEnd(false) : undefined; },
       get 'room.stripEnd'() { return slider() ? () => live.current.strip.current?.ends('end') : row() ? toEnd(true) : undefined; },
       get 'room.open'() {

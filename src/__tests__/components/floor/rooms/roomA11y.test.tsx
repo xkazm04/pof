@@ -53,6 +53,26 @@ describe('the arrows and End reach every record', () => {
   });
 });
 
+describe('an act list by Tab', () => {
+  it('each act is three stops however many beats it has; the arrows walk the beats', async () => {
+    const { c } = await open('acts', '', serve('acts', (x) => {
+      const head = x.rows.find((r) => r.kind === 'act') as FloorL1['rows'][number], beat = x.rows.find((r) => r.kind !== 'act') as FloorL1['rows'][number];
+      const more = ['act2', 'act3'].flatMap((a) => [{ ...head, id: a, act: a, name: a }, ...Array.from({ length: 12 }, (_, i) => ({ ...beat, id: `${a}-${i}`, act: a }))]);
+      return { ...x, rows: [...x.rows, ...more] };
+    }));
+    const line = all(c, '[data-role="l1-act"]')[1].parentElement as HTMLElement, stops = () => all(line, 'a, button').filter((x) => x.tabIndex === 0);
+    expect(all(line, 'a, button').length).toBe(14);
+    expect(stops()).toHaveLength(3);
+    act(() => stops()[1].focus());
+    const from = document.activeElement;
+    key('ArrowRight');
+    expect(document.activeElement).toBe(from?.nextElementSibling);
+    expect(stops()).toHaveLength(3);
+    key('ArrowLeft');
+    expect(document.activeElement).toBe(from);
+  });
+});
+
 describe('what is on is said', () => {
   it('a figure that filters the room says whether it is pressed', () => {
     const { container: c } = render(<MastKpis items={[{ key: 'misses', n: '2', label: 'Misses' }, { key: 'meets', n: '5', label: 'Meets' }]} picked="misses" onPick={vi.fn()} />);

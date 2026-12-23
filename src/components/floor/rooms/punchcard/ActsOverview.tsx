@@ -1,8 +1,11 @@
+'use client';
+
 /**
  * A story room's acts: one line per act with its number, title and summary, the sequence of its beats and quests in
  * source order (each a mark that opens its record, or finds its row), and how much of it is done. The act's
  * line opens its quest map where it has one; the count lists the act's records.
  */
+import { useState, type ReactNode } from 'react';
 import type { Entry, RoomIndex } from '../model/catalog';
 import { rollupEntry } from '../model/catalog';
 import { progressOf } from '../model/progress';
@@ -22,6 +25,12 @@ export interface ActsOverviewProps {
   onOpen: (d: Entry) => void;
   onAct: (act: string) => void;
   onBeat: (d: Entry) => void;
+}
+
+/** An act's marks are one tab stop: the arrows walk them (`room.stripNext`, `room.stripPrev`). */
+function Sequence({ children }: { children: (stop: number, onStop: (i: number) => void) => ReactNode }) {
+  const [stop, setStop] = useState(0);
+  return <div className={s.sequence} data-marks="">{children(stop, setStop)}</div>;
 }
 
 export function ActsOverview({ idx, acts, ctx, onOpen, onAct, onBeat }: ActsOverviewProps) {
@@ -51,18 +60,19 @@ export function ActsOverview({ idx, acts, ctx, onOpen, onAct, onBeat }: ActsOver
           return (
             <div key={d.id} className={s.line} data-key={d.index}>
               {href ? <RecordLink {...cell} href={href} onOpen={() => onOpen(d)}>{title}</RecordLink> : <button type="button" {...cell} onClick={() => onAct(act)}>{title}</button>}
-              <div className={s.sequence}>
-                {children.map((x) => {
+              <Sequence>
+                {(stop, onStop) => children.map((x, j) => {
                   const st = rollupEntry(x);
                   const to = ctx.hrefOf(x);
                   const mark = {
+                    'data-mark': '', tabIndex: j === (stop < children.length ? stop : 0) ? 0 : -1, onFocus: () => onStop(j),
                     'data-state': st, 'aria-label': `${x.name}, ${COVERAGE_STATE[st].word}`, 'data-kind': String(x.row.kind ?? ''),
                     'data-hint': `${x.name}\n${COVERAGE_STATE[st].word} \u00B7 ${describeEntry(x, ctx)}`,
                   };
                   return to ? <RecordLink key={x.id} {...mark} href={to} onOpen={() => onOpen(x)}><StateDot state={st} /></RecordLink>
                     : <button key={x.id} type="button" {...mark} onClick={() => onBeat(x)}><StateDot state={st} /></button>;
                 })}
-              </div>
+              </Sequence>
               <button
                 type="button"
                 className={s.count}
