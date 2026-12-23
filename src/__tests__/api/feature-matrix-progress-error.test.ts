@@ -31,6 +31,10 @@ function tmp(): string {
 }
 
 describe('feature-matrix/progress failed reads', () => {
+  it('counts no features for a name every object has', async () => {
+    expect((await (await GET(get('C:/p', 'constructor'))).json()).data).toEqual({ scanned: 0, total: 0 });
+  });
+
   it('answers an error (not success zeros) when the filesystem throws', async () => {
     vi.spyOn(fs, 'existsSync').mockImplementation(() => { throw new Error('EACCES'); });
     const res = await GET(get('C:/p'));

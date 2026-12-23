@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
     const root = checkLocalPath(projectPath, 'projectPath');
     if (!root.ok) return apiError(root.error, 400);
 
-    const defs = MODULE_FEATURE_DEFINITIONS[moduleId as SubModuleId] ?? [];
+    // hasOwn: a name every object inherits (`constructor`) is not a module.
+    const defs = Object.hasOwn(MODULE_FEATURE_DEFINITIONS, moduleId) ? MODULE_FEATURE_DEFINITIONS[moduleId as SubModuleId] ?? [] : [];
     const total = defs.length;
 
     if (total === 0) {
