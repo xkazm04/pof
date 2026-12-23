@@ -69,6 +69,7 @@ export interface TargetHealth {
   builds: number;
   /** Percentage 0–100. */
   successRate: number;
+  /** Over successful builds only, like the summary: a build that failed early is not a fast one. */
   avgDurationMs: number | null;
   maxDurationMs: number | null;
   /** Status of the most recent build for this target. */
@@ -203,7 +204,7 @@ export function rankTargetsByDuration(builds: HealthBuild[]): TargetHealth[] {
   const targets: TargetHealth[] = [];
   for (const [targetName, group] of byTarget) {
     const chronological = sortChronological(group);
-    const durations = group.map((b) => b.durationMs).filter((d): d is number => d != null);
+    const durations = group.filter((b) => b.status === 'success').map((b) => b.durationMs).filter((d): d is number => d != null);
     const successCount = group.filter((b) => b.status === 'success').length;
     targets.push({
       targetName,
