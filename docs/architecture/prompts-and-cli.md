@@ -616,15 +616,18 @@ and waits for it — `awaitCallback` (one-shot propose/refine/step), batch revie
 (`/api/feature-matrix/batch-review`) and the deep-eval job's executor — settles through
 `settleExecution(executionId, { expect: 'callback' | 'end', timeoutMs?, signal? })`. It never
 rejects: it returns `Result<{ text, callback }, { reason, message }>` with a closed reason
-union `no-callback | timeout | cancelled | exit-nonzero | error-result | spawn-error |
+union `no-callback | no-result | timeout | cancelled | exit-nonzero | error-result | spawn-error |
 not-found`. It reads the execution's event backlog and status at subscribe time (a spawn
 that failed synchronously settles `spawn-error` at once), then listens live and on the
-process `close` (a clean exit with no result emits no event), so a run that ended cleanly
-without a marker settles `no-callback` the moment it ends instead of holding the caller for
-the whole window. Only a still-`running` run is aborted — on the caller's timeout or signal
+process `close`, so a run that ended cleanly without a marker settles `no-callback` the moment
+it ends instead of holding the caller for the whole window. A CLI that exits without a `result`
+line still ends the run for every listener: with text said, the service writes the result itself;
+with nothing said, it emits an `error` event marked `noResult: true`, which reads `no-result`
+(`no-callback` when a callback was expected). Only a still-`running` run is aborted — on the caller's timeout or signal
 — so no taskkill hits an exited PID and a `completed` run stays `completed`. `awaitCallback`
 throws the seam's message (`ended without a callback`, `callback timeout … (execution
-aborted)`); batch review writes `mod.error = "<reason>: <message>"` (a callback-less or
+aborted)`), and takes the request's `signal`: the three one-shot routes pass `req.signal`, so the
+panel's Cancel (or a closed page) stops the session's process tree; batch review writes `mod.error = "<reason>: <message>"` (a callback-less or
 rejected-callback run is `error`, never `completed`) on `UI_TIMEOUTS.batchReviewTimeout`,
 and its abort is an `AbortController` the seam honours; deep eval passes its job signal, so
 a cancel kills every in-flight pass. The runaway guard's error event carries
