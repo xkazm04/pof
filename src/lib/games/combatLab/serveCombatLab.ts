@@ -20,7 +20,7 @@ export async function serveCombatLab(gameId: string, ask = 'auto'): Promise<Comb
   const labId = combatLabGameId(gameId);
   if (!labId) {
     return { ok: true, data: {
-      gameId, readAt: new Date().toISOString(), configured: false, reason: `${gameId} declares no combat lab (GameDef.combatLab)`,
+      gameId, readAt: new Date().toISOString(), configured: false, reason: 'This game has no combat lab yet.',
       source: ask, sources: [], tables: [], telemetry: { dirs: [], sessions: [], expected: '' },
     } };
   }

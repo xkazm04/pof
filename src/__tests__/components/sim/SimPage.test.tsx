@@ -107,6 +107,11 @@ describe('/sim page', () => {
     expect(bars.every((b) => b.best === (b.seconds === best))).toBe(true);
   });
 
+  it('a game without a combat lab is told so in plain words', async () => {
+    const el = await Sim({ searchParams: Promise.resolve({ g: 'pof' }) });
+    expect(el.props.first.reason).toBe('This game has no combat lab yet.');
+  });
+
   it('the browser tab names the page', () => {
     expect((simRoute as { metadata?: { title?: string } }).metadata?.title).toBe('Combat lab · PoF');
   });
