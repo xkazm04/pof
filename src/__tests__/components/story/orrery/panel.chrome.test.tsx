@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { COHORT_DIVERGENCE, OrreryChrome } from '@/components/story/orrery/OrreryChrome';
 import { buildOrreryModel } from '@/lib/story/orrery';
 import type { OrreryModel } from '@/lib/story/orrery';
@@ -91,6 +91,9 @@ describe('OrreryChrome — the topbar', () => {
   });
 });
 
+/** A chip's own words, without the note a screen reader also gets. */
+const shown = (c: Element) => (c.textContent ?? '').replace(c.querySelector('.sr-only')?.textContent ?? '', '');
+
 describe('OrreryChrome — the overlays over the wheel', () => {
   it('renders breadcrumbs, honesty badges, the legend and the view tools', () => {
     const model = honestyModel();
@@ -118,7 +121,7 @@ describe('OrreryChrome — the overlays over the wheel', () => {
   it('states every honesty flag the document carries, and each one as words', () => {
     const { container } = chrome(honestyModel());
     const chips = [...container.querySelectorAll('[data-role=orrery-chip]')].map((c) => ({
-      text: c.textContent ?? '',
+      text: shown(c),
       tone: c.getAttribute('data-tone'),
     }));
     // Not tied to a version, provisional, and no declared axis — all three are in the fixture.
@@ -138,7 +141,8 @@ describe('OrreryChrome — the overlays over the wheel', () => {
     const model = buildOrreryModel({ ...g, evidence }, 'pinned', { currentHash: 'sha256:now' });
     const { container } = chrome(model);
     const chip = [...container.querySelectorAll('[data-role=orrery-badges] [data-role=orrery-chip]')][0];
-    expect(chip.textContent).toBe(words);
+    expect(shown(chip)).toBe(words);
+    expect(chip.querySelector('.sr-only')?.textContent).toMatch(/\w{4}/);
     expect(chip.getAttribute('data-tone')).toBe(tone);
     expect(container.querySelector('[data-role=orrery-legend]')?.textContent).toContain(words.replace('reach ', ''));
     expect(container.textContent).not.toMatch(/graphHash/);
@@ -264,7 +268,8 @@ describe('OrreryChrome — the staged documents', () => {
     // No cohorts: the lens is disabled and says why, instead of offering an empty tint.
     expect(model.cohorts.length).toBe(0);
     expect(lens.disabled).toBe(true);
-    expect(lens.getAttribute('title')).toContain('carries no reach evidence');
+    fireEvent.pointerEnter(lens, { pointerType: 'mouse' });
+    expect(screen.getByRole('tooltip').textContent).toContain('carries no reach evidence');
     const chips = [...container.querySelectorAll('[data-role=orrery-chip]')].map((c) => c.textContent ?? '');
     expect(chips.some((t) => t.includes('no reach evidence in this file'))).toBe(true);
     expect(container.querySelector('[data-role=orrery-legend]')?.textContent).not.toContain('Reach lens');

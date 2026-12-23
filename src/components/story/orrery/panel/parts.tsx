@@ -19,6 +19,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Cond, StoryWrite } from '@/lib/story/types';
 import type { NodeIx, OrreryModel } from '@/lib/story/orrery';
+import { Noted } from '@/components/ui/Noted';
 
 /** Thousands separators, in one place. */
 export const nf = (n: number): string => n.toLocaleString('en-US');
@@ -131,9 +132,11 @@ export function Chip({
   title?: string;
 }) {
   return (
-    <span data-role="orrery-chip" data-tone={tone} title={title}>
+    <Noted note={title}>
+    <span data-role="orrery-chip" data-tone={tone}>
       {children}
     </span>
+    </Noted>
   );
 }
 

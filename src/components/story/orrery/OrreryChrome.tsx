@@ -30,6 +30,8 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode }
 import type { NodeIx, OrreryModel, OrreryNode } from '@/lib/story/orrery';
 import { TRUST_WORDS, describeNode, describeWhole, reachTrust } from '@/components/story/orrery/render/describe';
 import { KEY_ZOOM_STEP, climb } from '@/components/story/orrery/render/keyboard';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 
 export interface OrreryChromeProps {
   model: OrreryModel;
@@ -114,17 +116,17 @@ export function OrreryChrome(props: OrreryChromeProps) {
 
         <div data-role="orrery-ctl">
           <label htmlFor={lensId}>Lens</label>
+          <Tooltip content={
+              cohorts.length
+                ? 'Tint every sector by how many runs reach it'
+                : 'This dataset carries no reach evidence'
+            } multiline>
           <select
             data-role="orrery-select"
             id={lensId}
             aria-label="Reach lens"
             value={lens ?? ''}
             disabled={cohorts.length === 0}
-            title={
-              cohorts.length
-                ? 'Tint every sector by how many runs reach it'
-                : 'This dataset carries no reach evidence'
-            }
             onChange={(e) => onLens(e.target.value === '' ? null : e.target.value)}
           >
             <option value="">Reach lens: off</option>
@@ -136,6 +138,7 @@ export function OrreryChrome(props: OrreryChromeProps) {
             ))}
             {cohorts.length > 1 ? <option value={COHORT_DIVERGENCE}>Where cohorts diverge</option> : null}
           </select>
+          </Tooltip>
         </div>
 
         <div data-role="orrery-spacer" />
@@ -163,16 +166,17 @@ export function OrreryChrome(props: OrreryChromeProps) {
         </Toggle>
         {/* The winner's `?` carries no aria-pressed, and the style contract's `headerBtn` row is
             measured on exactly that unpressed button. */}
+        <Tooltip content="How to read the wheel">
         <button
           type="button"
           data-role="orrery-headerbtn"
           aria-label="How to read the wheel"
           aria-expanded={Boolean(help)}
-          title="How to read the wheel"
           onClick={() => onHelp?.(!help)}
         >
           ?
         </button>
+        </Tooltip>
       </header>
 
       {props.overlays === false ? null : <OrreryStageChrome {...props} mount="root" />}
@@ -195,16 +199,17 @@ function Toggle({
   children: string;
 }) {
   return (
+    <Tooltip content={title}>
     <button
       type="button"
       data-role="orrery-headerbtn"
       data-tone={tone}
       aria-pressed={on}
-      title={title}
       onClick={onClick}
     >
       {children}
     </button>
+    </Tooltip>
   );
 }
 
@@ -468,11 +473,11 @@ function Breadcrumbs({ model, focus, selected, lane, onLane, onFocus, onSelect, 
         <Fragment key={c.key}>
           {q > 0 ? <i>&rsaquo;</i> : null}
           {c.onClick ? (
-            <button type="button" data-role="orrery-crumb" title={c.text} onClick={c.onClick}>
+            <button type="button" data-role="orrery-crumb" onClick={c.onClick}>
               {c.text}
             </button>
           ) : (
-            <span data-role="orrery-crumb-cur" title={c.text}>
+            <span data-role="orrery-crumb-cur">
               {c.text}
             </span>
           )}
@@ -497,26 +502,27 @@ function Badges({ model, lens }: OrreryStageChromeProps) {
   return (
     <div data-role="orrery-badges">
       {trust ? (
-        <span data-role="orrery-chip" data-tone={trust.tone} title={trust.title}>
+        <Noted note={trust.title}>
+        <span data-role="orrery-chip" data-tone={trust.tone}>
           reach {trust.short}
         </span>
+        </Noted>
       ) : null}
       {prov.provisional ? (
         <span
           data-role="orrery-chip"
           data-tone="warn"
-          title="Transcribed from a design document that calls these figures provisional"
         >
           provisional &middot; transcribed from a design doc
         </span>
       ) : null}
       {prov.generated ? (
-        <span data-role="orrery-chip" data-tone="warn" title="The prose is generated filler for scale testing">
+        <span data-role="orrery-chip" data-tone="warn">
           text = generated filler
         </span>
       ) : null}
       {!hasAxis ? (
-        <span data-role="orrery-chip" title="No axis declared: angle follows topological order">
+        <span data-role="orrery-chip">
           no time axis &middot; topological order
         </span>
       ) : null}
@@ -627,50 +633,54 @@ function Tools({ model, focus, selected, onFocus, onSelect, onZoom, onFit }: Orr
   };
   return (
     <div data-role="orrery-tools" style={{ pointerEvents: 'auto' }}>
+      <Tooltip content="Up one level (Esc)">
       <button
         type="button"
         data-role="orrery-tool"
         aria-label="Up one level"
-        title="Up one level (Esc)"
         disabled={!canUp}
         style={{ opacity: canUp ? 1 : 0.45 }}
         onClick={up}
       >
         &uarr;<span>Up</span>
       </button>
+      </Tooltip>
+      <Tooltip content="Zoom out (-)">
       <button
         type="button"
         data-role="orrery-tool"
         aria-label="Zoom out"
-        title="Zoom out (-)"
         disabled={!onZoom}
         style={{ opacity: onZoom ? 1 : 0.45 }}
         onClick={() => onZoom?.(1 / KEY_ZOOM_STEP)}
       >
         &minus;
       </button>
+      </Tooltip>
+      <Tooltip content="Zoom in (+)">
       <button
         type="button"
         data-role="orrery-tool"
         aria-label="Zoom in"
-        title="Zoom in (+)"
         disabled={!onZoom}
         style={{ opacity: onZoom ? 1 : 0.45 }}
         onClick={() => onZoom?.(KEY_ZOOM_STEP)}
       >
         +
       </button>
+      </Tooltip>
+      <Tooltip content="Fit (0)">
       <button
         type="button"
         data-role="orrery-tool"
         aria-label="Fit to view"
-        title="Fit (0)"
         disabled={!onFit}
         style={{ opacity: onFit ? 1 : 0.45 }}
         onClick={() => onFit?.()}
       >
         &#9678;<span>Fit</span>
       </button>
+      </Tooltip>
     </div>
   );
 }
