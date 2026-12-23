@@ -9,10 +9,17 @@ import type { PackedCast } from './kestrelPack.ts';
 export function cookCast(folder: string): PackedCast {
   const images: Buffer[] = [];
   function cook(body: Body) {
-    const data = importKestrel(readFileSync(join(folder,'kestrel-'+body+'.glb')),body);
+    const file = 'kestrel-'+body+'.glb';
+    const glb = readFileSync(join(folder,file));
+    let data: ReturnType<typeof importKestrel>;
+    try {
+      data = importKestrel(glb,body);
+    } catch (e) {
+      throw new Error(file+': '+(e instanceof Error ? e.message : String(e)),{ cause:e });
+    }
     data.images.forEach((v,i)=>{
       if (!images[i]) images.push(Buffer.from(v));
-      else if (!images[i].equals(v)) throw new Error('Different Kestrel atlases in the same cast');
+      else if (!images[i].equals(v)) throw new Error(file+': its atlas '+i+' differs from the one of kestrel-A.glb');
     });
     const blob = encodeResources({ seq:1, commands:[data.mesh] });
     return {
