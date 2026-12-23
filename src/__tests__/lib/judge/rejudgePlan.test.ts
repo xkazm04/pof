@@ -113,6 +113,13 @@ describe('judgeClassOf — one definition, so the ?plan=1 preview and the run ke
     expect(readFileSync(join(ROOT, 'scripts/judge-run.ts'), 'utf8')).toContain("import { judgeClassOf } from '../src/lib/judge/rejudgePlan'");
   });
 
+  it('judge-run binds each verdict to the content it READ, not to whatever is on record minutes later', () => {
+    const src = readFileSync(join(ROOT, 'scripts/judge-run.ts'), 'utf8');
+    const body = src.slice(src.indexOf('  const body = {'), src.indexOf('body: JSON.stringify(body)'));
+    expect(body).toContain('contentHash: stepContentHash(art.data ?? {})');
+    expect(src).toContain("import { stepContentHash } from '../src/lib/judge/contentHash'");
+  });
+
   it('maps text-config to the panel and everything else to the vision judge', () => {
     expect(judgeClassOf('text-config')).toBe('llm-panel');
     expect(judgeClassOf('image' as DeliverableClass)).toBe('vlm');
