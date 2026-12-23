@@ -19,7 +19,10 @@ export interface DrainLease {
   since: string;
 }
 
-const held = new Map<string, DrainLease>();
+// On globalThis: the boot hook and the routes are separate bundles, each with its own copy of this
+// module, and a lease that only one of them sees guards nothing.
+const g = globalThis as typeof globalThis & { __pofDrainLeases?: Map<string, DrainLease> };
+const held = (g.__pofDrainLeases ??= new Map<string, DrainLease>());
 
 /** The global lease key — a global drain (or the always-on worker) touches EVERY entity. */
 const GLOBAL_KEY = '*|*';

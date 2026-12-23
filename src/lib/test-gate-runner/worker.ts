@@ -48,14 +48,25 @@ export const MIN_WORKER_INTERVAL_MS = 5_000;
 /** Default tick interval for the opt-in auto-start (slower than the route's 30s manual default). */
 export const AUTOSTART_DEFAULT_INTERVAL_MS = 60_000;
 
-let timer: ReturnType<typeof setInterval> | null = null;
-let tickInFlight = false;
-let cfg: WorkerConfig | null = null;
-const cooldownUntil = new Map<string, number>();
-const status: WorkerStatus = {
-  running: false, intervalMs: 0, ticks: 0, lastTickAt: null, lastSummary: null,
-  origin: null, filter: {}, executor: 'bridge',
-};
+interface WorkerState {
+  timer: ReturnType<typeof setInterval> | null;
+  tickInFlight: boolean;
+  cfg: WorkerConfig | null;
+  cooldownUntil: Map<string, number>;
+  status: WorkerStatus;
+}
+
+// On globalThis like the lease: the boot hook starts the worker from its own bundle, and the toggle
+// route must be able to see and stop that one.
+const g = globalThis as typeof globalThis & { __pofDrainWorker?: WorkerState };
+const w: WorkerState = (g.__pofDrainWorker ??= {
+  timer: null, tickInFlight: false, cfg: null, cooldownUntil: new Map(),
+  status: {
+    running: false, intervalMs: 0, ticks: 0, lastTickAt: null, lastSummary: null,
+    origin: null, filter: {}, executor: 'bridge',
+  },
+});
+const { cooldownUntil, status } = w;
 
 const keyOf = (j: GateJob) => `${j.catalogId}|${j.entityId}|${j.step}`;
 
@@ -69,6 +80,7 @@ const keyOf = (j: GateJob) => `${j.catalogId}|${j.entityId}|${j.step}`;
  * held the tick is SKIPPED gracefully (logged at debug, not an error) and returns `null`.
  */
 export async function runDrainTick(now: number = Date.now()): Promise<DrainSummary | null> {
+  const { cfg } = w;
   if (!cfg) return null;
 
   // The lease covers the worker, not just the route. A held lease → skip this tick quietly.
@@ -108,7 +120,7 @@ export async function runDrainTick(now: number = Date.now()): Promise<DrainSumma
 
 export function startDrainWorker(config: WorkerConfig): WorkerStatus {
   stopDrainWorker();
-  cfg = config;
+  w.cfg = config;
   cooldownUntil.clear();
   status.running = true;
   status.intervalMs = config.intervalMs;
@@ -119,24 +131,24 @@ export function startDrainWorker(config: WorkerConfig): WorkerStatus {
   status.filter = config.filter ?? {};
   status.executor = config.executor?.executor === 'spawn' ? 'spawn' : 'bridge';
 
-  timer = setInterval(() => {
-    if (tickInFlight) return; // never overlap ticks
-    tickInFlight = true;
+  w.timer = setInterval(() => {
+    if (w.tickInFlight) return; // never overlap ticks
+    w.tickInFlight = true;
     runDrainTick()
       .catch((e) => logger.warn(`[drain-worker] tick failed: ${e instanceof Error ? e.message : String(e)}`))
-      .finally(() => { tickInFlight = false; });
+      .finally(() => { w.tickInFlight = false; });
   }, config.intervalMs);
   // Don't keep the Node process alive solely for the worker (no-op in non-Node).
-  (timer as unknown as { unref?: () => void }).unref?.();
+  (w.timer as unknown as { unref?: () => void }).unref?.();
 
   logger.info(`[drain-worker] started by ${status.origin} @ ${config.intervalMs}ms (executor=${status.executor})`);
   return { ...status };
 }
 
 export function stopDrainWorker(): WorkerStatus {
-  if (timer) {
-    clearInterval(timer);
-    timer = null;
+  if (w.timer) {
+    clearInterval(w.timer);
+    w.timer = null;
   }
   status.running = false;
   logger.info('[drain-worker] stopped');
