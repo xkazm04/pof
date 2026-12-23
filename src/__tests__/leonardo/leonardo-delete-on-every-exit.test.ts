@@ -120,7 +120,7 @@ describe('generateImage deletes the generation on every exit', () => {
 describe('downloadThenDelete', () => {
   it('deletes even when the download fails', async () => {
     const calls = installFetch((url) => (url.startsWith(CDN) ? { ok: false, status: 404 } : { body: {} }));
-    await expect(downloadThenDelete(`${CDN}x.png`, 'gen-7')).rejects.toThrow(/download failed/i);
+    await expect(downloadThenDelete(`${CDN}x.png`, 'gen-7', 1)).rejects.toThrow(/download failed/i);
     expect(deletesOf(calls, 'gen-7')).toBe(1);
   });
 });

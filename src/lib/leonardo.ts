@@ -5,6 +5,7 @@
 
 import { logger } from '@/lib/logger';
 import { pollUntilReady } from '@/lib/visual-gen/poll';
+import { downloadPaidBytes } from '@/lib/visual-gen/paid-download';
 
 const LEONARDO_API_BASE = 'https://cloud.leonardo.ai/api/rest/v1';
 const LEONARDO_API_BASE_V2 = 'https://cloud.leonardo.ai/api/rest/v2';
@@ -159,7 +160,7 @@ export async function generateImage(
   const imageUrl = gen.generated_images[0].url;
   logger.info(`[leonardo] Generation complete: ${imageUrl}`);
   if (opts.cleanup === false) return { imageUrl, generationId };
-  const bytes = await downloadThenDelete(imageUrl, generationId);
+  const bytes = await downloadThenDelete(imageUrl, generationId, pollMs);
   return { imageUrl, generationId, imageBase64: Buffer.from(bytes).toString('base64') };
 }
 
@@ -254,7 +255,7 @@ async function submitV2Video(
   const gen = await deleteIfThrows(generationId, opts.cleanup !== false, () => pollVideo(generationId, pollMs, maxAttempts));
   const videoUrl = extractVideoUrl(gen)!;
   if (opts.cleanup === false) return { videoUrl, generationId };
-  const bytes = await downloadThenDelete(videoUrl, generationId);
+  const bytes = await downloadThenDelete(videoUrl, generationId, pollMs);
   return { videoUrl, generationId, videoBase64: Buffer.from(bytes).toString('base64') };
 }
 
@@ -391,29 +392,35 @@ export async function generateVideoFromPrompt(
   }
 }
 
-/** Remove a generation from the Leonardo account (the local copy is the only retained one). */
+/**
+ * Remove a generation from the Leonardo account (the local copy is the only retained one).
+ * Never throws: it runs right after a paid download, and a dropped DELETE must not cost the
+ * caller the bytes it already holds. A leftover is logged by id.
+ */
 export async function deleteGeneration(generationId: string): Promise<void> {
-  const res = await fetch(`${LEONARDO_API_BASE}/generations/${generationId}`, {
-    method: 'DELETE',
-    headers: authHeaders(),
-  });
-  if (!res.ok) {
-    logger.warn(`[leonardo] deleteGeneration ${generationId} returned ${res.status}`);
-    return;
+  try {
+    const res = await fetch(`${LEONARDO_API_BASE}/generations/${generationId}`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    if (!res.ok) {
+      logger.warn(`[leonardo] deleteGeneration ${generationId} returned ${res.status}`);
+      return;
+    }
+    logger.info(`[leonardo] Deleted generation ${generationId}`);
+  } catch (err) {
+    logger.warn(`[leonardo] deleteGeneration ${generationId} failed, it is still on the account: ${String(err)}`);
   }
-  logger.info(`[leonardo] Deleted generation ${generationId}`);
 }
 
 /**
  * Download an image's bytes, then delete its generation. The returned bytes are
- * the only retained copy — enforces the download-then-delete protocol.
+ * the only retained copy — enforces the download-then-delete protocol. The delete destroys
+ * something already paid for, so the download gets three tries first.
  */
-export async function downloadThenDelete(imageUrl: string, generationId: string): Promise<Uint8Array> {
-  const bytes = await deleteIfThrows(generationId, true, async () => {
-    const imgRes = await fetch(imageUrl);
-    if (!imgRes.ok) throw new Error(`Leonardo image download failed (${imgRes.status})`);
-    return new Uint8Array(await imgRes.arrayBuffer());
-  });
+export async function downloadThenDelete(imageUrl: string, generationId: string, retryWaitMs = POLL_INTERVAL_MS): Promise<Uint8Array> {
+  const bytes = await deleteIfThrows(generationId, true, () =>
+    downloadPaidBytes(imageUrl, { label: 'Leonardo image download', waitMs: retryWaitMs }));
   await deleteGeneration(generationId);
   return bytes;
 }
@@ -421,20 +428,13 @@ export async function downloadThenDelete(imageUrl: string, generationId: string)
 /**
  * Run `step`; if it throws after the generation exists, delete the generation (when
  * `enabled`) and rethrow the ORIGINAL error. Keeps download-then-delete true on every
- * exit (poll timeout, FAILED, failed download), not only the happy path. A failing
- * delete is logged, never allowed to mask the step's error.
+ * exit (poll timeout, FAILED, failed download), not only the happy path.
  */
 async function deleteIfThrows<T>(generationId: string, enabled: boolean, step: () => Promise<T>): Promise<T> {
   try {
     return await step();
   } catch (err) {
-    if (enabled) {
-      try {
-        await deleteGeneration(generationId);
-      } catch (delErr) {
-        logger.warn(`[leonardo] cleanup delete of ${generationId} failed: ${String(delErr)}`);
-      }
-    }
+    if (enabled) await deleteGeneration(generationId);
     throw err;
   }
 }
@@ -516,9 +516,7 @@ async function collectVariation(
       onTimeout: () => new Error(`Leonardo ${label} timed out after ${(maxAttempts * pollMs) / 1000}s`),
     });
     imageUrl = variation.url!;
-    const imgRes = await fetch(imageUrl);
-    if (!imgRes.ok) throw new Error(`Leonardo ${label} download failed (${imgRes.status})`);
-    bytes = new Uint8Array(await imgRes.arrayBuffer());
+    bytes = await downloadPaidBytes(imageUrl, { label: `Leonardo ${label} download`, waitMs: pollMs });
   } catch (err) {
     if (await deleteVariation(variationId)) throw err;
     const message = err instanceof Error ? err.message : String(err);
