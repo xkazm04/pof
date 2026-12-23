@@ -7,7 +7,8 @@ vi.hoisted(() => {
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { createVoiceDb, listVoices } from '@/lib/voice/voice-db';
+import { castVoice, createVoiceDb, listVoices } from '@/lib/voice/voice-db';
+import { addStockCandidate } from '@/lib/voice/design';
 import { syncQueue } from '@/lib/voice/lineQueue';
 import { createCastingDb, openRound, roundViews, submitRound } from '@/lib/voice/castingDb';
 import { designRound, validateRound, type RoundDeps } from '@/lib/voice/castingRound';
@@ -77,6 +78,22 @@ describe('casting rounds', () => {
     expect(r2.ok).toBe(true);
     expect(calls[2].seed).toBe(calls[0].seed);
     expect(r2.ok && r2.data.round.roundNo).toBe(2);
+  });
+
+  it('the casting log names the voice that is cast now: a later round, or one cast outside the rounds', async () => {
+    const spec = { gameId: 'gtai', characterId: 'dock-guard', brief: 'b' };
+    const castFirst = async (label: string) => {
+      const r = await designRound(db, { ...spec, candidates: [cand(label)] }, deps);
+      if (!r.ok) throw new Error(r.error);
+      expect(submitRound(db, r.data.round.id, [{ voiceId: r.data.voices[0].id, verdict: 'cast', note: null }], null).ok).toBe(true);
+    };
+    const head = () => renderCastingLog(castingView(db, root, 'gtai', 'dock-guard')).split('\n').find((l) => l.startsWith('**')) ?? '';
+    await castFirst('first pick');
+    await castFirst('second pick');
+    expect(head()).toContain('**Cast** in round 2');
+    expect(head()).toContain('"second pick"');
+    castVoice(db, addStockCandidate(db, 'gtai', 'dock-guard', 'stock-9', 'Chris', null).id);
+    expect(head()).toContain('**Cast** outside the rounds: "Chris"');
   });
 
   it('a cast verdict casts the voice, closes the round and is written into the casting log', async () => {
