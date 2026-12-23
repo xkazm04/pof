@@ -1,6 +1,6 @@
 /** A character that is shoved, moved or told something new: what the motion state must keep when a walk is interrupted. */
 import { describe, expect, it } from 'vitest';
-import { advanceMotion, createMotionState, MAX_PLANT_REACH, RECOVERY_STEP, rigFor, samplePose, type MotionInput, type MotionState, type RigMeasurements, type Vec2 } from '../src/index.ts';
+import { advanceMotion, createMotionState, DEFAULT_WALK, MAX_PLANT_REACH, planWalk, RECOVERY_STEP, rigFor, rootAt, samplePose, type MotionInput, type MotionState, type RigMeasurements, type Vec2 } from '../src/index.ts';
 
 /** The miller's skeleton (engine-character's MILLER, copied: engine-character depends on this package, not the reverse). */
 const MILLER: RigMeasurements = {
@@ -51,6 +51,17 @@ describe('the recovery step of a hard shove', () => {
       }
       expect(worst, `${push}`).toBeLessThan(0.15);
     }
+  });
+});
+
+describe('a long walk', () => {
+  it('has its steps to the end of the path: the feet stop where the root does', () => {
+    const plan = planWalk([[0, 0], [0, 320]], DEFAULT_WALK, { l: { position: [0.05, 0], heading: 0 }, r: { position: [-0.05, 0], heading: 0 } }, { rig });
+    const last = { l: 0, r: 0 };
+    for (const s of plan.steps) last[s.side] = s.to.position[1];
+    expect(rootAt(plan, plan.end).position[1]).toBeCloseTo(320, 6);
+    expect(last.l).toBeCloseTo(320, 1);
+    expect(last.r).toBeCloseTo(320, 1);
   });
 });
 

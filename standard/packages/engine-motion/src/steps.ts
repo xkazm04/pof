@@ -670,7 +670,9 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
   // When each foot last landed: a foot lifts again only after a short stance (a fifth of a stride at the slowest pace).
   const landedAt: Record<Side, number> = { l: -Infinity, r: -Infinity };
   if (options.inFlight) landedAt[options.inFlight.side] = options.inFlight.land;
-  for (let k = 0; k < 400; k++) {
+  // A bound the walk's own length sets, never reached: every step takes at least half the shortest stride.
+  const most = 400 + Math.ceil(plan.moveEnd / ((MIN_TURN_STRIDE * ticksPerSecond) / 2));
+  for (let k = 0; k < most; k++) {
     const other: Side = side === 'l' ? 'r' : 'l';
     nextLift = Math.max(nextLift, landedAt[side] + 0.2 * stride(0));
     // The stride at the speed the root will have when the foot lands (a first estimate from the speed at toe-off).
