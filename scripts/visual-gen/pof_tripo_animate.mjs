@@ -84,6 +84,7 @@ async function runTask(label, body, maxMs, existingId = undefined) {
   console.log(`POF_TRIPO_${label.toUpperCase()}=${id}`);
   taskIds[label] = id;
   const deadline = Date.now() + maxMs;
+  let last = '';
   while (Date.now() < deadline) {
     let s;
     try {
@@ -98,11 +99,13 @@ async function runTask(label, body, maxMs, existingId = undefined) {
     const d = s.data || {};
     const status = String(d.status || '').toLowerCase();
     console.log(`POF_TRIPO_STATUS=${label}:${status} progress=${d.progress ?? '?'}`);
+    last = status;
     if (status === 'success') return { id, output: d.output || {} };
-    if (['failed', 'cancelled', 'banned', 'expired', 'unknown'].includes(status)) throw new Error(`${label} task ${status}`);
+    // "unknown" is Tripo not knowing, not an end: the task is paid for and is watched on.
+    if (['failed', 'cancelled', 'banned', 'expired'].includes(status)) throw new Error(`${label} task ${status}`);
     await sleep(4000);
   }
-  throw recoverable(new Error(`${label} timed out`));
+  throw recoverable(new Error(`${label} timed out${last === 'unknown' ? ' (last status: unknown)' : ''}`));
 }
 
 /** Print the flags that carry on from the last task paid for: the retarget, else the rig. */

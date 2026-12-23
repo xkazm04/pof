@@ -5,6 +5,7 @@ import {
   parseTaskStatus,
   parseUpload,
   runTripo,
+  isRecoverableTripoFailure,
   deliveredFormat,
   formatMismatchReason,
   buildMeshSegmentBody,
@@ -110,7 +111,7 @@ describe('parseTaskStatus', () => {
     expect(parseTaskStatus({ code: 0, data: { status: 'success', output: { model: 'm.glb' } } }).renderUrl).toBeUndefined();
   });
   it('classifies terminal failure states', () => {
-    for (const s of ['failed', 'cancelled', 'banned', 'expired', 'unknown']) {
+    for (const s of ['failed', 'cancelled', 'banned', 'expired']) {
       expect(parseTaskStatus({ code: 0, data: { status: s } }).state).toBe('failed');
     }
   });
@@ -506,8 +507,16 @@ describe('parseTaskStatus — unreadable vs terminal', () => {
   });
 
   it('still reports the states Tripo actually calls terminal', () => {
-    for (const status of ['failed', 'cancelled', 'banned', 'expired', 'unknown']) {
+    for (const status of ['failed', 'cancelled', 'banned', 'expired']) {
       expect(parseTaskStatus({ code: 0, data: { status } }).state).toBe('failed');
+    }
+  });
+
+  it('does not read "unknown" as an end, on either API version', () => {
+    for (const parse of [parseTaskStatus, parseV3TaskStatus]) {
+      const s = parse({ code: 0, data: { status: 'unknown' } });
+      expect(s.state).toBe('transient');
+      expect(s.error).toContain('unknown');
     }
   });
 
@@ -559,6 +568,28 @@ describe('runTripo — survives a transient poll', () => {
     // so the caller needs the handle to recover it.
     expect(r.taskId).toBe('t1');
     expect(r.error).toMatch(/unreadable/i);
+  });
+
+  const unknown = { code: 0, data: { status: 'unknown' } };
+
+  it('collects a task that answered "unknown" once and then finished', async () => {
+    const r = await runTripo(
+      { mode: 'text-to-3d', prompt: 'x', outputPath: 'o.glb', pollIntervalMs: 1, maxPolls: 6 },
+      { env: { TRIPO_API_KEY: 'k' }, http: http([running, unknown, done]), fileExists: () => true, sleep: async () => {} },
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it('a task that stays "unknown" is recoverable and says so', async () => {
+    const seen: string[] = [];
+    const r = await runTripo(
+      { mode: 'text-to-3d', prompt: 'x', outputPath: 'o.glb', pollIntervalMs: 1, maxPolls: 3 },
+      { env: { TRIPO_API_KEY: 'k' }, http: http([unknown]), fileExists: () => true, sleep: async () => {}, onStatus: (s) => seen.push(s) },
+    );
+    expect(isRecoverableTripoFailure(r)).toBe(true);
+    expect(r.error).toContain('"unknown"');
+    expect(r.error).toContain('recover it by task id');
+    expect(seen).toEqual(['unknown', 'unknown', 'unknown']);
   });
 
   it('still aborts immediately on a genuine terminal failure', async () => {

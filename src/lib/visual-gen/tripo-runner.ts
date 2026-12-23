@@ -285,7 +285,8 @@ export function parseTaskCreate(json: unknown): ParsedCreate {
 }
 
 /**
- * `transient` is the state a POLL RESPONSE could not be read in — distinct from
+ * `transient` is the state a POLL RESPONSE could not be read in, or in which Tripo itself says
+ * "unknown" — distinct from
  * `failed`, which is a verdict Tripo actually reported. Conflating them abandoned a
  * live paid job on 2026-09-07 (task 7f08effe: given up after ~29 polls with
  * "unexpected Tripo response" while the task was still running, and still at 76% when
@@ -302,7 +303,15 @@ export interface ParsedStatus {
   renderUrl?: string;
   error?: string;
 }
-const TERMINAL_FAIL = new Set(['failed', 'cancelled', 'banned', 'expired', 'unknown']);
+const TERMINAL_FAIL = new Set(['failed', 'cancelled', 'banned', 'expired']);
+
+/**
+ * Tripo answered, and its answer is that it does not know. That is no verdict on a task that is
+ * paid for, so it is watched on like an unreadable poll and stays collectable by its id. Pure.
+ */
+function unknownStatus(status: string): ParsedStatus | undefined {
+  return status === 'unknown' ? { state: 'transient', status, error: 'Tripo gives the task status as "unknown"' } : undefined;
+}
 
 /** Parse GET /task/{id} → normalized state + the download URL. Pure. */
 export function parseTaskStatus(json: unknown): ParsedStatus {
@@ -321,7 +330,7 @@ export function parseTaskStatus(json: unknown): ParsedStatus {
     return { state: 'success', status, progress: 100, modelUrl, pbrModelUrl: out.pbr_model, renderUrl };
   }
   if (TERMINAL_FAIL.has(status)) return { state: 'failed', status, error: `task ${status}` };
-  return { state: 'pending', status, progress: typeof j.data.progress === 'number' ? j.data.progress : undefined };
+  return unknownStatus(status) ?? { state: 'pending', status, progress: typeof j.data.progress === 'number' ? j.data.progress : undefined };
 }
 
 export interface ParsedUpload { ok: boolean; imageToken?: string; error?: string }
@@ -398,7 +407,7 @@ export function parseV3TaskStatus(json: unknown): ParsedStatus {
     return { state: 'success', status, progress: 100, modelUrl: out.model_url, renderUrl: out.rendered_image_url };
   }
   if (TERMINAL_FAIL.has(status)) return { state: 'failed', status, error: `task ${status}` };
-  return { state: 'pending', status, progress: typeof j.data.progress === 'number' ? j.data.progress : undefined };
+  return unknownStatus(status) ?? { state: 'pending', status, progress: typeof j.data.progress === 'number' ? j.data.progress : undefined };
 }
 
 export interface TripoV3Http {
@@ -537,7 +546,7 @@ async function pollTripoTask(taskId: string, outputPath: string, opts: TripoPoll
       (s) => parseTaskStatus(s.json),
       (e: unknown): ParsedStatus => ({ state: 'transient', error: `poll request failed: ${reasonOf(e)}` }),
     );
-    ctx.onStatus?.(ps.state === 'transient' ? 'unreadable' : (ps.status ?? ps.state), ps.progress);
+    ctx.onStatus?.(ps.status ?? (ps.state === 'transient' ? 'unreadable' : ps.state), ps.progress);
     if (ps.state === 'success') {
       if (!ps.modelUrl) return terr('task succeeded but no model URL in output', start, now, taskId, false);
       // The task finished and is paid for: a fresh poll re-issues the model URL, so a

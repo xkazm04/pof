@@ -68,6 +68,14 @@ describe('pof_tripo_animate.mjs', () => {
       expect(resumeFlags(r.stdout)).toContain('--anim-task anim');
     });
 
+    it('a retarget whose status is "unknown" keeps its resume flags', () => {
+      const r = stuck();
+      r[3].responses = [{ body: { code: 0, data: { status: 'unknown' } } }];
+      const out = runEnv(OK, r);
+      expect(out.stdout).toContain('POF_TRIPO_ERROR=anim timed out (last status: unknown)');
+      expect(resumeFlags(out.stdout)).toContain('--anim-task anim');
+    });
+
     it('a failed download prints the resume flags', () => {
       const r = run(OK, [...rules({ riggable: true, rig_type: 'biped' }).slice(0, 4), { method: 'GET', match: 'cdn.test', responses: [{ status: 500, body: 'x' }] }]);
       expect(r.stdout).toContain('POF_TRIPO_ERROR=download 500');
