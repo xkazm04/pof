@@ -32,7 +32,7 @@ export function dataColumns(records: readonly GameRecord[]): string[] {
 }
 
 /** What a done part's proof amounts to: the file that shows it, or why the report is all there is. */
-function proofWords(p: StoredPart, file: ProofRead): string {
+export function proofWords(p: { state: string; proof?: string }, file: ProofRead): string {
   if (!p.proof) return 'No proof is named.';
   const { proven, why } = partProof(p, file);
   return proven ? `Shown by ${p.proof}.` : why === NAMES_NO_FILE ? `Not proven: "${p.proof}" names no file.` : `Not proven: ${why}.`;

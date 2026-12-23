@@ -250,8 +250,9 @@ const AchievementId = z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/, 'must b
 /**
  * One achievement as the game's files describe it, with how far each of its three stages is (`CoverageStateSchema`):
  * the icon (a brief is `partial`, a picture in the game is `done`), the unlock conditions, and the implementation
- * (wired in the build is `partial` until evidence proves it unlocks, `done` after). `difficulty` only when a source
- * grades it; left out it is unknown.
+ * (wired in the build is `partial` until evidence proves it unlocks, `done` after). `proof` names the file that shows
+ * it unlocks: `done` without a file Poof can read is only a report. `difficulty` only when a source grades it; left
+ * out it is unknown.
  */
 export const AchievementSchema = z.strictObject({
   id: AchievementId,
@@ -266,6 +267,7 @@ export const AchievementSchema = z.strictObject({
   stat: z.strictObject({ id: Short(64), goal: z.number().finite() }).optional(),
   iconBrief: Short(240).optional(),
   image: ViewImageRefSchema.optional(),
+  proof: Short(400).optional(),
   stages: z.strictObject({
     icon: CoverageStateSchema,
     conditions: CoverageStateSchema,

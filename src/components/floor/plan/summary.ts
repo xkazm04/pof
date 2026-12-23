@@ -178,6 +178,12 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     s.value = v; s.unit = 'characters'; s.size = v;
     s.progress = { done: d, partial: p, todo: td, words: ['done', 'partial', 'missing'] };
     s.sub = `${d} of ${d + p + td} art, motion and sound items done`;
+  } else if (m[0]?.label === 'achievements authored' && m[0].breakdown && num(m[0].value) !== undefined) {
+    // Only a proven one is done; a report of built is under way, like a wired one.
+    const b = m[0].breakdown, v = num(m[0].value) ?? 0, proven = bd(b, 'proven'), todo = bd(b, 'not built');
+    s.value = v; s.size = v; s.unit = 'achievements';
+    s.progress = { done: proven, partial: v - proven - todo, todo, words: ['proven', 'not proven', 'not built'] };
+    s.sub = `${proven} of ${v} proven`;
   } else if (m[0]?.breakdown && ['done', 'todo', 'partial'].some((k) => m[0].breakdown?.[k] !== undefined) && num(m[0].value) !== undefined) {
     const b = m[0].breakdown;
     const v = num(m[0].value) ?? 0;

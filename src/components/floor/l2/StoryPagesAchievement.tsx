@@ -38,7 +38,7 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
   };
   // Graded production steps where the game makes achievements in steps, else the parts its room measures.
   const made = stepsOf(r.steps);
-  const steps: ProductionStep[] = made.length ? made : parts.map((f) => ({ name: f.label, state: cov[f.key] ?? 'unknown', reason: why(f) }));
+  const steps: ProductionStep[] = made.length ? made : parts.map((f) => ({ name: f.label, state: cov[f.key] ?? 'unknown', reason: (r.detail as Record<string, string> | undefined)?.[f.key] ?? why(f) }));
 
   return (
     <div className={s.sheet}>

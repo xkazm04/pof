@@ -23,6 +23,7 @@ import {
   type AchievementsPart, type EconomyEntry, type InventoryGroup, type ProductionAct, type ProductionCharacter, type TechMetric,
   type WorkState,
 } from '@pof-std/contracts';
+import { achievementProof, fileReader, type ProofRead } from './proof';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 import type { ProductionRow, WorkRow } from './statusDb';
 
@@ -71,13 +72,18 @@ function storeBody(db: Database.Database, gameId: string, json: string, who: str
 
 export interface ProductionWriteResult {
   changed: string[]; historyId?: number;
-  /** Said when this write reports achievements built: no such report counts as proven. */
+  /** Said when this write reports achievements built that no readable file shows. */
   notProven?: string;
 }
 
-function achievementsNotProven(given: readonly string[], body: Body): { notProven?: string } {
-  const built = given.includes('achievements') ? body.achievements?.items.filter((a) => a.stages.implemented === 'done').length ?? 0 : 0;
-  return built ? { notProven: `Recorded. ${built} of the achievements are reported built, and Poof shows them as reported, not proven: an achievement has no field that names a file.` } : {};
+const NOT_PROVEN_SHOWN = 8;
+
+function achievementsNotProven(given: readonly string[], body: Body, file: ProofRead): { notProven?: string } {
+  const built = given.includes('achievements') ? body.achievements?.items.filter((a) => a.stages.implemented === 'done') ?? [] : [];
+  const gaps = built.flatMap((a) => { const { why } = achievementProof(a, file); return why ? [`"${a.id}": ${why}`] : []; });
+  if (!gaps.length) return {};
+  const more = gaps.length - NOT_PROVEN_SHOWN;
+  return { notProven: `Recorded, but ${gaps.length} of the achievements reported built are not proven: ${gaps.slice(0, NOT_PROVEN_SHOWN).join('; ')}${more > 0 ? ` (and ${more} more)` : ''}. Name a file in the game's folder or Poof's in each one's proof.` };
 }
 
 export function setProduction(gameId: string, input: ProductionInput, opts: WriteOpts = {}): WriteResult<ProductionWriteResult> {
@@ -104,7 +110,7 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'production-set', what: `Production set: ${changed.length ? changed.join(', ') : 'unchanged parts rewritten'} (${counts})`,
     });
-    return { value: { changed, historyId, ...achievementsNotProven(given, body) }, changed: true };
+    return { value: { changed, historyId, ...achievementsNotProven(given, body, fileReader(gameId, opts.places)) }, changed: true };
   });
 }
 

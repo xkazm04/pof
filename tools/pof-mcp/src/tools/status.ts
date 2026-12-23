@@ -385,7 +385,7 @@ What the game is made of (items, enemies, levels, tracks: whatever it has) goes 
 - \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
 - \`inventory\`: things you only count (what has data or files is a record), \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
 - \`economy\` (after reading the economy decisions or files): \`[{ id, name, kind: currency|source|sink|converter|flow, state, quote, source, value?, ... }]\`; \`quote\` is the sentence it is read from, \`value\` only when a source states one.
-- \`achievements\` (when the game has an achievements file or a decision plans them): \`{ source, basis, planned?, items: [{ id, name, stages: { icon, conditions, implemented } }] }\`; wired in the build is partial until evidence proves it unlocks.
+- \`achievements\` (when the game has an achievements file or a decision plans them): \`{ source, basis, planned?, items: [{ id, name, proof?, stages: { icon, conditions, implemented } }] }\`; wired is partial until \`proof\`, a file, shows it unlocks.
 When work lands, rewrite the part that changed.
 
 ## Tech indicators
@@ -581,7 +581,8 @@ const WRITE_FIELDS: Record<string, unknown> = {
     type: 'object',
     description: 'setProduction: the game\'s achievements (replaces the stored part), written when the game has an achievements file or a decision plans them: '
       + '{ source, basis: { icon, conditions, implemented, difficulty? } (one sentence per stage: how it was judged), planned?: { value, decision?, quote?, source }, '
-      + 'items: [{ id, name, description?, block?, hidden?, missable?, trigger?, stat?: { id, goal }, iconBrief?, image?, stages: { icon, conditions, implemented, difficulty? } (done|partial|todo|na) }] }.',
+      + 'items: [{ id, name, description?, block?, hidden?, missable?, trigger?, stat?: { id, goal }, iconBrief?, image?, proof?, stages: { icon, conditions, implemented, difficulty? } (done|partial|todo|na) }] }. '
+      + 'proof: the file (in the game\'s folder or Poof\'s) that shows it unlocks; implemented done without a readable one reads as reported, not proven.',
     properties: { source: STR, basis: { type: 'object' }, planned: { type: 'object' }, items: { type: 'array', maxItems: 200, items: { type: 'object' } } },
     required: ['source', 'basis', 'items'],
   },

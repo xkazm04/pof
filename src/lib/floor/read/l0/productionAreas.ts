@@ -1,23 +1,26 @@
 /**
  * L0 areas from the agent-written production parts (WP-S2): Achievements (from `production.achievements`). Generic over
- * data shapes, never a game id. An achievement has no field that names a file, so a stage reported done is a report and
- * none counts as proven (`@/lib/game-status/proof`).
+ * data shapes, never a game id. A stage reported done is a report: an achievement counts as proven only when its `proof`
+ * names a file Poof can read (`@/lib/game-status/proof`).
  */
 import type { AchievementsPart } from '@pof-std/contracts';
 import type { FloorL0Area } from '@/lib/floor/types';
+import { achievementProof, type ProofRead } from '@/lib/game-status/proof';
 import { compact } from '../derive';
 
-/** The Achievements L0 area: what is authored, and how far its writer says each one is built. */
-export function achievementsArea(part: AchievementsPart | undefined): FloorL0Area | undefined {
+/** The Achievements L0 area: what is authored, what is proven, and how far the writer says the rest is built. */
+export function achievementsArea(part: AchievementsPart | undefined, file: ProofRead): FloorL0Area | undefined {
   if (!part) return undefined;
   const n = part.items.length;
-  const built = part.items.filter((a) => a.stages.implemented === 'done').length;
+  const proven = part.items.filter((a) => achievementProof(a, file).proven).length;
+  const reported = part.items.filter((a) => a.stages.implemented === 'done').length - proven;
   const wired = part.items.filter((a) => a.stages.implemented === 'partial').length;
-  const state = n > 0 ? 'partial' : 'no-source';
+  const state = !n ? 'no-source' : proven === n ? 'measured' : 'partial';
+  const gap = reported ? `; ${reported} reported built with no file Poof can read` : '';
   return compact({
     id: 'achievements', group: 'story', label: 'Achievements', state,
-    metrics: n ? [{ label: 'achievements authored', value: n, breakdown: { proven: 0, 'reported built': built, 'wired, unproven': wired, 'not built': n - built - wired } }] : [],
-    note: n ? `${built} of ${n} reported built; none names a file that shows it${part.planned ? `; ${part.planned.value} planned` : ''}` : 'no achievement written yet',
+    metrics: n ? [{ label: 'achievements authored', value: n, breakdown: { proven, 'reported built': reported, 'wired, unproven': wired, 'not built': n - proven - reported - wired } }] : [],
+    note: n ? `${proven} of ${n} proven${gap}${part.planned ? `; ${part.planned.value} planned` : ''}` : 'no achievement written yet',
     source: `${part.source} (setProduction achievements)`,
   }) as FloorL0Area;
 }

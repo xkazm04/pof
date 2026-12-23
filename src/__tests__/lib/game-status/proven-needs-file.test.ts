@@ -4,7 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, beforeAll, beforeEach, afterAll, expect, it } from 'vitest';
-import { achievementsArea } from '@/lib/floor/read/l0/productionAreas';
+import { buildL0 } from '@/lib/floor/read/l0';
+import { buildL1 } from '@/lib/floor/read/l1';
+import { achievementPages } from '@/lib/floor/read/l1/storyPages';
+import { summarize } from '@/components/floor/plan/summary';
+import { setProduction } from '@/lib/game-status/productionWrites';
 import { floorGame } from '@/lib/floor/read/game';
 import { buildDecisions } from '@/lib/floor/read/hall/decisions';
 import { tracked, unchanged } from '@/lib/floor/read/deps';
@@ -96,9 +100,37 @@ it('a record part is proven only with a readable file, and the write says which 
   expect(r.ok && r.data.notProven).not.toContain('model:');
 });
 
-it('an achievement names no file, so none reads as proven', () => {
+it('an achievement is proven only when built and its proof names a readable file, everywhere it is drawn', () => {
   const stages = { icon: 'done', conditions: 'done', implemented: 'done' } as const;
-  const area = achievementsArea({ source: 'a.json', basis: { icon: 'a', conditions: 'b', implemented: 'c' }, items: [{ id: 'a', name: 'First', stages }] });
-  expect(area?.metrics[0].breakdown).toMatchObject({ proven: 0, 'reported built': 1 });
-  expect(area?.note).toBe('1 of 1 reported built; none names a file that shows it');
+  const part = (items: { id: string; proof?: string }[]) => ({ source: 'a.json', basis: { icon: 'a', conditions: 'b', implemented: 'c' }, items: items.map((x) => ({ ...x, name: x.id, stages })) });
+  const write = (items: { id: string; proof?: string }[]) => {
+    const r = setProduction(G, { achievements: part(items) }, opts());
+    if (!r.ok) throw new Error(r.error);
+    return r.data.notProven;
+  };
+  /** The tile, the plan's bars, the room's column and the record page. */
+  const read = () => {
+    const g = floorGame(G, { db, now: NOW, root: dir, snapshot: snap() });
+    if (!g.ok) throw new Error('no game');
+    const area = buildL0(g.data).areas.find((x) => x.id === 'achievements')!;
+    const room = buildL1(g.data, 'achievements')!;
+    const page = achievementPages(g.data, room)[0].item as { record: unknown };
+    return { area, plan: summarize(area, {}), rows: room.rows, record: page.record };
+  };
+
+  expect(write([{ id: 'shown', proof: 'report.json' }, { id: 'said' }, { id: 'gone', proof: 'gone.log' }]))
+    .toMatch(/2 of the achievements reported built are not proven: "said": names no file; "gone": the file is not there: gone\.log\./);
+  const mixed = read();
+  expect(mixed.area.state).toBe('partial');
+  expect(mixed.area.metrics[0].breakdown).toEqual({ proven: 1, 'reported built': 2, 'wired, unproven': 0, 'not built': 0 });
+  expect(mixed.area.note).toBe('1 of 3 proven; 2 reported built with no file Poof can read');
+  expect(mixed.plan.progress).toMatchObject({ done: 1, partial: 2, todo: 0 });
+  expect(mixed.rows.map((r) => r.coverage.implemented)).toEqual(['done', 'partial', 'partial']);
+  expect(mixed.rows[1].detail?.implemented).toBe('Reported built. No proof is named.');
+  expect(mixed.record).toMatchObject({ coverage: { implemented: 'done' }, detail: { implemented: 'Reported built. Shown by report.json.' } });
+
+  expect(write([{ id: 'shown', proof: 'report.json' }])).toBeUndefined();
+  const all = read();
+  expect(all.area).toMatchObject({ state: 'measured', note: '1 of 1 proven' });
+  expect(all.plan).toMatchObject({ sub: '1 of 1 proven', progress: { done: 1, partial: 0 } });
 });

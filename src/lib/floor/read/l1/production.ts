@@ -5,7 +5,8 @@
  *  - Economy rows: `production.economy` (`setProduction`), the ledger's items beside the decision cards, each with the
  *    sentence it is read from. A value only when the item states one; the ledger says "Not stated" otherwise.
  *  - Achievements: `production.achievements`, one row per achievement with its stages (icon, conditions, implemented,
- *    difficulty) as columns; a stage the agent did not grade is `unknown`, never `missing`.
+ *    difficulty) as columns; a stage the agent did not grade is `unknown`, never `missing`, and `implemented` is done
+ *    only when proven (`achievementProof`).
  *  - Dialogue: one row per voice line (`voice_lines`), with written / its voice (`l2/questVoice`) / speaker voice
  *    cast (`voice_voices`). The rooms package reads it as the Quests room's merged guest (Dialogue lines view).
  *
@@ -18,6 +19,8 @@ import { compact, tally, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { goneNote, rowPicture } from './pictures';
 import { questVoices, type VoiceState } from '../l2/questVoice';
+import { proofWords } from './ownRecords';
+import { achievementProof, fileReader } from '@/lib/game-status/proof';
 import { voiceCoverage, voiceLines, voicesByCharacter } from '../sources';
 import { F } from './snapshot';
 
@@ -67,10 +70,14 @@ const COV: Readonly<Record<CoverageState, L1Coverage>> = { done: 'done', partial
 export function achievementsCollection(game: FloorGame, part: AchievementsPart | undefined, area: FloorL0Area | undefined): L1 | null {
   if (!part) return null;
   const b = part.basis;
+  const file = fileReader(game.id, { gameRoot: game.root });
+  // Built reads done only when proven; a report without its file is partial, and the row says why.
+  const built = (a: AchievementsPart['items'][number]): L1Coverage => (a.stages.implemented === 'done' && !achievementProof(a, file).proven ? 'partial' : COV[a.stages.implemented]);
   const rows = part.items.map((a) => compact({
+    detail: a.stages.implemented === 'done' ? { implemented: trunc(`Reported built. ${proofWords({ state: 'done', proof: a.proof }, file)}`, 4000) ?? '' } : undefined,
     id: a.id, name: a.name, subtitle: a.description, ...rowPicture(game, a.image), block: a.block, hidden: a.hidden, missable: a.missable,
     stat: a.stat?.id, goal: a.stat?.goal, trigger: a.trigger, iconBrief: a.iconBrief,
-    coverage: { icon: COV[a.stages.icon], conditions: COV[a.stages.conditions], difficulty: a.stages.difficulty ? COV[a.stages.difficulty] : 'unknown', implemented: COV[a.stages.implemented] },
+    coverage: { icon: COV[a.stages.icon], conditions: COV[a.stages.conditions], difficulty: a.stages.difficulty ? COV[a.stages.difficulty] : 'unknown', implemented: built(a) },
   }) as Row);
   const graded = part.items.some((a) => a.stages.difficulty);
   const note = goneNote(game, part.items.map((a) => a.image), rows);

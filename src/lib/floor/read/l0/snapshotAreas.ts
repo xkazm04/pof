@@ -24,6 +24,7 @@ import type { FloorGame } from '../game';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
+import { fileReader } from '@/lib/game-status/proof';
 import { isSettled, type DecisionState } from '@/lib/floor/states';
 import { dimensionsOf } from './roomDimensions';
 import { artState } from '../l2/artState';
@@ -197,7 +198,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
   } else if (snap || out.length || loreBroken(game)) {
     out.push({ id: 'codex', group: 'story', label: 'Codex / lore', state: 'no-source', metrics: [], note: loreBroken(game) ? LORE_BROKEN : 'No agent has read this game\u2019s story documents yet' });
   }
-  const achievements = achievementsArea(prod?.achievements);
+  const achievements = achievementsArea(prod?.achievements, fileReader(game.id, { gameRoot: game.root }));
   if (achievements) out.push(achievements);
 
   if (prod?.characters.length) {

@@ -90,3 +90,7 @@ export function partProof(part: { state: string; proof?: string }, read: ProofRe
   const f = read.file(part.proof);
   return f.ok ? { proven: true } : { proven: false, why: f.why };
 }
+
+/** An achievement is proven as a record's part is: implemented is done and its `proof` names a readable file. */
+export const achievementProof = (a: { stages: { implemented: string }; proof?: string }, read: ProofRead) =>
+  partProof({ state: a.stages.implemented, proof: a.proof }, read);
