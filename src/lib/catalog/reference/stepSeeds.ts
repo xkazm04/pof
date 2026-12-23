@@ -97,6 +97,10 @@ export function seedItemSteps(w: ReferenceWrapper): StepSeed[] {
   if (!slot) return [];
   const armorMin = num(r.minArmor);
   const armorMax = num(r.maxArmor);
+  // A blank cell is not a zero: it is written as the declared gap and named, because the stamp below says "sourced".
+  const orGap = (column: string) => num(r[column]) ?? REFERENCE_GAP;
+  const blank = [...(['minStrength', 'minDexterity', 'minMagic', 'durability', 'minMonsterLevel']), ...(armorMax ? ['minArmor'] : [])]
+    .filter((column) => num(r[column]) === null);
   const seeds: StepSeed[] = [{
     catalogId: 'items', entityId: w.entity.id, step: 'Base Type & Rarity',
     data: {
@@ -110,10 +114,10 @@ export function seedItemSteps(w: ReferenceWrapper): StepSeed[] {
         ilvl: REFERENCE_GAP,
         requiredLevel: REFERENCE_GAP,
         implicit: REFERENCE_GAP,
-        requirements: { strength: num(r.minStrength) ?? 0, dexterity: num(r.minDexterity) ?? 0, intelligence: num(r.minMagic) ?? 0 },
-        durability: num(r.durability) ?? 0,
-        ...(armorMax ? { armor: { minimum: armorMin ?? 0, maximum: armorMax } } : {}),
-        dropLevel: num(r.minMonsterLevel) ?? 0,
+        requirements: { strength: orGap('minStrength'), dexterity: orGap('minDexterity'), intelligence: orGap('minMagic') },
+        durability: orGap('durability'),
+        ...(armorMax ? { armor: { minimum: armorMin ?? REFERENCE_GAP, maximum: armorMax } } : {}),
+        dropLevel: orGap('minMonsterLevel'),
       },
       [SOURCED_FIELD]: stamp(w, ['equipType', 'itemType', 'minStrength', 'minMagic', 'minDexterity', 'durability', 'minArmor', 'maxArmor', 'minMonsterLevel']),
     },
@@ -122,6 +126,7 @@ export function seedItemSteps(w: ReferenceWrapper): StepSeed[] {
       'requiredLevel: Diablo gates an item by attributes, never by character level',
       'implicit: Diablo base types carry no implicit modifier',
       'requirements.intelligence: Diablo\'s Magic requirement read as PoF\'s Intelligence (approximate)',
+      ...(blank.length ? [`${blank.join(', ')}: blank in the source row`] : []),
     ],
   }];
   const dmgMin = num(r.minDamage);
@@ -132,7 +137,7 @@ export function seedItemSteps(w: ReferenceWrapper): StepSeed[] {
       data: {
         damage: {
           damageType: 'Physical',
-          damageMin: dmgMin ?? 0,
+          damageMin: dmgMin ?? REFERENCE_GAP,
           damageMax: dmgMax,
           attackSpeed: REFERENCE_GAP,
           critChance: REFERENCE_GAP,
@@ -145,6 +150,7 @@ export function seedItemSteps(w: ReferenceWrapper): StepSeed[] {
         'attackSpeed: Diablo\'s swing speed belongs to the wielder\'s CLASS (its animation frames), not to the weapon',
         'critChance / critMulti: critical strikes are a Warrior class trait in Diablo, not a weapon stat',
         'baseDPS: needs an attack speed the weapon does not carry',
+        ...(dmgMin === null ? ['minDamage: blank in the source row'] : []),
       ],
     });
   }

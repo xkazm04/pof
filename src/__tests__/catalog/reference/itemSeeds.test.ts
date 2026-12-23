@@ -44,6 +44,18 @@ describe('seedItemSteps', () => {
     expect(seedItemSteps(sword)[1].gaps.join(' ')).toMatch(/class/);
   });
 
+  it('declares a blank source cell as a gap and names it, never a zero under the sourced stamp', () => {
+    const bare = row({ class: 'Weapon', equipType: 'One-handed', itemType: 'Sword', name: 'Bare Blade', maxDamage: '6', minStrength: '0' });
+    const [base, damage] = seedItemSteps(bare);
+    const b = base.data.baseType as Record<string, unknown>;
+    expect(b.durability).toBe(REFERENCE_GAP);
+    expect(b.dropLevel).toBe(REFERENCE_GAP);
+    expect(b.requirements).toEqual({ strength: 0, dexterity: REFERENCE_GAP, intelligence: REFERENCE_GAP });
+    expect((damage.data.damage as Record<string, unknown>).damageMin).toBe(REFERENCE_GAP);
+    expect(base.gaps.join(' ')).toContain('durability, minMonsterLevel');
+    expect(seedItemSteps(sword)[0].gaps.join(' ')).not.toContain('blank in the source row');
+  });
+
   it('puts a shield in the off hand, with its armour range and no Damage seed', () => {
     const seeds = seedItemSteps(shield);
     expect(seeds.map((s) => s.step)).toEqual(['Base Type & Rarity']);
