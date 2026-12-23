@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
-    const parsed = labelSchema.safeParse(await req.json());
+    const parsed = labelSchema.safeParse(await req.json().catch(() => undefined));
     if (!parsed.success) return apiError('Invalid calibration label', 400, parsed.error.issues);
     const { catalogId, entityId, step, label, contentHash, note } = parsed.data;
     const binding = currentStepBinding(catalogId, entityId, step);

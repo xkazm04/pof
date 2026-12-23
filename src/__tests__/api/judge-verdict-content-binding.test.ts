@@ -126,6 +126,16 @@ describe('judge verdict content binding — real write path vs real lab read pat
     expect(shown.status).toBe('fail'); // the condemnation actually applies
   });
 
+  it('refuses an empty contentHash instead of storing the verdict unbound', async () => {
+    const res = await postVerdict(req('/api/judge-verdicts', {
+      catalogId: CATALOG, entityId: 'probe-browser', step: STEP, judge: 'human', verdict: 'fail', score: 41,
+      findings: 'a verdict that names no content', model: 'opus-judge', rubricVersion: RUBRIC_VERSION, contentHash: '',
+    }));
+    expect(res.status).toBe(400);
+    const kept = listVerdicts(CATALOG).filter((v) => v.entityId === 'probe-browser' && v.step === STEP);
+    expect(kept[0].contentHash).toBeTruthy();
+  });
+
   it('the same step re-produced with DIFFERENT content reads stale — binding still discriminates', async () => {
     const entityId = 'probe-browser'; // judged above, against { threshold: 7 }
     const verdicts = listVerdicts(CATALOG).filter((v) => v.entityId === entityId && v.step === STEP);

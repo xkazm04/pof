@@ -20,6 +20,7 @@ import { POST as artifactsPOST } from '@/app/api/pipeline-artifacts/route';
 import { POST as revisionsPOST } from '@/app/api/pipeline-artifacts/revisions/route';
 import { POST as settleTestPOST } from '@/app/api/pipeline-artifacts/drain/settle-test/route';
 import { POST as workerPOST } from '@/app/api/pipeline-artifacts/drain/worker/route';
+import { POST as calibrationPOST } from '@/app/api/judge-calibration/route';
 
 const ROUTES = [
   { path: 'catalog/lifecycle', post: lifecyclePOST },
@@ -30,6 +31,7 @@ const ROUTES = [
   { path: 'pipeline-artifacts/revisions', post: revisionsPOST },
   { path: 'pipeline-artifacts/drain/settle-test', post: settleTestPOST },
   { path: 'pipeline-artifacts/drain/worker', post: workerPOST },
+  { path: 'judge-calibration', post: calibrationPOST },
 ] as const;
 
 const req = (path: string, body: string) =>

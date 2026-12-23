@@ -90,8 +90,9 @@ const verdictSchema = z.object({
   /** Per-dimension 0-100 craft scores (WS2). Additive — old clients omit it. */
   dimensions: z.record(z.string(), z.number().min(0).max(100)).optional(),
   /** Fingerprint of the content judged. Optional: when the producer doesn't supply one the
-   *  route derives it from the artifact on record (below), so every writer binds. */
-  contentHash: z.string().optional(),
+   *  route derives it from the artifact on record (below), so every writer binds. An empty
+   *  string is refused: it passed as "supplied" and stored the verdict with no binding. */
+  contentHash: z.string().min(1).optional(),
 });
 
 /**
