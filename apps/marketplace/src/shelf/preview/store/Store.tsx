@@ -15,7 +15,7 @@ import { Duo, Headline, type DuoPanel } from '../../parts';
 import { useShelf } from '../../runtime/context';
 import { prefersReducedMotion } from '../../runtime/motion';
 import type { ShelfGame } from '../../types';
-import { available, genreChoices, matched, tagChoices, withFramework, type FilterKey, type Filters } from './filters';
+import { available, genreChoices, matched, onlyTag, tagChoices, withAdult, withFramework, withoutAdult, type FilterKey, type Filters } from './filters';
 import { Reader, Results } from './Results';
 import { Tools } from './Tools';
 
@@ -56,11 +56,10 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
   useEffect(
     () =>
       shelf.on((e) => {
-        if (e.type === 'adult') apply({ audience: 'adult' });
-        else apply({ open: true, tag: e.tag });
+        apply(e.type === 'adult' ? withAdult(filters) : onlyTag(filters, e.tag));
         scrollToLibrary();
       }),
-    [shelf, apply],
+    [shelf, apply, filters],
   );
 
   // The address: read once after hydration, then kept in step.
@@ -130,8 +129,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
       return;
     }
     shelf.lockAdult();
-    const tagStill = filters.tag && tagChoices(games, false).some(([t]) => t === filters.tag);
-    apply({ ...filters, audience: '', tag: tagStill ? filters.tag : '' });
+    apply(withoutAdult(filters, games));
   };
 
   const point = (g: ShelfGame, e: ReactPointerEvent<HTMLElement>) => {

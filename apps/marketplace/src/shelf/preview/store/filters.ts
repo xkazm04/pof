@@ -90,6 +90,22 @@ export function withFramework(f: Filters, type: FrameworkId | '', c: Catalog): F
   return { ...f, type, genre: genre && type && genre.framework !== type ? '' : f.genre };
 }
 
+/** After the 18+ gate is passed: the visitor asked for adult games on top of what was already chosen. */
+export function withAdult(f: Filters): Filters {
+  return { ...f, audience: 'adult' };
+}
+
+/** After the adult games are hidden again: only what named them goes (the 18+ audience, a tag no other game has). */
+export function withoutAdult(f: Filters, games: readonly ShelfGame[]): Filters {
+  const tagStays = !f.tag || tagChoices(games, false).some(([t]) => t === f.tag);
+  return { ...f, audience: f.audience === 'adult' ? '' : f.audience, tag: tagStays ? f.tag : '' };
+}
+
+/** A tag picked in a game's window: every game with that tag, in the order the visitor chose. */
+export function onlyTag(f: Filters, tag: string): Filters {
+  return { open: true, tag, sort: f.sort };
+}
+
 /** Filters that count as "set" for Clear filters (not the extra row's toggle, not the order). */
 export function anyActive(f: Filters): boolean {
   return Object.entries(f).some(([k, v]) => v && k !== 'open' && k !== 'sort');

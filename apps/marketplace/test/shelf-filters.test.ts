@@ -20,3 +20,25 @@ describe('choosing a framework', () => {
     expect(filters.withFramework({ genre: 'racing' }, '', catalog).genre).toBe('racing');
   });
 });
+
+describe('the 18+ gate and a picked tag', () => {
+  const chosen: filters.Filters = { genre: 'horror', type: 'decision-story', time: 'short', sort: 'az' };
+
+  it('passing the gate adds 18+ to what was chosen instead of replacing it', () => {
+    expect(filters.withAdult(chosen)).toEqual({ ...chosen, audience: 'adult' });
+    expect(count(filters.withAdult({}), true)).toBe(16);
+  });
+
+  it('hiding adult games clears the 18+ audience and nothing the visitor still sees', () => {
+    expect(filters.withoutAdult({ ...chosen, audience: 'adult' }, games)).toMatchObject({ ...chosen, audience: '' });
+    expect(filters.withoutAdult({ ...chosen, audience: 'teen' }, games).audience).toBe('teen');
+    const open = filters.tagChoices(games, false).map(([t]) => t);
+    const adultOnly = filters.tagChoices(games, true).map(([t]) => t).find((t) => !open.includes(t));
+    expect(filters.withoutAdult({ tag: open[0] }, games).tag).toBe(open[0]);
+    if (adultOnly) expect(filters.withoutAdult({ tag: adultOnly }, games).tag).toBe('');
+  });
+
+  it('a tag picked in a game shows every game with it, in the chosen order', () => {
+    expect(filters.onlyTag(chosen, 'cosy')).toEqual({ open: true, tag: 'cosy', sort: 'az' });
+  });
+});
