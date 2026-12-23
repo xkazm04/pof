@@ -13,7 +13,7 @@ interface TooltipProps {
    * node (e.g. a button or input). It gets no wrapper, so a swap never moves the layout.
    */
   children: ReactElement<TriggerProps>;
-  /** Tooltip body. A plain string stays single-line; pass `multiline` for richer nodes. */
+  /** Tooltip body. A plain string stays single-line; pass `multiline` for richer nodes. Nothing to say, no bubble. */
   content: ReactNode;
   /**
    * Allow the bubble to wrap onto multiple lines (capped width, left-aligned).
@@ -48,6 +48,7 @@ const HOST_SELECTOR = 'dialog[open], [data-floor-theme]';
  * - Links the trigger to the bubble via `aria-describedby` while it is open, beside any
  *   description the trigger already had. The bubble carries `role="tooltip"`.
  * - Opens on hover, on keyboard focus and on a tap (a second tap, or a tap elsewhere, closes it).
+ *   Focus the browser does not mark (a mouse click, a dialog that focuses its first button) stays quiet.
  * - Escape dismisses it, whatever has the focus.
  * - Opens on hover over a disabled control too: that is where "why is this off" is asked.
  * - Portalled and `position: fixed`: a scrolling column cannot clip it, and it follows its
@@ -92,11 +93,12 @@ export function Tooltip({ children, content, multiline = false, placement = 'top
   }
 
   const own = children.props;
+  const open = anchor && content !== undefined && content !== null && content !== '' ? anchor : null;
 
   const triggerProps: TriggerProps = {
-    'aria-describedby': [own['aria-describedby'], anchor && tooltipId].filter(Boolean).join(' ') || undefined,
+    'aria-describedby': [own['aria-describedby'], open && tooltipId].filter(Boolean).join(' ') || undefined,
     onFocus: (e) => {
-      setAnchor(e.currentTarget);
+      if (e.target.matches(':focus-visible')) setAnchor(e.currentTarget);
       own.onFocus?.(e);
     },
     onBlur: (e) => {
@@ -124,12 +126,13 @@ export function Tooltip({ children, content, multiline = false, placement = 'top
   return (
     <>
       {cloneElement(children, triggerProps)}
-      {anchor && createPortal(
+      {open && createPortal(
         <div
           ref={bubble}
           id={tooltipId}
           role="tooltip"
-          style={{ zIndex: Z_INDEX.tooltip }}
+          // No transition: with reduced motion every element gets a 0.01 ms one, which drew the first frame in the corner.
+          style={{ zIndex: Z_INDEX.tooltip, transition: 'none' }}
           className={[
             'fixed left-0 top-0 w-max pointer-events-none whitespace-normal text-left',
             'bg-surface-hover border border-border-bright rounded text-sm text-text',
@@ -138,7 +141,7 @@ export function Tooltip({ children, content, multiline = false, placement = 'top
         >
           {content}
         </div>,
-        anchor.closest(HOST_SELECTOR) ?? document.body,
+        open.closest(HOST_SELECTOR) ?? document.body,
       )}
     </>
   );

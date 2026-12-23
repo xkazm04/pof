@@ -4,7 +4,7 @@
  * column) and opens by mouse, by keyboard and by tap.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { tooltipPosition } from '@/components/ui/tooltipPosition';
 
@@ -12,6 +12,8 @@ afterEach(cleanup);
 
 const tip = () => screen.queryByRole('tooltip');
 const btn = () => screen.getByRole('button', { name: 'Walk' });
+/** Real focus: the browser marks it, as it does for a keyboard. A bare focus event is unmarked, as after a mouse click. */
+const focus = () => act(() => btn().focus());
 
 describe('Tooltip: layout', () => {
   it('adds no box around the trigger', () => {
@@ -21,25 +23,38 @@ describe('Tooltip: layout', () => {
 
   it('puts the bubble outside a scrolling column', () => {
     render(<div data-testid="column" style={{ overflow: 'auto' }}><Tooltip content="Walks the graph"><button type="button">Walk</button></Tooltip></div>);
-    fireEvent.focus(btn());
+    focus();
     expect(tip()?.textContent).toBe('Walks the graph');
     expect(screen.getByTestId('column').contains(tip())).toBe(false);
   });
 
   it('stays inside an open dialog, which would cover anything outside it', () => {
     render(<dialog open data-testid="dlg"><p><Tooltip content="Walks the graph"><button type="button">Walk</button></Tooltip></p></dialog>);
-    fireEvent.focus(btn());
+    focus();
     expect(tip()?.parentElement).toBe(screen.getByTestId('dlg'));
   });
 
   it('stays inside a Floor Plan theme, whose colours stop at its root', () => {
     render(<div data-floor-theme="universal" data-testid="floor"><p><Tooltip content="Walks the graph"><button type="button">Walk</button></Tooltip></p></div>);
-    fireEvent.focus(btn());
+    focus();
     expect(tip()?.parentElement).toBe(screen.getByTestId('floor'));
   });
 });
 
 describe('Tooltip: opening and closing', () => {
+  it('stays quiet on focus the browser does not mark, as when a dialog focuses its first button', () => {
+    render(<Tooltip content="Walks the graph"><button type="button">Walk</button></Tooltip>);
+    fireEvent.focus(btn());
+    expect(tip()).toBeNull();
+  });
+
+  it('shows no empty bubble when there is nothing to say', () => {
+    render(<Tooltip content={undefined}><button type="button">Walk</button></Tooltip>);
+    fireEvent.pointerEnter(btn(), { pointerType: 'mouse' });
+    expect(tip()).toBeNull();
+    expect(btn().hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('opens on hover and closes when the mouse leaves', () => {
     render(<Tooltip content="Walks the graph"><button type="button">Walk</button></Tooltip>);
     fireEvent.pointerEnter(btn(), { pointerType: 'mouse' });
@@ -66,7 +81,7 @@ describe('Tooltip: opening and closing', () => {
 
   it('Escape closes it even when the trigger keeps its keys to itself', () => {
     render(<Tooltip content="Walks the graph"><button type="button" onKeyDown={(e) => e.stopPropagation()}>Walk</button></Tooltip>);
-    fireEvent.focus(btn());
+    focus();
     fireEvent.keyDown(btn(), { key: 'Escape' });
     expect(tip()).toBeNull();
   });
@@ -74,7 +89,7 @@ describe('Tooltip: opening and closing', () => {
   it('describes the trigger while open, beside a description it already had', () => {
     render(<Tooltip content="Walks the graph"><button type="button" aria-describedby="own">Walk</button></Tooltip>);
     expect(btn().getAttribute('aria-describedby')).toBe('own');
-    fireEvent.focus(btn());
+    focus();
     expect(btn().getAttribute('aria-describedby')).toBe(`own ${tip()?.id}`);
     fireEvent.blur(btn());
     expect(btn().getAttribute('aria-describedby')).toBe('own');
