@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Boxes } from 'lucide-react';
-import { useReducedMotion } from 'framer-motion';
 import { Rail } from '@/components/layout-lab/ui/Rail';
 import { Skeleton } from '@/components/layout-lab/ui/Skeleton';
 import { tryApiFetch } from '@/lib/api-utils';
@@ -18,7 +17,6 @@ export function AssetGallery({ activeUrl, onPick }: { activeUrl: string | null; 
   // Starts true so the first paint reads as "loading", never as the "no assets" lie.
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
-  const reduce = useReducedMotion();
 
   useEffect(() => {
     let live = true;
@@ -40,7 +38,7 @@ export function AssetGallery({ activeUrl, onPick }: { activeUrl: string | null; 
         {loading ? (
           <>
             <p style={{ ...mono, color: 'var(--lab-muted)', padding: 'var(--lab-s2)' }}>Loading generated assets…</p>
-            {[0, 1, 2].map((i) => <Skeleton key={i} reduce={!!reduce} height={52} radius={0} />)}
+            {[0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={0} />)}
           </>
         ) : error ? (
           <div role="alert" style={{ ...mono, color: 'var(--lab-bad)', padding: 'var(--lab-s2)', lineHeight: 1.6 }}>

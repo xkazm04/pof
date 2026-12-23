@@ -81,8 +81,8 @@
 [data-lab-root] { --focus-accent: var(--lab-accent); }
 
 /* Hydration-loading shimmer (rail dots, matrix cells, first-paint skeleton). The
-   global prefers-reduced-motion rule freezes the keyframe; the Skeleton component
-   also swaps to a static fill when told to (belt and braces). */
+   static fill under reduced motion is decided here, not in the markup: the server
+   cannot know the reader's setting. */
 @keyframes lab-shimmer {
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
@@ -92,3 +92,4 @@
   background-size: 200% 100%;
   animation: lab-shimmer 1.4s ease-in-out infinite;
 }
+@media (prefers-reduced-motion: reduce) { .lab-shimmer { background: var(--lab-line); animation: none; } }

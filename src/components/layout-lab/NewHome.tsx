@@ -1,7 +1,6 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { useReducedMotion } from 'framer-motion';
 import { usePofBridge } from '@/hooks/usePofBridge';
 import { useProjectStore } from '@/stores/projectStore';
 import { LayoutLab } from './LayoutLab';
@@ -35,10 +34,10 @@ export function NewHome() {
  * Lightweight first-paint skeleton shown while Zustand persist rehydrates — a hint of
  * the lab shell (header bar + catalog rail + work canvas) instead of a bare blank div,
  * so the app reads as "loading" rather than broken. Blueprint-themed (prefs haven't
- * rehydrated yet). Shimmer freezes under reduced motion.
+ * rehydrated yet). The stylesheet stills the shimmer under reduced motion:
+ * the server draws this markup and cannot know the reader's setting.
  */
 function NewHomeSkeleton() {
-  const reduce = useReducedMotion();
   return (
     <div
       data-theme="blueprint"
@@ -49,20 +48,20 @@ function NewHomeSkeleton() {
     >
       {/* header bar */}
       <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 24px', borderBottom: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }}>
-        <Skeleton reduce={!!reduce} width={120} height={16} />
+        <Skeleton width={120} height={16} />
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-          {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} reduce={!!reduce} width={72} height={28} radius={6} />)}
+          {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} width={72} height={28} radius={6} />)}
         </div>
       </div>
       {/* body: rail + canvas */}
       <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '260px 1fr' }}>
         <div style={{ borderRight: '1px solid var(--lab-line)', padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} reduce={!!reduce} width="100%" height={18} />)}
+          {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} width="100%" height={18} />)}
         </div>
         <div style={{ padding: '28px 36px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Skeleton reduce={!!reduce} width={280} height={30} />
-          <Skeleton reduce={!!reduce} width="60%" height={16} />
-          <Skeleton reduce={!!reduce} width="100%" height={220} radius={12} style={{ marginTop: 12 }} />
+          <Skeleton width={280} height={30} />
+          <Skeleton width="60%" height={16} />
+          <Skeleton width="100%" height={220} radius={12} style={{ marginTop: 12 }} />
         </div>
       </div>
     </div>
