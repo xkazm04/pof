@@ -98,7 +98,8 @@ describe('CatalogTree draft rows', () => {
     const calls = mockDeletes(11, 1);
     renderTree([{ id: DRAFT_ID, name: 'Iron Hatchet' }]);
 
-    fireEvent.click(screen.getByLabelText('discard draft'));
+    fireEvent.click(screen.getByLabelText(/^Discard draft /));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' })); // the question
     await vi.waitFor(() => expect(calls).toHaveLength(2));
     await vi.waitFor(() =>
       expect(useCatalogStore.getState().draftEntitiesByCatalog.items?.[DRAFT_ID]).toBeUndefined());

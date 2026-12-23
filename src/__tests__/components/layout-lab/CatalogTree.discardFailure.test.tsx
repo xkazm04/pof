@@ -56,7 +56,8 @@ describe('CatalogTree discard keeps a draft whose server delete failed', () => {
   it('a failed delete leaves the draft listed and says so', async () => {
     stubDeletes(false);
     seedAndRender();
-    fireEvent.click(screen.getByLabelText('discard draft'));
+    fireEvent.click(screen.getByLabelText(/^Discard draft /));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' })); // the question
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(draftInStore()).toBeDefined();
     expect(String(vi.mocked(toast.error).mock.calls[0][0])).toMatch(/kept in the tree/i);
@@ -65,7 +66,8 @@ describe('CatalogTree discard keeps a draft whose server delete failed', () => {
   it('a clean delete still drops the draft', async () => {
     stubDeletes(true);
     seedAndRender();
-    fireEvent.click(screen.getByLabelText('discard draft'));
+    fireEvent.click(screen.getByLabelText(/^Discard draft /));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' })); // the question
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(draftInStore()).toBeUndefined();
   });

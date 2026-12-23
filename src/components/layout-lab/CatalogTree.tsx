@@ -9,6 +9,7 @@ import { STATUS_GLYPH, lifecycleStatus, statusAriaLabel, type StatusKind } from 
 import { useCatalogStore } from '@/stores/catalogStore';
 import { tryApiFetch } from '@/lib/api-utils';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useRovingFocus } from './hooks/useRovingFocus';
 import type { DerivedLifecycleMap } from './useDerivedLifecycle';
 import { SeedDriftNotice } from './SeedDriftNotice';
@@ -65,7 +66,7 @@ export interface DiscardResult {
  * existed for exactly this. Both deletes report their real `changes()` count, so the toast
  * states what was removed rather than what was attempted; a failure is named, never swallowed.
  *
- * Exported for unit test — the component only wires it to the × button.
+ * Exported for unit test — the component wires it to the × button, behind a ConfirmDialog.
  */
 export async function discardDraftEntity(catalogId: string, entityId: string): Promise<DiscardResult> {
   const q = `catalogId=${encodeURIComponent(catalogId)}&entityId=${encodeURIComponent(entityId)}`;
@@ -82,6 +83,22 @@ export async function discardDraftEntity(catalogId: string, entityId: string): P
     entityRows: row.ok ? row.data.deleted : 0,
     errors,
   };
+}
+
+/**
+ * Discard a draft and report it. Server rows first, then the local cache: the counts come back from the
+ * deletes themselves, so the report is never a guess. A failed delete KEEPS the draft: its row is the only
+ * handle on the server rows left behind, so dropping it would leave nothing to retry from.
+ */
+async function discardAndReport(catalogId: string, entity: LabEntity): Promise<void> {
+  const r = await discardDraftEntity(catalogId, entity.id);
+  const msg = describeDiscard(entity.name, r);
+  if (r.errors.length) {
+    toast.error(`${msg} — kept in the tree so you can retry the discard.`);
+    return;
+  }
+  useCatalogStore.getState().removeDraft(catalogId, entity.id);
+  toast.success(msg);
 }
 
 /** The one-line report the discard toast shows. Pure (exported for unit test). */
@@ -145,6 +162,8 @@ function CatalogRow({
   // renders `entities` (which already includes drafts, see `useLabCatalogData`); this adds
   // the one fact `LabEntity` does not carry.
   const drafts = useCatalogStore((s) => s.draftEntitiesByCatalog[catalog.catalogId]) ?? {};
+  // The draft waiting for a yes: a discard deletes saved work on the server and has no undo.
+  const [discarding, setDiscarding] = useState<LabEntity | null>(null);
   return (
     <>
       <button
@@ -278,25 +297,10 @@ function CatalogRow({
             )}
             {isDraft && (
               <button
-                aria-label="discard draft"
+                aria-label={`Discard draft ${entity.name}`}
                 // Enter/Space must activate THIS button, not the tree's roving select.
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  // Remove the SERVER rows first, then the local cache: the counts come back
-                  // from the deletes themselves, so the report can never be a guess.
-                  // A failed delete KEEPS the draft: this row is the only handle on the server
-                  // rows left behind, so dropping it would leave nothing to retry from.
-                  void discardDraftEntity(catalog.catalogId, entity.id).then((r) => {
-                    const msg = describeDiscard(entity.name, r);
-                    if (r.errors.length) {
-                      toast.error(`${msg} — kept in the tree so you can retry the discard.`);
-                      return;
-                    }
-                    useCatalogStore.getState().removeDraft(catalog.catalogId, entity.id);
-                    toast.success(msg);
-                  });
-                }}
+                onClick={(e) => { e.stopPropagation(); setDiscarding(entity); }}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: t.muted, fontSize: 14, padding: '0 4px' }}
               >
                 ×
@@ -305,6 +309,14 @@ function CatalogRow({
           </div>
         );
       })}</div>}
+      <ConfirmDialog
+        open={discarding !== null}
+        onClose={() => setDiscarding(null)}
+        onConfirm={() => (discarding ? discardAndReport(catalog.catalogId, discarding) : undefined)}
+        title={`Discard “${discarding?.name ?? ''}”?`}
+        description="This deletes the draft and everything its pipeline steps saved on the server. There is no undo."
+        confirmLabel="Discard draft"
+      />
     </>
   );
 }
