@@ -1,48 +1,62 @@
-import { execSync } from 'node:child_process';
+/* eslint-disable no-console -- a CLI: printing is its output */
+// Per-CLI scoped gate: typecheck the whole project (fast, isolates contract breaks), then lint and test ONLY the files
+// this CLI changed vs HEAD (new files included), so foreign in-progress work on the shared tree does not fail this
+// CLI's gate. Every tool's own exit code counts: a tool that crashed or never started is a red, not an empty result.
+//   npm run check:scoped
+import { execFileSync, spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
-// Per-CLI scoped gate: typecheck the whole project (fast, isolates contract breaks),
-// then lint + test ONLY the files this CLI changed vs HEAD, so foreign in-progress work
-// on the shared tree does not fail this CLI's gate. tsc is run tolerantly: the 3
-// pre-existing AssetInspector.tsx errors are excluded; any OTHER `error TS` fails the gate.
+const LINTABLE = /\.(tsx?|mjs|cjs|jsx?)$/;
+/** The files vitest.config.ts collects. */
+const TEST = /^(src\/.*\.test\.tsx?|e2e\/.*\.test\.ts)$/;
 
-// Regenerate the gitignored pipeline registry barrel so tsc/vitest never see a missing file.
-execSync('node scripts/gen-pipeline-registry.mjs', { stdio: 'ignore' });
+/** name -> [program, fixed arguments, print as it runs]. Paths, not npx: no shell, so a space in a file name is safe. */
+const TOOLS = {
+  tsc: [process.execPath, ['node_modules/@typescript/native/bin/tsc', '--noEmit'], false],
+  diff: ['git', ['diff', '--name-only', '--diff-filter=d', '-z', 'HEAD'], false],
+  untracked: ['git', ['ls-files', '--others', '--exclude-standard', '-z'], false],
+  eslint: [process.execPath, ['node_modules/eslint/bin/eslint.js', '--no-warn-ignored'], true],
+  vitest: [process.execPath, ['node_modules/vitest/vitest.mjs', 'run'], true],
+  memory: [process.execPath, ['scripts/fleet-memory-cap.mjs'], true],
+};
 
-function run(cmd) {
-  try {
-    return execSync(cmd, { encoding: 'utf8', stdio: 'pipe' });
-  } catch (e) {
-    return `${e.stdout ?? ''}${e.stderr ?? ''}`; // capture output even on non-zero exit
+/** @param {string} name @param {string[]} args */
+function runTool(name, args) {
+  const [exe, fixed, show] = TOOLS[name];
+  const r = spawnSync(exe, [...fixed, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: show ? 'inherit' : 'pipe' });
+  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr || r.error?.message || '' };
+}
+
+/**
+ * The gate. Returns the exit code.
+ * @param {{ run?: (name: string, args: string[]) => { status: number | null, stdout: string, stderr?: string }, log?: (line: string) => void }} [io]
+ */
+export function scopedCheck({ run = runTool, log = console.error } = {}) {
+  const red = (what, r) => { log(`scoped-check: ${what}\n${`${r.stdout}\n${r.stderr ?? ''}`.trim() || `(no output, exit ${r.status})`}`); return 1; };
+
+  const tsc = run('tsc', []);
+  if (tsc.status !== 0) return red('TypeScript did not pass', tsc);
+
+  const changed = [];
+  for (const name of ['diff', 'untracked']) {
+    const r = run(name, []);
+    if (r.status !== 0) return red('git could not list the changed files', r);
+    changed.push(...r.stdout.split(/[\0\n]/).filter(Boolean));
   }
+  const lint = changed.filter((f) => LINTABLE.test(f));
+  const tests = changed.filter((f) => TEST.test(f));
+  if (lint.length && run('eslint', lint).status !== 0) { log('scoped-check: lint failed'); return 1; }
+  if (tests.length && run('vitest', tests).status !== 0) { log('scoped-check: a test failed'); return 1; }
+
+  // Artifact-level cap on the shared fleet memory: CLAUDE.md caps each session's append AND the file, and only the first
+  // is visible per commit. The check reads the file, not the edit; a red here names the one-command remedy.
+  if (run('memory', []).status !== 0) return 1;
+  log(`scoped-check: OK (${lint.length} file(s) linted, ${tests.length} test file(s) run)`);
+  return 0;
 }
 
-const tscOut = run('npx tsc --noEmit');
-const tscErrors = tscOut.split('\n').filter((l) => /error TS/.test(l) && !l.includes('AssetInspector'));
-if (tscErrors.length) {
-  console.error(`scoped-check: ${tscErrors.length} TypeScript error(s):\n${tscErrors.join('\n')}`);
-  process.exit(1);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // Regenerate the gitignored pipeline registry barrel so tsc and vitest never see a missing file.
+  execFileSync(process.execPath, ['scripts/gen-pipeline-registry.mjs'], { stdio: 'ignore' });
+  process.exit(scopedCheck({ log: console.log }));
 }
-
-const changed = run('git diff --name-only HEAD')
-  .split('\n').map((s) => s.trim()).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'));
-const src = changed.filter((f) => f.startsWith('src/') && !f.includes('__tests__'));
-const tests = changed.filter((f) => f.includes('__tests__'));
-
-try {
-  if (src.length) execSync(`npx eslint ${src.join(' ')}`, { stdio: 'inherit' });
-  if (tests.length) execSync(`npx vitest run ${tests.join(' ')}`, { stdio: 'inherit' });
-} catch {
-  console.error('scoped-check: lint or test failed');
-  process.exit(1);
-}
-
-// Artifact-level cap on the shared fleet memory. CLAUDE.md caps each session's append
-// at 2 lines AND the file at ~200 lines; only the first was ever visible per commit, and
-// the file sat over cap for 13 days of compliant appends. The check reads the file, not
-// the edit; a red here names the one-command remedy.
-try {
-  execSync('node scripts/fleet-memory-cap.mjs', { stdio: 'inherit' });
-} catch {
-  process.exit(1);
-}
-console.log('scoped-check: OK');

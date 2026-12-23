@@ -113,7 +113,7 @@ The value must be a key of `ENGINE_CLASS` (linter rule (m)), and if it disagrees
 ```
 author src/lib/catalog/pipelines/<catalogId>.ts   (+ its test, + optional canon-seed append)
   ↳ produce REAL, law-faithful content per step (ARPG-LAWS.md) — not placeholder stubs
-npm run check:scoped        # per-CLI gate: tsc (AssetInspector-tolerant) + lint/test on YOUR changed files
+npm run check:scoped        # per-CLI gate: tsc + lint/test on the files changed or new since HEAD
 quality-gate review         # BLOCKING: reviewer subagent scores fidelity + wiring (QUALITY-GATE.md) → REVISE until APPROVE
 git add <your pipeline file> <your test> [canon-seed.ts]   # narrow — see "do not touch"
 git commit                  # local only; do not push
