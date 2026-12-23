@@ -59,7 +59,7 @@ The system that turns a catalog "row" (item, monster, quest, material, …) into
 
 | Doc | Covers |
 |-----|--------|
-| [features/README.md](features/README.md) | Going-forward (Blueprint) capability map: 31 of the 35 registered catalog pipelines, one folder each (`affixes`, `character-pipeline`, `contracts` and `story-arcs` have none yet), + the LLM↔Unreal harness, with the shared [pipeline architecture](features/pipeline-architecture.md) reference |
+| [features/README.md](features/README.md) | Going-forward (Blueprint) capability map: the 35 registered catalog pipelines, one folder each, + the LLM↔Unreal harness, with the shared [pipeline architecture](features/pipeline-architecture.md) reference |
 
 ## UE integration & generation
 
