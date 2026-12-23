@@ -8,6 +8,7 @@
  */
 
 import { getDb } from '@/lib/db';
+import { logger } from '@/lib/logger';
 import type {
   GameBuildGuide,
   GamePlan,
@@ -370,7 +371,8 @@ export interface RunFinalizeInput {
 /**
  * Snapshot final plan/progress/guide/cost and mark the run terminal. Idempotent
  * for the same `runId` — the latest call wins so a paused→resume that then
- * completes overwrites the paused snapshot.
+ * completes overwrites the paused snapshot. The caller inserts the row at the start on a
+ * best-effort basis, so a run without one is said here: its result is not stored anywhere else.
  */
 export function finalizeRun(input: RunFinalizeInput): void {
   ensureTable();
@@ -387,7 +389,7 @@ export function finalizeRun(input: RunFinalizeInput): void {
     ? Math.max(0, endedAtMs - startedAt)
     : null;
 
-  getDb().prepare(`
+  const { changes } = getDb().prepare(`
     UPDATE harness_runs SET
       status = @status,
       ended_at = @ended_at,
@@ -431,6 +433,9 @@ export function finalizeRun(input: RunFinalizeInput): void {
     guide_json: input.guide ? JSON.stringify(input.guide) : null,
     cost_json: JSON.stringify(input.cost ?? {}),
   });
+  if (changes === 0) {
+    logger.error(`[harness-runs] the result of run ${input.runId} (${input.status}) is not stored: the run was never recorded`);
+  }
 }
 
 function rowToSummary(row: Record<string, unknown>): HarnessRunSummary {
