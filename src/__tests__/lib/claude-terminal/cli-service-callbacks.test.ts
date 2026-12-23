@@ -16,12 +16,12 @@ vi.mock('child_process', () => {
 function makeFakeProc() {
   const proc = new EventEmitter() as EventEmitter & {
     stdout: EventEmitter; stderr: EventEmitter;
-    stdin: { write: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> };
+    stdin: { write: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn>; on: ReturnType<typeof vi.fn> };
     killed: boolean; kill: ReturnType<typeof vi.fn>; pid: number;
   };
   proc.stdout = new EventEmitter();
   proc.stderr = new EventEmitter();
-  proc.stdin = { write: vi.fn(), end: vi.fn() };
+  proc.stdin = { write: vi.fn(), end: vi.fn(), on: vi.fn() };
   proc.killed = false;
   proc.kill = vi.fn();
   proc.pid = 4243;

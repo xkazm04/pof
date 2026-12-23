@@ -166,12 +166,20 @@ export function parseStreamJsonLine(line: string): CLIMessage | null {
   }
 }
 
+/** A message's content blocks. The CLI may send `content` as one plain string, or no message at all. */
+function blocksOf<T>(msg: { message?: { content?: T[] | string } }): T[] {
+  const content = msg.message?.content;
+  return Array.isArray(content) ? content : [];
+}
+
 export function extractTextContent(msg: CLIAssistantMessage): string {
-  return msg.message.content.filter(c => c.type === 'text').map(c => c.text || '').join('\n');
+  const content: unknown = msg.message?.content;
+  if (typeof content === 'string') return content;
+  return blocksOf(msg).filter(c => c.type === 'text').map(c => c.text || '').join('\n');
 }
 
 export function extractToolUses(msg: CLIAssistantMessage): Array<{ id: string; name: string; input: Record<string, unknown> }> {
-  return msg.message.content.filter(c => c.type === 'tool_use').map(c => ({ id: c.id || '', name: c.name || '', input: c.input || {} }));
+  return blocksOf(msg).filter(c => c.type === 'tool_use').map(c => ({ id: c.id || '', name: c.name || '', input: c.input || {} }));
 }
 
 /**
@@ -341,6 +349,8 @@ export function startExecution(
   activeExecutions.set(executionId, execution);
 
   const logStream = fs.createWriteStream(logFilePath, { flags: 'a' });
+  // A full disk or a removed folder must cost the log, not the server: an unhandled stream error ends the process.
+  logStream.on('error', (e: Error) => { streamClosed = true; logger.warn(`[cli] log file unavailable: ${e.message}`); });
   let streamClosed = false;
 
   const logMessage = (msg: string) => {
@@ -354,9 +364,14 @@ export function startExecution(
     if (!streamClosed) { streamClosed = true; logStream.end(); }
   };
 
+  /** The caller's callback runs inside a stream handler, where a throw would end the whole server. */
+  const notifyCaller = (event: CLIExecutionEvent) => {
+    try { onEvent?.(event); } catch (e) { logger.warn('[cli] the run\'s event callback failed:', e); }
+  };
+
   const emitEvent = (event: CLIExecutionEvent) => {
     execution.events.push(event);
-    if (onEvent) onEvent(event);
+    notifyCaller(event);
     for (const listener of execution.listeners) {
       try { listener(event); } catch { /* ignore listener errors */ }
     }
@@ -435,6 +450,9 @@ export function startExecution(
     });
 
     execution.process = childProcess;
+    // A CLI that is missing or dies at once closes the pipe first; unhandled, that EPIPE would end the
+    // server and every sibling run. The run itself fails through its 'close' or 'error' event.
+    childProcess.stdin.on('error', (e: Error) => { logMessage(`[ERROR] could not send the prompt: ${e.message}`); });
     childProcess.stdin.write(prompt);
     childProcess.stdin.end();
 
@@ -456,7 +474,7 @@ export function startExecution(
         assistantMessageCount++;
         const textContent = extractTextContent(parsed);
         if (textContent) {
-          const textEvent: CLIExecutionEvent = { type: 'text', data: { content: textContent, model: parsed.message.model }, timestamp: Date.now() };
+          const textEvent: CLIExecutionEvent = { type: 'text', data: { content: textContent, model: parsed.message?.model }, timestamp: Date.now() };
           emitEvent(textEvent);
         }
         for (const toolUse of extractToolUses(parsed)) {
@@ -464,7 +482,7 @@ export function startExecution(
           emitEvent(toolEvent);
         }
       } else if (parsed.type === 'user') {
-        for (const result of parsed.message.content.filter(c => c.type === 'tool_result')) {
+        for (const result of blocksOf(parsed).filter(c => c.type === 'tool_result')) {
           const resultEvent: CLIExecutionEvent = { type: 'tool_result', data: { toolUseId: result.tool_use_id, content: result.content }, timestamp: Date.now() };
           emitEvent(resultEvent);
         }
@@ -490,7 +508,7 @@ export function startExecution(
       // raw chunk into events just duplicated the entire stdout stream in memory
       // for the life of the process.
       const stdoutEvent: CLIExecutionEvent = { type: 'stdout', data: { raw: text }, timestamp: Date.now() };
-      if (onEvent) onEvent(stdoutEvent);
+      notifyCaller(stdoutEvent);
       for (const listener of execution.listeners) {
         try { listener(stdoutEvent); } catch { /* ignore listener errors */ }
       }

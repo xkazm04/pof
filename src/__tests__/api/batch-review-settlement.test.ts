@@ -41,7 +41,7 @@ vi.mock('@/lib/cli-task', async (importOriginal) => {
 
 type FakeChild = EventEmitter & {
   pid: number; killed: boolean; stdout: EventEmitter; stderr: EventEmitter;
-  stdin: { write: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> }; kill: ReturnType<typeof vi.fn>;
+  stdin: { write: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn>; on: ReturnType<typeof vi.fn> }; kill: ReturnType<typeof vi.fn>;
 };
 function fakeChild(): FakeChild {
   const proc = new EventEmitter() as FakeChild;
@@ -49,7 +49,7 @@ function fakeChild(): FakeChild {
   proc.killed = false;
   proc.stdout = new EventEmitter();
   proc.stderr = new EventEmitter();
-  proc.stdin = { write: vi.fn(), end: vi.fn() };
+  proc.stdin = { write: vi.fn(), end: vi.fn(), on: vi.fn() };
   proc.kill = vi.fn();
   return proc;
 }

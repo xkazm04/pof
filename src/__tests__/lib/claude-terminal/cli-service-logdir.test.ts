@@ -13,10 +13,10 @@ vi.mock('child_process', () => {
 });
 
 function fakeProc() {
-  const proc = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; stdin: { write: () => void; end: () => void }; killed: boolean; pid: number };
+  const proc = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; stdin: { write: () => void; end: () => void; on: () => void }; killed: boolean; pid: number };
   proc.stdout = new EventEmitter();
   proc.stderr = new EventEmitter();
-  proc.stdin = { write: vi.fn(), end: vi.fn() };
+  proc.stdin = { write: vi.fn(), end: vi.fn(), on: vi.fn() };
   proc.killed = false;
   proc.pid = 4243;
   return proc;
