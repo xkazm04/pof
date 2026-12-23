@@ -223,7 +223,6 @@ function rank(q: string, title: string, id: string): number {
   return -1;
 }
 
-const SEARCH_SCAN = 400;
 const SEARCH_SHOW = 14;
 
 function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: NodeIx) => void }) {
@@ -249,7 +248,8 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
     const s = q.trim().toLowerCase();
     if (!s) return { hits: [] as Hit[], total: 0 };
     const out: Hit[] = [];
-    for (let i = 0; i < index.n && out.length < SEARCH_SCAN; i++) {
+    // Every node is scored before any is dropped: a scan that stopped early would lose the exact match.
+    for (let i = 0; i < index.n; i++) {
       const score = rank(s, index.t[i], index.id[i]);
       if (score >= 0) out.push({ i, score });
     }
@@ -354,7 +354,7 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
             })}
             {total > hits.length ? (
               <div data-role="orrery-note">
-                {total >= SEARCH_SCAN ? `${SEARCH_SCAN}+` : total} matches &mdash; refine to narrow
+                {total.toLocaleString('en-US')} matches. Type more to narrow them down.
               </div>
             ) : null}
           </>

@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { COHORT_DIVERGENCE, OrreryChrome } from '@/components/story/orrery/OrreryChrome';
 import { buildOrreryModel } from '@/lib/story/orrery';
 import type { OrreryModel } from '@/lib/story/orrery';
-import { honestyModel, ix } from '@/__tests__/components/story/orrery/panelFixture';
+import { honestyGraph, honestyModel, ix } from '@/__tests__/components/story/orrery/panelFixture';
 import { FIXTURES_AVAILABLE, loadGraph } from '@/__tests__/lib/story/orrery/_fixtures';
 
 beforeAll(() => {
@@ -197,6 +197,18 @@ describe('OrreryChrome — search', () => {
     fireEvent.change(input, { target: { value: 'l.none' } });
     const first = container.querySelector('[data-role=orrery-result] small')?.textContent ?? '';
     expect(first).toContain('l.none');
+  });
+});
+
+describe('OrreryChrome — search in a large story', () => {
+  it('finds an exact id that comes after hundreds of weaker matches, and counts them all', () => {
+    const g = honestyGraph();
+    const filler = Array.from({ length: 450 }, (_, k) => ({ id: `f${k}`, kind: 'event' as const, parent: 'c.conv', title: `The gate, seen again ${k}` }));
+    const model = buildOrreryModel({ ...g, nodes: [...filler, ...g.nodes, { id: 'gate', kind: 'event', parent: 'c.conv', title: 'Iron' }] }, 'big');
+    const { container } = chrome(model);
+    fireEvent.change(container.querySelector('[data-role=orrery-search]')!, { target: { value: 'gate' } });
+    expect(container.querySelector('[data-role=orrery-result] small')?.textContent).toContain('gate · event');
+    expect(container.querySelector('[data-role=orrery-results]')?.textContent).toContain('451 matches');
   });
 });
 
