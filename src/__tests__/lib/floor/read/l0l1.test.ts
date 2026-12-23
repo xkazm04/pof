@@ -68,6 +68,17 @@ describe('L0: the derived default', () => {
     expect(l0.hall.workingAgents).toMatchObject({ state: 'measured', value: 0 });
   });
 
+  it('a room without figures says how far its design is, and calls only settled decisions decided', () => {
+    seed();
+    const note = (id: string) => buildL0(game()).areas.find((a) => a.id === id)?.note;
+    expect(note('saving')).toBe('Not decided yet; nothing counts it yet');
+    expect(note('economy')).toBe('Proposed, not decided yet; nothing counts the economy yet');
+    must(writeDecision(G, { dimension: 'systems.save', action: 'confirm', value: 'One slot.', by: 'you' }, o()));
+    must(writeDecision(G, { dimension: 'systems.economy', action: 'confirm', value: 'Coins.', by: 'you' }, o()));
+    expect(note('saving')).toBe('Decided on paper; nothing counts it yet');
+    expect(note('economy')).toMatch(/^Decided on paper in part \(1 of \d\); nothing counts the economy yet$/);
+  });
+
   it('a game with no snapshot says no-source for its decisions, never 0', () => {
     const g = { ...game(), snapshot: null };
     const l0 = FloorL0Schema.parse(buildL0(g));

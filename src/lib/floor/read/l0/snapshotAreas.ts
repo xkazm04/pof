@@ -21,7 +21,7 @@ import type { FloorGame } from '../game';
 import { combatTables, LORE_BROKEN, loreBroken, questLedger, questLedgerId, storedLore, voiceLines } from '../sources';
 import { resolveGameFile } from '../places';
 import { achievementsArea } from './productionAreas';
-import { isSettled } from '@/lib/floor/states';
+import { isSettled, type DecisionState } from '@/lib/floor/states';
 import { dimensionsOf } from './roomDimensions';
 import { artState } from '../l2/artState';
 import { enemyTables } from '../l2/enemyTables';
@@ -103,14 +103,23 @@ function decisionsOf(snap: StatusSnapshot, room: string, label: string): Area['d
   return { area: label, status: settled === states.length ? 'done' : settled ? 'partial' : 'open', counts, dimensions: states.length };
 }
 
-/** Decision-only areas: id, group, label, the dimensions that decide it (first is the home), why it has no number. */
+/** Decision-only areas: id, group, label, the dimensions that decide it (first is the home), why it has no number (`designNote` says how far the design is). */
 const DECISION_AREAS: readonly { id: string; group: string; label: string; dims: readonly string[]; note: string }[] = [
-  { id: 'economy', group: 'story', label: 'Economy / progression', dims: ['systems.economy', 'play.progression'], note: 'Decided on paper; nothing counts the economy yet' },
-  { id: 'combat', group: 'gameplay', label: 'Combat system', dims: ['systems.combat'], note: 'Decided on paper; nothing counts it yet' },
-  { id: 'controls', group: 'gameplay', label: 'Movement / controls', dims: ['play.input', 'play.verbs', 'play.camera'], note: 'Decided on paper; the key bindings are not counted yet' },
-  { id: 'ai-difficulty', group: 'gameplay', label: 'AI and difficulty', dims: ['play.difficulty', 'systems.ai'], note: 'Decided on paper; nothing tests it yet' },
-  { id: 'saving', group: 'gameplay', label: 'Saving', dims: ['systems.save'], note: 'Decided on paper only' },
+  { id: 'economy', group: 'story', label: 'Economy / progression', dims: ['systems.economy', 'play.progression'], note: 'nothing counts the economy yet' },
+  { id: 'combat', group: 'gameplay', label: 'Combat system', dims: ['systems.combat'], note: 'nothing counts it yet' },
+  { id: 'controls', group: 'gameplay', label: 'Movement / controls', dims: ['play.input', 'play.verbs', 'play.camera'], note: 'the key bindings are not counted yet' },
+  { id: 'ai-difficulty', group: 'gameplay', label: 'AI and difficulty', dims: ['play.difficulty', 'systems.ai'], note: 'nothing tests it yet' },
+  { id: 'saving', group: 'gameplay', label: 'Saving', dims: ['systems.save'], note: 'nothing counts it yet' },
 ];
+
+/** How far the design of a room without figures is: only a settled decision is called decided. */
+function designNote(d: Area['decisions'], why: string): string {
+  const of = d?.dimensions ?? 0;
+  const settled = Object.entries(d?.counts ?? {}).reduce((n, [s, x]) => n + (isSettled(s as DecisionState) ? x : 0), 0);
+  const lead = !settled ? (d?.counts.proposed ? 'Proposed, not decided yet' : 'Not decided yet')
+    : settled < of ? `Decided on paper in part (${settled} of ${of})` : 'Decided on paper';
+  return `${lead}; ${why}`;
+}
 
 function decisionArea(snap: StatusSnapshot, d: (typeof DECISION_AREAS)[number]): Area | undefined {
   const states = d.dims.map((k) => snap.dimensions[k]?.state).filter((s): s is NonNullable<typeof s> => !!s);
@@ -119,7 +128,7 @@ function decisionArea(snap: StatusSnapshot, d: (typeof DECISION_AREAS)[number]):
     return { id: d.id, group: d.group, label: d.label, state: 'not-in-genre', metrics: [], note: 'Decided: this game does not have it', source: `status dimensions ${d.dims.join(', ')} (not applicable)` };
   }
   const decisions = decisionsOf(snap, d.id, d.label);
-  return { id: d.id, group: d.group, label: d.label, state: 'decision-only', metrics: [], ...(decisions ? { decisions } : {}), note: d.note, source: `status dimensions ${d.dims.join(', ')}` };
+  return { id: d.id, group: d.group, label: d.label, state: 'decision-only', metrics: [], ...(decisions ? { decisions } : {}), note: designNote(decisions, d.note), source: `status dimensions ${d.dims.join(', ')}` };
 }
 
 export function snapshotAreas(game: FloorGame): Area[] {
