@@ -14,7 +14,7 @@ import { LAB_RETURN, NAVIGABLE_SURFACES } from '@/lib/shell/surfaces';
  * `/3d` and `/experiment` use, plus the surfaces the lab actually lists.
  *
  * It lists exactly `NAVIGABLE_SURFACES` — the same source the lab header and `LabSearch`
- * read — so this page can never advertise a surface the shell itself hides (`/harness`
+ * read — so this page can never advertise a surface the shell itself hides (`/experiment`
  * is deliberately unlisted).
  */
 export default function NotFound() {

@@ -10,7 +10,7 @@ import { LAB_RETURN, resolveSurface } from '@/lib/shell/surfaces';
  * The app's ONLY route-level error boundary. There is no `global-error.tsx` and no
  * per-route `error.tsx`, so in App Router this file catches throws on EVERY surface —
  * the lab shell (which IS the homepage: `page.tsx` → `NewHome` → `LayoutLab` →
- * `Baseline`), `/status`, `/3d`, `/experiment` and `/harness` alike.
+ * `Baseline`), `/status`, `/story`, `/sim`, `/3d` and `/experiment` alike.
  *
  * It used to be written as though the lab were the only one: it announced "The lab
  * shell crashed … the catalog tree, the pipeline rail" and reassured the user that
