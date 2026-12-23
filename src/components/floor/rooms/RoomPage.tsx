@@ -97,6 +97,8 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
       onPointerMove={hint.onPointerMove}
       onPointerLeave={hint.onPointerLeave}
       onPointerDown={hint.onPointerDown}
+      onFocus={hint.onFocus}
+      onBlur={hint.onBlur}
     >
       <div className={s.shell} data-role="l1-frame">
         <RoomRail
