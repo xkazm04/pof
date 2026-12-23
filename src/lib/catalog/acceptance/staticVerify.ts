@@ -12,7 +12,7 @@ import type { AcceptanceResult } from './types';
 import type { UeChecker } from './ueStaticCheckers';
 import { resolveUeRoot, runChecker, withHeaderCorpus } from './ueStaticCheckers';
 import { isPackagingLabel } from './packagingStep';
-import { foldContentHold, holdsBackAtDataTier } from './combineVerdicts';
+import { foldContentHold, foldRuntimeGate, holdsBackAtDataTier, lostItsGate } from './combineVerdicts';
 import { getCatalogPipeline } from '../pipeline-registry';
 // Side-effect: register all pipelines. Without it a cold server grades NOTHING — getCatalogPipeline
 // returns null for every step and the sweep reports an empty success (verify-static: verified 0).
@@ -184,7 +184,7 @@ export { holdsBackAtDataTier };
 export interface StaticVerifyDeps {
   resolveUeRoot: () => string | null;
   /** The artifacts to grade (persisted steps). */
-  listArtifacts: (filter: StaticVerifyFilter) => { catalogId: string; entityId: string; step: string; status: string }[];
+  listArtifacts: (filter: StaticVerifyFilter) => { catalogId: string; entityId: string; step: string; status: string; tier?: string; reason?: string }[];
   /** The step's `staticChecks(entity)` for this artifact, or null when the step has none. */
   getStaticChecks: (catalogId: string, entityId: string, step: string) => UeChecker[] | null;
   /** Write the re-graded L2 verdict back to the artifact (preserving its data/assets). */
@@ -290,9 +290,11 @@ function verifyStaticSweep(
     // A symbol existing in UE says nothing about the content: static may never lift a row its
     // own checker holds back at the data tiers — pending/fail (the d1 Stat Blocks' declared
     // `moveSpeed` gap) or deferred at L0-L2 (off-arc-fp's unresolved vfx link). A deferral at
-    // L3/L4 belongs to a runtime gate the drain resolves, so it leaves the static verdict standing.
+    // L3/L4 belongs to a runtime gate: `foldRuntimeGate` keeps that gate's outcome, or its deferral
+    // when it has not run - a symbol in a header is no evidence that the test passed.
     // A content hold outranks a static deferral: author-owed work never reads as env-waiting.
-    const verdict = foldContentHold(staticVerdict, deps.getContentVerdict?.(a.catalogId, a.entityId, a.step) ?? null);
+    const content = deps.getContentVerdict?.(a.catalogId, a.entityId, a.step) ?? null;
+    const verdict = foldRuntimeGate(foldContentHold(staticVerdict, content), content, a);
 
     verified++;
     if (verdict.status === 'pass') passed++;
@@ -301,7 +303,7 @@ function verifyStaticSweep(
     else if (verdict.status === 'fail') failed++;
 
     const row = sweepRow(a, verdict);
-    if (row.changed && apply) { deps.upsertStatus(a.catalogId, a.entityId, a.step, verdict); changed++; touched.add(a.catalogId, a.entityId); }
+    if ((row.changed || lostItsGate(a, verdict)) && apply) { deps.upsertStatus(a.catalogId, a.entityId, a.step, verdict); changed++; touched.add(a.catalogId, a.entityId); }
     results.push(row);
   }
   touched.flush(deps.syncLifecycle);

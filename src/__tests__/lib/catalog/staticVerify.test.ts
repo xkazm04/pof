@@ -150,9 +150,11 @@ describe('verifyStaticAll — a content hold never reads as a static deferral', 
     expect(written).toMatchObject({ status: 'deferred', tier: 'L2' });
   });
 
-  it('[guard] content deferred@L3 (runtime gate) + static pass → pass (drained passes survive)', () => {
-    const { written } = sweep('deferred', pass('FARPGMonsterRow'), { label: 'Stat Block', tier: 'L3', status: 'deferred', detail: 'awaits drain' });
-    expect(written?.status).toBe('pass');
+  it('[guard] content deferred@L3 (runtime gate) + static pass → still waits for the gate', () => {
+    // It used to be written as a pass here, though no drain had run; a gate that DID run is pinned in runtimeGateSweep.test.ts.
+    const { s, written } = sweep('deferred', pass('FARPGMonsterRow'), { label: 'Stat Block', tier: 'L3', status: 'deferred', detail: 'awaits drain' });
+    expect(s.results[0].to).toBe('deferred');
+    expect(written).toBeUndefined();
   });
 });
 

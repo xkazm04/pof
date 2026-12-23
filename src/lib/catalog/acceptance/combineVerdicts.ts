@@ -61,3 +61,36 @@ export function foldContentHold(sweep: AcceptanceResult, content: AcceptanceResu
     ...(reasons.length ? { reason: reasons.join('; ') } : {}),
   };
 }
+
+/** What the row already stores, as far as a sweep needs it to tell a settled gate from an unrun one. */
+export interface StoredVerdict { status: string; tier?: string; reason?: string }
+
+const isGateTier = (t: string | undefined): boolean => t === 'L3' || t === 'L4';
+
+/** A sweep's verdict for a step whose own checker defers to a RUNTIME gate (L3/L4). Pure. The gate owns
+ *  that status: a sweep of files on disk proves nothing about a run, so it can condemn the step but never
+ *  settle it.
+ *  - the gate already ran (stored pass/fail at L3/L4): its outcome stands;
+ *  - it did not: the step stays deferred at the gate's tier. The gate's reason comes LAST, because the
+ *    drain reads the test name from the text after its prefix.
+ *  A step with no runtime deferral gets the sweep's verdict back unchanged. */
+export function foldRuntimeGate(sweep: AcceptanceResult, content: AcceptanceResult | null, stored: StoredVerdict): AcceptanceResult {
+  if (content?.status !== 'deferred' || !isGateTier(content.tier)) return sweep;
+  const ran = isGateTier(stored.tier) && (stored.status === 'pass' || stored.status === 'fail');
+  if (sweep.status === 'fail' && !(ran && stored.status === 'fail')) return sweep;
+  if (ran) {
+    return {
+      label: sweep.label, tier: stored.tier as AcceptanceResult['tier'], status: stored.status as AcceptanceResult['status'],
+      detail: sweep.detail, ...(stored.reason ? { reason: stored.reason } : {}),
+    };
+  }
+  const reason = [sweep.status === 'pass' ? '' : sweep.reason ?? sweep.detail, content.reason ?? content.detail].filter(Boolean).join(' | ');
+  return { label: sweep.label, tier: content.tier, status: 'deferred', detail: [sweep.detail, content.detail].filter(Boolean).join('; '), reason };
+}
+
+/** True when a row's stored tier no longer names the gate that would settle it, so the drain cannot find
+ *  the gate: written back even though the status word does not move. */
+export function lostItsGate(stored: StoredVerdict, verdict: AcceptanceResult): boolean {
+  return stored.status === 'deferred' && verdict.status === 'deferred'
+    && stored.tier !== undefined && stored.tier !== verdict.tier && isGateTier(verdict.tier);
+}

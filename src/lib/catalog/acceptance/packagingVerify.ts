@@ -23,7 +23,7 @@ import '@/lib/catalog/pipelines/registry.generated';
 import { isPackagingStep, isPackagingLabel } from './packagingStep';
 import { staticVerdictFor } from './staticVerify';
 import { realArtifactIO, createTouched, sweepRow, sweepIODeps, type ArtifactIO, type SweepFilter } from './regrade';
-import { foldContentHold } from './combineVerdicts';
+import { foldContentHold, foldRuntimeGate } from './combineVerdicts';
 import { aggregatePackaging, combinePackagingVerdict, siblingsForPackaging } from './packagingGrade';
 
 export type PackagingVerifyFilter = SweepFilter;
@@ -88,7 +88,7 @@ export interface PackagingVerifySummary {
 }
 
 export interface PackagingVerifyDeps {
-  listArtifacts: (filter: PackagingVerifyFilter) => { catalogId: string; entityId: string; step: string; status: string }[];
+  listArtifacts: (filter: PackagingVerifyFilter) => { catalogId: string; entityId: string; step: string; status: string; tier?: string; reason?: string }[];
   isPackaging: (catalogId: string, step: string) => boolean;
   /** Registered pipelines in scope that declare a packaging exemption. Optional so a
    *  hand-built dep set (tests, headless recipes) needs no change; absent → none. */
@@ -123,10 +123,9 @@ export function verifyPackagingAll(
     if (!deps.isPackaging(a.catalogId, a.step)) { skipped++; continue; }
     const siblings = deps.getSiblings(a.catalogId, a.entityId, a.step);
     const manifest = deps.build(a.catalogId, a.entityId, siblings);
-    const verdict = foldContentHold(
-      combinePackagingVerdict(aggregatePackaging(manifest, a.step), deps.getStaticVerdict?.(a.catalogId, a.entityId, a.step) ?? null),
-      deps.getContentVerdict?.(a.catalogId, a.entityId, a.step) ?? null,
-    );
+    const content = deps.getContentVerdict?.(a.catalogId, a.entityId, a.step) ?? null;
+    const packaged = combinePackagingVerdict(aggregatePackaging(manifest, a.step), deps.getStaticVerdict?.(a.catalogId, a.entityId, a.step) ?? null);
+    const verdict = foldRuntimeGate(foldContentHold(packaged, content), content, a);
 
     verified++;
     if (verdict.status === 'pass') passed++;

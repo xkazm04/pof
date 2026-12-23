@@ -172,7 +172,8 @@ export function createArtifactStage(): ArtifactStage {
     get: (c, e, s) => staged.get(key(c, e, s)),
     overlay: (rows) => rows.map((a) => {
       const st = staged.get(key(a.catalogId, a.entityId, a.step));
-      return st ? { ...a, status: st.status, ...(st.data ? { data: st.data } : {}) } : a;
+      // Tier and reason belong to the staged verdict, never to the row it replaces.
+      return st ? { ...a, status: st.status, tier: st.tier, reason: st.reason, ...(st.data ? { data: st.data } : {}) } : a;
     }),
   };
 }

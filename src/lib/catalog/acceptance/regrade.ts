@@ -58,6 +58,9 @@ export interface SweepArtifact extends RegradeKey {
 export interface StoredArtifact extends SweepArtifact {
   data: Record<string, unknown>;
   ueAssets: string[];
+  /** The tier and reason the row stores: how a sweep tells a gate that ran from one that did not. */
+  tier?: string;
+  reason?: string;
 }
 
 /** The artifact store a sweep reads and writes through — real, or the settle preview's stage. */
