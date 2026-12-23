@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { BLENDER_FAKES, pythonAvailable, runPy, scriptPath } from '@/__tests__/scripts/visualGenPyHarness';
+import { BLENDER_FAKES, numpySite, pythonAvailable, runPy, scriptPath } from '@/__tests__/scripts/visualGenPyHarness';
 
 const SCRIPT = scriptPath('pof_mesh_views.py');
 const driver = (body: string) => runPy(['-c', `${BLENDER_FAKES}ns = load(${JSON.stringify(SCRIPT)}, [])\n${body}`]);
@@ -21,7 +21,7 @@ describe.skipIf(!pythonAvailable)('pof_mesh_views.py', () => {
     expect(r.stdout).toContain('True True');
   });
 
-  it('the palette reads pixels in bulk and keeps its colours', () => {
+  it.skipIf(!numpySite)('the palette reads pixels in bulk and keeps its colours (needs numpy)', () => {
     const r = driver([
       'vals = [0.5, 0.2, 0.1, 1.0] * 6 + [0.9, 0.9, 0.0, 1.0] * 3 + [0.0, 0.0, 0.0, 0.0] * 7',
       'used = []',

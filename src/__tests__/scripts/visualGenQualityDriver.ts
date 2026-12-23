@@ -2,13 +2,13 @@
  * Runs a scripts/visual-gen entry point as __main__ under fake heavy packages, through the
  * `python -I` harness. Not a test file.
  */
-import { spawnSync } from 'node:child_process';
-import { PYTHON, runPy, type PyRun } from '@/__tests__/scripts/visualGenPyHarness';
+import { numpySite, runPy, type PyRun } from '@/__tests__/scripts/visualGenPyHarness';
 
-export const numpyAvailable = spawnSync(PYTHON, ['-I', '-c', 'import numpy']).status === 0;
+export const numpyAvailable = numpySite !== null;
 
 const PREAMBLE = [
   'import sys, types, io, runpy, unittest.mock as m',
+  ...(numpySite ? [`sys.path.append(${JSON.stringify(numpySite)})`] : []),
   'def fake(name, **attrs):',
   '    mod = types.ModuleType(name); mod.__dict__.update(attrs); sys.modules[name] = mod; return mod',
   'def fake_vlm(reply):',
