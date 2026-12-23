@@ -1048,7 +1048,9 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
       recover: { side: lock.side, velocity },
       ...(now.inFlight && now.inFlight.side !== lock.side ? { inFlight: now.inFlight } : {}),
     });
-    next = { ...g, plan, startTick: tick, offset: [0, 0], locks: locksAt(plan, 0), diagnostics: [...g.diagnostics, { ...d, tick }] };
+    // From `rest`, not `g`: a settled pose belongs to the plan that ended, and kept here it would stop the lock checks
+    // of the recovery and be drawn again, at the place the body was shoved from, once the new plan ends.
+    next = { ...rest, plan, startTick: tick, offset: [0, 0], locks: locksAt(plan, 0), diagnostics: [...g.diagnostics, { ...d, tick }] };
     break;
   }
   const out = plain(next);
