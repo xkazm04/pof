@@ -12,10 +12,14 @@ afterAll(() => { fs.rmSync(local, { recursive: true, force: true }); });
 const db = path.join(local, 'Google', 'Chrome', 'User Data', 'Default', 'Local Storage', 'leveldb');
 fs.mkdirSync(db, { recursive: true });
 fs.writeFileSync(path.join(db, '1.log'), `https://www.mixamo.com access_token ${TOKEN}`);
-const hasPython = spawnSync('python', ['--version']).status === 0;
-const run = (...args: string[]) => spawnSync('python', ['-B', 'scripts/extract_mixamo_token.py', ...args], { encoding: 'utf8', env: { ...process.env, LOCALAPPDATA: local } }).stdout;
+/**
+ * The interpreter itself, asked for BEFORE the folder is swapped: `python` on Windows can be the install manager's
+ * launcher, which looks for runtimes under LOCALAPPDATA and downloads one when it finds none there.
+ */
+const python = spawnSync('python', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout?.trim() ?? '';
+const run = (...args: string[]) => spawnSync(python, ['-B', 'scripts/extract_mixamo_token.py', ...args], { encoding: 'utf8', env: { ...process.env, LOCALAPPDATA: local } }).stdout;
 
-describe.skipIf(!hasPython)('extract_mixamo_token', () => {
+describe.skipIf(!python)('extract_mixamo_token', () => {
   it('finds the token in the current user\'s Chrome folder without printing it', () => {
     const out = run();
     expect(out).toContain('PROFILE=Default');
