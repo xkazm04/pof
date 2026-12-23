@@ -382,7 +382,7 @@ export const MODULE_FEATURE_DEFINITIONS: PartialModuleMap<FeatureDefinition[]> =
     { featureName: 'Replicated properties', category: 'Replication', description: 'UPROPERTY(Replicated) with GetLifetimeReplicatedProps and conditions' },
     { featureName: 'RPC framework', category: 'Replication', description: 'Server/Client/Multicast RPCs with reliable/unreliable and validation', dependsOn: ['Replicated properties'] },
     { featureName: 'GameState replication', category: 'Framework', description: 'AGameStateBase with replicated match state, scores, player array', dependsOn: ['Replicated properties'] },
-    { featureName: 'Session management', category: 'Sessions', description: 'UOnlineSessionInterface with create/find/join/destroy session flow' },
+    { featureName: 'Session management', category: 'Sessions', description: 'IOnlineSession with create/find/join/destroy session flow' },
     { featureName: 'Network prediction', category: 'Movement', description: 'Client-side prediction, server reconciliation, CharacterMovement replication', dependsOn: ['Replicated properties', 'RPC framework'] },
     { featureName: 'Net relevancy settings', category: 'Optimization', description: 'AActor::IsNetRelevantFor, NetCullDistanceSquared, dormancy configuration', dependsOn: ['Replicated properties'] },
     { featureName: 'Iris replication system', category: 'Replication', description: 'Iris replication (5.7+ beta): StartActorReplication API replacing UReplicationBridge, OnBeginReplication override for per-actor config, StartReplicationParams for initial state', dependsOn: ['Replicated properties', 'RPC framework'] },
