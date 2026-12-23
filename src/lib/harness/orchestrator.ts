@@ -26,7 +26,7 @@ import type {
   VerificationReport,
 } from './types';
 import type { GameBuildGuide } from './types';
-import { buildGamePlan, updatePlanStats, planRatePct } from './plan-builder';
+import { buildGamePlan, updatePlanStats, stopRatePct } from './plan-builder';
 import {
   executeArea,
   parseAreaResult,
@@ -1352,7 +1352,7 @@ export function createHarnessOrchestrator(
         emit({ type: 'harness:progress', plan });
 
         // Check pass rate (verified by default; see passRateBasis)
-        const passRate = planRatePct(plan, passRateBasis);
+        const passRate = stopRatePct(plan, passRateBasis);
         if (passRate >= targetPassRatePct) break;
 
         // Fill pool with newly unblocked areas
@@ -1590,7 +1590,7 @@ export function createHarnessOrchestrator(
         break;
       }
 
-      const passRate = planRatePct(plan, passRateBasis);
+      const passRate = stopRatePct(plan, passRateBasis);
       if (passRate >= targetPassRatePct) {
         endReason = 'target';
         break;

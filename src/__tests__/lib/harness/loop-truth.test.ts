@@ -90,6 +90,21 @@ function collect(o: { on(l: (e: HarnessEvent) => void): () => void }) {
 }
 const progressOf = (statePath: string) => JSON.parse(fs.readFileSync(path.join(statePath, 'progress.json'), 'utf-8')) as ProgressEntry[];
 
+describe('a run scored on what the sessions report', () => {
+  it('does not end on the claims of an area whose gate failed', async () => {
+    const claimed = { completed: true, features: [{ name: 'f1', status: 'pass', quality: 4 }], learnings: [], summary: 'done' };
+    hooks.parse = () => claimed;
+    // The first session's work does not build, not even after a repair; the second one's does.
+    hooks.verify = () => (hooks.runs.length < 2
+      ? { allPassed: false, requiredFailures: 1, gates: [{ gate: 'build', type: 'build', required: true, passed: false, output: 'error' }] }
+      : {});
+    const { config, statePath } = seed([area('a', { features: [feature('f1')], featureNames: ['f1'] })], { passRateBasis: 'self-reported' }, { maxRetriesPerArea: 3 });
+    await createHarnessOrchestrator(config).start();
+    expect(readHarnessPlan(statePath)?.areas[0].status).toBe('completed');
+    expect(hooks.runs).toEqual(['a', 'a']);
+  });
+});
+
 describe('damaged run records', () => {
   it.each([['progress.json', '[{"areaId":"a","outco'], ['guide.json', '{"steps": [']])('%s stops the run and is left as found', async (name, text) => {
     const { config, file } = seed([area('a')], { generateGuide: true });

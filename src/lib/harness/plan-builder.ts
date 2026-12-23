@@ -552,3 +552,13 @@ export function verifiedRatePct(plan: GamePlan): number {
 export function planRatePct(plan: GamePlan, basis: PassRateBasis): number {
   return basis === 'self-reported' ? selfReportedRatePct(plan) : verifiedRatePct(plan);
 }
+
+/**
+ * The rate a run may END on. A session's own "pass" outlives the gate that failed its area, so on the
+ * self-reported basis only finished areas count; otherwise the claim ended the run before the retry.
+ */
+export function stopRatePct(plan: GamePlan, basis: PassRateBasis): number {
+  if (basis !== 'self-reported') return planRatePct(plan, basis);
+  const finished = plan.areas.filter((a) => a.status === 'completed').flatMap((a) => a.features);
+  return plan.totalFeatures > 0 ? (finished.filter((f) => f.status === 'pass').length / plan.totalFeatures) * 100 : 0;
+}
