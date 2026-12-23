@@ -16,6 +16,18 @@ const px = (re: RegExp, src = css) => [...src.matchAll(re)].map((m) => Number(m[
 /** The rules of every `@media(pointer:coarse)` block, as text. */
 const coarse = [...css.matchAll(/@media\s*\((?:min-width:\d+px\) and \()?pointer:\s*coarse\)\s*\{((?:[^{}]*\{[^{}]*\})*)/g)].map((m) => m[1]).join('\n');
 
+describe('shelf focus ring', () => {
+  // `main` and the showcase titles take the focus from a script when a page or a game changes; the panel and the search
+  // field draw a ring of their own.
+  const ALLOWED = ['main', '.panel:focus-visible', '.sc-cap h2', '.sc-bar h2', '.search input:focus'];
+
+  it('is taken away nowhere else', () => {
+    const bare = [...css.matchAll(/([^{}]+)\{[^{}]*outline:\s*(?:none|0)\b[^{}]*\}/g)].map((m) => m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim());
+    expect(bare).toContain('main');
+    expect(bare.filter((sel) => !ALLOWED.includes(sel))).toEqual([]);
+  });
+});
+
 describe('shelf touch floors', () => {
   it('gives every control drawn under 40 px a finger-sized box on a touch screen', () => {
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];

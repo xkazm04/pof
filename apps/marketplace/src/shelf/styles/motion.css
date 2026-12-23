@@ -116,9 +116,6 @@ html:not([data-vt]) .poof-fx{display:none}
  .reset,.game-tags button{min-height:40px}
 }
 
-/* Takes the focus only when a pressed button left the page (Clear filters) */
-#results:focus{outline:none}
-
 /* Skip link */
 .skip{position:absolute;left:var(--edge);top:-80px;z-index:50;padding:.7em 1em;background:var(--ink);color:var(--white);font-weight:700;text-decoration:none}
 .skip:focus{top:8px}
