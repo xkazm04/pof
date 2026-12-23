@@ -27,7 +27,8 @@ export function fitGames(el: HTMLElement, first: GameMode = 'full'): GameMode {
     el.dataset.games = m;
     el.dataset.crumbs = 'all';
     if (!brand) return m;
-    if (brand.clientWidth < crumbShare(el.clientWidth) || el.scrollWidth > el.clientWidth + 1) continue;
+    // The one button is the last resort: its breadcrumb still shows every level that fits, whatever share is left.
+    if (m !== 'menu' && (brand.clientWidth < crumbShare(el.clientWidth) || el.scrollWidth > el.clientWidth + 1)) continue;
     for (const c of CRUMB_MODES) {
       el.dataset.crumbs = c;
       if (whole(brand)) return m;

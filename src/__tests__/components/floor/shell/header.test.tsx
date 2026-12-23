@@ -104,6 +104,20 @@ describe('header', () => {
     room = { 'full noroom': 100, 'open all': 110, 'open nowing': 160 };
     expect([fitGames(el), el.dataset.crumbs]).toEqual(['open', 'nowing']);
   });
+
+  it('one button left: the breadcrumb still shows every level that fits, also under its usual share (a phone)', () => {
+    const el = document.createElement('header');
+    el.innerHTML = '<div data-part="brand"><nav data-part="crumbs"><span aria-current="page">Tech</span></nav></div>';
+    const brand = el.querySelector('[data-part="brand"]') as HTMLElement, name = el.querySelector('span') as HTMLElement;
+    Object.defineProperty(el, 'clientWidth', { value: 390 });
+    Object.defineProperty(brand, 'clientWidth', { value: 206 });
+    let room = 40;
+    Object.defineProperty(name, 'scrollWidth', { get: () => 30 });
+    Object.defineProperty(name, 'clientWidth', { get: () => (el.dataset.crumbs === 'nowing' ? room + 20 : room) });
+    expect([fitGames(el), el.dataset.crumbs]).toEqual(['menu', 'all']);
+    room = 15;
+    expect([fitGames(el), el.dataset.crumbs]).toEqual(['menu', 'nowing']);
+  });
 });
 
 describe('page title', () => {

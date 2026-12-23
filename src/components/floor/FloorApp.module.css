@@ -1,4 +1,4 @@
-/* The Floor Plan v2 root: header, the layer, footer (prototype body grid 58px / 1fr / 44px). Tokens only. */
+/* The Floor Plan v2 root: header, the layer, footer (prototype body grid 58px / 1fr / 44px; on a phone the header has a second line). Tokens only. */
 @font-face { font-family: 'Anton'; src: url('/floor/fonts/anton-normal.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Space Grotesk'; src: url('/floor/fonts/space-grotesk-normal.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
 
@@ -27,3 +27,4 @@
   .plan, .plan[data-away] { transition: none; }
   .layer, .layer[data-reveal] { animation: none; }
 }
+@media (max-width: 720px) { .root { grid-template-rows: 90px minmax(0, 1fr) 44px; } }

@@ -42,4 +42,10 @@
 [data-games="menu"] .games { display: none; }
 [data-games="menu"] .menu { display: block; }
 [data-games="menu"] .item .line { display: block; }
+/* a phone: the button stands at the left edge, so its list opens to the right, and a long game name gives way to the tools */
+@media (max-width: 720px) {
+  .menu { flex: 0 1 auto; min-width: 0; }
+  .open { max-width: 100%; }
+  .panel { right: auto; left: 0; width: min(340px, calc(100vw - 20px)); }
+}
 @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }

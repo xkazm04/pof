@@ -65,4 +65,15 @@
 @media (max-width: 1719px) { .bridge > span > button [role="status"] > span:last-child { display: none; } .bridge > span > button [role="status"]::after { content: 'UE'; } }
 @media (max-width: 1599px) { .find { min-width: 0; } .find .kbd { display: none; } }
 @media (max-width: 1319px) { .top { gap: 8px; padding: 0 10px; } .find { min-width: 36px; width: 36px; padding: 0; justify-content: center; } .find span, .find .kbd { display: none; } .quiet { padding: 0 7px; } .maybe { display: none; } .toggle { padding: 0 8px; } }
+/* a phone: the switcher and the tools keep the first line, the breadcrumb and the game's other views get a line of their own */
+@media (max-width: 720px) {
+  .top { align-items: flex-start; padding: 9px 10px 0; }
+  .tools { margin-left: auto; gap: 4px; }
+  .div, .logo, .crumbs > .sep:first-child { display: none; }
+  .brand, .group { position: absolute; bottom: 0; height: 38px; }
+  .brand { left: 12px; right: 12px; }
+  .top:has(.group) .brand { right: 172px; }
+  .crumbs { margin-left: 0; }
+  .group { right: 8px; }
+}
 @media (prefers-reduced-motion: reduce) { .sw, .sw i { transition: none; } }
