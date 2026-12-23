@@ -129,6 +129,12 @@ export function generateCppFromBlueprint(
       severity: 'error',
     });
   }
+  for (const m of asset.macros ?? []) {
+    warnings.push({
+      message: `Macro "${m.name}" (${m.nodeCount} node${m.nodeCount === 1 ? '' : 's'}) was not translated. Write it as a function by hand.`,
+      severity: 'warning',
+    });
+  }
   // Every node gets a disposition: the walker records what it reached, events
   // the surface could not place are refused here, the rest end up `unreached`.
   const ledger: NodeLedger = new Map();
@@ -173,6 +179,11 @@ export function generateCppFromBlueprint(
     headerLines.push(`#include "${inc}"`);
   }
   headerLines.push('');
+  // A pointer or TSubclassOf member needs its class declared, not included.
+  const named = [...surface.properties.map((p) => p.cppType), ...surface.functions.flatMap((f) => [f.returnType, ...f.params])].join('\n');
+  const declared = [...new Set([...named.matchAll(/\b([AU][A-Z]\w*)(?=\s*[*>])/g)].map((m) => m[1]))]
+    .filter((n) => n !== 'UObject' && n !== 'UClass' && n !== parentClass && n !== cppClassName);
+  if (declared.length > 0) headerLines.push(...declared.sort().map((n) => `class ${n};`), '');
   headerLines.push(`UCLASS()`);
   headerLines.push(`class ${apiMacro} ${cppClassName} : public ${parentClass}`);
   headerLines.push('{');
@@ -285,12 +296,12 @@ export function generateCppFromBlueprint(
 
   // Event implementations — one per DECLARED override, from the same resolved
   // list the header used, so nothing can be declared without being defined.
-  for (const { override, node: ev } of overrides) {
+  for (const { override, node: ev, graph } of overrides) {
     sourceLines.push(overrideDefinitionSignature(cppClassName, override));
     sourceLines.push('{');
     sourceLines.push(`\tSuper::${override.name}(${override.args});`);
     sourceLines.push('');
-    sourceLines.push(generateNodeLogic(asset.eventGraph, ev, cppClassName, warnings, ledger, override.args.split(', ').filter(Boolean)));
+    sourceLines.push(generateNodeLogic(graph, ev, cppClassName, warnings, ledger, override.args.split(', ').filter(Boolean)));
     sourceLines.push('}');
     sourceLines.push('');
   }

@@ -18,7 +18,7 @@
  * Pure (no React/I/O), like `replication-scaffolder.ts`.
  */
 
-import { blueprintTypeToCpp, cppMemberName, editSpecifier } from '@/lib/blueprint-parser';
+import { blueprintTypeToCpp, CONSTRUCTION_SCRIPT, cppMemberName, editSpecifier } from '@/lib/blueprint-parser';
 import { hasSpecifier } from '@/lib/cpp-semantic-parser';
 import { buildReplicationInfo, onRepHandlerName, replicationSpecifier } from '@/lib/replication-scaffolder';
 import type {
@@ -243,7 +243,8 @@ export interface CppSurface {
   properties: CppSurfaceProperty[];
   /** Emission order: Blueprint functions, then custom events, then OnRep handlers. */
   functions: CppSurfaceFunction[];
-  overrides: { override: EventOverride; node: BlueprintNode }[];
+  /** `graph` holds the node; the construction script has a graph of its own. */
+  overrides: { override: EventOverride; node: BlueprintNode; graph: BlueprintGraph }[];
   unknownEvents: { name: string; node: BlueprintNode }[];
   /** Events collapsed into an override already taken by an earlier node. */
   duplicateEvents: { name: string; overrideName: string; node: BlueprintNode }[];
@@ -285,8 +286,14 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
   });
 
   const functions: CppSurfaceFunction[] = [];
+  const overrides: CppSurface['overrides'] = [];
   for (const graph of asset.functions) {
     const { params, returnType, entryNode } = deriveFunctionSignature(graph);
+    // The engine declares UserConstructionScript itself, so C++ overrides what runs it.
+    if (graph.name === CONSTRUCTION_SCRIPT && prefix === 'A' && entryNode) {
+      overrides.push({ override: { name: 'OnConstruction', params: 'const FTransform& Transform', args: 'Transform' }, node: entryNode, graph });
+      continue;
+    }
     functions.push({
       origin: 'bp-function', name: cppFunctionName(graph), returnType, params,
       specifiers: ['BlueprintCallable', `Category = "${asset.className}"`], graph, entryNode,
@@ -308,7 +315,6 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
   // Engine events → overrides, resolved ONCE: a repeated event (e.g. both
   // `BeginPlay` and `ReceiveBeginPlay`) collapses to one override, because
   // declaring it twice is a redefinition error.
-  const overrides: CppSurface['overrides'] = [];
   const unknownEvents: CppSurface['unknownEvents'] = [];
   const duplicateEvents: CppSurface['duplicateEvents'] = [];
   const seen = new Set<string>();
@@ -320,7 +326,7 @@ export function deriveCppSurface(asset: BlueprintAsset): CppSurface {
     else if (seen.has(override.name)) duplicateEvents.push({ name, overrideName: override.name, node });
     else {
       seen.add(override.name);
-      overrides.push({ override, node });
+      overrides.push({ override, node, graph: asset.eventGraph });
     }
   }
 

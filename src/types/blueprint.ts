@@ -49,6 +49,8 @@ export interface BlueprintAsset {
   variables: BlueprintVariable[];
   functions: BlueprintGraph[];
   eventGraph: BlueprintGraph;
+  /** Macro graphs of the export. They are not translated, only reported. */
+  macros?: { name: string; nodeCount: number }[];
 }
 
 /** A variable declared in a Blueprint. */

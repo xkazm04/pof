@@ -143,10 +143,19 @@ interface RawNode {
   [key: string]: unknown;
 }
 
+/** UE `FEdGraphPinType` as exported. A Map keeps its value type in `PinValueType`. */
+interface RawPinType {
+  PinCategory?: string;
+  PinSubCategory?: string;
+  PinSubCategoryObject?: string;
+  ContainerType?: string;
+  PinValueType?: { TerminalCategory?: string; TerminalSubCategory?: string; TerminalSubCategoryObject?: string };
+}
+
 interface RawPin {
   PinId?: string;
   PinName?: string;
-  PinType?: { PinCategory?: string; PinSubCategory?: string; PinSubCategoryObject?: string };
+  PinType?: RawPinType;
   Direction?: string;
   LinkedTo?: string[];
   DefaultValue?: string;
@@ -155,7 +164,7 @@ interface RawPin {
 
 interface RawVariable {
   VarName?: string;
-  VarType?: string | { PinCategory?: string };
+  VarType?: string | RawPinType;
   Category?: string;
   DefaultValue?: string;
   PropertyFlags?: string[];
@@ -172,13 +181,49 @@ interface RawGraph {
 
 const REAL_PRECISIONS = new Set(['float', 'double']);
 
+/** Engine classes an export names without a prefix that are actors; every other object type is taken as a `U` class. */
+const ACTOR_CLASSES = new Set([
+  'Actor', 'Pawn', 'DefaultPawn', 'Character', 'Controller', 'PlayerController', 'AIController', 'GameModeBase', 'GameMode',
+  'GameStateBase', 'GameState', 'PlayerState', 'HUD', 'Info', 'Volume', 'TriggerVolume', 'StaticMeshActor', 'PlayerCameraManager',
+]);
+
+/** The C++ type of a category that points at a class, struct or enum (`/Script/Engine.StaticMesh`). */
+function referencedType(category: string, object: string): string {
+  const bare = object.replace(/'$/, '').replace(/^.*[./]/, '');
+  if (/[*<]/.test(object)) return object; // already spelled in C++
+  if (category === 'struct') return /^F[A-Z]/.test(bare) ? bare : `F${bare}`;
+  const cls = /^[AUI][A-Z]/.test(bare) ? bare : `${ACTOR_CLASSES.has(bare) ? 'A' : 'U'}${bare}`;
+  switch (category) {
+    case 'object': return `${cls}*`;
+    case 'class': return `TSubclassOf<${cls}>`;
+    case 'softobject': return `TSoftObjectPtr<${cls}>`;
+    case 'softclass': return `TSoftClassPtr<${cls}>`;
+    default: return bare; // an enum keeps the name it was exported with
+  }
+}
+
+/**
+ * One rule for the type of a pin AND of a variable. Variables used to read
+ * `PinCategory` alone, so every struct became `FStruct`, every reference
+ * `UObject*`, and an array its element.
+ */
+function exportedType(t: RawPinType | undefined): string {
+  const terminal = (category = 'unknown', sub?: string, object?: string) =>
+    object ? referencedType(category, object) : category === 'real' && sub && REAL_PRECISIONS.has(sub) ? sub : category;
+  const base = terminal(t?.PinCategory, t?.PinSubCategory, t?.PinSubCategoryObject);
+  switch (t?.ContainerType) {
+    case 'Array': return `Array<${base}>`;
+    case 'Set': return `Set<${base}>`;
+    case 'Map': {
+      const v = t.PinValueType;
+      return `Map<${base}, ${terminal(v?.TerminalCategory, v?.TerminalSubCategory, v?.TerminalSubCategoryObject)}>`;
+    }
+    default: return base;
+  }
+}
+
 function parsePin(raw: RawPin, nodeId: string, index: number): BlueprintPin {
-  const sub = raw.PinType?.PinSubCategory;
-  const realPrecision = raw.PinType?.PinCategory === 'real' && sub && REAL_PRECISIONS.has(sub) ? sub : undefined;
-  const typeStr = raw.PinType?.PinSubCategoryObject
-    ?? realPrecision
-    ?? raw.PinType?.PinCategory
-    ?? 'unknown';
+  const typeStr = exportedType(raw.PinType);
   const name = raw.PinName ?? 'unnamed';
   return {
     // Prefer the UE5 export's PinId; otherwise synthesise a stable, collision-
@@ -240,7 +285,7 @@ function parseVariable(raw: RawVariable): BlueprintVariable {
   const flags = raw.PropertyFlags ?? [];
   const varType = typeof raw.VarType === 'string'
     ? raw.VarType
-    : raw.VarType?.PinCategory ?? 'unknown';
+    : exportedType(raw.VarType);
   const isRepNotify = flags.includes('CPF_RepNotify') || flags.includes('RepNotify');
   const editScope = flags.includes('CPF_DisableEditOnInstance') || flags.includes('EditDefaultsOnly') ? 'defaults' as const
     : flags.includes('CPF_DisableEditOnTemplate') || flags.includes('EditInstanceOnly') ? 'instance' as const
@@ -273,6 +318,9 @@ function parseGraph(raw: RawGraph, nextNodeId: () => string): BlueprintGraph {
   };
 }
 
+/** The function graph Unreal runs when an actor is placed; `OnConstruction` in C++. */
+export const CONSTRUCTION_SCRIPT = 'UserConstructionScript';
+
 /**
  * Parse a Blueprint JSON export into a structured BlueprintAsset.
  * Accepts either a JSON string or pre-parsed object.
@@ -288,12 +336,20 @@ export function parseBlueprintJson(input: string | object): BlueprintAsset {
   const variables = (data.Variables ?? []).map(parseVariable);
   const graphs = (data.Graphs ?? []).map((g) => parseGraph(g, nextNodeId));
 
-  // Separate event graph from function graphs
-  const eventGraph = graphs.find((g) => g.graphType === 'event' && g.name === 'EventGraph')
+  // Separate event graph from function graphs. A Blueprint may have several
+  // event graph pages; they are one graph to the compiler, so to us too.
+  const mainEventGraph = graphs.find((g) => g.graphType === 'event' && g.name === 'EventGraph')
     ?? graphs.find((g) => g.graphType === 'event')
     ?? { name: 'EventGraph', graphType: 'event' as const, nodes: (data.Nodes ?? []).map((n) => parseNode(n, nextNodeId)) };
 
-  const functions = graphs.filter((g) => g.graphType === 'function');
+  const otherPages = graphs.filter((g) => g.graphType === 'event' && g !== mainEventGraph);
+  const eventGraph = otherPages.length > 0
+    ? { ...mainEventGraph, nodes: [mainEventGraph, ...otherPages].flatMap((g) => g.nodes) }
+    : mainEventGraph;
+
+  // Every actor export carries a construction script; an untouched one is a bare entry.
+  const functions = graphs.filter((g) => g.graphType === 'function' && !(g.name === CONSTRUCTION_SCRIPT && g.nodes.length <= 1));
+  const macros = graphs.filter((g) => g.graphType === 'macro').map((g) => ({ name: g.name, nodeCount: g.nodes.length }));
 
   return {
     className: data.ClassName ?? 'BP_Unknown',
@@ -301,6 +357,7 @@ export function parseBlueprintJson(input: string | object): BlueprintAsset {
     variables,
     functions,
     eventGraph,
+    ...(macros.length > 0 ? { macros } : {}),
   };
 }
 
