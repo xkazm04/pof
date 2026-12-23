@@ -77,6 +77,16 @@ it('a click that ran out says that it was not applied and what to do', () => {
   expect(click.note).toBe('No agent read it within 7 days, so it was not applied. Answer again if you still want it.');
 });
 
+it('a step two judges reviewed in the same second is one step, and a failure among them counts', () => {
+  db.exec(`CREATE TABLE judge_verdicts (catalog_id TEXT, entity_id TEXT, step TEXT, judge TEXT, verdict TEXT, score INTEGER, findings TEXT, model TEXT, judged_at TEXT)`);
+  const put = db.prepare("INSERT INTO judge_verdicts VALUES ('zone-map', 'e', ?, ?, ?, ?, 'weak', 'm', ?)");
+  put.run('Plan', 'content', 'pass', 80, AT);
+  put.run('Plan', 'visual', 'fail', 20, AT);
+  put.run('Build', 'content', 'fail', 10, '2026-12-01T00:00:00.000Z');
+  put.run('Build', 'content', 'pass', 90, AT);
+  expect(operations('pof').map((o) => o.title)).toEqual(['Zones: 1 of 2 judged steps fail the gate']);
+});
+
 it('a judge review is titled with the name the plan gives the room', () => {
   db.exec(`CREATE TABLE judge_verdicts (catalog_id TEXT, entity_id TEXT, step TEXT, judge TEXT, verdict TEXT, score INTEGER, findings TEXT, model TEXT, judged_at TEXT)`);
   const put = db.prepare("INSERT INTO judge_verdicts VALUES (?, 'e', 's', 'j', 'fail', 20, 'weak', 'm', ?)");

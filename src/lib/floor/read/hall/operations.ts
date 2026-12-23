@@ -164,8 +164,14 @@ const catalogName = (id: string): string => CATALOG_AREA[id]?.[1] ?? id.replace(
 function judgeGates(game: FloorGame, used: Set<string>): HallOperation[] {
   const rows = game.db.prepare(`SELECT j.* FROM judge_verdicts j JOIN (SELECT catalog_id, entity_id, step, max(judged_at) m FROM judge_verdicts GROUP BY 1, 2, 3) x
     ON x.catalog_id = j.catalog_id AND x.entity_id = j.entity_id AND x.step = j.step AND x.m = j.judged_at ORDER BY j.catalog_id`).all() as Verdict[];
+  // Verdict times are whole seconds, so two judges may tie on one step: it is still one step, and a failure decides it.
+  const newest = new Map<string, Verdict>();
+  for (const v of rows) {
+    const key = JSON.stringify([v.catalog_id, v.entity_id, v.step]), had = newest.get(key);
+    if (!had || (v.verdict === 'fail' && (had.verdict !== 'fail' || v.score < had.score))) newest.set(key, v);
+  }
   const byCat = new Map<string, Verdict[]>();
-  for (const v of rows) byCat.set(v.catalog_id, [...(byCat.get(v.catalog_id) ?? []), v]);
+  for (const v of newest.values()) byCat.set(v.catalog_id, [...(byCat.get(v.catalog_id) ?? []), v]);
   const out: HallOperation[] = [];
   for (const [cat, vs] of byCat) {
     const fails = vs.filter((v) => v.verdict === 'fail').sort((a, b) => a.score - b.score);
