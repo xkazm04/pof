@@ -125,7 +125,7 @@ function interview(game: Investigation) {
   </section>`
 }
 
-function ending(game: Investigation) {
+function ending(game: Investigation, solved: number) {
   const { id, title, roleIds } = game.get()
   const thief = roleIds[0] as Suspect
   const caught = id === scene.solved || id === scene.missed
@@ -143,11 +143,12 @@ function ending(game: Investigation) {
     <div class="summary">${esc(reveal)} ${esc(stash)}</div>
     <p class="afterword">${esc(confession ?? echo ?? echo2)}</p>
     <div class="actions">${button('retry', 'Replay', 'R')}${theme.variants.length > 1 ? button('next', 'New twist', '↵', 'gold') : ''}</div>
+    ${solved && theme.variants.length > 1 ? `<div class="tip">Cases solved ${solved} of ${theme.variants.length}</div>` : ''}
   </section>`
 }
 
-export function page(game: Investigation, selected: number) {
-  if (game.get().ending) return ending(game)
+export function page(game: Investigation, selected: number, solved = 0) {
+  if (game.get().ending) return ending(game, solved)
   if ([scene.lounge, scene.accuse, scene.luggage].includes(game.get().id)) return board(game, selected)
   return interview(game)
 }

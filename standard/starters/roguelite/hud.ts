@@ -20,7 +20,7 @@ function tag(name: string, label = '') {
   return node
 }
 const goal = names.goal.replace('{rooms}', String(rooms.length))
-const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+export const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 const abilities = theme.blessings
 
 export class Hud {
@@ -30,6 +30,7 @@ export class Hud {
   lastScore = ''
   lastStage = -1
   lastNotice = ''
+  record = ''
   tip = tag('span')
   moon?: HTMLElement
   dashCenter = { x: 0, y: 0 }
@@ -161,6 +162,7 @@ export class Hud {
       g.cleared + ' / ' + rooms.length + (rooms.length === 1 ? ' room' : ' rooms'),
       g.kills + (g.kills === 1 ? ' foe' : ' foes'),
       ...(g.reflections ? [g.reflections + ' returned'] : []), clock(g.time),
+      ...(!paused && this.record ? [this.record] : []),
     ].map(label => tag('span', label)))
     el('loadout').replaceChildren(...g.picks.map((id: Blessing) => {
       const node = tag('span')

@@ -14,6 +14,7 @@ export interface InterfaceState {
   sound: boolean
   held: ReadonlyMap<Action, number>
   nextKit: string
+  record: string
 }
 interface Popup {
   text: string
@@ -393,7 +394,7 @@ export class Hud {
     g.restore()
     if (l.portrait && !d.resultVisible) instruments(g, this.art, d, ui, this.tick, l)
     paintCabinet(g, l, d, ui, this.art)
-    if (d.resultVisible) verdict(g, this.art, l, d, ui.nextKit, this.motion)
+    if (d.resultVisible) verdict(g, this.art, l, d, ui.nextKit, this.motion, ui.record)
     if (ui.paused) {
       g.save()
       bar(g, 0, 0, 1280, l.h, '#05031688')

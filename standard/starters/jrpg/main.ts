@@ -3,6 +3,7 @@ import { connectHost } from '@pof-std/engine-host'
 import raw from './theme.json' with { type: 'json' }
 import manifest from './game.poof.json' with { type: 'json' }
 import { configure } from './battle.ts'
+import { bests } from './best.ts'
 import { prepareDyes } from './art.ts'
 import { Director } from './director.ts'
 import { controls } from './controls.ts'
@@ -15,13 +16,20 @@ declare global {
 }
 
 const g = new Director(configure(raw))
-window.__game = { ready: false, state: () => g.snapshot() }
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: '0.1.0' })
 const welcome = host.hello()
+const best = bests(host, manifest, welcome)
+let record = ''
+window.__game = { ready: false, state: () => ({ ...g.snapshot(), best: best.of(g.rules.variant) }) }
 await prepareDyes(g.rules.dyes)
-const hud = createHUD(g)
+const hud = createHUD(g, () => record)
 const sound = createSound(g)
-g.signal = sound.play
+g.signal = kind => {
+  if (kind === 'ending') {
+    record = best.result(g.rules.variant, g.battle.result === 'victory' ? g.battle.round : 0, n => n + (n === 1 ? ' round' : ' rounds'))
+  }
+  sound.play(kind)
+}
 const stage = await makeStage(g, el('#world') as HTMLCanvasElement, el('#effects') as HTMLCanvasElement)
 void welcome.then(reply => {
   if (reply.ok) {

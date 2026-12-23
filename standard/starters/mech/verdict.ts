@@ -73,15 +73,15 @@ function outcome(d: Duel) {
 }
 
 // Every word of this game is drawn on a canvas. This is the line a screen reader gets.
-export function spoken(d: Duel, paused: boolean) {
+export function spoken(d: Duel, paused: boolean, record = '') {
   if (paused) return 'Paused. P to resume.'
   if (!d.resultVisible) return ''
   const { goal } = d.theme
   const { reason, stats } = outcome(d)
-  return [d.mode === 'win' ? goal.victory : goal.defeat, reason, stats.replace(/ {2,}/g, ', '), 'Enter for a rematch'].join('. ') + '.'
+  return [d.mode === 'win' ? goal.victory : goal.defeat, reason, stats.replace(/ {2,}/g, ', '), record, 'Enter for a rematch'].filter(Boolean).join('. ') + '.'
 }
 
-export function verdict(g: Ctx, art: Art, l: Layout, d: Duel, kitId: string, motion: boolean) {
+export function verdict(g: Ctx, art: Art, l: Layout, d: Duel, kitId: string, motion: boolean, record: string) {
   const { names, palette: p, goal, tuning: t } = d.theme
   const win = d.mode === 'win'
   const color = win ? p.accent : p.rival
@@ -133,10 +133,11 @@ export function verdict(g: Ctx, art: Art, l: Layout, d: Duel, kitId: string, mot
     sheen: white, slant: true, shadow: 8, stroke: 5, weight: tall ? 12 : 8, cap: tall ? 1180 : 624,
   })
   label(g, reason, cx, tall ? base + 52 : 353, tall ? 6 : 4, white, { cap: tall ? 1150 : 644, weight: tall ? 4 : 2 })
-  label(g, stats, cx, tall ? base + 121 : 405, tall ? 5 : 3, grey, { cap: tall ? 1120 : 604 })
+  const kept = record && '   ' + record
+  label(g, tall ? stats + kept : stats, cx, tall ? base + 121 : 405, tall ? 5 : 3, grey, { cap: tall ? 1120 : 604 })
   if (!tall) {
     const count = (n: number, name: string) => n + ' ' + name + (n === 1 ? '' : 's')
-    const report = count(d.stats.lances, 'lance') + '   ' + count(d.stats.dodges, 'dodge')
+    const report = count(d.stats.lances, 'lance') + '   ' + count(d.stats.dodges, 'dodge') + kept
     label(g, report, cx, 445, 2, '#ffdc69', { cap: 538 })
   } else if (l.h >= 1580) {
     const y = base + 266 + (l.h - 1580) * 0.05

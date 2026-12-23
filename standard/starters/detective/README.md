@@ -28,7 +28,7 @@ Click or tap a card to select it, then use the buttons below it. For keyboard pl
 | Replay this version after an ending | R |
 | Play the next twist after an ending | Enter or Space |
 
-**New twist** changes the culprit and the clues. Reloading starts the first version. This is a local, single-session story with no save or account required. The game follows your device’s reduced-motion preference.
+**New twist** changes the culprit and the clues. Reloading starts the first version. The game keeps which cases you solved between visits. No account is required. The game follows your device’s reduced-motion preference.
 
 ## Run or reshape
 

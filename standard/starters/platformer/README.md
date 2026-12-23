@@ -29,4 +29,6 @@ Click inside the game to give it keyboard focus. The clock starts on your first 
 - Each lit stone lantern marks a checkpoint. Falling or touching a hazard costs one heart. You keep your flames. Every twelfth flame restores a missing heart.
 - Pause to try **Gentle breeze** for more time and extra dash refills, or **Midnight run** for a two-heart crossing. Click a preset or use ← and → to preview it. Press Enter to start the selected run. Esc resumes your current one.
 
+Your fastest crossing of each preset stays on the result screen between visits.
+
 To change the cast, colours, route or rules, start with [SHAPE.md](SHAPE.md). [NOTES.md](NOTES.md) includes the playback checks.

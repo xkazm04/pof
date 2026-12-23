@@ -1,8 +1,9 @@
 import { advanceStepper, createStepper } from '@pof-std/engine-core'
 import { connectHost } from '@pof-std/engine-host'
 import manifest from './game.poof.json' with { type: 'json' }
+import { bests } from './best.ts'
 import { controls } from './controls.ts'
-import { el, Hud } from './hud.ts'
+import { el, formatTime, Hud } from './hud.ts'
 import { fitLandscape } from './landscape.ts'
 import { gate } from './level.ts'
 import { Run } from './run.ts'
@@ -16,6 +17,7 @@ declare global {
 }
 
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: '0.1.0' })
+const best = bests(host, manifest, host.hello())
 const canvas = el('scene') as HTMLCanvasElement
 const sound = new Sound()
 const pad = controls(canvas, sound.unlock)
@@ -37,6 +39,7 @@ window.__game = {
     hero: names.hero, goal: names.goal, requiredFlames: run.theme.tuning.requiredFlames,
     variant: run.theme.id, accent: run.theme.palette.accent, scarf: run.theme.palette.scarf,
     wind: !!run.wind, elapsed: +(run.elapsed / 60).toFixed(2), muted: sound.muted,
+    best: best.of(run.theme.id),
   },
 }
 
@@ -121,7 +124,11 @@ function tick() {
     return
   }
   if (paused) return
+  const running = !run.finished
   run.step(input)
+  if (running && run.finished) {
+    hud.record = best.result(run.theme.id, run.phase === 'won' ? Math.floor(run.elapsed / 60) : 0, formatTime)
+  }
   world.follow()
 }
 
@@ -161,6 +168,5 @@ host.onLifecycle(state => {
   if (state === 'pause' || state === 'hidden') leave()
   if (state === 'resume') pause(false)
 })
-void host.hello()
 await boot(themeFor())
 requestAnimationFrame(animate)

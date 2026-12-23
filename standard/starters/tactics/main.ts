@@ -1,6 +1,7 @@
 import { advanceStepper, createStepper, FRAME_MS } from '@pof-std/engine-core';
 import { connectHost } from '@pof-std/engine-host';
 import manifest from './game.poof.json' with { type: 'json' };
+import { bests } from './best.ts';
 import { Match } from './match.ts';
 import { Stage } from './stage.ts';
 import { field } from './field.ts';
@@ -26,6 +27,7 @@ function loadMatch() {
 
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: '0.1.0' });
 const welcome = host.hello();
+const best = bests(host, manifest, welcome);
 const game = loadMatch();
 const stage = new Stage();
 const hud = new Hud();
@@ -33,7 +35,7 @@ const effects = new Effects();
 let rules = game.b.rules;
 const probe = {
   ready: false,
-  state: () => ({ ...game.snapshot(), renderer: stage.renderer.stats() }),
+  state: () => ({ ...game.snapshot(), best: best.of(game.b.rules.id), renderer: stage.renderer.stats() }),
 };
 Object.assign(window, { __game: probe });
 
@@ -52,7 +54,12 @@ window.addEventListener('blur', () => { blurred = true; pause(); });
 window.addEventListener('focus', () => { blurred = false; pause(); });
 host.onLifecycle(event => { paused = event === 'pause' || event === 'hidden'; pause(); });
 window.addEventListener('resize', () => { resting = false; resetInput(); stage.resize(); hud.resize(stage); });
-game.signal = signal => effects.fire(signal, game, stage);
+game.signal = signal => {
+  if (signal.cue === 'win' || signal.cue === 'loss') {
+    hud.record = best.result(game.b.rules.id, game.won ? game.b.turn : 0, n => n + (n === 1 ? ' turn' : ' turns'));
+  }
+  effects.fire(signal, game, stage);
+};
 
 async function frame(now: number) {
   if (!hidden && !paused && !blurred) {

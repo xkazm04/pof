@@ -19,7 +19,7 @@ Only the thief lies. One deduction identifies the liar and a second finds the je
 ## How it works
 
 - `case.ts` builds and parses the decision game with `@pof-std/story-engine`. The engine owns the screens, flags, lines, available choices and verdict routes. The interface reads the current walk. The clock reserves one question per unheard alibi, so even spending every spare question leaves a way forward.
-- `main.ts` connects to `@pof-std/engine-host` with the ID from the local manifest, handles controls and exposes `window.__game`. The player runs this in an opaque sandbox. Focus can enter with Tab, a click or a tap. No saved state is needed.
+- `main.ts` connects to `@pof-std/engine-host` with the ID from the local manifest, handles controls and exposes `window.__game`. The player runs this in an opaque sandbox. Focus can enter with Tab, a click or a tap. It saves the ids of the solved cases in `auto-1`, never a run.
 - `view.ts` renders semantic buttons and a native casebook dialog. Common styles live in `style.css`, viewport adjustments in `layout.css`. `motion.css` and `effects.ts` handle rain, lamp light, evidence, the final search and the verdict stamp. Motion is optional and cannot change a choice.
 - The built-in image generator produced the portraits, frames, train scenes and prop sheet. Sharp cropped and compressed the artwork to 18 text-free WebPs totalling 1,390,466 bytes. The watch, notebook, exhibits and other objects are separate from their labels.
 

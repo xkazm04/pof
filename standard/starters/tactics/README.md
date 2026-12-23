@@ -36,6 +36,8 @@ On a touchscreen, hold a tile to preview the route or attack. Lift your finger o
 
 For a second challenge, open **?** and choose **Night watch**. Win by defeating all four Redcloaks in six turns. They hit harder, and acorns heal up to four health instead of granting extra movement.
 
+Your quickest win on each field stays on the result screen between visits.
+
 ## Run locally
 
 With Poof in `~/poof`, run this in the game's own folder and open the local address the player prints.

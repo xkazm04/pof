@@ -24,7 +24,7 @@ function bar(root: HTMLElement, value: number, max: number) {
   el('.bar i', root).style.transform = el('.bar b', root).style.transform = scale
 }
 
-export function createHUD(g: Director) {
+export function createHUD(g: Director, record: () => string) {
   const { names: n, tuning: t, twist, goal, palette } = g.rules
   const touch = matchMedia('(pointer: coarse)')
   const meterSpan = Math.max(t.timing.windup / .65, t.timing.windup + g.widest + 4)
@@ -234,6 +234,7 @@ export function createHUD(g: Director) {
     const stats = [count(s.round,'round')]
     if (win) stats.push(count(s.combos,'team attack'), count(s.perfects,'perfect tap'))
     else stats.push(n.boss + ' had ' + s.boss + ' HP left')
+    if (record()) stats.push(record())
     set('#details', g.paused ?
       'Use ' + n.attack + ' or ' + n.guard + ' to gain MP. Each special lights a gem. Light all three to deal ' + t.chorusDamage + ' damage' + (twist.chorusStuns ? ' and cancel the next attack' : '') + '. ' +
       n.bloom + (twist.bloomRevives ? ' heals and revives allies.' : ' heals living allies.') + ' Tap in gold for a bonus. Assist widens the gold zone.' :

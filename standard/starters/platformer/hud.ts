@@ -8,7 +8,7 @@ const say = (id: string, value: string) => {
   const node = el(id)
   if (node.textContent !== value) node.textContent = value
 }
-const formatTime = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+export const formatTime = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 const pickups = (count: number) => count + ' ' + (count === 1 ? names.pickup : names.pickups)
 const image = (id: string, src: string) => { (el(id) as HTMLImageElement).src = src }
 const pop = (node: HTMLElement) => {
@@ -57,6 +57,8 @@ export class Hud {
   notice = ''
   until = 0
   choice: string
+
+  record = ''
 
   constructor(s: Stage, r: Run) {
     this.run = r
@@ -169,7 +171,8 @@ export class Hud {
     image('crest', won ? './art/gate.webp' : './art/leaf.webp')
     say('details', r.finished ? (won ? names.hero + ' reached the ' + names.goal + '.' : why[r.reason])
       : el('goal').textContent + ' before time runs out.')
-    say('summary', Math.floor(r.progress * 100) + '%  ·  ' + pickups(r.score) + '  ·  ' + formatTime(Math.floor(r.elapsed / 60)))
+    say('summary', Math.floor(r.progress * 100) + '%  ·  ' + pickups(r.score) + '  ·  ' + formatTime(Math.floor(r.elapsed / 60))
+      + (r.finished && this.record ? '  ·  ' + this.record : ''))
     this.preview(r.theme.id)
     el('restart').hidden = r.finished
     el('variants').hidden = el('rules').hidden = variants.length < 2

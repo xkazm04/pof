@@ -28,6 +28,7 @@ export class Hud {
   root = $('#ui');
   buttons: HTMLButtonElement[] = [];
   private dialog = '';
+  record = '';
   private state = '';
   private board?: Match['b'];
   private forecastKey = '';
@@ -274,7 +275,7 @@ export class Hud {
       line(reason);
       const standing = allies(b).length, fallen = rules.tuning.enemies - foes(b).length;
       line('Turn ' + b.turn + '   •   ' + standing + (standing === 1 ? ' hero' : ' heroes') + ' standing   •   ' +
-        fallen + (fallen === 1 ? ' foe' : ' foes') + ' down', 'tally');
+        fallen + (fallen === 1 ? ' foe' : ' foes') + ' down' + (this.record && '   •   ' + this.record), 'tally');
       if (!g.won) {
         const tip = b.outcome === 'defeat'
           ? 'Watch the red numbers. Undo a risky move or take out the attacker before ending your turn.'

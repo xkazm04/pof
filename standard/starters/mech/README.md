@@ -29,6 +29,8 @@ A cool reload takes 1.2 seconds. An empty magazine reloads automatically. The He
 
 Try **Bulwark** for heavier armor and a self-repairing Siphon, or **Wisp** for faster movement and a second jump on the way down.
 
+Your fastest win with each kit stays on the result screen between visits.
+
 ## Run or reshape
 
 Open the folder in Poof's light player. With Poof in `~/poof`, run this in the game's own folder and use the local URL it prints.

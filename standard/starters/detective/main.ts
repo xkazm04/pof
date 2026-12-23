@@ -1,4 +1,4 @@
-import { connectHost } from '@pof-std/engine-host'
+import { connectHost, makeSave } from '@pof-std/engine-host'
 import manifest from './game.poof.json' with { type: 'json' }
 import { bags, openCase, scene, suspects, theme } from './case.ts'
 import { confirmation, entries, header, notebook, page } from './view.ts'
@@ -6,6 +6,28 @@ import { atmosphere, sparkle, record, reveal } from './effects.ts'
 
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: '0.1.0' })
 const greeting = host.hello()
+// The cases solved on this and earlier visits. Only their ids are saved, never a run.
+const solved = new Set<string>()
+const stored = greeting.then(async reply => {
+  if (!reply.ok || !reply.value.stores.includes('host')) return false
+  const save = await host.saves.get('auto-1')
+  if (save.ok && save.value.v === 1 && Array.isArray(save.value.payload)) {
+    for (const id of save.value.payload) if (theme.variants.some(v => v.id === id)) solved.add(id)
+  }
+  return true
+})
+
+async function remember(id: string) {
+  if (solved.has(id)) return
+  solved.add(id)
+  if (await stored) {
+    await host.saves.put('host', makeSave({
+      gameId: manifest.id, gameRev: manifest.version, slot: 'auto-1', v: 1,
+      payload: [...solved], playMs: Math.round(performance.now()), at: new Date().toISOString(),
+    }))
+  }
+}
+
 const main = document.querySelector('main')!
 const hud = document.querySelector('header')!
 const book = document.querySelector('dialog')!
@@ -26,6 +48,7 @@ function state() {
   const picking = id === scene.luggage ? bags : suspects
   return {
     screen: id, title, variant: theme.variants[variant].id, outcome: ending?.kind ?? null, casebook: book.open,
+    solved: [...solved],
     selected: main.classList.contains('board') ? picking[selected] : null,
     questionsLeft: game.left, interviewed: game.heard,
     choices: game.choices.map(c => c.id), flags: { ...game.flags },
@@ -45,13 +68,14 @@ function say(text: string) {
 
 function render() {
   const { id, ending } = game.get()
+  if (id === scene.solved) void remember(theme.variants[variant].id)
   const selecting = [scene.lounge, scene.accuse, scene.luggage].includes(id)
   main.className = ending ? 'final' : selecting ? 'board' : 'interview'
   document.body.dataset.view = ending ? 'ending' : id === scene.luggage ? 'luggage' :
     id === scene.accuse ? 'accuse' : id === scene.lounge ? 'home' : 'talk'
   hud.hidden = !!ending
   hud.innerHTML = ending ? '' : header(game)
-  main.innerHTML = page(game, selected)
+  main.innerHTML = page(game, selected, solved.size)
   main.setAttribute('aria-label', game.get().title)
   // The host's sandbox only allows focus changes after the player enters the frame.
   if (document.hasFocus()) main.focus({ preventScroll: true })

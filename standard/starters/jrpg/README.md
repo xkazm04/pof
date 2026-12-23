@@ -10,7 +10,7 @@ The sun is fading over a floating city. Aria, Lyra and Fen have nine rounds to b
 - **Specials** cost 2 MP. Aria’s Flare Edge and Lyra’s Starfall hit hard. Fen’s Bloom heals the whole party and brings back fallen allies.
 - Every hero’s special lights a different gem. Light all three, even across rounds, for **Dawn Chorus**. The team deals 100 extra damage and cancels Veyr’s attack. The gems reset, ready to charge again.
 - During a special or enemy attack, tap anywhere or press **Space** when the marker reaches the gold zone. The bright center gives a perfect bonus. You can win without timing a single tap.
-- Use **Esc**, **P** or the pause button for timing assist, sound and restart. Choose **Battle again** after a victory or defeat.
+- Use **Esc**, **P** or the pause button for timing assist, sound and restart. Choose **Battle again** after a victory or defeat. Your quickest victory stays on the result screen between visits.
 
 Once Veyr reaches half health, the next round starts under an eclipse. Try keeping a gem in reserve so you can stop the first Solar Flare. In round nine you have until the last hero acts, including any team attack they trigger.
 

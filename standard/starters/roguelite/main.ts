@@ -2,10 +2,11 @@ import { advanceStepper, createStepper, FRAME_MS, valueAt } from '@pof-std/engin
 import { connectHost } from '@pof-std/engine-host'
 import manifest from './game.poof.json' with { type: 'json' }
 import { Sound } from './audio.ts'
+import { bests } from './best.ts'
 import { Controls } from './controls.ts'
 import { fit, project, view } from './layout.ts'
 import { Effects } from './effects.ts'
-import { el, Hud } from './hud.ts'
+import { clock, el, Hud } from './hud.ts'
 import { names, palette, theme } from './rules.ts'
 import { Run } from './run.ts'
 import { Stage } from './scene.ts'
@@ -17,6 +18,8 @@ declare global {
 
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: '0.1.0' })
 const hello = host.hello()
+// The presets only recolour the shrine, so every one shares a best time.
+const best = bests(host, manifest, hello)
 const stage = new Stage()
 const effects = new Effects()
 const ui = new Hud()
@@ -41,7 +44,7 @@ function state() {
     hero: names.hero, hp: g.p.hp, maxHp: g.kit.hearts, cleared: g.cleared,
     kills: g.kills, left: g.total - g.defeated, bossHp: boss?.hp, enraged: g.raging,
     upgrades: g.picks.slice(), choices: g.mode === 'choose' ? g.cards.slice() : undefined,
-    seconds: +g.time.toFixed(2), dash: +g.p.cooldown.toFixed(2), returns: g.reflections,
+    seconds: +g.time.toFixed(2), best: best.of('shrine'), dash: +g.p.cooldown.toFixed(2), returns: g.reflections,
     x: Math.round(project(g.p).x), y: Math.round(project(g.p).y), fire: palette.fire, variant: theme.variant,
     readyToMove: !g.started, seed, sound: sound.enabled,
     view: [view.width, view.height],
@@ -76,6 +79,7 @@ function resume() {
     game = newRun()
   }
 }
+const over = () => game.mode === 'win' || game.mode === 'loss'
 function onBlur() {
   controls.reset()
   pauseOnEntry = game.mode === 'travel'
@@ -91,7 +95,9 @@ function frame(now: number) {
     const result = advanceStepper(stepper, elapsed)
     stepper = result.stepper
     for (let i = 0; i < result.frames; i++) {
+      const running = !over()
       game.tick(controls.movement(game, now))
+      if (running && over()) ui.record = best.result('shrine', game.mode === 'win' ? Math.floor(game.time) : 0, clock)
       if (pauseOnEntry && game.mode === 'fight') {
         pauseOnEntry = false
         pause()

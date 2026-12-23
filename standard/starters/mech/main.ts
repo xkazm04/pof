@@ -5,6 +5,7 @@ import manifest from './game.poof.json' with { type: 'json' }
 import { loadTheme, variants } from './theme.ts'
 import { Duel } from './duel.ts'
 import { Arena } from './arena.ts'
+import { bests } from './best.ts'
 import { Hud, makeRegions, type InterfaceState } from './hud.ts'
 import { ScenePainter } from './scene.ts'
 import { loadArt, makePages } from './textures.ts'
@@ -17,6 +18,7 @@ declare global {
 
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: '0.1.0' })
 const welcome = host.hello()
+const best = bests(host, manifest, welcome)
 const stage = document.querySelector<HTMLElement>('#stage')!
 const canvas = document.querySelector<HTMLCanvasElement>('#arena')!
 const display = document.querySelector<HTMLCanvasElement>('#hud')!
@@ -27,7 +29,7 @@ const radio = new Radio()
 // Keep both downs so releasing just one doesn't cancel the other. OS repeats are filtered.
 const input = createInputCore({ clock: { frameOf: msToFrame }, debounceMs: 0 })
 const held = new Map<Action, number>()
-const ui: InterfaceState = { paused: false, sound: true, held, nextKit: loadTheme().id }
+const ui: InterfaceState = { paused: false, sound: true, held, nextKit: loadTheme().id, record: '' }
 const regions: TouchRegion[] = []
 const keys: Record<string, Action> = {}
 const playKeys: Record<string, Action> = {
@@ -62,7 +64,7 @@ window.__game = {
     rival: d.theme.names.rival, enemyHP: d.rival, phase: d.phase,
     attack: d.threat?.kind, cueIn: d.threat && d.threat.warning - d.threat.age,
     ...d.stats, kit: d.theme.id, nextKit: ui.nextKit, accent: d.theme.palette.accent, sound: ui.sound,
-    frame: d.clock, goal: d.theme.goal.objective, errors: draw?.renderer.stats().assetErrors,
+    best: best.of(d.theme.id), frame: d.clock, goal: d.theme.goal.objective, errors: draw?.renderer.stats().assetErrors,
   }),
 }
 
@@ -182,7 +184,10 @@ async function start() {
     if (!animating()) return
     const axis = Number(held.has('menuRight')) - Number(held.has('menuLeft'))
     d.step({ move: axis || move, jump, reload, shoot: shoot || held.has('press') })
-    if (d.ended && d.ending === 1) mapButtons()
+    if (d.ended && d.ending === 1) {
+      ui.record = best.result(d.theme.id, d.mode === 'win' ? Math.ceil(d.clock / 60) : 0, n => n + ' seconds')
+      mapButtons()
+    }
     for (const e of d.events) radio.play(e.cue)
     arena.tick(d, draw)
     hud.update(d)
@@ -194,7 +199,7 @@ async function start() {
     stepper = advanced.stepper
     last = now
     for (let f = 0; f < advanced.frames; f++) runStep()
-    const line = spoken(d, ui.paused)
+    const line = spoken(d, ui.paused, ui.record)
     if (line !== said.textContent) said.textContent = line
     if (advanced.frames && (animating() || redraw)) {
       if (animating()) arena.paint(draw, d, advanced.frames * 1000 / 60)

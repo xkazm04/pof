@@ -25,6 +25,8 @@ When the Shogun calls down a wall of fire, line up with a gap or dash straight t
 
 If the player frame doesn't have keyboard focus, click the courtyard or use Tab to focus it. Switching away during combat pauses the game. You can play with the sound off and turn your phone mid-run.
 
+Your fastest win stays on the result screen between visits.
+
 ## Run locally
 
 Open this folder with Poof's light player. With Poof in `~/poof`, run this in the game's own folder and open `http://127.0.0.1:4615/`.
