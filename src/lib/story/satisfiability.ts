@@ -7,7 +7,8 @@
  *     answer is `unknown`, never a guess);
  *   - each term is a conjunction of literals, checked per variable against its domain — an
  *     interval with excluded points for `int`/`float`, the value list for `bool`/`enum`/`string`
- *     with `values`, subset reasoning for a SET (a variable some edge writes with `push`);
+ *     with `values`, subset reasoning for a SET (a variable some edge writes with `push`); a variable
+ *     that starts unset (`initial: null`) also holds `null`, the "not yet decided" of §3;
  *   - `flag`/`visited` are free booleans (a term holding both `flag X` and `not flag X` is dead),
  *     `axis` is a number bounded by `profile.axis`, `chance p` is satisfiable iff p > 0;
  *   - `expr`, an unresolvable `ref`, an undeclared variable, or a comparison the types do not
@@ -90,6 +91,7 @@ function varFeasible(v: StoryVariable | undefined, isSet: boolean, lits: Lit[]):
       (l.value as unknown[]).some((x) => !banned.has(x) && (values === undefined || values.includes(x))));
     return ok ? 'sat' : 'unsat';
   }
+  if ((v.initial === null || v.initial === undefined) && ls.every((l) => compareOp(null, l.op, l.value) === true)) return 'sat';
   if (values !== undefined) return firstFit(values, ls);
   if (v.type === 'int' || v.type === 'float') return numericFit(v, ls);
   // Unconstrained (a `string` with no values): the literal values plus one "anything else".
