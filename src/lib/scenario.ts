@@ -50,6 +50,8 @@ export interface ScenarioTextureMap {
 export interface ScenarioTextureResult {
   jobId: string;
   maps: ScenarioTextureMap[];
+  /** Maps the job made whose address could not be read. They are still on the Scenario account. */
+  missingAssetIds: string[];
   albedoUrl?: string;
   normalUrl?: string;
   roughnessUrl?: string;
@@ -105,6 +107,26 @@ function extractAssetTypeHint(asset: Record<string, unknown> | undefined): strin
   return String(meta.type ?? meta.mapType ?? asset.type ?? asset.name ?? '');
 }
 
+const LOOKUP_TRIES = 3;
+
+/** One asset record. The job is paid for, so a dropped or refused read is tried again; null = gave up. */
+async function readAsset(assetId: string, waitMs: number): Promise<Record<string, unknown> | null> {
+  for (let i = 0; i < LOOKUP_TRIES; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, waitMs));
+    try {
+      const res = await fetch(`${SCENARIO_API_BASE}/assets/${assetId}`, { headers: headers() });
+      if (res.ok) {
+        const data = (await res.json()) as { asset?: Record<string, unknown> } & Record<string, unknown>;
+        return data.asset ?? data;
+      }
+      logger.warn(`[scenario] asset ${assetId} fetch returned ${res.status}`);
+    } catch (e) {
+      logger.warn(`[scenario] asset ${assetId} fetch failed: ${String(e)}`);
+    }
+  }
+  return null;
+}
+
 /**
  * Generate a seamless PBR texture set from a text prompt.
  * Returns the full map set plus convenience albedo/normal/roughness URLs.
@@ -155,16 +177,11 @@ export async function generateTexture(opts: ScenarioTextureOptions): Promise<Sce
 
   // 3. resolve each asset URL + classify it
   const maps: ScenarioTextureMap[] = [];
+  const missingAssetIds: string[] = [];
   for (const assetId of assetIds) {
-    const assetRes = await fetch(`${SCENARIO_API_BASE}/assets/${assetId}`, { headers: headers() });
-    if (!assetRes.ok) {
-      logger.warn(`[scenario] asset ${assetId} fetch returned ${assetRes.status}`);
-      continue;
-    }
-    const data = (await assetRes.json()) as { asset?: Record<string, unknown> } & Record<string, unknown>;
-    const asset = data.asset ?? data;
-    const url = extractAssetUrl(asset);
-    if (!url) continue;
+    const asset = await readAsset(assetId, pollMs);
+    const url = asset ? extractAssetUrl(asset) : undefined;
+    if (!asset || !url) { missingAssetIds.push(assetId); continue; }
     maps.push({ assetId, url, type: classifyPbrMap(extractAssetTypeHint(asset)) });
   }
   if (maps.length === 0) throw new Error(`Scenario job ${jobId}: no resolvable asset URLs`);
@@ -173,7 +190,9 @@ export async function generateTexture(opts: ScenarioTextureOptions): Promise<Sce
   return {
     jobId,
     maps,
-    albedoUrl: byType('albedo') ?? maps[0].url,
+    missingAssetIds,
+    // An unlabelled map may be the colour map; a map labelled as something else is not.
+    albedoUrl: byType('albedo') ?? byType('unknown'),
     normalUrl: byType('normal'),
     roughnessUrl: byType('roughness'),
     metallicUrl: byType('metallic'),
