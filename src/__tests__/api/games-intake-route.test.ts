@@ -192,6 +192,23 @@ describe('syncGameDesign (file → DB)', () => {
 });
 
 describe('POST /api/games/[gameId]/intake/run', () => {
+  it('refuses a second run of a game while one is working, and allows the next one after it settles', async () => {
+    writePitch('# GTAI Uprising\n\nWanted heat decays out of sight.\n');
+    let settle: (v: unknown) => void = () => {};
+    cli.awaitCallback.mockImplementationOnce(() => new Promise((r) => { settle = r; }));
+    const first = run();
+    await vi.waitFor(() => expect(cli.awaitCallback).toHaveBeenCalledTimes(1));
+    cli.awaitCallback.mockResolvedValue({ proposals: body().proposals });
+    const second = await run();
+    expect(cli.startExecution).toHaveBeenCalledTimes(1);
+    expect(second.status).toBe(409);
+    expect((await second.json()).error).toMatch(/already reading the pitch/);
+    settle({ proposals: body().proposals });
+    expect((await first).status).toBe(200);
+    await run();
+    expect(cli.startExecution).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses a placeholder pitch with 409 before spawning a session', async () => {
     const res = await run();
     expect(res.status).toBe(409);
