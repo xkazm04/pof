@@ -147,6 +147,10 @@ current part, the reason), never their items.
   merged); once the merge has begun it is refused, so merged work is never called cancelled.
 - **Restart.** `instrumentation.ts` calls `markInterruptedThoughts()` once per process: every `running`/`applying`
   thought with no live run (all games, built-in + registered) -> `interrupted` "Poof restarted while this thought ran".
+  An agent session can outlive Poof, so its process id and start time are stored while it runs (`gs_thoughts.pid`,
+  `pid_started_at`). Before a turn, an apply or a cancel, `stopLeftoverProcess` (`leftover.ts`) stops that session.
+  An id the system has given to another program (it started at another time) is left alone. A session that can not
+  be stopped leaves the thought `stuck` with the process id, and refuses the cancel.
 - Honest limits: the fence detects after the turn, it does not prevent; another process changing the game's main
   checkout during a turn reads as a breach too.
 

@@ -258,6 +258,65 @@ describe('thought runner: turns', () => {
   });
 });
 
+describe('a session that outlived a Poof restart', () => {
+  const OLD = { pid: 4242, startedAt: 1_000 };
+  /** An interrupted thought whose old session's process is still on record. */
+  const interrupted = (store: FakeStore, partIndex = 1) => {
+    const t = store.add(RECIPE, { partIndex, state: 'interrupted' });
+    store.get(t.id).run.process = { ...OLD };
+    return t;
+  };
+
+  it('keeps the process of a live turn on record, and clears it when the turn ends', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    let during: unknown;
+    wire(store, () => { during = store.get(t.id).run.process; store.submit(t.id); });
+    const undo = setRunnerDeps({ executionProcess: () => ({ pid: 77, startedAt: 5 }) });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    undo();
+    expect(during).toEqual({ pid: 77, startedAt: 5 });
+    expect(store.get(t.id).run.process).toBeUndefined();
+  });
+
+  it('Resume stops the old session before it starts a new one', async () => {
+    const store = new FakeStore();
+    const t = interrupted(store);
+    const order: string[] = [];
+    wire(store, () => { order.push('new session'); store.submit(t.id); });
+    setRunnerDeps({ stopLeftover: async (p) => { order.push(`stop ${p.pid}`); return { ok: true, data: 'stopped' }; } });
+    expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
+    await settled(t.id);
+    expect(order).toEqual(['stop 4242', 'new session']);
+    expect(store.get(t.id).run.process).toBeUndefined();
+  });
+
+  it('an old session that can not be stopped: no second one starts, and the thought says why', async () => {
+    const store = new FakeStore();
+    const t = interrupted(store);
+    const exec = wire(store, () => { store.submit(t.id); });
+    setRunnerDeps({ stopLeftover: async () => ({ ok: false, error: 'access denied' }) });
+    expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
+    await settled(t.id);
+    expect(exec.spawns).toHaveLength(0);
+    expect(store.get(t.id).thought.state).toBe('stuck');
+    expect(store.get(t.id).thought.reason).toContain('process 4242');
+    expect(store.get(t.id).run.process).toEqual(OLD);
+  });
+
+  it('cancel stops it too, and is refused when it can not be stopped', async () => {
+    const store = new FakeStore();
+    const t = interrupted(store);
+    wire(store, () => {});
+    setRunnerDeps({ stopLeftover: async () => ({ ok: false, error: 'access denied' }) });
+    expect((await stopThought(GAME, t.id)).ok).toBe(false);
+    setRunnerDeps({ stopLeftover: async () => ({ ok: true, data: 'stopped' }) });
+    expect(await stopThought(GAME, t.id)).toEqual({ ok: true, data: { stopped: true } });
+    expect(store.get(t.id).run.process).toBeUndefined();
+  });
+});
+
 describe('markInterruptedThoughts', () => {
   it('flips running and applying thoughts with no live turn, and nothing else', () => {
     const store = new FakeStore();

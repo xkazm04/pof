@@ -295,6 +295,17 @@ describe('progress, cancel and the runner patch', () => {
     expect(dump()).toBe(before);
   });
 
+  it('keeps the process of the live session until it is cleared, also in a store made before the columns existed', () => {
+    const t = sendCharacter();
+    db.exec('ALTER TABLE gs_thoughts DROP COLUMN pid; ALTER TABLE gs_thoughts DROP COLUMN pid_started_at');
+    ensureStatusTables(db);
+    must(patchThought(G, t.id, { process: { pid: 4242, startedAt: 1000 } }, o(1)));
+    must(patchThought(G, t.id, { turns: 1 }, o(2)));
+    expect(getRunState(G, t.id, { db })?.process).toEqual({ pid: 4242, startedAt: 1000 });
+    must(patchThought(G, t.id, { process: null }, o(3)));
+    expect(getRunState(G, t.id, { db })).not.toHaveProperty('process');
+  });
+
   it('patchThought stores the run state, writes a line on a state change and pauses the run when stuck', () => {
     const t = sendCharacter();
     must(patchThought(G, t.id, { sessionId: 's-1', worktree: '/tmp/wt', turns: 3 }, o(1)));

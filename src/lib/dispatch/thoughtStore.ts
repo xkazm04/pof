@@ -28,6 +28,7 @@ import { appendHistory, byOf, issuesText, refuse, run, type WriteOpts, type Writ
 import { writeWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables, getStatusDb, type ThoughtPartRow, type ThoughtRow } from '@/lib/game-status/statusDb';
 import { gameRecipe, saveGameRecipe } from '@/lib/dispatch/recipes';
+import type { RunProcess } from '@/lib/dispatch/leftover';
 
 /** What happens after a write, for the caller to hand to the runner. */
 export type NextStep = 'wait' | 'continue' | 'apply' | 'none';
@@ -151,6 +152,7 @@ function setPart(db: Database.Database, gameId: string, id: string, index: numbe
 interface RowPatch {
   state?: ThoughtState; part_index?: number; reason?: string | null; branch?: string; title?: string; room?: string;
   recipe_json?: string; session_id?: string; worktree?: string; turns?: number;
+  pid?: number | null; pid_started_at?: number | null;
 }
 
 function setRow(db: Database.Database, row: ThoughtRow, patch: RowPatch, at: string): void {
@@ -413,6 +415,8 @@ export interface ThoughtRunState {
   worktree?: string;
   /** Agent turns spent on the current part. */
   turns: number;
+  /** The agent session that runs now, or the one a Poof restart left running. */
+  process?: RunProcess;
 }
 
 export function getRunState(gameId: string, id: string, opts: WriteOpts = {}): ThoughtRunState | undefined {
@@ -423,6 +427,7 @@ export function getRunState(gameId: string, id: string, opts: WriteOpts = {}): T
     ...(row.session_id ? { sessionId: row.session_id } : {}),
     ...(row.worktree ? { worktree: row.worktree } : {}),
     turns: row.turns,
+    ...(row.pid !== null && row.pid_started_at !== null ? { process: { pid: row.pid, startedAt: row.pid_started_at } } : {}),
   };
 }
 
@@ -440,6 +445,8 @@ export interface ThoughtPatch {
   sessionId?: string;
   worktree?: string;
   turns?: number;
+  /** The session's process; null once it ended. */
+  process?: RunProcess | null;
   partState?: PartState;
 }
 
@@ -470,6 +477,7 @@ export function patchThought(gameId: string, id: string, patch: ThoughtPatch, op
     const rowPatch: RowPatch = {
       state: p.state, reason: p.reason === undefined ? undefined : (p.reason?.trim() || null), branch: p.branch,
       session_id: p.sessionId, worktree: p.worktree, turns: p.turns,
+      ...(p.process !== undefined ? { pid: p.process?.pid ?? null, pid_started_at: p.process?.startedAt ?? null } : {}),
     };
     setRow(db, row, rowPatch, at);
     if (p.partState !== undefined) setPart(db, gameId, row.id, row.part_index, { state: p.partState }, at);

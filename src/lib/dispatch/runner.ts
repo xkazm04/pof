@@ -17,6 +17,7 @@ import path from 'node:path';
 import {
   abortExecution as cliAbort, getExecution, startExecution as cliStart, type CLIExecutionEvent, type StartExecutionOptions,
 } from '@/lib/claude-terminal/cli-service';
+import { stopLeftoverProcess, type RunProcess } from '@/lib/dispatch/leftover';
 import { getRunState, getThought, listLiveThoughts, patchThought, type ThoughtPatch, type ThoughtRunState } from '@/lib/dispatch/thoughtStore';
 import { defaultRecipe as recipeDefault } from '@/lib/dispatch/recipes';
 import { applyThought, boundedReason, runGateCommand, type GateRun } from '@/lib/dispatch/apply';
@@ -57,6 +58,10 @@ export interface RunnerDeps {
   abortExecution: (executionId: string) => boolean;
   /** Call `cb` once when the execution's process closes (a clean exit with no result line emits no event). */
   onExecutionClose: (executionId: string, cb: () => void) => void;
+  /** The execution's process, kept so a restarted Poof can find it. Undefined when it did not start. */
+  executionProcess: (executionId: string) => RunProcess | undefined;
+  /** Stop a session a former Poof process left running, if it still runs. */
+  stopLeftover: (p: RunProcess) => Promise<Result<'gone' | 'stopped', string>>;
   thoughtPaths: (gameId: string) => Promise<Result<ThoughtPaths, string>>;
   git: GitRun;
   runGate: GateRun;
@@ -79,6 +84,11 @@ function defaultDeps(): RunnerDeps {
     startExecution: (cwd, prompt, resume, onEvent, opts) => cliStart(cwd, prompt, resume, onEvent, opts),
     abortExecution: cliAbort,
     onExecutionClose: (id, cb) => { getExecution(id)?.process?.once('close', () => setImmediate(cb)); },
+    executionProcess: (id) => {
+      const e = getExecution(id);
+      return e?.process?.pid ? { pid: e.process.pid, startedAt: e.startTime } : undefined;
+    },
+    stopLeftover: stopLeftoverProcess,
     thoughtPaths: (g) => thoughtPathsFor(g),
     git: runGit,
     runGate: runGateCommand,
@@ -225,13 +235,34 @@ export function continueThought(gameId: string, thoughtId: string, why: OwnerAns
  */
 export async function stopThought(gameId: string, thoughtId: string): Promise<Result<{ stopped: boolean }, string>> {
   const ctx = runs.get(keyOf(gameId, thoughtId));
-  if (!ctx) return ok({ stopped: false });
+  if (!ctx) {
+    const left = deps.getRunState(gameId, thoughtId)?.process;
+    if (!left) return ok({ stopped: false });
+    const why = await clearLeftover(gameId, thoughtId);
+    if (why) return err(why);
+    // Resume pressed while the old session was being stopped: that run is live now, stop it as well.
+    return runs.has(keyOf(gameId, thoughtId)) ? stopThought(gameId, thoughtId) : ok({ stopped: true });
+  }
   if (ctx.merging) return err('the thought is being merged into the game now; it can no longer be cancelled');
   ctx.stopping = true;
   ctx.stop.abort();
   if (ctx.executionId) deps.abortExecution(ctx.executionId);
   await ctx.done;
   return ok({ stopped: true });
+}
+
+/**
+ * Stop the session a former Poof process left running in this thought's worktree, if any. Returns why it could not be
+ * stopped (then nothing new may start there), else null.
+ */
+async function clearLeftover(gameId: string, thoughtId: string): Promise<string | null> {
+  const left = deps.getRunState(gameId, thoughtId)?.process;
+  if (!left) return null;
+  const r = await deps.stopLeftover(left);
+  if (!r.ok) return `the agent session from before the restart may still run (process ${left.pid}) and could not be stopped: ${r.error}`;
+  if (r.data === 'stopped') logger.warn(`[dispatch] ${thoughtId}: stopped the session a former Poof left running (process ${left.pid})`);
+  deps.patchThought(gameId, thoughtId, { process: null });
+  return null;
 }
 
 /** On server start: every thought left `running` or `applying` without a live turn becomes `interrupted`. Returns how many. */
@@ -288,6 +319,8 @@ function runOneTurn(ctx: RunCtx, cwd: string, prompt: string, resume: string | u
       return;
     }
     ctx.executionId = executionId;
+    const proc = deps.executionProcess(executionId);
+    if (proc) deps.patchThought(ctx.gameId, ctx.thoughtId, { process: proc });
     if (ctx.stopping) deps.abortExecution(executionId);
     deps.onExecutionClose(executionId, () => finish(ctx.stopping ? { ok: false, error: 'stopped' } : { ok: false, error: 'the session ended without a result' }));
   });
@@ -310,6 +343,8 @@ function problem(ctx: RunCtx, kind: 'thought-fence' | 'thought-apply', title: st
 }
 
 async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
+  const left = await clearLeftover(ctx.gameId, ctx.thoughtId);
+  if (left) return stuck(ctx, left);
   const paths = await deps.thoughtPaths(ctx.gameId);
   if (!paths.ok) return stuck(ctx, `the thought cannot start: ${paths.error}`);
   let why = firstWhy;
@@ -346,6 +381,7 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
     deps.patchThought(ctx.gameId, t.id, { turns: turnNo });
     const outcome = await runOneTurn(ctx, wt.data.worktree, prompt, rs.sessionId, t.title, mcp.data);
     ctx.executionId = undefined;
+    if (deps.getRunState(ctx.gameId, t.id)?.process) deps.patchThought(ctx.gameId, t.id, { process: null });
 
     const breaches = await checkThoughtFence(roots, snap.data, wt.data.branch, deps.git);
     if (breaches.length) {
@@ -395,6 +431,8 @@ async function runApply(ctx: RunCtx): Promise<void> {
   const rs = deps.getRunState(ctx.gameId, ctx.thoughtId);
   if (!t || !rs) return fail('the thought or its runner state is missing');
   if (!rs.recipe) return fail('the thought has no recipe, so there are no checks to run before the merge');
+  const left = await clearLeftover(ctx.gameId, ctx.thoughtId);
+  if (left) return stuck(ctx, left);
   const paths = await deps.thoughtPaths(ctx.gameId);
   if (!paths.ok) return fail(`cannot apply: ${paths.error}`);
   const wt = await prepareThoughtWorktree(paths.data, t.id, deps.git);

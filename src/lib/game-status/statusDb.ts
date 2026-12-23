@@ -167,6 +167,8 @@ export function ensureStatusTables(db: Database.Database): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       ended_at TEXT,
+      pid INTEGER,
+      pid_started_at INTEGER,
       PRIMARY KEY (game_id, id)
     );
     CREATE INDEX IF NOT EXISTS idx_gs_thoughts_game ON gs_thoughts(game_id, updated_at);
@@ -205,6 +207,7 @@ export function ensureStatusTables(db: Database.Database): void {
   addMissingMetaColumns(db);
   addMissingWorkColumns(db);
   addMissingAssetColumns(db);
+  addMissingThoughtColumns(db);
   migrateDimensionIds(db);
 }
 
@@ -224,6 +227,13 @@ function addMissingWorkColumns(db: Database.Database): void {
 function addMissingAssetColumns(db: Database.Database): void {
   const cols = new Set((db.prepare('PRAGMA table_info(gs_assets)').all() as { name: string }[]).map((c) => c.name));
   if (!cols.has('media_json')) db.exec('ALTER TABLE gs_assets ADD COLUMN media_json TEXT');
+}
+
+/** `gs_thoughts.pid` + `pid_started_at` (2026-12-23): the live agent session's process, so a restart can stop it. */
+function addMissingThoughtColumns(db: Database.Database): void {
+  const cols = new Set((db.prepare('PRAGMA table_info(gs_thoughts)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('pid')) db.exec('ALTER TABLE gs_thoughts ADD COLUMN pid INTEGER');
+  if (!cols.has('pid_started_at')) db.exec('ALTER TABLE gs_thoughts ADD COLUMN pid_started_at INTEGER');
 }
 
 /** Old id -> current id, for every rename and every retired decision (a retired id goes to its home). */
@@ -308,6 +318,7 @@ export interface ThoughtRow {
   game_id: string; id: string; kind: string; text: string; title: string; room: string; state: string; part_index: number;
   reason: string | null; branch: string | null; work_run_id: string; fitting: number; recipe_json: string | null;
   session_id: string | null; worktree: string | null; turns: number; created_at: string; updated_at: string; ended_at: string | null;
+  pid: number | null; pid_started_at: number | null;
 }
 export interface ThoughtPartRow {
   game_id: string; thought_id: string; idx: number; part_id: string; title: string; gate: string; state: string;

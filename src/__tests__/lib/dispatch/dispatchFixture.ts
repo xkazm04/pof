@@ -150,6 +150,7 @@ export class FakeStore {
         if (p.sessionId) r.run.sessionId = p.sessionId;
         if (p.worktree) r.run.worktree = p.worktree;
         if (p.turns !== undefined) r.run.turns = p.turns;
+        if (p.process === null) delete r.run.process; else if (p.process) r.run.process = p.process;
         if (p.partState) t.parts[t.partIndex].state = p.partState;
         return { ok: true, data: { thought: t } };
       },
