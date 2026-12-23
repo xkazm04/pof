@@ -636,6 +636,7 @@ const REQUEST_STATES = ['pending', 'done', 'failed'] as const;
 function toRequest(r: RequestRow): StudioRequest {
   return {
     id: r.id, gameId: r.game_id, explorationId: r.exploration_id, direction: r.direction,
+    ...(r.kind ? { kind: r.kind as StudioRequest['kind'] } : {}),
     state: r.state as StudioRequest['state'], createdAt: r.created_at, ...(r.note ? { note: r.note } : {}),
   };
 }
@@ -686,7 +687,7 @@ export interface StudioAnswer {
   /** Every variant the owner judged or annotated (verdict not `none`, or a note). */
   verdicts: { variantId: string; label: string; round: number; verdict: VariantVerdict; note?: string }[];
   /** "More" asks still waiting for the chat agent. */
-  pendingRequests: { id: string; direction: string; createdAt: string }[];
+  pendingRequests: { id: string; direction: string; createdAt: string; kind?: StudioRequest['kind'] }[];
 }
 
 export interface StudioAnswers {
@@ -734,7 +735,7 @@ export function listAnswers(gameId: string, since?: string): StudioResult<Studio
         ...(picked ? { picked } : {}), ...(override ? { override } : {}), ...(ex.ownerNote ? { ownerNote: ex.ownerNote } : {}),
         notes: (notesOf.all(ex.id, sinceIso ?? '') as NoteRow[]).map((n) => ({ note: n.note, with: n.with_kind, at: n.created_at })),
         verdicts,
-        pendingRequests: (requestsOf.all(ex.id) as RequestRow[]).map((q) => ({ id: q.id, direction: q.direction, createdAt: q.created_at })),
+        pendingRequests: (requestsOf.all(ex.id) as RequestRow[]).map((q) => ({ id: q.id, direction: q.direction, createdAt: q.created_at, ...(q.kind ? { kind: q.kind as StudioRequest['kind'] } : {}) })),
       };
     });
     const next = answers.at(-1)?.updatedAt ?? sinceIso;

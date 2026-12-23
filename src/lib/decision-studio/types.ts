@@ -75,6 +75,8 @@ export interface StudioRequest {
   gameId: string;
   explorationId: string;
   direction: string;
+  /** The kind of round the owner asked for; `handoff` = the Floor Plan hand-off, which has no exploration. Absent = open. */
+  kind?: OutputKind | 'handoff';
   state: 'pending' | 'done' | 'failed';
   createdAt: string;
   note?: string;

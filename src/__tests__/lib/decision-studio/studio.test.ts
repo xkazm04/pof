@@ -349,6 +349,16 @@ describe('submit', () => {
     expect(v.body).toBe(text);
   });
 
+  it('a request says which kind of round the owner asked for', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'Draw it', kind: 'image' } }));
+    must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'Anything else?' } }));
+    expect(listRequests(g).map((r) => [r.direction, r.kind])).toEqual([['Draw it', 'image'], ['Anything else?', undefined]]);
+    expect(must(listAnswers(g)).answers[0].pendingRequests.map((r) => r.kind)).toEqual(['image', undefined]);
+  });
+
   it('a council run that cannot be landed is settled with its reason and does not hold back the next one', () => {
     const g = freshGame();
     onboard(g);
