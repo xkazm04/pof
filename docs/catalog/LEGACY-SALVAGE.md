@@ -1,6 +1,6 @@
 # Legacy Salvage — what we keep before deleting the Legacy shell
 
-The Legacy shell (`src/components/layout/**`) and the module system (`src/components/modules/**`, `module-registry.ts`, `feature-definitions.ts`, the evaluator UIs) are being **deleted**. A full read-only scan found that **~90% is superseded** by the catalog model and is dropped deliberately — even at the cost of real past effort. This doc records the strict survivors so nothing valuable is lost, and where each lands.
+The Legacy shell (`src/components/layout/**`) and the module UI (`src/components/modules/**`, the evaluator screens) were **deleted on 2026-12-22**. `module-registry.ts` and `feature-definitions.ts` stayed as data ([module-system.md](../architecture/module-system.md)). The rest of this page is the plan from before the deletion. A full read-only scan found that **~90% is superseded** by the catalog model and is dropped deliberately — even at the cost of real past effort. This doc records the strict survivors so nothing valuable is lost, and where each lands.
 
 **The bar for "keep":** it must make us better at (a) composing catalog content, (b) running catalog→UE pipelines, or (c) final output quality. Navigation chrome, per-module dashboards, and speculative analytics fail that bar.
 
