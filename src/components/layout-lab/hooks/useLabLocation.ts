@@ -41,7 +41,7 @@ export function useLabLocation() {
     [raw, detail],
   );
 
-  useViewFocus(loc.view);
+  useViewFocus(loc.view, loc.tab);
 
   // An explicit move also counts as adopted: a user's action outranks a late stored location.
   const dispatch = useCallback((action: LabNavAction) => {

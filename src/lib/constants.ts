@@ -66,6 +66,8 @@ export const UI_TIMEOUTS = {
   webhookReply: 10_000,
   /** Duration to show "Copied!" feedback before resetting. */
   copyFeedback: 1500,
+  /** How long a view change waits for the pressed control to fade out before it lets the focus be. */
+  viewFocusWait: 2000,
   /** Toast / snackbar auto-dismiss duration. */
   toast: 3000,
   /** How long an inline error banner (e.g. the affix workbench's UE5 inject error) stays before it resets. */
