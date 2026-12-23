@@ -43,7 +43,16 @@ export function readLinks(data: Record<string, unknown>): CatalogLinkRef[] {
  */
 export function linksResolve(label = 'Cross-catalog links resolve'): Checker {
   return (data, ctx) => {
+    // A value that is not a list of links reads as "none declared" in `readLinks`; here it is a defect.
+    const declared = (data as { links?: unknown }).links;
+    if (declared != null && !Array.isArray(declared)) {
+      return { label, tier: 'L2', status: 'fail', detail: 'links is not a list', reason: 'field "links" must be a list of { catalogId, entityId }, so none of these links can be resolved' };
+    }
     const links = readLinks(data);
+    const bad = links.findIndex((l) => typeof l?.catalogId !== 'string' || !l.catalogId || typeof l.entityId !== 'string' || !l.entityId);
+    if (bad !== -1) {
+      return { label, tier: 'L2', status: 'fail', detail: `link ${bad} names no target`, reason: `field "links"[${bad}] must name both its catalogId and its entityId` };
+    }
     if (!links.length) return { label, tier: 'L2', status: 'pass', detail: 'no links declared' };
     if (!ctx) return { label, tier: 'L2', status: 'pass', detail: `${links.length} link(s) — resolution needs catalog context` };
     return linkTargetsExist(links, ctx.has, label);

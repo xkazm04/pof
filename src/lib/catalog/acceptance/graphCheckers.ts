@@ -13,10 +13,19 @@ export function graphValid(field: string, label: string): Checker {
   // under 'crossReferences' because the prompt listed only wiringContract, and graded "no nodes").
   return tagRequiredFields((data) => {
     const g = (data[field] ?? {}) as GraphData;
-    const nodes = g.nodes ?? [];
-    const edges = g.edges ?? [];
+    const nodes = Array.isArray(g.nodes) ? g.nodes : [];
+    const edges = Array.isArray(g.edges) ? g.edges : [];
     if (!nodes.length) return { label, tier: 'L0', status: 'pending', detail: 'no graph', reason: `field "${field}" has no nodes — produce a node/edge graph` };
+    // Reachability is a statement about ids: nodes without one all collapse into a single node, and two
+    // nodes sharing one hide each other, so either would read as "reachable" without being checked.
+    const named = nodes.map((n) => { const id: unknown = n?.id; return typeof id === 'number' || (typeof id === 'string' && id.trim() !== ''); });
+    const nameless = named.indexOf(false);
+    if (nameless !== -1) return { label, tier: 'L0', status: 'fail', detail: `node ${nameless} has no id`, reason: `field "${field}".nodes[${nameless}] has no id, so no edge can reach it - give every node its own id` };
     const ids = new Set(nodes.map((n) => n.id));
+    if (ids.size !== nodes.length) {
+      const twice = [...ids].filter((id) => nodes.filter((n) => n.id === id).length > 1);
+      return { label, tier: 'L0', status: 'fail', detail: `${twice.length} id(s) used twice`, reason: `field "${field}" uses a node id more than once: ${twice.join(', ')}` };
+    }
     const bad = edges.find((e) => !ids.has(e.from) || !ids.has(e.to));
     if (bad) return { label, tier: 'L0', status: 'fail', detail: 'dangling edge', reason: `edge ${bad.from}→${bad.to} references a missing node` };
     const adj = new Map<string, string[]>();

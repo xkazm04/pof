@@ -9,6 +9,7 @@
  */
 import type { Checker } from './types';
 import { tagRequiredFields } from './requiredFields';
+import { isUnset } from './markers';
 
 /** Diablo I's projection: orthographic, 30° elevation, 45° azimuth (a 2:1 ground diamond). */
 export const SPRITE_PROJECTION = { projection: 'orthographic', elevationDeg: 30, azimuthDeg: 45 } as const;
@@ -31,6 +32,8 @@ export function spriteSetRendered(field: string, label: string): Checker {
       };
     }
     if (dirs.length !== SPRITE_DIRECTIONS) return fail(`${dirs.length} direction(s), needs ${SPRITE_DIRECTIONS}`);
+    const empty = dirs.filter(isUnset).length;
+    if (empty) return fail(`${empty} of ${SPRITE_DIRECTIONS} directions name no frame`);
     const cam = (s.camera ?? {}) as Record<string, unknown>;
     if (cam.projection !== SPRITE_PROJECTION.projection
       || Number(cam.elevationDeg) !== SPRITE_PROJECTION.elevationDeg
