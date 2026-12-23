@@ -589,7 +589,10 @@ A `verify` step counts as a success only when its `testResult` passed.
 `promptVersion`, preserving one a producer already wrote. `computeVariantFitness`
 (`get-variant-fitness`) then aggregates judge scores on that key with the same honesty
 rule as version fitness: unjudged is `null`, never `0`, and static-prompt artifacts are
-excluded because they belong to no experiment.
+excluded because they belong to no experiment. An A/B test reads it through
+`judgeScoresByTest()`, which counts only verdicts given since the test began: a variant
+served earlier does not enter the test with old scores. Both tables are read once however
+many tests are shown.
 
 ---
 

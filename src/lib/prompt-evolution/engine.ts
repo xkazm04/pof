@@ -28,7 +28,7 @@ import {
   type JudgeScores,
 } from './ab-testing';
 import { toTestView, readTestVerdict, MIN_TRIALS_PER_VARIANT } from './verdict';
-import { getPromptVariantFitness } from './judge-fitness';
+import { readVariantFitness } from './judge-fitness';
 import { logger } from '@/lib/logger';
 import { type Result, ok, err } from '@/types/result';
 import {
@@ -302,46 +302,55 @@ export function getAllTests(): ABTest[] {
  * test's basis is today's evidence, and there is no schema to migrate.
  */
 export function getTestViews(moduleId?: SubModuleId): ABTestView[] {
-  const judged = judgeScoresByVariant();
+  const judgedFor = judgeScoresByTest();
   return getAllABTests()
     .filter((t) => !moduleId || t.moduleId === moduleId)
-    .map((t) => toTestView(t, judged));
+    .map((t) => toTestView(t, judgedFor(t)));
 }
 
 /** One test annotated with its current verdict reading. */
 export function getTestView(test: ABTest): ABTestView {
-  return toTestView(test, judgeScoresByVariant());
+  return toTestView(test, judgeScoresByTest()(test));
 }
 
 /**
- * What the judge fleet independently found about each variant, keyed by variant
- * id — the evidence that lets an A/B be settled by something better than the
- * run's own report of itself.
+ * What the judge fleet independently found about each variant since a test began,
+ * keyed by variant id — the evidence that lets an A/B be settled by something
+ * better than the run's own report of itself. Verdicts from before the test are
+ * left out: a variant that was served earlier must not enter it with old scores.
  *
- * Reads through `computeVariantFitness`, so it covers every catalog the judge
+ * Returns a reader: both tables are read once, on first use, however many tests
+ * are asked about. Reads through `computeVariantFitness`, so it covers every catalog the judge
  * fleet scores, including the synthetic `checklist-runs` catalog a checklist run
  * writes its work product to. Returns `undefined` when nothing has been judged,
  * which is what makes the fall back to self-reported completions automatic.
  * Never throws: the experiment layer must not be able to fail a real run.
  */
-export function judgeScoresByVariant(): JudgeScores | undefined {
-  try {
-    const rows = getPromptVariantFitness();
-    if (rows.length === 0) return undefined;
-    const out: JudgeScores = {};
-    for (const r of rows) {
-      out[r.variantId] = {
-        avgScore: r.avgScore,
-        passRate: r.passRate,
-        verdicts: r.verdicts,
-        judgedArtifacts: r.judgedArtifacts,
-      };
+export function judgeScoresByTest(): (test: Pick<ABTest, 'createdAt'>) => JudgeScores | undefined {
+  let read: ReturnType<typeof readVariantFitness> | undefined;
+  let failed = false;
+  return (test) => {
+    if (failed) return undefined;
+    try {
+      read ??= readVariantFitness();
+      const rows = read(test.createdAt);
+      if (rows.length === 0) return undefined;
+      const out: JudgeScores = {};
+      for (const r of rows) {
+        out[r.variantId] = {
+          avgScore: r.avgScore,
+          passRate: r.passRate,
+          verdicts: r.verdicts,
+          judgedArtifacts: r.judgedArtifacts,
+        };
+      }
+      return out;
+    } catch (e) {
+      failed = true;
+      logger.warn('[prompt-evolution] judge fitness unavailable — falling back to self-reported trials', e);
+      return undefined;
     }
-    return out;
-  } catch (e) {
-    logger.warn('[prompt-evolution] judge fitness unavailable — falling back to self-reported trials', e);
-    return undefined;
-  }
+  };
 }
 
 export function recordTestTrial(
@@ -350,7 +359,8 @@ export function recordTestTrial(
   success: boolean,
   durationMs: number,
 ): ABTest | null {
-  const judged = judgeScoresByVariant();
+  const recorded = getABTestById(testId);
+  const judged = recorded ? judgeScoresByTest()(recorded) : undefined;
   // Atomic SQL increment + evaluate inside a single transaction (see evolution-db) —
   // replaces the lost-update-prone read-modify-write that overwrote the whole row from a
   // stale JS snapshot, silently dropping concurrent trials and skewing the A/B verdict.
@@ -377,7 +387,7 @@ export function concludeTest(testId: string): Result<ABTestView, string> {
   const test = getABTestById(testId);
   if (!test) return err('Test not found');
 
-  const result = forceConclude(test, judgeScoresByVariant());
+  const result = forceConclude(test, judgeScoresByTest()(test));
   if (!result.ok) return result;
 
   upsertABTest(result.data);
@@ -405,7 +415,7 @@ export function resolveDispatchVariant(
   if (test) {
     // The arm is chosen on judge verdicts where both arms have enough of them,
     // and on the runs' self-reported completions otherwise.
-    const slot = pickVariant(test, undefined, judgeScoresByVariant());
+    const slot = pickVariant(test, undefined, judgeScoresByTest()(test));
     const served = getVariantById(slot === 'A' ? test.variantAId : test.variantBId);
     // A dangling arm (variant row deleted) must not block the run — fall through
     // to the adopted version rather than serving a prompt that no longer exists.
@@ -570,7 +580,7 @@ export function generateSuggestions(
 export function getEvolutionStats(): EvolutionStats {
   const allVariants = getAllVariants();
   const allTests = getAllTests();
-  const judged = judgeScoresByVariant();
+  const judgedFor = judgeScoresByTest();
   const active = allTests.filter((t) => t.status === 'running');
   const concluded = allTests.filter((t) => t.status === 'concluded');
 
@@ -615,7 +625,7 @@ export function getEvolutionStats(): EvolutionStats {
     let counted = 0;
     for (const test of modConcluded) {
       if (!test.winnerId) continue;
-      const v = readTestVerdict(test, judged);
+      const v = readTestVerdict(test, judgedFor(test));
       if (v.trialsA < MIN_TRIALS_PER_VARIANT || v.trialsB < MIN_TRIALS_PER_VARIANT) continue;
       const aWon = test.winnerId === test.variantAId;
       winnerRateSum += aWon ? v.rateA : v.rateB;

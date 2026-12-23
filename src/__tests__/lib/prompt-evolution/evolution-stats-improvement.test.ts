@@ -11,7 +11,7 @@ vi.mock('@/lib/prompt-evolution/evolution-db', async (orig) => {
     getAllVariants: () => state.variants,
   };
 });
-vi.mock('@/lib/prompt-evolution/judge-fitness', () => ({ getPromptVariantFitness: () => [] }));
+vi.mock('@/lib/prompt-evolution/judge-fitness', () => ({ readVariantFitness: () => () => [] }));
 
 import { getEvolutionStats } from '@/lib/prompt-evolution/engine';
 

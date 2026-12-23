@@ -8,7 +8,7 @@ vi.mock('@/lib/db', () => ({ getDb: () => testDb }));
 const { fitness } = vi.hoisted(() => ({ fitness: { rows: [] as PromptVariantFitness[] } }));
 vi.mock('@/lib/prompt-evolution/judge-fitness', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/prompt-evolution/judge-fitness')>()),
-  getPromptVariantFitness: () => fitness.rows,
+  readVariantFitness: () => () => fitness.rows,
 }));
 
 import { createVariant, startABTest } from '@/lib/prompt-evolution/engine';

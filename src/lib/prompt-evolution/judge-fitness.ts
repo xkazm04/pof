@@ -33,6 +33,7 @@ import { PROMPT_VERSION } from '@/lib/prompts/quality';
 import { listVerdicts } from '@/lib/status/judge-verdicts-db';
 import { listAllArtifacts, type PipelineArtifact } from '@/lib/pipeline-artifacts-db';
 import { isSyntheticEntity } from '@/lib/status/statusModel';
+import { sqliteUtcToIso } from '@/lib/game-director-db';
 
 /** Key an artifact/verdict pair identically so the two tables can be joined. */
 function joinKey(catalogId: string, entityId: string, step: string): string {
@@ -87,14 +88,28 @@ export function computeVersionFitness(
  * honesty rule: a variant whose artifacts nobody judged reports `null`, never `0`.
  * Artifacts produced by the static prompt carry no `promptVariantId` and are excluded —
  * they belong to no experiment.
+ *
+ * With `since` (an A/B test's start) only verdicts given from then on count, so a variant that was
+ * served earlier does not enter the test with old scores.
  */
 export function computeVariantFitness(
   artifacts: PipelineArtifact[],
   verdicts: JudgeVerdict[],
+  since?: string,
 ): PromptVariantFitness[] {
-  return aggregateFitness(artifacts, verdicts, (p) => p.promptVariantId)
+  return aggregateFitness(artifacts, since ? verdicts.filter(givenSince(since)) : verdicts, (p) => p.promptVariantId)
     .map((f) => ({ ...f, variantId: f.bucket }))
     .sort((a, b) => a.variantId.localeCompare(b.variantId));
+}
+
+/**
+ * Verdict times are SQLite text (UTC, no zone, whole seconds) and a test's start is ISO with
+ * milliseconds, so the two are compared as times, to the second. A verdict with no readable time
+ * cannot be shown to belong to the test and does not count.
+ */
+function givenSince(since: string): (v: JudgeVerdict) => boolean {
+  const from = Math.floor(Date.parse(sqliteUtcToIso(since)) / 1000) * 1000;
+  return (v) => Date.parse(sqliteUtcToIso(v.judgedAt ?? '')) >= from;
 }
 
 /**
@@ -161,5 +176,15 @@ export function getPromptVersionFitness(): PromptVersionFitness[] {
 
 /** Read both tables and compute the per-VARIANT judge fitness. Server-only. */
 export function getPromptVariantFitness(): PromptVariantFitness[] {
-  return computeVariantFitness(listAllArtifacts(), listVerdicts());
+  return readVariantFitness()();
+}
+
+/**
+ * The per-variant fitness over any number of windows with ONE read of both tables: the artifacts
+ * no variant produced are dropped once, and each call aggregates what is left. Server-only.
+ */
+export function readVariantFitness(): (since?: string) => PromptVariantFitness[] {
+  const artifacts = listAllArtifacts().filter((a) => readProvenance(a.data)?.promptVariantId);
+  const verdicts = artifacts.length > 0 ? listVerdicts() : [];
+  return (since) => computeVariantFitness(artifacts, verdicts, since);
 }
