@@ -10,10 +10,10 @@ import type { FloorL0 } from '@/lib/floor/types';
 export type HallFig = 'waiting' | 'decisions' | 'agents';
 export interface HallTop { num: string; numPx: number; label: string[]; px: number; first: string[]; firstPx: number }
 export interface HallRow { id: 'decisions' | 'agents'; num: string; label: string; small: string; demo: boolean }
-export interface HallSpec { aside: string; asideHeld: boolean; top: HallTop; rows: HallRow[]; rowH: number; rowPx: number; numW: number; tight: boolean }
+export interface HallSpec { aside: string; asideHeld: boolean; top: HallTop; rows: HallRow[]; rowH: number; rowPx: number; numW: number; tight: boolean; /** The whole building on a phone: only what waits, as a number. */ tiny: boolean }
 
 /** Below `tight` the first thing's name takes the whole width under its count, and the two rows share one line. */
-export const HALL = { pad: 11, gap: 8, eye: 14, tight: 176, inset: 8, head: 26 } as const;
+export const HALL = { pad: 11, gap: 8, eye: 14, tight: 176, inset: 8, head: 26, tiny: 120 } as const;
 
 /** The queue when it is read; until then the recorded problems only the owner can move, under their own name. */
 export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[]): { n: number | null; label: string[]; first: string; item: HallWaiting['top'] } {
@@ -86,6 +86,6 @@ export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m }: Hal
   const heldText = held ? firstFit([`An agent holds ${held}`, `\u2192 ${held} held`, `\u2192 ${held}`], line, room, 1, m)?.[0] ?? '' : '';
   return {
     aside: heldText || (readAt(asOf).find((t) => m(t, line) <= room) ?? ''), asideHeld: !!heldText,
-    top: (tight ? fitTight : fitTop)(words.n === null ? '' : String(words.n), words.label, words.first, w, topH, m), rows, rowH, rowPx, numW, tight,
+    top: (tight ? fitTight : fitTop)(words.n === null ? '' : String(words.n), words.label, words.first, w, topH, m), rows, rowH, rowPx, numW, tight, tiny: W < HALL.tiny,
   };
 }

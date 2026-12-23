@@ -28,7 +28,10 @@ export function groupFacts(rooms: readonly { id: string; s: RoomSummary }[], fla
 export interface GroupSpec {
   row: boolean; pic: number; name: number;
   sum: string; /** The areas with no count, on their own line when the summary could not name them. */ uncounted: string; needs: string; held: string; census: boolean; bar: boolean; barWords: string; width: number;
+  /** A tile too small for the card (the whole building on a phone): the name, or its first letter, close to the edges. */
+  tiny?: 'name' | 'letter';
 }
+const TINY = { w: 110, h: 60 } as const;
 const TEXT: Face = { fam: 'ui', px: 13, w: 500 }, SMALL: Face = { fam: 'ui', px: 12, w: 600 };
 
 export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, m: Measure): GroupSpec {
@@ -70,6 +73,12 @@ export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, 
       return { row, pic, name, sum, uncounted, needs: showNeeds ? needs : '', bar, barWords, census, held: take(20, !!heldText) ? heldText : '', width: Math.floor(Math.min(max, 280)) };
     }
     if (pic <= 0) break;
+  }
+  if (cw < TINY.w || ch < TINY.h) {
+    const w = cw - 8, h = ch - 6, size = (t: string) => [20, 18, 16, 14, 12].find((px) => m(t, { fam: 'display', px, w: 400, ls: 0.015 }) <= w && px * 1.05 <= h);
+    const px = size(label.toUpperCase());
+    const sum = px && m(count, TEXT) <= w && px * 1.05 + 20 <= h ? count : '';
+    return { row, pic: 0, name: px ?? size(label.charAt(0)) ?? 12, sum, uncounted: '', needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(w), tiny: px ? 'name' : 'letter' };
   }
   return { row, pic: 0, name: 20, sum: count, uncounted: '', needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(W) };
 }

@@ -14,6 +14,8 @@
 [data-level="overview"] .card { pointer-events: auto; }
 .card:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
 .card[data-col] { flex-direction: column; justify-content: center; text-align: center; gap: 10px; }
+.card[data-tiny] { --pad: 1px; padding: 2px 3px; }
+.card[data-tiny] .sum { margin-top: 0; }
 .pic { flex: none; position: relative; transition: transform .3s var(--ease); }
 .grp:hover .pic { transform: scale(1.04); }
 .pic img { width: 100%; height: 100%; object-fit: contain; filter: var(--art-filter) var(--art-shadow-lg); mix-blend-mode: var(--art-blend); display: block; }

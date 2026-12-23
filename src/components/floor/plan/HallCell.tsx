@@ -60,7 +60,7 @@ function HallCellImpl({ cell, hall, asOf, demo, waiting, asks = NONE, held = 0, 
   const button = (id: HallFig) => ({ type: 'button' as const, 'data-role': 'l0-hall-figure', 'data-fig': id, tabIndex: focusFig === id ? 0 : -1, 'aria-label': aria[id], onFocus: (e: FocusEvent<HTMLElement>) => onFocusFig(id, e.currentTarget.matches(':focus-visible')) });
   return (
     <div className={p.hall} style={style} data-ping={ping || undefined}>
-      <div className={p.hCard} data-tight={spec.tight || undefined} data-role="l0-hall-cell" onClick={(e) => { if (!(e.target as Element).closest('button')) onOpen('decisions'); }}>
+      <div className={p.hCard} data-tight={spec.tight || undefined} data-tiny={spec.tiny || undefined} data-role="l0-hall-cell" onClick={(e) => { if (!(e.target as Element).closest('button')) onOpen('decisions'); }}>
         <span className={p.hArt}><ArtImg art={art} symbol="hall" /></span>
         <div className={p.hEye}><span>The hall</span>{spec.aside && <span className={p.hRead} title={spec.asideHeld ? 'Recorded problems an agent holds that no room shows' : undefined}>{spec.aside}</span>}</div>
         <button {...button('waiting')} className={p.hTop} data-some={words.n ? true : undefined} onClick={() => (item && onOpenItem ? onOpenItem(item) : onOpen('waiting'))}>

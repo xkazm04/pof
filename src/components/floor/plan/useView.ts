@@ -20,7 +20,10 @@ export interface ViewInput {
   signLayer: RefObject<HTMLElement | null>;
   plan: Plan;
   signs: readonly SignSpot[];
+  /** Where the plan rests; the levels are shares of its zoom. */
   fit: View;
+  /** The whole building, where resting does not show it (`phoneViews`): the Overview and Fit go there. */
+  whole?: View | null;
   stage: Size;
   onLevel: (level: Level) => void;
   onZoom: (ratio: number) => void;
@@ -152,19 +155,22 @@ export function useView(input: ViewInput) {
     return {
       view: () => view.current,
       isZoomed: () => zoomed.current,
-      fit: (animate = true) => { zoomed.current = false; fly(S().fit, animate); },
+      /** Back to where the plan rests. */
+      home: (animate = true) => { zoomed.current = false; fly(S().fit, animate); },
+      /** The whole building. */
+      fit: (animate = true) => { const w = S().whole; zoomed.current = !!w; fly(w ?? S().fit, animate); },
       /** Moves the picture with the pointer; `drop` ends the drag, with the speed it was let go at. */
       drag: (v: View) => { if (raf.current !== null || goal.current) stop(); zoomed.current = true; view.current = keepInSight(v, S().plan, S().stage); apply(); },
       grab: () => { stop(); begin(); },
       drop: fling,
       panBy: (dx: number, dy: number) => { const v = at(); zoomed.current = true; chase(keepInSight({ k: v.k, tx: v.tx + dx, ty: v.ty + dy }, S().plan, S().stage)); },
-      wheelZoom: (f: number, sx: number, sy: number) => { zoomed.current = true; chase(keepInSight(zoomAt(at(), S().fit.k, f, sx, sy), S().plan, S().stage)); },
-      zoomBy: (f: number, sx?: number, sy?: number) => { zoomed.current = true; fly(keepInSight(zoomAt(at(), S().fit.k, f, sx ?? S().stage.width / 2, sy ?? S().stage.height / 2), S().plan, S().stage)); },
+      wheelZoom: (f: number, sx: number, sy: number) => { zoomed.current = true; chase(keepInSight(zoomAt(at(), S().fit.k, f, sx, sy, S().whole?.k), S().plan, S().stage)); },
+      zoomBy: (f: number, sx?: number, sy?: number) => { zoomed.current = true; fly(keepInSight(zoomAt(at(), S().fit.k, f, sx ?? S().stage.width / 2, sy ?? S().stage.height / 2, S().whole?.k), S().plan, S().stage)); },
       goLevel: (lvl: Level) => {
-        const { fit: f, stage, plan } = S(), v = at();
+        const { fit: f, whole, stage, plan } = S(), v = at();
         if (lvl === 'plan') { zoomed.current = false; fly(f); return; }
         zoomed.current = true;
-        if (lvl === 'overview') { fly(scaledFit(f, stage, LEVEL.target.overview)); return; }
+        if (lvl === 'overview') { fly(whole ?? scaledFit(f, stage, LEVEL.target.overview)); return; }
         const k = f.k * LEVEL.target.detail;
         if (wanted.current.level !== 'detail' && Math.abs(v.k / f.k - 1) < 0.12) {
           // from the whole building: centre on the Hall, the rooms around it fill the view

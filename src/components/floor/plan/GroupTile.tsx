@@ -44,12 +44,12 @@ function GroupTileImpl({ G, info, box, measure, art, flags, tabbable, onOpen, on
         <path className={g.shadow} transform="translate(0.02 0.05)" d={G.path} />
         <path className={g.fill} d={G.path} onClick={() => onOpen(G.group)} />
       </svg>
-      <button type="button" className={g.card} style={cardStyle} data-role="l0-group-tile" data-group={G.group} data-col={!c.row || undefined}
+      <button type="button" className={g.card} style={cardStyle} data-role="l0-group-tile" data-group={G.group} data-col={!c.row || !!c.tiny || undefined} data-tiny={c.tiny ? true : undefined}
         tabIndex={tabbable ? 0 : -1} aria-label={`${groupAria(info.long, f)} Opens the wing.`} onClick={() => onOpen(G.group)} onFocus={(e) => onFocusGroup(G.group, e.currentTarget.matches(':focus-visible'))}>
         {c.pic > 0 && <span className={g.pic} style={{ width: c.pic, height: c.pic }}><ArtImg art={art} symbol={`group-${G.group}`} /></span>}
         <span className={g.text}>
-          <span className={g.name} style={{ fontSize: c.name }}>{info.label}</span>
-          <span className={g.sum}>{c.sum}</span>
+          <span className={g.name} style={{ fontSize: c.name }}>{c.tiny === 'letter' ? info.label.charAt(0) : info.label}</span>
+          {c.sum && <span className={g.sum}>{c.sum}</span>}
           {c.uncounted && <span className={g.none}>{c.uncounted}</span>}
           {c.needs && <span className={g.you}><i>!</i>{c.needs}</span>}
           {c.bar && <span className={g.bar} style={{ width: c.width }}><span>{c.barWords}</span><Meter r={{ steps: f.steps }} /></span>}

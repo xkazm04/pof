@@ -70,4 +70,6 @@
 .zseg svg { width: 14px; height: 14px; flex: none; }
 .zread { min-width: 38px; text-align: center; font-size: 12px; font-weight: 650; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .keysBtn { height: 28px; }
+/* a phone has no room for one whole filter beside the zoom: none shows, instead of the edge of one */
+@media (max-width: 720px) { .foot[data-fit~="bare"] .scroll { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .chip, .tsw, .tsw i { transition: none; } }

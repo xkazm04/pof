@@ -4,7 +4,7 @@ import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook } from '@testing-library/react';
 import { useView, type ViewInput } from '@/components/floor/plan/useView';
-import { cellRect, fitView, type Rect } from '@/components/floor/plan/geometry';
+import { READABLE_K, cellRect, fitView, phoneViews, type Rect } from '@/components/floor/plan/geometry';
 import type { Cell } from '@/components/floor/plan/draft';
 import PlanView, { type PlanHandle, type PlanViewProps } from '@/components/floor/plan/PlanView';
 import { buildPlanModel } from '@/components/floor/plan/model';
@@ -47,6 +47,35 @@ describe('a zoom the owner chose', () => {
     await frames();
     expect(hook.result.current.drawn.level).toBe('plan');
     expect(onLevel).toHaveBeenLastCalledWith('plan');
+  });
+});
+
+describe('a plan that rests closer than the whole building (a phone)', () => {
+  const { plan } = buildPlanModel(floorFixture('rtai').l0), stage = { width: 390, height: 710 }, plate = { x: 22, y: 16, w: 250, h: 100 };
+  const views = phoneViews(plan, fitView(plan, [], stage, plate), stage, plate);
+
+  it('rests at a readable zoom; Fit and the Overview show the whole building; Plan and Esc come back', async () => {
+    if (!views) throw new Error('a phone has its own views');
+    const none = { current: null };
+    const { result } = renderHook(() => useView({ world: none, signLayer: none, plan, signs: [], fit: views.home, whole: views.whole, stage, onLevel: () => {}, onZoom: () => {}, onRest: () => {}, onMove: () => {} }));
+    const at = () => [result.current.drawn.level, Math.round(result.current.drawn.k)], home = ['plan', READABLE_K], whole = ['overview', Math.round(views.whole.k)];
+    await frames();
+    expect(at()).toEqual(home);
+    act(() => result.current.api.fit());
+    await frames();
+    expect([...at(), result.current.api.isZoomed()]).toEqual([...whole, true]);
+    act(() => result.current.api.home());
+    await frames();
+    expect([...at(), result.current.api.isZoomed()]).toEqual([...home, false]);
+    act(() => result.current.api.goLevel('overview'));
+    await frames();
+    expect(at()).toEqual(whole);
+    act(() => result.current.api.goLevel('plan'));
+    await frames();
+    expect(at()).toEqual(home);
+    for (let i = 0; i < 12; i++) act(() => result.current.api.zoomBy(1 / 1.35));
+    await frames();
+    expect(at()).toEqual(whole);
   });
 });
 

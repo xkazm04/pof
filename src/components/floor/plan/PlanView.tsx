@@ -12,7 +12,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { preload } from 'react-dom';
 import p from './Plan.module.css';
 import type { Lot } from './draft';
-import { SLAB, cellRect, fitView, overlaps, type Level, type Rect, type Size, type View } from './geometry';
+import { SLAB, cellRect, fitView, overlaps, phoneViews, type Level, type Rect, type Size, type View } from './geometry';
 import { SIGN, signRect, signSpots } from './signs';
 import { HallCell, type HallFig } from './HallCell';
 import { GroupTile } from './GroupTile';
@@ -137,12 +137,14 @@ function Stage(props: PlanViewProps) {
     const tries = [0.7, 0, -0.7].map((side) => { const signs = signSpots(plan, SLAB, side, name); return { signs, fit: fitView(plan, signs, stage, plate) }; });
     const best = tries.reduce((a, b) => (b.fit.k > a.fit.k * 1.03 ? b : a));
     // A lot under a sign, under the plate or cut by the stage's edge is not offered.
+    // (Not on a phone: the plan rests inside the building there, and the edges are a drag away.)
     const taken = [...best.signs.map((s) => signRect(s, best.fit)), ...(plate ? [plate] : [])];
     const open = lots.filter((l) => {
       const q = cellRect({ x: l.x, y: l.y, w: 1, h: 1 }, best.fit);
       return l.edge && q.x > -q.w * 0.1 && q.y > -q.h * 0.1 && q.x + q.w * 0.9 < stage.width && q.y + q.h * 0.9 < stage.height && !taken.some((t) => overlaps(q, t));
     });
-    return { ...best, stage, lots: open };
+    const phone = phoneViews(plan, best.fit, stage, plate);
+    return { ...best, ...(phone ? { fit: phone.home, whole: phone.whole } : {}), stage, lots: open };
   }, [plan, lots, size, plate, info]);
 
   // The drawn symbols are asked for with the first render, before their tiles are laid out.
@@ -158,7 +160,7 @@ function Stage(props: PlanViewProps) {
     setPlateOff(!!plate && [...c.rooms, c.hall].some((r) => overlaps(cellRect(r, v), plate, SLAB * v.k + 4)));
   }, [plate]);
   const onMove = useCallback(() => hideTip(), [hideTip]);
-  const { drawn, api } = useView({ world: worldRef, signLayer: signRef, plan, signs: layout.signs, fit: layout.fit, stage: layout.stage, onLevel: props.onLevel, onZoom: props.onZoom, onRest, onMove });
+  const { drawn, api } = useView({ world: worldRef, signLayer: signRef, plan, signs: layout.signs, fit: layout.fit, whole: 'whole' in layout ? layout.whole : null, stage: layout.stage, onLevel: props.onLevel, onZoom: props.onZoom, onRest, onMove });
   useGestures(stageRef, api, moving);
   const level = drawn.level;
   // The last snapshot lends its unchanged boxes to the next, so only tiles whose box changed render.
@@ -195,7 +197,7 @@ function Stage(props: PlanViewProps) {
   const focusEl = useCallback((id: string) => { quiet.current = true; focusIn(stageRef.current, id); quiet.current = false; }, []);
   const toggleWing = useCallback((g: string) => {
     const on = live.current;
-    if (on.wingFocus === g) { on.onWingFocus(null); api.fit(); return; }
+    if (on.wingFocus === g) { on.onWingFocus(null); api.home(); return; }
     on.onWingFocus(g);
     api.frame(wingRooms(g), levelRef.current === 'detail' ? 2.6 : 1.45);
   }, [api, wingRooms]);
@@ -206,8 +208,8 @@ function Stage(props: PlanViewProps) {
     zoomOut: () => api.zoomBy(1 / 1.35),
     fit: () => { if (wingFocus) props.onWingFocus(null); api.fit(); },
     back: () => {
-      if (wingFocus) { props.onWingFocus(null); api.fit(); return true; }
-      if (api.isZoomed()) { api.fit(); return true; }
+      if (wingFocus) { props.onWingFocus(null); api.home(); return true; }
+      if (api.isZoomed()) { api.home(); return true; }
       return false;
     },
     move: (key) => {

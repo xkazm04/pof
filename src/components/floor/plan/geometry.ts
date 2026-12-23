@@ -89,19 +89,39 @@ export function fitView(plan: Plan, signs: readonly SignSpot[], stage: Size, pla
   return place(Math.max(1, Math.min(stage.width / (b.x1 - b.x0 + 1), stage.height / (b.y1 - b.y0 + 1))), true) as View;
 }
 
+/** A room's tile holds its name, its figure and its bar from this cell height, and is a finger wide. */
+export const READABLE_K = 92;
+/** Under this stage width a building that does not read at its fit opens at `READABLE_K` instead. */
+const PHONE_W = 720;
+
+/**
+ * The two views a phone needs, or null where the whole building reads (every wider stage): `home`, the Hall in the
+ * middle with rooms large enough to read, under the title; and `whole`, the building from edge to edge without wing
+ * signs (they keep their size and would cover it), which is the Overview and what Fit shows.
+ */
+export function phoneViews(plan: Plan, fit: View, stage: Size, plate: Rect | null): { home: View; whole: View } | null {
+  if (stage.width > PHONE_W || fit.k >= READABLE_K) return null;
+  const b = worldBounds(plan), h = plan.hall, k = READABLE_K, top = (plate ? plate.y + plate.h : 0) + 14;
+  const y0 = (b.y0 - SLAB) * k, tall = (b.y1 - b.y0 + 2 * SLAB) * k, room = stage.height - top - 14;
+  // The building stands under the title, in the middle of what is left; one too tall for that keeps the Hall in view.
+  const ty = tall <= room ? top + (room - tall) / 2 - y0 : Math.max(stage.height - 14 - tall - y0, Math.min(top - y0, top + room / 2 - (h.y + h.h / 2) * k));
+  return { home: { k, tx: stage.width / 2 - (h.x + h.w / 2) * CW * k, ty }, whole: fitView(plan, [], stage, plate) };
+}
+
 /** The fit scaled around the middle of the stage (the Overview is the fitted building, a step further out). */
 export function scaledFit(fit: View, stage: Size, ratio: number): View {
   return zoomTo(fit, fit.k * ratio, stage.width / 2, stage.height / 2);
 }
 
-export const clampK = (fitK: number, k: number) => Math.max(fitK * LEVEL.target.overview, Math.min(Math.max(fitK * 4, 320), k));
+/** `minK`: how far out the plan goes where the whole building is further away than the Overview (a phone). */
+export const clampK = (fitK: number, k: number, minK = Infinity) => Math.max(Math.min(fitK * LEVEL.target.overview, minK), Math.min(Math.max(fitK * 4, 320), k));
 
 const zoomTo = (v: View, k: number, sx: number, sy: number): View => {
   const wx = (sx - v.tx) / v.k, wy = (sy - v.ty) / v.k;
   return { k, tx: sx - wx * k, ty: sy - wy * k };
 };
 /** Zooms by `f` around a point of the stage, inside the zoom limits. */
-export const zoomAt = (v: View, fitK: number, f: number, sx: number, sy: number): View => zoomTo(v, clampK(fitK, v.k * f), sx, sy);
+export const zoomAt = (v: View, fitK: number, f: number, sx: number, sy: number, minK?: number): View => zoomTo(v, clampK(fitK, v.k * f, minK), sx, sy);
 
 /** Keeps a good part of the building on the stage: a drag or a fling never loses it. */
 export function keepInSight(v: View, plan: Plan, stage: Size): View {

@@ -4,7 +4,7 @@ import { buildPlanModel } from '@/components/floor/plan/model';
 import { DETAIL, detailSpec } from '@/components/floor/plan/detailFit';
 import { PLAN, hasBar, nameFace, planSpec } from '@/components/floor/plan/planFit';
 import { approxMeasure as m, firstFit, wholeSentences, wrap } from '@/components/floor/plan/text';
-import { SLAB, cellRect, fitView, overlaps, zoomAt } from '@/components/floor/plan/geometry';
+import { READABLE_K, SLAB, cellRect, fitView, overlaps, phoneViews, zoomAt } from '@/components/floor/plan/geometry';
 import { signRect, signSpots } from '@/components/floor/plan/signs';
 import { nextStop, stops } from '@/components/floor/plan/nav';
 import { firstAttention } from '@/components/floor/plan/attention';
@@ -109,6 +109,17 @@ describe('the building on the stage', () => {
       chips.forEach((a, i) => chips.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
     }
   });
+  it.each(games)('$g: a phone opens with readable rooms under the title and the Hall in the middle, and can still see the whole building', ({ model: { plan } }) => {
+    const plate = { x: 22, y: 16, w: 250, h: 100 }, stage = { width: 390, height: 710 }, cells = [...plan.rooms, plan.hall];
+    const signs = signSpots(plan, SLAB, 0.7, (g) => g), fit = fitView(plan, signs, stage, plate), views = phoneViews(plan, fit, stage, plate);
+    if (!views) throw new Error('no view for a phone');
+    expect(views.home.k).toBe(READABLE_K);
+    const hall = cellRect(plan.hall, views.home);
+    expect(hall.x + hall.w / 2).toBeCloseTo(stage.width / 2, 0);
+    expect(hall.y >= 0 && hall.y + hall.h <= stage.height).toBe(true);
+    for (const c of cells) { const q = cellRect(c, views.whole); expect(q.x >= 0 && q.y >= 0 && q.x + q.w <= stage.width && q.y + q.h <= stage.height && !overlaps(q, plate)).toBe(true); }
+    for (const wide of [...STAGES, { width: 768, height: 890 }]) expect(phoneViews(plan, fitView(plan, signs, wide, plate), wide, plate)).toBeNull();
+  });
   it.each(games)('$g: the building has no hole in it', ({ model: { plan } }) => {
     const b = plan.bounds(), key = (x: number, y: number) => `${x},${y}`, full = new Set<string>();
     for (const c of [...plan.rooms, plan.hall]) for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) full.add(key(x, y));
@@ -183,6 +194,25 @@ describe('the tooltip', () => {
         expect(covered(box, rooms), `${r.id} at ${stage.width}`).toBeLessThanOrEqual(1);
       }
     }
+  });
+});
+
+describe('tiles of the whole building on a phone', () => {
+  const FACE_OF = (px: number) => ({ fam: 'display', px, w: 400, ls: 0.015 }) as const;
+  it.each(games)('$g: a group too small for its card says its whole name, or its first letter, inside its box', ({ model }) => {
+    for (const G of model.groups) for (const [w, h] of [[46, 34], [70, 40], [100, 50], [62, 100]]) {
+      const label = model.info.get(G.group)?.label ?? G.group, c = groupSpec(label, groupFacts(G.rooms, model.flags), w, h, m);
+      if (!c.tiny) continue;
+      const said = c.tiny === 'name' ? label.toUpperCase() : label.charAt(0);
+      expect(m(said, FACE_OF(c.name)), `${label} in ${w} x ${h}`).toBeLessThanOrEqual(w - 8);
+      expect(c.name * 1.05 + (c.sum ? 20 : 0)).toBeLessThanOrEqual(h - 6);
+      expect([c.pic, c.needs, c.bar, c.census]).toEqual([0, '', false, false]);
+    }
+    expect(model.groups.some((G) => groupSpec(model.info.get(G.group)?.label ?? '', groupFacts(G.rooms, model.flags), 46, 34, m).tiny)).toBe(true);
+  });
+  it('the Hall says only how many things wait', () => {
+    const { hall, asOf } = floorFixture('rtai').l0, of = (W: number, H: number) => hallSpec({ W, H, hall, asOf, demo: false, waiting: { count: 5 }, asks: [], held: 0, m });
+    expect([of(73, 60).tiny, of(73, 60).top.num, of(166, 130).tiny]).toEqual([true, '5', false]);
   });
 });
 

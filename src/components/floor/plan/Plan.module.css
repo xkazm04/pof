@@ -49,6 +49,10 @@
 .hCard[data-tight] .hl small { grid-column: 1 / -1; }
 .hCard[data-tight] .hRows { flex-direction: row; justify-content: space-between; }
 .hCard[data-tight] .hRow { width: auto; gap: 5px; }
+.hCard[data-tiny] { padding: 5px 4px; gap: 2px; border-radius: var(--radius-m); }
+.hCard[data-tiny] :is(.hRead, .hl, .hRows) { display: none; }
+.hCard[data-tiny] .hEye { justify-content: center; letter-spacing: 0; }
+.hCard[data-tiny] .hTop { display: flex; justify-content: center; padding: 0; }
 .hTop[data-some] .hn { color: var(--signal-attn); }
 .hRows { position: relative; flex: none; display: flex; flex-direction: column; }
 .hRow { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--hall-ink); font-family: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
