@@ -113,6 +113,8 @@ for (const table of summary.tables) {
   if (table.status === 'missing') { console.log(`MISSING  ${table.file} → ${table.catalogId}`); continue; }
   if (table.status === 'refused') { console.log(`REFUSED  ${table.file} → ${table.catalogId}: ${table.refusal?.message ?? 'no reason recorded'}`); continue; }
   console.log(`${table.catalogId.padEnd(12)} ${String(table.rows).padStart(4)} rows  coverage ${pct(table.coverage).padStart(6)}  gaps ${table.gaps}  positional ${table.positionalIds}  dupes ${table.duplicateKeys}  malformed ${table.malformed}  map ${table.mappingVersion}`);
+  for (const row of table.malformedRows ?? []) console.log(`   SKIPPED ${row}`);
+  if (table.malformed > (table.malformedRows?.length ?? 0)) console.log(`   … and ${table.malformed - (table.malformedRows?.length ?? 0)} more skipped rows`);
   if (table.unclassified.length) console.log(`   UNCLASSIFIED (defect): ${table.unclassified.join(', ')}`);
   if (table.declaredButAbsent.length) console.log(`   UPSTREAM DRIFT: ${table.declaredButAbsent.join(', ')}`);
   for (const sentinel of table.sentinelColumns) console.log(`   sentinel in mapped column ${sentinel.column}: ${sentinel.values.join(', ')} — is it decoded?`);

@@ -11,7 +11,7 @@ import { join, relative } from 'node:path';
 import type Database from 'better-sqlite3';
 import { auditColumns, type FieldMap } from '@/lib/catalog/ingest/fieldMap';
 import { IngestCellError } from '@/lib/catalog/ingest/run';
-import type { TsvRefusal } from '@/lib/catalog/ingest/tsv';
+import type { MalformedRow, TsvRefusal } from '@/lib/catalog/ingest/tsv';
 import { resolveLinks, type LinkReport } from './links';
 import { getReferenceSource, type ReferenceSource, type ReferenceTableSpec } from './sources';
 import { wrapTable, type ReferenceWrapper, type TableWrapResult } from './wrapper';
@@ -34,6 +34,8 @@ export interface TableRunSummary {
   unclassified: string[];
   declaredButAbsent: string[];
   malformed: number;
+  /** The first {@link MAX_MALFORMED_ROWS} skipped rows, by line: what a person needs to find them in the source. */
+  malformedRows?: string[];
   positionalIds: number;
   duplicateKeys: number;
   rowIdMismatch?: { expected: number; actual: number };
@@ -94,6 +96,20 @@ function droppedBy(map: FieldMap, column: string): Set<string> {
   return new Set(rule.decode.flatMap((d) => (d.op === 'drop' ? d.values : [])));
 }
 
+const MAX_MALFORMED_ROWS = 5;
+
+/** One skipped row in words. A code reader puts its reason in `raw` and has no cell counts (expected 0). */
+function describeMalformed(row: MalformedRow, file?: string): string {
+  const raw = row.raw.replace(/\s+/g, ' ').trim().slice(0, 80);
+  const where = `${file ? `${file} ` : ''}line ${row.line}`;
+  return row.expected > 0 ? `${where}: expected ${row.expected} cells, got ${row.actual} (${raw})` : `${where}: ${raw}`;
+}
+
+function malformedRowsOf(results: readonly TableWrapResult[], nameFile: boolean): Pick<TableRunSummary, 'malformedRows'> {
+  const rows = results.flatMap((r) => r.malformed.map((m) => describeMalformed(m, nameFile ? r.file : undefined)));
+  return rows.length > 0 ? { malformedRows: rows.slice(0, MAX_MALFORMED_ROWS) } : {};
+}
+
 function summarizeTable(r: TableWrapResult, map: FieldMap): TableRunSummary {
   if (r.refusal) {
     return {
@@ -108,7 +124,8 @@ function summarizeTable(r: TableWrapResult, map: FieldMap): TableRunSummary {
     file: r.file, catalogId: r.catalogId, status: 'ingested', rows: r.wrappers.length,
     coverage: r.audit.coverage, mapped: r.audit.mapped.length, gaps: r.audit.gap.length,
     unclassified: r.audit.unclassified, declaredButAbsent: r.audit.declaredButAbsent,
-    malformed: r.malformed.length, positionalIds: r.positionalIds, duplicateKeys: r.duplicateKeys.length,
+    malformed: r.malformed.length, ...malformedRowsOf([r], false),
+    positionalIds: r.positionalIds, duplicateKeys: r.duplicateKeys.length,
     ...(r.rowIdMismatch ? { rowIdMismatch: r.rowIdMismatch } : {}),
     sentinelColumns: r.census
       .filter((c) => mappedCols.has(c.column))
@@ -187,7 +204,7 @@ function wrapGlobSpec(
     duplicateKeys: [...ids.entries()].filter(([, rows]) => rows.length > 1).map(([key, rows]) => ({ key, rows })),
     mappingVersion: first.mappingVersion,
   };
-  return { summary: { ...summarizeTable(aggregate, spec.map), files: fileCounts }, wrappers };
+  return { summary: { ...summarizeTable(aggregate, spec.map), ...malformedRowsOf(results, true), files: fileCounts }, wrappers };
 }
 
 export function ingestSourceFromDir(sourceId: string, dataRoot: string, deps: IngestDeps): IngestRunSummary {
