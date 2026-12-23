@@ -333,17 +333,18 @@ function derivedByEntity(catalogId: string, entityId?: string): Map<string, Deri
 
 export function deriveCatalogLifecycle(catalogId: string, entityId?: string): EntityLifecycleView[] {
   const byEntity = derivedByEntity(catalogId, entityId);
-  const emptyDerived = deriveEntityLifecycle([], totalStepsFor(catalogId, []));
   const seeded = seededEntities(catalogId);
-  const names = new Map(seeded.map((e) => [e.id, e.name] as const));
+  const byId = new Map(seeded.map((e) => [e.id, e] as const));
   const ids = entityId
     ? [entityId]
     : Array.from(new Set([...seeded.map((e) => e.id), ...byEntity.keys()]));
 
   return ids.map((id) => {
-    const derived = byEntity.get(id) ?? emptyDerived;
+    const entity = byId.get(id);
+    // Nothing produced: still counted against the steps of the entity's OWN canon profile.
+    const derived = byEntity.get(id) ?? deriveEntityLifecycle([], totalStepsFor(catalogId, [], canonProfileOf(entity)));
     const row = getLifecycle(catalogId, id);
-    const name = names.get(id);
+    const name = entity?.name;
     return {
       catalogId,
       entityId: id,
