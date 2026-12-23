@@ -66,6 +66,9 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
 
   return (
     <section data-role="orrery-walk" aria-label="Sampled walk" data-phase={phase.kind}>
+      <div role="status" className="sr-only">
+        {phase.kind === 'done' ? finishedText(phase.result) : ''}
+      </div>
       <div data-role="orrery-walk-head">
         <Tooltip
           multiline
@@ -103,6 +106,14 @@ function WalkControlInner({ target, last, merged, model, selected, lens, onLens,
   );
 }
 
+const leadCount = (r: WalkResult['report']) => r.findings.filter((f) => f.lead).length;
+
+/** The end of a walk, for a reader who cannot see the summary appear. */
+function finishedText({ report }: WalkResult): string {
+  const leads = leadCount(report);
+  return `Walk finished: ${report.samples.toLocaleString()} walks, ${leads.toLocaleString()} lead${leads === 1 ? '' : 's'} in the Audit tab.`;
+}
+
 function WalkSummary({
   result,
   merged,
@@ -115,7 +126,7 @@ function WalkSummary({
   onLens: (lens: string | null) => void;
 }) {
   const r = result.report;
-  const leads = r.findings.filter((f) => f.lead).length;
+  const leads = leadCount(r);
   const sampledCohorts = new Set(r.cohorts.map((c) => c.id));
   return (
     <div data-role="orrery-walk-status" data-walk-done="true">
@@ -141,7 +152,7 @@ function WalkSummary({
                 {s.glyph} {c.cohort} · {c.sources.join(' + ')} · {s.text}
               </span>
               {sampledCohorts.has(c.cohort) && lens !== c.cohort ? (
-                <button type="button" data-role="orrery-walk-lens" onClick={() => onLens(c.cohort)}>
+                <button type="button" data-role="orrery-walk-lens" aria-label={`Show ${c.cohort} on the lens`} onClick={() => onLens(c.cohort)}>
                   Show on lens
                 </button>
               ) : null}

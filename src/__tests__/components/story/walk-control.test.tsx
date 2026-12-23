@@ -183,6 +183,18 @@ describe('Walk control', () => {
     expect(none?.querySelector('[data-role=orrery-walk-cell]')).toBeNull();
   });
 
+  it('tells a screen reader that the walk finished, and which cohort each lens button shows', async () => {
+    stubFetch({ post: started, polls: [done()] });
+    const { container, btn } = await mount();
+    const said = container.querySelector('[data-role=orrery-walk] > [role=status]');
+    expect(said?.textContent).toBe('');
+    fireEvent.click(btn());
+    await flush();
+    await flush(POLL);
+    expect(said?.textContent).toBe('Walk finished: 400 walks, 1 lead in the Audit tab.');
+    expect(container.querySelector('[data-role=orrery-walk-lens]')?.getAttribute('aria-label')).toBe('Show uniform on the lens');
+  });
+
   it('gradeable:false says the sample is optimistic', async () => {
     stubFetch({ post: started, polls: [done(walkReport({ gradeable: false, untypedEdges: ['e2', 'e3'] }))] });
     const { container, btn } = await mount();
