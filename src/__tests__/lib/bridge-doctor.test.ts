@@ -90,13 +90,13 @@ describe('Bridge Doctor — probes', () => {
 
   describe('probeRemoteControl', () => {
     it('reports ok on /remote/info success', async () => {
-      mockFetch({ body: { httpServerPort: 30010 } });
+      mockFetch({ body: { HttpRoutes: [] } });
       const result = await probeRemoteControl(baseCfg);
       expect(result.ok).toBe(true);
     });
 
     it('does NOT send the PoF auth header (different protocol)', async () => {
-      const fetchMock = mockFetch({ body: { httpServerPort: 30010 } });
+      const fetchMock = mockFetch({ body: { HttpRoutes: [] } });
       await probeRemoteControl({ ...baseCfg, authToken: 'secret-123' });
       const call = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
       const headers = (call?.headers ?? {}) as Record<string, string>;
@@ -129,7 +129,7 @@ describe('Bridge Doctor — probes', () => {
     it('aggregates all three channels into a single report', async () => {
       mockFetchRoutes([
         { match: '/pof/status', response: { body: { pluginVersion: '1.0.0', engineVersion: '5.6' } } },
-        { match: '/remote/info', response: { body: { httpServerPort: 30010 } } },
+        { match: '/remote/info', response: { body: { HttpRoutes: [] } } },
         { match: '/pof/live', response: { body: 'upgrade required', status: 426 } },
       ]);
 

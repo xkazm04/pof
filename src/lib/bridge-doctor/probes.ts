@@ -179,8 +179,9 @@ export async function probeRemoteControl(cfg: ProbeConfig): Promise<ProbeResult>
     channel: 'remote-control',
     url: `http://${cfg.host}:${cfg.rcPort}/remote/info`,
     timeoutMs: cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    // Remote Control has no auth header model in PoF's setup.
-    expectKeys: undefined,
+    // Remote Control has no auth header model in PoF's setup. `/remote/info` lists its own routes
+    // (FAPIInfoResponse); any other JSON on this port is another program.
+    expectKeys: ['HttpRoutes', 'httpRoutes'],
   });
 }
 
