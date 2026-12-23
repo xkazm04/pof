@@ -4,7 +4,7 @@ import { eventBus } from '@/lib/event-bus';
 import { stepContentHash } from '@/lib/judge/contentHash';
 import { classifyVerdictChange } from '@/lib/notify/verdict-change';
 import { isSyntheticEntity } from '@/lib/status/statusModel';
-import { summarizeEvidence } from '@/types/observation';
+import { buildRuntimeDeferredReason, summarizeEvidence } from '@/types/observation';
 import { parseTestName } from './parse';
 import { resolveScenario } from './scenarioRegistry';
 import type { DrainResult, DrainSummary, GateExecutor, GateJob, GateTier, GateVerdict } from './types';
@@ -152,6 +152,11 @@ export function applyVerdict(job: GateJob, verdict: GateVerdict): DrainResult {
   const prevWithoutEvidence: Record<string, unknown> = { ...(prevData as Record<string, unknown>) };
   delete prevWithoutEvidence.evidence;
   const data = verdict.evidence ? { ...prevWithoutEvidence, evidence: verdict.evidence } : prevWithoutEvidence;
+  // The reason is the only home of the test name. A gate that stays deferred keeps it, or no later
+  // drain could run the gate once the test exists.
+  const reason = verdict.status === 'deferred' && job.testName
+    ? `${verdict.detail} | ${buildRuntimeDeferredReason(job.testName)}`
+    : verdict.detail;
   upsertArtifact({
     catalogId: job.catalogId,
     entityId: job.entityId,
@@ -160,7 +165,7 @@ export function applyVerdict(job: GateJob, verdict: GateVerdict): DrainResult {
     ueAssets: existing?.ueAssets ?? [],
     status: verdict.status,
     tier: job.tier,
-    reason: verdict.detail,
+    reason,
   });
 
   // Announce only real verdict moves (e.g. deferred→fail / pass→fail). Subscribers

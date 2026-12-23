@@ -93,7 +93,8 @@ export async function runDrainTick(now: number = Date.now()): Promise<DrainSumma
 
     const cooldown = cfg.cooldownMs ?? DEFAULT_COOLDOWN_MS;
     for (const r of summary.results) {
-      if (r.skipped) cooldownUntil.set(keyOf(r.job), now + cooldown);
+      // A deferred verdict cools down too: a test that is not in UE yet would boot it on every tick.
+      if (r.skipped || r.verdict?.status === 'deferred') cooldownUntil.set(keyOf(r.job), now + cooldown);
       else cooldownUntil.delete(keyOf(r.job));
     }
     status.ticks += 1;
