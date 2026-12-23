@@ -98,7 +98,7 @@ export function Copy() {
         extra={
           <>
             <p className="ask">
-              Ask your agent <span>· Setup preview</span>
+              Ask your agent <span>· One sentence to paste</span>
             </p>
             <a className="call agent-link" href="#agent">
               <span>Bring your game or idea into Poof</span>

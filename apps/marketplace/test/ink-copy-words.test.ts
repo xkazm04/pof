@@ -15,6 +15,10 @@ describe('ink copy for a first-time reader', () => {
     (re) => { expect(words).not.toMatch(re); },
   );
 
+  it('does not call the live setup a preview, or its address a placeholder', () => {
+    expect(words).not.toMatch(/placeholder|setup preview|preview the instructions/i);
+  });
+
   it('explains "tokens" wherever the word is used', () => {
     if (/\btokens?\b/i.test(words)) {
       expect(copy).toMatch(/Poof is free\. It runs on your computer, using your own AI subscription or key\./);
