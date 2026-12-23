@@ -69,4 +69,8 @@ describe('parseProbeArgs', () => {
       ok: true, value: { headed: true, executors: ['cpu'], browsers: ['firefox', 'chrome-gpu'] },
     });
   });
+
+  it('takes a browser named twice once', () => {
+    expect(parseProbeArgs(['probe', '--browsers', 'firefox,chrome-gpu,firefox'])).toEqual({ ok: true, value: { browsers: ['firefox', 'chrome-gpu'] } });
+  });
 });

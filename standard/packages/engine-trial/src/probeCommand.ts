@@ -43,7 +43,7 @@ export function parseProbeArgs(argv: string[]): { ok: true; value: MatrixOptions
       const list = (argv[++i] ?? '').split(',').filter((s) => s !== '');
       const bad = list.filter((b) => !(BROWSER_ORDER as readonly string[]).includes(b));
       if (list.length === 0 || bad.length > 0) return { ok: false, error: `--browsers expects a comma list of ${BROWSER_ORDER.join(', ')}` };
-      o.browsers = list as BrowserId[];
+      o.browsers = [...new Set(list)] as BrowserId[];
     } else return { ok: false, error: `unknown argument ${a}\n${PROBE_USAGE}` };
   }
   return { ok: true, value: o };
