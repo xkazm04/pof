@@ -16,7 +16,7 @@
  *   `.rel .d.in/.inf`    -> `[data-role=orrery-rel-dir][data-dir=in|influence]`
  */
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Cond, StoryWrite } from '@/lib/story/types';
 import type { NodeIx, OrreryModel } from '@/lib/story/orrery';
 
@@ -198,6 +198,24 @@ export function RelRow({
       )}
     </li>
   );
+}
+
+/**
+ * The first `cap` rows of a list, and the control that shows the rest. A row the panel only counts is
+ * a row nobody can open. `of` names what the list is about: when it changes, the list is short again.
+ */
+export function useCapped<T>(items: readonly T[], cap: number, of: unknown): { shown: readonly T[]; more: ReactNode } {
+  const [openFor, setOpenFor] = useState<unknown>(null);
+  const rest = items.length - cap;
+  if (rest <= 0 || openFor === of) return { shown: items, more: null };
+  return {
+    shown: items.slice(0, cap),
+    more: (
+      <button type="button" data-role="orrery-headerbtn" onClick={() => setOpenFor(of)}>
+        Show {nf(rest)} more
+      </button>
+    ),
+  };
 }
 
 export function Rels({ children, label }: { children: ReactNode; label?: string }) {

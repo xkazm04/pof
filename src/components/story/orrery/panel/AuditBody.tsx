@@ -10,16 +10,36 @@
  * "not looked at".
  */
 
-import { Note, RelRow, Rels, SectHead, pathText } from '@/components/story/orrery/panel/parts';
+import { Note, RelRow, Rels, SectHead, pathText, useCapped } from '@/components/story/orrery/panel/parts';
 import type { AuditGroup, NodeIx, OrreryModel } from '@/lib/story/orrery';
 
 /** The winner opens a group that has items and is short enough to read at a glance. */
 const AUTO_OPEN_MAX = 12;
-/** And lists this many items before it counts the rest. */
+/** And lists this many items before it offers the rest. */
 const ITEM_CAP = 60;
 
 const tone = (g: AuditGroup, n: number): 'zero' | 'warn' | undefined =>
   n === 0 ? 'zero' : g.severity === 'error' ? undefined : 'warn';
+
+function GroupItems({ group, onActivate }: { group: AuditGroup; onActivate: (i: NodeIx) => void }) {
+  const { shown, more } = useCapped(group.items, ITEM_CAP, group.items);
+  return (
+    <ul data-role="orrery-audit-items">
+      {shown.map((it, q) => (
+        <li key={`${group.id}-${it.i}-${q}`}>
+          {it.i >= 0 ? (
+            <button type="button" data-role="orrery-audit-item" onClick={() => onActivate(it.i)}>
+              {it.text}
+            </button>
+          ) : (
+            <div data-role="orrery-note">{it.text}</div>
+          )}
+        </li>
+      ))}
+      {more ? <li>{more}</li> : null}
+    </ul>
+  );
+}
 
 export function AuditBody({
   model,
@@ -51,28 +71,7 @@ export function AuditBody({
               </summary>
               <div data-role="orrery-audit-why">{g.why}</div>
               {n > 0 ? (
-                <ul data-role="orrery-audit-items">
-                  {g.items.slice(0, ITEM_CAP).map((it, q) => (
-                    <li key={`${g.id}-${it.i}-${q}`}>
-                      {it.i >= 0 ? (
-                        <button
-                          type="button"
-                          data-role="orrery-audit-item"
-                          onClick={() => onActivate(it.i)}
-                        >
-                          {it.text}
-                        </button>
-                      ) : (
-                        <div data-role="orrery-note">{it.text}</div>
-                      )}
-                    </li>
-                  ))}
-                  {n > ITEM_CAP ? (
-                    <li>
-                      <div data-role="orrery-note">&hellip; and {n - ITEM_CAP} more.</div>
-                    </li>
-                  ) : null}
-                </ul>
+                <GroupItems group={g} onActivate={onActivate} />
               ) : null}
             </details>
           );

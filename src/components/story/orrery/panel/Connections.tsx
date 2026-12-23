@@ -7,7 +7,7 @@
  * children carry the edges" are different facts about a container.
  */
 
-import { Note, RelRow, Rels, SectHead, WriteChips, condText } from '@/components/story/orrery/panel/parts';
+import { Note, RelRow, Rels, SectHead, WriteChips, condText, useCapped } from '@/components/story/orrery/panel/parts';
 import type { NodeIx, OrreryEdge, OrreryModel } from '@/lib/story/orrery';
 
 /** The winner lists 18 rows before it counts the rest. */
@@ -47,6 +47,8 @@ export function Connections({
     }
   }
 
+  const { shown, more } = useCapped(items, CAP, model.key + i);
+
   if (items.length === 0) {
     return (
       <>
@@ -63,7 +65,7 @@ export function Connections({
     <>
       <SectHead>Connections &middot; {items.length}</SectHead>
       <Rels label="Relations of the selected node">
-        {items.slice(0, CAP).map((it, q) => (
+        {shown.map((it, q) => (
           <RelRow
             key={`${it.edge.id}-${it.dir}-${q}`}
             dir={it.dir}
@@ -85,7 +87,7 @@ export function Connections({
           />
         ))}
       </Rels>
-      {items.length > CAP ? <Note>&hellip; and {items.length - CAP} more.</Note> : null}
+      {more}
     </>
   );
 }
