@@ -60,7 +60,7 @@ export interface DiscardResult {
 }
 
 /**
- * Discard a user-created entity: its artifacts, then its entity row.
+ * Discard a user-created entity: its artifacts, then its entity row. A failure stops there.
  *
  * Discarding used to call `removeDraft` alone — deleting the browser record and ORPHANING
  * every `pipeline_artifacts` row the run had written, while `DELETE /api/pipeline-artifacts`
@@ -71,18 +71,15 @@ export interface DiscardResult {
  */
 export async function discardDraftEntity(catalogId: string, entityId: string): Promise<DiscardResult> {
   const q = `catalogId=${encodeURIComponent(catalogId)}&entityId=${encodeURIComponent(entityId)}`;
-  const errors: string[] = [];
-
   const arts = await tryApiFetch<{ deleted: number }>(`/api/pipeline-artifacts?${q}`, { method: 'DELETE' });
-  if (!arts.ok) errors.push(`artifacts: ${arts.error}`);
+  // The artifacts can be refused (a gate is running on them). Without their entity row nothing owns them.
+  if (!arts.ok) return { artifacts: 0, entityRows: 0, errors: [`artifacts: ${arts.error}`] };
 
   const row = await tryApiFetch<{ deleted: number }>(`/api/catalog-entities?${q}`, { method: 'DELETE' });
-  if (!row.ok) errors.push(`entity row: ${row.error}`);
-
   return {
-    artifacts: arts.ok ? arts.data.deleted : 0,
+    artifacts: arts.data.deleted,
     entityRows: row.ok ? row.data.deleted : 0,
-    errors,
+    errors: row.ok ? [] : [`entity row: ${row.error}`],
   };
 }
 

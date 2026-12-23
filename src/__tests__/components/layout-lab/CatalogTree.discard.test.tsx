@@ -63,8 +63,9 @@ describe('discardDraftEntity', () => {
     expect(res).toEqual({ artifacts: 11, entityRows: 1, errors: [] });
   });
 
-  it('names a failed delete instead of reporting a clean discard', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+  it('names a failed delete, and leaves the entity row for the retry', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (calls.push(url), {
       ok: true,
       status: 200,
       json: async () => (url.startsWith('/api/pipeline-artifacts')
@@ -73,7 +74,8 @@ describe('discardDraftEntity', () => {
     } as unknown as Response)));
 
     const res = await discardDraftEntity('items', DRAFT_ID);
-    expect(res.artifacts).toBe(0);
+    expect(calls.filter((u) => u.startsWith('/api/catalog-entities'))).toEqual([]);
+    expect(res).toMatchObject({ artifacts: 0, entityRows: 0 });
     expect(res.errors).toEqual(['artifacts: purge failed']);
     expect(describeDiscard('Draft', res)).toContain('incompletely');
   });
