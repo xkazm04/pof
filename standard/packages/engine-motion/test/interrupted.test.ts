@@ -54,6 +54,16 @@ describe('the recovery step of a hard shove', () => {
   });
 });
 
+describe('a walk of more than 28 minutes', () => {
+  it('is planned to its end, whether it is long or slow', () => {
+    const feet = { l: { position: [0.05, 0] as Vec2, heading: 0 }, r: { position: [-0.05, 0] as Vec2, heading: 0 } };
+    for (const [length, speed] of [[2200, DEFAULT_WALK.speed], [40, 0.02]]) {
+      const plan = planWalk([[0, 0], [0, length]], { ...DEFAULT_WALK, speed }, feet, { rig });
+      expect(rootAt(plan, plan.end).position[1], `${length} m at ${speed} m/s`).toBeCloseTo(length, 6);
+    }
+  });
+});
+
 describe('the same walk ordered again', () => {
   it('goes on as it was: ordering it every few ticks ends in the very state of ordering it once', () => {
     const path: Vec2[] = [[0, 0], [0, 3], [2, 3]];

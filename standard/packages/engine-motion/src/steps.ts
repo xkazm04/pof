@@ -403,7 +403,9 @@ function legProfile(leg: Leg, cruise: number, v0 = 0): number[] {
   const out = [0];
   let s = 0;
   let v = v0;
-  for (let n = 0; n < 100_000; n++) {
+  // A guard against a leg that never ends, well past what this leg takes at its cruise speed with its corners.
+  const most = 10_000 + Math.ceil((4 * leg.length * TICKS_PER_SECOND) / cruise);
+  for (let n = 0; n < most; n++) {
     v = Math.min(v + ACCELERATION * dt, allowedSpeed(leg, s, cruise));
     s += v * dt;
     if (leg.length - s < 1e-4 || (v < 1e-6 && s > 0)) {
@@ -412,7 +414,7 @@ function legProfile(leg: Leg, cruise: number, v0 = 0): number[] {
     }
     out.push(s);
   }
-  throw new Error('steps: the root never reached the end of a leg');
+  throw new Error(`steps: the root never reached the end of a leg of ${leg.length} m at ${cruise} m/s: it was at ${s} m after ${most} ticks`);
 }
 
 /** A heading's smooth turn from `a` by `delta` over `ticks`: smootherstep, zero speed and acceleration at both ends. */
