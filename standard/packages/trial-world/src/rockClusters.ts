@@ -9,7 +9,8 @@
  *   `DENSITY_WAVELENGTH` and half of it, 0 over a bit more than half of the land, rising over a smooth ramp, not a
  *   hard edge, to `DENSITY_MAX`), so stony ground is either gathered into outcrops or left as a clearing (ledger
  *   R26: density variation before the count); never in the town, on a road, below `waterline + 0.2` or in the
- *   bridge site.
+ *   bridge site, and no rock with any part of its footprint in the town, on a road or in the bridge site (at the
+ *   water's edge a rock may reach into the water).
  * - Worked stone (`WORKED_STONE`, asset ids: the carved `waystone`) is man-made: never a dominant, never scaled
  *   above `WORKED_STONE_SCALE_MAX`.
  * - One family per cluster (ledger R28): every natural rock of a cluster is of one `rockFamily` (warm or grey, by the
@@ -92,6 +93,19 @@ export function rockFamily(a: KitAsset): RockFamily {
   f = r > b ? 'warm' : 'grey';
   families.set(a, f);
   return f;
+}
+
+/** Metres between the points at which a footprint is held against the built ground. */
+const FOOT_STEP = 0.5;
+
+/** Whether any point of a rock's turned footprint (its edges and inside, FOOT_STEP apart) is on built ground. */
+function onBuilt([a, b, , d]: readonly Vec2[], built: (x: number, z: number) => boolean): boolean {
+  const u: Vec2 = [b[0] - a[0], b[1] - a[1]], v: Vec2 = [d[0] - a[0], d[1] - a[1]];
+  const nu = Math.max(1, Math.ceil(Math.hypot(u[0], u[1]) / FOOT_STEP)), nv = Math.max(1, Math.ceil(Math.hypot(v[0], v[1]) / FOOT_STEP));
+  for (let j = 0; j <= nv; j++) {
+    for (let i = 0; i <= nu; i++) if (built(a[0] + (u[0] * i) / nu + (v[0] * j) / nv, a[1] + (u[1] * i) / nu + (v[1] * j) / nv)) return true;
+  }
+  return false;
 }
 
 /** The turned footprint rectangle of a rock: its corners, in order. */
@@ -186,8 +200,13 @@ export interface RockCluster {
 const reachOf = (a: KitAsset, s: number): number => Math.hypot(Math.max(-a.footprint.min[0], a.footprint.max[0]), Math.max(-a.footprint.min[1], a.footprint.max[1])) * s;
 const radiusOf = (a: KitAsset, s: number): number => ((a.footprint.max[0] - a.footprint.min[0] + a.footprint.max[1] - a.footprint.min[1]) / 4) * s;
 
-/** The clusters before grounding (see the header). `excluded` says where no rock may stand. */
-export function planRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[], excluded: (x: number, z: number) => boolean): RockCluster[] {
+/**
+ * The clusters before grounding (see the header). `excluded` says where no rock's centre may stand, `built` (the town,
+ * the roads, the bridge site) where no part of its footprint may.
+ */
+export function planRockClusters(
+  recipe: Recipe, fn: WorldFn, assets: KitAsset[], excluded: (x: number, z: number) => boolean, built: (x: number, z: number) => boolean,
+): RockCluster[] {
   const rocks = recipe.rocks as RockRecipe;
   const g = recipe.grid;
   const rand = rng(recipe.seed, 230);
@@ -246,7 +265,7 @@ export function planRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[]
     if (!inGrid(x, z, reachOf(dom, domScale))) return;
     const yaw = (r() * 2 - 1) * Math.PI;
     const foot = footprintOf(dom, [x, z], yaw, domScale);
-    if (crowded([x, z], 0, foot, undefined)) return;
+    if (crowded([x, z], 0, foot, undefined) || onBuilt(foot, built)) return;
     const d: PlannedRock = { asset: dom, at: [x, z], yaw, scale: domScale, burial: b0 + r() * (b1 - b0), radius: radiusOf(dom, domScale), against: -1, footprint: foot };
     add(d);
     pending.push({ centre: [x, z], r, n, placed: [d], family });
@@ -268,7 +287,7 @@ export function planRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[]
         const p: Vec2 = [o.at[0] + Math.cos(angle) * d, o.at[1] + Math.sin(angle) * d];
         if (excluded(p[0], p[1]) || !inGrid(p[0], p[1], reachOf(a, sc))) continue;
         const foot = footprintOf(a, p, yaw, sc);
-        if (crowded(p, rad, foot, o)) continue;
+        if (crowded(p, rad, foot, o) || onBuilt(foot, built)) continue;
         const q: PlannedRock = { asset: a, at: p, yaw, scale: sc, burial, radius: rad, against, footprint: foot };
         placed.push(q);
         add(q);
@@ -308,13 +327,15 @@ export interface PlacedClusters {
 }
 
 /** Plans, grounds and numbers the clusters (see the header). */
-export function placeRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[], excluded: (x: number, z: number) => boolean): PlacedClusters {
+export function placeRockClusters(
+  recipe: Recipe, fn: WorldFn, assets: KitAsset[], excluded: (x: number, z: number) => boolean, built: (x: number, z: number) => boolean,
+): PlacedClusters {
   const rocks = recipe.rocks as RockRecipe;
   const g = recipe.grid;
   const ground = rockGround(fn, recipe);
   const perCell = new Map<number, number>();
   const out: PlacedClusters = { clusters: [], refused: 0, dropped: 0, droppedClusters: { refused: 0, cap: 0 }, ground };
-  for (const c of planRockClusters(recipe, fn, assets, excluded)) {
+  for (const c of planRockClusters(recipe, fn, assets, excluded, built)) {
     const kept: (GroundedRock | undefined)[] = [];
     c.rocks.forEach((p, k) => {
       if (k > 0 && kept[p.against] === undefined) {

@@ -104,6 +104,27 @@ describe('planLayout rocks with recipe.rocks (r2)', () => {
     }
   });
 
+  it('keeps every part of a rock off the roads, out of the town and out of the bridge site', () => {
+    const { min, max } = layout.bridge;
+    const on: string[] = [];
+    for (const s of rocks) {
+      const [hx, hz] = byId.get(s.asset)!.footprint.max;
+      // The footprint turned by the yaw alone (what the planner spaced it by), every half metre or closer.
+      const yaw = 2 * Math.atan2(s.r[1], s.r[3]);
+      const n = Math.ceil((4 * Math.max(hx, hz) * s.s) / 0.5);
+      for (let j = 0; j <= n; j++) {
+        for (let i = 0; i <= n; i++) {
+          const u = ((2 * i) / n - 1) * hx * s.s * 0.98, v = ((2 * j) / n - 1) * hz * s.s * 0.98;
+          const x = s.t[0] + u * Math.cos(yaw) + v * Math.sin(yaw), z = s.t[2] - u * Math.sin(yaw) + v * Math.cos(yaw);
+          if (fn.roadMask(x, z) > 0.6) on.push(`${s.asset} ${s.entity} on a road`);
+          else if (Math.hypot(x - R2.town.centre[0], z - R2.town.centre[1]) < R2.town.radius - 1) on.push(`${s.asset} ${s.entity} in the town`);
+          else if (x > min[0] && x < max[0] && z > min[2] && z < max[2]) on.push(`${s.asset} ${s.entity} in the bridge site`);
+        }
+      }
+    }
+    expect([...new Set(on)]).toEqual([]);
+  });
+
   it('keeps every cluster together: each other rock touches or nearly touches another rock of its cluster', () => {
     const radius = (s: Site): number => {
       const a = byId.get(s.asset)!;

@@ -334,8 +334,9 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
   const rockBoxes = new Map<number /* entity */, Box>();
   let rockInfo: Layout['rocks'];
   if (recipe.rocks !== undefined) {
-    const excluded = (x: number, z: number): boolean => fn.townMask(x, z) > 0 || fn.roadMask(x, z) > 0.5 || inBridge(x, z) || fn.height(x, z) < fn.waterline + 0.2;
-    const placed = placeRockClusters(recipe, fn, rockAssets, excluded);
+    const built = (x: number, z: number): boolean => fn.townMask(x, z) > 0 || fn.roadMask(x, z) > 0.5 || inBridge(x, z);
+    const excluded = (x: number, z: number): boolean => built(x, z) || fn.height(x, z) < fn.waterline + 0.2;
+    const placed = placeRockClusters(recipe, fn, rockAssets, excluded, built);
     for (const c of placed.clusters) {
       for (const p of c.rocks) {
         rocks.push({ entity: p.entity, asset: p.asset, t: p.t, r: p.r, s: p.s, cell: p.cell, dominant: p.dominant });
