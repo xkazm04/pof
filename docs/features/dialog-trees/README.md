@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength('brief', ≥300)` |
-| 2 | Branch Graph | graph | — | L0 · `graphValid('graph')` — branches reachable + terminals |
-| 3 | Conditions & Effects | rules | `DA_GatekeeperGreeting_Effects` | L0 · `fieldsPopulated('conditionsEffects', [skillCheck, emberPactUnlocked, hostile, dismissed])` |
-| 4 | Skill Checks | rules | `DA_GatekeeperGreeting_Effects` | L0 · `minCount('skillChecks', ≥1)` |
-| 5 | VO Script | checklist | `SC_<s>_Vael*` VO cues | L0 · `minCount('voLines', ≥1)` |
-| 6 | Camera | rules | `BP_DialogCameraRig_GatekeeperGreeting` | L0 · `fieldsPopulated('camera', [opening, vaelSpeaking, playerChoice, close])` |
-| 7 | Subtitles & Choices UI | rules | — | L0 · `fieldsPopulated('subtitleUI', [subtitleWidget, choiceWidget, subtitleAnchor, choiceAnchor])` |
-| 8 | Localization | checklist | — | L0 · `minCount('locKeys', ≥1)` |
-| 9 | Accessibility | checklist | — | L0 · `minCount('a11yChecks', ≥1)` |
-| 10 | Icon 2D Art | gallery | `T_<s>_DialogIcon` | L1 · `selected('selected')` |
-| 11 | Test Gate | checklist | — | L3 · `runtimeDeferred('VSDialogBranchTest')` |
-| 12 | UE Packaging | manifest | `DT_DialogTrees::<s>`, `DA_<s>_Effects`, `BP_DialogCameraRig_<s>`, `WBP_DialogSubtitle`, `WBP_DialogChoiceList`, `T_<s>_DialogIcon` | L0 · `minCount('assets', ≥3)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Branch Graph | graph | — | L0 · `graphValid(graph)`, `linksResolve`, `wiringContractSound` |
+| 3 | Conditions & Effects | rules | `DA_<slug>_Effects` | L0 · `minCount(conditionsEffects ≥ 1)`, `entriesHaveFields(conditionsEffects: node/condition/effect)`, `wiringContractSound` |
+| 4 | Skill Checks | rules | `DA_<slug>_Effects` | L0 · `minCount(skillChecks ≥ 1)`, `entriesHaveFields(skillChecks: node/attribute/threshold/passEdge/failEdge)`, `wiringContractSound` |
+| 5 | VO Script | checklist | `SC_<slug>_VaelRoot`, `SC_<slug>_VaelAskResp`, `SC_<slug>_VaelThreatWarn`, `SC_<slug>_VaelSkillPass`, `SC_<slug>_VaelSkillFail` | L0 · `minCount(voLines ≥ 1)`, `voLineLength(voLines)` |
+| 6 | Camera | rules | `BP_DialogCameraRig_<slug>` | L0 · `minCount(camera ≥ 1)`, `entriesHaveFields(camera: phase/shot/anchor)` |
+| 7 | Subtitles & Choices UI | rules | — | L0 · `fieldsPopulated(subtitleUI: subtitleWidget/choiceWidget/subtitleAnchor/choiceAnchor)`, `wiringContractSound` |
+| 8 | Localization | checklist | — | L0 · `minCount(locKeys ≥ 1)` |
+| 9 | Accessibility | checklist | — | L0 · `minCount(a11yChecks ≥ 1)` |
+| 10 | Icon 2D Art | gallery (4) | `T_<slug>_DialogIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 11 | Test Gate | checklist | — | L3 · `automationNameDeclared`, `entityRuntimeDeferred(PoF.DialogTrees.BranchIntegrity)` |
+| 12 | UE Packaging | manifest | `DT_DialogTrees`, `DA_<slug>_Effects`, `BP_DialogCameraRig_<slug>`, `WBP_DialogSubtitle`, `WBP_DialogChoiceList`, `T_<slug>_DialogIcon` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` |
 
 ## UE wiring
 - **C++ symbols:** `UARPGDialogComponent` (on `char-captain-vael`'s `AARPGNPCActor`; loads/evaluates the tree), `FARPGDialogTreeRow`, `FARPGDialogCondition` (e.g. `{stat:"Intelligence", op:"gte", value:14}`), `UARPGAttributeSet.Intelligence` (skill-gate source), `AARPGQuestComponent` (advances quest on EMBER_PACT_UNLOCKED).

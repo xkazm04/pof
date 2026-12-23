@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Inputs & Output | schema | `DT_Recipes` | L0 · `fieldsPopulated(io: inputs/output/deterministic)` + L2 statics |
-| 3 | Station & Skill | rules | — | L0 · `fieldsPopulated(stationSkill: station/skillLevel/gating)` + L2 static |
-| 4 | Cost & Yield | balance | `DT_Currencies` | L0 · `withinPercent(costRatio, 0.8, ±20%)` + L2 static |
-| 5 | Discovery / Unlock | rules | — | L0 · `fieldsPopulated(discovery: method/trigger/persistenceTag)` |
-| 6 | Craft FX / Audio | rules | `NS_Craft_`, `SC_Craft_<name>_Loop`, `SC_Craft_<name>_Success` | L0 · `fieldsPopulated(craftFx: vfx/sfxLoop/sfxSuccess)` |
-| 7 | Recipe UI | rules | — | L0 · `fieldsPopulated(recipeUi: widget/displayFormat/hudAnchor)` |
-| 8 | Icon 2D Art | gallery | `T_<name>_Icon` | L1 · `selected` |
-| 9 | Localization | checklist | — | L0 · `minCount(keys, ≥1)` |
-| 10 | Test Gate | checklist | — | L3 · `runtimeDeferred(VSCraftingTest)` |
-| 11 | UE Packaging | manifest | `DT_Recipes`, `T_`, `WBP_CraftingStation`, `NS_Craft_`, `SC_Craft_` ×2, `DT_Currencies` | L0 · `minCount(assets, ≥2)` + L2 statics |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Inputs & Output | schema | `DT_Recipes` | L0 · `fieldsPopulated(io: inputs/output/deterministic)`, `linksResolve`, `wiringContractSound(io)` · L2 `cppSymbolExists(FARPGRecipeRow)`, `seedRowPresent(seed_recipes.py)` |
+| 3 | Station & Skill | rules | — | L0 · `fieldsPopulated(stationSkill: station/skillLevel/gating)`, `wiringContractSound(stationSkill)` · L2 `cppSymbolExists(UARPGCraftingComponent)` |
+| 4 | Cost & Yield | balance | `DT_Currencies` | L0 · `priceRatioWithinBand(costRatio)`, `linksResolve`, `wiringContractSound(costYield)` · L2 `cppSymbolExists(UARPGCurrencySubsystem)` |
+| 5 | Discovery / Unlock | rules | — | L0 · `fieldsPopulated(discovery: method/trigger/persistenceTag)`, `wiringContractSound(discovery)` |
+| 6 | Craft FX / Audio | rules | `NS_Craft_<slug>`, `SC_Craft_<slug>_Loop`, `SC_Craft_<slug>_Success` | L0 · `fieldsPopulated(craftFx: vfx/sfxLoop/sfxSuccess)`, `wiringContractSound(craftFx)` |
+| 7 | Recipe UI | rules | — | L0 · `fieldsPopulated(recipeUi: widget/displayFormat/hudAnchor)`, `wiringContractSound(recipeUi)` |
+| 8 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 9 | Localization | checklist | — | L0 · `minCount(keys ≥ 1)` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSCraftingTest)` |
+| 11 | UE Packaging | manifest | `DT_Recipes`, `T_<slug>_Icon`, `WBP_CraftingStation`, `NS_Craft_<slug>`, `SC_Craft_<slug>_Loop`, `SC_Craft_<slug>_Success`, `DT_Currencies` | L0 · `minCount(assets ≥ 2)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(UARPGCraftingComponent)`, `cppSymbolExists(FARPGRecipeRow)`, `seedRowPresent(seed_recipes.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `FARPGRecipeRow` (steps 2/11), `UARPGCraftingComponent` (steps 3/11), `UARPGCurrencySubsystem` (step 4). Bench is `BP_AlchemistBench` (an `AARPGInteractable`); skill gate reads `CraftingSkill` from `UARPGAttributeSet`; UI is `WBP_CraftingStation`.

@@ -10,15 +10,15 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | State Graph | graph | — | L0 · `graphValid(graph)` — 6 nodes / 13 edges, terminals FLEE + DEAD |
-| 3 | Blackboard Schema | schema | `BB_EnemyAI_<slug>` | L0 · `minCount(blackboard, 7)` |
-| 4 | Transition Rules | rules | `DT_StateGraphs` | L0 · `minCount(transitions, 6)` |
-| 5 | Hook Points | rules | `NS_<slug>_*`, `SC_<slug>_*`, `ABP_EnemyAI` | L0 · `minCount(hooks, 5)` |
-| 6 | Persistence | rules | `ARPGWorldStateSave` | L0 · `fieldsPopulated(currentState/patrolIndex/defeatedTag)` |
-| 7 | Icon 2D Art | gallery | `T_<slug>_StateGraphIcon` | L1 · `selected` |
-| 8 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSStateGraphTest)` |
-| 9 | UE Packaging | manifest | `ST_EnemyAI_<slug>`, `BB_EnemyAI_<slug>`, `BT_EnemyAI_<slug>`, `ABP_EnemyAI_<slug>`, `DT_StateGraphs::<slug>`, `T_<slug>_StateGraphIcon` | L0 · `minCount(assets, 4)`; L2 `cppSymbolExists(UStateTreeComponent)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | State Graph | graph | — | L0 · `graphValid(graph)`, `wiringContractSound` |
+| 3 | Blackboard Schema | schema | — | L0 · `minCount(blackboard ≥ 7)`, `entriesHaveFields(blackboard: key/type/updatedBy/usedBy)`, `wiringContractSound` |
+| 4 | Transition Rules | rules | — | L0 · `minCount(transitions ≥ 6)`, `entriesHaveFields(transitions: from/to/guard/priority)`, `wiringContractSound` |
+| 5 | Hook Points | rules | — | L0 · `minCount(hooks ≥ 5)`, `entriesHaveFields(hooks: state/event/type/binding)`, `wiringContractSound` |
+| 6 | Persistence | rules | — | L0 · `minCount(persistence ≥ 1)`, `entriesHaveFields(persistence: field/saved/rationale)`, `wiringContractSound` |
+| 7 | Icon 2D Art | gallery (4) | `T_<slug>_StateGraphIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 8 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSStateGraphTest)` |
+| 9 | UE Packaging | manifest | `ST_EnemyAI_<slug>`, `BB_EnemyAI_<slug>`, `BT_EnemyAI_<slug>`, `ABP_EnemyAI_<slug>`, `DT_StateGraphs`, `T_<slug>_StateGraphIcon` | L0 · `minCount(assets ≥ 4)`, `wiringContractSound` · L2 `cppSymbolExists(UStateTreeComponent)` |
 
 ## UE wiring
 - **C++ symbol** (`cppSymbolExists`): `UStateTreeComponent` (StateTree runner — engine or project component). Wiring contracts also reference `FARPGStateGraphRow`, `USTService_*` / `USTTask_*` (distance/LOS/timer services, `ApplyStateTag`), `UARPGVFXComponent` / `UARPGAudioComponent` (tag-event listeners), `AARPGWorldStateComponent` + `ARPGWorldStateSave` (persistence), `UARPGLootDropComponent` (fires on DEAD).

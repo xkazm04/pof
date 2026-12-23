@@ -10,16 +10,16 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Drop Generation | rules | `DT_LootTables` | L0 · `fieldsPopulated(itemClassWeights/dropCount/ilvlSource)`; L2 `cppSymbolExists(UARPGLootDropComponent)` |
-| 3 | Rarity Odds | rules | — | L0 · `fieldsPopulated(normal/magic/rare/unique)` |
-| 4 | Magic Find & Smart Loot | rules | — | L0 · `fieldsPopulated(iiq/iir/pity/smartWeight)` |
-| 5 | Currency & Unique Pools | rules | `DT_LootTables`, `DA_<slug>_UniquPool` | L0 · `minCount(links, 1)`; L2 `cppSymbolExists(FARPGLootTableRow)` + `seedRowPresent(seed_loot_tables.py)` |
-| 6 | Item Base Links | rules | `DT_Items` | L0 · `minCount(bases, 1)` |
-| 7 | Balance / Drop Sim | balance | — | L0 · `withinPercent(raresPerHour, 12, ±20%)` |
-| 8 | Icon 2D Art | gallery | `T_<slug>_*Beam` | L1 · `selected` |
-| 9 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSLootDistributionTest)` |
-| 10 | UE Packaging | manifest | `DT_LootTables::<slug>`, `DA_<slug>_UniquePool`, `T_<slug>_LootBeam_*`, `NS_<slug>_DropBeam` | L0 · `minCount(assets, 2)`; L2 `cppSymbolExists(UARPGLootDropComponent, FARPGLootTableRow)` + `seedRowPresent(seed_loot_tables.py)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Drop Generation | rules | `DT_LootTables` | L0 · `componentsSumTo(dropGen.itemClassWeights)`, `fieldsPopulated(dropGen: itemClassWeights/dropCount/ilvlSource)` · L2 `cppSymbolExists(UARPGLootDropComponent)` |
+| 3 | Rarity Odds | rules | — | L0 · `componentsSumTo(rarityOdds)`, `fieldsPopulated(rarityOdds: normal/magic/rare/unique)` |
+| 4 | Magic Find & Smart Loot | rules | — | L0 · `fieldsPopulated(magicFind: iiq/iir/pity/smartWeight)`, `wiringContractSound(magicFind)` |
+| 5 | Currency & Unique Pools | rules | `DT_LootTables`, `DA_<slug>_UniquePool` | L0 · `fieldsPopulated(pools: currencyPool/uniquePool)`, `minCount(links ≥ 1)`, `linksResolve`, `wiringContractSound(pools)` · L2 `cppSymbolExists(FARPGLootTableRow)`, `seedRowPresent(seed_loot_tables.py)` |
+| 6 | Item Base Links | rules | `DT_Items` | L0 · `minCount(bases ≥ 1)`, `linksResolve`, `wiringContractSound` |
+| 7 | Balance / Drop Sim | balance | — | L0 · `arithmeticReconciles(balance)`, `withinPercent(raresPerHour, 12 ± 20%)` |
+| 8 | Icon 2D Art | gallery (4) | `T_<slug>_LootBeam`, `T_<slug>_NormalBeam`, `T_<slug>_RareBeam`, `T_<slug>_UniqueBeam` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 9 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSLootDistributionTest)` |
+| 10 | UE Packaging | manifest | `DT_LootTables`, `DA_<slug>_UniquePool`, `T_<slug>_LootBeam_Normal`, `T_<slug>_LootBeam_Rare`, `T_<slug>_LootBeam_Unique`, `NS_<slug>_DropBeam` | L0 · `minCount(assets ≥ 2)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGLootDropComponent)`, `cppSymbolExists(FARPGLootTableRow)`, `seedRowPresent(seed_loot_tables.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UARPGLootDropComponent` (on-death drop roller, on `AARPGEnemyCharacter`), `FARPGLootTableRow` (loot-table row struct).

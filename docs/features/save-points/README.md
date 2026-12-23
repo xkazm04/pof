@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | State Schema | schema | — | L0 · `fieldsPopulated(stateSchema: persisted/ephemeral/schemaVersion/fieldsNote)` + L2 static |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | State Schema | schema | — | L0 · `fieldsPopulated(stateSchema: persisted/ephemeral/schemaVersion/fieldsNote)`, `wiringContractSound(stateSchema)` · L2 `cppSymbolExists(UARPGSaveGame)` |
 | 3 | Versioning & Migration | rules | — | L0 · `fieldsPopulated(versioning: currentVersion/migrationPolicy/upgradeRules/downgradePolicy)` |
-| 4 | Save Triggers | rules | — | L0 · `fieldsPopulated(triggers: manualTrigger/autosaveTriggers/triggerDebounce/cooldownMs)` |
+| 4 | Save Triggers | rules | — | L0 · `fieldsPopulated(triggers: manualTrigger/autosaveTriggers/triggerDebounce/cooldownMs)`, `wiringContractSound(triggers)` |
 | 5 | Cloud / Local Storage | rules | — | L0 · `fieldsPopulated(storage: localPath/cloudStrategy/slotCount/fileSize)` |
 | 6 | Conflict Resolution | rules | — | L0 · `fieldsPopulated(conflict: policy/timestampField/tieBreak/userPrompt)` |
 | 7 | Corruption Recovery | rules | — | L0 · `fieldsPopulated(corruption: detectionMethod/recoveryPath/backupSlot/failsafeNewGame)` |
-| 8 | Slots UI | rules | `WBP_SaveSlots`, `WBP_SaveIndicator` | L0 · `fieldsPopulated(slotsUI: widget/format/position/hudBinding)` |
-| 9 | Load-Time Budget | balance | — | L0 · `withinPercent(measuredMs, 30, ±50%)` |
-| 10 | Icon 2D Art | gallery | `T_<name>_Icon` | L1 · `selected` |
-| 11 | Test Gate | checklist | — | L3 · `runtimeDeferred(VSSaveLoadTest)` |
-| 12 | UE Packaging | manifest | `UARPGSaveGame`, `BP_Bonfire`, `UARPGSaveSubsystem`, `DA_SavePoint_`, `T_`, `WBP_SaveSlots`, `WBP_SaveIndicator` | L0 · `minCount(assets, ≥4)` + L2 statics |
+| 8 | Slots UI | rules | `WBP_SaveSlots`, `WBP_SaveIndicator` | L0 · `fieldsPopulated(slotsUI: widget/format/position/hudBinding)`, `wiringContractSound(slotsUI)` |
+| 9 | Load-Time Budget | balance | — | L0 · `budgetWithinCap(loadBudget)`, `atMost(measuredMs ≤ 45)` |
+| 10 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 11 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(PoF.SavePoints.RoundTrip)` |
+| 12 | UE Packaging | manifest | `BP_<slug>`, `DA_SavePoint_<slug>`, `T_<slug>_Icon`, `WBP_SaveSlots`, `WBP_SaveIndicator` | L0 · `minCount(assets ≥ 4)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGSaveGame)`, `cppSymbolExists(UARPGSaveSubsystem)`, `cppSymbolExists(AARPGInteractableBase)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UARPGSaveGame` (steps 2/12), `UARPGSaveSubsystem` (step 12), `AARPGInteractableBase` (step 12 — `BP_Bonfire` parent). Save flow: `UARPGSaveSubsystem::SaveToSlot` → `UGameplayStatics::SaveGameToSlot("PoFSave_<slot>")`; load inverts via `DeserializeSave` / `MigrateSaveGame` / `ValidateSaveGame`. `BP_Bonfire` is config, not new C++ (canon `char-config-not-cpp`).

@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept & Role | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Concept 2D Art | gallery | `T_<name>_Concept` | L1 · `selected` |
-| 3 | Stat Block | schema | `DT_AttributeDefaults_<name>` | L0 · `fieldsPopulated(stats: health/damage/armor/moveSpeed)` + L2 statics |
-| 4 | 3D & Rig | gallery | `SK_<name>` | L1 · `selected(mesh)` |
-| 5 | Material / Outfit | gallery | `MI_<name>_Outfit` | L1 · `selected(material)` |
-| 6 | Locomotion Anim | checklist | — | L0 · `minCount(clips, ≥3)` |
-| 7 | Combat Anim | checklist | — | L0 · `minCount(clips, ≥2)` |
-| 8 | VO | checklist | — | L0 · `minCount(lines, ≥1)` |
-| 9 | Behavior (NPC) | rules | — | L0 · `fieldsPopulated(behavior: role/npcId/dialogueBinding)` |
-| 10 | Icon 2D Art (portrait) | gallery | `T_<name>_Portrait` | L1 · `selected(portrait)` |
-| 11 | Test Gate | checklist | — | L3 · `runtimeDeferred(VSCharacterVaelTest)` |
-| 12 | UE Packaging | manifest | `BP_<name>`, `SK_<name>`, `DT_AttributeDefaults`, `DT_Characters` | L0 · `minCount(assets, ≥4)` + L2 statics |
+| 1 | Concept & Role | brief | — | L0 · `minLength(brief ≥ 300)`, `visualBriefWritten` |
+| 2 | Concept 2D Art | gallery (4) | `T_<slug>_Concept` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 3 | Stat Block | schema | `DT_AttributeDefaults_<slug>` | L0 · `fieldsPopulated(stats: health/damage/armor/moveSpeed)`, `wiringContractSound` · L2 `cppSymbolExists(FARPGAttributeInitRow)`, `seedRowPresent(seed_attribute_defaults.py)` |
+| 4 | 3D & Rig | gallery (3) | `SK_<slug>` | L1, or L4 deferred on a placeholder · `selected(mesh)` |
+| 5 | Material / Outfit | gallery (3) | `MI_<slug>_Outfit` | L1, or L4 deferred on a placeholder · `selected(material)` |
+| 6 | Locomotion Anim | checklist | — | L0 · `minCount(clips ≥ 3)` |
+| 7 | Combat Anim | checklist | — | L0 · `minCount(clips ≥ 2)` |
+| 8 | VO | checklist | — | L0 · `minCount(lines ≥ 1)` |
+| 9 | Behavior (NPC) | rules | — | L0 · `fieldsPopulated(behavior: role/npcId)`, `characterInteractionsValid`, `linksResolve`, `wiringContractSound` |
+| 10 | Icon 2D Art (portrait) | gallery (4) | `T_<slug>_Portrait` | L1, or L4 deferred on a placeholder · `selected(portrait)` |
+| 11 | Test Gate | checklist | — | L3 · `automationNameDeclared`, `entityRuntimeDeferred(PoF.CharacterUnspecified.RoleConfig)` |
+| 12 | UE Packaging | manifest | `BP_<slug>`, `SK_<slug>`, `DT_AttributeDefaults`, `DT_Characters` | L0 · `minCount(assets ≥ 4)`, `wiringContractSound` · L2 `cppSymbolExists(AARPGNPCActor)`, `seedRowPresent(seed_characters.ts)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `FARPGAttributeInitRow` (step 3), `AARPGNPCActor` (step 12). Runtime grant path: `UARPGAbilitySystemComponent::InitAbilityActorInfo` at BeginPlay; dialogue via `UARPGDialogueComponent`; quest via `AARPGQuestSubsystem` TalkTo.

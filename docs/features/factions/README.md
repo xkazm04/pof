@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength('brief', ≥300)` |
-| 2 | Standing & Rep Tiers | rules | — | L0 · `minCount('tiers', ≥6)` **+ L2** `cppSymbolExists('UARPGFactionSubsystem')`, `cppSymbolExists('FARPGFactionRow')` |
-| 3 | Action → Reputation | rules | — | L0 · `minCount('actionDeltas', ≥8)` |
-| 4 | Tier Rewards | rules | — | L0 · `minCount('tierRewards', ≥4)` |
-| 5 | NPC Members | rules | — | L0 · `minCount('members', ≥1)` **+ L2** `seedRowPresent('seed_factions.py', <slug>)` |
-| 6 | Greeting & Disposition Hooks | rules | — | L0 · `minCount('greetingHooks', ≥5)` |
-| 7 | Standing UI | rules | `WBP_FactionRepBar` | L0 · `fieldsPopulated('standingUi', [widget, format, anchor])` |
-| 8 | Heraldry Icon | gallery | `T_<name>_Sigil`, `T_<name>_Emblem_{Friendly,Honored,Exalted}` | L1 · `selected('selected')` |
-| 9 | Localization | checklist | — | L0 · `minCount('keys', ≥1)` |
-| 10 | Test Gate | checklist | — | L3 · `runtimeDeferred('VSFactionRepTest')` |
-| 11 | UE Packaging | manifest | `DT_Factions::<s>`, `DT_FactionReputation::<s>`, `DT_FactionDialogue::<s>`, `T_<s>_Sigil`, `WBP_FactionRepBar`, `WBP_FactionTierToast`, `BP_FactionSubsystem_<s>` | L0 · `minCount('assets', ≥5)` **+ L2** `cppSymbolExists('UARPGFactionSubsystem')`, `cppSymbolExists('FARPGFactionRow')`, `cppSymbolExists('FARPGFactionReputationRow')`, `seedRowPresent('seed_factions.py', <slug>)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Standing & Rep Tiers | rules | — | L0 · `minCount(tiers ≥ 6)`, `entriesHaveFields(tiers: tier/minPoints/maxPoints/label)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGFactionSubsystem)`, `cppSymbolExists(FARPGFactionRow)` |
+| 3 | Action → Reputation | rules | — | L0 · `minCount(actionDeltas ≥ 8)`, `entriesHaveFields(actionDeltas: action/delta/category)`, `wiringContractSound` |
+| 4 | Tier Rewards | rules | — | L0 · `minCount(tierRewards ≥ 4)`, `entriesHaveFields(tierRewards: tier/discount/reward)`, `linksResolve`, `wiringContractSound` |
+| 5 | NPC Members | rules | — | L0 · `minCount(members ≥ 1)`, `entriesHaveFields(members: role/npcId/name)`, `linksResolve`, `wiringContractSound` · L2 `seedRowPresent(seed_factions.py)` |
+| 6 | Greeting & Disposition Hooks | rules | — | L0 · `minCount(greetingHooks ≥ 5)`, `entriesHaveFields(greetingHooks: tier/dialogKey/disposition)`, `wiringContractSound` |
+| 7 | Standing UI | rules | — | L0 · `fieldsPopulated(standingUi: widget/format/anchor)` |
+| 8 | Heraldry Icon | gallery (4) | `T_<slug>_Sigil`, `T_<slug>_Emblem_Friendly`, `T_<slug>_Emblem_Honored`, `T_<slug>_Emblem_Exalted` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 9 | Localization | checklist | — | L0 · `minCount(keys ≥ 1)` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSFactionRepTest)` |
+| 11 | UE Packaging | manifest | `DT_Factions`, `DT_FactionReputation`, `DT_FactionDialogue`, `T_<slug>_Sigil`, `WBP_FactionRepBar`, `WBP_FactionTierToast`, `BP_FactionSubsystem_<slug>` | L0 · `minCount(assets ≥ 5)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(UARPGFactionSubsystem)`, `cppSymbolExists(FARPGFactionRow)`, `cppSymbolExists(FARPGFactionReputationRow)`, `seedRowPresent(seed_factions.py)` |
 
 ## UE wiring
 - **C++ symbols (checked via `cppSymbolExists`):** `UARPGFactionSubsystem` (World Subsystem; `EvaluateTier` / `AddRepPoints` / `GetRepTier`, `RepTierChanged` delegate), `FARPGFactionRow`, `FARPGFactionReputationRow`. Also referenced: `UARPGVendorComponent.ComputeFinalPrice` (discount consumer), `UARPGDialogComponent.SelectGreeting(repTier)`, `AARPGNPCActor.SetHostile`.

@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 `minLength` brief ≥ 300 chars |
-| 2 | Trigger & Progress | rules | — | L0 `fieldsPopulated` (gameplayEvent/progressMetric/threshold/guard) + L2 `cppSymbolExists` UARPGAchievementSubsystem |
-| 3 | Hidden / Visible | rules | — | L0 `fieldsPopulated` (state/spoilerPolicy/unlockReveal) |
-| 4 | Reward Binding | rules | GE_Achievement_\<name\> | L0 `minCount` ≥1 reward link + L2 `cppSymbolExists` UARPGAchievementSubsystem, `seedRowPresent` seed_achievements.py |
-| 5 | Platform Spec | rules | — | L0 `fieldsPopulated` (steam/psn/xbox) |
-| 6 | Icon 2D Art | gallery | T_\<name\>_AchievementIcon | L1 `selected` (badge icon) |
-| 7 | Unlock Toast | rules | — | L0 `fieldsPopulated` (widget/format/anchor/duration) |
-| 8 | Anti-Cheat / Validation | rules | — | L0 `fieldsPopulated` + L2 `cppSymbolExists` UARPGAchievementSubsystem |
-| 9 | Telemetry | rules | — | L0 `fieldsPopulated` (events/metric) + L2 `cppSymbolExists` UARPGTelemetrySubsystem |
-| 10 | Localization | checklist | — | L0 `minCount` ≥1 loc key |
-| 11 | Test Gate | checklist | — | L3 `runtimeDeferred` VSAchievementTest |
-| 12 | UE Packaging | manifest | DT_Achievements, GE_Achievement_\<name\>, T_\<name\>_AchievementIcon, WBP_AchievementToast, SC_AchievementUnlock | L0 `minCount` ≥2 + L2 `cppSymbolExists` UARPGAchievementSubsystem & FARPGAchievementRow, `seedRowPresent` seed_achievements.py |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Trigger & Progress | rules | — | L0 · `fieldsPopulated(triggerProgress: gameplayEvent/progressMetric/threshold/guard)`, `wiringContractSound(triggerProgress)` · L2 `cppSymbolExists(UARPGAchievementSubsystem)` |
+| 3 | Hidden / Visible | rules | — | L0 · `fieldsPopulated(visibility: state/spoilerPolicy/unlockReveal)` |
+| 4 | Reward Binding | rules | `GE_Achievement_<slug>` | L0 · `minCount(links ≥ 1)`, `linksResolve`, `wiringContractSound(reward)` · L2 `cppSymbolExists(UARPGAchievementSubsystem)`, `seedRowPresent(seed_achievements.py)` |
+| 5 | Platform Spec | rules | — | L0 · `fieldsPopulated(platform: steam/psn/xbox)`, `wiringContractSound(platform)` |
+| 6 | Icon 2D Art | gallery (4) | `T_<slug>_AchievementIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 7 | Unlock Toast | rules | — | L0 · `fieldsPopulated(toast: widget/format/anchor/duration)`, `wiringContractSound(toast)` |
+| 8 | Anti-Cheat / Validation | rules | — | L0 · `fieldsPopulated(antiCheat: authorityModel/idempotencyGuard/auditLog)`, `wiringContractSound(antiCheat)` · L2 `cppSymbolExists(UARPGAchievementSubsystem)` |
+| 9 | Telemetry | rules | — | L0 · `fieldsPopulated(telemetry: events/metric)`, `wiringContractSound(telemetry)` · L2 `cppSymbolExists(UARPGTelemetrySubsystem)` |
+| 10 | Localization | checklist | — | L0 · `minCount(keys ≥ 1)` |
+| 11 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSAchievementTest)` |
+| 12 | UE Packaging | manifest | `DT_Achievements`, `GE_Achievement_<slug>`, `T_<slug>_AchievementIcon`, `WBP_AchievementToast`, `SC_AchievementUnlock` | L0 · `minCount(assets ≥ 2)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGAchievementSubsystem)`, `cppSymbolExists(FARPGAchievementRow)`, `seedRowPresent(seed_achievements.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UARPGAchievementSubsystem` (steps 2, 4, 8, 12 — server-only, `HasAuthority()`), `FARPGAchievementRow` (step 12), `UARPGTelemetrySubsystem` (step 9).

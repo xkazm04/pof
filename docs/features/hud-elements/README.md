@@ -10,16 +10,16 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Data Binding | schema | `WBP_HudHealthBar`, `DT_HUDElements` | L0 + L2 · `fieldsPopulated(source/format/anchor)`; `cppSymbolExists` `UARPGAttributeSet`, `AARPGHUD` |
-| 3 | State Logic | rules | — | L0 · `fieldsPopulated(states/transitions/lowHealthThreshold)` |
-| 4 | Wireframe | gallery | `T_<slug>_WF_Standard/_LowHealth/_WithShield` | L1 · `selected` |
-| 5 | Icon 2D Art | gallery | `T_<slug>_Icon_Heart/_Shield/_Skull/_Regen` | L1 · `selected` |
-| 6 | Animation | checklist | — | L0 · `minCount(animChecks, ≥4)` |
-| 7 | Accessibility | checklist | — | L0 · `minCount(a11yChecks, ≥4)` (art-icon-a11y) |
-| 8 | Localization | checklist | — | L0 · `minCount(l10nChecks, ≥3)` |
-| 9 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSHUDElementTest)` |
-| 10 | UE Packaging | manifest | `WBP_<slug>`, `DT_HUDElements::<slug>`, `T_<slug>_Fill_*`, `T_<slug>_ShieldOverlay` | L0 + L2 · `minCount(assets, ≥2)`; `cppSymbolExists` ×2 + `seedRowPresent(seed_hud_elements.py)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Data Binding | schema | `WBP_Hud<slug>`, `DT_HUDElements` | L0 · `fieldsPopulated(dataBinding: source/format/anchor)`, `linksResolve`, `wiringContractSound(dataBinding)` · L2 `cppSymbolExists(UARPGAttributeSet)`, `cppSymbolExists(AARPGHUD)` |
+| 3 | State Logic | rules | — | L0 · `fieldsPopulated(stateLogic: states/transitions/lowHealthThreshold)`, `descendingSeries(stateLogic)` |
+| 4 | Wireframe | gallery (3) | `T_<slug>_WF_Standard`, `T_<slug>_WF_LowHealth`, `T_<slug>_WF_WithShield` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 5 | Icon 2D Art | gallery (4) | `T_<slug>_Icon_Heart`, `T_<slug>_Icon_Shield`, `T_<slug>_Icon_Skull`, `T_<slug>_Icon_Regen` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 6 | Animation | checklist | — | L0 · `minCount(animChecks ≥ 4)` |
+| 7 | Accessibility | checklist | — | L0 · `minCount(a11yChecks ≥ 4)` |
+| 8 | Localization | checklist | — | L0 · `minCount(l10nChecks ≥ 3)` |
+| 9 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSHUDFunctionalTest)` |
+| 10 | UE Packaging | manifest | `WBP_Hud<slug>`, `DT_HUDElements`, `T_<slug>_Fill_Full`, `T_<slug>_Fill_Low`, `T_<slug>_Fill_Critical`, `T_<slug>_ShieldOverlay` | L0 · `minCount(assets ≥ 2)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(UARPGAttributeSet)`, `cppSymbolExists(AARPGHUD)`, `seedRowPresent(seed_hud_elements.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UARPGAttributeSet` (Health/MaxHealth/EnergyShield attributes), `AARPGHUD` (HUD class that creates and owns the widget), `UARPGAbilitySystemComponent` (attribute source).

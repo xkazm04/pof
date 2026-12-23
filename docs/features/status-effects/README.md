@@ -10,12 +10,12 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Effect Logic | rules | `GE_Gen_<name>`, `DT_GeneratedAbilities` | L0 · `fieldsPopulated(effect: tag/magnitude/period/duration/stacking/sourceDamageType/dispellable)` + L2 static |
-| 3 | Balance | balance | — | L0 · `withinPercent(dps, 7.875, ±20%)` |
-| 4 | Icon 2D Art | gallery | `T_<name>_Icon` | L1 · `selected` |
-| 5 | Test Gate | checklist | — | L3 · `runtimeDeferred(VSStatusBurningEffectTest)` |
-| 6 | UE Packaging | manifest | `GE_Gen_`, `T_<name>_Icon`, `DT_GeneratedAbilities`, `NS_<name>_VFX` | L0 · `minCount(assets, ≥3)` + L2 seed |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Effect Logic | rules | `GE_Gen_<slug>`, `DT_GeneratedAbilities` | L0 · `fieldsPopulated(effect: tag/kind/stacking/removal)`, `fieldsRequiredWhen(effect.kind = damage-over-time: magnitude/period/duration/sourceDamageType)`, `linksResolve`, `wiringContractSound(effect)` · L2 `cppSymbolExists(UGE_Gen_<slug>)` |
+| 3 | Balance | balance | — | L0 · `fieldsPopulated(balance: kind)`, `fieldsRequiredWhen(balance.kind = damage-over-time: dps/tierTarget)`, `fieldsRequiredWhen(balance.kind = control: controlBudget)`, `kind = damage-over-time`: `powerWithinTierTarget(balance.dps)`, `statusBalanceEnvelope(Control budget and declared termination mode are valid)` |
+| 4 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 5 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(PoF.StatusBurning.EffectConfig)` |
+| 6 | UE Packaging | manifest | `GE_Gen_<slug>`, `T_<slug>_Icon`, `DT_GeneratedAbilities`, `NS_<slug>_VFX` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` · L2 `seedRowPresent(seed_generated_abilities.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UGE_Gen_Burning` (step 2 — ignite GameplayEffect class compiled in `Source/PoF/Abilities/Generated/`). Runtime dependencies declared: `UARPGAttributeSet` (FireDamage + Health), `ARPGDamageExecution` (damage routing + ailment-chance roll).

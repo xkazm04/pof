@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength('brief', ≥300)` |
-| 2 | Objective Graph | graph | — | L0 · `graphValid('graph')` — reachable + success & fail terminal |
-| 3 | Triggers & World-State | rules | `DA_EmberPact_Conditions` | L0 · `fieldsPopulated('triggers', [start, fail, worldMutation])` |
-| 4 | Rewards | rules | `DA_EmberPact_Rewards` | L0 · `minCount('rewards', ≥1)` |
-| 5 | NPC & Dialog Binding | rules | — | L0 · `minCount('npcs', ≥1)` |
-| 6 | Marker / Tracker UI | rules | `WBP_QuestTracker`, `T_EmberPact_MapIcon` | L0 · `fieldsPopulated('tracker', [widget, format, anchor])` |
-| 7 | Journal / Lore | brief | — | L0 · `minLength('journal', ≥200)` |
-| 8 | Icon 2D Art | gallery | `T_<name>_Icon` | L1 · `selected('selected')` |
-| 9 | Localization | checklist | — | L0 · `minCount('keys', ≥1)` |
-| 10 | Test Gate | checklist | — | L3 · `runtimeDeferred('VSQuestFlowTest')` |
-| 11 | UE Packaging | manifest | `DT_QuestStages_<s>`, `DA_<s>_Conditions`, `DA_<s>_Rewards`, `WBP_QuestTracker`, `T_<s>_Icon` | L0 · `minCount('assets', ≥3)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Objective Graph | graph | — | L0 · `graphValid(graph)` |
+| 3 | Triggers & World-State | rules | `DA_EmberPact_Conditions` | L0 · `fieldsPopulated(triggers: start/fail/worldMutation)` |
+| 4 | Rewards | rules | `DA_EmberPact_Rewards` | L0 · `minCount(rewards ≥ 1)`, `linksResolve`, `wiringContractSound(rewardDetail)` |
+| 5 | NPC & Dialog Binding | rules | — | L0 · `minCount(npcs ≥ 1)`, `linksResolve`, `wiringContractSound` |
+| 6 | Marker / Tracker UI | rules | `WBP_QuestTracker`, `T_EmberPact_MapIcon` | L0 · `fieldsPopulated(tracker: widget/format/anchor)` |
+| 7 | Journal / Lore | brief | — | L0 · `minLength(journal ≥ 200)` |
+| 8 | Icon 2D Art | gallery (4) | `T_EmberPact_Icon` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 9 | Localization | checklist | — | L0 · `minCount(keys ≥ 1)` |
+| 10 | Test Gate | checklist | — | L3 · `automationNameDeclared`, `entityRuntimeDeferred(PoF.Quests.StageFlow)` |
+| 11 | UE Packaging | manifest | `DT_QuestStages_EmberPact`, `DA_EmberPact_Conditions`, `DA_EmberPact_Rewards`, `WBP_QuestTracker`, `T_EmberPact_Icon` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` |
 
 ## UE wiring
 - **C++ symbols:** `AARPGQuestComponent` (player-character quest tracker), `UGameplayAbility_QuestAdvance` (consumes stage GameplayEvents), `FARPGQuestStageRow`, `UARPGAttributeSet.CharacterLevel` (level-≥10 gate), `AARPGWorldStateComponent` (persists world-state tags), `AARPGNPCActor` + `UARPGDialogComponent` (Vael quest-start binding).

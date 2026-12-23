@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Action Mapping | schema | `DA_InputSchemes`, `IMC_Gameplay` | L0 + L2 · `fieldsPopulated(move/attack/dodge/interact/ability1–4)`; `cppSymbolExists(AARPGPlayerController)` |
-| 3 | Context Stack | rules | — | L0 · `fieldsPopulated(gameplay/menu/dialogue)` |
-| 4 | Rebinding UI | rules | `WBP_InputRebind`, `DA_InputSchemes` | L0 + L2 · `fieldsPopulated(widget/conflictCheck/reservedButtons/reset)`; `cppSymbolExists(AARPGPlayerController)` |
-| 5 | Deadzone & Haptics | rules | — | L0 · `fieldsPopulated(deadzone/rumble)` |
-| 6 | Accessibility | checklist | — | L0 · `minCount(checks, ≥3)` (input-a11y) |
-| 7 | Input Glyphs | gallery | `T_<slug>_Glyphs_Atlas` | L1 · `selected(glyphSet)` |
-| 8 | Tutorial Prompts | rules | — | L0 · `fieldsPopulated(promptStyle)` |
-| 9 | Localization | checklist | — | L0 · `minCount(keys, ≥1)` |
-| 10 | Platform Cert | checklist | — | L0 · `minCount(checks, ≥1)` |
-| 11 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSInputRebindTest)` |
-| 12 | UE Packaging | manifest | `DA_InputSchemes_<slug>`, `IMC_Gameplay/Menu/Dialogue_<slug>`, `T_<slug>_Glyphs_Atlas`, `WBP_InputRebind` | L0 + L2 · `minCount(assets, 2)`; `cppSymbolExists(AARPGPlayerController)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Action Mapping | schema | `DA_InputSchemes_<slug>`, `IMC_Gameplay_<slug>` | L0 · `fieldsPopulated(mapping: move/attack/dodge/interact/ability1/ability2/ability3/ability4)`, `wiringContractSound(mapping)` · L2 `cppSymbolExists(AARPGPlayerController)` |
+| 3 | Context Stack | rules | — | L0 · `fieldsPopulated(contexts: gameplay/menu/dialogue)` |
+| 4 | Rebinding UI | rules | `WBP_InputRebind`, `DA_InputSchemes_<slug>` | L0 · `fieldsPopulated(rebinding: widget/conflictCheck/reservedButtons/reset)`, `wiringContractSound(rebinding)` · L2 `cppSymbolExists(AARPGPlayerController)` |
+| 5 | Deadzone & Haptics | rules | — | L0 · `fieldsPopulated(feel: deadzone/rumble)`, `valueWithinDeclaredBand(feel.deadzone)` |
+| 6 | Accessibility | checklist | — | L0 · `minCount(checks ≥ 3)`, `wiringContractSound` |
+| 7 | Input Glyphs | gallery (4) | `T_<slug>_Glyphs_Atlas` | L1, or L4 deferred on a placeholder · `selected(glyphSet)` |
+| 8 | Tutorial Prompts | rules | — | L0 · `fieldsPopulated(tutorial: promptStyle/glyphSource/taughtSequence/pacing)` |
+| 9 | Localization | checklist | — | L0 · `minCount(keys ≥ 1)` |
+| 10 | Platform Cert | checklist | — | L0 · `minCount(checks ≥ 1)` |
+| 11 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSInputRebindTest)` |
+| 12 | UE Packaging | manifest | `DA_InputSchemes_<slug>`, `IMC_Gameplay_<slug>`, `IMC_Menu_<slug>`, `IMC_Dialogue_<slug>`, `WBP_InputRebind` | L0 · `minCount(assets ≥ 2)`, `wiringContractSound` · L2 `cppSymbolExists(AARPGPlayerController)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `AARPGPlayerController` (Enhanced Input owner / rebind host). Also referenced: `UARPGSaveGame` (remap + a11y persistence), `UEnhancedInputLocalPlayerSubsystem::FindConflictingAction`, `AARPGInputRebindConfig::IsRemappable()`.

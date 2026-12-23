@@ -10,16 +10,16 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 `minLength` brief ≥ 300 chars |
-| 2 | Stems & Layers | rules | — | L0 `fieldsPopulated` (stems/layers/mixRules/wiringContract) |
-| 3 | Transitions | rules | — | L0 `fieldsPopulated` (combatEnter/combatExit/beatSyncImplementation/wiringContract) |
-| 4 | Loop & Markers | rules | — | L0 `fieldsPopulated` (loopPoints/transitionMarkers/gridSpec/loopAuthoring) |
-| 5 | Mix & Loudness | balance | — | L0 `withinPercent` integratedLUFS within ±12.5% of −16 LUFS (14–18 LUFS) |
-| 6 | Trigger Binding | rules | — | L0 `fieldsPopulated` (zoneTrigger/arenaTrigger/wiringContract) |
-| 7 | Streaming Budget | rules | — | L0 `fieldsPopulated` (memorySizeMB/streamingPolicy/budgetRules) |
-| 8 | Icon 2D Art | gallery | T_\<name\>_MusicIcon | L1 `selected` (track icon) |
-| 9 | Test Gate | checklist | — | L3 `runtimeDeferred` VSMusicTransitionTest |
-| 10 | UE Packaging | manifest | SC_Music_\<name\>, DT_Music, SW_\<name\>_Stem×6 | L0 `minCount` ≥8 + L2 `seedRowPresent` seed_music.py |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Stems & Layers | rules | — | L0 · `fieldsPopulated(stemsLayers: stems/layers/mixRules/wiringContract)`, `wiringContractSound(stemsLayers)` |
+| 3 | Transitions | rules | — | L0 · `fieldsPopulated(transitions: combatEnter/combatExit/beatSyncImplementation/commitHorizon/wiringContract)`, `responsiveTransitionsCoverTheirWait`, `wiringContractSound(transitions)` |
+| 4 | Loop & Markers | rules | — | L0 · `fieldsPopulated(loopMarkers: loopPoints/transitionMarkers/gridSpec/loopAuthoring)` |
+| 5 | Mix & Loudness | balance | — | L0 · `withinAbsolute(integratedLUFS, -16.0 ± 2.0)`, `valueWithinDeclaredBand(loudness)` |
+| 6 | Trigger Binding | rules | — | L0 · `fieldsPopulated(triggerBinding: zoneTrigger/arenaTrigger/wiringContract)`, `linksResolve`, `wiringContractSound(triggerBinding)` |
+| 7 | Streaming Budget | rules | — | L0 · `fieldsPopulated(streamingBudget: memorySizeMB/streamingPolicy/budgetRules)` |
+| 8 | Icon 2D Art | gallery (4) | `T_<slug>_MusicIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 9 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSMusicTransitionTest)` |
+| 10 | UE Packaging | manifest | `SC_Music_<slug>`, `DT_Music`, `SW_<slug>_StemDrums`, `SW_<slug>_StemStringsLow`, `SW_<slug>_StemStringsHigh`, `SW_<slug>_StemBrassStabs`, `SW_<slug>_StemPercTexture`, `SW_<slug>_StemPadTension`, `T_<slug>_MusicIcon` | L0 · `minCount(assets ≥ 8)`, `linksResolve`, `wiringContractSound` · L2 `seedRowPresent(seed_music.py)` |
 
 ## UE wiring
 - **C++ / runtime:** `UARPGMusicManager` (GameState component) reads `FARPGMusicRow` from `DT_Music`, instantiates `SC_Music_<Slug>` (MetaSound), and drives the `MusicLayer` parameter from `UARPGAttributeSet.CombatIntensity`. Layer transitions fire on GAS `MusicEvent.*` events (CombatStart/CombatEnd/EliteSpawned/BossClimax) broadcast by `AARPGEncounterArena` / `AARPGGameMode`. No `cppSymbolExists` checks in this pipeline.

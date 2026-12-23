@@ -10,16 +10,16 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 `minLength` brief ≥ 300 chars |
-| 2 | Behavior | rules | — | L0 `fieldsPopulated` (emitters/lifetime/spawnRate) |
-| 3 | Mesh / Sprite | gallery | SM_\<name\>_Sprite | L1 `selected` (mesh/sprite candidate) |
-| 4 | Material | gallery | MI_\<name\> | L1 `selected` (material instance) |
-| 5 | Sound Hook | rules | — | L0 `fieldsPopulated` (cues/animNotifyBinding) |
-| 6 | GPU / LOD Budget | balance | — | L0 `withinPercent` `gpuBudget.gpuMs` (the charted bar) within ±15% of 0.48 ms |
-| 7 | Variants | gallery | NS_\<name\>_Small/Med/Large | L1 `selected` (variant candidate) |
-| 8 | Icon 2D Art | gallery | T_\<name\>_Icon | L1 `selected` (icon candidate) |
-| 9 | Test Gate | checklist | — | L3 `runtimeDeferred` VSVFXPerfTest (RHI+Gemini) |
-| 10 | UE Packaging | manifest | NS_\<name\>, NS_\<name\>_Small/Med/Large, MI_\<name\>, SM_\<name\>_Sprite, DT_VFX | L0 `minCount` ≥2 + L2 `cppSymbolExists` UNiagaraComponent, `seedRowPresent` seed_vfx.py |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Behavior | rules | — | L0 · `fieldsPopulated(behavior: emitters/lifetime/spawnRate)`, `wiringContractSound` |
+| 3 | Mesh / Sprite | gallery (4) | `SM_<slug>_Sprite` | L1, or L4 deferred on a placeholder · `selected(selectedAsset)` |
+| 4 | Material | gallery (4) | `MI_<slug>` | L1, or L4 deferred on a placeholder · `selected(selectedMaterial)` |
+| 5 | Sound Hook | rules | — | L0 · `fieldsPopulated(soundHook: cues/animNotifyBinding)` |
+| 6 | GPU / LOD Budget | balance | — | L0 · `budgetWithinCap(gpuBudget)`, `descendingSeries(gpuBudget.lodTiers)`, `atMost(gpuBudget.gpuMs ≤ 0.552)`, `wiringContractSound` |
+| 7 | Variants | gallery (3) | `NS_<slug>_Small`, `NS_<slug>_Med`, `NS_<slug>_Large` | L1, or L4 deferred on a placeholder · `selected(selectedVariant)` |
+| 8 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `selected(selectedIcon)` |
+| 9 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSVFXPerfTest)` |
+| 10 | UE Packaging | manifest | `NS_<slug>`, `NS_<slug>_Small`, `NS_<slug>_Med`, `NS_<slug>_Large`, `MI_<slug>`, `SM_<slug>_Sprite`, `DT_VFX` | L0 · `minCount(assets ≥ 2)`, `wiringContractSound` · L2 `cppSymbolExists(UNiagaraComponent)`, `seedRowPresent(seed_vfx.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UNiagaraComponent` (step 10).

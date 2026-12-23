@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Encounter Layout | rules | — | L0 · `fieldsPopulated(extentCm/elevated/highGround/tacticalPoints/coverPoints)`; L2 `cppSymbolExists(AARPGEncounterArena)` |
-| 3 | Waves & Spawns | rules | — | L0 · `fieldsPopulated(areaLevel/waveCount/waveDetails)` |
-| 4 | Win/Loss Rules | rules | — | L0 · `fieldsPopulated(winCondition/lossCondition/failSafe)` |
-| 5 | Hazards | rules | — | L0 · `fieldsPopulated(hazardList/wiringContract)` |
-| 6 | Balance | balance | — | L0 · `withinPercent(derivedThreatScore, 100, ±10%)` |
-| 7 | 3D / Terrain | gallery | `SM_<slug>_Floor/Wall/Pillar` | L1 · `selected(mesh)` |
-| 8 | Material | rules | `MI_WeatheredStone_Floor/Wall/Pillar` | L0 · `minCount(links, 1)` |
-| 9 | Ambient / Audio | rules | — | L0 · `minLength(audio, ≥100)` |
-| 10 | Icon 2D Art | gallery | `T_<slug>_Icon_A..D` | L1 · `selected` |
-| 11 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSArenaSliceRulesTest)` |
-| 12 | UE Packaging | manifest | `AARPGEncounterArena`, `ASpawnVolume`, `AARPGCoverPoint ×4`, `AARPGEnvironmentalHazard`, `GE_Hazard_FireFloor`, `GE_Mod_ExtraFast`, `MI_WeatheredStone_*` | L0 · `minCount(assets, 3)`; L2 `cppSymbolExists(AARPGEncounterArena)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Encounter Layout | rules | — | L0 · `fieldsPopulated(layout: extentCm/elevatedThresholdCm/highGroundThresholdCm/tacticalPoints/coverPoints)`, `wiringContractSound(layout)` · L2 `cppSymbolExists(AARPGEncounterArena)` |
+| 3 | Waves & Spawns | rules | — | L0 · `fieldsPopulated(waves: areaLevel/waveCount/waveDetails)`, `linksResolve`, `wiringContractSound(waves)` |
+| 4 | Win/Loss Rules | rules | — | L0 · `fieldsPopulated(winLoss: winCondition/lossCondition/failSafe)`, `wiringContractSound(winLoss)` |
+| 5 | Hazards | rules | — | L0 · `fieldsPopulated(hazards: hazardList/wiringContract)`, `wiringContractSound(hazards)` |
+| 6 | Balance | balance | — | L0 · `powerWithinTierTarget(derivedThreatScore)`, `arithmeticReconciles(balance)` |
+| 7 | 3D / Terrain | gallery (3) | `SM_<slug>_Floor`, `SM_<slug>_Wall`, `SM_<slug>_Pillar` | L1, or L4 deferred on a placeholder · `selected(mesh)` |
+| 8 | Material | rules | `MI_WeatheredStone_Floor`, `MI_WeatheredStone_Wall`, `MI_WeatheredStone_Pillar` | L0 · `fieldsPopulated(materials: surfaceFamily/mapping/physicalSurface)`, `minCount(links ≥ 1)`, `linksResolve` |
+| 9 | Ambient / Audio | brief | — | L0 · `minLength(audio ≥ 100)` |
+| 10 | Icon 2D Art | gallery (4) | `T_<slug>_Icon_A`, `T_<slug>_Icon_B`, `T_<slug>_Icon_C`, `T_<slug>_Icon_D` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 11 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSArenaSetupTest)` |
+| 12 | UE Packaging | manifest | `ASpawnVolume`, `GE_Hazard_FireFloor`, `GE_Mod_ExtraFast`, `MI_WeatheredStone_Floor`, `MI_WeatheredStone_Pillar`, `T_<slug>_Icon_A`, `DT_AttributeDefaults`, `VSArenaSetupTest` | L0 · `minCount(assets ≥ 3)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(AARPGEncounterArena)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `AARPGEncounterArena` (arena actor, `LevelDesign.h` — `FArenaTacticalPoint`, `EArenaTier`, `ScanArena`). Wiring contracts also reference `AARPGCoverPoint`, `ASpawnVolume` (`FSpawnWaveConfig`, `bWaitForKillsBeforeNextWave`), `AARPGEncounterVolume` (`EEncounterPosition`), `AARPGEnvironmentalHazard` (`EHazardType`, `DamageEffect`, `bAIAvoidance`).

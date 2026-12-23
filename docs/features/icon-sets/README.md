@@ -10,13 +10,13 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Family Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Taxonomy | rules | — | L0 · `fieldsPopulated(members/naming/count)` |
-| 3 | Icon 2D Art | gallery | `T_<slug>_Atlas` | L1 · `selected` |
-| 4 | Accessibility | checklist | — | L0 · `minCount(checks, 3)` |
-| 5 | Atlas | rules | `T_<slug>_Atlas` | L0 · `fieldsPopulated(texture/packing/gutter/slots)` — presence only, no image is read |
-| 6 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSIconSetAtlasTest)` |
-| 7 | UE Packaging | manifest | `T_<slug>_Atlas`, `MI_HUDIconSheet_<slug>`, `DT_IconSets::<slug>` | L0 + L2 · `minCount(assets, 3)`; `cppSymbolExists(FIconSetRow)` + `seedRowPresent(seed_icon_sets.py)` |
+| 1 | Family Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Taxonomy | rules | — | L0 · `fieldsPopulated(taxonomy: members/naming/count)` |
+| 3 | Icon 2D Art | gallery (4) | `T_<slug>_Atlas` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 4 | Accessibility | checklist | — | L0 · `minCount(checks ≥ 3)` |
+| 5 | Atlas | rules | `T_<slug>_Atlas` | L0 · `fieldsPopulated(atlas: texture/packing/gutter/slots)`, `wiringContractSound(atlas)` |
+| 6 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSIconSetAtlasTest)` |
+| 7 | UE Packaging | manifest | `T_<slug>_Atlas`, `MI_HUDIconSheet_<slug>`, `DT_IconSets` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` · L2 `cppSymbolExists(FIconSetRow)`, `seedRowPresent(seed_icon_sets.py)` |
 
 ## UE wiring
 - **C++ symbol** (`cppSymbolExists`): `FIconSetRow` (icon-set row struct, holds `AtlasU`/`AtlasV` cell indices).

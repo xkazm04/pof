@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Inventory Pool | rules | `DT_VendorInventory` | L0 · `minCount(stock, ≥1)` + L2 statics |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Inventory Pool | rules | `DT_VendorInventory` | L0 · `minCount(stock ≥ 1)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(FARPGVendorInventoryRow)`, `seedRowPresent(seed_vendor_inventory.py)` |
 | 3 | Pricing & Restock | rules | — | L0 · `fieldsPopulated(pricing: markupPct/buybackPct/restockHours)` |
-| 4 | Reputation Modifiers | rules | — | L0 · `fieldsPopulated(repMods: repTier/discountCurve)` |
-| 5 | Buy/Sell/Repair | rules | `DT_Currencies` | L0 · `fieldsPopulated(services: buy/sell/repair)` + L2 statics |
-| 6 | Economy Sim | balance | — | L0 · `withinPercent(marginPct, 30, ±20%)` |
+| 4 | Reputation Modifiers | rules | — | L0 · `fieldsPopulated(repMods: repTier/discountCurve)`, `linksResolve`, `wiringContractSound(repMods)` |
+| 5 | Buy/Sell/Repair | rules | `DT_Currencies` | L0 · `fieldsPopulated(services: buy/sell/repair)`, `linksResolve`, `wiringContractSound(services)` · L2 `cppSymbolExists(UARPGVendorComponent)`, `cppSymbolExists(UARPGCurrencySubsystem)` |
+| 6 | Economy Sim | balance | — | L0 · `powerWithinTierTarget(economySim.marginPct)`, `withinPercent(marginPct, 30 ± 20%)` |
 | 7 | Shop UI | rules | — | L0 · `fieldsPopulated(shopUi: widget/format/anchor)` |
-| 8 | Icon 2D Art | gallery | `T_<name>_Icon` | L1 · `selected` |
-| 9 | Localization | checklist | — | L0 · `minCount(keys, ≥1)` |
-| 10 | Test Gate | checklist | — | L3 · `runtimeDeferred(VSVendorTransactionTest)` |
-| 11 | UE Packaging | manifest | `DT_VendorInventory`, `T_`, `WBP_VendorShop`, `BP_Vendor_`, `DT_Currencies` | L0 · `minCount(assets, ≥3)` + L2 statics |
+| 8 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 9 | Localization | checklist | — | L0 · `minCount(keys ≥ 1)` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSVendorTransactionTest)` |
+| 11 | UE Packaging | manifest | `DT_VendorInventory`, `T_<slug>_Icon`, `WBP_VendorShop`, `BP_Vendor_<slug>`, `DT_Currencies` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGVendorComponent)`, `cppSymbolExists(FARPGVendorInventoryRow)`, `seedRowPresent(seed_vendor_inventory.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `FARPGVendorInventoryRow` (steps 2/11), `UARPGVendorComponent` (steps 5/11), `UARPGCurrencySubsystem` (step 5). Vendor is `BP_Vendor_<name>` (an `AARPGNPCActor`); UI is `WBP_VendorShop` (5-col grid); reputation via `UARPGFactionSubsystem::GetRepTier`.

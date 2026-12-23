@@ -10,16 +10,16 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Surface Type | schema | — | L0 · `fieldsPopulated(class/physicsPreset/footstepCue/decalResponse)` |
-| 3 | Shader Graph | rules | `M_ARPG_Surface_Master` | L0 · `fieldsPopulated(masterPath/exposedPins/restrictions)` |
-| 4 | Parameters | schema | — | L0 · `fieldsPopulated(BaseColorTint/TilingScale/WearAmount/RoughnessMultiplier/EmissiveStrength)` |
-| 5 | Maps | gallery | `T_<slug>_albedo/normal/orm` | L1 · `selected` |
-| 6 | LOD/Perf Budget | balance | — | L0 · `withinPercent(instructionCount, 200, ±20%)` |
-| 7 | Instance Library | rules | `MI_<slug>` | L0 · `fieldsPopulated(instancePath/parentMaterial/recipe)` |
-| 8 | Icon 2D Art | gallery | `T_<slug>_Icon` | L1 · `selected` |
-| 9 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSMasterMaterialInstanceTest)` |
-| 10 | UE Packaging | manifest | `MI_<slug>`, `T_<slug>_albedo/normal/orm`, `DA_<slug>_MaterialSpec` | L0 · inline `minCount(assets, 3)`; L2 `cppSymbolExists(FARPGSurfaceMaterialDef)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Surface Type | schema | — | L0 · `fieldsPopulated(surfaceType: class/physicsPreset/footstepCue/decalResponse)` |
+| 3 | Shader Graph | rules | `M_ARPG_Surface_Master` | L0 · `fieldsPopulated(shaderGraph: masterPath/exposedPins/restrictions)`, `wiringContractSound(shaderGraph)` |
+| 4 | Parameters | schema | — | L0 · `fieldsPopulated(params: BaseColorTint/TilingScale/WearAmount/RoughnessMultiplier/EmissiveStrength)` |
+| 5 | Maps | gallery (4) | `T_<slug>_albedo`, `T_<slug>_normal`, `T_<slug>_orm` | L1, or L4 deferred on a placeholder · `wiringContractSound`, `selected(selected)` |
+| 6 | LOD/Perf Budget | balance | — | L0 · `budgetWithinCap(perfBudget)`, `atMost(instructionCount ≤ 240)` |
+| 7 | Instance Library | rules | `MI_<slug>` | L0 · `fieldsPopulated(instanceLibrary: instancePath/parentMaterial/recipe)`, `wiringContractSound(instanceLibrary)` |
+| 8 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 9 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(PoF.Materials.ArenaMasters)` |
+| 10 | UE Packaging | manifest | `MI_<slug>`, `T_<slug>_albedo`, `T_<slug>_normal`, `T_<slug>_orm` | L0 · an inline check (assets ≥ 3), `wiringContractSound` · L2 `cppSymbolExists(FARPGSurfaceMaterialDef)` |
 
 ## UE wiring
 - **C++ symbol** (`cppSymbolExists`): `FARPGSurfaceMaterialDef` (surface-material definition struct in `ARPGEnvironmentMaterialSet.h`).

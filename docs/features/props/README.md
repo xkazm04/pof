@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Interaction | rules | — | L0 · `fieldsPopulated(interaction: interactType/triggerCondition/prompt/healthThreshold)` |
-| 3 | 3D & LODs | gallery | `SM_<name>`, `GC_<name>` | L1 · `selected` |
-| 4 | Collision & Physics | rules | — | L0 · `fieldsPopulated(physics: collisionPreset/massKg/chaosEnabled)` |
-| 5 | Material | rules | `MI_<name>` | L0 · `fieldsPopulated(material: instance/parentMaterial/parameters)` |
-| 6 | Destruction States | rules | — | L0 · `fieldsPopulated(destructionStates: intact/damaged/destroyed)` |
-| 7 | Loot on Destroy | rules | — | L0 · `minCount(links, ≥1)` + L2 static |
-| 8 | VFX / Audio | rules | — | L0 · `fieldsPopulated(vfxAudio: destructionVfx/openAudio/impactAudio)` |
-| 9 | Icon 2D Art | gallery | `T_<name>_Icon` | L1 · `selected` |
-| 10 | Test Gate | checklist | — | L3 · `runtimeDeferred(VSPropInteractTest)` |
-| 11 | UE Packaging | manifest | `SM_`, `GC_`, `BP_`, `MI_`, `A_<name>_Open`, `NS_<name>_Destroy` | L0 · `minCount(assets, ≥4)` + L2 statics |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Interaction | rules | — | L0 · `fieldsPopulated(interaction: interactType/triggerCondition/prompt/healthThreshold)`, `wiringContractSound(interaction)` |
+| 3 | 3D & LODs | gallery (4) | `SM_<slug>`, `GC_<slug>` | L1, or L4 deferred on a placeholder · `descendingSeries(triBudget)`, `selected(selected)` |
+| 4 | Collision & Physics | rules | — | L0 · `fieldsPopulated(physics: collisionPreset/massKg/chaosEnabled)`, `wiringContractSound(physics)` |
+| 5 | Material | rules | `MI_<slug>` | L0 · `fieldsPopulated(material: instance/parentMaterial/parameters)`, `linksResolve`, `wiringContractSound(material)` |
+| 6 | Destruction States | rules | — | L0 · `fieldsPopulated(destructionStates: intact/damaged/destroyed)`, `wiringContractSound(destructionStates)` |
+| 7 | Loot on Destroy | rules | — | L0 · `fieldsPopulated(lootOnDestroy: lootTable/ilvlSource/dropCount)`, `minCount(links ≥ 1)`, `linksResolve`, `wiringContractSound(lootOnDestroy)` · L2 `cppSymbolExists(UARPGLootDropComponent)` |
+| 8 | VFX / Audio | rules | — | L0 · `fieldsPopulated(vfxAudio: destructionVfx/openAudio/impactAudio)`, `linksResolve`, `wiringContractSound(vfxAudio)` |
+| 9 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSPropInteractTest)` |
+| 11 | UE Packaging | manifest | `SM_<slug>`, `GC_<slug>`, `BP_<slug>`, `MI_<slug>`, `A_<slug>_Open`, `NS_<slug>_Destroy` | L0 · `minCount(assets ≥ 4)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(AARPGDestructibleActor)`, `cppSymbolExists(UARPGLootDropComponent)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UARPGLootDropComponent` (step 7, `Source/PoF/Loot/`), `AARPGDestructibleActor` + `UARPGLootDropComponent` (step 11, `Source/PoF/Physics/` + `Source/PoF/Loot/`). `BP_ReinforcedCrate` extends `AARPGDestructibleActor`; Chaos `GeometryCollection` (`GC_ReinforcedCrate`) authored separately from the `SM` LOD0 source.

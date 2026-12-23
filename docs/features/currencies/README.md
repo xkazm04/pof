@@ -12,13 +12,13 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 `minLength` brief ≥ 300 chars |
-| 2 | Economy Rules | rules | DT_Currencies | L0 `fieldsPopulated` (kind/faucets/sinks/cap/conversionNote) + L2 `cppSymbolExists` FARPGCurrencyDef |
-| 3 | Balance | balance | — | L0 `withinPercent` faucet/sink ratio within ±15% of 100 |
-| 4 | Icon 2D Art | gallery | T_\<name\>_Icon | L1 `selected` (currency icon) |
-| 5 | Wallet UI Integration | rules | WBP_Wallet | L0 `fieldsPopulated` (widget/format/position/hudBinding) |
-| 6 | Test Gate | checklist | — | L3 `runtimeDeferred` VSCurrencyWalletTest |
-| 7 | UE Packaging | manifest | DT_Currencies, T_\<name\>_Icon, WBP_Wallet, UARPGWalletComponent | L0 `minCount` ≥4 + L2 `cppSymbolExists` FARPGCurrencyDef |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Economy Rules | rules | `DT_Currencies` | L0 · `fieldsPopulated(rules: kind/faucets/sinks/cap/conversionNote)`, `wiringContractSound(rules)` · L2 `cppSymbolExists(FARPGCurrencyDef)` |
+| 3 | Balance | balance | — | L0 · `faucetSinkBalanced(balance)` |
+| 4 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 5 | Wallet UI Integration | rules | `WBP_Wallet` | L0 · `fieldsPopulated(ui: widget/format/position/hudBinding)`, `wiringContractSound(ui)` |
+| 6 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(PoF.Currency.WalletRules)` |
+| 7 | UE Packaging | manifest | `DT_Currencies`, `T_<slug>_Icon`, `WBP_Wallet` | L0 · `minCount(assets ≥ 4)`, `wiringContractSound` · L2 `cppSymbolExists(FARPGCurrencyDef)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `FARPGCurrencyDef` (steps 2 & 7).

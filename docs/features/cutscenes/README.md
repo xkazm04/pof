@@ -10,19 +10,19 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength('brief', ≥300)` |
-| 2 | Beat Sheet & Shot List | rules | — | L0 · `minCount('beats', ≥1)` |
-| 3 | Blocking / Body Anim | checklist | — | L0 · `minCount('blockingChecks', ≥1)` |
-| 4 | Facial / Lipsync | checklist | — | L0 · `minCount('facialChecks', ≥1)` |
-| 5 | Lighting | rules | — | L0 · `fieldsPopulated('lighting', [globalSetup, beatSetups])` |
-| 6 | VFX | rules | `NS_FireImpactBurst` (from vfx) | L0 · `fieldsPopulated('vfx', [systems, wiringContract])` |
-| 7 | Music & SFX | rules | `SC_Prologue_*` audio | L0 · `fieldsPopulated('musicSfx', [music, ambience, sfxCues, wiringContract])` |
-| 8 | VO | checklist | — | L0 · `minCount('voChecks', ≥1)` |
-| 9 | Subtitles & Loc | checklist | — | L0 · `minCount('subtitleChecks', ≥1)` |
-| 10 | Skip / Replay Rules | rules | `WBP_CinematicSkipPrompt` | L0 · `fieldsPopulated('skipReplay', [skipGraceWindowSecs, skipInput, skipBehavior, replayAvailability, noRetrigger])` |
-| 11 | Icon 2D Art | gallery | `T_<name>_CinematicIcon` | L1 · `selected('selected')` |
-| 12 | Test Gate | checklist | — | L3 · `runtimeDeferred('VSCutsceneTimingTest')` |
-| 13 | UE Packaging | manifest | `LS_<s>`, `T_<s>_CinematicIcon`, `V_PP_<s>_Cinematic`, `NS_<s>_AshFall`, `NS_<s>_RubbleDust`, `SC_<s>_WindEmbers`, `SC_<s>_DistantCollapse`, `WBP_CinematicSkipPrompt` | L0 · `minCount('assets', ≥3)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Beat Sheet & Shot List | rules | — | L0 · `minCount(beats ≥ 1)`, `entriesHaveFields(beats: index/tcIn/tcOut/shot/event)`, `linksResolve`, `wiringContractSound` |
+| 3 | Blocking / Body Anim | checklist | — | L0 · `minCount(blockingChecks ≥ 1)` |
+| 4 | Facial / Lipsync | checklist | — | L0 · `minCount(facialChecks ≥ 1)` |
+| 5 | Lighting | rules | — | L0 · `fieldsPopulated(lighting: globalSetup/beatSetups)` |
+| 6 | VFX | rules | — | L0 · `fieldsPopulated(vfx: systems/wiringContract)`, `linksResolve`, `wiringContractSound(vfx)` |
+| 7 | Music & SFX | rules | — | L0 · `fieldsPopulated(musicSfx: music/ambience/sfxCues/wiringContract)`, `linksResolve`, `wiringContractSound(musicSfx)` |
+| 8 | VO | checklist | — | L0 · `minCount(voChecks ≥ 1)` |
+| 9 | Subtitles & Loc | checklist | — | L0 · `minCount(subtitleChecks ≥ 1)` |
+| 10 | Skip / Replay Rules | rules | — | L0 · `fieldsPopulated(skipReplay: skipGraceWindowSecs/skipInput/skipBehavior/replayAvailability/noRetrigger)`, `wiringContractSound(skipReplay)` |
+| 11 | Icon 2D Art | gallery (4) | `T_<slug>_CinematicIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 12 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSCutsceneTimingTest)` |
+| 13 | UE Packaging | manifest | `LS_<slug>`, `T_<slug>_CinematicIcon`, `V_PP_<slug>_Cinematic`, `NS_<slug>_AshFall`, `NS_<slug>_RubbleDust`, `SC_<slug>_WindEmbers`, `SC_<slug>_DistantCollapse`, `WBP_CinematicSkipPrompt` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` |
 
 ## UE wiring
 - **C++ symbols:** `UARPGCinematicComponent` (on PlayerController/GameMode; `PlayCutscene` / `SkipCutscene` / `ReplayCutscene` / `NotifyBeat`; the shared cinematic component — no per-cutscene C++ symbol is invented, so step 13 deliberately omits `cppSymbolExists`).

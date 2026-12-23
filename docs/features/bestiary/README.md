@@ -10,18 +10,19 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept & Role | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Lore / Codex | brief | — | L0 · `minLength(lore, ≥200)` |
-| 3 | Stat Block | schema | — | L0 · `fieldsPopulated(health/damage/armor/moveSpeed)`; L2 `cppSymbolExists(AARPGEnemyCharacter)` |
-| 4 | Resistances | schema | — | L0 · `fieldsPopulated(fireRes/iceRes/lightningRes/chaosRes)` |
-| 5 | Monster Rarity | rules | — | L0 · `fieldsPopulated(rarityTier/lifeMultiplier/modifiers)` |
-| 6 | Abilities | rules | — | L0 · `minCount(abilities, 1)` |
-| 7 | AI Behavior | rules | — | L0 · `fieldsPopulated(tree/aggroRange/archetype)` |
-| 8 | Encounter Balance | balance | — | L0 · `withinPercent(threat, 100, ±10%)` |
-| 9 | Concept 2D Art | gallery | `T_<slug>_Concept` | L1 · `selected` |
-| 10 | 3D & Rig | gallery | `SK_<slug>` | L1 · `selected(mesh)` |
-| 11 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSBestiarySpawnTest)` |
-| 12 | UE Packaging | manifest | `DT_Bestiary::<slug>`, `BP_<slug>`, `SK_<slug>`, `BT_<slug>`, `GE_Mod_ExtraFast`, `GE_InitResistances` | L0 · `minCount(assets, 3)`; L2 `cppSymbolExists(AARPGEnemyCharacter)` |
+| 1 | Concept & Role | brief | — | L0 · `minLength(brief ≥ 300)`, `visualBriefWritten` |
+| 2 | Lore / Codex | brief | — | L0 · `minLength(lore ≥ 200)` |
+| 3 | Stat Block | schema | — | L0 · `fieldsPopulated(stats: health/damage/armor/moveSpeed)`, `keysNumeric(stats)`, `unitsDeclared(stats)`, `wiringContractSound(stats)` · L2 `cppSymbolExists(AARPGEnemyCharacter)` |
+| 4 | Resistances | schema | — | L0 · `resistancesPopulated(resists)`, `wiringContractSound(resists)` |
+| 5 | Monster Rarity | rules | — | L0 · `fieldsPopulated(rarity: rarityTier/lifeMultiplier/modifiers)`, `monsterRarityWithinBands(rarity)`, `wiringContractSound(rarity)` |
+| 6 | Abilities | rules | — | L0 · `minCount(abilities ≥ 1)`, `linksResolve`, `wiringContractSound` |
+| 7 | AI Behavior | rules | — | L0 · `fieldsPopulated(behavior: tree/aggroRange/archetype/attacks/attackSelection/leash)` |
+| 8 | Encounter Balance | balance | — | L0 · `powerWithinTierTarget(threat)` |
+| 9 | Concept 2D Art | gallery (4) | `T_<slug>_Concept` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 10 | 3D & Rig | gallery (3) | `SK_<slug>` | L1, or L4 deferred on a placeholder · `riggedMeshSelected(mesh)` |
+| 11 | Sprite Render | manifest | — | L3 · `spriteSetRendered(sprites)` |
+| 12 | Test Gate | checklist | — | L3 · `automationNameDeclared`, `entityRuntimeDeferred(PoF.Bestiary.Unspecified.ArchetypeConfig)` |
+| 13 | UE Packaging | manifest | `DT_Bestiary`, `BP_<slug>`, `SK_<slug>`, `BT_<slug>`, `GE_Mod_ExtraFast`, `GE_InitResistances` | L0 · `minCount(assets ≥ 3)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(AARPGEnemyCharacter)` |
 
 ## UE wiring
 - **C++ symbol** (`cppSymbolExists`): `AARPGEnemyCharacter` (enemy actor base class).

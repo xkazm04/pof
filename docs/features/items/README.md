@@ -12,17 +12,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE) | Acceptance |
 |---|------|-----------|---------------|------------|
-| 1 | Concept Brief | `brief` | — | L0 · `minLength` (brief ≥ 300 chars) |
-| 2 | Base Type & Rarity | `schema` | `DA_<slug>` | L0 · `fieldsPopulated` (slot/rarity/ilvl/requiredLevel/implicit) · L2 `cppSymbolExists(UARPGItemDefinition)` |
-| 3 | Affixes | `rules` | — | L0 · `fieldsPopulated` (budget/tierTable/illustrativeRareRoll) |
-| 4 | Damage / Implicit | `rules` | — | L0 · `withinPercent` (baseDPS ±30% of 12.5) |
-| 5 | Economy | `balance` | — | L0 · `withinPercent` (pricePowerRatio 0.8–1.2× of 1.0) |
-| 6 | Material | `rules` | `MI_<slug>_Blade`, `T_<slug>_Albedo/Normal/ORM` | L0 · `fieldsPopulated` (surface/parentMaterial/textures); links → `materials::mat-weathered-stone` |
-| 7 | Icon 2D Art | `gallery` (4) | `T_<slug>_Icon_Common/Magic/Rare/Unique` | **L1** · `selected`; links → `icon-sets::iconset-abilities` |
-| 8 | 3D Mesh | `gallery` (3) | `SM_<slug>_LOD0/1/2` | **L1** · `selected` (mesh3dSelected) |
-| 9 | Tooltip / Compare | `rules` | — | L0 · `fieldsPopulated` (displayName/description/compareFields) |
-| 10 | Test Gate | `checklist` | — | **L3** · `runtimeDeferred(VSItemsDefinitionsTest)` · L2 `cppSymbolExists` + `seedRowPresent(author_items.py)` |
-| 11 | UE Packaging | `manifest` | `DA_<slug>`, `DT_Items::<slug>`, 6×`GE_Affix_*`, `GE_Implicit_SwordAccuracy`, `MI_<slug>_Blade`, `SM_<slug>_LOD0`, `T_<slug>_Icon_Rare` | L0 · `minCount` (assets ≥ 3) · L2 `cppSymbolExists` + `seedRowPresent` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Base Type & Rarity | schema | `DA_<slug>` | L0 · `fieldsPopulated(baseType: slot/ilvl/requiredLevel/implicit)`, `rarityOrRolled(baseType)`, `wiringContractSound(baseType)` · L2 `cppSymbolExists(UARPGItemDefinition)` |
+| 3 | Affixes | rules | `GE_Implicit_SwordAccuracy` | L0 · `fieldsRequiredWhen(affixes.rarityMode = rolled: budget/tierTable/illustrativeRareRoll)`, `rarityMode = fixed`: `entriesHaveFields(powers: power/min/max)`, `wiringContractSound(affixes)` |
+| 4 | Damage / Implicit | rules | — | L0 · `fieldsRequiredWhen(damage.slot = Weapon: damageMin/damageMax/attackSpeed)`, `slot = Weapon`: `dpsConsistent(damage)`, `fieldsRequiredWhen(damage.slot = Chest/Helm/OffHand: armor)`, `fieldsPopulated(damage: slot/itemClass/implicit)` |
+| 5 | Economy | balance | — | L0 · `priceRatioWithinBand(pricePowerRatio)`, `sumReconciles(economy.powerScore)` |
+| 6 | Material | rules | `MI_<slug>_Blade`, `T_<slug>_Albedo`, `T_<slug>_Normal`, `T_<slug>_ORM` | L0 · `materialShape(material)`, `linksResolve` |
+| 7 | Icon 2D Art | gallery (4) | `T_<slug>_Icon_Common`, `T_<slug>_Icon_Magic`, `T_<slug>_Icon_Rare`, `T_<slug>_Icon_Unique` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 8 | 3D Mesh | gallery (3) | `SM_<slug>_LOD0`, `SM_<slug>_LOD1`, `SM_<slug>_LOD2` | L1, or L4 deferred on a placeholder · `selected(mesh3dSelected)` |
+| 9 | Tooltip / Compare | rules | — | L0 · `fieldsPopulated(tooltip: displayName/description/compareFields)` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSItemsDefinitionsTest)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGItemDefinition)`, `seedRowPresent(author_items.py)` |
+| 11 | UE Packaging | manifest | `DA_<slug>`, `MI_<slug>_Blade`, `SM_<slug>_LOD0`, `T_<slug>_Icon_Common`, `T_<slug>_Icon_Magic`, `T_<slug>_Icon_Rare`, `T_<slug>_Icon_Unique`, `A_<slug>_Equip`, `NS_<slug>_Use`, `SC_<slug>` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGItemDefinition)`, `seedRowPresent(author_items.py)` |
 
 ## UE wiring
 - **Schema** — `UARPGItemDefinition` (C++), realized as a `DT_Items` row + a `DA_<slug>` data asset.

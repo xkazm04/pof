@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength` brief ≥ 300 chars |
-| 2 | Curve Formula | schema | — | L0 `fieldsPopulated` (formula/base/exponent/softCap) + L2 `cppSymbolExists` FARPGXPCurveRow |
-| 3 | XP Sources | rules | — | L0 `fieldsPopulated` (kills/quests/exploration/scalingNote) |
-| 4 | Reward Schedule | rules | — | L0 `fieldsPopulated` (passivePoints/milestoneUnlocks/ascendancyGates) |
-| 5 | Caps & Catch-up | rules | — | L0 `fieldsPopulated` (softCap/hardCap/catchupMechanics/antiGrind) |
-| 6 | Death Penalty | rules | — | L0 `fieldsPopulated` + L2 `cppSymbolExists` GE_DeathPenaltyXP |
-| 7 | Balance | balance | — | L0 `withinPercent` minutesToNextLevel within ±20% of 45-min target |
-| 8 | Telemetry | rules | — | L0 `fieldsPopulated` (events/sink) |
-| 9 | XP Bar UI | rules | WBP_XPBar, WBP_LevelUpNotification | L0 `fieldsPopulated` (widget/format/position/hudBinding) |
-| 10 | Icon 2D Art | gallery | T_\<name\>_LevelUpIcon | L1 `selected` (progression icon) |
-| 11 | Test Gate | checklist | — | L3 `runtimeDeferred` VSProgressionCurveTest |
-| 12 | UE Packaging | manifest | CT_XPRequirements, GE_AwardXP, GE_DeathPenaltyXP, T_\<name\>_LevelUpIcon, WBP_XPBar, NS_LevelUpBurst | L0 `minCount` ≥4 + L2 `cppSymbolExists` FARPGXPCurveRow, `seedRowPresent` seed_progression_curves.py |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Curve Formula | schema | — | L0 · `fieldsPopulated(curveFormula: formula/base/exponent/softCap)`, `xpGrowthWithinBand(curveFormula)`, `wiringContractSound(curveFormula)` · L2 `cppSymbolExists(FARPGXPCurveRow)` |
+| 3 | XP Sources | rules | — | L0 · `minCount(xpSources ≥ 1)`, `entriesHaveFields(xpSources: source/formula/contribution)`, `wiringContractSound` |
+| 4 | Reward Schedule | rules | — | L0 · `minCount(rewards ≥ 1)`, `entriesHaveFields(rewards: kind/grant/trigger)`, `wiringContractSound` |
+| 5 | Caps & Catch-up | rules | — | L0 · `fieldsPopulated(capsAndCatchup: softCap/hardCap/catchupMechanics/antiGrind)` |
+| 6 | Death Penalty | rules | — | L0 · `fieldsPopulated(deathPenalty: levelBand/xpLoss/floorsAndCaps/sinkRationale)`, `wiringContractSound(deathPenalty)` · L2 `cppSymbolExists(GE_DeathPenaltyXP)` |
+| 7 | Balance | balance | — | L0 · `fieldsPopulated(balance: kind/checkpoint)`, `fieldsRequiredWhen(balance.kind = checkpoint: requiredAmount/ratePerMinute/elapsedMinutes/targetMinutes)`, `arithmeticReconciles(balance)`, `powerWithinTierTarget(balance.elapsedMinutes)` |
+| 8 | Telemetry | rules | — | L0 · `fieldsPopulated(telemetry: events/sink)` |
+| 9 | XP Bar UI | rules | `WBP_XPBar`, `WBP_LevelUpNotification` | L0 · `fieldsPopulated(xpBarUI: widget/format/position/hudBinding)`, `wiringContractSound(xpBarUI)` |
+| 10 | Icon 2D Art | gallery (4) | `T_<slug>_LevelUpIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 11 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSProgressionCurveTest)` |
+| 12 | UE Packaging | manifest | `CT_XPRequirements`, `GE_AwardXP`, `GE_DeathPenaltyXP`, `T_<slug>_LevelUpIcon`, `WBP_XPBar`, `WBP_LevelUpNotification`, `NS_LevelUpBurst` | L0 · `minCount(assets ≥ 4)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(FARPGXPCurveRow)`, `seedRowPresent(seed_progression_curves.py)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `FARPGXPCurveRow` (steps 2, 12), `GE_DeathPenaltyXP` (step 6).

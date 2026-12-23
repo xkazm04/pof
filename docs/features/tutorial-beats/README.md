@@ -10,19 +10,19 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Trigger | rules | — | L0 · `fieldsPopulated(event/condition/resetOn)` |
-| 3 | Lock / Sandbox | rules | — | L0 · `fieldsPopulated(lockedInputs/sandboxScope/branchingEnabled)` |
-| 4 | Step Sequence | rules | — | L0 · `fieldsPopulated(steps/advanceOn/timeoutPerStep)` |
-| 5 | Success / Skip / Fail | rules | — | L0 · `fieldsPopulated(success/skip/fail)` |
-| 6 | Pointer / Highlight 2D | gallery | `T_<slug>_Pointer` | L1 · `selected(pointer)` |
-| 7 | VFX / Audio Cue | rules | — | L0 · `minCount(cues, ≥1)` |
-| 8 | VO | checklist | — | L0 · `minCount(lines, ≥1)` |
-| 9 | Telemetry | rules | — | L0 · `fieldsPopulated(events/comprehensionMetric)` |
-| 10 | Icon 2D Art | gallery | `T_<slug>_Icon` | L1 · `selected` |
-| 11 | Localization | checklist | — | L0 · `minCount(keys, ≥1)` |
-| 12 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSTutorialComprehensionTest)` |
-| 13 | UE Packaging | manifest | `DT_TutorialBeats::<slug>`, `BP_TutorialBeat_<slug>`, `T_<slug>_Pointer`, `T_<slug>_Icon`, `NS_TutorialGlow` | L0 · `minCount(assets, 2)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Trigger | rules | — | L0 · `fieldsPopulated(trigger: event/condition/resetOn)`, `wiringContractSound(trigger)` |
+| 3 | Lock / Sandbox | rules | — | L0 · `fieldsPopulated(sandbox: lockedInputs/sandboxScope/branchingEnabled)`, `wiringContractSound(sandbox)` |
+| 4 | Step Sequence | rules | — | L0 · `fieldsPopulated(sequence: steps/advanceOn/timeoutPerStep)`, `wiringContractSound(sequence)` |
+| 5 | Success / Skip / Fail | rules | — | L0 · `fieldsPopulated(outcomes: success/skip/fail)`, `wiringContractSound(outcomes)` |
+| 6 | Pointer / Highlight 2D | gallery (4) | `T_<slug>_Pointer` | L1, or L4 deferred on a placeholder · `linksResolve`, `wiringContractSound`, `selected(pointer)` |
+| 7 | VFX / Audio Cue | rules | — | L0 · `minCount(cues ≥ 1)`, `entriesHaveFields(cues: id/type/catalog/catalogEntityId)`, `linksResolve`, `wiringContractSound` |
+| 8 | VO | checklist | — | L0 · `minCount(lines ≥ 1)` |
+| 9 | Telemetry | rules | — | L0 · `fieldsPopulated(telemetry: events/comprehensionMetric)`, `wiringContractSound(telemetry)` |
+| 10 | Icon 2D Art | gallery (4) | `T_<slug>_Icon` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 11 | Localization | checklist | — | L0 · `minCount(keys ≥ 1)` |
+| 12 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSTutorialComprehensionTest)` |
+| 13 | UE Packaging | manifest | `DT_TutorialBeats`, `BP_TutorialBeat_<slug>`, `T_<slug>_Pointer`, `T_<slug>_Icon`, `NS_TutorialGlow` | L0 · `minCount(assets ≥ 2)`, `wiringContractSound` |
 
 ## UE wiring
 - **C++ / BP symbols** (in wiring contracts): `AARPGTriggerBox` (`OnBeginOverlap` → `BeginBeat()`), `UARPGInputSandboxSubsystem::LockInputs()`, `UARPGGameplayTagComponent`, `UAbilitySystemComponent` (tag grants), `UARPGTelemetrySubsystem::RecordBeatEvent()`.

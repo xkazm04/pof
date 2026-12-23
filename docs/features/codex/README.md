@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength('brief', ≥300)` |
-| 2 | Lore Body | schema | — | L0 · `minLength('loreBody', ≥400)` |
-| 3 | Cross-References | graph | — | L0 · `graphValid('graph')` — reachable + terminal |
-| 4 | Unlock Rules | rules | `GE_Codex_Unlock_Sundering` | L0 · `fieldsPopulated('unlockRules', [primary, fallback])` |
-| 5 | Spoiler Tagging | rules | `GE_Codex_Spoiler_Sundering_ClassifiedTestimony` | L0 · `fieldsPopulated('spoilerRules', [classifiedTestimonyField, orderFacilityOriginField])` |
-| 6 | Illustration | gallery | `T_<name>_CodexIllustration`, `T_<name>_CodexIcon` | L1 · `selected('selected')` |
-| 7 | Audio Sting | rules | `SC_Codex_Unlock_<name>`, `SC_Codex_SpoilerReveal_<name>` | L0 · `fieldsPopulated('audioSting', [unlockSting, spoilerRevealSting])` |
-| 8 | Accessibility | checklist | — | L0 · `minCount('a11yChecks', ≥1)` |
-| 9 | Localization | checklist | — | L0 · `minCount('locKeys', ≥1)` |
-| 10 | Test Gate | checklist | — | L3 · `runtimeDeferred('VSCodexUnlockTest')` |
-| 11 | UE Packaging | manifest | `DT_Codex::<s>`, `GE_Codex_Unlock_<s>`, `GE_Codex_Spoiler_<s>_ClassifiedTestimony`, `T_<s>_CodexIllustration`, `T_<s>_CodexIcon`, `SC_Codex_Unlock_<s>`, `SC_Codex_SpoilerReveal_<s>` | L0 · `minCount('assets', ≥3)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Lore Body | brief | — | L0 · `minLength(loreBody ≥ LOREDEPTHCHARS)` |
+| 3 | Cross-References | graph | — | L0 · `graphValid(graph)`, `graphNodesResolve(graph)`, `linksResolve`, `wiringContractSound` |
+| 4 | Unlock Rules | rules | — | L0 · `fieldsPopulated(unlockRules: primary/fallback)`, `wiringContractSound(unlockRules)` |
+| 5 | Spoiler Tagging | rules | — | L0 · `minCount(spoilerRules ≥ 1)`, `entriesHaveFields(spoilerRules: field/spoilerTag/gateCondition)`, `wiringContractSound` |
+| 6 | Illustration | gallery (4) | `T_<slug>_CodexIllustration`, `T_<slug>_CodexIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 7 | Audio Sting | rules | `SC_Codex_Unlock_<slug>`, `SC_Codex_SpoilerReveal_<slug>` | L0 · `fieldsPopulated(audioSting: unlockSting/spoilerRevealSting)`, `wiringContractSound(audioSting)` |
+| 8 | Accessibility | checklist | — | L0 · `minCount(a11yChecks ≥ 1)` |
+| 9 | Localization | checklist | — | L0 · `minCount(locKeys ≥ 1)` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSCodexUnlockTest)` |
+| 11 | UE Packaging | manifest | `DT_Codex`, `GE_Codex_Unlock_<slug>`, `GE_Codex_Spoiler_<slug>_ClassifiedTestimony`, `T_<slug>_CodexIllustration`, `T_<slug>_CodexIcon`, `SC_Codex_Unlock_<slug>`, `SC_Codex_SpoilerReveal_<slug>` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` |
 
 ## UE wiring
 - **C++ symbols:** `UARPGCodexComponent` (PlayerController; maintains a `TSet<FName>` of unlocked entry ids, persists to save-game), `FARPGCodexRow`, `AARPGQuestComponent` (`OnStageComplete` drives unlock + spoiler), `ATriggerVolume` (fallback zone-entry unlock).

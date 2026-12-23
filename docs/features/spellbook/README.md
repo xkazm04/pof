@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Effect Logic | rules | `GA_<slug>`, `GE_<slug>_Impact`, `GE_<slug>_ApplyBurning`, `DT_GeneratedAbilities` | L0 · `fieldsPopulated(damageType/baseDamage/manaCost/cooldown/critChancePct/critMulti/onHitIgnite)`; L2 `cppSymbolExists(FARPGAbilityCatalogRow, UARPGGameplayAbility)` |
-| 3 | Targeting | rules | — | L0 · `fieldsPopulated(shape/range/requiresLoS/projectileSpeed)` |
-| 4 | Balance | balance | — | L0 · `withinPercent(sustainedDPS, 19.5, ±20%)` |
-| 5 | Combo / Synergy | rules | — | L0 · `minCount(combos, 2)` |
-| 6 | Animation | checklist | — | L0 · `minCount(checks, 6)` |
-| 7 | VFX | rules | `NS_<slug>_CastGlow`, `NS_<slug>_Projectile`, `NS_FireImpactBurst` (shared) | L0 · `fieldsPopulated(castGlow/projectile/impact)` |
-| 8 | Icon 2D Art | gallery | `T_<slug>_Icon_01..04` | L1 · `selected` |
-| 9 | Applies Status | rules | — | L0 · `fieldsPopulated(statusId/role/trigger)` |
-| 10 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSGenFireballEffectTest)` |
-| 11 | UE Packaging | manifest | `GA_<slug>`, `GE_<slug>_Impact/ApplyBurning/Cooldown`, `T_<slug>_Icon`, `DT_GeneratedAbilities::<slug>`, `NS_*` | L0 · `minCount(assets, 4)`; L2 `cppSymbolExists(UARPGGameplayAbility, FARPGAbilityCatalogRow)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Effect Logic | rules | `GA_<slug>`, `GE_<slug>_Impact`, `GE_<slug>_ApplyBurning`, `DT_GeneratedAbilities` | L0 · `fieldsPopulated(effect: abilityId/activation)`, `minCount(effects ≥ 1)`, `entriesHaveFields(effects: kind/target/value)`, `entryFieldsRequiredWhen(effects)`, `cooldownOrResourceGate(effect)`, `linksResolve`, `wiringContractSound(effect)` · L2 `cppSymbolExists(FARPGAbilityCatalogRow)`, `cppSymbolExists(UARPGGameplayAbility)` |
+| 3 | Targeting | rules | — | L0 · `fieldsPopulated(targeting: shape/range/requiresLoS)`, `fieldsRequiredWhen(targeting.shape = projectile: projectileSpeed)` |
+| 4 | Balance | balance | — | L0 · `fieldsPopulated(balance: kind/normalizedPower)`, `fieldsRequiredWhen(balance.kind = damage: components)`, `kind = damage`: `declaredComponentsReconcile(balance)`, `kind = damage`: `whenListIncludes(balance)`, `powerWithinTierTarget(balance.normalizedPower)` |
+| 5 | Combo / Synergy | rules | — | L0 · `minCount(combos ≥ 2)`, `entriesHaveFields(combos: condition/effect)` |
+| 6 | Animation | checklist | — | L0 · `minCount(checks ≥ 6)` |
+| 7 | VFX | rules | `NS_<slug>_CastGlow`, `NS_<slug>_Projectile`, `NS_FireImpactBurst` | L0 · `minCount(vfx ≥ 1)`, `entriesHaveFields(vfx: asset/trigger)`, `linksResolve` |
+| 8 | Icon 2D Art | gallery (4) | `T_<slug>_Icon_01`, `T_<slug>_Icon_02`, `T_<slug>_Icon_03`, `T_<slug>_Icon_04` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 9 | Applies Status | rules | — | L0 · `fieldsPopulated(appliedStatus: statusId/role/trigger)`, `linksResolve` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(PoF.GenFireball.EffectConfig)` |
+| 11 | UE Packaging | manifest | `GA_<slug>`, `GE_<slug>_Impact`, `GE_<slug>_ApplyBurning`, `GE_<slug>_Cooldown`, `T_<slug>_Icon`, `DT_GeneratedAbilities`, `NS_<slug>_CastGlow`, `NS_<slug>_Projectile` | L0 · `minCount(assets ≥ 4)`, `wiringContractSound` · L2 `cppSymbolExists(UARPGGameplayAbility)`, `cppSymbolExists(FARPGAbilityCatalogRow)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `UARPGGameplayAbility` (base GA class), `FARPGAbilityCatalogRow` (ability catalog row struct).

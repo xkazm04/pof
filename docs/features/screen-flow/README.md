@@ -10,17 +10,17 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Navigation Graph | graph | — | L0 · `graphValid(graph)` — 13 nodes / 22 edges, terminals QUIT_TO_DESKTOP + IN_GAME |
-| 3 | Input Mapping | rules | `IMC_Navigation` | L0 · `minCount(inputMapping, 1)` |
-| 4 | Component Inventory | rules | `WBP_MainMenu/InGameHUD/InventoryOverlay/CharStatsOverlay/PauseMenu/DeathScreen/SettingsPanel` | L0 · `minCount(componentInventory, 1)` |
-| 5 | Transitions / Animation | checklist | — | L0 · `minCount(transitionChecks, 1)` |
-| 6 | VFX / SFX Juice | rules | `SC_UI_*`, `SC_Death_Sting`, `SC_Respawn_Ambient` | L0 · `minCount(juiceRules, 1)` |
-| 7 | Accessibility | checklist | — | L0 · `minCount(a11yChecks, 1)` |
-| 8 | Localization | checklist | — | L0 · `minCount(locChecks, 1)` |
-| 9 | Icon 2D Art | gallery | `T_<slug>_ScreenFlowIcon` | L1 · `selected` |
-| 10 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSScreenFlowTest)` |
-| 11 | UE Packaging | manifest | `WBP_*` (8 widgets), `T_<slug>_ScreenFlowIcon`, `IMC_Navigation` | L0 · `minCount(assets, 3)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Navigation Graph | graph | — | L0 · `graphValid(graph)`, `linksResolve`, `wiringContractSound` |
+| 3 | Input Mapping | rules | `IMC_Navigation` | L0 · `minCount(inputMapping ≥ 1)`, `entriesHaveFields(inputMapping: action/defaultBinding/inputMode/transition)`, `wiringContractSound` |
+| 4 | Component Inventory | rules | `WBP_MainMenu`, `WBP_InGame<slug>`, `WBP_InventoryOverlay`, `WBP_CharStatsOverlay`, `WBP_PauseMenu`, `WBP_DeathScreen`, `WBP_SettingsPanel` | L0 · `minCount(componentInventory ≥ 1)`, `entriesHaveFields(componentInventory: screen/widget/zDepth/anchor)`, `wiringContractSound` |
+| 5 | Transitions / Animation | checklist | — | L0 · `minCount(transitionChecks ≥ 1)` |
+| 6 | VFX / SFX Juice | rules | `SC_UI_Hover`, `SC_UI_Confirm`, `SC_UI_PanelOpen`, `SC_UI_Pause`, `SC_Death_Sting`, `SC_Respawn_Ambient` | L0 · `minCount(juiceRules ≥ 1)`, `entriesHaveFields(juiceRules: trigger/vfx/sfx)` |
+| 7 | Accessibility | checklist | — | L0 · `minCount(a11yChecks ≥ 1)` |
+| 8 | Localization | checklist | — | L0 · `minCount(locChecks ≥ 1)` |
+| 9 | Icon 2D Art | gallery (4) | `T_<slug>_ScreenFlowIcon` | L1, or L4 deferred on a placeholder · `linksResolve`, `selected(selected)` |
+| 10 | Test Gate | checklist | — | L3 · `entityRuntimeDeferred(VSScreenFlowTest)` |
+| 11 | UE Packaging | manifest | `WBP_MainMenu`, `WBP_InGame<slug>`, `WBP_InventoryOverlay`, `WBP_CharStatsOverlay`, `WBP_PauseMenu`, `WBP_DeathScreen`, `WBP_SettingsPanel`, `WBP_QuitConfirmDialog`, `T_<slug>_ScreenFlowIcon`, `IMC_Navigation` | L0 · `minCount(assets ≥ 3)`, `wiringContractSound` |
 
 ## UE wiring
 - **C++ classes** (named in wiring contracts; this pipeline has no `cppSymbolExists` static check): `AARPGHUD` (owns root widget + screen stack), `UARPGHUDContext` (push/pop/replace), `UARPGInputModeComponent` (Game/UI input modes, on `AARPGPlayerController`), `AARPGCharacter::OnDeath` → `ShowDeathScreen`.

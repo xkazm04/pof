@@ -10,18 +10,18 @@
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
 |---|------|-----------|----------------------|------------|
-| 1 | Concept Brief | brief | — | L0 · `minLength(brief, ≥300)` |
-| 2 | Macro Layout & POIs | rules | — | L0 · `fieldsPopulated(sectors/pois/navigationContract)` |
-| 3 | Area Level & Density | rules | — | L0 · `fieldsPopulated(areaLevel/monsterLevel/lootIlvl/totalEnemies)`; L2 `cppSymbolExists(AARPGEncounterVolume)` |
-| 4 | Encounter Placement | rules | — | L0 · `fieldsPopulated(hostedArena/packPlacements/wiringContract)`; L2 `cppSymbolExists(ASpawnVolume)` |
-| 5 | Streaming / LOD | rules | — | L0 · `fieldsPopulated(budgets/lodStrategy)` |
-| 6 | 3D / Biome | gallery | `SM_CharredTrunk/AshenRock/EmberPit` | L1 · `selected(biome)` |
-| 7 | Material | rules | `MI_<slug>_Ground/Trunk` | L0 · `fieldsPopulated(surfaceFamily/instances/wiringContract)` |
-| 8 | Ambient & Music | rules | — | L0 · `fieldsPopulated(ambient/music/wiringContract)` |
-| 9 | Minimap UI | rules | `WBP_MinimapZone` | L0 · `fieldsPopulated(discoveryPct/fastTravelNode/hudBinding)` |
-| 10 | Icon 2D Art | gallery | `T_<slug>_ZoneIcon_*` | L1 · `selected` |
-| 11 | Test Gate | checklist | — | L3 deferred · `runtimeDeferred(VSZoneTest)` |
-| 12 | UE Packaging | manifest | `AshenForest.umap`, `DT_ZoneMap::zone-z-ashen`, `AARPGEncounterVolume`, `ASpawnVolume ×5`, `MI_<slug>_*`, `T_<slug>_ZoneIcon` | L0 · `minCount(assets, 3)`; L2 `cppSymbolExists(AARPGEncounterVolume, ASpawnVolume)` |
+| 1 | Concept Brief | brief | — | L0 · `minLength(brief ≥ 300)` |
+| 2 | Macro Layout & POIs | rules | — | L0 · `fieldsPopulated(layout: sectors/pois/navigationContract)`, `wiringContractSound(layout)` |
+| 3 | Area Level & Density | rules | — | L0 · `fieldsPopulated(density: areaLevel/monsterLevel/lootIlvl/totalEnemies)`, `sumReconciles(density.totalEnemies)`, `wiringContractSound(density)` · L2 `cppSymbolExists(AARPGEncounterVolume)` |
+| 4 | Encounter Placement | rules | — | L0 · `fieldsPopulated(encounters: hostedArena/packPlacements/wiringContract)`, `linksResolve`, `wiringContractSound(encounters)` · L2 `cppSymbolExists(ASpawnVolume)` |
+| 5 | Streaming / LOD | rules | — | L0 · `fieldsPopulated(streaming: budgets/lodStrategy)` |
+| 6 | 3D / Biome | gallery (3) | `SM_CharredTrunk`, `SM_AshenRock`, `SM_EmberPit` | L1, or L4 deferred on a placeholder · `selected(biome)` |
+| 7 | Material | rules | — | L0 · `fieldsPopulated(materials: surfaceFamily/instances/wiringContract)`, `linksResolve`, `wiringContractSound(materials)` |
+| 8 | Ambient & Music | rules | — | L0 · `fieldsPopulated(audio: ambient/music/wiringContract)`, `linksResolve`, `wiringContractSound(audio)` |
+| 9 | Minimap UI | rules | — | L0 · `fieldsPopulated(minimap: discoveryPct/fastTravelNode/hudBinding)`, `wiringContractSound(minimap)` |
+| 10 | Icon 2D Art | gallery (4) | `T_<slug>_ZoneIcon_Sanctuary`, `T_<slug>_ZoneIcon_Explored`, `T_<slug>_ZoneIcon_Locked`, `T_<slug>_ZoneIcon_Active` | L1, or L4 deferred on a placeholder · `selected(selected)` |
+| 11 | Test Gate | checklist | — | L3 · `automationNameDeclared`, `entityRuntimeDeferred(PoF.Zone.Unspecified.Setup)` |
+| 12 | UE Packaging | manifest | `<slug>.umap`, `DT_ZoneMap`, `MI_<slug>_Ground`, `MI_<slug>_Trunk`, `T_<slug>_ZoneIcon_Sanctuary` | L0 · `minCount(assets ≥ 3)`, `linksResolve`, `wiringContractSound` · L2 `cppSymbolExists(AARPGEncounterVolume)`, `cppSymbolExists(ASpawnVolume)` |
 
 ## UE wiring
 - **C++ symbols** (`cppSymbolExists`): `AARPGEncounterVolume` (areaLevel source, propagates monsterLevel + lootIlvl), `ASpawnVolume` (wave orchestration). Wiring contracts also reference `UARPGLootDropComponent` (ilvl = areaLevel on kill) and `AARPGVegetationScatter` (future HISM scatter path).
