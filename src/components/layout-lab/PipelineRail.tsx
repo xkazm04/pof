@@ -102,10 +102,9 @@ export function PipelineRail({
   const reduce = useReducedMotion();
   const roving = useRovingFocus(steps.length, stepIdx ?? 0, onSelectStep);
 
-  // Roving tabindex moves the ACTIVE index (which item is the tab-stop); DOM focus has to
-  // follow it or an Arrow/j/k press moves nothing a keyboard user can see, and the visible
-  // focus ring is left on an item that is no longer the tab-stop. Only move focus when the
-  // rail already owns it — never steal it on mount or on an external step selection.
+  // An arrow key moves the focus inside `useRovingFocus`. This covers the other way the cursor
+  // moves: a step selected from outside while the rail has the focus. Only then does the focus
+  // follow; it is never taken on mount or from somewhere else.
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIdx = roving.active;
   useEffect(() => {
