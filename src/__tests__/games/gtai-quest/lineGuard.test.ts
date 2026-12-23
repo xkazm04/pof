@@ -66,6 +66,14 @@ describe('assessLines: structural', () => {
   });
 });
 
+describe('a judgement without its scores', () => {
+  it('reads as an unjudged line, not as one that passed', () => {
+    const lines = CLEAN_JUDGE.lines.map((l, i) => (i === 0 ? { lineId: l.lineId, earned: 'high', voiceFit: 4, note: '' } : l));
+    const v = assessLines(CLEAN, ctx({ judge: { ...CLEAN_JUDGE, lines } as unknown as typeof CLEAN_JUDGE }));
+    expect(v.findings.filter((f) => f.code === 'LINE_UNJUDGED').map((f) => f.ref)).toEqual([CLEAN_JUDGE.lines[0].lineId]);
+  });
+});
+
 describe('assessLines: judge', () => {
   it('a clean cross-family judge keeps it green and names the judge in the basis', () => {
     const v = assessLines(CLEAN, ctx({ judge: CLEAN_JUDGE }));

@@ -5,6 +5,8 @@
  * Shaped by the registry's `game-economy-tuning/techniques/faucet-sink-balance-band`:
  *  - a number carries its basis: every verdict names the table revision it was scored against;
  *  - unmeasured is not a pass: no table means `unmeasured`, never green;
+ *  - a number the design does not carry is an error (`NUMBER_MISSING`): every comparison with a missing value is
+ *    false, so without this it would read as inside every band;
  *  - severity escalates at a stated multiple of the tolerance: cash just outside the band (within
  *    25% of the bound it crossed) is `warn`, farther out is `error`. A bound of 0 has no tolerance.
  *  - a faucet is read beside its sink: an `info` finding states the cash as a fraction of the
@@ -31,6 +33,14 @@ export function assessEconomy(design: QuestDesign, ctx: QuestGuardContext): Guar
   const findings: GuardFinding[] = [];
   const { reward, difficulty: d } = design;
 
+  const numbers: [string, unknown][] = [
+    ['reward.cash', reward.cash], ['difficulty.heatPeak', d.heatPeak], ['difficulty.enemyCount', d.enemyCount],
+    ['difficulty.enemyWaves', d.enemyWaves], ['difficulty.minutes', d.minutes], ...(d.timeLimitS === null ? [] : [['difficulty.timeLimitS', d.timeLimitS] as [string, unknown]]),
+  ];
+  for (const [ref, v] of numbers) {
+    if (!Number.isFinite(v)) findings.push({ code: 'NUMBER_MISSING', severity: 'error', ref, message: `${ref} is not a number, so it can not be checked against the ${design.act} table` });
+  }
+
   const { min, max } = band.cash;
   if (reward.cash < min || reward.cash > max) {
     const near = reward.cash < min ? reward.cash >= min * (1 - CASH_TOLERANCE) : reward.cash <= max * (1 + CASH_TOLERANCE);
@@ -49,7 +59,7 @@ export function assessEconomy(design: QuestDesign, ctx: QuestGuardContext): Guar
   if (d.enemyWaves > band.enemyWaves.max) {
     findings.push({ code: 'WAVES_OVER_BUDGET', severity: 'error', message: `${d.enemyWaves} waves over ${design.act} budget ${band.enemyWaves.max}` });
   }
-  if (d.timeLimitS !== null && !band.timerAllowed) {
+  if (Number.isFinite(d.timeLimitS) && !band.timerAllowed) {
     findings.push({ code: 'TIMER_NOT_ALLOWED', severity: 'error', message: `a ${d.timeLimitS}s timer, but ${design.act} allows none` });
   }
   if (d.minutes < band.minutes.min || d.minutes > band.minutes.max) {
@@ -71,7 +81,7 @@ export function assessEconomy(design: QuestDesign, ctx: QuestGuardContext): Guar
   }
 
   const cheapest = table.soulUpgradePrices.length ? Math.min(...table.soulUpgradePrices) : null;
-  findings.push({
+  if (Number.isFinite(reward.cash)) findings.push({
     code: 'CASH_VS_SOUL_UPGRADE',
     severity: 'info',
     message: cheapest === null || cheapest <= 0

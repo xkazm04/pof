@@ -15,6 +15,16 @@ describe('assessEconomy', () => {
     expect(v.findings[0].message).toContain('0.75 x the cheapest soul-upgrade tier (2000)');
   });
 
+  it('a number the design does not carry is an error naming the field, never a silent pass', () => {
+    const v = run(mutate((d) => {
+      const r = d.reward as unknown as Record<string, unknown>; const x = d.difficulty as unknown as Record<string, unknown>;
+      delete r.cash; delete x.heatPeak; x.enemyCount = '12'; x.enemyWaves = NaN; delete x.minutes; delete x.timeLimitS;
+    }));
+    expect(v.state).toBe('red');
+    expect(v.findings.filter((f) => f.code === 'NUMBER_MISSING').map((f) => f.ref)).toEqual(['reward.cash', 'difficulty.heatPeak', 'difficulty.enemyCount', 'difficulty.enemyWaves', 'difficulty.minutes', 'difficulty.timeLimitS']);
+    expect(v.findings.some((f) => /undefined|NaN x/.test(f.message))).toBe(false);
+  });
+
   it('is unmeasured (never green, never red) without a table', () => {
     const v = assessEconomy(CLEAN, ctx({ economy: null }));
     expect(v.state).toBe('unmeasured');

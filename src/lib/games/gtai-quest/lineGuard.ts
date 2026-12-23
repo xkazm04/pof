@@ -126,7 +126,8 @@ export function assessLines(design: QuestDesign, ctx: QuestGuardContext): GuardV
     const byLine = new Map(judge.lines.map((j) => [j.lineId, j]));
     for (const l of design.lines) {
       const j = byLine.get(l.id);
-      if (!j) { findings.push({ code: 'LINE_UNJUDGED', severity: 'warn', ref: l.id, message: `${l.id} has no judgement` }); continue; }
+      // A judgement whose scores are not numbers judged nothing: every comparison below would be false.
+      if (!j || !Number.isFinite(j.earned) || !Number.isFinite(j.voiceFit)) { findings.push({ code: 'LINE_UNJUDGED', severity: 'warn', ref: l.id, message: `${l.id} has no judgement` }); continue; }
       if (j.earned < EARNED_FLOOR) findings.push({ code: 'LINE_NOT_EARNED', severity: 'error', ref: l.id, message: `${l.id} earned ${j.earned}/5 (< ${EARNED_FLOOR}): ${j.note}` });
       if (j.voiceFit < VOICE_FIT_FLOOR) findings.push({ code: 'VOICE_DRIFT', severity: 'warn', ref: l.id, message: `${l.id} voice fit ${j.voiceFit}/5 (< ${VOICE_FIT_FLOOR}): ${j.note}` });
     }
