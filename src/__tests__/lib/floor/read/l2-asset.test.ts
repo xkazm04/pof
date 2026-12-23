@@ -107,7 +107,7 @@ describe('asset pages', () => {
     const lost = inv.items[1];
     expect(artState(g, { ...lost, state: 'done' })).toMatchObject({ state: 'partial', gone: true });
     expect(artState(g, { ...lost, state: 'todo' }).state).toBe('missing');
-    expect(artState(g, { state: 'done' })).toEqual({ state: 'reported', gone: false, why: 'Reported done. No proof is named.' });
+    expect(artState(g, { state: 'done' })).toEqual({ state: 'reported', gone: false, why: 'No proof is named.' });
     const row = inventoryCollection(g, inv, undefined).rows[1];
     expect(page('props-2').checks[0]).toMatchObject({ state: row.coverage[Object.keys(row.coverage)[0]] });
   });

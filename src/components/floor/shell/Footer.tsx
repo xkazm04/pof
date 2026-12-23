@@ -77,13 +77,13 @@ export type FooterProps = {
 );
 
 /** The bar the rooms on the plan use, with one of each part. */
-const PLAN_BAR = { done: 1, partial: 1, todo: 1, words: ['done', 'partial', 'missing'] } as const;
+const PLAN_BAR = { done: 1, reported: 1, partial: 1, todo: 1, words: ['done', 'partial', 'missing'] } as const;
 function PlanKey() {
-  return <span className={f.key}><span className={f.meter}><Meter r={{ progress: PLAN_BAR }} /></span>done {'\u00B7'} partial {'\u00B7'} missing</span>;
+  return <span className={f.key}><span className={f.meter}><Meter r={{ progress: PLAN_BAR }} /></span>done {'\u00B7'} reported {'\u00B7'} partial {'\u00B7'} missing</span>;
 }
 
 /** A room marks each cell with one of these, in these words. */
-const ROOM_KEY = ['done', 'partial', 'missing'] as const;
+const ROOM_KEY = ['done', 'reported', 'partial', 'missing'] as const;
 function RoomKey() {
   return <span className={f.key} data-role="app-room-key">{ROOM_KEY.map((s) => <span key={s} className={f.mark} data-state={s}><i aria-hidden="true">{COVERAGE_STATE[s].glyph}</i>{COVERAGE_STATE[s].word}</span>)}</span>;
 }

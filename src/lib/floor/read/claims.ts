@@ -29,10 +29,9 @@ export function proofWords(p: Claim, read: ProofRead): string {
   return proven ? `Shown by ${p.proof}.` : why === NAMES_NO_FILE ? `Not proven: "${p.proof}" names no file.` : `Not proven: ${why}.`;
 }
 
-/** The sentence that stands beside a done claim; nothing for any other state. */
+/** The sentence that stands beside a done claim's own mark, which says the state; nothing for any other state. */
 export function claimWords(x: Claim, read: ProofRead): string | undefined {
-  if (x.state !== 'done') return undefined;
-  return claimState(x, read) === 'reported' ? `Reported done. ${proofWords(x, read)}` : proofWords(x, read);
+  return x.state === 'done' ? proofWords(x, read) : undefined;
 }
 
 /** One entry of a list of labelled items: `done`, `partial`, `missing`, or what is missing from a report of done. */

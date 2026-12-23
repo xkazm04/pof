@@ -75,7 +75,7 @@ describe('the reading', () => {
   it('keeps the correction above both, in the room, on the tile and on the page', () => {
     const rows = room('props').rows;
     expect(rows.map((r) => r.coverage.art)).toEqual(['done', 'reported', 'partial', 'partial']);
-    expect(rows[1].detail?.art).toBe('Reported done. No proof is named.');
+    expect(rows[1].detail?.art).toBe('No proof is named.');
     expect(rows[0].detail?.art).toBe('Shown by docs/run.log.');
     expect(tile('props')).toMatchObject({ sub: '1 of 4 done \u00b7 1 reported done', progress: { done: 1, reported: 1, partial: 2 } });
     expect(page('asset', 'props-2')).toMatchObject({ state: 'reported' });
@@ -87,10 +87,10 @@ describe('the reading', () => {
     expect(acts.map((r) => [r.id, r.coverage.beats])).toEqual([
       ['act:one', 'reported'], ['beat:one:1', 'done'], ['beat:one:2', 'reported'], ['act:two', 'done'], ['beat:two:1', 'done'],
     ]);
-    expect(acts[2].detail?.beats).toBe('Reported done. No proof is named.');
+    expect(acts[2].detail?.beats).toBe('No proof is named.');
     expect(tile('acts')).toMatchObject({ sub: '2 acts \u00b7 2 built \u00b7 1 reported done', progress: { done: 2, reported: 1 } });
-    expect(page('beat', 'beat:one:2')).toMatchObject({ state: 'reported', why: 'Reported done. No proof is named.' });
-    expect(page('questmap', 'act:one').nodes).toMatchObject([{ state: 'done' }, { state: 'reported', why: 'Reported done. No proof is named.' }]);
+    expect(page('beat', 'beat:one:2')).toMatchObject({ state: 'reported', why: 'No proof is named.' });
+    expect(page('questmap', 'act:one').nodes).toMatchObject([{ state: 'done' }, { state: 'reported', why: 'No proof is named.' }]);
 
     const ines = room('characters').rows[0];
     expect(ines.coverage).toMatchObject({ art: 'reported', animations: 'done', audio: 'reported' });

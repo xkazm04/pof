@@ -73,5 +73,6 @@
 /* a phone has no room for one whole filter beside the zoom: none shows, instead of the edge of one */
 @media (max-width: 720px) { .foot[data-fit~="bare"] .scroll { visibility: hidden; } }
 /* a phone: the way to the next room needs the place of the wing's name, which the room's heading says too */
-@media (max-width: 480px) { .pos { display: none; } }
+/* no room for four words: the Key button names them all */
+@media (max-width: 480px) { .pos, .mark[data-state='reported'] { display: none; } }
 @media (prefers-reduced-motion: reduce) { .chip, .tsw, .tsw i { transition: none; } }
