@@ -235,6 +235,40 @@ describe('Walk control', () => {
     expect(btn().textContent).toBe('Walk again');
   });
 
+  it('one dropped poll does not end a walk that is still running', async () => {
+    const fetchMock = stubFetch({ post: started, polls: [done()] });
+    const answer = fetchMock.getMockImplementation()!;
+    let drops = 1;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).startsWith('/api/story/walk/') && drops-- > 0) throw new TypeError('Failed to fetch');
+      return answer(input, init);
+    });
+    const { container, btn } = await mount();
+    fireEvent.click(btn());
+    await flush();
+    await flush(POLL);
+    expect(container.querySelector('[data-role=orrery-walk]')?.getAttribute('data-phase')).toBe('running');
+    await flush(POLL);
+    expect(container.querySelector('[data-role=orrery-walk]')?.getAttribute('data-phase')).toBe('done');
+  });
+
+  it('a server that stays unreachable fails the walk after three polls in a row', async () => {
+    const fetchMock = stubFetch({ post: started, polls: [done()] });
+    const answer = fetchMock.getMockImplementation()!;
+    let polls = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).startsWith('/api/story/walk/')) return answer(input, init);
+      polls++;
+      throw new TypeError('Failed to fetch');
+    });
+    const { container, btn } = await mount();
+    fireEvent.click(btn());
+    await flush();
+    for (let k = 0; k < 6; k++) await flush(POLL);
+    expect(container.querySelector('[data-role=orrery-walk] [role=alert]')?.textContent).toContain('Failed to fetch');
+    expect(polls).toBe(3);
+  });
+
   it('an evicted job (404) fails with the reason instead of polling forever', async () => {
     stubFetch({ post: started, polls: [bad('walk job walk-1 not found', 404)] });
     const { container, btn } = await mount();

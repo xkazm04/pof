@@ -9,12 +9,14 @@
  * checks a liveness flag first: after unmount there is no further fetch and no setState, and the
  * pending timer is cleared in the effect's cleanup.
  *
- * Failures are reported with the server's own reason (`tryApiFetch` unwraps the envelope's
+ * A poll that never reached the server says nothing about the job, so it is tried again and only
+ * {@link MAX_DROPPED_POLLS} in a row end the walk; an answer from the server (the job is gone, or it
+ * failed) ends it at once. Failures are reported with the server's own reason (`tryApiFetch` unwraps the envelope's
  * `error`), so a 401/403/404 says why instead of "failed".
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { tryApiFetch } from '@/lib/api-utils';
+import { apiFetch, tryApiFetch } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { logger } from '@/lib/logger';
@@ -60,6 +62,9 @@ interface WalkStart {
   progress: WalkProgress;
 }
 
+/** Polls in a row that may fail to reach the server before the walk is given up. */
+const MAX_DROPPED_POLLS = 3;
+
 export interface UseStoryWalkOptions {
   seed?: number;
   samples?: number;
@@ -70,6 +75,7 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
   const [phase, setPhase] = useState<WalkPhase>({ kind: 'idle' });
   const alive = useRef(true);
   const onDone = useRef(opts.onDone);
+  const dropped = useRef(0);
 
   useEffect(() => {
     onDone.current = opts.onDone;
@@ -85,6 +91,7 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
   const { seed, samples } = opts;
   const start = useCallback(async () => {
     if (!target) return;
+    dropped.current = 0;
     setPhase({ kind: 'starting' });
     const body: Record<string, unknown> = { graphId: target.graphId, project: target.project };
     if (seed !== undefined) body.seed = seed;
@@ -112,13 +119,9 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
     const ac = new AbortController();
     const jobId = phase.jobId;
     const timer = setTimeout(() => {
-      void tryApiFetch<WalkJobView>(`/api/story/walk/${encodeURIComponent(jobId)}`, { signal: ac.signal }).then((res) => {
+      void apiFetch<WalkJobView>(`/api/story/walk/${encodeURIComponent(jobId)}`, { signal: ac.signal }).then((job) => {
         if (!live || !alive.current) return;
-        if (!res.ok) {
-          setPhase({ kind: 'failed', message: res.error });
-          return;
-        }
-        const job = res.data;
+        dropped.current = 0;
         if (job.state === 'done' && job.report) {
           const result: WalkResult = { jobId, report: job.report, durationMs: job.durationMs };
           setPhase({ kind: 'done', result });
@@ -128,6 +131,11 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
         } else {
           setPhase({ kind: 'running', jobId, state: job.state, progress: job.progress });
         }
+      }, (e: unknown) => {
+        if (!live || !alive.current) return;
+        // `fetch` rejects with a TypeError only when no answer came back; the job may well be running.
+        if (e instanceof TypeError && ++dropped.current < MAX_DROPPED_POLLS) setPhase({ ...phase });
+        else setPhase({ kind: 'failed', message: e instanceof Error ? e.message : 'Network error' });
       });
     }, UI_TIMEOUTS.storyWalkPoll);
     return () => {
