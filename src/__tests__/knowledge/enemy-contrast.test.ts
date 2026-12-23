@@ -37,12 +37,12 @@ describe('ENEMY_CONTRAST_MATERIALS', () => {
 describe('arpg-enemy-ai create-enemy-variant flow bakes the contrast default', () => {
   const mod = SUB_MODULE_MAP['arpg-enemy-ai'];
 
-  it('has a create-enemy quick action that defaults to a strong-contrast material', () => {
-    const qa = (mod!.quickActions ?? []).find((a) => /enemy (type|variant)/i.test(a.label));
-    expect(qa, 'a create-enemy quick action').toBeTruthy();
-    expect(qa!.prompt).toContain('M_EnemyRed');
-    expect(/strong(ly)?[- ]contrast/i.test(qa!.prompt)).toBe(true);
+  it('has an enemy-archetypes item that defaults to a strong-contrast material', () => {
+    const item = (mod!.checklist ?? []).find((a) => a.id === 'ae-6');
+    expect(item, 'the enemy archetypes item').toBeTruthy();
+    expect(item!.prompt).toContain('M_EnemyRed');
+    expect(/strong(ly)?[- ]contrast/i.test(item!.prompt)).toBe(true);
     // Bakes the lesson: do NOT use a subtle mannequin material instance.
-    expect(/MI_Manny|material instance/i.test(qa!.prompt)).toBe(true);
+    expect(/MI_Manny|material instance/i.test(item!.prompt)).toBe(true);
   });
 });

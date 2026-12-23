@@ -50,17 +50,6 @@ export const SUB_MODULE_IDS = [
 
 export type SubModuleId = (typeof SUB_MODULE_IDS)[number];
 
-export type ActionComplexity = 'beginner' | 'intermediate' | 'advanced';
-
-export interface QuickAction {
-  id: string;
-  label: string;
-  description?: string;
-  prompt: string;
-  icon?: LucideIcon;
-  complexity?: ActionComplexity;
-}
-
 export interface ChecklistItem {
   id: string;
   label: string;
@@ -91,9 +80,7 @@ export interface SubModuleDefinition {
   categoryId: CategoryId;
   icon: LucideIcon;
   isSpecialItem?: boolean;
-  quickActions: QuickAction[];
   knowledgeTips: KnowledgeTip[];
-  feasibilityRating?: 'strong' | 'moderate' | 'challenging';
   checklist?: ChecklistItem[];
 }
 

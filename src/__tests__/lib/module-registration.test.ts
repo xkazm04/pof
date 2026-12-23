@@ -48,12 +48,6 @@ describe('visual-gen module registration', () => {
     expect(ids).toContain('viewer-export');
   });
 
-  it('asset-viewer has quick actions', () => {
-    const assetViewer = SUB_MODULE_MAP['asset-viewer'];
-    expect(assetViewer?.quickActions).toBeDefined();
-    expect(assetViewer!.quickActions.length).toBeGreaterThan(0);
-  });
-
   it('asset-viewer has knowledge tips', () => {
     const assetViewer = SUB_MODULE_MAP['asset-viewer'];
     expect(assetViewer?.knowledgeTips).toBeDefined();

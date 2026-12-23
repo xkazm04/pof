@@ -15,8 +15,8 @@ Every UI panel, checklist, prompt, and quality evaluation in PoF is anchored to 
 
 | Path | Responsibility |
 |------|---------------|
-| `src/types/modules.ts` | `SubModuleId` union literal, `ChecklistItem`, `QuickAction`, `KnowledgeTip`, `SubModuleDefinition`, `CategoryDefinition`, `ModuleSchema` types |
-| `src/lib/module-registry.ts` | All `SubModuleDefinition` objects (checklists, quick actions, knowledge tips), `CATEGORIES`, `SUB_MODULE_MAP`, `ARPG_SUB_MODULES`, helper lookups |
+| `src/types/modules.ts` | `SubModuleId` union literal, `ChecklistItem`, `KnowledgeTip`, `SubModuleDefinition`, `CategoryDefinition`, `ModuleSchema` types |
+| `src/lib/module-registry.ts` | All `SubModuleDefinition` objects (checklists, knowledge tips), `CATEGORIES`, `SUB_MODULE_MAP`, `ARPG_SUB_MODULES`, helper lookups |
 | `src/lib/feature-definitions.ts` | `MODULE_FEATURE_DEFINITIONS` (per-module `FeatureDefinition[]` with `dependsOn`), `MODULE_PREREQUISITES`, `buildDependencyMap`, `computeBlockers`, `getRecommendedNextModules`, `getUnmetPrerequisites` |
 | `src/lib/evaluator/module-eval-prompts.ts` | `MODULE_CONTEXTS` (per-module eval focus + pass checks), `EVAL_PASSES`, `buildEvalPrompt`, `getPassesForModule` |
 | `src/lib/nba-engine.ts` | `computeNBA` — the Next Best Action engine; reads all three registries plus Zustand stores. Exports `NBA_FACTOR_WEIGHTS` (max points per factor) and the `ScoreBreakdown` type |
@@ -39,16 +39,14 @@ The canonical `SUB_MODULE_IDS` const array lists every module slug. The derived 
 
 ### 2. Registry 1 — Sub-module definitions (`src/lib/module-registry.ts`)
 
-`ARPG_CHECKLISTS` (line 22) and `ARPG_QUICK_ACTIONS` are declared as plain `Record<string, ChecklistItem[]>` and `Record<string, QuickAction[]>` objects, then **referenced by the `SUB_MODULES` array** of `SubModuleDefinition` objects. The flat `SUB_MODULE_MAP` dictionary and `CATEGORY_MAP` are built from those arrays at module load time (lines 1217–1220).
+`ARPG_CHECKLISTS` is declared as a plain `Record<string, ChecklistItem[]>`, then **referenced by the `SUB_MODULES` array** of `SubModuleDefinition` objects. The flat `SUB_MODULE_MAP` dictionary and `CATEGORY_MAP` are built from those arrays at module load time (lines 1217–1220).
 
 Each `SubModuleDefinition` carries:
 
 - `id: SubModuleId` — the slug
 - `categoryId: CategoryId` — determines which sidebar group it appears in
 - `checklist?: ChecklistItem[]` — ordered steps, each with `{ id, label, description, prompt }` plus optional `dependsOn` (other checklist item IDs in the same module), `features` (feature names from registry 2), `visualCheck`, `lightingCheck`, `characterCheck` flags
-- `quickActions: QuickAction[]` — one-shot prompts without progress tracking
-- `knowledgeTips: KnowledgeTip[]` — shown as banners in `ModuleShell.tsx` (line 124) **and** injected into dispatch prompts via `formatKnowledgeTips()` (see Conventions below)
-- `feasibilityRating?: 'strong' | 'moderate' | 'challenging'` — controls feasibility banner display
+- `knowledgeTips: KnowledgeTip[]` — injected into dispatch prompts via `formatKnowledgeTips()` (see Conventions below)
 
 `CATEGORIES` (line 373) lists seven `CategoryDefinition` objects. The `core-engine` category's `subModules` array is intentionally left empty — its members are resolved by filtering `SUB_MODULES` against the private `CORE_ENGINE_IDS` array (line 434). All other categories enumerate their module IDs inline.
 
@@ -169,7 +167,7 @@ On completion — `simulate`, `ingest-external` and the external writer's `compl
 
 ## Conventions / Gotchas
 
-**`knowledgeTips` reach both the UI and dispatch prompts.** They are rendered as dismissable banners in `ModuleShell.tsx` for modules with `feasibilityRating === 'moderate'` (line 124), **and** — since the knowledge-tips recovery — injected into dispatch prompts as a `## Project Knowledge Tips` block by `formatKnowledgeTips(module, promptKind)` (`src/lib/knowledge/knowledge-tips.ts`), fired from `buildProjectContextHeader()` whenever a `module` is in context. That block sits alongside the other knowledge injections: `UE_GOTCHAS` (`src/lib/knowledge/ue-gotchas.ts`) filtered by `appliesTo: PromptKind[]` + module domains, the binary-content tripwire, and `formatKnownAssets(domains)` — all injected by `buildProjectContextHeader()` in `src/lib/prompt-context.ts`.
+**`knowledgeTips` reach dispatch prompts.** They are injected into dispatch prompts as a `## Project Knowledge Tips` block by `formatKnowledgeTips(module, promptKind)` (`src/lib/knowledge/knowledge-tips.ts`), fired from `buildProjectContextHeader()` whenever a `module` is in context. That block sits alongside the other knowledge injections: `UE_GOTCHAS` (`src/lib/knowledge/ue-gotchas.ts`) filtered by `appliesTo: PromptKind[]` + module domains, the binary-content tripwire, and `formatKnownAssets(domains)` — all injected by `buildProjectContextHeader()` in `src/lib/prompt-context.ts`.
 
 **A tab body owns the CLI session it dispatches through.** `ReviewableModuleView`
 (`src/components/modules/shared/ReviewableModuleView/`) renders exactly ONE tab
@@ -214,7 +212,7 @@ mod-2 → mod-3 → mod-6`), not a copy of the rule. Guards:
 
 **`MODULE_FEATURE_DEFINITIONS` is `PartialModuleMap`.** Many modules — including all content modules except `animations` and `materials` — have feature definitions; some (e.g., `audio`, `physics`) do not. `computeNBA` returns an empty array for modules with no checklist or no feature entries.
 
-**`core-engine-plan` is a pseudo-module.** It has `isSpecialItem: true`, an empty `checklist`, and empty `quickActions`. The registry includes it as a sentinel for the cross-module planning view; it does not participate in the NBA engine or evaluator.
+**`core-engine-plan` is a pseudo-module.** It has `isSpecialItem: true`, and an empty `checklist`. The registry includes it as a sentinel for the cross-module planning view; it does not participate in the NBA engine or evaluator.
 
 **`CATEGORY_MAP` / `SUB_MODULE_MAP` are mutable at module load.** `SUB_MODULE_MAP` is populated by a `for` loop (line 1218); there is no `Object.freeze`. Callers must not mutate these maps.
 

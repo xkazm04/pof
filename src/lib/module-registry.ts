@@ -1,21 +1,13 @@
 import {
-  Activity, ArrowLeftRight, Atom, BarChart3, Bell, Blend,
-  Bomb, Bot, Box, Brush, Bug, BugOff,
-  CircleDot, CirclePlus, Clapperboard, Code, Compass, Crosshair,
-  Crown, Database, Dice5, Eye, FileUp, Film,
-  FlaskConical, FolderOpen, Gamepad, Gamepad2, Gauge, Gem,
-  Globe, Grid3x3, Import, Joystick, Keyboard, Layers,
-  LayoutDashboard, LayoutGrid, LayoutList, ListChecks, Map, MessageCircle,
-  MessageSquare, Monitor, MousePointerClick, Music, Network, Package,
-  PackagePlus, Paintbrush, Palette, PersonStanding, Plus, PlusCircle,
-  Puzzle, Radar, Radio, RefreshCw, Repeat, Rocket,
-  RotateCcw, Save, Scale, ScanSearch, SearchCode, Settings,
-  Shapes, Shield, ShieldAlert, ShieldCheck, Sliders, Sparkle,
-  Sparkles, SunDim, Swords, Table2, Tag, Target,
-  Timer, TreeDeciduous, TreePine, TrendingDown, TrendingUp, User,
-  UserPlus, Users, Volume2, Workflow, Wrench, Zap,
+  Atom, Blend, Bot, Box, Brush, Bug,
+  Clapperboard, Code, Eye, FileUp, Film, FolderOpen,
+  Gamepad, Gamepad2, Gem, Globe, Grid3x3, Import,
+  Joystick, Layers, ListChecks, Map, MessageSquare, Monitor,
+  Music, Package, Paintbrush, Palette, PersonStanding, Radar,
+  Rocket, Save, Scale, Settings, Shapes, Sparkle,
+  Sparkles, Swords, Target, Timer, TrendingUp, User,
 } from 'lucide-react';
-import type { CategoryDefinition, SubModuleDefinition, SubModuleId, ChecklistItem, QuickAction } from '@/types/modules';
+import type { CategoryDefinition, SubModuleDefinition, SubModuleId, ChecklistItem } from '@/types/modules';
 import { MODULE_COLORS, ACCENT_ORANGE } from '@/lib/chart-colors';
 import {
   SAVE_GAME_CLASS, SAVE_SCHEMA_VERSION, SAVE_VERSION_FIELD, SAVE_PERSISTED_FIELDS, SAVE_EPHEMERAL_FIELDS,
@@ -236,7 +228,7 @@ List any issues found and fix them. Verify build compiles.`,
     { id: 'ae-3', label: 'Set up AI Perception', description: 'Configure sight and damage perception senses. Set up stimuli sources on player.', prompt: 'Set up AI Perception for my aRPG enemies. Add UAIPerceptionComponent to the AI controller with UAISenseConfig_Sight (sight radius 1500, lose sight radius 2000, peripheral vision 90 degrees) and UAISenseConfig_Damage. Add UAIPerceptionStimuliSourceComponent to the player character. Show how to handle perception updates in the AI controller to set blackboard keys.', dependsOn: ['ae-1'], features: ['behavior-tree', 'blackboard'] },
     { id: 'ae-4', label: 'Create basic Behavior Tree', description: 'Build BT with states: Idle, Patrol, Chase, Attack, Retreat. Use decorators for transitions.', prompt: 'Create a Behavior Tree for a basic melee enemy in my aRPG. Structure: Root -> Selector with three branches: (1) Attack sequence (decorator: is in attack range, task: face target, task: execute attack ability, task: wait cooldown), (2) Chase sequence (decorator: has target, task: move to target), (3) Patrol sequence (task: find random patrol point via EQS, task: move to point, task: wait). Create the necessary BTTask and BTDecorator C++ classes.', dependsOn: ['ae-1', 'ae-2'], features: ['perception'] },
     { id: 'ae-5', label: 'Create EQS queries', description: 'Build Environment Queries for patrol points, attack positions, and flanking positions.', prompt: 'Create EQS (Environment Query System) queries for my aRPG enemy AI. Create queries for: FindPatrolPoint (random reachable point within radius), FindAttackPosition (position near player at melee range), FindFlankPosition (position behind or beside the player). Show the C++ EQS test and generator classes needed.', dependsOn: ['ae-1', 'ae-3'], features: ['eqs'] },
-    { id: 'ae-6', label: 'Create enemy archetypes', description: 'Build 3 enemy types: Melee Grunt (chase+swing), Ranged (keep distance+shoot), Brute (charge+heavy).', prompt: 'Create 3 enemy archetypes for my aRPG: (1) Melee Grunt - chases player and does light attacks, low health, (2) Ranged Caster - keeps distance (800 units), fires projectiles, retreats if player gets close, (3) Brute - high health, charges at player for heavy attack, brief vulnerability after charge. Each should use the shared behavior tree with different blackboard values, or separate BTs.', dependsOn: ['ae-1'], features: ['archetypes'] },
+    { id: 'ae-6', label: 'Create enemy archetypes', description: 'Build 3 enemy types: Melee Grunt (chase+swing), Ranged (keep distance+shoot), Brute (charge+heavy).', prompt: 'Create 3 enemy archetypes for my aRPG: (1) Melee Grunt - chases player and does light attacks, low health, (2) Ranged Caster - keeps distance (800 units), fires projectiles, retreats if player gets close, (3) Brute - high health, charges at player for heavy attack, brief vulnerability after charge. Each should use the shared behavior tree with different blackboard values, or separate BTs. VISUAL DISTINCTION: give each enemy a strongly-contrasting material so it reads as different from the player at a glance: default to red (M_EnemyRed), or blue / green for other factions. Do NOT reuse a subtle mannequin material instance (MI_Manny_02 was too close to the player mesh to tell apart). If the contrast material does not exist yet, create a simple unlit/emissive M_Enemy<Color> and assign it to the enemy mesh.', dependsOn: ['ae-1'], features: ['archetypes'] },
     { id: 'ae-7', label: 'Give enemies Gameplay Abilities', description: 'Create GA_EnemyMeleeAttack, GA_EnemyRangedAttack using GAS for enemy attacks.', prompt: 'Create Gameplay Abilities for enemy attacks: GA_EnemyMeleeAttack (plays swing montage, does damage in front arc), GA_EnemyRangedAttack (spawns projectile toward target using ProjectileMovementComponent, applies damage on hit), GA_EnemyChargeAttack (dashes toward target with Motion Warping, AoE damage on arrival). All should use the GAS damage execution.', dependsOn: ['ae-1', 'ae-3'], features: ['enemy-abilities'] },
     { id: 'ae-8', label: 'Implement spawn system', description: 'Create enemy spawn points, wave spawning, spawn-on-trigger volumes, difficulty scaling.', prompt: 'Create an enemy spawn system for my aRPG. Implement: AEnemySpawnPoint actor (configurable enemy class, respawn timer), ASpawnVolume trigger (spawns a wave of enemies when player enters), wave spawning with configurable count/delay/difficulty. Include a simple difficulty scaling that increases enemy health and damage based on player level.', dependsOn: ['ae-1'], features: ['spawn-system'] },
   ],
@@ -322,69 +314,6 @@ Create a character stats panel for my aRPG. Show all attributes from the Attribu
 
 // ─── Quick Actions per aRPG sub-module ────────────────────────────────────────
 
-const ARPG_QUICK_ACTIONS: Record<string, QuickAction[]> = {
-  'arpg-character': [
-    { id: 'qac-1', label: 'Review Character Setup', prompt: 'Review my character class setup and suggest improvements for movement, input binding, and camera configuration.', icon: ScanSearch, complexity: 'beginner' },
-    { id: 'qac-2', label: 'Fix Movement Issues', prompt: 'Debug and fix common movement issues: character sliding, jittery camera, stuck on geometry, or incorrect rotation.', icon: Wrench, complexity: 'intermediate' },
-    { id: 'qac-3', label: 'Optimize Input Config', prompt: 'Review and optimize my Enhanced Input setup for responsiveness. Check input mapping contexts, modifiers, and triggers.', icon: Sliders, complexity: 'intermediate' },
-  ],
-  'arpg-animation': [
-    { id: 'qaa-1', label: 'Debug Anim Transitions', prompt: 'Debug animation transition issues: blend artifacts, incorrect state transitions, or montage interruption problems.', icon: ArrowLeftRight, complexity: 'intermediate' },
-    { id: 'qaa-2', label: 'Add Anim Notify', prompt: 'Create a new custom Anim Notify class in C++ for gameplay events during animations.', icon: Bell, complexity: 'intermediate' },
-    { id: 'qaa-3', label: 'Setup Retargeting', prompt: 'Set up IK Retargeter for Mixamo or marketplace animations with my character skeleton. Use the UE5 Python API: create IK Rigs for source and target, IKRetargeterController to set rigs and auto_map_chains(FUZZY) for bone chain mapping, then IKRetargetBatchOperation.duplicate_and_retarget() for bulk retargeting. Handle mixamorig: bone prefix if using Mixamo source. Align retarget pose for T-pose/A-pose differences. Verify no foot sliding on locomotion and correct hit heights on attacks.', icon: PersonStanding, complexity: 'beginner' },
-  ],
-  'arpg-gas': [
-    { id: 'qag-1', label: 'Debug GAS Issue', prompt: 'Help me debug a GAS issue. Show me how to use showdebug abilitysystem and diagnose ability activation or effect application problems.', icon: SearchCode, complexity: 'intermediate' },
-    { id: 'qag-2', label: 'Add New Attribute', prompt: 'Add a new attribute to my AttributeSet with proper clamping, replication, and UI binding.', icon: CirclePlus, complexity: 'intermediate' },
-    { id: 'qag-3', label: 'Create Gameplay Effect', prompt: 'Create a new Gameplay Effect with the correct duration policy, modifiers, and execution calculation.', icon: Puzzle, complexity: 'advanced' },
-  ],
-  'arpg-combat': [
-    { id: 'qacb-1', label: 'Tune Combat Feel', prompt: 'Review and tune my combat system for better game feel: hitstop timing, camera shake intensity, attack speeds, and damage feedback.', icon: Gauge, complexity: 'intermediate' },
-    { id: 'qacb-2', label: 'Fix Hit Detection', prompt: 'Debug hit detection issues: traces missing targets, hitting through walls, or inconsistent damage application.', icon: Crosshair, complexity: 'advanced' },
-    { id: 'qacb-3', label: 'Add New Attack', prompt: 'Create a new attack ability with animation montage, hit detection, damage, and VFX.', icon: Plus, complexity: 'intermediate' },
-  ],
-  'arpg-enemy-ai': [
-    { id: 'qae-1', label: 'Debug AI Behavior', prompt: 'Debug enemy AI behavior: stuck in state, not detecting player, pathfinding issues, or not attacking properly.', icon: RotateCcw, complexity: 'intermediate' },
-    { id: 'qae-2', label: 'Create Enemy Type', prompt: 'Create a new enemy archetype with unique abilities and stats (a pure-C++ controller is fine — see the "Pure-C++ AI controller" checklist item if no Behaviour Tree asset exists yet). VISUAL DISTINCTION: give the enemy a strongly-contrasting material so it reads as obviously different from the player at a glance — default to red (M_EnemyRed), or blue / green for additional factions. Do NOT reuse a subtle mannequin material instance (e.g. MI_Manny_02 was too close to the player mesh to tell apart). If the contrast material does not exist yet, create a simple unlit/emissive M_Enemy<Color> and assign it to the enemy mesh.', icon: UserPlus, complexity: 'advanced' },
-    { id: 'qae-3', label: 'Tune AI Difficulty', prompt: 'Balance enemy AI difficulty: attack frequency, reaction time, aggro range, damage, and health scaling.', icon: BarChart3, complexity: 'intermediate' },
-  ],
-  'arpg-inventory': [
-    { id: 'qai-1', label: 'Debug Inventory', prompt: 'Debug inventory issues: items not stacking, equipment stats not applying, or drag-and-drop not working.', icon: ShieldAlert, complexity: 'intermediate' },
-    { id: 'qai-2', label: 'Add Item Type', prompt: 'Create a new item type definition with appropriate properties, icon, mesh, and gameplay effects.', icon: PackagePlus, complexity: 'beginner' },
-    { id: 'qai-3', label: 'Balance Item Stats', prompt: 'Review and balance item stat ranges for each rarity tier. Ensure progression feels rewarding.', icon: Scale, complexity: 'intermediate' },
-  ],
-  'arpg-loot': [
-    { id: 'qal-1', label: 'Tune Drop Rates', prompt: 'Review and tune loot drop rates: rarity distribution, guaranteed drops from bosses, and gold amounts.', icon: TrendingDown, complexity: 'intermediate' },
-    { id: 'qal-2', label: 'Add Loot Table', prompt: 'Create a new loot table for a specific enemy type or zone with appropriate item weights.', icon: CircleDot, complexity: 'beginner' },
-    { id: 'qal-3', label: 'Balance Affixes', prompt: 'Review and balance the affix system: stat ranges per tier, affix pool diversity, and legendary unique effects.', icon: Settings, complexity: 'advanced' },
-  ],
-  'arpg-ui': [
-    { id: 'qau-1', label: 'Fix UI Layout', prompt: 'Debug and fix UI layout issues: elements overlapping, incorrect scaling, or not updating in real time.', icon: LayoutDashboard, complexity: 'intermediate' },
-    { id: 'qau-2', label: 'Add UI Screen', prompt: 'Create a new UI screen/panel with proper CommonUI integration and input handling.', icon: PlusCircle, complexity: 'intermediate' },
-    { id: 'qau-3', label: 'Polish HUD', prompt: 'Polish the HUD: add animations, improve readability, add contextual elements that appear/disappear based on game state.', icon: Sparkle, complexity: 'advanced' },
-  ],
-  'arpg-progression': [
-    { id: 'qap-1', label: 'Balance XP Curve', prompt: 'Review and balance the XP curve: time-to-level-up, XP from different sources, and how it feels at different stages of the game.', icon: LayoutList, complexity: 'intermediate' },
-    { id: 'qap-2', label: 'Add New Ability', prompt: 'Create a new active ability with montage, VFX, damage/effect, cooldown, and mana cost using GAS.', icon: Paintbrush, complexity: 'advanced' },
-    { id: 'qap-3', label: 'Tune Stat Scaling', prompt: 'Balance attribute scaling: how much each point of Strength/Dex/Int affects combat stats, and per-level auto-scaling.', icon: Target, complexity: 'intermediate' },
-  ],
-  'arpg-world': [
-    { id: 'qaw-1', label: 'Fix NavMesh Issues', prompt: 'Debug and fix navigation mesh problems: AI cant reach areas, pathing through walls, or missing nav coverage.', icon: Compass, complexity: 'intermediate' },
-    { id: 'qaw-2', label: 'Design Encounter', prompt: 'Design a new combat encounter for a specific zone with enemy composition, positioning, and difficulty.', icon: Shield, complexity: 'intermediate' },
-    { id: 'qaw-3', label: 'Create Boss Fight', prompt: 'Design and implement a boss encounter with multiple phases, unique attacks, and arena mechanics.', icon: Crown, complexity: 'advanced' },
-  ],
-  'arpg-save': [
-    { id: 'qas-1', label: 'Debug Save/Load', prompt: 'Debug save/load issues: data not persisting, corrupted saves, or state not restoring correctly after load.', icon: Database, complexity: 'intermediate' },
-    { id: 'qas-2', label: 'Add Save Data', prompt: 'Add new data to the save system: define the serialization, update save and load functions, handle migration from old saves.', icon: FileUp, complexity: 'intermediate' },
-    { id: 'qas-3', label: 'Test Save Migration', prompt: 'Test save version migration: create a save with old version, update format, verify migration restores data correctly.', icon: FlaskConical, complexity: 'advanced' },
-  ],
-  'arpg-polish': [
-    { id: 'qapl-1', label: 'Profile Performance', prompt: 'Profile my game with Unreal Insights and identify the top performance bottlenecks to fix.', icon: Activity, complexity: 'intermediate' },
-    { id: 'qapl-2', label: 'Fix Bug', prompt: 'Help me diagnose and fix a bug in my aRPG. Describe the symptoms and I will help identify the root cause.', icon: BugOff, complexity: 'beginner' },
-    { id: 'qapl-3', label: 'Optimize System', prompt: 'Review a specific system for optimization opportunities: reduce tick overhead, pool objects, or async load assets.', icon: Zap, complexity: 'advanced' },
-  ],
-};
-
 // ─── Core Engine module IDs ────────────────────────────────────────────────────────
 
 const CORE_ENGINE_IDS = [
@@ -464,7 +393,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Player character, movement, camera, input',
     categoryId: 'core-engine',
     icon: User,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-character'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-character'],
   },
@@ -474,7 +402,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'AnimBP, locomotion, montages, notifies',
     categoryId: 'core-engine',
     icon: Film,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-animation'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-animation'],
   },
@@ -484,7 +411,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'ASC, attributes, gameplay effects, tags',
     categoryId: 'core-engine',
     icon: Sparkles,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-gas'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-gas'],
   },
@@ -494,7 +420,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Melee attacks, combos, hit detection, damage',
     categoryId: 'core-engine',
     icon: Swords,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-combat'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-combat'],
   },
@@ -504,7 +429,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'AI controller, behavior trees, perception',
     categoryId: 'core-engine',
     icon: Bot,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-enemy-ai'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-enemy-ai'],
   },
@@ -514,7 +438,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Item data assets, inventory, equipment',
     categoryId: 'core-engine',
     icon: Package,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-inventory'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-inventory'],
   },
@@ -524,7 +447,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Loot tables, weighted drops, world items',
     categoryId: 'core-engine',
     icon: Gem,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-loot'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-loot'],
   },
@@ -534,7 +456,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Health bars, ability bar, inventory screen',
     categoryId: 'core-engine',
     icon: Monitor,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-ui'],
     knowledgeTips: [
       {
         title: 'Build code-only widget trees in RebuildWidget(), not NativeConstruct()',
@@ -560,7 +481,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'XP, leveling, skill points, ability unlocks',
     categoryId: 'core-engine',
     icon: TrendingUp,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-progression'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-progression'],
   },
@@ -570,7 +490,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Zone design, enemy placement, bosses',
     categoryId: 'core-engine',
     icon: Map,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-world'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-world'],
   },
@@ -580,7 +499,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'USaveGame, save slots, auto-save',
     categoryId: 'core-engine',
     icon: Save,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-save'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-save'],
   },
@@ -590,7 +508,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Logging, debug draw, performance tuning',
     categoryId: 'core-engine',
     icon: Bug,
-    quickActions: ARPG_QUICK_ACTIONS['arpg-polish'],
     knowledgeTips: [],
     checklist: ARPG_CHECKLISTS['arpg-polish'],
   },
@@ -602,7 +519,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     categoryId: 'core-engine',
     icon: Map,
     isSpecialItem: true, // Marks this as a special pseudo-module
-    quickActions: [],
     knowledgeTips: [],
     checklist: [],
   },
@@ -615,12 +531,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'Import pipelines, procedural meshes, data tables',
     categoryId: 'content',
     icon: Box,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'md-1', label: 'Import Pipeline', description: 'FBX/glTF import with materials, LODs, and collision', icon: Import, complexity: 'beginner', prompt: 'Set up an FBX/glTF import pipeline with proper material assignment, LOD setup, and collision generation.' },
-      { id: 'md-2', label: 'Procedural Mesh', description: 'Runtime geometry creation for dynamic environments', icon: Shapes, complexity: 'advanced', prompt: 'Create a procedural mesh generation system for runtime geometry creation.' },
-      { id: 'md-3', label: 'Data Tables', description: 'Struct definitions and CSV import for stats', icon: Table2, complexity: 'beginner', prompt: 'Design data tables for character/item stats with proper struct definitions and CSV import.' },
-    ],
     knowledgeTips: [
       { title: 'Art is the gap', content: 'The feasibility study identified 3D art creation as the biggest gap in AI-assisted UE5 development. Focus on code-side asset management.', source: 'feasibility' },
     ],
@@ -639,12 +549,6 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     description: 'AnimBP, locomotion states, montages, notifies',
     categoryId: 'content',
     icon: Film,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'an-1', label: 'Anim Blueprint', description: 'State machine for idle, walk, run, jump locomotion', icon: Clapperboard, complexity: 'intermediate', prompt: 'Create an Animation Blueprint with state machine for locomotion (idle, walk, run, jump).' },
-      { id: 'an-2', label: 'Montage System', description: 'Attacks, abilities, and contextual action notifies', icon: Layers, complexity: 'advanced', prompt: 'Set up animation montage system for attacks, abilities, and contextual actions with notifies.' },
-      { id: 'an-3', label: 'Blend Spaces', description: 'Smooth directional and speed-based transitions', icon: Blend, complexity: 'intermediate', prompt: 'Create blend spaces for smooth movement transitions (directional, speed-based).' },
-    ],
     knowledgeTips: [
       { title: 'C++ AnimInstance', content: 'Use C++ AnimInstance for performance-critical animation logic, expose variables to AnimBP for visual state machine.', source: 'best-practice' },
     ],
@@ -703,12 +607,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'Dynamic materials, post-process, HLSL',
     categoryId: 'content',
     icon: Brush,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'mt-1', label: 'Dynamic Materials', description: 'Runtime color/texture changes via parameter collections', icon: Paintbrush, complexity: 'intermediate', prompt: 'Create a dynamic material system for runtime color/texture changes with material parameter collections.' },
-      { id: 'mt-2', label: 'Post-Process', description: 'Bloom, color grading, and custom effect chain', icon: SunDim, complexity: 'intermediate', prompt: 'Set up post-process effects chain with bloom, color grading, and custom effects.' },
-      { id: 'mt-3', label: 'Master Material', description: 'Surface-type switches for metal, cloth, skin, etc.', icon: Crown, complexity: 'advanced', prompt: 'Design a master material with switches for different surface types (metal, cloth, skin, etc.).' },
-    ],
     knowledgeTips: [
       { title: 'Material instances', content: 'Always use Material Instances for runtime changes. Never modify the parent material directly in-game.', source: 'best-practice' },
     ],
@@ -727,12 +625,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'Living design docs, visual flow editor, bidirectional code sync',
     categoryId: 'content',
     icon: Map,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'ld-1', label: 'Procedural Gen', description: 'Room-corridor generation with connectivity graphs', icon: Dice5, complexity: 'advanced', prompt: 'Implement a procedural level generation system with rooms, corridors, and proper connectivity.' },
-      { id: 'ld-2', label: 'Level Streaming', description: 'Load/unload triggers for seamless zone transitions', icon: ArrowLeftRight, complexity: 'intermediate', prompt: 'Set up level streaming with proper loading/unloading triggers and seamless transitions.' },
-      { id: 'ld-3', label: 'Spawn System', description: 'Spawn points, waves, and difficulty scaling rules', icon: Target, complexity: 'intermediate', prompt: 'Create a flexible spawn system with spawn points, waves, difficulty scaling, and spawn rules.' },
-    ],
     knowledgeTips: [
       { title: 'Procedural generation is strong', content: 'Code-driven level generation is an area where Claude can contribute significantly - algorithms over art.', source: 'feasibility' },
       { title: 'Blender→UE: author in metres, scale 1.0, world-aligned UVs', content: 'Author geometry in metres. Blender FBX export: apply_unit_scale=True, global_scale=1.0 (the exporter writes the FBX in centimetres). UE import: import_uniform_scale=1.0 — NOT 100, which makes the mesh 100x oversized. For tiling textures, unwrap world-aligned planar (one repeat per N metres) rather than cube_project, so the texture reads at a uniform real-world scale with no repeating grid; the material then samples UV0 directly (TextureCoordinate tiling 1.0).', source: 'best-practice' },
@@ -755,13 +647,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'UMG menus, HUD, inventory, settings',
     categoryId: 'content',
     icon: Monitor,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'uh-1', label: 'Main Menu', description: 'Play, settings, and quit using UMG in C++', icon: LayoutGrid, complexity: 'beginner', prompt: 'Create a main menu system with play, settings, and quit buttons using UMG in C++.' },
-      { id: 'uh-2', label: 'HUD System', description: 'Health bar, ammo, minimap, and crosshair overlay', icon: LayoutDashboard, complexity: 'intermediate', prompt: 'Implement a game HUD with health bar, ammo counter, minimap, and crosshair using C++ and UMG.' },
-      { id: 'uh-3', label: 'Inventory UI', description: 'Grid layout with drag-and-drop and item tooltips', icon: Grid3x3, complexity: 'advanced', prompt: 'Create an inventory UI system with grid layout, drag-and-drop, and item tooltips.' },
-      { id: 'uh-4', label: 'Settings Menu', description: 'Graphics, audio, controls tabs with persistence', icon: Settings, complexity: 'beginner', prompt: 'Build a settings menu with graphics, audio, controls tabs and save/load preferences.' },
-    ],
     knowledgeTips: [
       { title: 'C++ driven UMG', content: 'Create widgets in C++ and use Blueprint for layout. This gives you type safety and better performance.', source: 'best-practice' },
     ],
@@ -781,12 +666,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'Spatial audio painter, zone reverb, emitters, sound manager codegen',
     categoryId: 'content',
     icon: Music,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'au-1', label: 'Sound Manager', description: 'Audio pooling, fading, and priority management', icon: Volume2, complexity: 'beginner', prompt: 'Create an audio manager component for playing sounds with pooling, fading, and priority.' },
-      { id: 'au-2', label: 'Ambient System', description: 'Audio volumes with time-of-day and environment triggers', icon: TreePine, complexity: 'intermediate', prompt: 'Build an ambient sound system with audio volumes, time-of-day variation, and environmental triggers.' },
-      { id: 'au-3', label: 'Dynamic Music', description: 'Layered transitions driven by game state changes', icon: Radio, complexity: 'advanced', prompt: 'Implement a dynamic music system that transitions between layers based on game state.' },
-    ],
     knowledgeTips: [
       { title: 'MetaSounds', content: 'UE5 MetaSounds provides a node-based audio system. Use C++ to drive parameters, MetaSounds for DSP.', source: 'best-practice' },
     ],
@@ -806,13 +685,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'Behavior trees, EQS, perception, combat AI, scenario-based testing sandbox',
     categoryId: 'game-systems',
     icon: Bot,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'ai-1', label: 'Behavior Tree', description: 'Patrol, chase, attack, and retreat state logic', icon: TreeDeciduous, complexity: 'intermediate', prompt: 'Create a behavior tree for an enemy AI with patrol, chase, attack, and retreat behaviors.' },
-      { id: 'ai-2', label: 'AI Perception', description: 'Sight, hearing, and damage sense configuration', icon: Eye, complexity: 'beginner', prompt: 'Set up AI perception with sight, hearing, and damage senses with proper stimuli sources.' },
-      { id: 'ai-3', label: 'EQS Queries', description: 'Find cover, flanking positions, and patrol points', icon: Compass, complexity: 'advanced', prompt: 'Create Environment Query System queries for finding cover, flanking positions, and patrol points.' },
-      { id: 'ai-4', label: 'Combat AI', description: 'Attack patterns, cooldowns, and group coordination', icon: Swords, complexity: 'advanced', prompt: 'Implement combat AI with attack patterns, cooldowns, aggro management, and group coordination.' },
-    ],
     knowledgeTips: [
       { title: 'AI is Claude\'s strength', content: 'AI behavior trees and logic are purely code-driven, making this one of the strongest modules for AI assistance.', source: 'feasibility' },
       { title: 'Behaviour Trees are binary content', content: 'BT graphs cannot be authored from Python (same wall as UMG/AnimBP). PoF generates the C++ leaf nodes (BTTask/BTService/BTDecorator); the BT graph itself is editor-authored. For a vertical slice or a simple enemy, prefer the pure-C++ AI controller below.', source: 'best-practice' },
@@ -833,12 +705,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'Profiles, materials, projectiles, destruction',
     categoryId: 'game-systems',
     icon: Atom,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'ph-1', label: 'Collision Setup', description: 'Define profiles and channels for all actor types', icon: ShieldCheck, complexity: 'beginner', prompt: 'Set up collision profiles and channels for player, enemies, projectiles, and environment.' },
-      { id: 'ph-2', label: 'Projectile System', description: 'Physics sim, hit detection, and damage application', icon: Crosshair, complexity: 'intermediate', prompt: 'Create a projectile system with physics simulation, hit detection, and damage application.' },
-      { id: 'ph-3', label: 'Destruction', description: 'Chaos Destruction with configurable damage thresholds', icon: Bomb, complexity: 'advanced', prompt: 'Implement a destructible environment system with Chaos Destruction and damage thresholds.' },
-    ],
     knowledgeTips: [
       { title: 'Collision channels first', content: 'Define your collision channels and profiles early - refactoring collision later is painful.', source: 'best-practice' },
     ],
@@ -857,12 +723,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'Replication, RPCs, sessions',
     categoryId: 'game-systems',
     icon: Globe,
-    feasibilityRating: 'challenging',
-    quickActions: [
-      { id: 'mp-1', label: 'Replication Setup', description: 'Replicated properties, conditions, and lifetime', icon: Network, complexity: 'intermediate', prompt: 'Set up basic replication with replicated properties, conditions, and lifetime management.' },
-      { id: 'mp-2', label: 'RPC Framework', description: 'Server, Client, and Multicast RPCs with validation', icon: Repeat, complexity: 'advanced', prompt: 'Create a framework for Server, Client, and Multicast RPCs with proper validation.' },
-      { id: 'mp-3', label: 'Session System', description: 'Online session creation, discovery, and joining', icon: Users, complexity: 'advanced', prompt: 'Implement online session creation, discovery, and joining using Online Subsystem.' },
-    ],
     knowledgeTips: [
       { title: 'Multiplayer is challenging', content: 'The feasibility study rates multiplayer as the most challenging module. Start simple, test with dedicated server early.', source: 'feasibility' },
     ],
@@ -882,12 +742,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'USaveGame, auto-save, slot system',
     categoryId: 'game-systems',
     icon: Save,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'sl-1', label: 'Save System', description: 'USaveGame serialization for player and world data', icon: Database, complexity: 'beginner', prompt: 'Create a save game system using USaveGame with serialization for player data, world state, and progress.' },
-      { id: 'sl-2', label: 'Auto-Save', description: 'Interval-based and checkpoint-triggered async saves', icon: Timer, complexity: 'intermediate', prompt: 'Implement auto-save with configurable intervals, checkpoint triggers, and async saving.' },
-      { id: 'sl-3', label: 'Save Slots', description: 'Slot management UI with metadata and deletion', icon: FolderOpen, complexity: 'intermediate', prompt: 'Build a save slot system with slot management UI, metadata display, and delete confirmation.' },
-    ],
     knowledgeTips: [
       { title: 'USaveGame is simple', content: 'USaveGame handles serialization for you. Mark properties with UPROPERTY(SaveGame) for automatic inclusion.', source: 'best-practice' },
     ],
@@ -906,12 +760,6 @@ unreal.IKRetargetBatchOperation.duplicate_and_retarget(
     description: 'Enhanced Input, rebinding, gamepad',
     categoryId: 'game-systems',
     icon: Joystick,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'ih-1', label: 'Input Setup', description: 'Enhanced Input actions for movement, camera, abilities', icon: Keyboard, complexity: 'beginner', prompt: 'Set up Enhanced Input System with actions for movement, camera, interact, and abilities.' },
-      { id: 'ih-2', label: 'Key Rebinding', description: 'Save/load bindings with conflict detection', icon: RefreshCw, complexity: 'intermediate', prompt: 'Implement key rebinding system with save/load of custom bindings and conflict detection.' },
-      { id: 'ih-3', label: 'Gamepad Support', description: 'Dead zones, aim assist, and device switching', icon: Gamepad, complexity: 'intermediate', prompt: 'Add gamepad support with proper dead zones, aim assist, and input device detection/switching.' },
-    ],
     knowledgeTips: [
       { title: 'Enhanced Input is the standard', content: 'UE5 uses Enhanced Input by default. The old InputComponent system is deprecated.', source: 'best-practice' },
     ],
@@ -936,12 +784,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Data-driven dialogue, quest tracker',
     categoryId: 'game-systems',
     icon: MessageSquare,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'dq-1', label: 'Dialogue System', description: 'Branching conversations with conditions and triggers', icon: MessageCircle, complexity: 'advanced', prompt: 'Create a data-driven dialogue system with branching conversations, conditions, and consequence triggers.' },
-      { id: 'dq-2', label: 'Quest System', description: 'Objectives, tracking, rewards, and quest log UI', icon: ListChecks, complexity: 'advanced', prompt: 'Implement a quest system with objectives, tracking, rewards, and quest log UI.' },
-      { id: 'dq-3', label: 'NPC Interaction', description: 'Proximity detection and interaction prompt system', icon: MousePointerClick, complexity: 'beginner', prompt: 'Build an NPC interaction system with proximity detection, interaction prompts, and dialogue triggering.' },
-    ],
     knowledgeTips: [
       { title: 'Data tables for dialogue', content: 'Use UE5 Data Tables or custom JSON for dialogue data. Keep content separate from logic for easy iteration.', source: 'best-practice' },
     ],
@@ -960,12 +802,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Build config, automation, versioning',
     categoryId: 'game-systems',
     icon: Package,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'pk-1', label: 'Build Config', description: 'Cooking settings, compression, and platform configs', icon: Wrench, complexity: 'beginner', prompt: 'Set up build configuration for shipping with proper cooking settings, compression, and platform configs.' },
-      { id: 'pk-2', label: 'Build Automation', description: 'Packaging, testing, and deployment scripts', icon: Workflow, complexity: 'intermediate', prompt: 'Create build automation scripts for packaging, testing, and deployment workflows.' },
-      { id: 'pk-3', label: 'Version System', description: 'Build info display and update checking', icon: Tag, complexity: 'beginner', prompt: 'Implement a version numbering system with build info display and update checking.' },
-    ],
     knowledgeTips: [
       { title: 'Test shipping builds early', content: 'Package a shipping build early in development to catch packaging issues before they accumulate.', source: 'best-practice' },
     ],
@@ -983,11 +819,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Blueprint-to-C++ transpiler with AI diffing',
     categoryId: 'game-systems',
     icon: Code,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'bpt-1', label: 'Transpile Blueprint', description: 'Convert a Blueprint to equivalent C++ with UPROPERTY/UFUNCTION bindings', icon: ArrowLeftRight, complexity: 'intermediate', prompt: 'Transpile this Blueprint to C++ with proper UE5 conventions.' },
-      { id: 'bpt-2', label: 'Semantic Diff', description: 'Compare Blueprint changes against existing C++ to find conflicts', icon: SearchCode, complexity: 'advanced', prompt: 'Run a semantic diff between this Blueprint and the existing C++ implementation.' },
-    ],
     knowledgeTips: [
       { title: 'Export Blueprint JSON', content: 'Use UE5 Copy > Paste as JSON or the commandlet to export Blueprint graphs as serializable JSON for transpilation.', source: 'best-practice' },
     ],
@@ -1002,8 +833,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Auto-generated living GDD from project data',
     categoryId: 'evaluator',
     icon: ListChecks,
-    feasibilityRating: 'strong',
-    quickActions: [],
     knowledgeTips: [
       { title: 'Living document', content: 'The GDD updates automatically from feature matrix, checklist progress, evaluator findings, and build history.', source: 'best-practice' },
     ],
@@ -1018,12 +847,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'In-browser 3D model viewer with orbit controls, lighting, and wireframe',
     categoryId: 'visual-gen',
     icon: Eye,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'av-1', label: 'Load Model', description: 'Load a glTF/GLB/FBX model into the 3D viewer', icon: Import, complexity: 'beginner', prompt: 'Guide me through loading a 3D model file (glTF, GLB, or FBX format) into the in-browser viewer. Explain supported formats, file size considerations, and how to troubleshoot common loading issues.' },
-      { id: 'av-2', label: 'Scene Setup', description: 'Configure lighting, environment, and camera for best preview', icon: SunDim, complexity: 'beginner', prompt: 'Help me set up an optimal 3D scene for previewing game assets. Cover three-point lighting, environment maps (HDR), camera distance/FOV settings, and ground plane/grid configuration for accurate scale reference.' },
-      { id: 'av-3', label: 'Export Screenshot', description: 'Capture high-quality screenshots of the 3D viewport', icon: Monitor, complexity: 'beginner', prompt: 'Show me how to capture screenshots from the 3D viewer with transparent backgrounds, custom resolutions, and multiple camera angles for documentation or texture reference.' },
-    ],
     knowledgeTips: [
       { title: 'GLB is preferred', content: 'GLB (binary glTF) is the most efficient format for web viewing — it bundles geometry, textures, and animations in a single file with smaller size than FBX.', source: 'best-practice' },
       { title: 'Check polygon count', content: 'For smooth in-browser viewing, keep models under 500K triangles. Use LODs for high-poly models.', source: 'best-practice' },
@@ -1043,12 +866,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'AI-powered 3D model generation from text prompts and images',
     categoryId: 'visual-gen',
     icon: Sparkle,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'af-1', label: 'Text to 3D', description: 'Generate a 3D model from a text description', icon: MessageSquare, complexity: 'beginner', prompt: 'Guide me through generating a 3D game asset from a text prompt. Cover prompt best practices for game-ready models (low-poly hints, style descriptors, topology keywords), selecting the right provider (free: TripoSR local, paid: Meshy), and post-processing the output for UE5 import.' },
-      { id: 'af-2', label: 'Image to 3D', description: 'Convert a reference image into a 3D model', icon: Import, complexity: 'intermediate', prompt: 'Help me convert a 2D reference image (concept art, photo, sketch) into a 3D model. Cover image preparation (clean background, good lighting, multiple views), provider selection, and quality tips for game-ready output.' },
-      { id: 'af-3', label: 'Batch Generate', description: 'Queue multiple generation jobs', icon: Layers, complexity: 'advanced', prompt: 'Set up a batch generation pipeline for creating multiple 3D assets. Cover prompt templates for consistent style, queue management, output organization, and quality review workflow.' },
-    ],
     knowledgeTips: [
       { title: 'Free local generation', content: 'TripoSR runs locally (MIT license, ~6GB VRAM). Quality is decent for prototyping. For production, consider paid services like Meshy.', source: 'best-practice' },
       { title: 'Post-processing matters', content: 'AI-generated models often need cleanup: fix normals, reduce poly count, UV unwrap, and re-texture for game use.', source: 'best-practice' },
@@ -1067,12 +884,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'PBR material editor with live preview and UE5 export',
     categoryId: 'visual-gen',
     icon: Paintbrush,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'ml-1', label: 'Create Material', description: 'Build a new PBR material from scratch', icon: Plus, complexity: 'beginner', prompt: 'Guide me through creating a PBR material for UE5. Cover the PBR workflow: base color (albedo), metallic, roughness, normal map, ambient occlusion. Explain value ranges, common presets (metal, wood, stone, fabric), and how to preview the result on a sphere.' },
-      { id: 'ml-2', label: 'Import Textures', description: 'Load texture maps into the material editor', icon: Import, complexity: 'beginner', prompt: 'Help me import texture maps into the Material Lab. Cover supported formats (PNG, JPG, EXR for HDR), channel packing conventions (ORM = Occlusion+Roughness+Metallic), resolution best practices for games (1K-4K), and proper sRGB vs Linear color space settings.' },
-      { id: 'ml-3', label: 'Export to UE5', description: 'Generate UE5 material instance code', icon: FileUp, complexity: 'intermediate', prompt: 'Generate UE5 C++ code for a Material Instance Dynamic from the current PBR parameters. Cover creating the parent material with parameter nodes, spawning a dynamic instance at runtime, and setting scalar/vector parameters from our saved presets.' },
-    ],
     knowledgeTips: [
       { title: 'PBR is universal', content: 'The metallic-roughness PBR workflow used here maps directly to UE5 material parameters — what you see in the preview closely matches in-engine results.', source: 'best-practice' },
       { title: 'Texture resolution', content: 'For game assets, 2K (2048x2048) textures are the sweet spot. Use 4K only for hero assets and 1K for distant/small objects.', source: 'best-practice' },
@@ -1091,12 +902,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Headless Blender automation for batch conversion, LOD generation, and optimization',
     categoryId: 'visual-gen',
     icon: Settings,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'bp-1', label: 'Detect Blender', description: 'Find and verify Blender installation', icon: ScanSearch, complexity: 'beginner', prompt: 'Help me detect and configure the Blender installation path on this system. Check common install locations (Program Files, Steam, custom). Verify the version is 3.0+ for Python API compatibility. Test headless mode with a simple script.' },
-      { id: 'bp-2', label: 'Convert FBX→glTF', description: 'Batch convert FBX files to optimized glTF', icon: RefreshCw, complexity: 'intermediate', prompt: 'Create a Blender Python script for batch FBX to glTF conversion. Import each FBX, apply transforms, optimize mesh, and export as GLB with Draco compression. Handle materials, textures, and armatures.' },
-      { id: 'bp-3', label: 'Generate LODs', description: 'Auto-generate Level of Detail meshes', icon: Layers, complexity: 'advanced', prompt: 'Create a Blender Python script for automatic LOD generation. Take a high-poly mesh, generate 3-4 LOD levels using decimate modifier (LOD0=100%, LOD1=50%, LOD2=25%, LOD3=10%). Export each LOD as separate GLB. Preserve UV maps and materials.' },
-    ],
     knowledgeTips: [
       { title: 'Blender is free', content: 'Blender is GPL-licensed and completely free. Its Python API enables powerful headless automation for game asset pipelines.', source: 'best-practice' },
       { title: 'Headless mode', content: 'Run Blender without UI using "blender -b -P script.py". This enables server-side batch processing of 3D assets.', source: 'best-practice' },
@@ -1114,11 +919,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Browse and download free CC0 3D assets, textures, and HDRIs',
     categoryId: 'visual-gen',
     icon: FolderOpen,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'ab-1', label: 'Search Assets', description: 'Find free 3D models and textures', icon: ScanSearch, complexity: 'beginner', prompt: 'Help me search for free CC0 game assets. Cover available sources (Poly Haven for HDRIs and textures, ambientCG for PBR materials), search strategies for game-specific assets, and quality evaluation criteria.' },
-      { id: 'ab-2', label: 'Download Textures', description: 'Batch download PBR texture sets', icon: Import, complexity: 'beginner', prompt: 'Guide me through downloading PBR texture sets from free sources. Cover resolution selection (1K-4K), format options (PNG, EXR), channel packing for UE5, and organizing downloaded textures in the project.' },
-    ],
     knowledgeTips: [
       { title: 'All CC0 licensed', content: 'Poly Haven and ambientCG assets are CC0 (public domain) — use them freely in commercial projects without attribution.', source: 'best-practice' },
       { title: 'Proxy API', content: 'The app proxies requests to external APIs to avoid CORS issues and cache results for faster browsing.', source: 'best-practice' },
@@ -1136,11 +936,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Generate UE5 C++ asset import scripts and DataAsset configurations',
     categoryId: 'visual-gen',
     icon: FileUp,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'ia-1', label: 'Import Script', description: 'Generate a C++ FBX/glTF import script', icon: Code, complexity: 'intermediate', prompt: 'Generate a UE5 C++ editor utility script for batch importing FBX/glTF assets. Cover: UAutomatedAssetImportData configuration, material auto-assignment, skeletal vs static mesh detection, LOD setup, and collision generation. Output ready-to-compile code.' },
-      { id: 'ia-2', label: 'DataAsset Config', description: 'Create DataAsset definitions for imported assets', icon: Database, complexity: 'intermediate', prompt: 'Create UE5 C++ UDataAsset subclasses for cataloging imported 3D assets. Include: mesh reference, material slots, LOD distances, collision preset, tags, and source metadata. Generate both the header and implementation files.' },
-    ],
     knowledgeTips: [
       { title: 'Editor Utility Widgets', content: 'UE5 Editor Utility Widgets can automate import workflows with UI — great for artists who want one-click import.', source: 'best-practice' },
       { title: 'FBX Import API', content: 'UFbxImportUI and UFbxFactory provide full programmatic control over FBX import settings in C++.', source: 'best-practice' },
@@ -1158,11 +953,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Automated skeleton rigging for 3D character models',
     categoryId: 'visual-gen',
     icon: PersonStanding,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'ar-1', label: 'Rig Character', description: 'Apply an auto-rig to a character mesh', icon: PersonStanding, complexity: 'intermediate', prompt: 'Guide me through auto-rigging a character mesh for UE5. Cover: preparing the mesh (T-pose, clean topology, proper scale), choosing a rig type (UE5 Mannequin, MetaHuman, custom), using Mixamo web upload for quick rigging, and importing the rigged FBX back into UE5 with proper bone mapping.' },
-      { id: 'ar-2', label: 'Retarget Skeleton', description: 'Map bones between different skeleton hierarchies', icon: RefreshCw, complexity: 'advanced', prompt: 'Help me set up skeleton retargeting in UE5. Cover: IK Rig setup for source and target skeletons, IK Retargeter configuration, bone chain mapping, pose adjustment, and testing with animation sequences.' },
-    ],
     knowledgeTips: [
       { title: 'Mixamo is free', content: 'Adobe Mixamo auto-rigs characters for free via web upload. No API available — but the web workflow is fast and reliable for humanoid meshes.', source: 'best-practice' },
       { title: 'UE5 Mannequin compat', content: 'Rigging to the UE5 Mannequin skeleton enables access to the entire Unreal animation library and Marketplace animations.', source: 'best-practice' },
@@ -1180,12 +970,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Procedural generation of terrains, dungeons, vegetation, and rock formations',
     categoryId: 'visual-gen',
     icon: Grid3x3,
-    feasibilityRating: 'strong',
-    quickActions: [
-      { id: 'pe-1', label: 'Generate Terrain', description: 'Create a procedural heightmap terrain', icon: TreeDeciduous, complexity: 'intermediate', prompt: 'Generate a procedural terrain heightmap using noise algorithms (Perlin, Simplex, Diamond-Square). Configure: map size (256-4096), height range, octaves for detail, lacunarity, persistence. Export as 16-bit grayscale PNG compatible with UE5 Landscape import.' },
-      { id: 'pe-2', label: 'Generate Dungeon', description: 'Create a procedural dungeon layout', icon: Map, complexity: 'intermediate', prompt: 'Generate a procedural dungeon layout using BSP tree or random walk algorithm. Configure: grid size, room count, min/max room size, corridor width, door placement. Output as 2D grid map with room/corridor/wall cells. Export as JSON for UE5 level generation.' },
-      { id: 'pe-3', label: 'Scatter Vegetation', description: 'Place vegetation with Poisson disk sampling', icon: TreePine, complexity: 'advanced', prompt: 'Generate vegetation scatter points using Poisson disk sampling. Configure: area size, density per species, min distance between plants, slope/height constraints from terrain data. Output as point cloud with species ID, position, rotation, scale. Export as CSV for UE5 PCG (Procedural Content Generation) framework import.' },
-    ],
     knowledgeTips: [
       { title: 'UE5 PCG framework', content: 'UE5.2+ has a built-in PCG framework. Generated scatter data can be imported as PCG input for native Unreal procedural placement.', source: 'best-practice' },
       { title: 'Heightmap format', content: 'UE5 Landscape imports 16-bit grayscale PNG heightmaps. Resolution should match landscape component size (e.g., 1009x1009 for 4 components).', source: 'best-practice' },
@@ -1203,12 +987,6 @@ In AARPGPlayerController::OnPossess, add IMC_Default to the EnhancedInputLocalPl
     description: 'Compose complete Blender scenes from assets, materials, and procedural content for UE5 export',
     categoryId: 'visual-gen',
     icon: Layers,
-    feasibilityRating: 'moderate',
-    quickActions: [
-      { id: 'sc-qa-1', label: 'Refresh Scene', description: 'Fetch current Blender scene tree', icon: RefreshCw, complexity: 'beginner', prompt: 'Fetch the current Blender scene hierarchy showing all objects, their types, visibility, and collection membership. Display as an interactive tree view.' },
-      { id: 'sc-qa-2', label: 'Export for UE5', description: 'Export scene as FBX/glTF for Unreal Engine import', icon: FileUp, complexity: 'intermediate', prompt: 'Export the current Blender scene as FBX or glTF for UE5 import. Configure: format (FBX/glTF), scale, forward axis, include animations. Validate naming conventions (SM_, SK_, M_ prefixes) before export.' },
-      { id: 'sc-qa-3', label: 'Clean Scene', description: 'Remove unused data blocks and optimize scene', icon: BugOff, complexity: 'beginner', prompt: 'Clean the Blender scene by removing orphaned data blocks, unused materials, and empty objects. Report what was removed and the resulting scene statistics.' },
-    ],
     knowledgeTips: [
       { title: 'Collection hierarchy', content: 'Blender collections map to UE5 folder structure on import. Name collections with UE5 conventions for smooth import.', source: 'best-practice' },
       { title: 'Naming conventions', content: 'Name objects with UE5 prefixes (SM_ for static mesh, SK_ for skeletal, M_ for material) to automate import categorization.', source: 'best-practice' },

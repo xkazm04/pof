@@ -140,20 +140,17 @@ describe('module prerequisite graph integrity (MODULE_PREREQUISITES)', () => {
   });
 });
 
-// ─── Checklists and quick actions (module-registry.ts) ──────────────────────
+// ─── Checklists (module-registry.ts) ────────────────────────────────────────
 //
 // - Checklist progress is keyed by item id, so two items sharing an id tick and
 //   untick together and the module's X/Y counts one of them twice.
 // - nba-engine resolves `ChecklistItem.dependsOn` with `checklist.find(...)` and
 //   DROPS a ref that matches no sibling, so a misspelt prerequisite is silently
 //   not enforced; a cycle makes every item in it wait on another forever.
-// - Quick actions render keyed by id (QuickActionsPanel) and the global search
-//   resolves them by id, so a duplicate id runs the wrong prompt.
 
 interface RegistryModule {
   id: string;
   checklist?: { id: string; dependsOn?: string[] }[];
-  quickActions: { id: string }[];
 }
 
 function duplicatesOf(ids: string[]): string[] {
@@ -184,10 +181,6 @@ function checklistCycles(mods: RegistryModule[]): string[] {
   });
 }
 
-function duplicateQuickActionIds(mods: RegistryModule[]): string[] {
-  return mods.flatMap((m) => duplicatesOf(m.quickActions.map((a) => a.id)).map((id) => `${m.id}:${id}`));
-}
-
 describe('registry integrity (SUB_MODULES)', () => {
   it('declares every SubModuleId exactly once', () => {
     const ids = SUB_MODULES.map((m) => m.id as string);
@@ -207,10 +200,6 @@ describe('registry integrity (SUB_MODULES)', () => {
     expect(checklistCycles(SUB_MODULES)).toEqual([]);
   });
 
-  it('quick-action ids are unique within each module', () => {
-    expect(duplicateQuickActionIds(SUB_MODULES)).toEqual([]);
-  });
-
   it('the checkers bite on a seeded violation', () => {
     const seeded: RegistryModule[] = [{
       id: 'mod-a',
@@ -219,12 +208,10 @@ describe('registry integrity (SUB_MODULES)', () => {
         { id: 'a-2', dependsOn: ['a-1', 'a-9'] },
         { id: 'a-1' },
       ],
-      quickActions: [{ id: 'q-1' }, { id: 'q-1' }],
     }];
     expect(duplicateChecklistIds(seeded)).toEqual(['mod-a:a-1']);
     expect(danglingChecklistDeps(seeded)).toEqual(['mod-a:a-2 -> a-9']);
     expect(checklistCycles(seeded)).toEqual(['mod-a: a-1 > a-2 > a-1']);
-    expect(duplicateQuickActionIds(seeded)).toEqual(['mod-a:q-1']);
   });
 });
 
