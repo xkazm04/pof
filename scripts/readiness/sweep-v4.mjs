@@ -18,6 +18,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { hitUsageLimit } from './limits.mjs';
 
 const [listPath, progressPath] = process.argv.slice(2);
 const limitIdx = process.argv.indexOf('--limit');
@@ -69,7 +70,7 @@ for (const p of pending) {
 
   // A non-zero exit that looks like a rate/session limit should stop the sweep cleanly
   // rather than burn the remaining pairs against a wall.
-  if (!ok && /limit|rate|quota|429/i.test(out)) {
+  if (!ok && hitUsageLimit(out)) {
     console.log('\nSTOPPED: the judge CLI reported a rate/session limit. Progress saved; re-run to resume.');
     break;
   }
