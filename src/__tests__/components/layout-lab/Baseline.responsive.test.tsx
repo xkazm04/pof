@@ -66,6 +66,17 @@ describe('Baseline responsive shell', () => {
     expect(screen.getByRole('heading', { name: 'Alpha' })).toBeTruthy();
   });
 
+  it('narrow: the canvas keeps a height of its own and the screen scrolls to it', () => {
+    // On a phone the entity header alone filled the screen: the canvas got 0 px of a box that could not scroll.
+    widthRef.current = 390;
+    const { container } = renderBaseline();
+    const main = container.querySelector<HTMLElement>('main#lab-canvas')!;
+    const root = container.firstElementChild as HTMLElement;
+    expect(main.parentElement!.style.flex).toBe('1 0 60vh');
+    expect(root.style.overflowY).toBe('auto');
+    expect(root.querySelector('header')!.style.flexWrap).toBe('wrap');
+  });
+
   it('narrow: opening the Pipeline toggle reveals the step timeline in a dialog', () => {
     widthRef.current = 800;
     renderBaseline();

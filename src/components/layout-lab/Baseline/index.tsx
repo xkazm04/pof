@@ -202,10 +202,12 @@ export function Baseline(props: Props) {
         background: t.bg, color: t.text, minHeight: '100%', display: 'flex', flexDirection: 'column',
         backgroundImage: 'var(--lab-grid-image), var(--lab-canvas-ambient)',
         backgroundSize: 'var(--lab-grid-size), auto',
+        // On a phone the header alone can fill the screen: the canvas keeps a height of its own and this scrolls.
+        ...(wide ? {} : { overflowY: 'auto' }),
       }}
     >
       {/* ── Header: title + moved title-block stats ── */}
-      <header style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '16px 28px', borderBottom: `2px solid ${t.ink}`, ...labPanelStyle(t, { borderTop: 'none', borderLeft: 'none', borderRight: 'none' }) }}>
+      <header style={{ display: 'flex', flexShrink: 0, flexWrap: wide ? 'nowrap' : 'wrap', alignItems: 'center', gap: wide ? 20 : 12, padding: '16px 28px', borderBottom: `2px solid ${t.ink}`, ...labPanelStyle(t, { borderTop: 'none', borderLeft: 'none', borderRight: 'none' }) }}>
         {/* persistent drawer toggles — only in the collapsed (narrow) shell */}
         {!wide && (
           <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
@@ -240,7 +242,7 @@ export function Baseline(props: Props) {
       {/* ── Body: [ catalog tree | pipeline | main content ] — the two left columns
             collapse into toggled slide-over drawers below COLLAPSE_BREAKPOINT so the
             work canvas stays full-width (mirrors StepFrame's auto-fit instinct). ── */}
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: wide ? '260px 320px 1fr' : '1fr', minHeight: 0 }}>
+      <div style={{ flex: wide ? 1 : '1 0 60vh', display: 'grid', gridTemplateColumns: wide ? '260px 320px 1fr' : '1fr', minHeight: 0 }}>
         {/* catalog tree column — inline when wide, otherwise a drawer (below) */}
         {wide && <Rail title="Catalogs">{treeBody}</Rail>}
 
@@ -248,7 +250,7 @@ export function Baseline(props: Props) {
         {wide && <Rail title={`Pipeline · ${done}/${steps.length}`}>{pipelineBody}</Rail>}
 
         {/* main content — roomy work canvas */}
-        <main id="lab-canvas" tabIndex={-1} style={{ padding: '28px 36px', overflow: 'auto', minHeight: 0 }}>
+        <main id="lab-canvas" tabIndex={-1} style={{ padding: wide ? '28px 36px' : 'var(--lab-s5) var(--lab-s4)', overflow: 'auto', minHeight: 0 }}>
           {stepIdx != null && steps[stepIdx] ? (() => {
             const stepName = steps[stepIdx];
             const Bespoke = detail && entity ? getStepComponent(detail.catalog.catalogId, stepName) : null;
