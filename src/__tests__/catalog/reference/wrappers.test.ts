@@ -108,6 +108,13 @@ describe('upsertWrappers — the adjustment instrument', () => {
     expect(upsertWrappers(db, wrapTable(DIABLO1, spellSpec, SPELLS, 't1').wrappers)).toEqual({ created: 0, rawChanged: 0, reprojected: 0, unchanged: 2 });
   });
 
+  it('a mapping version that moved with no output change is stored, and still counts as unchanged', () => {
+    upsertWrappers(db, wrapTable(DIABLO1, spellSpec, SPELLS, 't0').wrappers);
+    const later = wrapTable(DIABLO1, spellSpec, SPELLS, 't1').wrappers.map((w) => ({ ...w, mappingVersion: 'v-next' }));
+    expect(upsertWrappers(db, later)).toEqual({ created: 0, rawChanged: 0, reprojected: 0, unchanged: 2 });
+    expect(listWrappers(db, { sourceId: 'diablo1' }).map((w) => w.mappingVersion)).toEqual(['v-next', 'v-next']);
+  });
+
   it('a MAPPING change counts as reprojected; a raw change as rawChanged', () => {
     upsertWrappers(db, wrapTable(DIABLO1, spellSpec, SPELLS, 't0').wrappers);
     const adjusted = { ...spellSpec, map: { ...spellSpec.map, manaCost: dropped('test adjustment') } };

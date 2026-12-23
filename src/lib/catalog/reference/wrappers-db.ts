@@ -53,7 +53,9 @@ export interface StoreReport {
 export function upsertWrappers(db: Database.Database, wrappers: ReferenceWrapper[]): StoreReport {
   createReferenceDb(db);
   const report: StoreReport = { created: 0, rawChanged: 0, reprojected: 0, unchanged: 0 };
-  const get = db.prepare('SELECT raw_hash, projection_hash FROM reference_wrappers WHERE wrapper_id = ?');
+  const get = db.prepare('SELECT raw_hash, projection_hash, mapping_version FROM reference_wrappers WHERE wrapper_id = ?');
+  // Not a content change, so `updated_at` stays: only the version (and technique) the row is known to agree with moves on.
+  const restamp = db.prepare('UPDATE reference_wrappers SET mapping_version = ?, technique = ? WHERE wrapper_id = ?');
   const put = db.prepare(`
     INSERT INTO reference_wrappers (wrapper_id, source_id, file, technique, source_key, key_kind, raw, raw_hash,
       catalog_id, entity_id, projection, projection_hash, mapping_version)
@@ -67,11 +69,15 @@ export function upsertWrappers(db: Database.Database, wrappers: ReferenceWrapper
   db.transaction(() => {
     for (const w of wrappers) {
       const pHash = projectionHash(w.entity);
-      const prev = get.get(w.wrapperId) as { raw_hash: string; projection_hash: string } | undefined;
+      const prev = get.get(w.wrapperId) as { raw_hash: string; projection_hash: string; mapping_version: string } | undefined;
       if (!prev) report.created++;
       else if (prev.raw_hash !== w.rawHash) report.rawChanged++;
       else if (prev.projection_hash !== pHash) report.reprojected++;
-      else { report.unchanged++; continue; }
+      else {
+        report.unchanged++;
+        if (prev.mapping_version !== w.mappingVersion) restamp.run(w.mappingVersion, w.technique, w.wrapperId);
+        continue;
+      }
       put.run({
         wrapper_id: w.wrapperId, source_id: w.sourceId, file: w.file, technique: w.technique,
         source_key: w.key, key_kind: w.keyKind, raw: JSON.stringify(w.raw), raw_hash: w.rawHash,
