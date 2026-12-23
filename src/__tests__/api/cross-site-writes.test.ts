@@ -22,12 +22,12 @@ const GUARD = /\b(?:requireOperator|refuseCrossSite|statusGateRefusal|gateRefusa
 /** Answers from the body alone: nothing is stored, spent, read from disk or started. */
 const COMPUTES_ONLY = [
   'asset-code-oracle', 'blueprint-transpiler', 'combat-simulator', 'economy-simulator/goal-seek',
-  'economy-simulator/sweep', 'game-design-doc', 'post-process-studio', 'project-health', 'workflow-dag',
+  'economy-simulator/sweep', 'game-design-doc', 'post-process-studio', 'project-health', 'workflow-dag', 'one-shot/analyze',
 ];
 
 /** Writers still open to any website. This list may only get shorter. */
 const STILL_OPEN = [
-  'one-shot/analyze', 'packaging/history', 'ue-test-scaffold',
+  'packaging/history', 'ue-test-scaffold',
 ];
 
 function routes(dir: string): string[] {
