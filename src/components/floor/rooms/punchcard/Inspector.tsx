@@ -87,7 +87,7 @@ export function Inspector({ d, idx, ctx, actName, onAct, onPattern, onImage }: I
       <div className={s.about}>
         {str(r.image) && (
           <button type="button" className={s.image} aria-label="Inspect picture" onClick={() => onImage(d)}>
-            <ArtImg src={pictureOf(d, ctx) ?? ''} /><Icon name="expand" />
+            <ArtImg src={pictureOf(d, ctx) ?? ''} vacant={<small>The file could not be read</small>} /><Icon name="expand" />
           </button>
         )}
         <div>

@@ -53,7 +53,7 @@ export function Cards({ rows, ctx, attrs, sel, onRow, onHover }: CardsProps) {
 
 function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attrs: readonly AttributeColumn[]; pictured: boolean; linked: boolean }) {
   const src = pictureOf(d, ctx, PICTURE_W.card);
-  const none = <span className={s.none}><Icon name="photo" size={26} />No picture yet</span>;
+  const without = (why: string) => <span className={s.none}><Icon name="photo" size={26} />{why}</span>;
   const facts: [string, string][] = attrs.map((a): [string, string] => [a.label, attributeText(d.row, a.key)]).filter(([, v]) => v !== '');
   const extra = [...ctx.pre, ...ctx.post];
   const open = ctx.steps.filter((f) => normalizeState(d.row.coverage[f.key]) === 'missing');
@@ -61,7 +61,7 @@ function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attr
   return (
     <>
       <header className={s.head}>
-        {pictured && <span className={s.pic}>{src ? <ArtImg src={src} vacant={none} /> : none}</span>}
+        {pictured && <span className={s.pic}>{src ? <ArtImg src={src} vacant={without('The file could not be read')} /> : without('No picture yet')}</span>}
         <span className={s.title}>
           <h2>{d.name}<Reference d={d} />{linked && <Icon name="right" size={18} className={s.cue} />}</h2>
           <p>{describeEntry(d, ctx)}</p>

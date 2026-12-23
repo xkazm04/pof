@@ -128,7 +128,7 @@ export function SourcesSheet({ title, gameTitle, note, collection, idx, areaSour
 export function ImageSheet({ d, src, onClose }: { d: Entry; src: string; onClose: () => void }) {
   return (
     <Sheet title={d.name} onClose={onClose}>
-      <ArtImg className={s.zoomed} src={src} />
+      <ArtImg className={s.zoomed} src={src} alt={d.name} vacant={<p role="status">The picture file could not be read.</p>} />
       <p>{typeof d.row.imageFrom === 'string' ? d.row.imageFrom : 'Game artwork'}</p>
     </Sheet>
   );
