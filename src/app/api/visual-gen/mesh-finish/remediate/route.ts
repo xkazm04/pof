@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { startMeshFinishJob } from '@/lib/visual-gen/mesh-finish-job-store';
 import { planFinishFromCritique } from '@/lib/visual-gen/finish-routing';
 import { critiqueMesh } from '@/lib/visual-gen/mesh-critique';
@@ -34,7 +33,7 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   try {
-    const parsed = await readJsonObject(request);
+    const parsed = await readJsonObjectOrNull(request);
     if (!parsed) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = parsed as { name?: string; dir?: string; assetClass?: string };
 

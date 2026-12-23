@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { MALFORMED_BODY_ERROR, readJsonObject } from '@/app/api/blender-mcp/_lib/body';
 import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 
 // ── Types ──
@@ -260,7 +259,7 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const body = await readJsonObject(request);
+    const body = await readJsonObjectOrNull(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const checked = checkLocalPath(body.projectPath, 'projectPath');
     if (!checked.ok) return apiError(checked.error, 400);

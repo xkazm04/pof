@@ -1,6 +1,5 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { parseBlueprintJson, summarizeBlueprintForPrompt } from '@/lib/blueprint-parser';
 import { generateCppFromBlueprint } from '@/lib/blueprint-cpp-codegen';
 import { computeSemanticDiff } from '@/lib/blueprint-semantic-diff';
@@ -13,7 +12,7 @@ import { computeSemanticDiff } from '@/lib/blueprint-semantic-diff';
 
 export async function POST(request: NextRequest) {
   try {
-    const raw = await readJsonObject(request);
+    const raw = await readJsonObjectOrNull(request);
     if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = raw as { action?: string; blueprintJson?: unknown; existingCpp: string; projectName?: string; moduleName?: string };
     const action = body.action as string;

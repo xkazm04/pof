@@ -1,6 +1,5 @@
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { generateImage, upscaleImage, unzoomImage, generateTextureOn3DModel, MAX_PROMPT_LENGTH, type GenerateImageOptions } from '@/lib/leonardo';
 import { applyStyle, styleRequestOf } from '@/lib/visual-gen/style-apply';
 import { getDb } from '@/lib/db';
@@ -37,7 +36,7 @@ export async function POST(request: Request) {
     return apiSuccess(data);
   };
   try {
-    const body = await readJsonObject(request);
+    const body = await readJsonObjectOrNull(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     mode = body.mode ?? 'image';
     // Before the key check: a request that could never be served is wrong on every machine.

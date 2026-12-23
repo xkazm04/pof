@@ -1,8 +1,7 @@
 import { NextRequest } from 'next/server';
 import { existsSync } from 'node:fs';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { importAssetName, IMPORT_ASSET_NAME_ERROR } from '@/app/api/visual-gen/_lib/importAssetName';
 import { startUeImportJob } from '@/lib/visual-gen/ue-import-job-store';
 import { ASSET_CLASS_IDS } from '@/lib/visual-gen/polycount-presets';
@@ -43,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
 
   try {
-    const parsed = await readJsonObject(req);
+    const parsed = await readJsonObjectOrNull(req);
     if (!parsed) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = parsed as {
       glbPath?: string;

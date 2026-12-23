@@ -15,9 +15,8 @@
 import { NextRequest } from 'next/server';
 import fsPromises from 'fs/promises';
 import path from 'path';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { MALFORMED_BODY_ERROR, readJsonObject } from '@/app/api/blender-mcp/_lib/body';
 import { parseHeader, checkExpectations, type SemanticResult } from '@/lib/cpp-semantic-parser';
 import { getExpectationsFor, getExpectationsForItem } from '@/lib/checklist-expectations';
 import { collectHeaders } from '@/lib/ue-source/collect-headers';
@@ -47,7 +46,7 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const parsed = await readJsonObject(request);
+    const parsed = await readJsonObjectOrNull(request);
     if (!parsed) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = parsed as unknown as VerifyRequest;
     if (!body.projectPath || !body.items?.length) {

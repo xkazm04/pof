@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import { planWrite, applyWrite, isCppIdentifier, type ApprovedFile, type WriteInput } from '@/lib/blueprint-transpiler-write';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 
 const isApprovedPlan = (v: unknown): v is ApprovedFile[] =>
   Array.isArray(v) && v.every((a) => typeof a?.relPath === 'string' && typeof a?.before === 'string');
@@ -12,7 +11,7 @@ export async function POST(req: NextRequest) {
   const denied = requireOperator(req);
   if (denied) return denied;
   try {
-    const body = await readJsonObject(req);
+    const body = await readJsonObjectOrNull(req);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const { projectPath, moduleName, className, header, source, confirm, approved } = body;
     if (!projectPath || !moduleName || !className) {

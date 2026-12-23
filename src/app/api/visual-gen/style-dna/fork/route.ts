@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { getDb } from '@/lib/db';
 import { forkStyleDna, getStyleDna } from '@/lib/visual-gen/style-dna-db';
 import { validateStyleDna } from '@/lib/visual-gen/style-dna-edit';
@@ -22,7 +21,7 @@ export async function POST(request: NextRequest) {
   const denied = refuseCrossSite(request);
   if (denied) return denied;
   try {
-    const body = await readJsonObject(request);
+    const body = await readJsonObjectOrNull(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     if (typeof body.fromId !== 'string' || !body.fromId) return apiError('Missing required field: fromId', 400);
     if (body.fromId.startsWith('shipped:')) {

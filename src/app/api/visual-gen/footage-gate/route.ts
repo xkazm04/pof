@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { gateFootage, type FootagePurpose } from '@/lib/visual-gen/footage-gate';
 import { logger } from '@/lib/logger';
 
@@ -26,7 +25,7 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const parsed = await readJsonObject(request);
+    const parsed = await readJsonObjectOrNull(request);
     if (!parsed) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = parsed as { videoPath?: string; purpose?: FootagePurpose; frameCount?: number };
     if (!body.videoPath) return apiError('Missing required field: videoPath', 400);

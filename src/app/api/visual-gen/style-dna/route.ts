@@ -1,8 +1,7 @@
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { getDb } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { parseVisionImage } from '@/lib/visual-gen/input-gate';
@@ -32,7 +31,7 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
   const t0 = Date.now();
   try {
-    const body = await readJsonObject(request);
+    const body = await readJsonObjectOrNull(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const { images, name } = body;
     if (!Array.isArray(images) || images.length === 0) return apiError('Missing required field: images (data URLs)', 400);
@@ -68,7 +67,7 @@ export async function PATCH(request: NextRequest) {
   const denied = refuseCrossSite(request);
   if (denied) return denied;
   try {
-    const body = await readJsonObject(request);
+    const body = await readJsonObjectOrNull(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     if (typeof body.id !== 'string' || !body.id) return apiError('Missing required field: id', 400);
     if (!setActiveStyleDna(getDb(), body.id)) return apiError(`no style-dna profile with id ${body.id}`, 404);

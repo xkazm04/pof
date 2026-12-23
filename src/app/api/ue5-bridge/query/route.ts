@@ -23,10 +23,9 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { logger } from '@/lib/logger';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { ue5Connection } from '@/lib/ue5-bridge/connection-manager';
 import type { UE5FunctionCall } from '@/types/ue5-bridge';
 
@@ -46,7 +45,7 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const body = await readJsonObject(request);
+    const body = await readJsonObjectOrNull(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
     const action = body.action as string;
     // Before the connection check: a bad action is the caller's error whatever the editor is doing.

@@ -13,10 +13,9 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { logger } from '@/lib/logger';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { ue5Connection } from '@/lib/ue5-bridge/connection-manager';
 import type { InjectItemRequest } from '@/types/ue5-bridge';
 
@@ -32,7 +31,7 @@ export async function POST(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
   try {
-    const raw = await readJsonObject(request);
+    const raw = await readJsonObjectOrNull(request);
     if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = raw as unknown as InjectItemRequest;
 

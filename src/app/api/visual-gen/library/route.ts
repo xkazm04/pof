@@ -6,9 +6,8 @@
  */
 
 import { NextRequest } from 'next/server';
-import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { apiSuccess, apiError, withRoute, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { getLibraryDb } from '@/lib/visual-gen/library-db-conn';
 import { listLibraryAssets, recordAsset, type RecordAssetInput } from '@/lib/visual-gen/asset-library-db';
 import type { LibraryFilter, AssetSource, AssetCategory } from '@/types/asset-library';
@@ -38,7 +37,7 @@ export const GET = withRoute(async (request: NextRequest) => {
 export const POST = withRoute(async (request: NextRequest) => {
   const denied = refuseCrossSite(request);
   if (denied) return denied;
-  const raw = await readJsonObject(request);
+  const raw = await readJsonObjectOrNull(request);
   if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
   const body = raw as Partial<RecordAssetInput>;
   if (!body.assetId || !body.name || !body.source || !body.category) {

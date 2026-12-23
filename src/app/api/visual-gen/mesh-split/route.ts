@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { DEFAULT_MAX_PARTS, runMeshSplit } from '@/lib/visual-gen/mesh-split';
 import { safeAssetDir, safeAssetName, assetUrl } from '@/lib/visual-gen/generated-assets';
 
@@ -53,7 +52,7 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   try {
-    const parsed = await readJsonObject(request);
+    const parsed = await readJsonObjectOrNull(request);
     if (!parsed) return apiError(MALFORMED_BODY_ERROR, 400);
     const invalid = invalidField(parsed);
     if (invalid) return apiError(invalid, 400);

@@ -1,6 +1,5 @@
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { resolvePofPort } from '@/lib/pof-bridge/constants';
 import { proxyToPofBridge, pofProxyError } from '@/lib/pof-bridge/proxy';
 import type { PofSnapshotCaptureRequest, PofSnapshotDiffReport } from '@/types/pof-bridge';
@@ -9,7 +8,7 @@ export async function POST(request: Request) {
   const denied = requireOperator(request);
   if (denied) return denied;
   const port = resolvePofPort(new URL(request.url).searchParams);
-  const raw = await readJsonObject(request);
+  const raw = await readJsonObjectOrNull(request);
   if (!raw) return apiError(MALFORMED_BODY_ERROR, 400);
   const body = raw as { action?: string } & Partial<PofSnapshotCaptureRequest>;
 

@@ -1,9 +1,8 @@
 import { NextRequest } from 'next/server';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { writeTargetRefusal } from '@/app/api/visual-gen/_lib/writeTarget';
 import { startMeshFinishJob } from '@/lib/visual-gen/mesh-finish-job-store';
 import { ASSET_CLASS_IDS, polycountFor } from '@/lib/visual-gen/polycount-presets';
@@ -77,7 +76,7 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   try {
-    const parsed = await readJsonObject(request);
+    const parsed = await readJsonObjectOrNull(request);
     if (!parsed) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = parsed as {
       highPolyPath?: string;

@@ -9,9 +9,8 @@
  */
 
 import { type NextRequest } from 'next/server';
-import { apiSuccess, apiError } from '@/lib/api-utils';
+import { apiSuccess, apiError, MALFORMED_BODY_ERROR, readJsonObjectOrNull } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { buildQueue } from '@/lib/ue5-bridge/build-queue';
 import { getBuildHistory, getBuildRequestById, getBuildStatusRow } from '@/lib/ue5-bridge/build-pipeline';
 import { resolveBuildStatus } from '@/lib/ue5-bridge/build-status';
@@ -76,7 +75,7 @@ export async function POST(req: NextRequest) {
   const denied = requireOperator(req);
   if (denied) return denied;
   try {
-    const parsed = await readJsonObject(req);
+    const parsed = await readJsonObjectOrNull(req);
     if (!parsed) return apiError(MALFORMED_BODY_ERROR, 400);
     const body = parsed as unknown as BuildAction;
 
