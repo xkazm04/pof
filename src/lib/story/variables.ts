@@ -75,8 +75,17 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 export function domainViolation(w: StoryWrite, v: StoryVariable): string | null {
   const d = v.domain ?? {};
   const { op, value } = w;
-  if (op === 'add' || op === 'sub') {
+  const show = (xs: readonly unknown[]) => `{${xs.map((x) => JSON.stringify(x)).join(', ')}}`;
+  if (op === 'add' || op === 'sub' || op === 'min' || op === 'max') {
+    // Arithmetic needs numbers on both sides: the walker rejects anything else (`walker-state.ts`).
+    if (v.type !== 'int' && v.type !== 'float') return `${op} on a ${v.type}`;
     if (!isNum(value)) return `${op} of a non-number ${JSON.stringify(value)}`;
+    if (v.type === 'int' && !Number.isInteger(value)) return `${op} ${value} into an int`;
+  }
+  if (op === 'add' || op === 'sub') {
+    if (!isNum(value)) return null;
+    const step = op === 'add' ? value : -value;
+    if (d.values && !d.values.some((x) => isNum(x) && d.values!.includes(x + step))) return `${op} ${value} leads from no value of ${show(d.values)} to another`;
     if (isNum(d.min) && isNum(d.max) && Math.abs(value) > d.max - d.min) return `${op} ${value} exceeds the whole domain width ${d.max - d.min}`;
     return null;
   }
@@ -84,7 +93,7 @@ export function domainViolation(w: StoryWrite, v: StoryVariable): string | null 
   if (op === 'min') return isNum(value) && isNum(d.min) && value < d.min ? `min ${value} forces below domain min ${d.min}` : null;
   if (op === 'max') return isNum(value) && isNum(d.max) && value > d.max ? `max ${value} forces above domain max ${d.max}` : null;
   // `set` and `push` place a value.
-  if (d.values && !d.values.some((x) => x === value)) return `${op} ${JSON.stringify(value)} not in {${d.values.map((x) => JSON.stringify(x)).join(', ')}}`;
+  if (d.values && !d.values.some((x) => x === value)) return `${op} ${JSON.stringify(value)} not in ${show(d.values)}`;
   if (v.type === 'int' || v.type === 'float') {
     if (!isNum(value)) return `${op} ${JSON.stringify(value)} into a ${v.type}`;
     if (v.type === 'int' && !Number.isInteger(value)) return `${op} ${value} into an int`;
@@ -92,6 +101,7 @@ export function domainViolation(w: StoryWrite, v: StoryVariable): string | null 
     if (isNum(d.max) && value > d.max) return `${op} ${value} above domain max ${d.max}`;
   }
   if (v.type === 'bool' && typeof value !== 'boolean') return `${op} ${JSON.stringify(value)} into a bool`;
+  if (v.type === 'string' && typeof value !== 'string') return `${op} ${JSON.stringify(value)} into a string`;
   return null;
 }
 
