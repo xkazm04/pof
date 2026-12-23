@@ -8,14 +8,14 @@
  * Demo agents are invented to show the Hall alive: never in production, and every row carries `demo: true`.
  */
 import { BUILT_IN_GAME_IDS, type BuiltInGameId } from '@/lib/games/types';
-import { readLanesBoard } from '@/lib/games/runners/readRunners';
 import type { LanesBoard } from '@/lib/games/runners/runnerTypes';
 import { floorFixture, isFixtureGameId } from '@/lib/floor/fixtures';
 import { hasTable, type FloorGame } from '@/lib/floor/read/game';
+import { lanesOf } from '@/lib/floor/read/sources';
 import type { FloorHall } from '@/lib/floor/types';
 
 export interface AgentsOpts {
-  /** Default `readLanesBoard`; tests inject a board. */
+  /** Default `lanesOf` (the board without git, which only its commit lines need); tests inject a board. */
   lanes?: (id: BuiltInGameId) => LanesBoard;
   /** Default `process.env.NODE_ENV !== 'production'`. */
   demo?: boolean;
@@ -34,7 +34,7 @@ export function buildAgents(game: FloorGame, opts: AgentsOpts = {}): { agents: F
     used.add('db:gs_work');
     notes.push('gs_work runs in state running');
   }
-  const read = opts.lanes ?? ((id: BuiltInGameId) => readLanesBoard(id));
+  const read = opts.lanes ?? lanesOf;
   for (const id of game.dataIds.filter(isBuiltIn)) {
     try {
       const board = read(id);

@@ -5,7 +5,7 @@
  * from a registered asset), operations and lanes.
  */
 import Database from 'better-sqlite3';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DIMENSIONS } from '@pof-std/contracts';
 import { FloorHallSchema, type FloorHall } from '@/lib/floor/types';
 import { buildHall } from '@/lib/floor/read/hall';
@@ -17,6 +17,12 @@ import { ensureStudioTables } from '@/lib/decision-studio/studioDb';
 import { castVoice, createVoiceDb } from '@/lib/voice/voice-db';
 import { createCastingDb } from '@/lib/voice/castingDb';
 import type { LanesBoard } from '@/lib/games/runners/runnerTypes';
+
+const boards = vi.hoisted(() => ({ asked: [] as ({ git?: (cwd: string, args: string[]) => string } | undefined)[] }));
+vi.mock('@/lib/games/runners/readRunners', async (orig) => ({
+  ...(await orig<typeof import('@/lib/games/runners/readRunners')>()),
+  readLanesBoard: (gameId: string, deps?: { git?: (cwd: string, args: string[]) => string }) => { boards.asked.push(deps); return { gameId, readAt: '', configured: false, reason: 'none', roots: [] }; },
+}));
 
 const NOW = new Date('2026-12-21T12:00:00.000Z');
 const G = 'gtai';
@@ -158,6 +164,14 @@ describe('Hall read model', () => {
     const kerf = hall(G).voice[0];
     expect(kerf).toMatchObject({ state: 'picked', cast: { voiceId: 'vo-2', label: 'Kerf B' } });
     expect(kerf.rounds[0].candidates[0].verdict).toBe('replaced');
+  });
+
+  it('counts lanes without asking git about their commits', () => {
+    boards.asked.length = 0;
+    hall(G, { lanes: undefined });
+    expect(boards.asked).toHaveLength(1);
+    // The reader's own default runs git (a process per lane and question); the count needs only the lane states.
+    expect(boards.asked[0]?.git?.('.', ['log'])).toBe('');
   });
 
   it('counts working agents from running work and lanes', () => {
