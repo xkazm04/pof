@@ -534,7 +534,7 @@ export function startExecution(
       logMessage(`Process exited with code: ${code}, duration: ${durationMs}ms`);
       closeLogStream();
       execution.endTime = Date.now();
-      execution.status = code === 0 ? 'completed' : 'error';
+      execution.status = execution.aborted ? 'aborted' : code === 0 ? 'completed' : 'error';
 
       if (code !== 0) {
         emitEvent({ type: 'error', data: { exitCode: code, message: `Process exited with code ${code}` }, timestamp: Date.now() });
@@ -592,14 +592,18 @@ export function subscribeToExecution(executionId: string, listener: CLIEventList
   return () => { execution.listeners.delete(listener); };
 }
 
+/**
+ * Stop a run. Only a live one: a finished run keeps its outcome, and its PID may already belong
+ * to another process, so it is never killed. Returns whether this call stopped it.
+ */
 export function abortExecution(executionId: string): boolean {
   const execution = activeExecutions.get(executionId);
-  if (!execution || !execution.process) return false;
+  if (!execution || !execution.process || execution.status !== 'running') return false;
   // shell:true on win32 means execution.process is the cmd.exe wrapper; a
   // plain kill() leaves claude's node.exe editing files and billing tokens.
   killProcessTree(execution.process);
-  // Mark aborted so the spend row stamps 'aborted'. The 'close' handler that
-  // fires from the kill overwrites `status`, so a dedicated flag is needed.
+  // The 'close' handler that fires from the kill reads this flag: the run stays 'aborted'
+  // and its spend row is stamped 'aborted'.
   execution.aborted = true;
   execution.status = 'aborted';
   execution.endTime = Date.now();
