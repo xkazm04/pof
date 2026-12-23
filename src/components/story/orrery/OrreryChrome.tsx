@@ -258,6 +258,8 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
   }, [q, index, model]);
 
   const open = q.trim().length > 0;
+  const optionId = (i: NodeIx) => `${listId}-${i}`;
+  const active = hits[cursor];
 
   // Click away closes the popover, and `/` from anywhere outside a field opens it, exactly as the
   // winner does. Neither is timer-driven, so neither needs the suspendable effect.
@@ -267,7 +269,7 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
     };
     const slash = (e: KeyboardEvent) => {
       const el = document.activeElement;
-      if (e.key !== '/' || (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))) return;
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))) return;
       e.preventDefault();
       input.current?.focus();
       input.current?.select();
@@ -303,8 +305,10 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
         aria-label="Search nodes by title or id"
         autoComplete="off"
         role="combobox"
-        aria-expanded={open}
+        aria-autocomplete="list"
+        aria-expanded={hits.length > 0}
         aria-controls={listId}
+        aria-activedescendant={active ? optionId(active.i) : undefined}
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -326,7 +330,17 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
           }
         }}
       />
-      <div data-role="orrery-results" role="listbox" aria-label="Search results" id={listId} data-open={open ? '1' : '0'}>
+      <div role="status" className="sr-only">
+        {!open ? '' : hits.length === 0 ? `No node matches “${q}”` : `${total} ${total === 1 ? 'match' : 'matches'}`}
+      </div>
+      {/* A listbox only while it holds options: the "no match" line is not one. */}
+      <div
+        data-role="orrery-results"
+        role={hits.length > 0 ? 'listbox' : undefined}
+        aria-label={hits.length > 0 ? 'Search results' : undefined}
+        id={listId}
+        data-open={open ? '1' : '0'}
+      >
         {!open ? null : hits.length === 0 ? (
           <div data-role="orrery-note">No node matches &ldquo;{q}&rdquo;</div>
         ) : (
@@ -340,6 +354,8 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
                   key={h.i}
                   data-role="orrery-result"
                   role="option"
+                  id={optionId(h.i)}
+                  tabIndex={-1}
                   aria-selected={k === cursor}
                   ref={k === cursor ? activeRow : undefined}
                   onClick={() => jump(h.i)}

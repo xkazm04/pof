@@ -200,6 +200,35 @@ describe('OrreryChrome — search', () => {
   });
 });
 
+describe('OrreryChrome — search for a screen reader', () => {
+  it('names the current option, keeps options out of the Tab order, and says when nothing matched', () => {
+    const { container } = chrome(honestyModel());
+    const input = container.querySelector('[data-role=orrery-search]') as HTMLInputElement;
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    fireEvent.change(input, { target: { value: 'line' } });
+    const current = () => container.querySelector('[role=option][aria-selected=true]');
+    expect(input.getAttribute('aria-activedescendant')).toBe(current()?.id);
+    expect(current()?.id).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(current()?.id);
+    expect([...container.querySelectorAll('[role=option]')].every((o) => o.getAttribute('tabindex') === '-1')).toBe(true);
+    const status = container.querySelector('[data-role=orrery-searchbox] [role=status]');
+    expect(status?.textContent).toBe('2 matches');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(status?.textContent).toBe('No node matches “zzz”');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+  });
+
+  it('leaves a browser shortcut that uses / alone', () => {
+    const { container } = chrome(honestyModel());
+    fireEvent.keyDown(document.body, { key: '/', ctrlKey: true });
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(container.querySelector('[data-role=orrery-search]'));
+  });
+});
+
 describe('OrreryChrome — search in a large story', () => {
   it('finds an exact id that comes after hundreds of weaker matches, and counts them all', () => {
     const g = honestyGraph();
