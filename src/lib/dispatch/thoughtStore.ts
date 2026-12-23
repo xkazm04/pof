@@ -11,6 +11,7 @@
  *  - Each thought has one Daily run entry (`gs_work`, `thoughtId`), created in the same transaction and moved with
  *    every state change of the thought (`WORK_MIRROR`); its own `work-logged` lines are skipped, the thought writes
  *    `thought-*` history lines in the owner's words instead.
+ *  - A thought stuck in apply (a red check, a commit or merge failure) lets the owner send the last approved part back.
  *  - A part's turn count (`turns`) resets when the thought moves to another part or the part is sent back.
  */
 import { randomBytes } from 'node:crypto';
@@ -29,6 +30,7 @@ import { writeWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables, getStatusDb, type ThoughtPartRow, type ThoughtRow } from '@/lib/game-status/statusDb';
 import { gameRecipe, saveGameRecipe } from '@/lib/dispatch/recipes';
 import type { RunProcess } from '@/lib/dispatch/leftover';
+import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 
 /** What happens after a write, for the caller to hand to the runner. */
 export type NextStep = 'wait' | 'continue' | 'apply' | 'none';
@@ -175,6 +177,18 @@ function mirror(db: Database.Database, gameId: string, row: ThoughtRow, state: T
   writeWork(db, gameId, at, { id: row.work_run_id, state: WORK_MIRROR[state], note: note.slice(0, 400) }, { history: false });
 }
 
+/** The stored part note's limit (`ThoughtPartSchema.note`). */
+const PART_NOTE_MAX = 2000;
+
+/** Send-back outside a review: only the last approved part of a thought whose apply stopped on its own work. */
+function checkSendBackAfterApply(row: ThoughtRow, parts: ThoughtPartRow[], partIndex: number): void {
+  if (row.state === 'applying') refuse('the checks and the merge are running now; wait for them to end', 409);
+  const last = parts[parts.length - 1];
+  if (partIndex !== row.part_index || row.part_index !== last?.idx || last.state !== 'approved' || !applyStopOf(row.reason)) {
+    refuse('sending a part back does not help with why this thought is stuck; do what the reason says, then press Resume', 409);
+  }
+}
+
 const labels = (items: { label: string }[]) => items.map((i) => i.label).join(', ');
 
 /* ------------------------------------------------------------ owner moves */
@@ -234,7 +248,8 @@ export function readThoughts(gameId: string, now: Date, opts: WriteOpts = {}): T
 /**
  * The owner reviews the current part (must be in `review`): `approve` -> part `approved`, next part `running`
  * (`continue`) or, after the last part, thought `applying` (`apply`); `send-back` (note required) -> part `sent-back`
- * then `running` again (`continue`); `pick` -> stores the variant on the item (`wait`). Approving part 0 of a fit
+ * then `running` again (`continue`), also for the last approved part of a thought stuck in apply (its note then carries
+ * the failure for the agent); `pick` -> stores the variant on the item (`wait`). Approving part 0 of a fit
  * saves the recipe in the game folder (`saveGameRecipe`) and appends the recipe's parts.
  */
 export function reviewThought(gameId: string, id: string, body: ReviewThoughtBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought; next: NextStep }> {
@@ -246,7 +261,9 @@ export function reviewThought(gameId: string, id: string, body: ReviewThoughtBod
     mustLive(row);
     const parts = partRows(db, gameId, row.id);
     const part = parts.find((p) => p.idx === row.part_index);
-    if (b.partIndex !== row.part_index || part?.state !== 'review') {
+    const afterApply = b.action === 'send-back' && (row.state === 'stuck' || row.state === 'applying');
+    if (afterApply) checkSendBackAfterApply(row, parts, b.partIndex);
+    if (!part || b.partIndex !== row.part_index || (!afterApply && part.state !== 'review')) {
       refuse(`part ${b.partIndex} is not waiting for your review (the current part is ${row.part_index}, ${part?.state ?? 'missing'})`, 409);
     }
     const items = parseJson<ThoughtItem[]>(part.items_json) ?? [];
@@ -268,10 +285,12 @@ export function reviewThought(gameId: string, id: string, body: ReviewThoughtBod
 
     if (b.action === 'send-back') {
       const note = (b.note as string).trim();
-      setPart(db, gameId, row.id, part.idx, { state: 'sent-back', note }, at);
+      const failed = afterApply ? `\n\n${APPLY_FAILED_MARK} ${row.reason}` : '';
+      if (note.length + failed.length > PART_NOTE_MAX) refuse(`the note is too long: keep it under ${PART_NOTE_MAX - failed.length} characters`);
+      setPart(db, gameId, row.id, part.idx, { state: 'sent-back', note: `${note}${failed}` }, at);
       setRow(db, row, { state: 'running', turns: 0, reason: null }, at);
       mirror(db, gameId, row, 'running', `Redoing ${part.title}: ${note}`, at);
-      appendHistory(db, gameId, at, { who: you, kind: 'thought-reviewed', from: 'review', to: 'sent-back', what: `You sent back ${part.title}: ${note}` });
+      appendHistory(db, gameId, at, { who: you, kind: 'thought-reviewed', from: part.state, to: 'sent-back', what: `You sent back ${part.title}: ${note}` });
       return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
     }
 
@@ -400,6 +419,12 @@ export function setRecipe(gameId: string, body: SetRecipeBody, opts: WriteOpts =
 }
 
 /* ------------------------------------------------------------ the runner's door */
+
+/** Whether a problem the runner opened is still open; undefined when there is none with that id. */
+export function problemStatus(gameId: string, problemId: string, opts: WriteOpts = {}): 'open' | 'fixed' | undefined {
+  const row = dbOf(opts).prepare('SELECT status FROM gs_problems WHERE game_id = ? AND id = ?').get(gameId, problemId) as { status: 'open' | 'fixed' } | undefined;
+  return row?.status;
+}
 
 /** The runner's private state of a thought (never in the snapshot). */
 export interface ThoughtRunState {

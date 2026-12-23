@@ -23,7 +23,8 @@ export const runGit: GitRun = (cwd, args, timeoutMs = GIT_TIMEOUT_MS) => new Pro
   }, (e, stdout, stderr) => {
     if (e) {
       // Progress meters (`Updating files: 12% ...`) are \r-separated noise: keep git's real last lines only.
-      const detail = (stderr || e.message).trim().split(/\r\n|\r|\n/)
+      // A merge conflict and "nothing to commit" are printed on stdout, with stderr empty.
+      const detail = (stderr.trim() || stdout.trim() || e.message).split(/\r\n|\r|\n/)
         .filter((l) => l.trim() && !/^(Updating files|Checking out files|Receiving objects|Resolving deltas):/.test(l.trim()))
         .slice(-3).join(' / ');
       resolve(err(`git ${args.slice(0, 3).join(' ')} failed${e.killed ? ' (timed out)' : ''}: ${detail}`));

@@ -48,7 +48,8 @@ Rules the store keeps (`thoughtStore.ts`):
   ("Part ready for your review: Lore, Art concept (...)", "Part done: ...", "Thought stuck, it needs you: ..."),
   `thought-reviewed` ("You approved ...", "You sent back ...: <note>", "You picked a variant for ..."),
   `thought-ended` ("Thought merged: ...", "Thought failed: ...", "Thought cancelled: ...").
-- **An ended thought** (`done`, `failed`, `cancelled`) refuses every further move with a 409.
+- **An ended thought** (`done`, `failed`, `cancelled`) refuses every further move with a 409. A failed check, commit or
+  merge does not end a thought (see Apply).
 
 ## Owner moves
 
@@ -64,12 +65,19 @@ then the runner; **a runner refusal never fails the route** (except a cancel, be
 | `POST .../thoughts/[id]/cancel` | none | `cancelThought` (after the stop) | `stopThought` first (the worktree and branch stay); a merge that has begun is a 409 and nothing changes |
 | `POST .../thoughts/[id]/resume` | none | only a `stuck` or `interrupted` thought, else 409 | `continueThought(gameId, id, 'resume')` |
 
-Review rules (`reviewThought`): the part must be the thought's current part and in `review`, else 409.
+Review rules (`reviewThought`): the part must be the thought's current part and in `review`, else 409. The one
+exception is `send-back` on a thought stuck in apply (below).
 - `approve`: every pick item (one with `variants` or an `explorationId`) must have a `picked` variant first (409). The part becomes
   `approved`; the next part `running` (`next: 'continue'`), or after the last part the thought becomes `applying`
   (`next: 'apply'`).
 - `send-back`: a note is required (400). The part becomes `sent-back` with the note, the thought `running`
   (`next: 'continue'`); the agent reruns that part.
+- `send-back` after a failed apply: allowed on the last part, `approved`, of a `stuck` thought whose reason is a red or
+  timed-out check, a commit failure or a failed merge (`applyStopOf` in `apply.ts` reads it from the reason). The part
+  becomes `sent-back`; its `note` holds the owner's note and, under `[Poof] Applying the approved work failed:`, the
+  reason, so both reach the agent's next prompt and survive a Resume (too long together for the note's 2000
+  characters: 400). Every other stuck reason, and a thought that is `applying`, is refused with a 409 that says so. The
+  fixed part comes back for the owner's review, then the apply runs again.
 - `pick`: `itemId` + `variantId` (400 without them); the item must exist and carry `variants` (the variant must be one of them, else 400) or an `explorationId`. The variant is
   stored as the item's `picked` (`next: 'wait'`).
 
@@ -134,13 +142,20 @@ current part, the reason), never their items.
   `recipe`). Later turns: the next part, the owner's send-back note, Resume, or the budget nudge.
 - **Resume** (`stuck`/`interrupted`): turns reset, part `running`; a thought whose last part is approved re-applies.
 - **Apply** (`continueThought(id, 'apply')`, thought `applying`): each `recipe.apply.gates` command runs in the
-  worktree through the shell (15 min each); a non-zero exit -> `failed` (first failing command + output tail,
-  <= 400 chars) + problem `thought-apply`. Green: uncommitted worktree changes are committed on the branch, then the
-  branch merges into the main branch FROM the main checkout (fast-forward when possible, else a merge commit; a
-  conflict is aborted) only when that checkout is on the main branch with no tracked change, else `stuck` "the
-  game's main checkout is not clean; branch thought/<id> is ready to merge. Clean it, then resume" (the part stays
-  approved, so Resume runs the checks again and merges). Merged -> `done`, the worktree is
-  removed (top-level junctions unlinked first, then `git worktree remove --force`, which submodules need), the branch is kept.
+  worktree through the shell (15 min each). Green: uncommitted worktree changes are committed on the branch (never while
+  the worktree has an unfinished merge), then the branch merges into the main branch FROM the main checkout
+  (fast-forward when possible, else a merge commit; a conflict is aborted, leaving the checkout as it was) only when that
+  checkout is on the main branch with no tracked change. Merged -> `done`, the worktree is removed (top-level junctions
+  unlinked first, then `git worktree remove --force`, which submodules need), the branch is kept.
+- **An apply that stops** leaves the thought `stuck`, the part `approved`, the branch and worktree kept; Resume runs the
+  checks and the merge again. The reason (<= 400 chars) names the step, the tail of what the tool printed and what the
+  owner can do: a red or timed-out check, a commit failure, a failed merge (send-back is also open for these three), a
+  main checkout that is not clean or not on the main branch, a game folder or worktree that can not be read or opened,
+  an old session that can not be stopped, or a crash inside Poof. `failed` is left for what no Resume could get past: the
+  thought or its run state is missing, or it has no recipe.
+- **One problem per thought** (`thought-apply`, id `thought-apply-<thought id>`) is opened on the first stop and not
+  repeated while it is open (marked fixed by hand, the next stop opens `-2`). The merge settles it (`fixProblem`). Its
+  detail is the first reason; the thought's `reason` is the current one.
 - **Stop** (`stopThought`): aborts the live execution and waits for the run to end; the worktree stays; the route
   cancels in the store. An apply is stopped while its checks run (the running check's processes are ended, nothing is
   merged); once the merge has begun it is refused, so merged work is never called cancelled.

@@ -83,6 +83,7 @@ let nextThought = 0;
 export class FakeStore {
   rows = new Map<string, StoredThought>();
   problems: ProblemInput[] = [];
+  fixed = new Set<string>();
   patches: ThoughtPatch[] = [];
 
   add(recipe: Recipe | null, opts: { text?: string; partIndex?: number; state?: Thought['state'] } = {}): Thought {
@@ -135,7 +136,7 @@ export class FakeStore {
     run.turns = 0;
   }
 
-  deps(): Pick<RunnerDeps, 'getThought' | 'getRunState' | 'patchThought' | 'listLiveThoughts' | 'openProblem'> {
+  deps(): Pick<RunnerDeps, 'getThought' | 'getRunState' | 'patchThought' | 'listLiveThoughts' | 'openProblem' | 'problemStatus' | 'fixProblem'> {
     return {
       getThought: (_g, id) => this.rows.get(id)?.thought,
       getRunState: (_g, id) => { const r = this.rows.get(id); return r ? { ...r.run } : undefined; },
@@ -155,7 +156,9 @@ export class FakeStore {
         return { ok: true, data: { thought: t } };
       },
       listLiveThoughts: () => [...this.rows.values()].map((r) => r.thought).filter((t) => !['done', 'failed', 'cancelled'].includes(t.state)),
-      openProblem: (_g, input) => { this.problems.push(input); return { ok: true, data: { id: `p-${this.problems.length}`, historyId: 1 } }; },
+      openProblem: (_g, input) => { this.problems.push(input); return { ok: true, data: { id: input.id ?? `p-${this.problems.length}`, historyId: 1 } }; },
+      problemStatus: (_g, id) => (this.problems.some((p) => p.id === id) ? (this.fixed.has(id) ? 'fixed' : 'open') : undefined),
+      fixProblem: (_g, { id }) => { this.fixed.add(id); return { ok: true, data: { id, historyId: 1 } }; },
     };
   }
 }

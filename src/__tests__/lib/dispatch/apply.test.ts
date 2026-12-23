@@ -64,14 +64,15 @@ describe('apply', () => {
     expect(store.problems).toHaveLength(0);
   });
 
-  it('a red gate: failed with the command and its output, branch and worktree kept, a problem opened', async () => {
+  it('a red gate: stuck with the command and its output, branch and worktree kept, a problem opened', async () => {
     const store = new FakeStore();
     const { id, worktree } = await applyingThought(store, [ok('process.exit(0)'), ok("console.log('boom-at-the-gate');process.exit(3)")]);
     const mainBefore = repos.git(repos.game, 'rev-parse', 'HEAD').trim();
     await apply(id);
     const t = store.get(id).thought;
-    expect(t.state).toBe('failed');
+    expect([t.state, t.parts[t.partIndex].state]).toEqual(['stuck', 'approved']);
     expect(t.reason).toContain('exited 3');
+    expect(t.reason).toContain('send the last part back');
     expect(t.reason).toContain('boom-at-the-gate');
     expect((t.reason ?? '').length).toBeLessThanOrEqual(400);
     expect(repos.git(repos.game, 'rev-parse', 'HEAD').trim()).toBe(mainBefore);

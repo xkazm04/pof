@@ -8,6 +8,7 @@
  */
 import type { Recipe, RecipePart, RecipeProduce, Thought, ThoughtPart } from '@pof-std/contracts';
 import { THOUGHT_KIND_LABEL } from '@pof-std/contracts';
+import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
 
 /** The id of part 0 when the game had no recipe of the thought's kind yet (the store creates it). */
 export const FIT_PART_ID = 'fit';
@@ -122,6 +123,21 @@ export function buildThoughtFirstPrompt(ctx: BriefContext): string {
   ].join('\n');
 }
 
+/** What to do when the note says the apply failed: the fix happens on the thought's branch, never in the main checkout. */
+function applyFixLines(ctx: BriefContext, note: string): string[] {
+  const at = note.indexOf(APPLY_FAILED_MARK);
+  if (at < 0) return [];
+  const main = ctx.mainBranch;
+  const merge = applyStopOf(note.slice(at + APPLY_FAILED_MARK.length).trim()) === 'merge';
+  return [
+    ...(merge ? [
+      `The merge conflicted or could not be made. Inside your worktree only, on \`${ctx.branch}\`, run \`git merge ${main}\`, resolve every conflict and commit the merge. Do not rebase. This merge of \`${main}\` INTO your branch is allowed; never check out, commit on or merge into \`${main}\` itself, and never touch the game's main checkout.`,
+    ] : [`Make it pass on \`${ctx.branch}\` in your worktree and commit the fix.`]),
+    'The owner reviews the part again before Poof applies it.',
+    '',
+  ];
+}
+
 /** A resumed turn: only what changed since the session's last turn. */
 export function buildThoughtLaterPrompt(ctx: BriefContext, why: LaterTurn): string {
   switch (why.kind) {
@@ -130,14 +146,17 @@ export function buildThoughtLaterPrompt(ctx: BriefContext, why: LaterTurn): stri
     case 'sent-back':
       return [
         `The owner sent part ${ctx.thought.partIndex} back. Their note:`, '', why.note, '',
-        'Change what the note asks, then submit the part again.', '', ...partSection(ctx),
+        'Change what the note asks, then submit the part again.', '', ...applyFixLines(ctx, why.note), ...partSection(ctx),
       ].join('\n');
     case 'nudge':
       return [
         `Part ${ctx.thought.partIndex} is not handed in yet (turn ${why.turn} of ${ctx.budget}).`,
         'Submit the part with submitPart when its items are ready; if something blocks you, say what in a thoughtProgress note and submit what you have.',
       ].join('\n');
-    case 'resume':
-      return ['The owner pressed Resume. Pick the part up where it stopped.', '', ...partSection(ctx)].join('\n');
+    case 'resume': {
+      const note = ctx.thought.parts[ctx.thought.partIndex]?.note;
+      const sent = note ? ['The owner had sent this part back. Their note:', '', note, '', ...applyFixLines(ctx, note)] : [];
+      return ['The owner pressed Resume. Pick the part up where it stopped.', '', ...sent, ...partSection(ctx)].join('\n');
+    }
   }
 }

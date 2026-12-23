@@ -7,6 +7,8 @@
  *  3. The merge runs FROM THE GAME'S MAIN CHECKOUT, and only when it is on the main branch with no tracked change
  *     (untracked files do not block: git itself refuses a merge that would overwrite one). Fast-forward when possible,
  *     else a merge commit; a conflict is aborted and reported. The branch is always kept.
+ * A red check, a commit error and a failed merge say what the owner can do next; `applyStopOf` reads that stage back
+ * from the stored reason, so the store knows when sending the last part back can help.
  * A cancel (`signal`) ends the running check and stops the step at any point before the merge.
  * The caller (the runner) moves the thought and removes the worktree; this module never touches the store.
  */
@@ -14,7 +16,7 @@ import { exec } from 'node:child_process';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { runGit, type GitRun } from '@/lib/dispatch/git';
 import { thoughtBranch, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
-import { ok, type Result } from '@/types/result';
+import { ok, err, type Result } from '@/types/result';
 
 export const GATE_TIMEOUT_MS = 15 * 60_000;
 /** The reason line is bounded by the contract (`reason` <= 400). */
@@ -43,14 +45,40 @@ export const runGateCommand: GateRun = (command, cwd, timeoutMs, signal) => new 
   if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
 });
 
-/** `<head>: <tail of the output>`, cut to the contract's 400 characters. */
-export function boundedReason(head: string, output = ''): string {
+/** Room kept for the tool's output when a long head would push it out before the next step. */
+const OUTPUT_ROOM = 120;
+
+/** `<head>: <tail of the output>. <next step>`, cut to the contract's 400 characters; the next step is never cut. */
+export function boundedReason(head: string, output = '', next = ''): string {
+  const end = next ? `. ${next}` : '';
+  const max = REASON_MAX - end.length;
   const tail = output.replace(/\s+/g, ' ').trim();
-  if (!tail) return head.slice(0, REASON_MAX);
-  const room = REASON_MAX - head.length - 2;
-  if (room < 20) return head.slice(0, REASON_MAX);
-  return `${head}: ${tail.length > room ? `...${tail.slice(-(room - 3))}` : tail}`;
+  const h = head.slice(0, next && tail ? max - OUTPUT_ROOM : max);
+  const room = max - h.length - 2;
+  if (!tail || room < 20) return `${h}${end}`;
+  return `${h}: ${tail.length > room ? `...${tail.slice(-(room - 3))}` : tail}${end}`;
 }
+
+/** The apply stages a retry alone may not get past: the agent can change its branch and the owner reviews it again. */
+export type ApplyStop = 'gate' | 'commit' | 'merge';
+const STOP_HEAD: Readonly<Record<ApplyStop, string>> = {
+  gate: 'gate `',
+  commit: 'could not commit the worktree',
+  merge: 'the merge of ',
+};
+const NEXT_STEP: Readonly<Record<ApplyStop, string>> = {
+  gate: 'Resume runs the checks again, or send the last part back with a note',
+  commit: 'Resume tries again, or send the last part back with a note',
+  merge: 'Resume tries again; for a conflict, send the last part back with a note',
+};
+
+/** The apply stage a stored reason names; null for every other reason. */
+export function applyStopOf(reason: string | null | undefined): ApplyStop | null {
+  return (Object.keys(STOP_HEAD) as ApplyStop[]).find((s) => reason?.startsWith(STOP_HEAD[s])) ?? null;
+}
+
+/** Marks the failure Poof adds under the owner's note when an approved part is sent back after a failed apply. */
+export const APPLY_FAILED_MARK = '[Poof] Applying the approved work failed:';
 
 export type ApplyOutcome =
   | { merged: true; mode: 'fast-forward' | 'merge'; head: string }
@@ -78,6 +106,9 @@ async function commitPending(worktree: string, message: string, git: GitRun): Pr
   const status = await git(worktree, ['status', '--porcelain']);
   if (!status.ok) return status;
   if (!status.data.trim()) return ok(false);
+  // `add -A` would commit conflict markers as if they were resolved: an unfinished merge is not committed.
+  const merging = await git(worktree, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']);
+  if (merging.ok) return err('the worktree has an unfinished merge');
   const added = await git(worktree, ['add', '-A']);
   if (!added.ok) return added;
   const committed = await git(worktree, ['commit', '--quiet', '-m', message]);
@@ -98,13 +129,14 @@ export async function applyThought(input: ApplyInput, deps: ApplyDeps = {}): Pro
     const r = await runGate(command, worktree, timeout, signal);
     if (signal?.aborted) return stopped;
     if (r.code !== 0) {
-      const head = r.timedOut ? `gate \`${command}\` timed out` : `gate \`${command}\` exited ${r.code}`;
-      return { merged: false, stage: 'gate', reason: boundedReason(head, r.output) };
+      const shown = command.length > 120 ? `${command.slice(0, 117)}...` : command;
+      const head = `${STOP_HEAD.gate}${shown}\` ${r.timedOut ? 'timed out' : `exited ${r.code}`}`;
+      return { merged: false, stage: 'gate', reason: boundedReason(head, r.output, NEXT_STEP.gate) };
     }
   }
 
   const committed = await commitPending(worktree, `thought ${thoughtId}: ${input.thoughtTitle}`.slice(0, 200), git);
-  if (!committed.ok) return { merged: false, stage: 'commit', reason: boundedReason('could not commit the worktree', committed.error) };
+  if (!committed.ok) return { merged: false, stage: 'commit', reason: boundedReason(STOP_HEAD.commit, committed.error, NEXT_STEP.commit) };
 
   const notReady = `the game's main checkout is not clean; branch ${branch} is ready to merge. Clean it, then resume`;
   const notMain = `the game's main checkout is not on ${paths.mainBranch}; branch ${branch} is ready to merge. Switch it back, then resume`;
@@ -120,7 +152,8 @@ export async function applyThought(input: ApplyInput, deps: ApplyDeps = {}): Pro
   const merged = await git(paths.gameRoot, ['merge', '--no-edit', '-m', `Merge thought ${thoughtId}: ${input.thoughtTitle}`.slice(0, 200), branch]);
   if (!merged.ok) {
     await git(paths.gameRoot, ['merge', '--abort']);
-    return { merged: false, stage: 'merge', reason: boundedReason(`the merge of ${branch} into ${paths.mainBranch} failed (aborted)`, merged.error) };
+    const head = `${STOP_HEAD.merge}${branch} into ${paths.mainBranch} failed (aborted)`;
+    return { merged: false, stage: 'merge', reason: boundedReason(head, merged.error, NEXT_STEP.merge) };
   }
   const head = await git(paths.gameRoot, ['rev-parse', 'HEAD']);
   const headSha = head.ok ? head.data.trim() : '';

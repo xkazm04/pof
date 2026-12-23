@@ -5,7 +5,8 @@
  * pof-mcp only), the fence checked after every turn. After a turn settles the runner reads the thought: the part was
  * submitted for review -> wait; an auto part was approved -> the next part; not submitted -> another turn until the
  * budget, then `stuck`. After the last approval: the apply step (the recipe's gates in the worktree, merge to the
- * game's main branch when green, else `failed` with the branch kept and a problem opened).
+ * game's main branch when green, else `stuck` with the branch and worktree kept and a problem opened; Resume applies
+ * again, and the problem is settled once the merge succeeds).
  *
  * The lock: a run (a chain of turns, or the apply) is registered SYNCHRONOUSLY in the door, before any await, so a
  * second door call for the same thought refuses. Every collaborator sits in `RunnerDeps`, so tests inject a fake
@@ -18,14 +19,14 @@ import {
   abortExecution as cliAbort, getExecution, startExecution as cliStart, type CLIExecutionEvent, type StartExecutionOptions,
 } from '@/lib/claude-terminal/cli-service';
 import { stopLeftoverProcess, type RunProcess } from '@/lib/dispatch/leftover';
-import { getRunState, getThought, listLiveThoughts, patchThought, type ThoughtPatch, type ThoughtRunState } from '@/lib/dispatch/thoughtStore';
+import { getRunState, getThought, listLiveThoughts, patchThought, problemStatus, type ThoughtPatch, type ThoughtRunState } from '@/lib/dispatch/thoughtStore';
 import { defaultRecipe as recipeDefault } from '@/lib/dispatch/recipes';
 import { applyThought, boundedReason, runGateCommand, type GateRun } from '@/lib/dispatch/apply';
 import {
   buildThoughtFirstPrompt, buildThoughtLaterPrompt, recipePartFor, type BriefContext, type LaterTurn,
 } from '@/lib/dispatch/thoughtBrief';
 import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
-import { openProblem, type ProblemInput, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
+import { fixProblem, openProblem, type ProblemInput, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
 import { checkThoughtFence, snapshotThoughtFence } from '@/lib/dispatch/thoughtFence';
 import { runGit, type GitRun } from '@/lib/dispatch/git';
 import { pofMcpConfigForTurn } from '@/lib/dispatch/pofMcpConfig';
@@ -55,6 +56,8 @@ export interface RunnerDeps {
   listLiveThoughts: (gameId: string) => Thought[];
   openProblem: (gameId: string, input: ProblemInput, opts?: WriteOpts) => WriteResult<{ id: string; historyId: number }>;
   startExecution: (cwd: string, prompt: string, resumeSessionId: string | undefined, onEvent: (e: CLIExecutionEvent) => void, opts: StartExecutionOptions) => string;
+  problemStatus: (gameId: string, problemId: string) => 'open' | 'fixed' | undefined;
+  fixProblem: (gameId: string, input: { id: string; by?: string; note?: string }) => WriteResult<{ id: string; historyId: number }>;
   abortExecution: (executionId: string) => boolean;
   /** Call `cb` once when the execution's process closes (a clean exit with no result line emits no event). */
   onExecutionClose: (executionId: string, cb: () => void) => void;
@@ -81,6 +84,8 @@ function defaultDeps(): RunnerDeps {
     patchThought: (g, id, p) => patchThought(g, id, p),
     listLiveThoughts: (g) => listLiveThoughts(g),
     openProblem,
+    problemStatus: (g, id) => problemStatus(g, id),
+    fixProblem,
     startExecution: (cwd, prompt, resume, onEvent, opts) => cliStart(cwd, prompt, resume, onEvent, opts),
     abortExecution: cliAbort,
     onExecutionClose: (id, cb) => { getExecution(id)?.process?.once('close', () => setImmediate(cb)); },
@@ -176,7 +181,8 @@ function admit(t: Thought, gameId: string, job: RunCtx['job'], open: ThoughtPatc
   void work.catch((e) => {
     logger.error('[dispatch] thought run crashed', e);
     const reason = boundedReason('the run failed inside Poof', e instanceof Error ? e.message : String(e));
-    deps.patchThought(gameId, t.id, job === 'apply' ? { state: 'failed', reason } : { state: 'stuck', reason, partState: 'stuck' });
+    // Never `failed`: whatever broke, the branch is there and Resume tries again. An apply keeps its approval.
+    deps.patchThought(gameId, t.id, job === 'apply' ? { state: 'stuck', reason } : { state: 'stuck', reason, partState: 'stuck' });
   }).finally(() => release(ctx));
   return ok({ started: true });
 }
@@ -334,9 +340,9 @@ function stuck(ctx: RunCtx, reason: string): void {
   if (!p.ok) logger.warn(`[dispatch] could not mark ${ctx.thoughtId} stuck (${reason}): ${p.error}`);
 }
 
-function problem(ctx: RunCtx, kind: 'thought-fence' | 'thought-apply', title: string, detail: string): void {
+function problem(ctx: RunCtx, kind: 'thought-fence' | 'thought-apply', title: string, detail: string, id?: string): void {
   const r = deps.openProblem(ctx.gameId, {
-    kind, dimension: kind === 'thought-fence' ? 'ship.agents' : 'tech.tests',
+    ...(id ? { id } : {}), kind, dimension: kind === 'thought-fence' ? 'ship.agents' : 'tech.tests',
     severity: kind === 'thought-fence' ? 'blocked' : 'attention', title: title.slice(0, 200), detail: detail.slice(0, 4000), by: RUNNER_BY,
   });
   if (!r.ok) logger.warn(`[dispatch] could not open the ${kind} problem for ${ctx.thoughtId}: ${r.error}`);
@@ -377,7 +383,9 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
       defaultRecipe: deps.defaultRecipe(t.kind), worktree: wt.data.worktree, branch: wt.data.branch,
       mainBranch: paths.data.mainBranch, budget,
     };
-    const prompt = rs.sessionId ? buildThoughtLaterPrompt(bctx, why) : buildThoughtFirstPrompt(bctx);
+    // A session that never started still gets the send-back note, after the brief.
+    const prompt = rs.sessionId ? buildThoughtLaterPrompt(bctx, why)
+      : [buildThoughtFirstPrompt(bctx), ...(why.kind === 'sent-back' ? [buildThoughtLaterPrompt(bctx, why)] : [])].join('\n\n');
     deps.patchThought(ctx.gameId, t.id, { turns: turnNo });
     const outcome = await runOneTurn(ctx, wt.data.worktree, prompt, rs.sessionId, t.title, mcp.data);
     ctx.executionId = undefined;
@@ -421,36 +429,63 @@ async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
 
 /* ------------------------------------------------------------ apply */
 
+/** The id of a thought's apply problem: one stays open over every retry; a new one only after it was marked fixed. */
+const applyProblemId = (thoughtId: string, n: number) => `thought-apply-${thoughtId}${n > 1 ? `-${n}` : ''}`;
+
+function openApplyProblem(ctx: RunCtx, detail: string): void {
+  let n = 1;
+  for (; ; n++) {
+    const status = deps.problemStatus(ctx.gameId, applyProblemId(ctx.thoughtId, n));
+    if (status === 'open') return;
+    if (status === undefined) break;
+  }
+  problem(ctx, 'thought-apply', `Thought ${ctx.thoughtId} did not merge`, detail, applyProblemId(ctx.thoughtId, n));
+}
+
+function settleApplyProblems(ctx: RunCtx): void {
+  for (let n = 1; ; n++) {
+    const id = applyProblemId(ctx.thoughtId, n);
+    const status = deps.problemStatus(ctx.gameId, id);
+    if (status === undefined) return;
+    if (status !== 'open') continue;
+    const r = deps.fixProblem(ctx.gameId, { id, by: RUNNER_BY, note: 'the thought was merged' });
+    if (!r.ok) logger.warn(`[dispatch] ${ctx.thoughtId} merged; the problem ${id} stays open: ${r.error}`);
+  }
+}
+
 async function runApply(ctx: RunCtx): Promise<void> {
-  const fail = (reason: string, detail = reason) => {
-    const r = boundedReason(reason);
-    deps.patchThought(ctx.gameId, ctx.thoughtId, { state: 'failed', reason: r });
-    problem(ctx, 'thought-apply', `Thought ${ctx.thoughtId} did not merge`, detail);
+  /** The approval stands and the branch is kept: Resume applies again from here. */
+  const hold = (reason: string) => {
+    stuck(ctx, reason);
+    openApplyProblem(ctx, reason);
+  };
+  /** Ends the thought for good: only for what no Resume could ever get past. */
+  const fail = (reason: string) => {
+    deps.patchThought(ctx.gameId, ctx.thoughtId, { state: 'failed', reason: boundedReason(reason) });
+    openApplyProblem(ctx, reason);
   };
   const t = deps.getThought(ctx.gameId, ctx.thoughtId);
   const rs = deps.getRunState(ctx.gameId, ctx.thoughtId);
+  // Final: with no stored thought or run state there is nothing left to resume from.
   if (!t || !rs) return fail('the thought or its runner state is missing');
+  // Final: a thought gets its recipe when it is sent or fitted; past part 0 nothing can store one.
   if (!rs.recipe) return fail('the thought has no recipe, so there are no checks to run before the merge');
   const left = await clearLeftover(ctx.gameId, ctx.thoughtId);
   if (left) return stuck(ctx, left);
+  const again = 'Nothing was merged. Fix that, then press Resume';
   const paths = await deps.thoughtPaths(ctx.gameId);
-  if (!paths.ok) return fail(`cannot apply: ${paths.error}`);
+  if (!paths.ok) return hold(boundedReason('cannot apply', paths.error, again));
   const wt = await prepareThoughtWorktree(paths.data, t.id, deps.git);
-  if (!wt.ok) return fail(`could not open the worktree: ${wt.error}`);
+  if (!wt.ok) return hold(boundedReason('could not open the worktree', wt.error, again));
   const out = await applyThought(
     { paths: paths.data, thoughtId: t.id, thoughtTitle: t.title, worktree: wt.data.worktree, gates: rs.recipe.apply.gates },
     { git: deps.git, runGate: deps.runGate, signal: ctx.stop.signal, onMerge: () => { ctx.merging = true; } },
   );
   if (ctx.stopping && !out.merged) return; // cancelled: the caller moves the thought
-  if (!out.merged && out.stage === 'main-checkout') {
-    // The work is approved and its checks passed: it waits for the checkout. `failed` would end the thought for good.
-    stuck(ctx, out.reason);
-    problem(ctx, 'thought-apply', `Thought ${ctx.thoughtId} did not merge`, out.reason);
-    return;
-  }
-  if (!out.merged) return fail(out.reason);
+  if (!out.merged) return hold(out.reason);
   const done = deps.patchThought(ctx.gameId, t.id, { state: 'done', reason: null });
   if (!done.ok) logger.warn(`[dispatch] ${t.id} merged but could not be marked done: ${done.error}`);
+  settleApplyProblems(ctx);
   const removed = await removeThoughtWorktree(paths.data, wt.data.worktree, deps.git);
   if (!removed.ok) logger.warn(`[dispatch] ${t.id} merged; the worktree stays: ${removed.error}`);
 }

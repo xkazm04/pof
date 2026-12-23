@@ -3,7 +3,9 @@
  * (`statusGateRefusal`): the owner approves, sends back (note required) or picks a variant on the current part.
  * `reviewThought` decides what comes next; on `continue` / `apply` the runner runs the thought on
  * (`continueThought`). A runner that refuses does not undo the review: the answer carries `runner: "<why>"`.
- * Answers `{ thought, next, runner? }`; a part that is not waiting for review is a 409, a send-back with no note a 400.
+ * A send-back is also taken on the last approved part of a thought stuck in apply (a red check, a commit or merge
+ * failure). Answers `{ thought, next, runner? }`; a part that is not waiting for review is a 409, a send-back with no
+ * note a 400.
  */
 import type { NextRequest } from 'next/server';
 import { ReviewThoughtBodySchema, runParse } from '@pof-std/contracts';
