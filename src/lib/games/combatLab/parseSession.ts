@@ -1,7 +1,8 @@
 /**
  * Pure: reads one arena telemetry JSON without knowing its exact schema (the arena lane owns it). Metrics are found
  * by key name at any depth; a metric the file does not carry is absent, never 0. Time to kill is accepted as
- * `{ weapon: { range: seconds } }`, `{ weapon: seconds }` or a list of `{ weapon, range, seconds }` records.
+ * `{ weapon: { range: seconds } }`, the arena's `{ "<motion>_<range>m": [seconds, ...] }` or a list of
+ * `{ weapon, range, seconds }` records. A time with no range (`{ weapon: seconds }`) has no place on the chart: skipped.
  */
 import type { SessionMetric, TtkPoint } from './combatTypes';
 
@@ -42,7 +43,7 @@ export function metricsOf(doc: unknown): SessionMetric[] {
 
 /** Arena spawn ids encode motion and range: `static_05m`, `strafe_10m`, `approach_35m`. */
 const SPAWN_ID = /^([a-z][a-z_]*?)_(\d+(?:\.\d+)?)m$/i;
-const rangeOf = (k: string): number | undefined => { const m = /-?\d+(\.\d+)?/.exec(k); return m ? Number(m[0]) : undefined; };
+const rangeOf = (k: string): number | undefined => { const m = /\d+(\.\d+)?/.exec(k); return m ? Number(m[0]) : undefined; };
 
 function ttkFrom(v: unknown): TtkPoint[] {
   const out: TtkPoint[] = [];

@@ -65,6 +65,10 @@ describe('parseSession', () => {
     ]);
     expect(metricsOf({ knockdowns: 'many' })).toEqual([]);
   });
+  it('reads the number in a range key as a distance, never as a negative one', () => {
+    expect(ttkOf({ ttk: { pistol: { 'static-10': 1.5, '5m': 1 } } })).toEqual([{ weapon: 'pistol', rangeM: 10, seconds: 1.5 }, { weapon: 'pistol', rangeM: 5, seconds: 1 }]);
+    expect(ttkOf({ ttk: { pistol: 1.5 } })).toEqual([]);
+  });
   it('lists top-level scalars as the fallback', () => {
     expect(scalarsOf({ a: 1, b: 'x', c: { d: 1 }, e: true })).toEqual({ a: 1, b: 'x', e: true });
   });
