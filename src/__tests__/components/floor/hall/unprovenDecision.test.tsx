@@ -22,7 +22,7 @@ const WHY = 'The check "Style check" fails.';
 function show(unproven?: string[]) {
   const found = d.entries.find((y) => y.kind === 'decision' && !y.exploration);
   if (!found?.decision) throw new Error('fixture decision missing');
-  const e = { ...found, decision: { ...found.decision, state: 'proposed' as const, settled: false, proposal: 'Riso print', unproven } };
+  const e = { ...found, decision: { ...found.decision, state: 'proposed' as const, settled: false, proposal: 'Riso print', ...(unproven ? { unproven } : {}) } };
   const none = () => {};
   const p = { e, d, q: newDraft(e), update: none, media: (s: string) => s, art: (s: string) => s, jump: none, record: none } as unknown as MatterProps;
   render(<DecisionMatter {...p} />);
@@ -43,7 +43,7 @@ it('gets no reason for an open or drafted decision unless a check of it fails', 
   const db = new Database(':memory:');
   ensureStatusTables(db);
   expect(setMeta('gtai', { pitch: 'A robot city' }, { db }).ok).toBe(true);
-  const why = () => buildSnapshot('gtai', new Date(), { db }).dimensions['look.art'].unproven;
+  const why = () => buildSnapshot('gtai', new Date(), { db })?.dimensions['look.art']?.unproven;
   expect(why()).toBeUndefined();
   expect(writeDecision('gtai', { dimension: 'look.art', action: 'propose', proposal: 'Riso print', by: 'agent' }, { db }).ok).toBe(true);
   expect(why()).toBeUndefined();
