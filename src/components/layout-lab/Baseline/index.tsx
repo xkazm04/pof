@@ -171,11 +171,11 @@ export function Baseline(props: Props) {
           const a = artifactByStep.get(step);
           const status = displayStatus(step, i);
           const live = !!(detail && getStepComponent(detail.catalog.catalogId, step));
-          // A registry-declared step in a mixed catalog IS built — it renders through the
-          // generic ArchetypeStep — so it must not read as an unbuilt placeholder.
-          const generic = stepSources?.get(step) === 'registry';
+          // A registered step IS built (it renders through the shared step page), also in a
+          // catalog with a single spec, where `stepSources` is null.
+          const working = live || !!pipeline?.steps.some((s) => s.label === step);
           return [
-            live ? 'Prototyped step' : generic ? 'Generic registry step (ArchetypeStep)' : 'Placeholder (not yet built)',
+            working ? 'Working step' : 'No work page yet',
             status !== 'pending' || a
               ? `status: ${status}${a?.tier ? ` · ${a.tier}` : ''}${a?.reason ? ` — ${a.reason}` : ''}`
               : null,
@@ -342,8 +342,12 @@ export function Baseline(props: Props) {
                 ) : (
                   <div style={labPanelStyle(t, { borderRadius: t.glass ? 12 : 0, padding: 28, minHeight: 360 })}>
                     <div className={t.fontMono} style={{ fontSize: 14, color: t.muted, letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 10 }}>Compose</div>
-                    <p style={{ fontSize: 15, color: t.muted, maxWidth: 520, lineHeight: 1.6 }}>
-                      Work canvas for <strong style={{ color: t.text }}>{stepName}</strong> on <strong style={{ color: t.text }}>{entity?.name}</strong>. View / Produce / Acceptance UI for this step is not prototyped yet — see the Items · Concept Brief / Attributes / Economy steps for the pattern.
+                    <p data-testid={entity ? undefined : 'step-needs-entity'} style={{ fontSize: 15, color: t.muted, maxWidth: 520, lineHeight: 1.6 }}>
+                      {entity
+                        ? 'This step has no work page: no registered pipeline declares it.'
+                        : detail?.entities.length
+                          ? 'No entity is selected. Pick one from the list to work on this step.'
+                          : 'This catalog has no entity yet, so there is nothing to work on in this step.'}
                     </p>
                   </div>
                 )}

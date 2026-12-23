@@ -78,6 +78,26 @@ describe('Baseline timeline status indicators', () => {
     expect(statuses).toEqual(['pass', 'fail', 'deferred', 'pending', 'unproduced']);
   });
 
+  it('a registered step is never described as unbuilt, and no internal component is named', () => {
+    const { container } = render(
+      <Baseline theme={LIGHT} groups={groups} detail={detail} onSelectCatalog={() => {}} entityId="fix-1" onSelectEntity={() => {}} />,
+    );
+    const titles = [...container.querySelectorAll('[title*="status:"]')].map((el) => el.getAttribute('title')!);
+    expect(titles).toHaveLength(5);
+    for (const title of titles) {
+      expect(title).toMatch(/^Working step/);
+      expect(title).not.toMatch(/ArchetypeStep|Placeholder/);
+    }
+  });
+
+  it('a step opened with no entity asks for one instead of calling the step unbuilt', () => {
+    const { container, getByTestId } = render(
+      <Baseline theme={LIGHT} groups={groups} detail={{ ...detail, entities: [] }} onSelectCatalog={() => {}} entityId={null} onSelectEntity={() => {}} stepIdx={0} onSelectStep={() => {}} />,
+    );
+    expect(getByTestId('step-needs-entity').textContent).toMatch(/no entity/i);
+    expect(container.textContent).not.toMatch(/not prototyped/);
+  });
+
   it('failing node carries the pulse class so it pulls the eye', () => {
     const { container } = render(
       <Baseline theme={LIGHT} groups={groups} detail={detail} onSelectCatalog={() => {}} entityId="fix-1" onSelectEntity={() => {}} />,
