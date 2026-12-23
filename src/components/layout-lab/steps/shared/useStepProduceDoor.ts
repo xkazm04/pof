@@ -1,6 +1,7 @@
 'use client';
 
 import { useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
+import { invalidateArtifacts } from '@/components/layout-lab/labArtifactCache';
 import {
   isCliEligible, isLiveProduceEnabled, describeProduceOutcome, type OneShotStepResult, type ProduceOutcome,
 } from '@/components/layout-lab/labProduceMode';
@@ -44,8 +45,9 @@ export interface StepProduceDoorArgs {
  *  - LIVE (opt-in, `isLiveProduceEnabled()` read at click time) AND a text archetype a CLI session
  *    can author (`isCliEligible`): `POST /api/one-shot/step` with `mode: 'cli'`. The client sends
  *    INPUTS (direction, evidence, library picks), never a prompt — the server rebuilds it from the
- *    same `buildStepProducePrompt`. The store adopts what the SERVER persisted either way, and the
- *    server's verdict is returned (`describeProduceOutcome`), so a graded fail never reads
+ *    same `buildStepProducePrompt`. The server saves the result itself, so the store ADOPTS it with
+ *    its verdict and never posts it again: a run takes minutes, and the write-through sink belongs
+ *    to whichever catalog is open when it ends. The server's verdict is returned (`describeProduceOutcome`), so a graded fail never reads
  *    `✓ Recorded`.
  *  - Otherwise the STUB: `spec.produce(entity, direction)`, the direction stamped on the artifact,
  *    and `stampTemplate` — a data-blind body written for a non-exemplar entity carries
@@ -53,6 +55,7 @@ export interface StepProduceDoorArgs {
  */
 export function useStepProduceDoor({ catalogId, spec, entity, step, evidence, library }: StepProduceDoorArgs): ProduceDispatch {
   const produce = useLabPipelineStore((s) => s.produce);
+  const adoptServer = useLabPipelineStore((s) => s.adoptServer);
   return (pctx) => {
     const dir = pctx?.direction ?? '';
     if (catalogId && isCliEligible(spec.archetype) && isLiveProduceEnabled()) {
@@ -66,7 +69,11 @@ export function useStepProduceDoor({ catalogId, spec, entity, step, evidence, li
             evidence: evidence ?? [], library: library ?? [],
           }),
         });
-        produce(entity.id, step, { data: res.artifactData ?? {}, ueAssets: res.ueAssets ?? [] });
+        adoptServer(entity.id, step, {
+          done: true, data: res.artifactData ?? {}, ueAssets: res.ueAssets ?? [], at: new Date().toISOString(),
+          ...(res.status ? { status: res.status } : {}), ...(res.tier ? { tier: res.tier } : {}), ...(res.reason ? { reason: res.reason } : {}),
+        });
+        invalidateArtifacts(catalogId, entity.id);
         return describeProduceOutcome(res);
       })();
     }

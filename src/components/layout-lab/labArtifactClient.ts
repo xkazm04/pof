@@ -83,9 +83,9 @@ export async function postArtifact(body: ArtifactUpsertBody): Promise<Result<Pip
   // Declare the producer. Everything this write-through carries was authored by a
   // deterministic produce body running in the browser — which is a real author, and used to
   // persist as `engine:'unknown'` (805 of 817 rows on 2026-09-04). It is declared only when
-  // the payload does not ALREADY name a producer: a live-CLI produce round-trips the
-  // server's own `Claude` stamp through here, and overwriting that with `Code` would replace
-  // true provenance with a weaker truth. The server still refuses any engine a client
+  // the payload does not ALREADY name a producer: a retried write can carry the server's own
+  // `Claude` stamp, and overwriting that with `Code` would replace true provenance with a
+  // weaker truth. The server still refuses any engine a client
   // cannot honestly assert.
   const declared = readProvenance(body.data)?.engine ? undefined : LAB_PRODUCE_ENGINE;
   const r = await tryApiFetch<PipelineArtifact>('/api/pipeline-artifacts', {

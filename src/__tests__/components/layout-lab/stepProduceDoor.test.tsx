@@ -13,7 +13,8 @@ import { renderHook, act, render, screen, cleanup, fireEvent } from '@testing-li
 vi.mock('next/font/google', () => { const f = () => ({ className: 'm' }); return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f }; });
 import '@/lib/catalog/pipelines/registry.generated';
 import { useStaticStep } from '@/components/layout-lab/steps/useStaticStep';
-import { useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
+import { setLabSync, useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
+import { _resetArtifactCache, ensureArtifacts, getCachedArtifacts } from '@/components/layout-lab/labArtifactCache';
 import { resolveAccept } from '@/components/layout-lab/labAcceptance';
 import { LIVE_PRODUCE_KEY, type ProduceOutcome } from '@/components/layout-lab/labProduceMode';
 import { clearJudgeVerdictCache } from '@/components/layout-lab/hooks/useStepJudgeVerdicts';
@@ -91,6 +92,43 @@ describe('useStaticStep → the shared produce door', () => {
     const outcome = out as unknown as ProduceOutcome;
     expect(outcome.ok).toBe(false);
     expect(outcome.msg).toContain('clips missing');
+  });
+
+  it('live ON: the answer is adopted, never posted again through the open catalog (the server saved it already)', async () => {
+    localStorage.setItem(LIVE_PRODUCE_KEY, '1');
+    _resetArtifactCache();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (String(url).includes('/api/one-shot/step')
+        ? { success: true, data: { outcome: 'deferred', status: 'deferred', tier: 'L3', reason: 'needs a run', stepName: 'Animations', artifactData: { clips: [] }, ueAssets: ['/Game/A'] } }
+        : { success: true, data: [] }),
+    })));
+    ensureArtifacts('items', ITEM_2.id);
+    await act(async () => {});
+    expect(getCachedArtifacts('items', ITEM_2.id).loaded).toBe(true);
+    // The sink belongs to whichever catalog is open NOW; the run was started from another one.
+    const sink = vi.fn();
+    setLabSync(sink);
+    const { result } = renderHook(() => useStaticStep(ITEM_2, 'Animations'));
+    await act(async () => { await result.current.runProduce({ direction: 'd', prompt: 'p' }); });
+    setLabSync(null);
+    expect(sink).not.toHaveBeenCalled();
+    expect(result.current.art).toMatchObject({ done: true, status: 'deferred', tier: 'L3', reason: 'needs a run', ueAssets: ['/Game/A'] });
+    expect(getCachedArtifacts('items', ITEM_2.id).loaded).toBe(false);
+  });
+
+  it('live ON with no catalog open: a saved result is not called unsaved', async () => {
+    localStorage.setItem(LIVE_PRODUCE_KEY, '1');
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (String(url).includes('/api/one-shot/step')
+        ? { success: true, data: { outcome: 'pass', status: 'pass', stepName: 'Animations', artifactData: { clips: [] }, ueAssets: [] } }
+        : { success: true, data: [] }),
+    })));
+    setLabSync(null);
+    const { result } = renderHook(() => useStaticStep(ITEM_2, 'Animations'));
+    await act(async () => { await result.current.runProduce({ direction: 'd', prompt: 'p' }); });
+    expect(result.current.art?.syncError).toBeUndefined();
   });
 
   it('live ON does not route a non-text archetype (Attributes = schema) to the CLI', () => {
