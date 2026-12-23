@@ -343,6 +343,14 @@ describe('<NextStepCoach /> — live region holds only the advice', () => {
     expect(live[0].textContent).toContain('Economy');
   });
 
+  it('keeps a readable width for the advice: on a narrow screen the buttons go to the next line', () => {
+    // At 390 px the sentence had 0 px and ran under the button beside it.
+    render(<NextStepCoach {...base} statusByStep={() => 'pending' as StepStatus} />);
+    const live = screen.getByTestId('next-step-coach-live');
+    expect(live.style.flex).toBe('1 1 220px');
+    expect(live.parentElement!.style.flexWrap).toBe('wrap');
+  });
+
   it('announces the done state without a button inside the live region', () => {
     const { container } = render(<NextStepCoach {...base} statusByStep={() => 'pass' as StepStatus} />);
     const live = Array.from(container.querySelectorAll('[aria-live]'));

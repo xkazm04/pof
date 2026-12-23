@@ -163,8 +163,9 @@ export function NextStepCoach({
         borderLeft: `4px solid ${tint}`,
       }}
     >
-      {/* Compact row (default). The message takes the slack so the CTA + disclosure sit at the right. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s3)', minWidth: 0 }}>
+      {/* Compact row (default). The message takes the slack so the CTA + disclosure sit at the right; when it
+          would get less than a readable width, the row wraps instead. */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lab-s2) var(--lab-s3)', minWidth: 0 }}>
         <span
           className={t.fontMono}
           style={{
@@ -177,7 +178,7 @@ export function NextStepCoach({
 
         {/* The ONE live region: only the advice sentence. The CTA and the disclosure sit
             outside it, so a status change announces what changed, not every button label. */}
-        <span role="status" aria-live="polite" data-testid="next-step-coach-live" style={{ flex: 1, minWidth: 0, display: 'flex' }}>
+        <span role="status" aria-live="polite" data-testid="next-step-coach-live" style={{ flex: '1 1 220px', minWidth: 0, display: 'flex' }}>
         {next ? (
           <span
             title={`${next.actionWord}: ${next.step} — ${shownHint}`}
