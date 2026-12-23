@@ -9,6 +9,7 @@
  */
 import { jsonUnsafeKeys } from '@/lib/catalog/entityPayload';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
+import { CANON_PROFILES, canonProfileOf } from '@/lib/games/canonProfiles';
 import type { ReferenceWrapper } from './wrapper';
 
 export interface PromoteSelection {
@@ -54,6 +55,13 @@ export function promoteWrappers(wrappers: ReferenceWrapper[], upsert: EntityUpse
     const unsafe = jsonUnsafeKeys(w.entity);
     if (unsafe.length) {
       report.refused.push({ entityId: w.entity.id, reason: 'payload would not survive JSON persistence', unsafeKeys: unsafe });
+      continue;
+    }
+    // A wrap-only source (botw, by decision) has no canon profile, and `rulesForProfile` throws for an unregistered one:
+    // its entity would sit in the operator's catalog with no step able to build a prompt.
+    const profile = canonProfileOf(w.entity);
+    if (!Object.hasOwn(CANON_PROFILES, profile)) {
+      report.refused.push({ entityId: w.entity.id, reason: `its game has no registered canon profile ("${profile}") — source ${w.sourceId} is wrapped for reference only` });
       continue;
     }
     const denied = guard?.(w.catalogId, w.entity.id);
