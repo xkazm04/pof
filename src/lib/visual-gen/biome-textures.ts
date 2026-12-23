@@ -12,7 +12,7 @@ export interface BiomeTextureSpec {
   /** Themed text query for ambientCG (never a bare category). */
   searchQuery: string;
   category: AssetCategory;
-  /** Known-good PolyHaven asset id used when the search returns nothing. */
+  /** PolyHaven asset id used when the search returns nothing. The test keeps the list of ids seen on the site. */
   fallbackAssetId: string;
   /** Themed seamless-PBR prompt for the Leonardo tiling path. */
   leonardoPrompt: string;
@@ -40,13 +40,13 @@ export const BIOME_TEXTURES: Record<Biome, BiomeTextureSpec> = {
   desert: {
     searchQuery: 'sand desert dune fine',
     category: 'materials',
-    fallbackAssetId: 'sand_dunes_02',
+    fallbackAssetId: 'sand_03',
     leonardoPrompt: 'desert sand dunes, fine rippled grains, seamless tileable PBR texture',
   },
   snow: {
     searchQuery: 'snow ground frozen field',
     category: 'materials',
-    fallbackAssetId: 'snow_field_01',
+    fallbackAssetId: 'snow_02',
     leonardoPrompt: 'fresh snow ground, soft drifts, seamless tileable PBR texture',
   },
   industrial: {

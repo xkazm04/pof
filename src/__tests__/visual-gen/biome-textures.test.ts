@@ -30,6 +30,21 @@ describe('BIOME_TEXTURES', () => {
   });
 });
 
+/**
+ * Read from the public list at https://api.polyhaven.com/assets (texture assets only) on 2026-12-23.
+ * A new fallback id is looked up there first, then added here: an id that is not in that list has no
+ * thumbnail and no download, and nothing says so until a biome needs its fallback.
+ */
+const SEEN_ON_POLY_HAVEN = [
+  'cobblestone_floor_04', 'rock_wall_10', 'forrest_ground_01', 'sand_03', 'snow_02', 'metal_plate_02',
+];
+
+describe('the Poly Haven fallback', () => {
+  it.each(BIOMES)('%s falls back to a texture that exists', (b) => {
+    expect(SEEN_ON_POLY_HAVEN).toContain(BIOME_TEXTURES[b].fallbackAssetId);
+  });
+});
+
 describe('pickBiomeTexture', () => {
   it('returns the first usable ambientCG result', async () => {
     vi.mocked(searchAmbientCG).mockResolvedValue([
