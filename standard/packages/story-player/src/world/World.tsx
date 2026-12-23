@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { standing } from "../game.ts";
 import type { Player } from "../player.ts";
 import type { PlayerState } from "../state/state.ts";
-import { AheadBook, aheadKey, divert, sameStory, targetOf } from "./divert.ts";
+import { AheadBook, aheadKey, sameStory, targetOf } from "./divert.ts";
 import { paints, paintStep, PAINT_EVERY_MS, type Painted } from "./paint.ts";
 import type { PaintSeam, WorldSeam } from "./seam.ts";
 
@@ -28,7 +28,7 @@ export function World({ player, s, seam, paint, onPaint }: WorldProps) {
   const on = seam !== undefined && !s.replay;
   useEffect(() => {
     if (!on) return;
-    player.setLanding((from, next, choiceId, moves) => divert(player.snapshot().game, from, next, ahead.at(from.walk), choiceId, moves));
+    player.setLanding((from, next, choiceId, moves) => ahead.settle(player.snapshot().game, from, next, choiceId, moves));
     return () => player.setLanding(undefined);
   }, [on, player, ahead]);
 

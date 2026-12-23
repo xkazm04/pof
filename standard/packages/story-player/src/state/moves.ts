@@ -92,9 +92,9 @@ export function seenAt(g: PlayerGame, p: Play): Omit<Profile, "v" | "slug"> {
 }
 
 /** One beat of skip. It stops where there is something to choose, and on the first line not read before - that line is
- *  up, waiting - unless the player skips unread text too. */
-export function skipBeat(g: PlayerGame, p: Play, seen: ReadonlySet<string>, unseen: boolean): { readonly play: Play; readonly stop: boolean; /** The line it stopped on is new. */ readonly fresh: boolean } {
-  const next = advance(g, p);
+ *  up, waiting - unless the player skips unread text too. `land`: where a way on lands, as a press's does. */
+export function skipBeat(g: PlayerGame, p: Play, seen: ReadonlySet<string>, unseen: boolean, land: (next: Play) => Play = (next) => next): { readonly play: Play; readonly stop: boolean; /** The line it stopped on is new. */ readonly fresh: boolean } {
+  const next = land(advance(g, p));
   if (next === p) return { play: p, stop: true, fresh: false };
   const key = lineKey(g, next);
   const fresh = key !== undefined && !seen.has(key);

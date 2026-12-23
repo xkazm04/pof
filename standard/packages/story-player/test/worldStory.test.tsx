@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { choose, startPlay, type Play } from "@pof-std/story-engine/gameRun";
 import type { LiveRun } from "@pof-std/story-engine/gameWorld";
@@ -12,6 +12,9 @@ import { usePage } from "./page.ts";
 
 // WHAT IS WRITTEN AHEAD BELONGS TO ONE STORY (src/world/World.tsx): a new game is asked about from its first step again, and
 // an answer that comes after the story it was for was left does not bring that story's run back.
+
+// The player loads this part when a game asks for it; loaded here first, so a busy machine is not taken for a silent seam.
+beforeAll(async () => void (await import("../src/world/World.tsx")));
 
 const page = usePage();
 const run = (id: string): LiveRun => ({ id, slug: G.slug, rev: AT, at: AT, screens: [LIVE_1], pictures: {}, paints: 0 });

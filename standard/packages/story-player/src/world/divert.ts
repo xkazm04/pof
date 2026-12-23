@@ -45,6 +45,18 @@ export class AheadBook {
   at(walk: Walk): string | undefined {
     return this.of(walk)?.get(aheadKey(walk));
   }
+  /** `divert`, settled the first time a way is taken: back and forward retrace what was seen, also where a scene was
+   *  written for the step after the player had gone on from it. */
+  settle(g: DivertGame, from: Play, next: Play, choiceId?: string, moves?: readonly Assign[]): Play {
+    const held = this.of(from.walk);
+    const via = next.walk.length > from.walk.length ? hereOf(next.walk)?.via : undefined;
+    const way = `${aheadKey(from.walk)} > ${choiceId ?? ""}${via !== undefined && "choice" in via && via.roll?.ok === false ? "!" : ""}`;
+    const was = held?.get(way);
+    const to = divert(g, from, next, was ?? this.at(from.walk), choiceId, moves, was !== undefined);
+    const landed = to.walk.length > from.walk.length ? hereOf(to.walk)?.screen : undefined;
+    if (landed !== undefined) held?.set(way, landed);
+    return to;
+  }
 }
 
 /** Whether two walks are of one story: they began with the same step. */
@@ -71,9 +83,9 @@ function setsOf(screen: DivertGame["screens"][number], via: NonNullable<Step["vi
 /**
  * The play after a way on was taken from `from`. `next` is where the engine took it (`from` itself when the way named a
  * screen the game lacks); `ahead` is the screen written ahead for `from`'s step; `choiceId` and `moves` are the choice
- * taken and its talk's moves, absent for a route.
+ * taken and its talk's moves, absent for a route. `seen`: `ahead` is where this way landed before, and lands again.
  */
-export function divert(g: DivertGame, from: Play, next: Play, ahead: string | undefined, choiceId?: string, moves?: readonly Assign[]): Play {
+export function divert(g: DivertGame, from: Play, next: Play, ahead: string | undefined, choiceId?: string, moves?: readonly Assign[], seen = false): Play {
   const here = hereOf(from.walk);
   const find = (id: string | undefined): DivertGame["screens"][number] | undefined => (id === undefined ? undefined : g.screens.find((s) => s.id === id));
   const screen = find(here?.screen);
@@ -81,7 +93,8 @@ export function divert(g: DivertGame, from: Play, next: Play, ahead: string | un
   const took = next.walk.length > from.walk.length ? hereOf(next.walk) : undefined;
   if (took !== undefined) {
     const to = find(ahead);
-    if (to === undefined || took.via === undefined || LIVE_SCREEN_RE.test(here.screen) || to.id === took.screen || to.id === here.screen || find(took.screen)?.ending !== undefined) return next;
+    if (to === undefined || took.via === undefined || to.id === took.screen) return next;
+    if (!seen && (LIVE_SCREEN_RE.test(here.screen) || to.id === here.screen || find(took.screen)?.ending !== undefined)) return next;
     const via = took.via;
     const sets = setsOf(screen, via);
     return arrive([...from.walk, onto(to, here, sets, via, g)]);

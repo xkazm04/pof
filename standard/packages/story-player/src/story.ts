@@ -279,8 +279,16 @@ export abstract class Story {
     const p = this.s.play;
     if (p === undefined || this.page !== "play") return;
     if (p.future.length === 0) return this.press();
-    const next = forward(this.s.game, p);
+    const next = this.retraced(p, forward(this.s.game, p));
     if (next !== p) this.go(next, "back");
+  }
+  /** Where a step taken again lands, by the same word as the first time; what lies past it stays ahead. */
+  private retraced(p: Play, next: Play): Play {
+    const [way, ...future] = p.future;
+    if (this.landing === undefined || way === undefined) return next;
+    const id = standing(this.s.game, p)?.screen.choices.some((c) => c.id === way) === true ? way : undefined;
+    const to = this.landing(p, next, id, id === undefined ? undefined : movesAhead(p, id));
+    return to === next ? next : { ...to, future, ...(p.rolls === undefined ? {} : { rolls: p.rolls }), ...(p.moves === undefined ? {} : { moves: p.moves }) };
   }
   skip(): void {
     if (this.s.skipping) return this.unskip();
@@ -295,7 +303,7 @@ export abstract class Story {
   private beat(): void {
     const p = this.s.play;
     if (p === undefined) return;
-    const b = skipBeat(this.s.game, p, this.seen, this.s.prefs.skipUnseen);
+    const b = skipBeat(this.s.game, p, this.seen, this.s.prefs.skipUnseen, (next) => this.landing?.(p, next) ?? next);
     if (b.play === p) return this.unskip();
     this.go(b.play, b.fresh ? "play" : "skip", { skipping: !b.stop });
     if (!b.stop) this.waits.after("skip", PACE.skip, () => this.beat());
