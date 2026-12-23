@@ -22,9 +22,6 @@ export const STATUS_INFO = '#60a5fa';
 /** Orange — blocker, blocked dependency, moderate alert */
 export const STATUS_BLOCKER = '#fb923c';
 
-/** Purple — stale, duration/time metric, historical */
-export const STATUS_STALE = '#8b5cf6';
-
 /** Neutral gray — disabled, unknown, inactive */
 export const STATUS_NEUTRAL = '#6b7280';
 
@@ -47,9 +44,6 @@ export const ACCENT_EMERALD = '#34d399';
 
 /** Cyan — interactive, event bus, economy systems */
 export const ACCENT_CYAN = '#06b6d4';
-
-/** Indigo-400 — localization readiness, neutral progress / pass-rate accent */
-export const ACCENT_INDIGO = '#818cf8';
 
 /** Pink — UI flow, menu navigation, creative accent */
 export const ACCENT_PINK = '#f472b6';
@@ -77,12 +71,6 @@ export const ACCENT_CYAN_LIGHT = '#22d3ee';
 
 /** White — for overlays, borders, glows on dark backgrounds */
 export const OVERLAY_WHITE = '#ffffff';
-
-/** Pure black — overlays, text on bright surfaces */
-export const OVERLAY_BLACK = '#000000';
-
-/** Vivid blue used for primary action button glows (matches Tailwind blue-600). */
-export const ACCENT_BLUE_BOLD = '#2563eb';
 
 /**
  * Subtle text tier — the AA-compliant (≥4.5:1) de-emphasized label color on the
@@ -144,12 +132,6 @@ export const OPACITY_30 = '4d';
 export const OPACITY_37 = OPACITY_40;
 /** @deprecated Prefer OPACITY_60. Value preserved to avoid visual drift; do not use in new code. */
 export const OPACITY_50 = '80';
-/** @deprecated Off-grid; aliased to OPACITY_60. */
-export const OPACITY_56 = OPACITY_60;
-/** @deprecated Off-grid; aliased to OPACITY_80. */
-export const OPACITY_87 = OPACITY_80;
-/** @deprecated Prefer OPACITY_80. Value preserved to avoid visual drift; do not use in new code. */
-export const OPACITY_90 = 'e6';
 
 // ── Semantic border opacity tokens ────────────────────────────────────────
 
@@ -229,14 +211,6 @@ export function statusBg(color: string, intensity: OpacityIntensity = 0.08): str
  */
 export function statusBorder(color: string, intensity: OpacityIntensity = 0.20): string {
   return applyAlpha(color, INTENSITY_SUFFIX[intensity] ?? OPACITY_20);
-}
-
-// ── Status glow helpers ────────────────────────────────────────────────────
-
-/** Map a semantic status to its CSS glow custom property (for boxShadow). */
-export function statusGlow(status: 'success' | 'info' | 'warning'): string {
-  const map = { success: 'var(--glow-success)', info: 'var(--glow-info)', warning: 'var(--glow-warning)' } as const;
-  return map[status];
 }
 
 // ── CLI terminal semantic colors (Tailwind class names) ─────────────────────
@@ -411,32 +385,6 @@ export function successRateColor(rate: number): string {
   return SCORE_LEVEL_COLORS[scoreBand(rate).level];
 }
 
-// ── Feature status colors ───────────────────────────────────────────────────
-
-export const FEATURE_STATUS_COLORS = {
-  implemented: STATUS_SUCCESS,
-  improved: STATUS_IMPROVED,
-  partial: STATUS_WARNING,
-  missing: STATUS_ERROR,
-  unknown: 'var(--text-muted)',
-} as const;
-
-/** Canvas-safe status colors (hex only, no CSS vars) for SVG/canvas rendering. */
-export const PLAN_STATUS_COLORS: Record<string, string> = {
-  implemented: STATUS_SUCCESS,
-  improved: STATUS_IMPROVED,
-  partial: STATUS_WARNING,
-  missing: STATUS_ERROR,
-  unknown: STATUS_NEUTRAL,
-} as const;
-
-/** Sector palette — 12 distinct dark hues for visual separation in dense layouts. */
-export const SECTOR_PALETTE = [
-  MODULE_COLORS.core,   ACCENT_RED,         ACCENT_GREEN,       STATUS_WARNING,
-  STATUS_STALE,         ACCENT_CYAN,        HEATMAP_STEP_2,     STATUS_NEUTRAL,
-  ACCENT_PURPLE_BOLD,   HEATMAP_STEP_5,     HEATMAP_STEP_1,     STATUS_INFO,
-] as const;
-
 // ── Insight / severity colors ───────────────────────────────────────────────
 
 export const SEVERITY_COLORS = {
@@ -486,8 +434,6 @@ export const SEVERITY_TOKENS = {
   major: makeSeverityToken(STATUS_BLOCKER),    // orange → high
   minor: makeSeverityToken(STATUS_INFO),       // blue   → low
 } as const;
-
-export type SeverityLevel = keyof typeof SEVERITY_TOKENS;
 
 /**
  * Map a 0-100 health/compliance score to its `SCORE_BANDS` severity token:
@@ -547,15 +493,6 @@ export const STATUS_MUTED = '#94a3b8';
 /** Slate-600 — locked, inaccessible, gated */
 export const STATUS_LOCKED = '#475569';
 
-/** Slate-700 — locked stroke/border */
-export const STATUS_LOCKED_STROKE = '#334155';
-
-// ── Heatmap legacy scale ────────────────────────────────────────────────
-
-export const HEATMAP_HIGH = HEATMAP_STEP_5;
-export const HEATMAP_MID = HEATMAP_STEP_3;
-export const HEATMAP_LOW = HEATMAP_STEP_1;
-
 // ── Quality heatmap surfaces (dark score-band cell fills) ──────────────────
 
 /** Deep red — lowest-quality heatmap cell background. */
@@ -564,9 +501,6 @@ export const QUALITY_HEATMAP_LOW = HEATMAP_STEP_1; // '#7f1d1d'
 export const QUALITY_HEATMAP_MID = '#78350f';
 /** Green-900 — highest-quality heatmap cell background. */
 export const QUALITY_HEATMAP_HIGH = '#14532d';
-
-/** Dark slate — unfilled star / inactive rating indicator. */
-export const RATING_EMPTY = '#2a2a4a';
 
 /**
  * Heatmap-cell background for a module's average quality (1-5). Un-reviewed
@@ -600,14 +534,6 @@ export const RARITY_COLORS: Record<string, string> = {
   Legendary: STATUS_WARNING,
 } as const satisfies Record<Rarity, string>;
 
-export const RARITY_COLORS_LOWER: Record<string, string> = {
-  common: STATUS_MUTED,
-  uncommon: ACCENT_EMERALD,
-  rare: STATUS_INFO,
-  epic: ACCENT_VIOLET,
-  legendary: STATUS_WARNING,
-} as const;
-
 // ── Affix category colors ─────────────────────────────────────────────────
 
 export type AffixCategory = 'offensive' | 'defensive' | 'utility';
@@ -620,8 +546,6 @@ export const AFFIX_CATEGORY_COLORS: Record<AffixCategory, string> = {
 
 // ── Widget status ──────────────────────────────────────────────────────
 
-export type WidgetStatus = 'ok' | 'warn' | 'error';
-
 export function statusToColor(status: string): { bg: string; text: string; border: string; label: string } {
   const map: Record<string, { color: string; label: string }> = {
     ok: { color: STATUS_SUCCESS, label: 'OK' },
@@ -632,53 +556,6 @@ export function statusToColor(status: string): { bg: string; text: string; borde
   const { color, label } = map[status] ?? { color: STATUS_MUTED, label: 'UNKNOWN' };
   return { bg: statusBg(color), text: color, border: statusBorder(color), label };
 }
-
-// ── Plan / DAG canvas surfaces ─────────────────────────────────────────────
-
-/** Base surface for DAG node cards / cluster backgrounds. */
-export const SURFACE_DAG_NODE = '#161626';
-/** Ready-to-use DAG node fill at ~85% alpha (set as `backgroundColor`). */
-export const SURFACE_DAG_NODE_FILL = `${SURFACE_DAG_NODE}d9`;
-
-/** Base hover surface for DAG node cards. */
-export const SURFACE_DAG_NODE_HOVER = '#1e1e2d';
-/** Ready-to-use DAG node hover fill at ~95% alpha. */
-export const SURFACE_DAG_NODE_HOVER_FILL = `${SURFACE_DAG_NODE_HOVER}f2`;
-
-/** Filtered-out cluster background (heavily dimmed canvas zone). */
-export const SURFACE_DAG_CLUSTER_DIM = '#0f0f19';
-/** Ready-to-use filtered cluster fill at ~15% alpha. */
-export const SURFACE_DAG_CLUSTER_DIM_FILL = `${SURFACE_DAG_CLUSTER_DIM}26`;
-
-/** Minimap cluster fill base. */
-export const SURFACE_MINIMAP_CLUSTER = '#323246';
-/** Minimap cluster fill at 50% alpha. */
-export const SURFACE_MINIMAP_CLUSTER_FILL = `${SURFACE_MINIMAP_CLUSTER}80`;
-
-/** Neutral cool-gray border tint for DAG canvas overlays (rgba(100,100,130,…)). */
-export const BORDER_DAG_NEUTRAL = '#646482';
-
-// ── Roadmap checklist state surfaces ───────────────────────────────────────
-
-/** Card background for items in partial-verification state (warm dark amber). */
-export const STATE_PARTIAL_BG = '#1a1700';
-/** Card border for items in partial-verification state. */
-export const STATE_PARTIAL_BORDER = '#3a3000';
-
-/** Card background for completed/done items (deep green). */
-export const STATE_DONE_BG = '#0d1a0d';
-/** Card border for completed/done items. */
-export const STATE_DONE_BORDER = '#1a3a1a';
-
-/** Card background for currently-active (CLI running) item (deep blue). */
-export const STATE_ACTIVE_BG = '#111130';
-/** Card border for currently-active item. */
-export const STATE_ACTIVE_BORDER = '#2e2e6a';
-
-/** Default border for unchecked checkbox controls (cool-gray indigo). */
-export const CHECKBOX_BORDER = '#3e3e6a';
-/** Hover border for unchecked checkbox controls. */
-export const CHECKBOX_BORDER_HOVER = '#5e5e8a';
 
 // ── Health score thresholds ─────────────────────────────────────────────────
 
