@@ -77,15 +77,17 @@ Tags: **[UE]** UE5-specific, **[N]** engine-neutral.
 23. **[UE] The RNG is UE's `FRandomStream`.** Step: `Seed = Seed·196314165 + 907633515` (int32). Fraction: `(seed >>> 9) / 2^23`.
     Seed text is parsed as decimal or `0x` hex, and anything else is hashed with FNV-1a (basis `0x811c9dc5`, prime `0x01000193`).
     (`LD/frandom-stream.ts:13-38,68-81`)
-24. **[N] BSP.** Minimum room size `max(3, min(w,h)/12)`, maximum `max(min + 2, min(w,h)/4)`. Split depth
-    `clamp(ceil(log2(rooms)), 2, 6)`, taking the larger of the values for the band ends. When width equals height, the split axis is
-    a coin flip. (`LD/procgen-algorithms.ts:61-63,127-139`)
+24. **[N] BSP.** Minimum room size `max(3, min(w,h)/12)`, maximum `max(min + 2, min(w,h)/4)`. Draw one
+    room count from the band, both ends included, and split the largest leaf until there is one leaf per room, or until no leaf
+    holds two rooms. A fixed split depth makes about 8 or 16 rooms whatever the band says. When width equals height, the split
+    axis is a coin flip. (`LD/procgen-algorithms.ts:61-98,146-151`)
 25. **[N] Cellular caves.** 45 % initial fill, and the border is always wall. Run 5 steps; a cell becomes wall with 5 or more wall
-    neighbours (Moore neighbourhood). (`:164,177-181`)
-26. **[N] WFC.** Tile size `max(5, min(w,h)/8)`. Fill chance `clamp(band midpoint / tiles, 0.05, 0.95)`, plus 0.18 for each filled
-    orthogonal neighbour. Doors are widened to the corridor width. (`:192-215`)
+    neighbours (Moore neighbourhood). (`:174,187-190`)
+26. **[N] WFC.** Tile size `max(5, min(w,h)/8)`. Draw one room count from the band and fill that many tiles one at a time,
+    each picked with weight `count / tiles` plus 0.18 for each filled orthogonal neighbour. Doors are widened to the corridor
+    width. (`:201-234`)
 27. **[N] Perlin.** 4 octaves, persistence 0.5, frequency `2^(o+2)`. Values below 0.4 are empty, below 0.68 floor, and the rest wall.
-    (`:257,287`)
+    (`:262,292`)
 28. **[N] Be honest about ignored parameters.** Cellular and Perlin ignore room count and corridor width, so disable those sliders
     and show why. The ensure-connected repair is for cellular only. An inverted band is read swapped, with each end at least 1.
     (`LD/algo-params.ts:26-34,49-54,82-86`)

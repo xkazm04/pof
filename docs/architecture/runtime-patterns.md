@@ -288,7 +288,7 @@ A fight's survival rate and mean fight length become a verdict in one place, `sr
 
 ## Encounter findings: one pacing authority
 
-The encounter simulation (`src/lib/combat/choreography-sim.ts`) reports every balance alert and pacing defect through one module, `src/lib/combat/encounter-findings.ts`. `simulateEncounter` computes the tension curve first, then `deriveEncounterFindings(facts, curve)` returns `EncounterFinding[]` = `{ kind, severity, message, timeSec, endTimeSec? }` (`ChoreographyAlert` is an alias).
+The encounter simulation (`src/lib/combat/choreography-sim.ts`) reports every balance alert and pacing defect through one module, `src/lib/combat/encounter-findings.ts`. `simulateEncounter` computes the tension curve first, then `deriveEncounterFindings(facts, curve)` returns `EncounterFinding[]` = `{ kind, severity, message, timeSec, endTimeSec? }` (`ChoreographyAlert` is an alias). What an enemy does on the timeline is the fight simulator's own rule: `chooseEnemyAbility` and `regenMana` in `simulation-engine.ts` serve both, and a stun holds in both.
 
 - Balance kinds (`unknown-archetype`, `player-death`, `spongy`, `trivial`, `tedious-hp`, `burst-spike`) are read from sim facts against `ENCOUNTER_ENVELOPE`, the one threshold table. Its `bucketSec` is also the tension curve's default `windowSec`, so the two cannot drift.
 - Pacing kinds are a 1:1 promotion of the curve's `tone: 'issue'` beats (`dead-zone`, `anticlimax`, `flat-pacing`). The curve is the only pacing detector: do not add a second one in the sim. A beat's tone comes from `BEAT_TONE` (`tension-curve.ts`), and `PACING_FINDINGS` is keyed on the derived `IssueBeatType`, so a new issue beat does not compile until it is mapped.
