@@ -38,11 +38,23 @@ const writers = routes(API)
   .map((file) => ({ file: file.replace(/\\/g, '/'), name: relative(API, file).replace(/\\/g, '/').replace(/\/route\.ts$/, ''), text: readFileSync(file, 'utf8') }))
   .filter((r) => r.text.match(VERB));
 
+/**
+ * The writing verbs whose own handler holds no check: one guarded verb does not cover the next one in
+ * the same file. `export const POST = cancel` is read where `cancel` is defined.
+ */
+function openVerbs(text: string): string[] {
+  const marks = [...text.matchAll(/^export (?:const|async function|function) (GET|POST|PUT|PATCH|DELETE)\b(?: = (\w+);)?/gm)];
+  return marks.filter((m, i) => {
+    const handler = m[2] ? text.slice(text.indexOf(`const ${m[2]} =`), marks[0].index) : text.slice(m.index, marks[i + 1]?.index);
+    return m[1] !== 'GET' && !GUARD.test(handler);
+  }).map((m) => m[1]);
+}
+
 describe('every writing route refuses another website', () => {
-  it('has a guard in each route file, or is on a list that says why not', () => {
+  it('has a guard on each writing verb, or is on a list that says why not', () => {
     const listed = new Set([...COMPUTES_ONLY, ...STILL_OPEN]);
     expect(writers.length).toBeGreaterThan(80);
-    expect(writers.filter((r) => !GUARD.test(r.text) && !listed.has(r.name)).map((r) => r.name)).toEqual([]);
+    expect(writers.filter((r) => !listed.has(r.name)).flatMap((r) => openVerbs(r.text).map((v) => `${v} ${r.name}`))).toEqual([]);
   });
 
   const SHARED = [
@@ -53,7 +65,7 @@ describe('every writing route refuses another website', () => {
     'regression-tracker', 'session-analytics', 'session-log', 'telemetry', 'texture-maps', 'ue5-source/parse',
     'visual-gen/fbx-convert', 'visual-gen/generate/recover', 'visual-gen/library', 'visual-gen/library/[id]',
     'visual-gen/library/collections', 'visual-gen/library/collections/[id]', 'visual-gen/library/collections/[id]/items',
-    'visual-gen/materials', 'visual-gen/rig-check', 'visual-gen/style-dna/fork',
+    'visual-gen/materials', 'visual-gen/rig-check', 'visual-gen/style-dna', 'visual-gen/style-dna/fork',
   ];
 
   it.each(SHARED)('%s answers a foreign Origin with 403 on every writing verb', async (name) => {

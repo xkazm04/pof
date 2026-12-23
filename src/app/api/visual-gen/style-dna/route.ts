@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 import { getDb } from '@/lib/db';
 import { parseVisionImage } from '@/lib/visual-gen/input-gate';
@@ -59,6 +60,9 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
+  // Picks the style every later generation is drawn in; free, so it takes the lighter check.
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   try {
     const body = await readJsonObject(request);
     if (!body) return apiError(MALFORMED_BODY_ERROR, 400);
