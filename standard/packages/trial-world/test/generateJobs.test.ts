@@ -50,6 +50,7 @@ describe('generateWorld across job counts', () => {
     expect(await readFile(join(three, 'world.json'))).toEqual(await readFile(join(one, 'world.json')));
     expect(await readFile(join(three, 'provenance.json'))).toEqual(await readFile(join(one, 'provenance.json')));
     expect((await verifyWorld({ root: three, transcodeSample: 0, views: false })).problems).toEqual([]);
-  }, 2 * MINUTE);
+    // Two whole cooks: the limit is there for one that hangs, not for how fast a busy machine cooks.
+  }, 10 * MINUTE);
 
 });

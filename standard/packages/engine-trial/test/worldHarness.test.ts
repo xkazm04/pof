@@ -223,7 +223,8 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
   });
 
   it('hands chunks, documents and references to the frame and refuses what it must', async () => {
-    const { page, frame, state } = await open('mode=services&world=mini&executor=cpu&chunkTimeoutMs=800', async (p) => {
+    // The limit is waited out once, by the two dropped requests; every other request has all of it to be answered in.
+    const { page, frame, state } = await open('mode=services&world=mini&executor=cpu&chunkTimeoutMs=5000', async (p) => {
       await p.addInitScript((dropped: string) => {
         // Registered before the host's own listener: the host never sees these two requests.
         window.addEventListener('message', (e: MessageEvent) => {
@@ -473,18 +474,26 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
 
   it('mode=timed measures the display, times each frame\'s work apart from the intervals, and reads late errors', async () => {
     // A small canvas, a short display sample and a third of a second of traversal keep this light; the shape is what is tested.
-    const { page, state } = await open('mode=timed&world=mini&executor=cpu&seconds=0.3&width=160&height=90&refreshFrames=10');
+    // The world frame's animation clock steps 16 ms a frame however long the frame took, so the frames counted are the
+    // route's and not the machine's.
+    const { page, state } = await open('mode=timed&world=mini&executor=cpu&seconds=0.3&width=160&height=90&refreshFrames=10&noFrameMs=60000', async (p) => {
+      await p.addInitScript(() => {
+        if (!location.pathname.endsWith('/world.html')) return;
+        const raf = window.requestAnimationFrame.bind(window);
+        let clock = 1000;
+        window.requestAnimationFrame = (cb) => raf(() => cb((clock += 16)));
+      });
+    });
     try {
       const r = state.world!;
       expect(r.detail).toBe('');
       expect(r).toMatchObject({ mode: 'timed', status: 'pass', origin: 'null' });
       const t = r.timed!;
       expect(t).toMatchObject({ route: 'rural-fast', width: 160, height: 90, undrawnFrames: 0, renderError: 'unmeasured', lateErrorFrames: 0, lateErrors: [], stalled: false, visibleThroughout: true });
-      expect(t.frames).toBeGreaterThan(2);
+      // 300 ms of route in steps of 16 ms: the frame at 0 ms, then nineteen to pass the end.
+      expect(t.frames).toBe(20);
       // The display was measured before the clock started, and the clock's resolution with it.
-      expect(t.display.refreshSamples).toBe(10);
-      expect(t.display.refreshMs).toBeGreaterThan(1);
-      expect(t.display.refreshMs).toBeLessThan(200);
+      expect(t.display).toMatchObject({ refreshSamples: 10, refreshMs: 16, refreshMinMs: 16, refreshMaxMs: 16 });
       expect(t.display.clockResolutionMs).toBeGreaterThan(0);
       // Each frame's times apart; intervals are the display's and are sorted by how many refreshes they lasted.
       for (const k of ['tickWallMs', 'uploadWaitMs', 'spineMs', 'planMs', 'renderMs', 'totalMs', 'harnessMs'] as const) {
@@ -496,10 +505,10 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(t.work.spineMs.p50 as number).toBeGreaterThan(0);
       expect('tickMs' in t.work).toBe(false);
       expect(t.work.totalMs.max as number).toBeGreaterThanOrEqual(t.work.renderMs.max as number);
-      expect(typeof t.frameMs.p95).toBe('number');
+      expect(t.frameMs.p95).toBe(16);
       const share = t.intervalShare as { one: number; two: number; threeOrMore: number; intervals: number };
       expect(share.intervals).toBe(t.frames - 1);
-      expect(share.one + share.two + share.threeOrMore).toBeCloseTo(1, 9);
+      expect(share).toMatchObject({ one: 1, two: 0, threeOrMore: 0 });
       expect(t.pipeline).toEqual({ concurrency: 8, decodeWorkers: 1 });
       expect(t.parentCells).toMatchObject({ episodes: 0, cellFrames: 0, nearestMetres: 'unmeasured', longest: [] });
       expect(t.notes.some((n) => n.includes('quantised to the display\'s refresh interval'))).toBe(true);
@@ -512,7 +521,7 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
   }, RESULT_MS);
 
   it('mode=timed answers fail, saying so, when animation frames stop (the no-frame watchdog), and keeps what it gathered', async () => {
-    const { page, state } = await open('mode=timed&world=mini&executor=cpu&width=160&height=90&refreshFrames=5&noFrameMs=400', async (p) => {
+    const { page, state } = await open('mode=timed&world=mini&executor=cpu&width=160&height=90&refreshFrames=5&noFrameMs=5000', async (p) => {
       await p.addInitScript(() => {
         // In the world frame only: animation frames stop after the 20th request, as on a page that went to the background.
         if (!location.pathname.endsWith('/world.html')) return;
@@ -524,7 +533,7 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     try {
       const r = state.world!;
       expect(r).toMatchObject({ mode: 'timed', status: 'fail' });
-      expect(r.detail).toMatch(/^no animation frame for 0\.4 s after \d+ frames \(document\.visibilityState: visible\)$/);
+      expect(r.detail).toMatch(/^no animation frame for 5 s after \d+ frames \(document\.visibilityState: visible\)$/);
       expect(r.timed).toMatchObject({ stalled: true, undrawnFrames: 0, lateErrorFrames: 0 });
       expect(r.timed!.frames).toBeGreaterThan(0);
       expect(r.timed!.frames).toBeLessThan(20);
@@ -606,7 +615,7 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     const shardPath = mini.catalog.shards[0].path;
     const tex = mini.catalog.resources.find((r) => r.kind === 'texture')!;
     try {
-      const { page, frame, state } = await open('mode=views&world=mini&executor=cpu&view=spawn&chunkTimeoutMs=800', async (p) => {
+      const { page, frame, state } = await open('mode=views&world=mini&executor=cpu&view=spawn&chunkTimeoutMs=5000', async (p) => {
         await p.addInitScript((path: string) => {
           // The runtime's own load of the shard goes through; the coverage loader's later request for it is dropped.
           let seen = 0;
