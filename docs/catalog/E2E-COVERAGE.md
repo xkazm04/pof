@@ -125,10 +125,10 @@ Playwright starts its own dev server (on the throwaway DB). Set `PLAYWRIGHT_PORT
 non-hermetic run. `POF_E2E_REUSE_SERVER=1` opts back into reuse for iteration (and gives up
 isolation — the reused server holds the real DB).
 
-## Status (2026-07-29)
+## Status (walk of 2026-11-02)
 
-- **32 registered pipelines, 31 walked green** by the generic walker + Items via the reference spec
-  (`62 passed / 2 skipped`, ~5 min, hermetic DB). Recorded in `e2e/walk-status.json`.
+- **35 registered pipelines, 34 walked green** by the generic walker + Items via the reference spec, on a
+  hermetic DB. Recorded in `e2e/walk-status.json`. The run of 2026-07-29 (31 walked) took about 5 minutes.
 - `player-movement` is no longer a gap — it has a `NEW_CATALOGS` section + starter and walks like any
   other pipeline. `items` is the only `WALKER_SKIP` entry: the lab renders its bespoke 13-step UI,
   not the 11-label registry pipeline the generic walker would enumerate (see `ITEMS_SPEC_DUALITY`),
