@@ -14,9 +14,14 @@ import { resolveBatchModules } from '@/lib/evaluator/stale-review-plan';
 
 // ── In-memory batch state (single batch at a time) ──
 
-let activeBatch: BatchReviewState | null = null;
-/** Aborting it cancels the batch AND kills the module run in flight (settleExecution). */
-let batchController: AbortController | null = null;
+interface BatchSlot {
+  batch: BatchReviewState | null;
+  /** Aborting it cancels the batch AND kills the module run in flight (settleExecution). */
+  controller: AbortController | null;
+}
+/** On globalThis, like the deep-eval and cook jobs: a dev reload re-evaluates this module while a batch runs. */
+const g = globalThis as typeof globalThis & { __pofBatchReview?: BatchSlot };
+const slot: BatchSlot = (g.__pofBatchReview ??= { batch: null, controller: null });
 
 function getModulesWithDefinitions(): { moduleId: SubModuleId; label: string; featureCount: number }[] {
   return Object.entries(MODULE_FEATURE_DEFINITIONS)
@@ -28,9 +33,7 @@ function getModulesWithDefinitions(): { moduleId: SubModuleId; label: string; fe
     }));
 }
 
-async function runBatchReview(projectPath: string, projectName: string, ueVersion: string, appOrigin: string, signal: AbortSignal) {
-  if (!activeBatch) return;
-
+async function runBatchReview(activeBatch: BatchReviewState, projectPath: string, projectName: string, ueVersion: string, appOrigin: string, signal: AbortSignal) {
   for (let i = 0; i < activeBatch.modules.length; i++) {
     if (signal.aborted) {
       activeBatch.status = 'aborted';
@@ -109,10 +112,10 @@ async function runBatchReview(projectPath: string, projectName: string, ueVersio
  * GET — Poll batch review status
  */
 export async function GET() {
-  if (!activeBatch) {
+  if (!slot.batch) {
     return apiSuccess({ batch: null });
   }
-  return apiSuccess({ batch: activeBatch });
+  return apiSuccess({ batch: slot.batch });
 }
 
 /**
@@ -134,16 +137,16 @@ export async function POST(request: NextRequest) {
 
     // Abort active batch
     if ('action' in raw && raw.action === 'abort') {
-      if (activeBatch && activeBatch.status === 'running') {
-        batchController?.abort();
+      if (slot.batch && slot.batch.status === 'running') {
+        slot.controller?.abort();
         return apiSuccess({ message: 'Batch abort requested' });
       }
       return apiError('No active batch to abort', 400);
     }
 
     // Prevent concurrent batches
-    if (activeBatch && activeBatch.status === 'running') {
-      return apiError('A batch review is already running', 409, { batchId: activeBatch.batchId });
+    if (slot.batch && slot.batch.status === 'running') {
+      return apiError('A batch review is already running', 409, { batchId: slot.batch.batchId });
     }
 
     // Read project settings from request body (client sends from localStorage)
@@ -172,9 +175,10 @@ export async function POST(request: NextRequest) {
     }
 
     const batchId = `batch-${Date.now()}`;
-    batchController = new AbortController();
+    const controller = new AbortController();
+    slot.controller = controller;
 
-    activeBatch = {
+    const batch: BatchReviewState = {
       batchId,
       status: 'running',
       startedAt: new Date().toISOString(),
@@ -192,8 +196,10 @@ export async function POST(request: NextRequest) {
       })),
     };
 
+    slot.batch = batch;
+
     // Start batch in background (don't await — return immediately)
-    runBatchReview(projectPath, projectName, ueVersion, appOrigin, batchController.signal);
+    void runBatchReview(batch, projectPath, projectName, ueVersion, appOrigin, controller.signal);
 
     return apiSuccess({
       batchId,
@@ -211,9 +217,9 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const denied = requireOperator(request);
   if (denied) return denied;
-  if (activeBatch && activeBatch.status === 'running') {
+  if (slot.batch && slot.batch.status === 'running') {
     return apiError('Cannot clear while batch is running', 400);
   }
-  activeBatch = null;
+  slot.batch = null;
   return apiSuccess({ cleared: true });
 }

@@ -31,6 +31,7 @@ let route: Route;
 
 beforeEach(async () => {
   vi.resetModules();
+  delete (globalThis as { __pofBatchReview?: unknown }).__pofBatchReview;
   buildTaskPrompt.mockClear();
   route = await import('@/app/api/feature-matrix/batch-review/route');
 });

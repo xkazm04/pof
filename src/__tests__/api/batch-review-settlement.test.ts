@@ -89,6 +89,7 @@ const child = (i: number) => spawnMock.mock.results[i].value as FakeChild;
 
 beforeEach(async () => {
   vi.resetModules();
+  delete (globalThis as { __pofBatchReview?: unknown }).__pofBatchReview;
   killSpy.mockClear();
   resolveCallback.mockClear();
   spawnMock.mockReset();

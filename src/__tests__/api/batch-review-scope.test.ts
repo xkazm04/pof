@@ -34,6 +34,7 @@ let route: Route;
 beforeEach(async () => {
   // The route keeps its batch in module state — load a fresh copy per case.
   vi.resetModules();
+  delete (globalThis as { __pofBatchReview?: unknown }).__pofBatchReview;
   startExecution.mockClear();
   route = await import('@/app/api/feature-matrix/batch-review/route');
 });
