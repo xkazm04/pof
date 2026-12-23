@@ -15,6 +15,11 @@ const slug = entitySlug;
  *  so two vendors can never write the same LocRes key for their barks. */
 const KEY = (n: string) => slug(n).toUpperCase();
 
+/** Canon `vendor-laws` sets the MARGIN on the list price. Markup is on cost: margin = markup / (1 + markup), so 30%
+ *  margin is 0.30 / 0.70 = 43% markup. Every step reads these two, so one vendor never states two prices. */
+const MARGIN_TARGET_PCT = 30;
+const MARKUP_PCT = 43;
+
 /**
  * Vendor / Shop pipeline (catalogId: 'vendors').
  *
@@ -45,7 +50,7 @@ registerCatalogPipeline({
             `standing with the Ashen Order. The shop cycle runs on a 12-hour restock interval, ` +
             `refreshing a randomised subset of the inventory pool while preserving a core set of ` +
             `reliable stock. Price is never negotiated in a vacuum: the base sell price is set at a ` +
-            `30% markup over the theoretical item cost (within ±20% — i.e. 24–36% markup band), and ` +
+            `${MARKUP_PCT}% markup over the theoretical item cost (a ${MARGIN_TARGET_PCT}% margin, inside the 24–36% margin band), and ` +
             `the vendor buys back player-sold items at 50% of the sell price (the standard buyback ` +
             `floor per canon vendor-laws). Reputation with the Ashen Order provides a linear ` +
             `discount: Neutral (0%), Friendly (5%), Honored (10%), Revered (15%), Exalted (20%) — ` +
@@ -152,8 +157,8 @@ registerCatalogPipeline({
       produce: () => ({
         data: {
           pricing: {
-            // canon vendor-laws: markup within ±20% of 30% target → 24–36% band
-            markupPct: 30,
+            // canon vendor-laws: the markup that gives the 30% margin target (band 24–36%)
+            markupPct: MARKUP_PCT,
             // canon vendor-laws: buyback = 50% of sell price (the standard floor)
             buybackPct: 50,
             // restock cycle: 12 hours; consistent with a grounded daily trading rhythm
@@ -161,7 +166,7 @@ registerCatalogPipeline({
             restockPoolPct: 60, // 60% of inventory pool is re-randomised on restock; 40% is core stock
             currency: 'currency-gold', // settles ONLY in gold per vendor-laws
             priceNote:
-              'Base sell price = itemCost × 1.30 (within the 24–36% markup band per vendor-laws). ' +
+              `Base sell price = itemCost × 1.${MARKUP_PCT} (a ${MARGIN_TARGET_PCT}% margin, inside the 24–36% margin band per vendor-laws). ` +
               'Buyback = sellPrice × 0.50 (floor; reputation discounts do NOT raise buyback). ' +
               'Repair cost = durabilityLost × 0.15 gold per point (scales linearly). ' +
               'Orb crafting currencies are priced in gold at the trade baseline exchange (§10): ' +
@@ -343,10 +348,10 @@ registerCatalogPipeline({
         //   Buyer mix (60% Neutral 0%, 30% Friendly 5%, 10% Honored 8% discount):
         //   blended discount = 0.6×0 + 0.3×5 + 0.1×8 = 2.3% → sellPrice = cost × 1.43 × 0.977 = cost × 1.397
         //   blended margin = 0.397 / 1.397 × 100 = 28.4% — the reported value IS this derivation.
-        const markupPct = 43;
+        const markupPct = MARKUP_PCT;
         const buybackPct = 50;
         const marginPct = 28.4; // derived: 30.1% Neutral margin less the 2.3% blended rep discount
-        const marginTargetPct = 30; // canon vendor-laws MARGIN target — declared, so the checker reads it
+        const marginTargetPct = MARGIN_TARGET_PCT; // canon vendor-laws MARGIN target — declared, so the checker reads it
         return {
           data: {
             economySim: {

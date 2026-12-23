@@ -5,7 +5,7 @@
 **Purpose.** Authors a stationary or wandering NPC merchant that buys, sells, and repairs items within PoF's grounded economy. Per ARPG-LAWS §10 (Economy & Crafting) and the `vendor-laws` canon: margin within ±20% of a 30% target, buyback 50%, settlement in `currency-gold` only, reputation discount linear off the faction repTier (no custom curves), all three services explicitly declared. Wires into UE5 via `UARPGVendorComponent` on the NPC actor, which reads `FARPGVendorInventoryRow` from `DT_VendorInventory`, settles in `DT_Currencies` (`currency-gold`), and applies faction reputation from `faction-ashen-order`.
 
 ## Target / starter entity
-- **Wandering Merchant** (`vendor-wandering-merchant`) — A roaming general-goods vendor: a stationary NPC merchant with a 12-hour restock cycle, a 30% markup / 50% buyback economy, and a linear Ashen Order reputation discount (Neutral 0% → Exalted 20%).
+- **Wandering Merchant** (`vendor-wandering-merchant`) — A roaming general-goods vendor: a stationary NPC merchant with a 12-hour restock cycle, a 43% markup (30% margin) / 50% buyback economy, and a linear Ashen Order reputation discount (Neutral 0% → Exalted 20%).
 
 ## Pipeline steps
 | # | Step | Archetype | Produces (UE assets) | Acceptance |
@@ -33,7 +33,7 @@
 Uses L0 (data: brief, stock count, pricing, rep mods, service flags, margin, shop UI, localization keys, asset count), L1 (gallery: vendor icon), L2 (static UE source: `FARPGVendorInventoryRow`, `UARPGVendorComponent`, `UARPGCurrencySubsystem`, seeded `DT_VendorInventory` row), and one L3 deferred gate (`VSVendorTransactionTest`). L4 visual is not used. "Config-complete" means all data/selection/static steps reach `pass` and the Test Gate terminates `deferred` (buy/sell/repair wallet + stock cycle verified in PIE).
 
 ## Status & notes
-11-step pipeline. Obeys `vendor-laws`: markup 30% within the 24–36% band, buyback 50% floor, gold-only settlement, strictly linear reputation discount (discountPct = repTier × 5, 0–20%), and all three services declared. The Economy Sim `withinPercent` target (margin 30 ±20% → 24–36) uses a representative sim value of 28 derived from a 23.1% headline margin blended across the buyer-tier mix. Bridge-driven runtime transaction behavior is deferred to PIE. Reputation is sourced from the factions catalog with no custom curves.
+11-step pipeline. Obeys `vendor-laws`: 43% markup on cost, a 30% margin inside the 24–36% band, buyback 50% floor, gold-only settlement, strictly linear reputation discount (discountPct = repTier × 5, 0–20%), and all three services declared. The Economy Sim `withinPercent` target (margin 30 ±20% → 24–36) uses a representative sim value of 28 derived from a 30.1% list-price margin blended across the buyer-tier mix. Bridge-driven runtime transaction behavior is deferred to PIE. Reputation is sourced from the factions catalog with no custom curves.
 
 ---
 *See [`../pipeline-architecture.md`](../pipeline-architecture.md) for the View/Produce/Acceptance model and the L0–L4 acceptance ladder.*
