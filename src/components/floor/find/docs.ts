@@ -7,6 +7,10 @@ import type { FloorAt, HallKind } from '@/lib/floor/url';
 import type { Facet, FloorHall, FloorL0, FloorL0Area, FloorL1, FloorL2Index, FloorLore, Row } from '@/lib/floor/types';
 import { AREA_STATE, isSettled } from '@/lib/floor/states';
 import { KIND_LABEL } from '../l2/labels';
+import { buildBoard } from '../lore/model';
+import { holeTitle } from '../lore/holes';
+import { holeAsk } from '../lore/words';
+import { plainName } from '../lore/plain';
 import { summarize } from '../plan/summary';
 import { symbolFor, variantFor, type ArtVariant } from '../plan/symbols';
 
@@ -25,7 +29,7 @@ export interface FindDoc {
   /** The room it belongs to ("Characters", "Codex / lore", "The Hall"); its group in the results. */
   where: string;
   note?: string;
-  /** The agent's draft for a decision nobody has answered: shown as a draft, never as the answer. */
+  /** The agent's draft that waits for the owner, also on a decision answered before: shown as a draft, never as the answer. */
   draft?: string;
   answer?: string;
   symbol?: { key: string; v: ArtVariant };
@@ -110,26 +114,30 @@ export function* loreDocs(h: GameHead, lore: FloorLore, emit: Emit): Generator<v
   const codex = h.areas.get('codex');
   const where = codex?.label ?? 'Codex';
   // A thread or a faction has a page only here: its full record (`<id>/record`). The rest select their row on the board.
-  const add = (kind: string, id: string, name: string, type: string, sub: string, tail?: string) =>
-    emit({ kind: 'lore', g: h.gameId, gameTitle: h.title, id, name, sub, type, at: { layer: 'item', room: 'codex', kind, key: kind === 'thread' || kind === 'faction' ? `${id}/record` : id }, where, ...(tail ? { note: tail } : {}), ...(codex ? { symbol: { key: symbolFor(codex), v: '' as const } } : {}) },
-      { fields: [sub], tail, path: ['lore', 'codex', where, h.title, h.gameId] });
+  const add = (kind: string, id: string, name: string, type: string, sub: string, tail?: string, stored?: string) =>
+    emit({ kind: 'lore', g: h.gameId, gameTitle: h.title, id, name: plainName(name), sub, type, at: { layer: 'item', room: 'codex', kind, key: kind === 'thread' || kind === 'faction' ? `${id}/record` : id }, where, ...(tail ? { note: tail } : {}), ...(codex ? { symbol: { key: symbolFor(codex), v: '' as const } } : {}) },
+      { fields: [sub], tail: [tail, stored].filter(Boolean).join(' ') || undefined, path: ['lore', 'codex', where, h.title, h.gameId] });
   for (const c of lore.characters) { add('cast', c.id, c.name, 'Lore', cap(c.kind.replace(/-/g, ' '))); yield; }
   for (const p of lore.places) { add('place', p.id, p.name, 'Place', cap(p.kind.replace(/-/g, ' '))); yield; }
   for (const f of lore.factions) { add('faction', f.id, f.name, 'Faction', 'Faction'); yield; }
   for (const t of lore.threads) { add('thread', t.id, t.label, 'Thread', 'Story thread', t.note); yield; }
   for (const e of lore.timeline) { add('event', e.id, e.label, 'Event', `Story event, ${e.state}`); yield; }
-  for (const x of lore.gaps) { add('hole', x.id, x.title, 'Open hole', 'Not written yet'); yield; }
+  if (!lore.gaps.length) return;
+  // A hole is called what the board calls it; the words the agent stored find it too.
+  const board = buildBoard(lore);
+  for (const x of lore.gaps) { add('hole', x.id, holeTitle(board, x), 'Open hole', cap(holeAsk(x.kind)), undefined, x.title); yield; }
 }
 
 const STUDIO: Readonly<Record<string, string>> = { 'waiting-on-you': 'waits for your pick', answered: 'answered', 'new-round': 'a new round is due' };
 const CASTING: Readonly<Record<string, string>> = { picked: 'voice cast', temp: 'a stand-in voice', open: 'no voice yet' };
 
-export function* hallDocs(h: GameHead, hall: FloorHall, emit: Emit): Generator<void> {
-  const add = (kind: HallKind, id: string, name: string, type: string, sub: string, rest: { note?: string; tail?: string; waits?: boolean; fields?: string[]; draft?: string; answer?: string }) =>
-    emit({ kind: 'hall', g: h.gameId, gameTitle: h.title, id, name, sub, type, at: { layer: 'hall', item: { kind, id } }, where: 'The Hall', ...(rest.note ? { note: rest.note } : {}), ...(rest.waits ? { waits: true } : {}), ...(rest.answer ? { answer: rest.answer } : rest.draft ? { draft: rest.draft } : {}) },
+/** `waits`: the matters in the Hall's own queue (`buildDocket`), so Find, the switcher and the Hall count the same things. */
+export function* hallDocs(h: GameHead, hall: FloorHall, waits: ReadonlySet<string>, emit: Emit): Generator<void> {
+  const add = (kind: HallKind, id: string, name: string, type: string, sub: string, rest: { note?: string; tail?: string; fields?: string[]; draft?: string; answer?: string }) =>
+    emit({ kind: 'hall', g: h.gameId, gameTitle: h.title, id, name, sub, type, at: { layer: 'hall', item: { kind, id } }, where: 'The Hall', ...(rest.note ? { note: rest.note } : {}), ...(waits.has(id) ? { waits: true } : {}), ...(rest.draft ? { draft: rest.draft } : rest.answer ? { answer: rest.answer } : {}) },
       { fields: rest.fields, tail: rest.tail, path: ['the hall', type, h.title, h.gameId] });
-  for (const d of hall.decisions) { add('decision', d.id, d.label, 'Decision', `${d.areaLabel} \u00B7 ${d.stateLabel}`, { note: d.question, draft: d.proposal, answer: d.answer, waits: !isSettled(d.state) && d.who !== 'derive', fields: [d.areaLabel, d.stateLabel], tail: `${d.question} ${d.proposal ?? ''} ${d.answer ?? ''}` }); yield; }
-  for (const e of hall.explorations) { add('exploration', e.id, e.question, 'Art round', `Art and motion \u00B7 ${STUDIO[e.studioStatus] ?? e.studioStatus.replace(/-/g, ' ')}`, { waits: e.studioStatus === 'waiting-on-you' }); yield; }
+  for (const d of hall.decisions) { add('decision', d.id, d.label, 'Decision', `${d.areaLabel} \u00B7 ${d.stateLabel}`, { note: d.question, draft: isSettled(d.state) ? undefined : d.proposal, answer: d.answer, fields: [d.areaLabel, d.stateLabel], tail: `${d.question} ${d.proposal ?? ''} ${d.answer ?? ''}` }); yield; }
+  for (const e of hall.explorations) { add('exploration', e.id, e.question, 'Art round', `Art and motion \u00B7 ${STUDIO[e.studioStatus] ?? e.studioStatus.replace(/-/g, ' ')}`, {}); yield; }
   for (const v of hall.voice) { add('voice', v.id, v.name, 'Casting', `Voice casting \u00B7 ${CASTING[v.state]}`, { note: v.question, fields: v.role ? [v.role] : [] }); yield; }
-  for (const o of hall.operations) { add('operation', o.id, o.title, 'Operation', o.open ? 'Open' : 'Settled', { note: o.detail, tail: o.detail, waits: o.open && o.lane === 'you' }); yield; }
+  for (const o of hall.operations) { add('operation', o.id, o.title, 'Operation', o.open ? 'Open' : 'Settled', { note: o.detail, tail: o.detail }); yield; }
 }

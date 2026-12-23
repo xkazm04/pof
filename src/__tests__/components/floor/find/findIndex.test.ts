@@ -6,6 +6,9 @@ import { completions, findAll, homeSections, sectionsOf, tips } from '@/componen
 import { coverageOf } from '@/components/floor/find/docs';
 import { distance, norm } from '@/components/floor/find/text';
 import { parseQuery } from '@/components/floor/find/query';
+import { buildDocket } from '@/components/floor/hall/docket';
+import { buildBoard } from '@/components/floor/lore/model';
+import { holeTitle } from '@/components/floor/lore/holes';
 
 const game = (id: 'rtai' | 'pof') => { const x = floorFixture(id); return indexGame({ gameId: id, l0: x.l0, l1: x.l1, l2Index: x.l2.index, lore: x.lore ?? null, hall: x.hall }); };
 const rtai = game('rtai'), pof = game('pof');
@@ -21,6 +24,38 @@ describe('Find: what is indexed', () => {
     for (const d of rtai.docs.filter((x) => x.type === 'Thread' || x.type === 'Faction')) expect(d.at).toMatchObject({ room: 'codex', key: `${d.id}/record` });
     expect(rtai.docs.some((d) => d.type === 'Thread')).toBe(true);
     expect(rtai.docs.find((d) => d.kind === 'lore' && d.id === 'rivet')?.at).toEqual({ layer: 'item', room: 'codex', kind: 'cast', key: 'rivet' });
+  });
+
+  it('what waits for the owner is the Hall\u2019s own queue, game by game', () => {
+    for (const id of ['pof', 'rtai', 'castra-clausa'] as const) {
+      const x = floorFixture(id);
+      const queue = buildDocket(x.hall, x.l0).entries.filter((e) => e.waiting).map((e) => e.id).sort();
+      const ix = indexGame({ gameId: id, l0: x.l0, hall: x.hall });
+      expect(ix.docs.filter((d) => d.waits).map((d) => d.id).sort()).toEqual(queue);
+    }
+  });
+
+  it('a new draft on an answered decision is shown as the draft that waits, not as the answer', () => {
+    const x = structuredClone(floorFixture('rtai'));
+    const d = x.hall.decisions.find((y) => y.id === 'rtai:vision.feeling');
+    if (!d) throw new Error('fixture draft missing');
+    Object.assign(d, { answer: 'The old answer', proposal: 'The new draft' });
+    const got = indexGame({ gameId: 'rtai', l0: x.l0, hall: x.hall }).docs.find((y) => y.id === d.id);
+    expect([got?.draft, got?.answer]).toEqual(['The new draft', undefined]);
+  });
+
+  it('a hole has the board\u2019s name and what it asks, and is still found by the words that were stored', () => {
+    const x = structuredClone(floorFixture('rtai')), lore = x.lore;
+    if (!lore) throw new Error('fixture lore missing');
+    const g = lore.gaps[0];
+    g.title = 'The voice bible template for zebra is leaked';
+    g.kind = 'open-decision';
+    const ix = indexGame({ gameId: 'rtai', l0: x.l0, lore });
+    const got = ix.docs.find((d) => d.type === 'Open hole' && d.id === g.id);
+    expect(got?.name).toBe(holeTitle(buildBoard(lore), g));
+    expect(got?.name).not.toContain('voice bible');
+    expect(got?.sub).toBe('Needs your decision');
+    expect(findAll([ix], 'zebra', here).groups.flatMap((y) => y.docs).map((d) => d.id)).toContain(g.id);
   });
 
   it('a record opens its own page whatever the kind the page index names, else its room', () => {
