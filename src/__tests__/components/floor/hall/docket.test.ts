@@ -82,3 +82,14 @@ describe('the Hall docket', () => {
     expect(r.groups.map((g) => g.label)).toContain('Casting');
   });
 });
+
+describe('a pick that was kept', () => {
+  it('stays on its choice when the agent reorders the choices', () => {
+    const h = structuredClone(castra.hall);
+    const id = 'castra-clausa:problem:p-106d00ce';
+    const second = buildDocket(h, castra.l0).byId.get(id)?.choices[1];
+    const action = h.operations.find((o) => o.id === id)?.action as { choices: unknown[] };
+    action.choices.reverse();
+    expect(buildDocket(h, castra.l0).byId.get(id)?.choices.find((c) => c.id === second?.id)?.title).toBe(second?.title);
+  });
+});

@@ -206,7 +206,9 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const choices: Choice[] = conflict ? atArr(at(o, 'action'), 'choices').map((ch, i) => {
       const pool = otherEntry?.variants.filter(hasVisual) ?? [];
       const study = i === 0 ? pool.find((b) => b.picked) ?? pool[0] : pool.find((b) => !b.picked);
-      return { id: `${o.id}#${i}`, label: String.fromCharCode(65 + i), title: atStr(ch, 'label') ?? `Choice ${i + 1}`, then: atStr(ch, 'then'), study,
+      const title = atStr(ch, 'label') ?? `Choice ${i + 1}`;
+      // Named by its words, not its place: a kept pick must not turn into another choice when the agent reorders them.
+      return { id: `${o.id}#${title}`, label: String.fromCharCode(65 + i), title, then: atStr(ch, 'then'), study,
         studyOf: otherEntry?.name, baseId: i === 0 ? other?.id : linkedId };
     }) : [];
     const click = conflict ? hall.operations.find((x) => x.kind === 'inbox' && x.status === 'pending' && atStr(x.links, 'problem') === o.id) : undefined;

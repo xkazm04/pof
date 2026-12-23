@@ -38,7 +38,7 @@ function Thumb({ e, picture }: { e: Entry; picture: RailProps['picture'] }) {
   );
 }
 
-const hasDraft = (q: Draft | undefined) => !!q && (!!q.pick || !!q.note.trim() || Object.keys(q.marks).length > 0);
+const hasDraft = (q: Draft | undefined) => !!q && (!!q.pick || !!q.note.trim() || Object.keys(q.marks).length > 0 || Object.values(q.notes).some((n) => n.trim()));
 
 export function HallRail({ docket: d, view: v, rail, active, done, drafts, areas, searchRef, picture, onView, onRow, onWithAgents, onSession }: RailProps) {
   const doneSet = new Set(done.keys());
