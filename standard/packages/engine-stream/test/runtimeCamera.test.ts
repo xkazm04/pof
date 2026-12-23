@@ -96,6 +96,36 @@ describe('a step that waits on a slow download', () => {
     await w.runtime.settle();
   });
 
+  it('gives up the downloads of the place left behind when they hold every place, and loads the new one', async () => {
+    const sw = await synthetic();
+    const inner = instantChunks(sw.blobs);
+    let hang = false;
+    let given = 0;
+    const chunks: ChunkSource = {
+      get(sha256, range, signal) {
+        if (!hang) return inner.get(sha256, range);
+        return new Promise((_, reject) => signal?.addEventListener('abort', () => { given++; reject(new Error('given up')); }));
+      },
+    };
+    const { runtime } = await rig(sw, { chunks });
+    runtime.setCamera(poseAt(sw, 1, 1));
+    await runtime.settle();
+    hang = true;
+    runtime.setCamera(poseAt(sw, 3, 3));
+    const waiting = runtime.tick().then(() => runtime.tick());
+    await turns();
+    // Eight downloads hang, as many as run at once; then the camera moves on, and the network answers again.
+    hang = false;
+    runtime.setCamera(poseAt(sw, 6, 6));
+    await waiting;
+    const settled = await Promise.race([runtime.settle(), turns(200)]);
+    expect(settled?.settled).toBe(true);
+    expect(given).toBeGreaterThan(0);
+    // Given up is not failed: nothing is counted against the resource, and nothing is left reserved for it.
+    expect(runtime.stats().failures).toMatchObject({ shards: 0, batch: 0, world: 0 });
+    expect(runtime.stats().handles.live).toBeGreaterThan(0);
+  });
+
   it('goes on when everything is released, so releaseAll does not sit behind a download nobody wants', async () => {
     const w = await slowNetwork();
     w.hold();

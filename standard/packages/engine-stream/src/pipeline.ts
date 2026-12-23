@@ -116,17 +116,17 @@ export interface Decoded {
 export interface Fetched { bytes: Uint8Array; whole: boolean; ms: number }
 
 /** Fetches one generation's bytes. Rejects with the chunk source's reason. */
-export async function fetchRequest(spec: WantSpec, base: number, deps: { chunks: ChunkSource }): Promise<Fetched> {
+export async function fetchRequest(spec: WantSpec, base: number, deps: { chunks: ChunkSource }, signal?: AbortSignal): Promise<Fetched> {
   const t0 = performance.now();
   if (spec.kind === 'texture') {
     const d = spec.descriptor;
     const s = suffixRange(d, base);
     const bytes = await deps.chunks.get(d.sha256, s && {
       offset: s.offset, bytes: s.bytes, levels: d.levels.slice(base).map((l) => ({ offset: l.offset, bytes: l.bytes, sha256: l.sha256 })),
-    });
+    }, signal);
     return { bytes, whole: s === undefined, ms: performance.now() - t0 };
   }
-  const bytes = await deps.chunks.get(spec.kind === 'mesh' ? spec.descriptor.sha256 : spec.heightfield.sha256);
+  const bytes = await deps.chunks.get(spec.kind === 'mesh' ? spec.descriptor.sha256 : spec.heightfield.sha256, undefined, signal);
   return { bytes, whole: true, ms: performance.now() - t0 };
 }
 
@@ -184,6 +184,8 @@ interface Job {
   est: Estimate;
   /** The steady bytes a replacement promised the ledger. */
   promised?: number;
+  /** Aborted when the request is no longer wanted and another needs its place. */
+  giveUp: AbortController;
   promise: Promise<void>;
 }
 type Done =
@@ -202,7 +204,11 @@ export interface RequestPipeline {
   /** Finished requests not yet harvested. */
   finished(): number;
   staged(): readonly Staged[];
-  /** Releases stale generations that hold nothing in flight: requested ones (no reservation) and staged ones (cancelled). */
+  /**
+   * Releases stale generations that hold nothing in flight: requested ones (no reservation) and staged ones (cancelled).
+   * With every place taken it also tells the chunk source to give up the stale ones in flight; each ends as 'cancelled'
+   * when the source lets go of it, and its place is free from then on.
+   */
   cancelStale(): void;
   /**
    * Applies what finished, in key order, at step `tick`: a decoded generation is staged; a failed fetch or decode is
@@ -293,7 +299,7 @@ export function createRequestPipeline(o: {
     const alive = (): boolean => job.device === o.device();
     let f: Fetched;
     try {
-      f = await fetchRequest(job.spec, job.baseLevel, o);
+      f = await fetchRequest(job.spec, job.baseLevel, o, job.giveUp.signal);
     } catch (e) {
       return { job, ok: false, kind: 'fetch', error: message(e) };
     }
@@ -357,6 +363,7 @@ export function createRequestPipeline(o: {
     cancelStale() {
       const stale = new Map(residency.stale().map((s) => [s.key, s]));
       for (const s of stale.values()) if (s.state === 'requested') residency.advance(s.key, s.generation, 'released');
+      if (jobs.size >= o.concurrency) for (const key of stale.keys()) jobs.get(key)?.giveUp.abort();
       staged = staged.filter((st) => {
         if (!stale.has(st.key)) return true;
         end(st.key, st.generation, 'cancelled');
@@ -379,8 +386,8 @@ export function createRequestPipeline(o: {
           workMs += d.out.workMs;
           onDecoded(job, d.out, stale, problems);
         } else if (d.kind === 'estimate') defect(job, d.what, d.bytes, d.limit, problems);
-        // A failure of a request no longer wanted is a cancellation: nothing to count or pace.
-        else if (stale.has(job.key)) end(job.key, job.generation, 'cancelled');
+        // A failure of a request no longer wanted, or given up, is a cancellation: nothing to count or pace.
+        else if (stale.has(job.key) || job.giveUp.signal.aborted) end(job.key, job.generation, 'cancelled');
         else fail(job, d.kind, d.error, tick, problems);
       }
       return { ms, workMs, count: list.length, problems };
@@ -408,7 +415,7 @@ export function createRequestPipeline(o: {
         residency.advance(gen.key, gen.generation, 'fetching');
         const job: Job = {
           key: gen.key, generation: gen.generation, resource: gen.sha256, spec, baseLevel: gen.baseLevel, device: o.device(), startedAt: tick, est,
-          ...(promised === undefined ? {} : { promised }), promise: Promise.resolve(),
+          ...(promised === undefined ? {} : { promised }), giveUp: new AbortController(), promise: Promise.resolve(),
         };
         job.promise = run(job, res).then((d) => { done.push(d); });
         jobs.set(gen.key, job);

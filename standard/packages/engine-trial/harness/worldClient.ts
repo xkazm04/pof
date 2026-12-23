@@ -89,7 +89,8 @@ export function withDecodeClock(service: DecodeService, timeoutMs = DEFAULT_TIME
 
 /**
  * One request/reply channel to the parent: posts `build(id)`, resolves with `read(reply)` for the reply carrying that
- * id that `accepts`, rejects after `timeoutMs` with `missing: timeout: <what>`.
+ * id that `accepts`, rejects after `timeoutMs` with `missing: timeout: <what>`, and at once when `signal` aborts; an
+ * answer that comes later is dropped.
  */
 function channel<R extends { id: number }>(accepts: (v: unknown) => v is R, timeoutMs: number) {
   let next = 1;
@@ -101,9 +102,15 @@ function channel<R extends { id: number }>(accepts: (v: unknown) => v is R, time
     pending.delete(e.data.id);
     done(e.data);
   });
-  return <T>(what: string, build: (id: number) => unknown, read: (r: R) => T): Promise<T> => {
+  return <T>(what: string, build: (id: number) => unknown, read: (r: R) => T, signal?: AbortSignal): Promise<T> => {
     const id = next++;
     return new Promise<T>((resolve, reject) => {
+      signal?.addEventListener('abort', () => {
+        // Answered, timed out or given up: only the first counts.
+        if (!pending.delete(id)) return;
+        clearTimeout(timer);
+        reject(new Error(`missing: given up: ${what} is not wanted any more`));
+      }, { once: true });
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error(`missing: timeout: the host did not answer ${what} within ${timeoutMs} ms`));
@@ -125,12 +132,12 @@ function channel<R extends { id: number }>(accepts: (v: unknown) => v is R, time
 export function hostChunks(timeoutMs = DEFAULT_TIMEOUT_MS): ChunkSource {
   const ask = channel(isChunkReply, timeoutMs);
   return {
-    get(sha256, range) {
+    get(sha256, range, signal) {
       const request = (id: number): ChunkRequest => ({ kind: 'pof.chunk-request', id, sha256, ...(range === undefined ? {} : { range }) });
       return ask(`chunk ${sha256}`, request, (r) => {
         if (!r.ok) throw chunkError(r.reason, r.detail);
         return new Uint8Array(r.bytes);
-      });
+      }, signal);
     },
   };
 }

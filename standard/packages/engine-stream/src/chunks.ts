@@ -15,8 +15,12 @@ export type ChunkReply =
   | { kind: 'pof.chunk-reply'; id: number; ok: true; bytes: ArrayBuffer }
   | { kind: 'pof.chunk-reply'; id: number; ok: false; reason: 'missing' | 'hash' | 'range'; detail: string };
 
-/** Answers the bytes; rejects with an Error whose message starts with the reply's reason (`missing`, `hash`, `range`). */
-export interface ChunkSource { get(sha256: string, range?: ChunkRequest['range']): Promise<Uint8Array> }
+/**
+ * Answers the bytes; rejects with an Error whose message starts with the reply's reason (`missing`, `hash`, `range`).
+ * `signal` aborts when nobody wants the bytes any more: a source that can hang rejects then, so that the request gives
+ * its place to one that is wanted. A source that ignores it keeps the place until it answers.
+ */
+export interface ChunkSource { get(sha256: string, range?: ChunkRequest['range'], signal?: AbortSignal): Promise<Uint8Array> }
 
 export const CHUNK_REASONS = ['missing', 'hash', 'range'] as const;
 

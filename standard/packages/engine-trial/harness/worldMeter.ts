@@ -100,10 +100,10 @@ export function createMeter(): Meter {
   return {
     chunks(c) {
       return {
-        async get(sha256, range) {
+        async get(sha256, range, signal) {
           const t0 = performance.now();
           try {
-            const bytes = await c.get(sha256, range);
+            const bytes = await c.get(sha256, range, signal);
             m.fetches++;
             m.fetchedBytes += bytes.byteLength;
             return bytes;

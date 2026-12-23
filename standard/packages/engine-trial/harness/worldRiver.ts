@@ -100,13 +100,13 @@ export async function river(q: URLSearchParams): Promise<Run> {
   let heldRequests = 0;
   const w = await openWorld(q, {
     chunks: (c): ChunkSource => ({
-      async get(sha, range) {
+      async get(sha, range, signal) {
         if (sha === hold && holding) {
           // Answered as missing while held: the runtime counts the failure and asks again on a later step.
           heldRequests++;
           throw chunkError('missing', `${sha}: held back by the river case`);
         }
-        return c.get(sha, range);
+        return c.get(sha, range, signal);
       },
     }),
   });
