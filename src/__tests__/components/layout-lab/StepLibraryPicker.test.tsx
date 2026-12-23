@@ -42,7 +42,8 @@ describe('<StepLibraryPicker />', () => {
     fireEvent.click(screen.getByTestId('step-library-toggle'));
     const empty = await screen.findByTestId('step-library-empty');
     expect(empty.textContent).toMatch(/library is empty/i);
-    expect(empty.textContent).toMatch(/Asset Browser/i);
+    // The Asset Browser left the app with the module UI (2026-12-22): never send a reader to it.
+    expect(empty.textContent).not.toMatch(/Asset Browser/i);
   });
 
   it('distinguishes "nothing downloaded" from "nothing matches the filter"', async () => {

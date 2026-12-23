@@ -14,7 +14,7 @@ const CATEGORIES: readonly (AssetCategory | 'all')[] = ['all', 'hdris', 'texture
  * Browse the project's own asset library from inside a pipeline step, and reference what it
  * already has.
  *
- * The library (`asset_library` — every asset downloaded through the Asset Browser, with its
+ * The library (`asset_library` — every asset the app has downloaded, with its
  * source, license and tags) existed but was unreachable from a step, so steps described
  * assets in prose and the operator went hunting afterwards. Picking here does NOT touch
  * acceptance: it appends a reference to the produce direction, which is a produce INPUT.
@@ -104,7 +104,7 @@ export function StepLibraryPicker({ t, referencedIds, onPick, onUnpick }: {
             <span data-testid="step-library-empty" className={t.fontMono} style={{ fontSize: 13, color: t.muted, lineHeight: 1.5 }}>
               {q.trim() || category !== 'all'
                 ? 'No library asset matches that filter.'
-                : 'Your asset library is empty — download assets through the Asset Browser and they become referenceable here.'}
+                : 'Your asset library is empty. Assets the app downloads are listed here, ready to reference.'}
             </span>
           )}
 
