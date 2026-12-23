@@ -79,4 +79,18 @@
   .line > .idCell { padding-left: 14px; }
   .kindtag > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* a phone: one record is a card: its name, then its kind and state, then the value or the decision in full */
+@container ledger (max-width: 600px) {
+  .headings { display: none; }
+  .ledger .line, .sims .line { grid-template-columns: auto minmax(0, 1fr) 36px; padding: 10px 0 11px; row-gap: 4px; }
+  .line > .idCell { grid-column: 1 / 3; padding-block: 0; }
+  .line > .openCue { grid-column: 3; grid-row: 1; }
+  .line > .cell { border-left: 0; height: auto; padding: 0 0 0 14px; }
+  .ledger:not(.sims) .line > .cell:nth-child(5) { grid-column: 1 / -1; padding-right: 14px; }
+  .dec, .stated { padding: 2px 0 0; }
+  .kindtag > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .idCell b { white-space: normal; }
+}
 .foot { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+/* and the room scrolls as one page: the head above the list would leave it a slot of two records */
+@media (max-width: 720px) { .content { flex: 1 0 auto; } .scroll { flex: none; } }
