@@ -5,7 +5,7 @@
  */
 import { access, copyFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { costumeTemplate, decodePng, encodePng, isPng, measureCostume, templateImages, validateCostume, writeTemplate, type CostumeMeasures, type RawImage } from '@pof-std/engine-cook';
+import { costumeTemplate, decodePng, encodePng, isPng, measureCostume, missingValue, templateImages, validateCostume, writeTemplate, type CostumeMeasures, type RawImage } from '@pof-std/engine-cook';
 import type { CliOut } from './main.ts';
 import { mannequin } from './mannequin.ts';
 import { COSTUMES_DIR, drawTurnaround, MANNEQUIN_ASSET, mannequinPaintAsset, placeholderCostume, sha256Hex, templatePixelsSha256, writeCostume } from './mannequinTemplate.ts';
@@ -15,6 +15,12 @@ export const PLACEHOLDER_DATE = '2026-12-20';
 
 function args(list: string[], known: string[], out: CliOut, command: string): Record<string, string> | undefined {
   const got: Record<string, string> = {};
+  // A prompt is free text and may begin with dashes.
+  const missing = missingValue(list, known.filter((k) => k !== 'prompt').map((k) => `--${k}`));
+  if (missing !== undefined) {
+    out.error(`${command}: ${missing}`);
+    return undefined;
+  }
   for (let i = 0; i < list.length; i++) {
     const k = list[i].replace(/^--/, '');
     if (!list[i].startsWith('--') || !known.includes(k) || i + 1 >= list.length) {

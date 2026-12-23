@@ -1,5 +1,6 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { missingValue } from './cliArgs.ts';
 import { createGateLog } from './gates.ts';
 import { readGlb } from './glb.ts';
 import { reportMarkdown } from './verify/report.ts';
@@ -52,18 +53,18 @@ async function verify(args: string[], out: CliOut): Promise<number> {
   let viewsDir: string | undefined;
   let viewTexels: number | undefined;
   const viewAt: { x: number; z: number; yawDegrees: number }[] = [];
+  const missing = missingValue(args, ['--world', '--views-dir']);
+  if (missing !== undefined) {
+    out.error(missing);
+    return 2;
+  }
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const value = (): string | undefined => (i + 1 < args.length ? args[++i] : undefined);
     if (a === '--world') root = value();
     else if (a === '--views') views = true;
-    else if (a === '--views-dir') {
-      viewsDir = value();
-      if (viewsDir === undefined) {
-        out.error('--views-dir takes a directory');
-        return 2;
-      }
-    } else if (a === '--transcode-sample') {
+    else if (a === '--views-dir') viewsDir = value();
+    else if (a === '--transcode-sample') {
       const v = value();
       transcodeSample = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
       if (!Number.isSafeInteger(transcodeSample)) {

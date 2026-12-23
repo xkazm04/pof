@@ -55,5 +55,9 @@ describe('runCli', () => {
     expect(await runCli(['nonsense'], capture().out)).toBe(2);
     expect(await runCli([], capture().out)).toBe(2);
     expect(await runCli(['inspect'], capture().out)).toBe(2);
+    for (const [argv, message] of [[['verify', '--world'], '--world expects a value'], [['verify', '--world', '--views'], '--world expects a value, not --views'], [['verify', '--world', 'w', '--views', '--views-dir', '--view-texels'], '--views-dir expects a value, not --view-texels']] as const) {
+      const v = capture();
+      expect([await runCli([...argv], v.out), v.lines], argv.join(' ')).toEqual([2, [message]]);
+    }
   });
 });

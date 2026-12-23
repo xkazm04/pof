@@ -331,4 +331,21 @@ describe('the command line', () => {
     expect(later.errors.join('\n')).toContain('not packaged yet');
     expect((await run(['frobnicate'])).code).toBe(2);
   });
+
+  it('refuses an option without its value, naming it, before it plans or writes anything', async () => {
+    // A recipe that does not exist: whatever the parser lets through stops there.
+    for (const [argv, message] of [
+      [['generate', '--recipe', 'trial-9km', '--out'], '--out expects a value'],
+      [['generate', '--recipe', 'trial-9km', '--out', '--synthetic'], '--out expects a value, not --synthetic'],
+      [['generate', '--recipe', 'trial-9km', '--kits'], '--kits expects a value'],
+      [['generate', '--recipe', '--synthetic'], '--recipe expects a value, not --synthetic'],
+      [['town-plan', '--recipe', 'trial-9km', '--out', '--kits', 'k'], '--out expects a value, not --kits'],
+      [['rocks-look', '--recipe', 'trial-9km', '--out'], '--out expects a value'],
+      [['water-look', '--recipe', 'trial-9km', '--out'], '--out expects a value'],
+      [['template', '--asset', 'mannequin', '--out', '--asset'], 'template: --out expects a value, not --asset'],
+    ] as const) {
+      const r = await run([...argv]);
+      expect([r.code, r.errors], argv.join(' ')).toEqual([2, [message]]);
+    }
+  });
 });

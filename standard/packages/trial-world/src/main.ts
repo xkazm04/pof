@@ -5,7 +5,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGateLog } from '@pof-std/engine-cook';
+import { createGateLog, missingValue } from '@pof-std/engine-cook';
 import { cellAt } from '@pof-std/engine-world';
 import { resolveAnchors } from './anchors.ts';
 import { bridgeEndsKit } from './bridgeEnds.ts';
@@ -85,6 +85,11 @@ async function loadRecipe(name: string): Promise<Loaded> {
 }
 
 async function generate(args: string[], out: CliOut): Promise<number> {
+  const missing = missingValue(args, ['--recipe', '--out', '--kits']);
+  if (missing !== undefined) {
+    out.error(missing);
+    return 2;
+  }
   let recipeName: string | undefined;
   let dir: string | undefined;
   let jobs: number | undefined;
@@ -156,6 +161,11 @@ async function generate(args: string[], out: CliOut): Promise<number> {
 }
 
 async function townPlan(args: string[], out: CliOut): Promise<number> {
+  const missing = missingValue(args, ['--recipe', '--out', '--kits']);
+  if (missing !== undefined) {
+    out.error(missing);
+    return 2;
+  }
   let recipeName: string | undefined;
   let png: string | undefined;
   let kitsRoot = DEFAULT_KITS_ROOT;
@@ -210,6 +220,11 @@ async function townPlan(args: string[], out: CliOut): Promise<number> {
 }
 
 async function rocksLook(args: string[], out: CliOut): Promise<number> {
+  const missing = missingValue(args, ['--recipe', '--out', '--kits']);
+  if (missing !== undefined) {
+    out.error(missing);
+    return 2;
+  }
   let recipeName: string | undefined;
   let dir: string | undefined;
   let kitsRoot = DEFAULT_KITS_ROOT;
@@ -256,6 +271,11 @@ async function rocksLook(args: string[], out: CliOut): Promise<number> {
 }
 
 async function waterLook(args: string[], out: CliOut): Promise<number> {
+  const missing = missingValue(args, ['--recipe', '--out', '--kits']);
+  if (missing !== undefined) {
+    out.error(missing);
+    return 2;
+  }
   let recipeName: string | undefined;
   let dir: string | undefined;
   let kitsRoot = DEFAULT_KITS_ROOT;
