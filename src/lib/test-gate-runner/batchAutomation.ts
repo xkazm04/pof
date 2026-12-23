@@ -29,12 +29,13 @@ import {
   ZERO_MATCH_DETAIL,
   type BootInterruption,
 } from '@/lib/ue-automation/abslog';
+import { noOutputCause } from '@/lib/ue-launch/launch';
 import { annotateZeroMatchDetail } from '@/lib/ue-test-scaffold/generate';
 import type { GateVerdict } from './types';
 import { buildBatchAutomationArgs } from './batchAutomationArgs';
 
-/** The watchdog-protected spawn seam (`spawnAndWait` in the executor); injectable for tests. */
-export type SpawnFn = (cmd: string, args: string[], timeoutMs: number) => Promise<{ timedOut: boolean }>;
+/** The watchdog-protected spawn seam (`spawnWithWatchdog` in ue-launch); injectable for tests. */
+export type SpawnFn = (cmd: string, args: string[], timeoutMs: number) => Promise<{ timedOut: boolean; launchError?: string }>;
 
 /**
  * Read a SINGLE whole-log verdict from an abslog — the marker vocabulary the runner uses
@@ -192,7 +193,8 @@ async function bootOnce(o: BatchAutomationOptions, names: readonly string[]): Pr
   const abslogFwd = abslog.replace(/\\/g, '/');
   const args = buildBatchAutomationArgs(names, o.uproject, abslogFwd, reportDirFwd);
 
-  const { timedOut } = await o.spawn(o.editor, args, o.timeoutMs);
+  const end = await o.spawn(o.editor, args, o.timeoutMs);
+  const { timedOut } = end;
 
   // Prefer the structured per-test report.
   const report = await readReport(reportDir);
@@ -213,9 +215,13 @@ async function bootOnce(o: BatchAutomationOptions, names: readonly string[]): Pr
     return '';
   });
   if (!log) {
-    // Nothing to judge from — every test stays an honest deferred wait (never a fabricated pass/fail).
-    const detail = `no report and no abslog${timedOut ? ' (watchdog timeout)' : ''}`;
-    for (const name of names) out.set(name, toVerdict(name, { status: 'unregistered', detail }, 'abslog'));
+    // Nothing to judge from: every test stays deferred. This says nothing about whether the test
+    // exists, so it carries no scaffold note.
+    for (const name of names) {
+      const detail = `${name}: no report and no abslog${noOutputCause(end)}`;
+      const evidence: GateEvidence = { kind: 'automation', at: new Date().toISOString(), markers: [detail] };
+      out.set(name, { status: 'deferred', detail, evidence, raw: { source: 'abslog' } });
+    }
     return { verdicts: out, interrupted: null, culprit: null, unreached: [] };
   }
   const perTest = scopeAbslogPerTest(log, names);

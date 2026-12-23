@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +11,7 @@ import {
   type Observations,
   type ScenarioInboxOptions,
 } from '@/types/observation';
+import { noOutputCause, spawnWithWatchdog } from '@/lib/ue-launch/launch';
 import { annotateZeroMatchDetail } from '@/lib/ue-test-scaffold/generate';
 import { parseAbslogVerdict, runBatchAutomation, type SpawnFn } from './batchAutomation';
 import type { GateAssertion, GateExecutor, GateJob, GateScenario, GateVerdict } from './types';
@@ -39,29 +39,10 @@ export interface SpawnExecutorOptions {
   automationTimeoutMs?: number;
   /**
    * Injectable watchdog-spawn seam (tests only). Defaults to the real SIGKILL-guarded
-   * {@link spawnAndWait}. Lets a unit test assert the boot COUNT (N automation gates → one
+   * {@link spawnWithWatchdog}. Lets a unit test assert the boot COUNT (N automation gates → one
    * `spawn` call) without ever launching a real editor.
    */
   spawnImpl?: SpawnFn;
-}
-
-/** Spawn `cmd`, resolve on exit, or kill (SIGKILL) + resolve after `timeoutMs`. */
-function spawnAndWait(cmd: string, args: string[], timeoutMs: number): Promise<{ timedOut: boolean }> {
-  return new Promise((resolve) => {
-    const child = spawn(cmd, args, { windowsHide: true });
-    let done = false;
-    const finish = (timedOut: boolean) => {
-      if (done) return;
-      done = true;
-      resolve({ timedOut });
-    };
-    const timer = setTimeout(() => {
-      try { child.kill('SIGKILL'); } catch { /* already gone */ }
-      finish(true);
-    }, timeoutMs);
-    child.on('exit', () => { clearTimeout(timer); finish(false); });
-    child.on('error', () => { clearTimeout(timer); finish(false); });
-  });
 }
 
 /**
@@ -250,7 +231,7 @@ function isBatchableAutomation(job: GateJob): boolean {
 export function makeSpawnExecutor(opts: SpawnExecutorOptions = {}): GateExecutor {
   const editorCmd = opts.editorCmd ?? process.env.POF_UE_EDITOR_CMD;
   const uproject = opts.uproject ?? process.env.POF_UE_UPROJECT;
-  const spawnImpl: SpawnFn = opts.spawnImpl ?? spawnAndWait;
+  const spawnImpl: SpawnFn = opts.spawnImpl ?? spawnWithWatchdog;
   const automationTimeoutMs = opts.automationTimeoutMs ?? 180_000;
 
   // Verdicts pre-computed by ONE grouped-boot batch (`prepareBatch`), keyed by test name.
@@ -273,12 +254,13 @@ export function makeSpawnExecutor(opts: SpawnExecutorOptions = {}): GateExecutor
     await writeFile(scnPath, buildScenarioInbox(outDirFwd, scenarioInboxFor(scn)));
     const scnLog = join(outDir, 'editor.log');
     const scnArgs = buildScenarioArgs(project, scn.map, scnPath.replace(/\\/g, '/'), scnLog);
-    const { timedOut } = await spawnImpl(editor, scnArgs, opts.scenarioTimeoutMs ?? 180_000);
+    const end = await spawnImpl(editor, scnArgs, opts.scenarioTimeoutMs ?? 180_000);
+    const { timedOut } = end;
     const obsRaw = await readFile(join(outDir, 'observations.json'), 'utf-8').catch((e) => {
       logger.warn(`[test-gate-runner] ${job.step}: no observations.json (${e instanceof Error ? e.message : String(e)})`);
       return '';
     });
-    if (!obsRaw) throw new Error(`no observations.json at ${outDir}${timedOut ? ' (watchdog timeout)' : ''}`);
+    if (!obsRaw) throw new Error(`no observations.json at ${outDir}${noOutputCause(end)}`);
     const parsedObs = JSON.parse(obsRaw) as Observations;
     const v = parseScenarioVerdict(parsedObs, scn.assert);
     // Evidence: the down-sampled observation rows + the derived stats the verdict was read from.
@@ -303,12 +285,13 @@ export function makeSpawnExecutor(opts: SpawnExecutorOptions = {}): GateExecutor
   async function runAutomation(job: GateJob, editor: string, project: string): Promise<GateVerdict> {
     const abslog = join(tmpdir(), `pof-gate-${Date.now()}-${sanitize(job.testName ?? 'test')}.log`);
     const args = buildAutomationArgs(job.testName!, project, abslog);
-    const { timedOut } = await spawnImpl(editor, args, automationTimeoutMs);
+    const end = await spawnImpl(editor, args, automationTimeoutMs);
+    const { timedOut } = end;
     const log = await readFile(abslog, 'utf-8').catch((e) => {
       logger.warn(`[test-gate-runner] ${job.testName}: no abslog (${e instanceof Error ? e.message : String(e)})`);
       return '';
     });
-    if (!log) throw new Error(`no abslog produced at ${abslog}${timedOut ? ' (watchdog timeout)' : ''}`);
+    if (!log) throw new Error(`no abslog produced at ${abslog}${noOutputCause(end)}`);
     const v = parseAbslogVerdict(log);
     // 'unregistered' maps to deferred: the gate stays an honest wait until the test exists.
     const status = v.status === 'unregistered' ? 'deferred' : v.status;
