@@ -27,7 +27,7 @@ const COMPUTES_ONLY = [
 
 /** Writers still open to any website. This list may only get shorter. */
 const STILL_OPEN = [
-  'cli-spend', 'cli-task-registry', 'one-shot/analyze', 'packaging/history', 'prompt-evolution', 'ue-test-scaffold',
+  'one-shot/analyze', 'packaging/history', 'ue-test-scaffold',
 ];
 
 function routes(dir: string): string[] {
