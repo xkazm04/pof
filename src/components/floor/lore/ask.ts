@@ -32,12 +32,16 @@ export const askable = (b: Board, r: Row): boolean => r.miss + r.part > 0 || [..
 export function askForRow(b: Board, r: Row, gameId: string): string {
   const one = SECS.find((s) => s.id === r.sec)?.one ?? 'entry';
   const open = r.keys.filter((k) => r.f[k].state && r.f[k].state !== 'done');
-  if (!open.length) return '';
+  const holes = b.lore.gaps.filter((g) => b.holeRows.get(g.id)?.rows.includes(r.n));
+  if (!open.length && !holes.length) return '';
   const word = { missing: 'missing', partial: 'started', unknown: 'not in any document', done: 'written' } as const;
   return [
-    `In our game ${gameId}, the ${one} "${'label' in r.raw ? r.raw.label : r.raw.name}" is not fully written:`,
+    `In our game ${gameId}, the ${one} "${'label' in r.raw ? r.raw.label : r.raw.name}" ${open.length ? 'is not fully written:' : 'is written, and something about it is still open.'}`,
     ...open.map((k) => `- ${facetLong(k)}: ${word[r.f[k].state ?? 'unknown']}${r.f[k].note ? ` (${r.f[k].note})` : ''}`), '',
-    TODO.unwritten, CLOSE,
+    ...(open.length ? [TODO.unwritten] : []),
+    // A hole keeps its own rule: a request to draft must not have the agent settle what waits for a decision.
+    ...(holes.length ? ['Also open about it:', ...holes.map((g) => `- ${g.title}: ${TODO[g.kind] ?? TODO.unwritten}`), ''] : []),
+    CLOSE,
   ].join('\n');
 }
 

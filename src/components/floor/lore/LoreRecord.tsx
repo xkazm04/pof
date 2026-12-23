@@ -53,7 +53,7 @@ function figures(b: Board, r: Row, holes: number) {
   const out = r.sec === 'factions'
     ? [<Fig key="m" n={r.raw.members.length} label={r.raw.members.length === 1 ? 'member' : 'members'} />, <Fig key="t" n={r.raw.territory.length} label={r.raw.territory.length === 1 ? 'place held' : 'places held'} />]
     : r.sec === 'threads'
-      ? [<Fig key="c" n={r.raw.characters.length} label={r.raw.characters.length === 1 ? 'character' : 'characters'} />, <Fig key="e" n={r.ev.length} label="payoff events" />]
+      ? [<Fig key="c" n={r.raw.characters.length} label={r.raw.characters.length === 1 ? 'character' : 'characters'} />, <Fig key="e" n={r.ev.length} label={r.ev.length === 1 ? 'payoff event' : 'payoff events'} />]
       : [<Fig key="w" n={r.states.filter((x) => x === 'done').length} label={`of ${r.states.length} written`} />, <Fig key="e" n={r.ev.length} label={r.ev.length === 1 ? 'story event' : 'story events'} />];
   out.push(<Fig key="h" n={holes} label={holes === 1 ? 'hole' : 'holes'} bad={holes > 0} />);
   return out;

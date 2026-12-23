@@ -58,6 +58,23 @@ describe('the request for an agent', () => {
       if (g.kind === 'open-decision') expect(text).toContain('Do not decide it yourself');
     }
     const done = b.rows.find((r) => r.states.every((x) => x === 'done'));
-    if (done) expect(askForRow(b, done, 'rtai')).toBe('');
+    if (done && !b.lore.gaps.some((g) => b.holeRows.get(g.id)?.rows.includes(done.n))) expect(askForRow(b, done, 'rtai')).toBe('');
+  });
+
+  it('a row\u2019s request names the holes about it, each with its own rule', () => {
+    const L = lore(), ties = buildBoard(L).holeRows;
+    const tied = L.gaps.find((g) => ties.get(g.id)?.rows.length);
+    if (!tied) throw new Error('fixture hole about a row missing');
+    tied.kind = 'open-decision';
+    const b = buildBoard(L);
+    let decisions = 0;
+    for (const r of b.rows) {
+      for (const g of b.lore.gaps.filter((x) => b.holeRows.get(x.id)?.rows.includes(r.n))) {
+        const text = askForRow(b, r, 'rtai');
+        expect(text).toContain(g.title);
+        if (g.kind === 'open-decision') { decisions++; expect(text).toContain('Do not decide it yourself'); }
+      }
+    }
+    expect(decisions).toBeGreaterThan(0);
   });
 });
