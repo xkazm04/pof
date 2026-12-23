@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveGamesRoot } from '@/lib/games/gamesRoot';
-import { STUDIO_NIGHT_ID } from '@/lib/studio/studioTypes';
+import { STUDIO_NIGHT_ID } from '@/lib/games/nights/nightTypes';
 import type { GameDef, GameId } from '@/lib/games/types';
 
 type Env = Readonly<Record<string, string | undefined>>;

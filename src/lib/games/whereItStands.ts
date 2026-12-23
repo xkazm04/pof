@@ -13,7 +13,7 @@ import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import { decisionsRootFor } from '@/lib/games/decisions/decisionsConfig';
 import { readDecisionsBoard } from '@/lib/games/decisions/readDecisions';
 import { listNights } from '@/lib/games/nights/readNights';
-import { STUDIO_NIGHT_ID } from '@/lib/studio/studioTypes';
+import { STUDIO_NIGHT_ID } from '@/lib/games/nights/nightTypes';
 import { readArtBoard } from '@/lib/games/art/readArtRounds';
 import { isBuiltInGameId } from '@/lib/games/registry';
 import type { GameDef } from '@/lib/games/types';

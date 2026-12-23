@@ -6,9 +6,9 @@
  */
 import { execFile } from 'node:child_process';
 import type { GameId } from '@/lib/games/types';
-import { runPool } from '@/lib/judge/fleetPlan';
 import { readLanesBoard, type ReadRunnersDeps } from '@/lib/games/runners/readRunners';
 import type { LanesBoard } from '@/lib/games/runners/runnerTypes';
+import { runPool } from '@/lib/run-pool';
 
 export type AskGit = (cwd: string, args: string[]) => Promise<string>;
 

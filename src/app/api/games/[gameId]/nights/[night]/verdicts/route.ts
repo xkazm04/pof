@@ -11,8 +11,8 @@ import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { gateRefusal } from '@/lib/voice/gate';
 import { getGame, isGameId } from '@/lib/games/registry';
+import { STUDIO_NIGHT_ID } from '@/lib/games/nights/nightTypes';
 import { isNightId } from '@/lib/games/nights/nightsConfig';
-import { STUDIO_NIGHT_ID } from '@/lib/studio/studioTypes';
 import { writeNightVerdicts } from '@/lib/games/nights/writeNightVerdicts';
 
 type Ctx = { params: Promise<{ gameId: string; night: string }> };

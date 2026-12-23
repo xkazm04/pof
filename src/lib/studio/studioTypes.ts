@@ -229,8 +229,7 @@ export const studioUrls = {
 
 /** The decisions-board lane a thread's asks are filed under. */
 export const studioAskLane = (slug: string) => `studio-${slug}`;
-/** The Night room's id for the PoF-owned page of ready Studio threads. */
-export const STUDIO_NIGHT_ID = 'studio';
+export { STUDIO_NIGHT_ID } from '@/lib/games/nights/nightTypes';
 
 export function isStudioView(v: unknown): v is StudioView {
   return typeof v === 'string' && (STUDIO_VIEWS as readonly string[]).includes(v);

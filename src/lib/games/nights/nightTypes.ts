@@ -17,6 +17,8 @@ import type { DecisionMedia } from '@/lib/games/decisions/decisionTypes';
 
 export const NIGHT_PAGE_SCHEMA = 'gtai.night-page/1';
 export const NIGHT_VERDICTS_SCHEMA = 'gtai.night-verdicts/1';
+/** The id of the page Poof itself keeps beside the runner's nights: the Studio threads the owner marked ready. */
+export const STUDIO_NIGHT_ID = 'studio';
 
 /** The page's three answers, in `page_lib.mjs` OPTIONS order (0 = "Yes / as recommended", 1 = "No", 2 = "Play first"). */
 export const NIGHT_CHOICES = ['yes', 'no', 'play-first'] as const;
