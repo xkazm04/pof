@@ -39,6 +39,8 @@ Two rules this script exists to keep:
 import argparse
 import os
 import sys
+from array import array
+from collections import Counter
 
 import bpy
 
@@ -97,6 +99,32 @@ def join_meshes(objs):
     return bpy.context.view_layer.objects.active
 
 
+def component_face_counts(mesh):
+    """Faces per connected component, largest first, without making an object of any.
+
+    Two faces are connected when they share a vertex, directly or through others: the relation
+    the LOOSE separate below splits by. Union-find over two arrays sized once from the counts,
+    as in pof_mesh_finish.py, so memory does not grow with how shattered the mesh is.
+    """
+    n = len(mesh.polygons)
+    parent = array("i", range(n))
+    first_face_of_vert = array("i", [-1]) * len(mesh.vertices)
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for poly in mesh.polygons:
+        for v in poly.vertices:
+            if first_face_of_vert[v] < 0:
+                first_face_of_vert[v] = poly.index
+            else:
+                parent[find(poly.index)] = find(first_face_of_vert[v])
+    return sorted(Counter(find(i) for i in range(n)).values(), reverse=True)
+
+
 def recenter(obj):
     """Origin to the part's own bounding-box centre, then the part to the world origin.
 
@@ -151,8 +179,33 @@ def main():
     group_extents, _ = world_box(obj)
     marker("GROUP_EXTENTS", xyz(group_extents))
 
+    # Every refusal is decided on counts, before the separate: on a shattered mesh that step
+    # makes one Blender object per speck, thousands of them, only for the gate to say no.
+    counts = component_face_counts(obj.data)
+    marker("COMPONENTS", len(counts))
+    if len(counts) < 2:
+        fail("mesh has one connected component — nothing to split")
+    kept_counts = [n for n in counts if float(n) / faces_in >= args.min_face_share][:args.max_parts]
+    if not kept_counts:
+        fail("every component is below the %.4f face-share threshold" % args.min_face_share)
+
+    # THE GROUP-VS-SHATTERED GATE. A group of distinct props is a handful of components
+    # that between them are the whole mesh; a fragmented single object is hundreds of
+    # slivers that are not. Only coverage separates the two, and getting this wrong
+    # manufactures assets out of debris -- measured on props__crate.glb (one crate, 451
+    # components): 24 parts covering 23% of the faces.
+    coverage = sum(kept_counts) / float(faces_in)
+    marker("COVERAGE", "%.4f" % coverage)
+    if coverage < args.min_coverage:
+        fail(
+            "the %d components above the threshold cover only %.0f%% of the faces "
+            "(floor %.0f%%) -- this is one fragmented mesh, not a group of objects; "
+            "run mesh-finish on it instead of splitting it"
+            % (len(kept_counts), coverage * 100.0, args.min_coverage * 100.0)
+        )
+
     # LOOSE separate: Blender walks its own BMesh adjacency and hands back one object
-    # per connected component. Everything the caller cares about is measured after.
+    # per connected component. Each part's own numbers are measured after.
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -162,9 +215,6 @@ def main():
     bpy.ops.object.mode_set(mode="OBJECT")
 
     parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    marker("COMPONENTS", len(parts))
-    if len(parts) < 2:
-        fail("mesh has one connected component — nothing to split")
 
     # Largest first, so `_01` is the dominant object and the cap drops the least significant.
     parts.sort(key=lambda o: len(o.data.polygons), reverse=True)
@@ -186,24 +236,6 @@ def main():
             capped += 1
             continue
         kept.append((o, faces, share))
-
-    if not kept:
-        fail("every component is below the %.4f face-share threshold" % args.min_face_share)
-
-    # THE GROUP-VS-SHATTERED GATE. A group of distinct props is a handful of components
-    # that between them are the whole mesh; a fragmented single object is hundreds of
-    # slivers that are not. Only coverage separates the two, and getting this wrong
-    # manufactures assets out of debris -- measured on props__crate.glb (one crate, 451
-    # components): 24 parts covering 23% of the faces.
-    coverage = sum(f for _, f, _ in kept) / float(faces_in)
-    marker("COVERAGE", "%.4f" % coverage)
-    if coverage < args.min_coverage:
-        fail(
-            "the %d components above the threshold cover only %.0f%% of the faces "
-            "(floor %.0f%%) -- this is one fragmented mesh, not a group of objects; "
-            "run mesh-finish on it instead of splitting it"
-            % (len(kept), coverage * 100.0, args.min_coverage * 100.0)
-        )
 
     for index, (o, faces, share) in enumerate(kept, start=1):
         # The journal is read BEFORE the re-centre: afterwards every part sits at the
