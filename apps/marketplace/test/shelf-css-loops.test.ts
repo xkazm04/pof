@@ -20,6 +20,18 @@ describe('shelf resting loops (css)', () => {
   });
 });
 
+describe('a page without scripts', () => {
+  const motion = readFileSync(new URL('../src/shelf/styles/motion.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  it('shows what a script would have revealed, and never lays the arrival veil over the page', () => {
+    // These two start hidden and only a script shows them.
+    expect(motion).toContain('[data-reveal]:not(.printed){opacity:0}');
+    expect(motion).toMatch(/\.moves li\{[^}]*opacity:0\}/);
+    const block = /@media\(scripting:none\)\{\n([\s\S]*?)\n\}/.exec(motion)?.[1] ?? '';
+    expect(block).toMatch(/\[data-reveal\]:not\(\.printed\),\.moves li:not\(\.printed\)\{opacity:1\}/);
+    expect(block).toMatch(/#arrival\{display:none\}/);
+  });
+});
+
 describe('watchRestingLoops', () => {
   const el = () => ({ dataset: {} as Record<string, string> });
   it('marks drawings by visibility and clears the marks on stop', () => {

@@ -114,6 +114,11 @@ html:not([data-vt]) .poof-fx{display:none}
 /* Reveal on scroll for anything marked */
 [data-reveal]:not(.printed){opacity:0}
 [data-reveal].printed:not(li){animation:reveal .6s var(--ease) backwards}
+/* Without scripts nothing would ever print in, and the arrival veil would sit there until its safety: show the page. */
+@media(scripting:none){
+ [data-reveal]:not(.printed),.moves li:not(.printed){opacity:1}
+ #arrival{display:none}
+}
 
 @media(prefers-reduced-motion:reduce){
  [data-reveal]{opacity:1!important}
