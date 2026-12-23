@@ -692,7 +692,7 @@ The nodes may link out to a game's records through `realises`.
 The routes and the agent's tools cap how much they send; the format does not know about it.
 
 `/story?g=<game>` draws the campaign that Poof composes from the game's quest packages when it has them ([game-workspaces.md](game-workspaces.md),
-"Quest packages"); that one is not stored. Otherwise it draws the newest imported story, and another is read when it is picked. The Walk control
+"Quest packages"); that one is not stored. Otherwise it draws an imported story whose `project` is the game's id, else the newest one, and another is read when it is picked. The Walk control
 merges what it sampled **under** imported evidence (`mergeEvidence`), marks stale and unverified cells, and lists the walker's findings apart, as
 leads to reproduce.
 

@@ -59,7 +59,7 @@ walked by a story engine (`POST /api/story/walk`), and the result is drawn over 
 - **The Floor Plan, Voice, Art and the combat lab** use the Floor Plan's tokens. `src/components/floor/tokens/tokens.ts` is the
   source; `node scripts/floor/gen-tokens.mjs` writes `tokens.generated.css` from it (`tokens.test.ts` fails when they differ).
   A game's own look comes over them: the theme that its agent stored in the game folder, applied by `tokens/applyTheme.ts`
-  and `workroom/themeStyle.ts`. `floor/shell/paint.ts` remembers it, so the next visit paints in it at once.
+  and `src/lib/workroom/themeStyle.ts`. `floor/shell/paint.ts` remembers it, so the next visit paints in it at once.
 - **The app around them** (`/story`, the error and not-found pages) uses the dark tokens of `src/app/globals.css`: grounds, borders,
   three text tones that all pass AA, three durations and the type scale. `npm run check:tokens` keeps its status colours
   related to those of `src/lib/chart-colors.ts`.
