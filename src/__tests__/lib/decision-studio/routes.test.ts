@@ -103,6 +103,22 @@ describe('studio routes', () => {
     expect(js.headers.get('content-security-policy')).toBe('sandbox allow-scripts');
   });
 
+  it('a clip can be scrubbed: a range is answered as that range, by both forms', async () => {
+    const rel = `${ex.id}/${ex.rounds[0].id}/A/app.js`;
+    const size = fs.statSync(path.join(exploreRoot(GAME), ...rel.split('/'))).size;
+    const range = { range: 'bytes=1-3' };
+    for (const r of [
+      await fileGET(req(`/file?path=${encodeURIComponent(rel)}`, undefined, range), ctx()),
+      await filePathGET(req(`/file/${rel}`, undefined, range), { params: Promise.resolve({ gameId: GAME, path: rel.split('/') }) }),
+    ]) {
+      expect(r.status).toBe(206);
+      expect(r.headers.get('content-range')).toBe(`bytes 1-3/${size}`);
+      expect(await r.text()).toBe('oid');
+      expect(r.headers.get('content-security-policy')).toBe('sandbox allow-scripts');
+    }
+    expect((await fileGET(req(`/file?path=${encodeURIComponent(rel)}`, undefined, { range: `bytes=${size}-` }), ctx())).status).toBe(416);
+  });
+
   it('refuses "..", an absolute path, and a link that escapes the area', async () => {
     for (const p of ['../x.png', `${ex.id}/../../x.png`, '..\\x.png']) {
       expect((await fileGET(req(`/file?path=${encodeURIComponent(p)}`), ctx())).status, p).toBe(400);

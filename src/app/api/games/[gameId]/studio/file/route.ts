@@ -12,7 +12,7 @@ export async function GET(req: NextRequest, ctx: GameCtx) {
   try {
     const g = await studioGame(ctx);
     if (!g.ok) return g.res;
-    return await serveStudioFile(g.gameId, req.nextUrl.searchParams.get('path'), req.nextUrl.searchParams.get('w'));
+    return await serveStudioFile(g.gameId, req.nextUrl.searchParams.get('path'), req.nextUrl.searchParams.get('w'), req.headers.get('range'));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'studio file GET failed', 500);
   }

@@ -61,6 +61,7 @@ describe('the image route', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toBe('image/png');
     expect(r.headers.get('cache-control')).toBe('private, max-age=300');
+    expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     expect(Buffer.from(await r.arrayBuffer())).toEqual(PNG);
 
     const byId = await get(`asset=${encodeURIComponent('art/cast/keeper.png')}`);

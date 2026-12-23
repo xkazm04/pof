@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const { path: segments } = await ctx.params;
     // `..` and absolute forms are refused by `resolveInArea` whether or not a segment arrives still encoded.
     const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-    return await serveStudioFile(g.gameId, (segments ?? []).map(decode).join('/'), req.nextUrl.searchParams.get('w'));
+    return await serveStudioFile(g.gameId, (segments ?? []).map(decode).join('/'), req.nextUrl.searchParams.get('w'), req.headers.get('range'));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'studio file GET failed', 500);
   }

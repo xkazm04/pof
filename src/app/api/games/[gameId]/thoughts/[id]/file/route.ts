@@ -67,7 +67,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     const body = Readable.toWeb(fs.createReadStream(real)) as ReadableStream<Uint8Array>;
     return new Response(body, {
       status: 200,
-      headers: { 'Content-Type': type, 'Content-Length': String(stat.size), 'Cache-Control': 'private, max-age=60' },
+      headers: { 'Content-Type': type, 'Content-Length': String(stat.size), 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff' },
     });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'thought file GET failed', 500);

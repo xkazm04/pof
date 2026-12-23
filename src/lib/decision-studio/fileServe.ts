@@ -7,14 +7,15 @@
  *   whose real path (links followed) leaves the area are 400; a missing file is 404.
  * - Only the types below, at most 128 MB. Every answer carries `X-Content-Type-Options: nosniff` and
  *   `Access-Control-Allow-Origin: *` (a sandboxed spike's module scripts and textures are CORS loads from "null").
+ * - A byte range is answered as that range, so a clip can be scrubbed.
  * - Active content (html, js, svg) carries `Content-Security-Policy: sandbox allow-scripts`: opened directly or framed,
  *   it runs in an opaque origin and cannot reach the app (cookies, storage, same-origin APIs). The page frames spikes
  *   in `sandbox="allow-scripts"` iframes, the same rule as the engine host.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
 import { apiError } from '@/lib/api-utils';
+import { fileResponse } from '@/lib/file-response';
 import { fileStamp } from '@/lib/floor/read/deps';
 import { resized } from '@/lib/floor/read/mediaResize';
 import { MEDIA_WIDTHS } from '@/lib/floor/routes';
@@ -33,7 +34,7 @@ export const SPIKE_CSP = 'sandbox allow-scripts';
 /** Stills that can be asked for smaller (`?w=`, one of the Floor Plan's `MEDIA_WIDTHS`), as a WebP copy. */
 const STILL = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
-export async function serveStudioFile(gameId: string, rel: string | null, w: string | null = null): Promise<Response> {
+export async function serveStudioFile(gameId: string, rel: string | null, w: string | null = null, range: string | null = null): Promise<Response> {
   if (rel === null || rel === '') return apiError('give ?path=<path relative to the Studio file area>', 400);
   const ext = path.extname(rel).toLowerCase();
   const type = STUDIO_FILE_TYPES[ext];
@@ -44,8 +45,6 @@ export async function serveStudioFile(gameId: string, rel: string | null, w: str
   if (!stat.isFile()) return apiError(`no file ${rel} in the file area`, 404);
   if (stat.size > STUDIO_FILE_MAX_BYTES) return apiError(`${rel} is larger than ${STUDIO_FILE_MAX_BYTES / (1024 * 1024)} MB`, 400);
   const headers: Record<string, string> = {
-    'Content-Type': type,
-    'Content-Length': String(stat.size),
     'Cache-Control': 'private, max-age=60',
     'X-Content-Type-Options': 'nosniff',
     // A spike runs in an opaque origin ("null"), and module scripts, fetch() and WebGL textures are CORS requests:
@@ -57,6 +56,5 @@ export async function serveStudioFile(gameId: string, rel: string | null, w: str
   const width = STILL.has(ext) ? MEDIA_WIDTHS.find((x) => String(x) === w) : undefined;
   const small = width ? await resized(where.data, fileStamp(where.data), width) : undefined;
   if (small) return new Response(new Uint8Array(small), { status: 200, headers: { ...headers, 'Content-Type': 'image/webp', 'Content-Length': String(small.length) } });
-  const body = Readable.toWeb(fs.createReadStream(where.data)) as ReadableStream<Uint8Array>;
-  return new Response(body, { status: 200, headers });
+  return fileResponse(where.data, type, range, headers);
 }
