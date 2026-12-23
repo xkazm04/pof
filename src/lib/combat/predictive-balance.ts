@@ -592,7 +592,10 @@ export function planPredictiveSweep(
     const midCells = heatmap.filter(c => c.playerLevel === midLevel);
     const avgSurvival = midCells.length > 0 ? midCells.reduce((s, c) => s + c.survivalRate, 0) / midCells.length : 0;
     const avgTTK = midCells.length > 0 ? midCells.reduce((s, c) => s + c.avgTTK, 0) / midCells.length : 0;
-    const summary = `Player Lv.${config.levelRange[0]}-${config.levelRange[1]} across ${config.enemyConfigs.length} encounter types: ` +
+    const ran = encounters.length;
+    const missing = config.enemyConfigs.filter((ec) => !registry.has(ec.archetypeId)).map((ec) => ec.archetypeId);
+    const summary = `Player Lv.${config.levelRange[0]}-${config.levelRange[1]} across ${ran} encounter type${ran === 1 ? '' : 's'}` +
+      `${missing.length > 0 ? ` (not simulated: ${missing.join(', ')})` : ''}: ` +
       `${(avgSurvival * 100).toFixed(0)}% avg survival at mid-level Lv.${midLevel}, ${avgTTK.toFixed(1)}s avg fight duration. ` +
       `${alerts.filter(a => a.severity === 'critical').length} critical, ${alerts.filter(a => a.severity === 'warning').length} warnings, ` +
       `${canonChecks.filter(c => c.status === 'violation').length} canon violation(s).`;
