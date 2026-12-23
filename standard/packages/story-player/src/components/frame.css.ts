@@ -39,6 +39,12 @@ img { display: block }
 .choices { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1.2cqh }
 .frame[data-layout=row] .choices { flex-direction: row; flex-wrap: wrap }
 .frame[data-layout=grid] .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+/* What is asked never leaves the frame: the panel stops at its edges, and the choices scroll inside it (large letters, long
+   labels, a small window). The list keeps room around its items for the ring of the one in hand. */
+.panel[data-asks] { display: flex; flex-direction: column; max-height: calc(100% - 8cqh) }
+.panel[data-asks] .recall { flex: 0 1 auto; min-height: 0; max-height: 30cqh; overflow-y: auto }
+.panel[data-asks] .choices { flex: 0 1 auto; min-height: 0; margin: -1cqh; padding: 1cqh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--hud-accent) transparent }
+.panel[data-asks] .choices > li { flex: none }
 .choice { display: flex; align-items: baseline; gap: 1.6cqh; width: 100%; padding: 1.2cqh 2.4cqh; text-align: left; font-family: var(--hud-text); font-size: calc(var(--hud-choice-size) * var(--hud-unit)); line-height: 1.25; color: var(--hud-choice-text); background: var(--hud-choice); border-radius: .6cqh; transition: box-shadow .15s ${EASE} }
 .choice:hover:not(:disabled), .choice:focus-visible { outline: none; box-shadow: 0 0 0 .4cqh var(--hud-accent) }
 .choice[data-locked] { opacity: .45; cursor: not-allowed }
@@ -85,6 +91,8 @@ img { display: block }
 .frame[data-form=portrait] .choice:focus { outline-width: .9cqw; outline-offset: .7cqw }
 .frame[data-form=portrait] .face { left: 4cqw; bottom: auto; top: 2cqh }
 .frame[data-form=portrait][data-face] .face ~ * { min-height: var(--face); padding-left: calc(var(--face) + 4cqw) }
+
+.frame[data-form=portrait] .panel[data-asks] { display: flex; flex: 0 1 auto; min-height: 0; max-height: none }
 
 /* Ornaments, each only when its slot is drawn and here (./frameLook.ts sets the url and the attribute). Drawn over the
    parametric HUD, never under its words: the frame is a 9-slice whose band lies inside the panel's padding, the corner

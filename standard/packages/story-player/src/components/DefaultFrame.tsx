@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 
 import type { MediaResolver } from "../media.ts";
 import type { Faces } from "../shell/skin.ts";
+import { centre } from "../input/nav.ts";
 import { FRAME_SAY, SAY } from "../words.ts";
 import { FRAME_CSS } from "./frame.css.ts";
 import type { FrameView, PlayFrame } from "./frame.ts";
@@ -59,7 +60,7 @@ export function DefaultFrame({ v, faces, media, absent = FRAME_SAY.absent }: { r
           {!v.pictured && <span className="absent">{absent}</span>}
         </div>
         {panel && (
-          <div className="panel">
+          <div className="panel" data-asks={v.text === undefined ? "" : undefined}>
             {orn.corner !== undefined && CORNERS.map((c) => <i key={c} className="corner" data-c={c} aria-hidden="true" />)}
             {v.portrait !== undefined && <img className="face" src={v.portrait} alt="" />}
             {v.text !== undefined ? (
@@ -76,7 +77,7 @@ export function DefaultFrame({ v, faces, media, absent = FRAME_SAY.absent }: { r
                     <span>{v.recall.text}</span>
                   </p>
                 )}
-                <ol className="choices">
+                <ol className="choices" onFocus={(e) => (e.target.matches(":focus-visible") ? centre(e.currentTarget, e.target, true) : undefined)}>
                   {v.choices.map((c) => (
                     <li key={c.id}>
                       <button type="button" className="choice" data-choice={c.id} data-locked={c.locked === true ? "" : undefined} disabled={c.locked === true} onClick={() => v.choose(c.id)}>
