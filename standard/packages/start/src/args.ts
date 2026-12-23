@@ -47,7 +47,8 @@ export function parseArgs(argv: readonly string[]): ArgsResult {
     const eq = a.indexOf('=');
     const flag = a.startsWith('--') && eq > 0 ? a.slice(0, eq) : a;
     const inline = a.startsWith('--') && eq > 0 ? a.slice(eq + 1) : undefined;
-    const value = (): string | undefined => (inline !== undefined ? inline : argv[++i]);
+    // The next option is not this one's value: `--name --no-play` forgot the name (`--name=--x` still says it).
+    const value = (): string | undefined => (inline !== undefined ? inline : argv[i + 1]?.startsWith('--') ? undefined : argv[++i]);
     if (flag === '--no-play') out.play = false;
     else if (flag === '--help' || flag === '-h') return { ok: false, error: USAGE };
     else if (flag === '--name' || flag === '--dir' || flag === '--starters' || flag === '--port') {

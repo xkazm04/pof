@@ -22,6 +22,8 @@ describe('poof-start args', () => {
     expect(parseArgs(['a', '--port', '70000']).ok).toBe(false);
     expect(parseArgs(['a', '--name']).ok).toBe(false);
     expect(parseArgs(['a', '--name', '   ']).ok).toBe(false);
+    expect(parseArgs(['a', '--name', '--no-play'])).toMatchObject({ ok: false, error: expect.stringMatching(/^--name wants a value/) });
+    expect(parseArgs(['a', '--dir', '--port', '4600']).ok).toBe(false);
     expect(parseArgs(['a', '--name', 'x'.repeat(121)]).ok).toBe(false);
     expect(parseArgs(['a', '--lan']).ok).toBe(false);
     expect(parseArgs(['--help']).ok).toBe(false);
