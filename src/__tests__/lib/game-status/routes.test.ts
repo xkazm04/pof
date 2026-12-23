@@ -17,6 +17,7 @@ import { GET as inboxGET } from '@/app/api/games/[gameId]/status/inbox/route';
 import { POST as ackPOST } from '@/app/api/games/[gameId]/status/inbox/ack/route';
 import { GET as streamGET } from '@/app/api/games/[gameId]/status/stream/route';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
+import { getStatusDb } from '@/lib/game-status/statusDb';
 import { mintGateToken } from '@/lib/voice/gate';
 
 const GAME = 'gtai';
@@ -103,6 +104,18 @@ describe('project status routes', () => {
     expect(again.status).toBe(409);
     expect((await json(again)).error).toMatch(/^already settled by/);
     expect((await ackPOST(req('/inbox/ack', { id: 'nope', state: 'applied' }), ctx())).status).toBe(404);
+  });
+
+  it('a click whose stored details are damaged says so, and does not hide the others', async () => {
+    const h = { ...BROWSER, [STATUS_GATE_HEADER]: mintGateToken().token };
+    const click = async (dimension: string) => String((await json(await actionsPOST(req('/actions', { kind: 'decide-for-me', dimension }, h), ctx()))).data?.inboxId);
+    const [broken, whole] = [await click('vision.audience'), await click('ship.price')];
+    getStatusDb().prepare('UPDATE gs_inbox SET payload_json = ? WHERE id = ?').run('{"applied": "Asked', broken);
+    const list = await json(await inboxGET(req('/inbox?state=pending'), ctx()));
+    const items = (list.data?.items ?? []) as Array<{ id: string; payload: Record<string, unknown> }>;
+    expect(items.find((i) => i.id === broken)?.payload).toEqual({ unreadable: true });
+    expect(items.find((i) => i.id === whole)?.payload).toMatchObject({ applied: expect.any(String) });
+    for (const id of [broken, whole]) expect((await ackPOST(req('/inbox/ack', { id, state: 'failed', note: 'test' }), ctx())).status).toBe(200);
   });
 
   it('the stream answers text/event-stream and delivers status.changed after a write', async () => {

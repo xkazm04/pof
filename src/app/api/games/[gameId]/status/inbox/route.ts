@@ -7,18 +7,22 @@ import type { NextRequest } from 'next/server';
 import { InboxStateSchema, type InboxItem } from '@pof-std/contracts';
 import { requireOperator } from '@/lib/api-auth';
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { looseObject } from '@/lib/floor/door';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { expireInbox, listInbox } from '@/lib/game-status/writes';
 import type { InboxRow } from '@/lib/game-status/statusDb';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
+/** The click's details; a damaged row says so instead of failing the whole list. */
+const payloadOf = (r: InboxRow): Record<string, unknown> => looseObject(r.payload_json) ?? { unreadable: true };
+
 function toItem(r: InboxRow): InboxItem {
   return {
     id: r.id, gameId: r.game_id, createdAt: r.created_at, kind: r.kind as InboxItem['kind'],
     ...(r.dimension ? { dimension: r.dimension } : {}),
     ...(r.problem_id ? { problemId: r.problem_id } : {}),
-    payload: JSON.parse(r.payload_json) as Record<string, unknown>,
+    payload: payloadOf(r),
     state: r.state as InboxItem['state'], expiresAt: r.expires_at,
     ...(r.settled_at ? { settledAt: r.settled_at } : {}),
     ...(r.settled_note ? { settledNote: r.settled_note } : {}),

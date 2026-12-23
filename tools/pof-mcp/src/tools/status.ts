@@ -176,6 +176,14 @@ export function phraseInboxItem(item: Rec, snap?: unknown): Rec {
   const problemId = str(item.problemId);
   const base = { id, kind: item.kind, createdAt: item.createdAt, expiresAt: item.expiresAt };
 
+  if (p.unreadable === true) {
+    return {
+      ...base, target: { ...(dimension ? { dimension } : {}), ...(problemId ? { problemId } : {}) },
+      said: `The owner made a click${dimension ? ` on ${dimension}` : problemId ? ` on problem ${problemId}` : ''}, but its stored details could not be read.`,
+      todo: `Do not guess what it said: call poof_inbox_ack { id: "${id}", state: "failed", note: "the click could not be read; please answer again" } with the same gameId.`,
+    };
+  }
+
   if (item.kind === 'recheck' || item.kind === 'reviewed') {
     const catalog = str(p.catalog);
     const check = catalog ? `the judge review of catalog "${catalog}"` : `the check "${String(p.check ?? p.gate ?? '')}"${dimension ? ` (${dimension})` : ''}`;

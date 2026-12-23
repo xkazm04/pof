@@ -81,6 +81,15 @@ const fail = (name: string, at: string) => db.prepare("INSERT INTO gs_evidence (
 const later = (min: number) => new Date(NOW.getTime() + min * 60_000);
 const openGate = () => operations().filter((o) => o.kind === 'failing-gate' && o.open);
 
+it('a stored click that can not be read does not refuse the next recheck', () => {
+  fail('Style check', AT);
+  const gate = String(openGate()[0].id.split(':').at(-1));
+  const old = recordOwnerAction(G, { kind: 'reviewed', gate }, { db, now: later(1) });
+  if (!old.ok) throw new Error(old.error);
+  db.prepare('UPDATE gs_inbox SET payload_json = ? WHERE id = ?').run('{"gate": ', old.data.inboxId);
+  expect(recordOwnerAction(G, { kind: 'recheck', gate }, { db, now: later(2) })).toMatchObject({ ok: true });
+});
+
 it('a recheck is stored for the agent and shown as asked; it comes back to the owner when the agent settles it', () => {
   fail('Style check', AT);
   const gate = String(openGate()[0].id.split(':').at(-1));

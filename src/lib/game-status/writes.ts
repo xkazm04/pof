@@ -632,7 +632,7 @@ function recordGateAction(db: Database.Database, gameId: string, at: string, kin
   if (input.dimension !== undefined || input.problemId !== undefined) refuse('a check is named by gate alone');
   const gate = text(input.gate, 'gate', true);
   const c = failedCheck(db, gameId, gate, text(input.seen, 'seen'));
-  const old = db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND kind IN ('recheck', 'reviewed') AND json_extract(payload_json, '$.gate') = ?`).all(gameId, gate) as { id: string }[];
+  const old = db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND kind IN ('recheck', 'reviewed') AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.gate') END = ?`).all(gameId, gate) as { id: string }[];
   const payload = { gate, check: c.title, ...(c.catalog ? { catalog: c.catalog } : {}), applied: kind === 'recheck' ? `Asked for a recheck: ${c.title}` : `Marked reviewed: ${c.title}` };
   const inboxId = queueClick(db, gameId, at, { kind, dimension: c.dimension, payload, superseded: old.map((s) => s.id) });
   // PoF's own judge reviews exist without a project status: the click must not onboard one.

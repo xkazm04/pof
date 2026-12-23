@@ -366,6 +366,10 @@ test('each kind of click is phrased with what the owner did and what to do next'
   assert.equal(reviewed.said, 'The owner read the judge review of catalog "zones", which failed, and leaves the result on record.');
   assert.match(String(reviewed.todo), /Do not raise this result again/);
 
+  const damaged = phraseInboxItem(item({ kind: 'answer', dimension: 'vision.item0', payload: { unreadable: true } }), snap);
+  assert.match(String(damaged.said), /could not be read/);
+  assert.match(String(damaged.todo), /poof_inbox_ack.*failed/);
+
   const decideProblem = phraseInboxItem(item({ kind: 'decide-for-me', problemId: 'p-doc', payload: { applied: 'Asked Claude Code to decide' } }), snap);
   assert.match(String(decideProblem.said), /decide how to handle problem p-doc "Pitch differs"/);
 });
