@@ -113,6 +113,12 @@ export interface RunSubmission extends LedgerInput {
   count: number;
 }
 
+/** A number, or a number written as text; NaN for anything else. `Number()` alone reads null, '' and [] as 0. */
+function reportedNumber(raw: unknown): number {
+  if (typeof raw === 'number') return raw;
+  return typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+}
+
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -131,20 +137,20 @@ export function parseRunSubmission(
 ): Result<RunSubmission, string> {
   if (!isRecord(body)) return err('Body must be a JSON object');
 
-  const seed = Number(body.seed);
+  const seed = reportedNumber(body.seed);
   if (!Number.isFinite(seed)) return err('seed is required and must be a number');
 
   const succeeded = body.success !== false;
 
   let count = 0;
   if (succeeded) {
-    const raw = Number(body[countField]);
+    const raw = reportedNumber(body[countField]);
     if (!Number.isFinite(raw) || raw < 0) {
       return err(`${countField} is required and must be a non-negative number for a successful run`);
     }
     count = Math.floor(raw);
   } else {
-    const raw = Number(body[countField]);
+    const raw = reportedNumber(body[countField]);
     if (Number.isFinite(raw) && raw >= 0) count = Math.floor(raw);
   }
 
