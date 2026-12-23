@@ -1,5 +1,8 @@
 # Legacy-game ingest — reading a 90s RPG into PoF's catalogs
 
+> **Removed 2026-12-23.** The readers, the `/diablo` and `/zelda` loops and their scripts are gone from the code (tag `before-floor-first` holds
+> them). This page stays as a record of the method. The tables `reference_wrappers` and `reference_ingest_runs` still hold the rows.
+
 > **Status:** chassis BUILT + dry-run PROVEN on real data (2026-09-22). **Superseded as a
 > backlog by the `/diablo` loop** (same day): the backlog, its decisions and the replication
 > waves now live in the Obsidian vault `Diablo/` and are driven by `.claude/skills/diablo/`.

@@ -50,9 +50,6 @@ commit that Poof can name. Why the app is cut this way: [floor-first-scope.md](f
 | The story map | [storygraph-standard.md](storygraph-standard.md) | `src/lib/story`, `src/components/story` |
 | Tests | [test-infrastructure.md](test-infrastructure.md) | `src/__tests__`, `vitest.config.ts` |
 
-`src/lib/catalog` (reading a reference game's sources into records) and `src/lib/seed-data` serve the `/zelda` learning loop and stored
-records, and no page of their own.
-
 ## Beside the app
 
 | Folder | What it is |

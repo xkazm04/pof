@@ -61,8 +61,6 @@ convention, and `docs/README.md` when you add or remove a document.
 | Database, stores, API envelope | `src/lib/db.ts`, `*-db.ts`, `src/stores` | [state-and-persistence.md](../docs/architecture/state-and-persistence.md) |
 | Who may call a writing route | `src/lib/api-auth.ts` | [runtime-patterns.md](../docs/architecture/runtime-patterns.md) |
 
-`src/lib/catalog/{ingest,reference}` and `src/lib/seed-data` belong to the `/zelda` learning loop and to no page.
-
 ## Rules that keep it honest
 
 - **A game's folder is only read.** Three writes are allowed: a thought works in its own worktree, a recipe the owner approved is saved

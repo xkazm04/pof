@@ -1,6 +1,5 @@
 ---
 neverSweep:
-  - zelda-learning-loop
   - agent-asset-scripts
   - marketplace-desk-crate
   - marketplace-shelf-site
