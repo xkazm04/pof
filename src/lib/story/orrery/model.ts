@@ -10,8 +10,9 @@
  *      neither is traversal**; only `then`/`option`/`gate` reach anything
  *   3. reach rows, by the producer's own cohort names — the union over every run — (absent =
  *      `null`, which is NOT zero; an explicit 0 is a measured zero)
- *   4. forward reachability from the declared entries, which doubles as the topological order for
- *      a document that declares no axis
+ *   4. forward reachability from the declared entries over the structural pass's own topology
+ *      (`@/lib/story/reachability`, so the wheel and the checks never disagree on what is reached),
+ *      which doubles as the topological order for a document that declares no axis
  *   5. the containment hierarchy, hub docks and the angular layout (`@/lib/story/orrery/layout`)
  *   6. choice facts — what each option set actually moves, and who reads it
  *   7. subtree aggregates, the audit (`@/lib/story/orrery/audit`), and the flat dial when the
@@ -22,6 +23,8 @@
  */
 
 import type { StoryGraph, StoryNode, StoryVariable } from '@/lib/story/types';
+import { buildStoryTopology, displayId } from '@/lib/story/reachability';
+import { resolveContainment } from '@/lib/story/structure';
 import { buildAudit, condReadVars } from '@/lib/story/orrery/audit';
 import { layoutDocks, layoutFlat, layoutHierarchy, trackLanes } from '@/lib/story/orrery/layout';
 import { buildOrreryStatus, type OrreryBuildOptions } from '@/lib/story/orrery/status';
@@ -68,8 +71,11 @@ export function buildOrreryModel(raw: StoryGraph, key: string, opts: OrreryBuild
   const V = N;
   R[V] = blankNode(V, { id: DATASET_ROOT_ID, kind: 'container', class: 'dataset', title: raw.graphId || raw.project || 'dataset' });
   R[V].virtual = true;
+  // `node.parent` or a `contains` edge, either form (§5); a containment cycle is cut loose to the top.
+  const { parentOf } = resolveContainment(raw, new Set(idx.keys()));
+  const topo = buildStoryTopology(raw, parentOf);
   for (let i = 0; i < N; i++) {
-    const parent = nodes[i].parent;
+    const parent = parentOf.get(nodes[i].id);
     if (parent === undefined) continue;
     const p = idx.get(parent);
     if (p === undefined) continue;
@@ -141,38 +147,24 @@ export function buildOrreryModel(raw: StoryGraph, key: string, opts: OrreryBuild
   }
 
   /* ---- 4. forward reachability from the declared entries (and the topological fallback) */
+  // Breadth first over the topology's walk ids: an authored edge or a step into a container is one
+  // step on, leaving a container is none.
   const rank = new Int32Array(N + 1).fill(-1);
-  const queue: NodeIx[] = [];
-  const entered = new Set<NodeIx>();
-  const touch = (i: NodeIx, r: number) => {
-    if (rank[i] >= 0) return;
-    rank[i] = r;
-    queue.push(i);
-  };
-  for (const id of raw.entries ?? []) {
-    const i = idx.get(id);
-    if (i !== undefined) touch(i, 0);
-  }
-  for (let h = 0; h < queue.length; h++) {
-    const i = queue[h];
-    const r = rank[i];
-    // Reaching a node reaches the containers it sits in.
-    let p = R[i].par;
-    while (p >= 0 && rank[p] < 0) {
-      rank[p] = r;
-      queue.push(p);
-      p = R[p].par;
-    }
-    for (const e of out[i]) {
-      if (rank[e.to] < 0 && R[e.to].kids.length > 0) entered.add(e.to);
-      touch(e.to, r + 1);
-    }
-    // An edge into a container enters its children that nothing inside the container reaches.
-    if (entered.has(i)) {
-      for (const k of R[i].kids) {
-        if (!inn[k].some((e) => R[e.from].par === i)) touch(k, r + 1);
+  const seen = new Set<string>();
+  let level: string[] = [...topo.roots];
+  for (let r = 0; level.length > 0; r++) {
+    const next: string[] = [];
+    for (let h = 0; h < level.length; h++) {
+      const at = level[h];
+      if (seen.has(at)) continue;
+      seen.add(at);
+      const i = idx.get(displayId(at));
+      if (i !== undefined && rank[i] < 0) rank[i] = r;
+      for (const a of topo.arcsFrom.get(at) ?? []) {
+        if (!seen.has(a.to)) (!a.edge && displayId(a.to) !== a.to ? level : next).push(a.to);
       }
     }
+    level = next;
   }
 
   /* ---- 5. hierarchy: display root, sibling order, docks, angular layout */
@@ -330,7 +322,7 @@ export function buildOrreryModel(raw: StoryGraph, key: string, opts: OrreryBuild
     ? Math.max(spreads[Math.floor(spreads.length * SPREAD_REFERENCE_PERCENTILE)], 1e-6)
     : 1;
 
-  const audit = buildAudit({ raw, nodes: R, idx, order, root, out, inn, tr, rank, vars });
+  const audit = buildAudit({ raw, nodes: R, idx, order, root, inn, tr, topo, vars });
   for (const [i, labels] of audit.flags) R[i].flags = labels;
   for (let i = 0; i < N; i++) if (R[i].flags) R[i].nFlag = 1;
   for (let a = order.length - 1; a >= 0; a--) {

@@ -31,10 +31,11 @@ export function budgetFindings(graph: StoryGraph): StoryFinding[] {
   const out: StoryFinding[] = [];
   for (const n of graph.nodes) {
     if (typeof n.text === 'string') {
-      const budget = limit(n.class) ?? limit(n.kind);
+      const key = limit(n.class) !== undefined ? n.class : n.kind;
+      const budget = limit(key);
       const size = textSize(n.text, unit);
       if (budget !== undefined && size > budget) {
-        out.push(structural('TEXT_BUDGET_EXCEEDED', [n.id], `${n.id}: ${size} ${unit}, budget ${budget} for "${n.class ?? n.kind}"`));
+        out.push(structural('TEXT_BUDGET_EXCEEDED', [n.id], `${n.id}: ${size} ${unit}, budget ${budget} for "${key}"`));
       }
     }
     const optionBudget = limit('option');

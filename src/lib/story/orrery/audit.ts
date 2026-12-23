@@ -6,6 +6,10 @@
  * and a core that recognised them by name would be worthless. Every group is a generic derivation
  * (forward reachability, co-reachability, set differences, domain arithmetic, name distance).
  *
+ * Where a group carries one of the standard's codes, the decision is the structural pass's own
+ * (`reachability.ts`, `structure.ts`, `variables.ts`, `budgets.ts`, `satisfiability.ts`): this module
+ * groups and words it for the wheel, and never re-derives it.
+ *
  * Altitude: these are all **structural** findings in the sense of
  * `docs/architecture/storygraph-standard.md` §8 — total, cheap, and provable from the authored
  * graph. Nothing here simulates a runtime, so nothing here is a `lead`, and nothing here is
@@ -18,6 +22,11 @@
 
 import type { Cond, StoryGraph, StoryVariable } from '@/lib/story/types';
 import type { AuditGroup, NodeIx, OrreryEdge, OrreryNode } from '@/lib/story/orrery/types';
+import { budgetFindings } from '@/lib/story/budgets';
+import { isCoReached, isReached, type StoryTopology } from '@/lib/story/reachability';
+import { compareOp, guardSatisfiability, type SatContext } from '@/lib/story/satisfiability';
+import { undeclaredTerminals } from '@/lib/story/structure';
+import { domainViolation } from '@/lib/story/variables';
 
 /** Writer lists at or above this length look capped by the producer and are not audited. */
 const WRITER_LIST_CAP = 40;
@@ -32,12 +41,11 @@ export interface AuditInput {
   /** Containment pre-order, parents before children. */
   order: readonly NodeIx[];
   root: NodeIx;
-  out: readonly OrreryEdge[][];
   inn: readonly OrreryEdge[][];
   /** Traversal edges only — `contains` and `influences` are excluded upstream. */
   tr: readonly OrreryEdge[];
-  /** BFS distance from the nearest declared entry, or -1 when nothing reaches the node. */
-  rank: Int32Array;
+  /** The structural pass's topology: what is reached, and what an ending is reachable from. */
+  topo: StoryTopology;
   vars: ReadonlyMap<string, StoryVariable>;
 }
 
@@ -46,8 +54,6 @@ export interface AuditResult {
   total: number;
   /** Node index -> the reasons attached to it, in the order they were found. */
   flags: Map<NodeIx, string[]>;
-  /** Co-reachability: 2 = an ending is reachable by traversal, 1 = only through containment. */
-  canReachEnding: Uint8Array;
 }
 
 /* ------------------------------------------------------------------ guard grammar helpers */
@@ -140,39 +146,15 @@ export function isTwinName(a: string, b: string): boolean {
   return false;
 }
 
-const wordCount = (text: string): number => (text ? text.trim().split(/\s+/).length : 0);
-
-function compareValue(a: unknown, op: string, b: unknown): boolean {
-  switch (op) {
-    case '>=':
-      return Number(a) >= Number(b);
-    case '>':
-      return Number(a) > Number(b);
-    case '<=':
-      return Number(a) <= Number(b);
-    case '<':
-      return Number(a) < Number(b);
-    case '==':
-      return a === b;
-    case '!=':
-      return a !== b;
-    case 'in':
-      return Array.isArray(b) && b.includes(a);
-    default:
-      return true;
-  }
-}
-
-/** A plain `{ var, op, value }` guard — the only shape the ending satisfiability check reads. */
-function varAtom(cond: Cond | undefined): { var: string; op: string; value: unknown } | null {
-  if (!cond || typeof cond !== 'object' || !('var' in cond)) return null;
-  return { var: cond.var, op: cond.op, value: cond.value };
+/** A plain `{ var, op, value }` guard, whose reason can be named exactly. */
+function varAtom(cond: Cond | undefined): Extract<Cond, { var: string }> | null {
+  return cond && typeof cond === 'object' && 'var' in cond ? cond : null;
 }
 
 /* ------------------------------------------------------------------ the audit */
 
 export function buildAudit(input: AuditInput): AuditResult {
-  const { raw, nodes: R, idx, order, root, out, inn, tr, rank, vars } = input;
+  const { raw, nodes: R, idx, order, root, inn, tr, topo, vars } = input;
   const N = raw.nodes.length;
 
   const groups: AuditGroup[] = [];
@@ -212,14 +194,15 @@ export function buildAudit(input: AuditInput): AuditResult {
   const gExpr = group('expr', 'Untyped guard (expr)', 'warn',
     'A free-text condition: not checkable against the declared variables (UNTYPED_CONDITION, structural).');
   const gBudget = group('budget', 'Text over its class budget', 'warn',
-    'Word count above the budget declared for the node class (TEXT_BUDGET_EXCEEDED, structural).');
+    'Longer than the budget declared for its class or kind (TEXT_BUDGET_EXCEEDED, structural).');
 
   /* ---- unreachable: grouped under the highest wholly-unreached container */
-  const skip = (n: OrreryNode) => n.kind === 'template' || n.virtual === true;
+  const reached = (i: NodeIx) => isReached(topo, R[i].id);
+  const declaredEndings = new Set(raw.endings.map((e) => e.node));
   const highestUnreached = (i: NodeIx): NodeIx => {
     let top = i;
     let p = R[i].par;
-    while (p >= 0 && rank[p] < 0) {
+    while (p >= 0 && !R[p].virtual && !reached(p)) {
       top = p;
       p = R[p].par;
     }
@@ -227,7 +210,7 @@ export function buildAudit(input: AuditInput): AuditResult {
   };
   const reported = new Set<NodeIx>();
   for (let i = 0; i < N; i++) {
-    if (rank[i] >= 0 || skip(R[i]) || R[i].kind === 'ending') continue;
+    if (reached(i) || topo.excluded.has(R[i].id) || declaredEndings.has(R[i].id)) continue;
     const top = highestUnreached(i);
     if (reported.has(top)) continue;
     reported.add(top);
@@ -239,53 +222,6 @@ export function buildAudit(input: AuditInput): AuditResult {
     mark(top, 'unreachable');
   }
 
-  /* ---- co-reachability: walk backwards from every ending */
-  const canReachEnding = new Uint8Array(N + 1);
-  const endNodes: NodeIx[] = [];
-  const isEnd = new Set<NodeIx>();
-  for (let i = 0; i < N; i++) {
-    if (R[i].kind !== 'ending') continue;
-    endNodes.push(i);
-    isEnd.add(i);
-  }
-  // A node the document declares as an ending counts even when its kind says otherwise.
-  for (const e of raw.endings) {
-    const i = idx.get(e.node);
-    if (i === undefined || isEnd.has(i)) continue;
-    endNodes.push(i);
-    isEnd.add(i);
-  }
-  const queue: NodeIx[] = [];
-  const reaches = (i: NodeIx, direct: boolean) => {
-    if (!canReachEnding[i]) {
-      canReachEnding[i] = direct ? 2 : 1;
-      queue.push(i);
-    } else if (direct && canReachEnding[i] === 1) {
-      canReachEnding[i] = 2;
-      queue.push(i);
-    }
-  };
-  const markDescendants = (i: NodeIx) => {
-    const st = [...R[i].kids];
-    while (st.length) {
-      const k = st.pop() as NodeIx;
-      reaches(k, true);
-      for (const c of R[k].kids) st.push(c);
-    }
-  };
-  for (const i of endNodes) reaches(i, true);
-  for (let h = 0; h < queue.length; h++) {
-    const i = queue[h];
-    const direct = canReachEnding[i] === 2;
-    for (const e of inn[i]) reaches(e.from, true);
-    let p = R[i].par;
-    while (p >= 0) {
-      reaches(p, false);
-      p = R[p].par;
-    }
-    if (direct && R[i].kids.length > 0) markDescendants(i);
-  }
-
   /* ---- dead regions: reached, but nothing from here reaches an ending */
   const reachedLeaves = new Int32Array(N + 1);
   const deadLeaves = new Int32Array(N + 1);
@@ -293,9 +229,9 @@ export function buildAudit(input: AuditInput): AuditResult {
     const i = order[a];
     const n = R[i];
     if (n.kids.length === 0) {
-      if (rank[i] >= 0 && n.kind !== 'ending') {
+      if (n.kind !== 'ending' && reached(i)) {
         reachedLeaves[i] = 1;
-        deadLeaves[i] = canReachEnding[i] ? 0 : 1;
+        deadLeaves[i] = isCoReached(topo, n.id) ? 0 : 1;
       }
     } else {
       for (const k of n.kids) {
@@ -326,31 +262,27 @@ export function buildAudit(input: AuditInput): AuditResult {
 
   /* ---- declared endings: reachable at all, and is the guard satisfiable */
   const writtenVars = new Set<string>();
-  for (const e of tr) for (const w of e.raw.writes ?? []) writtenVars.add(w.var);
+  const setVars = new Set<string>();
+  for (const e of tr) {
+    for (const w of e.raw.writes ?? []) {
+      writtenVars.add(w.var);
+      if (w.op === 'push') setVars.add(w.var);
+    }
+  }
+  const sat: SatContext = { variables: vars, setVars, axis: raw.profile?.axis, definitions: raw.definitions };
   for (const e of raw.endings) {
     const i = idx.get(e.node);
-    if (i === undefined) continue;
+    if (i === undefined || topo.excluded.has(e.node)) continue;
     let why: string | null = null;
     const when = varAtom(e.when);
-    if (rank[i] < 0 && inn[i].length === 0) why = 'no edge leads to it';
-    else if (rank[i] < 0) why = 'no path from an entry reaches it';
-    else if (when) {
-      const v = vars.get(when.var);
-      const d = v?.domain;
-      if (!v) why = `its guard reads undeclared variable "${when.var}"`;
-      else if (!writtenVars.has(v.name) && !compareValue(v.initial, when.op, when.value)) {
-        why = `guard ${when.var} ${when.op} ${JSON.stringify(when.value)} but nothing ever writes ${v.name}`;
-      } else if (
-        d && typeof d.max === 'number' && (when.op === '>=' || when.op === '>') &&
-        typeof when.value === 'number' && when.value > d.max
-      ) {
-        why = `guard needs ${v.name} ${when.op} ${when.value}, above its domain max ${d.max}`;
-      } else if (
-        d?.values && when.op === 'in' && Array.isArray(when.value) &&
-        when.value.some((x) => !d.values?.includes(x)) && !writtenVars.has(v.name)
-      ) {
-        why = `guard value is not in the domain of ${v.name}`;
-      }
+    const v = when ? vars.get(when.var) : undefined;
+    if (!reached(i)) why = inn[i].length === 0 ? 'no edge leads to it' : 'no path from an entry reaches it';
+    else if (when && !v) why = `its guard reads undeclared variable "${when.var}"`;
+    else if (when && v && !v.external && !writtenVars.has(v.name) && compareOp(v.initial ?? null, when.op, when.value) === false) {
+      // Another system may change an `external` variable, so only the story's own can be stuck.
+      why = `guard ${when.var} ${when.op} ${JSON.stringify(when.value)} but nothing ever writes ${v.name}`;
+    } else if (guardSatisfiability(e.when, sat) === 'unsat') {
+      why = when ? `guard ${when.var} ${when.op} ${JSON.stringify(when.value)} is outside what ${when.var} can hold` : 'no value its variables can hold satisfies its guard';
     }
     if (why) {
       gEnd.items.push({ i, text: `${R[i].title}: ${why}` });
@@ -359,11 +291,10 @@ export function buildAudit(input: AuditInput): AuditResult {
   }
 
   /* ---- terminals that are not declared endings: a set difference, not a heuristic */
-  for (let i = 0; i < N; i++) {
-    const n = R[i];
-    if (n.kind === 'ending' || n.kind === 'template' || n.kind === 'container') continue;
-    if (n.kids.length > 0 || out[i].length > 0) continue;
-    gTerm.items.push({ i, text: `${n.title} (${n.kind})` });
+  for (const id of undeclaredTerminals(raw, topo)) {
+    const i = idx.get(id);
+    if (i === undefined) continue;
+    gTerm.items.push({ i, text: `${R[i].title} (${R[i].kind})` });
     mark(i, 'undeclared terminal');
   }
 
@@ -452,7 +383,7 @@ export function buildAudit(input: AuditInput): AuditResult {
         });
         mark(e.from, 'write outside writers');
       }
-      const bad = domainViolation(w.op, w.value, v);
+      const bad = domainViolation(w, v);
       if (bad) {
         gDomain.items.push({ i: e.from, text: `${w.var}: ${bad} (${from.title})` });
         mark(e.from, 'domain violation');
@@ -493,45 +424,13 @@ export function buildAudit(input: AuditInput): AuditResult {
   }
 
   /* ---- text budgets */
-  const perClass = raw.budgets?.perClass ?? {};
-  for (let i = 0; i < N; i++) {
-    const n = R[i];
-    const budget = perClass[n.cls];
-    if (!budget || !n.text) continue;
-    const words = wordCount(n.text);
-    if (words <= budget) continue;
-    gBudget.items.push({ i, text: `${n.title}: ${words} words, budget ${budget}` });
-    mark(i, 'over budget');
+  for (const f of budgetFindings(raw)) {
+    const i = idx.get(f.nodes[0]);
+    if (i === undefined) continue;
+    gBudget.items.push({ i, text: `${R[i].title}${f.detail.slice(f.nodes[0].length)}` });
+    if (!flags.get(i)?.includes('over budget')) mark(i, 'over budget');
   }
 
   const total = groups.reduce((s, g) => s + g.items.length, 0);
-  return { groups, total, flags, canReachEnding };
-}
-
-/**
- * Whether one write can land in the variable's declared domain.
- *
- * The prototype only checked `set` and the add/sub width; it therefore missed a seeded
- * `push` of a value outside an enum domain. Every op that *places* a value (`set`, `push`,
- * `min`, `max`) is checked here against the same domain — see the package report.
- */
-function domainViolation(op: string, value: unknown, v: StoryVariable): string | null {
-  const d = v.domain ?? {};
-  const places = op === 'set' || op === 'push' || op === 'min' || op === 'max';
-  if (places) {
-    if (typeof value === 'number' && typeof d.min === 'number' && typeof d.max === 'number') {
-      if (value < d.min || value > d.max) return `${op} ${value} outside [${d.min}, ${d.max}]`;
-    }
-    if (d.values && !d.values.includes(value)) {
-      return `${op} ${JSON.stringify(value)} not in {${d.values.join(', ')}}`;
-    }
-    return null;
-  }
-  if (
-    (op === 'add' || op === 'sub') && typeof d.min === 'number' && typeof d.max === 'number' &&
-    Math.abs(Number(value)) > d.max - d.min
-  ) {
-    return `${op} ${value} exceeds the whole domain width`;
-  }
-  return null;
+  return { groups, total, flags };
 }

@@ -176,6 +176,17 @@ const hasExitAbove = (topo: StoryTopology, id: string): boolean => {
   return false;
 };
 
+/**
+ * UNDECLARED_TERMINAL's node set, a set difference: nodes with no way on (no traversal edge out, none
+ * from an enclosing container) minus the declared endings. Containers continue through their
+ * children; templates are excluded. The Orrery audit reads the same set.
+ */
+export function undeclaredTerminals(graph: StoryGraph, topo: StoryTopology): string[] {
+  const declared = new Set(graph.endings.map((e) => e.node));
+  return [...topo.nodeById.keys()].filter((id) =>
+    !topo.excluded.has(id) && !topo.children.has(id) && !declared.has(id) && !topo.outEdges.has(id) && !hasExitAbove(topo, id));
+}
+
 export function reachFindings(graph: StoryGraph, topo: StoryTopology): StoryFinding[] {
   const out: StoryFinding[] = [];
   const declaredEndings = new Set(graph.endings.map((e) => e.node));
@@ -192,14 +203,7 @@ export function reachFindings(graph: StoryGraph, topo: StoryTopology): StoryFind
     out.push(structural('ENDING_UNREACHABLE', [id], `declared ending ${id} has no backward path to any entry`));
   }
 
-  // Set difference: nodes with no way on (no traversal edge out, none from an enclosing container)
-  // minus the declared endings. Containers continue through their children; templates are excluded.
-  const terminals = new Set(
-    nodes
-      .filter((n) => !isContainer(n.id) && !declaredEndings.has(n.id))
-      .filter((n) => !topo.outEdges.has(n.id) && !hasExitAbove(topo, n.id))
-      .map((n) => n.id),
-  );
+  const terminals = new Set(undeclaredTerminals(graph, topo));
   for (const id of terminals) {
     out.push(structural('UNDECLARED_TERMINAL', [id], `${id} has no outgoing traversal edge and is not in endings[]`));
   }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { buildOrreryModel } from '@/lib/story/orrery/model';
 import { buildAudit, editDistance, isTwinName, walkCond, condReadVars } from '@/lib/story/orrery/audit';
+import { buildStoryTopology } from '@/lib/story/reachability';
+import { resolveContainment } from '@/lib/story/structure';
 import type { AuditGroup, OrreryModel } from '@/lib/story/orrery/types';
 import type { StoryGraph } from '@/lib/story/types';
 import { FIXTURES_AVAILABLE, loadGraph, loadSeededDefects } from './_fixtures';
@@ -157,11 +159,9 @@ describe.skipIf(!FIXTURES_AVAILABLE)('the audit is a pure function of its input'
       idx: model.idx,
       order: model.order,
       root: model.R.findIndex((n) => n.docks !== null),
-      out: model.out,
       inn: model.inn,
       tr: model.tr,
-      // Re-deriving rank is not this test's business; the flags map is.
-      rank: new Int32Array(model.R.length).fill(0),
+      topo: buildStoryTopology(raw, resolveContainment(raw, new Set(model.idx.keys())).parentOf),
       vars: new Map(raw.variables.map((v) => [v.name, v])),
     });
     expect(model.R.map((n) => n.flags?.join('|') ?? null)).toEqual(before);

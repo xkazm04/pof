@@ -19,6 +19,8 @@
  */
 
 import { condReadVars } from '@/lib/story/orrery/audit';
+import { buildAdjacency, bfs, buildStoryTopology, exitId } from '@/lib/story/reachability';
+import { resolveContainment } from '@/lib/story/structure';
 import type { LineDetail, NodeIx, OrreryModel, OrreryNode } from '@/lib/story/orrery/types';
 
 export function buildLineDetail(model: OrreryModel, i: NodeIx): LineDetail | null {
@@ -50,40 +52,23 @@ export function buildLineDetail(model: OrreryModel, i: NodeIx): LineDetail | nul
   if (written.size > 0) {
     // Everything forward of here by traversal — the only place a later guard can sit.
     //
-    // Containment carries flow in both directions and the walk has to honour both, exactly as
-    // the model's own reachability walk does: an edge into a container enters the children
-    // nothing inside it reaches, and being somewhere means being inside everything that contains
-    // it — which is how a conversation is left, because the edge onward hangs off the
-    // conversation, not off its last line. Without both steps the walk stops at the first
-    // container wall and `readBy` would come back empty because the search gave up, which is the
-    // one thing this field must never mean.
-    const forward = new Uint8Array(R.length);
-    const walk: NodeIx[] = [];
-    const reach = (n: NodeIx) => {
-      if (forward[n]) return;
-      forward[n] = 1;
-      walk.push(n);
-    };
-    const enter = (c: NodeIx) => {
-      for (const k of R[c].kids) {
-        if (!model.inn[k].some((e) => R[e.from].par === c)) reach(k);
-      }
-    };
-    reach(i);
-    if (R[i].kids.length > 0) enter(i);
-    for (let h = 0; h < walk.length; h++) {
-      const cur = walk[h];
-      for (let p = R[cur].par; p >= 0 && !forward[p]; p = R[p].par) reach(p);
-      for (const e of model.out[cur]) {
-        const already = forward[e.to];
-        reach(e.to);
-        if (!already && R[e.to].kids.length > 0) enter(e.to);
-      }
+    // The structural pass's own topology carries the flow, containment included: an edge into a
+    // container enters it, and a conversation is left from any of its lines. A walk that stopped at a
+    // container wall would leave `readBy` empty because the search gave up, which is the one thing
+    // this field must never mean.
+    const { parentOf } = resolveContainment(model.raw, new Set(model.idx.keys()));
+    let topo = buildStoryTopology(model.raw, parentOf);
+    if (topo.excluded.has(node.id)) {
+      // No story walk enters a template, but its own lines still lead to one another.
+      const open = model.raw.nodes.map((n) => (n.kind === 'template' ? { ...n, kind: 'container' as const } : n));
+      topo = buildStoryTopology({ ...model.raw, nodes: open }, parentOf);
     }
+    const ahead = bfs([node.id], buildAdjacency(topo.arcs).forward);
+    const isAhead = (n: NodeIx) => ahead.has(R[n].id) || ahead.has(exitId(R[n].id));
     const seen = new Map<string, Set<NodeIx>>();
     for (const name of written) seen.set(name, new Set<NodeIx>());
     for (const e of model.tr) {
-      if (!e.raw.when || !forward[e.from]) continue;
+      if (!e.raw.when || !isAhead(e.from)) continue;
       for (const name of condReadVars(e.raw.when, model.raw.definitions)) {
         seen.get(name)?.add(e.from);
       }
