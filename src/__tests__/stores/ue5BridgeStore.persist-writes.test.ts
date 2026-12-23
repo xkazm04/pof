@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * The WS live-state firehose lands in this persisted store on every message. Only the
  * connection settings are persisted, so a frame must not cost a synchronous localStorage write.

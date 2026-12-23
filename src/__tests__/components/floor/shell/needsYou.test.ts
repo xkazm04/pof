@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /** The tab's number is the Hall's "For you" queue, and a game that could not be read has none (lane SHELL). */
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * `LabCatalog` used to carry a `verified` count derived from `entity.lifecycle === 'verified'`.
  * Every catalog seed in the product hardcodes `lifecycle: 'planned'`, `catalog_lifecycle` holds

@@ -20,7 +20,6 @@ export default defineConfig({
   },
   test: {
     globalSetup: ['vitest.global-setup.ts'],
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'e2e/**/*.test.ts'],
     // Order matters: the per-worker DB path must be set before anything can import `db.ts`.
     setupFiles: ['vitest.worker-env.ts', 'src/__tests__/setup.ts'],
     // The 5 s default is a laptop-idle number: the full suite runs ~1800 jsdom files on 16
@@ -30,7 +29,13 @@ export default defineConfig({
     // BELOW this overrides it and re-introduces the flake — don't add one under 60 s.
     testTimeout: 60_000,
     hookTimeout: 60_000,
-    environment: 'jsdom',
+    // A simulated browser costs each file more than most of these tests do: of 1,551 plain .ts files, 14 need one
+    // (measured 2026-12-23: the other 13,696 tests gave the same result without it, in about half the time). So a .tsx
+    // test gets jsdom, and a .ts test runs in Node unless it starts with `// @vitest-environment jsdom`.
+    projects: [
+      { extends: true, test: { name: 'node', environment: 'node', include: ['src/**/*.test.ts', 'e2e/**/*.test.ts'] } },
+      { extends: true, test: { name: 'dom', environment: 'jsdom', include: ['src/**/*.test.tsx'] } },
+    ],
     // THE containment floor: `src/lib/db.ts` reads `POF_DB_PATH || ~/.pof/pof.db`, so a suite
     // that touches SQLite without opting into an override wrote into the operator's real
     // database — and 42% of `pipeline_artifacts` was test residue as a result. `test.env` is

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /** Back onto an entry with no `g` keeps the address naming the game the store shows. */
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { renderHook, cleanup } from '@testing-library/react';

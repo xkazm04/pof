@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * scan-sweep --challenge catalog-browser-ui/A — the cross-catalog coach derives each entity
  * against ITS OWN step list (profile-scoped steps, /diablo W05 D18), under ITS canon profile.

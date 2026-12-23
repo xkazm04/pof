@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * Spark game-cockpit (2026-12-13): the lab's four views (catalogs / matrix / canon / game) became three
  * (cockpit / studio / production) with Production's sub-tab. A stored blob from before must reopen where it

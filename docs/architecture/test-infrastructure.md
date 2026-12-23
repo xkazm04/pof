@@ -7,6 +7,14 @@ and one fleet-memory line. Each section: context → decision → consequences �
 Sources of truth: `vitest.config.ts`, `vitest.worker-env.ts`, `vitest.global-setup.ts`, `.gitattributes`.
 The timeout rule is enforced by `src/__tests__/infra/no-sub-budget-test-timeouts.test.ts`.
 
+
+## Node by default, a DOM where it is needed
+
+`vitest.config.ts` has two projects: `node` runs every `*.test.ts`, `dom` runs every `*.test.tsx` in jsdom. A plain
+`.ts` test that needs `window`, `document` or `localStorage` starts with `// @vitest-environment jsdom` (14 files on
+2026-12-23). Setting jsdom up costs more than most library tests take to run: the `src/__tests__/lib` suite ran in about half
+the time without it. A test that fails with `window is not defined` needs that first line, not a mock.
+
 ## 1. One SQLite file per test worker — `26330a1a`
 
 **Context.** `src/lib/db.ts` reads `POF_DB_PATH || ~/.pof/pof.db`. Opting in per test was not enough: on 2026-08-19 the
