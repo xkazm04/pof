@@ -15,6 +15,8 @@ export interface StubResponse {
   body?: unknown;
   /** Emit this process signal while the request is in flight. */
   emit?: string;
+  /** Reject the fetch with this message, as a dropped connection does. */
+  drop?: string;
 }
 
 /** First matching rule wins; a rule's `responses` are consumed in order and the last repeats. */
@@ -31,6 +33,7 @@ globalThis.fetch = async (url, opts = {}) => {
   if (!rule) return new Response('no stub for ' + url, { status: 599 });
   const next = rule.responses.length > 1 ? rule.responses.shift() : rule.responses[0];
   if (next.emit) process.emit(next.emit, next.emit);
+  if (next.drop) throw new TypeError(next.drop);
   const body = typeof next.body === 'string' ? next.body : JSON.stringify(next.body ?? {});
   return new Response(body, { status: next.status ?? 200 });
 };

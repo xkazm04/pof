@@ -36,6 +36,32 @@ describe('pof_leonardo.mjs', () => {
     expect(deletes(r.calls)).toHaveLength(1);
   });
 
+  it.each([
+    ['a 503', { status: 503, body: 'busy' }],
+    ['a dropped connection', { drop: 'fetch failed' }],
+    ['an empty body', { body: '' }],
+  ])('%s on the download is tried again before the paid image is deleted', (_name, first) => {
+    const r = run(rules({ image: [first, { body: 'PNGBYTES' }] }));
+    expect(r.stdout).toContain('POF_LEO_DONE=');
+    expect(r.stdout).toContain('bytes=8');
+    expect(r.status).toBe(0);
+    expect(deletes(r.calls)).toHaveLength(1);
+  });
+
+  it('an image that stays empty is an error, not a finished file', () => {
+    const r = run(rules({ image: [{ body: '' }] }));
+    expect(r.stdout).not.toContain('POF_LEO_DONE=');
+    expect(r.status).toBe(1);
+    expect(existsSync(join(r.dir, 'o.png'))).toBe(false);
+  });
+
+  it('an output folder that cannot be made is found before anything is bought', () => {
+    const r = run(rules(), ['--prompt', 'p', '--output', '{dir}/preload.mjs/o.png']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('POF_LEO_ERROR=');
+    expect(r.calls).toEqual([]);
+  });
+
   it('one 5xx poll does not throw away a paid generation', () => {
     const r = run(rules({ poll: [{ status: 502, body: 'bad gateway' }, complete] }));
     expect(r.stdout).toContain('POF_LEO_DONE=');

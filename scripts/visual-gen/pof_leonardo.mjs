@@ -38,6 +38,22 @@ async function req(method, url, body) {
   try { return JSON.parse(txt); } catch { return txt; }
 }
 
+/** The generation is paid for and about to be deleted, so the download gets three tries. */
+async function downloadImage(url) {
+  let last;
+  for (let i = 0; i < 3; i++) {
+    if (i > 0) await sleep(2000);
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`image download ${r.status}`);
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length === 0) throw new Error('image download was empty');
+      return buf;
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
 async function main() {
   const a = parseArgs(process.argv);
   if (!API_KEY) { console.log('POF_LEO_ERROR=no LEONARDO_API_KEY'); process.exit(1); }
@@ -56,6 +72,11 @@ async function main() {
     prompt_enhance: 'OFF',
   };
   if (a.style) params.style = a.style;
+
+  // Before anything is bought: an image that cannot be saved is deleted unseen.
+  const outPath = resolve(a.output);
+  try { mkdirSync(dirname(outPath), { recursive: true }); }
+  catch (e) { console.log('POF_LEO_ERROR=' + String(e.message || e).slice(0, 300)); process.exit(1); }
 
   let genId;
   // Idempotent: the `finally` below and a signal can both reach it.
@@ -97,13 +118,9 @@ async function main() {
     }
     const img = (gen?.generated_images || [])[0];
     if (!img) throw new Error('no images (timed out?)');
-    const r = await fetch(img.url);
-    if (!r.ok) throw new Error(`image download ${r.status}`);
-    const buf = Buffer.from(await r.arrayBuffer());
-    const p = resolve(a.output);
-    mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p, buf);
-    console.log(`POF_LEO_DONE=${p.replace(/\\/g, '/')} bytes=${buf.length}`);
+    const buf = await downloadImage(img.url);
+    writeFileSync(outPath, buf);
+    console.log(`POF_LEO_DONE=${outPath.replace(/\\/g, '/')} bytes=${buf.length}`);
   } catch (e) {
     console.log('POF_LEO_ERROR=' + String(e.message || e).slice(0, 300));
     process.exitCode = 1;
