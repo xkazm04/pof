@@ -23,6 +23,7 @@ vi.mock('@/lib/packaging/cook-jobs', () => ({
   startCookJob: () => { spawned('cook'); return { ok: false, error: 'mocked busy' }; },
   cancelCookJob: () => { spawned('cancel'); return { ok: false, error: 'mocked unknown' }; },
   activeCookJob: () => null,
+  cookProjectKey: (p: string) => p,
   getCookJob: () => null,
   cookJobEventStream: () => null,
   COOK_SSE_HEADERS: {},
@@ -43,6 +44,7 @@ vi.mock('@/lib/packaging/smoke-test', () => ({
   runSmokeTest: async () => { spawned('smoke'); return { status: 'pass' }; },
   deriveGameImage: () => 'PoF-Win64-Shipping.exe',
   smokeResultNote: () => '',
+  stageDirOf: () => 'C:/out',
 }));
 vi.mock('@/lib/packaging/build-history-store', () => ({
   getBuild: () => ({ id: 7, platform: 'Win64', status: 'success', config: 'Shipping', outputPath: 'C:/out/PoF.exe' }),

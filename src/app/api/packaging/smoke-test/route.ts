@@ -1,6 +1,7 @@
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { runSmokeTest, deriveGameImage, smokeResultNote } from '@/lib/packaging/smoke-test';
+import { runSmokeTest, deriveGameImage, smokeResultNote, stageDirOf } from '@/lib/packaging/smoke-test';
+import { activeCookJob, cookProjectKey } from '@/lib/packaging/cook-jobs';
 import { getBuild, attachSmokeResultToBuild } from '@/lib/packaging/build-history-store';
 
 /**
@@ -17,6 +18,9 @@ interface SmokeTestRequest {
   /** Override the observe window (ms). Default 25s; clamped. */
   observeMs?: number;
 }
+
+/** Stage folders under test. A run ends every process under its folder, so two at once fail a good build. */
+const underTest = new Set<string>();
 
 const MIN_OBSERVE_MS = 1_000;
 const MAX_OBSERVE_MS = 120_000;
@@ -69,6 +73,15 @@ export async function POST(req: Request): Promise<Response> {
     return apiError(`build #${buildId} has no recorded .exe output path to launch`, 409);
   }
 
+  const stageKey = cookProjectKey(stageDirOf(build.outputPath));
+  if (underTest.has(stageKey)) {
+    return apiError(`the folder of build #${buildId} is already being smoke-tested; try again when that run ends`, 409);
+  }
+  if (build.projectId && activeCookJob(build.projectId)) {
+    return apiError(`a cook of this project is running and may be replacing build #${buildId}; try again when it ends`, 409);
+  }
+
+  underTest.add(stageKey);
   try {
     const gameImage = deriveGameImage(projectName, build.platform, build.config);
     const result = await runSmokeTest({
@@ -93,5 +106,7 @@ export async function POST(req: Request): Promise<Response> {
     });
   } catch (err) {
     return apiError(err instanceof Error ? err.message : 'smoke-test failed');
+  } finally {
+    underTest.delete(stageKey);
   }
 }
