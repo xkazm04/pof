@@ -75,6 +75,8 @@ export interface HarnessRunSummary {
 }
 
 export interface HarnessRunDetail extends HarnessRunSummary {
+  /** The process that last worked on the run; null when the row predates the record. */
+  ownerPid?: number | null;
   plan: GamePlan | null;
   progress: ProgressEntry[];
   guide: GameBuildGuide | null;
@@ -481,6 +483,7 @@ function rowToDetail(row: Record<string, unknown>): HarnessRunDetail {
   const summary = rowToSummary(row);
   return {
     ...summary,
+    ownerPid: (row.owner_pid as number | null) ?? null,
     plan: safeParse<GamePlan | null>(row.plan_json as string, null),
     progress: safeParse<ProgressEntry[]>(row.progress_json as string, []),
     guide: safeParse<GameBuildGuide | null>(row.guide_json as string | null, null),

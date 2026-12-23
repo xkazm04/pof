@@ -51,6 +51,7 @@ import {
   type CheckpointState,
 } from './checkpoint';
 import { startRun, finalizeRun, reopenRun, getRun, type HarnessRunStatus } from '@/lib/harness-runs-db';
+import { pidAlive } from '@/lib/council/slots';
 import { readJsonFile, readJsonFileState, writeJsonFile, StateFileCorruptError } from './state-io';
 import { reconcileReportedFeatures, markUnreportedUnverified } from './feature-match';
 import { logger } from '@/lib/logger';
@@ -105,10 +106,26 @@ export function readConfigSnapshot(statePath: string): HarnessConfig | null {
  * A `harness_runs` status is RESUMABLE when it is non-terminal-done: `paused` (a
  * clean pause), `interrupted` (reaped after a crash/restart), or `running` (a
  * stranded row whose owning process is gone). `completed`/`error` are terminal —
- * a fresh start over them FORKS with provenance instead.
+ * a fresh start over them FORKS with provenance instead. With the row's `ownerPid`, a run
+ * another live process is working on is not resumable.
  */
-export function isResumableStatus(status: HarnessRunStatus | undefined): boolean {
-  return status === 'paused' || status === 'interrupted' || status === 'running';
+export function isResumableStatus(status: HarnessRunStatus | undefined, ownerPid?: number | null): boolean {
+  if (status === 'running') return !ownedByAnotherLiveProcess(ownerPid);
+  return status === 'paused' || status === 'interrupted';
+}
+
+function ownedByAnotherLiveProcess(pid: number | null | undefined): pid is number {
+  return pid != null && pid !== process.pid && pidAlive(pid);
+}
+
+/** Two loops must never share one plan and one git branch: refuse a run another live process works on. */
+function assertNotHeldElsewhere(runId: string, statePath: string): void {
+  const row = getRun(runId);
+  if (row?.status !== 'running' || !ownedByAnotherLiveProcess(row.ownerPid)) return;
+  throw new Error(
+    `Run ${runId} at ${statePath} is being worked on by another process (process id ${row.ownerPid}). ` +
+    `Stop that process first, or use a different statePath.`,
+  );
 }
 
 export type RunIdentityMode = 'fresh' | 'resume' | 'fork';
@@ -154,6 +171,8 @@ export function resolveRunIdentity(
       `use a different statePath, or pass fork:true to descend from run ${meta.runId} explicitly`,
     );
   }
+  // A fork works on the same folder, so it is refused with the rest.
+  assertNotHeldElsewhere(meta.runId, statePath);
   if (opts.forceFork) return { mode: 'fork', parentRunId: meta.runId };
   const prior = getRun(meta.runId);
   // A run-meta whose DB row vanished but whose plan is still on disk is treated
@@ -1712,7 +1731,12 @@ export function createHarnessOrchestrator(
   return {
     async start() { paused = false; cost = loadCost(config.statePath, budgetUsd); cost.paused = false; checkpointer = null; return runLoopWithErrorCapture(); },
     pause() { paused = true; },
-    async resume() { paused = false; cost.paused = false; return runLoopWithErrorCapture(); },
+    async resume() {
+      if (runId) assertNotHeldElsewhere(runId, config.statePath);
+      paused = false;
+      cost.paused = false;
+      return runLoopWithErrorCapture();
+    },
     getPlan() { return loadPlan(config.statePath); },
     getGuide() { return loadGuide(config.statePath); },
     getCost() { return { ...cost, byArea: { ...cost.byArea } }; },
@@ -1736,7 +1760,7 @@ export interface RehydratedRun {
  * `harness-config.json` snapshot from disk and reconstructs the orchestrator
  * ADOPTING the same runId — so `resume()` continues the SAME run (its plan,
  * progress, cost, and history are all on disk). Returns null when no resumable
- * run is bound to this statePath.
+ * run is bound to this statePath, and throws when another live process works on it.
  *
  * The stranded-run reaper marks a crashed run 'interrupted'; this is the path
  * that makes such a run resumable again (via `reopenRun` inside runLoop).
@@ -1746,6 +1770,7 @@ export function rehydrateHarnessOrchestrator(statePath: string): RehydratedRun |
   if (!meta) return null;
   const config = readConfigSnapshot(statePath);
   if (!config) return null;
+  assertNotHeldElsewhere(meta.runId, statePath);
   const orchestrator = createHarnessOrchestrator(config, { resumeRunId: meta.runId });
   return { orchestrator, runId: meta.runId, config };
 }

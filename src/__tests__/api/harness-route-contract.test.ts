@@ -66,6 +66,13 @@ beforeEach(() => {
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
+it('a resume of a run another process works on is a 409 with the reason', async () => {
+  h.rehydrate = () => { throw new Error('Run r1 is being worked on by another process (process id 7).'); };
+  const res = await post({ action: 'resume', statePath: 'C:/state/x' });
+  expect(res.status).toBe(409);
+  expect((await res.json()).error).toContain('process id 7');
+});
+
 describe('harness writes are operator-guarded', () => {
   for (const action of ['start', 'pause', 'resume']) {
     it(`refuses a cross-site ${action} with 403`, async () => {

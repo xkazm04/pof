@@ -7,6 +7,11 @@ import * as path from 'path';
 // In-memory DB, mocked before importing anything that touches harness-runs-db.
 const testDb = new Database(':memory:');
 vi.mock('@/lib/db', () => ({ getDb: () => testDb }));
+// A resume whose refusal broke would run the real loop: it must never reach a paid session from here.
+vi.mock('@/lib/harness/claude-session', async (orig) => ({
+  ...(await orig<typeof import('@/lib/harness/claude-session')>()),
+  spawnClaudeSession: () => Promise.reject(new Error('no session may start in this test')),
+}));
 
 import { startRun, finalizeRun, reopenRun, getRun, reapStrandedRuns } from '@/lib/harness-runs-db';
 import {
@@ -149,6 +154,41 @@ describe('resolveRunIdentity', () => {
     finalizeRun({ runId: 'run-paused2', status: 'paused', endedAt: '2026-01-01T00:01:00.000Z', plan: null, progress: [], guide: null, cost: null });
     const id = resolveRunIdentity(statePath, { forceFork: true });
     expect(id).toEqual({ mode: 'fork', parentRunId: 'run-paused2' });
+  });
+});
+
+// ── a run another live process works on ──────────────────────────────────────
+
+describe('a run another live process is working on', () => {
+  const heldBy = (pid: number, runId: string) => {
+    const { statePath } = seedStateDir(runId);
+    startRun({ runId, projectName: 'p', projectPath: 'C:/p', startedAt: '2026-01-01T00:00:00.000Z', plan: null, cost: null });
+    testDb.prepare('UPDATE harness_runs SET owner_pid = ? WHERE run_id = ?').run(pid, runId);
+    return statePath;
+  };
+
+  it('is neither resumed nor forked by a second start, and the refusal names the process', () => {
+    const statePath = heldBy(process.ppid, 'run-cli');
+    expect(() => resolveRunIdentity(statePath)).toThrow(`process id ${process.ppid}`);
+    expect(() => resolveRunIdentity(statePath, { forceFork: true })).toThrow('another process');
+    expect(() => rehydrateHarnessOrchestrator(statePath)).toThrow('another process');
+    expect(isResumableStatus('running', process.ppid)).toBe(false);
+  });
+
+  it('is not joined by a paused orchestrator that still holds its id, and its row stays as it is', async () => {
+    const { statePath } = seedStateDir('run-taken');
+    const configFile = path.join(statePath, 'harness-config.json');
+    fs.writeFileSync(configFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(configFile, 'utf8')), maxIterations: 0, checkpoint: false }));
+    const rh = rehydrateHarnessOrchestrator(statePath)!;
+    startRun({ runId: 'run-taken', projectName: 'p', projectPath: 'C:/p', startedAt: '2026-01-01T00:00:00.000Z', plan: null, cost: null });
+    testDb.prepare('UPDATE harness_runs SET owner_pid = ? WHERE run_id = ?').run(process.ppid, 'run-taken');
+    await expect(rh.orchestrator.resume()).rejects.toThrow('another process');
+    expect(getRun('run-taken')?.status).toBe('running');
+  });
+
+  it('is resumed when that process is gone', () => {
+    const statePath = heldBy(2 ** 22 + 1, 'run-dead'); // never a Windows process id, above the usual limit elsewhere
+    expect(resolveRunIdentity(statePath)).toEqual({ mode: 'resume', resumeRunId: 'run-dead' });
   });
 });
 

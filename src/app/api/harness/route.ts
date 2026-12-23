@@ -211,7 +211,7 @@ function respondFromDisk(action: string | null, statePath: string) {
     /** The `harness_runs` row's own word for the run, or null when the row is gone. */
     runStatus: row?.status ?? null,
     /** True when `action:'resume'` with this statePath would continue this run (same rule as resolveRunIdentity). */
-    resumable: !!meta && (!row || isResumableStatus(row.status)),
+    resumable: !!meta && (!row || isResumableStatus(row.status, row.ownerPid)),
     plan: plan ? summarizePlan(plan) : null,
     guide: guide ? summarizeGuide(guide) : null,
     cost: cost ? summarizeCost(cost) : null,
@@ -532,7 +532,13 @@ export async function POST(request: NextRequest) {
       if (!statePath) {
         return apiError('Harness is not running and no statePath was provided to rehydrate a resumable run', 409);
       }
-      const rh = rehydrateHarnessOrchestrator(statePath);
+      let rh: ReturnType<typeof rehydrateHarnessOrchestrator>;
+      try {
+        rh = rehydrateHarnessOrchestrator(statePath);
+      } catch (err) {
+        // Another process (a command-line run) is working on it.
+        return apiError(err instanceof Error ? err.message : String(err), 409);
+      }
       if (!rh) {
         return apiError('No resumable run found at the given statePath (run-meta.json or harness-config.json is missing or damaged)', 404);
       }
