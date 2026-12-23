@@ -496,6 +496,23 @@ describe('the stage component', () => {
     expect(Number(stage.getAttribute('data-bakes'))).toBeGreaterThan(before);
   });
 
+  it.each([
+    ['a right click', (s: HTMLElement, p: object) => { fireEvent.pointerDown(s, { ...p, button: 2 }); fireEvent.pointerUp(s, { ...p, button: 2 }); }],
+    ['a cancelled touch', (s: HTMLElement, p: object) => { fireEvent.pointerDown(s, { ...p, button: 0 }); fireEvent.pointerCancel(s, p); }],
+  ])('%s is not a click', async (_name, gesture) => {
+    const model = buildOrreryModel(tree(2, 2, 3), 'tree');
+    const { api, view } = mountStage(model);
+    await settle();
+    const surface = view.container.querySelector('[data-role="orrery-canvas"]') as HTMLElement;
+    // Just above the hub: a sector of the first ring.
+    const point = { pointerId: 1, clientX: STAGE_W / 2 + 10, clientY: 180 };
+    act(() => gesture(surface, point));
+    expect(api.select).not.toHaveBeenCalled();
+    expect(api.focus).not.toHaveBeenCalled();
+    act(() => { fireEvent.pointerDown(surface, { ...point, button: 0 }); fireEvent.pointerUp(surface, { ...point, button: 0 }); });
+    expect(api.select).toHaveBeenCalled();
+  });
+
   it('drops a hover tip that belongs to a document the host has swapped away', async () => {
     const a = buildOrreryModel(tree(2, 2, 3), 'a');
     const b = buildOrreryModel(tree(3, 2, 2), 'b');

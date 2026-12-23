@@ -258,9 +258,11 @@ export function OrreryStage({
 
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const current = engine();
+    // Only the press this surface started can end as a click: a right or middle button never did.
+    const pressed = draggingRef.current;
     draggingRef.current = false;
     e.currentTarget.setAttribute('data-drag', '0');
-    if (!current) return;
+    if (!current || !pressed) return;
     if (current.endDrag()) return;
     const p = localPoint(e);
     const hit = current.hitAt(p.x, p.y);
@@ -273,6 +275,13 @@ export function OrreryStage({
       return;
     }
     activate(hit.i);
+  };
+
+  /** The browser took the gesture away (a system swipe, a palm): the press ends, and clicks nothing. */
+  const onPointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    draggingRef.current = false;
+    e.currentTarget.setAttribute('data-drag', '0');
+    engine()?.endDrag();
   };
 
   const onPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -371,7 +380,7 @@ export function OrreryStage({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onPointerLeave={onPointerLeave}
         onKeyDown={onKeyDown}
       >
