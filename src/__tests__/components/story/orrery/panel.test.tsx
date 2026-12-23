@@ -124,6 +124,19 @@ describe('OrreryPanel — unmeasured is not zero', () => {
     expect(warn.some((t) => t.includes('unmeasured, which is not the same as 0%'))).toBe(true);
   });
 
+  it('gives each cohort the size of its own run', () => {
+    const g = honestyGraph();
+    const run = g.evidence!.runs[0];
+    const evidence = {
+      runs: [run, { ...run, runId: 'w1', n: 4000, cohorts: ['uniform'] }],
+      reach: { 'l.half': { all: 50, uniform: 70 }, 'l.zero': { all: 0 } },
+    };
+    const model = buildOrreryModel({ ...g, evidence }, 'two-runs');
+    const { container } = panel(model, ix(model, 'l.half'));
+    expect(container.textContent).toContain('all 100 runs, uniform 4,000 runs');
+    expect(container.textContent).not.toContain('(n = 100 runs)');
+  });
+
   it('marks a container reach as DERIVED rather than measured', () => {
     const model = honestyModel();
     const conv = ix(model, 'c.conv');

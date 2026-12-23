@@ -19,7 +19,7 @@
  * recomputes reach, it only renders which of the three states the model reports.
  */
 
-import { Note } from '@/components/story/orrery/panel/parts';
+import { Note, nf } from '@/components/story/orrery/panel/parts';
 import type { NodeIx, OrreryModel, ReachRow } from '@/lib/story/orrery';
 
 export type ReachState = 'measured' | 'derived' | 'unmeasured';
@@ -66,12 +66,26 @@ function Row({
   );
 }
 
+/**
+ * How many runs stand behind the bars: ` (n = 100 runs)` when every cohort shares one size, else each
+ * cohort with its own. A cohort that several runs of different sizes declare is left out, because the
+ * figure does not say which of them it came from.
+ */
+function sampleText(model: OrreryModel, cohorts: readonly string[]): string {
+  const sizes = cohorts.map((c) => {
+    const ns = new Set(model.prov.runs.filter((r) => r.cohorts.includes(c)).map((r) => r.n));
+    return ns.size === 1 ? [...ns][0] : null;
+  });
+  const distinct = new Set(sizes);
+  if (distinct.size === 1) return sizes[0] === null ? '' : ` (n = ${nf(sizes[0])} runs)`;
+  const each = cohorts.flatMap((c, k) => (sizes[k] === null ? [] : [`${c} ${nf(sizes[k])} runs`]));
+  return each.length > 0 ? ` (${each.join(', ')})` : '';
+}
+
 export function ReachBars({ model, i }: { model: OrreryModel; i: NodeIx }) {
   const n = model.R[i];
   const state = reachStateOf(n.reach, n.reachMean);
   const cohorts = model.cohorts.length > 0 ? model.cohorts : Object.keys(n.reach ?? n.reachMean ?? {});
-  const runs = model.prov.runs;
-  const sample = runs[0]?.n;
 
   if (state === 'unmeasured') {
     return (
@@ -105,8 +119,7 @@ export function ReachBars({ model, i }: { model: OrreryModel; i: NodeIx }) {
         </Note>
       ) : (
         <Note>
-          Percent of runs that reach this node, per cohort
-          {typeof sample === 'number' ? ` (n = ${sample} runs)` : ''}.
+          Percent of runs that reach this node, per cohort{sampleText(model, cohorts)}.
         </Note>
       )}
     </>
