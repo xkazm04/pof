@@ -26,7 +26,7 @@ import type { Pose, Transform } from './pose.ts';
 import { quatConjugate, quatFromAxisAngle, quatMultiply, quatRotate, type Quat, type Vec3 } from './quat.ts';
 import { clampJoint, jointRotation, solveTwoBone, worldJoints, type Diagnostic } from './solvers.ts';
 import type { Vec2 } from './balance.ts';
-import { footAt, frontalOmega, holdLock, OVER_FOOT, locksAt, planWalk, rootAt, standingFeet, type FootLock, type FootPlace, type FootState, type PlannedStep, type Side, type WalkPlan } from './steps.ts';
+import { footAt, frontalOmega, holdLock, OVER_FOOT, locksAt, planWalk, rootAt, standingFeet, type FootLock, type FootPlace, type FootState, type PlannedStep, type PlanOptions, type Side, type WalkPlan } from './steps.ts';
 
 /** A load carried while walking: its mass and the socket it bears on. */
 export interface WalkLoad {
@@ -470,7 +470,9 @@ function steppingAt(plan: WalkPlan, t: number): number {
   if (plan.steps.length === 0) return 0;
   const first = plan.steps[0].lift;
   const last = Math.max(...plan.steps.map((s) => s.land));
-  return Math.min(smooth((t - (first - 18)) / 18), 1 - smooth((t - last) / 36));
+  // A plan made on the move starts from the walk that was under way, not from standing.
+  const rise = rootAt(plan, 0).speed > 0 ? 1 : smooth((t - (first - 18)) / 18);
+  return Math.min(rise, 1 - smooth((t - last) / 36));
 }
 
 /** The walk's envelope: the root's speed against the cruise speed, at least 0.3 while stepping (turning in place). */
@@ -987,6 +989,9 @@ function walksAlready(g: GaitState, t: number, here: Vec2, params: WalkParams, c
   return ahead.length === asked.length && ahead.every((p, i) => Math.hypot(p[0] - asked[i][0], p[1] - asked[i][1]) < 1e-6);
 }
 
+/** A new path that sets out within this of the way the body faces goes straight on (radians: a tick of the planner's turn). */
+const STRAIGHT_ON = 2 * DEG;
+
 /**
  * Starts (or replaces) a walk at `tick` from where the root and the feet are: from standing when there is no gait yet
  * (the feet beside the root, `stepWidth` apart), otherwise from the current feet with any step in the air kept. A
@@ -999,13 +1004,20 @@ export function startGait(prev: GaitState | undefined, root: Transform, tick: nu
   if (prev && walksAlready(prev, tick - prev.startTick, here, params, cmd)) return prev;
   const path: Vec2[] = [here, ...cmd.path.slice(1)];
   let start: FootState;
-  let inFlight: PlannedStep | undefined;
+  let going: Pick<PlanOptions, 'inFlight' | 'speed' | 'first' | 'lead'> = {};
   if (prev) {
-    const now = feetNow(prev, tick - prev.startTick);
+    const t = tick - prev.startTick;
+    const now = feetNow(prev, t);
     start = now.feet;
-    inFlight = now.inFlight;
+    if (now.inFlight) going = { inFlight: now.inFlight };
+    // Straight on, the body keeps its speed and the feet their turns; any other way it stops first, as from standing.
+    const r = rootAt(prev.plan, t);
+    if (r.speed > 0 && path.length > 1 && Math.abs(wrap(Math.atan2(path[1][0] - here[0], path[1][1] - here[1]) - r.heading)) <= STRAIGHT_ON) {
+      const due = prev.plan.steps.find((s) => s.lift >= t);
+      going = { ...going, speed: r.speed, ...(due && !now.inFlight ? { first: due.side, lead: due.lift - t } : {}) };
+    }
   } else start = standingFeet(here, headingOf(root.rotation), params.stepWidth);
-  const plan = planWalk(path, params, start, { rig, ...(inFlight ? { inFlight } : {}) });
+  const plan = planWalk(path, params, start, { rig, ...going });
   return plain({
     plan,
     startTick: tick,

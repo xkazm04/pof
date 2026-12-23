@@ -82,6 +82,36 @@ describe('the same walk ordered again', () => {
   });
 });
 
+describe('a new walk straight on, ordered while walking', () => {
+  it('keeps the speed and the turn of the feet, wherever in the stride it comes', () => {
+    let s = step(createMotionState({}), walkTo([[0, 0], [0, 6]]), 150);
+    for (let phase = 0; phase < 12; phase++) {
+      const steps = s.gait!.plan.steps.filter((p) => p.lift > s.tick - s.gait!.startTick);
+      let on = step(s, walkTo([[0, 0], [0, 12]]));
+      let [last, slowest] = [s.root.position[2], Infinity];
+      for (let i = 0; i < 90; i++) {
+        slowest = Math.min(slowest, (on.root.position[2] - last) * 60);
+        last = on.root.position[2];
+        on = step(on);
+      }
+      expect(slowest, `${phase}`).toBeGreaterThan(1.2);
+      expect(on.gait!.diagnostics, `${phase}`).toEqual([]);
+      // The next foot to lift is the one that was due, at the tick it was due.
+      const next = on.gait!.plan.steps.find((p) => p.lift > 0)!;
+      expect([next.side, Math.round(next.lift + on.gait!.startTick)], `${phase}`).toEqual([steps[0].side, Math.round(steps[0].lift + s.gait!.startTick)]);
+      s = step(s, {}, 3);
+    }
+  });
+
+  it('stops before it goes another way, and starts from there', () => {
+    const s = step(createMotionState({}), walkTo([[0, 0], [0, 6]]), 150);
+    const z = s.root.position[2];
+    const side = step(s, walkTo([[0, 0], [4, z]]));
+    expect(side.root.position[2]).toBeCloseTo(z, 3);
+    expect(side.root.position[0]).toBeCloseTo(0, 3);
+  });
+});
+
 describe('a long walk', () => {
   it('has its steps to the end of the path: the feet stop where the root does', () => {
     const plan = planWalk([[0, 0], [0, 320]], DEFAULT_WALK, { l: { position: [0.05, 0], heading: 0 }, r: { position: [-0.05, 0], heading: 0 } }, { rig });
