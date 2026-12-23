@@ -140,5 +140,7 @@ export const FloorL0Schema = z.strictObject({
   ladder: z.record(z.string(), ShortText).optional(),
   /** Game path -> served picture path, for `items[].image` and `roster[].image`. */
   images: z.record(z.string(), z.string().max(400)).optional(),
+  /** The game's work rooms with a page of their own (`/voice`, `/art`); absent = none. */
+  workRooms: z.array(z.enum(['voice', 'art'])).min(1).optional(),
 });
 export type FloorL0 = z.infer<typeof FloorL0Schema>;
