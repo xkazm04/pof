@@ -534,7 +534,8 @@ export function planPredictiveSweep(
         heatmap.push({ playerLevel, enemyLabel: label, encounterIndex, survivalRate, avgTTK, avgDPS, avgEHP, biggestHit });
         curvePoints.push({ level: playerLevel, survivalRate, avgTTK, avgDPS });
 
-        if (playerLevel === config.levelRange[0] + config.levelStep && survivalRate < 0.3) {
+        // The opening levels: the first swept level and the one after it.
+        if (playerLevel <= config.levelRange[0] + config.levelStep && survivalRate < 0.3) {
           alerts.push({ severity: 'critical', message: `Lv.${playerLevel} vs ${label}: ${(survivalRate * 100).toFixed(0)}% survival — early game too hard` });
         }
         if (survivalRate > 0.98 && playerLevel < 20) {
