@@ -380,7 +380,7 @@ function buildAmbiguousKeys(): readonly string[] {
 // The remaining keys are unambiguous: any occurrence is always matched standalone
 // by the regex, so the sweep reports them with full `includes` fidelity.
 // Built on the FIRST findJargonInText call, not at import: the lookup surfaces
-// (TermChip, JargonTerm, crash-glossary) import this module but never sweep text,
+// (crash-glossary) import this module but never sweep text,
 // and the ambiguity scan is cubic in the key count.
 interface SweepIndex {
   ambiguous: readonly string[];
