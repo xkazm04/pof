@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
-import { deriveCatalogLifecycle, syncCatalogLifecycle, syncEntityLifecycle, CatalogNotFoundError } from '@/lib/catalog/headless';
+import { assertLifecycleScope, deriveCatalogLifecycle, syncCatalogLifecycle, syncEntityLifecycle, CatalogNotFoundError } from '@/lib/catalog/headless';
+import { sweepScopeProblem } from '@/app/api/pipeline-artifacts/_lib/sweepBody';
 
 /**
  * Entity lifecycle DERIVED from pipeline truth.
@@ -19,12 +20,15 @@ import { deriveCatalogLifecycle, syncCatalogLifecycle, syncEntityLifecycle, Cata
  * POST /api/catalog/lifecycle { action: 'sync', catalogId, entityId? }
  *      Persists the derivation into `catalog_lifecycle` (idempotent, re-derivable)
  *      and reports which entities changed.
+ *
+ * Both answer 404 for a catalog or entity nobody holds (`assertLifecycleScope`).
  */
 export async function GET(req: NextRequest) {
   try {
     const catalogId = req.nextUrl.searchParams.get('catalogId');
     const entityId = req.nextUrl.searchParams.get('entityId') ?? undefined;
     if (!catalogId) return apiError('catalogId is required', 400);
+    assertLifecycleScope(catalogId, entityId);
     return apiSuccess(deriveCatalogLifecycle(catalogId, entityId));
   } catch (e) {
     if (e instanceof CatalogNotFoundError) return apiError(e.message, 404);
@@ -42,9 +46,13 @@ export async function POST(req: NextRequest) {
       return apiError('Request body must be a JSON object', 400);
     }
     if (body.action !== 'sync') return apiError(`Unknown action: ${String(body.action)}`, 400);
+    // An entityId that was sent but does not parse named ONE entity: never sync the whole catalog for it.
+    const problem = sweepScopeProblem(body);
+    if (problem) return apiError(problem, 400);
     const catalogId = typeof body.catalogId === 'string' ? body.catalogId : '';
     const entityId = typeof body.entityId === 'string' && body.entityId ? body.entityId : undefined;
     if (!catalogId) return apiError('catalogId is required', 400);
+    assertLifecycleScope(catalogId, entityId);
 
     const results = entityId
       ? [syncEntityLifecycle(catalogId, entityId)]
