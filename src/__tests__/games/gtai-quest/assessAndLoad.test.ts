@@ -26,6 +26,16 @@ describe('assessQuest', () => {
     expect(blank.blocked).toBe(true);
   });
 
+  it('a design a guard can not read is blocked by that guard with the reason, and the other guards still run', () => {
+    const { story: _story, ...noStory } = CLEAN;
+    const v = assessQuest('x', noStory as unknown as typeof CLEAN, ctx());
+    const story = v.guards.find((g) => g.guard === 'story');
+    expect(story).toMatchObject({ state: 'red', findings: [{ code: 'DESIGN_UNREADABLE', severity: 'error' }] });
+    expect(v.blockedBy).toContain('story');
+    expect(v.guards.find((g) => g.guard === 'economy')?.state).toBe('green');
+    expect(assessQuest('y', { pathId: 'claude-A' } as unknown as typeof CLEAN, ctx()).blocked).toBe(true);
+  });
+
   it('an unmeasured economy neither blocks nor passes', () => {
     const v = assessQuest('x', CLEAN, ctx({ economy: null }));
     expect(v.guards.find((g) => g.guard === 'economy')?.state).toBe('unmeasured');
@@ -44,6 +54,9 @@ describe('loaders (temp dir)', () => {
     write(g('quests', LEDGER_QUEST.id, 'quest.json'), JSON.stringify(LEDGER_QUEST));
     write(g('quests', '_draft', 'quest.json'), JSON.stringify({ ...LEDGER_QUEST, id: '_draft' }));
     write(g('quests', 'broken', 'quest.json'), '{ not json');
+    const { story: _s, ...half } = LEDGER_QUEST;
+    write(g('quests', 'half', 'quest.json'), JSON.stringify({ ...half, id: 'half' }));
+    write(g('quests', 'renamed', 'quest.json'), JSON.stringify({ ...LEDGER_QUEST, id: 'other' }));
     write(g('voices', 'don-fax.md'), '# Don Fax');
     write(g('voices', 'rivet.md'), '# Rivet');
     write(g('voices', 'notes.txt'), 'ignored');
@@ -69,6 +82,16 @@ describe('loaders (temp dir)', () => {
     expect(c.cast.has('dust-bunny')).toBe(true);
     expect(c.ledger).toHaveLength(1);
     expect(c.judge).toBeNull();
+  });
+
+  it('one incomplete package is skipped by name and does not stop the guards for the others', () => {
+    vi.mocked(logger.warn).mockClear();
+    const c = loadQuestContext(root, null, null);
+    expect(c.ledger.map((p) => p.id)).toEqual([LEDGER_QUEST.id]);
+    const said = vi.mocked(logger.warn).mock.calls.map((x) => String(x[0]));
+    expect(said.some((m) => m.includes('half') && m.includes('story'))).toBe(true);
+    expect(said.some((m) => m.includes('renamed') && m.includes('id'))).toBe(true);
+    expect(assessQuest('per-my-last-fax', CLEAN, c).guards.map((x) => x.guard)).toHaveLength(6);
   });
 
   it('a missing economy table yields null (unmeasured), and a missing root yields an empty context', () => {

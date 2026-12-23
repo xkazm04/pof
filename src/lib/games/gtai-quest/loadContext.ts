@@ -5,7 +5,8 @@ import { GTAI_CAST } from '@/lib/games/gtai-quest/campaignBaseline';
 import { parseQuestRules } from '@/lib/games/gtai-quest/questRules';
 import { parseQuestPlaces } from '@/lib/games/gtai-quest/questPlaces';
 import { gameRootFor } from '@/lib/games/gameRoot';
-import { QUEST_ECONOMY_SCHEMA, QUEST_SCHEMA } from '@/lib/games/gtai-quest/types';
+import { parseQuestPackage } from '@/lib/catalog/pipelines/contracts/contractsParse';
+import { QUEST_ECONOMY_SCHEMA } from '@/lib/games/gtai-quest/types';
 import type {
   CouncilSeat,
   LineJudgeReport,
@@ -22,7 +23,9 @@ import type {
  * council and runtime scripts can import them under `npx tsx`.
  * `root` = repo root (default `process.cwd()`); reads `games/gtai/{balance/quest-economy.json, voices/*.md,
  * quests/<id>/quest.json}`. Folders starting with `_` under `quests/` are never ledger quests.
- * Nothing here throws on bad input: an unreadable file is logged and skipped, a missing one is absent.
+ * Nothing here throws on bad input: an unreadable file is logged and skipped, a missing one is absent. A package
+ * must carry every field the guards dereference (`parseQuestPackage`, the Plan step's own criterion), because one
+ * that does not would throw in the guards of every OTHER quest.
  */
 
 const gtai = (root: string, ...parts: string[]): string => path.join(root, 'games', 'gtai', ...parts);
@@ -51,11 +54,9 @@ export function loadLedger(root: string = process.cwd()): QuestPackage[] {
     if (!fs.existsSync(file)) continue;
     const r = readJson(file);
     if (!r.ok) { logger.warn(`[gtai-quest] skipping ${file}: ${r.error}`); continue; }
-    if (!isObject(r.value) || r.value.schema !== QUEST_SCHEMA || typeof r.value.id !== 'string') {
-      logger.warn(`[gtai-quest] skipping ${file}: not a ${QUEST_SCHEMA} package with an id`);
-      continue;
-    }
-    out.push(r.value as unknown as QuestPackage);
+    const parsed = parseQuestPackage(r.value, e.name);
+    if (!parsed.ok) { logger.warn(`[gtai-quest] skipping ${file}: ${parsed.error}`); continue; }
+    out.push(parsed.data);
   }
   return out;
 }
@@ -64,7 +65,7 @@ function loadEconomy(root: string): QuestEconomyTable | null {
   const file = gtai(root, 'balance', 'quest-economy.json');
   if (!fs.existsSync(file)) return null;
   const r = readJson(file);
-  if (!r.ok || !isObject(r.value) || r.value.schema !== QUEST_ECONOMY_SCHEMA) {
+  if (!r.ok || !isObject(r.value) || r.value.schema !== QUEST_ECONOMY_SCHEMA || !isObject(r.value.acts) || !Array.isArray(r.value.soulUpgradePrices)) {
     logger.warn(`[gtai-quest] economy table unreadable (${file}); economy is unmeasured`);
     return null;
   }

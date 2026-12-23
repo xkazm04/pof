@@ -500,7 +500,8 @@ entities. Nothing reaches the canon or the catalogs until the operator accepts a
   act's expected tone, B a deliberate swerve. PoF's guards pre-score all 4 paths. The owner fuses them in an
   HTML artifact. The Director writes the package (`games/gtai/quests/<id>/quest.json`, `gtai.quest/1`), the
   guards re-score it, and a Godot runtime plays it. A red guard blocks unless the package carries an
-  override for that guard with a non-blank reason (`assessQuest` in `assess.ts`).
+  override for that guard with a non-blank reason (`assessQuest` in `assess.ts`). A guard that can not read the
+  design (a council seat left a part out) is red with `DESIGN_UNREADABLE`; the other guards still run.
 - **Campaign baseline** (`campaignBaseline.ts`). Pitch §2-4 as data: `GTAI_CAST` (the souls are the four
   ghosts in the owner's story order, 2026-11-06: Dent, Tonnage, Kerf, Ohm, one per act via `ACT_SOUL`),
   `GTAI_ARC` (owner beats per act, `[owner]` or `[proposal]`), and the campaign variables with their owning
@@ -520,7 +521,8 @@ entities. Nothing reaches the canon or the catalogs until the operator accepts a
   basis names the revision). Codes: `CASH_OUT_OF_BAND` (warn within 25% of the bound crossed, error beyond),
   `HEAT_OVER_CEILING`, `ENEMIES_OVER_BUDGET`, `WAVES_OVER_BUDGET`, `TIMER_NOT_ALLOWED`, `NO_FAIL_STATE`,
   `SOUL_UNLOCK_WRONG_ACT` (errors), `MINUTES_OUT_OF_BAND` (warn), and `CASH_VS_SOUL_UPGRADE` (info: the cash
-  as a fraction of the cheapest soul-upgrade tier, the sink context).
+  as a fraction of the cheapest soul-upgrade tier, the sink context). A number the design does not carry is
+  `NUMBER_MISSING` (error), never inside the band; a judge entry without its two scores is `LINE_UNJUDGED`.
 - **Line guard** (`lineGuard.ts`). Structural, always measured: `LINE_NO_PURPOSE`, `LINE_UNKNOWN_SPEAKER`
   (a quest character, `rivet`, or a soul voice from its own act on), `BEAT_UNKNOWN_LINE`, `DUPLICATE_LINE_ID`,
   `LINE_REUSED_FROM_LEDGER`, `TOO_FEW_LINES` (< 6), `NO_VOICE_BIBLE` (error for existing, warn for new
@@ -559,8 +561,9 @@ entities. Nothing reaches the canon or the catalogs until the operator accepts a
   that is the economy guard with no table. A missing judge does not make the line guard unmeasured: it stays
   green or red on the structural checks, and its basis says the judge did not run.
 - **Loaders** (`loadContext.ts`, plain node fs, also under `npx tsx`; not in the barrel). `loadLedger` reads
-  every `quests/<id>/quest.json` whose folder does not start with `_`, and logs and skips one that does not
-  parse. `loadQuestContext` adds the economy table (`null` when missing), the voice bibles (basenames of
+  every `quests/<id>/quest.json` whose folder does not start with `_`, and logs and skips one that
+  `parseQuestPackage` (the Plan step's parser) refuses, because an incomplete package would throw in the guards of every
+  other quest. `loadQuestContext` adds the economy table (`null` when missing), the voice bibles (basenames of
   `voices/*.md`) and the cast (`GTAI_CAST` plus every ledger package's characters). `loadProposals(runDir)`
   reads `proposals.{claude,grok}.json`; a missing file means that seat produced nothing.
 - **Story map** (ticket F-11). `GET /api/games/gtai/story` (GTAI-only; any other game is a 404) loads the

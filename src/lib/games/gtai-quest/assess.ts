@@ -14,6 +14,13 @@ import type {
   QuestVerdict,
 } from '@/lib/games/gtai-quest/types';
 
+/** One guard's verdict. A design it can not even read (a council seat left a part out) is red with the reason, not a throw that loses every other verdict. */
+function judged(guard: GuardId, run: () => GuardVerdict): GuardVerdict {
+  try { return run(); } catch (e) {
+    return { guard, state: 'red', basis: 'the design could not be read', findings: [{ code: 'DESIGN_UNREADABLE', severity: 'error', message: `the design is missing a part this guard reads: ${e instanceof Error ? e.message : String(e)}` }] };
+  }
+}
+
 /**
  * Run every guard on one quest design (a council path or a package). Pure: the caller loads the context.
  * A red guard blocks unless an override for it exists (the vocabulary guard cannot be waived:
@@ -31,12 +38,12 @@ export function assessQuest(
   designedAt?: string,
 ): QuestVerdict {
   const guards: GuardVerdict[] = [
-    assessStory(subject, design, ctx),
-    assessEconomy(design, ctx),
-    assessLines(design, ctx),
-    assessUniqueness(design, ctx, selfId),
-    assessVocabulary(design, ctx, selfId ?? subject),
-    assessAutosave(design, designedAt),
+    judged('story', () => assessStory(subject, design, ctx)),
+    judged('economy', () => assessEconomy(design, ctx)),
+    judged('lines', () => assessLines(design, ctx)),
+    judged('uniqueness', () => assessUniqueness(design, ctx, selfId)),
+    judged('vocabulary', () => assessVocabulary(design, ctx, selfId ?? subject)),
+    judged('autosave', () => assessAutosave(design, designedAt)),
   ];
   const overridden = new Set<GuardId>(overrides.filter((o) => o.reason.trim().length > 0 && !NON_OVERRIDABLE_GUARDS.includes(o.guard)).map((o) => o.guard));
   const blockedBy = guards.filter((g) => g.state === 'red' && !overridden.has(g.guard)).map((g) => g.guard);
