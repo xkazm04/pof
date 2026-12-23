@@ -150,7 +150,8 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
   const reason = thought ? atStr(op, 'reason') : undefined;
   return (
     <>
-      <Question title={`${e.state} · ${cap(op.status)}`}
+      {/* A question is headed by what it asks; every other folio by its kind and state. */}
+      <Question title={op.kind === 'ask' && !e.choices.length ? e.name : `${e.state} · ${cap(op.status)}`}
         lede={[atStr(op, 'by'), op.at && hallDate(op.at, true), op.settledAt ? `Closed ${hallDate(op.settledAt)}` : ''].filter(Boolean).join('  ·  ')} />
       <div className={o.folio}>
         <article className={`${ui.card} ${o.paper}`}>

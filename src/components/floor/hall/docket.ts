@@ -223,7 +223,8 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     }) : [];
     const click = conflict ? hall.operations.find((x) => x.kind === 'inbox' && x.status === 'pending' && atStr(x.links, 'problem') === o.id) : undefined;
     const failing = atArr(o, 'failing');
-    const word = OPERATION_KIND[o.kind].word;
+    // An ask that offers nothing to choose between is a question, not two answers that disagree.
+    const word = o.kind === 'ask' && !atArr(at(o, 'action'), 'choices').length ? 'Question' : OPERATION_KIND[o.kind].word;
     // A judge review names its catalog, which is the area id on a pipeline game's plan.
     const named = atArr(links, 'l0').map(str).filter((x): x is string => !!x);
     const l0Links = named.length ? named : [str(links.catalog), str(links.room)].filter((x): x is string => !!x);
