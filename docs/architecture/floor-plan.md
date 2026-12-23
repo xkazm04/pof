@@ -121,7 +121,9 @@ A room nothing measures offers a request for the agent; an address that names no
   a record without a page, and the scroller's `data-count` tells End where the list stops. A run of small marks is one
   Tab stop (`data-marks`, `data-mark`).
 - **A hint is `data-hint`** (`rooms/parts/useHint.tsx`), never `title`: it shows under the pointer and on a control the
-  keyboard reaches. With `data-hint-clip` it speaks only when the words are cut off.
+  keyboard reaches. With `data-hint-clip` it speaks only when the words are cut off. Outside a
+  room a control uses the shared `Tooltip`, and text nobody can focus uses `Noted` (`components/ui`): its note is part
+  of the text for a screen reader and shows on hover and tap. `noNativeTitle.test.ts` fails on a native `title`.
 
 ## L2: a record of any kind
 
