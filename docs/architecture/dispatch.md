@@ -1,16 +1,24 @@
-# Thoughts: the owner's directions, worked by an agent run
+# Thoughts: the owner's directions, worked by an agent
 
 > **No page sends or reviews a thought today.** The routes, the store and the runner below work and are tested; the owner's
 > side of them in the Hall is feature B2 of [floor-first-scope.md](floor-first-scope.md).
 
-The owner sends a **thought** (a character, quest, gameplay idea, device or other). Poof starts a headless agent run for it in its own game worktree, driven by a **recipe** (data,
+The owner sends a **thought** (a character, quest, gameplay idea, device or other). It is driven by a **recipe** (data,
 `pof.recipe/1`): ordered parts, each ending in the owner's review (`gate: review`) or running on by itself
-(`gate: auto`), then an apply step that merges the branch into the game after the recipe's gates pass.
+(`gate: auto`). Its **worker** says who does the work:
+
+| `worker` | Who | Where | The end |
+| --- | --- | --- | --- |
+| `session` (default) | the owner's own Claude Code session, which can reach their open editor | the game's own folder; no worktree, no thought branch | the session runs the checks, commits and reports (`finishThought`); Poof merges nothing |
+| `poof` | a headless run Poof starts ("Runner") | its own worktree and branch | Poof runs the checks and merges ("Apply") |
+
+`worker` is `gs_thoughts.worker`; rows from before it existed are `poof`.
 
 The wire names live in one place, `standard/packages/contracts/src/dispatch.ts` (`RecipeSchema`, `ThoughtSchema`, the
-owner-move bodies and the agent-op bodies). The server side is three modules under `src/lib/dispatch/`:
-`thoughtStore.ts` (the data, this page), `runner.ts` (the runs) and `recipes.ts` (where a recipe comes from). The
-runner and the routes call only the store's functions; nothing else writes the thoughts tables.
+owner-move bodies and the agent-op bodies). The server side is under `src/lib/dispatch/`: `thoughtStore.ts` (the
+data, this page), `runner.ts` (Poof's runs), `recipes.ts` (where a recipe comes from), and for a session
+`thoughtInbox.ts`, `thoughtUnread.ts`, `sessionBrief.ts` and `sessionFinish.ts`. The runner and the routes call only
+the store's functions; only `thoughtStore.ts` and `thoughtUnread.ts` write the thoughts tables.
 
 ## Data
 
@@ -19,7 +27,7 @@ table), keyed by `game_id`:
 
 | Table | Row | Notes |
 | --- | --- | --- |
-| `gs_thoughts` | one thought: `id` (`t-<8 hex>`), `kind`, `text`, `title`, `room`, `state`, `part_index`, `reason`, `branch`, `work_run_id`, `created_at`, `updated_at`, `ended_at` | plus the runner's private columns, never in the snapshot: `fitting` (1 when part 0 is the recipe fit), `recipe_json` (the recipe the thought follows; a fit's stays empty until `setRecipe`), `session_id`, `worktree`, `turns` (agent turns spent on the current part) |
+| `gs_thoughts` | one thought: `id` (`t-<8 hex>`), `kind`, `text`, `title`, `room`, `state`, `part_index`, `reason`, `branch`, `work_run_id`, `created_at`, `updated_at`, `ended_at` | `worker`, plus the runner's private columns, never in the snapshot: `fitting` (1 when part 0 is the recipe fit), `recipe_json` (the recipe the thought follows; a fit's stays empty until `setRecipe`), `session_id`, `worktree`, `turns` (agent turns spent on the current part) |
 | `gs_thought_parts` | one part: `idx`, `part_id`, `title`, `gate`, `state`, `items_json`, `note`, `updated_at` | `note` is the owner's send-back note |
 
 `gs_work.thought_id` links the two: every thought has exactly
@@ -60,7 +68,7 @@ then the runner; **a runner refusal never fails the route** (except a cancel, be
 
 | Route | Body | Store | Then the runner |
 | --- | --- | --- | --- |
-| `POST /api/games/[gameId]/thoughts` | `CreateThoughtBody { kind, text }` | `createThought` (the game must resolve) | `startThought` |
+| `POST /api/games/[gameId]/thoughts` | `CreateThoughtBody { kind, text, worker? }` | `createThought` (the game must resolve) | `startThought` |
 | `POST .../thoughts/[id]/review` | `ReviewThoughtBody { action, partIndex, note?, itemId?, variantId? }` | `reviewThought` | on `next` `continue` / `apply`: `continueThought(gameId, id, 'apply' \| 'sent-back' \| 'approved')` |
 | `POST .../thoughts/[id]/cancel` | none | `cancelThought` (after the stop) | `stopThought` first (the worktree and branch stay); a merge that has begun is a 409 and nothing changes |
 | `POST .../thoughts/[id]/resume` | none | only a `stuck` or `interrupted` thought, else 409 | `continueThought(gameId, id, 'resume')` |
@@ -83,17 +91,61 @@ exception is `send-back` on a thought stuck in apply (below).
 
 Answers: `{ thought, next?, runner? }`.
 
+For a `session` thought the "Then the runner" column does not happen (no `runner` in the answer): the store has queued
+the news in the inbox, and Resume sets the thought `running` again, or `applying` when its last part is approved
+(`resumeSessionThought`).
+
+## A session thought
+
+Poof never starts, resumes, stops or restart-scans anything for it (`runner.ts` refuses it at the door and skips it at
+restart). The owner's session learns everything as a click in the inbox (`gs_inbox`, kind `thought`), queued **in the
+same transaction** as the thought's change (`thoughtInbox.ts`), so `poof_inbox` and the hook deliver it. Payload
+(`ThoughtClickSchema`): `{ thoughtId, event, applied, note? }`.
+
+| `event` | When |
+| --- | --- |
+| `sent` | the thought is created |
+| `approved` | a part is approved and the next one starts |
+| `sent-back` | the owner sends the part back; `note` is their words |
+| `finish` | the last part is approved; the thought is `applying` |
+| `resumed` | Resume |
+| `cancelled` | Cancel: the session stops |
+
+- One pending item per thought: a newer one supersedes it. Every item sends the session to the same full brief, built
+  from the thought as it is now, so an unread `sent` that was replaced loses nothing. Items of other thoughts and the
+  owner's other clicks are not touched. A pick queues nothing; the brief carries it once the part is approved.
+- **The brief**: `GET .../thoughts/[id]` (`requireOperator`) answers `{ thought, brief }`
+  (`poof_status_get { gameId, thought }`): the owner's words, the approved parts and picks, where the thought stands
+  (the part and what it produces, the send-back note, the finish steps, or "stop"), where to work and how to report.
+  `buildSessionBrief` in `thoughtBrief.ts`: no worktree, no fence, no turn budget. `submitPart` on an `auto` part
+  answers with the next part's `brief` as well.
+- **The first of its kind** works the same way: part 0 fits the recipe (`setRecipe`) and the owner reviews it.
+- **The ack**: `applied` means only "read" and never changes the thought. `failed` makes a `running` or `applying`
+  thought `stuck` with the session's note.
+- **Unread**: an item that expires (`INBOX_TTL_MS`) on a `running` or `applying` thought that nothing has touched since
+  it was queued makes it `interrupted` ("No session read it within 7 days"), in the expiry's own transaction
+  (`thoughtUnread.ts`), so the owner can press Resume.
+- **The end** (`finishThought { thoughtId, commit?, checks?, by? }`, `sessionFinish.ts`), only while `applying`:
+  - every command of `recipe.apply.gates` is reported in `checks` as `{ command, passed, output? }` (400 names the
+    missing ones); a failed one makes the thought `stuck` with a reason that starts like a red gate, so the owner can
+    send the last part back;
+  - all passed: the commit must exist in the game's repository and be reachable from its current HEAD, looked up with
+    read-only git calls (else 409). A game folder that is no git repository names no commit, and the history says so;
+  - then `done`. The history says the checks are the session's own report. **Nothing is written as evidence**: the
+    agent that made a thing does not mark it proven. A commit older than the thought also passes the lookup.
+
 ## Agent ops
 
 The agent writes through the status write door (`POST /api/games/[gameId]/status/write`, `requireOperator`), as
-three more ops of `STATUS_WRITE_OPS`; pof-mcp's `poof_status_write` mirrors the list (guarded by its test) and passes
-them through, and `poof_status_guide` carries a `## Thoughts` section on how a thought run works.
+four more ops of `STATUS_WRITE_OPS`; pof-mcp's `poof_status_write` mirrors the list (guarded by its test) and passes
+them through, and `poof_status_guide` carries a `## Thoughts` section on how to work a thought.
 
 | Op | Body | Effect |
 | --- | --- | --- |
 | `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). A fit's part 0 needs `setRecipe` first (409). Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). |
 | `thoughtProgress` | `{ thoughtId, note, by? }` | A heartbeat: the note goes on the Daily run entry. No state change, no history line. |
 | `setRecipe` | `{ thoughtId, recipe, by? }` | Only on a fit thought, while part 0 is being worked; the recipe's kind must be the thought's. Stored on the thought until part 0 is approved. |
+| `finishThought` | `{ thoughtId, commit?, checks?, by? }` | Only on a `session` thought that is `applying` ("A session thought"). |
 
 `logWork` also takes an optional `thoughtId` (a run linked to a thought keeps it when an update leaves it out).
 
@@ -103,7 +155,7 @@ and `listLiveThoughts(gameId?)`.
 
 ## Files
 
-`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder. The path must be relative, without `..`, and inside the root after links are followed.
+`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder; for a `session` thought from the game folder, else from Poof's folder for the game. The path must be relative, without `..`, and inside the root after links are followed.
 
 ## Snapshot
 
@@ -115,7 +167,7 @@ current part, the reason), never their items.
 
 ## Runner
 
-`src/lib/dispatch/runner.ts` runs thoughts; `thoughtWorktree.ts`, `thoughtBrief.ts` and `apply.ts` are its parts.
+For `poof` thoughts only. `src/lib/dispatch/runner.ts` runs them; `thoughtWorktree.ts`, `thoughtBrief.ts` and `apply.ts` are its parts.
 
 - **One door.** `startThought` / `continueThought(why)` are the only entry points. The door registers the run
   synchronously (before any await), so a second call for the same thought refuses ("a turn is already running").
@@ -160,7 +212,7 @@ current part, the reason), never their items.
   cancels in the store. An apply is stopped while its checks run (the running check's processes are ended, nothing is
   merged); once the merge has begun it is refused, so merged work is never called cancelled.
 - **Restart.** `instrumentation.ts` calls `markInterruptedThoughts()` once per process: every `running`/`applying`
-  thought with no live run (all games, built-in + registered) -> `interrupted` "Poof restarted while this thought ran".
+  `poof` thought with no live run (all games, built-in + registered) -> `interrupted` "Poof restarted while this thought ran".
   An agent session can outlive Poof, so its process id and start time are stored while it runs (`gs_thoughts.pid`,
   `pid_started_at`). Before a turn, an apply or a cancel, `stopLeftoverProcess` (`leftover.ts`) stops that session.
   An id the system has given to another program (it started at another time) is left alone. A session that can not

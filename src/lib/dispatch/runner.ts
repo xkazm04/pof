@@ -8,6 +8,8 @@
  * game's main branch when green, else `stuck` with the branch and worktree kept and a problem opened; Resume applies
  * again, and the problem is settled once the merge succeeds).
  *
+ * A `session` thought (the owner's own session) never comes here: the door refuses it and the restart scan skips it.
+ *
  * The lock: a run (a chain of turns, or the apply) is registered SYNCHRONOUSLY in the door, before any await, so a
  * second door call for the same thought refuses. Every collaborator sits in `RunnerDeps`, so tests inject a fake
  * executor and an in-memory store (`setRunnerDeps`).
@@ -190,6 +192,7 @@ function admit(t: Thought, gameId: string, job: RunCtx['job'], open: ThoughtPatc
 function doorThought(gameId: string, thoughtId: string): Result<Thought, string> {
   if (runs.has(keyOf(gameId, thoughtId))) return err('a turn is already running for this thought');
   const t = deps.getThought(gameId, thoughtId);
+  if (t?.worker === 'session') return err('your own session works this thought; Poof does not run it');
   return t ? ok(t) : err(`no thought ${thoughtId} for ${gameId}`);
 }
 
@@ -286,7 +289,8 @@ export function markInterruptedThoughts(): number {
       continue;
     }
     for (const t of live) {
-      if ((t.state !== 'running' && t.state !== 'applying') || runs.has(keyOf(gameId, t.id))) continue;
+      // A session thought has no process of Poof's to lose: a restart changes nothing for it.
+      if (t.worker === 'session' || (t.state !== 'running' && t.state !== 'applying') || runs.has(keyOf(gameId, t.id))) continue;
       const p = deps.patchThought(gameId, t.id, { state: 'interrupted', reason: INTERRUPTED_REASON });
       if (p.ok) n++;
       else logger.warn(`[dispatch] could not mark ${gameId}/${t.id} interrupted: ${p.error}`);

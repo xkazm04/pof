@@ -1,5 +1,6 @@
 /**
- * Server-only: the prompt a thought's session receives on each turn (spark floor-plan-dispatch, WP2).
+ * Server-only: what a thought's worker is told (spark floor-plan-dispatch, WP2): the prompts of Poof's own run, and the
+ * brief the owner's own session reads (`buildSessionBrief`: the game's own folder, no fence, no turn budget).
  *
  * FIRST turn: who the agent is, the owner's words, the recipe (or the order to fit Poof's default to the game), the
  * current part with what it produces, how to report (`thoughtProgress`, `submitPart` through `poof_status_write`), and
@@ -30,6 +31,18 @@ export interface BriefContext {
   budget: number;
 }
 
+/** What the brief of a session thought is built from: the owner's session works in the game's own folder. */
+export type SessionBriefContext = Pick<BriefContext, 'gameId' | 'gameTitle' | 'recipe' | 'defaultRecipe'> & {
+  thought: Pick<Thought, 'id' | 'kind' | 'text' | 'title' | 'parts' | 'partIndex' | 'state' | 'reason'>;
+  /** The game's folder, when Poof knows it. */
+  gameRoot: string | null;
+  /** Poof's own folder for the game: what only helps to make it. */
+  pofDir: string;
+};
+
+/** What `partSection` reads: a run has a turn budget, a session does not (`budget` left out). */
+type PartContext = Pick<BriefContext, 'gameId' | 'gameTitle' | 'thought' | 'recipe' | 'defaultRecipe'> & { budget?: number };
+
 export type LaterTurn =
   | { kind: 'next-part' }
   | { kind: 'sent-back'; note: string }
@@ -47,20 +60,22 @@ export function isFitPart(ctx: Pick<BriefContext, 'thought' | 'recipe'>): boolea
   return ctx.thought.partIndex === 0 && part?.id === FIT_PART_ID && !recipePartFor(ctx.recipe, part);
 }
 
-function produceLine(p: RecipeProduce): string {
+function produceLine(p: RecipeProduce, paths: string): string {
   const what = p.brief ? `: ${p.brief}` : '';
   const pick = p.pick
-    ? ` Make ${p.pick} distinct variants and put them on the item as \`variants: [{ id, label, text?, image?: { path } }]\` (paths relative to this worktree); the owner picks one.`
+    ? ` Make ${p.pick} distinct variants and put them on the item as \`variants: [{ id, label, text?, image?: { path } }]\` (paths relative to ${paths}); the owner picks one.`
     : ' One proposal.';
   return `- \`${p.id}\` "${p.label}" (${p.type})${what}.${pick}`;
 }
 
-function submitLine(ctx: BriefContext, ids: string[]): string {
+function submitLine(ctx: PartContext, ids: string[]): string {
   return `When the part is ready, hand it in with \`poof_status_write { gameId: "${ctx.gameId}", op: "submitPart", thoughtId: "${ctx.thought.id}", partIndex: ${ctx.thought.partIndex}, items: [...] }\`, one item per id (${ids.map((i) => `\`${i}\``).join(', ')}), each with label, type and its content (text, image, audio, files, variants). Add \`title\` once you know a better name for the thought.`;
 }
 
 /** The current part, in full: what it produces and how to hand it in. */
-export function partSection(ctx: BriefContext): string[] {
+export function partSection(ctx: PartContext): string[] {
+  const session = ctx.budget === undefined;
+  const folder = session ? 'the game\'s folder' : 'the worktree';
   const part = ctx.thought.parts[ctx.thought.partIndex];
   if (isFitPart(ctx)) {
     const base = ctx.defaultRecipe
@@ -70,7 +85,7 @@ export function partSection(ctx: BriefContext): string[] {
       `## Part 0 of the thought: fit the recipe to ${ctx.gameTitle}`,
       'This is the first thought of its kind in this game. Fit the default recipe to the game before any other work:',
       '1. Read the game\'s files (design docs, code layout, how its checks run) so the parts, items and apply gates match this game.',
-      `2. Call \`poof_status_write { gameId: "${ctx.gameId}", op: "setRecipe", thoughtId: "${ctx.thought.id}", recipe }\` with the fitted recipe. \`apply.gates\` are shell commands run in the worktree before the merge (the game's lint and tests); all must exit 0.`,
+      `2. Call \`poof_status_write { gameId: "${ctx.gameId}", op: "setRecipe", thoughtId: "${ctx.thought.id}", recipe }\` with the fitted recipe. \`apply.gates\` are shell commands ${session ? `you run in ${folder} before you report the thought finished` : `run in ${folder} before the merge`} (the game's lint and tests); all must exit 0.`,
       `3. Then \`submitPart\` part 0 with one text item (id \`${FIT_ITEM_ID}\`, label "Recipe for this game") summarising the fitted recipe in a few lines: the parts, what each produces, which stop for review, and the gates.`,
       'Do not start the recipe\'s parts yet: the owner approves the recipe first, and Poof saves it in the game folder for the next thoughts of this kind.',
       '',
@@ -80,16 +95,16 @@ export function partSection(ctx: BriefContext): string[] {
   const rp = recipePartFor(ctx.recipe, part);
   const title = part?.title ?? rp?.title ?? `part ${ctx.thought.partIndex}`;
   const gate = (part?.gate ?? rp?.gate) === 'auto'
-    ? 'Gate auto: once you submit it, the next part starts at once.'
-    : 'Gate review: once you submit it, the run stops and the owner reviews it.';
+    ? (session ? 'Gate auto: once you submit it, the next part starts at once; the answer of submitPart carries its brief.' : 'Gate auto: once you submit it, the next part starts at once.')
+    : (session ? 'Gate review: once you submit it, stop. The owner reviews it and your inbox tells you the answer.' : 'Gate review: once you submit it, the run stops and the owner reviews it.');
   const produces = rp?.produces ?? [];
   return [
     `## Part ${ctx.thought.partIndex}: ${title}`,
     gate,
     'It produces:',
-    ...(produces.length ? produces.map(produceLine) : ['- (the recipe names no items for this part; read it again with poof_status_get)']),
+    ...(produces.length ? produces.map((p) => produceLine(p, session ? 'the folder that holds the file' : 'this worktree')) : ['- (the recipe names no items for this part; read it again with poof_status_get)']),
     submitLine(ctx, produces.length ? produces.map((p) => p.id) : ['<the part\'s item ids>']),
-    `You have ${ctx.budget} turns for this part.`,
+    ...(session ? [] : [`You have ${ctx.budget} turns for this part.`]),
   ];
 }
 
@@ -159,4 +174,70 @@ export function buildThoughtLaterPrompt(ctx: BriefContext, why: LaterTurn): stri
       return ['The owner pressed Resume. Pick the part up where it stopped.', '', ...sent, ...partSection(ctx)].join('\n');
     }
   }
+}
+
+/* ------------------------------------------------------------ the owner's own session */
+
+/** Where a session thought stands, in the order to act on it. */
+function sessionNow(ctx: SessionBriefContext): string[] {
+  const t = ctx.thought;
+  const part = t.parts[t.partIndex];
+  const note = part?.note ?? '';
+  const sent = note ? ['## The owner sent this part back. Their note', note, ''] : [];
+  const fixFirst = note.includes(APPLY_FAILED_MARK) ? ['Make the failed check pass and commit the fix. The owner reviews the part again.', ''] : [];
+  switch (t.state) {
+    case 'running':
+      return [...sent, ...fixFirst, ...partSection(ctx)];
+    case 'review':
+      return ['## Now', `Part ${t.partIndex} "${part?.title ?? ''}" waits for the owner's review. Do nothing more on this thought until your inbox says so.`];
+    case 'applying': {
+      const gates = ctx.recipe?.apply.gates ?? [];
+      return [
+        '## Now: finish it',
+        'The owner approved every part. Poof merges nothing for you:',
+        ...(gates.length
+          ? ['1. Run each check of the recipe in the game\'s folder:', ...gates.map((g) => `   - \`${g}\``)]
+          : ['1. The recipe names no checks.']),
+        '2. Commit the work on your current branch. Do not push.',
+        `3. Report it: \`poof_status_write { gameId: "${ctx.gameId}", op: "finishThought", thoughtId: "${t.id}", commit: "<git rev-parse HEAD>"${gates.length ? ', checks: [{ command, passed, output? }]' : ''} }\`.`
+        + `${gates.length ? ' Report every check with its command as written above, a failed one too: never call a check passed that you did not see pass.' : ''}`,
+        'If the game\'s folder is not a git repository, leave `commit` out.',
+      ];
+    }
+    case 'stuck':
+    case 'interrupted':
+      return ['## Now', `The thought is ${t.state}${t.reason ? `: ${t.reason}` : ''}. Wait: the owner presses Resume or sends the part back.`];
+    default:
+      return ['## Now', `The thought is ${t.state}. Stop working on it.`];
+  }
+}
+
+/** The whole brief of a session thought, as it stands now (`poof_status_get { gameId, thought }`). */
+export function buildSessionBrief(ctx: SessionBriefContext): string {
+  const t = ctx.thought;
+  const recipe = ctx.recipe && !isFitPart(ctx)
+    ? ['## The recipe', `"${ctx.recipe.title}": ${ctx.recipe.parts.map((p, i) => `${i}. ${p.title} (${p.gate})`).join('; ')}.`, ...(ctx.recipe.summary ? [ctx.recipe.summary] : []), '']
+    : [];
+  const approved = t.parts.filter((p) => p.state === 'approved');
+  const picks = approved.flatMap((p) => p.items.filter((i) => i.picked).map((i) => `- ${p.title} / ${i.label}: the owner picked \`${i.picked}\``));
+  return [
+    `# Poof thought ${t.id} - ${ctx.gameTitle}`,
+    '',
+    `The owner gave this thought to you, their own session, for the game ${ctx.gameTitle} (game id \`${ctx.gameId}\`). Kind: ${THOUGHT_KIND_LABEL[t.kind]}.`,
+    '',
+    '## The owner says',
+    t.text,
+    '',
+    ...recipe,
+    ...(approved.length ? ['## Approved so far', approved.map((p) => `${p.index}. ${p.title}`).join('; '), ...picks, ''] : []),
+    ...sessionNow(ctx),
+    '',
+    '## Where you work',
+    `- In the game's own folder${ctx.gameRoot ? ` (${ctx.gameRoot})` : ''}, on your own branch, by the repository's own rules. Your open editor and tools are yours to use.`,
+    `- A file the game uses goes in the game's folder. A file that only helps make it (a concept, a reference, a capture) goes in ${ctx.pofDir}. Give each path relative to the folder that holds the file.`,
+    '',
+    '## How you report',
+    `- At milestones: \`poof_status_write { gameId: "${ctx.gameId}", op: "thoughtProgress", thoughtId: "${t.id}", note }\` (one line, what is done and what is next).`,
+    '- You do not mark your own work proven. Hand it in and let the owner judge it.',
+  ].join('\n');
 }

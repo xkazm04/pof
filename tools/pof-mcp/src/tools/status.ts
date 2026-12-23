@@ -23,7 +23,7 @@ import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, 
 // ── Mirrors (guarded by status.test.ts) ────────────────────────────────────────────────────────────────
 
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'setStructure', 'setLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
 /** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
 export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
 /** Mirrors `AREA_STATES` in `@pof-std/contracts` `floor.ts` (an area's honesty on the Floor Plan). */
@@ -35,6 +35,8 @@ export const ASSET_MEDIA_TYPES = ['image', 'gif', 'audio', 'video', 'model'] as 
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
 export { GAME_ID_PATTERN } from './shared.js';
 /** Mirrors `DimensionId` in `@pof-std/contracts` (`<area>.<camelCaseKey>`). */
+/** Mirrors the thought id of `ThoughtSchema` (`dispatch.ts`). */
+export const THOUGHT_ID = /^t-[0-9a-f]{8}$/;
 export const DIMENSION_ID = /^[a-z][a-z0-9]{1,31}\.[a-z][A-Za-z0-9]{1,47}$/;
 export const ACK_STATES = ['applied', 'failed'] as const;
 /** The eight areas of `DEFAULT_DIMENSIONS` (`@pof-std/contracts` `dimensions.ts`), in display order. */
@@ -56,6 +58,7 @@ export const VIEW_HALL_MAX = 12;
 export const statusPaths = {
   snapshot: (g: string) => `/api/games/${g}/status`,
   write: (g: string) => `/api/games/${g}/status/write`,
+  thought: (g: string, id: string) => `/api/games/${g}/thoughts/${id}`,
   inbox: (g: string) => `/api/games/${g}/status/inbox${qs({ state: 'pending' })}`,
   ack: (g: string) => `/api/games/${g}/status/inbox/ack`,
   register: () => '/api/games',
@@ -193,6 +196,8 @@ function phraseClick(item: Rec, snap?: unknown): Rec {
     };
   }
 
+  if (item.kind === 'thought') return phraseThought(base, p, str(item.gameId) ?? str(s.gameId), id);
+
   if (item.kind === 'recheck' || item.kind === 'reviewed') {
     const catalog = str(p.catalog);
     const check = catalog ? `the judge review of catalog "${catalog}"` : `the check "${String(p.check ?? p.gate ?? '')}"${dimension ? ` (${dimension})` : ''}`;
@@ -276,6 +281,20 @@ function phraseClick(item: Rec, snap?: unknown): Rec {
     said: `The owner moved ${name} from ${String(p.from ?? '?')} to ${to}.`,
     todo: `${after} ${ALIGN}; ${ack}`,
   };
+}
+
+/** A move on a thought the owner gave this session. `applied` is Poof's own sentence about it. */
+function phraseThought(base: Rec, p: Rec, gameId: string | undefined, id: string): Rec {
+  const thought = str(p.thoughtId) ?? '';
+  const g = gameId ? `gameId: "${gameId}", ` : '';
+  const read = `call poof_status_get { ${g}thought: "${thought}" }`;
+  const ack = `Then poof_inbox_ack { ${g}id: "${id}", state: "applied", note } (this only says you read it); use state "failed" with the reason if you cannot work it, and the thought stops and asks the owner.`;
+  const todo = p.event === 'cancelled'
+    ? `Stop working on thought ${thought}: change nothing more for it. ${ack}`
+    : p.event === 'finish'
+      ? `The owner approved every part: ${read}, run the checks it lists, commit, and report with poof_status_write { op: "finishThought", thoughtId: "${thought}", commit, checks }. ${ack}`
+      : `This is work for you, in the game's own folder: ${read} for the full brief (the owner's words, the current part, how to hand it in) and do what it says. ${ack}`;
+  return { ...base, target: { thought }, event: p.event, said: `Thought ${thought}: ${String(p.applied ?? '')}.`, todo };
 }
 
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -377,11 +396,13 @@ Plan: \`{ op: "logWork", title, state: "planned", room? }\`. Start: \`{ op: "log
 Only when the game's own files give dates (no page draws them yet), set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
 
 ## Thoughts
-A thought is a piece of work the owner asks for, cut into the parts of a recipe. Your prompt names it and its current part, or \`poof_status_get\` lists it as live. Then:
-1. Work the current part only: what it \`produces\`, each item's \`brief\`. Use subagents for independent items. A \`pick: n\` item carries n \`variants: [{ id, label, text?, image? }]\`.
-2. While you work, \`{ op: "thoughtProgress", thoughtId, note }\` is the heartbeat.
-3. Part 0 "Fit the recipe": adapt Poof's default recipe to this game, store it with \`{ op: "setRecipe", thoughtId, recipe }\`, then submit it as the \`recipe\` text item.
-4. Finish with \`{ op: "submitPart", thoughtId, partIndex, items, title? }\`, one item per produced id. Then stop: the owner reviews, or Poof starts the next part. A part sent back carries the owner's note: redo it with that.
+Work the owner asks for, in recipe parts, done by YOU in the game's folder; it arrives as a \`thought\` inbox item.
+0. \`poof_status_get { gameId, thought }\` is its brief; reread after each item. Ack once read; \`failed\` only if you cannot work it.
+1. Current part only; subagents for independent items. A \`pick: n\` item carries n \`variants\`.
+2. Heartbeat: \`{ op: "thoughtProgress", thoughtId, note }\`.
+3. Part 0 "Fit the recipe": \`{ op: "setRecipe", thoughtId, recipe }\`, then submit it as the \`recipe\` text item.
+4. \`{ op: "submitPart", thoughtId, partIndex, items, title? }\`, one item per produced id. A \`review\` part waits; after \`auto\` follow the answer's \`brief\`.
+5. After the last approval: run the recipe's checks, commit (no push), \`{ op: "finishThought", thoughtId, commit, checks: [{ command, passed, output? }] }\`.
 
 ## Floor Plan structure, lore and maps
 Poof derives each game's areas (rooms) from its data. Override them with \`{ op: "setStructure", groups: [{ id, label, order }], areas: [{ id, group, label, state, symbol?, lot?, size?, source?, note? }], reason }\` after onboarding, or when the game gains or drops an area: one write carries the whole structure. \`state\` is the area's honesty: ${FLOOR_AREA_STATES.join(', ')}; an unmeasured area gets no number. Leave \`lot\` out and a new area takes the nearest free lot; nothing else moves unless you move it. \`reason\` says why, in a sentence. \`{ op: "setStructure", clear: true, reason }\` returns to the derived default.
@@ -398,7 +419,7 @@ function thoughtsSummary(t: unknown) {
   return arr(t).filter(isObj).filter((x) => !(THOUGHT_ENDED as readonly unknown[]).includes(x.state)).map((x) => {
     const part = arr(x.parts).filter(isObj).find((p) => p.index === x.partIndex);
     return {
-      id: x.id, kind: x.kind, title: x.title, state: x.state,
+      id: x.id, kind: x.kind, title: x.title, state: x.state, ...(x.worker ? { worker: x.worker } : {}),
       part: part ? { index: part.index, id: part.id, title: part.title, state: part.state } : { index: x.partIndex },
       ...(x.reason ? { reason: x.reason } : {}),
     };
@@ -564,7 +585,13 @@ const WRITE_FIELDS: Record<string, unknown> = {
     required: ['source', 'basis', 'items'],
   },
   state: { type: 'string', enum: [...WORK_STATES], description: 'logWork: the run\'s state.' },
-  thoughtId: { type: 'string', description: 'submitPart / thoughtProgress / setRecipe: the thought (t-<8 hex>) your run works. logWork: links a run to a thought.' },
+  thoughtId: { type: 'string', description: 'submitPart / thoughtProgress / setRecipe / finishThought: the thought (t-<8 hex>) you work. logWork: links a run to a thought.' },
+  commit: { type: 'string', description: 'finishThought: the commit that holds the finished work (git rev-parse HEAD in the game folder); leave out only when the folder is not a git repository.' },
+  checks: {
+    type: 'array', maxItems: 16,
+    description: 'finishThought: every check of the recipe as you ran it, { command (as the brief writes it), passed, output? (its last lines) }.',
+    items: obj({ command: STR, passed: BOOL, output: STR }, ['command', 'passed']),
+  },
   partIndex: { type: 'integer', minimum: 0, maximum: 8, description: 'submitPart: the thought\'s current part index.' },
   items: {
     type: 'array', minItems: 1, maxItems: 12,
@@ -597,10 +624,16 @@ export const STATUS_TOOLS: ToolDef[] = [
     description:
       'A bounded summary of a game\'s project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, which view targets are set (and which areas still show no room), and the owner\'s live thoughts (id, title, state, current part). '
       + 'Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). '
+      + 'Pass `thought` to read one thought in full instead: the owner\'s words, its parts and the brief to work it by. '
       + 'A game with nothing written yet answers an error "<id> has no project status yet".',
-    inputSchema: obj({ gameId: GAME_ID, dimension: DIMENSION }, ['gameId']),
+    inputSchema: obj({ gameId: GAME_ID, dimension: DIMENSION, thought: { type: 'string', description: 'A thought id (t-<8 hex>), from the inbox or the summary.' } }, ['gameId']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
+      const thought = optStr(args, 'thought');
+      if (thought !== undefined) {
+        if (!THOUGHT_ID.test(thought)) throw new Error(`"thought" must be a thought id like "t-0123abcd"; got "${thought}"`);
+        return pof.get(statusPaths.thought(gameId, thought));
+      }
       const dimension = optStr(args, 'dimension');
       if (dimension !== undefined && !DIMENSION_ID.test(dimension)) throw new Error(`"dimension" must be a decision id like "vision.pitch"; got "${dimension}"`);
       const snap = await pof.get(statusPaths.snapshot(gameId));
@@ -619,7 +652,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; '
       + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
-      + 'for a thought run: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit); '
+      + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); '
       + 'the game\'s own records: setRecords { collection, label?, one?, group?, about?, parts?, records? }, removeRecords { collection, ids | all, reason }. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
@@ -661,7 +694,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_inbox',
     annotations: readOnly('Poof status: inbox'),
     description:
-      'The owner\'s pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision or problem (`target`), and what to do next (`todo`). '
+      'The owner\'s pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision, problem or thought (`target`), and what to do next (`todo`). A `thought` click is work the owner gave you. '
       + 'Call it at the start of every turn. For each click, bring dependent decisions, problems and files into line, then settle it with poof_inbox_ack. This read never acks anything.',
     inputSchema: obj({ gameId: GAME_ID }, ['gameId']),
     example: { args: { gameId: EXAMPLE_GAME }, note: 'Read-only; an empty inbox answers pending: 0.' },
@@ -686,6 +719,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     annotations: writes('Poof status: ack a click', { idempotent: false }),
     description:
       'Settle one owner click from poof_inbox: `applied` when you brought everything into line, `failed` with the reason when you could not. '
+      + 'On a `thought` click, `applied` means only "I read it" and never changes the thought; `failed` stops the thought and shows the owner your note. '
       + 'The note is one line the owner reads in the history. A 409 means the click was already settled (by a newer click, by expiry or by an earlier ack); move on.',
     inputSchema: obj({
       gameId: GAME_ID,

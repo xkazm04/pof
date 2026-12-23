@@ -61,7 +61,7 @@ describe('thoughts routes', () => {
     expect((await createPOST(req('/thoughts', { kind: 'quest', text: 'A heist' }), ctx())).status).toBe(403);
     expect((await createPOST(req('/thoughts', { kind: 'quest', text: 'A heist' }, BROWSER), ctx())).status).toBe(403);
     expect((await createPOST(req('/thoughts', { kind: 'nope', text: '' }, gated()), ctx())).status).toBe(400);
-    const r = await createPOST(req('/thoughts', { kind: 'quest', text: 'A heist on the lantern market' }, gated()), ctx());
+    const r = await createPOST(req('/thoughts', { kind: 'quest', text: 'A heist on the lantern market', worker: 'poof' }, gated()), ctx());
     expect(r.status).toBe(200);
     const body = await json(r);
     id = (body.data?.thought as { id: string }).id;

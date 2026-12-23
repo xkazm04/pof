@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { builtInGame } from '@/lib/games/registry';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
+import { thoughtNotRead, thoughtNotWorked } from '@/lib/dispatch/thoughtUnread';
 import { homeOf, placesOf, type FileHome, type PlacesDeps } from '@/lib/floor/read/places';
 import { AssetMediaSchema } from './assetMedia';
 import {
@@ -686,8 +687,8 @@ function recordGateAction(db: Database.Database, gameId: string, at: string, kin
   return { inboxId, historyId, ...(old[0] ? { supersededId: old[0].id } : {}) };
 }
 
-/** One pending click for the agent; the still-pending clicks it replaces are settled as superseded. */
-function queueClick(db: Database.Database, gameId: string, at: string, c: { kind: InboxKind; dimension?: string; problemId?: string; payload: Record<string, unknown>; superseded: string[] }): string {
+/** One pending click for the agent; the still-pending clicks it replaces are settled as superseded. Call it inside a `run` transaction. */
+export function queueClick(db: Database.Database, gameId: string, at: string, c: { kind: InboxKind; dimension?: string; problemId?: string; payload: Record<string, unknown>; superseded: string[] }): string {
   for (const id of c.superseded) {
     db.prepare(`UPDATE gs_inbox SET state = 'failed', settled_at = ?, settled_note = ? WHERE id = ? AND state = 'pending'`).run(at, SUPERSEDED_NOTE, id);
   }
@@ -843,10 +844,15 @@ export function ackInbox(gameId: string, input: { id: string; state: 'applied' |
     }
     const r = db.prepare(`UPDATE gs_inbox SET state = ?, settled_at = ?, settled_note = ? WHERE id = ? AND state = 'pending'`).run(state, at, note ?? null, row.id);
     if (r.changes !== 1) refuse('already settled', 409);
+    const thought = row.kind === 'thought';
     touchMeta(db, gameId, at);
+    // `applied` on a thought means only "read". `failed` stops the thought.
+    if (thought && state === 'failed') thoughtNotWorked(db, row, at, note);
+    const did = thought
+      ? (state === 'applied' ? 'Read your thought message' : 'Could not work your thought')
+      : `${state === 'applied' ? 'Applied' : 'Could not apply'} your ${row.kind} click`;
     const historyId = appendHistory(db, gameId, at, {
-      who, kind: 'inbox-settled', dimension: row.dimension ?? undefined, to: state,
-      what: `${state === 'applied' ? 'Applied' : 'Could not apply'} your ${row.kind} click${note ? `: ${note}` : ''}`,
+      who, kind: 'inbox-settled', dimension: row.dimension ?? undefined, to: state, what: `${did}${note ? `: ${note}` : ''}`,
     });
     return { value: { id: row.id, state, historyId }, changed: true };
   });
@@ -870,8 +876,11 @@ export function expireInbox(now: Date, opts: WriteOpts & { gameId?: string } = {
         db.prepare(`UPDATE gs_inbox SET state = 'expired', settled_at = ?, settled_note = 'expired' WHERE id = ? AND state = 'pending'`).run(at, r.id);
         appendHistory(db, r.game_id, at, {
           who: 'Poof', kind: 'inbox-expired', dimension: r.dimension ?? undefined,
-          what: `Your ${r.kind} click from ${r.created_at.slice(0, 10)} expired before Claude Code read it`,
+          what: r.kind === 'thought'
+            ? `A thought message from ${r.created_at.slice(0, 10)} expired before your session read it`
+            : `Your ${r.kind} click from ${r.created_at.slice(0, 10)} expired before Claude Code read it`,
         });
+        if (r.kind === 'thought') thoughtNotRead(db, r, at, INBOX_TTL_MS / 86_400_000);
       }
       return due;
     })();

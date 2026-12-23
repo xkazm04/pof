@@ -495,3 +495,17 @@ test('a note the owner typed beside a click reaches the agent, and an ask answer
   assert.equal(words.said, 'The owner answered problem p-build "Build is red": "The old roof".');
   assert.match(String(words.todo), /op: "fixProblem", id: "p-build"/);
 });
+
+test('a thought click sends the session to its full brief; finish and cancel say what to do', async () => {
+  const click = (event: string) => phraseInboxItem({ id: 'ib-9', gameId: 'demo', kind: 'thought', payload: { thoughtId: 't-0123abcd', event, applied: 'Sent a thought to your session: a heist' } });
+  const sent = click('sent');
+  assert.match(String(sent.said), /Thought t-0123abcd: Sent a thought to your session: a heist/);
+  assert.match(String(sent.todo), /poof_status_get \{ gameId: "demo", thought: "t-0123abcd" \}/);
+  assert.match(String(click('finish').todo), /finishThought/);
+  assert.match(String(click('cancelled').todo), /^Stop working/);
+
+  const { pof, calls } = mock();
+  await tool('poof_status_get').handler({ gameId: 'demo', thought: 't-0123abcd' }, pof);
+  assert.deepEqual(calls, [{ method: 'get', path: '/api/games/demo/thoughts/t-0123abcd' }]);
+  await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', thought: '../x' }, pof), /"thought" must be a thought id/);
+});

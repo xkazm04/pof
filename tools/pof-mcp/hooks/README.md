@@ -6,6 +6,10 @@ Poof cannot start a turn in your own Claude Code session. When you click an opti
 lands at once and waits in the game's **inbox**. This `UserPromptSubmit` hook adds the pending clicks to your next
 message, so the agent processes them (`poof_inbox`) and acks them (`poof_inbox_ack`) before anything else.
 
+A **thought** you give your own session arrives the same way (kind `thought`): the hook names it and the call that reads
+its brief (`poof_status_get { gameId, thought }`, or `GET /api/games/<id>/thoughts/<thought id>`). Every later move on
+it (approved, sent back, resumed, cancelled, finish) is another item; only the newest one per thought waits.
+
 A new round you ask for in the Hall waits as a **Studio request**. The hook reads those too, and names the tools that
 serve them (`pof_decide_requests`, `pof_decide_add_round`, `pof_decide_request_done`).
 

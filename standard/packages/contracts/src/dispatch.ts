@@ -1,7 +1,9 @@
 /**
- * Thoughts: the owner's directions sent from the Floor Plan, worked by an agent Poof starts (spark floor-plan-dispatch,
+ * Thoughts: the owner's directions sent from the Floor Plan, worked by an agent (spark floor-plan-dispatch,
  * 2026-12-19). A thought follows a RECIPE (data, never code): ordered parts, each ending in the owner's review or
- * running on by itself, then an apply step that merges the result into the game after the game's own checks.
+ * running on by itself, then an end that depends on its WORKER (2026-12-23): the owner's own Claude Code session (the
+ * default) runs the recipe's checks, commits in the game's folder and reports with `finishThought`; Poof's hidden run
+ * merges its branch after the checks.
  *
  *  - `RecipeSchema` (`pof.recipe/1`): Poof ships defaults per kind (`standard/knowhow/recipes/<kind>.json`); the first
  *    thought of a kind in a game makes the agent FIT the default to the game, shown to the owner as part 0, and the
@@ -11,8 +13,8 @@
  *  - Every value Poof derives (counts, what waits on the owner) is derived; an absent value is an omitted key.
  *
  * Owner moves arrive through `POST /api/games/[gameId]/thoughts` (create) and `.../thoughts/[id]/{review,cancel,resume}`;
- * the agent writes through the status write door (`submitPart`, `thoughtProgress`, `setRecipe`). A thought's files
- * (pictures, audio) are served from its worktree by `GET .../thoughts/[id]/file?path=` until the merge.
+ * the agent writes through the status write door (`submitPart`, `thoughtProgress`, `setRecipe`, `finishThought`). A
+ * thought's files (pictures, audio) are served by `GET .../thoughts/[id]/file?path=`.
  */
 import { z } from 'zod';
 import { IsoTime } from './common.ts';
@@ -93,6 +95,11 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 
 /* ------------------------------------------------------------ thoughts */
 
+/** Who works a thought: the owner's own Claude Code session, or a run Poof starts in its own worktree. */
+export const THOUGHT_WORKERS = ['session', 'poof'] as const;
+export const ThoughtWorkerSchema = z.enum(THOUGHT_WORKERS);
+export type ThoughtWorker = z.infer<typeof ThoughtWorkerSchema>;
+
 export const THOUGHT_STATES = ['running', 'review', 'stuck', 'interrupted', 'applying', 'done', 'failed', 'cancelled'] as const;
 export const ThoughtStateSchema = z.enum(THOUGHT_STATES);
 export type ThoughtState = z.infer<typeof ThoughtStateSchema>;
@@ -151,6 +158,8 @@ export type ThoughtPart = z.infer<typeof ThoughtPartSchema>;
 export const ThoughtSchema = z.strictObject({
   id: z.string().regex(/^t-[0-9a-f]{8}$/, 'must be t-<8 hex>'),
   kind: ThoughtKindSchema,
+  /** Left out by a reader that does not know it: then `poof`, the only worker there was. */
+  worker: ThoughtWorkerSchema.optional(),
   /** The owner's words, as sent. */
   text: Short(4000),
   /** A short title (the agent's, else the first words of `text`). */
@@ -181,8 +190,9 @@ export const THOUGHT_MAX = 40;
 export const CreateThoughtBodySchema = z.strictObject({
   kind: ThoughtKindSchema,
   text: Short(4000),
+  worker: ThoughtWorkerSchema.default('session'),
 });
-export type CreateThoughtBody = z.infer<typeof CreateThoughtBodySchema>;
+export type CreateThoughtBody = z.input<typeof CreateThoughtBodySchema>;
 
 export const REVIEW_ACTIONS = ['approve', 'send-back', 'pick'] as const;
 export const ReviewThoughtBodySchema = z.strictObject({
@@ -225,3 +235,44 @@ export const SetRecipeBodySchema = z.strictObject({
   by: Short(80).optional(),
 });
 export type SetRecipeBody = z.infer<typeof SetRecipeBodySchema>;
+
+/** One check of the recipe as the session ran it. Its own report: Poof does not run it and never calls it proof. */
+export const ThoughtCheckSchema = z.strictObject({
+  command: Short(240),
+  passed: z.boolean(),
+  output: Short(8000).optional(),
+});
+export type ThoughtCheck = z.infer<typeof ThoughtCheckSchema>;
+
+/**
+ * `finishThought`: a session thought's end. `commit` is looked up read-only in the game's repository (it must be
+ * reachable from HEAD); left out only when there is none to name. Every check the recipe names is reported.
+ */
+export const FinishThoughtBodySchema = z.strictObject({
+  thoughtId: ThoughtSchema.shape.id,
+  commit: z.string().regex(/^[0-9a-fA-F]{7,64}$/, 'must be a commit id (7 to 64 hex characters)').optional(),
+  checks: z.array(ThoughtCheckSchema).max(16).optional(),
+  by: Short(80).optional(),
+});
+export type FinishThoughtBody = z.infer<typeof FinishThoughtBodySchema>;
+
+/* ------------------------------------------------------------ what a session is told (the inbox) */
+
+/**
+ * Why a `thought` inbox item was queued. `picked` is not queued today: a pick changes nothing for the session until the
+ * part is approved, and the brief carries it then.
+ */
+export const THOUGHT_EVENTS = ['sent', 'approved', 'sent-back', 'picked', 'resumed', 'cancelled', 'finish'] as const;
+export const ThoughtEventSchema = z.enum(THOUGHT_EVENTS);
+export type ThoughtEvent = z.infer<typeof ThoughtEventSchema>;
+
+/** The payload of an inbox item of kind `thought`. */
+export const ThoughtClickSchema = z.strictObject({
+  thoughtId: ThoughtSchema.shape.id,
+  event: ThoughtEventSchema,
+  /** One plain sentence: what happened. */
+  applied: Short(400),
+  /** The owner's words with it (a send-back). */
+  note: Short(2000).optional(),
+});
+export type ThoughtClick = z.infer<typeof ThoughtClickSchema>;

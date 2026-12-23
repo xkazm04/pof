@@ -65,7 +65,7 @@ It adds missing columns, and moves rows to the current decision ids:
 | `decidedBy` | `you \| <person name> \| Claude Code` |
 | Problem `severity` | `blocked \| attention` |
 | Problem `status` | `open \| fixed` |
-| Inbox `kind` | `answer \| decide-for-me \| move \| recheck \| reviewed` |
+| Inbox `kind` | `answer \| decide-for-me \| move \| recheck \| reviewed \| thought` |
 | Inbox `state` | `pending \| applied \| expired \| failed` |
 | Area `status` | `na \| blocked \| attention \| asked \| done \| waiting \| partial` |
 | Area id | `vision \| play \| story \| systems \| look \| tech \| ship \| rights` |
@@ -96,7 +96,7 @@ refused with the reason it left.
 | `setStructure` | `{ groups, areas, reason, by? }` or `{ clear: true, reason }` | `floorWrites.ts`: the plan's area structure (`pof.floor-structure/1`) replacing the derived default, whole; `clear` returns to the default; history kind `structure-set` |
 | `setLore` | the `pof.lore/1` document (the body), `by?` | `floorWrites.ts`: the lore document, whole (the codex room and the Stripboard read it); history kind `lore-set` |
 | `setSurvey` | `{ items: [...] }` (`pof.survey/1`), `by?` | `floorWrites.ts`: the map captures, whole; every `file` must exist in the game root or `~/.pof/games/<id>/`; history kind `survey-set` |
-| `submitPart`, `thoughtProgress`, `setRecipe` | see [dispatch.md](dispatch.md) | an agent's report on a thought |
+| `submitPart`, `thoughtProgress`, `setRecipe`, `finishThought` | see [dispatch.md](dispatch.md) | an agent's report on a thought |
 | `recordMetric` | `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` | `productionWrites.ts`: one tech indicator as just measured, stored in the production's `metrics`. A new id needs `label` and `kind` (stack, perf, size, quality); a known id keeps what is not given and its previous numeric value moves into `history` (last `METRIC_HISTORY_MAX` = 30). A history line (`production-set`) only on the first record and when the indicator crosses its target |
 
 ## The game's own records
@@ -174,6 +174,10 @@ facts themselves. An agent has no reason to write one today.
    - `move` + dimension + `value` in `open | confirmed | locked | na`: the owner moves the decision. Confirming a
      proposed decision makes its draft the answer, also when an earlier answer is still stored. `draft` is the text the
      owner read: when the stored draft is another one the click is refused (409) and nothing is changed.
+   - Kind `thought` is not a click the page posts: Poof queues it when the owner moves a thought their own session
+     works (payload `{ thoughtId, event, applied, note? }`, [dispatch.md](dispatch.md) "A session thought"). One pending
+     item per thought; it never replaces a decision or problem click, nor one of another thought. An ack `applied` only
+     says it was read.
 3. `status.changed` reaches the page over SSE; it re-reads the snapshot.
 4. On the owner's next chat message the agent reads `GET .../status/inbox?state=pending`, acts, and settles each item
    with `POST .../status/inbox/ack` `{ id, state: applied | failed, note }`. An item that is already settled is never
@@ -183,7 +187,8 @@ facts themselves. An agent has no reason to write one today.
    which sets `dismissed_at`, adds a history line and makes no inbox item. Only a failed item of that game can be
    dismissed (404 unknown, 409 another state); a second dismissal changes nothing.
 5. `expireInbox(now)` is a **write**: overdue pending items become `expired` with a history line. The snapshot, the
-   inbox list and every ack run it first, so an expired click can never be acked back to life.
+   inbox list and every ack run it first, so an expired click can never be acked back to life. An expired `thought`
+   item that no agent acted on since also moves its thought to `interrupted`, in the same transaction.
 
 ## The snapshot rules
 
@@ -219,6 +224,7 @@ facts themselves. An agent has no reason to write one today.
 | POST | `/api/games/[gameId]/status/write` | `requireOperator`; the game resolves (`resolveGame`) | `{ op, ... }` as above |
 | GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items: InboxItem[] }`, oldest first |
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }` |
+| GET | `/api/games/[gameId]/thoughts/[id]` | `requireOperator` | `{ thought, brief? }` ([dispatch.md](dispatch.md)) |
 | GET | `/api/games/[gameId]/records` | - | the game's collections with their parts and counts; `?collection=<id>&from=<n>` a page of 200 records with the state of each part, and `next`; `&id=<record>` one record in full |
 | GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one picture, sound, video or 3D model from the game root or `~/.pof/games/<id>/`, Range supported. Limits: 64 MB, a model 128 MB, a video 4 GB. `&w=<width>` answers with a small WebP, of a video with a still of it (404 when none can be made, never the video) (`serveMedia`, `src/lib/floor/read/media.ts`) |
 | GET | `/api/games/[gameId]/floor` | - | `FloorL0`: the plan (derived areas + the `setStructure` override, the Hall's figures) |
@@ -248,7 +254,7 @@ It mirrors the lists it names (write ops, decision actions, area ids, the game i
 |---|---|---|
 | `poof_status_guide` | none | how to onboard a game and keep it current, as instructions to the agent |
 | `poof_game_register {root}` | `POST /api/games` | registers the folder holding `pof.game.json` |
-| `poof_status_get {gameId, dimension?}` | `GET .../status` | a bounded summary: no decision map, no history, no view blocks (only `views: { targets, roomsMissing }`), lists capped at 40 with the rest counted; `dimension` returns one decision in full |
+| `poof_status_get {gameId, dimension?, thought?}` | `GET .../status`; `thought`: `GET .../thoughts/<id>` | a bounded summary: no decision map, no history, no view blocks (only `views: { targets, roomsMissing }`), lists capped at 40 with the rest counted; `dimension` returns one decision in full, `thought` one thought with its brief |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
 | `poof_records_get {gameId, collection?, id?, from?}` | `GET .../records` | none: the agent reads what is stored before it changes it |
 | `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click phrased as `said` + `todo`, the owner's note in `said`; never acks |

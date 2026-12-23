@@ -264,3 +264,11 @@ test('one read failing never hides the other', async () => {
   assert.equal(neither.ctx.split('\n').length, 1);
   assert.match(neither.ctx, /clicks and the owner's Studio requests/);
 });
+
+test('a thought click names the thought and the call that reads it', async () => {
+  const mod = await import(pathToFileURL(HOOK).href);
+  const text = mod.contextFor('demo', [{ id: 'ib-1', kind: 'thought', createdAt: 'now', payload: { thoughtId: 't-0123abcd', event: 'sent', applied: 'Sent a thought to your session: a heist' } }]);
+  assert.match(text, /thought on thought t-0123abcd/);
+  assert.match(text, /poof_status_get \{ gameId: "demo", thought: "<thought id>" \}/);
+  assert.doesNotMatch(text, /more \(poof_inbox/);
+});

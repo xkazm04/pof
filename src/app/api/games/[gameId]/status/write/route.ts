@@ -15,6 +15,7 @@
  *  - `submitPart`     `{ thoughtId, partIndex, items, title?, by? }` (a thought's current part; `@/lib/dispatch/thoughtStore`)
  *  - `thoughtProgress` `{ thoughtId, note, by? }` (a heartbeat while a part runs)
  *  - `setRecipe`      `{ thoughtId, recipe, by? }` (the recipe fitted to the game, part 0 of a fit)
+ *  - `finishThought`  `{ thoughtId, commit?, checks?, by? }` (a session thought's end; `@/lib/dispatch/sessionFinish`)
  *  - `setStructure`   `pof.floor-structure/1` `{ groups, areas, reason, by? }` or `{ clear: true, reason, by? }` (the Floor Plan's areas)
  *  - `setLore`        `pof.lore/1` `{ asOf, facetKeys, counts, characters, places, timeline, ..., by? }` (the Codex / lore room)
  *  - `setSurvey`      `pof.survey/1` `{ items: [{ l1, file, boundsM, ... }], by? }` (zone and arena map captures)
@@ -33,14 +34,16 @@ import {
 } from '@/lib/game-status/writes';
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
+import { sessionBrief } from '@/lib/dispatch/sessionBrief';
+import { finishThought } from '@/lib/dispatch/sessionFinish';
 import { setLore, setStructure, setSurvey } from '@/lib/game-status/floorWrites';
 import { removeRecords, setRecords } from '@/lib/game-status/records';
 import { withMeasuredMedia } from '@/lib/game-status/mediaFacts';
-import type { SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
+import type { FinishThoughtBody, SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'setStructure', 'setLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -60,9 +63,15 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setProduction: (g, b) => setProduction(g, b as ProductionInput),
   logWork: (g, b) => logWork(g, b as unknown as WorkInput),
   recordMetric: (g, b) => recordMetric(g, b as unknown as MetricInput),
-  submitPart: (g, b) => submitPart(g, b as unknown as SubmitPartBody),
+  // A session thought whose part runs on by itself gets the next part's brief in the same answer.
+  submitPart: (g, b) => {
+    const r = submitPart(g, b as unknown as SubmitPartBody);
+    const brief = r.ok && r.data.next === 'continue' ? sessionBrief(g, r.data.thought.id) : undefined;
+    return r.ok && brief ? { ...r, data: { ...r.data, brief } } : r;
+  },
   thoughtProgress: (g, b) => thoughtProgress(g, b as unknown as ThoughtProgressBody),
   setRecipe: (g, b) => setRecipe(g, b as unknown as SetRecipeBody),
+  finishThought: (g, b) => finishThought(g, b as unknown as FinishThoughtBody),
   setStructure: (g, b) => setStructure(g, b),
   setLore: (g, b) => setLore(g, b),
   setSurvey: (g, b) => setSurvey(g, b),

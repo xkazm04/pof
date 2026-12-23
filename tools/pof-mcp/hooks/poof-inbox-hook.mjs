@@ -69,8 +69,9 @@ function oneLine(v, max = 160) {
 }
 
 function describe(item) {
-  const target = item.problemId ? `problem ${item.problemId}` : item.dimension ? `decision ${item.dimension}` : 'the game';
   const p = item.payload && typeof item.payload === 'object' ? item.payload : {};
+  const target = item.kind === 'thought' ? `thought ${oneLine(p.thoughtId, 20)}`
+    : item.problemId ? `problem ${item.problemId}` : item.dimension ? `decision ${item.dimension}` : 'the game';
   const what = p.applied ?? (p.choice ? `Chose: ${p.choice}` : p.value ? `Answered: ${p.value}` : item.kind);
   const note = p.note ? ` · owner's note: ${oneLine(p.note)}` : '';
   return `- id ${item.id} · ${item.kind} on ${target} · ${oneLine(what)}${note} · at ${item.createdAt}`;
@@ -87,8 +88,14 @@ export function contextFor(gameId, items, origin = DEFAULT_ORIGIN, maxChars = MA
     + `poof_inbox_ack { gameId: "${gameId}", id, state: "applied" | "failed", note }. `
     + `Without the poof_* tools, use HTTP: GET ${base}?state=pending, then POST ${base}/ack with JSON { id, state, note }. `
     + 'This hook never acks anything.';
-  const lines = [head, 'Pending clicks, oldest first:'];
-  let len = head.length;
+  // A thought is work handed to this session, not an answer to apply: say where its brief is.
+  const thoughts = items.some((i) => i.kind === 'thought')
+    ? `A "thought" click is work the owner gave you: read it in full with poof_status_get { gameId: "${gameId}", thought: "<thought id>" } `
+      + `(HTTP: GET ${origin}/api/games/${gameId}/thoughts/<thought id>) and do what its brief says.`
+    : '';
+  const lines = [head, ...(thoughts ? [thoughts] : []), 'Pending clicks, oldest first:'];
+  const fixed = lines.length;
+  let len = lines.join('\n').length;
   const shown = items.slice(0, MAX_ITEMS);
   for (const it of shown) {
     const l = describe(it);
@@ -96,7 +103,7 @@ export function contextFor(gameId, items, origin = DEFAULT_ORIGIN, maxChars = MA
     lines.push(l);
     len += l.length + 1;
   }
-  const left = items.length - (lines.length - 2);
+  const left = items.length - (lines.length - fixed);
   if (left > 0) lines.push(`- …and ${left} more (poof_inbox lists them all).`);
   return lines.join('\n');
 }

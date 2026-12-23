@@ -1,8 +1,9 @@
 /**
- * `POST /api/games/[gameId]/thoughts` `{ kind, text }` - HUMAN GATED (the Floor Plan's page token, `statusGateRefusal`,
+ * `POST /api/games/[gameId]/thoughts` `{ kind, text, worker? }` - HUMAN GATED (the Floor Plan's page token, `statusGateRefusal`,
  * like `.../status/actions`): the owner sends a thought. `createThought` writes the thought, its parts and its Daily
- * run entry in one transaction; then the runner starts its first part (`startThought`). A runner that refuses does
- * not undo the thought: the answer carries `runner: "<why>"` and the thought waits for Resume.
+ * run entry in one transaction. `worker` `session` (the default) is the owner's own Claude Code session: the thought
+ * waits in the inbox and nothing is started. `poof` has the runner start its first part (`startThought`). A runner that
+ * refuses does not undo the thought: the answer carries `runner: "<why>"` and the thought waits for Resume.
  * Answers `{ thought, runner? }`.
  */
 import type { NextRequest } from 'next/server';
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!body.ok) return apiError(issuesText('', body.issues), 400);
     const r = createThought(gameId, body.value);
     if (!r.ok) return apiError(r.error, r.status);
+    if (r.data.thought.worker === 'session') return apiSuccess({ thought: r.data.thought });
     ensurePofMcpConfig(getOriginFromRequest(req)); // the run's tools call back to the address the owner is on
     const started = startThought(gameId, r.data.thought.id);
     return apiSuccess({ thought: r.data.thought, ...(started.ok ? {} : { runner: started.error }) });

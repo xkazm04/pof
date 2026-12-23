@@ -13,15 +13,18 @@
  *    `thought-*` history lines in the owner's words instead.
  *  - A thought stuck in apply (a red check, a commit or merge failure) lets the owner send the last approved part back.
  *  - A part's turn count (`turns`) resets when the thought moves to another part or the part is sent back.
+ *  - A `session` thought is worked by the owner's own Claude Code session: every move it must know of is queued in the
+ *    inbox in the SAME transaction (`queueThought`), and it ends by the session's own report (`finishSessionThought`).
+ *    The other writer of these tables is `thoughtUnread.ts` (an item that expired or could not be worked).
  */
 import { randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import type { z } from 'zod';
 import {
   CreateThoughtBodySchema, DECIDED_BY_OWNER, RECIPE_DEFAULT_BUDGET, RecipeSchema, ReviewThoughtBodySchema, SetRecipeBodySchema,
-  SubmitPartBodySchema, THOUGHT_ENDED, THOUGHT_KIND_ROOM, THOUGHT_MAX, THOUGHT_WINDOW_MS, ThoughtProgressBodySchema,
+  FinishThoughtBodySchema, SubmitPartBodySchema, THOUGHT_ENDED, THOUGHT_KIND_ROOM, THOUGHT_MAX, THOUGHT_WINDOW_MS, ThoughtProgressBodySchema,
   ThoughtSchema, runParse,
-  type CreateThoughtBody, type PartState, type Recipe, type RecipePart, type ReviewThoughtBody, type SetRecipeBody,
+  type CreateThoughtBody, type FinishThoughtBody, type PartState, type Recipe, type RecipePart, type ReviewThoughtBody, type SetRecipeBody,
   type SubmitPartBody, type Thought, type ThoughtItem, type ThoughtPart, type ThoughtProgressBody, type ThoughtState,
   type WorkState,
 } from '@pof-std/contracts';
@@ -30,7 +33,8 @@ import { writeWork } from '@/lib/game-status/productionWrites';
 import { ensureStatusTables, getStatusDb, type ThoughtPartRow, type ThoughtRow } from '@/lib/game-status/statusDb';
 import { gameRecipe, saveGameRecipe } from '@/lib/dispatch/recipes';
 import type { RunProcess } from '@/lib/dispatch/leftover';
-import { APPLY_FAILED_MARK, applyStopOf } from '@/lib/dispatch/apply';
+import { APPLY_FAILED_MARK, applyStopOf, boundedReason } from '@/lib/dispatch/apply';
+import { queueThought } from '@/lib/dispatch/thoughtInbox';
 
 /** What happens after a write, for the caller to hand to the runner. */
 export type NextStep = 'wait' | 'continue' | 'apply' | 'none';
@@ -109,7 +113,7 @@ function toPart(p: ThoughtPartRow): ThoughtPart {
 /** The wire shape; `undefined` when a stored row no longer parses (skipped, never fatal). */
 function toThought(row: ThoughtRow, parts: ThoughtPartRow[]): Thought | undefined {
   const t = ThoughtSchema.safeParse({
-    id: row.id, kind: row.kind, text: row.text, title: row.title, room: row.room, state: row.state,
+    id: row.id, kind: row.kind, worker: row.worker, text: row.text, title: row.title, room: row.room, state: row.state,
     parts: parts.map(toPart), partIndex: row.part_index,
     ...(row.reason ? { reason: row.reason } : {}), ...(row.branch ? { branch: row.branch } : {}),
     workRunId: row.work_run_id, createdAt: row.created_at, updatedAt: row.updated_at,
@@ -177,12 +181,18 @@ function mirror(db: Database.Database, gameId: string, row: ThoughtRow, state: T
   writeWork(db, gameId, at, { id: row.work_run_id, state: WORK_MIRROR[state], note: note.slice(0, 400) }, { history: false });
 }
 
+/** The Daily run note of a session thought that waits for its finish report. */
+const FINISHING = 'Finishing: your session runs the checks and commits';
+
 /** The stored part note's limit (`ThoughtPartSchema.note`). */
 const PART_NOTE_MAX = 2000;
 
 /** Send-back outside a review: only the last approved part of a thought whose apply stopped on its own work. */
 function checkSendBackAfterApply(row: ThoughtRow, parts: ThoughtPartRow[], partIndex: number): void {
-  if (row.state === 'applying') refuse('the checks and the merge are running now; wait for them to end', 409);
+  if (row.state === 'applying') {
+    refuse(row.worker === 'session' ? 'your session is finishing this thought now; wait for its report'
+      : 'the checks and the merge are running now; wait for them to end', 409);
+  }
   const last = parts[parts.length - 1];
   if (partIndex !== row.part_index || row.part_index !== last?.idx || last.state !== 'approved' || !applyStopOf(row.reason)) {
     refuse('sending a part back does not help with why this thought is stuck; do what the reason says, then press Resume', 409);
@@ -206,14 +216,16 @@ export function createThought(gameId: string, body: CreateThoughtBody, opts: Wri
     const title = titleOf(b.text);
     const room = recipe?.room ?? THOUGHT_KIND_ROOM[b.kind];
     const work = writeWork(db, gameId, at, {
-      title, state: 'running', room, by: DECIDED_BY_OWNER, thoughtId: id, note: `Working on: ${specs[0].title}`,
+      title, state: 'running', room, by: DECIDED_BY_OWNER, thoughtId: id,
+      note: b.worker === 'session' ? `Sent to your session: ${specs[0].title}` : `Working on: ${specs[0].title}`,
     }, { history: false });
     db.prepare(`INSERT INTO gs_thoughts (game_id, id, kind, text, title, room, state, part_index, reason, branch, work_run_id,
-      fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'running', 0, NULL, NULL, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL)`)
-      .run(gameId, id, b.kind, b.text.trim(), title, room, work.value.id, recipe ? 0 : 1, recipe ? JSON.stringify(recipe) : null, at, at);
+      fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at, worker)
+      VALUES (?, ?, ?, ?, ?, ?, 'running', 0, NULL, NULL, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL, ?)`)
+      .run(gameId, id, b.kind, b.text.trim(), title, room, work.value.id, recipe ? 0 : 1, recipe ? JSON.stringify(recipe) : null, at, at, b.worker);
     specs.forEach((s, i) => insertPart(db, gameId, id, i, s, i === 0 ? 'running' : 'todo', at));
     appendHistory(db, gameId, at, { who: DECIDED_BY_OWNER, kind: 'thought-sent', to: 'running', what: `Thought sent: ${title}` });
+    queueThought(db, { game_id: gameId, id, worker: b.worker }, at, 'sent', `Sent a thought to your session: ${title}`);
     return { value: { thought: assemble(db, gameId, id) }, changed: true };
   });
 }
@@ -291,6 +303,7 @@ export function reviewThought(gameId: string, id: string, body: ReviewThoughtBod
       setRow(db, row, { state: 'running', turns: 0, reason: null }, at);
       mirror(db, gameId, row, 'running', `Redoing ${part.title}: ${note}`, at);
       appendHistory(db, gameId, at, { who: you, kind: 'thought-reviewed', from: part.state, to: 'sent-back', what: `You sent back ${part.title}: ${note}` });
+      queueThought(db, row, at, 'sent-back', `Sent ${part.title} back: ${row.title}`, note);
       return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
     }
 
@@ -316,10 +329,12 @@ export function reviewThought(gameId: string, id: string, body: ReviewThoughtBod
       setRow(db, row, { state: 'running', part_index: nextIndex, turns: 0, reason: null, room }, at);
       const nextTitle = partRows(db, gameId, row.id).find((p) => p.idx === nextIndex)?.title ?? '';
       mirror(db, gameId, row, 'running', `Working on: ${nextTitle}`, at);
+      queueThought(db, row, at, 'approved', `Approved ${part.title}, next is ${nextTitle}: ${row.title}`);
       return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
     }
     setRow(db, row, { state: 'applying', reason: null }, at);
-    mirror(db, gameId, row, 'applying', 'Applying: running the checks and merging', at);
+    mirror(db, gameId, row, 'applying', row.worker === 'session' ? FINISHING : 'Applying: running the checks and merging', at);
+    queueThought(db, row, at, 'finish', `Approved the last part, now finish it: ${row.title}`);
     return { value: { thought: assemble(db, gameId, row.id), next: 'apply' as NextStep }, changed: true };
   });
 }
@@ -331,7 +346,92 @@ export function cancelThought(gameId: string, id: string, opts: WriteOpts = {}):
     setRow(db, row, { state: 'cancelled' }, at);
     mirror(db, gameId, row, 'cancelled', 'Cancelled by you', at);
     appendHistory(db, gameId, at, { who: DECIDED_BY_OWNER, kind: 'thought-ended', from: row.state, to: 'cancelled', what: `Thought cancelled: ${row.title}` });
+    queueThought(db, row, at, 'cancelled', `Cancelled, stop working on it: ${row.title}`);
     return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+  });
+}
+
+/**
+ * Resume on a stuck or interrupted SESSION thought: running again, or applying when its last part is approved, and the
+ * session is told. A `poof` thought resumes through the runner.
+ */
+export function resumeSessionThought(gameId: string, id: string, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  return run(gameId, opts, (db, at) => {
+    const row = mustRow(db, gameId, id);
+    if (row.worker !== 'session') refuse(`thought ${row.id} is worked by Poof's own run`, 409);
+    if (row.state !== 'stuck' && row.state !== 'interrupted') refuse(`only a stuck or interrupted thought can be resumed (this one is ${row.state})`, 409);
+    const parts = partRows(db, gameId, row.id);
+    const part = parts.find((p) => p.idx === row.part_index);
+    const finishing = row.part_index === parts[parts.length - 1]?.idx && part?.state === 'approved';
+    const state: ThoughtState = finishing ? 'applying' : 'running';
+    if (!finishing) setPart(db, gameId, row.id, row.part_index, { state: 'running' }, at);
+    setRow(db, row, { state, reason: null }, at);
+    mirror(db, gameId, row, state, finishing ? FINISHING : `Waiting for your session: ${part?.title ?? ''}`, at);
+    appendHistory(db, gameId, at, { who: DECIDED_BY_OWNER, kind: 'thought-reviewed', from: row.state, to: state, what: `You resumed: ${row.title}` });
+    queueThought(db, row, at, 'resumed', `Resumed: ${row.title}`);
+    return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+  });
+}
+
+/** What the read-only look at the game's repository found for a finish report (`sessionFinish.ts`). */
+export interface FinishedCommit {
+  /** The commit reachable from HEAD; null when the folder is not a git repository, or a check failed. */
+  commit: string | null;
+}
+
+const shortCommand = (c: string) => (c.length > 120 ? `${c.slice(0, 117)}...` : c);
+
+/**
+ * A session thought's end (`finishThought`), after `sessionFinish.ts` looked at the repository. Every check of the
+ * recipe must be reported. A failed one stops the thought (`stuck`, a reason `applyStopOf` reads as `gate`); all passed
+ * is `done`. The checks are the session's own report: the history says so, and no evidence is written.
+ */
+export function finishSessionThought(gameId: string, body: FinishThoughtBody, found: FinishedCommit, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  return run(gameId, opts, (db, at) => {
+    const b = parsed(FinishThoughtBodySchema, body);
+    const who = byOf(b.by);
+    const row = finishableRow(db, gameId, b.thoughtId);
+    const checks = b.checks ?? [];
+    const failed = checks.find((c) => !c.passed);
+    if (failed) {
+      const head = `gate \`${shortCommand(failed.command)}\` failed in your session`;
+      const reason = boundedReason(head, failed.output ?? '', 'Resume asks the session again, or send the last part back with a note');
+      setRow(db, row, { state: 'stuck', reason }, at);
+      mirror(db, gameId, row, 'stuck', reason, at);
+      appendHistory(db, gameId, at, { who, kind: 'thought-part', from: row.state, to: 'stuck', what: `Thought stuck, it needs you: ${row.title} (${reason})` });
+      return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+    }
+    const named = found.commit ? `Commit ${found.commit.slice(0, 12)} is in the game.` : 'No commit could be named.';
+    const ran = checks.length
+      ? `Checks as the session reported them, not run by Poof: ${checks.map((c) => `\`${shortCommand(c.command)}\` passed`).join(', ')}.`
+      : 'The recipe names no checks.';
+    setRow(db, row, { state: 'done', reason: null }, at);
+    mirror(db, gameId, row, 'done', `Finished by your session. ${named}`, at);
+    appendHistory(db, gameId, at, { who, kind: 'thought-ended', from: row.state, to: 'done', what: `Thought finished: ${row.title}. ${named} ${ran}` });
+    return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+  });
+}
+
+/** The session thought a finish report may end: approved to the last part, with every recipe check reported. */
+function finishableRow(db: Database.Database, gameId: string, thoughtId: string): ThoughtRow {
+  const row = mustRow(db, gameId, thoughtId);
+  mustLive(row);
+  if (row.worker !== 'session') refuse(`thought ${row.id} is worked by Poof's own run, which finishes it itself`, 409);
+  if (row.state !== 'applying') refuse(`thought ${row.id} is ${row.state}; finishThought is for after the owner approved the last part`, 409);
+  return row;
+}
+
+/** A read before the git look: refuses what no commit could make finishable, and names the checks still unreported. */
+export function finishRefusal(gameId: string, body: FinishThoughtBody, opts: WriteOpts = {}): WriteResult<{ failed: boolean }> {
+  return run(gameId, opts, (db) => {
+    const b = parsed(FinishThoughtBodySchema, body);
+    byOf(b.by);
+    const row = finishableRow(db, gameId, b.thoughtId);
+    const reported = new Set((b.checks ?? []).map((c) => c.command.trim()));
+    const missing = (storedRecipe(row)?.apply.gates ?? []).filter((g) => !reported.has(g.trim()));
+    const failed = (b.checks ?? []).some((c) => !c.passed);
+    if (missing.length && !failed) refuse(`report every check of the recipe; missing: ${missing.map((g) => `\`${g}\``).join(', ')}`);
+    return { value: { failed }, changed: false };
   });
 }
 

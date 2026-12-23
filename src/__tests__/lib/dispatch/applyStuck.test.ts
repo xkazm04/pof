@@ -55,7 +55,7 @@ const commitFile = (cwd: string, name: string, text: string) => {
 
 /** A thought of one part, handed in and approved, with the apply run to its end. `turnOne` is what the agent did. */
 async function applied(turnOne: (cwd: string) => void, later: (turn: number, cwd: string, id: string) => void = () => {}) {
-  const sent = createThought(GAME, { kind: 'quest', text: 'A heist on the lantern market' });
+  const sent = createThought(GAME, { kind: 'quest', text: 'A heist on the lantern market', worker: 'poof' });
   if (!sent.ok) throw new Error(sent.error);
   const id = sent.data.thought.id;
   const exec = wireReal((turn, spawn) => {

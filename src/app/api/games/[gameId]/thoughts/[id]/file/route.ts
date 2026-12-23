@@ -1,7 +1,8 @@
 /**
  * `GET /api/games/[gameId]/thoughts/[id]/file?path=<relative path>` - one picture or audio file a thought made, for the
  * hall's package review. Until the merge the files live in the thought's own worktree; after it (or when the worktree
- * is gone) the path is read from the game's folder. Docs: `docs/architecture/dispatch.md`.
+ * is gone) the path is read from the game's folder. A `session` thought has no worktree; a path its game folder does
+ * not hold is read from Poof's folder for the game (concepts and captures, `~/.pof/games/<id>/`). Docs: `docs/architecture/dispatch.md`.
  *
  * The path must be relative, no "..", inside the root after `path.resolve` AND after
  * following links; only `.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB. Unknown thought, game or
@@ -13,6 +14,7 @@ import { Readable } from 'node:stream';
 import type { NextRequest } from 'next/server';
 import { apiError } from '@/lib/api-utils';
 import { getRunState, getThought } from '@/lib/dispatch/thoughtStore';
+import { pofGameDir } from '@/lib/floor/read/places';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { resolveGame } from '@/lib/games/registered/registeredGames';
@@ -36,7 +38,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
     const game = resolveGame(gameId);
     if (!game.ok) return apiError(game.error, 404);
-    if (!getThought(gameId, id)) return apiError(`no thought ${id} for ${gameId}`, 404);
+    const thought = getThought(gameId, id);
+    if (!thought) return apiError(`no thought ${id} for ${gameId}`, 404);
 
     const rel = req.nextUrl.searchParams.get('path') ?? '';
     if (!rel || path.isAbsolute(rel) || path.win32.isAbsolute(rel) || rel.startsWith('/') || rel.startsWith('\\')) {
@@ -47,7 +50,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     if (!type) return apiError(`only ${Object.keys(TYPES).join(' ')} files are served`, 400);
 
     const worktree = getRunState(gameId, id)?.worktree;
-    const root = worktree && fs.existsSync(worktree) ? worktree : gameRootFor(gameId);
+    let root = worktree && fs.existsSync(worktree) ? worktree : gameRootFor(gameId);
+    if (thought.worker === 'session' && !(root && fs.existsSync(path.resolve(root, rel)))) root = pofGameDir(gameId);
     if (!root) return apiError(noGameRootReason(gameId), 404);
     const abs = path.resolve(root, rel);
     if (!inside(root, abs)) return apiError('the path leaves the folder', 400);
