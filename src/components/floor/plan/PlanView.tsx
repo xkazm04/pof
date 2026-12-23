@@ -28,6 +28,7 @@ import { navigate } from '../shell/route';
 import { wholeShared } from '@/lib/floor/sharedNote';
 import type { HallKind } from '@/lib/floor/url';
 import { nextStop, stops } from './nav';
+import { SurfaceBoundary } from '../l2/SurfaceBoundary';
 import { snapshotFor, type Snapshot } from './snapshot';
 import { useGestures } from './useGestures';
 import { useMeasure } from './useMeasure';
@@ -82,8 +83,18 @@ export interface PlanViewProps {
 const NAV = '[data-id],[data-fig],[data-group]';
 const INTENT_MS = 70, TIP_MS = 520, PEEK_MS = 140;
 
-/** One stage per game: another game's plan opens whole, with its own zoom and its own place for the keyboard. */
-export default function PlanView(props: PlanViewProps) { return <Stage key={props.gameId} {...props} />; }
+/**
+ * One stage per game: another game's plan opens whole, with its own zoom and its own place for the keyboard. The plan
+ * stays mounted behind every room and record, so a fault while drawing it is held here and takes none of them along.
+ */
+export default function PlanView(props: PlanViewProps) {
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <SurfaceBoundary key={`${props.gameId}:${attempt}`} of={props.model} what="The plan" name={props.l0.meta.title} backTitle="the hall" onBack={() => props.onOpenHall('waiting')} onRetry={() => setAttempt((n) => n + 1)}>
+      <Stage {...props} />
+    </SurfaceBoundary>
+  );
+}
 
 function Stage(props: PlanViewProps) {
   const { gameId, l0, model, art, img, demo, lens, wingFocus, handle } = props;

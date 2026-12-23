@@ -143,3 +143,22 @@ describe('the mark of what changed since the last visit', () => {
     expect(tile()).not.toContain('3 more since');
   });
 });
+
+describe('a plan that cannot be drawn', () => {
+  it('says so in its own place, leads on to the hall, and draws again with the next good read', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {}), onOpenHall = vi.fn(), good = propsOf('pof', { onOpenHall });
+    const bad = { ...good, model: { ...good.model, sums: null as never } };
+    let c: HTMLElement | null = null, rerender: (ui: React.ReactElement) => void = () => {};
+    expect(() => { const r = render(<div><nav>Header</nav><PlanView {...bad} /></div>); c = r.container; rerender = r.rerender; }).not.toThrow();
+    const page = c as unknown as HTMLElement;
+    expect(page.textContent).toContain('Header');
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('The plan could not be drawn');
+    fireEvent.click([...page.querySelectorAll('button')].find((b) => b.textContent === 'Back to the hall') as HTMLElement);
+    expect(onOpenHall).toHaveBeenCalledWith('waiting');
+    rerender(<div><nav>Header</nav><PlanView {...good} /></div>);
+    await frames();
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+    expect(page.querySelectorAll('[data-id]').length).toBeGreaterThan(5);
+    quiet.mockRestore();
+  });
+});

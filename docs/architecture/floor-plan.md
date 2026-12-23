@@ -166,7 +166,7 @@ A record that is on the page, also one drawn from `peek`, stays when its read fa
 On the page `useDirectory` and the story pages' `useRoom` keep the list they have when a refresh fails; with none to keep they carry
 `failed`, and the surface says the list could not be read. An unread list never reads as an empty one. A picture file on a record page is drawn by `GamePicture`,
 which says in words when it does not load. A page that throws is held by `SurfaceBoundary`: the Desk says the record could not
-be drawn, and its bar, pager and the plan go on working. A dialog of a record closes with it. A room is held the same way inside its rail.
+be drawn, and its bar, pager and the plan go on working. A dialog of a record closes with it. A room is held the same way inside its rail, and so is the plan, which stays mounted behind them.
 
 ## The Hall
 
