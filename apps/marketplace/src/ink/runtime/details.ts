@@ -1,5 +1,7 @@
 // The close reading ("Stylised art"): a native dialog with the current scene's drawing, enlarged, pannable and
 // zoomable, beside its notes. As in the prototype; notes are written with textContent (no markup from strings).
+// It takes one history entry while it is open (the shelf's layerHistory), so a phone's Back closes it and stays here.
+import { closeEntry, openEntry } from '@m/shelf/runtime/layerHistory';
 
 export interface DetailsDom {
   dialog: HTMLDialogElement;
@@ -18,6 +20,7 @@ export function createDetails(d: DetailsDom, signal: AbortSignal) {
   let x = 0;
   let y = 0;
   let drag: { x: number; y: number; a: number; b: number } | null = null;
+  let entry: number | null = null;
   const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement, type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
     el.addEventListener(type, fn, { signal });
 
@@ -34,12 +37,25 @@ export function createDetails(d: DetailsDom, signal: AbortSignal) {
     d.big.classList.toggle('panning', magnification > 1);
   }
 
-  on(d.close, 'click', () => d.dialog.close());
-  on(d.back, 'click', () => d.dialog.close());
+  const shut = () => {
+    entry = null;
+    if (d.dialog.open) d.dialog.close();
+  };
+  /** Closes from the page: over the history entry, so Back never meets a dead one. */
+  const leave = () => {
+    if (entry !== null) closeEntry(entry);
+    else shut();
+  };
+  on(d.close, 'click', leave);
+  on(d.back, 'click', leave);
+  // Escape closes the dialog by itself; the history entry goes with it.
+  on(d.dialog, 'close', () => {
+    if (entry !== null) closeEntry(entry);
+  });
   on(d.dialog, 'click', (e) => {
     if (e.target !== d.dialog) return;
     const rect = d.dialog.getBoundingClientRect();
-    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) d.dialog.close();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) leave();
   });
   on(d.zoomOut, 'click', () => zoom(magnification - 1));
   on(d.zoomIn, 'click', () => zoom(magnification + 1));
@@ -87,6 +103,7 @@ export function createDetails(d: DetailsDom, signal: AbortSignal) {
       }
       d.big.replaceChildren(...(pic ? [pic] : []));
       d.dialog.showModal();
+      entry ??= openEntry(shut);
       d.dialog.scrollTop = 0;
       zoom(1);
     },

@@ -69,3 +69,26 @@ describe('the focus follows the scene', () => {
     expect(document.activeElement).toBe($('.thumb[data-goto="7"]'));
   });
 });
+
+describe('a phone\'s Back button and the close reading', () => {
+  const dialog = () => $<HTMLDialogElement>('#details');
+  const layer = () => (history.state as { poofLayer?: number } | null)?.poofLayer;
+
+  it('Back closes the reading and stays on the page', async () => {
+    press('#inspect');
+    expect(dialog().open).toBe(true);
+    expect(layer()).toBeGreaterThan(0);
+    history.back();
+    await vi.waitFor(() => expect(dialog().open).toBe(false), { timeout: 5000 });
+    expect(layer()).toBeUndefined();
+  });
+
+  it('closing it from the page, or with Escape, takes its history entry along', async () => {
+    for (const close of [() => press('#details .back'), () => press('#details .x'), () => act(() => dialog().close())]) {
+      press('#inspect');
+      expect(layer()).toBeGreaterThan(0);
+      close();
+      await vi.waitFor(() => { expect(dialog().open).toBe(false); expect(layer()).toBeUndefined(); }, { timeout: 5000 });
+    }
+  });
+});
