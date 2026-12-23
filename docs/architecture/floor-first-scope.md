@@ -1,0 +1,113 @@
+# Floor first: the next scope of Poof
+
+**Status: proposed 2026-12-23, waits for the owner's three decisions (last section). Nothing is deleted yet.**
+It follows the owner's direction of 2026-12-23: a Claude Code agent works in Blender and Unreal by itself, so Poof stops
+connecting to them, and becomes the layer that gathers facts about a game and the place where a person manages it.
+When accepted, it replaces Track C of [pipelines-descope-plan.md](pipelines-descope-plan.md); that plan's method and its record
+of A0-B4 stay valid.
+
+## What Poof is after this
+
+| Poof does | Poof no longer does |
+|---|---|
+| **Reads** a game: its files, its git history, the evidence its tools leave on disk | drives an engine or Blender, or posts anything into a game's code |
+| **Takes** what agents report, with who said it and what proves it | generates images, meshes, animations or C++ |
+| **Shows** it on the Floor Plan | runs builds, engine tests or production pipelines |
+| **Asks** the owner in the Hall, and hands the answer to the agent | grades pipeline steps |
+
+One rule replaces the graders that go: **the agent that made a thing does not mark it proven.** Proven needs a file Poof can read
+(a test report, a log, a capture) from a commit Poof can name.
+
+## Measured (5e4b063e7, import graph of `scripts/deletion-boundary.mjs`)
+
+Kept roots: `components/floor`, `/api/games/**`, `/sim`, `/story`, the council, audio files.
+
+| | Today | After | Leaves |
+|---|---|---|---|
+| App code (`src/`, no tests) | 2,277 files, 333,000 lines | about 810 files, 86,000 lines | 74 % of the lines |
+| API routes | 263 | 77 | 186 |
+| pof-mcp tools | 86 | 27 | 59 |
+| Test files that test only removed code | | | 1,532 of 2,178 (243 more need an edit) |
+
+These are upper bounds: 37 old modules are still imported by 55 kept files, and the part of them that is needed moves first (wave 0).
+
+**A registered game loses nothing it shows, as far as the code tells.** Its manifest names no catalogs (`REGISTERED_GAME_SHAPE`), so every catalog reader
+answers empty for it. Only the built-in samples `pof` and `gtai` use them. Exceptions, all handled in wave 0: the model spend room
+(`llmCostCollection`), the quest ledger of a game that shares the `gtai` folder, two menu helpers from `layout-lab`, and the thought runner's
+imports from `lib/studio`.
+
+**Not measured: real usage.** The database on this computer was last written on 2026-10-22 and has no Floor Plan tables. Check
+the rows of the real games on the machine that holds them before wave 5.
+
+## A. Clean-up, in waves
+
+Each wave is one island: boundary report, delete, full gate, a browser walk of the Floor Plan with a registered game, one commit
+series. Undo is the revert. Tag `before-floor-first` before wave 1. Documents and skills that teach the removed part go in the same wave.
+
+| Wave | What goes | Size | Agent tools |
+|---|---|---|---|
+| **0. Move what stays** | nothing; the 37 modules' needed parts get a new home (`lib/dispatch`, `lib/games`, `lib/floor`, `components/ui`) | 55 files edited | |
+| **1. Engine connection** | the Unreal bridge and Bridge Doctor, builds, packaging and nightly builds, engine test runner, Blueprint transpiler, crash analyzer, live experiments, the jobs in `instrumentation.ts` (the thought restart scan stays) | 148 files, 26,000 lines | `ue` 16 |
+| **2. Asset production** | the Blender connection, image, mesh, rig, animation and texture generation, `/3d`. `GlbViewer` stays (B1) | 248 files, 36,000 lines | `assets` 6 |
+| **3. Old tools** | the module registry and its prompts, harness, evaluator, simulators, game director, `/experiment` | 288 files, 66,000 lines | `harness` 8, `sims` 7, `design` 10 |
+| **4. Production line** (decision 1) | catalogs, pipelines, Production, Studio's lab page, `/status`, judges, the built-in `pof` and `gtai` | 690 files, 108,000 lines, plus 94 small helpers, 11,000 lines | `pipeline` 12 |
+| **5. Data** | tables without a reader: export to `~/.pof/archive/` first, then drop. `reference_wrappers` holds 1,983 Diablo research rows | | |
+
+Waves 1 and 2 need only this direction. Wave 4 changes two standing decisions of 2026-12-19 (the lab retires after the thoughts test; `/status`
+is frozen for its redesign) and ends the loops built on the pipelines: `readiness-loop`, `gap-loop`, `green-loop`, `craft-loop`, `personal-loop`, `diablo`.
+
+**The thoughts test cannot happen today.** The page to send and review a thought was deleted with the old Floor Plan (`c7f5cd764`, 2026-12-21),
+so Track C waits for something nobody can do.
+
+## B. Floor Plan features, in order
+
+| # | Feature | Gap it closes (checked in the code) | Size |
+|---|---|---|---|
+| **B1** | **See 3D and video.** `.glb` and `.mp4` on a record, with turntable and compare | a `.glb` has no media type (`game-status/assetMedia.ts:14`), a video is dropped (`floor/read/l2/media.ts:77`). `.blend` and `.uasset` cannot be drawn, so the agent exports a preview beside them | M |
+| **B2** | **Direct and review from the Hall.** Send a thought, see its parts, approve, send back, resume | routes and store exist, no component calls them; the Hall says "This cannot be answered from the Hall yet" (`hall/reply.ts:105`). Port from `f0c1cc1ad`. First step, a bug: the Hall reads `recipe.parts`, the server sends `parts` beside it | XL, in four parts |
+| **B3** | **Poof reads the game itself.** Engine and version, new and changed files, commits, test reports, build size; a drafted `pof.game.json` | all seven kinds of facts are typed in by an agent. Three readers exist and never reach the Floor Plan (`whereItStands.ts`, `evidence/readEvidence.ts`, `godot/buildHealth.ts`, which refuses registered games) | L |
+| **B4** | **Is it still true?** Keep hash and commit with each asset and check; mark what changed since | `gs_assets` keeps neither (`writes.ts:416`); only a missing file is noticed | M |
+| **B5** | **Time and trend.** Launch date, milestones, earlier values of a metric, licences | stored, and no page reads them | M |
+| **B6** | **A small agent surface.** One brief (what is decided, what is next, what waits for the owner) and one report (what I made, with its files), beside the calls that exist | an agent assembles this from several reads and writes today | M |
+
+B1 comes first: it makes Blender and Unreal work visible, and it is small. B2 is the centre of managing. B3 and B4 make the facts worth trusting.
+
+**Who works a thought (decision 2).** Today Poof starts a hidden Claude in a separate worktree, with Poof's tools only (`--strict-mcp-config`), so it cannot
+reach Unreal. Adding the tool is not enough: Unreal's tool server belongs to the open editor, which has the main checkout open and not that
+worktree. The owner's own session in the game folder does not have this problem, and it already receives the inbox through `poof-inbox-hook`.
+
+## C. Aiming the sweeps
+
+Of the 1,130 commits of the night of 2026-12-23, 393 (35 %) changed only app code that this plan retires; 205 touched the Floor Plan.
+
+1. **Rebuild `context-map.json`.** 68 of its 180 contexts hold no files and 72 hold only code that retires. The target is about 25 contexts: Floor
+   Plan layers, Hall, facts and drift, agent surface, voice, story.
+2. **Change `scope` in `.ai/manifest.yaml`.** It still says "building UE5 C++ games: headless engine tooling", and the sweep decides by it what is in scope.
+3. **Freeze what retires**: until its wave, no findings there (`neverSweep` in `.claude/scan-sweep/config.md`).
+4. **Three lanes**: `--develop` builds B1-B6; `--stabilize` covers the Floor Plan and the agent surface; one round in five opens a real game at 1440 and 390 px
+   instead of reading files.
+5. **Measure a sweep by the owner's work**: rooms with facts Poof read itself, facts with proof, decisions waiting, clicks from question to answer.
+
+## The 64 open items of the last sweep
+
+| | Items | |
+|---|---|---|
+| **No verdict needed**, they go with waves 1-4 | 45 | N23-02 to 05, 07 to 15, 17, 19 to 22, 26, 27, 31, 33 to 43, 45 to 55, 60, 61 |
+| **Part of B** | 2 | N23-64 is B2, N23-16 is B5 |
+| **Your verdict still counts** | 10 | N23-01 (its `/story` half), 06, 18, 23, 24, 25, 30, 32, 44, 58 |
+| **Browser engine**, separate from this scope | 7 | N23-28, 29, 56, 57, 59, 62, 63 |
+
+N23-06 (a copy of the database before an upgrade) becomes a condition of wave 5.
+
+## First step
+
+One trial that serves both halves: an agent makes one prop in Blender and places it in an Unreal level, without Poof. It shows what an agent
+leaves behind (files, captures, logs) and gives B1 and B3 a real sample. Blender 4.2, Unreal 5.8 and 5.9 are installed here. Epic's tool server is
+in `.mcp.json` and was not running on 2026-12-23. No Blender tool server is configured.
+
+## Decisions for the owner
+
+1. **Retire Production, `/status` and the built-in samples whole (wave 4)?** Recommended: yes. No registered game uses them. The alternative keeps
+   about 119,000 lines and the `/status` redesign.
+2. **Who works a thought by default?** Recommended: the owner's own Claude Code session, with Poof's hidden run as an option for games without an open editor.
+3. **Browser engine (`standard/`) and marketplace?** Recommended: leave them as they are, outside this plan and outside Floor Plan sweeps.
