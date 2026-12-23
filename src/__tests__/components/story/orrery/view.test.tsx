@@ -5,6 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { OrreryView } from '@/components/story/orrery/OrreryView';
+import { describeNode } from '@/components/story/orrery/render/describe';
+import { buildOrreryModel } from '@/lib/story/orrery';
 import { installCanvasStub, stubElementBox } from '@/__tests__/components/story/orrery/_canvas';
 import type { StoryGraph, StoryNode } from '@/lib/story/types';
 
@@ -62,6 +64,18 @@ describe('the help button', () => {
     expect(q('[data-role=orrery-wcard]')).toBeNull();
     // Focus is not dropped on the page when the button that held it goes away.
     expect(document.activeElement).toBe(q('[data-role=orrery-panelbody]'));
+  });
+});
+
+describe('what a screen reader is told', () => {
+  it('starts with how to begin, then speaks the tested sentence for the selected node', () => {
+    const { q, key } = mount();
+    const live = () => q('[data-role=orrery-sr]').textContent;
+    expect(live()).toBe('The Arc loaded: 13 nodes. Press an arrow key to start walking the story, or Tab to the controls.');
+    key('ArrowRight');
+    const model = buildOrreryModel(graph(), 'v');
+    expect(live()).toBe(describeNode(model, model.idx.get('a1')!));
+    expect(live()).toContain('contains 3 events');
   });
 });
 

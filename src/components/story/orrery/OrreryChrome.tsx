@@ -28,7 +28,7 @@
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { NodeIx, OrreryModel, OrreryNode } from '@/lib/story/orrery';
-import { lensReachPhrase } from '@/components/story/orrery/render/describe';
+import { describeNode, describeWhole } from '@/components/story/orrery/render/describe';
 import { climb } from '@/components/story/orrery/render/keyboard';
 
 export interface OrreryChromeProps {
@@ -73,6 +73,7 @@ export function OrreryChrome(props: OrreryChromeProps) {
   const lensId = useId();
   const cohorts = model.cohorts;
   const provisional = model.prov.provisional;
+  const picked = props.selected != null && props.selected >= 0;
 
   return (
     <>
@@ -177,7 +178,7 @@ export function OrreryChrome(props: OrreryChromeProps) {
       </header>
 
       {props.overlays === false ? null : <OrreryStageChrome {...props} mount="root" />}
-      <LiveRegion model={model} lens={lens} i={props.selected != null && props.selected >= 0 ? props.selected : props.focus} />
+      <LiveRegion model={model} lens={lens} i={picked ? props.selected! : props.focus} atRest={!picked} />
     </>
   );
 }
@@ -385,47 +386,11 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
 
 /* ------------------------------------------------------------------ the live region */
 
-const plural = (n: number, word: string) => `${n} ${n > 1 && !word.endsWith('s') ? `${word}s` : word}`;
-
-/** The winner's `describe()`: one sentence a screen reader can follow without the canvas. */
-function describe(model: OrreryModel, i: NodeIx, lens: string | null): string {
-  const R = model.R;
-  const n: OrreryNode | undefined = R[i];
-  if (!n) return '';
-  const parts: string[] = [`${n.title}, ${n.cls && n.cls !== 'beat' ? n.cls : n.kind}`];
-  const par = n.par >= 0 ? R[n.par] : null;
-  if (par && !par.virtual) {
-    const at = par.kids.indexOf(i) + 1;
-    parts.push(at ? `${at} of ${par.kids.length} in ${par.title}` : `in ${par.title}`);
-  }
-  if (n.kids.length) {
-    const by = new Map<string, number>();
-    for (const k of n.kids) {
-      const key = R[k].cls && R[k].cls !== 'beat' ? R[k].cls : R[k].kind;
-      by.set(key, (by.get(key) ?? 0) + 1);
-    }
-    parts.push(`contains ${[...by.entries()].map(([k, v]) => plural(v, k)).join(', ')}`);
-  }
-  if (n.ch) parts.push(`${n.ch.cls.replace('-', ' ')} choice`);
-  const outs = model.out[i].slice(0, 4).map((e) => R[e.to].title);
-  const ins = model.inn[i].slice(0, 3).map((e) => R[e.from].title);
-  if (outs.length) parts.push(`connects to ${outs.join(', ')}`);
-  if (ins.length) parts.push(`reached from ${ins.join(', ')}`);
-  // With a lens on, the figure, its source and its evidence status are spoken (the wheel's dashed /
-  // dotted outline, in words). Without one, the lens-free honesty sentence below.
-  const phrase = lensReachPhrase(model, n, lens);
-  if (phrase) parts.push(phrase);
-  else if (n.reach) parts.push(`reach measured${model.prov.unverified ? ', unverified' : ''}${model.prov.provisional ? ', provisional' : ''}`);
-  else if (n.reachMean) parts.push('no reach row of its own; derived from measured descendants');
-  else if (model.cohorts.length) parts.push('no reach row, unmeasured, which is not zero');
-  if (n.flags) parts.push(`audit: ${[...new Set(n.flags)].join(', ')}`);
-  return parts.join('. ');
-}
-
-function LiveRegion({ model, i, lens }: { model: OrreryModel; i: NodeIx; lens: string | null }) {
+/** One sentence a screen reader can follow without the canvas. The words live in `render/describe.ts`. */
+function LiveRegion({ model, i, lens, atRest }: { model: OrreryModel; i: NodeIx; lens: string | null; atRest: boolean }) {
   return (
     <div data-role="orrery-sr" aria-live="polite" aria-atomic="true">
-      {describe(model, i, lens)}
+      {i < 0 || (i === model.root && atRest) ? describeWhole(model, model.root) : describeNode(model, i, lens)}
     </div>
   );
 }
