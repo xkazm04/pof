@@ -28,7 +28,7 @@ afterEach(() => { cleanup(); configure({ reactStrictMode: false }); });
 beforeEach(() => {
   configure({ reactStrictMode: true });
   handlers.clear();
-  usePofBridgeStore.setState({ autoDetect: false, connectionStatus: 'disconnected' });
+  usePofBridgeStore.setState({ connectionStatus: 'disconnected' });
 });
 
 describe('usePofBridge under StrictMode', () => {

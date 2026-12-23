@@ -27,7 +27,7 @@ afterEach(() => { cleanup(); });
 beforeEach(() => {
   vi.clearAllMocks();
   mgr.state.status = 'disconnected';
-  usePofBridgeStore.setState({ autoDetect: true, pofPort: 30010, pofAuthToken: '' });
+  usePofBridgeStore.setState({ pofPort: 30010, pofAuthToken: '' });
 });
 
 describe('usePofBridge retarget on settings edit', () => {

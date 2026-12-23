@@ -1,7 +1,7 @@
 /**
  * PoF Bridge Store
  *
- * Persisted settings for the PoF Bridge plugin connection (port, auth, auto-detect).
+ * Persisted settings for the PoF Bridge plugin connection (port, auth).
  * Non-persisted runtime state for the current connection status and manifest cache.
  */
 
@@ -18,8 +18,6 @@ interface PofBridgeState {
   pofPort: number;
   /** Optional auth token for the PoF Bridge plugin. */
   pofAuthToken: string;
-  /** Whether to auto-detect and connect on app load. */
-  autoDetect: boolean;
 
   // ── Non-persisted runtime state ──
   /** Current connection status (not persisted — always starts disconnected). */
@@ -44,7 +42,6 @@ interface PofBridgeState {
   // ── Actions ──
   setPofPort: (port: number) => void;
   setPofAuthToken: (token: string) => void;
-  setAutoDetect: (auto: boolean) => void;
   setConnectionStatus: (status: PofConnectionStatus) => void;
   setPluginInfo: (info: PofBridgeStatus | null) => void;
   setManifest: (manifest: AssetManifest | null, checksum?: string, key?: string | null) => void;
@@ -59,7 +56,6 @@ export const usePofBridgeStore = create<PofBridgeState>()(
       // Persisted defaults
       pofPort: POF_BRIDGE.DEFAULT_PORT,
       pofAuthToken: '',
-      autoDetect: true,
 
       // Non-persisted runtime (reset on every session)
       connectionStatus: 'disconnected',
@@ -73,7 +69,6 @@ export const usePofBridgeStore = create<PofBridgeState>()(
       // Actions
       setPofPort: (pofPort) => set({ pofPort }),
       setPofAuthToken: (pofAuthToken) => set({ pofAuthToken }),
-      setAutoDetect: (autoDetect) => set({ autoDetect }),
       setConnectionStatus: (connectionStatus) => set({ connectionStatus }),
       setPluginInfo: (pluginInfo) => set({ pluginInfo }),
       setManifest: (manifest, checksum, key) =>
@@ -93,7 +88,6 @@ export const usePofBridgeStore = create<PofBridgeState>()(
       partialize: (state) => ({
         pofPort: state.pofPort,
         pofAuthToken: state.pofAuthToken,
-        autoDetect: state.autoDetect,
       }),
     },
   ),

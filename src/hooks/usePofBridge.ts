@@ -27,7 +27,6 @@ export function usePofBridge(): UsePofBridgeResult {
   const host = useUE5BridgeStore((s) => s.host);
   const pofPort = usePofBridgeStore((s) => s.pofPort);
   const pofAuthToken = usePofBridgeStore((s) => s.pofAuthToken);
-  const autoDetect = usePofBridgeStore((s) => s.autoDetect);
   const setConnectionStatus = usePofBridgeStore((s) => s.setConnectionStatus);
   const setPluginInfo = usePofBridgeStore((s) => s.setPluginInfo);
   const setError = usePofBridgeStore((s) => s.setError);
@@ -70,10 +69,9 @@ export function usePofBridge(): UsePofBridgeResult {
     return () => { cancelAnimationFrame(raf); unsubscribe(); };
   }, [setConnectionStatus, setPluginInfo, setError]);
 
-  // ── Auto-connect when autoDetect is enabled ────────────────────────────────
+  // ── Connect by itself, and again when the address or token changes ─────────
 
   useEffect(() => {
-    if (!autoDetect) return;
     const current = pofBridgeConnection.getState();
     const key = `${host}|${pofPort}|${pofAuthToken}`;
     if (current.status === 'disconnected') {
@@ -91,7 +89,7 @@ export function usePofBridge(): UsePofBridgeResult {
     } else if (lastTargetKey === null) {
       lastTargetKey = key;
     }
-  }, [autoDetect, host, pofPort, pofAuthToken]);
+  }, [host, pofPort, pofAuthToken]);
 
   return { isConnected: state.status === 'connected' };
 }

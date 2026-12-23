@@ -1,7 +1,7 @@
 /**
  * UE5 Bridge Store
  *
- * Persisted settings for the UE5 Remote Control connection (host, port, auto-connect).
+ * Persisted settings for the UE5 Remote Control connection (host, ports).
  * Non-persisted runtime state for the current connection status.
  */
 
@@ -25,10 +25,6 @@ interface UE5BridgeState {
   httpPort: number;
   /** UE5 WebSocket live-state port (default: 30041). */
   wsPort: number;
-  /** Whether to auto-connect on app load. */
-  autoConnect: boolean;
-  /** Whether to auto-sync live state on connect. */
-  autoSyncLiveState: boolean;
 
   // ── Non-persisted runtime state ──
   /** Current HTTP connection state (not persisted). */
@@ -46,8 +42,6 @@ interface UE5BridgeState {
   setHost: (host: string) => void;
   setHttpPort: (port: number) => void;
   setWsPort: (port: number) => void;
-  setAutoConnect: (auto: boolean) => void;
-  setAutoSyncLiveState: (auto: boolean) => void;
   setConnectionState: (state: UE5ConnectionState) => void;
   /** Bridge live state from the WebSocket singleton into the store. */
   setLiveState: (state: LiveEditorState) => void;
@@ -85,8 +79,6 @@ export const useUE5BridgeStore = create<UE5BridgeState>()(
       host: '127.0.0.1',
       httpPort: 30010,
       wsPort: 30041,
-      autoConnect: false,
-      autoSyncLiveState: false,
 
       // Non-persisted runtime (reset on every session)
       connectionState: { ...DEFAULT_CONNECTION_STATE },
@@ -99,8 +91,6 @@ export const useUE5BridgeStore = create<UE5BridgeState>()(
       setHost: (host) => set({ host }),
       setHttpPort: (httpPort) => set({ httpPort }),
       setWsPort: (wsPort) => set({ wsPort }),
-      setAutoConnect: (autoConnect) => set({ autoConnect }),
-      setAutoSyncLiveState: (autoSyncLiveState) => set({ autoSyncLiveState }),
       setConnectionState: (connectionState) => set({ connectionState }),
       // Bridge each live-state notification into the store, writing ONLY the
       // slices that actually changed. The WS firehose notifies on every
@@ -146,8 +136,6 @@ export const useUE5BridgeStore = create<UE5BridgeState>()(
         host: state.host,
         httpPort: state.httpPort,
         wsPort: state.wsPort,
-        autoConnect: state.autoConnect,
-        autoSyncLiveState: state.autoSyncLiveState,
       }),
     },
   ),
