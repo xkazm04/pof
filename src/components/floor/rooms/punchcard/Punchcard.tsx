@@ -102,6 +102,7 @@ export function Punchcard(p: PunchcardProps) {
   const total = derived.total;
   const start = derived.page * PAGE_SIZE;
   const shown = punch.shown.length;
+  const turn = JSON.stringify([derived.page, view.order, view.q, view.show, view.filter, view.pattern, view.act, view.mode]);
   const range = total > PAGE_SIZE ? `${fmt(start + 1)}\u2013${fmt(start + shown)} of ${fmt(total)}` : fmt(total);
   const one = total === 1;
   const noun = patterns ? `${one ? 'pattern' : 'patterns'} over ${fmt(derived.visible.length)} records`
@@ -129,14 +130,14 @@ export function Punchcard(p: PunchcardProps) {
     );
   }
   else if (overview) body = <ActsOverview idx={idx} acts={rows} ctx={ctx} onOpen={open} onAct={punch.chooseAct} onBeat={punch.locate} />;
-  else if (view.mode === 'pictures') body = <Pictures rows={rows} ctx={ctx} sel={view.sel} place={punch.place} onRow={open} onImage={p.onImage} onHover={p.onHover} />;
+  else if (view.mode === 'pictures') body = <Pictures rows={rows} ctx={ctx} sel={view.sel} place={punch.place} turn={turn} onRow={open} onImage={p.onImage} onHover={p.onHover} />;
   else {
     body = (
       <PunchTable
         idx={idx} ctx={ctx} rows={rows} patterns={patterns ? (punch.shown as [string, Entry[]][]) : null}
         headName={idx.hasActs ? 'Beat or quest' : 'Name'} sel={view.sel} order={view.order}
         byAct={idx.hasActs && !view.act && view.order === 'source' && !view.q}
-        filtered={(k) => Boolean(view.filter[`@${k}`])} questMatrix={p.collection.node === 'quests'} place={punch.place}
+        filtered={(k) => Boolean(view.filter[`@${k}`])} questMatrix={p.collection.node === 'quests'} place={punch.place} turn={turn}
         onRow={open} onPattern={punch.choosePattern} onSort={punch.cycleOrder} onLens={p.onLens} onHover={p.onHover}
         patternName={name} inspector={inspector} after={planned}
       />

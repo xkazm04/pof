@@ -74,6 +74,8 @@ export interface PunchTableProps {
   byAct: boolean;
   filtered: (facetKey: string) => boolean;
   questMatrix: boolean;
+  /** What the list shows, in one string: another one starts at its top. */
+  turn: string;
   /** The row to return to, once. */
   place: Place | null;
   onRow: (d: Entry, top: number) => void;
@@ -125,6 +127,15 @@ export function PunchTable(p: PunchTableProps) {
     if (d) el.querySelector<HTMLElement>(`[data-key="${d.index}"]`)?.focus({ preventScroll: true });
   }, [p.place, rows]);
 
+  // A turned list (another page, order, search or filter) starts at its top; a refresh of the same one stays put.
+  const turned = useRef(p.turn);
+  useLayoutEffect(() => {
+    if (turned.current === p.turn) return;
+    turned.current = p.turn;
+    if (scroller.current) scroller.current.scrollTop = 0;
+    setWin((w) => (w.first === 0 ? w : { ...w, first: 0 }));
+  }, [p.turn]);
+
   // A row located from the strip comes into view.
   const at = sel === null ? -1 : items.findIndex((x) => x.kind === 'row' && x.d.id === sel);
   useEffect(() => {
@@ -132,7 +143,7 @@ export function PunchTable(p: PunchTableProps) {
     if (at < 0 || !el) return;
     const y = at * rowH;
     if (y < el.scrollTop || y + rowH + HEAD_H > el.scrollTop + el.clientHeight) el.scrollTop = Math.max(0, y - el.clientHeight / 2);
-  }, [at, rowH]);
+  }, [at, rowH, p.turn]);
 
   const from = windowed ? Math.max(0, Math.min(win.first, count - win.rows) - OVERSCAN) : 0;
   const to = windowed ? Math.min(count, win.first + win.rows + OVERSCAN) : count;

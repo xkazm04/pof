@@ -20,6 +20,8 @@ export interface PicturesProps {
   ctx: RowCtx;
   sel: string | null;
   place: Place | null;
+  /** What the list shows, in one string: another one starts at its top. */
+  turn: string;
   onRow: (d: Entry, top: number) => void;
   /** A picture without a record page opens at size. */
   onImage: (d: Entry) => void;
@@ -29,7 +31,7 @@ export interface PicturesProps {
 /** "3 of 5 done", "0 of 1 done, 6 unknown". */
 const doneWords = (p: Progress): string => (p.of ? progressWords(p).replace(/^(\S+ of \S+?)(?=,|$)/, '$1 done') : progressWords(p));
 
-export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: PicturesProps) {
+export function Pictures({ rows, ctx, sel, place, turn, onRow, onImage, onHover }: PicturesProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const [stop, setStop] = useState(() => Math.max(0, rows.findIndex((d) => d.id === place?.id)));
   const returned = useRef(false);
@@ -40,6 +42,12 @@ export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: Pic
     el.scrollTop = place.top;
     el.querySelector<HTMLElement>('[data-pick][tabindex="0"]')?.focus({ preventScroll: true });
   }, [place]);
+  const turned = useRef(turn);
+  useLayoutEffect(() => {
+    if (turned.current === turn) return;
+    turned.current = turn;
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [turn]);
   const tab = stop < rows.length ? stop : 0;
   const measured = ctx.cols;
   /** Up to a dozen pictures fill the page at a larger size. */
