@@ -12,27 +12,28 @@ it as prose, with numbers, so the code can be deleted without losing it.
 
 Tags used on every area page: **[UE]** for UE5-specific facts, **[N]** for engine-neutral facts.
 
-## Live sources: read the file, not a copy
+## Task briefs and code that left with the engine side
 
-These files stay live (the harness, pof-mcp, deep-eval and prompt builders use them), so they are indexed here by pointer only. A
-copy would drift.
+Poof stopped driving Unreal on 2026-12-23 ([floor-first-scope.md](../../architecture/floor-first-scope.md)). What was hard-won is on
+[pitfalls.md](pitfalls.md) and [review-checks.md](review-checks.md); these files hold the rest, in git only. Read one with
+`git show before-floor-first:<path>`.
 
 | File | What is there |
 |---|---|
-| `src/lib/knowledge/ue-gotchas.ts` | 57 UE pitfalls with symptom, cause and fix. `MODULE_GOTCHA_DOMAINS` scopes them per module, and `formatGotchas(kind, module)` injects them into prompts as `## Known UE Pitfalls`. |
-| `src/lib/module-registry.ts` | Every sub-module's checklist. Each item's `prompt` is a full UE5 task brief. Also holds quick actions and the authored `knowledgeTips` (37 modules carry them), which `buildProjectContextHeader` injects. Physics, save/load, input and multiplayer know-how lives here, not in their views. |
-| `src/lib/feature-definitions.ts` | `MODULE_PREREQUISITES` (the module curriculum order), the per-module feature dependency graph (cross-module edges written `moduleId::feature`), `CHECKLIST_FEATURE_MAP` and `MODULE_WIRING_ASSETS` (the binary assets a module needs wired in UE). |
-| `src/lib/evaluator/module-eval-prompts.ts` | 15 `MODULE_CONTEXTS` (what a reviewer must check per module) and the 4 review passes ground-truth → structure → quality → performance, plus `combat-trace` for `arpg-combat`. |
-| `src/lib/knowledge/ue-known-assets.ts` | Real UE asset paths per domain and the enemy contrast materials, injected as `## Known Project Assets`. |
+| `src/lib/module-registry.ts` | Every sub-module's checklist. Each item's `prompt` is a full UE5 task brief; physics, save/load, input and multiplayer know-how lives here. |
+| `src/lib/feature-definitions.ts` | The per-module feature dependency graph (cross-module edges written `moduleId::feature`) and the curriculum order. |
 | `src/lib/genre-evolution-engine.ts` | The 8 ARPG sub-genres: identity, trigger patterns and their extra checklist items (poise, bonfires, style rank, affixes, sockets, cover, companions, tactical pause, POIs, mounts, meta-progression, room graphs, crafting, gathering), each with concrete numbers. |
-| `src/lib/prompts/animation-checklist.ts` | The live animation checklist prompt builder. |
-| `src/lib/packaging/**` | UAT command generation, preflight, size verdicts and the nightly scheduler. pof-mcp's packaging tools call it. |
-| `src/lib/blueprint-cpp-codegen*`, `src/lib/blueprint-transpiler/`, `src/lib/replication-scaffolder.ts` | The Blueprint → C++ node mapping and replication emission, served through `/api/blueprint-transpiler`. |
+| `src/lib/prompts/animation-checklist.ts` | The animation task briefs. |
+| `src/lib/packaging/**` | UAT command generation, preflight, size verdicts and the nightly scheduler. |
+| `src/lib/blueprint-cpp-codegen*`, `src/lib/blueprint-transpiler/`, `src/lib/replication-scaffolder.ts` | The Blueprint to C++ node mapping and replication emission. |
+| `src/lib/catalog/canon/canon-seed.ts` | The art, game and project rules of the PoF ARPG sample. |
 
 ## Area pages (harvested from code that is being deleted)
 
 | Page | Covers | Entries | UE-specific / neutral |
 |---|---|---|---|
+| [pitfalls.md](pitfalls.md) | Traps found by running into them, most of them silent; what cannot be authored from code | 57 | 57 / 0 |
+| [review-checks.md](review-checks.md) | Structure, quality and performance checks for 16 game systems; assets made in the editor; assets that ship with the engine | 16 systems | 16 / 0 |
 | [audio.md](audio.md) | Event-system architecture, voice budget and stealing, reverb/occlusion/attenuation tables, emitters, MetaSound layers, room → audio derivation | 42 | 18 / 23 (+1 untagged defect note) |
 | [materials.md](materials.md) | 8 effect patterns, generated C++ shape, shading model per surface, PBR defaults, cost and master/instance workflow, style-transfer contract | 30 (22 rules + 8 pattern rows) | 20 / 10 |
 | [ui-hud.md](ui-hud.md) | Menu-flow architecture and lint, HUD theme apply and defaults, health-bar FSM and pulse, damage numbers, inventory UMG set | 32 | 17 / 15 |

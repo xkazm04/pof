@@ -46,18 +46,32 @@ series. Undo is the revert. Tag `before-floor-first` before wave 1. Documents an
 
 | Wave | What goes | Size | Agent tools |
 |---|---|---|---|
-| **0. Move what stays** | nothing; the 37 modules' needed parts get a new home (`lib/dispatch`, `lib/games`, `lib/floor`, `components/ui`) | 55 files edited | |
-| **1. Engine connection** | the Unreal bridge and Bridge Doctor, builds, packaging and nightly builds, engine test runner, Blueprint transpiler, crash analyzer, live experiments, the jobs in `instrumentation.ts` (the thought restart scan stays) | 148 files, 26,000 lines | `ue` 16 |
-| **2. Asset production** | the Blender connection, image, mesh, rig, animation and texture generation, `/3d`. `GlbViewer` stays (B1) | 248 files, 36,000 lines | `assets` 6 |
-| **3. Old tools** | the module registry and its prompts, harness, evaluator, simulators, game director, `/experiment` | 288 files, 66,000 lines | `harness` 8, `sims` 7, `design` 10 |
-| **4. Production line** | catalogs, pipelines, Production, Studio's lab page, `/status`, judges, the built-in `pof` and `gtai` | 690 files, 108,000 lines, plus 94 small helpers, 11,000 lines | `pipeline` 12 |
+| **0. Move what stays** | nothing; the needed parts of old modules get a new home, the Floor Plan becomes the start page, Voice and Art get their own pages | 55 files edited | |
+| **1. Production line** | catalogs, pipelines, Production, Studio's lab page, `/status`, judges, the built-in `pof` sample and the catalogs of `gtai` | 690 files, 108,000 lines, plus 94 small helpers, 11,000 lines | `pipeline` 12 |
+| **2. Old tools** | the module registry and its prompts, harness, evaluator, simulators, game director, `/experiment` | 288 files, 66,000 lines | `harness` 8, `sims` 7, `design` 10 |
+| **3. Asset production** | the Blender connection, image, mesh, rig, animation and texture generation, `/3d`. `GlbViewer` stays (B1) | 248 files, 36,000 lines | `assets` 6 |
+| **4. Engine connection** | the Unreal bridge and Bridge Doctor, builds, packaging and nightly builds, engine test runner, Blueprint transpiler, crash analyzer, live experiments, the jobs in `instrumentation.ts` (the thought restart scan stays) | 148 files, 26,000 lines | `ue` 16 |
 | **5. Data** | tables without a reader: export to `~/.pof/archive/` first, then drop. `reference_wrappers` holds 1,983 Diablo research rows | | |
 
-Wave 4 follows decision 1, which lifts two decisions of 2026-12-19 (the lab retires after the thoughts test; `/status`
+The order is consumers first: the production line calls the other three, so it goes before them and every step still builds.
+
+Wave 1 follows decision 1, which lifts two decisions of 2026-12-19 (the lab retires after the thoughts test; `/status`
 is frozen for its redesign), and ends the loops built on the pipelines: `readiness-loop`, `gap-loop`, `green-loop`, `craft-loop`, `personal-loop`, `diablo`.
 
 **The thoughts test cannot happen today.** The page to send and review a thought was deleted with the old Floor Plan (`c7f5cd764`, 2026-12-21),
 so Track C waits for something nobody can do.
+
+### What stays, found while moving it (2026-12-23)
+
+- **Voice and Art are pages now** (`/voice`, `/art`), with doors in the rooms of the Floor Plan (owner, 2026-12-19: they fold into it).
+  Combat is `/sim`, the story map is `/story`.
+- **`gtai` stays as settings** (where its voices, art, nights, combat lab and quests are). Only its production catalogs go. The `pof` sample goes whole.
+- **Quest contracts** (`lib/games/quests`) stay: `/gta --quest` sends them.
+- **Scripts that run without Poof stay**, because they are an agent's own tools: Blender and mesh scripts (`scripts/visual-gen`), the film kit
+  (`scripts/showcase-build`), Unreal probes (`shots`), and the Unreal plugin (`ue/PoFToolset`). Scripts that import removed code or call a removed route go.
+- **Concept art** for `/gta` is `scripts/visual-gen/pof_leonardo.mjs`, not a route of Poof.
+- **Unreal know-how** that lived in prompt code is written down first: [pitfalls](../knowledge/ue5/pitfalls.md), [review checks](../knowledge/ue5/review-checks.md).
+- **No table is dropped before wave 5**, so an older Poof can still read its database.
 
 ## B. Floor Plan features, in order
 
@@ -108,7 +122,7 @@ in `.mcp.json` and was not running on 2026-12-23. No Blender tool server is conf
 ## Decisions (owner, 2026-12-23)
 
 1. **`/status` goes away.** The areas of the Floor Plan are designed to hold the metadata of a game. This lifts the freeze of 2026-12-19,
-   and with it Production, the pipelines and the built-in samples retire (wave 4). The alternative was to keep about 119,000 lines and
+   and with it Production, the pipelines and the built-in samples retire (wave 1). The alternative was to keep about 119,000 lines and
    redesign `/status`.
 2. **The owner's own Claude Code session works a thought by default.** Poof's hidden run stays as an option for games without an open editor.
 3. **The browser engine (`standard/`) and the marketplace are separate subprojects.** This plan and the Floor Plan sweeps leave them alone.
