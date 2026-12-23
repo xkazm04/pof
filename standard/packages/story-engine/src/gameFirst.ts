@@ -1,4 +1,4 @@
-import type { Game, Screen } from "./game.ts";
+import type { Choice, Game, Screen } from "./game.ts";
 import { playPicks } from "./gameExplore.ts";
 import { choose, follow, hereOf, offered, routeOf, takenOn, type Walk } from "./gamePlay.ts";
 import { reachTo } from "./gameReach.ts";
@@ -8,7 +8,8 @@ import { linesAt } from "./gameRun.ts";
 // it rewrote, and one elsewhere that leads into a changed screen or to where a retargeted choice used to lead - a walk to
 // that choice is found, the same inputs (failed rolls kept) are played on both games, and what follows the choice is read
 // until the next choice: the spoken lines, the choices offered, an ending. The first item that differs is the answer; a
-// choice offered on one side only is itself a difference. A choice whose reply did not change is listed too, as a control.
+// choice offered on one side only is itself a difference. A choice that rolls has two replies, and both are read, the success first.
+// A choice whose reply did not change is listed too, as a control.
 
 /** One thing heard: a line (`s-23/l1`), the choices offered (`s-23 choices`), an ending, or why nothing was. */
 export type Heard = { readonly at: string; readonly text: string };
@@ -19,6 +20,8 @@ export type FirstChange = {
   /** The picks from the start to the choice's screen, and which of them failed their roll. */
   readonly picks: readonly string[];
   readonly fails?: readonly number[];
+  /** The difference is what a failed roll of the choice leads to; its success reads the same. */
+  readonly failed?: true;
   /** Absent on both sides: the reply is the same. */
   readonly before?: Heard;
   readonly after?: Heard;
@@ -31,6 +34,8 @@ export const FIRST_EDGES = 16;
 const FAR = 24;
 
 type Edge = { readonly screenId: string; readonly choiceId: string };
+/** Where a choice can lead: its own way, and a failed roll's. */
+const targetsOf = (c: Choice): readonly string[] => (c.check === undefined ? [c.to] : [c.to, c.check.fail.to]);
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** The choices a change touches, rewritten ones first, then the ones leading in. */
@@ -49,7 +54,7 @@ export function edgesOf(before: Pick<Game, "screens">, after: Pick<Game, "screen
     if (a === undefined) continue;
     for (const c of s.choices) {
       const old = a.choices.find((x) => x.id === c.id);
-      if (old !== undefined && old.to !== c.to) oldTargets.add(old.to);
+      if (old !== undefined) for (const to of targetsOf(old)) if (!targetsOf(c).includes(to)) oldTargets.add(to);
       if (old === undefined || !same(old, c)) push({ screenId: s.id, choiceId: c.id });
     }
     for (const c of a.choices) if (!s.choices.some((x) => x.id === c.id)) push({ screenId: s.id, choiceId: c.id });
@@ -57,20 +62,20 @@ export function edgesOf(before: Pick<Game, "screens">, after: Pick<Game, "screen
   for (const s of before.screens) if (!now.has(s.id)) changed.add(s.id);
   for (const s of after.screens) {
     if (changed.has(s.id)) continue;
-    for (const c of s.choices) if (changed.has(c.to) || oldTargets.has(c.to)) push({ screenId: s.id, choiceId: c.id });
+    for (const c of s.choices) if (targetsOf(c).some((to) => changed.has(to) || oldTargets.has(to))) push({ screenId: s.id, choiceId: c.id });
   }
   return out.slice(0, FIRST_EDGES);
 }
 
-/** What follows taking `choiceId` at the end of `walk`, up to the next choice or an ending. */
-function heardAfter(g: Game, walk: Walk, choiceId: string): readonly Heard[] {
+/** What follows taking `choiceId` at the end of `walk` (its roll failed, or not), up to the next choice or an ending. */
+function heardAfter(g: Game, walk: Walk, choiceId: string, failed: boolean): readonly Heard[] {
   const find = (id: string): Screen | undefined => g.screens.find((s) => s.id === id);
   const here = hereOf(walk);
   const at = here === undefined ? undefined : find(here.screen);
   if (here === undefined || at === undefined) return [{ at: "walk", text: "no walk" }];
   if (!offered(at, here.flags, takenOn(walk)).some((c) => c.id === choiceId)) return [{ at: `${at.id} choices`, text: `${choiceId} not offered` }];
   const out: Heard[] = [];
-  let w = choose(g, walk, choiceId);
+  let w = choose(g, walk, choiceId, failed ? { ok: false } : undefined);
   for (let n = 0; n < FAR; n += 1) {
     const st = hereOf(w);
     const s = st === undefined ? undefined : find(st.screen);
@@ -105,20 +110,23 @@ export function firstChanges(before: Game, after: Game, maxStates?: number): rea
   return edgesOf(before, after).flatMap((e): readonly FirstChange[] => {
     const to = walkTo(e.screenId);
     if (to === null) return [];
-    const side = (g: Game): readonly Heard[] => {
+    const side = (g: Game, failed: boolean): readonly Heard[] => {
       const p = playPicks(g, to.picks, e.screenId, to.fails);
       if (p === undefined || hereOf(p.walk)?.screen !== e.screenId) return [{ at: "walk", text: p?.closed === undefined ? `${e.screenId} not reached` : `the walk breaks at ${p.closed.pick}` }];
-      return heardAfter(g, p.walk, e.choiceId);
+      return heardAfter(g, p.walk, e.choiceId, failed);
     };
-    const a = side(before);
-    const b = side(after);
+    const rolls = [before, after].some((g) => g.screens.find((s) => s.id === e.screenId)?.choices.find((c) => c.id === e.choiceId)?.check !== undefined);
     const label = (after.screens.find((s) => s.id === e.screenId) ?? before.screens.find((s) => s.id === e.screenId))?.choices.find((c) => c.id === e.choiceId)?.label ?? e.choiceId;
     const base = { ...e, label, picks: to.picks, ...(to.fails.length === 0 ? {} : { fails: to.fails }) };
-    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-      const x = a[i];
-      const y = b[i];
-      if (x !== undefined && y !== undefined && x.at === y.at && x.text === y.text) continue;
-      return [{ ...base, ...(x === undefined ? {} : { before: x }), ...(y === undefined ? {} : { after: y }), same: false }];
+    for (const failed of rolls ? [false, true] : [false]) {
+      const a = side(before, failed);
+      const b = side(after, failed);
+      for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+        const x = a[i];
+        const y = b[i];
+        if (x !== undefined && y !== undefined && x.at === y.at && x.text === y.text) continue;
+        return [{ ...base, ...(failed ? { failed: true as const } : {}), ...(x === undefined ? {} : { before: x }), ...(y === undefined ? {} : { after: y }), same: false }];
+      }
     }
     return [{ ...base, same: true }];
   });
