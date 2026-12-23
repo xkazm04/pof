@@ -1,7 +1,7 @@
 // The agent hand-off: ONE sentence a visitor pastes into their AI coding agent. The agent fetches a light copy of
 // Poof from the public repository, follows START.md there, creates the game in its own folder and opens it,
 // playable. Pure: no data import, no DOM; callers pass what the page knows (genre, framework, inspiration).
-import { POOF_REPO_URL } from '@m/content/facts';
+import { FACTS, POOF_REPO_URL } from '@m/content/facts';
 
 /** What the hand-off carries from the page it was opened on. Every field is optional; an absent one drops its clause. */
 export interface HandoffContext {
@@ -14,7 +14,7 @@ export interface HandoffContext {
 }
 
 /** How many genre starters Poof carries (`standard/starters/index.json`; equals the 16 marketplace genres). */
-export const STARTER_COUNT = 16;
+export const STARTER_COUNT = FACTS.onboarding.newGame.starters;
 
 const SETUP = `Set up Poof from ${POOF_REPO_URL} by following START.md, then`;
 

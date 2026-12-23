@@ -47,7 +47,7 @@ describe('ink copy for a first-time reader', () => {
   it('explains the Floor Plan in a few words, and does not assume a game already exists', () => {
     expect(copy).toMatch(/Floor Plan, a drawn map of your whole project/);
     expect(runtime).toMatch(/drawn map of your whole project/);
-    expect(copy).toMatch(/Bring your game or idea into Poof/);
+    expect(copy).toMatch(/Start your own game/);
     expect(copy).not.toMatch(/Bring my game into Poof/);
   });
 

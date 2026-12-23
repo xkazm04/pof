@@ -71,7 +71,10 @@ export interface Facts {
   readonly modes: readonly Mode[];
   /** How it starts today, and the one real game it was tested on. */
   readonly onboarding: {
+    /** Bringing an existing game in. */
     readonly status: Status;
+    /** Starting a new game from a genre starter: START.md, the path the agent hand-off sentence takes. */
+    readonly newGame: { readonly status: Status; readonly starters: number };
     readonly ask: string;
     readonly testedOn: string;
     readonly testedDate: string;
@@ -96,6 +99,8 @@ export interface Facts {
   };
   readonly pricing: {
     readonly price: 'free';
+    /** Free and on the creator's own device: true of the light start today. */
+    readonly status: Status;
     readonly decided: string;
     readonly where: string;
     readonly neverClaim: readonly string[];
@@ -143,6 +148,7 @@ export const FACTS: Facts = {
   ],
   onboarding: {
     status: 'building',
+    newGame: { status: 'today', starters: 16 },
     ask: 'bring my game into Poof',
     testedOn: 'GTAI',
     testedDate: '2026-12-17',
@@ -209,6 +215,7 @@ export const FACTS: Facts = {
   },
   pricing: {
     price: 'free',
+    status: 'today',
     decided: '2026-12-17',
     where: "All development happens on the creator's device, private, on the creator's own model tokens.",
     neverClaim: ['hosting', 'cloud saves', 'a paid tier'],

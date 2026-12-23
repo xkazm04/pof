@@ -32,6 +32,7 @@ const mode = (id: (typeof FACTS.modes)[number]['id']): Status => {
 /** Every status the Crate prints, by where it is printed. */
 export const STATUS = {
   start: FACTS.chapters.start,
+  newGame: FACTS.onboarding.newGame.status,
   knowHow: mode('know-how'),
   projectHub: mode('project-hub'),
   fullStudio: mode('full-studio'),
@@ -45,6 +46,7 @@ export const STATUS = {
   development: FACTS.chapters.development,
   certification: FACTS.shipping.certification,
   steam: FACTS.shipping.steam,
+  pricing: FACTS.pricing.status,
   shipKnowledge: FACTS.shipping.shipKnowledge,
   codexImage: providerStatus(FACTS.imageProviders, 'Codex'),
   higgsfield: providerStatus(FACTS.imageProviders, 'Higgsfield'),
@@ -57,10 +59,10 @@ export const STATUS = {
   soundCast: 'today' as Status, // prototype: "Songs, effects and a cast voice for every character."
   engines: 'today' as Status, // prototype: "Works with Godot and Unreal Engine 5."
   steamTracking: 'building' as Status, // prototype: "One game tracks its 27 steps now."
-  pricing: 'building' as Status, // prototype: the three pricing lines
 } satisfies Record<string, Status>;
 
 export const NUM = {
+  starters: FACTS.onboarding.newGame.starters,
   craftSubjects: FACTS.craftSubjects,
   statusDecisions: FACTS.statusDecisions,
   decisionAreas: inWords(FACTS.decisionAreaCount),

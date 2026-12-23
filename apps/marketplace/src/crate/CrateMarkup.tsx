@@ -84,8 +84,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <Count n="1">Start</Count>
             <h2><span>Your agent</span> <span>unpacks it</span></h2>
             <ul>
-              <li data-at="13"><St s={STATUS.start} />Tell your AI coding agent (such as Claude Code or OpenAI Codex) to bring your game in.</li>
-              <li data-at="15"><St s={STATUS.start} />It starts Poof and connects the tools for you.</li>
+              <li data-at="13"><St s={STATUS.newGame} />Tell your AI coding agent (such as Claude Code or OpenAI Codex) to start your game. It opens one of {NUM.starters} small games for you to play and change.</li>
+              <li data-at="15"><St s={STATUS.start} />Already have a game? It brings that in, starts Poof and connects the tools.</li>
               <li data-at="17"><St s={STATUS.start} />You choose how much to unpack.</li>
             </ul>
           </article>
@@ -220,7 +220,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <Count n="5">Shipping</Count>
             <h2><span>Play it</span> <span>in a tab</span></h2>
             <ul>
-              <li data-at="284.5"><St s={STATUS.webEngine} />The game opens in a browser tab. Nothing to install.</li>
+              <li data-at="284.5"><St s={STATUS.newGame} />Every starter game plays in a browser tab, with nothing for players to install.</li>
               <li data-at="286.5"><St s={STATUS.webEngine} />Too big for a tab? The agent helps you fit the design.</li>
               <li data-at="288.5"><St s={STATUS.certification} />Checked on your machine, checked again by the marketplace, passed by a person.</li>
             </ul>

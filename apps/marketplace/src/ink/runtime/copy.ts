@@ -79,8 +79,8 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
   const S = STATUS_LABEL;
   const rows: readonly Row[] = [
     ['Meet your agent', 'cat', [
-      [S[FACTS.onboarding.status], 'Ask your AI coding agent (such as Claude Code or OpenAI Codex) to bring your game or idea into Poof. It can start the studio and connect its tools.'],
-      [S.building, 'The setup guide helps the agent match the studio to your machine and your game.'],
+      [S[FACTS.onboarding.newGame.status], `Your AI coding agent (such as Claude Code or OpenAI Codex) sets Poof up, starts a new game from one of ${FACTS.onboarding.newGame.starters} starters and opens it in your browser.`],
+      [S[FACTS.onboarding.status], 'Bringing in a game you already have. The agent starts the studio, connects its tools and reads your files.'],
       [S.planned, 'Open-source release. Your agent already fetches Poof from its public page on GitHub.']]],
     ['Choose a setup', ({ craft: 'book', hub: 'hub', full: 'studio' } as Record<string, string>)[mode] ?? 'studio', [
       ['Know-how', `Ask about combat pacing in your engine. Your agent draws on a craft library of ${FACTS.craftSubjects} subjects and ${FACTS.craftTechniques} techniques available today.`],

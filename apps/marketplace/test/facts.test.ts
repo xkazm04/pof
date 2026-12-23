@@ -1,7 +1,12 @@
 // The numbers behind the public claims, against what is in the repository.
 import { existsSync, readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FACTS } from '@m/content/facts';
+import { STATUS } from '@m/crate/copy';
+import { CrateMarkup } from '@m/crate/CrateMarkup';
+import { Copy } from '@m/ink/Copy';
 import { SCENE_ROWS } from '@m/shelf/content/copy';
 import { AGENT_STEPS } from '@m/shelf/agent/handoff';
 
@@ -40,6 +45,21 @@ describe('the starters', () => {
       expect(rows[0]).toEqual(['today', 'Its starter plays in a browser tab, with nothing to install for players']);
       expect(rows.slice(1).every(([status]) => status === 'build')).toBe(true);
     }
+  });
+
+  it('both story pages say a new game from a starter works today, and that Poof is free today', () => {
+    const { starters } = JSON.parse(readFileSync(repo('standard/starters/index.json'), 'utf8')) as { starters: { status: string }[] };
+    expect(FACTS.onboarding.newGame).toEqual({ status: 'today', starters: starters.filter((s) => s.status === 'ready').length });
+    expect(FACTS.pricing.status).toBe('today');
+    expect(STATUS.pricing).toBe('today');
+    const crate = renderToStaticMarkup(createElement(CrateMarkup, { stage: null }));
+    const ink = renderToStaticMarkup(createElement(Copy));
+    for (const page of [crate, ink]) {
+      expect(page).toMatch(/one of 16 small games/);
+      expect(page).toMatch(/plays in a browser/);
+    }
+    expect(crate).toMatch(/<em class="st now">Today<\/em>Tell your AI coding agent/);
+    expect(ink.slice(0, ink.indexOf('<h2>'))).toContain('Today');
   });
 
   it('the hand-off names the same download and install sizes as START.md', () => {

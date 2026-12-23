@@ -134,7 +134,7 @@ Owner decision 2026-12-19: the public repository is the address, and the hand-of
   In development, Planned, Being designed). Craft library 95 subjects / 647 techniques, 65 status
   decisions in 8 areas (`test/facts.test.ts` compares both with the Standard's decision set), 27 Steam milestones (none done), image and audio providers as
   `{ name, status }`, the legacy pipelines (incl. the quest and story-decision stages), tests by
-  status, pricing (free; never claim hosting, cloud saves or a paid tier). `POOF_REPO_URL` is the public
+  status, what a visitor can do today (`onboarding.newGame`: a new game from one of the 16 starters), pricing (free, today; never claim hosting, cloud saves or a paid tier). `POOF_REPO_URL` is the public
   repository, `https://github.com/xkazm04/pof` (owner decision 2026-12-19; it was the literal placeholder before);
   `POOF_REPO_SHORT` drops the scheme for the Crate's drawn shipping label (`src/crate/paperInk.ts`).
 

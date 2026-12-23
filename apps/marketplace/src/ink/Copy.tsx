@@ -92,7 +92,7 @@ export function Copy() {
       <Beat
         n={0}
         chapter={0}
-        status={FACTS.onboarding.status}
+        status={FACTS.onboarding.newGame.status}
         title={['Bring your', 'AI agent.']}
         print="cat"
         extra={
@@ -101,7 +101,7 @@ export function Copy() {
               Ask your agent <span>· One sentence to paste</span>
             </p>
             <a className="call agent-link" href="#agent">
-              <span>Bring your game or idea into Poof</span>
+              <span>Start your own game</span>
               {ext}
             </a>
           </>
@@ -109,6 +109,7 @@ export function Copy() {
       >
         <Li>Poof is a game studio on your machine.</Li>
         <Li>You direct. Your AI coding agent (such as Claude Code or OpenAI Codex) builds the game.</Li>
+        <Li>Start from one of {FACTS.onboarding.newGame.starters} small games.</Li>
       </Beat>
 
       <Beat n={1} chapter={0} status={FACTS.chapters.start} title={['Unpack', 'Poof.']} print="studio">
@@ -290,14 +291,14 @@ export function Copy() {
 
       <Beat n={14} chapter={4} status={FACTS.shipping.webEngine} title={['Play in', 'a tab.']} print="laptop">
         <Li>Adapt the controls and pace for the web.</Li>
-        <Li>Play in a browser with nothing to install.</Li>
+        <Li stamp={FACTS.onboarding.newGame.status}>Every starter game plays in a browser, with nothing to install.</Li>
         <Li>Before listing, Poof checks locally. The marketplace retests, then a person reviews.</Li>
       </Beat>
 
       <Beat
         n={15}
         chapter={5}
-        status="building"
+        status={FACTS.pricing.status}
         title={['Poof is', 'free.']}
         print="player"
         extra={
