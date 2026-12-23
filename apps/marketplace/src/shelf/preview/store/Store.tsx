@@ -4,8 +4,8 @@
 // panels as the first filter, sixteen genres as pictures, a sticky filter bar, a grid or a list, and a reader
 // beside the results that shows whichever game is under the pointer or the focus.
 //
-// Address: `?genre=<id>` and `?view=list` are read after the first paint and kept in step (replaceState),
-// so a filtered shelf can be linked. The rest of the filters live in the page, as in the prototype.
+// Address: every filter but the 18+ one, and `?view=list`, is read after the first paint and kept in step
+// (./address.ts, replaceState), so a filtered shelf survives a reload and can be linked.
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { FRAMEWORK_COPY } from '@m/content/frameworks';
 import { genreHandoff } from '../../agent/handoff';
@@ -15,11 +15,14 @@ import { Duo, Headline, type DuoPanel } from '../../parts';
 import { useShelf } from '../../runtime/context';
 import { prefersReducedMotion } from '../../runtime/motion';
 import type { ShelfGame } from '../../types';
-import { available, genreChoices, matched, onlyTag, shelfNote, tagChoices, withAdult, withFramework, withoutAdult, type FilterKey, type Filters } from './filters';
+import { readAddress, writeAddress } from './address';
+import { anyActive, available, genreChoices, matched, onlyTag, shelfNote, tagChoices, withAdult, withFramework, withoutAdult, type FilterKey, type Filters } from './filters';
 import { Reader, Results } from './Results';
 import { Tools } from './Tools';
 
 const PAGE = 24;
+/** How long the filters rest before the address follows: Safari refuses more than 100 address changes in 30 s. */
+const ADDRESS_MS = 300;
 /** Hover delay before a card takes the reader (prototype: 70 ms). */
 const HOVER_MS = 70;
 
@@ -44,6 +47,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
   const list = useMemo(() => matched(games, adult, filters, catalog), [games, adult, filters, catalog]);
   const reader = list.find((g) => g.id === readerId) ?? list[0];
   const tags = useMemo(() => tagChoices(games, adult), [games, adult]);
+  const openTags = useMemo(() => tagChoices(games, false).map(([t]) => t), [games]);
 
   const apply = useCallback((next: Filters) => {
     setFilters(next);
@@ -65,26 +69,25 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
   // The address: read once after hydration, then kept in step.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      const q = new URLSearchParams(location.search);
-      const genre = q.get('genre');
-      const k = genre ? catalog.genres.find((x) => x.id === genre) : undefined;
-      if (k) apply({ type: k.framework, genre: k.id });
-      if (q.get('view') === 'list') setView('list');
+      const asked = readAddress(location.search, catalog, openTags);
+      if (anyActive(asked) || asked.sort) apply(asked);
+      if (new URLSearchParams(location.search).get('view') === 'list') setView('list');
       fromUrl.current = true;
     });
     return () => cancelAnimationFrame(id);
-  }, [apply, catalog.genres]);
+  }, [apply, catalog, openTags]);
   useEffect(() => {
     if (!fromUrl.current) return;
-    const q = new URLSearchParams(location.search);
-    if (filters.genre) q.set('genre', filters.genre);
-    else q.delete('genre');
-    if (view === 'list') q.set('view', 'list');
-    else q.delete('view');
-    const s = q.toString();
-    const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
-    if (url !== `${location.pathname}${location.search}${location.hash}`) window.history.replaceState(window.history.state, '', url);
-  }, [filters.genre, view]);
+    const id = window.setTimeout(() => {
+      const q = new URLSearchParams(writeAddress(location.search, filters, openTags));
+      if (view === 'list') q.set('view', 'list');
+      else q.delete('view');
+      const s = q.toString();
+      const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
+      if (url !== `${location.pathname}${location.search}${location.hash}`) window.history.replaceState(window.history.state, '', url);
+    }, ADDRESS_MS);
+    return () => window.clearTimeout(id);
+  }, [filters, openTags, view]);
 
   // One genre filtered: the page's "Start with an agent" buttons hand the agent that genre's starter.
   const { setAgentSource } = shelf;

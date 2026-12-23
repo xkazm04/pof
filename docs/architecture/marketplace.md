@@ -116,6 +116,9 @@ Owner decision 2026-12-19: the public repository is the address, and the hand-of
   marketplace, stages, frameworks, certification, AI at runtime, adult policy, the real game in
   development (GTAI: Uprising, concept art only). Both are the shelf prototype's data, copied with
   null-valued keys dropped.
+- The store's address (`src/shelf/preview/store/address.ts`) carries every filter, the search and the order (`?genre=racing&time=short`), so a
+  filtered shelf survives a reload and can be sent. Values are checked on the way in; the 18+ choice and tags only adult games have are
+  neither written nor read, because that choice goes through the date-of-birth check.
 - `data/genres.json` `Genre[]`: one record per genre, merged from the prototype's `GENRES.json`
   (`id`, `name`, `short`, `screen`) and `genres.js` (`img`, `hook`, `knows`, `ask`, and `icon`
   from `GENRE_ICONS`, an SVG path on the 24-unit grid), plus `framework` and `group`.

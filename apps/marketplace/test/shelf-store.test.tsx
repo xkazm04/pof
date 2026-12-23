@@ -25,11 +25,8 @@ const panel = (name: string) => ({ name, line: '', src: '/a.webp', srcSet: '' })
 let root: Root | null = null;
 let host: HTMLElement;
 
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  Element.prototype.scrollIntoView = () => {};
+const frame = () => act(async () => { await new Promise((r) => requestAnimationFrame(() => r(undefined))); });
+const mount = () => {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -40,6 +37,15 @@ beforeEach(() => {
       </ShelfContext.Provider>,
     ),
   );
+};
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Element.prototype.scrollIntoView = () => {};
+  window.history.replaceState(null, '', '/preview/browse/');
+  mount();
 });
 afterEach(() => {
   act(() => root?.unmount());
@@ -49,6 +55,23 @@ afterEach(() => {
 });
 
 const LIVE = '[aria-live],[role="status"],[role="alert"]';
+
+describe('the address', () => {
+  it('opens on the shelf a link describes, and keeps the address in step', async () => {
+    act(() => root!.unmount());
+    window.history.replaceState(null, '', '/preview/browse/?genre=racing&time=short');
+    mount();
+    await frame();
+    const said = host.querySelector('#results [role="status"]')!;
+    const short = Number(said.textContent!.split(' ')[0]);
+    expect(short).toBeGreaterThan(0);
+    expect(host.querySelector<HTMLSelectElement>('select[data-filter="time"]')!.value).toBe('short');
+    act(() => host.querySelector<HTMLButtonElement>('.quick button[aria-pressed="true"]')!.click());
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(window.location.search).toBe('?genre=racing');
+    expect(Number(said.textContent!.split(' ')[0])).toBeGreaterThan(short);
+  });
+});
 
 describe('what the store says out loud', () => {
   it('speaks the count as one sentence, outside the digits that roll', () => {
