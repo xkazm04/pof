@@ -77,8 +77,13 @@ export async function exportQuest(
     const m = await asGameFile(db, take.id, gameRoot, { convert: deps.convert });
     if (!m.ok) { report.skipped.push({ lineId: line.lineId, reason: m.error }); continue; }
     const treatment = m.data.treatment ?? undefined;
-    fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.copyFileSync(m.data.file, dst);
+    try {
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(m.data.file, dst);
+    } catch (e) { // e.g. the running game holds the file: this line waits, the others and the record go on
+      report.skipped.push({ lineId: line.lineId, reason: `could not write ${rel}: ${e instanceof Error ? e.message : String(e)}` });
+      continue;
+    }
     const lufs = await deps.measureLufs(dst);
     audioByLine.set(line.lineId, { path: `res://${rel}`, takeId: take.id, voiceId: take.providerVoiceId, model: take.settings.model });
     const onLevel = lufs === null ? null : Math.abs(lufs - mastering.lufs) <= MASTER_TOLERANCE_LU;
@@ -94,7 +99,9 @@ export async function exportQuest(
       l.audioTake = { takeId: a.takeId, voiceId: a.voiceId, model: a.model };
     }
     const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-    fs.writeFileSync(questFile, JSON.stringify(q, null, 2).replace(/\n/g, eol) + eol);
+    const tmp = `${questFile}.${process.pid}.tmp`; // the game's own file: replaced whole, never left half-written
+    fs.writeFileSync(tmp, JSON.stringify(q, null, 2).replace(/\n/g, eol) + eol);
+    fs.renameSync(tmp, questFile);
   }
   return { ok: true, data: report };
 }

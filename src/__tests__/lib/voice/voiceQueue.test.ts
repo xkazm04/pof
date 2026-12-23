@@ -203,6 +203,15 @@ describe('export', () => {
     expect(q.lines[1].audioTake).toBeUndefined();
     expect(ex.data.stale).toEqual([]);
 
+    // The game holds the audio file (here: a folder stands in its place): that line is skipped with its reason, nothing throws.
+    fs.rmSync(shipped);
+    fs.mkdirSync(shipped);
+    const held = await exportQuest(db, 'gtai', 'zulu', game, { convert: async (_s, d) => { fs.writeFileSync(d, 'ogg'); return null; }, measureLufs: async () => null });
+    fs.rmdirSync(shipped);
+    if (!held.ok) throw new Error(held.error);
+    expect(held.data.written).toEqual([]);
+    expect(held.data.skipped[0]).toMatchObject({ lineId: 'z1', reason: expect.stringContaining('could not write assets/audio/voice/zulu/z1.ogg') });
+
     // The line's text changes in the package: its exported take is no longer proven. A second export
     // writes nothing for it, leaves the game file as is, and REPORTS that the game still plays it.
     writeQuest(root, 'zulu', 'act1', '2026-11-02T00:00:00Z', [
