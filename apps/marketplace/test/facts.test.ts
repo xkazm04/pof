@@ -22,6 +22,15 @@ describe('the craft library', () => {
   });
 });
 
+describe('the decisions a game is described by', () => {
+  it('are counted from the Standard: the Floor Plan draws these areas and no others', async () => {
+    const { DEFAULT_DIMENSIONS: set } = (await import(repo('standard/packages/contracts/src/dimensions.ts').href)) as {
+      DEFAULT_DIMENSIONS: { areas: unknown[]; dimensions: unknown[] };
+    };
+    expect([FACTS.statusDecisions, FACTS.decisionAreaCount]).toEqual([set.dimensions.length, set.areas.length]);
+  });
+});
+
 describe('the starters', () => {
   it('a genre page says its starter plays in a browser tab today, and every starter is ready', () => {
     const { starters } = JSON.parse(readFileSync(repo('standard/starters/index.json'), 'utf8')) as { starters: { genre: string; status: string }[] };

@@ -41,13 +41,6 @@ export interface Mode {
   readonly needs: string;
 }
 
-export interface DecisionState {
-  readonly id: 'not-started' | 'drafted' | 'decided' | 'verified' | 'blocked' | 'not-needed';
-  /** How the state is drawn. */
-  readonly drawn: 'construction line' | 'pencil' | 'ink' | 'stamp' | 'hatching' | 'ghost';
-  readonly meaning: string;
-}
-
 export interface Pipeline {
   readonly need: string;
   readonly name: string;
@@ -58,12 +51,9 @@ export interface Facts {
   /** Craft library size (game-production knowledge). Status: today. */
   readonly craftSubjects: number;
   readonly craftTechniques: number;
-  /** Project status: decisions a game is described by, in `decisionAreaCount` areas. */
+  /** Project status: decisions a game is described by, in `decisionAreaCount` areas (`DEFAULT_DIMENSIONS` in standard/packages/contracts; a test compares). */
   readonly statusDecisions: number;
   readonly decisionAreaCount: number;
-  /** The areas the source names; the rest are "and others". */
-  readonly decisionAreasNamed: readonly string[];
-  readonly decisionStates: readonly DecisionState[];
   /** Steam release milestones one game in Poof tracks; none is done yet. */
   readonly steamMilestones: number;
   readonly steamMilestonesDone: number;
@@ -118,17 +108,8 @@ const CRAFT = { subjects: 95, techniques: 647 } as const;
 export const FACTS: Facts = {
   craftSubjects: CRAFT.subjects,
   craftTechniques: CRAFT.techniques,
-  statusDecisions: 67,
-  decisionAreaCount: 10,
-  decisionAreasNamed: ['vision and scope', 'world and story', 'cast', 'art', 'sound', 'systems', 'ship and stores'],
-  decisionStates: [
-    { id: 'not-started', drawn: 'construction line', meaning: 'not started' },
-    { id: 'drafted', drawn: 'pencil', meaning: 'drafted' },
-    { id: 'decided', drawn: 'ink', meaning: 'decided' },
-    { id: 'verified', drawn: 'stamp', meaning: 'verified' },
-    { id: 'blocked', drawn: 'hatching', meaning: 'blocked' },
-    { id: 'not-needed', drawn: 'ghost', meaning: 'not needed for this game' },
-  ],
+  statusDecisions: 65,
+  decisionAreaCount: 8,
   steamMilestones: 27,
   steamMilestonesDone: 0,
   goldenScenarios: 50,
