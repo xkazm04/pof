@@ -59,6 +59,8 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
 - **A store that fails is not an empty one.** `read/storeRead.ts` lets the page build and puts one warning in the log.
   A stored lore document or a quest folder that can not be read keeps its room on the plan with that reason, and
   `/floor/lore` answers an error instead of `null`; every 500 of a read route is one line in the server's log (`read/serve.ts`).
+  The plan follows the same rule: a catalog room whose step results can not be read keeps its entry count, draws no
+  progress and says so, and the model spend room is `no-source` with that reason (`planStores.test.ts`).
 - **A stored pass can still be blocked.** `read/l2/stepBlocked.ts` finds steps whose own text says they were blocked or
   not run; they read Partial with that reason. The stored verdict is not touched.
 - **Reader text holds no code names.** `read/internalWords.ts` finds them; the original text goes under Sources.
