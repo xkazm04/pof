@@ -66,7 +66,7 @@ export function StoryImport({ onImported }: { onImported: () => void }) {
         className="pb-4"
         icon={GitBranch}
         title="No stories yet"
-        description="Import a story to see its acts, choices and endings on the map. It is a .json file in the pof.storygraph/1 format. PoF checks it and keeps a copy; your file is not changed."
+        description="Import a story to see its acts, choices and endings on the map. It is a .json file in the pof.storygraph/1 format. Poof checks it and keeps a copy; your file is not changed."
       />
       <input
         ref={input}
