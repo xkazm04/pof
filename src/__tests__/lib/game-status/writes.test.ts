@@ -258,6 +258,24 @@ describe('validation', () => {
     expect(decision(g, 'vision.scope')).toMatchObject({ state: 'asked' });
   });
 
+  it('a confirmed answer that was asked again, then left for another question, is still confirmed', () => {
+    const g = freshGame();
+    onboard(g);
+    writeDecision(g, { dimension: 'vision.goal', action: 'confirm', value: 'For fun' });
+    writeDecision(g, { dimension: 'vision.goal', action: 'ask' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    expect(decision(g, 'vision.goal')).toMatchObject({ state: 'confirmed', answer: 'For fun' });
+    // Asked twice in a row: still the state it had before the first ask.
+    writeDecision(g, { dimension: 'vision.goal', action: 'ask' });
+    writeDecision(g, { dimension: 'vision.goal', action: 'ask' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    expect(decision(g, 'vision.goal')).toMatchObject({ state: 'confirmed', answer: 'For fun' });
+    // With a new draft it still waits for the owner, beside the answer it had.
+    writeDecision(g, { dimension: 'vision.goal', action: 'ask', proposal: 'For money' });
+    writeDecision(g, { dimension: 'vision.scope', action: 'ask' });
+    expect(decision(g, 'vision.goal')).toMatchObject({ state: 'proposed', answer: 'For fun', proposal: 'For money' });
+  });
+
   it('keeps source when a later write omits it', () => {
     const g = freshGame();
     onboard(g);

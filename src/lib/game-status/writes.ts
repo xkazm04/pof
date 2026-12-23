@@ -139,6 +139,19 @@ function readDecision(db: Database.Database, gameId: string, dimension: string):
   };
 }
 
+/**
+ * The state an asked decision goes back to when another one is asked. With a draft it is `proposed`. Without one it is
+ * what it was before the ask: asking again about a settled answer must not reopen it.
+ */
+function stateBeforeAsk(db: Database.Database, d: DecisionRow): DecisionRow['state'] {
+  if (d.proposal) return 'proposed';
+  const row = db.prepare(`SELECT from_val FROM gs_history WHERE game_id = ? AND dimension = ? AND kind = 'decision-asked' AND from_val <> 'asked' ORDER BY id DESC LIMIT 1`)
+    .get(d.game_id, d.dimension) as { from_val: string } | undefined;
+  const was = row?.from_val;
+  if (d.answer) return was === 'evidenced' ? 'evidenced' : 'confirmed';
+  return was === 'na' ? 'na' : 'open';
+}
+
 function saveDecision(db: Database.Database, row: DecisionRow, at: string): void {
   db.prepare(`INSERT INTO gs_decisions (game_id, dimension, state, answer, proposal, reason, source, decided_by, decided_at, updated_at)
     VALUES (@game_id, @dimension, @state, @answer, @proposal, @reason, @source, @decided_by, @decided_at, @updated_at)
@@ -210,8 +223,9 @@ export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteO
         // One decision is "asked now": asking another returns the previous one to its queue.
         const prev = db.prepare(`SELECT * FROM gs_decisions WHERE game_id = ? AND state = 'asked' AND dimension <> ?`).all(gameId, dimension) as DecisionRow[];
         for (const p of prev) {
-          saveDecision(db, { ...p, state: p.proposal ? 'proposed' : 'open' }, at);
-          extra.push({ who, kind: 'decision-reopened', dimension: p.dimension, from: 'asked', to: p.proposal ? 'proposed' : 'open', what: `No longer asked: ${labelOf(p.dimension)}` });
+          const back = stateBeforeAsk(db, p);
+          saveDecision(db, { ...p, state: back }, at);
+          extra.push({ who, kind: 'decision-reopened', dimension: p.dimension, from: 'asked', to: back, what: `No longer asked: ${labelOf(p.dimension)}` });
         }
         Object.assign(next, { state: 'asked', proposal: proposal ?? cur.proposal, reason: reason ?? cur.reason });
         line = { who, kind: 'decision-asked', dimension, from: cur.state, to: 'asked', what: `Asked: ${label}` };
