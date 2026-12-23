@@ -520,7 +520,8 @@ hosted by Poof must declare `host` (or `file`) to persist.
 
 The helper a player runs on their own computer so a browser game's host page (never the game
 frame) can use the player's Claude Code or Codex subscription. No Poof servers.
-`npm run bridge -- [serve] [--port 47321] [--lan] [--allow g1,g2]`; `devices`, `revoke <device>`,
+`npm run bridge -- [serve] [--port 47321] [--lan] [--allow g1,g2]` (an option it does not know, or one
+without its value, is refused: a mistyped `--allow` must not open the bridge to every game); `devices`, `revoke <device>`,
 `allow <g1,g2> | --all`. State in `$POOF_BRIDGE_HOME` or `~/.poof/bridge` (`devices.json` keeps the
 sha256 of each token, never the token). `cli.ts` installs a Node resolve hook for `@pof-std/*`, so
 the package runs under plain Node 24.

@@ -37,4 +37,4 @@ export {
 export { childEnv, findOnPath, killTree, quoteWindowsArg, runChild, withTempDir, type ChildResult, type ChildSpec } from './providers/spawn.ts';
 export { claudeArgs, claudeCodeProvider, parseClaudeResult } from './providers/claudeCode.ts';
 export { CODEX_DISABLED_FEATURES, codexArgs, codexProvider, parseCodexEvents, type CodexEvents } from './providers/codex.ts';
-export { lanAddresses, runCli } from './main.ts';
+export { lanAddresses, runCli, serveFlags } from './main.ts';

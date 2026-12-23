@@ -24,13 +24,35 @@ const USAGE = `poof-bridge ${BRIDGE_VERSION}: lets a browser game use your own C
   revoke <device-id-or-name>
   allow <game1,game2> | allow --all`;
 
-function flag(args: readonly string[], name: string): string | undefined {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 ? args[i + 1] : undefined;
+const VALUE_FLAGS = ['port', 'allow', 'timeout-ms', 'rate', 'concurrency'] as const;
+type ServeFlags = Partial<Record<(typeof VALUE_FLAGS)[number], string>> & { lan: boolean };
+
+/**
+ * `serve`'s options, as `--name value` or `--name=value`. Anything unread is refused: a misspelt or
+ * valueless `--allow` that was skipped would open the bridge to every game.
+ */
+export function serveFlags(args: readonly string[]): { ok: true; flags: ServeFlags } | { ok: false; error: string } {
+  const flags: ServeFlags = { lan: false };
+  for (let i = 0; i < args.length; i += 1) {
+    const a = args[i];
+    if (a === '--lan') {
+      flags.lan = true;
+      continue;
+    }
+    if (!a.startsWith('--')) return { ok: false, error: `unexpected ${a} (list several games with commas: --allow game1,game2)` };
+    const eq = a.indexOf('=');
+    const name = VALUE_FLAGS.find((f) => f === a.slice(2, eq < 0 ? undefined : eq));
+    if (name === undefined) return { ok: false, error: `unknown option ${a}` };
+    const value = eq < 0 ? args[(i += 1)] : a.slice(eq + 1);
+    if (value === undefined || value.trim() === '' || value.startsWith('--')) return { ok: false, error: `--${name} wants a value` };
+    if (flags[name] !== undefined) return { ok: false, error: `--${name} is given twice` };
+    flags[name] = value;
+  }
+  return { ok: true, flags };
 }
 
-function intFlag(args: readonly string[], name: string, fallback: number): number {
-  const v = flag(args, name);
+function intFlag(flags: ServeFlags, name: (typeof VALUE_FLAGS)[number], fallback: number): number {
+  const v = flags[name];
   if (v === undefined) return fallback;
   const n = Number(v);
   if (!Number.isInteger(n) || n < 0) throw new Error(`--${name} must be a non-negative integer, got "${v}"`);
@@ -104,14 +126,19 @@ export async function runCli(argv: readonly string[], out: (line: string) => voi
     return 2;
   }
 
-  const flagAllow = flag(rest, 'allow');
-  const pinnedAllow = flagAllow === undefined ? undefined : gameList(flagAllow);
-  const lan = rest.includes('--lan');
+  const parsed = serveFlags(rest);
+  if (!parsed.ok) {
+    out(`poof-bridge: ${parsed.error}\n\n${USAGE}`);
+    return 2;
+  }
+  const { flags } = parsed;
+  const pinnedAllow = flags.allow === undefined ? undefined : gameList(flags.allow);
+  const { lan } = flags;
   const hosts = ['127.0.0.1', ...(lan ? lanAddresses() : [])];
-  const port = intFlag(rest, 'port', DEFAULT_PORT);
-  const timeoutMs = Math.max(5_000, intFlag(rest, 'timeout-ms', 60_000)); // a tiny timeout is a misconfiguration, floored
-  const callsPerMinute = intFlag(rest, 'rate', 20);
-  const concurrency = Math.max(1, intFlag(rest, 'concurrency', 2));
+  const port = intFlag(flags, 'port', DEFAULT_PORT);
+  const timeoutMs = Math.max(5_000, intFlag(flags, 'timeout-ms', 60_000)); // a tiny timeout is a misconfiguration, floored
+  const callsPerMinute = intFlag(flags, 'rate', 20);
+  const concurrency = Math.max(1, intFlag(flags, 'concurrency', 2));
   const pairing = new PairingCodes({
     onCode: (code, expiresAt) =>
       out(`[${stamp()}] Pairing code: ${code.slice(0, 3)} ${code.slice(3)}  (single use, valid until ${new Date(expiresAt).toLocaleTimeString()})`),
