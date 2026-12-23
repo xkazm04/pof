@@ -107,6 +107,15 @@ html:not([data-vt]) .poof-fx{display:none}
  .bc-copy{padding:18px var(--edge) 30px}
 }
 
+/* Touch screens: controls drawn small for a mouse get a finger-sized box (this file loads after the ones that draw them) */
+@media(pointer:coarse){
+ .turns button{width:44px}
+ .layout button{width:44px;height:44px}
+ .layer-nav button{min-width:44px;min-height:44px}
+ .bc-links :is(button,a),.select select,.countbar .select,.switch{min-height:44px}
+ .reset,.game-tags button{min-height:40px}
+}
+
 /* Skip link */
 .skip{position:absolute;left:var(--edge);top:-80px;z-index:50;padding:.7em 1em;background:var(--ink);color:var(--white);font-weight:700;text-decoration:none}
 .skip:focus{top:8px}

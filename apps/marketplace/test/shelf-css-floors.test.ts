@@ -13,6 +13,22 @@ const tokens = readFileSync(new URL('../src/tokens.css', import.meta.url), 'utf8
 
 const px = (re: RegExp, src = css) => [...src.matchAll(re)].map((m) => Number(m[1]));
 
+/** The rules of every `@media(pointer:coarse)` block, as text. */
+const coarse = [...css.matchAll(/@media\s*\((?:min-width:\d+px\) and \()?pointer:\s*coarse\)\s*\{((?:[^{}]*\{[^{}]*\})*)/g)].map((m) => m[1]).join('\n');
+
+describe('shelf touch floors', () => {
+  it('gives every control drawn under 40 px a finger-sized box on a touch screen', () => {
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const small = rules
+      .filter(([, , body]) => /(?:^|;)\s*(?:min-height|width|height):\s*(?:clamp\()?(?:2\d|3\d)px/.test(body!))
+      .flatMap(([, selector]) => selector!.replace(/\/\*[\s\S]*?\*\//g, '').trim().split(/,(?![^(]*\))/))
+      .map((sel) => sel.trim())
+      .filter((sel) => /button|select|link|switch|nav-cta/.test(sel) && !/svg|img|:/.test(sel));
+    expect(small.length).toBeGreaterThan(5);
+    expect([...new Set(small)].filter((sel) => !coarse.includes(sel))).toEqual([]);
+  });
+});
+
 describe('shelf type floors', () => {
   it('declares no font size under 13 px', () => {
     const sizes = [

@@ -96,7 +96,7 @@
 }
 .textLink:hover { background: var(--yellow); text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 2px; }
 .textLink[aria-expanded=true] svg { transform: rotate(180deg); }
-@media (pointer: coarse) { .textLink { min-height: 44px; } }
+@media (pointer: coarse) { .textLink { min-height: 44px; } .nav button { min-width: 44px; min-height: 44px; } }
 
 /* What your agent will do */
 .steps { display: grid; gap: .45em; padding-left: 1.4em; font-size: clamp(14px, 1vw, 21px); }
