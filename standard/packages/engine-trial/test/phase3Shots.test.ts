@@ -28,9 +28,10 @@ function io(): { log: string[]; error: string[]; io: { log(s: string): void; err
 }
 
 describe('parseShotsArgs', () => {
-  it('needs --world and fills the defaults: every view that resolves, poof on WebGPU, 1920 x 1080, the scratchpad folder', () => {
+  it('needs --world and fills the defaults: every view that resolves, poof on WebGPU, 1920 x 1080, a folder in the temporary space', () => {
     expect(parseShotsArgs(['--world', 'w'])).toEqual({ worldDir: 'w', pilot: false, executors: ['poof'], apis: ['webgpu'], outDir: DEFAULT_SHOTS_OUT, size: { width: 1920, height: 1080 } });
     expect(parseShotsArgs([])).toEqual({ error: '--world expects a folder' });
+    expect(DEFAULT_SHOTS_OUT).toBe(join(tmpdir(), 'poof-phase3-shots'));
   });
 
   it('reads every option', () => {

@@ -18,6 +18,7 @@
  * failing the run (a pilot cook holds only some anchors); nothing resolving at all fails it.
  */
 import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOOK_IDS, type LookId } from '@pof-std/engine-materials';
 import { PHASE2_APIS, PHASE2_EXECUTORS, type Phase2Api, type Phase2Executor } from './phase2Report.ts';
@@ -26,8 +27,8 @@ import { openReferenceWorld, withGround } from './references.ts';
 import { pilotViews, resolveReviewView, type AnchorPose, type ReviewSet } from './reviewSet.ts';
 
 export const SHOTS_USAGE = `usage: cli.ts phase3 shots --world <dir> [--views id,id | --pilot] [--only executor=<id>[,<id>]] [--apis webgl2,webgpu] [--out <dir>] [--size WxH] [--look <${LOOK_IDS.join('|')}> [--no-shadows]] [--config <id>]`;
-/** Where pictures for a human to look at go (the plan's rules name this scratchpad). */
-export const DEFAULT_SHOTS_OUT = 'C:/Users/kazda/AppData/Local/Temp/claude/52b62bcdf8cdbb73/4fb48789-4cc4-430d-9850-c46a8e3f05c2/scratchpad/phase3-shots';
+/** Where pictures for a human to look at go: outside the repository, in the machine's temporary space. */
+export const DEFAULT_SHOTS_OUT = join(tmpdir(), 'poof-phase3-shots');
 
 export interface ShotsArgs {
   worldDir: string;
