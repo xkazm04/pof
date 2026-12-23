@@ -143,6 +143,8 @@ export function startedEntries(catalogId: string): { started: number; 'not start
   return { started, 'not started': ids.length - started };
 }
 
+const STEPS_UNREAD = 'The results of its production steps could not be read';
+
 /** The areas a catalog game derives (in the stager's order), plus its non-catalog areas. */
 export function catalogAreas(game: FloorGame): Area[] {
   const cats = catalogsOf(game);
@@ -155,7 +157,7 @@ export function catalogAreas(game: FloorGame): Area[] {
     if (!c) continue;
     const [group, label, note] = CATALOG_AREA[id] ?? ['assets', c.label];
     const health = laneHealth(id, c.label), shared = sharedRows(game, id);
-    const said = !health && stepsFor(id).length ? 'The results of its production steps could not be read' : note;
+    const said = !health && stepsFor(id).length ? STEPS_UNREAD : note;
     out.push({
       id, group, label, state: 'measured',
       metrics: [{ label: 'entities', value: c.entityCount, ...(health ? { breakdown: startedEntries(id) } : {}) }],
@@ -174,7 +176,7 @@ export function catalogAreas(game: FloorGame): Area[] {
     metrics: [{ label: 'faucet/sink flows', value: flows.length }, ...(curves ? [{ label: 'progression curves', value: curves.entityCount }] : [])],
     ...(curveHealth ? { health: curveHealth } : {}),
     ...(curveShared ? { shared: curveShared } : {}),
-    note: 'No score is stored: the economy is worked out each time it is asked for',
+    note: curves && !curveHealth && stepsFor(curves.catalogId).length ? STEPS_UNREAD : 'No score is stored: the economy is worked out each time it is asked for',
     source: 'GET /api/economy-simulator + catalog progression-curves',
   });
   out.push({ id: 'ai-difficulty', group: 'gameplay', label: 'AI and difficulty', state: 'no-source', metrics: [], note: 'Nothing records difficulty or tests the AI yet' });
