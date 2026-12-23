@@ -8,6 +8,8 @@ import {
   ART_KINDS, SOUND_KINDS, METRIC_KINDS, THOUGHT_ENDED, FLOOR_AREA_STATES, FLOOR_AREA_SIZES, ASSET_MEDIA_TYPES,
   VIEW_ROOM_MAX, VIEW_HALL_MAX, phraseInboxItem,
 } from './tools/status.js';
+import { REPAIR_CALLS } from './tools/repair.js';
+import { nextSteps } from './tools/next.js';
 import { TOOLS, groupOf } from './tools/index.js';
 import type { ToolDef } from './tools/shared.js';
 import { PofApiError, type PofClient } from './pofClient.js';
@@ -339,7 +341,7 @@ test('next: owner answers, then what is broken, then decided and not built, then
   snap.dimensions['look.item4'].unproven = ['The check "suite" fails.'];
   snap.unreadable = [{ what: 'view', id: 'tech', words: 'x', repair: 'setView' }];
   snap.work = [{ id: 'w-2', title: 'Act two', state: 'planned' }, { id: 'w-1', title: 'Night wave', state: 'running' }, { id: 'w-0', title: 'Old', state: 'done' }];
-  const out = await turn(snap, { items: [item({ kind: 'answer', dimension: 'vision.item0', payload: { value: 'v' } })], studio: [], hasStatus: true });
+  const out = await turn(snap, { items: [item({ kind: 'answer', dimension: 'story.item20', payload: { value: 'v' } })], studio: [], hasStatus: true });
   const at = (re: RegExp) => { const i = out.next.findIndex((l: string) => re.test(l)); assert.ok(i >= 0, `no line ${re}: ${out.next.join('\n')}`); return i; };
   const order = [/owner did 1 thing/, /view "tech" can not be read/, /look\.item4 is not proven/, /Owner: blocked problem p-build .*choose Revert or Patch/,
     /Agent: attention problem p-doc .*fixProblem/, /decided and nothing shows them built/, /running work w-1/, /planned work w-2/, /Owner: answer 1 asked/, /Owner: confirm or change 4 draft/, /53 decision\(s\) are open/].map(at);
@@ -349,6 +351,64 @@ test('next: owner answers, then what is broken, then decided and not built, then
   assert.deepEqual(out.work.map((w: Record<string, any>) => w.id), ['w-2', 'w-1']);
   assert.equal(out.owner.length, 1);
   assert.match(out.owner[0].what, /The owner answered/);
+});
+
+test('next sends a repair an agent can really call, and every repair the app names has one', async () => {
+  const src = ['src/lib/game-status/unreadable.ts', 'src/lib/game-status/snapshot.ts'].map((f) => fs.readFileSync(path.join(REPO, f), 'utf8')).join('\n');
+  const named = [...src.matchAll(/repair: (?:'([^'$]+)'|op\b)/g)].map((m) => m[1]).filter(Boolean);
+  assert.ok(named.length >= 8, named.join());
+  for (const r of named) assert.ok(REPAIR_CALLS[r], `no call for the repair "${r}"`);
+  const props = Object.keys((tool('poof_status_write').inputSchema as { properties: Record<string, unknown> }).properties);
+  for (const call of Object.values(REPAIR_CALLS)) {
+    const op = /op: "(\w+)"/.exec(call)![1];
+    assert.ok((STATUS_WRITE_OPS as readonly string[]).includes(op), call);
+    // The fields inside one asset (`name`, `media`) are not arguments of the tool.
+    for (const [, field] of call.replace(/\[.*\]/, '').replace(' }, then poof_status_write {', ',').matchAll(/, (\w+)(?=[,:}\]]| |$)/g)) assert.ok(props.includes(field), `${field} is no field: ${call}`);
+  }
+  const out = await turn({ ...snapshot(), unreadable: [{ what: 'production', id: 'characters', repair: 'setProduction characters' }, { what: 'work', id: 'w-9', repair: 'logWork' }] });
+  assert.ok(out.next.some((l: string) => l.includes('poof_status_write { gameId: "demo", op: "setProduction", characters }')), out.next.join('\n'));
+  assert.ok(out.next.some((l: string) => l.includes('op: "logWork", id: "w-9", title, state }')));
+});
+
+test('what the owner already answered is not asked of them again', async () => {
+  const snap = snapshot() as Record<string, any>;
+  snap.thoughts = [{ id: 't-0000aaaa', title: 'A heist', state: 'review', worker: 'session', partIndex: 0, parts: [] }];
+  const clicks = [
+    item({ id: 'c1', kind: 'answer', problemId: 'p-build', dimension: undefined, payload: { choice: 'Patch' } }),
+    item({ id: 'c2', kind: 'decide-for-me', dimension: 'vision.item0', payload: {} }),
+    item({ id: 'c3', kind: 'thought', dimension: undefined, payload: { thoughtId: 't-0000aaaa', event: 'approved' } }),
+  ];
+  const before = (await turn(snap)).next.join('\n');
+  assert.match(before, /Owner: blocked problem p-build/);
+  assert.match(before, /Owner: answer 1 asked/);
+  assert.match(before, /Owner: thought t-0000aaaa/);
+  const after = (await turn(snap, { items: clicks, studio: [], hasStatus: true })).next.join('\n');
+  assert.doesNotMatch(after, /p-build|Owner: answer 1 asked|t-0000aaaa/);
+  assert.match(after, /owner did 3 thing/);
+  // When the inbox can not be read, the snapshot's own summary of it still holds the answer back.
+  const blind = nextSteps({ gameId: 'demo', snap: { ...snap, inbox: { pending: 2, pendingProblems: ['p-build'], pendingDimensions: ['vision.item0'] } }, owner: { count: 0, unread: 'HTTP 500' } }).join('\n');
+  assert.doesNotMatch(blind, /p-build|Owner: answer 1 asked/);
+});
+
+test('a running thought and its work run are one line, linked by thoughtId', async () => {
+  const snap = { ...snapshot(), thoughts: [{ id: 't-0000aaaa', title: 'A heist', state: 'running', worker: 'session', partIndex: 0, parts: [] }],
+    work: [{ id: 'w-1', title: 'Another name', state: 'running', thoughtId: 't-0000aaaa' }, { id: 'w-2', title: 'A heist', state: 'running' }] };
+  const lines = (await turn(snap)).next.filter((l: string) => /A heist|w-1/.test(l));
+  assert.equal(lines.length, 2, lines.join('\n'));
+  assert.match(lines[0], /^Agent: thought t-0000aaaa "A heist" is running \(work w-1\)/);
+  assert.match(lines[1], /running work w-2/);
+});
+
+test('a claim that does not stand says the step that fits its reason', async () => {
+  const snap = snapshot() as Record<string, any>;
+  snap.dimensions['play.item1'].unproven = ['The check "a" fails.'];
+  snap.dimensions['story.item2'].unproven = ['The check "b" names no file.'];
+  snap.dimensions['systems.item3'].unproven = ['The check "c": x.json changed since it was checked: checked 1 May.'];
+  const next: string[] = (await turn(snap)).next;
+  const of = (id: string) => next.find((l) => l.includes(`${id} is not proven`))!;
+  assert.match(of('play.item1'), /Fix what it found, then run it again/);
+  assert.match(of('story.item2'), /Record it again with a runRef naming its report or log/);
+  assert.match(of('systems.item3'), /Run it again on the files as they are now/);
 });
 
 test('next counts what a rule leaves out and names the call that reads it', async () => {

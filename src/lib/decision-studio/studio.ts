@@ -531,7 +531,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       // a council round is served by Poof and asks nothing of the agent.
       if (pickedId || out.requestId) supersedeNotices(db, ex.id, at);
       else if (!more && (park !== undefined || marked.length || note)) {
-        queueNotice(db, gameId, ex.id, at, { ...(park === undefined ? {} : { change: park ? 'parked' as const : 'resumed' as const }), variantIds: marked });
+        queueNotice(db, gameId, ex.id, at, { ...(park === undefined ? {} : { change: park ? 'parked' as const : 'resumed' as const }), variantIds: marked, ...(note ? { note } : {}) });
       }
       // Any change moves `updated_at`: the agent's answers read (`listAnswers`) is keyed on it.
       if (cleanVerdicts.length || override || note || more) db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, ex.id);

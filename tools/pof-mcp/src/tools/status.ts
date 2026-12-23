@@ -1,6 +1,6 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
-import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead } from './turn.js';
+import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type OwnerRead } from './turn.js';
 
 /**
  * The status family (Floor Plan WP2, 2026-12-17): the tools the owner's own LLM agent uses to onboard a game into
@@ -570,15 +570,15 @@ export const STATUS_TOOLS: ToolDef[] = [
       if (part) return statusPart(snap, part);
       if (state || area) return decisionRows(snap, { ...(state ? { state } : {}), ...(area ? { area } : {}) });
       // The turn read says what the owner did; a failed read is a line of `next`, not a failed turn.
-      let owner: { items: { id: unknown; said: unknown }[]; unread?: string };
+      let owner: OwnerRead;
       try {
         const inbox = ownerInbox(await pof.get(statusPaths.inbox(gameId)));
         const items = [
           ...inbox.clicks.map((it) => phraseInboxItem({ ...it, gameId }, snap)),
           ...inbox.studio.map((it) => phraseStudioItem(it, gameId)),
-        ] as { id: unknown; said: unknown; createdAt?: unknown }[];
+        ] as (OwnerRead['items'][number] & { createdAt?: unknown })[];
         items.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-        owner = { items, ...(inbox.missing ? { unread: inbox.missing } : {}) };
+        owner = { items, clicks: inbox.clicks, ...(inbox.missing ? { unread: inbox.missing } : {}) };
       } catch (e) {
         owner = { items: [], unread: e instanceof Error ? e.message : String(e) };
       }

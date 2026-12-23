@@ -70,7 +70,9 @@ describe('the one inbox', () => {
 
     // Either door settles a request, once.
     expect((await ack(first.studio[0].id)).status).toBe(200);
-    expect((await ack(first.studio[0].id)).status).toBe(409);
+    const again = await ack(first.studio[0].id);
+    expect(again.status).toBe(409);
+    expect((await json(again)).error).toBe(`request ${first.studio[0].id} is already done`);
     expect(settleRequest(GAME, { id: first.studio[0].id, state: 'done' }).ok).toBe(false);
     expect(settleRequest(GAME, { id: first.studio[1].id, state: 'failed', note: 'no' }).ok).toBe(true);
     expect((await ack(first.studio[1].id)).status).toBe(409);
@@ -93,11 +95,14 @@ describe('the one inbox', () => {
     expect(stale.status).toBe(409);
     expect((await json(stale)).error).toMatch(/newer change/);
     send({ explorationId: q.id, park: false });
-    expect((await read()).studio).toMatchObject([{ kind: 'taken-up', words: ['not now'] }]);
+    const [taken] = (await read()).studio;
+    expect(taken).toMatchObject({ kind: 'taken-up', earlier: [{ note: 'not now', when: 'set-aside' }], marks: [{ label: 'A' }] });
+    expect(taken.words).toBeUndefined();
     send({ explorationId: q.id, verdicts: [{ variantId: q.a, verdict: 'drop' }] });
     const [last] = (await read()).studio;
     expect(last.kind).toBe('taken-up');
     expect((await ack(last.id)).status).toBe(200);
+    expect((await json(await ack(last.id))).error).toBe(`item ${last.id} is already settled: done`);
     // Saving what is already there is not news.
     send({ explorationId: q.id, verdicts: [{ variantId: q.a, verdict: 'drop' }] });
     expect((await read()).studio).toEqual([]);

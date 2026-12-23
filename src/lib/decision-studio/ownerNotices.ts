@@ -23,17 +23,26 @@ export function supersedeNotices(db: Database.Database, explorationId: string, a
     .run(at, REPLACED, explorationId);
 }
 
+/** Words of an unread pile, and the change they were said with: `parked`, `resumed`, or neither. */
+export interface NoticeWords { note: string; with: string | null }
+
+export function noticeWords(row: NoticeRow | undefined): NoticeWords[] {
+  return row?.words_json ? (JSON.parse(row.words_json) as NoticeWords[]) : [];
+}
+
 /** Queue one notice inside the caller's transaction, folding the unread one of the same question into it. */
 export function queueNotice(
   db: Database.Database, gameId: string, explorationId: string, at: string,
-  c: { change?: 'parked' | 'resumed'; variantIds: readonly string[] },
+  c: { change?: 'parked' | 'resumed'; variantIds: readonly string[]; note?: string },
 ): void {
   const old = pendingOf(db, explorationId);
   const ids = [...new Set([...(old ? (JSON.parse(old.variant_ids) as string[]) : []), ...c.variantIds])];
+  const change = c.change ?? old?.change ?? null;
+  const words: NoticeWords[] = [...noticeWords(old), ...(c.note ? [{ note: c.note, with: change }] : [])];
   supersedeNotices(db, explorationId, at);
-  db.prepare(`INSERT INTO studio_notices (id, game_id, exploration_id, change, variant_ids, since, created_at, state, settled_at, note)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL)`)
-    .run(`${NOTICE_PREFIX}${randomUUID().replace(/-/g, '').slice(0, 12)}`, gameId, explorationId, c.change ?? old?.change ?? null, JSON.stringify(ids), old?.since ?? at, at);
+  db.prepare(`INSERT INTO studio_notices (id, game_id, exploration_id, change, variant_ids, since, words_json, created_at, state, settled_at, note)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL)`)
+    .run(`${NOTICE_PREFIX}${randomUUID().replace(/-/g, '').slice(0, 12)}`, gameId, explorationId, change, JSON.stringify(ids), old?.since ?? at, JSON.stringify(words), at);
 }
 
 /** Settle one notice. A settled one answers 409 and says why, so a replaced one sends the agent back to read. */

@@ -4,7 +4,9 @@
  * is unreadable. Nothing is cut without saying how to read the rest: `state` / `area` give decisions in full, `part`
  * gives the problems, the work runs or what the rooms draw.
  */
-import { cut, decisionsOf, nextSteps } from './next.js';
+import { THOUGHT_ENDED, cut, decisionsOf, nextSteps } from './next.js';
+
+export { THOUGHT_ENDED };
 
 type Rec = Record<string, unknown>;
 const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !Array.isArray(v);
@@ -17,8 +19,6 @@ export const SHORT_ANSWER = 40;
 const OWNER_SHOWN = 8;
 const OWNER_LINE = 110;
 const WORK_SHOWN = 8;
-/** Mirrors `THOUGHT_ENDED` in `dispatch.ts`: a thought in one of these states is finished. */
-export const THOUGHT_ENDED = ['done', 'failed', 'cancelled'] as const;
 
 /** Ids by state: `open` and `na` as lists, the rest as `{ id: short answer }`. */
 function decisionIndex(snap: Rec): Rec {
@@ -45,7 +45,10 @@ function liveThoughts(t: unknown): Rec[] {
 
 const openWork = (snap: Rec) => arr(snap.work).filter(isObj).filter((w) => w.state === 'running' || w.state === 'paused' || w.state === 'planned');
 
-export function turnRead(snapshot: unknown, gameId: string, owner: { items: { id: unknown; said: unknown }[]; unread?: string }): Rec {
+/** What the turn read is told of the inbox: the phrased items, the raw clicks, or why it could not be read. */
+export interface OwnerRead { items: { id: unknown; said: unknown }[]; clicks?: Rec[]; unread?: string }
+
+export function turnRead(snapshot: unknown, gameId: string, owner: OwnerRead): Rec {
   const snap = isObj(snapshot) ? snapshot : {};
   const unproven = decisionsOf(snap).filter(([, d]) => arr(d.unproven).length)
     .map(([id, d]) => [id, `${cut(arr(d.unproven)[0], 120)}${arr(d.unproven).length > 1 ? ` (+${arr(d.unproven).length - 1} more: dimension)` : ''}`]);
@@ -56,7 +59,7 @@ export function turnRead(snapshot: unknown, gameId: string, owner: { items: { id
     gameId,
     asOf: snap.asOf,
     ...(isObj(snap.readiness) ? { readiness: snap.readiness } : {}),
-    next: nextSteps({ gameId, snap, owner: { count: items.length, ...(owner.unread ? { unread: owner.unread } : {}) } }),
+    next: nextSteps({ gameId, snap, owner: { count: items.length, ...(owner.clicks ? { clicks: owner.clicks } : {}), ...(owner.unread ? { unread: owner.unread } : {}) } }),
     owner: items.slice(0, OWNER_SHOWN).map((i) => ({ id: i.id, what: cut(i.said, OWNER_LINE) })),
     ...(items.length > OWNER_SHOWN ? { ownerMore: `${items.length - OWNER_SHOWN} more: poof_inbox` } : {}),
     decisions: decisionIndex(snap),

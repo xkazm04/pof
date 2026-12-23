@@ -51,7 +51,9 @@ Studio always agree.
   (`ownerWaiting.ts`). A **notice** (`studio_notices`, `ownerNotices.ts`) is what asks for no work: set aside, taken up
   again, saved marks or a note on a settled question. No page reads it, so it never looks like waiting work. One is
   pending per question: a newer change replaces it under a new id (the old id answers 409), and a pick or a request
-  replaces it too. A council preset run is Poof's own work and queues nothing.
+  replaces it too. A council preset run is Poof's own work and queues nothing. Each of the owner's words is kept with the
+  change it was said with (`words_json`): words of a change since undone (why they set it aside, once taken up) are
+  reported apart, as `earlier`, never as what they say now.
 - **Settling.** `POST .../status/inbox/ack` takes any of the inbox's ids (`rq-` and `nt-` too: `applied` = done), and a
   request is also settled by `POST .../studio/requests`; either way once. A read settles nothing.
 - **A pick names its files.** The exploration keeps the id of the inbox item its pick wrote (`pick_inbox_id`), so the

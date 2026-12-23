@@ -115,6 +115,7 @@ export function ensureStudioTables(db: Database.Database): void {
   // Columns added after the first schema (pof.studio/1 stays: both are optional on the wire).
   addMissingColumns(db, 'studio_variants', { recommended: 'INTEGER NOT NULL DEFAULT 0' });
   addMissingColumns(db, 'studio_explorations', { owner_note: 'TEXT', pick_inbox_id: 'TEXT' });
+  addMissingColumns(db, 'studio_notices', { words_json: 'TEXT' });
 }
 
 // Keyed on the live handle so a swapped connection re-runs the DDL.
@@ -200,6 +201,8 @@ export interface NoticeRow {
   variant_ids: string;
   /** When the first change of this unread pile was made: the owner's words from then on belong to it. */
   since: string;
+  /** The owner's words of this unread pile, each with the change it was said with (`ownerNotices.ts`). */
+  words_json?: string | null;
   created_at: string;
   state: string;
   settled_at: string | null;

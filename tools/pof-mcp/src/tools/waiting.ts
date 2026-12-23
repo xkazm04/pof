@@ -45,7 +45,9 @@ export function phraseStudioItem(item: Rec, gameId: string): Rec {
     return out('The owner moved the game to production: "hand off to the agent" on the Floor Plan.', String(item.direction ?? ''));
   }
   const quoted = words.map((w) => `"${w}"`).join(' and ');
-  const feedback = marks.length ? ` Marks: ${marks.join('; ')}.` : '';
+  const before = arr(item.earlier).filter(isObj)
+    .map((e) => `"${String(e.note)}" (said when ${e.when === 'set-aside' ? 'setting it aside' : 'taking it up'}, which they have since undone)`);
+  const feedback = `${marks.length ? ` Marks: ${marks.join('; ')}.` : ''}${before.length ? ` Earlier: ${before.join('; ')}.` : ''}`;
   if (kind === 'set-aside') {
     return out(`The owner set aside ${on}.${quoted ? ` They wrote: ${quoted}` : ''}${feedback}`,
       'Nothing to answer: stop working on this question and add no round. Settling only says you read it.');

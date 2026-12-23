@@ -5,15 +5,35 @@
  * assumed.
  */
 
+import { repairCall } from './repair.js';
+
 type Rec = Record<string, unknown>;
+/** Mirrors `THOUGHT_ENDED` in `dispatch.ts`: a thought in one of these states is finished. */
+export const THOUGHT_ENDED = ['done', 'failed', 'cancelled'] as const;
 const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !Array.isArray(v);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 export interface TurnFacts {
   gameId: string;
   snap: Rec;
-  /** How many inbox items wait, or why they could not be read. */
-  owner: { count: number; unread?: string };
+  /** How many inbox items wait, or why they could not be read; `clicks` are the raw pending clicks. */
+  owner: { count: number; unread?: string; clicks?: Rec[] };
+}
+
+/**
+ * What the owner has already answered and the agent has not settled: it is not asked of them again. From the pending
+ * clicks; without them (the inbox could not be read), from the snapshot's own summary of the inbox.
+ */
+function answered(f: TurnFacts): { decisions: Set<string>; problems: Set<string>; thoughts: Set<string> } {
+  const inbox = isObj(f.snap.inbox) ? f.snap.inbox : {};
+  // A recheck or a review is an answer about a check, not about the decision.
+  const clicks = (f.owner.clicks ?? []).filter((c) => c.kind !== 'recheck' && c.kind !== 'reviewed');
+  const has = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+  return {
+    decisions: new Set([...clicks.filter((c) => !c.problemId).map((c) => c.dimension), ...(f.owner.clicks ? [] : arr(inbox.pendingDimensions))].filter(has)),
+    problems: new Set([...clicks.map((c) => c.problemId), ...(f.owner.clicks ? [] : arr(inbox.pendingProblems))].filter(has)),
+    thoughts: new Set(clicks.map((c) => (isObj(c.payload) ? c.payload.thoughtId : undefined)).filter(has)),
+  };
 }
 
 /** The most lines one rule gives before it counts the rest and says how to read them. */
@@ -46,19 +66,30 @@ function ownerAnswers(f: TurnFacts): string[] {
 
 function unreadable(f: TurnFacts): string[] {
   return limited(arr(f.snap.unreadable).filter(isObj).map((u) =>
-    `Agent: stored ${String(u.what)}${u.id ? ` "${String(u.id)}"` : ''} can not be read. Write it again (${write(f, `op: "${String(u.repair)}", …`)}).`),
+    `Agent: stored ${String(u.what)}${u.id ? ` "${String(u.id)}"` : ''} can not be read. Write it again (${repairCall(f.gameId, u.repair, u.id)}).`),
   `unreadable: see "unreadable" above.`);
+}
+
+/** What to do about the first reason a claim does not stand (the reasons are written by `unprovenReasons` in the app). */
+function proveAgain(reason: string): string {
+  if (/ fails\.$/.test(reason)) return 'Fix what it found, then run it again and record the result';
+  if (/names no file/.test(reason)) return 'Record it again with a runRef naming its report or log';
+  if (/changed since|not there/.test(reason)) return 'Run it again on the files as they are now and record the result';
+  return 'Run a check and record it with its report';
 }
 
 function unproven(f: TurnFacts): string[] {
   return limited(decisionsOf(f.snap).filter(([, d]) => arr(d.unproven).length).map(([id, d]) =>
-    `Agent: ${id} is not proven: ${cut(arr(d.unproven)[0], 90)} Run the check again and record it (${write(f, `op: "addEvidence", dimension: "${id}", …`)}).`),
+    `Agent: ${id} is not proven: ${cut(arr(d.unproven)[0], 90)} ${proveAgain(String(arr(d.unproven)[0]))} (${write(f, `op: "addEvidence", dimension: "${id}", …`)}).`),
   `claims do not stand: see "unproven".`);
 }
 
 function problems(f: TurnFacts): string[] {
   // The snapshot ranks them: blocked before attention, then by impact.
-  return limited(arr(f.snap.blockers).filter(isObj).map((b) => {
+  const done = answered(f).problems;
+  // A problem that asks the owner, and they have answered, is the inbox's line, not theirs again.
+  const open = arr(f.snap.blockers).filter(isObj).filter((b) => !(done.has(String(b.id)) && isObj(b.action) && b.action.needsHuman));
+  return limited(open.map((b) => {
     const action = isObj(b.action) ? b.action : {};
     const choices = arr(action.choices).filter(isObj).map((c) => String(c.label));
     const what = `${String(b.severity)} problem ${String(b.id)} (${String(b.dimension)}) "${cut(b.title, 70)}"`;
@@ -80,19 +111,30 @@ function decidedNotBuilt(f: TurnFacts): string[] {
 }
 
 function workAndThoughts(f: TurnFacts): string[] {
-  const work = arr(f.snap.work).filter(isObj);
+  const live = arr(f.snap.thoughts).filter(isObj).filter((t) => !(THOUGHT_ENDED as readonly unknown[]).includes(t.state));
+  const ids = new Set(live.map((t) => t.id));
+  const all = arr(f.snap.work).filter(isObj);
+  // A thought's own work run is said with the thought (linked by `thoughtId`), never twice.
+  const work = all.filter((w) => !(w.thoughtId && ids.has(w.thoughtId)));
+  const done = answered(f).thoughts;
   const runs = ['running', 'paused', 'planned'].flatMap((state) => work.filter((w) => w.state === state).map((w) =>
     `Agent: ${state} work ${String(w.id)} "${cut(w.title, 60)}": ${state === 'planned' ? 'start it' : 'carry on, and keep it current'} (${write(f, `op: "logWork", id: "${String(w.id)}", state, note`)}).`));
-  const thoughts = arr(f.snap.thoughts).filter(isObj).flatMap((t) => {
+  const thoughts = live.flatMap((t) => {
     const name = `thought ${String(t.id)} "${cut(t.title, 60)}"`;
-    if (t.state === 'review' || t.state === 'stuck' || t.state === 'interrupted') return [`Owner: ${name} is ${t.state} and waits for you in the Hall.`];
-    return t.state === 'running' || t.state === 'applying' ? [`${t.worker === 'session' ? 'Agent' : 'Poof'}: ${name} is ${t.state}: ${get(f, `, thought: "${String(t.id)}"`)}.`] : [];
+    if (t.state === 'review' || t.state === 'stuck' || t.state === 'interrupted') {
+      return done.has(String(t.id)) ? [] : [`Owner: ${name} is ${t.state} and waits for you in the Hall.`];
+    }
+    const run = all.find((w) => w.thoughtId === t.id);
+    return t.state === 'running' || t.state === 'applying'
+      ? [`${t.worker === 'session' ? 'Agent' : 'Poof'}: ${name} is ${t.state}${run ? ` (work ${String(run.id)})` : ''}: ${get(f, `, thought: "${String(t.id)}"`)}.`]
+      : [];
   });
   return [...limited(thoughts, `thoughts: see "thoughts".`), ...limited(runs, `work runs: ${get(f, ', part: "work"')}.`)];
 }
 
 function forTheOwner(f: TurnFacts): string[] {
-  const of = (state: string) => decisionsOf(f.snap).filter(([, d]) => d.state === state).map(([id]) => id);
+  const done = answered(f).decisions;
+  const of = (state: string) => decisionsOf(f.snap).filter(([id, d]) => d.state === state && !done.has(id)).map(([id]) => id);
   const asked = of('asked');
   const proposed = of('proposed');
   return [
