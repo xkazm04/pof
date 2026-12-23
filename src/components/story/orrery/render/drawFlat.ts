@@ -56,6 +56,9 @@ export function spokeStep(units: number): number {
   return Math.ceil(units / 12);
 }
 
+/** Under this width the dial fills its stage side to side, so there is no room beside it for a unit's name. */
+const UNIT_NAME_STAGE_W = 560;
+
 /** Bake the whole dial. */
 export function drawFlatDial(ctx: CanvasRenderingContext2D, input: SceneInput): DrawStats {
   const t0 = performance.now();
@@ -338,7 +341,8 @@ function drawDialScale(
     for (let d = 0; d <= units; d += step) {
       const a = flat.a0 + d * flat.per;
       const p = worldToScreen(cam, Math.cos(a) * (flat.outer + 90), Math.sin(a) * (flat.outer + 90));
-      ctx.fillText(`${axis.unit} ${d + axis.min}`, p.x, p.y);
+      // The number alone rather than a name cut by the edge; the inspector says what the axis counts.
+      ctx.fillText(input.width < UNIT_NAME_STAGE_W ? String(d + axis.min) : `${axis.unit} ${d + axis.min}`, p.x, p.y);
     }
   }
 

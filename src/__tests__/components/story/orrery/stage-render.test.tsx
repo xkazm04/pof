@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { buildOrreryModel } from '@/lib/story/orrery/model';
 import { OrreryStage, type OrreryStageControls, type OrreryStageStats } from '@/components/story/orrery/OrreryStage';
 import { drawHierarchy } from '@/components/story/orrery/render/drawHier';
+import { campaignMapOf } from '@/lib/games/story/campaignMap';
 import { drawFlatDial } from '@/components/story/orrery/render/drawFlat';
 import { displayRoot } from '@/components/story/orrery/render/derive';
 import { viewStateFor, sceneExtent } from '@/components/story/orrery/render/geometry';
@@ -70,13 +71,13 @@ function tree(acts = 4, quests = 4, lines = 6): StoryGraph {
 }
 
 /** One bake of a model into a fake context, so what was drawn can be counted. */
-function bakeOnce(model: OrreryModel, rectScale = 1, lens: string | null = null) {
+function bakeOnce(model: OrreryModel, rectScale = 1, lens: string | null = null, stageW = STAGE_W) {
   const fake = makeFakeContext();
   const root = displayRoot(model);
   const vs = viewStateFor(model, root);
-  const cam = fitCamera(sceneExtent(model, vs), STAGE_W, STAGE_H, root);
+  const cam = fitCamera(sceneExtent(model, vs), stageW, STAGE_H, root);
   const bands = detailBands(model, root, vs, cam.scale);
-  const rect = drawFrameRect(cam, STAGE_W, STAGE_H, 300, 190);
+  const rect = drawFrameRect(cam, stageW, STAGE_H, 300, 190);
   const input: SceneInput = {
     view: { model, vs, focus: root, scale: cam.scale, rimDepth: bands.rimDepth, root },
     cam,
@@ -89,7 +90,7 @@ function bakeOnce(model: OrreryModel, rectScale = 1, lens: string | null = null)
       y0: rect.y0 * rectScale,
       y1: rect.y1 * rectScale,
     },
-    width: STAGE_W,
+    width: stageW,
     height: STAGE_H,
     dpr: 1,
     offsetX: 300,
@@ -109,6 +110,14 @@ describe('the bake draws, culls and reports honestly', () => {
   });
   afterEach(() => {
     cleanup();
+  });
+
+  it('names the axis unit beside the dial, and on a stage with no room for it draws the number alone', () => {
+    const model = buildOrreryModel(campaignMapOf([]).graph, 'campaign');
+    const unit = model.raw.profile.axis!.unit;
+    const ticks = (width: number) => bakeOnce(model, 1, null, width).log.texts.filter((t) => t.startsWith(unit) || /^\d+$/.test(t));
+    expect(ticks(STAGE_W)).toContain(`${unit} 1`);
+    expect(ticks(390)).toEqual(ticks(STAGE_W).map((t) => t.slice(unit.length + 1)));
   });
 
   it('draws rings, folds, chords and rim units, and says how many of each', () => {
