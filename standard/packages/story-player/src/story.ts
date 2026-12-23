@@ -51,6 +51,8 @@ export abstract class Story {
   private voiceOver = true;
   private readOver = false;
   private restSince = 0;
+  /** A live talk stands where the choices would: their clock waits for it. */
+  private talks = false;
   private played = { ms: 0, since: 0, on: false };
   protected landing: Landing | undefined;
 
@@ -109,7 +111,7 @@ export abstract class Story {
   /** Time runs while the story itself is on the glass. */
   protected pace(): void {
     const on = this.live && this.s.ready && !this.s.away && this.page === "play" && this.s.ask === undefined && this.s.told === undefined && !this.s.bare;
-    this.waits.run(on);
+    this.waits.run(on && !this.talks);
     if (on === this.played.on) return;
     this.played = { ms: this.playMs, since: this.now(), on };
   }
@@ -124,6 +126,11 @@ export abstract class Story {
   /** The tab is seen, or not. */
   show(shown: boolean): void {
     if (this.s.away === shown) this.set({ away: !shown });
+  }
+  /** A live talk is up, or over. A timed choice counts from the choices appearing, and under a talk they have not. */
+  talk(on: boolean): void {
+    this.talks = on;
+    this.pace();
   }
   /** What the device asks for; the player's own word goes before it. */
   systemStill(on: boolean): void {

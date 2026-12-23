@@ -2,7 +2,7 @@
 
 import type { HudStyle } from "@pof-std/story-engine/gameLook";
 import { portraitFor } from "@pof-std/story-engine/gamePortrait";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 
 import { askShown, leaving, type Said } from "../date/said.ts";
 import { recallAt, speakerOf, standing } from "../game.ts";
@@ -145,6 +145,10 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
   const talk = here === undefined || here.line !== undefined || s.replay || !arrival.live || choices.length === 0 ? undefined : liveFor(game, here.screen, live);
   const talker = talk === undefined ? undefined : game.roles.find((r) => r.id === talk.roleId);
   const talking = talk !== undefined && talker !== undefined && live !== undefined;
+  useLayoutEffect(() => {
+    player.talk(talking);
+    return () => player.talk(false);
+  }, [player, talking]);
   const ended = here !== undefined && here.line === undefined && !s.replay ? here.screen.ending : undefined;
   const sha = here === undefined ? undefined : (pictureOf(here.screen) ?? stillOf(here.screen, game.locations, painted));
   // A heart game's talk is the date scene, and its endings are her card, from the moment one is reached (its lines in her log).
