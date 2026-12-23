@@ -272,7 +272,7 @@ export function NextStepCoach({
           onTogglePlainMode={onTogglePlainMode}
           // Drain stays reachable here whenever it isn't already the compact CTA.
           drain={canDrain && !nextIsDeferred ? { onDrain: onDrain!, draining, label: drainLabel } : undefined}
-          summary={plainEntitySummary(rollup)}
+          summary={plainEntitySummary(rollup, drainable)}
           unsettleable={stuck}
         />
       )}

@@ -43,16 +43,26 @@ export interface PlainSummaryInput {
   configComplete: boolean;
 }
 
-export function plainEntitySummary(s: PlainSummaryInput): string {
+/**
+ * `drainable`: how many of the deferred steps the live Unreal run can settle (`drainableCount`). The rest wait
+ * for another check (an L2 judge pass), which "Run deferred gates" never touches. Null: no verdicts are known,
+ * so the split is unknown and every deferral is called Unreal's, as the rollup does.
+ */
+export function plainEntitySummary(s: PlainSummaryInput, drainable: number | null = null): string {
   if (s.total === 0) return 'No steps yet.';
   if (s.configComplete && s.deferred === 0) return 'All steps are done.';
+  const onUnreal = Math.min(drainable ?? s.deferred, s.deferred);
+  const onOther = s.deferred - onUnreal;
   if (s.configComplete) {
-    return `Everything is set up — ${s.deferred} step${s.deferred === 1 ? '' : 's'} still waiting on a live Unreal test.`;
+    const steps = (n: number) => `${n} step${n === 1 ? '' : 's'} still waiting on`;
+    if (onUnreal === 0) return `Everything is set up — ${steps(onOther)} another check.`;
+    return `Everything is set up — ${steps(onUnreal)} a live Unreal test${onOther > 0 ? `, ${onOther} on another check` : ''}.`;
   }
   const parts: string[] = [];
   parts.push(`${s.done} of ${s.total} done`);
   if (s.failed > 0) parts.push(`${s.failed} need${s.failed === 1 ? 's' : ''} a fix`);
-  if (s.deferred > 0) parts.push(`${s.deferred} waiting on Unreal`);
+  if (onUnreal > 0) parts.push(`${onUnreal} waiting on Unreal`);
+  if (onOther > 0) parts.push(`${onOther} waiting on another check`);
   if (s.unproduced == null) {
     if (s.pending > 0) parts.push(`${s.pending} pending`);
   } else {
