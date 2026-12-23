@@ -7,7 +7,7 @@
  * them is new. That guard reported a tell as a warning; a check here has two states, so a subject
  * with any tell FAILS. A rule that names this check is therefore a hard bar on its text.
  *
- * A subject with no text fails too: nothing was read, so nothing was shown to be clean.
+ * A subject with no text, or only blank entries, fails too: nothing was read, so nothing was shown to be clean.
  */
 import type { CheckResult, CheckSubject, KnowhowCheck } from './types.ts';
 
@@ -53,8 +53,8 @@ export const editorialTellsCheck: KnowhowCheck = {
   appliesTo: ['story', 'web', 'godot', 'ue5'],
   run(subject: CheckSubject): CheckResult {
     const text = subject.text ?? [];
-    if (text.length === 0) {
-      return { status: 'fail', findings: [{ message: 'no text to check: the subject carries no text entries' }] };
+    if (text.every((t) => t.text.trim() === '')) {
+      return { status: 'fail', findings: [{ message: 'no text to check: the subject carries no text' }] };
     }
     const hits = findEditorialTells(text);
     return {
