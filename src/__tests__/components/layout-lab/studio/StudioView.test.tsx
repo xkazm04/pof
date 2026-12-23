@@ -70,6 +70,9 @@ describe('StudioView', () => {
     const view = screen.getByTestId('studio-view');
     expect(view.getAttribute('data-layout')).toBe('not-configured');
     expect(view.textContent).toContain('Studio needs a game repo');
+    // The shared EmptyState paints with the app's dark-shell text: on Blueprint its title was 1.02:1, unreadable.
+    expect(view.style.getPropertyValue('--text')).toBe('var(--lab-ink-deep)');
+    expect(view.style.getPropertyValue('--text-muted')).toBe('var(--lab-muted)');
     expect(view.querySelectorAll('button, textarea, input').length).toBe(0);
     expect(fn).not.toHaveBeenCalled();
   });

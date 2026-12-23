@@ -17,6 +17,7 @@ import type { GameId } from '@/lib/games/types';
 import { studioUrls, type StudioControl } from '@/lib/studio/studioTypes';
 import type { LabTheme } from './theme';
 import { Button } from './ui/Button';
+import { LAB_TABBAR_SCOPE } from './game/cockpit/cockpitTabs';
 import { useDecisionsGate } from './game/decisions/decisionsData';
 import { sendControl, sendMessage, threadsOf, useStudioRead } from './studio/studioData';
 import { useStudioSession } from './studio/useStudioSession';
@@ -103,7 +104,7 @@ export function StudioView({ t, gameId, title }: { t: LabTheme; gameId: GameId; 
   const game = builtInGame(gameId);
   if (!game?.studio) {
     return (
-      <section data-testid="studio-view" data-layout="not-configured" aria-label="Studio" style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' }}>
+      <section data-testid="studio-view" data-layout="not-configured" aria-label="Studio" style={{ ...LAB_TABBAR_SCOPE, flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' }}>
         <EmptyState icon={MessagesSquare} title="Studio needs a game repo"
           description={`Studio threads work in branches of a game's own repository; ${game?.title ?? title ?? gameId} declares none, so there is nothing to design against here.`} />
       </section>
