@@ -38,6 +38,7 @@ import type { CheckpointState } from '@/lib/harness/checkpoint';
 import { SCENARIOS, scenarioNames } from '@/lib/harness/scenarios';
 import { START_NUMBER_RULES, numberFieldError } from '@/lib/harness/start-fields';
 import { readJsonFileState } from '@/lib/harness/state-io';
+import { statePathError } from '@/lib/harness/state-path';
 import type { HarnessCostTotals, ProgressEntry } from '@/lib/harness/types';
 import { reapStrandedRuns, getRun } from '@/lib/harness-runs-db';
 import * as path from 'path';
@@ -159,6 +160,14 @@ function progressResponse(statePath: string) {
   return apiSuccess(read.value);
 }
 
+/** The sidecars the status is built from. Their readers fall back to null, which reads as "no run". */
+const STATE_FILES = ['run-meta.json', 'game-plan.json', 'guide.json', 'cost.json', 'checkpoints.json', 'progress.json'];
+
+function corruptError(statePath: string, file: string) {
+  const read = readJsonFileState<unknown>(path.join(statePath, file), null);
+  return read.state === 'corrupt' ? apiError(`Harness file is CORRUPT at ${statePath}/${file} — ${read.error ?? 'unparseable'}`, 500) : null;
+}
+
 /**
  * The DISK read of the control surface. After a server restart the in-memory
  * orchestrator is gone, but every run leaves durable sidecars under its
@@ -173,12 +182,12 @@ function progressResponse(statePath: string) {
 function respondFromDisk(action: string | null, statePath: string) {
   if (action === 'plan') {
     const plan = readHarnessPlan(statePath);
-    if (!plan) return apiError(`No plan on disk at ${statePath}`, 404);
+    if (!plan) return corruptError(statePath, 'game-plan.json') ?? apiError(`No plan on disk at ${statePath}`, 404);
     return apiSuccess(plan);
   }
   if (action === 'guide') {
     const guide = loadGuide(statePath);
-    if (!guide) return apiError(`No guide on disk at ${statePath}`, 404);
+    if (!guide) return corruptError(statePath, 'guide.json') ?? apiError(`No guide on disk at ${statePath}`, 404);
     return apiSuccess({ guide, markdown: renderGuideMarkdown(guide) });
   }
   if (action === 'progress') return progressResponse(statePath);
@@ -207,6 +216,8 @@ function respondFromDisk(action: string | null, statePath: string) {
     guide: guide ? summarizeGuide(guide) : null,
     cost: cost ? summarizeCost(cost) : null,
     checkpoints: checkpoints ? summarizeCheckpoints(checkpoints) : null,
+    /** Files that exist but do not parse: their part of this answer is null because it is unreadable, not absent. */
+    corruptFiles: STATE_FILES.filter((f) => readJsonFileState<unknown>(path.join(statePath, f), null).state === 'corrupt'),
     recentEvents: globalForHarness.harnessEvents.slice(-10),
   });
 }
@@ -231,6 +242,8 @@ export async function GET(request: NextRequest) {
   // override answers from memory.
   const override = request.nextUrl.searchParams.get('statePath');
   const diskPath = override || (!orchestrator ? config?.statePath ?? null : null);
+  const pathError = override ? statePathError(override) : null;
+  if (pathError) return apiError(pathError, 400);
   if (diskPath) return respondFromDisk(action, diskPath);
 
   if (action === 'plan' && orchestrator) {

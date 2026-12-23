@@ -21,6 +21,8 @@ vi.mock('@/lib/harness-runs-db', () => ({
 }));
 
 import { GET } from '@/app/api/harness/route';
+import { GET as listScreenshots } from '@/app/api/harness/screenshots/route';
+import { GET as readScreenshot } from '@/app/api/harness/screenshot/route';
 
 type G = { harnessConfig?: { statePath: string } | undefined; harnessOrchestrator?: unknown; harnessStatus?: string; harnessEvents?: unknown[] };
 const g = globalThis as unknown as G;
@@ -165,4 +167,39 @@ describe('GET /api/harness — disk read of the durable sidecars', () => {
     expect(d.source).toBe('memory');
     expect(d.runId).toBe('run_mem');
   });
+});
+
+describe('GET /api/harness — a damaged sidecar is never "no run"', () => {
+  it.each([['plan', 'game-plan.json'], ['guide', 'guide.json']])('?action=%s names the damaged %s instead of answering 404', async (action, file) => {
+    const sp = tmpState();
+    fs.writeFileSync(path.join(sp, file), '{"areas": [');
+    const res = await GET(getReq({ action, statePath: sp }));
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain(file);
+  });
+
+  it('the status summary lists every damaged file, and none for a healthy run', async () => {
+    const sp = tmpState();
+    seedRun(sp);
+    expect((await (await GET(getReq({ statePath: sp }))).json()).data.corruptFiles).toEqual([]);
+    fs.writeFileSync(path.join(sp, 'game-plan.json'), '{"areas": [');
+    fs.writeFileSync(path.join(sp, 'cost.json'), '');
+    const d = (await (await GET(getReq({ statePath: sp }))).json()).data;
+    expect(d.corruptFiles).toEqual(['game-plan.json', 'cost.json']);
+    expect(d.plan).toBeNull();
+  });
+});
+
+describe('harness reads never open a network share', () => {
+  it.each(['\\\\localhost\\poof-none', '//localhost/poof-none', '\\\\?\\UNC\\localhost\\poof-none'])('refuses statePath %s', async (statePath) => {
+    const reads = [
+      GET(getReq({ statePath })),
+      listScreenshots(getReq({ statePath })),
+      readScreenshot(getReq({ statePath, iter: '1', slug: 'items' })),
+    ];
+    for (const res of await Promise.all(reads)) {
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('statePath');
+    }
+  }, 60_000);
 });
