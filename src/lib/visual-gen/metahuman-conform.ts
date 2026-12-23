@@ -85,7 +85,7 @@ export function buildConformPython(glbPath: string, opts: ConformOptions = {}): 
   ].join('\n');
 }
 
-/** Same rule as `chaos-cloth.ts`: refused before launch, or nothing observed at all. */
+/** Refused before launch, or nothing observed at all. */
 function neverRan(res: ExperimentResult): boolean {
   return res.refused === true || (!res.ok && res.logs.length === 0 && Object.keys(res.markers).length === 0);
 }

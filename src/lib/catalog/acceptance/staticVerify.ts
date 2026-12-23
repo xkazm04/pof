@@ -3,7 +3,7 @@
  * `staticChecks` against the REAL UE project (`Source/*.h`, `Content/Python/`) and
  * re-grades the persisted artifacts. The mechanism (`cppSymbolExists` / `seedRowPresent`
  * in `ueStaticCheckers.ts`) existed + was unit-tested but had NO production consumer; the
- * 4-tier ladder's L2 (static-against-real-UE) tier ran nowhere. This is its drain-style
+ * L0 to L4 ladder's L2 (static-against-real-UE) tier ran nowhere. This is its drain-style
  * runner: collect every artifact whose step declares `staticChecks`, run them against the
  * resolved UE root, and write the aggregated L2 verdict back — no bridge needed (pure
  * filesystem, unlike the L3/L4 drain). Operator-triggered via /api/pipeline-artifacts/verify-static.

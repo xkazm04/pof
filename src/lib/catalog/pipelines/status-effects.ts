@@ -115,7 +115,7 @@ function gateChecks(entityId: string, s: string): string[] {
  *   - Registered in: DT_GeneratedAbilities (row "Burning")
  *
  * Granting source — fire spellbook abilities:
- *   Real seeded fire ability ids (src/components/modules/core-engine/sub_ability/_shared/data.ts):
+ *   Real seeded fire ability ids (src/lib/seed-data/sub_ability/data.ts):
  *     off-fire-01  Fireball        (35 base damage, 3 s CD, tag Ability.Fire.Fireball)
  *     off-fire-04  Blazing Slash   (25 base damage, melee fire swing)
  *     off-fire-05  Flame Lance     (55 base damage, projectile)

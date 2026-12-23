@@ -4,8 +4,7 @@
  * Returns an iteration-keyed view of every screenshot artifact under the
  * harness state path, derived from the parsed `result.json` for each iteration
  * (so each row carries its per-module pass/fail + a11y + diff metadata, not
- * just a file listing). Used by `HarnessVisualGallery` to render the iteration
- * selector + thumbnail grid.
+ * just a file listing). No page draws it since `/harness` was deleted.
  *
  * Response shape:
  *   {

@@ -17,8 +17,8 @@
  * `storyGraphAcceptance` composes all six with `allOf` (first non-pass speaks). A finding of
  * severity `error` or `warn` fails its checker; `info` passes and is named in the detail. All
  * tier L0 (data-derived). A pass here is NOT "playable": structural proof is necessary and never
- * sufficient, and the state altitude (the walker) is a separate gate. Not yet registered in any
- * pipeline; the `story-arcs` row adopts them later.
+ * sufficient, and the state altitude (the walker) is a separate gate. The Story Graph step of
+ * the `story-arcs` pipeline is graded by them.
  */
 
 import type { AcceptanceResult, Checker } from './types';

@@ -2,8 +2,7 @@
  * GET /api/harness/screenshot?iter=<n|baseline>&slug=<module>&kind=<screenshot|diff>
  *
  * Serves a single PNG from the harness's `.harness/screenshots/<iteration>/`
- * tree. Used by HarnessVisualGallery to load thumbnails + the before/after
- * diff overlay. Strictly path-jailed under the configured statePath so a
+ * tree. No page draws it since `/harness` was deleted. Strictly path-jailed under the configured statePath so a
  * `slug` like `../../etc/passwd` can never escape the screenshots root.
  */
 import { NextRequest } from 'next/server';

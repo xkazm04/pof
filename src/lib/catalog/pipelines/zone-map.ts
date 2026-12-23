@@ -164,7 +164,7 @@ registerCatalogPipeline({
               activatedBy:
                 'Level load — ZONE_EDGES.edgeType seamless means navMesh carries through from z2 without a load screen',
               dependencies: [
-                `ZONE_EDGES z2→${zid} (seamless), ${zid}→z4 (door) in sub_world/_shared/data.ts`,
+                `ZONE_EDGES z2→${zid} (seamless), ${zid}→z4 (door) in src/lib/seed-data/sub_world/data.ts`,
                 `ZONE_POIS ${zid} entries (quest×3, treasure×2, shrine×1, bonfire×1)`,
                 `FAST_TRAVEL_NODES "${node}" entry`,
               ],
@@ -397,7 +397,7 @@ registerCatalogPipeline({
       produce: () => ({
         data: {
           streaming: {
-            // STREAMING_BUDGETS from sub_world/_shared/data.ts (the canonical budget table).
+            // STREAMING_BUDGETS from src/lib/seed-data/sub_world/data.ts (the canonical budget table).
             budgets: {
               memory:      { current: 380, max: 512, unit: 'MB', warnAt: 420,  dangerAt: 480  },
               loadTime:    { current: 2.1, max: 3.0, unit: 's',  warnAt: 2.5,  dangerAt: 2.8  },

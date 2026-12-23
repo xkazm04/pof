@@ -3,7 +3,7 @@
  *
  * A `WorldModel` is the zone graph plus the authored inputs that price it
  * (enemies and boss phases per zone id). The static world in
- * `sub_world/_shared/data.ts` (`STATIC_WORLD`), a procedural candidate from
+ * `seed-data/sub_world/data.ts` (`STATIC_WORLD`), a procedural candidate from
  * `generateZoneGraph` (via `worldFromZones`) and, later, catalog zone-map
  * entries are all priced by the same two functions:
  *

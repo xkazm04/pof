@@ -53,7 +53,7 @@ const LIFE = {
  *   bestiary::mandalorian-warrior    — wave 2 spawns (seeded via KOTOR_ARCHETYPES)
  *   loot-tables::lt-Brute            — post-wave loot table (seeded from DEFAULT_ENEMY_LOOT_BINDINGS)
  *   materials::mat-weathered-stone   — arena floor/wall/pillar surface (seeded in seed-materials.ts)
- *   icon-sets::iconset-abilities     — shared icon presentation library (seeded in seed-icon-sets.ts)
+ *   icon-sets::iconset-abilities     — shared icon presentation library (seeded in src/lib/catalog/new-catalogs.ts)
  *
  * UE static check: `AARPGEncounterArena` — the arena actor class in Source/PoF/ (LevelDesign.h).
  * Runtime gate: `VSArenaSliceRulesTest` — build an ASpawnVolume from the spec, assert wave

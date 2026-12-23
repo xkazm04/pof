@@ -222,8 +222,7 @@ registerCatalogPipeline({
 
     // ── 07. Apparel — Chaos Cloth attach (UE 5.8, headless-proven) ────────────
     // Once the shared-skeleton character exists (UE Import), attach a simulated
-    // garment. Authored headless via `src/lib/visual-gen/chaos-cloth.ts`
-    // (buildClothGraphPython/attachClothToCharacter over the ue-experiment runner);
+    // garment. Authored headless by editor Python over the ue-experiment runner;
     // the Chaos Cloth Dataflow graph — StaticMeshImport → TransferSkinWeights →
     // SetPhysicsAsset → Terminal — was ground-truthed headless on UE 5.8.0
     // (2026-07-22, docs/research/chaos-cloth-headless-spec.md). L3: whether the
@@ -245,12 +244,12 @@ registerCatalogPipeline({
             `ClothAsset: /Game/${s}HD/Cloth/CA_${s}Cloak (regenerated from the Dataflow graph)`,
             'graph: StaticMeshImport → TransferSkinWeights → SetPhysicsAsset → Terminal (F-prefixed node types; terminal input pin CollectionLod0)',
           ],
-          law: 'Authored headless via chaos-cloth.ts (buildClothGraphPython/attachClothToCharacter) over the ue-experiment runner; the Chaos Cloth Asset plugins enable per-run via ExperimentSpec.enablePlugins (no .uproject edit). evaluate_dataflow is the bind gate — false ⇒ the garment is not fitted to the target skeleton. Region weight-map painting is the one editor/bridge-gated step; the MVP uses the auto closest-point transfer.',
+          law: 'Authored headless by editor Python over the ue-experiment runner (recipe: docs/research/chaos-cloth-headless-spec.md); the Chaos Cloth Asset plugins enable per-run via ExperimentSpec.enablePlugins (no .uproject edit). evaluate_dataflow is the bind gate — false ⇒ the garment is not fitted to the target skeleton. Region weight-map painting is the one editor/bridge-gated step; the MVP uses the auto closest-point transfer.',
         },
         });
       },
       accept: entityRuntimeDeferred('VSCharacterApparelTest', 'cloth binds + simulates on the clothed character in a live PIE session'),
-      produceNote: 'Chaos Cloth Asset (UE 5.8) — headless authoring proven 2026-07-22 (create asset + build the Dataflow graph + regenerate, all via Python). Auto skin-weight transfer = the no-paint MVP; add WeightMap/SolverConfig nodes to the same graph for painted physics. Seam: src/lib/visual-gen/chaos-cloth.ts.',
+      produceNote: 'Chaos Cloth Asset (UE 5.8) — headless authoring proven 2026-07-22 (create asset + build the Dataflow graph + regenerate, all via Python). Auto skin-weight transfer = the no-paint MVP; add WeightMap/SolverConfig nodes to the same graph for painted physics. Recipe: docs/research/chaos-cloth-headless-spec.md.',
     },
 
     // ── 08. Playable wire (Test Gate) ─────────────────────────────────────────
