@@ -22,7 +22,7 @@ describe('a gate pass beside a judge fail', () => {
   it('one entity passed L3, another was judged and failed: the cell is condemned, not proven', () => {
     const c = deriveCell('Brief', 'Claude', [art('a', 'L3'), art('b', 'L0')], undefined, [fail('b')]);
     expect(c.grade).toBe('attention');
-    expect(readinessOf(c)).not.toBe('R4');
+    expect(readinessOf(c).state).toBe('blocked');
   });
 
   it('the same entity: the map answers what its own banner answers', () => {

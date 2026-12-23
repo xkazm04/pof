@@ -531,6 +531,7 @@ export function deriveCell(
   let bestPassTier: string | undefined;
   let tier: string | undefined;
   let reason: string | undefined;
+  let failReason: string | undefined;
   for (const a of artifacts) {
     if (a.status === 'pass') {
       counts.pass += 1;
@@ -540,6 +541,7 @@ export function deriveCell(
     else counts.pending += 1;
     if (a.tier && (!tier || a.tier > tier)) tier = a.tier;
     if (a.reason && !reason) reason = a.reason;
+    if (a.status === 'fail' && a.reason && !failReason) failReason = a.reason;
   }
 
   // A pass on a claim NOTHING in the palette can produce (audited trueEngine None, or a
@@ -600,8 +602,11 @@ export function deriveCell(
   // A binding judge fail is read FIRST. An L3/L4 pass proves the step runs, not that what the judge
   // read is any good, and the step's own banner (`bridgeJudgeVerdict`) answers `fail` for it.
   if (judgedFail && counts.pass > 0) grade = 'attention';
-  else if (counts.pass > 0 && bestPassTier && GATE_TIERS.has(bestPassTier)) grade = 'verified';
+  else if (counts.fail === 0 && counts.pass > 0 && bestPassTier && GATE_TIERS.has(bestPassTier)) grade = 'verified';
   else if (unpowered) grade = 'unpowered';
+  // One entity the checker failed blocks the step, as one judge fail does: the entities that passed
+  // must not speak for it. (Fail beside a gate that has not run stays `deferred`, below.)
+  else if (counts.fail > 0 && counts.pass > 0) grade = 'attention';
   // A strict judge (Opus, reading the actual content) scoring >=90 under rubric v2+ is stronger
   // proof than a shape-only checker — so it verifies the cell as long as SOMETHING was produced
   // (pass/pending/deferred) and the checker didn't FAIL. This lets hardened content whose richer
@@ -621,7 +626,8 @@ export function deriveCell(
     grade,
     tier: bestPassTier ?? tier,
     counts,
-    reason,
+    // A blocked cell says why it is blocked, not what a passing entity happened to note.
+    reason: grade === 'attention' && failReason ? failReason : reason,
     judge: fact?.judge,
     auditNote: fact?.note,
     checkerMeaningful: fact?.checkerMeaningful,
