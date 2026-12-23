@@ -4,6 +4,9 @@ Poof itself makes no assets. These scripts stayed in this repository because the
 (`POF_..._DONE=`, `POF_..._ERROR=`): judge a run by them, not by the exit code, because Blender closes noisily. The header of each file has its full
 arguments.
 
+**Where the result goes.** A finished asset that the game uses goes into the game's own folder. A concept, a reference or a capture goes to
+`~/.pof/games/<id>/`. Report both to Poof ([project-status.md](../architecture/project-status.md), "Two homes for files").
+
 **Money and licences.** A script marked "paid" spends the owner's credits: ask first. Hunyuan3D may not be used in a shipped game.
 
 ## Pictures

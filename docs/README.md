@@ -10,8 +10,8 @@ Poof shows a person the state of the games they make with AI agents, and takes t
 | [architecture/overview.md](architecture/overview.md) | What Poof does and does not do, how the parts meet, where each part is |
 | [architecture/ui-shell.md](architecture/ui-shell.md) | The five pages, how one leads back to another, the work rooms, styling and shared components |
 | [architecture/floor-plan.md](architecture/floor-plan.md) | **How the Floor Plan works**: plan (L0), rooms (L1), records (L2), lore and the Hall; the data path and its caches, addresses, keys, how to add a kind of record |
-| [architecture/project-status.md](architecture/project-status.md) | The facts behind it: decisions, problems, evidence, assets, production and work; the snapshot and its rules, every write, the inbox, the routes, the agent's tools |
-| [architecture/game-workspaces.md](architecture/game-workspaces.md) | What a game is to Poof, how one is registered (`pof.game.json`), its folder and its evidence files; quest packages, voice, art rounds, the combat lab |
+| [architecture/project-status.md](architecture/project-status.md) | The facts behind it: decisions, problems, evidence, the game's own records, assets and whose files they are, production and work; the snapshot and its rules, every write, the inbox, the routes, the agent's tools |
+| [architecture/game-workspaces.md](architecture/game-workspaces.md) | What a game is to Poof, how one of any engine is registered (`pof.game.json`), its folder and its evidence files; quest packages, voice, art rounds, the combat lab |
 | [architecture/decision-studio.md](architecture/decision-studio.md) | Explorations with rounds of variants, the owner's pick in the Hall, and the council of models that makes variants |
 | [architecture/dispatch.md](architecture/dispatch.md) | Thoughts: the owner's direction, worked by an agent in its own worktree by a recipe, reviewed, then merged |
 | [architecture/storygraph-standard.md](architecture/storygraph-standard.md) | `pof.storygraph/1`: a story as a graph, what can be proved about it, the walker, `/story` |

@@ -25,7 +25,7 @@ Open, in this order:
 4. Any run report the owner already saw (for example an overnight report).
 
 Every number comes from a file, a count or a check. A gap stays a gap: write `state: "todo"` or leave the part out and
-list it in the report (step 7).
+list it in the report (step 8).
 
 ## 2. Story acts and beats: `setProduction { acts }`
 - One act per act the story answers name (`story.quests`, `story.structure`); beats in play order.
@@ -39,24 +39,30 @@ list it in the report (step 7).
 - Facets from the build: visual (card art, battle painting), animation (idle, attacks, hit, death: state from what the
   build plays), sound (voice: usually `todo` early).
 
-## 4. Art and sound, one room per group: `setProduction { inventory }`
+## 4. What the game is made of: `setRecords`
+- One collection for each kind of thing the game has (items, enemies, levels), in the game's own words, with the parts each one goes
+  through. Take the values from the game's data files, and name a part's `proof` when a test or a capture shows it.
+- A part you do not know stays out. It reads unknown, which is true; `todo` says that you looked and nothing is there.
+- Then `importAssets` for the files. A file the game uses is in the game's folder, a file that only helps to make it in `~/.pof/games/<id>/`.
+
+## 5. Art and sound, one room per group: `setProduction { inventory }`
 - Art groups by kind (`environments`, `props`, `weapons`, `hud`, `marketing`, `effects`, `other`). Every art item
   carries an `image` from the game folder. The art-direction pick leads: put the arena or key art that embodies it
   first in the `environments` group.
 - Sound groups by kind (`music`, `sfx`, `ambience`, `voice`). Synthesized or procedural audio is still inventory: name
   each cue family and its source file in `note`.
 
-## 5. Tech: `recordMetric`
+## 6. Tech: `recordMetric`
 - `stack`: engine and toolchain versions from the lockfile or the build.
 - `perf`: frame time from a recorded run (p95 and median), one indicator per device measured, with the run in `note`.
 - `size`: the shipped build's size from the build output.
 - `quality`: test pass counts from the last test run.
 
-## 6. Vision and timeline
+## 7. Vision and timeline
 - The Vision room lists the vision, ship and rights decisions. It needs no write of its own.
 - `setView` and `setMeta { milestones }` are stored, but no page draws them. Write milestones only when the `ship.milestones` answer has dates, and do not tell the owner they will see them.
 
-## 7. Finish and report
+## 8. Finish and report
 - Daily run: one `logWork` per real run that already happened (for example an overnight build: `done`, with what
   landed), and the next planned work as `planned`.
 - Close your run: `logWork { id, state: "done", note: "<rooms filled; what stayed empty>" }`.

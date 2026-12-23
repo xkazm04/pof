@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Poof (the package is still named `pof`) is a local Next.js 16 app that shows a person the state of the games they make with AI
-agents, and takes their decisions. It **reads** a game, **takes** what agents report with who said it and what proves it, **shows** it on
+agents, in any engine, and takes their decisions. It **reads** a game, **takes** what agents report with who said it and what proves it, **shows** it on
 the Floor Plan, and **asks** the owner in the Hall.
 
 It does not drive an engine or Blender, write into a game's code, generate assets or grade pipeline steps. Until 2026-12-23 it did;
@@ -53,7 +53,7 @@ convention, and `docs/README.md` when you add or remove a document.
 
 | Part | Code | Document |
 |---|---|---|
-| Decisions, facts, problems and work of a game (`gs_*` tables) | `src/lib/game-status` | [project-status.md](../docs/architecture/project-status.md) |
+| Decisions, facts, problems, records and work of a game (`gs_*` tables) | `src/lib/game-status` | [project-status.md](../docs/architecture/project-status.md) |
 | Which games there are and where their folders are | `src/lib/games` | [game-workspaces.md](../docs/architecture/game-workspaces.md) |
 | Explorations, rounds, council runs | `src/lib/decision-studio`, `src/lib/council` | [decision-studio.md](../docs/architecture/decision-studio.md) |
 | Thoughts: the owner's direction, worked by an agent | `src/lib/dispatch` | [dispatch.md](../docs/architecture/dispatch.md) |
@@ -65,6 +65,9 @@ convention, and `docs/README.md` when you add or remove a document.
 
 - **A game's folder is only read.** Three writes are allowed: a thought works in its own worktree, a recipe the owner approved is saved
   under `poof/recipes/`, and the voice export writes proven lines. Read it through `src/lib/floor/read/places.ts`.
+- **Two homes for files, and the folder decides.** An asset the game uses is always in the game's own folder. What only helps to manage or make the
+  game is in `~/.pof/games/<id>/`. Never copy one to the other, never label a file against its folder (`homeOf` in the same file).
+- **No engine, genre or kind of record is assumed.** A game names its own collections (`src/lib/game-status/records.ts`).
 - **An owner's answer comes only from the owner's click.** Those routes ask for the page's token; an agent gets 403.
 - **Show what is known and say what is not.** A missing fact is absent with its reason, never zero, never a pass.
 - **Every writing route checks who calls** (`requireOperator` or the page token). A test reads every route.

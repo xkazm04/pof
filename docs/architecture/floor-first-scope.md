@@ -1,6 +1,6 @@
 # Floor first: the next scope of Poof
 
-**Status: accepted by the owner 2026-12-23 (decisions in the last section). Waves 0-4 and section C landed the same day; wave 5 and section B are next.**
+**Status: accepted by the owner 2026-12-23 (decisions in the last section). Waves 0-4, section C and the records of any game (decision 5) landed the same day; section B is next, wave 5 waits.**
 It follows the owner's direction of 2026-12-23: a Claude Code agent works in Blender and Unreal by itself, so Poof stops
 connecting to them, and becomes the layer that gathers facts about a game and the place where a person manages it.
 It replaces Track C of [pipelines-descope-plan.md](pipelines-descope-plan.md); that plan's method and its record
@@ -43,13 +43,13 @@ the rows of the real games on the machine that holds them before wave 5.
 
 | | Before (`a39914c82`) | After |
 |---|---|---|
-| App code (`src/`, no tests) | 2,372 files, 339,000 lines | 1,092 files, 124,000 lines (-64 %) |
-| API routes | 263 | 66 |
-| pof-mcp tools | 86 | 23 |
-| Test files | 2,142 | 485 |
-| Contexts in the map | 180 | 37 (25 of the app, 12 of the separate subprojects) |
+| App code (`src/`, no tests) | 2,372 files, 339,000 lines | 887 files, 87,000 lines (-74 %) |
+| API routes | 263 | 67 |
+| pof-mcp tools | 86 | 24 |
+| Test files | 2,142 | 393 |
+| Contexts in the map | 180 | 36 (24 of the app, 12 of the separate subprojects) |
 
-29,800 of the remaining lines (116 files) are the `/zelda` learning loop. It waits for the owner, see the open questions.
+The second column includes what followed the owner's answers of the same day (decisions 4 to 6): the `/zelda` loop went, the records of any game came.
 
 | Wave | Commits |
 |---|---|
@@ -60,11 +60,13 @@ the rows of the real games on the machine that holds them before wave 5.
 | 4 | `96e7088aa`, then what it left without a caller: `b3b9c6d6a`, `578602283`, `f5e1f2570`, `614aae646`, `c1b7af15a` |
 | C | `ac1c889b2` |
 | B3, first slice | `ade41beca`, `1d900efc6` |
+| Decisions 4 and 6 | `819079013` |
+| Decision 5 | `17406e8b9`, `3e7f598c8`, `1dcf1fede` |
 
 **What is different from the plan**
 
-- **`pof` stays as a small unlisted sample.** The record pages of items, enemies and abilities can only be opened through `pof` and `gtai`, because a
-  registered game has no stored records. The reviews of the old judge exist for it alone.
+- **`pof` stays as a small unlisted sample** of the older catalog records and the reviews of the old judge. A real game does not use them: it keeps its own
+  records ([project-status.md](project-status.md), "The game's own records").
 - **`GlbViewer` went in wave 1**, although the plan kept it. B1 takes it back from the tag `before-floor-first`. `three` stays installed for it.
 - **The Night room went.** No page takes the owner's verdict on a night's results. The `/gta` skill asks in the chat and writes `verdicts.json`
   itself. These answers belong in the Hall: part of B2.
@@ -81,12 +83,6 @@ the rows of the real games on the machine that holds them before wave 5.
 **Found, not fixed.** On Windows, a council seat cancelled in the moment its process starts can survive: `killTree` in
 `standard/packages/bridge/src/providers/spawn.ts` ends the shell before the shell's child is listed. The seat then never finishes. Seen once under full
 load, not in 13 later runs. `standard/` is a separate subproject, so it is recorded here only.
-
-### Open questions for the owner
-
-1. Does the `/zelda` learning loop go too?
-2. Should a registered game be able to keep records (items, enemies, abilities)? If not, those record pages and the `pof` sample go.
-3. May the old tool output at the root go (`.harness-*`, `.validate-out.txt`, `lint_output.txt`, `spb-*`, `task.md.resolved`, `.claude/quality-hardening/`)?
 
 ## A. Clean-up, in waves
 
@@ -175,3 +171,8 @@ in `.mcp.json` and was not running on 2026-12-23. No Blender tool server is conf
    redesign `/status`.
 2. **The owner's own Claude Code session works a thought by default.** Poof's hidden run stays as an option for games without an open editor.
 3. **The browser engine (`standard/`) and the marketplace are separate subprojects.** This plan and the Floor Plan sweeps leave them alone.
+4. **The `/zelda` learning loop goes**, with its reference rows' code. The table `reference_wrappers` stays until wave 5.
+5. **Poof manages games of any engine, and a real game keeps its metadata in Poof.** A game names its own collections of records; no list of
+   engines, genres or kinds stands in the way. **Two kinds of files are kept apart**: an asset the game uses is always in the game's own codebase; a file
+   that only helps to manage or make the game belongs to Poof. The folder that holds a file decides, not a label.
+6. **The old tool output at the root goes.**

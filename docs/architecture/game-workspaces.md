@@ -14,9 +14,9 @@ The facts an agent reports about a game are another matter: [project-status.md](
 | Field | Meaning |
 |-------|---------|
 | `id` | a slug (`^[a-z0-9][a-z0-9-]{1,62}$`, `isWellFormedGameId`). It is minted, never a display name, so a game can change its title. |
-| `title`, `framework` | the display name; the framework pack its manifest names |
-| `engine` | `ue5`, `godot` (with a version), `web`, `story` or `undecided`, and `root`, its folder. `root: null` is a claim: no project bound. |
-| `records`, `canonProfiles` | which stored records are the game's ([floor-plan.md](floor-plan.md), "Records are stored data"). A registered game has none. |
+| `title`, `framework` | the display name; the framework pack its manifest names, for Poof's own browser engine only |
+| `engine` | `ue5`, `unity`, `godot` (with a version), `web`, `story`, `other` (with the engine's `name`) or `undecided`, and `root`, its folder. Poof manages every one alike; no page or write depends on the engine. `root: null` is a claim: no project bound. |
+| `records`, `canonProfiles` | which of the older stored catalogs are a built-in game's ([floor-plan.md](floor-plan.md), "Records are stored data"). A registered game has none: it keeps its own records ([project-status.md](project-status.md)). |
 | `runners`, `nights`, `decisions`, `studio` | where the game's own tools leave lanes, night pages and questions |
 | `combatLab`, `art`, `voice` | the settings of `/sim`, `/art` and `/voice` |
 
@@ -33,11 +33,12 @@ no reader holds the pair in code.
 1. The game's own repo holds `pof.game.json` at its root (`pof.game/1`, `standard/packages/contracts/src/game.ts`):
 
 ```json
-{ "format": "pof.game/1", "id": "neon-run", "title": "Neon Run", "framework": "arcade-runner",
-  "engine": { "kind": "web" }, "designDir": "design", "evidenceDir": "build/evidence" }
+{ "format": "pof.game/1", "id": "neon-run", "title": "Neon Run",
+  "engine": { "kind": "unity" }, "designDir": "design", "evidenceDir": "build/evidence" }
 ```
 
-   `engine.kind` is `ue5 | godot | web | story` (`version` optional). `designDir` and `evidenceDir` are relative to the game's folder;
+   `engine.kind` is `ue5 | unity | godot | web | story | other` (`version` optional). `other` needs the engine's `name` (`{ "kind": "other", "name": "Bevy" }`), so any engine
+   can register. `framework` is optional and names a pack of Poof's own browser engine. `designDir` and `evidenceDir` are relative to the game's folder;
    `evidenceDir` defaults to `build/evidence`. Unknown keys are refused.
 2. `POST /api/games { "root": "<absolute folder>" }`, which pof-mcp's `poof_game_register` and the start page's form both call. A folder that is
    registered already answers `created: false`.
@@ -96,7 +97,7 @@ It answers for built-in games only. **No page shows either reader yet**; they ar
 
 ## Where a game stands, and its lanes
 
-`GET /api/games/<id>/where` (pof-mcp `pof_game_where`): the last commit (`main` of a built-in game, the checked-out commit of a registered one), the newest night
+`GET /api/games/<id>/where` (pof-mcp `pof_game_where`): the two folders a file can live in (`folders { game?, poof }`), the last commit (`main` of a built-in game, the checked-out commit of a registered one), the newest night
 with a page, the open questions and the art without a verdict. A reader that failed is named in `problems` and its figure is left out.
 
 Unattended runs of the game (`games/gtai/night/night.mjs --root <root>`) are read by `src/lib/games/runners/`: each root's `night.json`, schedule, lane states,

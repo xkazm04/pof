@@ -1,7 +1,7 @@
 # Architecture overview
 
-Poof (the package is still named `pof`) is a Next.js app that runs on the owner's computer. It gathers what is known about a
-game and shows it to the person who owns the game, who is often no developer. The work on the game is done by the owner's agent, a Claude
+Poof (the package is still named `pof`) is a Next.js app that runs on the owner's computer. It manages the making of a game **of any engine**: it
+gathers what is known about the game and shows it to the person who owns the game, who is often no developer. The work on the game is done by the owner's agent, a Claude
 Code session with its own tools for the engine.
 
 | Poof does | Poof does not |
@@ -11,8 +11,9 @@ Code session with its own tools for the engine.
 | **shows** it on the Floor Plan | run builds or engine tests |
 | **asks** the owner in the Hall, and hands the answer to the agent | mark as proven what its maker says is done |
 
-One rule stands behind it: **the agent that made a thing does not mark it proven.** Proven needs a file that Poof can read, from a
-commit that Poof can name. Why the app is cut this way: [floor-first-scope.md](floor-first-scope.md).
+Two rules stand behind it. **The agent that made a thing does not mark it proven.** Proven needs a file that Poof can read, from a
+commit that Poof can name. **An asset the game uses is always in the game's own folder**; Poof keeps only what helps to manage and make the
+game ([project-status.md](project-status.md), "Two homes for files"). Why the app is cut this way: [floor-first-scope.md](floor-first-scope.md).
 
 ## How the parts meet
 
@@ -28,7 +29,7 @@ commit that Poof can name. Why the app is cut this way: [floor-first-scope.md](f
    (read)                and media beside it        (thoughts, council seats)
 ```
 
-- **The agent writes facts** (decisions, problems, evidence, assets, work, lore) through the pof-mcp tools, which call the same
+- **The agent writes facts** (decisions, problems, evidence, the game's own records, assets, work, lore) through the pof-mcp tools, which call the same
   routes as the pages.
 - **The owner's clicks** land at once and wait in an inbox that the agent reads on the owner's next message. The routes that record an
   owner's answer take only the page's token.
@@ -40,7 +41,7 @@ commit that Poof can name. Why the app is cut this way: [floor-first-scope.md](f
 |---|---|---|
 | Pages, work rooms, styling | [ui-shell.md](ui-shell.md) | `src/app`, `src/components`, `src/lib/shell` |
 | Floor Plan and Hall | [floor-plan.md](floor-plan.md) | `src/components/floor`, `src/lib/floor` |
-| The facts about a game: decisions, problems, evidence, assets, work | [project-status.md](project-status.md) | `src/lib/game-status` |
+| The facts about a game: decisions, problems, evidence, records, assets, work | [project-status.md](project-status.md) | `src/lib/game-status` |
 | Games, their folders, and what is read from them (quests, voice, art, combat) | [game-workspaces.md](game-workspaces.md) | `src/lib/games`, `src/lib/voice` |
 | Explorations, rounds and council runs | [decision-studio.md](decision-studio.md) | `src/lib/decision-studio`, `src/lib/council` |
 | Thoughts: the owner's direction, worked by an agent in its own worktree | [dispatch.md](dispatch.md) | `src/lib/dispatch` |

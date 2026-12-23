@@ -47,8 +47,12 @@ rungs (Blocked, Not needed) in the Hall's own words, with the current state mark
 `game sources (status snapshot, stored records, game files) -> read model -> zod schema -> route -> FloorSource -> surface`
 
 - Schemas: `src/lib/floor/model/`. Routes: `src/lib/floor/routes.ts` names them, `/api/games/[gameId]/floor/**` serves them.
-- **Records are stored data** (`src/lib/records/`). A game that keeps records in catalogs (items, enemies, zones, screens, ...)
-  has them in three tables: `catalog_entities` (the record), `pipeline_artifacts` (what each production step made, and its
+- **A game's own records make their own rooms** (`read/ownRecords.ts`; the store: [project-status.md](project-status.md), "The game's own records").
+  Each collection is a tile (`l0/ownAreas.ts`), a room whose columns are its parts and the short values of its own data
+  (`l1/ownRecords.ts`, `columns` in `model/l1.ts`), and a page of the kind `pipeline` for each record (`l2/ownRecords.ts`). The page says what the writer reported and when, and lists
+  each file under its home: in the game, kept by Poof, or not found. The room **Asset files** (`read/assetFiles.ts`) does the same for the imported assets.
+- **The older catalogs are stored data too** (`src/lib/records/`). The two built-in games keep records in catalogs (items, enemies, zones, screens, ...),
+  in three tables: `catalog_entities` (the record), `pipeline_artifacts` (what each production step made, and its
   result) and `judge_verdicts` (the reviews). `store.ts` is the one reader: a table nobody has made is empty, one that fails
   throws for `storeRead` to say so, a damaged row stays in its list by its id. `catalogs.json` is the vocabulary: 35 catalogs with
   their section, their room on the plan and their ordered step labels; the main field of each step's content is `field`. A
@@ -171,7 +175,7 @@ Every row of every room opens a record. A kind is four files:
 | `asset`, `audio` | a picture or sound of the inventory. When the game lost the file, Poof's kept copy is shown and says so |
 | `economy`, `achievement`, `graphics` | a currency, source or sink; an achievement; the game's look, its variants laid over each other |
 | `dimension` | one design decision, read from the Hall's builders. A decision has this page only |
-| `pipeline` | the fallback: every catalog no other family draws. A new family adds its catalog to `DRAWN` in `read/l2/pipeline.ts` |
+| `pipeline` | every record of a game's own collections, and the fallback for every catalog no other family draws. A new family adds its catalog to `DRAWN` in `read/l2/pipeline.ts` |
 
 Rules for a record page:
 

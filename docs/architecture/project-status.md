@@ -1,7 +1,7 @@
 # Project status: the facts behind the Floor Plan
 
-A game's **project status** is its design decisions, its open problems, the evidence behind them, its assets, its production
-and an append-only history. Poof keeps it in SQLite. The owner's agent writes it, the Floor Plan ([floor-plan.md](floor-plan.md))
+A game's **project status** is its design decisions, its open problems, the evidence behind them, its own records, its assets, its
+production and an append-only history. Poof keeps it in SQLite. The owner's agent writes it, the Floor Plan ([floor-plan.md](floor-plan.md))
 shows it, and an owner's click there lands at once and waits in an **inbox** that the agent reads on the owner's next message.
 
 This page covers the data: the contract, the store, the writes, the rules of the snapshot, the routes and the agent's tools.
@@ -16,6 +16,7 @@ This page covers the data: the contract, the store, the writes, the rules of the
 | `src/lib/game-status/writes.ts` | every write: validated, one transaction each, a history line each |
 | `src/lib/game-status/snapshot.ts` | `buildSnapshot(gameId, now)` |
 | `src/lib/game-status/events.ts` | the per-game `status.changed` SSE registry |
+| `src/lib/game-status/recordShape.ts`, `records.ts` | the game's own records: their shape (client-safe), and the store with its reads and writes (below) |
 | `src/lib/game-status/productionWrites.ts`, `floorWrites.ts`, `mediaFacts.ts` | the writes of the production and the metrics, of the plan's structure, lore and maps, and the facts measured from a media file |
 | `src/lib/game-status/gate.ts` | the owner-action gate (`x-poof-gate`) over `@/lib/voice/gate` |
 
@@ -29,7 +30,9 @@ Both contract modules are exported from `@pof-std/contracts` and browser-safe.
 | `gs_decisions` | `game_id, dimension` | state, answer, proposal, reason, source, decided_by, decided_at. A decision with no row is `open`. |
 | `gs_problems` | `game_id, id` | kind, dimension, severity, title, detail, cause, owner, action_json (`ProblemAction`), opened_at, status, fixed_at |
 | `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at |
-| `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts) |
+| `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path, media_json (a media file's facts), home (`game`, `poof`, or null when the file was in neither folder: "Two homes for files") |
+| `gs_collections` | `game_id, id` | label, one (the word for one record), plan_group, about, parts_json (the parts every record goes through, in order) |
+| `gs_records` | `game_id, collection, id` | seq, name, body_json (`RecordBody`), by, created_at, updated_at, removed_at, removed_why. **Removing marks a record, it does not erase it** |
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
 | `gs_inbox` | `id` (uuid) | game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note |
 | `gs_views` | `game_id, target` | room_json, hall_json (each a `ViewBlock[]`, or null), by, updated_at. `target` is an area id or a current dimension id. |
@@ -83,7 +86,9 @@ refused with the reason it left.
 | `openProblem` | `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }` | a new open problem (`id` defaults to `p-<8 hex>`; an existing id is 409) |
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
-| `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, media? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent). **Media facts are measured at import** (`mediaFacts.ts` `withMeasuredMedia`, before the write): a GIF's per-frame ms, duration, size and a frame strip (`~/.pof/games/<id>/strips/<path>.strip.png`, `sharp`), an audio file's duration and `PEAK_BUCKETS` (200) peaks (`ffmpeg`). A measured key replaces the agent's; a file Poof cannot read keeps the agent's values and is named in the answer's `mediaFacts.unmeasured` |
+| `setRecords` | `{ collection, label?, one?, group?, about?, parts?, records: [...], by? }` | declares a collection and adds or updates records in it ("The game's own records"). `label` is required the first time. The answer: `{ added, updated, unchanged, total, notFound? }`. History kind `records-set`, only when something changed |
+| `removeRecords` | `{ collection, ids \| all: true, reason, by? }` | takes records out, with the reason; history kind `records-removed` |
+| `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, home?, media? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent). The answer counts `homes { game, poof, notFound }`; a `home` that contradicts the folder is refused. **Media facts are measured at import** (`mediaFacts.ts` `withMeasuredMedia`, before the write): a GIF's per-frame ms, duration, size and a frame strip (`~/.pof/games/<id>/strips/<path>.strip.png`, `sharp`), an audio file's duration and `PEAK_BUCKETS` (200) peaks (`ffmpeg`). A measured key replaces the agent's; a file Poof cannot read keeps the agent's values and is named in the answer's `mediaFacts.unmeasured` |
 | `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }` | sets the given fields; the first write onboards the game. `launchLabel` is 1..60 characters ("Steam Next Fest"); `milestones` is 1..8 `{ label, date: YYYY-MM-DD, done? }`, stored sorted by date (the same set in another order is no change) |
 | `setView` | `{ target, room?, hall?, clear?, by? }` | stores a view (below); no page draws one; history kind `view-set` |
 | `setProduction` | `{ acts?, characters?, inventory?, metrics?, economy?, achievements?, by? }` | `productionWrites.ts`: each part given replaces that part, the rest is kept. `economy` (`EconomyEntrySchema[]`, up to 60): the economy's items beside its decision cards, each quoting the sentence it is read from (`quote` + `source`), `into`/`from` naming a currency of the list, `value` only when a source states one; `achievements` (`AchievementsPartSchema`): the game's achievements with three stage states each (icon, conditions, implemented), the `basis` sentence per stage and an optional quoted `planned` total; the whole is validated as one (every act a character or item names must exist, ids unique, `{ asset }` portraits and item pictures imported, a group's `kind` one of its room's kinds); the same production again is no change; history kind `production-set` |
@@ -93,6 +98,35 @@ refused with the reason it left.
 | `setSurvey` | `{ items: [...] }` (`pof.survey/1`), `by?` | `floorWrites.ts`: the map captures, whole; every `file` must exist in the game root or `~/.pof/games/<id>/`; history kind `survey-set` |
 | `submitPart`, `thoughtProgress`, `setRecipe` | see [dispatch.md](dispatch.md) | an agent's report on a thought |
 | `recordMetric` | `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` | `productionWrites.ts`: one tech indicator as just measured, stored in the production's `metrics`. A new id needs `label` and `kind` (stack, perf, size, quality); a known id keeps what is not given and its previous numeric value moves into `history` (last `METRIC_HISTORY_MAX` = 30). A history line (`production-set`) only on the first record and when the indicator crosses its target |
+
+## The game's own records
+
+A game of any engine keeps what it is made of (items, enemies, weather presets, tracks) in **collections it names itself**. No list of
+kinds, engines or genres is assumed. Poof draws one room for each collection and one page for each record.
+
+- **A collection** has an id (a slug), a label (the room's name), a group of the plan, and optionally **parts**: the steps every record goes
+  through, in the game's own words ("Concept", "Model", "Prefab").
+- **A record** has an id and a name, and optionally category, tags, summary, a picture, files, links to other records, free `data` under the
+  game's own names, and the state of each part. A field left out stays, `null` clears it, a part that is given replaces that part.
+- **A part's state is what its writer reported**: `done`, `partial`, `todo` or `na`, with a note and `proof` (what shows it). The page says
+  who reported it, when, and whether a proof was named. **A part nobody reported on reads unknown**, never missing, and keeps the record from reading done.
+- A collection without parts takes one `state` for the whole record.
+- Limits: 500 records in a call, 200,000 characters a record (`RECORDS_MAX`, `RECORD_CHARS_MAX`).
+- A collection whose id is the name of a room that another source already fills gets a room beside it, `<id>-records`.
+
+Readers: `src/lib/floor/read/ownRecords.ts` and its three layers ([floor-plan.md](floor-plan.md)). The stored catalogs of the two
+built-in games are another, older store (`src/lib/records/`); a registered game has none.
+
+## Two homes for files
+
+| Home | Folder | What | Rule |
+|---|---|---|---|
+| `game` | the game's own folder | **an asset the game uses** | always in the game's codebase; Poof only reads it |
+| `poof` | `~/.pof/games/<id>/` | what **only helps to manage or make the game**: a concept, a reference, a capture | belongs to Poof; it never ships and the game never reads it |
+
+**The folder that holds a file decides, not a label** (`homeOf`, `src/lib/floor/read/places.ts`). A path is looked for in the game first. A file in
+neither folder is named in the answer of the write and shown as not found. Poof never copies a file from one home to the other: when a concept
+becomes an asset, the agent puts the finished file into the game. `GET /api/games/<id>/where` names both folders.
 
 ### Views are stored, not drawn
 
@@ -161,6 +195,7 @@ facts themselves. An agent has no reason to write one today.
 | POST | `/api/games/[gameId]/status/write` | `requireOperator`; the game resolves (`resolveGame`) | `{ op, ... }` as above |
 | GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items: InboxItem[] }`, oldest first |
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }` |
+| GET | `/api/games/[gameId]/records` | - | the game's collections with their parts and counts; `?collection=<id>&from=<n>` a page of 200 records with the state of each part, and `next`; `&id=<record>` one record in full |
 | GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one media file (image, GIF, audio, video) from the game root or `~/.pof/games/<id>/`, Range supported, at most 64 MB (`serveMedia`, `src/lib/floor/read/media.ts`) |
 | GET | `/api/games/[gameId]/floor` | - | `FloorL0`: the plan (derived areas + the `setStructure` override, the Hall's figures) |
 | GET | `/api/games/[gameId]/floor/l1/[room]` | - | `FloorL1`: one room's collection, or `null` when no source fills it (a missing room is an absence, not a 404) |
@@ -191,6 +226,7 @@ It mirrors the lists it names (write ops, decision actions, area ids, the game i
 | `poof_game_register {root}` | `POST /api/games` | registers the folder holding `pof.game.json` |
 | `poof_status_get {gameId, dimension?}` | `GET .../status` | a bounded summary: no decision map, no history, no view blocks (only `views: { targets, roomsMissing }`), lists capped at 40 with the rest counted; `dimension` returns one decision in full |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
+| `poof_records_get {gameId, collection?, id?, from?}` | `GET .../records` | none: the agent reads what is stored before it changes it |
 | `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click phrased as `said` + `todo`; never acks |
 | `poof_inbox_ack {gameId, id, state, note}` | `POST .../status/inbox/ack` | `note` is required |
 

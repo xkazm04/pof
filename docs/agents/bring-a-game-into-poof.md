@@ -4,15 +4,16 @@ You are an LLM agent: Claude Code, Codex or similar. Your user has a game, and t
 
 ## What Poof gives your user
 
-Poof keeps the **project status** of a game, whatever its engine. The status has four parts:
+Poof keeps the **project status** of a game, whatever its engine. The status has five parts:
 
 - **Design decisions:** 65 decisions in eight areas, each with a state, an answer and the file it came from.
 - **Problems:** each with a cause and whose move it is.
+- **Records:** what the game is made of (items, enemies, levels, tracks: whatever it has), in collections you name in the game's own words, each with the state of its parts.
 - **Evidence and assets.**
 - **A history** that is never rewritten.
 
 The user sees the status as the **Floor Plan** page: a plan with one room per part of the game, and a **Hall** that lists what waits for them.
-The rooms are drawn from the decisions and the production facts you write. Poof reads the game and shows it; it does not build, test or change it. That is your work.
+The rooms are drawn from the decisions, the records and the production facts you write. Poof reads the game and shows it; it does not build, test or change it. That is your work.
 
 - **You write the status**, through Poof's MCP tools.
 - **The user mostly talks to you**, in chat.
@@ -24,10 +25,11 @@ Your user may have only an idea, with no folder and no files. Then the chat is y
 
 1. **Agree the idea, the genre and the platforms** with the user. Poof has genre playbooks in `docs/knowledge/genres/` (jRPG, cRPG, action RPG, strategy and more) and mechanic cards in `docs/knowledge/mechanics/`. Read the ones that fit and use them for your suggestions.
 2. **Choose the engine** with the user. `engine.kind` is one of:
-   - `web`: Poof's own browser engine, for phones and desktop browsers. Poof runs the game itself, and the game can go to the marketplace. See `docs/architecture/standard.md`.
-   - `godot` or `ue5`: the game lives in that engine; Poof keeps its status.
+   - `ue5`, `unity` or `godot`: the game lives in that engine; Poof keeps its status.
+   - `other`, with the engine's name: `{ "kind": "other", "name": "Bevy" }`. Any engine works, Poof manages them all alike.
+   - `web`: a browser game. Poof's own browser engine can run it, and such a game can go to the marketplace. See `docs/architecture/standard.md`.
    - `story`: a decision story on Poof's story engine.
-3. **Choose a framework pack.** Two exist, in `standard/knowhow/frameworks/`: `web-action` (browser action games, also cRPG, jRPG and tactics) and `decision-story` (decision stories). Poof does not check the `framework` id, so a made-up id registers without error and helps nobody. Use one of the two.
+3. **Only for Poof's own browser or story engine: choose a framework pack.** For every other engine leave `framework` out. Two exist, in `standard/knowhow/frameworks/`: `web-action` (browser action games, also cRPG, jRPG and tactics) and `decision-story` (decision stories). Poof does not check the `framework` id, so a made-up id registers without error and helps nobody. Use one of the two.
 4. **Create the game folder outside the Poof repo** and run `git init` in it. Propose `pof.game.json` to the user, and write it only after they agree:
 
    ```json
@@ -40,7 +42,7 @@ Your user may have only an idea, with no folder and no files. Then the chat is y
    }
    ```
 
-   The game repo holds only the game and this file. Design decisions, variants and media live in Poof (`~/.pof/games/<id>/`).
+   The game repo holds the game, every asset the game uses, and this file. What only helps to manage or make the game (variants, concepts, references, captures) lives in Poof (`~/.pof/games/<id>/`).
 5. **Register and onboard.** Do steps 1 and 2 below from the new folder. When you connect the tools, set `POF_MCP_TOOL_GROUPS=status,decide,council` so the Decision Studio tools come too. Register the folder, then `setMeta`. Write each answer the user already gave in chat as `confirm` with `source: "chat"`, and your own drafts as `propose`. If the user answers several questions in one message, write them all.
 6. **Use the Decision Studio for decisions worth comparing**, such as art, animation and combat feel. Open one with `pof_decide_open`, add variants with `pof_decide_add_round`, or have a council of models make them: `pof_council_presets` lists the seat sets, `pof_council_run` starts one, and each seat costs one model call. Tell the user the link to the Floor Plan's Hall, where they compare and pick: `http://localhost:3001/?g=<id>&at=hall`. A pick there becomes the decision's answer and reaches you through the inbox.
 7. **Finish onboarding on the Floor Plan.** When the user's onboarding decisions are settled, the Hall offers **Move to production: hand off to the agent**. The press leaves you a request: fill the rooms by [floor-plan-handoff.md](floor-plan-handoff.md), so the Floor Plan opens full instead of empty.
@@ -92,6 +94,7 @@ The tools (`poof_*`) appear only in the **next session** started in that folder;
 | `poof_game_register` | `POST /api/games` `{ "root": "<game folder>" }` |
 | `poof_status_get` | `GET /api/games/<id>/status` |
 | `poof_status_write` | `POST /api/games/<id>/status/write` |
+| `poof_records_get` | `GET /api/games/<id>/records` (`?collection=<id>`, `&id=<record>`) |
 | `poof_inbox` | `GET /api/games/<id>/status/inbox?state=pending` |
 | `poof_inbox_ack` | `POST /api/games/<id>/status/inbox/ack` `{ "id", "state": "applied" \| "failed", "note" }` |
 
@@ -112,7 +115,9 @@ Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (
 
 #### After drafting: fill the rooms
 
-Once the decisions are drafted, write the production. Most of the plan's rooms are drawn from it, the same way for every game: `{ op: "setProduction", acts, characters, inventory }`.
+Once the decisions are drafted, write what the game is made of as records: one `{ op: "setRecords", collection, label, parts, records }` for each kind of thing the game has. Every collection becomes a room and every record a page. Then import the asset files. **An asset the game uses is a file in the game's own folder; a file that only helps to make it goes to `~/.pof/games/<id>/`.** The folder decides which of the two a file is, and the answer names every path found in neither.
+
+Then write the production. Most of the plan's rooms are drawn from it, the same way for every game: `{ op: "setProduction", acts, characters, inventory }`.
 
 - `acts`: the acts in play order, with their quests or story beats.
 - `characters`: every character with its visual, animation and sound items.
@@ -144,6 +149,7 @@ Open `http://localhost:3001/?g=<id>`. The address without `?g=` opens the game l
 
 - **Do not confirm or lock a decision on the user's behalf.** Propose, and let them confirm, in chat or on the page.
 - **Do not invent an answer** no file or person gave. Ask.
+- **Do not keep an asset the game uses in Poof's folder**, and do not put a concept or a capture into the game's repo.
 - **Do not edit Poof's own code** to make the game fit. Report what is missing.
 - **Do not leave scratch behind.** Runs keep scratch in Poof's file area, never in the game repo, and are closed when
   their deliverables are in: [run-hygiene.md](run-hygiene.md).

@@ -13,12 +13,12 @@ Each module creates its own tables on first use:
 
 | Tables | Owner |
 |---|---|
-| `gs_meta`, `gs_decisions`, `gs_problems`, `gs_evidence`, `gs_assets`, `gs_history`, `gs_inbox`, `gs_views`, `gs_production`, `gs_work`, `gs_thoughts`, `gs_thought_parts`, `gs_floor_structure`, `gs_lore`, `gs_survey` | the status of a game ([project-status.md](project-status.md), [dispatch.md](dispatch.md)): `src/lib/game-status/statusDb.ts` |
+| `gs_meta`, `gs_decisions`, `gs_problems`, `gs_evidence`, `gs_assets`, `gs_history`, `gs_inbox`, `gs_views`, `gs_production`, `gs_work`, `gs_thoughts`, `gs_thought_parts`, `gs_floor_structure`, `gs_lore`, `gs_survey`, `gs_collections`, `gs_records` | the status of a game ([project-status.md](project-status.md), [dispatch.md](dispatch.md)): `src/lib/game-status/statusDb.ts` |
 | `studio_*`, `council_*` | [decision-studio.md](decision-studio.md): `src/lib/decision-studio/studioDb.ts`, `src/lib/council/councilDb.ts` |
 | `voice_*` | the Voice page: `src/lib/voice/voice-db.ts`, `castingDb.ts` |
 | `story_graphs` | the story map: `src/lib/story/story-db-conn.ts` |
 | `registered_games` | [game-workspaces.md](game-workspaces.md): `src/lib/games/registered/registeredDb.ts` |
-| `catalog_entities`, `pipeline_artifacts`, `pipeline_artifact_revisions`, `catalog_lifecycle` | stored records. The Floor Plan reads them (`src/lib/records/store.ts`, with `judge_verdicts`); the quest ledger writes its mirror there (`src/lib/games/quests/questMirrorDb.ts`) |
+| `catalog_entities`, `pipeline_artifacts`, `pipeline_artifact_revisions`, `catalog_lifecycle` | the older records of the two built-in games; a registered game keeps its own in `gs_records`. The Floor Plan reads them (`src/lib/records/store.ts`, with `judge_verdicts`); the quest ledger writes its mirror there (`src/lib/games/quests/questMirrorDb.ts`) |
 | `reference_wrappers`, `reference_ingest_runs` | rows read from a reference game's sources by loops that are gone. Nothing reads or writes them |
 | `cli_spend`, `cli_spend_budget` | what hidden Claude runs cost: `src/lib/cli-spend-db.ts` |
 | `model_policy` | read only: the model of a thought's run ([prompts-and-cli.md](prompts-and-cli.md)) |
@@ -51,7 +51,7 @@ All of these move with `POF_DB_PATH`:
 
 | Folder | What |
 |---|---|
-| `~/.pof/games/<game>/` | per game: Studio rounds and spikes (`explore/`), clips and captures that Poof keeps |
+| `~/.pof/games/<game>/` | per game, what only helps to manage or make it: concepts, references, captures, clips, Studio rounds and spikes (`explore/`). An asset the game uses is never here, it is in the game's own folder |
 | `~/.pof/voice/` | takes and voice samples (`POF_VOICE_DIR`) |
 | `~/.pof/audio/` | audio clips of `GET /api/audio-asset` (`POF_AUDIO_DIR`) |
 | `~/.pof/dispatch/logs/`, `~/.pof/studio/` | logs of a thought's runs, and the MCP config they start with (`POF_STUDIO_DIR`) |
