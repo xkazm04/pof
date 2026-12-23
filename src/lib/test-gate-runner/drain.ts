@@ -1,6 +1,7 @@
 import { getArtifact, listDeferredArtifacts, upsertArtifact } from '@/lib/pipeline-artifacts-db';
 import { logger } from '@/lib/logger';
 import { eventBus } from '@/lib/event-bus';
+import { stepContentHash } from '@/lib/judge/contentHash';
 import { classifyVerdictChange } from '@/lib/notify/verdict-change';
 import { isSyntheticEntity } from '@/lib/status/statusModel';
 import { summarizeEvidence } from '@/types/observation';
@@ -109,6 +110,7 @@ export function collectDeferred(filter?: DrainFilter): GateJob[] {
       ...(abilityTag ? { abilityTag } : {}),
       ...(scenario ? { scenario } : {}),
       ...(a.reason ? { reason: a.reason } : {}),
+      contentHash: stepContentHash(a.data),
     };
   });
 }
@@ -133,9 +135,13 @@ export function applyVerdict(job: GateJob, verdict: GateVerdict): DrainResult {
   // same artifact at once; (2) this read→merge→write runs with NO `await` between `getArtifact`
   // and `upsertArtifact`, so on the single-threaded event loop it is atomic w.r.t. any other JS
   // task (incl. a concurrent Produce POST) — and because the read happens immediately before the
-  // write, we always merge evidence onto the FRESHEST snapshot (a Produce landing during `run()`
-  // above is picked up). No lost evidence, no torn write.
+  // write, we always merge evidence onto the FRESHEST snapshot. No lost evidence, no torn write.
   const existing = getArtifact(job.catalogId, job.entityId, job.step);
+  // A gate can run for minutes. Content produced meanwhile was never measured, and a step deleted
+  // meanwhile must not come back: the verdict is dropped and the step stays as it is.
+  if (job.contentHash && (!existing || stepContentHash(existing.data) !== job.contentHash)) {
+    return { job, skipped: `the step was ${existing ? 'changed' : 'deleted'} while its gate ran; the verdict was not stored` };
+  }
   const from = existing?.status ?? null;
   // Merge the structured evidence into the artifact's data, PRESERVING everything already there
   // (genHistory, produced payloads, …). The bounded `GateEvidence` (capped samples, truncated

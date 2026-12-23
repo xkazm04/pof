@@ -135,6 +135,39 @@ describe('drainOne — evidence', () => {
   });
 });
 
+describe('a verdict belongs to the content it was measured on', () => {
+  const T = 'live-UE runner not yet run: T';
+
+  it('is dropped when the step was produced again while the gate ran', async () => {
+    seed({ catalogId: 'items', entityId: 'a', step: 'g', tier: 'L3', data: { damage: 10 }, reason: T });
+    const exec = fakeExec({ tier: 'L3', runFn: async () => {
+      seed({ catalogId: 'items', entityId: 'a', step: 'g', tier: 'L3', data: { damage: 99 }, reason: T });
+      return { status: 'pass', detail: 'ok', evidence: EV };
+    } });
+    const sum = await drainAll([exec]);
+    expect(sum).toMatchObject({ ran: 0, passed: 0, skipped: 1 });
+    expect(sum.results[0].skipped).toMatch(/changed while its gate ran/);
+    expect(store.get(key('items', 'a', 'g'))).toMatchObject({ status: 'deferred', data: { damage: 99 }, reason: T });
+  });
+
+  it('does not bring back a step deleted while the gate ran', async () => {
+    seed({ catalogId: 'items', entityId: 'a', step: 'g', tier: 'L3', data: { damage: 10 }, reason: T });
+    const exec = fakeExec({ tier: 'L3', runFn: async () => { store.clear(); return { status: 'pass', detail: 'ok', evidence: EV }; } });
+    const sum = await drainAll([exec]);
+    expect(sum.results[0].skipped).toMatch(/deleted while its gate ran/);
+    expect(store.size).toBe(0);
+  });
+
+  it('still lands when only bookkeeping moved', async () => {
+    seed({ catalogId: 'items', entityId: 'a', step: 'g', tier: 'L3', data: { damage: 10 }, reason: T });
+    const exec = fakeExec({ tier: 'L3', runFn: async () => {
+      seed({ catalogId: 'items', entityId: 'a', step: 'g', tier: 'L3', data: { damage: 10, genHistory: { batches: [] } }, reason: T });
+      return { status: 'pass', detail: 'ok', evidence: EV };
+    } });
+    expect(await drainAll([exec])).toMatchObject({ ran: 1, passed: 1 });
+  });
+});
+
 describe('drainAll', () => {
   it('runs matched jobs and tallies pass/fail', async () => {
     seed({ catalogId: 'items', entityId: 'a', step: 'g', tier: 'L3', reason: 'live-UE runner not yet run: TPass' });

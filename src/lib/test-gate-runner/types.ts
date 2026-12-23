@@ -76,6 +76,8 @@ export interface GateJob {
   abilityTag?: string;
   /** The original deferred reason (for context / skip messages). */
   reason?: string;
+  /** Hash of the content the gate was collected for. A verdict lands only while the step still holds it. */
+  contentHash?: string;
 }
 
 /** The outcome of running a gate. `deferred` = the run proved the test is PLANNED but
