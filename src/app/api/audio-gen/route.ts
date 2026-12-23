@@ -35,6 +35,8 @@ import { audioPromptFor } from '@/lib/media-prompts/audioPrompts';
 import { AUDIO_KINDS, type AudioKind } from '@/lib/audio-gen/types';
 import { isAudioKind, refusalMessage, supportsKind } from '@/lib/audio-gen/capabilities';
 import { ProviderNotConfiguredError } from '@/lib/audio-gen/errors';
+import { ok, err, type Result } from '@/types/result';
+import type { AudioAsset, AudioSet } from '@/types/audio-asset';
 
 /** Start-of-current-month epoch ms — the window the usage meter counts within. */
 function startOfMonth(): number {
@@ -62,6 +64,10 @@ const MIN_DURATION_SECONDS = 0.5;
 const MAX_DURATION_SECONDS = 22;
 /** Set ids are directory names under AUDIO_DIR: UUIDs from `upsertSet`, or a caller-chosen slug. */
 const SET_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
+
+type Generated = Result<{ asset: AudioAsset; set: AudioSet }, { message: string; status: number; details?: unknown }>;
+/** Billed generations still running, by content hash: an identical request waits for the first instead of paying again. */
+const inFlight = new Map<string, Promise<Generated>>();
 
 interface PostBody {
   provider?: string;
@@ -135,13 +141,26 @@ export async function POST(request: NextRequest) {
     // Set was deleted out from under the cached row — fall through to regenerate.
   }
 
+  // Nothing awaits between the cache read above and this map, so two identical requests cannot both start.
+  const running = inFlight.get(promptHash);
+  const work = running ?? generateAndStore(body, p, kind, prompt, composedPrompt, promptHash).finally(() => inFlight.delete(promptHash));
+  if (!running) inFlight.set(promptHash, work);
+  const outcome = await work;
+  if (!outcome.ok) return apiError(outcome.error.message, outcome.error.status, outcome.error.details);
+  if (running) logUsage(db(), { provider: p.id, kind, promptHash, cached: true, durationMs: outcome.data.asset.durationMs });
+  return apiSuccess({ ...outcome.data, cached: !!running });
+}
+
+/** The billed half of POST: generate, write the clip, record it. Runs once per content hash at a time. */
+async function generateAndStore(
+  body: PostBody, p: NonNullable<ReturnType<typeof getAudioProvider>>, kind: AudioKind, prompt: string, composedPrompt: string, promptHash: string,
+): Promise<Generated> {
   let result;
   try {
     result = await p.generate({ kind, prompt: composedPrompt, durationSeconds: body.durationSeconds });
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'generation failed';
-    if (e instanceof ProviderNotConfiguredError) return apiError(msg, 503);
-    return apiError(msg, 502);
+    const message = e instanceof Error ? e.message : 'generation failed';
+    return err({ message, status: e instanceof ProviderNotConfiguredError ? 503 : 502 });
   }
 
   const set = body.setId
@@ -150,7 +169,7 @@ export async function POST(request: NextRequest) {
 
   ensureAudioDir();
   const setDir = resolveAudioPath(set.id);
-  if (!setDir) return apiError(`Set id "${set.id}" does not resolve inside the audio directory`, 400);
+  if (!setDir) return err({ message: `Set id "${set.id}" does not resolve inside the audio directory`, status: 400 });
   if (!existsSync(setDir)) mkdirSync(setDir, { recursive: true });
   const assetId = randomUUID();
   const filename = `${assetId}.${result.format}`;
@@ -168,11 +187,11 @@ export async function POST(request: NextRequest) {
     });
   } catch (e) {
     const fileRemoval = removeAssetFile(relPath);
-    return apiError(`Could not record the generated clip: ${e instanceof Error ? e.message : 'asset insert failed'}`, 500, { fileRemoval });
+    return err({ message: `Could not record the generated clip: ${e instanceof Error ? e.message : 'asset insert failed'}`, status: 500, details: { fileRemoval } });
   }
   logUsage(db(), { provider: p.id, kind, promptHash, cached: false, durationMs: result.durationMs });
 
-  return apiSuccess({ asset, set, cached: false });
+  return ok({ asset, set });
 }
 
 export async function GET() {
