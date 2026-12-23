@@ -100,6 +100,7 @@ export function DefaultFrame({ v, faces, media, absent = FRAME_SAY.absent }: { r
         {!v.bare && (v.ending !== undefined || v.stranded) && (
           <div className="end">
             <b className="endName">{v.ending?.name ?? v.title}</b>
+            {v.ending === undefined && <p className="why">{SAY.noWayOn}</p>}
             <div className="ways">
               <button type="button" className="choice" onClick={v.again}>
                 {SAY.again}

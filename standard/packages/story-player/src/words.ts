@@ -96,7 +96,19 @@ export const SAY = {
   toFile: "To a file",
   fromFile: "From a file",
   timed: "Time left",
+  locked: "Locked",
+  noWayOn: "There is no way on from here.",
 } as const;
+
+/** The choices as they are said aloud: everything a frame draws of them - the number, a shut one and why, the odds - and the
+ *  time there is to choose. */
+export const choicesWord = (choices: readonly { readonly key?: number; readonly label: string; readonly locked?: true; readonly note?: string }[], timed?: number): string =>
+  [
+    ...choices.map((c) => `${c.locked === true ? `${SAY.locked}:` : (c.key ?? "")} ${c.label}${c.note === undefined ? "" : `, ${c.note}`}`.trim()),
+    ...(timed === undefined || choices.length === 0 ? [] : [`${SAY.timed}: ${timed} seconds`]),
+  ]
+    .map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`))
+    .join(" ");
 
 /** (PoF Standard WP-S1) The default frame's own words (./components/DefaultFrame.tsx). */
 export const FRAME_SAY = {

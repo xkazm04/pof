@@ -68,6 +68,7 @@ img { display: block }
 
 .end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(3 * var(--hud-unit)); padding: 0 8cqw 12cqh; text-align: center; background: linear-gradient(to top, var(--letterbox), transparent 70%); animation: enter .5s ${EASE} both }
 .endName { font-family: var(--hud-display); font-weight: 500; font-size: calc(9 * var(--hud-unit)); line-height: 1.05; color: #f4f1ea; text-wrap: balance }
+.why { margin: 0; font-size: calc(2.8 * var(--hud-unit)); line-height: 1.3; color: #f4f1ea }
 .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(2 * var(--hud-unit)) }
 .ways .choice { width: auto }
 

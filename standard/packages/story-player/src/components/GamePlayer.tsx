@@ -22,7 +22,7 @@ import { formOf, readableHud, skinOf, type Device, type Faces } from "../shell/s
 import { shellSheets } from "../shells/guard.css.ts";
 import { pictureOf } from "../stage/preload.ts";
 import { choicesAt, strandedAt } from "../state/moves.ts";
-import { HUD_MENU, type HudMenuId } from "../words.ts";
+import { choicesWord, HUD_MENU, SAY, type HudMenuId } from "../words.ts";
 import { stillOf, type Painted } from "../world/paint.ts";
 import type { PaintSeam, WorldSeam } from "../world/seam.ts";
 import { Engine } from "./Engine.tsx";
@@ -154,8 +154,9 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
   const portrait = face === undefined ? undefined : media(face.blobSha, "portrait");
   const drawn = useMemo(() => readableHud(hud, prefs), [hud, prefs]);
   const text = here?.line?.text;
+  const stranded = !s.replay && strandedAt(game, play);
   const recall = recallAt(game, here, choices.length);
-  const said = text !== undefined ? `${speaker === undefined ? "" : `${speaker}: `}${text}` : ended !== undefined ? ended.name : choices.map((c) => `${c.key ?? ""} ${c.label}`).join(". ");
+  const said = text !== undefined ? `${speaker === undefined ? "" : `${speaker}: `}${text}` : ended !== undefined ? ended.name : stranded ? `${choicesWord(choices)} ${SAY.noWayOn}`.trim() : talking ? "" : choicesWord(choices, s.timed);
 
   /* ── the focus ─────────────────────────────────────────────────────────── */
 
@@ -344,7 +345,7 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
             paused: stopped || s.bare,
             still: s.still,
             ...(ended === undefined ? {} : { ending: ended }),
-            stranded: !s.replay && strandedAt(game, play),
+            stranded,
             bare: s.bare,
             choose,
             again: () => (player.ripe ? player.newGame() : undefined),
