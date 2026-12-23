@@ -11,6 +11,7 @@ import { MoreHorizontal, Square } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { Button } from '@/components/layout-lab/ui/Button';
 import { Textarea } from '@/components/layout-lab/ui/Field';
 import { useHeaderPopover } from '@/components/layout-lab/hooks/useHeaderPopover';
@@ -39,7 +40,7 @@ function StateNotice({ t, th, offReason, busy, onClear }: { t: LabTheme; th: Stu
       <Notice t={t} tone="bad" testId="studio-breached">
         <strong>✕ Stopped: the last turn changed something outside its branch.</strong>
         <span>{th.reason ?? 'No reason was recorded.'} The check runs after each turn, so look at what changed before continuing.</span>
-        <Button data-testid="studio-clear-breach" variant="solid" disabled={offReason !== null || busy} title={offReason ?? undefined} onClick={onClear} style={{ justifySelf: 'start' }}>Clear and continue</Button>
+        <Tooltip content={offReason} multiline><Button data-testid="studio-clear-breach" variant="solid" disabled={offReason !== null || busy} onClick={onClear} style={{ justifySelf: 'start' }}>Clear and continue</Button></Tooltip>
       </Notice>
     );
     case 'interrupted': return <Notice t={t} tone="warn" testId="studio-interrupted"><span>⚠ The server lost this turn{th.reason ? ` (${th.reason})` : ''}. Send a message to continue.</span></Notice>;
@@ -97,8 +98,10 @@ export function StudioChat({ t, session, connected, gateReason, send, control }:
             </Button>
             {menu && (
               <div ref={panelRef} tabIndex={-1} role="menu" style={{ position: 'absolute', right: 0, top: '100%', zIndex: 2, background: t.panel, border: `1px solid ${t.line}`, borderRadius: 'var(--lab-r-sm)', padding: 'var(--lab-s1)' }}>
+                <Tooltip multiline content={running ? 'Stop the turn first' : gateReason}>
                 <Button role="menuitem" data-testid="studio-close-thread" disabled={running || gateReason !== null}
-                  title={running ? 'Stop the turn first' : gateReason ?? undefined} onClick={() => { close(); setConfirmClose(true); }}>Close thread…</Button>
+                  onClick={() => { close(); setConfirmClose(true); }}>Close thread…</Button>
+                </Tooltip>
               </div>
             )}
           </span>
@@ -110,10 +113,12 @@ export function StudioChat({ t, session, connected, gateReason, send, control }:
       </div>
       {error && <span role="alert" data-testid="studio-chat-error" style={{ fontSize: 'var(--lab-fs-xs)', color: t.bad }}>Not done: {error}</span>}
       {running && (
-        <Button data-testid="studio-stop" variant="solid" disabled={gateReason !== null || busy} title={gateReason ?? 'Stop the turn and put the board back where it began'}
-          onClick={() => void act(control({ action: 'stop' }))} style={{ justifySelf: 'start', alignSelf: 'flex-start' }}>
-          <Square size={12} aria-hidden />Stop
-        </Button>
+        <Tooltip content={gateReason ?? 'Stop the turn and put the board back where it began'} multiline>
+          <Button data-testid="studio-stop" variant="solid" disabled={gateReason !== null || busy}
+            onClick={() => void act(control({ action: 'stop' }))} style={{ justifySelf: 'start', alignSelf: 'flex-start' }}>
+            <Square size={12} aria-hidden />Stop
+          </Button>
+        </Tooltip>
       )}
       {th.state !== 'closed' && !running && (
         <div style={{ display: 'grid', gap: 'var(--lab-s1)' }}>

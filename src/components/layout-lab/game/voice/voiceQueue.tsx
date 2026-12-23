@@ -5,6 +5,7 @@
  * proven/total meter + Export per quest (export writes only proven lines; the server enforces it).
  */
 import { StatusTag } from '@/components/ui/StatusTag';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { MeterBar } from '@/components/ui/MeterBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import type { LabTheme } from '@/components/layout-lab/theme';
@@ -59,11 +60,12 @@ export function VoiceQueue({ t, queue, quests, selected, onSelect, onExport, exp
               <div style={{ display: 'flex', gap: 'var(--lab-s2)', alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <strong style={{ fontFamily: 'var(--lab-font-mono)', color: t.inkDeep }}>{p?.title ?? g.questId}</strong>
                 <MicroLabel mono tone="muted">{g.questId} · {proven}/{total} proven</MicroLabel>
+                <Tooltip content="Writes only the proven lines into the game">
                 <button type="button" className="focus-ring" data-testid="voice-export" onClick={() => onExport(g.questId)}
-                  title="Writes only the proven lines into the game"
                   style={{ marginLeft: 'auto', fontSize: 'var(--lab-fs-xs)', padding: '2px 8px', border: `1px solid ${t.line}`, borderRadius: 4, background: 'transparent', color: t.text, cursor: 'pointer' }}>
                   Export proven
                 </button>
+                </Tooltip>
               </div>
               <MeterBar value={proven} max={Math.max(1, total)} color="var(--lab-ink)" ariaLabel={`${g.questId} proven lines`} valueText={`${proven} of ${total} proven`} />
               {exportNote?.questId === g.questId && <span data-testid="voice-export-note" style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>{exportNote.text}</span>}
@@ -72,22 +74,29 @@ export function VoiceQueue({ t, queue, quests, selected, onSelect, onExport, exp
               {g.lines.map((l) => {
                 const active = selected?.questId === l.questId && selected.lineId === l.lineId;
                 const s = LINE_STATE[l.state];
+                const notes = [
+                  l.lineClass === 'bark' && `Bark: ${l.when.join(', ')}`,
+                  l.auditions > 0 && 'The speaker has no cast voice: these takes are auditions and cannot prove the line',
+                  l.unscreened > 0 && 'The read-back failed or is off for these takes: nothing screened their words, so listen closely',
+                ].filter((x): x is string => Boolean(x));
                 return (
                   <li key={l.lineId}>
+                    <Tooltip multiline content={notes.length ? notes.map((x) => <span key={x} className="block">{x}</span>) : null}>
                     <button type="button" className="focus-ring-inset" data-testid="voice-queue-line" data-line={l.lineId} aria-current={active ? 'true' : undefined}
                       onClick={() => onSelect({ questId: l.questId, lineId: l.lineId })}
                       style={{ width: '100%', textAlign: 'left', display: 'grid', gap: 2, padding: 'var(--lab-s2)', border: `1px solid ${active ? t.ink : t.line}`, borderRadius: 4, background: active ? t.accentBg : 'transparent', color: t.text, cursor: 'pointer' }}>
                       <span style={{ display: 'flex', gap: 'var(--lab-s2)', alignItems: 'center', flexWrap: 'wrap' }}>
                         <MicroLabel mono tone="muted">{l.speaker}</MicroLabel>
                         <StatusTag level={s.level} word={s.word} />
-                        {l.lineClass === 'bark' && <span data-testid="voice-line-class" title={`bark: ${l.when.join(', ')}`}><MicroLabel mono tone="muted">bark</MicroLabel></span>}
+                        {l.lineClass === 'bark' && <span data-testid="voice-line-class"><MicroLabel mono tone="muted">bark</MicroLabel></span>}
                         {l.takes > 0 && <MicroLabel mono tone="muted">{l.takes} takes{l.pending ? ` · ${l.pending} pending` : ''}</MicroLabel>}
-                        {l.auditions > 0 && <span data-testid="voice-line-audition" title="The speaker has no cast voice: these takes are auditions and cannot prove the line"><StatusTag level="warn" word={`${l.auditions} audition${l.auditions === 1 ? '' : 's'}`} /></span>}
-                        {l.unscreened > 0 && <span data-testid="voice-line-unscreened" title="The read-back failed or is off for these takes: nothing screened their words, so listen closely"><StatusTag level="warn" word={`${l.unscreened} unscreened`} /></span>}
+                        {l.auditions > 0 && <span data-testid="voice-line-audition"><StatusTag level="warn" word={`${l.auditions} audition${l.auditions === 1 ? '' : 's'}`} /></span>}
+                        {l.unscreened > 0 && <span data-testid="voice-line-unscreened"><StatusTag level="warn" word={`${l.unscreened} unscreened`} /></span>}
                         {l.flagged > 0 && <span data-testid="voice-line-flagged"><StatusTag level="warn" word={`${l.flagged} flagged`} /></span>}
                       </span>
                       <span style={{ fontSize: 'var(--lab-fs-sm)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.text}</span>
                     </button>
+                    </Tooltip>
                   </li>
                 );
               })}

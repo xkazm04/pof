@@ -8,6 +8,8 @@
  */
 import { useRef, useState } from 'react';
 import { Check, Pause, Play } from 'lucide-react';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { HEARD_FRACTION } from './voiceAudio';
 
@@ -62,19 +64,24 @@ export function CastingPlayer({ t, src, fallbackSrc, label, heard, onHeard }: {
       <span style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)', color: t.muted, flex: 'none', minWidth: 74, textAlign: 'right' }}>
         {clock(pos)} / {clock(dur)}
       </span>
+      <Tooltip multiline content="Preview speed (pitch kept). A take can run up to 1.2x; faster than that has to come from the voice description">
       <button type="button" className="focus-ring" onClick={cycleRate} data-testid="casting-rate" aria-label={`Preview speed ${rate}x for ${label}`}
-        title="Preview speed (pitch kept). A take can run up to 1.2x; faster than that has to come from the voice description"
         style={{ flex: 'none', minWidth: 40, padding: '2px 6px', borderRadius: 4, cursor: 'pointer', fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xs)',
           border: `1px solid ${rate === 1 ? t.line : t.ink}`, background: rate === 1 ? 'transparent' : t.accentBg, color: rate === 1 ? t.muted : t.inkDeep }}>
         {rate}x
       </button>
-      <span title={heard ? 'Heard through' : 'Not heard through yet'} aria-label={heard ? 'heard' : 'not heard yet'}
+      </Tooltip>
+      <Tooltip content={heard ? 'Heard through' : 'Not heard through yet'}>
+      <span role="img" aria-label={heard ? 'Heard through' : 'Not heard through yet'}
         style={{ flex: 'none', width: 16, display: 'grid', placeItems: 'center', color: heard ? t.ok : t.line }}>
-        <Check size={14} />
+        <Check size={14} aria-hidden />
       </span>
+      </Tooltip>
       {(failed || fellBack) && (
-        <span role={failed ? 'alert' : 'status'} title={failed ? 'Audio did not load' : 'Playing the provider original (not at the game level)'}
+        <Noted note={failed ? null : 'Playing the provider original, not at the game level'}>
+        <span role={failed ? 'alert' : 'status'}
           style={{ flex: 'none', fontSize: 'var(--lab-fs-xs)', color: failed ? t.bad : t.muted }}>{failed ? 'no audio' : 'orig.'}</span>
+        </Noted>
       )}
     </div>
   );

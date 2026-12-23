@@ -5,6 +5,7 @@
  * avatars and status; the main column opens with a compact header (art left, name + role + bible sections as
  * small cards right) and then the rounds as a striped list.
  */
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { CASTING_GROUPS, type CastingCharacter } from '@/lib/voice/castingTypes';
 import type { CastingView } from '@/lib/voice/castingView';
@@ -27,15 +28,17 @@ function Roster({ t, characters, current, noLines }: { t: LabTheme; characters: 
               const on = c.id === current;
               const s = statusWord(c);
               return (
-                <button key={c.id} type="button" className="focus-ring" data-testid="casting-pick" data-character={c.id} aria-current={on ? 'page' : undefined} onClick={() => openCasting(c.id)}
+                <Tooltip key={c.id} content={noLines.has(c.id) ? 'Cast, but speaks no present quest line' : null}>
+                <button type="button" className="focus-ring" data-testid="casting-pick" data-character={c.id} aria-current={on ? 'page' : undefined} onClick={() => openCasting(c.id)}
                   style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 6, border: 'none', cursor: 'pointer', textAlign: 'left',
                     background: on ? t.accentBg : 'transparent', boxShadow: on ? `inset 3px 0 0 ${t.ink}` : 'none' }}>
                   <Avatar t={t} c={c} size={30} ring={on} />
                   <span style={{ minWidth: 0, display: 'grid' }}>
                     <span style={{ fontSize: 'var(--lab-fs-sm)', fontWeight: on ? 700 : 500, color: t.inkDeep, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title.replace(/\s*\(.*\)/, '')}</span>
-                    <span style={{ fontSize: 'var(--lab-fs-xs)', color: s.tone === 'muted' ? t.muted : t[s.tone] }}>{s.word}{noLines.has(c.id) && <span data-testid="casting-zero-lines" title="Cast, but speaks no present quest line"> · 0 lines</span>}</span>
+                    <span style={{ fontSize: 'var(--lab-fs-xs)', color: s.tone === 'muted' ? t.muted : t[s.tone] }}>{s.word}{noLines.has(c.id) && <span data-testid="casting-zero-lines"> · 0 lines</span>}</span>
                   </span>
                 </button>
+                </Tooltip>
               );
             })}
           </div>

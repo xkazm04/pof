@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { MicroLabel } from '@/components/ui/MicroLabel';
+import { Noted } from '@/components/ui/Noted';
 import { LabButton, LabTextarea } from '@/components/layout-lab/ui/controls';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { TakeView } from '@/lib/voice/room';
@@ -58,7 +59,7 @@ export function VoiceTake({ t, take, voiceName, gate, onChanged }: {
         <StatusTag level={v.level} word={v.word} />
         {audition && <span data-testid="voice-take-audition"><StatusTag level="warn" word="audition" /></span>}
         {take.reason && !audition && <StatusTag level="bad" word={STALE_REASON_WORDS[take.reason]} />}
-        <MicroLabel mono tone="muted">{voiceName} · {take.settings.model} · {fmtMs(take.durationMs)} · <span title="The provider's level; the player below plays it at the game's voice level unless you switch to the original">delivered {fmtLufs(take.loudnessLufs)}</span> · {take.chars} chars · {take.maxSilenceMs === null ? 'silence unmeasured' : `longest pause ${fmtMs(take.maxSilenceMs)}`}</MicroLabel>
+        <MicroLabel mono tone="muted">{voiceName} · {take.settings.model} · {fmtMs(take.durationMs)} · <Noted note="The provider's level; the player below plays it at the game's voice level unless you switch to the original"><span>delivered {fmtLufs(take.loudnessLufs)}</span></Noted> · {take.chars} chars · {take.maxSilenceMs === null ? 'silence unmeasured' : `longest pause ${fmtMs(take.maxSilenceMs)}`}</MicroLabel>
         {take.maxSilenceMs !== null && take.maxSilenceMs > SILENCE_FLAG_MS && <StatusTag level="warn" word={`long pause ${fmtMs(take.maxSilenceMs)}: listen for a dropout`} />}
         <span data-testid="voice-readback" data-readback={rb.readbackStatus}>
           {rb.readbackStatus === 'failed'

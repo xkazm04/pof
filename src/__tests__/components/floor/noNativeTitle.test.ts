@@ -11,9 +11,7 @@ import { describe, expect, it } from 'vitest';
 /** `file: tag` of a native title that must stay, with the reason. An iframe needs one: it is the frame's accessible name. */
 const ALLOWED: Record<string, string> = {};
 
-const ROOTS = ['src/components/floor', 'src/components/story', 'src/components/bridge-doctor', 'src/components/studio-3d', 'src/components/experiment-lab'];
-/** The two chips the lab header shows on every page; the rest of `layout-lab` still has native hints. */
-const CHIPS = ['src/components/layout-lab/ActivityChip.tsx', 'src/components/layout-lab/LabBridgeStrip.tsx'];
+const ROOTS = ['src/components/floor', 'src/components/story', 'src/components/bridge-doctor', 'src/components/studio-3d', 'src/components/experiment-lab', 'src/components/layout-lab'];
 
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
   const path = `${dir}/${e.name}`;
@@ -32,13 +30,13 @@ function nativeTitles(path: string, text: string): string[] {
   return out;
 }
 
-describe('hints on the Floor Plan, the story map, the 3D studio, Bridge Doctor and the lab header', () => {
+describe('hints on the Floor Plan, the story map, the 3D studio, Bridge Doctor and the lab', () => {
   it('tells an element from a component', () => {
     expect(nativeTitles('a.tsx', '<><button title="x" /><Section title="y" /><Button title="z" /></>')).toEqual(['a.tsx: button', 'a.tsx: Button']);
   });
 
   it('uses no native title attribute', () => {
-    const all = [...ROOTS.flatMap(files), ...CHIPS];
+    const all = ROOTS.flatMap(files);
     expect(all.length).toBeGreaterThan(150);
     expect(all.flatMap((f) => nativeTitles(f, readFileSync(join(process.cwd(), f), 'utf8'))).filter((x) => !(x in ALLOWED))).toEqual([]);
   });

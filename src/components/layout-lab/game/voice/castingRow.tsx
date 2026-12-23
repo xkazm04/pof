@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { Check, ChevronDown, RotateCw, X } from 'lucide-react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { CandidateView } from '@/lib/voice/castingDb';
 import type { Pick } from './castingDraft';
@@ -28,14 +29,16 @@ export function VerdictToggles({ t, value, onPick, castLocked, readOnly }: {
         const on = value === id;
         const locked = readOnly || (id === 'cast' && castLocked && !on);
         return (
-          <button key={id} type="button" className="focus-ring-inset" aria-pressed={on} disabled={locked} data-testid={`casting-${id}`}
-            title={id === 'cast' && castLocked && !on ? 'Play it through first' : undefined} onClick={() => onPick?.(id)}
+          <Tooltip key={id} content={id === 'cast' && castLocked && !on ? 'Play it through first' : null}>
+          <button type="button" className="focus-ring-inset" aria-pressed={on} disabled={locked} data-testid={`casting-${id}`}
+            onClick={() => onPick?.(id)}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 10px', fontSize: 'var(--lab-fs-xs)', fontWeight: on ? 700 : 500,
               borderLeft: i ? `1px solid ${t.line}` : 'none', cursor: locked ? 'default' : 'pointer', opacity: locked && !on ? 0.4 : 1,
               background: on ? `color-mix(in srgb, ${t[tone]} 20%, transparent)` : 'transparent', color: on ? t.inkDeep : t.muted,
               boxShadow: on ? `inset 0 -2px 0 ${t[tone]}` : 'none' }}>
             <Icon size={13} color={on ? t[tone] : 'currentColor'} />{word}
           </button>
+          </Tooltip>
         );
       })}
     </div>
@@ -54,11 +57,13 @@ export function CastingRow({ t, c, index, pick, note, heard, onPick, onNote, onH
         background: index % 2 ? `color-mix(in srgb, ${t.line} 18%, transparent)` : 'transparent' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-sm)', color: t.muted, width: 22, flex: 'none' }}>{index + 1}</span>
-        <button type="button" className="focus-ring" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Show the design description"
+        <Tooltip content={open ? null : 'Show the design description'}>
+        <button type="button" className="focus-ring" onClick={() => setOpen((o) => !o)} aria-expanded={open}
           style={{ flex: '1 1 170px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', color: t.inkDeep }}>
           <span style={{ fontWeight: 600, fontSize: 'var(--lab-fs-sm)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{candidate.label}</span>
           <ChevronDown size={14} color={t.muted} style={{ flex: 'none', transform: open ? 'rotate(180deg)' : 'none' }} />
         </button>
+        </Tooltip>
         <div style={{ flex: '2 1 240px', minWidth: 200 }}>
           {voice.previews[0]
             ? <CastingPlayer t={t} src={previewAudioUrl(voice.id, true)} fallbackSrc={previewAudioUrl(voice.id)} label={candidate.label} heard={heard || readOnly === true} onHeard={() => onHeard?.()} />

@@ -7,6 +7,8 @@
  */
 import type { ReactNode } from 'react';
 import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { Noted } from '@/components/ui/Noted';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { RoomId } from '@/lib/games/rooms';
 import type { WhereItStands } from '@/lib/games/whereTypes';
 import { Skeleton } from '@/components/layout-lab/ui/Skeleton';
@@ -32,12 +34,14 @@ function Figure({ children, room, title, rooms, onOpen, testId }: {
   children: ReactNode; room?: RoomId; title?: string; rooms: readonly RoomId[]; onOpen: (r: RoomId) => void; testId: string;
 }) {
   const style = { fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-ink-deep)', overflowWrap: 'anywhere' as const };
-  if (!room || !rooms.includes(room)) return <span data-testid={testId} title={title} style={style}>{children}</span>;
+  if (!room || !rooms.includes(room)) return <Noted note={title}><span data-testid={testId} style={style}>{children}</span></Noted>;
   return (
-    <button type="button" className="focus-ring" data-testid={testId} title={title} onClick={() => onOpen(room)}
+    <Tooltip content={title} multiline>
+    <button type="button" className="focus-ring" data-testid={testId} onClick={() => onOpen(room)}
       style={{ ...style, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3, textDecorationColor: 'var(--lab-line)' }}>
       {children}
     </button>
+    </Tooltip>
   );
 }
 

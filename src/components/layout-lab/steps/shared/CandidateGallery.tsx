@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Tooltip } from '@/components/ui/Tooltip';
 import type { LabTheme } from '../../theme';
 import { type GenBatch, type GenHistory, allCandidates } from './genHistory';
 
@@ -97,13 +98,12 @@ function BatchBlock({ t, batch, n, latest, divider, selectedId, onSelect, column
         {batch.candidates.map((c, i) => {
           const sel = c.id === selectedId;
           return (
+            <Tooltip key={c.id} content={batch.direction || batch.prompt} multiline>
             <button
-              key={c.id}
               data-testid={`candidate-${c.id}`}
               onClick={() => onSelect(c.id)}
               aria-pressed={sel}
               aria-label={`Batch ${n} candidate ${i + 1}${sel ? ' (selected)' : ''}${c.caption ? ` — ${c.caption}` : ''}${batch.direction ? ` — ${batch.direction}` : ''}`}
-              title={batch.direction || batch.prompt}
               style={{ display: 'grid', gap: 4, cursor: 'pointer', background: 'transparent', border: 'none', padding: 0, textAlign: 'left' }}
             >
               <span style={{ display: 'block', width: '100%', aspectRatio: '1', borderRadius: t.glass ? 10 : 2, background: c.swatch, border: sel ? `3px solid ${t.ink}` : `1px solid ${t.line}`, boxShadow: sel ? `0 0 0 3px ${t.accentBg}` : 'none', position: 'relative', overflow: 'hidden' }}>
@@ -119,6 +119,7 @@ function BatchBlock({ t, batch, n, latest, divider, selectedId, onSelect, column
                 <span className={t.fontMono} style={{ fontSize: 13, textAlign: 'center', color: sel ? t.inkDeep : t.muted }}>{c.caption}</span>
               )}
             </button>
+            </Tooltip>
           );
         })}
       </div>

@@ -8,6 +8,7 @@
 import { Component, type ReactNode } from 'react';
 import { Pin, PinOff, X } from 'lucide-react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { logger } from '@/lib/logger';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { STUDIO_VIEW_LABEL, type StudioCard } from '@/lib/studio/studioTypes';
@@ -64,15 +65,19 @@ export function StudioCardFrame({ t, card, wide, controlsOff, onPin, onRemove, c
           </span>
           {card.caption && <p data-testid="studio-card-caption" style={{ margin: 0, fontSize: 'var(--lab-fs-xs)', color: t.muted, overflowWrap: 'anywhere' }}>{card.caption}</p>}
         </div>
+        <Tooltip multiline content={controlsOff ?? (card.pinned ? 'Pinned: the assistant cannot remove it. Click to unpin' : 'Pin: keep the assistant from removing it')}>
         <button type="button" className="focus-ring" data-testid="studio-card-pin" aria-pressed={card.pinned} disabled={off}
-          aria-label={card.pinned ? `Unpin ${card.title}` : `Pin ${card.title}`} title={controlsOff ?? (card.pinned ? 'Pinned: the assistant cannot remove it. Click to unpin' : 'Pin: keep the assistant from removing it')}
+          aria-label={card.pinned ? `Unpin ${card.title}` : `Pin ${card.title}`}
           onClick={onPin} style={{ ...chromeBtn(t, off), background: card.pinned ? t.accentBg : 'transparent' }}>
           {card.pinned ? <PinOff size={14} aria-hidden /> : <Pin size={14} aria-hidden />}
         </button>
+        </Tooltip>
+        <Tooltip multiline content={controlsOff ?? 'Remove (undoable)'}>
         <button type="button" className="focus-ring" data-testid="studio-card-remove" disabled={off}
-          aria-label={`Remove ${card.title}`} title={controlsOff ?? 'Remove (undoable)'} onClick={onRemove} style={chromeBtn(t, off)}>
+          aria-label={`Remove ${card.title}`} onClick={onRemove} style={chromeBtn(t, off)}>
           <X size={14} aria-hidden />
         </button>
+        </Tooltip>
       </header>
       <div style={{ padding: '0 var(--lab-s4) var(--lab-s4)', minWidth: 0, maxHeight: 560, overflow: 'auto' }}>
         <StudioCardBoundary t={t} label={STUDIO_VIEW_LABEL[card.view]}>{children}</StudioCardBoundary>
