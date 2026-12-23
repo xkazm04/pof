@@ -97,7 +97,7 @@ function noun(label: string | undefined, n: number): string {
   return one(l, n);
 }
 
-/** A decision area's state in words ("design still open"); never a number. */
+/** A decision area's state in words ("design still open"); never a number. Says no more than the room's note (`designNote`). */
 export function decisionWords(d: FloorL0Area['decisions']): string {
   if (!d) return 'design not started';
   const c = (k: string) => d.counts[k] ?? 0;
@@ -105,7 +105,7 @@ export function decisionWords(d: FloorL0Area['decisions']): string {
   if (c('blocked')) return 'design blocked';
   if (c('open') || c('asked')) return 'design still open';
   if (settled >= d.dimensions) return 'design confirmed';
-  if (settled > 0) return 'design mostly confirmed';
+  if (settled > 0) return 'design confirmed in part';
   return 'design drafted, waits for you';
 }
 

@@ -10,7 +10,7 @@ import { nextStop, stops } from '@/components/floor/plan/nav';
 import { firstAttention } from '@/components/floor/plan/attention';
 import { covered, placeTip } from '@/components/floor/plan/tipPlace';
 import { HALL, hallSpec, waitingWords } from '@/components/floor/plan/hallFit';
-import { stepLook } from '@/components/floor/plan/summary';
+import { decisionWords, stepLook } from '@/components/floor/plan/summary';
 import { changesSince, firstNotes, readNotes, writeNotes } from '@/components/floor/plan/seen';
 import { groupFacts, groupSpec } from '@/components/floor/plan/groupFit';
 import { snapshotFor } from '@/components/floor/plan/snapshot';
@@ -231,5 +231,16 @@ describe('what changed since the last visit', () => {
   });
   it('a damaged note is dropped, not guessed', () => {
     expect(readNotes('items\tabc\tentities\t1\t0\tmeasured\t2026-12-20\nnonsense').size).toBe(0);
+  });
+});
+
+describe('how far a design is, in words', () => {
+  const of = (counts: Record<string, number>) => decisionWords({ dimensions: Object.values(counts).reduce((n, x) => n + x, 0), counts } as Parameters<typeof decisionWords>[0]);
+  it('one settled decision among proposals is a part, never most of it, as the room\u2019s note says', () => {
+    expect(of({ confirmed: 1, proposed: 4 })).toBe('design confirmed in part');
+    expect(of({ locked: 3, proposed: 1 })).toBe('design confirmed in part');
+    expect(of({ confirmed: 1, evidenced: 1, na: 1 })).toBe('design confirmed');
+    expect(of({ proposed: 2 })).toBe('design drafted, waits for you');
+    expect(of({ confirmed: 1, open: 1 })).toBe('design still open');
   });
 });
