@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { apiKeyFromText, claudeErrors, classifyFailure, nextAt } from '../night/lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const POF = path.resolve(HERE, '..', '..', '..');
@@ -26,20 +27,30 @@ const die = (m) => { console.error(`night: ${m}`); process.exit(2); };
 const now = () => new Date();
 const stamp = () => now().toISOString();
 
-function at(hhmm) {
-  const [h, m] = hhmm.split(':').map(Number);
-  const d = now(); d.setHours(h, m, 0, 0);
-  if (d <= now()) d.setDate(d.getDate() + 1);
-  return d;
+function at(name, hhmm) {
+  try { return nextAt(hhmm, now()); } catch (e) { return die(`--${name}: ${e.message}`); }
 }
 
 function apiKey() {
   const f = path.join(POF, '.env');
   if (!fs.existsSync(f)) return null;
-  const m = fs.readFileSync(f, 'utf8').match(/^\s*(?:ANTHROPIC_API_KEY|ANTRHOPIC_API_KEY)\s*=\s*"?([^"\r\n]+)"?/m);
-  return m ? m[1].trim() : null;
+  return apiKeyFromText(fs.readFileSync(f, 'utf8'));
 }
-const API_FAIL = /credit balance is too low|reached your specified API usage limits|invalid x-api-key|authentication_error|insufficient.*credit/i;
+
+/** The child's env: no credential inherited from the shell, the .env key only when this session is billed to it. */
+export function childEnv(base, mode, key) {
+  const env = { ...base, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' };
+  delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;
+  if (mode === 'api' && key) env.ANTHROPIC_API_KEY = key;
+  return env;
+}
+
+/** A finished session: its result event, and whether the API key failed. Judged on errors only, as night/lib.mjs does. */
+export function sessionOutcome({ mode, stdout, stderr = '', timedOut = false }) {
+  let result = null;
+  for (const line of stdout.split('\n').reverse()) { try { const j = JSON.parse(line); if (j.type === 'result') { result = j; break; } } catch { /* not json */ } }
+  return { result, apiFail: classifyFailure({ mode, timedOut, errSurface: `${stderr}\n${claudeErrors(stdout)}` }).drained };
+}
 
 function sh(cmd, args, cwd) { return spawnSync(cmd, args, { cwd, encoding: 'utf8', windowsHide: true }); }
 
@@ -54,21 +65,17 @@ function runIteration({ lane, worktree, model, effort, iterMs, mode, key, n }) {
       `When every done-criterion in the brief is met WITH evidence, write ${path.join(lane, 'DONE.md')} (first line DONE, then the evidence list).`;
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', model, '--effort', effort,
       '--permission-mode', 'bypassPermissions', '--setting-sources', 'project,local', '--strict-mcp-config'];
-    const env = { ...process.env, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0' };
-    delete env.ANTHROPIC_API_KEY;
-    if (mode === 'api' && key) env.ANTHROPIC_API_KEY = key;
+    const env = childEnv(process.env, mode, key);
     const out = fs.createWriteStream(path.join(lane, 'logs', `iter-${String(n).padStart(3, '0')}.jsonl`));
     const p = spawn('claude', args, { cwd: worktree, windowsHide: true, env, shell: process.platform === 'win32' });
-    let tail = '';
+    let tail = '', errTail = '', timedOut = false;
     p.stdout.on('data', (d) => { out.write(d); tail = (tail + d.toString()).slice(-200_000); });
-    p.stderr.on('data', (d) => { out.write(d); tail = (tail + d.toString()).slice(-200_000); });
+    p.stderr.on('data', (d) => { out.write(d); errTail = (errTail + d.toString()).slice(-4000); });
     p.stdin.end(prompt);
-    const timer = setTimeout(() => { if (process.platform === 'win32') sh('taskkill', ['/T', '/F', '/PID', String(p.pid)]); else p.kill('SIGKILL'); }, iterMs);
+    const timer = setTimeout(() => { timedOut = true; if (process.platform === 'win32') sh('taskkill', ['/T', '/F', '/PID', String(p.pid)]); else p.kill('SIGKILL'); }, iterMs);
     p.on('close', (code) => {
       clearTimeout(timer); out.end();
-      let result = null;
-      for (const line of tail.split('\n').reverse()) { try { const j = JSON.parse(line); if (j.type === 'result') { result = j; break; } } catch { /* not json */ } }
-      resolve({ code, result, apiFail: API_FAIL.test(tail) });
+      resolve({ code, ...sessionOutcome({ mode, stdout: tail, stderr: errTail, timedOut }) });
     });
   });
 }
@@ -78,9 +85,9 @@ async function run() {
   const repo = path.resolve(opt('repo') ?? die('--repo is required'));
   const worktree = path.resolve(opt('worktree') ?? die('--worktree is required'));
   const branch = opt('branch') ?? die('--branch is required');
-  const until = at(opt('until', '08:00'));
+  const until = at('until', opt('until', '08:00'));
   const gatePath = opt('gate-path');
-  const gateUntil = at(opt('gate-until', '03:00'));
+  const gateUntil = at('gate-until', opt('gate-until', '03:00'));
   const model = opt('model', 'claude-opus-5-5');
   const effort = opt('effort', 'high');
   const iterMs = Number(opt('iter-min', '90')) * 60_000;
@@ -122,7 +129,7 @@ async function run() {
     st.costUsd = Math.round((st.costUsd + cost) * 100) / 100;
     st.last = `iter ${st.iterations}: exit ${r.code}, ${wall}s, $${cost.toFixed(2)}, ${r.result?.is_error ? 'ERROR ' : ''}${String(r.result?.result ?? '').slice(0, 300)}`;
     log(lane, st.last);
-    if (mode === 'api' && (r.apiFail || r.result?.is_error && API_FAIL.test(String(r.result?.result)))) {
+    if (mode === 'api' && r.apiFail) {
       mode = 'subscription'; st.mode = mode;
       log(lane, 'billing: API key drained or refused, switching to the subscription');
     }
@@ -144,7 +151,9 @@ function status() {
   if (fs.existsSync(j)) console.log(fs.readFileSync(j, 'utf8').split('\n').slice(-25).join('\n'));
 }
 
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 const cmd = argv[0];
-if (cmd === 'run') run();
+if (!isMain) { /* imported by a test */ }
+else if (cmd === 'run') run();
 else if (cmd === 'status') status();
 else die('usage: night.mjs run|status --lane <dir> ...');
