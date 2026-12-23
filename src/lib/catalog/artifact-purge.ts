@@ -96,8 +96,9 @@ function tableExists(name: string): boolean {
  */
 export function purgeEntity(catalogId: string, entityId: string, step?: string): PurgeCounts {
   const db = getDb();
-  const where = step ? 'catalog_id = ? AND entity_id = ? AND step = ?' : 'catalog_id = ? AND entity_id = ?';
-  const args = step ? [catalogId, entityId, step] : [catalogId, entityId];
+  // `undefined` alone widens to the entity: an empty step matches no row, it never means "all".
+  const where = step !== undefined ? 'catalog_id = ? AND entity_id = ? AND step = ?' : 'catalog_id = ? AND entity_id = ?';
+  const args = step !== undefined ? [catalogId, entityId, step] : [catalogId, entityId];
 
   const counts: PurgeCounts = { ...ZERO_PURGE };
   const run = db.transaction(() => {

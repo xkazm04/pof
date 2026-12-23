@@ -138,6 +138,8 @@ export async function DELETE(req: NextRequest) {
     const entityId = req.nextUrl.searchParams.get('entityId');
     const step = req.nextUrl.searchParams.get('step') ?? undefined;
     if (!catalogId || !entityId) return apiError('catalogId and entityId are required', 400);
+    // `&step=` named one step and used to purge the WHOLE entity, revisions and verdicts included.
+    if (step !== undefined && !step.trim()) return apiError('step must not be empty when given; leave it out to reset the whole entity', 400);
 
     // A drain in flight writes its verdict back when the gate returns: deleting the row underneath
     // it brought the step back as a verdict on an empty artifact. Same lease as the restore.
