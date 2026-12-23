@@ -50,5 +50,6 @@ not a whole number of at least 1; a cited file that exists and cannot be read ke
 | `games/gtai/night/night.mjs init` | night/day runner root | 14 d |
 | `scripts/showcase-build/run.mjs` | `poof-showcase/run[/<tag>]` | 14 d |
 | `scripts/showcase-build/starters.mjs` | starter lane root | 14 d |
+| `scripts/genre-intel/clone.mjs` | `--dest` (clones of public repos) | 7 d |
 
 A new script that creates a folder outside a repo adds itself to this table.
