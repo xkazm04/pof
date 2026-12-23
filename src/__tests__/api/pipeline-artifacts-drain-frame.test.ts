@@ -57,6 +57,14 @@ describe('GET /api/pipeline-artifacts/drain/frame', () => {
     }
   });
 
+  it('answers 404, not a server error, for a directory named like a frame', async () => {
+    const dir = path.join(path.dirname(framePath), 'shot_99.png');
+    fs.mkdirSync(dir);
+    const res = await GET(req(`?path=${encodeURIComponent(dir)}`));
+    expect(res.status).toBe(404);
+    expect((await res.json()).success).toBe(false);
+  });
+
   it('refuses a traversal attempt out of the temp jail', async () => {
     const escape = path.join(os.tmpdir(), '..', '..', 'Windows', 'system.ini.png');
     const res = await GET(req(`?path=${encodeURIComponent(escape)}`));

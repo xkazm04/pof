@@ -44,7 +44,13 @@ export async function GET(req: NextRequest) {
     return apiError('Frame was not written by an L4 capture (pof_l4_*)', 403);
   }
 
-  const buf = fs.readFileSync(target);
+  // A directory named `*.png`, or a frame cleaned up since the check above, is "not found".
+  let buf: Buffer;
+  try {
+    buf = fs.readFileSync(target);
+  } catch {
+    return apiError('Frame not found', 404);
+  }
   return new Response(new Uint8Array(buf), {
     status: 200,
     // A captured frame is immutable for the life of the file name.
