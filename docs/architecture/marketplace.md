@@ -158,7 +158,7 @@ make their own dream game; it does not sell the ten. Built on prototype "A. The 
   with a Pause/Play clip button, the approved concept picture pinned on it, title, genre, cover, "made by one AI agent ... in about N
   hours, from one approved picture", the three facts, Play and "Make your own game" (the agent dialog, carrying the game on show: its `starterGenre`, inspired
   by its title; so does the page's closing "Start with an agent"). A grid
-  card (button, `aria-pressed`; Enter/Space) moves the header to its game, scrolls it into view and focuses its title; hovering or
+  card (button, `aria-pressed`; Enter/Space) moves the header to its game (and the address to `?game=<id>`, which opens the page on it), scrolls it into view and focuses its title; hovering or
   focusing a card plays its clip (not under reduced motion).
 - **Play**: an iframe in the header (`/play/<id>/index.html`), focused on start and on load, with a bar holding Full screen and
   Exit game; Escape outside the iframe exits (inside it the keys are the game's). One game runs at a time: picking another card or

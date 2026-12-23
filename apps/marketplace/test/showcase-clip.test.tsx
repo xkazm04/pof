@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The header clip's button says what the clip is doing: a phone that refuses to start it (Low Power Mode, data saver)
-// leaves a "Play clip" button, not a "Pause clip" over a still picture.
+// leaves a "Play clip" button, not a "Pause clip" over a still picture. And each game has an address of its own.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +22,7 @@ beforeEach(() => {
   HTMLMediaElement.prototype.pause = vi.fn();
 });
 afterEach(() => {
+  window.history.replaceState(null, '', '/showcase/');
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
@@ -35,8 +36,36 @@ const mount = async () => {
   await act(async () => {
     root!.render(<Showcase games={s.games} featured={s.featured} agent={s.agent} engine={s.engine} split={s.split} playable={[]} />);
   });
+  await act(async () => {
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+  });
   return host.querySelector<HTMLButtonElement>('.sc-clipbtn')!;
 };
+
+describe('a link to one game', () => {
+  const title = () => document.querySelector('#sc-title')?.textContent;
+  const other = s.games.find((g) => g.id !== s.featured)!;
+
+  it('opens on the game the address names, and on the featured one for a name it does not know', async () => {
+    play.mockResolvedValue(undefined);
+    window.history.replaceState(null, '', `/showcase/?game=${other.id}`);
+    await mount();
+    expect(title()).toBe(other.title);
+    act(() => root!.unmount());
+    window.history.replaceState(null, '', '/showcase/?game=nope');
+    await mount();
+    expect(title()).toBe(s.games.find((g) => g.id === s.featured)!.title);
+  });
+
+  it('follows the game picked from the grid', async () => {
+    play.mockResolvedValue(undefined);
+    Element.prototype.scrollIntoView = () => {};
+    await mount();
+    const card = [...document.querySelectorAll<HTMLButtonElement>('.sc-case')].find((b) => b.textContent?.includes(other.title))!;
+    await act(async () => card.click());
+    expect(window.location.search).toBe(`?game=${other.id}`);
+  });
+});
 
 describe('the clip button', () => {
   it('offers Play when the browser refuses to start the clip, and one press starts it', async () => {

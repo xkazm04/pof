@@ -4,7 +4,8 @@
 // (its clip, the one approved picture it started from, who made it and how long it took) and a grid of the ten
 // game cases below it. Picking a case moves the header to that game; Play loads the game itself into the header
 // in an iframe. One game runs at a time: switching games or Exit unloads the iframe. Escape outside the game
-// exits too (inside the iframe the keys belong to the game, so the Exit button stays visible).
+// exits too (inside the iframe the keys belong to the game, so the Exit button stays visible). The address names the
+// game on show (`?game=<id>`), so one game can be sent to someone.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ShowcaseGame } from '@m/data/showcase';
 import type { HandoffContext } from '@m/shelf/agent/handoff';
@@ -26,6 +27,12 @@ export interface ShowcaseProps {
   readonly playable: readonly string[];
   /** What the agent hand-off carries per game id (its starter genre, inspired by the game); absent = the general sentence. */
   readonly handoffs?: Readonly<Record<string, HandoffContext | undefined>>;
+}
+
+/** The game an address asks for (`?game=<id>`); an unknown one leaves the featured game on show. */
+function gameInAddress(games: readonly ShowcaseGame[]): string | undefined {
+  const asked = new URLSearchParams(window.location.search).get('game');
+  return games.find((g) => g.id === asked)?.id;
 }
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
@@ -64,6 +71,15 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
   const game = games.find((g) => g.id === id) ?? games[0];
   const canPlay = game ? playable.includes(game.id) : false;
   const words = showcaseWords(playable.length > 0);
+
+  // Read once after hydration: the served page always shows the featured game.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const asked = gameInAddress(games);
+      if (asked) setId(asked);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [games]);
 
   // The header clip follows the visitor's choice (or reduced motion); it never runs under the game.
   useEffect(() => {
@@ -122,6 +138,7 @@ export function Showcase({ games, featured, agent, engine, split, playable, hand
     focusNext.current = 'title';
     setPlaying(false);
     setId(next);
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?game=${next}`);
   };
 
   const focusGame = () => {
