@@ -46,6 +46,7 @@ function voiceWords(l: StoryLine): string {
   if (l.voice === 'final') return 'Final voice';
   if (l.voice === 'temporary') return 'Temporary voice';
   if (l.voice === 'none') return 'Not recorded yet';
+  if (l.voice === 'unknown') return 'Not known whether it is recorded';
   return l.takes ? `${count(l.takes, 'take')} recorded, none approved` : 'Recorded, not approved';
 }
 

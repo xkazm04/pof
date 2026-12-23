@@ -164,7 +164,7 @@ export function snapshotAreas(game: FloorGame): Area[] {
       id: 'quests', group: 'story', label: 'Quests', state: ledger.quests.length ? 'measured' : 'partial',
       metrics: [
         { label: 'authored quests', value: ledger.quests.length, breakdown: tally(ledger.quests, (q) => q.act ?? undefined) },
-        ...(voices.lines ? [{ label: 'dialogue lines', value: voices.lines, breakdown: { final: voices.final, recorded: voices.recorded, temporary: voices.temporary, 'not recorded': voices.none }, note: voiceProgress(voices).text }] : []),
+        ...(voices.lines ? [{ label: 'dialogue lines', value: voices.lines, breakdown: { final: voices.final, recorded: voices.recorded, temporary: voices.temporary, [voices.unsearched ? 'not known' : 'not recorded']: voices.none }, note: voiceProgress(voices).text }] : []),
       ],
       note: voices.lines ? 'Dialogue and voice are shown inside Quests' : undefined,
       source: `quest ledger (GET /api/games/${ledger.gameId}/quests) + the voices of its lines (read/l2/questVoice)`,

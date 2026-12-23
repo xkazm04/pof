@@ -119,8 +119,8 @@ export function dialogueCollection(game: FloorGame, title = 'Dialogue and voice'
     return compact({
       id: uses[l.lineId] > 1 ? `${l.questId}:${l.lineId}` : l.lineId, name, subtitle: [who.name, l.beatTitle].filter(Boolean).join(' \u00B7 '),
       speaker: who.character ?? l.speaker, lineClass: l.lineClass ?? undefined, quest: l.questId, beat: l.beatTitle ?? undefined, text: trunc(text, 4000),
-      takes: voice.takes || undefined, detail: { voiced: VOICE_WORDS[voice.state] },
-      coverage: { written: text ? 'done' : 'missing', voiced: voice.state === 'final' ? 'done' : voice.state === 'none' ? 'missing' : 'partial', speakerCast: voiceCoverage({ ...voices.get(who.character ?? l.speaker), ...voices.get(l.speaker) }) },
+      takes: voice.takes || undefined, detail: { voiced: voice.unsearched ? `Whether it is recorded is not known. ${voice.unsearched}` : VOICE_WORDS[voice.state] },
+      coverage: { written: text ? 'done' : 'missing', voiced: voice.state === 'final' ? 'done' : voice.unsearched ? 'unknown' : voice.state === 'none' ? 'missing' : 'partial', speakerCast: voiceCoverage({ ...voices.get(who.character ?? l.speaker), ...voices.get(l.speaker) }) },
     }) as Row;
   });
   return {

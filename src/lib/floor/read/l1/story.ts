@@ -24,6 +24,9 @@ type L1 = FloorL1;
 const COV: Readonly<Record<string, L1Coverage>> = { done: 'done', partial: 'partial', missing: 'missing', todo: 'missing', 'n/a': 'n/a' };
 const cov = (state: string | undefined): L1Coverage => COV[state ?? ''] ?? 'unknown';
 
+type SaidVoice = { state: VoiceState; unsearched?: string };
+const pickVoice = ({ state, unsearched }: SaidVoice): SaidVoice => ({ state, unsearched });
+
 /** Quest rows (quests + quest beats), shared by Quests and the Story acts room. A quest's steps, a line's voice and a
  *  beat's state come from the functions its page uses (`l2/questProduction`, `l2/questVoice`, `l2/quest`). */
 export function questRows(game: FloorGame): Row[] {
@@ -36,12 +39,12 @@ export function questRows(game: FloorGame): Row[] {
   return ledger.quests.flatMap((q) => {
     const doc = docs.find((d) => d.id === q.questId);
     const beatsOf = (line: string) => (doc?.beats ?? []).filter((b) => b.lineIds.includes(line)).map((b) => b.id);
-    const said = (doc?.lines ?? []).map((l) => ({ beats: beatsOf(l.id), state: voices.line(q.questId, l.id).state }));
+    const said = (doc?.lines ?? []).map((l) => ({ beats: beatsOf(l.id), ...pickVoice(voices.line(q.questId, l.id)) }));
     return rowsOfQuest(q, said, written, (beat) => twinsOf(docs, acts, q.questId, beat)[0]);
   });
 }
 
-function rowsOfQuest(q: LedgerQuest, said: readonly { beats: readonly string[]; state: VoiceState }[], hasLines: boolean, twin: (beat: string) => Twin | undefined): Row[] {
+function rowsOfQuest(q: LedgerQuest, said: readonly ({ beats: readonly string[] } & SaidVoice)[], hasLines: boolean, twin: (beat: string) => Twin | undefined): Row[] {
   const plan = q.snapshot.plan;
   const count = countVoices(said);
   const voice = voiceProgress(count);

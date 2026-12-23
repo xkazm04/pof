@@ -80,7 +80,7 @@ describe('quest pages', () => {
     expect(q.voice).toEqual({ lines: 23, final: 0, recorded: 0, temporary: 0, none: 23 });
     expect(q.reward?.cash).toBe(1500);
     expect(q.production.map((s) => s.key)).toEqual(['council', 'plan', 'guards', 'package', 'voices', 'inGame']);
-    expect(q.next).toEqual({ label: 'Voices', detail: '23 lines, none recorded yet.' });
+    expect(q.next).toEqual({ label: 'Voices', detail: '23 lines. Whether they are recorded is not known. Poof does not know the folder of this game.' });
     expect(q.act).toEqual({ id: 'act1', title: 'Act 1', key: 'act:act1' });
   });
 
@@ -151,6 +151,29 @@ describe('the voice of a quest line', () => {
     expect(of('final')).toEqual({ state: 'done', text: '1 line, all with a final voice.' });
     expect(of('none', 'none').state).toBe('missing');
     expect(of().state).toBe('n/a');
+  });
+});
+
+describe('a quest whose folder was not searched', () => {
+  const said = (g: FloorGame) => {
+    const p = buildL2Page(g, 'quest', 'collect-call');
+    if (p?.item.kind !== 'quest') throw new Error('no quest page');
+    const row = questRows(g)[0];
+    return { step: p.item.production.find((s) => s.key === 'voices'), room: row.coverage.voice, words: row.detail?.voice, line: p.item.beats[0].scene.lines[0].voice };
+  };
+  it('is not known on the page, in the room and on its lines, with one sentence; a searched one is missing', () => {
+    const lost = said(game());
+    expect(lost).toMatchObject({ step: { state: 'unknown' }, room: 'unknown', line: 'unknown' });
+    expect(lost.words).toBe(lost.step?.detail);
+    const root = mkdtempSync(path.join(tmpdir(), 'floor-searched-'));
+    try {
+      execFileSync('git', ['-C', root, 'init', '-q']);
+      writeFileSync(path.join(root, 'a.txt'), 'x');
+      execFileSync('git', ['-C', root, 'add', '.'], { stdio: 'ignore' });
+      const looked = said({ ...game(), root });
+      expect(looked).toMatchObject({ step: { state: 'missing' }, room: 'missing', line: 'none' });
+      expect(looked.words).toBe(looked.step?.detail);
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });
 

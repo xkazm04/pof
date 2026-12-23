@@ -77,6 +77,12 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
 - **A state has one word everywhere**: Done, Reported done, Partial, Missing, Unknown, Not applicable; the check mark means Done only. A
   record's heading, its room row and the plan's tile must agree, and tests hold them to it. Decisions keep the Hall's own
   words (Proposed, Confirmed) through `DECISION_STATE`.
+- **A folder that could not be searched is unknown with its reason**, never missing and never 0 (`notSearchable` in
+  `read/l2/projectFiles.ts`): sounds, pictures, quest and dialogue lines alike. A search that found nothing says which files it
+  could not read (`read/l2/assetUses.ts`, `soundGaps`). A Unity asset is also searched by the guid in its `.meta`.
+- **Measured over time.** Tech keeps the readings of one indicator together across devices and draws a line only from two or
+  more dated readings, placed by time. Vision shows the stored launch date and milestones, counted from the day of reading.
+  The inventory, characters and acts rooms name who last wrote the whole production record.
 - **A tile says what its room says.** `plan/summary.ts` adds metric values only when the reader gives them the same `counts`
   (`model/l0.ts`): measurements and unnamed numbers are never summed. Every check that reads `fail` is counted on the tile,
   whatever it is called, shows in its bar as missed, and nothing beside it says that all is met. A metric of `kind: alert`

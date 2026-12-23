@@ -60,7 +60,7 @@ export const FactSchema = z.strictObject({
   kind: ShortText.optional(),
   note: Text.optional(),
   at: z.string().max(40).optional(),
-  /** An indicator's target and its direction, both or neither; whether it is met is `model/target`'s `meetsTarget`, never stored. */
+  /** An indicator's target and its direction. A target never comes without its direction; a direction may come alone; whether it is met is `model/target`'s `meetsTarget`, never stored. */
   target: z.number().optional(),
   better: z.enum(['higher', 'lower']).optional(),
   /** The device it was measured on: the same indicator on two devices is two facts. */

@@ -10,8 +10,8 @@ import { Count, Id, RawState, ShortText, Text } from '../shared';
 import { Open, RecordCore } from '../l2Base';
 
 /** What a written line has for a voice: an approved take, a recording nobody approved, a stand-in the game calls
- *  temporary, or nothing. */
-export const LINE_VOICES = ['final', 'recorded', 'temporary', 'none'] as const;
+ *  temporary, nothing, or not known because the game's folder could not be searched. */
+export const LINE_VOICES = ['final', 'recorded', 'temporary', 'none', 'unknown'] as const;
 
 /** One written line. `takes`: recordings in the voice store; `sound`: the file that plays it, with its waveform. */
 export const StoryLineSchema = z.strictObject({
