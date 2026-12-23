@@ -17,6 +17,7 @@ function TextFrame({ t, url, name }: { t: LabTheme; url: string; name: string })
   const [err, setErr] = useState<string | null>(null);
   const load = (open: boolean) => {
     if (!open || body !== null) return;
+    setErr(null);
     fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(setBody).catch((e: unknown) => setErr(e instanceof Error ? e.message : 'the file did not load'));
   };

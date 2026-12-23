@@ -34,6 +34,19 @@ describe('DecisionMediaItem text frame', () => {
     fireEvent(details, new Event('toggle'));
     await waitFor(() => expect(container.textContent).toContain('HTTP 404'));
   });
+
+  it('a file that loads on the second try shows its text, not the old error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValue({ ok: true, text: () => Promise.resolve('row one') }));
+    const { container } = render(<DecisionMediaItem t={LIGHT} media={media} />);
+    const details = container.querySelector('details') as HTMLDetailsElement;
+    const open = (on: boolean) => { details.open = on; fireEvent(details, new Event('toggle')); };
+    open(true);
+    await waitFor(() => expect(container.textContent).toContain('HTTP 503'));
+    open(false);
+    open(true);
+    await waitFor(() => expect(container.textContent).toContain('row one'));
+    expect(container.textContent).not.toContain('HTTP 503');
+  });
 });
 
 describe('DecisionMediaItem clip still being written', () => {
