@@ -5,6 +5,7 @@ import type { LabTheme } from './theme';
 import type { ProjectRule, RuleCategory } from '@/lib/catalog/canon/types';
 import { CANON_PROFILES, DEFAULT_CANON_PROFILE, profileOfRule } from '@/lib/games/canonProfiles';
 import { TabBar } from '@/components/ui/TabBar';
+import { LAB_TABBAR_SCOPE } from './game/cockpit/cockpitTabs';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useCanonStore } from './canonStore';
 import { CanonDriftPanel, driftCount } from './CanonDriftPanel';
@@ -97,7 +98,7 @@ export function CanonView({ t }: { t: LabTheme }) {
         <p className={t.fontBody} style={{ fontSize: 14, color: t.muted, marginBottom: 28 }}>
           Laws &amp; references are injected only into Produce prompts for entities written for this profile&mdash;PoF&rsquo;s own entities for PoF, or ingested reference entities such as Diablo I for another profile.
         </p>
-        <TabBar
+        <div style={LAB_TABBAR_SCOPE}><TabBar
           tabs={PROFILE_TABS}
           activeId={selectedProfileId}
           onChange={(profileId) => { setSelectedProfileId(profileId); closeEditor(); setReviewOpen(false); }}
@@ -105,11 +106,11 @@ export function CanonView({ t }: { t: LabTheme }) {
           accent={t.ink}
           ariaLabel="Canon profile"
           className="mb-7"
-        />
+        /></div>
 
         {hydrateError && (
           <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', border: `1px solid ${t.bad}`, borderRadius: t.glass ? 10 : 0, padding: '10px 14px', marginBottom: 16 }}>
-            <span className={t.fontMono} style={{ fontSize: 14, color: t.bad, flex: 1, minWidth: 220 }}>
+            <span className={t.fontMono} style={{ fontSize: 14, color: t.bad, flex: 1, minWidth: 220, overflowWrap: 'anywhere' }}>
               {`The canon database could not be read (${hydrateError}); these are the shipped seed laws, not what produce prompts carry.`}
             </span>
             <LabButton t={t} onClick={() => { void hydrate(); }}>Retry</LabButton>

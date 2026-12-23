@@ -39,6 +39,14 @@ afterEach(() => {
 });
 
 describe('CanonView profiles', () => {
+  it('gives the profile tabs the lab colours: the app\'s own text colour is made for its dark shell', () => {
+    // In Blueprint the active tab was #e0e4f0 on a light panel: the name of the open canon was invisible.
+    render(<CanonView t={LIGHT} />);
+    const vars = screen.getByRole('tablist', { name: 'Canon profile' }).parentElement!.style;
+    expect(vars.getPropertyValue('--text')).toBe('var(--lab-ink-deep)');
+    expect(vars.getPropertyValue('--text-muted')).toBe('var(--lab-muted)');
+  });
+
   it('defaults to PoF and shows only PoF-owned rules', () => {
     render(<CanonView t={LIGHT} />);
 
