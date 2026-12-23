@@ -65,6 +65,13 @@ describe.each(ROUTES)('$name', ({ at, ran }) => {
   });
 });
 
+it('mesh-finish refuses to write over the mesh it is asked to finish', async () => {
+  const res = await send(meshFinish, { highPolyPath: mesh, outputPath: join(base, 'app', 'generated', 'x', '..', 'crate.glb') });
+  expect(res.status).toBe(400);
+  expect((await res.json()).error).toMatch(/highPolyPath/);
+  expect(startFinish).not.toHaveBeenCalled();
+});
+
 it('mesh-finish refuses a target that is not a .glb, such as the project file itself', async () => {
   const res = await send(meshFinish, { highPolyPath: mesh, outputPath: join(base, 'ue', 'Game.uproject') });
   expect(res.status).toBe(400);

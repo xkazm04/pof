@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { existsSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
@@ -112,6 +112,10 @@ export async function POST(request: NextRequest) {
     if (named && !/\.glb$/i.test(named)) return apiError(`outputPath must name a .glb file (got "${named}")`, 400);
     const badTarget = named ? writeTargetRefusal('outputPath', named) : null;
     if (badTarget) return apiError(badTarget, 400);
+    // The script deletes the old output before it exports, so this would lose the source mesh.
+    if (named && resolve(named).toLowerCase() === resolve(highPolyPath).toLowerCase()) {
+      return apiError('outputPath must not be highPolyPath: the source mesh would be replaced', 400);
+    }
 
     const outputPath = named || defaultOutputPath(highPolyPath);
     // Blender writes the file but will not create its directory.

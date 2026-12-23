@@ -599,6 +599,8 @@ def main():
     args = parse_args()
     if not os.path.exists(args.input):
         fail("input mesh not found at %s" % args.input)
+    if os.path.exists(args.output) and os.path.samefile(args.input, args.output):
+        fail("the output is the input file; finishing would delete the source mesh")
 
     out_dir = os.path.dirname(os.path.abspath(args.output))
     stem = os.path.splitext(os.path.basename(args.output))[0]
