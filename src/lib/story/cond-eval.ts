@@ -119,17 +119,17 @@ export function evalCond(cond: Cond | undefined, env: EvalEnv, seen: ReadonlySet
   return null; // `expr`, or a shape the grammar does not have
 }
 
-/** Does this guard contain an atom that can never be decided (`expr`, or an unknown shape)? */
-export function hasUntypedAtom(cond: Cond | undefined, definitions?: Readonly<Record<string, Cond>>, seen: Set<string> = new Set()): boolean {
+/** Does this guard hold an atom that can never be decided (`expr`, an unknown shape, a `ref` to nothing or to itself)? */
+export function hasUntypedAtom(cond: Cond | undefined, definitions?: Readonly<Record<string, Cond>>, seen: ReadonlySet<string> = new Set()): boolean {
   if (!cond || typeof cond !== 'object') return cond !== undefined;
   if ('all' in cond) return cond.all.some((c) => hasUntypedAtom(c, definitions, seen));
   if ('any' in cond) return cond.any.some((c) => hasUntypedAtom(c, definitions, seen));
   if ('not' in cond) return hasUntypedAtom(cond.not, definitions, seen);
   if ('ref' in cond) {
     const def = definitions?.[cond.ref];
-    if (!def || seen.has(cond.ref)) return !def;
-    seen.add(cond.ref);
-    return hasUntypedAtom(def, definitions, seen);
+    // `seen` is the chain of definitions being read, so a definition used twice is not a cycle.
+    if (!def || seen.has(cond.ref)) return true;
+    return hasUntypedAtom(def, definitions, new Set([...seen, cond.ref]));
   }
   return 'expr' in cond || !('var' in cond || 'flag' in cond || 'visited' in cond || 'axis' in cond || 'chance' in cond);
 }

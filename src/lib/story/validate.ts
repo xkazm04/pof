@@ -20,7 +20,7 @@ import { integrityFindings, reachFindings, resolveContainment, STRUCTURAL_SEVERI
 import { variableFindings } from '@/lib/story/variables';
 import { choiceFindings } from '@/lib/story/choices';
 import { budgetFindings } from '@/lib/story/budgets';
-import { containsFindings, gateFindings, precedenceFindings, unknownKindFindings } from '@/lib/story/integrity';
+import { containsFindings, gateFindings, guardReferenceFindings, precedenceFindings, unknownKindFindings } from '@/lib/story/integrity';
 import { influencesFindings } from '@/lib/story/influences';
 
 /** The codes this pass can emit, in the standard's order. */
@@ -35,6 +35,7 @@ export function validateStoryGraph(graph: StoryGraph): StoryFinding[] {
   const topo = buildStoryTopology(graph, containment.parentOf);
   const findings = [
     ...integrityFindings(graph, ids, containment),
+    ...guardReferenceFindings(graph, ids),
     ...unknownKindFindings(graph, ids),
     ...gateFindings(graph, topo.nodeById),
     ...containsFindings(graph, topo.nodeById),

@@ -12,14 +12,18 @@
  *                            child's parent they must agree.
  *   PRECEDENCE_NOT_TOTAL     (§6) where endings declare `precedence` it must be a total order:
  *                            a tie is `error`; some endings declaring it and others not is `warn`.
+ *   DANGLING_EDGE            (§6, §8) a guard that names something the document does not have: a
+ *                            `visited` node, a `flag` that is neither a node nor an option, a `ref`
+ *                            to no definition, or a definition that refers back to itself.
  *
  * Split out of `structure.ts` to keep each file small. Pure: no clock, no I/O.
  */
 
-import type { StoryEdge, StoryFinding, StoryGraph, StoryNode } from '@/lib/story/types';
+import type { Cond, StoryEdge, StoryFinding, StoryGraph, StoryNode } from '@/lib/story/types';
 import { CORE_EDGE_KINDS, CORE_NODE_KINDS } from '@/lib/story/schema';
 import { isTraversalKind } from '@/lib/story/reachability';
 import { structural } from '@/lib/story/structure';
+import { walkCond } from '@/lib/story/variables';
 
 const NODE_KINDS: ReadonlySet<string> = new Set(CORE_NODE_KINDS);
 const EDGE_KINDS: ReadonlySet<string> = new Set(CORE_EDGE_KINDS);
@@ -98,6 +102,58 @@ export function containsFindings(graph: StoryGraph, nodeById: ReadonlyMap<string
       out.push(structural('PARENT_CONTAINS_MISMATCH', [child, ...all], `${child} declares no parent and contains edges place it in ${all.length} parents (${all.join(', ')})`));
     }
   }
+  return out;
+}
+
+/**
+ * DANGLING_EDGE for guards. A guard on a missing name can never open (or, for `ref`, can never be
+ * read), and every other check reads it as an ordinary guard. One finding per place and name; the
+ * node is the edge's source or the ending, and a definition names no node.
+ */
+export function guardReferenceFindings(graph: StoryGraph, ids: ReadonlySet<string>): StoryFinding[] {
+  const options = new Set<string>();
+  for (const e of graph.edges) if (e.optionId !== undefined) options.add(e.optionId);
+  for (const n of graph.nodes) for (const o of n.options ?? []) options.add(o.id);
+  const defs = graph.definitions ?? {};
+  const defined = (name: string) => Object.prototype.hasOwnProperty.call(defs, name);
+
+  const out: StoryFinding[] = [];
+  const check = (cond: Cond | undefined, node: string | undefined, where: string) => {
+    const said = new Set<string>();
+    walkCond(cond, (a) => {
+      let what: string | null = null;
+      if ('visited' in a && !ids.has(a.visited)) what = `missing node ${a.visited} (visited)`;
+      else if ('flag' in a && !ids.has(a.flag) && !options.has(a.flag)) what = `${a.flag}, which is neither a node nor an option (flag)`;
+      else if ('ref' in a && !defined(a.ref)) what = `missing definition ${a.ref}`;
+      if (what === null || said.has(what)) return;
+      said.add(what);
+      out.push(structural('DANGLING_EDGE', node !== undefined && ids.has(node) ? [node] : [], `guard on ${where} names ${what}`));
+    });
+  };
+  for (const e of graph.edges) check(e.when, e.from, `edge ${e.id} (${e.from} -> ${e.to})`);
+  for (const e of graph.endings) check(e.when, e.node, `ending ${e.node}`);
+
+  const refs = new Map<string, string[]>();
+  for (const [name, def] of Object.entries(defs)) {
+    check(def, undefined, `definition ${name}`);
+    const to: string[] = [];
+    walkCond(def, (a) => { if ('ref' in a && defined(a.ref)) to.push(a.ref); });
+    refs.set(name, to);
+  }
+  // Each definition is walked once; meeting one still on the chain closes a cycle, reported once.
+  const done = new Set<string>();
+  const visit = (name: string, chain: readonly string[]) => {
+    const from = chain.indexOf(name);
+    if (from >= 0) {
+      const cycle = chain.slice(from);
+      out.push(structural('DANGLING_EDGE', [], `definition ${cycle.join(' -> ')} -> ${name} refers to itself, so no guard using it can be read`));
+      return;
+    }
+    if (done.has(name)) return;
+    for (const next of refs.get(name) ?? []) visit(next, [...chain, name]);
+    done.add(name);
+  };
+  for (const name of refs.keys()) visit(name, []);
   return out;
 }
 
