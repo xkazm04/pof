@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Page, Response } from '@playwright/test';
 import { encodePng, type RawImage } from '@pof-std/engine-cook';
 import type { Model, Shot } from '../harness/rollStage.ts';
 import { launchBrowser } from './matrix.ts';
@@ -9,6 +10,27 @@ import { startTrialServer } from './server.ts';
 import { film, sheet } from './rollMediaNode.ts';
 
 export type CaptureFrame = (shot: Shot) => Promise<RawImage>;
+
+/** Opens the stage page and waits for its `courier`. A script of the page that throws or does not load ends the wait at
+ *  once with its own reason, in place of a timeout after half a minute that names neither. */
+export async function openStage(page: Page, url: string): Promise<void> {
+  let fail = (_: Error): void => {};
+  const broken = new Promise<never>((_, reject) => { fail = reject; });
+  // It may fail while the page is still loading, before anything awaits it.
+  broken.catch(() => {});
+  const thrown = (e: Error) => fail(new Error('the stage page failed: ' + e.message));
+  const answered = (r: Response) => {
+    if (r.status() >= 400 && r.request().resourceType() === 'script') fail(new Error(`the stage page failed: ${r.url()} answered ${r.status()}`));
+  };
+  page.on('pageerror', thrown);
+  page.on('response', answered);
+  try {
+    await Promise.race([broken, page.goto(url).then(() => page.waitForFunction(() => window.courier !== undefined))]);
+  } finally {
+    page.off('pageerror', thrown);
+    page.off('response', answered);
+  }
+}
 
 export async function shoot(rows: number[][], run: (take: CaptureFrame) => Promise<void>, model: Model = 'courier'): Promise<void> {
   const server = await startTrialServer();
@@ -23,8 +45,7 @@ export async function shoot(rows: number[][], run: (take: CaptureFrame) => Promi
       await page.route(server.url + 'roll.html', route => route.fulfill({
         path: fileURLToPath(new URL('../harness/roll.html', import.meta.url)), contentType: 'text/html',
       }));
-      await page.goto(server.url + 'roll.html');
-      await page.waitForFunction(() => window.courier !== undefined);
+      await openStage(page, server.url + 'roll.html');
       const info = await page.evaluate(({ rows, model }) => window.courier.init(rows, model), { rows, model });
       process.stdout.write(JSON.stringify(info) + '\n');
       await run(async shot => {
