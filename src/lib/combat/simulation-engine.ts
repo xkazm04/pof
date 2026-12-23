@@ -966,13 +966,18 @@ function detectAlerts(
     });
   }
 
-  // Fights too long (>60s)
-  const longFights = fights.filter((f) => f.durationSec > 60).length / fights.length;
+  // A fight stopped by the time limit with the player alive is neither a win nor a death.
+  const limitSec = config.maxFightDurationSec;
+  const timedOut = (f: FightResult) => !f.won && f.playerHealthRemaining > 0 && f.durationSec >= limitSec;
+  const timeoutRate = fights.filter(timedOut).length / fights.length;
+
+  // Fights too long (>60s, or stopped by a shorter time limit)
+  const longFights = fights.filter((f) => f.durationSec > 60 || timedOut(f)).length / fights.length;
   if (longFights > 0.1) {
     alerts.push({
       severity: longFights > 0.3 ? 'critical' : 'warning',
       type: 'too-long',
-      message: `${(longFights * 100).toFixed(1)}% of fights last over 60s — combat feels tedious and spongy`,
+      message: `${(longFights * 100).toFixed(1)}% of fights ${limitSec > 60 ? 'last over 60s' : `ran out of time at ${limitSec}s`} — combat feels tedious and spongy`,
       metric: 'longFightRate',
       value: longFights,
       threshold: 0.1,
@@ -1026,7 +1031,9 @@ function detectAlerts(
     alerts.push({
       severity: summary.survivalRate < 0.1 ? 'critical' : 'warning',
       type: 'survival-low',
-      message: `${(summary.survivalRate * 100).toFixed(1)}% survival rate — encounter is too punishing`,
+      message: timeoutRate > 0
+        ? `${(summary.survivalRate * 100).toFixed(1)}% of fights are won: ${((1 - timeoutRate) * 100 - summary.survivalRate * 100).toFixed(1)}% end in a death and ${(timeoutRate * 100).toFixed(1)}% run out of time at ${limitSec}s`
+        : `${(summary.survivalRate * 100).toFixed(1)}% survival rate — encounter is too punishing`,
       metric: 'survivalRate',
       value: summary.survivalRate,
       threshold: 0.3,
