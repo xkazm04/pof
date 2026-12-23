@@ -27,9 +27,8 @@ import type { ReactNode } from 'react';
  * SVG geometry attributes like `r` — keep animating, by framer's design (a
  * cross-fade is not vestibular-triggering). That is the right default for a
  * one-shot fade, but a `repeat: Infinity` pulse on those properties is still a
- * perpetually-moving element. Those loops must opt in explicitly via
- * `motionSafe(transition, useReducedMotion())` from `@/lib/motion`; the guard in
- * `src/__tests__/a11y/motion-loop-guard.test.ts` enforces that they do.
+ * perpetually-moving element. A component with such a loop asks `useReducedMotion()`
+ * itself; `src/__tests__/a11y/motion-loop-guard.test.ts` enforces that it does.
  */
 export function AppMotionProvider({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;

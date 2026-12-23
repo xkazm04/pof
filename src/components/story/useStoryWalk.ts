@@ -4,8 +4,7 @@
  * Start a walker job for one stored story graph and follow it to the end.
  *
  * `start()` POSTs `/api/story/walk` and the hook then polls `GET /api/story/walk/:jobId` every
- * `UI_TIMEOUTS.storyWalkPoll` until the job is `done` or `failed`. The poll is a
- * `useSuspendableEffect`, so it pauses while the surface is hidden, and every async continuation
+ * `UI_TIMEOUTS.storyWalkPoll` until the job is `done` or `failed`. Every async continuation
  * checks a liveness flag first: after unmount there is no further fetch and no setState, and the
  * pending timer is cleared in the effect's cleanup.
  *
@@ -18,7 +17,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, tryApiFetch } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { logger } from '@/lib/logger';
 import type { WalkerReport } from '@/lib/story/types';
 
@@ -140,7 +138,7 @@ export function useStoryWalk(target: WalkTarget | null, opts: UseStoryWalkOption
   const reset = useCallback(() => setPhase({ kind: 'idle' }), []);
 
   // One poll per phase object: every tick sets a NEW running phase, which re-arms the effect.
-  useSuspendableEffect(() => {
+  useEffect(() => {
     if (phase.kind !== 'running') return;
     let live = true;
     const ac = new AbortController();

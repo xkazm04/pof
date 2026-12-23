@@ -269,7 +269,7 @@ function SearchBox({ model, onSelect }: { model: OrreryModel; onSelect: (i: Node
   const active = hits[cursor];
 
   // Click away closes the popover, and `/` from anywhere outside a field opens it, exactly as the
-  // winner does. Neither is timer-driven, so neither needs the suspendable effect.
+  // winner does.
   useEffect(() => {
     const away = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setQ('');

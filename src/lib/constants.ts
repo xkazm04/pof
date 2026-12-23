@@ -1,10 +1,4 @@
-/**
- * Shared constants — single source of truth for values duplicated across the codebase.
- *
- * Re-exports MODULE_COLORS from chart-colors.ts for accent color access.
- */
-
-export { MODULE_COLORS } from './chart-colors';
+/** Shared constants: the one place for values more than one part uses. */
 
 /** Standardized z-index scale — prevents stacking-context collisions across components. */
 export const Z_INDEX = {
@@ -35,13 +29,6 @@ export function getOriginFromRequest(request: { headers: { get(name: string): st
   return getAppOrigin();
 }
 
-/**
- * Unified motion timing scale — re-exported from motion.ts (single source of truth).
- * Consumers can import MOTION from either '@/lib/constants' or '@/lib/motion'.
- */
-import { DURATION } from './motion';
-export { DURATION as MOTION } from './motion';
-
 /** Standardized UI timing constants (ms). */
 export const UI_TIMEOUTS = {
   /** Duration to show "Copied!" feedback before resetting. */
@@ -54,11 +41,11 @@ export const UI_TIMEOUTS = {
   devInspectorCopied: 1800,
   /** Dev inspector: how long nav mode waits for a pick before switching itself off (dev-only tool). */
   devInspectorNavIdle: 2000,
-  /** Interval the GTAI Voice room re-reads its queue and the open line while visible (suspend-gated), so
+  /** Interval the GTAI Voice room re-reads its queue and the open line while visible, so
    *  takes the `/gta --voice` CLI generates appear without a click. */
   voiceRoomPoll: 5000,
-  /** Interval the /story Orrery polls a background walker job (`GET /api/story/walk/:jobId`,
-   *  suspend-gated). A 10k-node walk finishes in seconds, so the progress bar needs sub-second
+  /** Interval the /story Orrery polls a background walker job (`GET /api/story/walk/:jobId`).
+   *  A 10k-node walk finishes in seconds, so the progress bar needs sub-second
    *  ticks to read as progress rather than a jump. */
   storyWalkPoll: 750,
   /** Debounce before persisting a free-text / numeric field edit (audio scene
@@ -71,7 +58,7 @@ export const UI_TIMEOUTS = {
   cliExecutionTimeout: 100 * 60 * 1000,
   /** Keepalive comment interval on SSE streams, so proxies and browsers do not time them out. */
   sseKeepalive: 30_000,
-  /** Interval the Combat lab re-reads the combat tables and arena telemetry (suspend-gated): the arena writes a session file every few minutes. */
+  /** Interval the Combat lab re-reads the combat tables and arena telemetry while visible: the arena writes a session file every few minutes. */
   combatLabPoll: 20_000,
   /** Longest the Hall waits for the reply to an answer (or its page token) before it says that none came. */
   floorWriteReply: 30_000,

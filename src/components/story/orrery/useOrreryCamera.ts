@@ -2,8 +2,8 @@
 
 /**
  * React's half of the wheel: it owns the engine's lifetime and feeds it the four things only React
- * knows — the element sizes, the resolved theme, the motion preference, and whether this pane is
- * suspended. It owns no frame and no pixel.
+ * knows — the element sizes, the resolved theme and the motion preference. It owns no frame and no
+ * pixel.
  *
  * ── Why almost nothing here is React state ──────────────────────────────────────────────────────
  * The camera lives in the engine, behind a ref. A pan therefore produces no `setState` and no
@@ -11,17 +11,11 @@
  * stage is the hover target (which moves a DOM tooltip, not the wheel) — everything else that
  * changes during a gesture changes inside the engine and is published afterwards through
  * `onStats`, once per bake.
- *
- * ── Suspension ──────────────────────────────────────────────────────────────────────────────────
- * Panes in this app are kept mounted in an LRU and told they are hidden. A hidden wheel must cost
- * nothing, so the engine is paused through `useSuspendableEffect` — its rAF is cancelled and its
- * settle timer cleared — and re-baked on resume. There is no idle loop to stop: the engine only ever
- * schedules a frame it has a reason for.
+ * There is no idle loop: the engine only ever schedules a frame it has a reason for.
  */
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { useSuspendableEffect } from '@/hooks/useSuspend';
 import type { DrawStats } from '@/components/story/orrery/render/ctx';
 import {
   createOrreryEngine,
@@ -111,8 +105,8 @@ export function useOrreryCamera(host: OrreryCameraHost): OrreryCameraBinding {
     return () => observer.disconnect();
   }, [refreshPalette]);
 
-  // Size tracking. `useSuspendableEffect` so a hidden pane is not measuring either.
-  useSuspendableEffect(() => {
+  // Size tracking.
+  useEffect(() => {
     const stage = stageRef.current;
     const current = engineRef.current;
     if (!stage || !current) return;
@@ -128,15 +122,6 @@ export function useOrreryCamera(host: OrreryCameraHost): OrreryCameraBinding {
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, []);
-
-  // Pause while suspended; re-bake on resume. The engine has no idle loop to stop.
-  useSuspendableEffect(() => {
-    const current = engineRef.current;
-    if (!current) return;
-    current.resume();
-    current.invalidate();
-    return () => current.pause();
   }, []);
 
   useEffect(() => {

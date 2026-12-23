@@ -99,10 +99,6 @@ export interface OrreryEngine {
   camera(): OrreryCamera;
   stats(): DrawStats & { bakes: number };
   setReducedMotion(reduced: boolean): void;
-  /** Stop painting while hidden. {@link resume} is the only way back. */
-  pause(): void;
-  /** Paint again after {@link pause}, with a fresh bake. */
-  resume(): void;
   dispose(): void;
 }
 
@@ -157,7 +153,6 @@ export function createOrreryEngine(
   let gesture = false;
   let anim: Animation | null = null;
   let reduced = false;
-  let paused = false;
   let disposed = false;
 
   let needBake = true;
@@ -247,7 +242,7 @@ export function createOrreryEngine(
 
   function frame(): void {
     raf = 0;
-    if (paused) return;
+    if (disposed) return;
     if (anim) {
       stepAnim();
       return;
@@ -272,7 +267,7 @@ export function createOrreryEngine(
   }
 
   function schedule(): void {
-    if (paused || raf !== 0 || typeof requestAnimationFrame === 'undefined') return;
+    if (disposed || raf !== 0 || typeof requestAnimationFrame === 'undefined') return;
     raf = requestAnimationFrame(frame);
   }
 
@@ -576,25 +571,8 @@ export function createOrreryEngine(
     setReducedMotion(next) {
       reduced = next;
     },
-    pause() {
-      paused = true;
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-      if (settleTimer) clearTimeout(settleTimer);
-      settleTimer = null;
-      gesture = false;
-      landGlide(false);
-    },
-    resume() {
-      if (!paused || disposed) return;
-      paused = false;
-      needBake = true;
-      needOverlay = true;
-      schedule();
-    },
     dispose() {
       disposed = true;
-      paused = true;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       if (settleTimer) clearTimeout(settleTimer);

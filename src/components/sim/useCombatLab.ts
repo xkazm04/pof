@@ -2,13 +2,12 @@
 
 /**
  * The Combat lab's read: `GET /api/games/<id>/combat-lab?source=`, re-read every `UI_TIMEOUTS.combatLabPoll` while
- * the room is shown (`useSuspendableEffect`). A failed poll keeps the last good read OF THE SAME SOURCE and says it is stale; a read never outlives its source (a switch reads loading). The panel
+ * the tab is visible. A failed poll keeps the last good read OF THE SAME SOURCE and says it is stale; a read never outlives its source (a switch reads loading). The panel
  * never touches `fs`; every field, age included, is the server's.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import { useSuspendableEffect } from '@/hooks/useSuspend';
 import type { CombatLabRead, CombatSource } from '@/lib/games/combatLab/combatTypes';
 
 export type CombatRead =
@@ -35,7 +34,7 @@ export function useCombatLab(gameId: string, source: string, first: CombatLabRea
   });
   const haveFirst = useRef(first !== null);
   const [attempt, setAttempt] = useState(0);
-  useSuspendableEffect(() => {
+  useEffect(() => {
     let cancelled = false;
     const load = () => {
       void tryApiFetch<unknown>(combatLabUrl(gameId, source)).then((r) => {

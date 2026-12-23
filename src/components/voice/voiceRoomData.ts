@@ -8,7 +8,6 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
-import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { RoomState, LineDetail } from '@/lib/voice/room';
 import type { CastingDemand } from '@/lib/voice/types';
@@ -18,8 +17,8 @@ export type Read<T> = { kind: 'loading' } | { kind: 'error'; reason: string } | 
 
 export function useKeyedRead<T>(url: string | null, pollMs = 0): { read: Read<T>; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
-  // Re-read on an interval while the room is shown and the tab visible (the previous data stays on screen).
-  useSuspendableEffect(() => {
+  // Re-read on an interval while the tab is visible (the previous data stays on screen).
+  useEffect(() => {
     if (!url || pollMs <= 0) return;
     const id = setInterval(() => { if (document.visibilityState !== 'hidden') setAttempt((n) => n + 1); }, pollMs);
     return () => clearInterval(id);

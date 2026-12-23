@@ -14,7 +14,6 @@ import { SETTLE_MS } from '@/components/story/orrery/render/engine';
 import { readOrreryPalette } from '@/components/story/orrery/render/palette';
 import type { SceneInput } from '@/components/story/orrery/render/scene';
 import { FIXTURES_AVAILABLE, loadGraph } from '@/__tests__/lib/story/orrery/_fixtures';
-import { SuspendContext } from '@/hooks/useSuspend';
 import { installCanvasStub, makeFakeContext, stubElementBox } from './_canvas';
 import type { LineDetail, OrreryModel } from '@/lib/story/orrery';
 import type { StoryEdge, StoryGraph, StoryNode } from '@/lib/story/types';
@@ -481,24 +480,6 @@ describe('the stage component', () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(view.container.querySelector('[data-role="orrery-tip"]')).toBeNull();
-  });
-
-  it('paints again after the surface was hidden and shown', async () => {
-    const model = buildOrreryModel(tree(2, 2, 3), 'tree');
-    const at = (hidden: boolean) => (
-      <SuspendContext.Provider value={hidden}>
-        <OrreryStage model={model} focus={-1} selected={-1} lens={null} show={SHOW} onFocus={() => undefined} onSelect={() => undefined} onOpenDetail={() => undefined} />
-      </SuspendContext.Provider>
-    );
-    const view = render(at(false));
-    await settle();
-    view.rerender(at(true));
-    await settle();
-    const stage = view.container.querySelector('[data-role="orrery-stage"]') as HTMLElement;
-    const before = Number(stage.getAttribute('data-bakes'));
-    view.rerender(at(false));
-    await settle();
-    expect(Number(stage.getAttribute('data-bakes'))).toBeGreaterThan(before);
   });
 
   it.each([
