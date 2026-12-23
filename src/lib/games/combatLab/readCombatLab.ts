@@ -47,8 +47,9 @@ export function readTable(key: CombatTableKey, rel: string, sources: SourceDir[]
   return invalid ?? { key, file: rel, state: 'missing', reason: `not in ${sources.filter((s) => !s.telemetryDirs).map((s) => s.label).join(', ') || 'any source'}; expected at ${rel}`, ...empty };
 }
 
+/** The newest `MAX_SESSIONS` readable sessions. Dates come first, so only the files that can be shown are opened (the room polls). */
 export function readSessions(dirs: readonly string[], sources: SourceDir[], nowMs: number): TelemetrySession[] {
-  const out: TelemetrySession[] = [];
+  const found: Array<{ file: string; full: string; from: CombatSource; mtimeMs: number }> = [];
   for (const s of sources) {
     for (const rel of s.telemetryDirs ?? dirs) {
       const dir = path.join(s.root, rel);
@@ -56,14 +57,17 @@ export function readSessions(dirs: readonly string[], sources: SourceDir[], nowM
       try { names = fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.json')); } catch { continue; }
       for (const file of names) {
         const full = path.join(dir, file);
-        const r = readJson(full);
-        if (!r?.ok) continue;
-        const mtimeMs = fs.statSync(full).mtimeMs;
-        out.push({ file, from: { id: s.id, label: s.label }, mtimeMs, ageMs: Math.max(0, nowMs - mtimeMs), metrics: metricsOf(r.doc), ttk: ttkOf(r.doc), other: scalarsOf(r.doc) });
+        try { found.push({ file, full, from: { id: s.id, label: s.label }, mtimeMs: fs.statSync(full).mtimeMs }); } catch { /* gone since the listing */ }
       }
     }
   }
-  return out.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_SESSIONS);
+  const out: TelemetrySession[] = [];
+  for (const { full, mtimeMs, ...f } of found.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
+    if (out.length >= MAX_SESSIONS) break;
+    const r = readJson(full);
+    if (r?.ok) out.push({ ...f, mtimeMs, ageMs: Math.max(0, nowMs - mtimeMs), metrics: metricsOf(r.doc), ttk: ttkOf(r.doc), other: scalarsOf(r.doc) });
+  }
+  return out;
 }
 
 export function readCombatLab(

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseTable, recordsOf } from '@/lib/games/combatLab/parseTable';
 import { metricsOf, scalarsOf, ttkOf } from '@/lib/games/combatLab/parseSession';
 import { readCombatLab, readSessions, readTable, type SourceDir } from '@/lib/games/combatLab/readCombatLab';
@@ -95,6 +95,34 @@ describe('readCombatLab', () => {
     expect(s[0]).toMatchObject({ from: { id: 'gunplay' }, ageMs: 100_000, ttk: [{ weapon: 'pistol', rangeM: 5, seconds: 1.2 }] });
     expect(s[1].metrics).toEqual([{ key: 'hitRate', value: 0.4 }]);
     expect(s[1].ttk).toEqual([]);
+  });
+
+  it('opens only the newest files it needs', () => {
+    const main = tmp();
+    for (let i = 0; i < 40; i++) put(main, `build/telemetry/s${i}.json`, { hit_rate: 0.5, n: i }, 1_000_000_000_000 + i * 60_000);
+    put(main, 'build/telemetry/broken.json', '{ nope', 1_900_000_000_000);
+    const src = { id: 'main', label: 'm', root: main };
+    const read = vi.spyOn(fs, 'readFileSync');
+    try {
+      const s = readSessions(CFG.telemetryDirs, [src], 2_000_000_000_000);
+      expect(s.map((x) => x.file)).toEqual(['s39.json', 's38.json', 's37.json', 's36.json', 's35.json', 's34.json', 's33.json', 's32.json']);
+      expect(read.mock.calls.filter(([f]) => String(f).includes('telemetry'))).toHaveLength(9);
+    } finally { read.mockRestore(); }
+  });
+
+  it('a file deleted between two looks at it is skipped, and the room still reads', () => {
+    const main = tmp();
+    put(main, 'build/telemetry/kept.json', { hit_rate: 0.5 }, 1_000_000_000_000);
+    put(main, 'build/telemetry/gone.json', { hit_rate: 0.5 }, 1_100_000_000_000);
+    const real = fs.statSync.bind(fs);
+    let looks = 0;
+    const stat = vi.spyOn(fs, 'statSync').mockImplementation(((f: fs.PathLike) => {
+      if (String(f).endsWith('gone.json') && ++looks > 1) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+      return real(f);
+    }) as typeof fs.statSync);
+    try {
+      expect(readSessions(CFG.telemetryDirs, [{ id: 'main', label: 'm', root: main }], 2_000_000_000_000).map((x) => x.file)).toEqual(['kept.json']);
+    } finally { stat.mockRestore(); }
   });
 
   it('reads the melee table only when the game configures one, and says where it expects it when it is absent', () => {
