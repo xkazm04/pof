@@ -13,6 +13,7 @@ import type { BudgetRequest } from './face-budget';
 import type { SizeRequest, OrientationRequest } from './world-scale';
 import { assessStage, type MeshStage } from './critique-stage';
 import { classifyComponents } from './component-split';
+import { processFailureReason, runLocalProcess, type ProcessOutcome } from './local-process';
 import { scoreMesh, type MeshMetrics, type CritiqueThresholds, type Scorecard } from './mesh-score';
 
 // The pure scorer lives in the node-free `mesh-score.ts` so a client view can grade with the
@@ -200,7 +201,10 @@ export function summarizeGate(critique: CritiqueResult | undefined, stage: MeshS
   return { accepted: true, ungated: false, reason: `Tier-1 gate ${critique.verdict} (score ${critique.score ?? 0})` };
 }
 
-type RunFn = (cmd: string, args: string[], timeoutMs: number) => Promise<{ stdout: string; code: number | null }>;
+type RunFn = (cmd: string, args: string[], timeoutMs: number) => Promise<ProcessOutcome>;
+
+/** Longest one trimesh pass may run. */
+const CRITIQUE_TIMEOUT_MS = 60_000;
 
 export interface CritiqueDeps {
   run?: RunFn;
@@ -244,13 +248,18 @@ export async function critiqueMesh(glbPath: string, deps: CritiqueDeps = {}): Pr
   const script = join(process.cwd(), 'scripts', 'visual-gen', 'pof_mesh_critique.py');
   if (!fileExists(script)) return critiqueUnavailable(`critique script not found at ${script}`);
 
-  const { stdout, code } = await run(py, [script, '--mesh', glbPath], 60_000);
+  const outcome = await run(py, [script, '--mesh', glbPath], CRITIQUE_TIMEOUT_MS);
+  const { stdout, code } = outcome;
   const parsed = parseCritiqueMetrics(stdout);
-  if (!parsed.ok || !parsed.metrics) {
-    // With no markers the script never reported, so what it printed is the only reason there is.
-    const detail = parsed.error === NO_CRITIQUE_MARKERS ? ` (exit ${code ?? 'none'}): ${stdout.trim().slice(-300)}` : '';
-    return { ok: false, error: `${parsed.error ?? 'critique produced no metrics'}${detail}` };
+  if (parsed.error === NO_CRITIQUE_MARKERS) {
+    // The script prints an ERROR marker for a mesh it cannot read, so no marker at all is the
+    // critic's own failure (never started, out of time, crashed) and says nothing about the mesh.
+    // `unavailable` stops a retry loop here: a second paid roll would meet the same broken critic.
+    return critiqueUnavailable(outcome.spawnError || outcome.timedOut
+      ? processFailureReason(outcome, { tool: 'pof_mesh_critique.py', timeoutMs: CRITIQUE_TIMEOUT_MS })
+      : `${NO_CRITIQUE_MARKERS} (exit ${code ?? 'none'}): ${stdout.trim().slice(-300)}`);
   }
+  if (!parsed.ok || !parsed.metrics) return { ok: false, error: parsed.error ?? 'critique produced no metrics' };
   return {
     ok: true,
     metrics: parsed.metrics,
@@ -259,15 +268,4 @@ export async function critiqueMesh(glbPath: string, deps: CritiqueDeps = {}): Pr
   };
 }
 
-const defaultRun: RunFn = async (cmd, args, timeoutMs) => {
-  const { spawn } = await import('node:child_process');
-  return new Promise((resolve) => {
-    const child = spawn(cmd, args, { windowsHide: true });
-    let stdout = '';
-    child.stdout?.on('data', (d) => { stdout += d.toString(); });
-    child.stderr?.on('data', (d) => { stdout += d.toString(); });
-    const timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* gone */ } }, timeoutMs);
-    child.on('exit', (code) => { clearTimeout(timer); resolve({ stdout, code }); });
-    child.on('error', () => { clearTimeout(timer); resolve({ stdout, code: null }); });
-  });
-};
+const defaultRun: RunFn = (cmd, args, timeoutMs) => runLocalProcess(cmd, args, { timeoutMs });

@@ -12,7 +12,7 @@
  * `markerError ?? processFailureReason(outcome, …)`, so a script's own marker still wins.
  *
  * Server-only (node:child_process). The headless-Blender spawns (mesh-finish/-split/-views)
- * run through it too; mesh-critique still carries its own copy and can adopt it later.
+ * and the Tier-1 critic (mesh-critique) run through it too.
  * What a script's markers MEAN is declared per script in `script-markers.ts`.
  */
 
