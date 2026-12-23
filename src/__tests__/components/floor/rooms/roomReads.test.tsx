@@ -38,3 +38,12 @@ describe('a room whose read fails', () => {
     expect(c.querySelectorAll('[data-role="l1-rail"] nav button').length).toBeGreaterThan(1);
   });
 });
+
+describe('an address that names no room of the game', () => {
+  it('says there is no such room and asks for nothing', async () => {
+    const { container: c } = render(page(fixtureSource, 'weapnos'));
+    await waitFor(() => expect(c.querySelector('[data-testid="room-empty"]')).not.toBeNull());
+    expect(c.querySelector('[data-testid="room-empty"]')?.textContent).toContain('This game has no room with this name');
+    expect(c.querySelector('[data-role="copy-agent-request"]')).toBeNull();
+  });
+});

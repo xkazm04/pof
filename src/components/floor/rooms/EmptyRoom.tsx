@@ -3,7 +3,8 @@
 /**
  * A room with no records yet. An unmeasured room is not an empty one, so it says in plain words what it would show,
  * why nothing measures it, and the one thing the owner can do: hand their agent a request that names a status
- * operation that exists (`report/roomPurpose`). A room outside the genre asks for nothing.
+ * operation that exists (`report/roomPurpose`). A room outside the genre asks for nothing, and neither does an address
+ * that names no room of this game: a request to fill it would add a room nobody planned.
  */
 import { useEffect, useRef, useState } from 'react';
 import { UI_TIMEOUTS } from '@/lib/constants';
@@ -31,10 +32,12 @@ export interface EmptyRoomProps {
   onFind?: () => void;
   room: string;
   gameId: string;
+  /** The game's plan was read and has no room of this name. */
+  absent?: boolean;
 }
 
-export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, room, gameId }: EmptyRoomProps) {
-  const outside = state === 'not-in-genre';
+export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, room, gameId, absent = false }: EmptyRoomProps) {
+  const outside = state === 'not-in-genre' || absent;
   const purpose = roomPurpose(room, title);
   const find = onFind && <button type="button" className={c.quiet} onClick={onFind}><Icon name="search" />Find another area</button>;
   return (
@@ -44,8 +47,8 @@ export function EmptyRoom({ group, eyebrow, title, state, note, symbol, onFind, 
           <div className={s.hero}>{symbol && <ArtImg src={symbol.src} fallback={symbol.fallback} />}</div>
           <div className={s.eyebrow}>{eyebrow}</div>
           <h1 tabIndex={-1}>{title}</h1>
-          <h2>{(state === 'no-source' && purpose.empty) || (state && MEANING[state]) || 'No collection available'}</h2>
-          <p>{outside ? 'A game of this kind does without it. There is nothing to do here.' : state === 'proposed' && note ? note : purpose.why}</p>
+          <h2>{absent ? 'This game has no room with this name' : (state === 'no-source' && purpose.empty) || (state && MEANING[state]) || 'No collection available'}</h2>
+          <p>{absent ? 'The link may be old, or the room was renamed or removed. The plan shows every room this game has.' : outside ? 'A game of this kind does without it. There is nothing to do here.' : state === 'proposed' && note ? note : purpose.why}</p>
           {outside && <div className={s.lone}>{find}</div>}
         </div>
         {!outside && (

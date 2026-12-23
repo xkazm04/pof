@@ -123,7 +123,7 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
             />
           ) : (
             <EmptyRoom
-              room={room} gameId={gameId}
+              room={room} gameId={gameId} absent={Boolean(l0) && !sum && !data.collection}
               group={group} eyebrow={sum ? `${wing} wing \u00B7 ${sum.honest.word}` : wing} title={sum?.label ?? data.collection?.title ?? room}
               state={sum?.state ?? null} note={plainNote(sum?.note)} symbol={symbol} onFind={onFind}
             />
