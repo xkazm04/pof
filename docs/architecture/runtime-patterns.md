@@ -17,7 +17,7 @@ Infrastructure that several parts of the app share: the typed event bus, the `Li
 | `src/types/event-bus.ts` | `EventMap` interface (all typed channels), `BusEvent<C>`, handler types |
 | `src/lib/lifecycle.ts` | `Lifecycle<T>` protocol + three factories |
 | `src/lib/state-emitter.ts` | `createStateEmitter<T>()` — shared subscribe/notify/getState primitive for the bridge singletons |
-| `src/hooks/useSuspend.ts` | `SuspendContext`, `useSuspendableEffect`, `useSuspendableSelector` |
+| `src/hooks/useSuspend.ts` | `SuspendContext`, `useSuspendableEffect` |
 | `src/hooks/useLeaveGuard.ts` | Work that leaving the page would interrupt, and the leave warning |
 | `src/lib/logger.ts` | Thin `logger` wrapper — `info`, `warn`, `debug`, `log` |
 | `src/lib/chart-colors.ts` | Full semantic color palette: `STATUS_*`, `ACCENT_*`, `MODULE_COLORS`, helpers |
@@ -144,10 +144,6 @@ useSuspendableEffect(() => {
 ```
 
 When `suspended` becomes `true`, the cleanup runs. When it becomes `false`, the effect runs again.
-
-### `useSuspendableSelector`
-
-Drop-in for Zustand's `useStore(selector)` that freezes while suspended. It has the same rule as a Zustand selector: return a stable reference or a primitive. No component uses it today. If you do, use it only for a slice that is written at a high rate and only displayed. A frozen read must never reach a write path (host, port, token, id), and the code that feeds the store must stay subscribed.
 
 ### The leave warning
 
