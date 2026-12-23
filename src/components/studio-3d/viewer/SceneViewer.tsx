@@ -63,7 +63,29 @@ export function applyRenderMode(
   }
 }
 
-function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode }) {
+/**
+ * Free what a loaded glTF holds on the GPU. three.js frees nothing by itself, and a generated
+ * mesh is tens of MB, so every model the user looked at stayed in memory until the tab closed.
+ * `materials` are the file's own (a render mode swaps the ones on the meshes).
+ */
+function disposeModel(root: THREE.Object3D, materials: Iterable<THREE.Material | THREE.Material[]>): void {
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    child.geometry.dispose();
+    if (child instanceof THREE.SkinnedMesh) child.skeleton?.dispose();
+  });
+  for (const material of [...materials].flat()) {
+    for (const value of Object.values(material)) {
+      if (!(value instanceof THREE.Texture)) continue;
+      value.dispose();
+      const image: unknown = value.source?.data;
+      if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
+    }
+    material.dispose();
+  }
+}
+
+export function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode }) {
   const groupRef = useRef<THREE.Group>(null);
   const originalMaterials = useRef<Map<THREE.Mesh, THREE.Material | THREE.Material[]>>(new Map());
   const createdMaterials = useRef<Set<THREE.Material>>(new Set());
@@ -75,21 +97,33 @@ function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new url needs a new, empty group
   const loadedScene = useMemo(() => new THREE.Group(), [url]);
 
+  // The mode the toolbar shows NOW, for a file that arrives seconds after the load began.
+  const renderModeRef = useRef(renderMode);
+  useEffect(() => { renderModeRef.current = renderMode; }, [renderMode]);
+
   // Load model. An effect, not the memo: render must not start a network request.
   useEffect(() => {
     let stale = false;
     const loader = new GLTFLoader();
+    const originals = originalMaterials.current;
+    const created = createdMaterials.current;
 
     loader.load(
       url,
       (gltf) => {
         // Superseded or unmounted (StrictMode mounts twice): never fill the group a second time.
-        if (stale) return;
-        // Store original materials
+        if (stale) {
+          const own: (THREE.Material | THREE.Material[])[] = [];
+          gltf.scene.traverse((child) => { if (child instanceof THREE.Mesh) own.push(child.material); });
+          disposeModel(gltf.scene, own);
+          return;
+        }
+        // Store original materials, then show the mode the toolbar says: the mode effect below
+        // ran on the still empty group.
         gltf.scene.traverse((child) => {
-          if (child instanceof THREE.Mesh) {
-            originalMaterials.current.set(child, child.material);
-          }
+          if (!(child instanceof THREE.Mesh)) return;
+          originals.set(child, child.material);
+          applyRenderMode(child, renderModeRef.current, child.material, created);
         });
         loadedScene.add(gltf.scene);
 
@@ -120,7 +154,16 @@ function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode 
       },
     );
 
-    return () => { stale = true; };
+    // The model leaves the screen: free the file's own buffers and any solid/wireframe
+    // material made for it.
+    return () => {
+      stale = true;
+      disposeModel(loadedScene, originals.values());
+      loadedScene.clear();
+      for (const m of created) m.dispose();
+      created.clear();
+      originals.clear();
+    };
   }, [url, loadedScene, reportLoaded, reportLoadError]);
 
   // Apply render mode changes
@@ -133,17 +176,8 @@ function LoadedModel({ url, renderMode }: { url: string; renderMode: RenderMode 
     });
   }, [loadedScene, renderMode]);
 
-  // Cleanup on unmount — dispose any solid/wireframe material this component created
-  // (never the originals, which belong to the loaded glTF), then clear the inspector
-  // stats so a removed model isn't checked.
-  useEffect(() => {
-    return () => {
-      for (const m of createdMaterials.current) m.dispose();
-      createdMaterials.current.clear();
-      originalMaterials.current.clear();
-      clearStats();
-    };
-  }, [clearStats]);
+  // On unmount, clear the inspector stats so a removed model isn't checked.
+  useEffect(() => () => clearStats(), [clearStats]);
 
   return <primitive ref={groupRef} object={loadedScene} />;
 }
