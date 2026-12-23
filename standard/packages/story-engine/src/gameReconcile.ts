@@ -1,5 +1,5 @@
 import type { FlagState, FlagValue } from "./gameExpr.ts";
-import { clampTo, hereOf, initialFlags, routeOf, rulesOf, stepsFrom, takenKey, takenOn, wayOf, type PlayRules, type PlayScreen, type Step, type Walk } from "./gamePlay.ts";
+import { applySets, clampTo, hereOf, initialFlags, routeOf, rulesOf, stepsFrom, takenKey, takenOn, wayOf, type PlayRules, type PlayScreen, type Step, type Walk } from "./gamePlay.ts";
 import { arrive, linesAt, startPlay, type Play, type RunGame } from "./gameRun.ts";
 import type { GameSave } from "./gameSave.ts";
 import { inDomain } from "./gameValidate.flags.ts";
@@ -17,7 +17,8 @@ import { inDomain } from "./gameValidate.flags.ts";
 //   the future is kept as far as it can still be walked, so forward never names a way that is closed. It also ends,
 //              untold, before a checked choice (checks on) whose roll the save did not keep (`play.rolls`), as replaying one as a
 //              success would turn a fail undone into a win. Choosing it again rolls, as choosing anything does.
-//   a roll     on a walk step is kept as saved: the walk replays the outcome the player rolled.
+//   a roll     on a walk step is kept as saved: the walk replays the outcome the player rolled;
+//   a talk's   moves on the ways ahead (`play.moves`) are kept as saved too, and the ways after them are tried with them.
 //
 // A flag is told once, whatever the number of steps it changed in. Changes carry ids only; the player's shell words them.
 
@@ -72,7 +73,11 @@ function readThrough(s: PlayScreen, here: Step, w: Walk, lines: number): number 
 }
 
 /** How much of the future can still be walked from the end of `w`, and the first way that cannot. */
-function retrace(find: (id: string) => PlayScreen | undefined, w: Walk, future: readonly string[], rules: PlayRules, rolls: Play["rolls"]): { readonly future: readonly string[]; readonly rolls?: Play["rolls"]; readonly cut?: SaveChange } {
+function retrace(find: (id: string) => PlayScreen | undefined, w: Walk, future: readonly string[], rules: PlayRules, rolls: Play["rolls"], moves: Play["moves"]): Pick<Play, "future" | "rolls" | "moves"> & { readonly cut?: SaveChange } {
+  const upTo = (n: number): Pick<Play, "future" | "rolls" | "moves"> => {
+    const [r, m] = [ahead(rolls, w.length, n), ahead(moves, w.length, n)];
+    return { future: n === future.length ? future : future.slice(0, n), ...(r === undefined ? {} : { rolls: r }), ...(m === undefined ? {} : { moves: m }) };
+  };
   let here = hereOf(w);
   const taken = new Set(takenOn(w));
   for (const [n, way] of future.entries()) {
@@ -83,24 +88,24 @@ function retrace(find: (id: string) => PlayScreen | undefined, w: Walk, future: 
     const outs = s === undefined || s.ending !== undefined ? [] : stepsFrom(find, from, taken, rules).filter((x) => wayOf(x) === way);
     const checked = outs.some((x) => x.via !== undefined && "roll" in x.via && x.via.roll !== undefined);
     // A checked way goes on only where the save kept its roll; without one it ends here, untold.
-    if (checked && kept === undefined) return { future: future.slice(0, n), ...rollsAhead(rolls, w.length, n) };
+    if (checked && kept === undefined) return upTo(n);
     const next: Step | undefined = checked ? outs.find((x) => x.via !== undefined && "roll" in x.via && x.via.roll?.ok === kept?.ok) : outs[0];
-    if (next === undefined) return { future: future.slice(0, n), ...rollsAhead(rolls, w.length, n), cut: { kind: "future-cut", screen: from.screen, way } };
+    if (next === undefined) return { ...upTo(n), cut: { kind: "future-cut", screen: from.screen, way } };
     if (next.via !== undefined && "choice" in next.via) taken.add(takenKey(from.screen, way));
-    here = next;
+    here = { ...next, flags: applySets(next.flags, moves?.[w.length + n], rules.bounds) };
   }
-  return { future, ...rollsAhead(rolls, w.length, future.length) };
+  return upTo(future.length);
 }
 
-/** The rolls of the first `n` ways ahead of a walk `len` long: a roll goes with the future it belongs to. */
-function rollsAhead(rolls: Play["rolls"], len: number, n: number): { readonly rolls?: Play["rolls"] } {
-  if (rolls === undefined) return {};
-  const out: Record<number, NonNullable<Play["rolls"]>[number]> = {};
+/** What is kept (`rolls`, `moves`) for the first `n` ways ahead of a walk `len` long: it goes with the future it belongs to. */
+function ahead<T>(kept: Readonly<Record<number, T>> | undefined, len: number, n: number): Readonly<Record<number, T>> | undefined {
+  if (kept === undefined) return undefined;
+  const out: Record<number, T> = {};
   for (let i = 0; i < n; i++) {
-    const r = rolls[len + i];
-    if (r !== undefined) out[len + i] = r;
+    const one = kept[len + i];
+    if (one !== undefined) out[len + i] = one;
   }
-  return Object.keys(out).length === 0 ? {} : { rolls: out };
+  return Object.keys(out).length === 0 ? undefined : out;
 }
 
 export function reconcile(save: GameSave, g: RunGame): Reconciled {
@@ -123,9 +128,9 @@ export function reconcile(save: GameSave, g: RunGame): Reconciled {
 
   const lineId = save.play.lineId;
   const found = lineId === undefined ? through : lines.findIndex((l) => l.id === lineId);
-  const ahead = retrace((id) => byId.get(id), walk, save.play.future, rulesOf(g), save.play.rolls);
+  const { cut, ...on } = retrace((id) => byId.get(id), walk, save.play.future, rulesOf(g), save.play.rolls, save.play.moves);
   return {
-    play: { walk, line: Math.max(0, found), future: ahead.future, ...(ahead.rolls === undefined ? {} : { rolls: ahead.rolls }) },
-    changes: [...fitted.changes, ...(lineId !== undefined && found < 0 ? [{ kind: "line-lost", screen: here.screen, line: lineId } as const] : []), ...(ahead.cut === undefined ? [] : [ahead.cut])],
+    play: { walk, line: Math.max(0, found), ...on },
+    changes: [...fitted.changes, ...(lineId !== undefined && found < 0 ? [{ kind: "line-lost", screen: here.screen, line: lineId } as const] : []), ...(cut === undefined ? [] : [cut])],
   };
 }

@@ -1,3 +1,4 @@
+import type { Assign } from "./game.ts";
 import type { Roll, Walk } from "./gamePlay.ts";
 
 // WHAT A PLAYER KEEPS (spark game-engine E1-1): a save, what they have seen, and how they like to play. Plain JSON behind
@@ -16,8 +17,9 @@ export type GameSave = {
   readonly playMs: number;
   readonly screenId: string;
   /** `rolls`: the future's checked choices as they were rolled, by the walk index their step stood at (as `Play.rolls`), so
-   *  a reload replays them rather than cutting the future there; absent when there are none. */
-  readonly play: { readonly walk: Walk; readonly lineId?: string; readonly future: readonly string[]; readonly rolls?: Readonly<Record<number, Roll>> };
+   *  a reload replays them rather than cutting the future there; absent when there are none. `moves`: the heart moves on
+   *  the future's choices, the same way (as `Play.moves`); absent on every save made before 2026-12-23, and it reads. */
+  readonly play: { readonly walk: Walk; readonly lineId?: string; readonly future: readonly string[]; readonly rolls?: Readonly<Record<number, Roll>>; readonly moves?: Readonly<Record<number, readonly Assign[]>> };
   /** (spark dating-sim) The live run whose `l-` screens the walk stands on (./gameWorld.ts); absent on a written game. */
   readonly run?: string;
 };

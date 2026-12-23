@@ -1,7 +1,7 @@
 import type { Assign } from "@pof-std/story-engine/game";
 import { hereOf, type Step } from "@pof-std/story-engine/gamePlay";
 import { playedTake } from "@pof-std/story-engine/gameRoom";
-import { advance, back, choose, forward, type Play } from "@pof-std/story-engine/gameRun";
+import { advance, back, choose, forward, movesAhead, type Play } from "@pof-std/story-engine/gameRun";
 import { DEFAULT_PREFS, emptyProfile } from "@pof-std/story-engine/gameSave";
 
 import { coverOf, standing, type PlayerGame } from "./game.ts";
@@ -253,8 +253,10 @@ export abstract class Story {
     const p = this.s.play;
     if (p === undefined || this.page !== "play" || this.s.replay || standing(this.s.game, p)?.line !== undefined) return;
     // A checked choice rolls here, once; the roll is kept on the walk, so a reload, back and forward never roll again.
-    const chosen = choose(this.s.game, p, id, rollFor(this.s.game, p, id), moves);
-    const next = this.landing?.(p, chosen, id, moves) ?? chosen;
+    // The moves of the talk that led on from here before back undid it ride again, unless a talk brings its own.
+    const rode = moves ?? movesAhead(p, id);
+    const chosen = choose(this.s.game, p, id, rollFor(this.s.game, p, id), rode);
+    const next = this.landing?.(p, chosen, id, rode) ?? chosen;
     if (next !== p) this.go(next, "play");
   }
   /** The open choice at this number, from 1. */

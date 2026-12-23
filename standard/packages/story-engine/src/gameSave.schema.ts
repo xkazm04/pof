@@ -25,12 +25,15 @@ const keys = array(text(1, 160)).check(maxLength(100_000));
 const unit = within(0, 1);
 
 const roll = strictObject({ value: optional(int()), ok: boolean() });
-// A future roll's key is the walk index its step stood at, written as JSON writes a number key.
-const rolls = record(string().check(regex(/^(0|[1-9]\d{0,4})$/)), roll).check(refine((r) => Object.keys(r).length <= 20_000, "at most 20000 rolls"));
+// A future roll's key is the walk index its step stood at, written as JSON writes a number key; a future talk's moves' too.
+const walkAt = like(/^(0|[1-9]\d{0,4})$/);
+const rolls = record(walkAt, roll).check(refine((r) => Object.keys(r).length <= 20_000, "at most 20000 rolls"));
+const talkMoves = array(strictObject({ flag: id, op: literal("add"), value: int() })).check(maxLength(8));
+const moves = record(walkAt, talkMoves).check(refine((r) => Object.keys(r).length <= 20_000, "at most 20000 talks"));
 const step = strictObject({
   screen: screenId,
   flags: record(id, value),
-  via: optional(union([strictObject({ choice: id, label: text(1, 200), roll: optional(roll), moves: optional(array(strictObject({ flag: id, op: literal("add"), value: int() })).check(maxLength(8))) }), strictObject({ route: id })])),
+  via: optional(union([strictObject({ choice: id, label: text(1, 200), roll: optional(roll), moves: optional(talkMoves) }), strictObject({ route: id })])),
 });
 
 export const gameSaveSchema = strictObject({
@@ -41,7 +44,7 @@ export const gameSaveSchema = strictObject({
   at,
   playMs: int().check(gte(0)),
   screenId,
-  play: strictObject({ walk: array(step).check(minLength(1), maxLength(20_000)), lineId: optional(id), future: array(id).check(maxLength(20_000)), rolls: optional(rolls) }),
+  play: strictObject({ walk: array(step).check(minLength(1), maxLength(20_000)), lineId: optional(id), future: array(id).check(maxLength(20_000)), rolls: optional(rolls), moves: optional(moves) }),
   run: optional(like(/^r-[0-9a-z]{6,24}$/)),
 });
 export const profileSchema = strictObject({ v: literal(1), slug, lines: keys, screens: keys, choices: keys, endings: keys });
