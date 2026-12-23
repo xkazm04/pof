@@ -231,6 +231,20 @@ describe('a walk another way, ordered while walking', () => {
     }
   }, 120_000);
 
+  it('turns round without a jerk when it had only just set out', () => {
+    const start = step(createMotionState({}), walkTo([[0, 0], [0, 6]]));
+    for (let after = 0; after <= 24; after += 2) {
+      const s = step(start, {}, after);
+      let [was, cur] = [s, step(s, walkTo([[0, 0], [0.1, -4]]))];
+      for (let i = 0; i < 40; i++) {
+        const turned = 2 * Math.acos(Math.min(1, Math.abs(was.root.rotation[1] * cur.root.rotation[1] + was.root.rotation[3] * cur.root.rotation[3])));
+        expect(turned * (180 / Math.PI), `after ${after} ticks, tick ${i}`).toBeLessThan(4);
+        [was, cur] = [cur, step(cur)];
+      }
+      expect(cur.gait!.diagnostics, `after ${after} ticks`).toEqual([]);
+    }
+  }, 120_000);
+
   it('follows a goal that moves, however often the order is renewed', () => {
     let s = step(createMotionState({}), walkTo([[0, 0], [0, 8]]), 150);
     const from = facing(s);

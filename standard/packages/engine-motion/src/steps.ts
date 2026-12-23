@@ -545,7 +545,8 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
   let moveEnd = 0;
   let heading = startHeading;
   for (let n = 0; n < raw.length; n++) {
-    const g = Math.min(totalLength, smooth[n]);
+    // On the move the smoothing may run a hair past a very short first leg: the root is still on it, not round its corner.
+    const g = Math.min(moving && raw[n].leg === 0 ? legs[0].length : totalLength, smooth[n]);
     let x = origin[0];
     let z = origin[1];
     if (legs.length > 0) {
