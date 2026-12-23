@@ -277,34 +277,22 @@ function computeQualityScore(
 }
 
 /**
- * Quality scores for ALL modules in a single ORDER BY pass (no N+1). Rows are
- * grouped by module in JS, preserving each module's completed_at DESC order, and
- * only the newest 20 rows per module feed the trend windows (mirrors the
- * single-module LIMIT 20 above).
+ * Quality scores for ALL modules in a single query (no N+1) that returns one row per module: its
+ * count and its newest 20 outcomes (mirrors the single-module LIMIT 20 above), read from
+ * idx_session_analytics_outcomes. It used to return a row per session ever recorded.
  */
 export function getAllPromptQualityScores(): PromptQualityScore[] {
   ensureTables();
-  const rows = getDb().prepare(
-    'SELECT module_id, success FROM session_analytics ORDER BY module_id, completed_at DESC'
-  ).all() as { module_id: string; success: number }[];
-
-  const byModule = new Map<string, { total: number; succ: number; trendDesc: number[] }>();
-  for (const r of rows) {
-    let agg = byModule.get(r.module_id);
-    if (!agg) {
-      agg = { total: 0, succ: 0, trendDesc: [] };
-      byModule.set(r.module_id, agg);
-    }
-    agg.total += 1;
-    if (r.success === 1) agg.succ += 1;
-    if (agg.trendDesc.length < 20) agg.trendDesc.push(r.success);
-  }
-
-  const scores: PromptQualityScore[] = [];
-  for (const [mid, agg] of byModule) {
-    scores.push(computeQualityScore(mid as SubModuleId, agg.total, agg.succ / agg.total, agg.trendDesc));
-  }
-  return scores;
+  const rows = getDb().prepare(`
+    SELECT module_id, COUNT(*) AS total, SUM(success = 1) AS succ,
+      (SELECT group_concat(success) FROM (
+        SELECT success FROM session_analytics newest
+        WHERE newest.module_id = sessions.module_id ORDER BY completed_at DESC LIMIT 20
+      )) AS newest
+    FROM session_analytics sessions GROUP BY module_id
+  `).all() as { module_id: string; total: number; succ: number; newest: string }[];
+  return rows.map((r) =>
+    computeQualityScore(r.module_id as SubModuleId, r.total, r.succ / r.total, r.newest.split(',').map(Number)));
 }
 
 // ── Analytics: Pattern Insights ──
@@ -484,7 +472,6 @@ export function getDashboard(): AnalyticsDashboard {
     return bScore - aScore;
   });
 
-  // All quality scores in a single ORDER BY pass — no per-module re-query.
   const qualityScores = getAllPromptQualityScores();
 
   const recentSessions = getRecentSessions(15);

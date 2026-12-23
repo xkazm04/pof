@@ -447,6 +447,12 @@ function applySchema(conn: Database.Database, needsMigrations: boolean): void {
     ON session_analytics(module_id)
   `);
 
+  // Holds everything the prompt scores read, so they never open the rows, which carry whole prompts.
+  conn.exec(`
+    CREATE INDEX IF NOT EXISTS idx_session_analytics_outcomes
+    ON session_analytics(module_id, completed_at, success)
+  `);
+
   // Telemetry snapshots + genre suggestions — drive the genre-evolution engine
   // (TelemetryEvolution module). Read/written via src/lib/telemetry-db.ts.
   conn.exec(`
