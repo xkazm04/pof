@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { FACTS, type Status } from '@m/content/facts';
+import { AUDIO, IMAGE } from '@m/content/words';
 import { Art, type InkArt } from './Art';
 import { BeastName, Li, RelicName, Stamp, StatusMark, Underline } from './marks';
 import { CHAPTERS, TAB_GROUPS } from './scenes';
@@ -158,7 +159,7 @@ export function Copy() {
         status={FACTS.generatorComparison}
         title={['Find the', 'look.']}
         print="bolt"
-        summary="Image tools today include Codex and Leonardo AI. Higgsfield is planned."
+        summary={`Image tools today include ${IMAGE.today}.${IMAGE.planned}`}
       >
         <Li>Compare art styles for a fireproof shield.</Li>
         <Li>Carry its design into the boss fight.</Li>
@@ -170,7 +171,7 @@ export function Copy() {
         status={FACTS.generatorComparison}
         title={['Score the', 'battle.']}
         print="phones"
-        summary="ElevenLabs audio works today. Codex audio is planned."
+        summary={`${AUDIO.today} audio works today.${AUDIO.planned}`}
         extra={
           <div className="mix-print">
             <span className="mix-image">Codex</span>

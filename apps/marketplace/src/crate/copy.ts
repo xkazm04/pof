@@ -1,7 +1,8 @@
 /* The statuses and numbers the Crate's copy prints, read from @m/content/facts wherever FACTS has the claim,
    so the Crate and Ink to Life cannot disagree. A claim FACTS does not carry keeps the prototype's status,
    written out here (and only here) with the word `prototype`. */
-import { FACTS, type Provider, type Status } from '@m/content/facts';
+import { FACTS, type Status } from '@m/content/facts';
+import { inWords, providerStatus } from '@m/content/words';
 
 /** The prototype's class for each status: `<em class="st now">`. */
 export const ST_CLASS: Readonly<Record<Status, string>> = { today: 'now', building: 'dev', planned: 'plan', designing: 'des' };
@@ -11,17 +12,6 @@ export function testStatus(claim: string): Status {
   for (const s of ['today', 'building', 'planned'] as const) if (FACTS.tests[s].includes(claim)) return s;
   throw new Error(`FACTS.tests has no claim "${claim}"`);
 }
-
-/** The status of a named provider (image or audio), matched on the start of its name. */
-export function providerStatus(list: readonly Provider[], name: string): Status {
-  const p = list.find((x) => x.name === name || x.name.startsWith(name + ' '));
-  if (!p) throw new Error(`FACTS has no provider "${name}"`);
-  return p.status;
-}
-
-const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-/** A small count in words ("ten areas"), as the prototype wrote it. */
-export const inWords = (n: number): string => WORDS[n] ?? String(n);
 
 const mode = (id: (typeof FACTS.modes)[number]['id']): Status => {
   const m = FACTS.modes.find((x) => x.id === id);

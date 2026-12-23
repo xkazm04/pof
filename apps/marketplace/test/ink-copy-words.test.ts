@@ -2,6 +2,7 @@
 // stands without its plain meaning, an agent is named once and early, and the setup modes read For you if / You get / You need.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { detailRows, mixLabels } from '@m/ink/runtime/copy';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const copy = read('../src/ink/Copy.tsx');
@@ -14,6 +15,15 @@ describe('ink copy for a first-time reader', () => {
     'never names the decision technique or a technical setup: %s',
     (re) => { expect(words).not.toMatch(re); },
   );
+
+  it('takes who works today, and the number words, from one place', () => {
+    expect(words).not.toMatch(/(?:Higgsfield|Leonardo AI|Codex|ElevenLabs)(?: audio)? (?:is|are|works) (?:planned|today)/);
+    expect(words + read('../src/crate/copy.ts')).not.toMatch(/'eleven', 'twelve'/);
+    const row = (n: number) => JSON.stringify(detailRows(n, { beast: 'dragon', relic: 'crown', tool: 'bolt', mode: 'full' }, []));
+    expect(row(4)).toContain('Poof uses Leonardo AI and Codex for images. Higgsfield is planned.');
+    expect(row(5)).toContain('Compare versions of the same alarm. Codex audio is planned.');
+    expect([...mixLabels('mech', 'horn'), ...mixLabels('wings', 'bells')]).toEqual(['Higgsfield · Planned', 'Codex · Planned', 'Leonardo AI', 'ElevenLabs']);
+  });
 
   it('does not call the live setup a preview, or its address a placeholder', () => {
     expect(words).not.toMatch(/placeholder|setup preview|preview the instructions/i);

@@ -2,9 +2,7 @@
 // reading ("Stylised art") per scene. The prototype's copy, with the numbers and statuses from FACTS and the two
 // added scenes (quest, story decision) at 9 and 10. Everything here is set with textContent.
 import { FACTS, STATUS_LABEL } from '@m/content/facts';
-
-const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const spell = (n: number) => NUMBER_WORDS[n] ?? String(n);
+import { AUDIO, IMAGE, inWords, providerStatus } from '@m/content/words';
 
 /** The artwork's aria-label after "Stylised art. ", per scene. */
 export const SUMMARIES: readonly string[] = [
@@ -87,7 +85,7 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
       ['Project hub', 'Ask what changed in a quest. The agent keeps your decisions and their history on your machine, with the evidence.'],
       ['Full studio', 'Open the drawn Floor Plan, follow a build or compare art in a gallery. The hub runs underneath.']]],
     ['World & lore', 'castle', [
-      ['The Floor Plan', `A drawn map of your whole project. It covers ${FACTS.statusDecisions} decisions across ${spell(FACTS.decisionAreaCount)} areas, from the world and cast to release.`],
+      ['The Floor Plan', `A drawn map of your whole project. It covers ${FACTS.statusDecisions} decisions across ${inWords(FACTS.decisionAreaCount)} areas, from the world and cast to release.`],
       ['Existing games', 'Your agent can cite an answer from a project file and flag a contradiction between two sources.'],
       ['In this story', `The castle holds the last ${relic}. An intruder has reached the gate.`]]],
     ['The guardian', guardian, [
@@ -95,12 +93,12 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
       ['World', 'The bridge is the only way in. The vault is hidden below the keep.'],
       ['Conflict', `The knight wants the ${relic}. The guardian stands in the way.`]]],
     ['Art direction', tool, [
-      ['Today', 'Poof uses Leonardo AI and Codex for images. Higgsfield is planned.'],
+      ['Today', `Poof uses ${IMAGE.today} for images.${IMAGE.planned}`],
       [S.building, 'A comparison view for different takes on a single brief.'],
       ['The shield', 'These illustrations stand in for generator results. The bolt needs to read even in a tiny inventory icon.']]],
     ['Sound design', 'phones', [
-      ['Today', 'ElevenLabs can supply speech and sound. Poof also has tools for music.'],
-      [S.building, 'Compare versions of the same alarm. Codex audio is planned.'],
+      ['Today', `${AUDIO.today} can supply speech and sound. Poof also has tools for music.`],
+      [S.building, `Compare versions of the same alarm.${AUDIO.planned}`],
       ['Sample audio', 'Both previews are short sounds made in this page. Neither is a recording from a provider.']]],
     ['Combat rules', 'knight', [
       ['Movement', 'A dash cuts across the bridge. A double jump clears the fire.'],
@@ -148,7 +146,7 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
 
 /** The mix line of the sound scene: which image and sound tools are paired. */
 export function mixLabels(tool: string, audio: string): [string, string] {
-  const planned = STATUS_LABEL.planned;
-  const image = ({ bolt: 'Codex', wings: 'Leonardo AI', mech: `Higgsfield · ${planned}` } as Record<string, string>)[tool] ?? 'Codex';
-  return [image, audio === 'bells' ? 'ElevenLabs' : `Codex · ${planned}`];
+  const mark = (list: typeof FACTS.imageProviders, name: string) => { const s = providerStatus(list, name); return s === 'today' ? name : `${name} · ${STATUS_LABEL[s]}`; };
+  const image = ({ bolt: 'Codex', wings: 'Leonardo AI', mech: 'Higgsfield' } as Record<string, string>)[tool] ?? 'Codex';
+  return [mark(FACTS.imageProviders, image), mark(FACTS.audioProviders, audio === 'bells' ? 'ElevenLabs' : 'Codex')];
 }
