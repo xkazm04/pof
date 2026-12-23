@@ -904,6 +904,9 @@ export interface WalkCommand {
  * displacement the world has pushed the root by since (`offset`, metres on the ground), the feet locked at the
  * state's tick, and the diagnostics raised so far (each with its tick).
  */
+/** How many recovery records a gait keeps, the newest: they are for looking at what went wrong lately, not a log. */
+export const DIAGNOSTICS_KEPT = 64;
+
 export interface GaitState {
   readonly plan: WalkPlan;
   readonly startTick: number;
@@ -911,6 +914,7 @@ export interface GaitState {
   readonly armAbduction?: number;
   readonly offset: Vec2;
   readonly locks: readonly FootLock[];
+  /** The newest `DIAGNOSTICS_KEPT` recovery steps, oldest first, carried from walk to walk. */
   readonly diagnostics: readonly Diagnostic[];
   /**
    * Once the walk has settled (the plan's end passed, nothing pushing): the final pose, kept so it is not solved again
@@ -1076,7 +1080,7 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
     }));
     // From `rest`, not `g`: a settled pose belongs to the plan that ended, and kept here it would stop the lock checks
     // of the recovery and be drawn again, at the place the body was shoved from, once the new plan ends.
-    next = { ...rest, plan, startTick: tick, offset: [0, 0], locks: plain(locksAt(plan, 0)), diagnostics: [...g.diagnostics, plain({ ...d, tick })] };
+    next = { ...rest, plan, startTick: tick, offset: [0, 0], locks: plain(locksAt(plan, 0)), diagnostics: [...g.diagnostics.slice(1 - DIAGNOSTICS_KEPT), plain({ ...d, tick })] };
     break;
   }
   return { gait: next, root: placed };

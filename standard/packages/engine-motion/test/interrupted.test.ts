@@ -1,6 +1,6 @@
 /** A character that is shoved, moved or told something new: what the motion state must keep when a walk is interrupted. */
 import { describe, expect, it } from 'vitest';
-import { advanceMotion, createMotionState, DEFAULT_WALK, MAX_PLANT_REACH, planWalk, RECOVERY_STEP, rigFor, rootAt, samplePose, type MotionInput, type MotionState, type RigMeasurements, type Vec2 } from '../src/index.ts';
+import { advanceMotion, createMotionState, DEFAULT_WALK, DIAGNOSTICS_KEPT, MAX_PLANT_REACH, planWalk, RECOVERY_STEP, rigFor, rootAt, samplePose, type MotionInput, type MotionState, type RigMeasurements, type Vec2 } from '../src/index.ts';
 
 /** The miller's skeleton (engine-character's MILLER, copied: engine-character depends on this package, not the reverse). */
 const MILLER: RigMeasurements = {
@@ -134,6 +134,17 @@ describe('what a tick of a walk copies', () => {
     let saved = JSON.parse(JSON.stringify(s)) as MotionState;
     for (let i = 0; i < 5; i++) [s, saved] = [step(s), step(saved)];
     expect(JSON.stringify(saved)).toBe(JSON.stringify(s));
+  });
+});
+
+describe('the records of recovery steps', () => {
+  it('keeps the newest and no more, so a long session and its saves do not grow', () => {
+    let s = settledWalk();
+    const old = Array.from({ length: DIAGNOSTICS_KEPT }, (_, i) => ({ code: RECOVERY_STEP, measured: 1, bound: 0.98, detail: '', remedy: '', tick: -DIAGNOSTICS_KEPT + i }));
+    s = step({ ...s, gait: { ...s.gait!, diagnostics: old } }, { push: [0.6, 0] });
+    expect(s.gait!.diagnostics).toHaveLength(DIAGNOSTICS_KEPT);
+    expect(s.gait!.diagnostics[0].tick).toBe(-DIAGNOSTICS_KEPT + 1);
+    expect(s.gait!.diagnostics.at(-1)!.tick).toBe(s.tick);
   });
 });
 
