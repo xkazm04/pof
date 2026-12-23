@@ -243,10 +243,12 @@ async function runOneSkin(job: SkinJob, originalTaskId: string, ctx: OneSkinCtx)
   if (!pc.ok) return { name: job.name, ok: false, error: pc.error };
   const taskId = pc.taskId!;
 
+  let last: string | undefined;
   for (let i = 0; i < ctx.maxPolls; i++) {
     // No body parses as `transient`, so a rejected poll just waits for the next one.
     const s = await ctx.http.getJson(`${TRIPO_BASE}/task/${taskId}`, ctx.auth).catch(() => undefined);
     const ps = parseTaskStatus(s?.json);
+    last = ps.state === 'transient' ? ps.error : undefined;
     if (ps.state === 'failed') return { name: job.name, ok: false, taskId, error: ps.error };
     if (ps.state === 'success') {
       if (!ps.modelUrl) return { name: job.name, ok: false, taskId, error: 'task succeeded but no model URL in output' };
@@ -269,5 +271,5 @@ async function runOneSkin(job: SkinJob, originalTaskId: string, ctx: OneSkinCtx)
     }
     if (i < ctx.maxPolls - 1) await ctx.sleep(ctx.pollInterval);
   }
-  return { name: job.name, ok: false, taskId, error: `timed out after ${ctx.maxPolls} polls` };
+  return { name: job.name, ok: false, taskId, error: `timed out after ${ctx.maxPolls} polls${last ? `, last: ${last}` : ''}` };
 }

@@ -34,6 +34,15 @@ describe('runTripoSkinSet keeps paid skins through a transport failure', () => {
     expect(getJson).toHaveBeenCalledTimes(2);
   });
 
+  it('a skin whose status stays "unknown" keeps its task id and says what Tripo said', async () => {
+    const getJson = vi.fn<TripoHttp['getJson']>().mockResolvedValue({ status: 200, json: { code: 0, data: { status: 'unknown' } } });
+    const r = await run(http({ getJson }), ['gold']);
+    expect(getJson).toHaveBeenCalledTimes(3);
+    expect(r.skins[0]).toMatchObject({ ok: false, taskId: 't1' });
+    expect(r.skins[0].error).toContain('timed out after 3 polls');
+    expect(r.skins[0].error).toContain('"unknown"');
+  });
+
   it('a rejected download keeps the skin task id', async () => {
     const download = vi.fn<TripoHttp['download']>().mockRejectedValue(new Error('ENOSPC'));
     const r = await run(http({ download }), ['gold']);
