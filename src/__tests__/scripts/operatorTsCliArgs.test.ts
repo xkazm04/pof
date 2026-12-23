@@ -34,6 +34,7 @@ afterEach(() => {
 });
 
 const CASES = [
+  { name: 'pof_loop_fix --attempts', load: () => import('../../../scripts/visual-gen/ardy/pof_loop_fix'), args: ['--npz', 'nope.npz', '--attempts', 'abc'], message: /--attempts must be/ },
   { name: 'smart-low-poly arena --variant', load: () => import('../../../scripts/visual-gen/pof_tripo_smartlowpoly_arena'), args: ['--dry', '--variant', 'smart-low-poly'], message: /no variant matches/ },
 ];
 

@@ -49,6 +49,9 @@ const row = (a: LoopFixAttempt): string => {
 };
 
 async function fix(npzPath: string): Promise<void> {
+  const attemptsText = flag('--attempts');
+  const maxAttempts = attemptsText === undefined ? undefined : Number(attemptsText);
+  if (maxAttempts !== undefined && !(Number.isInteger(maxAttempts) && maxAttempts >= 1)) fail(`--attempts must be a whole number of at least 1, got ${attemptsText}`);
   const prompt = flag('--prompt') ?? '';
   const seedText = flag('--seed');
   const seed = seedText === undefined ? undefined : Number(seedText);
@@ -62,10 +65,9 @@ async function fix(npzPath: string): Promise<void> {
 
   const durationSec = source.fps ? source.frames / source.fps : undefined;
   const run = argv.includes('--run');
-  const attemptsText = flag('--attempts');
   const r = await runLoopFix({
     npzPath, prompt, seed, frames: source.frames, card, durationSec, dryRun: !run,
-    ...(attemptsText ? { maxAttempts: Number(attemptsText) } : {}),
+    ...(maxAttempts !== undefined ? { maxAttempts } : {}),
     ...(flag('--ardy-root') ? { ardy: { ardyRoot: flag('--ardy-root') } } : {}),
   });
   if (!r.ok) {
@@ -87,6 +89,7 @@ async function fix(npzPath: string): Promise<void> {
   console.log(r.best
     ? `best: a${r.best.n} ${r.best.npzPath} — ${r.outcome}, ${r.verdict}`
     : `outcome: ${r.outcome} — no attempt could be measured`);
+  if (!r.best) process.exit(1);
 }
 
 const npz = flag('--npz');
