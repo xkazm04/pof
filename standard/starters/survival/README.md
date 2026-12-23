@@ -25,10 +25,10 @@ Start on **Standard**. For more supplies, open **?** and choose **Early thaw**. 
 
 ## Open in Poof
 
-Use the light player. From the directory containing `poof/` and `game/`, run
+Use the light player. With Poof in `~/poof`, run this in the game's own folder.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4607
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4607
 ```
 
 Open the local address the player prints. The story and illustrations are local. No account, model, sound or network service is needed to play.

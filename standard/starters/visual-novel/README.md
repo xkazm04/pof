@@ -17,10 +17,10 @@ A short, silent visual novel for Poof. One playthrough takes about a minute or t
 
 ## Run locally
 
-Open this folder with the Poof light player. From the supplied starter workspace, run
+Open this folder with the Poof light player. With Poof in `~/poof`, run this in the game's own folder.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4600
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4600
 ```
 
 Open `http://127.0.0.1:4600/`. All game assets and dialogue are local. The player supplies the Standard packages. No subscription or AI bridge is needed.

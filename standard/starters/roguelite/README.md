@@ -27,10 +27,10 @@ If the player frame doesn't have keyboard focus, click the courtyard or use Tab 
 
 ## Run locally
 
-Open this folder with Poof's light player. From the starter workspace, run the following command and open `http://127.0.0.1:4615/`.
+Open this folder with Poof's light player. With Poof in `~/poof`, run this in the game's own folder and open `http://127.0.0.1:4615/`.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4615
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4615
 ```
 
 All art and game logic ship with the starter. For a different hero, goal, look, difficulty or twist, start with [SHAPE.md](SHAPE.md).

@@ -32,6 +32,6 @@ Click or tap a card to select it, then use the buttons below it. For keyboard pl
 
 ## Run or reshape
 
-From this starter workspace, run `node poof/standard/packages/engine-play/src/cli.ts game --port 4605` and open the local address it prints. For a copied game, pass its folder to the Poof light player instead.
+With Poof in `~/poof`, run `node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4605` in the game's own folder and open the local address it prints.
 
 Edit [theme.json](theme.json) and reload to change the cast, clock, colours or solution. [SHAPE.md](SHAPE.md) maps common requests to the right fields. [NOTES.md](NOTES.md) includes spoilers and verification details.

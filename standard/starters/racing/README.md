@@ -24,10 +24,10 @@ The map shows all three cars. The red marker with a white ring is yours. Watch t
 
 ### Run locally
 
-From the workspace containing `poof/` and `game/`, run
+With Poof in `~/poof`, run this in the game's own folder.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4614
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4614
 ```
 
 Open [the Poof player](http://127.0.0.1:4614/). Click inside the game to give the frame keyboard focus. The race uses local assets and works without an AI bridge.

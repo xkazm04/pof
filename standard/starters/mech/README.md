@@ -31,10 +31,10 @@ Try **Bulwark** for heavier armor and a self-repairing Siphon, or **Wisp** for f
 
 ## Run or reshape
 
-Open the folder in Poof's light player. From this starter workspace, run the following command and use the local URL it prints.
+Open the folder in Poof's light player. With Poof in `~/poof`, run this in the game's own folder and use the local URL it prints.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4612
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4612
 ```
 
 [SHAPE.md](SHAPE.md) maps common requests to [theme.json](theme.json). [NOTES.md](NOTES.md) covers the engine and playtests.

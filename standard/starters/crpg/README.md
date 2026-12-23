@@ -30,10 +30,10 @@ If the keyboard is controlling the outer page, click inside the game once. On ph
 
 ## Open in the light player
 
-From a Poof checkout with the Standard installed, run the following command with the path to this folder.
+With Poof in `~/poof`, run this in the game's own folder.
 
 ```sh
-node standard/packages/engine-play/src/cli.ts path/to/game --port 4608
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4608
 ```
 
 Open the local address the player prints. Everything Bellwatch uses is bundled here or in the Standard. The game works with the optional AI bridge offline.

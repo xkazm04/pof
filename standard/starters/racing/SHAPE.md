@@ -63,4 +63,4 @@ The art already contains the scenery and body shapes. To swap a prop, change its
 
 Try the three-edit example with `names.hero` set to `Miko`, `palette.hero` to `#21eda7` and `tuning.rivalPace` to 0.90. Reload. Look for the mint car, MIKO plate and slower pack. A change to race rules starts a new timing category. Restore the original values if this was only a test.
 
-Run `node game/race.test.mjs` from the workspace for the original balance checks. If you intentionally change the target time or difficulty, review its win, loss and timing expectations. Run `node tools/check.mjs game --genre racing` before shipping. Keep pictures under 1.5 MB total in `art/` as WebP.
+Run `node race.test.mjs` in the game's own folder for the original balance checks. If you intentionally change the target time or difficulty, review its win, loss and timing expectations. Keep pictures under 1.5 MB total in `art/` as WebP.

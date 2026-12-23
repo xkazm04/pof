@@ -38,10 +38,10 @@ For a second challenge, open **?** and choose **Night watch**. Win by defeating 
 
 ## Run locally
 
-From the workspace containing `poof/` and `game/`, run the following command and open the local address the player prints.
+With Poof in `~/poof`, run this in the game's own folder and open the local address the player prints.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4611
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4611
 ```
 
 The game runs in the Poof light player. It needs no game-specific install, accounts, remote assets, audio or AI service. See [SHAPE.md](SHAPE.md) to change the game and [NOTES.md](NOTES.md) for tests and engine details.

@@ -24,10 +24,10 @@ Each of the first two waves ends with a choice. The first card is selected after
 
 ## Run or reshape
 
-Open this folder with the Poof light player. For a local checkout, run the following from the folder containing `poof/` and `game/`.
+Open this folder with the Poof light player. With Poof in `~/poof`, run this in the game's own folder.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4610
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4610
 ```
 
 Open [the player](http://127.0.0.1:4610/). The game needs no account, Bridge connection or external assets. See [SHAPE.md](SHAPE.md) to change the game through [theme.json](theme.json).

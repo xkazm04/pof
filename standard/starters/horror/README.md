@@ -25,10 +25,10 @@ A run takes about a minute or two. In Poof, press Tab or click inside the game i
 
 ## Running and reshaping
 
-From the starter workspace, with the supplied Poof packages installed, run the following command and open [the player](http://127.0.0.1:4606/).
+With Poof in `~/poof`, run this in the game's own folder and open [the player](http://127.0.0.1:4606/).
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4606
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4606
 ```
 
 For a copy elsewhere, point the same player at the copied folder. There are no additional game dependencies, accounts or external asset downloads. Edit [theme.json](theme.json) and reload to try changes. [SHAPE.md](SHAPE.md) maps common wishes to settings. [NOTES.md](NOTES.md) includes spoilers, test routes and implementation details.

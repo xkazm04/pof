@@ -18,10 +18,10 @@ Uncovered endings stay with the current game in the player's host storage when a
 
 ## Run locally
 
-From the workspace containing `poof/` and `game/`, run
+With Poof in `~/poof`, run this in the game's own folder.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4604
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4604
 ```
 
 Open [the light player](http://127.0.0.1:4604/). No account, external assets or model connection is needed. To personalize it, start with [SHAPE.md](SHAPE.md) and [theme.json](theme.json).

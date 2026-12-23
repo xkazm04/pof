@@ -27,6 +27,6 @@ Tab and Enter work on all buttons. The meters expose current values and limits t
 
 ## Running and reshaping
 
-Open this folder in Poof’s light player. From the starter workspace, run `node poof/standard/packages/engine-play/src/cli.ts game --port 4603` and open [the local player](http://127.0.0.1:4603/). No account, external assets or model provider are needed.
+Open this folder in Poof’s light player. With Poof in `~/poof`, run `node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4603` in the game's own folder and open [the local player](http://127.0.0.1:4603/). No account, external assets or model provider are needed.
 
 [SHAPE.md](SHAPE.md) maps common requests to [theme.json](theme.json) and the story files. [NOTES.md](NOTES.md) covers testing and engine integration.

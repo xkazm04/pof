@@ -67,6 +67,23 @@ describe.each(folders)('starter %s', (id) => {
     expect(bad).toEqual([]);
   });
 
+  // A copied game sits in its own folder with Poof in ~/poof (START.md), so a command is run from that folder.
+  it('gives only commands and links in its README and SHAPE that work in a copied game', () => {
+    const wrong: string[] = [];
+    for (const file of ['README.md', 'SHAPE.md'].map((f) => join(dir, f))) {
+      const text = read(file);
+      for (const m of text.matchAll(/\bnode (?:--?[\w-]+ )*([^\s`]+\.(?:ts|mjs))/g)) {
+        const target = m[1]!;
+        const at = target.startsWith('~/poof/') ? join(ROOT, '..', '..', target.slice('~/poof/'.length)) : join(dir, target);
+        if (!existsSync(at)) wrong.push(`${name(file)}: node ${target}`);
+      }
+      for (const m of text.matchAll(/\]\((?!https?:|#)([^)#]+)[^)]*\)/g)) {
+        if (!existsSync(join(dir, m[1]!))) wrong.push(`${name(file)}: ${m[1]}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it('asks for nothing from the web, and every file its page and styles name exists', () => {
     const missing: string[] = [];
     for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {

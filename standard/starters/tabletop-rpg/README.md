@@ -26,10 +26,10 @@ Play again to find another ending. Open the journal and select a picture to rere
 
 ## Run locally
 
-Open this folder with the Poof light player. From the starter workspace, run the following command and open the local address it prints.
+Open this folder with the Poof light player. With Poof in `~/poof`, run this in the game's own folder and open the local address it prints.
 
 ```powershell
-node poof/standard/packages/engine-play/src/cli.ts game --port 4601
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4601
 ```
 
 The game uses local art and authored choices. It needs no model, account or outside service. See [SHAPE.md](SHAPE.md) to make it yours and [NOTES.md](NOTES.md) for implementation and playtest details.

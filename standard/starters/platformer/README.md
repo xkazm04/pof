@@ -4,10 +4,10 @@ Run, jump and dash across Maple Valley as Yuzu, a little fox with a bright red s
 
 ## Play
 
-Open the starter in the Poof light player. If you're working in the starter workspace, run this from its parent directory and open the local address it prints.
+Open the starter in the Poof light player. With Poof in `~/poof`, run this in the game's own folder and open the local address it prints.
 
 ```sh
-node poof/standard/packages/engine-play/src/cli.ts game --port 4613
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4613
 ```
 
 Click inside the game to give it keyboard focus. The clock starts on your first move, jump or dash. Leaving the game pauses the run.

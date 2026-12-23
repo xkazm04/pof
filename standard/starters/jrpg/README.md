@@ -16,6 +16,6 @@ Once Veyr reaches half health, the next round starts under an eclipse. Try keepi
 
 ## Run locally
 
-Open this folder with the Poof light player. From the supplied starter workspace run `node poof/standard/packages/engine-play/src/cli.ts game --port 4609` and open the local address it prints. The player supplies the engine packages. No keys or online assets are needed.
+Open this folder with the Poof light player. With Poof in `~/poof`, run `node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4609` in the game's own folder and open the local address it prints. The player supplies the engine packages. No keys or online assets are needed.
 
-Read [SHAPE.md](SHAPE.md) to make it your own. The battle checks run with `node game/battle.test.ts` from the workspace using Node 24.
+Read [SHAPE.md](SHAPE.md) to make it your own. The battle checks run with `node battle.test.ts` in the game's own folder using Node 24.
