@@ -1,0 +1,5 @@
+/* One band under the header for what is true of the whole page. In the page's flow, so it covers nothing. */
+.band { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 6px 16px; border-bottom: var(--edge); background: var(--surface); color: var(--ink); font-size: 13px; }
+.band:empty { display: none; }
+.line { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.action { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font-weight: 600; }

@@ -7,7 +7,7 @@ beforeEach(() => { vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: fals
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
 
 it('the breadcrumb, the page, the side list and the tab title say the same room', async () => {
-  window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&at=dialogue');
+  window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=dialogue');
   const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
   const text = (sel: string) => c.querySelector(sel)?.textContent ?? '';
   await waitFor(() => expect(text('[data-role="l1-mast"] h1')).toBe('Quests'));

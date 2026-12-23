@@ -106,6 +106,11 @@ of their folders (`l2/assetPictures.ts keptFiles`). The browser checks by ETag (
 
 ### What the browser keeps
 
+A game the server cannot answer for shows its error and **Try again**, in development too. The staged sample data
+(`fixtureSource`, three games under their real ids) is read only when the address asks for it, `?sample=1`, in
+development (`shell/sample.ts`): every layer then says it is sample data, the composer and the Hall send nothing, and
+the server's models are not read.
+
 `floor/data/floorCache.ts` is one in-memory cache per page load: a held model is shown at once and checked behind it,
 and callers of one key share a request. `data/live.ts` refreshes on the game's status stream and when the tab comes back.
 After a successful write call `invalidateFloor(gameId)`. A surface starts from `source.peek`, does not key on the identity

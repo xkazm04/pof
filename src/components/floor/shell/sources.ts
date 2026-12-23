@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Picks where a game's Floor Plan is read from (brief WP-U1 item 1): `apiSource` when the server answers `/floor` for
- * the game; otherwise, in development only, `fixtureSource` (the prototype's staged data, labelled on the page). In
- * production a game the server cannot answer for shows its error, never fixtures (decision 6: fixtures are dev/test).
+ * Picks where a game's Floor Plan is read from: `apiSource`, and a game the server cannot answer for shows its error,
+ * in development too. `fixtureSource` (the prototype's staged data, labelled on every layer) is used only when the
+ * address asks for it (`./sample`); it is then the whole page's source and the server's models are not read.
  *
  * What is read when: the open game's plan, its theme and the models of the place the address names, all at once and
  * from the moment this module loads (`warm`), so nothing waits in line behind the games list; the other games' plans
@@ -21,6 +21,7 @@ import { modelsOf, placeInAddress, prefetchPlace } from '../data/prefetch';
 import { FLOOR_PATH, gameInAddress } from '@/lib/floor/url';
 import type { FloorL0 } from '@/lib/floor/types';
 import { rememberedGame } from './paint';
+import { sampleAsked } from './sample';
 
 /** A game's plan and where it was read from (what the switcher and Find need). */
 export type PickedPlan =
@@ -31,32 +32,31 @@ export type Picked =
   | (Extract<PickedPlan, { ok: true }> & { theme: PofTheme | null; themeError?: string })
   | Extract<PickedPlan, { ok: false }>;
 
-const DEV = process.env.NODE_ENV !== 'production';
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The source and plan of a game. */
 export async function pickSource(gameId: string): Promise<PickedPlan> {
   try {
-    const api = await apiSource.l0(gameId);
-    if (api.ok) return { ok: true, gameId, source: apiSource, mode: 'api', l0: api.data };
-    const fx = DEV ? await fixtureSource.l0(gameId) : api;
-    return fx.ok ? { ok: true, gameId, source: fixtureSource, mode: 'fixture', l0: fx.data } : { ok: false, gameId, error: api.error };
+    const source = sampleAsked() ? fixtureSource : apiSource;
+    const l0 = await source.l0(gameId);
+    return l0.ok ? { ok: true, gameId, source, mode: source === apiSource ? 'api' : 'fixture', l0: l0.data } : { ok: false, gameId, error: l0.error };
   } catch (e) {
     return { ok: false, gameId, error: messageOf(e) };
   }
 }
 
 async function pickOpen(gameId: string): Promise<Picked> {
-  // Asked beside the plan, not after it; a fixture game reads its own theme below.
-  const asked = apiSource.theme(gameId);
+  // Asked beside the plan, not after it; sample data reads its own theme below.
+  const asked = sampleAsked() ? null : apiSource.theme(gameId);
   const p = await pickSource(gameId);
   if (!p.ok) return p;
-  const th = await (p.mode === 'api' ? asked : p.source.theme(gameId));
+  const th = await (p.mode === 'api' && asked ? asked : p.source.theme(gameId));
   return { ...p, theme: th.ok ? th.data : null, ...(th.ok ? {} : { themeError: th.error }) };
 }
 
 /** What the session already holds of the game, for a first frame without a loading state. */
 function heldOpen(gameId: string): Picked | null {
+  if (sampleAsked()) return null;
   const l0 = apiSource.peek?.l0(gameId), theme = apiSource.peek?.theme(gameId);
   return l0 && theme !== undefined ? { ok: true, gameId, source: apiSource, mode: 'api', l0, theme } : null;
 }
@@ -66,7 +66,7 @@ let opening: Promise<unknown> = Promise.resolve();
 
 /** Reads the address's game before React has mounted anything. */
 function warm(): void {
-  if (typeof window === 'undefined' || window.location.pathname !== FLOOR_PATH) return;
+  if (typeof window === 'undefined' || window.location.pathname !== FLOOR_PATH || sampleAsked()) return;
   const gameId = gameInAddress(window.location.search) ?? rememberedGame();
   if (!gameId) return;
   opening = Promise.all([apiSource.l0(gameId), apiSource.theme(gameId)]);
@@ -89,8 +89,7 @@ export function useFloorData(gameId: string): Picked | null {
         setGot((was) => {
           const same = was?.gameId === gameId ? was : null;
           // A refresh that failed keeps the plan on the page (with the instant it was read); the next signal asks again.
-          // In development that includes a refresh answered by the staged fixtures: they never replace a live plan.
-          if (same?.ok && (!next.ok || (same.mode === 'api' && next.mode === 'fixture'))) return same;
+          if (same?.ok && !next.ok) return same;
           if (!next.ok) return next;
           if (same?.ok && !renew && same.l0 === next.l0 && same.theme === next.theme && same.mode === next.mode) return same;
           const source = same?.ok && !renew && same.mode === next.mode ? same.source : { ...next.source };
@@ -99,6 +98,8 @@ export function useFloorData(gameId: string): Picked | null {
       });
     };
     read(false);
+    // Sample data never changes, so there is nothing to follow.
+    if (sampleAsked()) return () => { live = false; };
     prefetchPlace(apiSource, gameId, placeInAddress(window.location.search));
     let soon: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = subscribeFloor(gameId, () => { soon ??= setTimeout(() => { soon = null; read(true); }, 0); });

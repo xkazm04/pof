@@ -4,7 +4,7 @@
  * Where the Floor Plan v2 reads its models (port seam, Director). Every surface reads through `FloorSource`, never
  * through `fetch` or the fixtures directly. `apiSource` reads `floorRoutes` through the session cache (`./floorCache`:
  * one request per model however many surfaces ask, instant back and forward, a check with the server behind it);
- * `fixtureSource` serves the approved prototype's data (tests, and development when the server cannot answer), loaded
+ * `fixtureSource` serves the approved prototype's data (tests, and a development page that asks with `?sample=1`), loaded
  * on first use so no fixture reaches a page that does not need it.
  *
  * For surfaces:

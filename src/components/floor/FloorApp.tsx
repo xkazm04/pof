@@ -17,6 +17,7 @@ import styles from './FloorApp.module.css';
 import { applyTheme } from './tokens/applyTheme';
 import { Header } from './shell/Header';
 import { Footer } from './shell/Footer';
+import { PageNotice } from './shell/PageNotice';
 import { KeysDialog } from './shell/KeysDialog';
 import { ProposeMenu, type ProposeAt } from './shell/ProposeMenu';
 import { AddMenu } from './thoughts/AddMenu';
@@ -310,6 +311,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
       <div className={styles.body}>
         <Thoughts key={gameId} handle={thoughts} gameId={gameId} title={ok?.l0.meta.title ?? title} demo={ok?.mode === 'fixture'}
           room={at.layer === 'room' || at.layer === 'item' ? at.room : undefined} />
+        <PageNotice sample={ok?.mode === 'fixture'} />
         <div className={styles.main}>
           {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}
           {picked && !picked.ok && <FloorError title={title} error={picked.error} onRetry={onRetry} />}

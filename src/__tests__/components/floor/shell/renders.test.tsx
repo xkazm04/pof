@@ -10,7 +10,7 @@ import FloorApp from '@/components/floor/FloorApp';
 
 beforeEach(() => {
   seen.renders = 0;
-  window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai');
+  window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1');
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

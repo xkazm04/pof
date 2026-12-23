@@ -16,7 +16,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(
 
 describe('the lore room', () => {
   it('a selection keeps the board mounted and the footer in place', async () => {
-    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&at=codex');
+    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=codex');
     const { container } = render(<FloorApp gameId="rtai" title="RTAI" />);
     await waitFor(() => expect(container.querySelectorAll('[data-role="lore-lifeline-row"]').length).toBeGreaterThan(0));
     const board = container.querySelector('[data-testid="floor-lore"]');
@@ -27,7 +27,7 @@ describe('the lore room', () => {
   });
 
   it('a deep link to a selection never mounts the record page', async () => {
-    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&at=codex/cast:rivet');
+    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=codex/cast:rivet');
     const { container } = render(<FloorApp gameId="rtai" title="RTAI" />);
     await waitFor(() => expect(container.querySelector('[data-testid="floor-lore"]')).not.toBeNull());
     expect(container.querySelector('[data-testid="floor-l2"]')).toBeNull();
@@ -41,7 +41,7 @@ describe('the footer on a full lore record', () => {
   const key = () => new URLSearchParams(window.location.search).get('at');
 
   it('names the records beside it instead of rooms, steps without growing history, and Esc is the board', async () => {
-    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&at=codex/cast:rivet/record');
+    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=codex/cast:rivet/record');
     const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
     await waitFor(() => expect(foot(c)?.textContent).toMatch(/Characters\d+ of \d+/));
     expect(foot(c)?.textContent).toContain('Stripboard');
@@ -58,7 +58,7 @@ describe('the footer on a full lore record', () => {
   });
 
   it('a row that is only selected still has the rooms beside it', async () => {
-    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&at=codex/cast:rivet');
+    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&sample=1&at=codex/cast:rivet');
     const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
     await waitFor(() => expect(foot(c)?.textContent).toContain('wing'));
     expect(foot(c)?.textContent).toContain('Clear selection');

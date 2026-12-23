@@ -13,6 +13,7 @@ import { FLOOR_THEME_ATTR } from '../tokens/tokens';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { invalidateFloor, type FloorSource } from '../data/floorSource';
 import type { LogEntry } from './HallDialogs';
+import { sampleAsked } from '../shell/sample';
 import { hallMemory, isSending, useHallMemory } from './hallMemory';
 import type { ClipClock } from './parts';
 import { unsentOf } from './reply';
@@ -121,6 +122,8 @@ export function useHallSession(gameId: string): HallSession {
   const send = useCallback(async (entryId: string, name: string, action: string, w: HallWrite) => {
     const was = hallMemory.of(gameId);
     if (isSending(was)) return false;
+    // Sample questions carry the names of real games: an answer to one must not reach a game.
+    if (sampleAsked()) { flash('Not recorded · this page shows sample data'); return false; }
     const key = was.log.length + 1;
     const sent = was.drafts[entryId];
     hallMemory.change(gameId, (k) => ({ ...k, log: [{ key, entryId, name, action, says: w.says, decides: decides(w), status: 'sending', at: new Date().toISOString() }, ...k.log] }));
