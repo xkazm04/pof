@@ -10,9 +10,10 @@ import type { FloorL1, FloorL2Index } from '@/lib/floor/types';
 import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
 import { floorHref } from '@/lib/floor/url';
 import type { RoomSummary } from '../plan/summary';
-import { indexRoom, type Entry } from './model/catalog';
+import type { Entry } from './model/catalog';
 import { economyKpis, extraColumns, ledgerItems } from './model/story';
 import { groupBy, shortFacet } from './model/text';
+import { roomIndex } from './model/visibleIds';
 import { CoverageStrip, type StripHandle } from './mast/CoverageStrip';
 import { DecisionMarker, Figures, MastKpis, RoomMast } from './mast/RoomMast';
 import { EconomyLedger } from './economy/EconomyLedger';
@@ -65,7 +66,7 @@ export interface RoomBodyProps {
 export function RoomBody(p: RoomBodyProps) {
   const lines = p.view === 'lines' && p.dialogue !== null;
   const shown = lines && p.dialogue ? p.dialogue : p.home;
-  const idx = useMemo(() => indexRoom(shown), [shown]);
+  const idx = roomIndex(shown);
   const rich = shown.rows.length > 0 && idx.fs.length > 0;
   const ledger = Boolean(shown.economy?.length);
   const [sheet, showSheet] = useState<SheetState>(null);
