@@ -31,6 +31,9 @@ import { OverviewBody } from '@/components/story/orrery/panel/OverviewBody';
 import { buildLineDetail } from '@/lib/story/orrery';
 import type { LineDetail, NodeIx, OrreryModel } from '@/lib/story/orrery';
 
+type Tab = 'inspect' | 'audit';
+const TABS: readonly Tab[] = ['inspect', 'audit'];
+
 export interface OrreryPanelProps {
   model: OrreryModel;
   selected: NodeIx;
@@ -101,6 +104,19 @@ export function OrreryPanel({
     body.current?.focus({ preventScroll: true });
   };
 
+  const tabId = (t: Tab) => `${bodyId}-${t}`;
+
+  // The tablist pattern: one Tab stop, arrows and Home/End move the focus and the tab together.
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    const at = TABS.indexOf(tab);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : (at + step + TABS.length) % TABS.length;
+    if (step === 0 && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    document.getElementById(tabId(TABS[next]))?.focus();
+    onTab(TABS[next]);
+  };
+
   const fromAudit = (i: NodeIx) => {
     onTab('inspect');
     select(i);
@@ -120,28 +136,28 @@ export function OrreryPanel({
       }}
     >
       <div data-role="orrery-tabs" role="tablist" aria-label="Inspector tabs">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'inspect'}
-          aria-controls={bodyId}
-          data-role={tab === 'inspect' ? 'orrery-tab-active' : 'orrery-tab-idle'}
-          onClick={() => onTab('inspect')}
-        >
-          Inspect
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'audit'}
-          aria-controls={bodyId}
-          data-role={tab === 'audit' ? 'orrery-tab-active' : 'orrery-tab-idle'}
-          onClick={() => onTab('audit')}
-        >
-          Audit <span data-role="orrery-tabcount">{model.auditTotal}</span>
-        </button>
+        {TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            id={tabId(t)}
+            aria-selected={tab === t}
+            aria-controls={bodyId}
+            tabIndex={tab === t ? 0 : -1}
+            data-role={tab === t ? 'orrery-tab-active' : 'orrery-tab-idle'}
+            onClick={() => onTab(t)}
+            onKeyDown={onTabKey}
+          >
+            {t === 'inspect' ? 'Inspect' : (
+              <>
+                Audit <span data-role="orrery-tabcount">{model.auditTotal}</span>
+              </>
+            )}
+          </button>
+        ))}
       </div>
-      <div data-role="orrery-panelbody" id={bodyId} role="tabpanel" tabIndex={-1} ref={body}>
+      <div data-role="orrery-panelbody" id={bodyId} role="tabpanel" aria-labelledby={tabId(tab)} tabIndex={-1} ref={body}>
         {helpOpen ? <HelpCard onDismissHelp={dismissHelp} /> : null}
         {tab === 'audit' ? (
           <AuditBody model={model} onActivate={fromAudit} />

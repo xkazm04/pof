@@ -82,6 +82,21 @@ describe('OrreryPanel — shell and tabs', () => {
     expect(container.querySelector('[data-role=orrery-wcard] [data-role=orrery-panel-sect]')).toBeNull();
   });
 
+  it('the tabs are one Tab stop, the arrow keys move between them, and the panel is named by its tab', () => {
+    const { container, onTab } = panel(honestyModel(), -1);
+    const [inspect, audit] = [...container.querySelectorAll('[role=tab]')] as HTMLElement[];
+    expect([inspect.tabIndex, audit.tabIndex]).toEqual([0, -1]);
+    fireEvent.keyDown(inspect, { key: 'ArrowRight' });
+    expect(onTab).toHaveBeenLastCalledWith('audit');
+    expect(document.activeElement).toBe(audit);
+    fireEvent.keyDown(audit, { key: 'Home' });
+    expect(onTab).toHaveBeenLastCalledWith('inspect');
+    expect(document.activeElement).toBe(inspect);
+    const body = container.querySelector('[role=tabpanel]')!;
+    expect(body.getAttribute('aria-labelledby')).toBe(inspect.id);
+    expect(inspect.id).toBeTruthy();
+  });
+
   it('shows the document overview when nothing is selected', () => {
     const model = honestyModel();
     const { container } = panel(model, -1);
