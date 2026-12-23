@@ -54,9 +54,19 @@ export function buildConformPython(glbPath: string, opts: ConformOptions = {}): 
     'task.save = True',
     'unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])',
     '_paths = list(task.imported_object_paths)',
-    "unreal.log('POF_MH_IMPORT=' + (_paths[0] if _paths else 'NONE'))",
+    // Several assets come out of one glTF, and the mesh is not listed first (measured live, see ue-gotchas.ts and
+    // `buildGlbImportPython`): pick it by type. The conform call reads a static and a skeletal mesh.
+    '_mesh = None',
+    "_mesh_path = ''",
+    'for _p in _paths:',
+    '    _o = unreal.load_asset(_p)',
+    '    if isinstance(_o, (unreal.StaticMesh, unreal.SkeletalMesh)):',
+    '        _mesh = _o',
+    '        _mesh_path = _p',
+    '        break',
+    "unreal.log('POF_MH_IMPORT=' + (_mesh_path or (_paths[0] if _paths else 'NONE')))",
+    "unreal.log('POF_MH_MESH=' + ('YES' if _mesh else 'NO'))",
     '_sub = unreal.get_editor_subsystem(unreal.MetaHumanCharacterEditorSubsystem)',
-    '_mesh = unreal.load_asset(_paths[0]) if _paths else None',
     '_md = _sub.get_mesh_data_for_conforming(_mesh) if _mesh else None',
     '_verts = _md[0] if _md else []',
     "unreal.log('POF_MH_VERTS=' + str(len(_verts)))",
@@ -115,14 +125,16 @@ export async function conformMeshToMetaHuman(glbPath: string, opts: ConformOptio
   const vertexCount = Number(res.markers['POF_MH_VERTS'] ?? '0') || 0;
   const hasChar = !!charPath && charPath !== 'NONE';
   const hasImport = !!imported && imported !== 'NONE';
+  const noMesh = hasImport && res.markers['POF_MH_MESH'] === 'NO';
   return {
     notRun: neverRan(res),
     ok: res.ok && conformed && hasChar,
     characterPath: hasChar ? charPath : undefined,
-    targetMeshPath: hasImport ? imported : undefined,
+    targetMeshPath: hasImport && !noMesh ? imported : undefined,
     vertexCount,
     error: res.error ?? (
       !hasImport ? 'glb import produced no asset'
+      : noMesh ? `the glb import made no mesh (it made ${imported}), so there was nothing to conform`
       : !hasChar ? `no MetaHumanCharacter was created, so the conform never ran (${vertexCount} vertices extracted from the target mesh)`
       : !conformed ? 'conform_body_to_target returned False'
       : undefined),
