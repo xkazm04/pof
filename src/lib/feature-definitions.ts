@@ -1114,9 +1114,6 @@ export interface WiringAsset {
   note: string;
 }
 
-/** Kinds that cannot be authored from code at all — drive the matrix indicator. */
-const BINARY_AUTHORABLE_ONLY: WiringAsset['kind'][] = ['WidgetBlueprint', 'AnimBlueprint', 'BehaviorTree'];
-
 export const MODULE_WIRING_ASSETS: Partial<Record<SubModuleId, WiringAsset[]>> = {
   // Core Engine — aRPG
   'arpg-character': [
@@ -1199,9 +1196,4 @@ export const MODULE_WIRING_ASSETS: Partial<Record<SubModuleId, WiringAsset[]>> =
 /** Wiring assets for a module ([] when none declared). */
 export function getWiringAssets(moduleId: SubModuleId): WiringAsset[] {
   return MODULE_WIRING_ASSETS[moduleId] ?? [];
-}
-
-/** True when a module depends on an asset that cannot be authored from code. */
-export function moduleNeedsBinaryContent(moduleId: SubModuleId): boolean {
-  return getWiringAssets(moduleId).some((a) => BINARY_AUTHORABLE_ONLY.includes(a.kind));
 }

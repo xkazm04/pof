@@ -8,9 +8,6 @@ import { describe, it, expect } from 'vitest';
 import {
   diffFeatureStates,
   deriveReviewDelta,
-  summarizeDelta,
-  deltaToastType,
-  changedFeatureNames,
   parseFeatureStates,
   type FeatureStateEntry,
 } from '@/lib/feature-review-delta';
@@ -91,22 +88,8 @@ describe('deriveReviewDelta', () => {
   });
 });
 
-describe('summary + helpers', () => {
-  const delta = deriveReviewDelta(
-    { reviewedAt: 'a', featureStates: [e('Dodge roll', 'implemented', 4), e('Parry', 'missing')] },
-    { reviewedAt: 'b', featureStates: [e('Dodge roll', 'partial', 4), e('Parry', 'missing')] },
-  );
-
-  it('summarizes as "<n> regressed, <n> improved" and warns on a regression', () => {
-    expect(summarizeDelta(delta)).toContain('1 regressed, 0 improved');
-    expect(deltaToastType(delta)).toBe('warning');
-  });
-
-  it('changedFeatureNames lists only the moved features', () => {
-    expect([...changedFeatureNames(delta)]).toEqual(['Dodge roll']);
-  });
-
-  it('parseFeatureStates: NULL and corrupt JSON are unknown (null), not an empty list', () => {
+describe('parseFeatureStates', () => {
+  it('NULL and corrupt JSON are unknown (null), not an empty list', () => {
     expect(parseFeatureStates(null)).toBeNull();
     expect(parseFeatureStates('{oops')).toBeNull();
     expect(parseFeatureStates('[]')).toEqual([]);

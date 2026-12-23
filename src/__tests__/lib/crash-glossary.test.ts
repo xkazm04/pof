@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   lookupCrashTerm,
-  crashTermTooltip,
   isRawCrashToken,
   plainCrashType,
   plainSeverity,
@@ -32,13 +31,6 @@ describe('crash glossary — lookupCrashTerm', () => {
 
   it('returns undefined for unknown terms (fail-soft)', () => {
     expect(lookupCrashTerm('NotARealTerm')).toBeUndefined();
-  });
-
-  it('builds a tooltip with the why-it-matters hook when present', () => {
-    const entry = lookupCrashTerm('GAS')!;
-    expect(crashTermTooltip(entry)).toContain(' — ');
-    const noHook = { term: 'x', plain: 'just plain' };
-    expect(crashTermTooltip(noHook)).toBe('just plain');
   });
 });
 

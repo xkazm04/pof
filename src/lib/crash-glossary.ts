@@ -147,11 +147,6 @@ function isJargonEntry(v: unknown): v is JargonEntry {
   return typeof v === 'object' && v !== null && typeof (v as JargonEntry).plain === 'string';
 }
 
-/** The full hover string for an entry: plain text + optional "why it matters". */
-export function crashTermTooltip(entry: JargonEntry): string {
-  return entry.whyItMatters ? `${entry.plain} — ${entry.whyItMatters}` : entry.plain;
-}
-
 /**
  * Does this token look like a raw engine identifier (vs. an everyday word)?
  * Used to decide which tokens to auto-decorate inside free-text prose so common

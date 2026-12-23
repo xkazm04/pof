@@ -4,7 +4,6 @@ import {
   MODULE_PREREQUISITES,
   MODULE_WIRING_ASSETS,
   getWiringAssets,
-  moduleNeedsBinaryContent,
   type WiringAsset,
 } from '@/lib/feature-definitions';
 
@@ -41,23 +40,5 @@ describe('MODULE_WIRING_ASSETS coverage', () => {
         expect(VALID_KINDS, `kind in ${id}`).toContain(a.kind);
       }
     }
-  });
-});
-
-describe('moduleNeedsBinaryContent', () => {
-  it('is true for arpg-ui (Widget Blueprint)', () => {
-    expect(moduleNeedsBinaryContent('arpg-ui')).toBe(true);
-  });
-
-  it('is true for arpg-enemy-ai (Behavior Tree)', () => {
-    expect(moduleNeedsBinaryContent('arpg-enemy-ai')).toBe(true);
-  });
-
-  it('is false for a module with only DataTable assets', () => {
-    expect(moduleNeedsBinaryContent('arpg-progression')).toBe(false);
-  });
-
-  it('is false for a module with no wiring assets', () => {
-    expect(moduleNeedsBinaryContent('arpg-gas')).toBe(false);
   });
 });

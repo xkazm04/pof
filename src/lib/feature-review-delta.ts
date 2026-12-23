@@ -16,8 +16,7 @@
  *    makes the pair `measured: false` with a reason. It is never diffed as an
  *    empty list, which would read as "nothing changed".
  *
- * Pure (no DB, no React): the server derives it in `feature-matrix-db`, the
- * client imports the types and the summary helpers.
+ * Pure (no DB, no React): the server derives it in `feature-matrix-db`.
  */
 import type { FeatureSource, FeatureStatus } from '@/types/feature-matrix';
 
@@ -131,29 +130,4 @@ export function deriveReviewDelta(prev: SnapshotStates | undefined, next: Snapsh
     toReviewedAt: next.reviewedAt,
     ...diffFeatureStates(prev.featureStates, next.featureStates),
   };
-}
-
-/** "1 regressed, 0 improved" (+ quality drops / first assessments when present). */
-export function summarizeDelta(delta: ReviewDelta): string {
-  if (!delta.measured) return delta.reason;
-  const parts = [`${delta.regressed.length} regressed, ${delta.improved.length} improved`];
-  if (delta.qualityDropped.length) parts.push(`${delta.qualityDropped.length} quality dropped`);
-  if (delta.assessed.length) parts.push(`${delta.assessed.length} newly assessed`);
-  if (delta.cleared.length) parts.push(`${delta.cleared.length} verdict cleared`);
-  return parts.join(', ');
-}
-
-/** 'warning' when the review measured something getting worse. */
-export function deltaToastType(delta: ReviewDelta): 'success' | 'warning' {
-  return delta.measured && (delta.regressed.length > 0 || delta.qualityDropped.length > 0) ? 'warning' : 'success';
-}
-
-/** Names of every feature the delta moved (status, quality, verdict, added). Empty when unmeasured. */
-export function changedFeatureNames(delta: ReviewDelta | null | undefined): Set<string> {
-  const names = new Set<string>();
-  if (!delta?.measured) return names;
-  for (const list of [delta.regressed, delta.improved, delta.qualityDropped, delta.qualityRaised, delta.assessed, delta.cleared, delta.added]) {
-    for (const m of list) names.add(m.featureName);
-  }
-  return names;
 }
