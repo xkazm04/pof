@@ -141,9 +141,10 @@ export function Poster({ ids, initial = 3 }: { ids: readonly string[]; initial?:
           <button type="button" title="Previous game" aria-label="Previous game" onClick={() => turn(-1)}>
             <Icon name="left" size={20} />
           </button>
-          <span>
+          <span aria-hidden="true">
             {pad(active + 1)} / {pad(count)}
           </span>
+          <span className="spoken" role="status">{`${g.title}, ${active + 1} of ${count}`}</span>
           <button type="button" title="Next game" aria-label="Next game" onClick={() => turn(1)}>
             <Icon name="right" size={20} />
           </button>
@@ -156,7 +157,7 @@ export function Poster({ ids, initial = 3 }: { ids: readonly string[]; initial?:
           <Icon name="star" /> Nine sample games · Stylised gameplay art
         </span>
       </div>
-      <div className="strip" aria-label="Select a cover">
+      <div className="strip" role="group" aria-label="Select a cover">
         {games.map((m, i) => {
           const mg = shelf.catalog.genres.find((k) => k.id === m.genre);
           return (

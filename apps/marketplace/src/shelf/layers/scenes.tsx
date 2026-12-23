@@ -183,7 +183,7 @@ export function DevScene({ real, index, act }: { real: RealGame; index: number; 
       </div>
       <div className="dev-select">
         {real.art.map((a, i) => (
-          <button key={a.src} type="button" className={index === i ? 'chosen' : ''} onClick={() => act.frame(i)}>
+          <button key={a.src} type="button" className={index === i ? 'chosen' : ''} aria-pressed={index === i} onClick={() => act.frame(i)}>
             <img src={a.thumb} alt={`View concept ${i + 1}`} loading="lazy" />
           </button>
         ))}
@@ -200,7 +200,7 @@ export function DevScene({ real, index, act }: { real: RealGame; index: number; 
 export function ZoomScene({ game, real, index }: { game: ShelfGame | undefined; real: RealGame; index: number }) {
   return (
     <figure>
-      <img src={game ? game.art.src : real.art[index]?.src} alt="Enlarged artwork" />
+      <img src={game ? game.art.src : real.art[index]?.src} alt={game ? `${game.title}, enlarged` : `${real.title} concept art ${index + 1}, enlarged`} />
       <figcaption>{game ? `${game.title} · Sample · stylised gameplay art` : `${real.title} · In development in Poof · Concept art`}</figcaption>
     </figure>
   );
@@ -213,19 +213,23 @@ export function DobScene({ act, onAdult }: { act: LayerActions; onAdult: () => v
   useEffect(() => {
     if (input.current) input.current.max = new Date().toISOString().slice(0, 10);
   }, []);
+  const refuse = (why: string) => {
+    setAlert(why);
+    input.current?.focus();
+  };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const value = String(new FormData(e.currentTarget).get('date') ?? '');
     const now = new Date();
     const date = new Date(`${value}T00:00:00`);
     if (!value || Number.isNaN(+date) || date > now || date.getFullYear() < 1900) {
-      setAlert('Enter a real date of birth, from 1900 to today.');
+      refuse('Enter a real date of birth, from 1900 to today.');
       return;
     }
     const eligible = new Date(date);
     eligible.setFullYear(date.getFullYear() + 18);
     if (eligible > now) {
-      setAlert('You must be 18 or older. Adult games remain locked.');
+      refuse('You must be 18 or older. Adult games remain locked.');
       return;
     }
     onAdult();
@@ -252,9 +256,20 @@ export function DobScene({ act, onAdult }: { act: LayerActions; onAdult: () => v
         <form id="birth" noValidate onSubmit={submit}>
           <label>
             Date of birth
-            <input ref={input} name="date" type="date" required autoComplete="off" min="1900-01-01" />
+            <input
+              ref={input}
+              name="date"
+              type="date"
+              required
+              autoComplete="off"
+              min="1900-01-01"
+              aria-describedby="dob-error"
+              aria-invalid={alert ? true : undefined}
+            />
           </label>
-          <p role="alert">{alert}</p>
+          <p id="dob-error" role="alert">
+            {alert}
+          </p>
           <div className="actions">
             <button type="submit" className="primary" data-puff>
               Check age <Icon name="right" />

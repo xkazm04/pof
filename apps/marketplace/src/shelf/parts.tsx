@@ -86,9 +86,19 @@ export interface DuoPanel {
 
 /**
  * The two-panel cover (prototype `duo`): Decision story on the yellow panel, Web action on the red.
- * `hrefs` renders the panels as links (the stage A cover), `onPick` as buttons (the store's filter).
+ * `hrefs` renders the panels as links (the stage A cover), `onPick` as buttons (the store's filter), `picked` being the one that filters now (-1: neither).
  */
-export function Duo({ panels, hrefs, onPick }: { panels: readonly [DuoPanel, DuoPanel]; hrefs?: readonly [string, string]; onPick?: (i: number) => void }) {
+export function Duo({
+  panels,
+  hrefs,
+  onPick,
+  picked = -1,
+}: {
+  panels: readonly [DuoPanel, DuoPanel];
+  hrefs?: readonly [string, string];
+  onPick?: (i: number) => void;
+  picked?: number;
+}) {
   return (
     <div className="duo">
       {panels.map((p, i) => {
@@ -118,7 +128,7 @@ export function Duo({ panels, hrefs, onPick }: { panels: readonly [DuoPanel, Duo
             {inner}
           </ShelfLink>
         ) : (
-          <button key={p.name} type="button" className={cls} aria-label={label} onClick={() => onPick?.(i)}>
+          <button key={p.name} type="button" className={cls} aria-label={label} aria-pressed={picked === i} onClick={() => onPick?.(i)}>
             {inner}
           </button>
         );

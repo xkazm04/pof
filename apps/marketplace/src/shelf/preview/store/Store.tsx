@@ -200,6 +200,7 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
               { ...panels[0], line: FRAMEWORK_COPY['decision-story'].ribbon },
               { ...panels[1], line: FRAMEWORK_COPY['web-action'].ribbon },
             ]}
+            picked={catalog.frameworks.findIndex((f) => f.id === filters.type)}
             onPick={(i) => {
               const f = catalog.frameworks[i];
               if (f) apply(withFramework(filters, f.id, catalog));

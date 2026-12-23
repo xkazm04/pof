@@ -214,7 +214,8 @@ export function PlayScene({ game: g, act }: { game: ShelfGame; act: LayerActions
       return;
     }
     appear(playback.current);
-    playback.current?.querySelector('button')?.focus({ preventScroll: true });
+    // The timing game's play field is a pointer target only (tabIndex -1): its button below takes the focus.
+    playback.current?.querySelector<HTMLElement>('button:not([tabindex="-1"])')?.focus({ preventScroll: true });
   }, [step]);
 
   const answer = (choice: 0 | 1) => {
@@ -229,7 +230,6 @@ export function PlayScene({ game: g, act }: { game: ShelfGame; act: LayerActions
       <Done
         message={step.message}
         onAgain={() => {
-          first.current = true;
           setStep({ at: 'open' });
           setRound((r) => r + 1);
         }}
