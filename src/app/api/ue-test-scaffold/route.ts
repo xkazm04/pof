@@ -1,6 +1,7 @@
 import { isAbsolute } from 'path';
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import { parseDrainFilter, type DrainFilter } from '@/lib/test-gate-runner';
 import {
   listPlannedTests,
@@ -56,6 +57,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = refuseCrossSite(req);
+  if (denied) return denied;
   try {
     // An empty body is the documented default; an unreadable one must not become "scaffold everything".
     const text = await req.text();

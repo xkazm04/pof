@@ -25,10 +25,8 @@ const COMPUTES_ONLY = [
   'economy-simulator/sweep', 'game-design-doc', 'post-process-studio', 'project-health', 'workflow-dag', 'one-shot/analyze',
 ];
 
-/** Writers still open to any website. This list may only get shorter. */
-const STILL_OPEN = [
-  'packaging/history', 'ue-test-scaffold',
-];
+/** Writers still open to any website. It reached zero on 2026-12-23 and stays there. */
+const STILL_OPEN: string[] = [];
 
 function routes(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -61,8 +59,8 @@ describe('every writing route refuses another website', () => {
     'ai-testing', 'animations/mixamo-result', 'audio/import-result', 'balance-baseline', 'checklist/complete',
     'crash-analyzer', 'economy-simulator', 'evaluator/results', 'feature-matrix', 'feature-matrix/import',
     'gdd-compliance', 'level-design/procgen-result', 'level-design/scatter-result', 'level-design/sync-result',
-    'model-policy', 'module-scan/import', 'project-progress', 'project-rules', 'recent-projects',
-    'regression-tracker', 'session-analytics', 'session-log', 'telemetry', 'texture-maps', 'ue5-source/parse',
+    'model-policy', 'module-scan/import', 'packaging/history', 'project-progress', 'project-rules', 'recent-projects',
+    'regression-tracker', 'session-analytics', 'session-log', 'telemetry', 'texture-maps', 'ue-test-scaffold', 'ue5-source/parse',
     'visual-gen/fbx-convert', 'visual-gen/generate/recover', 'visual-gen/library', 'visual-gen/library/[id]',
     'visual-gen/library/collections', 'visual-gen/library/collections/[id]', 'visual-gen/library/collections/[id]/items',
     'visual-gen/materials', 'visual-gen/rig-check', 'visual-gen/style-dna', 'visual-gen/style-dna/fork',

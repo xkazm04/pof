@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
+import { refuseCrossSite } from '@/app/api/_lib/crossSite';
 import {
   getBuilds, getBuild, insertBuild, deleteBuild,
   getBuildStats, getSizeTrend, getPlatforms, getBuildScopeReport,
@@ -120,6 +121,8 @@ export const GET = withRoute(async (request: NextRequest) => {
 }, 'Failed to read build history');
 
 export const POST = withRoute(async (request: NextRequest) => {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   const body = await request.json().catch(() => undefined);
   // A body that is not a JSON object is the caller's error (400), not a server fault.
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
@@ -193,6 +196,8 @@ export const POST = withRoute(async (request: NextRequest) => {
 }, 'Failed to record build');
 
 export const DELETE = withRoute(async (request: NextRequest) => {
+  const denied = refuseCrossSite(request);
+  if (denied) return denied;
   const id = Number(request.nextUrl.searchParams.get('id'));
   if (!id) return apiError('id is required', 400);
 
