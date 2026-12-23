@@ -37,7 +37,8 @@ async function call(path, body) {
   let res;
   try {
     res = await fetch(`${API}${path}`, body === undefined ? {} : {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      method: 'POST', body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', ...(process.env.POF_OPERATOR_TOKEN ? { 'x-operator-token': process.env.POF_OPERATOR_TOKEN } : {}) },
     });
   } catch (e) {
     throw new Error(`PoF is not reachable at ${BASE} (${e.message}). Start it, or pass --base.`);

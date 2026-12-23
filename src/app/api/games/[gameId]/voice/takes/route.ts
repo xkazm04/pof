@@ -1,12 +1,14 @@
 /**
  * `POST /api/games/[gameId]/voice/takes` `{ questId, lineId, n, direction, voiceId?, settings? }` — generate
- * k takes (ElevenLabs text-to-speech). Not gated: it only adds `pending` takes for the owner to judge.
+ * k takes (ElevenLabs text-to-speech). Not behind the human gate (it only adds `pending` takes for
+ * the owner to judge), but operator-guarded: it spends voice credits, so another website must not reach it.
  * The new takes are then read back (local Whisper) in the BACKGROUND; the room's poll shows the result.
  * Off under test (`NODE_ENV=test`: no Python in unit tests) and with `POF_VOICE_READBACK=0`: the takes then read `off`.
  * Runs are single-flight (`readbackQueue.ts`) and a failure is recorded on the take (`failed` + reason).
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { staleReason, syncQueue, voiceCtx } from '@/lib/voice/lineQueue';
 import { takeView } from '@/lib/voice/room';
@@ -19,6 +21,8 @@ type Ctx = { params: Promise<{ gameId: string }> };
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
+    const denied = requireOperator(req);
+    if (denied) return denied;
     const { gameId } = await ctx.params;
     if (!VOICE_GAMES.includes(gameId)) return apiError(`No voice room for ${gameId}`, 404);
     const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;

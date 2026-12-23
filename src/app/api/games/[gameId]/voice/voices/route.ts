@@ -6,6 +6,7 @@
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
 import { addStockCandidate, designForCharacter } from '@/lib/voice/design';
 import { syncQueue } from '@/lib/voice/lineQueue';
@@ -22,6 +23,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   try {
+    const denied = requireOperator(req);
+    if (denied) return denied;
     const { gameId } = await ctx.params;
     if (!VOICE_GAMES.includes(gameId)) return apiError(`No voice room for ${gameId}`, 404);
     const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
