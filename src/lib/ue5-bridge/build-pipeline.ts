@@ -8,6 +8,7 @@
 
 import { spawn } from 'child_process';
 import { existsSync, readdirSync } from 'fs';
+import { StringDecoder } from 'string_decoder';
 import { killProcessTree } from '@/lib/process-tree-kill';
 import { getEnginePath } from '@/lib/prompt-context';
 import { parseBuildOutput } from '@/components/cli/UE5BuildParser';
@@ -279,8 +280,7 @@ export async function executeBuild(
     }
 
     // ── Stream output ──
-    const handleData = (data: Buffer) => {
-      const text = data.toString();
+    const keepText = (text: string) => {
       fullOutput += text;
       // Keep only the rolling tail of the raw log for persistence. slice(-N) on
       // the concatenation gives a byte-bounded ring buffer (same pattern as
@@ -288,8 +288,7 @@ export async function executeBuild(
       retainedTail = (retainedTail + text).slice(-MAX_RETAINED_OUTPUT_BYTES);
 
       // Detect progress from [N/M] patterns
-      const lines = text.split('\n');
-      for (const line of lines) {
+      for (const line of text.split('\n')) {
         const match = line.match(UBT_PROGRESS_RE);
         if (match) {
           const current = parseInt(match[1], 10);
@@ -301,12 +300,36 @@ export async function executeBuild(
       }
     };
 
-    proc.stdout?.on('data', handleData);
-    proc.stderr?.on('data', handleData);
+    // A chunk can end inside a character or a line. Each stream keeps its own rest and hands over
+    // whole lines, so an error line is never cut in two or mixed with the other stream's.
+    const lineReader = () => {
+      const decoder = new StringDecoder('utf8');
+      let rest = '';
+      return {
+        push: (data: Buffer) => {
+          rest += decoder.write(data);
+          const end = rest.lastIndexOf('\n') + 1;
+          if (end === 0) return;
+          keepText(rest.slice(0, end));
+          rest = rest.slice(end);
+        },
+        flush: () => {
+          rest += decoder.end();
+          if (rest) keepText(rest);
+          rest = '';
+        },
+      };
+    };
+    const stdout = lineReader();
+    const stderr = lineReader();
+    proc.stdout?.on('data', stdout.push);
+    proc.stderr?.on('data', stderr.push);
 
     // ── Process exit ──
     proc.on('close', (exitCode) => {
       if (spawnFailed) return;
+      stdout.flush();
+      stderr.flush();
       clearTimeout(timeout);
       options?.abortSignal?.removeEventListener('abort', onAbort);
 
