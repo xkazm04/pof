@@ -12,6 +12,7 @@ vi.hoisted(() => {
 });
 import { GET as LIST, POST } from '@/app/api/story/graphs/route';
 import { GET as GET_ONE, DELETE } from '@/app/api/story/graphs/[graphId]/route';
+import { deleteStoryGraph, findStoryGraphs, listStoryGraphs } from '@/lib/story/story-db-conn';
 import { generateStoryGraph } from '@/lib/story/fixtures';
 import { storyContentHash } from '@/lib/story/canonical';
 
@@ -37,6 +38,23 @@ function graph(extra: Record<string, unknown> = {}) {
 
 afterEach(() => {
   delete process.env.POF_OPERATOR_TOKEN;
+});
+
+describe('two stories whose project and id join to the same words', () => {
+  it('are two rows: neither replaces, blocks or deletes the other', async () => {
+    const one = graph({ project: 'a::b', graphId: 'c', revision: 2 });
+    const two = graph({ project: 'a', graphId: 'b::c', revision: 1 });
+    for (const g of [one, two]) expect((await POST(post(g))).status).toBe(201);
+    expect(findStoryGraphs('c', 'a::b')).toHaveLength(1);
+    expect(findStoryGraphs('b::c', 'a')).toHaveLength(1);
+    expect(new Set([...listStoryGraphs('a'), ...listStoryGraphs('a::b')].map((s) => s.id)).size).toBe(2);
+    // A new revision goes to its own row, and a delete takes only its own.
+    expect((await json<{ status: string }>(await POST(post({ ...two, revision: 5 })))).data?.status).toBe('replaced');
+    expect(findStoryGraphs('c', 'a::b')[0].revision).toBe(2);
+    expect(deleteStoryGraph('a', 'b::c')).toBe(true);
+    expect(findStoryGraphs('c', 'a::b')).toHaveLength(1);
+    expect(deleteStoryGraph('a::b', 'c')).toBe(true);
+  });
 });
 
 describe('POST /api/story/graphs', () => {

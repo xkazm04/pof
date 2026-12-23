@@ -596,7 +596,10 @@ sampled 0 alone is a verified measured zero. Unmeasured stays absent.
 20,000 per cohort), cohorts?}` → **202** `{jobId}`; the walk runs in the background in slices of
 about 25 ms, yielding to the event loop between slices (a 10,000-node story used to hold it for 50
 walks at a time). `GET /api/story/walk/:jobId` →
-`{state: queued|running|done|failed, progress: {done, total}, report?, error?, durationMs?}`.
+`{state: queued|running|done|failed|stopped, progress: {done, total}, report?, error?, durationMs?}`.
+One walk runs at a time and the others wait in order. `DELETE /api/story/walk/:jobId` (operator-guarded; the
+Stop button on `/story`) ends a waiting walk at once and a running one at its next slice; a stopped walk has no
+report, because a sample cut short is not the sample that was asked for.
 Jobs are in memory (the oldest finished ones evicted past 50); nothing is written to the database.
 
 Measured (2026-11-01, one worker, interleaved A/B against the pre-amendment walker, median of 5):
@@ -686,7 +689,7 @@ and `factions` rows that realise them via `realises`.
 operator-guarded; an unreadable `variables` block refuses the whole document; unknown kinds are kept
 and listed in `unknownKinds`; a declared `contentHash` that does not match is refused; `revision` is
 monotonic per `(project, graphId)`). Storage: one `story_graphs` table (`src/lib/story/story-db-conn.ts`),
-the full document as JSON. Read: `GET /api/story/graphs[/:graphId]`, drawn by the Orrery at `/story`.
+the full document as JSON, read, replaced and deleted by `(project, graphId)` (the row id is only a handle). Read: `GET /api/story/graphs[/:graphId]`, drawn by the Orrery at `/story`.
 `/story` reads the list and the body of one story (the active game's own when it has one, else the newest);
 another body is read when it is picked, and a story that cannot be read is named beside the one drawn.
 `/story` follows the active game: with GTAI active it draws the derived GTAI campaign instead

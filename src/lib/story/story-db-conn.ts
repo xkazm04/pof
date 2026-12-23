@@ -101,6 +101,8 @@ interface Row {
 const SUMMARY_COLS =
   'id, project, graph_id, name, revision, hash, format, node_count, edge_count, unknown_kinds, created_at, updated_at';
 
+/** A new row's id. Both parts are free text, so two stories can join to the same words: rows are looked up by
+ *  (project, graph_id), never by this, and {@link saveStoryGraph} gives the second one an id of its own. */
 export function storyRowId(project: string, graphId: string): string {
   return `${project}::${graphId}`;
 }
@@ -155,12 +157,14 @@ export function saveStoryGraph(
   unknownKinds: readonly UnknownKind[],
 ): Result<{ status: SaveStatus; summary: StoryGraphSummary }, SaveRefusal> {
   const db = getStoryDb();
-  const id = storyRowId(graph.project, graph.graphId);
   const now = Date.now();
   const tx = db.transaction(() => {
-    const prev = db.prepare('SELECT revision, hash, created_at FROM story_graphs WHERE id = ?').get(id) as
-      | Pick<Row, 'revision' | 'hash' | 'created_at'>
+    const prev = db.prepare('SELECT id, revision, hash, created_at FROM story_graphs WHERE project = ? AND graph_id = ?').get(graph.project, graph.graphId) as
+      | Pick<Row, 'id' | 'revision' | 'hash' | 'created_at'>
       | undefined;
+    const plain = storyRowId(graph.project, graph.graphId);
+    const taken = !prev && db.prepare('SELECT 1 FROM story_graphs WHERE id = ?').get(plain) !== undefined;
+    const id = prev?.id ?? (taken ? JSON.stringify([graph.project, graph.graphId]) : plain);
     if (prev && prev.revision > graph.revision) {
       return err<SaveRefusal>({
         kind: 'conflict',
@@ -197,10 +201,10 @@ export function saveStoryGraph(
   });
   const outcome = tx();
   if (!outcome.ok) return outcome;
-  const row = db.prepare(`SELECT ${SUMMARY_COLS} FROM story_graphs WHERE id = ?`).get(id) as Omit<Row, 'json'>;
+  const row = db.prepare(`SELECT ${SUMMARY_COLS} FROM story_graphs WHERE project = ? AND graph_id = ?`).get(graph.project, graph.graphId) as Omit<Row, 'json'>;
   return ok({ status: outcome.data, summary: toSummary(row) });
 }
 
 export function deleteStoryGraph(project: string, graphId: string): boolean {
-  return getStoryDb().prepare('DELETE FROM story_graphs WHERE id = ?').run(storyRowId(project, graphId)).changes > 0;
+  return getStoryDb().prepare('DELETE FROM story_graphs WHERE project = ? AND graph_id = ?').run(project, graphId).changes > 0;
 }
