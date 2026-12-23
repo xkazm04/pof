@@ -8,17 +8,22 @@ import { hallMemory } from '@/components/floor/hall/hallMemory';
 
 const G = 'castra-clausa';
 let accept = true;
+let lost = false;
 let off = () => {};
 const heard = vi.fn();
 beforeAll(() => { Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}); });
 beforeEach(async () => {
   accept = true;
+  lost = false;
   heard.mockClear();
   off = subscribeFloor(G, heard);
   // No request leaves the test: every door is this stub.
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(
-    url.endsWith('/gate') ? { success: true, data: { token: 't' } } : accept ? { success: true, data: { inboxId: 'ib-1' } } : { success: false, error: 'Already answered' },
-  ), { status: accept || url.endsWith('/gate') ? 200 : 409 })));
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (lost && init?.method === 'POST') throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify(
+      url.endsWith('/gate') ? { success: true, data: { token: 't' } } : accept ? { success: true, data: { inboxId: 'ib-1' } } : { success: false, error: 'Already answered' },
+    ), { status: accept || url.endsWith('/gate') ? 200 : 409 });
+  }));
   await apiSource.theme(G); // the session holds something of the game
 });
 afterEach(() => { off(); cleanup(); hallMemory.forget(); vi.unstubAllGlobals(); });
@@ -62,6 +67,15 @@ it('a look at the plan and back keeps the session log and the answer not sent ye
   await waitFor(() => expect(c.querySelector('[data-role="hall-section-bar"]')).not.toBeNull());
   expect(c.textContent).toMatch(/Session · 1 write recorded/);
   expect(box().value).toBe('A long answer, half written');
+});
+
+it('an answer whose reply was lost may be recorded: it says so, and the game is read again to show it', async () => {
+  lost = true;
+  const { container: c } = render(<HallApp {...props(fixtureSource)} />);
+  await answer(c);
+  await waitFor(() => expect(c.textContent).toMatch(/may have been recorded/));
+  expect(c.textContent).not.toMatch(/Not recorded|Failed to fetch/);
+  expect(heard).toHaveBeenCalledTimes(1);
 });
 
 it('the re-read keeps the session log, also when it fails', async () => {

@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
 import type { FloorHall, FloorL0 } from '@/lib/floor/types';
-import { sendHallWrite, type HallWrite } from '@/lib/floor/hallWrites';
+import { sendHallWrite, UNANSWERED, type HallWrite } from '@/lib/floor/hallWrites';
 import { FLOOR_THEME_ATTR } from '../tokens/tokens';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { invalidateFloor, type FloorSource } from '../data/floorSource';
@@ -125,11 +125,12 @@ export function useHallSession(gameId: string): HallSession {
       const drafts = { ...k.drafts };
       // What was sent is no draft any more; words added while it was on its way still are.
       if (r.ok && drafts[entryId] === sent) delete drafts[entryId];
-      return { drafts, log: k.log.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' as const : 'refused' as const, result: r.ok ? r.data.summary : r.error } : x)) };
+      return { drafts, log: k.log.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' as const : r.error === UNANSWERED ? 'unanswered' as const : 'refused' as const, result: r.ok ? r.data.summary : r.error } : x)) };
     });
-    // The door changed the game: what the session holds of it is read again (the Hall, the plan's figures, the rooms).
-    if (r.ok) invalidateFloor(gameId);
-    flash(r.ok ? `Recorded · ${name} · ${r.data.summary}` : `Not recorded · ${r.error}`);
+    const lost = !r.ok && r.error === UNANSWERED;
+    // The door changed the game (or may have, when its reply was lost): what the session holds of it is read again (the Hall, the plan's figures, the rooms).
+    if (r.ok || lost) invalidateFloor(gameId);
+    flash(r.ok ? `Recorded · ${name} · ${r.data.summary}` : lost ? r.error : `Not recorded · ${r.error}`);
     return r.ok;
   }, [gameId, flash]);
   return { log, sending: isSending(held), notice, flash, send };

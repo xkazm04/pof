@@ -7,7 +7,8 @@
  *   - the move from onboarding to production             -> `POST .../studio/handoff`  (idempotent)
  *
  * Neither door has an undo: a recorded write is recorded (a later answer supersedes a pending one). Every call answers
- * a `Result`, never throws. Client-safe: wire types only.
+ * a `Result`, never throws; a write whose reply was lost answers `UNANSWERED`, because it may have been recorded.
+ * Client-safe: wire types only.
  */
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 import { err, ok, type Result } from '@/types/result';
@@ -51,6 +52,9 @@ export type HallWrite =
 /** What the door answered, in words for the session log. */
 export interface WriteReceipt { door: HallDoor; summary: string; refs: Record<string, string> }
 
+/** The error of a write that left and got no reply: nobody here can say whether the door recorded it. */
+export const UNANSWERED = 'No reply came back, so this may have been recorded. Look at the item before you send it again.';
+
 type Envelope<T> = { success?: boolean; data?: T; error?: string };
 
 async function call<T>(url: string, init?: RequestInit): Promise<Result<T, string>> {
@@ -61,6 +65,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<Result<T, strin
     if (body?.success) return ok(body.data as T);
     return err(body?.error || `Request failed (HTTP ${res.status})`);
   } catch (e) {
+    if (init?.method === 'POST') return err(UNANSWERED);
     return err(e instanceof Error ? e.message : 'Network error');
   }
 }

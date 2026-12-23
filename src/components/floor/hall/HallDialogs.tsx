@@ -20,7 +20,7 @@ import { PickStamp } from '@/components/floor/provenance/PickStamp';
 
 export interface LogEntry extends Recorded {
   key: number; name: string; says: string;
-  status: 'sending' | 'recorded' | 'refused'; result?: string;
+  status: 'sending' | 'recorded' | 'refused' | 'unanswered'; result?: string;
 }
 
 export function RecordDialog({ e, d, hall, onJump, onClose }: { e: Entry; d: Docket; hall: FloorHall; onJump: (id: string) => void; onClose: () => void }) {
@@ -124,7 +124,7 @@ export function SessionDialog({ log, title, has, onJump, onClose }: { log: reado
     <HallDialog title="This session" onClose={onClose} testId="hall-session">
       <p>What you sent from the Hall of {title} since the page opened. It is recorded at once and cannot be undone. To change an answer, open it and press Answer again.</p>
       {log.length ? log.map((l) => (
-        <DialogEntry key={l.key} title={`${l.action} · ${l.name}`} meta={`${l.at.slice(11, 16)} UTC · ${l.status === 'recorded' ? 'Recorded' : l.status === 'refused' ? 'Refused' : 'Sending'}`}>
+        <DialogEntry key={l.key} title={`${l.action} · ${l.name}`} meta={`${l.at.slice(11, 16)} UTC · ${l.status === 'recorded' ? 'Recorded' : l.status === 'refused' ? 'Refused' : l.status === 'unanswered' ? 'No reply' : 'Sending'}`}>
           <p>{l.says}</p>
           {l.result ? <p>{l.result}</p> : null}
           {has(l.entryId) ? <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => onJump(l.entryId)}>Open record</button> : null}
