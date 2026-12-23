@@ -20,9 +20,10 @@ export interface Draft {
   again?: boolean;
 }
 
-export const newDraft = (e: Entry): Draft => ({
-  round: e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0, pick: '', note: '', mode: 'pick', marks: {}, notes: {}, hold: '', blind: false, link: false, speed: 1,
+export const newDraftAt = (round: number): Draft => ({
+  round, pick: '', note: '', mode: 'pick', marks: {}, notes: {}, hold: '', blind: false, link: false, speed: 1,
 });
+export const newDraft = (e: Entry): Draft => newDraftAt(e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0);
 
 export interface ReplyPlan {
   /** The button's words. */
