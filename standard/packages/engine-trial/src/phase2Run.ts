@@ -132,13 +132,6 @@ export interface OpenedReferences {
   committedDifferences: Measured<string[]>;
 }
 
-/**
- * How the world folder's reference index differs from the committed copy; empty when every entry is equal field by
- * field (id, file, sha256, pose, camera cell, submitted and resident counts, draw hash, holes and terrain entities),
- * with the same catalog, policy and size. The `.bin` files and the index live outside git, so
- * this is what binds them to the commit: a reference regenerated or edited after the copy was committed is named here.
- * At most ten differences are listed, then a count.
- */
 /** Every field of a reference entry but its id, with the name a difference is reported under. */
 const ENTRY_FIELDS: readonly (readonly [keyof ReferenceEntry, string])[] = [
   ['sha256', 'sha256'], ['drawHash', 'draw hash'], ['pose', 'pose'], ['file', 'file'], ['cameraCell', 'camera cell'], ['submitted', 'submitted counts'],
@@ -148,6 +141,13 @@ const ENTRY_FIELDS: readonly (readonly [keyof ReferenceEntry, string])[] = [
 const canonical = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) => (typeof x === 'object' && x !== null && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
 
+/**
+ * How the world folder's reference index differs from the committed copy; empty when every entry is equal field by
+ * field (id, file, sha256, pose, camera cell, submitted and resident counts, draw hash, holes and terrain entities),
+ * with the same catalog, policy and size. The `.bin` files and the index live outside git, so
+ * this is what binds them to the commit: a reference regenerated or edited after the copy was committed is named here.
+ * At most ten differences are listed, then a count.
+ */
 export function indexDifferences(
   world: Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size' | 'entries'>, committed: Partial<Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size' | 'entries'>>,
 ): string[] {

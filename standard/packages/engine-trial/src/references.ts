@@ -235,8 +235,9 @@ export interface ReferenceRig {
   close(): Promise<void>;
 }
 
-/** One runtime over the world with the reference settings; the camera moves from shot to shot as in a traversal. */
 /**
+ * One runtime over the world with the reference settings; the camera moves from shot to shot as in a traversal.
+ *
  * `partialCook`: the world is a partial cook (a pilot): the coverage verifier's `uncooked-terrain` cells, which the
  * catalog gives no terrain below the root, are counted in the observation instead of failing the shot; every other
  * problem still fails it.

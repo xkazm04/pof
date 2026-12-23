@@ -266,8 +266,9 @@ function pixelCounts(ids: Uint32Array): Map<number, number> {
 
 const pct = (f: number): string => `${(f * 100).toFixed(4)} %`;
 
-/** Compares `got` with `reference` (same size, or it throws); `terrainIds` are the reference entry's terrain entities. */
 /**
+ * Compares `got` with `reference` (same size, or it throws); `terrainIds` are the reference entry's terrain entities.
+ *
  * `o.partialCook`: the world is a partial cook (a pilot), where terrain the catalog does not hold leaves background
  * inside the view in the reference too. A terrain-hole pixel of the capture that is background in the reference as well
  * is then the cook's, not a crack: it is counted in `sharedTerrainHoles` and a note, and only the rest fail. Without it
