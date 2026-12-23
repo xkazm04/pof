@@ -1,5 +1,6 @@
 import { type ToolDef, reqStr, optStr, gameIdArg, EXAMPLE_GAME, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.js';
+import { PRODUCTION_PARTS, productionPart, type ProductionPart } from './productionParts.js';
 import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type OwnerRead } from './turn.js';
 
 /**
@@ -25,6 +26,8 @@ import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type
 // ── Mirrors (guarded by status.test.ts) ────────────────────────────────────────────────────────────────
 
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
+const isProductionPart = (part: string): part is ProductionPart => (PRODUCTION_PARTS as readonly string[]).includes(part);
+
 export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe', 'finishThought', 'setStructure', 'setLore', 'setSurvey', 'setRecords', 'removeRecords'] as const;
 /** The Floor Plan v2 document ops whose payload rides in one object field (`lore`, `survey`), spread into the body. */
 export const FLOOR_DOC_FIELDS = { setLore: 'lore', setSurvey: 'survey' } as const;
@@ -325,7 +328,7 @@ What the game is made of (items, enemies, levels, tracks: whatever it has) goes 
 - Read first with \`poof_records_get\`; update when the game changes. \`{ op: "removeRecords", collection, ids | all: true, reason }\` takes out what the game dropped.
 
 ## Production
-\`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
+\`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. To change one thing: read the part (\`poof_status_get { part }\`), change it, write the whole part back with \`basedOn: { <part>: mark }\`. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
 - \`acts\`: the story spine in play order, \`[{ id: "prologue", label, minutes?, summary?, beats: [{ label, state, note? }] }]\`: every quest or story beat of the act. Bosses are characters; static canon stays in the docs.
 - \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
 - \`inventory\`: things you only count (what has data or files is a record), \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
@@ -496,6 +499,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
       + '{ id, name, kind: currency|source|sink|converter|flow, state: done|partial|proposed|todo|na, mode?, into?, from? (a currency id of this list), decision?, value? (only when a source states one), valueNote?, valueSource?, stateNote?, rungs?, quote (the sentence it is read from), source (where that sentence lives) }.',
     items: { type: 'object', properties: { id: STR, name: STR, kind: { type: 'string', enum: ['currency', 'source', 'sink', 'converter', 'flow'] }, state: { type: 'string', enum: ['done', 'partial', 'proposed', 'todo', 'na'] }, quote: STR, source: STR }, required: ['id', 'name', 'kind', 'state', 'quote', 'source'] },
   },
+  basedOn: { type: 'object', description: 'setProduction: { <part>: mark } from poof_status_get { part }. A part changed since is refused (409), nothing written.' },
   achievements: {
     type: 'object',
     description: 'setProduction: the game\'s achievements (replaces the stored part), written when the game has an achievements file or a decision plans them: '
@@ -546,12 +550,14 @@ export const STATUS_TOOLS: ToolDef[] = [
       'Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), '
       + 'every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. '
       + 'Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; '
-      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
+      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
     inputSchema: obj({
       gameId: GAME_ID, dimension: DIMENSION, thought: { type: 'string', description: 'A thought id (t-<8 hex>).' },
       state: { type: 'string', enum: [...DECISION_STATES], description: 'Only decisions in this state.' },
       area: { type: 'string', enum: [...AREA_IDS], description: 'Only decisions of this area.' },
-      part: { type: 'string', enum: [...STATUS_PARTS] },
+      part: { type: 'string', enum: [...STATUS_PARTS, ...PRODUCTION_PARTS] },
+      id: { type: 'string', description: 'With a production part: only the entry with this id.' },
+      from: { type: 'integer', minimum: 0, description: 'With a production part: where the page starts (the answer\'s `next`).' },
     }, ['gameId']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);
@@ -564,9 +570,12 @@ export const STATUS_TOOLS: ToolDef[] = [
       if (dimension !== undefined && !DIMENSION_ID.test(dimension)) throw new Error(`"dimension" must be a decision id like "vision.pitch"; got "${dimension}"`);
       const state = optStr(args, 'state');
       const area = optStr(args, 'area');
-      const part = args.part === undefined ? undefined : oneOf(args, 'part', STATUS_PARTS);
+      const part = args.part === undefined ? undefined : oneOf(args, 'part', [...STATUS_PARTS, ...PRODUCTION_PARTS] as const);
       const snap = await pof.get(statusPaths.snapshot(gameId));
       if (dimension) return decisionDetail(snap, dimension);
+      if (part && isProductionPart(part)) {
+        return productionPart(snap, gameId, part, { id: optStr(args, 'id'), ...(typeof args.from === 'number' ? { from: args.from } : {}) });
+      }
       if (part) return statusPart(snap, part);
       if (state || area) return decisionRows(snap, { ...(state ? { state } : {}), ...(area ? { area } : {}) });
       // The turn read says what the owner did; a failed read is a line of `next`, not a failed turn.
@@ -595,7 +604,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
       + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; '
-      + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
+      + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures); '

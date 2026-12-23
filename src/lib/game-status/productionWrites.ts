@@ -6,7 +6,8 @@
  *  - `setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, by? }`: each part given
  *    replaces that part whole; parts left out keep what is stored (`economy`: the ledger's items beside the decision
  *    cards, each quoting its sentence; `achievements`: the game's achievements with their stages). The result is validated as one (every act a character or an item names must exist). Writing
- *    the same production again changes nothing and appends no history. The answer's `notProven` lists what the given
+ *    the same production again changes nothing and appends no history. `basedOn { <part>: mark }` refuses a part
+ *    changed since it was read, and `removed` says what the parts given no longer hold (`./productionGuard`). The answer's `notProven` lists what the given
  *    parts report done (beats, coverage items, inventory items, achievements built) with no `proof` that stands.
  *  - `logWork { id?, title?, state, room?, note?, by?, thoughtId? }`: start or plan a run (no id: a new one, `title`
  *    required) or move one (`id`); `thoughtId` links the run to the owner's thought it works (`writeWork` is the same
@@ -24,6 +25,7 @@ import {
   type AchievementsPart, type EconomyEntry, type InventoryGroup, type ProductionAct, type ProductionCharacter, type TechMetric,
   type WorkState,
 } from '@pof-std/contracts';
+import { removedBy, staleParts } from './productionGuard';
 import { PRODUCTION_PARTS as PARTS, PRODUCTION_REQUIRED, readStoredProduction, type StoredProduction } from './productionRead';
 import { achievementProof, fileReader, partProof, type ProofRead } from './proof';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
@@ -36,6 +38,8 @@ export interface ProductionInput {
   metrics?: TechMetric[];
   economy?: EconomyEntry[];
   achievements?: AchievementsPart;
+  /** `{ <part>: mark }`: the version each given part was read at. */
+  basedOn?: Record<string, string>;
   by?: string;
 }
 
@@ -95,6 +99,8 @@ function storeBody(db: Database.Database, gameId: string, json: string, who: str
 
 export interface ProductionWriteResult {
   changed: string[]; historyId?: number;
+  /** What the parts given here no longer hold (ids and names, with a count). */
+  removed?: string;
   /** What the parts given here report done, or built, that no readable file shows. */
   notProven?: string;
 }
@@ -131,6 +137,8 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const who = byOf(input.by);
     const read = readBody(db, gameId), { old, base } = read;
     refuseWhole(read, given);
+    const stale = staleParts(input.basedOn, given, read.stored.production);
+    if (stale) refuse(stale.error, stale.status);
     const next = { ...base, ...Object.fromEntries(given.map((k) => [k, input[k]])) };
     const { body, json } = validated(read, next, given);
     checkAssets(db, gameId, body);
@@ -147,7 +155,7 @@ export function setProduction(gameId: string, input: ProductionInput, opts: Writ
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'production-set', what: `Production set: ${changed.length ? changed.join(', ') : 'unchanged parts rewritten'} (${counts})`,
     });
-    return { value: { changed, historyId, ...gaps() }, changed: true };
+    return { value: { changed, historyId, ...removedBy(given, read.stored.production, body), ...gaps() }, changed: true };
   });
 }
 

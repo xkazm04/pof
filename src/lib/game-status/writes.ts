@@ -628,7 +628,7 @@ const blocksWord = (n: number) => `${n} block${n === 1 ? '' : 's'}`;
  * validated by the contract's schemas (a refusal carries the zod path and message); every `{ asset }` image must be an
  * imported asset of this game. Writing the same view again changes nothing and appends no history.
  */
-export interface ViewWriteResult { target: string; cleared: boolean; historyId?: number }
+export interface ViewWriteResult { target: string; cleared: boolean; historyId?: number; removed?: string }
 
 export function setView(gameId: string, input: ViewInput, opts: WriteOpts = {}): WriteResult<ViewWriteResult> {
   return run<ViewWriteResult>(gameId, opts, (db, at) => {
@@ -670,7 +670,9 @@ export function setView(gameId: string, input: ViewInput, opts: WriteOpts = {}):
     touchMeta(db, gameId, at);
     const parts = [room ? `room ${blocksWord(room.length)}` : '', hall ? `hall ${blocksWord(hall.length)}` : ''].filter(Boolean).join(', ');
     const historyId = appendHistory(db, gameId, at, { who, kind: 'view-set', dimension, what: `View set: ${label} (${parts})` });
-    return { value: { target, cleared: false, historyId }, changed: true };
+    const lost = [old?.room_json && !roomJson ? 'room' : '', old?.hall_json && !hallJson ? 'hall' : ''].filter(Boolean);
+    const removed = lost.length ? `the ${lost.join(' and ')} view of ${label}: setView replaces both, give what should stay` : undefined;
+    return { value: { target, cleared: false, historyId, ...(removed ? { removed } : {}) }, changed: true };
   });
 }
 
