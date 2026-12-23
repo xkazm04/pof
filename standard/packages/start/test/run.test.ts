@@ -104,6 +104,15 @@ describe('poof-start exit codes', () => {
     expect((await runStart([READY, '--starters', starters, '--dir', file, '--no-play'], harness().deps)).code).toBe(EXIT.targetRefused);
   });
 
+  it('4: a folder that cannot be written is a plain message, not a crash', async () => {
+    const file = join(root, 'in-the-way');
+    writeFileSync(file, 'x');
+    const h = harness();
+    expect((await runStart([READY, '--starters', starters, '--dir', join(file, 'game')], h.deps)).code).toBe(EXIT.targetRefused);
+    expect(h.err.join('\n')).toMatch(/could not write the game folder .*in-the-way/);
+    expect(h.plays).toEqual([]);
+  });
+
   it('4: refuses a folder inside the Poof copy that holds the CLI, before writing', async () => {
     const inside = join(STANDARD_DIR, 'packages', 'start', 'test', `.never-${process.pid}`);
     const h = harness();

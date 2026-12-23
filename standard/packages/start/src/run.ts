@@ -81,7 +81,12 @@ export async function runStart(argv: readonly string[], deps: StartDeps): Promis
     err(`poof-start: ${planned.reason}`);
     return { code: EXIT.badStarters };
   }
-  writeScaffold(starterDir, target, planned.plan);
+  try {
+    writeScaffold(starterDir, target, planned.plan);
+  } catch (e) {
+    err(`poof-start: could not write the game folder ${target}: ${e instanceof Error ? e.message : String(e)}`);
+    return { code: EXIT.targetRefused };
+  }
   out(`poof-start: created "${title}" (${slug}) from the Poof ${starter.title} starter`);
 
   const git = initGameRepo(target, `Start ${title} from the Poof ${starter.title} starter`, deps.git ?? {});
