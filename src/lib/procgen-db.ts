@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db';
+import { parseJsonColumn } from '@/lib/db-utils';
 import type { ProcgenRun, ZoneGraphPin } from '@/types/procgen';
 import type { ZoneGraphParams } from '@/lib/world/zone-graph-generator';
 import {
@@ -87,7 +88,7 @@ function rowToPin(row: Record<string, unknown>): ZoneGraphPin {
   return {
     id: row.id as number,
     seed: row.seed as number,
-    params: JSON.parse(row.params as string) as ZoneGraphParams,
+    params: parseJsonColumn(row.params, {} as ZoneGraphParams, `zone_graph_pins ${row.id} params`),
     label: row.label as string,
     zoneCount: row.zone_count as number,
     topology: row.topology as string,

@@ -16,6 +16,7 @@
  * is the explicit, named `restoreCanonSeed()`.
  */
 import { getDb, getSetting, setSetting } from '@/lib/db';
+import { parseJsonColumn } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
@@ -198,7 +199,7 @@ export function rowToRule(row: Record<string, unknown>): ProjectRule {
     scope: row.scope as string,
     title: row.title as string,
     body: row.body as string,
-    refs: JSON.parse((row.refs as string) || '[]'),
+    refs: parseJsonColumn<string[]>(row.refs, [], `project_rules ${row.id} refs`),
   };
   // Only a NON-default profile is carried, so a PoF rule reads back exactly as it always did.
   const profile = row.profile as string | null | undefined;

@@ -12,6 +12,7 @@
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
+import { parseJsonColumn } from '@/lib/db-utils';
 import { listRules, syncGameRules, upsertRule } from '@/lib/project-rules-db';
 import { syncGameEntities, upsertEntity } from '@/lib/catalog-db';
 import { codeSeededEntities } from '@/lib/catalog/seed';
@@ -50,9 +51,13 @@ export const storedProposalId = (runId: string, proposalId: string) => `${runId}
 
 const COLUMNS = 'id, game_id, run_id, kind, payload_json, source_section, status, created_at, decided_at';
 
-/** Column row → StoredIntakeProposal. Pure (exported for unit test). */
+/**
+ * Column row → StoredIntakeProposal (exported for unit test). A payload that can not be read leaves a
+ * proposal with no rule and no entity: it stays in the list and can be rejected, and an accept is
+ * refused by the re-check in {@link decideProposal}.
+ */
 export function rowToProposal(row: Record<string, unknown>): StoredIntakeProposal {
-  const payload = JSON.parse(row.payload_json as string) as IntakeProposal;
+  const payload = parseJsonColumn(row.payload_json, {} as IntakeProposal, `game_intake_proposals ${row.id} payload_json`);
   const decidedAt = row.decided_at as string | null;
   return {
     ...payload,

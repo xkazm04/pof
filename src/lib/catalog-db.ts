@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import { getDb, prepareCached } from '@/lib/db';
+import { readJsonCell } from '@/lib/db-utils';
 import { logger } from '@/lib/logger';
 import { jsonUnsafeKeys } from '@/lib/catalog/entityPayload';
 import type { LifecycleRecord, LifecycleState, StoredCatalogEntity, TestResult } from '@/lib/catalog/types';
@@ -175,10 +176,8 @@ const ENTITY_COLUMNS = 'catalog_id, entity_id, data, source, created_at, updated
 export function rowToEntity(row: Record<string, unknown>): PersistedCatalogEntity {
   const catalogId = row.catalog_id as string;
   const entityId = row.entity_id as string;
-  let entity: StoredCatalogEntity;
-  try {
-    entity = JSON.parse((row.data as string) || '{}') as StoredCatalogEntity;
-  } catch {
+  let entity = readJsonCell(row.data || '{}', false) as StoredCatalogEntity | null;
+  if (!entity) {
     // A corrupt payload must not read as "no entity" — that is the exemption hole again.
     // Surface a minimal, obviously-degraded record instead of dropping the row.
     logger.error(`catalog_entities: unparseable data for ${catalogId}/${entityId}`);

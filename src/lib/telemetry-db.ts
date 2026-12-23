@@ -1,4 +1,5 @@
 import { getDb } from './db';
+import { parseJsonColumn } from './db-utils';
 import {
   normalizeProjectId,
   isInProjectScope,
@@ -227,8 +228,8 @@ function rowToSnapshot(row: Record<string, unknown>): TelemetrySnapshot {
     id: row.id as string,
     scannedAt: row.scanned_at as string,
     projectPath: row.project_path as string,
-    signals: JSON.parse((row.signals as string) || '{}'),
-    detectedPatterns: JSON.parse((row.detected_patterns as string) || '[]'),
+    signals: parseJsonColumn(row.signals, {} as TelemetrySignals, `telemetry_snapshots ${row.id} signals`),
+    detectedPatterns: parseJsonColumn<PatternDetection[]>(row.detected_patterns, [], `telemetry_snapshots ${row.id} detected_patterns`),
   };
 }
 
@@ -239,9 +240,10 @@ function rowToSuggestion(row: Record<string, unknown>): GenreEvolutionSuggestion
     label: row.label as string,
     description: (row.description as string) || '',
     confidence: (row.confidence as number) || 0,
-    patterns: JSON.parse((row.patterns as string) || '[]'),
+    patterns: parseJsonColumn<PatternDetection[]>(row.patterns, [], `genre_suggestions ${row.id} patterns`),
     status: row.status as GenreEvolutionSuggestion['status'],
-    proposedChanges: JSON.parse((row.proposed_changes as string) || '{}'),
+    proposedChanges: parseJsonColumn<GenreEvolutionSuggestion['proposedChanges']>(
+      row.proposed_changes, { prioritize: [], deprioritize: [], add: [] }, `genre_suggestions ${row.id} proposed_changes`),
     createdAt: row.created_at as string,
     resolvedAt: (row.resolved_at as string) || null,
   };

@@ -31,6 +31,7 @@
  */
 
 import { getDb } from './db';
+import { parseJsonColumn } from './db-utils';
 import { crashSignature, signatureFingerprint } from './crash-analyzer/crash-signature';
 import { CRASH_HISTORY_LIMITS } from '@/types/crash-analyzer';
 import type {
@@ -132,18 +133,10 @@ export interface CrashSighting {
   fingerprint: string;
 }
 
-function parseJson<T>(text: string, fallback: T): T {
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    // A row whose JSON no longer parses is corrupt, not fatal — the crash's own
-    // identity fields are still readable and worth showing.
-    return fallback;
-  }
-}
-
 function rowToSighting(row: CrashHistoryRow): CrashSighting {
-  const callstack = parseJson<CallstackFrame[]>(row.callstack_json, []);
+  // A row whose JSON no longer parses is corrupt, not fatal: the crash's own identity fields are
+  // still readable and worth showing.
+  const callstack = parseJsonColumn<CallstackFrame[]>(row.callstack_json, [], `crash_history ${row.id} callstack_json`);
   const report: CrashReport = {
     id: row.crash_id,
     timestamp: row.last_seen_at,
@@ -152,10 +145,10 @@ function rowToSighting(row: CrashHistoryRow): CrashSighting {
     errorMessage: row.error_message,
     callstack,
     culpritFrame: callstack.find((f) => f.isCrashOrigin) ?? null,
-    machineState: parseJson<MachineState>(row.machine_json, {
+    machineState: parseJsonColumn<MachineState>(row.machine_json, {
       platform: 'Unknown', cpuBrand: 'Unknown', gpuBrand: 'Unknown', ramMB: 0,
       osVersion: 'Unknown', engineVersion: 'Unknown', buildConfig: 'Development', isEditor: true,
-    }),
+    }, `crash_history ${row.id} machine_json`),
     crashDir: row.crash_dir,
     mappedModule: row.mapped_module,
     rawLog: row.raw_log,

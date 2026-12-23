@@ -1,4 +1,5 @@
 import { getDb } from './db';
+import { parseJsonColumn } from './db-utils';
 
 // ── Visual verification records (folder-04 §5 / Phase 2a) ──
 // Persists the verdict of each agentic screenshot+Gemini HUD check so the
@@ -54,7 +55,7 @@ function rowTo(row: Record<string, unknown>): VisualVerificationRow {
     screenshotPath: row.screenshot_path as string,
     verdict: row.verdict as 'pass' | 'fail',
     anyEmpty: !!row.any_empty,
-    elements: JSON.parse((row.elements as string) || '[]'),
+    elements: parseJsonColumn<string[]>(row.elements, [], `visual_verifications ${row.id} elements`),
     notes: row.notes as string,
     createdAt: row.created_at as string,
   };

@@ -1,5 +1,5 @@
 import { getDb } from './db';
-import { buildUpdateQuery } from './db-utils';
+import { buildUpdateQuery, parseJsonColumn, readJsonCell } from './db-utils';
 import { summarizeScenarios, RUN_HISTORY_LIMIT } from '@/types/ai-testing';
 import { scenarioDefinitionHash } from '@/lib/ai-testing/run-trend';
 import type {
@@ -106,16 +106,23 @@ interface ScenarioRow {
 
 // ── Helpers ──
 
+/**
+ * A scenario whose stimuli or expected actions can not be read is an `error`, not an empty test: an
+ * empty one could be run and pass.
+ */
 function rowToScenario(row: ScenarioRow): TestScenario {
+  const damaged = (['stimuli', 'expected_actions'] as const).filter((c) => row[c] && !readJsonCell(row[c], true));
   return {
     id: row.id,
     suiteId: row.suite_id,
     name: row.name,
     description: row.description,
-    stimuli: JSON.parse(row.stimuli || '[]') as MockStimulus[],
-    expectedActions: JSON.parse(row.expected_actions || '[]') as ExpectedAction[],
-    status: row.status as ScenarioStatus,
-    lastRunOutput: row.last_run_output,
+    stimuli: parseJsonColumn<MockStimulus[]>(row.stimuli, [], `ai_test_scenarios ${row.id} stimuli`),
+    expectedActions: parseJsonColumn<ExpectedAction[]>(row.expected_actions, [], `ai_test_scenarios ${row.id} expected_actions`),
+    status: damaged.length > 0 ? 'error' : (row.status as ScenarioStatus),
+    lastRunOutput: damaged.length > 0
+      ? `The stored ${damaged.join(' and ').replace('expected_actions', 'expected actions')} can not be read. Enter them again to use this scenario.`
+      : row.last_run_output,
     lastRunAt: row.last_run_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
