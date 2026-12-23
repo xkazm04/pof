@@ -101,4 +101,5 @@ for (const t of targets) {
   }
 }
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 1));
-console.log(`\nGENERATED ${manifest.length} images -> ${manifestPath}${styleApplied ? ` (project style: "${styleApplied}")` : ''}`);
+console.log(`\nGENERATED ${manifest.length} of ${targets.length} images -> ${manifestPath}${styleApplied ? ` (project style: "${styleApplied}")` : ''}`);
+if (manifest.length < targets.length) process.exitCode = 1;
