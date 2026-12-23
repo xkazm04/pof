@@ -34,6 +34,7 @@ import { chooseGame } from './shell/currentGame';
 import { useGameTabs } from './shell/games';
 import { navigate, navigateBack, navigateUp, parentOf, useFloorAt } from './shell/route';
 import { useFloorData } from './shell/sources';
+import { useTrouble } from './shell/useTrouble';
 import { prefetchRoom } from './data/prefetch';
 import { useShellKeys } from './shell/useShellKeys';
 import { buildPlanModel } from './plan/model';
@@ -95,14 +96,17 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [reveal, setReveal] = useState<{ room: string; style: CSSProperties } | null>(null);
 
   const ok = picked?.ok ? picked : null;
-  const theme = ok?.theme ?? null;
+  const trouble = useTrouble(gameId);
+  // A theme file that can not be used is named, and the page wears the normal look.
+  const themeProblem = trouble.theme ?? ok?.themeError ?? null;
+  const theme = themeProblem ? null : ok?.theme ?? null;
   const loaded = !!ok;
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     return loaded ? applyTheme(themeOn ? theme : null, el) : applyPaint(gameId, el);
   }, [theme, themeOn, loaded, gameId]);
-  useEffect(() => { if (ok?.mode === 'api' && !ok.themeError) rememberPaint(gameId, ok.theme); }, [ok, gameId]);
+  useEffect(() => { if (ok?.mode === 'api') rememberPaint(gameId, theme); }, [ok, theme, gameId]);
   // On the plan itself: a refresh that changed only the theme or the source keeps the model, and so the plan's props.
   const l0 = ok?.l0 ?? null;
   const model = useMemo(() => (l0 ? buildPlanModel(l0) : null), [l0]);
@@ -311,7 +315,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
       <div className={styles.body}>
         <Thoughts key={gameId} handle={thoughts} gameId={gameId} title={ok?.l0.meta.title ?? title} demo={ok?.mode === 'fixture'}
           room={at.layer === 'room' || at.layer === 'item' ? at.room : undefined} />
-        <PageNotice sample={ok?.mode === 'fixture'} />
+        <PageNotice sample={ok?.mode === 'fixture'} stale={ok ? trouble.stale : null} theme={ok ? themeProblem : null} onRetry={trouble.retry} />
         <div className={styles.main}>
           {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}
           {picked && !picked.ok && <FloorError title={title} error={picked.error} onRetry={onRetry} />}

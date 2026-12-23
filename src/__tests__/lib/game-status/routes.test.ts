@@ -122,6 +122,8 @@ describe('project status routes', () => {
     const r = await streamGET(req('/stream'), ctx());
     expect(r.headers.get('content-type')).toBe('text/event-stream');
     const reader = r.body!.getReader();
+    // The first frame says at once that the line is open.
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe(': open\n\n');
     await writePOST(req('/write', { op: 'setMeta', phase: 'production' }), ctx());
     const { value } = await reader.read();
     const frame = new TextDecoder().decode(value);

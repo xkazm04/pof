@@ -11,6 +11,9 @@
  *    answers 304 when the model did not change). When it did change the listeners of that game are told;
  *  - `verify`: never the cached value unless the server confirms it (the Hall: what waits for the owner is never guessed).
  *
+ * A read that fails never empties what is held; it is remembered (`failures`) until that model is read again, so the
+ * page can say that it may be old. A 404 is not such a failure: the model is gone, not unread.
+ *
  * Writes: `invalidate(gameId)` marks everything held for the game stale and voids the requests already in flight, so
  * an answer read before the write can never be served after it. The old value stays readable through `peek` (marked
  * `stale`) so a surface can keep its picture until the new one lands. A failed read is never cached.
@@ -27,11 +30,14 @@ export const FRESH_MS = 2000;
 export const MAX_ENTRIES = 240;
 
 /** What the transport answers: a new value with its tag, "unchanged since `tag`", or why it failed. */
-export type Fetched = { status: 'ok'; data: unknown; tag?: string } | { status: 'same' } | { status: 'error'; error: string };
+export type Fetched = { status: 'ok'; data: unknown; tag?: string } | { status: 'same' } | { status: 'error'; error: string; code?: number };
 export type Fetcher = (url: string, tag: string | undefined) => Promise<Fetched>;
 
 interface Flight { gen: number; tell: boolean; promise: Promise<Result<unknown, string>> }
-interface Entry { gameId: string; url: string; held?: { data: unknown }; tag?: string; checkedAt: number; stale: boolean; gen: number; flight?: Flight }
+interface Entry { gameId: string; url: string; held?: { data: unknown }; tag?: string; checkedAt: number; stale: boolean; gen: number; flight?: Flight; failed?: { error: string; at: number } }
+
+/** A model that could not be read: since when, and when it was last read (0 = never). */
+export interface ReadFailure { url: string; error: string; failedAt: number; checkedAt: number; held: boolean }
 
 export interface ReadOpts {
   /** Wait for the server's word even when a value is held. */
@@ -48,12 +54,23 @@ export interface FloorCache {
   invalidate(gameId?: string): void;
   /** Called with the url of a value that changed, or with nothing after an `invalidate`. */
   subscribe(gameId: string, cb: (url?: string) => void): () => void;
+  /** The game's models whose last read failed. */
+  failures(gameId: string): ReadFailure[];
+  /** Called when a model started to fail or was read again. */
+  subscribeFailures(gameId: string, cb: () => void): () => void;
 }
 
-export function createFloorCache(fetcher: Fetcher, now: () => number = Date.now, max = MAX_ENTRIES): FloorCache {
+export function createFloorCache(fetcher: Fetcher, now: () => number = () => Date.now(), max = MAX_ENTRIES): FloorCache {
   const entries = new Map<string, Entry>();
   const listeners = new Map<string, Set<(url?: string) => void>>();
   const tell = (gameId: string, url?: string) => { for (const cb of [...(listeners.get(gameId) ?? [])]) cb(url); };
+  const watchers = new Map<string, Set<() => void>>();
+  /** Keeps what the last answer said about an entry's health. */
+  function mark(e: Entry, got: Fetched): void {
+    const was = e.failed;
+    e.failed = got.status === 'error' && got.code !== 404 ? { error: got.error, at: was?.at ?? now() } : undefined;
+    if (!was !== !e.failed || was?.error !== e.failed?.error) for (const cb of [...(watchers.get(e.gameId) ?? [])]) cb();
+  }
 
   /** The entry, moved to the young end; the oldest idle ones leave past `max`. */
   function entryOf(gameId: string, url: string): Entry {
@@ -74,6 +91,9 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = Date.now,
       if (e.flight === flight) e.flight = undefined;
       // Invalidated while it was on the way: this answer may predate the write. Read again for whoever waits.
       if (e.gen !== flight.gen) return load(e, flight.tell);
+      // A first value that arrives after a failure is news to whoever went without it.
+      const missed = e.failed !== undefined && e.held === undefined;
+      mark(e, got);
       if (got.status === 'error') return { ok: false, error: got.error };
       if (got.status === 'same') {
         if (!e.held) return { ok: false, error: 'the server said "unchanged" for a value this page does not hold' };
@@ -83,7 +103,7 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = Date.now,
       const changed = e.held !== undefined && !(got.tag !== undefined && got.tag === e.tag);
       if (!changed && e.held) got = { ...got, data: e.held.data };
       e.held = { data: got.data }; e.tag = got.tag; e.checkedAt = now(); e.stale = false;
-      if (changed && flight.tell) tell(e.gameId, e.url);
+      if ((changed || missed) && flight.tell) tell(e.gameId, e.url);
       return { ok: true, data: got.data };
     })();
     e.flight = flight;
@@ -109,6 +129,17 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = Date.now,
     subscribe(gameId, cb) {
       const set = listeners.get(gameId) ?? new Set();
       listeners.set(gameId, set);
+      set.add(cb);
+      return () => { set.delete(cb); };
+    },
+    failures(gameId) {
+      const out: ReadFailure[] = [];
+      for (const e of entries.values()) if (e.gameId === gameId && e.failed) out.push({ url: e.url, error: e.failed.error, failedAt: e.failed.at, checkedAt: e.checkedAt, held: e.held !== undefined });
+      return out;
+    },
+    subscribeFailures(gameId, cb) {
+      const set = watchers.get(gameId) ?? new Set();
+      watchers.set(gameId, set);
       set.add(cb);
       return () => { set.delete(cb); };
     },

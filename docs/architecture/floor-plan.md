@@ -117,6 +117,13 @@ After a successful write call `invalidateFloor(gameId)`. A surface starts from `
 of `source`, and keeps what it shows when a background check fails. A room keeps each part it already has the same way
 (`rooms/useRoomData.ts`); with nothing to keep it says that the read failed, with **Try again**, never that the room is empty.
 
+**The page says when it could not refresh.** A failed refresh never empties the page and never passes as current. The
+cache remembers each model whose last read failed, `data/live.ts` reports a broken stream (`data/health.ts`), and
+`shell/useTrouble.ts` puts one line in the band under the header (`shell/PageNotice.tsx`) once that has lasted 5 s:
+that the facts may be old, since when, why, and **Try again**. It asks again by itself (2 s, doubling to 60 s, not
+while hidden) and at once when the browser comes online or the tab returns; a read that works takes the line away. A
+theme file that can not be used (`pof.theme.json`) is named in the same band and the page wears the normal look.
+
 **New things appear by themselves.** Every write that changes what a floor route answers tells the page after it
 committed (`publishStatusChanged`, `lib/game-status/events.ts`): the status writes, the Decision Studio (also when a
 council run it started ends and lands as a round) and the voice stores (`lib/voice/announce.ts`). A write that changed

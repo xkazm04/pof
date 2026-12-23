@@ -51,6 +51,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
         if (closed) return;
         try { controller.enqueue(encoder.encode(frame)); } catch { cleanup(); }
       };
+      // A first frame at once, so the page hears that the line is open before the first heartbeat.
+      write(': open\n\n');
       const send = (ev: StatusChangedEvent) => write(`id: ${ev.seq}\ndata: ${JSON.stringify(ev)}\n\n`);
       const offs = [subscribeStatus(gameId, after, send), ...otherIds(gameId).map((id) => subscribeStatus(id, lastStatusSeq(id), send))];
       unsubscribe = () => { for (const off of offs) off(); };

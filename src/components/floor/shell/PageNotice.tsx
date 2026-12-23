@@ -1,13 +1,29 @@
 'use client';
 
 /**
- * What is true of the whole page, said once, in a band under the header: that it shows sample data. The region is
- * always mounted, so a screen reader is told once when a line arrives.
+ * What is true of the whole page, said once, in a band under the header: that it shows sample data, that its facts may
+ * be old (`./useTrouble`), or that the game's theme file can not be used. The region is always mounted, so a screen
+ * reader is told once when a line arrives.
  */
 import s from './PageNotice.module.css';
 import { withoutSample } from './sample';
+import type { Trouble } from './useTrouble';
 
-export function PageNotice({ sample }: { sample: boolean }) {
+/** The time of day, with the date when it was not today. */
+export function sinceWords(at: number, now = Date.now()): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
+export interface PageNoticeProps {
+  sample: boolean;
+  stale?: Trouble['stale'];
+  theme?: string | null;
+  onRetry?: () => void;
+}
+
+export function PageNotice({ sample, stale, theme, onRetry }: PageNoticeProps) {
   return (
     <div className={s.band} role="status" data-role="page-notice">
       {sample && (
@@ -16,6 +32,13 @@ export function PageNotice({ sample }: { sample: boolean }) {
           <a className={s.action} href={typeof window === 'undefined' ? '/' : withoutSample(window.location.href)}>Show my game</a>
         </>
       )}
+      {stale && (
+        <>
+          <p className={s.line} data-role="stale-line">These facts may be old, not refreshed since {sinceWords(stale.since)}: {stale.why}.</p>
+          <button type="button" className={s.action} onClick={onRetry}>Try again</button>
+        </>
+      )}
+      {theme && <p className={s.line} data-role="theme-line">The game{'\u2019'}s own look is off, Poof shows its normal one. {theme}</p>}
     </div>
   );
 }

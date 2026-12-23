@@ -73,7 +73,7 @@ async function getModel(url: string, tag: string | undefined): Promise<Fetched> 
     if (res.status === 304) return { status: 'same' };
     let body: ApiResponse<unknown> | null = null;
     try { body = (await res.json()) as ApiResponse<unknown>; } catch { /* reported with the status below */ }
-    if (!body?.success) return { status: 'error', error: (body && 'error' in body && body.error) || `Request failed (HTTP ${res.status})` };
+    if (!body?.success) return { status: 'error', code: res.status, error: (body && 'error' in body && body.error) || `Request failed (HTTP ${res.status})` };
     const etag = res.headers?.get('etag') ?? undefined;
     return { status: 'ok', data: body.data, ...(etag ? { tag: etag } : {}) };
   } catch (e) {
@@ -92,6 +92,10 @@ export const invalidateFloor = (gameId?: string): void => cache.invalidate(gameI
 export const refreshFloor = (gameId: string, urls: readonly string[]): void => { for (const url of urls) void cache.read(gameId, url, { refresh: true }); };
 /** Called with the url of a model that changed on the server, or with nothing after an invalidation. */
 export const subscribeFloor = (gameId: string, cb: (url?: string) => void): (() => void) => cache.subscribe(gameId, cb);
+
+/** The game's models whose last read failed, and when that changes. */
+export const readFailures = (gameId: string) => cache.failures(gameId);
+export const subscribeFailures = (gameId: string, cb: () => void): (() => void) => cache.subscribeFailures(gameId, cb);
 
 const directoryOf = (g: string) => read<FloorDirectory>(g, floorRoutes.directory(g));
 

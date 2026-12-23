@@ -37,7 +37,9 @@ Each module creates its own tables on first use:
 
 ### Rules for reading and writing
 
-- A write that touches several rows is one transaction. An event goes out after the commit.
+- A write that touches several rows is one transaction. An event goes out after the commit: a write that changes what
+  the Floor Plan shows publishes `status.changed` for the game (`publishStatusChanged`), and one that changed nothing
+  stays quiet.
 - **A JSON column is parsed with a guard** (`readJsonCell`, or a zod schema). A damaged row keeps its place in the list by its
   id; it never empties the page.
 - **An unreadable store is not an empty one**: say so ([floor-plan.md](floor-plan.md), "A store that fails").
