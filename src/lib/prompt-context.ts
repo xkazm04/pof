@@ -441,7 +441,7 @@ export function buildProjectContextHeader(
     if (tripwire) header += `\n\n${tripwire}`;
   }
 
-  const knownAssets = formatKnownAssets(opts.knownAssetDomains ?? []);
+  const knownAssets = formatKnownAssets(opts.knownAssetDomains ?? [], getModuleName(ctx.projectName));
   if (knownAssets) header += `\n\n${knownAssets}`;
 
   // Recover the module's authored KnowledgeTips (best-practice + feasibility) into

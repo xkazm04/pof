@@ -225,6 +225,19 @@ describe('golden rail — CLI task prompts', () => {
   }
 });
 
+describe("a prompt names the open project's own module", () => {
+  /** PoF's module as a source folder, a class path, a log file or "the PoF module". */
+  const POF_MODULE = /[^\s`"']*(?:Source|\/Script|Saved\/Logs)\/PoF\b[^\s`"']*|\bthe PoF module\b/g;
+  const OTHER: ProjectContext = { projectName: 'Did', projectPath: 'C:\\proj\\Did', ueVersion: '5.8.0' };
+
+  // The feature-fix fixture's own input names files under Source/PoF.
+  for (const [type, make] of (Object.entries(TASK_CASES) as [CLITaskType, () => CLITask][]).filter(([t]) => t !== 'feature-fix')) {
+    it(`task: ${type}`, () => {
+      expect(buildTaskPrompt(make(), OTHER).match(POF_MODULE) ?? []).toEqual([]);
+    });
+  }
+});
+
 describe('golden rail — checklist run under an A/B variant', () => {
   /** The same checklist task, but dispatched having been served a real variant. */
   const experimental = (): CLITask => ({

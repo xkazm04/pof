@@ -1,6 +1,7 @@
 import type { AbilityRef } from '@/lib/ability/logic-prompts';
 import type { EditorEffect, TagRule } from '@/lib/ability/spec';
 import { cppFloat } from '@/lib/genome/codegen';
+import { pathsForModule, POF_MODULE } from '@/lib/knowledge/module-paths';
 
 const POLICY: Record<EditorEffect['duration'], string> = {
   instant: 'Instant',
@@ -61,6 +62,8 @@ export function buildGenerateAbilityBundlePrompt(
   effects: EditorEffect[],
   tagRules: TagRule[],
   scalars?: GenerateScalars,
+  /** The open project's module: its source folder, class paths and log. */
+  moduleName: string = POF_MODULE,
 ): string {
   const effectList = effects.length
     ? effects.map(describeEffect).join('\n')
@@ -80,7 +83,7 @@ export function buildGenerateAbilityBundlePrompt(
     ? `\nCanonical damage (authoritative, from the catalog entity): **${scalars.damage}**. The primary damaging effect's Health modifier MUST equal \`-${scalars.damage}\`; reconcile any spec drift to this value.`
     : '';
 
-  return [
+  return pathsForModule([
     `Generate the C++ bundle for the ability "${ability.name}" (gameplay tag ${ability.tag || 'Ability'}, ${ability.category}/${ability.element}/${ability.tier}): its GameplayEffects AND the ability that applies them.`,
     damageNote,
     '',
@@ -114,5 +117,5 @@ export function buildGenerateAbilityBundlePrompt(
     '12. Merge `Source/PoF/AbilitySystem/Effects/Generated/manifest.json` (create with `{ "abilities": [] }` if absent): upsert THIS ability keyed by `name` — `{ "name": "<AbilityName>", "gameplayTag": "<ability tag>", "abilityClass": "/Script/PoF.GA_Gen_<AbilityName>", "effectClasses": ["/Script/PoF.GE_Gen_<AbilityName>_<EffectName>", …] }`. Preserve any other abilities already in the file.',
     '13. After the build succeeds, run `Content/Python/seed_generated_abilities.py` via the FULL editor headless — `& "<UnrealEditor-Cmd.exe>" "<the .uproject>" -run=pythonscript -script="<abs path to the script>" -unattended -nopause -abslog="<a log path>"`. It reads the manifest and writes `/Game/Abilities/Generated/DT_GeneratedAbilities`. Judge success by the log line `[seed_generated_abilities] Saved … N rows` (ignore a non-zero exit from the benign shutdown crash).',
     '14. Report the manifest entry written and the row count the seeder saved.',
-  ].join('\n');
+  ].join('\n'), moduleName);
 }

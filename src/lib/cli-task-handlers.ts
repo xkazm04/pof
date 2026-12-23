@@ -26,6 +26,7 @@ import { getRecipe, STEP_TO_LIFECYCLE, PROMPT_VERSION } from '@/lib/catalog/reci
 import { trackLabel, trackHint } from '@/lib/pipeline/tracks';
 import { buildAbilitySpecDraftPrompt } from '@/lib/ability/logic-prompts';
 import { buildGenerateAbilityBundlePrompt } from '@/lib/ability/effect-codegen-prompt';
+import { pathsForModule } from '@/lib/knowledge/module-paths';
 import { buildRunTestsPrompt, buildMockStimuliPrompt } from '@/lib/prompts/ai-testing';
 import { aiTestReportDir } from '@/lib/ai-testing/test-identity';
 import { MIXAMO_DOWNLOAD_CONTRACT, MIXAMO_DOWNLOAD_CONTRACT_HEADING } from '@/lib/prompts/_shared';
@@ -433,21 +434,22 @@ const wbpStarter: TaskPromptHandler = (task, ctx, { touchesBinaryAssets }) => {
   });
   const cls = wt.targetClass;
   const name = cls.replace(/^U/, '');
+  const moduleName = getModuleName(ctx.projectName);
   return `${header}
 
 ## Task: Scaffold a Widget Blueprint stub for \`${cls}\`
 
 \`${cls}\` is a C++ UUserWidget that uses \`UPROPERTY(meta=(BindWidget))\` members, so it cannot run without a companion Widget Blueprint authored in the UMG editor — and the widget tree itself cannot be created from Python. Scaffold the stub asset plus a wiring README so the operator can finish it by hand.
 
-1. **Find and read the header** for \`${cls}\` under \`Source/\` (e.g. \`Source/PoF/UI/${name}.h\`).
+1. **Find and read the header** for \`${cls}\` under \`Source/\` (e.g. \`Source/${moduleName}/UI/${name}.h\`).
 2. **Extract the bind targets**: every \`UPROPERTY(meta=(BindWidget))\` and \`UPROPERTY(meta=(BindWidgetOptional))\` member. Record each property name, its \`UWidget\` subtype (UProgressBar, UTextBlock, UImage, UCanvasPanel, …), and whether it is required (BindWidget) or optional (BindWidgetOptional).
 3. **Create the stub WBP via the full editor.** Do NOT use \`-run=pythonscript\` — that commandlet path is unreliable for asset creation. Use the full editor with \`-ExecutePythonScript=\` instead:
    \`& "<UnrealEditor.exe>" "<the .uproject in ${ctx.projectPath}>" -ExecutePythonScript="<your script>"\`
    The Python should:
-   - build \`factory = unreal.WidgetBlueprintFactory()\` and set its parent class to \`${cls}\` (\`unreal.load_class(None, "/Script/PoF.${name}")\`, adjusting the module path if needed);
+   - build \`factory = unreal.WidgetBlueprintFactory()\` and set its parent class to \`${cls}\` (\`unreal.load_class(None, "/Script/${moduleName}.${name}")\`, adjusting the module path if needed);
    - call \`unreal.AssetToolsHelpers.get_asset_tools().create_asset("WBP_${name}", "/Game/UI", unreal.WidgetBlueprint, factory)\`;
    - save the new asset. The result is an empty shell — that is expected; Python cannot author the widget tree or resolve BindWidget names.
-4. **Write the wiring README** to \`Source/PoF/UI/WBP_${name}.README.md\` containing:
+4. **Write the wiring README** to \`Source/${moduleName}/UI/WBP_${name}.README.md\` containing:
    - the parent C++ class (\`${cls}\`) and the WBP asset path (\`/Game/UI/WBP_${name}\`);
    - a markdown table with one row per bind target: \`| Property name | Widget type | Required? | Suggested parent/slot |\`;
    - a "How to finish in the UMG editor" section: open the WBP, add each child widget using the EXACT property name (BindWidget resolves by name), parent them under a root Canvas Panel, then compile.
@@ -497,7 +499,7 @@ Steps:
    \`-run=pythonscript\`. PowerShell:
    \`$env:PROCGEN_ROOMS=${pt.roomCount}; $env:PROCGEN_SEED=${pt.seed}; & "<UnrealEditor.exe>" "<.uproject>" -ExecutePythonScript="<the script path above>" -unattended -nopause -nosplash\`
 3. The headless editor exits non-zero on a benign shutdown crash — judge success
-   by the LOG, not the exit code. In the newest \`Saved/Logs/PoF*.log\`, find the
+   by the LOG, not the exit code. In the newest \`Saved/Logs/${getModuleName(ctx.projectName)}*.log\`, find the
    line \`[LevelGenerator] ... Generated N rooms\` and \`Baked N BlockoutRoom actors\`.
 4. Submit the generated room count via the callback below.
 5. **If the run FAILED, submit anyway** with \`"success": false\` and a
@@ -546,7 +548,7 @@ Steps:
    \`-run=pythonscript\`. PowerShell:
    \`$env:SCATTER_DENSITY=${st.density}; $env:SCATTER_SEED=${st.seed}; & "<UnrealEditor.exe>" "<.uproject>" -ExecutePythonScript="<the script path above>" -unattended -nopause -nosplash\`
 3. The headless editor exits non-zero on a benign shutdown crash — judge by the
-   LOG. In the newest \`Saved/Logs/PoF*.log\`, find \`[scatter_biome] Scattered N instances\`.
+   LOG. In the newest \`Saved/Logs/${getModuleName(ctx.projectName)}*.log\`, find \`[scatter_biome] Scattered N instances\`.
 4. Submit the instance count via the callback below.
 5. **If the run FAILED, submit anyway** with \`"success": false\` and a
    \`failureReason\` naming what went wrong. A failed run is recorded as a run —
@@ -621,7 +623,7 @@ ${MIXAMO_DOWNLOAD_CONTRACT}
    PowerShell:
    \`$env:MIXAMO_IMPORT_DIR="${mt.importDir}"; $env:MIXAMO_TARGET_SKELETON="${mt.targetSkeleton}"; & "<UnrealEditor.exe>" "<.uproject>" -ExecutePythonScript="<the script path above>" -unattended -nopause -nosplash\`
 3. The headless editor exits non-zero on a benign shutdown crash — judge by the
-   LOG, not the exit code. In the newest \`Saved/Logs/PoF*.log\`, find the pipeline's
+   LOG, not the exit code. In the newest \`Saved/Logs/${getModuleName(ctx.projectName)}*.log\`, find the pipeline's
    \`unreal.ScopedSlowTask\` progress lines and the final imported/retargeted count.
 4. Submit the imported animation count via the callback below.
 
@@ -736,7 +738,8 @@ ${buildCallbackSection(getCallback(cbId)!)}`;
  */
 function recipeStepBody(gt: GenerateTask, ctx: ProjectContext): string {
   const recipe = getRecipe(gt.entity.catalogId);
-  return recipe ? recipe.buildStepPrompt(gt.entity, gt.step, ctx) : '';
+  // The recipes are written against PoF's own module; another game hears its own.
+  return recipe ? pathsForModule(recipe.buildStepPrompt(gt.entity, gt.step, ctx), getModuleName(ctx.projectName)) : '';
 }
 
 /** The variant-able body of an evaluate-track dispatch (no callback section). */
@@ -888,7 +891,8 @@ const generateGasEffects: TaskPromptHandler = (task, ctx, { knownAssetDomains, t
     module: task.moduleId,
     includeBinaryTripwire: touchesBinaryAssets,
   });
-  const body = buildGenerateAbilityBundlePrompt(gt.ref, gt.effects, gt.tagRules, gt.scalars);
+  const moduleName = getModuleName(ctx.projectName);
+  const body = buildGenerateAbilityBundlePrompt(gt.ref, gt.effects, gt.tagRules, gt.scalars, moduleName);
   // Close the loop: steps 11/14 of the contract already ask for files written,
   // the manifest entry and the seeded row count — this reports them back so the
   // UI can show confirmed/failed instead of "dispatched…" forever.
@@ -897,8 +901,8 @@ const generateGasEffects: TaskPromptHandler = (task, ctx, { knownAssetDomains, t
     method: 'POST',
     staticFields: { catalogId: gt.catalogId, entityId: gt.entityId },
     schemaHint:
-      '  "filesWritten": ["Source/PoF/AbilitySystem/Effects/Generated/GE_Gen_<...>.h", "..."],  // every file you created or merged\n' +
-      '  "buildOk": true,          // did the PoF module build (judged from the newest Saved/Logs/PoF*.log, NOT the exit code)\n' +
+      `  "filesWritten": ["Source/${moduleName}/AbilitySystem/Effects/Generated/GE_Gen_<...>.h", "..."],  // every file you created or merged\n` +
+      `  "buildOk": true,          // did the ${moduleName} module build (judged from the newest Saved/Logs/${moduleName}*.log, NOT the exit code)\n` +
       '  "seedRan": true,          // did seed_generated_abilities.py run headless\n' +
       '  "dataTableRows": 0,       // the N from the log line "[seed_generated_abilities] Saved … N rows"\n' +
       '  "missingTags": [],        // tags referenced but NOT declared in ARPGGameplayTags.h\n' +

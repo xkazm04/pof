@@ -167,6 +167,13 @@ prompt, extracted as the pure `buildDeepEvalPassPrompt` so it is testable) and `
 `buildAreaPrompt` (scoped to `area.moduleId`). A caller that passes only `extraRules` gets the full pitfall list
 and no tips or known assets.
 
+**The open project's module.** A dispatched prompt names the source folder, the class paths and the log file of the open
+project (`getModuleName(ctx.projectName)`), not PoF's. Text written against PoF's own module (known assets, the catalog
+recipes, the ability bundle contract) goes through `pathsForModule(text, moduleName)` (`lib/knowledge/module-paths.ts`),
+which returns it byte for byte for PoF. `task-prompt-golden.test.ts` builds every task type for a second project and
+fails on a `Source/PoF`, `/Script/PoF` or `Saved/Logs/PoF` in it. Step prompts of the catalog lab carry no project and
+still name PoF's module.
+
 **Two builders are also task types.** `TaskFactory.materialConfigurator` and `TaskFactory.postProcess` return their
 builder's text unchanged: the builder already emits its own header, so the handler adds no second header, no wiring
 block and no callback section. Each has a variant key that digests the whole configuration, because the prompt embeds

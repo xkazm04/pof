@@ -1,3 +1,5 @@
+import { pathsForModule, POF_MODULE } from '@/lib/knowledge/module-paths';
+
 /**
  * Real UE asset paths the project already has (or a documented fallback), so
  * generation prompts reference exact paths instead of inventing them.
@@ -193,9 +195,10 @@ export const ENEMY_CONTRAST_MATERIALS: EnemyContrastMaterial[] = [
 /**
  * Render the known assets whose `domains` intersect `domains` as a markdown
  * block. Returns '' when `domains` is empty or nothing matches — so prompts
- * that don't opt in (or aren't character/animation) are unaffected.
+ * that don't opt in (or aren't character/animation) are unaffected. The C++
+ * classes are named in `moduleName`, the open project's module.
  */
-export function formatKnownAssets(domains: string[]): string {
+export function formatKnownAssets(domains: string[], moduleName: string = POF_MODULE): string {
   if (!domains || domains.length === 0) return '';
   const relevant = UE_KNOWN_ASSETS.filter((a) =>
     a.domains.some((d) => domains.includes(d)),
@@ -204,7 +207,7 @@ export function formatKnownAssets(domains: string[]): string {
   const lines = relevant.map(
     (a) => `- **${a.path}** (${a.type}, ${a.source}) — ${a.description}`,
   );
-  return `## Known Project Assets (use these EXACT paths — do not invent paths)\n${lines.join('\n')}`;
+  return `## Known Project Assets (use these EXACT paths — do not invent paths)\n${pathsForModule(lines.join('\n'), moduleName)}`;
 }
 
 /**
