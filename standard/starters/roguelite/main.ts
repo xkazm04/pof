@@ -97,7 +97,7 @@ function frame(now: number) {
     for (let i = 0; i < result.frames; i++) {
       const running = !over()
       game.tick(controls.movement(game, now))
-      if (running && over()) ui.record = best.result('shrine', game.mode === 'win' ? Math.floor(game.time) : 0, clock)
+      if (running && over()) ui.record = best.result('shrine', game.mode === 'win' ? Math.floor(game.time) : 0, clock, line => { ui.record = line })
       if (pauseOnEntry && game.mode === 'fight') {
         pauseOnEntry = false
         pause()

@@ -38,10 +38,11 @@ export class Hud {
     el('dash').setAttribute('aria-label', names.dash)
   }
 
-  private showPanel(g: Arena, paused: boolean, best: number, touch: boolean) {
+  private showPanel(g: Arena, paused: boolean, record: string, touch: boolean) {
     const panel = paused ? 'pause' : g.phase
     const show = paused || g.ended || panel === 'choice'
     if (show && panel === 'choice') write('summary', g.tuning.choiceSeconds ? 'Option 1 in ' + g.left + 's' : 'Choose 1 or 2')
+    if (g.ended && !paused) write('summary', g.kills + ' bots  ·  Score ' + g.score + (record && '  ·  ' + record))
     if (this.panel === panel) return
     this.panel = panel
     el('overlay').hidden = !show
@@ -80,7 +81,6 @@ export class Hud {
         : 'Wave ' + (g.wave + 1) + ' of ' + g.config.waves.length
       const why = g.boss?.hp ? 'You outlasted ' + n.boss : n.boss + ' defeated'
       write('detail', (win ? why : g.cause + '  ·  ' + where) + '  ·  ' + duration(Math.round(g.ticks / 60)))
-      write('summary', g.kills + ' bots  ·  Score ' + g.score + '  ·  Best ' + best)
       write('again', touch ? 'Play again' : 'Enter  ·  Play again')
     }
   }
@@ -128,8 +128,8 @@ export class Hud {
     write('status', g.started ? status : '')
   }
 
-  show(g: Arena, paused: boolean, best: number, touch: boolean, aiming: boolean, ending: number) {
-    this.showPanel(g, paused, best, touch)
+  show(g: Arena, paused: boolean, record: string, touch: boolean, aiming: boolean, ending: number) {
+    this.showPanel(g, paused, record, touch)
     if (g.ended && ending < .48) el('overlay').hidden = true
     else if (g.ended) el('overlay').hidden = false
     if (paused || g.ended || g.phase === 'choice') return

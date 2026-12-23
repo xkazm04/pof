@@ -185,7 +185,7 @@ async function start() {
     const axis = Number(held.has('menuRight')) - Number(held.has('menuLeft'))
     d.step({ move: axis || move, jump, reload, shoot: shoot || held.has('press') })
     if (d.ended && d.ending === 1) {
-      ui.record = best.result(d.theme.id, d.mode === 'win' ? Math.ceil(d.clock / 60) : 0, n => n + ' seconds')
+      ui.record = best.result(d.theme.id, d.mode === 'win' ? Math.ceil(d.clock / 60) : 0, n => n + ' seconds', line => { ui.record = line })
       mapButtons()
     }
     for (const e of d.events) radio.play(e.cue)

@@ -13,20 +13,22 @@ export function bests(host: HostClient, manifest: { id: string, version: string 
     return true
   })
   async function store() {
-    if (!await stored) return
-    await host.saves.put('host', makeSave({
+    if (!await stored) return false
+    const answer = await host.saves.put('host', makeSave({
       gameId: manifest.id, gameRev: manifest.version, slot: 'auto-1', v: 1,
       payload: { best: Object.fromEntries(kept) }, playMs: Math.round(performance.now()), at: new Date().toISOString(),
     }))
+    return answer.ok
   }
   return {
     of: (preset: string) => kept.get(preset) ?? 0,
-    /** What the result screen says about a finished run. `win` is 0 after a loss. */
-    result(preset: string, win: number, say: (best: number) => string) {
+    /** What the result screen says about a finished run. `win` is 0 after a loss. `unsaved` gets the line to say instead when
+     *  the store is missing, full or shut and the best will be gone on the next visit. */
+    result(preset: string, win: number, say: (best: number) => string, unsaved?: (line: string) => void) {
       const before = kept.get(preset)
       if (win > 0 && (before === undefined || win < before)) {
         kept.set(preset, win)
-        void store()
+        void store().then(saved => { if (!saved) unsaved?.('New best, not saved') })
         return 'New best'
       }
       return before === undefined ? '' : 'Best ' + say(before)

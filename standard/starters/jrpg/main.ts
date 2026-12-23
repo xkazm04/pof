@@ -26,7 +26,7 @@ const hud = createHUD(g, () => record)
 const sound = createSound(g)
 g.signal = kind => {
   if (kind === 'ending') {
-    record = best.result(g.rules.variant, g.battle.result === 'victory' ? g.battle.round : 0, n => n + (n === 1 ? ' round' : ' rounds'))
+    record = best.result(g.rules.variant, g.battle.result === 'victory' ? g.battle.round : 0, n => n + (n === 1 ? ' round' : ' rounds'), line => { record = line })
   }
   sound.play(kind)
 }

@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface Save { slot: string; v: number; gameRev: string; payload: unknown }
 const store = vi.hoisted(() => new Map<string, unknown>());
+/** A store that refuses what it is given, as a full one does. */
+const refusing = vi.hoisted(() => ({ on: false }));
 
 vi.mock('@pof-std/engine-host', async (original) => ({
   ...(await original<typeof import('@pof-std/engine-host')>()),
@@ -19,7 +21,7 @@ vi.mock('@pof-std/engine-host', async (original) => ({
     saves: {
       list: async () => ({ ok: true, value: [...store.values()] }),
       get: async (slot: string) => (store.has(slot) ? { ok: true, value: store.get(slot) } : { ok: false, reason: 'missing' }),
-      put: async (_store: string, save: Save) => { store.set(save.slot, JSON.parse(JSON.stringify(save))); return { ok: true, value: save }; },
+      put: async (_store: string, save: Save) => { if (refusing.on) return { ok: false, reason: 'quota' }; store.set(save.slot, JSON.parse(JSON.stringify(save))); return { ok: true, value: save }; },
     },
   }),
 }));
@@ -62,6 +64,7 @@ async function open(id: string, load: () => Promise<unknown>): Promise<void> {
 
 beforeEach(() => {
   store.clear();
+  refusing.on = false;
   pictures.load = false;
   vi.useFakeTimers();
   for (const target of [window, document]) {
@@ -266,6 +269,20 @@ describe.each([
     const second = await visit();
     expect([second.of('day'), second.of('night'), second.of('dusk')]).toEqual([6, 5, 0]);
     expect(second.result('day', 0, say)).toBe('Best 6 turns');
+  });
+
+  it('and says when the store did not take it', async () => {
+    refusing.on = true;
+    const best = await visit();
+    const unsaved = vi.fn();
+    best.result('day', 6, say, unsaved);
+    await settle();
+    expect(unsaved).toHaveBeenCalledWith('New best, not saved');
+    refusing.on = false;
+    unsaved.mockClear();
+    best.result('day', 5, say, unsaved);
+    await settle();
+    expect(unsaved).not.toHaveBeenCalled();
   });
 
   it('skips a save it cannot read', async () => {

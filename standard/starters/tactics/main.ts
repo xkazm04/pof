@@ -56,7 +56,7 @@ host.onLifecycle(event => { paused = event === 'pause' || event === 'hidden'; pa
 window.addEventListener('resize', () => { resting = false; resetInput(); stage.resize(); hud.resize(stage); });
 game.signal = signal => {
   if (signal.cue === 'win' || signal.cue === 'loss') {
-    hud.record = best.result(game.b.rules.id, game.won ? game.b.turn : 0, n => n + (n === 1 ? ' turn' : ' turns'));
+    hud.record = best.result(game.b.rules.id, game.won ? game.b.turn : 0, n => n + (n === 1 ? ' turn' : ' turns'), line => { hud.record = line; });
   }
   effects.fire(signal, game, stage);
 };

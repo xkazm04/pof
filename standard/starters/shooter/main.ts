@@ -28,14 +28,18 @@ void host.hello().then(async welcome => {
   }
 })
 
+/** What the result screen says about this score. */
+let record = ''
 function recordScore() {
+  record = best ? 'Best ' + best : ''
   if (game.score <= best) return
   best = game.score
+  record = 'New best'
   const doc = makeSave({
     gameId: manifest.id, gameRev: manifest.version, slot: 'quick-1', v: 1,
     playMs: Math.round(game.ticks * FRAME_MS), at: new Date().toISOString(), payload: { score: best }
   })
-  void host.saves.put('host', doc)
+  void host.saves.put('host', doc).then(answer => { if (!answer.ok) record = 'New best, not saved' })
 }
 
 // Keep arena area and movement speed comparable on portrait and landscape screens.
@@ -133,7 +137,7 @@ function frame(now: number) {
     game.signals.length = 0
   }
   if (!paused && ending < 1.4) view.frame(game, dt.frames * FRAME_MS, controls.cursor)
-  hud.show(game, paused, best, controls.touch, controls.focusedFire, ending)
+  hud.show(game, paused, record, controls.touch, controls.focusedFire, ending)
   requestAnimationFrame(frame)
 }
 

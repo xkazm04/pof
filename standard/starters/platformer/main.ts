@@ -127,7 +127,7 @@ function tick() {
   const running = !run.finished
   run.step(input)
   if (running && run.finished) {
-    hud.record = best.result(run.theme.id, run.phase === 'won' ? Math.floor(run.elapsed / 60) : 0, formatTime)
+    hud.record = best.result(run.theme.id, run.phase === 'won' ? Math.floor(run.elapsed / 60) : 0, formatTime, line => { hud.record = line })
   }
   world.follow()
 }
