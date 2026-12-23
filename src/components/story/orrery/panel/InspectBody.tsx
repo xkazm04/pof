@@ -9,6 +9,8 @@
  * unchanged, and still below it). Nothing is removed to make room for it.
  */
 
+import { useMemo } from 'react';
+import { TRUST_WORDS, reachTrust } from '@/components/story/orrery/render/describe';
 import { LineDetailLayer } from '@/components/story/orrery/LineDetailLayer';
 import { Chip, Note, SectHead, Tag, pathText } from '@/components/story/orrery/panel/parts';
 import { DecisionImpact, Inside } from '@/components/story/orrery/panel/ChoiceSection';
@@ -32,6 +34,7 @@ export function InspectBody({ model, i, detail, onSelect, onOpenLine, onCloseDet
   const R = model.R;
   const n = R[i];
   const parent = n.par >= 0 ? R[n.par] : null;
+  const trust = useMemo(() => reachTrust(model), [model]);
   const words = n.text ? n.text.trim().split(/\s+/).length : 0;
   // The winner's rule for "this node is a line in a conversation": its parent's children are all
   // leaves, so the parent is a script and this is one of its rows.
@@ -95,9 +98,9 @@ export function InspectBody({ model, i, detail, onSelect, onOpenLine, onCloseDet
         <>
           <SectHead>Reach{model.prov.provisional ? ' · provisional' : ''}</SectHead>
           <div data-role="orrery-tags">
-            {model.prov.unverified ? (
-              <Chip tone="warn" title="evidence.runs graphHash is null: reach rows are not pinned to a graph version">
-                unverified &middot; graphHash null
+            {trust && trust !== 'verified' ? (
+              <Chip tone="warn" title={TRUST_WORDS[trust].title}>
+                {TRUST_WORDS[trust].short}
               </Chip>
             ) : null}
             {model.prov.provisional ? (

@@ -121,12 +121,27 @@ describe('OrreryChrome — the overlays over the wheel', () => {
       text: c.textContent ?? '',
       tone: c.getAttribute('data-tone'),
     }));
-    // graphHash null, provisional, and no declared axis — all three are in the fixture.
-    expect(chips.some((c) => c.text.includes('graphHash null') && c.tone === 'warn')).toBe(true);
+    // Not tied to a version, provisional, and no declared axis — all three are in the fixture.
+    expect(chips.some((c) => c.text === 'reach not tied to a story version' && c.tone === 'warn')).toBe(true);
     expect(chips.some((c) => c.text.includes('provisional') && c.tone === 'warn')).toBe(true);
     expect(chips.some((c) => c.text.includes('no time axis') && c.tone === null)).toBe(true);
     // The contract's `chip` row is the WARN variant: there must be one to resolve.
     expect(container.querySelector('[data-role=orrery-chip][data-tone=warn]')).not.toBeNull();
+  });
+
+  it.each([
+    ['another version', 'sha256:older', 'reach measured on another version', 'warn'],
+    ['this version', 'sha256:now', 'reach measured on this version', 'ok'],
+  ])('says so when the runs played %s of the story', (_name, graphHash, words, tone) => {
+    const g = honestyGraph();
+    const evidence = { ...g.evidence!, runs: g.evidence!.runs.map((r) => ({ ...r, graphHash })) };
+    const model = buildOrreryModel({ ...g, evidence }, 'pinned', { currentHash: 'sha256:now' });
+    const { container } = chrome(model);
+    const chip = [...container.querySelectorAll('[data-role=orrery-badges] [data-role=orrery-chip]')][0];
+    expect(chip.textContent).toBe(words);
+    expect(chip.getAttribute('data-tone')).toBe(tone);
+    expect(container.querySelector('[data-role=orrery-legend]')?.textContent).toContain(words.replace('reach ', ''));
+    expect(container.textContent).not.toMatch(/graphHash/);
   });
 
   it('shows the lens in the badges and the legend once one is picked', () => {
@@ -259,7 +274,7 @@ describe('OrreryChrome — the staged documents', () => {
     const model = buildOrreryModel(loadGraph('mage-arena-season'), 'mage-arena-season');
     const { container } = chrome(model);
     const chips = [...container.querySelectorAll('[data-role=orrery-chip]')].map((c) => c.textContent ?? '');
-    expect(chips.some((t) => t.includes('graphHash null'))).toBe(true);
+    expect(chips.some((t) => t.includes('not tied to a story version'))).toBe(true);
     expect(model.prov.provisional ? chips.some((t) => t.includes('provisional')) : true).toBe(true);
   });
 });

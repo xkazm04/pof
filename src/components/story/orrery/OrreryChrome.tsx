@@ -28,7 +28,7 @@
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { NodeIx, OrreryModel, OrreryNode } from '@/lib/story/orrery';
-import { describeNode, describeWhole } from '@/components/story/orrery/render/describe';
+import { TRUST_WORDS, describeNode, describeWhole, reachTrust } from '@/components/story/orrery/render/describe';
 import { climb } from '@/components/story/orrery/render/keyboard';
 
 export interface OrreryChromeProps {
@@ -484,23 +484,23 @@ function Breadcrumbs({ model, focus, selected, lane, onLane, onFocus, onSelect, 
   );
 }
 
+/** Memoised: it reads every measured node, and the badges redraw on each selection. */
+function useTrust(model: OrreryModel) {
+  return useMemo(() => {
+    const status = reachTrust(model);
+    return status ? TRUST_WORDS[status] : null;
+  }, [model]);
+}
+
 function Badges({ model, lens }: OrreryStageChromeProps) {
   const { prov, cohorts } = model;
+  const trust = useTrust(model);
   const hasAxis = model.raw.profile?.axis != null;
   return (
     <div data-role="orrery-badges">
-      {cohorts.length > 0 && prov.unverified ? (
-        <span
-          data-role="orrery-chip"
-          data-tone="warn"
-          title="evidence.runs graphHash is null: reach rows are not pinned to a graph version"
-        >
-          reach unverified &middot; graphHash null
-        </span>
-      ) : null}
-      {cohorts.length > 0 && !prov.unverified ? (
-        <span data-role="orrery-chip" data-tone="ok" title="Every run pins a graphHash">
-          reach pinned to a graph version
+      {trust ? (
+        <span data-role="orrery-chip" data-tone={trust.tone} title={trust.title}>
+          reach {trust.short}
         </span>
       ) : null}
       {prov.provisional ? (
@@ -548,6 +548,7 @@ function Legend({ model, lens }: OrreryStageChromeProps) {
   // `legendHead` row can only be reached with it open — see the report: those two rows of the
   // merged contract were captured in different states and cannot both be satisfied at load.
   const [open, setOpen] = useState(false);
+  const trust = useTrust(model);
   return (
     <details
       data-role="orrery-legend"
@@ -604,8 +605,7 @@ function Legend({ model, lens }: OrreryStageChromeProps) {
             ) : (
               <span data-role="orrery-legend-full">
                 Pick a cohort in the header. Percent of runs reaching a node,{' '}
-                <b>{model.prov.unverified ? 'unverified' : 'pinned to a graph version'}</b>
-                {model.prov.unverified ? ' (graphHash null)' : ''}
+                <b>{trust?.short}</b>
                 {model.prov.provisional ? ', and provisional (transcribed from a design doc)' : ''}.
               </span>
             )}

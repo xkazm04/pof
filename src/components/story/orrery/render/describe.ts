@@ -9,7 +9,8 @@
  */
 
 import type { ChoiceClass, OrreryModel, OrreryNode, NodeIx } from '@/lib/story/orrery';
-import { cellSource } from '@/lib/story/orrery/status';
+import { cellSource, cellStatus, worseStatus } from '@/lib/story/orrery/status';
+import type { EvidenceStatus } from '@/lib/story/evidence';
 import { lensModeOf, lensValue } from '@/components/story/orrery/render/lod';
 import { lensStatus } from '@/components/story/orrery/render/statusMark';
 
@@ -63,6 +64,28 @@ export function lensReachPhrase(model: OrreryModel, n: OrreryNode, lens: string 
   const derived = v.state === 'derived' ? `, derived from ${plural(n.reachMeasured, 'measured descendant')}` : '';
   return `${figure}${derived}${tail ? ` - ${tail}` : ''}${model.prov.provisional ? ', provisional' : ''}`;
 }
+
+/**
+ * Can the reach figures on this surface be trusted for THIS version of the story? The worst status of
+ * any figure shown, read off the same channel the wheel's outlines use, or `null` when none is shown.
+ */
+export function reachTrust(model: OrreryModel): EvidenceStatus | null {
+  if (model.cohorts.length === 0) return null;
+  let worst: EvidenceStatus | null = null;
+  for (const n of model.R) {
+    if (!n.reach) continue;
+    for (const c of model.cohorts) worst = worseStatus(worst, cellStatus(model.status, n.i, c, 'own'));
+    if (worst === 'stale') return worst;
+  }
+  return worst ?? (model.prov.unverified ? 'unverified' : 'verified');
+}
+
+/** {@link reachTrust} in words: the badge, the panel's chip and the legend all read these. */
+export const TRUST_WORDS: Record<EvidenceStatus, { short: string; title: string; tone: 'ok' | 'warn' }> = {
+  verified: { short: 'measured on this version', title: 'Every run behind these figures played this version of the story', tone: 'ok' },
+  stale: { short: 'measured on another version', title: 'Some of the runs behind these figures played another version of the story', tone: 'warn' },
+  unverified: { short: 'not tied to a story version', title: 'The runs behind these figures do not say which version of the story they played', tone: 'warn' },
+};
 
 /** One sentence per fact, joined — what the live region says when the selection moves. */
 export function describeNode(model: OrreryModel, i: NodeIx, lens: string | null = null): string {
