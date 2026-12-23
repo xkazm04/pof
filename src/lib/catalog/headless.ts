@@ -21,7 +21,7 @@ import { listLifecycle, getLifecycle, upsertLifecycle } from '@/lib/catalog-db';
 import { deriveEntityLifecycle, type DerivedLifecycle } from '@/lib/catalog/lifecycle';
 import { listArtifacts } from '@/lib/pipeline-artifacts-db';
 import { listVerdicts } from '@/lib/status/judge-verdicts-db';
-import { commitArtifact, type CommitDeps } from '@/lib/catalog/artifactCommit';
+import { commitArtifact, stepScopeRefusal, type CommitDeps } from '@/lib/catalog/artifactCommit';
 import type { Provenance } from '@/lib/provenance';
 import { resolveStepAcceptance, verdictsForStep } from '@/lib/catalog/acceptance/resolveStepAcceptance';
 import { bespokeCheckerFor, bespokeStepLabels } from '@/lib/catalog/acceptance/stepGradability';
@@ -432,6 +432,9 @@ export function buildStepRecipe(
   const spec = resolveStep(catalogId, step);
 
   const entity = resolveEntity(catalogId, entityId);
+  // Never hand out a recipe the submit will refuse (the step is not in this entity's pipeline).
+  const refusal = stepScopeRefusal(catalogId, entityId, step);
+  if (refusal) throw new CatalogNotFoundError(refusal);
   const labEntity = toLabEntity(entity);
 
   // The SAME builder the `/layout` panel previews and the one-shot route dispatches

@@ -7,7 +7,7 @@ vi.hoisted(() => {
   process.env.POF_DB_PATH = `${dir}/pof-test-step-scope-${process.pid}.db`;
 });
 
-import { submitStepArtifact } from '@/lib/catalog/headless';
+import { buildStepRecipe, submitStepArtifact } from '@/lib/catalog/headless';
 import { seededEntities } from '@/lib/catalog/seed';
 
 describe('submitStepArtifact honours step scope', () => {
@@ -20,5 +20,18 @@ describe('submitStepArtifact honours step scope', () => {
   it('still accepts an unscoped step for the same entity', () => {
     const pof = seededEntities('bestiary').find((e) => !e.provenance)!;
     expect(submitStepArtifact('bestiary', pof.id, 'Lore / Codex', { lore: 'x'.repeat(10) }, []).artifact.step).toBe('Lore / Codex');
+  });
+});
+
+describe('buildStepRecipe honours step scope', () => {
+  it('refuses the recipe for a step the submit would refuse, with the same reason', () => {
+    const pof = seededEntities('bestiary').find((e) => !e.provenance)!;
+    expect(() => buildStepRecipe('bestiary', pof.id, 'Sprite Render', undefined, []))
+      .toThrow(/applies only to canon profile\(s\) diablo1/);
+  });
+
+  it('still serves an unscoped step', () => {
+    const pof = seededEntities('bestiary').find((e) => !e.provenance)!;
+    expect(buildStepRecipe('bestiary', pof.id, 'Lore / Codex', undefined, []).step).toBe('Lore / Codex');
   });
 });
