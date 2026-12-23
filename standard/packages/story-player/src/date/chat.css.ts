@@ -47,6 +47,7 @@ export const CHAT_CSS = `
 .tone { flex: none; width: 7cqh; font-size: 1.6cqh; letter-spacing: .1em; text-transform: uppercase; color: var(--lamp) }
 .own { display: flex; gap: .8cqw; padding: .4cqh .4cqh .4cqh 1.2cqw; border-radius: 3cqh; background: color-mix(in srgb, var(--paper) 8%, transparent) }
 .own input { flex: 1; min-width: 0; border: 0; background: none; color: var(--paper); font: inherit; outline: none }
+.own:focus-within { box-shadow: 0 0 0 .3cqh var(--lamp) }
 .own input::placeholder { color: color-mix(in srgb, var(--paper) 40%, transparent) }
 .own button { appearance: none; width: 5cqh; height: 5cqh; border: 0; border-radius: 50%; background: var(--lamp); color: var(--ink); font-weight: 700; font-size: 3cqh; line-height: 1; cursor: pointer }
 .own button:disabled { opacity: .35 }
