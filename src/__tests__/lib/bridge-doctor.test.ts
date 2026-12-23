@@ -267,8 +267,21 @@ describe('Bridge Doctor — store: last-known-good', () => {
     const stored = useBridgeDoctorStore.getState().lastKnownGood;
     expect(stored).not.toBeNull();
     expect(stored!.pofPort).toBe(30040);
-    expect(stored!.authToken).toBe('tok');
     expect(stored!.capturedAt).toBe('t1');
+    // The token has one home, the bridge settings: no second copy here, in memory or on disk.
+    expect(stored).not.toHaveProperty('authToken');
+    expect(localStorage.getItem('pof-bridge-doctor')).toContain('30040');
+    expect(localStorage.getItem('pof-bridge-doctor')).not.toContain('tok"');
+  });
+
+  it('a copy an older version stored loses its token on the next write, and nothing else', async () => {
+    const old = { host: '10.0.0.9', pofPort: 1, rcPort: 2, wsPort: 3, authToken: 'secret', capturedAt: 'c' };
+    localStorage.setItem('pof-bridge-doctor', JSON.stringify({ state: { lastKnownGood: old }, version: 0 }));
+    await useBridgeDoctorStore.persist.rehydrate();
+    useBridgeDoctorStore.getState().beginRun();
+    const kept = JSON.parse(localStorage.getItem('pof-bridge-doctor')!).state.lastKnownGood;
+    expect(kept).toEqual({ host: '10.0.0.9', pofPort: 1, rcPort: 2, wsPort: 3, capturedAt: 'c' });
+    expect(useBridgeDoctorStore.getState().lastKnownGood).toEqual(kept);
   });
 
   it('does NOT overwrite the last-known-good with a red report', () => {
@@ -278,7 +291,6 @@ describe('Bridge Doctor — store: last-known-good', () => {
         pofPort: 30040,
         rcPort: 30010,
         wsPort: 30041,
-        authToken: 'good',
         capturedAt: 'earlier',
       },
     });
@@ -314,7 +326,6 @@ describe('Bridge Doctor — store: last-known-good', () => {
 
     const stored = useBridgeDoctorStore.getState().lastKnownGood;
     expect(stored).not.toBeNull();
-    expect(stored!.authToken).toBe('good');
     expect(stored!.capturedAt).toBe('earlier');
   });
 
@@ -325,7 +336,6 @@ describe('Bridge Doctor — store: last-known-good', () => {
         pofPort: 30040,
         rcPort: 30010,
         wsPort: 30041,
-        authToken: 'old',
         capturedAt: 'older',
       },
     });
@@ -343,7 +353,6 @@ describe('Bridge Doctor — store: last-known-good', () => {
 
     const stored = useBridgeDoctorStore.getState().lastKnownGood!;
     expect(stored.pofPort).toBe(31000);
-    expect(stored.authToken).toBe('new');
     expect(stored.capturedAt).toBe('newer');
   });
 
@@ -354,7 +363,6 @@ describe('Bridge Doctor — store: last-known-good', () => {
         pofPort: 1,
         rcPort: 2,
         wsPort: 3,
-        authToken: 'a',
         capturedAt: 'c',
       },
     });

@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useBridgeDoctorStore } from '@/stores/bridgeDoctorStore';
+import { usePofBridgeStore } from '@/stores/pofBridgeStore';
 import type { DiagnosticsReport, ProbeConfig } from '@/lib/bridge-doctor/probes';
 
-const live = { host: '127.0.0.1', pofPort: 8080, rcPort: 30010, wsPort: 30020, authToken: 'abc' };
-const good = { ...live, rcPort: 30011, authToken: 'xyz', capturedAt: '2026-01-01T00:00:00.000Z' };
+const live = { host: '127.0.0.1', pofPort: 8080, rcPort: 30010, wsPort: 30020 };
+const good = { ...live, rcPort: 30011, capturedAt: '2026-01-01T00:00:00.000Z' };
 
 const rep = (allGreen: boolean, cfg: ProbeConfig): DiagnosticsReport => ({
   startedAt: '', finishedAt: '', config: cfg, allGreen,
@@ -17,11 +18,12 @@ const rep = (allGreen: boolean, cfg: ProbeConfig): DiagnosticsReport => ({
 } as unknown as DiagnosticsReport);
 
 const setters = () => ({
-  setHost: vi.fn(), setPofPort: vi.fn(), setRcPort: vi.fn(), setWsPort: vi.fn(), setPofAuthToken: vi.fn(),
+  setHost: vi.fn(), setPofPort: vi.fn(), setRcPort: vi.fn(), setWsPort: vi.fn(),
 });
 const s = () => useBridgeDoctorStore.getState();
 
 beforeEach(() => {
+  usePofBridgeStore.setState({ pofAuthToken: 'abc' });
   useBridgeDoctorStore.setState({
     latest: null, running: false, lastKnownGood: good,
     restorePhase: 'idle', restorePreview: null, restoreError: null, undoSnapshot: null,
@@ -29,11 +31,11 @@ beforeEach(() => {
 });
 
 describe('bridge doctor restore state machine', () => {
-  it('previews by probing the GOOD config and never calls a setter', async () => {
+  it('previews by probing the GOOD address with the token in use now', async () => {
     const probe = vi.fn(async (c: ProbeConfig) => rep(true, c));
     const r = await s().previewRestore(good, probe);
     expect(probe).toHaveBeenCalledTimes(1);
-    expect(probe.mock.calls[0][0]).toMatchObject({ rcPort: 30011, authToken: 'xyz' });
+    expect(probe.mock.calls[0][0]).toMatchObject({ rcPort: 30011, authToken: 'abc' });
     expect(r).toMatchObject({ verdict: 'would-fix' });
     expect(s().restorePhase).toBe('previewed');
   });
@@ -66,10 +68,17 @@ describe('bridge doctor restore state machine', () => {
     expect(s().applyRestore(live, st)).toBe(true);
     for (const f of Object.values(st)) expect(f).toHaveBeenCalledTimes(1);
     expect(st.setRcPort).toHaveBeenCalledWith(30011);
-    expect(st.setPofAuthToken).toHaveBeenCalledWith('xyz');
     expect(s().undoSnapshot).toEqual(live);
     expect(s().restorePhase).toBe('applied');
     expect(s().applyRestore(live, st)).toBe(false);
+  });
+
+  it('leaves the token alone, also one typed in between the preview and Apply', async () => {
+    await s().previewRestore(good, async (c) => rep(true, c));
+    usePofBridgeStore.setState({ pofAuthToken: 'typed since' });
+    s().applyRestore(live, setters());
+    s().undoRestore(setters());
+    expect(usePofBridgeStore.getState().pofAuthToken).toBe('typed since');
   });
 
   it('gates a still-failing preview behind force', async () => {
@@ -93,7 +102,6 @@ describe('bridge doctor restore state machine', () => {
     const st = setters();
     expect(s().undoRestore(st)).toBe(true);
     expect(st.setRcPort).toHaveBeenCalledWith(30010);
-    expect(st.setPofAuthToken).toHaveBeenCalledWith('abc');
     expect(s().undoSnapshot).toBeNull();
     expect(s().undoRestore(st)).toBe(false);
     expect(st.setRcPort).toHaveBeenCalledTimes(1);

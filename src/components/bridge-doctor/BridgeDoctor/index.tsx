@@ -89,8 +89,8 @@ export function BridgeDoctor({ className = '', autoRun = false }: BridgeDoctorPr
   }, [autoRun, running, latest, handleRun]);
 
   const setters = useMemo(
-    () => ({ setHost, setPofPort, setRcPort, setWsPort, setPofAuthToken }),
-    [setHost, setPofPort, setRcPort, setWsPort, setPofAuthToken],
+    () => ({ setHost, setPofPort, setRcPort, setWsPort }),
+    [setHost, setPofPort, setRcPort, setWsPort],
   );
 
   // Re-verify against the settings as they are NOW (the setters just ran, so the

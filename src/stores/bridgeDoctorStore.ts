@@ -8,6 +8,9 @@
  * The "good" snapshot is captured on the first all-green diagnostics run and
  * refreshed on every subsequent all-green run, so it always represents a
  * configuration the app has actually verified end-to-end.
+ *
+ * It holds the address, never the auth token: that is kept in `pofBridgeStore` alone, and a
+ * restore is tested with the token in use now and leaves it as it is.
  */
 
 'use client';
@@ -15,25 +18,27 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { ChannelId, DiagnosticsReport, ProbeConfig } from '@/lib/bridge-doctor/probes';
+import { usePofBridgeStore } from '@/stores/pofBridgeStore';
 
-export interface KnownGoodConfig {
-  host: string;
-  pofPort: number;
-  rcPort: number;
-  wsPort: number;
-  authToken: string;
-  /** ISO timestamp of when the all-green probe captured this config. */
-  capturedAt: string;
-}
-
-/** Live connection settings, as the restore flow reads and writes them. */
+/** Connection address, as the restore flow reads and writes it. */
 export interface LiveConfig {
   host: string;
   pofPort: number;
   rcPort: number;
   wsPort: number;
-  authToken: string;
 }
+
+export interface KnownGoodConfig extends LiveConfig {
+  /** ISO timestamp of when the all-green probe captured this config. */
+  capturedAt: string;
+}
+
+/** The address fields and nothing else: a config from outside may carry more. */
+const addressOf = ({ host, pofPort, rcPort, wsPort }: LiveConfig): LiveConfig => ({ host, pofPort, rcPort, wsPort });
+
+/** What is written to the browser. A copy an older version stored loses its auth token here. */
+const keptOf = (good: KnownGoodConfig | null): KnownGoodConfig | null =>
+  good && { ...addressOf(good), capturedAt: good.capturedAt };
 
 /** The existing settings setters; injected so the state machine is testable without rendering. */
 export interface RestoreSetters {
@@ -41,7 +46,6 @@ export interface RestoreSetters {
   setPofPort: (v: number) => void;
   setRcPort: (v: number) => void;
   setWsPort: (v: number) => void;
-  setPofAuthToken: (v: string) => void;
 }
 
 export type RestorePhase = 'idle' | 'previewing' | 'previewed' | 'applied';
@@ -55,7 +59,6 @@ function writeConfig(setters: RestoreSetters, c: LiveConfig): void {
   setters.setPofPort(c.pofPort);
   setters.setRcPort(c.rcPort);
   setters.setWsPort(c.wsPort);
-  setters.setPofAuthToken(c.authToken);
 }
 
 interface BridgeDoctorState {
@@ -109,14 +112,7 @@ export const useBridgeDoctorStore = create<BridgeDoctorState>()(
         set((state) => {
           const next: Partial<BridgeDoctorState> = { running: false, latest: report };
           if (report.allGreen) {
-            next.lastKnownGood = {
-              host: report.config.host,
-              pofPort: report.config.pofPort,
-              rcPort: report.config.rcPort,
-              wsPort: report.config.wsPort,
-              authToken: report.config.authToken ?? '',
-              capturedAt: report.finishedAt,
-            };
+            next.lastKnownGood = { ...addressOf(report.config), capturedAt: report.finishedAt };
           } else if (state.lastKnownGood) {
             // Preserve the existing snapshot when the new run is red.
             next.lastKnownGood = state.lastKnownGood;
@@ -138,14 +134,8 @@ export const useBridgeDoctorStore = create<BridgeDoctorState>()(
         }
         set({ restorePhase: 'previewing', restorePreview: null, restoreError: null });
         try {
-          const candidate: LiveConfig = {
-            host: good.host,
-            pofPort: good.pofPort,
-            rcPort: good.rcPort,
-            wsPort: good.wsPort,
-            authToken: good.authToken,
-          };
-          const report = await probe({ ...candidate, authToken: candidate.authToken || undefined });
+          const candidate = addressOf(good);
+          const report = await probe({ ...candidate, authToken: usePofBridgeStore.getState().pofAuthToken || undefined });
           const failed = (Object.keys(report.channels) as ChannelId[]).filter((id) => !report.channels[id].ok);
           const preview: RestorePreview = report.allGreen
             ? { verdict: 'would-fix', good: candidate }
@@ -184,7 +174,11 @@ export const useBridgeDoctorStore = create<BridgeDoctorState>()(
     {
       name: 'pof-bridge-doctor',
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ lastKnownGood: state.lastKnownGood }),
+      partialize: (state) => ({ lastKnownGood: keptOf(state.lastKnownGood) }),
+      merge: (persisted, current) => ({
+        ...current,
+        lastKnownGood: keptOf((persisted as Partial<BridgeDoctorState> | undefined)?.lastKnownGood ?? null),
+      }),
     },
   ),
 );

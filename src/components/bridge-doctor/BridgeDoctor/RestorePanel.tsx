@@ -16,7 +16,7 @@ const BTN =
 
 /**
  * Preview -> apply -> verify -> undo for the last-known-good config.
- * "Test last good" probes the remembered config without touching settings.
+ * "Test last good" probes the remembered address, with the token in use now, without touching settings.
  */
 export function RestorePanel({
   cfg,
@@ -54,7 +54,6 @@ export function RestorePanel({
     pofPort: cfg.pofPort,
     rcPort: cfg.rcPort,
     wsPort: cfg.wsPort,
-    authToken: cfg.authToken ?? '',
   };
   const stillFailing = preview?.verdict === 'still-failing';
 
@@ -78,7 +77,7 @@ export function RestorePanel({
             <button
               type="button"
               disabled={running || phase === 'previewing'}
-              onClick={() => void previewRestore(live, runDiagnostics)}
+              onClick={() => void previewRestore(good, runDiagnostics)}
               className={`${BTN} bg-amber-500/10 text-amber-300 hover:bg-amber-500/20`}
             >
               <History className="w-3.5 h-3.5" aria-hidden="true" />
