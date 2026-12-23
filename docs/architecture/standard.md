@@ -71,7 +71,7 @@ Poof is choosing who draws its 3D games by measurement. Three executors implemen
 TypeScript renderer, and a Rust/wgpu kernel. A CPU rasteriser is the reference. Design:
 `docs/superpowers/specs/2026-12-18-poof-3d-engine-trial-design.md`.
 
-**Boundary version 2** (`BOUNDARY_VERSION = 2`, phase 2) carries a cooked world. Three binary layouts,
+**Boundary version 2** (phase 2; replaced by version 3, below) carries a cooked world. Three binary layouts,
 little-endian, every section 4-byte aligned, each refusing every unknown value with its own reason:
 
 - **PRS2, resource batches.** A mesh command carries its layout (`pms1`, 24 bytes a vertex: quantised
