@@ -280,7 +280,7 @@ but it still has to say which canon profile its prompts are written for:
 { kind: 'authored'; canonProfile: string; authoredVia: 'intake' | 'user' | 'one-shot'; authoredAt: string }
 ```
 
-`POST /api/catalog-entities` accepts an optional `provenance`:
+`POST /api/catalog-entities` refuses a catalog that does not exist (400) and accepts an optional `provenance`:
 
 - Only `kind: 'authored'` is accepted. `canonProfile` must be a registered `CANON_PROFILES` id;
   otherwise the response is 400 and names the registered profiles. `authoredVia` must be one of the
@@ -288,7 +288,8 @@ but it still has to say which canon profile its prompts are written for:
 - `kind: 'ingest'` is refused with 400. Ingested rows come through `src/lib/catalog/ingest/`.
 - The provenance is stored inside the entity JSON, so `GET ?all=1` returns it and `canonProfileOf()` /
   `gameOfEntity()` read it.
-- A re-POST **without** `provenance` keeps the stored one. An edit from a client that does not know
+- A re-POST **without** `provenance` keeps the stored one, as it keeps every other field it does not send
+  (`data`, `links`, `tags`, `categoryPath`, `source`): a rename does not erase the design. An edit from a client that does not know
   about games must not silently move the entity back to PoF's world.
 
 ## Canon inheritance
