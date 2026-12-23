@@ -319,8 +319,8 @@ reachable (node, state) pair from which no guard evaluates true.**
 | `INFLUENCES_UNSUPPORTED` | **warn.** A declared `influences` edge X → Y that the data does not support (§5: "a reader MUST report a declared `influences` that the data does not support"). The edge is **supported** when some variable written by X is read by a guard that belongs to Y. *Written by X* means the `writes[].var` of every traversal edge whose `from` is X or a descendant of X (a container owns the writes made inside it). *Read by Y* means every variable referenced (with `ref` definitions resolved) in the `when` of any edge out of Y or a descendant of Y, and in the `when` of any `endings[]` entry whose node is Y or a descendant of Y. Option guards are the `when` of the option edges, so they are already counted. One finding per unsupported edge, `nodes: [X, Y]`, with no `variables`. The detail names X's written set and Y's read set (long sets are truncated after six names as `+n more`). An `influences` edge with a missing endpoint is `DANGLING_EDGE` and is not reported again here. `influences` stays non-traversal: this check reads it and never walks it. |
 
 **One decision per code.** The Orrery's Audit tab groups and words these findings for the wheel; what is
-reached, what is a terminal, what is over budget and what is outside a domain come from this pass's own
-functions (`reachability.ts`, `structure.ts`, `budgets.ts`, `variables.ts`), never from a second copy.
+reached, what is a terminal, what is a real choice, what is over budget and what is outside a domain come from this pass's own
+functions (`reachability.ts`, `structure.ts`, `choices.ts`, `budgets.ts`, `variables.ts`), never from a second copy.
 
 **One code per dead node.** Every reachable non-container node from which no ending can be reached carries
 exactly one of two codes: `UNDECLARED_TERMINAL` when it has **no way on** (no outgoing traversal edge, no

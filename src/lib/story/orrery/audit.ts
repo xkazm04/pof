@@ -7,8 +7,8 @@
  * (forward reachability, co-reachability, set differences, domain arithmetic, name distance).
  *
  * Where a group carries one of the standard's codes, the decision is the structural pass's own
- * (`reachability.ts`, `structure.ts`, `variables.ts`, `budgets.ts`, `satisfiability.ts`): this module
- * groups and words it for the wheel, and never re-derives it.
+ * (`reachability.ts`, `structure.ts`, `variables.ts`, `budgets.ts`, `choices.ts`,
+ * `satisfiability.ts`): this module groups and words it for the wheel, and never re-derives it.
  *
  * Altitude: these are all **structural** findings in the sense of
  * `docs/architecture/storygraph-standard.md` §8 — total, cheap, and provable from the authored
@@ -23,6 +23,7 @@
 import type { Cond, StoryGraph, StoryVariable } from '@/lib/story/types';
 import type { AuditGroup, NodeIx, OrreryEdge, OrreryNode } from '@/lib/story/orrery/types';
 import { budgetFindings } from '@/lib/story/budgets';
+import { choiceFindings } from '@/lib/story/choices';
 import { isCoReached, isReached, type StoryTopology } from '@/lib/story/reachability';
 import { compareOp, guardSatisfiability, type SatContext } from '@/lib/story/satisfiability';
 import { undeclaredTerminals } from '@/lib/story/structure';
@@ -182,9 +183,9 @@ export function buildAudit(input: AuditInput): AuditResult {
   const gTerm = group('term', 'Terminals that are not declared endings', 'warn',
     'The path stops here, but the node is not in `endings` (UNDECLARED_TERMINAL, structural).');
   const gFalse = group('false', 'False choices', 'warn',
-    'Every option writes the same state and lands in the same place (FALSE_CHOICE, structural).');
+    'Two or more options write the same state and land in the same place (FALSE_CHOICE, structural).');
   const gSingle = group('single', 'Choices with fewer than two wired options', 'warn',
-    'Options are declared on the node but fewer than two have an edge: there is nothing to choose between. The standard has no code for this; it is the prototype’s own finding.');
+    'There is nothing to choose between: the node has fewer than two options (CHOICE_TOO_FEW_OPTIONS, structural), or it declares more but fewer than two have an edge.');
   const gUndecl = group('undecl', 'Variables used but never declared', 'error',
     'A name read or written with no declaration, and declared names a letter apart (VAR_UNDECLARED and VAR_SINGLETON, structural).');
   const gWriter = group('writer', 'Writes outside the declared writers', 'warn',
@@ -299,19 +300,25 @@ export function buildAudit(input: AuditInput): AuditResult {
   }
 
   /* ---- choices whose options do not choose anything */
-  for (let i = 0; i < N; i++) {
-    const c = R[i].ch;
-    if (!c) continue;
-    if (c.cls === 'false') {
-      gFalse.items.push({ i, text: `${R[i].title} (${c.wiredCount} options, one outcome)` });
+  const tooFew = new Set<NodeIx>();
+  for (const f of choiceFindings(raw)) {
+    const i = idx.get(f.nodes[0]);
+    if (i === undefined) continue;
+    const said = f.detail.slice(f.detail.indexOf(f.nodes[0]) + f.nodes[0].length);
+    if (f.code === 'FALSE_CHOICE') {
+      gFalse.items.push({ i, text: `${R[i].title}${said}` });
       mark(i, 'false choice');
-    } else if (c.cls === 'single') {
-      gSingle.items.push({
-        i,
-        text: `${R[i].title} (${c.optionCount || '?'} declared, ${c.wiredCount} wired)`,
-      });
+    } else {
+      tooFew.add(i);
+      gSingle.items.push({ i, text: `${R[i].title}${said}` });
       mark(i, 'unwired option');
     }
+  }
+  for (let i = 0; i < N; i++) {
+    const c = R[i].ch;
+    if (c?.cls !== 'single' || tooFew.has(i)) continue;
+    gSingle.items.push({ i, text: `${R[i].title} (${c.optionCount || '?'} declared, ${c.wiredCount} wired)` });
+    mark(i, 'unwired option');
   }
 
   /* ---- declared names a letter apart: one of them is a misspelling */
