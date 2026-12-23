@@ -81,6 +81,20 @@ describe('resolveAnchors on the r2 recipe', () => {
     expect(anchors.size).toBe(18);
   });
 
+  it('finds a river bank in a world where no bank rises steeply: the steepest there is', () => {
+    const r = { ...R2, seed: 2 };
+    const v = world(r);
+    const bank = v.anchors.get('river-bank-1');
+    expect(bank, 'river-bank-1 of seed 2').toBeDefined();
+    const river = v.fn.river;
+    expect(Math.abs(river.across(bank!.x, bank!.z)) - river.waterHalfWidth).toBeCloseTo(1.5, 2);
+    // No bank of this world rises enough, so it is the fallback that stands here, on a bank that does rise.
+    const rise = bankRise(v.fn, bank!.x, bank!.z);
+    expect(rise).toBeLessThan(BANK_RISE_MIN);
+    expect(rise).toBeGreaterThan(0);
+    expect([...v.anchors.keys()].sort()).toEqual([...anchors.keys()].sort());
+  });
+
   it('places the river anchors as their words say', () => {
     const river = fn.river;
     const W = river.waterHalfWidth;

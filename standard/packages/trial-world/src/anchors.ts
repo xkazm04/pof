@@ -48,6 +48,7 @@
  *   1.5`), inside the route margin, off roads and outside the bridge site, nearest the town first, the first where the
  *   bank is steep: the ground rises at least `BANK_RISE_MIN` (8 m) over the `BANK_RISE_METRES` (40 m) away from the
  *   water (the river's own bank is the same gentle profile everywhere, so what varies is the foot of the valley side);
+ *   in a world where no bank rises that much, the point whose bank rises most;
  *   facing the river's centreline, across it.
  * - `river-bend-1`: of the bends (local maxima of the centreline's curvature, 2 m steps), the sharpest whose bank top
  *   on the outside of the bend (`|across| = bankHalfWidth`, the bank's highest point) is inside the route margin, off
@@ -341,7 +342,14 @@ function riverAnchors({ recipe, fn, layout }: AnchorWorld): Map<string, Pose> {
   const shore = along.map((s) => acrossPoint(fn, s, side * (W + BANK_BACK)))
     .filter((p) => inGrid(p) && offBridge(p) && fn.roadMask(p[0], p[1]) < 0.5 && fn.height(p[0], p[1]) > fn.waterline)
     .sort((p, q) => Math.hypot(p[0] - tx, p[1] - tz) - Math.hypot(q[0] - tx, q[1] - tz));
-  const steep = shore.find((p) => bankRise(fn, p[0], p[1]) >= BANK_RISE_MIN);
+  let steep = shore.find((p) => bankRise(fn, p[0], p[1]) >= BANK_RISE_MIN);
+  if (steep === undefined) {
+    let most = -Infinity;
+    for (const p of shore) {
+      const rise = bankRise(fn, p[0], p[1]);
+      if (rise > most) [steep, most] = [p, rise];
+    }
+  }
   if (steep !== undefined) {
     const c = river.centre(river.along(steep[0], steep[1]));
     out.set('river-bank-1', pose(fn, steep, [c[0] - steep[0], c[1] - steep[1]]));
