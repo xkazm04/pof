@@ -61,7 +61,7 @@ src/
     *-db.ts       SQLite access per domain; db.ts is the singleton
     event-bus.ts · lifecycle.ts · logger.ts · chart-colors.ts · constants.ts
   stores/         Zustand stores
-  services/       ProjectModuleBridge.ts, projectTransition.ts
+  services/       projectTransition.ts
   hooks/          useSuspend, useLeaveGuard, useDynamicTitle, usePofBridge
   types/          api.ts, result.ts, modules.ts, event-bus.ts, pof-bridge.ts
 ```

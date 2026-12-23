@@ -36,7 +36,7 @@ describe('useProjectStore', () => {
 
   describe('resetProject', () => {
     it('resets project state to defaults', () => {
-      mockFetch(); // saveModuleProgress will call fetch
+      mockFetch(); // the flip owner cancels the open session-log rows
       useProjectStore.getState().setProject({
         projectName: 'TestProject',
         projectPath: '/some/path',

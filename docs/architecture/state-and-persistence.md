@@ -17,7 +17,6 @@ server and client through a uniform API envelope.
 | `src/stores/activeGameStore.ts` | The game the Floor Plan and the lab show |
 | `src/lib/project-progress-db.ts` | The one owner of the `project_progress` row |
 | `src/components/cli/store/cliPanelStore.ts` | Terminal sessions, tab order, inline-height preference |
-| `src/services/ProjectModuleBridge.ts` | Runtime bridge that breaks the project↔module circular dep |
 | `src/services/projectTransition.ts` | The one project-flip owner: enumerated triggers + ordered outgoing-project teardown |
 | `src/lib/db.ts` | `getDb()` singleton — creates `~/.pof/pof.db`, WAL, all DDL |
 | `src/lib/catalog-db.ts` | `catalog_lifecycle` + `catalog_entities` table helpers (pattern representative) |
@@ -162,30 +161,24 @@ copy reads `edited` until the code moves again). **Persist version stays 0** —
 and zustand 5 discards a version-mismatched blob that has no `migrate`, so a bump would make a
 revert silently drop local rows and browser-only drafts.
 
-### 2. ProjectModuleBridge (`src/services/ProjectModuleBridge.ts`)
-
-The bridge let `projectStore` and the module store reach each other without importing each other: each registers itself
-and the bridge resolves `store.getState()` at run time. The module store is gone, so nothing calls
-`registerModuleStore`, and `saveModuleProgress`, `loadModuleProgress` and `clearModuleProgress` return without doing
-anything. `projectStore` and the flip owner below still call them.
-
-### 2b. Project-flip owner (`src/services/projectTransition.ts`)
+### 2. Project-flip owner (`src/services/projectTransition.ts`)
 
 Everything that must happen to the OUTGOING project when the open project changes lives in one
-ordered list, `TEARDOWN_STEPS`, run by `transitionProject({ kind, from })`:
-`save-outgoing-progress` → `cancel-auto-save` → `clear-module-progress` → `clear-cli-sessions` →
-`cancel-open-session-log` (fire-and-forget) → `clear-activity-feed`.
+ordered list, `TEARDOWN_STEPS`, run by `transitionProject({ kind, projectPath })`:
+`clear-cli-sessions` → `cancel-open-session-log` (fire-and-forget) → `clear-activity-feed`.
 
 - **Triggers** are enumerated: `PROJECT_FLIP_TRIGGERS = ['switch', 'new', 'delete']`. Each runs the
   full list. A caller uses the store action only; it never clears a cache itself.
 - **Recorded exclusion**: `PROJECT_FLIP_EXCLUSIONS = ['rename']`. Rename changes `projectName`
   only and never rewrites `projectPath` (no folder moves on disk), so it runs no teardown.
 - **Placement**: the owner sits below both the identity store (`projectStore` calls it) and the
-  caches (it imports `cliPanelStore`, `activityFeedStore` and the bridge).
+  caches (it imports `cliPanelStore` and `activityFeedStore`).
 - **Isolation**: each step runs in its own try/catch. A throwing step is reported through
-  `logger.warn` and the flip still completes. The synchronous steps finish before
-  `transitionProject` returns, so `resetProject` can clear the identity immediately.
-  `switchProject` awaits the returned promise (the outgoing save) before loading the target.
+  `logger.warn` and the flip still completes. The steps are done when `transitionProject`
+  returns, so the caller can set the new identity at once.
+- **Checklist progress** is not a client cache any more: the module store went on 2026-12-22 and the
+  bridge to it on 2026-12-23. `project_progress` is written by `/api/checklist/complete` and
+  `/api/project-progress`, and the recent list counts from it.
 - **Adding a per-project cache** means adding one entry to `TEARDOWN_STEPS`. The activity feed is
   on the list because its events carry Fix prompts written for the project that was open.
 

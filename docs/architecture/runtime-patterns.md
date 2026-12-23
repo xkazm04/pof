@@ -96,7 +96,7 @@ interface Lifecycle<T = void> {
 }
 ```
 
-Today one caller uses it: the auto-save timer in `src/services/ProjectModuleBridge.ts` (`createTimerLifecycle`). The other two factories have no caller.
+Nothing uses the three factories today: the last caller, the auto-save timer of the deleted module store, went on 2026-12-23.
 
 ### Factories
 
@@ -430,4 +430,4 @@ Use it to gate portals and `document` access.
 
 - [overview](overview.md) — high-level architecture map
 - [ui shell](ui-shell.md) — the screens and their layout
-- [state and persistence](state-and-persistence.md) — Zustand stores, SQLite, persist middleware, `ProjectModuleBridge`
+- [state and persistence](state-and-persistence.md) — Zustand stores, SQLite, persist middleware, the project-flip owner

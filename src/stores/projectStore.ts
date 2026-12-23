@@ -4,12 +4,6 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { apiFetch } from '@/lib/api-utils';
 import { logger } from '@/lib/logger';
-import {
-  registerProjectStore,
-  saveModuleProgress,
-  loadModuleProgress,
-  getChecklistProgress,
-} from '@/services/ProjectModuleBridge';
 import { transitionProject } from '@/services/projectTransition';
 import type { DynamicProjectContext } from '@/lib/prompt-context';
 
@@ -100,30 +94,13 @@ export const useProjectStore = create<ProjectState>()(
 
       completeSetup: async () => {
         set({ isSetupComplete: true });
-        const { projectPath, isNewProject } = get();
-        try {
-          // For existing projects, restore saved module progress from SQLite
-          // For new projects, save the (empty) initial state
-          if (isNewProject) {
-            await saveModuleProgress(projectPath);
-          } else {
-            await loadModuleProgress(projectPath);
-          }
-        } finally {
-          // Auto-save to recent AFTER the progress load, so the row records this
-          // project's counts rather than whatever checklist was in memory.
-          await get().saveToRecent();
-        }
+        await get().saveToRecent();
       },
 
       resetProject: (trigger = 'new') => {
-        // The owner saves the outgoing progress (snapshot taken synchronously),
-        // cancels the auto-save, clears progress / CLI sessions / activity feed
-        // and cancels the open session-log rows — all before the identity below
-        // is cleared. Without the progress clear, "New Project" would inherit the
-        // previous project's completed checklist and write it into the new row.
-        const { projectPath, isSetupComplete } = get();
-        void transitionProject({ kind: trigger, from: { projectPath, isSetupComplete } });
+        // The owner clears the CLI sessions and the activity feed and cancels the
+        // open session-log rows, all before the identity below is cleared.
+        transitionProject({ kind: trigger, projectPath: get().projectPath });
         set({
           projectName: '',
           projectPath: '',
@@ -231,8 +208,6 @@ export const useProjectStore = create<ProjectState>()(
         const { projectName, projectPath, ueVersion, isSetupComplete } = get();
         if (!projectName || !projectPath || !isSetupComplete) return;
 
-        const checklistProgress = getChecklistProgress();
-
         try {
           // The save action returns the freshened list, so we set it directly
           // instead of issuing a follow-up GET (one round-trip instead of two).
@@ -246,7 +221,6 @@ export const useProjectStore = create<ProjectState>()(
                 projectName,
                 projectPath,
                 ueVersion,
-                checklistProgress,
               }),
             }
           );
@@ -271,15 +245,12 @@ export const useProjectStore = create<ProjectState>()(
         if (!target) return;
         const ticket = ++latestSwitchTicket;
 
-        // Record the outgoing project in the recent list (reads its progress
-        // synchronously), then hand the outgoing teardown to the flip owner:
-        // save progress, cancel the auto-save BEFORE the new path is set, clear
-        // progress / CLI sessions / activity feed, cancel the open session log.
+        // Record the outgoing project in the recent list, then hand its teardown to
+        // the flip owner: clear the CLI sessions and the activity feed, cancel the
+        // open session log.
         const savingRecent = projectPath && isSetupComplete ? get().saveToRecent() : undefined;
-        await Promise.all([
-          savingRecent,
-          transitionProject({ kind: 'switch', from: { projectPath, isSetupComplete } }),
-        ]);
+        transitionProject({ kind: 'switch', projectPath });
+        await savingRecent;
 
         // Touch the target project's last_opened_at. The touch action returns
         // the freshened list (reflecting the new ordering), so we set it
@@ -319,9 +290,6 @@ export const useProjectStore = create<ProjectState>()(
           scanError: null,
         });
 
-        // Restore module progress from SQLite for the target project
-        await loadModuleProgress(target.projectPath);
-
         // Trigger a scan for the new project
         setTimeout(() => get().scanProject(), 200);
         // Recent list was already refreshed by the touch response above.
@@ -358,6 +326,3 @@ export const useProjectStore = create<ProjectState>()(
     }
   )
 );
-
-// Register with bridge so moduleStore can read projectPath without importing us
-registerProjectStore(useProjectStore);
