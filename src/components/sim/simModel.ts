@@ -24,10 +24,10 @@ export function measuredBars(points: TtkPoint[]): Bar[] {
     .map((p) => ({ label: `${p.rangeM} m · ${p.weapon}`, seconds: round(p.seconds), best: fastest.get(p.rangeM) === p.seconds }));
 }
 
-/** Designed bars from the weapons table (`predictTtk`), fastest first; the first is `best`. */
+/** Designed bars from the weapons table (`predictTtk`), fastest first; every weapon as fast as the first is `best`. */
 export function designedBars(weapons: CombatTable, target: KillTarget, rangeM: number): { bars: Bar[]; model: TtkModel } {
   const model = predictTtk(weapons, target, rangeM);
-  return { model, bars: model.ready.map((p, i) => ({ label: `${p.weapon} · ${p.shots} ${p.shots === 1 ? 'shot' : 'shots'}`, seconds: round(p.seconds), best: i === 0 })) };
+  return { model, bars: model.ready.map((p) => ({ label: `${p.weapon} · ${p.shots} ${p.shots === 1 ? 'shot' : 'shots'}`, seconds: round(p.seconds), best: p.seconds === model.ready[0].seconds })) };
 }
 
 const KEYS = Object.keys(METRIC_LABEL) as SessionMetric['key'][];

@@ -100,6 +100,13 @@ describe('/sim page', () => {
     expect(screen.getAllByRole('region', { name: wrap.querySelector('caption')!.textContent! })).toContain(wrap);
   });
 
+  it('weapons that kill equally fast are both marked fastest', () => {
+    const { bars } = designedBars({ ...weapons, rows: [...weapons.rows, { values: { ...weapons.rows[0].values, id: 'rifle' } }] }, { id: 'thug', hp: 40 }, 10);
+    const best = Math.min(...bars.map((b) => b.seconds));
+    expect(bars.filter((b) => b.seconds === best).length).toBeGreaterThan(1);
+    expect(bars.every((b) => b.best === (b.seconds === best))).toBe(true);
+  });
+
   it('the page hands the first read to the lab', async () => {
     const el = await Sim({ searchParams: Promise.resolve({ g: 'pof', from: 'enemies' }) });
     expect(el.props).toMatchObject({ gameId: 'pof', from: 'enemies', first: { gameId: 'pof', configured: false } });
