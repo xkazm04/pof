@@ -649,6 +649,35 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     ex.destroy();
   });
 
+  it('after a frame that ran out of memory the next frame makes its own instance buffer, shadow map and capture target, and draws', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect((await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).ok).toBe(true);
+    const d = buildBoundary3Scene().shadow;
+    expect(await ex.applyResources(d.resources)).toEqual({ ok: true, seq: 1 });
+    expect(ex.applyWorld(d.world).ok).toBe(true);
+    const frame = d.views[0].frame;
+    const maps = () => f.calls.filter((x) => x.name === 'texStorage2D' && x.args[2] === f.c('DEPTH_COMPONENT32F')).length;
+    const targets = () => f.calls.filter((x) => x.name === 'texStorage2D' && x.args[2] === f.c('RG32UI')).length;
+    const buffersMade = () => f.created.filter((x) => (x as { kind: string }).kind === 'Buffer').length;
+    expect(ex.render(frame)).toEqual({ drawn: true });
+    const before = buffersMade();
+    f.errors.push(0x0505); // OUT_OF_MEMORY: what the frame allocated may hold nothing
+    expect(ex.render(frame)).toEqual({ drawn: false });
+    expect(ex.stats().resourceBytes).toMatchObject({ instanceGpu: 0, shadowMapGpu: 0 });
+    expect(maps()).toBe(1);
+    expect(ex.render(frame)).toEqual({ drawn: true });
+    expect([maps(), buffersMade() - before]).toEqual([2, 1]);
+    await ex.capture(frame);
+    f.errors.push(0x0505);
+    await expect(ex.capture(frame)).rejects.toThrow(/0x505/);
+    expect(targets()).toBe(1);
+    await ex.capture(frame);
+    expect(targets()).toBe(2);
+    ex.destroy();
+    expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
+  });
+
   it('an init that fails creating its second sampler deletes the first', async () => {
     const f = recordingGl({ failSamplerAt: 2 });
     const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });
@@ -894,6 +923,36 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
       const r = await createPoofExecutor().init({ ...WEBGPU, ...(presentSamples ? { presentSamples } : {}) });
       expect(r.ok && r.info.presentSamples).toBe(presentSamples ?? 1);
     }
+  });
+
+  it('after a frame the device refused the next frame makes its own instance buffer, depth buffer, shadow map and capture targets', async () => {
+    let refuse = false;
+    const fake = fakeDevice({ pop: () => Promise.resolve(refuse ? ({ message: 'allocation failed' } as GPUError) : null) });
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect((await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).ok).toBe(true);
+    const d = buildBoundary3Scene().shadow;
+    expect(await ex.applyResources(d.resources)).toEqual({ ok: true, seq: 1 });
+    expect(ex.applyWorld(d.world).ok).toBe(true);
+    const frame = d.views[0].frame;
+    const made = (label: string) => fake.textures.filter((t) => t.descriptor.label === label);
+    refuse = true;
+    ex.render(frame);
+    await tick();
+    expect(ex.stats().lastRenderError).toEqual({ frame: frame.frame, message: 'render: allocation failed' });
+    expect(ex.stats().resourceBytes).toMatchObject({ instanceGpu: 0, presentTargetsGpu: 0, shadowMapGpu: 0 });
+    refuse = false;
+    expect(ex.render(frame)).toEqual({ drawn: true });
+    await tick();
+    expect(ex.stats().lastRenderError).toBeUndefined();
+    expect(made('poof present depth').map((t) => t.destroyed)).toEqual([true, false]);
+    expect(made('poof shadow map').map((t) => t.destroyed)).toEqual([true, false]);
+    refuse = true;
+    await expect(ex.capture(frame)).rejects.toThrow('capture failed: allocation failed');
+    refuse = false;
+    await ex.capture(frame);
+    expect(made('poof entity ids').map((t) => t.destroyed)).toEqual([true, false]);
+    ex.destroy();
   });
 
   it('requests each compressed feature the adapter offers and reports a target only when the device has it', async () => {

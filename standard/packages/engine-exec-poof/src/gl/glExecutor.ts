@@ -52,7 +52,8 @@
  * after all its uploads, once per `render` after the draw, once per `capture` after the draw and the readback. Nothing
  * is drained beforehand: every operation ends with its check, so the flag is clean when the next one starts. When the
  * check does find an error, the remaining flags are read too (WebGL keeps one per error kind), so the next operation
- * is judged alone. A null GL object or a GL error while building a resource batch fails the batch, and nothing changes.
+ * is judged alone. A frame that fails also gives back what frames allocate for themselves (`dropFrameObjects`), so one
+ * that ran out of memory does not leave the frames after it drawing with an empty buffer. A null GL object or a GL error while building a resource batch fails the batch, and nothing changes.
  *
  * Skinning (`info.capabilities.skinning`; Skinning in the executor contract). It takes `skin1` meshes (a vertex array of
  * `pms1`'s attributes at a 32-byte stride, plus the joints as integers and the weights normalised) and `applyPoses` under the
@@ -705,25 +706,19 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
     return { width: w, height: h, color, entityIds, depth: new Float32Array(depthBits.buffer) };
   }
 
-  /** Deletes every GL object this backend created and forgets its resources. Safe on a lost context. */
-  function releaseAll(g: WebGL2RenderingContext | undefined): void {
+  /**
+   * Deletes what frames allocate for themselves (the instance buffer, the palettes, the shadow map, the capture target)
+   * and forgets it. Also run after a frame that failed: an allocation that ran out of memory leaves an object that says
+   * it has the new size and holds nothing, and every later frame of that size would draw with it and fail again.
+   */
+  function dropFrameObjects(g: WebGL2RenderingContext | undefined): void {
     if (g) {
-      for (const m of meshes.values()) deleteMesh(g, m);
-      for (const t of textures.values()) g.deleteTexture(t.texture);
       if (target) deleteTarget(g, target);
       if (shadowMap) deleteShadowMap(g, shadowMap);
       if (instanceBuffer) g.deleteBuffer(instanceBuffer);
       if (palette) g.deleteTexture(palette.texture);
       if (bases) g.deleteBuffer(bases.buffer);
-      if (frameBuffer) g.deleteBuffer(frameBuffer);
-      if (skyArray) g.deleteVertexArray(skyArray);
-      programs?.release();
-      for (const s of samplerObjects) g.deleteSampler(s);
-      if (blank) g.deleteTexture(blank);
     }
-    meshes.clear();
-    materials.clear();
-    textures.clear();
     target = undefined;
     shadowMap = undefined;
     instanceBuffer = undefined;
@@ -733,6 +728,23 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
     bases = undefined;
     paletteStaging.palettes = new Float32Array(0);
     paletteStaging.bases = new Uint32Array(0);
+  }
+
+  /** Deletes every GL object this backend created and forgets its resources. Safe on a lost context. */
+  function releaseAll(g: WebGL2RenderingContext | undefined): void {
+    dropFrameObjects(g);
+    if (g) {
+      for (const m of meshes.values()) deleteMesh(g, m);
+      for (const t of textures.values()) g.deleteTexture(t.texture);
+      if (frameBuffer) g.deleteBuffer(frameBuffer);
+      if (skyArray) g.deleteVertexArray(skyArray);
+      programs?.release();
+      for (const s of samplerObjects) g.deleteSampler(s);
+      if (blank) g.deleteTexture(blank);
+    }
+    meshes.clear();
+    materials.clear();
+    textures.clear();
     frameBuffer = undefined;
     skyArray = undefined;
     programs = undefined;
@@ -909,6 +921,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
       }
       // The frame's one error check, after the draw (also when the draw threw, so the flag is left clean).
       const error = glError(g);
+      if (threw !== undefined || error !== undefined) dropFrameObjects(g); // the next frame makes its own
       if (threw !== undefined) return notDrawn(f.frame, threw);
       const l2 = lostNow(g);
       if (l2) return notDrawn(f.frame, l2);
@@ -939,10 +952,12 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
       } catch (e) {
         g.bindFramebuffer(g.FRAMEBUFFER, null);
         glError(g); // leave the flag clean for the next operation
+        dropFrameObjects(g); // the next frame makes its own
         throw e;
       }
       // The capture's one error check, after the draw and the readback: an error means the pixels are not a measurement.
       const error = glError(g);
+      if (error !== undefined) dropFrameObjects(g); // the next frame makes its own
       const l2 = lostNow(g);
       if (l2) throw new Error(`capture failed: ${l2}`);
       if (error !== undefined) throw new Error(`capture failed: ${error} while drawing`);

@@ -58,7 +58,8 @@
  * Errors. Resource creation, render and capture run inside error scopes that are popped in a `finally`, so a throw
  * leaves no scope pushed. A batch with a GPU error is undone and answers `failed`; a render's error arrives later and
  * is kept in `lastRenderError` under the frame that submitted it. A `popErrorScope` that rejects (not a loss) counts as
- * an error with its reason, never as "no error". A device loss is remembered; the backend does not recover by itself.
+ * an error with its reason, never as "no error". A frame that failed also gives back what frames allocate for themselves
+ * (`dropFrameObjects`), so one that ran out of memory does not leave the frames after it drawing with an invalid buffer. A device loss is remembered; the backend does not recover by itself.
  */
 import type {
   Capture, DrawPlan, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshLayout, PassStats,
@@ -549,20 +550,42 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
     drew = true;
   }
 
-  /** Destroys every GPU object this backend created (the device last) and forgets its resources. */
-  function releaseAll(): void {
-    for (const m of meshes.values()) deleteMesh(m);
-    for (const t of textures.values()) t.texture.destroy();
-    for (const m of materials.values()) m.uniform.destroy();
+  /**
+   * Destroys what frames allocate for themselves (the instance buffer, the palettes, the shadow map, the depth and
+   * capture targets) and forgets it. Also run after a frame that failed: an allocation the device refused leaves an
+   * object that says it has the new size and is invalid, and every later frame of that size would draw with it and fail
+   * again. Work already submitted that reads one completes first.
+   */
+  function dropFrameObjects(): void {
     if (targets) destroyTargets(targets);
     presentDepth?.texture.destroy();
     presentDepth?.colour?.texture.destroy();
     instanceBuffer?.destroy();
     palettes?.buffer.destroy();
     bases?.buffer.destroy();
+    shadowMap?.texture.destroy();
+    targets = undefined;
+    presentDepth = undefined;
+    instanceBuffer = undefined;
+    instanceCapacity = 0;
+    staging = new ArrayBuffer(0);
+    palettes = undefined;
+    bases = undefined;
+    paletteStaging.palettes = new Float32Array(0);
+    paletteStaging.bases = new Uint32Array(0);
+    shadowMap = undefined;
+    litGroupShadow = undefined;
+    litGroupShadowView = undefined;
+  }
+
+  /** Destroys every GPU object this backend created (the device last) and forgets its resources. */
+  function releaseAll(): void {
+    dropFrameObjects();
+    for (const m of meshes.values()) deleteMesh(m);
+    for (const t of textures.values()) t.texture.destroy();
+    for (const m of materials.values()) m.uniform.destroy();
     frameUniform?.destroy();
     litUniform?.destroy();
-    shadowMap?.texture.destroy();
     placeholderMap?.texture.destroy();
     blank?.texture.destroy();
     try {
@@ -574,24 +597,12 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
     meshes.clear();
     materials.clear();
     textures.clear();
-    targets = undefined;
-    presentDepth = undefined;
-    instanceBuffer = undefined;
-    instanceCapacity = 0;
-    staging = new ArrayBuffer(0);
-    palettes = undefined;
-    bases = undefined;
-    paletteStaging.palettes = new Float32Array(0);
-    paletteStaging.bases = new Uint32Array(0);
     frameUniform = undefined;
     frameGroup = undefined;
     litUniform = undefined;
     litGroupPlaceholder = undefined;
-    litGroupShadow = undefined;
-    litGroupShadowView = undefined;
     shadowGroup = undefined;
     emptyGroup = undefined;
-    shadowMap = undefined;
     placeholderMap = undefined;
     blank = undefined;
     samplers.clear();
@@ -805,6 +816,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
           dev.queue.submit([encoder.finish()]);
         }));
       } catch (e) {
+        dropFrameObjects(); // the next frame makes its own
         return notDrawn(f.frame, `render threw: ${message(e)}`);
       }
       // A GPU error surfaces after this call returns: it is remembered for stats().lastRenderError under the number of
@@ -812,7 +824,9 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
       // has said what the last render did).
       const submitted = f.frame;
       void error.then((e) => {
-        if (e !== undefined && lostMessage === undefined && renders === issued) lastRenderError = { frame: submitted, message: `render: ${e}` };
+        if (e === undefined || lostMessage !== undefined || device !== dev) return;
+        dropFrameObjects(); // the next frame makes its own
+        if (renders === issued) lastRenderError = { frame: submitted, message: `render: ${e}` };
       });
       lastRenderError = undefined;
       return { drawn: true };
@@ -853,6 +867,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
         if (mapped.status === 'rejected') throw new Error(`capture failed: the readback did not map: ${message(mapped.reason)}`);
         return unpackReadback(readback.getMappedRange(), t.width, t.height);
       } catch (e) {
+        if (lostMessage === undefined && device === dev) dropFrameObjects(); // the next frame makes its own
         throw new Error(lostMessage !== undefined ? `capture failed: ${lostDetail()}` : message(e));
       } finally {
         readback.destroy();
