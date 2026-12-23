@@ -670,6 +670,8 @@ def main():
     else:
         faces_out = face_count(low)
     marker("FACES_OUT", faces_out)
+    if faces_out == 0:  # an empty file would be stored as a finished mesh
+        fail("the finished mesh has no faces")
 
     # After decimation (which destroys the source normals) and before the bake, whose
     # tangent-space normal map is computed against the low-poly's shading.

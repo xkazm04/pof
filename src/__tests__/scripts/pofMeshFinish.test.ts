@@ -33,6 +33,14 @@ describe.skipIf(!pythonAvailable)('pof_mesh_finish.py', () => {
     expect(r.stdout).toContain('POF_MESHFINISH_DONE=');
   });
 
+  it('a mesh with no faces is an error, and the previous output stays', () => {
+    const r = finish(true, { faces: 0 });
+    expect(r.stdout).not.toContain('POF_MESHFINISH_DONE=');
+    expect(r.stdout).toContain('POF_MESHFINISH_ERROR=the finished mesh has no faces');
+    expect(r.stdout).toContain('EXIT=1');
+    expect(readFileSync(r.out, 'utf8')).toBe('STALE');
+  });
+
   it.each(['in.glb', './sub/../in.glb'])('refuses to write over its own source (%s)', (output) => {
     const r = finish(false, { output });
     expect(r.stdout).toContain('POF_MESHFINISH_ERROR=the output is the input file');
