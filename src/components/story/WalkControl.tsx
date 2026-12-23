@@ -59,7 +59,9 @@ export function WalkControl(props: WalkControlProps) {
 function WalkControlInner({ target, last, merged, model, selected, lens, onLens, onDone, seed, samples }: WalkControlProps) {
   const { phase, start } = useStoryWalk(target, { seed, samples, onDone });
   const busy = phase.kind === 'starting' || phase.kind === 'running';
-  const shown = phase.kind === 'done' ? phase.result : phase.kind === 'idle' ? last : null;
+  // The previous sample colours the lens until a new one replaces it, so its label stays with it:
+  // while the next walk runs, and after one that failed.
+  const shown = phase.kind === 'done' ? phase.result : last;
   const run = () => void start();
 
   return (

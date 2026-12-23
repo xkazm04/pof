@@ -217,6 +217,24 @@ describe('Walk control', () => {
     expect(container.querySelector('[data-role=orrery-walk] [role=alert]')?.textContent).toContain('Walk failed: walker exploded');
   });
 
+  it('a second walk that fails keeps the first sample labelled, because the lens still shows it', async () => {
+    const script: Script = { post: started, polls: [done()] };
+    stubFetch(script);
+    const { container, btn } = await mount();
+    fireEvent.click(btn());
+    await flush();
+    await flush(POLL);
+    const label = () => container.querySelector('[data-role=orrery-walk] [data-walk-label]')?.textContent;
+    expect(label()).toContain('sampled (pof-walker@1');
+
+    script.post = bad('walker is busy', 503);
+    fireEvent.click(btn());
+    await flush();
+    expect(container.querySelector('[data-role=orrery-walk] [role=alert]')?.textContent).toContain('walker is busy');
+    expect(label()).toContain('sampled (pof-walker@1');
+    expect(btn().textContent).toBe('Walk again');
+  });
+
   it('an evicted job (404) fails with the reason instead of polling forever', async () => {
     stubFetch({ post: started, polls: [bad('walk job walk-1 not found', 404)] });
     const { container, btn } = await mount();
