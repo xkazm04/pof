@@ -47,7 +47,6 @@ export abstract class Story {
   /** The lines read before, for skip. */
   protected seen = new Set<string>();
   protected system = false;
-  private shown = true;
   protected live = false;
   private voiceOver = true;
   private readOver = false;
@@ -70,6 +69,7 @@ export abstract class Story {
       cues: NO_CUES,
       full: true,
       skipping: false,
+      away: false,
       bare: false,
       prefs: DEFAULT_PREFS,
       still: false,
@@ -108,14 +108,14 @@ export abstract class Story {
 
   /** Time runs while the story itself is on the glass. */
   protected pace(): void {
-    const on = this.live && this.s.ready && this.shown && this.page === "play" && this.s.ask === undefined && this.s.told === undefined && !this.s.bare;
+    const on = this.live && this.s.ready && !this.s.away && this.page === "play" && this.s.ask === undefined && this.s.told === undefined && !this.s.bare;
     this.waits.run(on);
     if (on === this.played.on) return;
-    const t = this.now();
-    this.played = on ? { ...this.played, since: t, on } : { ms: this.played.ms + t - this.played.since, since: t, on };
+    this.played = { ms: this.playMs, since: this.now(), on };
   }
+  /** A clock set back while the story runs adds nothing, and never takes away what was played: a save says no less than 0. */
   protected get playMs(): number {
-    return this.played.ms + (this.played.on ? this.now() - this.played.since : 0);
+    return this.played.ms + (this.played.on ? Math.max(0, this.now() - this.played.since) : 0);
   }
   protected clock(ms: number): void {
     this.played = { ms, since: this.now(), on: this.played.on };
@@ -123,8 +123,7 @@ export abstract class Story {
 
   /** The tab is seen, or not. */
   show(shown: boolean): void {
-    this.shown = shown;
-    this.pace();
+    if (this.s.away === shown) this.set({ away: !shown });
   }
   /** What the device asks for; the player's own word goes before it. */
   systemStill(on: boolean): void {
@@ -242,9 +241,10 @@ export abstract class Story {
     this.onward(p);
   }
   /** Whether what came up after the last line has stood long enough to be pressed: a press that lands as it comes up was
-   *  meant for that line. */
+   *  meant for that line. A clock set back since does not shut the choices until it has caught up. */
   get ripe(): boolean {
-    return this.now() - this.restSince >= PACE.choice;
+    const stood = this.now() - this.restSince;
+    return stood < 0 || stood >= PACE.choice;
   }
   /** `moves`: a heart talk's admitted moves (../date/heart.ts `leavingSets`), riding the step that leaves the screen. */
   choose(id: string, moves?: readonly Assign[]): void {

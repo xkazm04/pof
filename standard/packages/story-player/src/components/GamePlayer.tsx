@@ -121,6 +121,8 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
   const counters = useMemo(() => (page === "menu" && !over && !addedOpen ? countersOf(game, standing(game, play)?.step.flags) : []), [page, over, addedOpen, game, play]);
   const setAdded = (id: HudMenuId | undefined): void => setOpened(id === undefined ? undefined : { id, on });
   const telling = s.ready && page === "play" && !over;
+  /** What moves on the glass stands still with the story's clock: under a page, a question, or in a hidden tab. */
+  const stopped = !telling || s.away;
 
   const skin = useMemo(() => skinOf(hud, faces, form, prefs), [hud, faces, form, prefs]);
   const draw = useMemo(() => frame ?? defaultFrame<H>(faces, media), [frame, faces, media]);
@@ -327,19 +329,19 @@ export function GamePlayer<H extends HudStyle>({ player, device, hud, faces, med
             asked: prefs,
             device,
             form,
-            stage: <Stage picture={picture} alt={here.screen.title} cues={s.cues} beat={s.beat} arrived={s.arrived} moved={s.moved} paused={!telling} dice={arrival.dice} still={s.still} skin={skin} />,
+            stage: <Stage picture={picture} alt={here.screen.title} cues={s.cues} beat={s.beat} arrived={s.arrived} moved={s.moved} paused={stopped} dice={arrival.dice} still={s.still} skin={skin} />,
             pictured: picture !== undefined,
             screenId: here.screen.id,
             title: here.screen.title,
             ...(speaker === undefined ? {} : { speaker }),
-            ...(text === undefined ? {} : { text, line: <Reveal key={s.moved} text={text} full={s.full} cps={prefs.textSpeed} paused={!telling || s.bare} /> }),
+            ...(text === undefined ? {} : { text, line: <Reveal key={s.moved} text={text} full={s.full} cps={prefs.textSpeed} paused={stopped || s.bare} /> }),
             full: s.full,
             ...(portrait === undefined ? {} : { portrait }),
             choices: talking ? [] : choices,
             ...(recall === undefined || talking ? {} : { recall }),
             keyed,
             ...(s.timed === undefined ? {} : { timed: s.timed }),
-            paused: !telling || s.bare,
+            paused: stopped || s.bare,
             still: s.still,
             ...(ended === undefined ? {} : { ending: ended }),
             stranded: !s.replay && strandedAt(game, play),

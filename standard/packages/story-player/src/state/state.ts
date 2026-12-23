@@ -31,6 +31,8 @@ export type PlayerState = {
   /** The line up is whole; until then it is being revealed. */
   readonly full: boolean;
   readonly skipping: boolean;
+  /** The tab is hidden: nothing on the glass moves, as no wait of the story runs. */
+  readonly away: boolean;
   /** The words are hidden: the picture alone. */
   readonly bare: boolean;
   /** The seconds a timed choice gives, while one is up. */
