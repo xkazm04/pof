@@ -12,7 +12,7 @@ Poof keeps the **project status** of a game, whatever its engine. The status has
 - **A history** that is never rewritten.
 
 The user sees the status as the **Floor Plan** page: a plan with one room per part of the game, and a **Hall** that lists what waits for them.
-The rooms are drawn from the decisions and the production facts you write.
+The rooms are drawn from the decisions and the production facts you write. Poof reads the game and shows it; it does not build, test or change it. That is your work.
 
 - **You write the status**, through Poof's MCP tools.
 - **The user mostly talks to you**, in chat.
@@ -110,7 +110,7 @@ Call `poof_status_guide`. It is the authoritative procedure. It covers:
 
 Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (the guide string), and make each call over HTTP as in step 2.
 
-#### After drafting: fill the rooms and the countdown
+#### After drafting: fill the rooms
 
 Once the decisions are drafted, write the production. Most of the plan's rooms are drawn from it, the same way for every game: `{ op: "setProduction", acts, characters, inventory }`.
 
@@ -124,20 +124,9 @@ Every state comes from a file you opened. Then:
 - **Work:** log each piece of work with `{ op: "logWork", title, state: "planned" | "running" }` and finish it the same way. It shows in the Hall, under Operations.
 - **Vision:** this room lists the vision, ship and rights decisions. It needs no write of its own.
 
-`setView` and the launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) are stored, but no page has drawn them since 2026-12-21. Do them last, if at all, and do not tell the user they will see them. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
+`setView` and the launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) are stored, but no page draws them. Write no view, and dates only when the game's own files give them; do not tell the user they will see either. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
 
-**A game that is already built into Poof** (`pof`, `gtai`) is still onboarded this way, under a new id of its own, for example `rtai-uprising`. Poof refuses the built-in ids for registration. The built-in wiring is older and has no project status.
-
-#### A new id changes which evidence files Poof accepts
-
-The game's own check results (gate, lint and test JSON in its evidence folder) name the game id they belong to. Poof's evidence readers reject a file whose `gameId` is not the id it is reading for. So after a built-in game is registered under a new id, its existing evidence files still say the old id, and the new entry shows no current results.
-
-Do not edit those files by hand, and do not change the game's evidence writer on your own. Raise one problem on `tech.evidence` with the user's move and two choices:
-
-- **Use the new id:** you change the writer to stamp the new id and re-run it. The built-in page stops receiving results.
-- **Keep the old id:** results stay on the built-in page, and you record a summary of each as evidence on the new entry.
-
-A game registered for the first time has no such files, so this applies only to re-registering.
+**The ids `pof` and `gtai` are taken**: they are built into Poof, and registration refuses them. Choose another, for example `my-game-2`. If the game's own tools write evidence files (gate, lint and test results as JSON), the `gameId` in them must be the `id` in `pof.game.json`: a file that names another game is refused, never read as this game's result.
 
 ### 4. Offer the inbox hook (only with the user's consent)
 

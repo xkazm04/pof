@@ -1,14 +1,14 @@
 # Floor Plan handoff: fill the rooms after onboarding
 
 Run this once per game, when the owner presses **Move to production: hand off to the agent** in the Floor Plan's Hall
-(`/?g=<gameId>&at=hall`, shown when no decision is left in the queue; it replaced the `/decide` page's
-"Move to the Floor Plan" on 2026-12-21). The press
+(`/?g=<gameId>&at=hall`, shown when no decision is left in the queue). The press
 sets the game's phase, logs a planned run "Fill the Floor Plan rooms" (in the Hall, under Operations), and leaves a request in
 your Studio inbox that points here. Your job is to turn what the owner decided, what the Studio explored and what the
 game folder holds into the plan's rooms, so the Floor Plan opens full rather than empty.
 
-The authority for every op and field is `poof_status_guide` (sections Production, Tech indicators, Daily run). Its
-Rooms and Views sections still describe the page as it was before 2026-12-21. This page is the order to apply the ops
+The authority for every op and field is `poof_status_guide` (sections Production, Tech indicators, Daily run).
+Its Rooms section names seven rooms; the plan really has a room for each area it derives from the game's data
+([floor-plan.md](../architecture/floor-plan.md)), so follow the ops there and not the room list. This page is the order to apply the ops
 in and the sources to read for a game that came through the Studio.
 
 ## 0. Start the run
@@ -54,8 +54,7 @@ list it in the report (step 7).
 
 ## 6. Vision and timeline
 - The Vision room lists the vision, ship and rights decisions. It needs no write of its own.
-- `setView` and `setMeta { milestones }` are stored, but no page has drawn them since 2026-12-21. Write milestones only
-  when the `ship.milestones` answer has dates, and do not tell the owner they will see them.
+- `setView` and `setMeta { milestones }` are stored, but no page draws them. Write milestones only when the `ship.milestones` answer has dates, and do not tell the owner they will see them.
 
 ## 7. Finish and report
 - Daily run: one `logWork` per real run that already happened (for example an overnight build: `done`, with what
@@ -65,5 +64,4 @@ list it in the report (step 7).
   what is still empty and why.
 
 ## Rerun
-Rerunning is safe: `setProduction` replaces only the parts given, `recordMetric` adds a point to the history, views are
-replaced whole. Rerun a part when the work it reflects lands.
+Rerunning is safe: `setProduction` replaces only the parts given, `recordMetric` adds a point to the history. Rerun a part when the work it reflects lands.
