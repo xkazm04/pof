@@ -29,6 +29,7 @@
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { NodeIx, OrreryModel, OrreryNode } from '@/lib/story/orrery';
 import { lensReachPhrase } from '@/components/story/orrery/render/describe';
+import { climb } from '@/components/story/orrery/render/keyboard';
 
 export interface OrreryChromeProps {
   model: OrreryModel;
@@ -654,13 +655,12 @@ function Legend({ model, lens }: OrreryStageChromeProps) {
 }
 
 function Tools({ model, focus, selected, onFocus, onSelect, onZoom, onFit }: OrreryStageChromeProps) {
-  const sel = selected ?? -1;
-  const root = model.root;
-  const par = model.R[focus]?.par ?? -1;
-  const canUp = sel >= 0 ? true : focus !== root && par >= 0;
+  const step = climb(model, focus, selected ?? -1);
+  const canUp = step !== null;
   const up = () => {
-    if (sel >= 0 && sel !== focus) onSelect(-1);
-    else if (par >= 0) onFocus(par);
+    if (!step) return;
+    onSelect(step.select);
+    if (step.focus !== undefined) onFocus(step.focus);
   };
   return (
     <div data-role="orrery-tools" style={{ pointerEvents: 'auto' }}>

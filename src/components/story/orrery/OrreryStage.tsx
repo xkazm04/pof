@@ -43,7 +43,7 @@ import { useOrreryCamera } from '@/components/story/orrery/useOrreryCamera';
 import type { DrawStats } from '@/components/story/orrery/render/ctx';
 import { describeHub, describeShort, STAGE_LABEL } from '@/components/story/orrery/render/describe';
 import { displayRoot } from '@/components/story/orrery/render/derive';
-import { KEY_ZOOM_STEP, resolveKey } from '@/components/story/orrery/render/keyboard';
+import { KEY_ZOOM_STEP, climb, resolveKey } from '@/components/story/orrery/render/keyboard';
 import type { Hit } from '@/components/story/orrery/render/hitTest';
 import { logger } from '@/lib/logger';
 
@@ -173,27 +173,14 @@ export function OrreryStage({
   /* ---------------------------------------------------------------- navigation intents */
 
   const goUp = () => {
-    const current = engine();
-    if (model.flat) {
-      if (selected >= 0) {
-        const parent = model.R[selected].par;
-        onSelect(parent >= 0 && model.flat.items.has(parent) ? parent : -1);
-        return;
-      }
-      current?.fit();
+    const step = climb(model, safeFocus, selected);
+    if (!step) {
+      engine()?.fit();
       onUp?.();
       return;
     }
-    if (safeFocus === root) {
-      if (selected >= 0) onSelect(-1);
-      else current?.fit();
-      onUp?.();
-      return;
-    }
-    // Climbing out leaves the node you came from selected, so you never lose your place.
-    onSelect(safeFocus);
-    const parent = model.R[safeFocus].par;
-    onFocus(parent >= 0 ? parent : root);
+    onSelect(step.select);
+    if (step.focus !== undefined) onFocus(step.focus);
   };
 
   const activate = (i: NodeIx) => {

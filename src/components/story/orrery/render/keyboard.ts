@@ -88,6 +88,30 @@ function entryPoint(view: StageView): NodeIx {
   return model.R[focus]?.kids[0] ?? -1;
 }
 
+/** Where one step up leads. `null` = there is nowhere to climb. */
+export interface Climb {
+  select: NodeIx;
+  /** The new centre, when the step changes it. */
+  focus?: NodeIx;
+}
+
+/**
+ * One step up, for Esc, the hub and the Up button alike, so the three can never disagree. At the top
+ * it clears the selection; inside an act it moves out and leaves the act selected, so you never lose
+ * your place; on the dial, which has no centre, it selects the parent.
+ */
+export function climb(model: OrreryModel, focus: NodeIx, selected: NodeIx): Climb | null {
+  const root = model.root;
+  if (model.flat) {
+    if (selected < 0) return null;
+    const parent = model.R[selected]?.par ?? -1;
+    return { select: parent >= 0 && model.flat.items.has(parent) ? parent : -1 };
+  }
+  if (focus === root) return selected >= 0 ? { select: -1 } : null;
+  const parent = model.R[focus]?.par ?? -1;
+  return { select: focus, focus: parent >= 0 ? parent : root };
+}
+
 /**
  * Translate one key press. Returns `{ kind: 'none' }` for anything this surface does not own, so the
  * caller knows not to swallow the event.

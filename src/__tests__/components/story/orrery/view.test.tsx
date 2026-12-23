@@ -76,6 +76,39 @@ describe('the breadcrumbs', () => {
   });
 });
 
+describe('one step up', () => {
+  const up = (q: (s: string) => HTMLElement) => act(() => { fireEvent.click(q('[aria-label="Up one level"]')); });
+
+  it.each([
+    ['inside an act with a line selected', ['ArrowRight', 'Enter', 'ArrowDown']],
+    ['inside an act', ['ArrowRight', 'Enter']],
+    ['at the top with an act selected', ['ArrowRight']],
+  ])('the Up button and Esc land in the same place %s', (_name, keys) => {
+    const viaEsc = mount();
+    keys.forEach(viaEsc.key);
+    viaEsc.key('Escape');
+    // The next move tells the centre apart, which the breadcrumbs alone do not.
+    viaEsc.key('ArrowRight');
+    const expected = viaEsc.crumbs();
+    cleanup();
+    const viaButton = mount();
+    keys.forEach(viaButton.key);
+    up(viaButton.q);
+    viaButton.key('ArrowRight');
+    expect(viaButton.crumbs()).toEqual(expected);
+  });
+
+  it('is never an enabled button that does nothing', () => {
+    const { q, key, search } = mount();
+    search('root');
+    expect((q('[aria-label="Up one level"]') as HTMLButtonElement).disabled).toBe(false);
+    up(q);
+    expect((q('[aria-label="Up one level"]') as HTMLButtonElement).disabled).toBe(true);
+    key('ArrowRight');
+    expect((q('[aria-label="Up one level"]') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 describe('selecting a node that is outside the current centre', () => {
   it('a search result climbs to the level that holds it, and the breadcrumbs stay true', () => {
     const { key, crumbs, search, q } = mount();
