@@ -12,6 +12,7 @@ import { NextRequest } from 'next/server';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import { requireOperator } from '@/lib/api-auth';
 import { critiqueAnimation, type VisionImage } from '@/lib/anim-critique/critique';
 import type { VisionAnswer } from '@/lib/anim-critique/vision';
@@ -78,6 +79,14 @@ export async function POST(request: NextRequest) {
   }
   if (body.maxFrames !== undefined && (!Number.isInteger(body.maxFrames) || body.maxFrames < 1)) {
     return apiError('"maxFrames" must be an integer >= 1', 400);
+  }
+
+  // Every path names a file on this computer: a share would be opened with the owner's sign-in.
+  if (framePaths !== undefined && !Array.isArray(framePaths)) return apiError('"framePaths" must be a list of paths', 400);
+  for (const [field, value] of [['frameDir', frameDir], ['motionPath', body.motionPath], ...(framePaths ?? []).map((p) => ['framePaths', p] as const)] as const) {
+    if (value === undefined && field !== 'framePaths') continue;
+    const local = checkLocalPath(value, field);
+    if (!local.ok) return apiError(local.error, 400);
   }
 
   // The clip is read BEFORE anything else can reach for an eye: a bad path is the caller's

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { MODULE_FEATURE_DEFINITIONS } from '@/lib/feature-definitions';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import type { SubModuleId } from '@/types/modules';
 
 /**
@@ -19,6 +20,9 @@ export async function GET(request: NextRequest) {
     if (!moduleId || !projectPath) {
       return apiError('moduleId and projectPath required', 400);
     }
+    // A path on another computer would be opened with the owner's sign-in: refuse it unread.
+    const root = checkLocalPath(projectPath, 'projectPath');
+    if (!root.ok) return apiError(root.error, 400);
 
     const defs = MODULE_FEATURE_DEFINITIONS[moduleId as SubModuleId] ?? [];
     const total = defs.length;
@@ -27,7 +31,7 @@ export async function GET(request: NextRequest) {
       return apiSuccess({ scanned: 0, total: 0 });
     }
 
-    const filePath = path.join(projectPath, '.pof', 'matrix', `${moduleId}.json`);
+    const filePath = path.join(root.data, '.pof', 'matrix', `${moduleId}.json`);
 
     if (!fs.existsSync(filePath)) {
       return apiSuccess({ scanned: 0, total });

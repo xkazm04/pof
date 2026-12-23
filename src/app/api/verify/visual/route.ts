@@ -13,6 +13,7 @@
 import { NextRequest } from 'next/server';
 import { existsSync, readFileSync } from 'node:fs';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import { recordVisualVerification } from '@/lib/visual-verification-db';
 import { logger } from '@/lib/logger';
 import { recognize } from '@/lib/vision/router';
@@ -146,6 +147,10 @@ export async function POST(request: NextRequest) {
     return apiError(`Invalid "effort": expected one of ${EFFORT_ORDER.join(' | ')}`, 400);
   }
   const effort = body.effort as VisionEffort | undefined;
+
+  // A share on another computer would be opened with the owner's sign-in: refuse it unread.
+  const local = checkLocalPath(screenshotPath, 'screenshotPath');
+  if (!local.ok) return apiError(local.error, 400);
 
   if (!existsSync(screenshotPath)) {
     return apiError(`Screenshot not found: ${screenshotPath}`, 404);

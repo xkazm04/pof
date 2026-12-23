@@ -1,7 +1,7 @@
-import { isAbsolute } from 'path';
 import { NextRequest } from 'next/server';
 import { planWrite, applyWrite, isCppIdentifier, type ApprovedFile, type WriteInput } from '@/lib/blueprint-transpiler-write';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import { requireOperator } from '@/lib/api-auth';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
 
@@ -18,7 +18,9 @@ export async function POST(req: NextRequest) {
     if (!projectPath || !moduleName || !className) {
       return apiError('projectPath, moduleName and className are required', 400);
     }
-    if (typeof projectPath !== 'string' || !isAbsolute(projectPath) || projectPath.split(/[\\/]/).includes('..')) {
+    const root = checkLocalPath(projectPath, 'projectPath');
+    if (!root.ok) return apiError(root.error, 400);
+    if (String(projectPath).split(/[\\/]/).includes('..')) {
       return apiError('projectPath must be an absolute path with no traversal (..)', 400);
     }
     if (!isCppIdentifier(moduleName) || !isCppIdentifier(className)) {
@@ -27,7 +29,7 @@ export async function POST(req: NextRequest) {
     if ((header !== undefined && typeof header !== 'string') || (source !== undefined && typeof source !== 'string')) {
       return apiError('header and source must be strings', 400);
     }
-    const input: WriteInput = { projectPath, moduleName, className, header: (header as string | undefined) ?? '', source: (source as string | undefined) ?? '' };
+    const input: WriteInput = { projectPath: root.data, moduleName, className, header: (header as string | undefined) ?? '', source: (source as string | undefined) ?? '' };
     if (confirm === true) {
       // `approved` carries the dry-run plan the user actually reviewed —
       // applyWrite rejects when the resolved paths or on-disk content drifted.

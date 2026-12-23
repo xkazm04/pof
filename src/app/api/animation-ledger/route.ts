@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { apiSuccess, apiError } from '@/lib/api-utils';
+import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import { buildLedger } from '@/lib/animation/reality-ledger.mjs';
 
 // GET /api/animation-ledger?projectPath=<UE project root>
@@ -10,8 +11,9 @@ import { buildLedger } from '@/lib/animation/reality-ledger.mjs';
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const projectPath = searchParams.get('projectPath');
-    if (!projectPath) return apiError('projectPath required', 400);
+    const root = checkLocalPath(searchParams.get('projectPath'), 'projectPath');
+    if (!root.ok) return apiError(root.error, 400);
+    const projectPath = root.data;
     if (!fs.existsSync(path.join(projectPath, 'Content')) && !fs.existsSync(path.join(projectPath, 'Source'))) {
       return apiError('projectPath has no Content/ or Source/ — not a UE project root', 400);
     }

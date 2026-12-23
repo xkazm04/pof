@@ -33,7 +33,7 @@ function tmp(): string {
 describe('feature-matrix/progress failed reads', () => {
   it('answers an error (not success zeros) when the filesystem throws', async () => {
     vi.spyOn(fs, 'existsSync').mockImplementation(() => { throw new Error('EACCES'); });
-    const res = await GET(get('/p'));
+    const res = await GET(get('C:/p'));
     expect(res.status).toBe(500);
     expect((await res.json()).success).toBe(false);
   });

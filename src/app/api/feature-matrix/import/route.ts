@@ -9,6 +9,7 @@ import { FEATURE_STATUSES } from '@/types/feature-matrix';
 import type { CLIFeatureReport } from '@/types/feature-matrix';
 import { apiSuccess, apiError, withRoute } from '@/lib/api-utils';
 import { refuseCrossSite } from '@/app/api/_lib/crossSite';
+import { checkLocalPath } from '@/app/api/filesystem/_lib/pathGuard';
 import { logger } from '@/lib/logger';
 import { SUB_MODULE_IDS, type SubModuleId } from '@/types/modules';
 
@@ -180,7 +181,9 @@ export const POST = withRoute(async (request: NextRequest) => {
   }
   // Legacy disk mode: read from .pof/matrix/ file
   else if (body.projectPath) {
-    const filePath = path.join(body.projectPath, '.pof', 'matrix', `${moduleId}.json`);
+    const root = checkLocalPath(body.projectPath, 'projectPath');
+    if (!root.ok) return apiError(root.error, 400);
+    const filePath = path.join(root.data, '.pof', 'matrix', `${moduleId}.json`);
 
     if (!fs.existsSync(filePath)) {
       return apiError(`Review results not found at ${filePath}`, 404);
