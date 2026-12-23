@@ -13,9 +13,13 @@
  *     was meant to connect then shows up as unreachable, never silently connected).
  *   - Containment (§4, "a collapsed container is one node") becomes two arcs per container X:
  *     an ENTER node (X's own id: an edge into X lands here and reaches X's entry children — the
- *     children no sibling inside X points at) and an EXIT node (`exitId(X)`: every child, and X
+ *     children no OTHER sibling inside X points at; a line that repeats itself, or a template that
+ *     points in, does not count) and an EXIT node (`exitId(X)`: every child, and X
  *     itself, reaches it; X's own outgoing edges leave from it — except an edge from X to something
- *     inside X, which is an entry). Being anywhere inside X is being
+ *     inside X, which is an entry). When every child is pointed at by another one (a hub its spokes
+ *     return to), X is entered at the first child, in document order, of each loop nothing outside
+ *     the loop points at (`loopEntries`): which line of the loop is picked never changes what is
+ *     reachable, and a conversation that circles is not an unreachable one. Being anywhere inside X is being
  *     in X, so X's continuation is open from every child. Over-approximate on purpose, like every
  *     structural claim: guards are ignored too.
  *   - `template` nodes and everything inside them are excluded from every walk (§4).
@@ -97,6 +101,8 @@ export interface StoryTopology {
   excluded: ReadonlySet<string>;
   /** Containers (nodes with at least one child) that have an outgoing traversal edge. */
   exits: ReadonlySet<string>;
+  /** Containers with no unfed child and no authored inner entry: the loop lines they are entered at. */
+  loopEntries: ReadonlyMap<string, readonly string[]>;
   /** Valid traversal edges (both ends exist) by source node id. */
   outEdges: ReadonlyMap<string, readonly StoryEdge[]>;
   arcs: readonly StoryArc[];
@@ -111,6 +117,25 @@ export interface StoryTopology {
 /** Is a real node reached? A container counts when it was entered or anything inside it was. */
 export const isReached = (t: StoryTopology, id: string): boolean => t.reached.has(id) || t.reached.has(exitId(id));
 export const isCoReached = (t: StoryTopology, id: string): boolean => t.coReached.has(id) || t.coReached.has(exitId(id));
+
+/**
+ * Where a container whose every child is pointed at by a sibling is entered: per loop that nothing
+ * outside it points at, its first child in document order.
+ */
+function loopStarts(kids: readonly string[], siblingArcs: readonly Transition[]): string[] {
+  const { forward, backward } = buildAdjacency(siblingArcs);
+  const covered = new Set<string>();
+  const starts: string[] = [];
+  for (const k of kids) {
+    if (covered.has(k)) continue;
+    const ahead = bfs([k], forward);
+    // Something points into k's loop from outside it: that something is the start, not k.
+    if ([...bfs([k], backward)].some((p) => !ahead.has(p))) continue;
+    starts.push(k);
+    for (const x of ahead) covered.add(x);
+  }
+  return starts;
+}
 
 export function buildStoryTopology(graph: StoryGraph, parentOf: ReadonlyMap<string, string>): StoryTopology {
   const nodeById = new Map<string, StoryNode>();
@@ -139,6 +164,8 @@ export function buildStoryTopology(graph: StoryGraph, parentOf: ReadonlyMap<stri
 
   const outEdges = new Map<string, StoryEdge[]>();
   const siblingFed = new Set<string>();
+  const siblingArcs = new Map<string, Transition[]>();
+  const entered = new Set<string>();
   const arcs: StoryArc[] = [];
   const exits = new Set<string>();
   for (const e of graph.edges) {
@@ -146,19 +173,31 @@ export function buildStoryTopology(graph: StoryGraph, parentOf: ReadonlyMap<stri
     const list = outEdges.get(e.from);
     if (list) list.push(e);
     else outEdges.set(e.from, [e]);
-    const p = parentOf.get(e.from);
-    if (p !== undefined && parentOf.get(e.to) === p) siblingFed.add(e.to);
     if (excluded.has(e.from) || excluded.has(e.to)) continue;
+    const p = parentOf.get(e.from);
+    if (p !== undefined && parentOf.get(e.to) === p && e.from !== e.to) {
+      siblingFed.add(e.to);
+      const list = siblingArcs.get(p);
+      if (list) list.push({ from: e.from, to: e.to });
+      else siblingArcs.set(p, [{ from: e.from, to: e.to }]);
+    }
     // An edge from a container to something inside it enters it; any other leaves through its exit.
     const leaves = isContainer(e.from) && !isInside(e.to, e.from);
     if (leaves) exits.add(e.from);
+    else if (isContainer(e.from)) entered.add(e.from);
     arcs.push({ from: leaves ? exitId(e.from) : e.from, to: e.to, edge: e });
   }
-  for (const [x, kids] of children) {
+  const loopEntries = new Map<string, readonly string[]>();
+  for (const [x, all] of children) {
     if (excluded.has(x)) continue;
     arcs.push({ from: x, to: exitId(x) });
+    const kids = all.filter((c) => !excluded.has(c));
+    if (kids.length > 0 && !entered.has(x) && kids.every((c) => siblingFed.has(c))) {
+      const starts = loopStarts(kids, siblingArcs.get(x) ?? []);
+      loopEntries.set(x, starts);
+      for (const c of starts) siblingFed.delete(c);
+    }
     for (const c of kids) {
-      if (excluded.has(c)) continue;
       arcs.push({ from: isContainer(c) ? exitId(c) : c, to: exitId(x) });
       if (!siblingFed.has(c)) arcs.push({ from: x, to: c });
     }
@@ -186,6 +225,7 @@ export function buildStoryTopology(graph: StoryGraph, parentOf: ReadonlyMap<stri
     children,
     excluded,
     exits,
+    loopEntries,
     outEdges,
     arcs,
     arcsFrom,

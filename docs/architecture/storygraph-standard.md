@@ -297,7 +297,7 @@ reachable (node, state) pair from which no guard evaluates true.**
 
 | Code | What it proves |
 |---|---|
-| `DANGLING_EDGE` / `DUPLICATE_ID` / `CONTAINMENT_CYCLE` | The document is a graph at all. |
+| `DANGLING_EDGE` / `DUPLICATE_ID` / `CONTAINMENT_CYCLE` | The document is a graph at all. `DANGLING_EDGE` covers every reference: an edge end, an `entries` / `endings` / `parent` id, and a guard that names a missing `visited` node, a `flag` that is neither a node nor an option, a `ref` to no definition, or a definition that refers back to itself. |
 | `ORPHAN_NODE` | Not reachable **forward** from any declared entry. |
 | `ENDING_UNREACHABLE` | A **declared** ending with no **backward** path to an entry — an ending the game promises and cannot deliver. |
 | `NO_ENDING_REACHABLE` | **Co-reachability**: a node that *is* reachable but from which no ending is. Worse than an orphan, because players get there. |
@@ -317,6 +317,10 @@ reachable (node, state) pair from which no guard evaluates true.**
 | `STRING_VAR_NO_VALUES` | **info.** A `string` variable with no `domain.values` (§3). One finding per variable name, carrying `variables: [name]` and no nodes. |
 | `PRECEDENCE_NOT_TOTAL` | **error / warn.** Where endings declare `precedence`, it must be a total order (§6, lower number wins). Two or more endings tying at one value is **error** and names the tied endings. When some endings declare a precedence and others do not, that is **warn** and names the endings that declare none. A non-finite value is already a schema error. This is the one code with two severities, documented in `STRUCTURAL_SEVERITY`. |
 | `INFLUENCES_UNSUPPORTED` | **warn.** A declared `influences` edge X → Y that the data does not support (§5: "a reader MUST report a declared `influences` that the data does not support"). The edge is **supported** when some variable written by X is read by a guard that belongs to Y. *Written by X* means the `writes[].var` of every traversal edge whose `from` is X or a descendant of X (a container owns the writes made inside it). *Read by Y* means every variable referenced (with `ref` definitions resolved) in the `when` of any edge out of Y or a descendant of Y, and in the `when` of any `endings[]` entry whose node is Y or a descendant of Y. Option guards are the `when` of the option edges, so they are already counted. One finding per unsupported edge, `nodes: [X, Y]`, with no `variables`. The detail names X's written set and Y's read set (long sets are truncated after six names as `+n more`). An `influences` edge with a missing endpoint is `DANGLING_EDGE` and is not reported again here. `influences` stays non-traversal: this check reads it and never walks it. |
+
+**One decision per code.** The Orrery's Audit tab groups and words these findings for the wheel; what is
+reached, what is a terminal, what is over budget and what is outside a domain come from this pass's own
+functions (`reachability.ts`, `structure.ts`, `budgets.ts`, `variables.ts`), never from a second copy.
 
 **One code per dead node.** Every reachable non-container node from which no ending can be reached carries
 exactly one of two codes: `UNDECLARED_TERMINAL` when it has **no way on** (no outgoing traversal edge, no
@@ -515,8 +519,9 @@ report), `walker-walk.ts` (one walk: threads, scheduling, merging), `walker-sink
 - **Endings.** A walk ends at an ending with no way on (or none that holds). An ending *with* a
   way on is a sub-graph outcome (a conversation that ends "turned away" and returns to its quest)
   and the walk continues.
-- **The step cap.** A walk still moving at the cap (default: twice the walkable positions, at least
-  1,000) is never a softlock. It is a **livelock** when the walker can prove it is caught in a
+- **The step cap.** A walk that is over when it reaches the cap (at an ending, a dead end or a
+  stall) is counted as that. A walk still moving at the cap (default: twice the walkable positions,
+  at least 1,000) is never a softlock. It is a **livelock** when the walker can prove it is caught in a
   closed loop with no ending (below); otherwise it is `truncated` — merely long, or undecided.
   `truncatedAt` and `livelockedAt` record where those walks were.
 - **Livelock decision.** At the cap, for a walk with one live thread, the walker enumerates every
@@ -587,8 +592,9 @@ sampled 0 alone is a verified measured zero. Unmeasured stays absent.
 ### Running it
 
 `POST /api/story/walk` (operator-guarded) `{graphId, project?, seed? = 1, samples? = 2000 (max
-20,000 per cohort), cohorts?}` → **202** `{jobId}`; the walk runs in the background in chunks of 50
-walks, yielding to the event loop between chunks. `GET /api/story/walk/:jobId` →
+20,000 per cohort), cohorts?}` → **202** `{jobId}`; the walk runs in the background in slices of
+about 25 ms, yielding to the event loop between slices (a 10,000-node story used to hold it for 50
+walks at a time). `GET /api/story/walk/:jobId` →
 `{state: queued|running|done|failed, progress: {done, total}, report?, error?, durationMs?}`.
 Jobs are in memory (the oldest finished ones evicted past 50); nothing is written to the database.
 

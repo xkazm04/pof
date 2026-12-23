@@ -18,7 +18,8 @@
  *     uniformly beside the authored edges (at a choice: beside the picked option's edge, and never
  *     counted as an option). Offering it at EVERY child would end a 30-line conversation at its
  *     first line half the time; never offering it loops a conversation whose last line returns to
- *     its hub forever. Mid-container positions do not see it;
+ *     its hub forever. Mid-container positions do not see it. In a container that is one loop with no
+ *     last line (`StoryTopology.loopEntries`), the line that returns to the start is where it can end;
  *   - a position whose authored edges all fail, with no exit to take, is a STALL;
  *   - a non-choice position with `then` edges marked `mode: 'all'` is a FORK: every such edge that
  *     holds is a parallel thread (`walker.ts` runs them; `resolveFork` in `walker-resolve.ts`).
@@ -131,6 +132,22 @@ export function buildWalkModel(graph: StoryGraph): WalkModel {
   /** Is walk id `to` the container `x` itself or anything inside it? */
   const within = (to: string, x: string): boolean => lineage(displayId(to)).includes(x);
 
+  const authoredFrom = (pos: string): readonly StoryArc[] => (topo.arcsFrom.get(pos) ?? []).filter((a) => a.edge);
+  const continues = (x: string): boolean => authoredFrom(exitId(x)).length > 0;
+  /** Is every authored way on from here out of the container `x`? (none at all: it falls through to the exit) */
+  const leavesFrom = (pos: string, x: string): boolean => authoredFrom(pos).every((a) => !within(a.to, x));
+  const looped = new Map<string, boolean>();
+  /** A container that is entered at a loop and has no line that leaves it: the loop's closing line may. */
+  const onlyLoops = (x: string): boolean => {
+    let v = looped.get(x);
+    if (v === undefined) {
+      v = topo.loopEntries.has(x) && !(topo.children.get(x) ?? []).some((c) =>
+        !topo.excluded.has(c) && topo.nodeById.get(c)?.kind !== 'gate' && leavesFrom(topo.children.has(c) ? exitId(c) : c, x));
+      looped.set(x, v);
+    }
+    return v;
+  };
+
   const sites = new Map<string, Site>();
   const site = (pos: string): Site => {
     const hit = sites.get(pos);
@@ -151,8 +168,9 @@ export function buildWalkModel(graph: StoryGraph): WalkModel {
     // (an authored edge leaving X) is then one more way on (see the header).
     let exit: string | undefined;
     const x = real && topo.children.has(pos) ? undefined : topo.parentOf.get(display);
-    if (x !== undefined && !gate && authored.length > 0 && authored.every((a) => !within(a.to, x))) {
-      if ((topo.arcsFrom.get(exitId(x)) ?? []).some((a) => a.edge)) exit = exitId(x);
+    if (x !== undefined && !gate && authored.length > 0 && continues(x)) {
+      const closes = () => onlyLoops(x) && authored.some((a) => topo.loopEntries.get(x)!.includes(a.to));
+      if (leavesFrom(pos, x) || closes()) exit = exitId(x);
     }
     const arcGuards = authored.map((a) => guards.get(a));
     const optionKeys: string[] = [];
