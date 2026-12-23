@@ -51,6 +51,11 @@ describe('page metadata', () => {
     }
   });
 
+  it('keeps the pages of invented games out of search results, and only those', async () => {
+    const hidden = (await allPages()).filter((p) => (p.meta.robots as { index?: boolean } | undefined)?.index === false).map((p) => p.route);
+    expect(hidden).toEqual(['/preview/featured/', '/preview/browse/']);
+  });
+
   it('adds the picture once POOF_SITE_URL is set, and refuses a broken address', async () => {
     const { pageMeta, siteUrl } = await import('@m/content/meta');
     const words = { title: 'T', description: 'D', image: { src: '/art/shelf/story.webp', alt: 'A' } };

@@ -29,6 +29,9 @@ export interface PageWords {
 /** The shelf's page titles: `Poof! · Racing`. */
 export const shelfTitle = (name: string): string => `Poof! · ${name}`;
 
+/** For the preview pages: their games are invented, so a search engine must not list them as games to play. */
+export const SAMPLES_ONLY: Metadata = { robots: { index: false, follow: true } };
+
 export function pageMeta({ title, description, image }: PageWords, env: Env = process.env): Metadata {
   const pictured = !!image && !!siteUrl(env);
   const images = pictured ? { images: [{ url: image.src, alt: image.alt }] } : {};

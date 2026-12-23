@@ -2,7 +2,7 @@
 // client island, server-rendered with its first 24 results. See src/shelf.
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 import type { Metadata } from 'next';
-import { pageMeta, shelfTitle } from '@m/content/meta';
+import { pageMeta, SAMPLES_ONLY, shelfTitle } from '@m/content/meta';
 import { ShelfLink } from '@m/shelf/runtime/ShelfLink';
 import { BackCover } from '@m/shelf/BackCover';
 import { shelfArtSet, storeGames } from '@m/shelf/data';
@@ -10,10 +10,13 @@ import { Icon } from '@m/shelf/icons';
 import { Store } from '@m/shelf/preview/store/Store';
 import { duoPanels, ShelfPage } from '@m/shelf/ShelfPage';
 
-export const metadata: Metadata = pageMeta({
-  title: shelfTitle('Store preview, sample games'),
-  description: 'A preview of the Poof store, filled with 240 invented sample games: filter by genre, length, audience and use of AI.',
-});
+export const metadata: Metadata = {
+  ...SAMPLES_ONLY,
+  ...pageMeta({
+    title: shelfTitle('Store preview, sample games'),
+    description: 'A preview of the Poof store, filled with 240 invented sample games: filter by genre, length, audience and use of AI.',
+  }),
+};
 
 export default function PreviewBrowse() {
   return (
