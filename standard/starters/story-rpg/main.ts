@@ -1,4 +1,4 @@
-import { connectHost, makeSave, payloadHash } from '@pof-std/engine-host'
+import { connectHost, makeSave } from '@pof-std/engine-host'
 import manifest from './game.poof.json'
 import config from './theme.json'
 import { sparkCount } from './story.ts'
@@ -15,15 +15,15 @@ let pressed = false
 let selected = 0
 let cards: HTMLButtonElement[] = []
 
-// Only keep the ending collection. A reload always starts with a playable choice.
+// Only keep the ending collection. A reload always starts with a playable choice. An edited theme or
+// story keeps every ending that still exists.
 const host = connectHost(window.parent, { gameId: manifest.id, engineVersion: '0.1.0' })
-const revision = payloadHash(journey.game)
 const connected = host.hello().then(async reply => {
   if (!reply.ok || !reply.value.stores.includes('host')) return false
   const listing = await host.saves.list('host')
   if (listing.ok && listing.value.some(s => s.slot === 'auto-1')) {
     const save = await host.saves.get('auto-1')
-    if (save.ok && save.value.gameRev === revision && Array.isArray(save.value.payload)) {
+    if (save.ok && save.value.v === 1 && Array.isArray(save.value.payload)) {
       for (const id of save.value.payload) if (journey.endings.some(end => end.id === id)) seen.add(id)
     }
   }
@@ -34,7 +34,7 @@ async function remember(id: string) {
   seen.add(id)
   if (await connected) {
     await host.saves.put('host', makeSave({
-      gameId: manifest.id, gameRev: revision, slot: 'auto-1', v: 1,
+      gameId: manifest.id, gameRev: manifest.version, slot: 'auto-1', v: 1,
       payload: [...seen], playMs: Math.round(performance.now()), at: new Date().toISOString(),
     }))
   }

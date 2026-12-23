@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+/**
+ * The page side of the story starters, played in a page without pictures: what is on screen, where the keyboard is,
+ * and what the host is asked to save. The host is a stand-in whose store outlives a "reload" (a fresh import).
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface Save { slot: string; v: number; gameRev: string; payload: unknown }
+const store = vi.hoisted(() => new Map<string, unknown>());
+
+vi.mock('@pof-std/engine-host', async (original) => ({
+  ...(await original<typeof import('@pof-std/engine-host')>()),
+  connectHost: () => ({
+    hello: async () => ({ ok: true, value: { stores: ['host'], tier: 'full' } }),
+    ready: () => undefined,
+    onLifecycle: () => () => undefined,
+    saves: {
+      list: async () => ({ ok: true, value: [...store.values()] }),
+      get: async (slot: string) => (store.has(slot) ? { ok: true, value: store.get(slot) } : { ok: false, reason: 'missing' }),
+      put: async (_store: string, save: Save) => { store.set(save.slot, JSON.parse(JSON.stringify(save))); return { ok: true, value: save }; },
+    },
+  }),
+}));
+
+const listeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = [];
+const settle = async (ms = 0): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
+const state = (): Record<string, unknown> => (window as unknown as { __game: { state(): Record<string, unknown> } }).__game.state();
+
+/** Load a starter's page the way a reload does: its own markup, a fresh copy of its code, the same host store. */
+async function open(id: string, load: () => Promise<unknown>): Promise<void> {
+  for (const [target, type, fn] of listeners.splice(0)) target.removeEventListener(type, fn);
+  vi.resetModules();
+  const html = readFileSync(join(import.meta.dirname, '../starters', id, 'index.html'), 'utf8');
+  document.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)![1]!.replace(/<script[\s\S]*?<\/script>/g, '');
+  await load();
+  await settle(50);
+}
+
+beforeEach(() => {
+  store.clear();
+  vi.useFakeTimers();
+  for (const target of [window, document]) {
+    const add = target.addEventListener.bind(target);
+    vi.spyOn(target, 'addEventListener').mockImplementation((type: string, fn: EventListenerOrEventListenerObject, options?: unknown) => {
+      listeners.push([target, type, fn]);
+      add(type, fn, options as AddEventListenerOptions);
+    });
+  }
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  // Drawing goes nowhere: every canvas call answers with something that can be called or read again.
+  const nothing: unknown = new Proxy(() => undefined, { get: (_t, key) => (key === Symbol.toPrimitive ? () => 0 : nothing), apply: () => nothing, set: () => true });
+  HTMLCanvasElement.prototype.getContext = (() => nothing) as never;
+  Element.prototype.animate = (() => ({ finished: Promise.resolve(), cancel: () => undefined, finish: () => undefined })) as never;
+  Element.prototype.scrollIntoView = () => undefined;
+  Element.prototype.scrollTo = (() => undefined) as never;
+  window.scrollTo = (() => undefined) as never;
+  HTMLImageElement.prototype.decode = async () => undefined;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
+});
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('story-rpg keeps the endings a player found', () => {
+  it('after the theme or story changed since the save', async () => {
+    const load = () => import('../starters/story-rpg/main.ts');
+    store.set('auto-1', { slot: 'auto-1', v: 1, gameRev: 'the hash of an older story', payload: ['s-11', 's-12', 'gone'] });
+    await open('story-rpg', load);
+    expect(state().endings).toEqual(['s-11', 's-12']);
+  });
+});

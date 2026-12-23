@@ -23,14 +23,14 @@ A trip takes about a minute and a half. There’s no timer. Try a different trav
 | Close a panel | Esc, or press P or J again in its panel | Select × or tap outside |
 | Play again after an ending | R or 1 | Select Play again |
 
-The journey starts fresh on reload. Discovered endings stay in your journal when the player’s host storage is available and the story is unchanged.
+The journey starts fresh on reload. Discovered endings stay in your journal when the player’s host storage is available, also after you change the theme.
 
 ## Run locally
 
-From the Poof repository, use Node 22.18+ or 24 with the Standard dependencies installed. Pass the path to this game folder.
+Use Node 22.18 or later. With Poof in `~/poof`, run this in the game's own folder.
 
 ```sh
-node standard/packages/engine-play/src/cli.ts path/to/story-rpg --port 4602
+node ~/poof/standard/packages/engine-play/src/cli.ts . --port 4602
 ```
 
 Open [the local player](http://127.0.0.1:4602/). All art and writing are local. The game works with the AI bridge offline.
