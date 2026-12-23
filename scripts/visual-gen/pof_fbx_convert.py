@@ -110,6 +110,8 @@ def main():
     apply_transforms(meshes)
     triangulate(meshes)
     tris = count_tris(meshes)
+    if tris == 0:
+        fail("the FBX meshes have no faces")
 
     if os.path.isfile(args.output):
         os.remove(args.output)  # a stale file must never read as this run's output
