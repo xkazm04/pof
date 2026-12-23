@@ -87,7 +87,10 @@ it('nobody cast: every voice is marked first, and the notes go with the round', 
   expect(says(c)).toBe('Enter closes round 1 with nobody cast: 1 to iterate, 2 declined. A note for the next round helps.');
   await act(async () => { fireEvent.click(c.querySelector('[data-option="vo-1"] button[aria-expanded="false"]:not([aria-label])')!); });
   fireEvent.change(c.querySelector('[aria-label="Note on Kerf A"]')!, { target: { value: 'Slower' } });
-  fireEvent.change(c.querySelector('[data-role="hall-reply-bar"] textarea')!, { target: { value: 'More gravel' } });
+  const bar = c.querySelector('[data-role="hall-reply-bar"] textarea')!;
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true })); });
+  expect(document.activeElement).toBe(bar); // not the note on a voice above it
+  fireEvent.change(bar, { target: { value: 'More gravel' } });
   await act(async () => { fireEvent.click(confirmBtn(c)!); });
   await waitFor(() => expect(posted()).toHaveLength(1));
   const body = posted()[0].body!;

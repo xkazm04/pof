@@ -60,7 +60,8 @@ export function useHallKeys({ c, clips, session, root, search, playTake, onExit,
     },
     'hall.next': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
     'hall.prev': () => { const inRow = !!focused()?.closest('[data-role="hall-docket-item"]'); c.step(-1); if (inRow) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-role="hall-docket-item"][aria-current="true"]')?.focus()); },
-    'hall.note': () => root.current?.querySelector<HTMLTextAreaElement>('main textarea')?.focus(),
+    // The reply bar's field; a matter's own field only where the bar has none (a voice's note is not "the note").
+    'hall.note': () => (root.current?.querySelector<HTMLTextAreaElement>('[data-role="hall-reply-bar"] textarea') ?? root.current?.querySelector<HTMLTextAreaElement>('main textarea'))?.focus(),
     'hall.confirm': (_b, ev) => {
       // One press, one write: a held Enter would go on to confirm the next item before it was read.
       if (ev.repeat) return;
