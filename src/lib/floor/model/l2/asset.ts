@@ -1,7 +1,7 @@
 /** `FloorL2` kind `asset`: a picture or model of the game's inventory (props, vehicles, HUD, effects, store art, poses). */
 import { z } from 'zod';
 import { Open, RecordCore } from '../l2Base';
-import { Count, Id, RawState, ShortText, Text } from '../shared';
+import { Count, Id, OpenFileSchema, RawState, ShortText, Text } from '../shared';
 import { ShownSchema } from './pipelineBlocks';
 
 const ShareBox = z.tuple([z.number(), z.number(), z.number(), z.number()]);
@@ -56,6 +56,8 @@ export const AssetSchema = Open({
   named: ShortText.optional(),
   /** What the production names as its picture when that is a file of another kind. */
   instead: Text.optional(),
+  /** The file that shows it is done. */
+  open: OpenFileSchema.optional(),
   sets: z.array(PictureSetSchema).optional(),
   /** The videos and 3D models filed for it. */
   show: z.array(ShownSchema).min(1).optional(),

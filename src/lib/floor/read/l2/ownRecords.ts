@@ -17,6 +17,7 @@ import { namedImagePath } from '../l0/snapshotAreas';
 import { LOST_PARTS_WORDS, recordPicture } from '../l1/ownRecords';
 import { ownKey, ownRecords, ownRooms, partCoverage, recordState, removedRecord, type OwnRoom } from '../ownRecords';
 import { lookAt } from '../looks';
+import { openOf } from '../proof/open';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2IndexEntry } from './family';
 import { mediaOf } from './media';
@@ -34,7 +35,7 @@ function stepOf(ctx: L2Ctx, own: OwnRoom, r: GameRecord, part: CollectionPart, p
   const file = proofReader(ctx.game);
   const files = looksOf(ctx.game, filed(ctx, own, r.id, part.id)), blocks = [...stageBlock(files), ...dataBlocks(p?.data), ...fileBlocks(files)];
   return compact({
-    name: part.label, state: partCoverage(p, file), reason: stepReason(r, p, file), purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
+    name: part.label, state: partCoverage(p, file), reason: stepReason(r, p, file), open: p?.state === 'done' ? openOf(ctx.game, p.proof) : undefined, purpose: part.about, blocks: blocks.length ? blocks : undefined, extra,
     reported: p ? { words: `Reported by ${p.by} on ${dayWords(p.at)}.`, proven: partProof(p, file).proven } : undefined,
   });
 }

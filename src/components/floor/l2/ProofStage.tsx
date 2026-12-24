@@ -49,7 +49,7 @@ function StageBody({ ctx, item, t, shot, setShot, handle, bus, onStats }: Omit<P
       );
     }
     if (t.key === 'lore') return <ScrollBox label="More lore"><div className={s.loreStack}>{t.bullets?.length || t.text ? <LoreBullets t={t} /> : <StageText t={t} />}</div></ScrollBox>;
-    return <ScrollBox name={stageName(t, item.kind)}><StageText t={t} /></ScrollBox>;
+    return <ScrollBox name={stageName(t, item.kind)}><StageText t={t} ctx={ctx} /></ScrollBox>;
   }
   const prints = ms.length > 1 ? (
     <div className={s.thumbLine} role="group" aria-label="Other shots">
@@ -90,7 +90,7 @@ export function inspectStage(ctx: DeskContext, item: Arms, t: Stage) {
     <>
       <StateLine state={t.state}>{t.stateNote ?? (ms.length || t.key === 'lore' || t.key === 'stats' ? t.note : gapReason(t))}</StateLine>
       {t.key === 'lore' && (t.bullets?.length || t.text) ? <LoreBullets t={{ ...t, note: undefined }} /> : t.key === 'stats' ? detailStats(asRec(item)) : null}
-      {t.key !== 'lore' && checks.length ? <Checklist checks={checks} notes /> : t.key !== 'lore' && !ms.length && t.bullets?.length ? <StageText t={{ ...t, note: undefined }} /> : null}
+      {t.key !== 'lore' && checks.length ? <Checklist checks={checks} notes ctx={ctx} /> : t.key !== 'lore' && !ms.length && t.bullets?.length ? <StageText t={{ ...t, note: undefined }} ctx={ctx} /> : null}
       {ms.map((m) => (
         <section key={m.path} className={s.ePage}>
           {m.type === 'audio' ? <Voice ctx={ctx} m={m} /> : <div className={s.inlineFilm}><Player ctx={ctx} m={m} autoPlay={ms.length < 3} /></div>}

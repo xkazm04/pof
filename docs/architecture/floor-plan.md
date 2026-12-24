@@ -247,6 +247,14 @@ Every row of every room opens a record. A kind is four files:
 | `dimension` | one design decision, read from the Hall's builders. A decision has this page only |
 | `pipeline` | every record of a game's own collections, the page of each imported asset file (`read/l2/assetFile.ts`), and the fallback for every catalog no other family draws. A new family adds its catalog to `DRAWN` in `read/l2/pipeline.ts` |
 
+**Open the proof.** Where a record or decision page says something is done, passed or failed and a file is named for it, one
+control opens that file (`l2/proof/`, the payload's `open` from `read/proof/open.ts`): pictures, videos, models and
+sounds in the viewers, everything else in a plain text reader. The reader is `GET .../floor/proof?path=`
+(`read/proof/text.ts`). Because the server is open to the local network, it serves a file only when a claim, check or
+record of that game names it right now (`read/proof/named.ts`), never one whose name usually holds secrets
+(`read/proof/secret.ts`), only from the game's two folders, only text, and only as `text/plain` with `nosniff`. A file
+over 256 KB shows its beginning and end and says how much is left out. Poof shows the file and reads nothing out of it.
+
 Rules for a record page:
 
 - Build from the shared parts in `l2/parts.tsx`, `l2/Production.tsx` and `l2/ScrollBox.tsx`: the heading with its state,

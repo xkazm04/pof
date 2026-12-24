@@ -6,7 +6,7 @@
  * The scene, line and cast shapes are shared with the `quest` page (`quest.ts`), so a beat reads the same in both.
  */
 import { z } from 'zod';
-import { Count, Id, RawState, ShortText, Text } from '../shared';
+import { Count, Id, OpenFileSchema, RawState, ShortText, Text } from '../shared';
 import { Open, RecordCore } from '../l2Base';
 
 /** What a written line has for a voice: an approved take, a recording nobody approved, a stand-in the game calls
@@ -69,6 +69,8 @@ export const BeatSchema = Open({
   state: RawState,
   /** Beside a state done or reported done: the proof that shows it, or the one it lacks. */
   why: Text.optional(),
+  /** The file that shows it is done. */
+  open: OpenFileSchema.optional(),
   position: z.number().int().positive(),
   /** The act or quest it belongs to. */
   parent: z.strictObject({ kind: z.enum(['questmap', 'quest']), key: Id, title: ShortText, word: ShortText, summary: Text.optional() }),

@@ -4,6 +4,8 @@
  * own. Counted as the room counts: work from before today's steps is shown, not counted. Fits a side column and a
  * wide page. A record nobody has started lists what each step decides instead of a column of equal flags.
  */
+import type { DeskContext } from './L2Page';
+import { ProofButton } from './proof/ProofButton';
 import { Section, StateFlag, plain, stateLook } from './parts';
 import { countWords, stepWhy, stepsStatus, type ProductionStep } from './recordStatus';
 import s from './Production.module.css';
@@ -28,7 +30,7 @@ export function Said({ x }: { x: ProductionStep }) {
   );
 }
 
-export default function Production({ steps }: { steps: readonly ProductionStep[] }) {
+export default function Production({ ctx, steps }: { ctx?: DeskContext; steps: readonly ProductionStep[] }) {
   if (!steps.length) return null;
   const n = stepsStatus(steps);
   const own = steps.filter((x) => !x.extra);
@@ -45,6 +47,7 @@ export default function Production({ steps }: { steps: readonly ProductionStep[]
               <b>{x.name}</b>
               {untouched && !x.extra ? null : <StateFlag state={x.state} />}
               {why || x.extra ? <p>{plain(why ?? '')}{x.extra ? ' Older work, not one of today\u2019s steps.' : ''}</p> : null}
+              {ctx ? <ProofButton ctx={ctx} open={x.open} /> : null}
               <Said x={x} />
             </li>
           );

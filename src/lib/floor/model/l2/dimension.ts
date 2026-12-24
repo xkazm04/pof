@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { DECISION_STATES, ECONOMY_KINDS } from '@/lib/floor/states';
 import { Open, RecordCore } from '../l2Base';
-import { Count, Id, ShortText, Text } from '../shared';
+import { Count, Id, OpenFileSchema, ShortText, Text } from '../shared';
 
 const At = z.string().min(1).max(40);
 
@@ -47,7 +47,7 @@ export const DimensionSchema = Open({
   unproven: z.array(Text).optional(),
   /** The Hall's id for it (`at=hall/decision:<hallId>`). */
   hallId: Id,
-  checks: z.array(z.strictObject({ name: Text, passed: z.boolean(), at: At, ref: Text.optional(), /** Ran before the wording last changed. */ stale: z.boolean().optional(),
+  checks: z.array(z.strictObject({ name: Text, passed: z.boolean(), at: At, ref: Text.optional(), /** The report or log it names, when it is there. */ open: OpenFileSchema.optional(), /** Ran before the wording last changed. */ stale: z.boolean().optional(),
     /** Whether the file it names is still what it was, apart from whether it passed; on the newest result of each check. */
     content: z.strictObject({ state: ShortText, words: Text }).optional(),
   })),

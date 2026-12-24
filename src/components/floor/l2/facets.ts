@@ -6,6 +6,7 @@
 import { readable } from '@/lib/floor/read/internalWords';
 import { reportedCount } from '@/lib/floor/states';
 import type { Stage } from '@/lib/floor/types';
+import type { OpenFile } from '@/lib/floor/model/shared';
 import { isGif, pictures } from './media';
 
 const FACETS: Readonly<Record<string, string>> = {
@@ -24,7 +25,7 @@ export function loreFacet(raw: string): { label?: string; text: string } {
 }
 
 /** `note`: why an open point is open, in words. What a finished one rests on (files, sheets) is read under Sources. */
-export interface Check { state: string; label: string; note?: string }
+export interface Check { state: string; label: string; note?: string; open?: OpenFile }
 
 /** The checklist a facet stage carries (`done · Walk`), or nothing when its bullets are something else. */
 export function checklistOf(t: Stage): Check[] {
@@ -32,8 +33,9 @@ export function checklistOf(t: Stage): Check[] {
   for (const b of t.bullets ?? []) {
     const m = /^(done|reported|partial|missing|proposed|todo|n\/a|unknown) \u00b7 (.+)$/.exec(b.text);
     if (!m) return [];
+    // A done point with a file says so through its control; what it rests on is otherwise read under Sources.
     const note = m[1] === 'done' || m[1] === 'n/a' || /^status snapshot/.test(b.source) ? undefined : readable(b.source);
-    out.push({ state: m[1], label: m[2], ...(note ? { note } : {}) });
+    out.push({ state: m[1], label: m[2], ...(note ? { note } : {}), ...(b.open ? { open: b.open } : {}) });
   }
   return out;
 }

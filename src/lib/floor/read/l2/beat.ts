@@ -8,6 +8,7 @@ import type { StoryCast, StoryStep, Twin } from '@/lib/floor/model/l2/beat';
 import { claimState, claimWords, proofReader } from '../claims';
 import { compact, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
+import { openOf } from '../proof/open';
 import { faceOf } from './face';
 import { asItem, titleOf, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
@@ -43,7 +44,7 @@ function actBeatPage(ctx: L2Ctx, a: ActBeat, all: readonly ActBeat[]): L2Entry {
     { kind: 'beat', key: rowId.questBeat(cited.quest.id, cited.beat.id), title: cited.beat.title, where: `Beat ${cited.quest.beats.indexOf(cited.beat) + 1} of ${cited.quest.title}` },
   ] : [];
   const item = asItem(`beat ${a.id}`, compact({
-    kind: 'beat', l1: { node: 'acts', id: a.id, name: a.beat.label }, title: a.beat.label, state, why: claimWords(a.beat, read), position: a.index + 1,
+    kind: 'beat', l1: { node: 'acts', id: a.id, name: a.beat.label }, title: a.beat.label, state, why: claimWords(a.beat, read), open: a.beat.state === 'done' ? openOf(game, a.beat.proof) : undefined, position: a.index + 1,
     parent: compact({ kind: 'questmap', key: rowId.act(a.act.id), title: a.act.label, word: 'Act', summary: trunc(noteWords(a.act.summary), 4000) }),
     steps, evidence: trunc(noteWords(a.beat.note, docs), 4000), recordNote: trunc(a.beat.note, 4000), scene,
     cast: cited ? castOf(game, cited.quest, store, cited.beat.lineIds) : namedIn(game, `${a.beat.label}. ${a.beat.note ?? ''}`), twins,

@@ -29,6 +29,7 @@ import { catalogEntities } from './catalog';
 import { countVoices, namesQuest, questVoices, voiceProgress, type LineVoice } from './questVoice';
 import { registeredMedia, some, type RegisteredMedia } from './media';
 import { claimWords, proofReader } from '../claims';
+import { openOf } from '../proof/open';
 import { artState } from './artState';
 import { cueWords, displayName, plainNote } from './noteWords';
 
@@ -163,7 +164,7 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   return {
     kind: 'audio', key: id, from: { node: inv.id, id },
     item: asItem(`audio/${id}`, {
-      kind: 'audio', l1: { node: inv.id, id, name: it.name }, title: it.name, state: art.state,
+      kind: 'audio', l1: { node: inv.id, id, name: it.name }, title: it.name, state: art.state, open: art.state === 'done' ? openOf(game, it.proof) : undefined,
       collection: { id: inv.id, label: inv.label, count: inv.items.length },
       ...(it.act ? { act: actOf(game, it.act) } : {}), ...(plainNote(note) ? { note: trunc(plainNote(note), 4000) } : {}), ...(why ? { why } : {}),
       takes, ...(gaps.notSearched ? { notSearched: gaps.notSearched } : {}), ...(gaps.unread && short ? { unread: gaps.unread } : {}), ...(some(named.cues) ? { cues: named.cues } : {}), ...(named.moments ? { moments: named.moments } : {}), ...(some(script) ? { script } : {}), ...(some(code) ? { code } : {}),

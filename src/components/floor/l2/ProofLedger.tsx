@@ -48,7 +48,7 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
   for (const t of stages) {
     if (t.key === 'lore' || t.key === 'stats') continue;
     const checks = checklistOf(t);
-    if (checks.length) blocks.push(<Section key={t.key} title={stageName(t, item.kind)} count={`${doneOf(checks) ?? 0} done${saidOf(checks)}`}><Checklist checks={checks} notes /></Section>);
+    if (checks.length) blocks.push(<Section key={t.key} title={stageName(t, item.kind)} count={`${doneOf(checks) ?? 0} done${saidOf(checks)}`}><Checklist checks={checks} notes ctx={ctx} /></Section>);
     else if (t.key === 'voice' && t.bullets?.length) blocks.push(<Section key={t.key} title="Written lines" count={t.bullets.length}><Lines t={t} /></Section>);
   }
   if (abilities) blocks.push(<Section key="ab" title="Abilities" count={abilities.length}><Chips items={abilities} /></Section>);

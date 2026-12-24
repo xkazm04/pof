@@ -1,7 +1,7 @@
 /** `FloorL2` kind `audio`: a sound of the game (music, SFX, ambience, voice sets). */
 import { z } from 'zod';
 import { Open, RecordCore } from '../l2Base';
-import { Count, Id, ShortText, Text } from '../shared';
+import { Count, Id, OpenFileSchema, ShortText, Text } from '../shared';
 import { RuleStepSchema } from './rules';
 
 /** One sound file. Absent measures were not measured; none is ever a guess. */
@@ -67,6 +67,8 @@ export type SoundDesign = z.infer<typeof SoundDesignSchema>;
 
 export const AudioSchema = Open({
   kind: z.literal('audio'),
+  /** The file that shows it is done. */
+  open: OpenFileSchema.optional(),
   ...RecordCore,
   collection: z.strictObject({ id: Id, label: ShortText, count: Count }),
   act: z.strictObject({ id: Id, label: ShortText }).optional(),

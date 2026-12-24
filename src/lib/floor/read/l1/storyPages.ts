@@ -10,6 +10,7 @@ import type { FloorL1, FloorL2, FloorL2Index, JsonObject } from '@/lib/floor/typ
 import type { FloorGame } from '../game';
 import { buildL1 } from './index';
 import { noteWords } from '../l2/recordNote';
+import { openOf } from '../proof/open';
 import { stepReader } from '../l2/stepGrade';
 import { economyItems } from './story';
 
@@ -47,9 +48,10 @@ export function achievementPages(game: FloorGame, c: FloorL1 | null | undefined)
   if (!c) return [];
   // A design catalog's achievements are made in production steps, graded as their row is.
   const steps = c.facets.some((f) => f.group === 'step') ? stepReader('achievements') : undefined;
+  const proofs = new Map((game.snapshot?.production?.achievements?.items ?? []).map((a) => [a.id, a.stages.implemented === 'done' ? a.proof : undefined]));
   return c.rows.map((r) => ({
     gameId: game.id, key: r.id,
-    item: { kind: 'achievement', l1: { node: 'achievements', id: r.id, name: r.name }, title: r.name, record: record(steps ? { ...r, steps: steps(r.id).all } : r), sources: [c.source] },
+    item: { kind: 'achievement', l1: { node: 'achievements', id: r.id, name: r.name }, title: r.name, record: record({ ...(steps ? { ...r, steps: steps(r.id).all } : r), open: openOf(game, proofs.get(r.id)) }), sources: [c.source] },
   }));
 }
 

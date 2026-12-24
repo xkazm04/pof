@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { Open, RecordCore } from '../l2Base';
-import { Count, ShortText, Text } from '../shared';
+import { Count, OpenFileSchema, ShortText, Text } from '../shared';
 import { BlockSchema } from './pipelineBlocks';
 import { RuleStepSchema } from './rules';
 
@@ -18,6 +18,8 @@ export const PipelineStepSchema = RuleStepSchema.extend({
   state: z.enum(['done', 'reported', 'partial', 'missing', 'unknown', 'n/a']),
   /** Parts of the step's result this page leaves out (engine wiring, working notes). */
   left: Count.optional(),
+  /** The file that shows it is done. */
+  open: OpenFileSchema.optional(),
   /** A step of a game's own record: who reported it and when, in words, and whether they named what shows it. */
   reported: z.strictObject({ words: Text, proven: z.boolean() }).optional(),
 });

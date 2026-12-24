@@ -27,6 +27,7 @@ import { buildL1 } from '../l1';
 import { moneyRows } from '../l1/moneyFlows';
 import { MODEL_DECISIONS } from '../l1/spend';
 import { DECISION_ROOMS } from '../l1/snapshot';
+import { openOf } from '../proof/open';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family, L2IndexEntry } from './family';
 import { isStaleCheck, wordingChangedAt } from '@/lib/floor/provenance';
@@ -140,7 +141,7 @@ function page(game: FloorGame, id: string): L2Entry | null {
   const checks = linesOn<EvidenceRow>(game, 'gs_evidence', id, (e) => e.at).map((e) => {
     const at = e.checked ?? e.at, newest = !seen.has(e.name);
     seen.add(e.name);
-    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), stale: isStaleCheck(at, changedAt) || undefined, content: newest ? file.content(e) : undefined });
+    return compact({ name: trunc(e.name, 4000) ?? 'Check', passed: e.passed === 1, at, ref: trunc(e.run_ref, 4000), open: openOf(game, e.run_ref), stale: isStaleCheck(at, changedAt) || undefined, content: newest ? file.content(e) : undefined });
   });
   const item = asItem(`${KIND}/${id}`, compact({
     kind: KIND, l1: { node: shows[0] ?? reaches[0] ?? 'vision', id, name: d.label }, title: d.label, dimension: id,

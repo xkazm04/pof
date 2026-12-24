@@ -146,7 +146,7 @@ function FrameSheet({ ctx, item, bus, freezeOn }: { ctx: DeskContext; item: { pi
 }
 
 /** Every stage with its state, the reason in words and the files it rests on. */
-function Evidence({ stages, kind }: { stages: Stage[]; kind: string }) {
+function Evidence({ ctx, stages, kind }: { ctx: DeskContext; stages: Stage[]; kind: string }) {
   return (
     <div className={s.evidence}>
       {stages.map((t) => {
@@ -157,7 +157,7 @@ function Evidence({ stages, kind }: { stages: Stage[]; kind: string }) {
             <b>{stageName(t, kind)}</b>
             <StateFlag state={t.state} />
             <div>
-              {checks.length ? <StageText t={t} notes /> : <p>{t.key === 'lore' && t.bullets?.length ? plain(t.note ?? 'Written, quoted with its sources.') : t.key === 'stats' && t.state === 'done' ? 'Values recorded.' : ms.length ? plain(t.note ?? 'Shown above.') : gapReason(t)}</p>}
+              {checks.length ? <StageText t={t} notes ctx={ctx} /> : <p>{t.key === 'lore' && t.bullets?.length ? plain(t.note ?? 'Written, quoted with its sources.') : t.key === 'stats' && t.state === 'done' ? 'Values recorded.' : ms.length ? plain(t.note ?? 'Shown above.') : gapReason(t)}</p>}
             </div>
             <ul>{ms.map((m) => <li key={m.path}>{plain(cap(compact(m.label)))}<small>{basis(m)}</small></li>)}</ul>
           </div>
@@ -192,7 +192,7 @@ export default function ProofTabs({ ctx, item: arms, tab, setTab, bus, freezeOn 
   }
   const clips = item.pipeline.flatMap((t) => t.media ?? []).filter(isGif);
   if (clips.length) items.splice(header ? items.length : 0, 0, ['frames', `Frame sheet · ${clips.length}`, <FrameSheet key="f" ctx={ctx} item={item} bus={bus} freezeOn={freezeOn} />]);
-  items.push(['evidence', 'Evidence', <Evidence key="e" stages={item.pipeline} kind={arms.kind} />]);
+  items.push(['evidence', 'Evidence', <Evidence ctx={ctx} key="e" stages={item.pipeline} kind={arms.kind} />]);
   // The frames need the whole width; beside anything else the connected records stand in view.
   const beside = items[0][0] !== 'frames' && linkLine;
   if (linkLine && !beside) items.splice(1, 0, ['connected', `Connected · ${links.length}`, linkLine]);

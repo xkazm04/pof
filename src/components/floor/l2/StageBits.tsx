@@ -2,6 +2,8 @@
 import type { Stage } from '@/lib/floor/types';
 import { MarkdownInline } from '@/components/floor/md/Markdown';
 import { checklistOf, loreFacet, spokenLine, type Check } from './facets';
+import type { DeskContext } from './L2Page';
+import { ProofButton } from './proof/ProofButton';
 import { Note, StateFlag, plain, stateLook } from './parts';
 import d from './L2Page.module.css';
 import s from './StageBits.module.css';
@@ -38,7 +40,7 @@ export function LoreBullets({ t }: { t: Stage }) {
 }
 
 /** A facet's checklist: what is done, started and missing, each with its state glyph and word for screen readers. */
-export function Checklist({ checks, notes }: { checks: readonly Check[]; notes?: boolean }) {
+export function Checklist({ checks, notes, ctx }: { checks: readonly Check[]; notes?: boolean; ctx?: DeskContext }) {
   return (
     <ul className={s.checks}>
       {checks.map((c, i) => {
@@ -46,7 +48,7 @@ export function Checklist({ checks, notes }: { checks: readonly Check[]; notes?:
         return (
           <li key={i} data-s={key}>
             <i aria-hidden="true">{look.glyph}</i>
-            <span>{plain(c.label)}<span className={s.word}>, {look.word}</span>{notes && c.note && !/^none\.?$/i.test(c.note) ? <small>{plain(c.note)}</small> : null}</span>
+            <span>{plain(c.label)}<span className={s.word}>, {look.word}</span>{notes && c.note && !/^none\.?$/i.test(c.note) ? <small>{plain(c.note)}</small> : null}{ctx && c.open ? <><br /><ProofButton ctx={ctx} open={c.open} /></> : null}</span>
           </li>
         );
       })}
@@ -67,9 +69,9 @@ export function Lines({ t }: { t: Stage }) {
 }
 
 /** The text of a stage without media: its checklist, its written lines, or its reason. */
-export function StageText({ t, notes }: { t: Stage; notes?: boolean }) {
+export function StageText({ t, notes, ctx }: { t: Stage; notes?: boolean; ctx?: DeskContext }) {
   const checks = checklistOf(t);
-  if (checks.length) return <>{t.note ? <p className={s.aside}>{plain(t.note)}</p> : null}<Checklist checks={checks} notes={notes} /></>;
+  if (checks.length) return <>{t.note ? <p className={s.aside}>{plain(t.note)}</p> : null}<Checklist checks={checks} notes={notes} ctx={ctx} /></>;
   if (t.bullets?.length) return <>{t.note ? <p className={s.aside}>{plain(t.note)}</p> : null}<Lines t={t} /></>;
   return <p className={s.reason}>{gapReason(t)}</p>;
 }

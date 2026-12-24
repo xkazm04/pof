@@ -7,6 +7,7 @@
 import type { DeskContext } from '../L2Page';
 import { LinksRow, RecordHead, ScrollBox, Section, StateFlag } from '../parts';
 import { connections } from '../connections';
+import { ProofButton } from '../proof/ProofButton';
 import { asRec } from '../parts';
 import { CastList, SceneBody, StoryRail, Twins } from '../quest/story';
 import s from '../quest/story.module.css';
@@ -32,7 +33,7 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
       <button type="button" className={s.nextTo} onClick={() => ctx.open('beat', x.key)}><b>{x.title}</b><StateFlag state={x.state} />{x.note ? <span>{x.note}</span> : null}</button>
     </Section>
   ) : null);
-  const head = <RecordHead stamp={`Beat ${item.position} of ${item.steps.length}`} meta={[p.title]} title={item.title} status={status} />;
+  const head = <RecordHead stamp={`Beat ${item.position} of ${item.steps.length}`} meta={[p.title]} title={item.title} status={status}><ProofButton ctx={ctx} open={item.open} /></RecordHead>;
   if (!item.scene) {
     return (
       <div className={s.page} data-role="l2-beat">

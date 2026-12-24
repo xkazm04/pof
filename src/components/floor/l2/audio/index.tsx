@@ -15,6 +15,7 @@ import { stepsStatus } from '../recordStatus';
 import { LinksRow, RecordHead, ScrollBox, Section, StateLine, asRec } from '../parts';
 import { CodeSounds, Design } from './Design';
 import { Script, TakeTiles } from './Takes';
+import { ProofButton } from '../proof/ProofButton';
 import { audioFigures, borrowedWords, cueState, leadOf, silence, takeFacts } from './words';
 import s from './Audio.module.css';
 
@@ -39,7 +40,7 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
   const below = item.script?.length ? 'More of the lines' : item.design ? 'More of the design' : item.takes.length > 1 ? 'More of the files' : 'More about how it is made';
   return (
     <div className={s.page} data-role="audio-page">
-      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={leadOf(about)} figures={audioFigures(item)} status={status} />
+      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={leadOf(about)} figures={audioFigures(item)} status={status}><ProofButton ctx={ctx} open={item.open} /></RecordHead>
       <div className={s.work} data-bare={bare || undefined}>
         <div className={s.main} data-only={only || undefined}>
           {take ? (

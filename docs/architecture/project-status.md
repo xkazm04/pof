@@ -148,7 +148,8 @@ The writer's word proves nothing: a claim is **proven** only while it names a fi
 the game's two homes. It is derived on every read (`proof.ts` `unprovenReasons` and `partProof`, over
 `src/lib/floor/read/proofFile.ts`), so old rows are treated the same and a file that comes back counts again.
 Everything else stays recorded and reads as **reported**, with its reason: `names no file`, or
-`the file is not there: <path>`. The write still succeeds and its answer says what is missing (`notProven`).
+`the file is not there: <path>`. The write still succeeds and its answer says what is missing (`notProven`). A file that is named and there can be opened from the page
+it is named on, as text, a picture, a video, a model or a sound ([floor-plan.md](floor-plan.md), "Open the proof").
 
 | Claim | Where the file is named | How it reads without one |
 |---|---|---|

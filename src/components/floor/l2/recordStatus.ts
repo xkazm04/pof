@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import type { RuleStep, RuleVerdict } from '@/lib/floor/model/l2/rules';
 import type { JsonValue, Stage } from '@/lib/floor/types';
+import type { OpenFile } from '@/lib/floor/model/shared';
 import { isGap, normalizeState, reportedCount, rollupCoverage } from '@/lib/floor/states';
 import { reviewSaid, reviewSentence } from '@/lib/floor/read/reviewWords';
 import { checklistOf } from './facets';
@@ -38,6 +39,8 @@ export interface ProductionStep {
   /** Why it stands there, in plain words. A partial step always needs one. */
   reason?: string;
   verdict?: RuleVerdict;
+  /** The file that shows it is done. */
+  open?: OpenFile;
   /** Older work that is not one of today's steps: shown, not counted. */
   extra?: boolean;
 }

@@ -54,4 +54,16 @@ export const MediaItemSchema = z.strictObject({
 export type MediaItem = z.infer<typeof MediaItemSchema>;
 
 /** A cited line: where a claim comes from. */
-export const CitedSchema = z.strictObject({ text: Text, source: ShortText });
+/**
+ * A file a claim or a check names, ready to be opened: a picture, video or model (`of`: this is a preview of that
+ * file), a sound, or text for the reader.
+ */
+export const OpenFileSchema = z.strictObject({
+  kind: z.enum(['picture', 'video', 'model', 'sound', 'text']), path: z.string().min(1).max(400), name: ShortText, home: z.enum(['game', 'poof']),
+  caption: Text.optional(), bytes: Count.optional(), poster: z.string().min(1).max(400).optional(), of: z.string().min(1).max(400).optional(),
+  /** Why it can not be shown. */
+  cannot: Text.optional(),
+});
+export type OpenFile = z.infer<typeof OpenFileSchema>;
+
+export const CitedSchema = z.strictObject({ text: Text, source: ShortText, open: OpenFileSchema.optional() });

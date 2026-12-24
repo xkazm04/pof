@@ -10,6 +10,7 @@ import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { useFloorKeys } from '../../keys';
 import { Page, Panel, Sheet } from '../encounter/Panel';
+import { ProofButton } from '../proof/ProofButton';
 import { LinksRow, RecordHead, Section, StateFlag, asRec, plain } from '../parts';
 import Production, { Said } from '../Production';
 import { stepWhy, stepsStatus } from '../recordStatus';
@@ -28,11 +29,11 @@ function StepRail({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: n
   );
 }
 
-function StepSide({ steps, at, onPick }: { steps: readonly PipelineStep[]; at: number; onPick: (i: number) => void }) {
+function StepSide({ ctx, steps, at, onPick }: { ctx: DeskContext; steps: readonly PipelineStep[]; at: number; onPick: (i: number) => void }) {
   const x = steps[at], next = steps[at + 1];
   return (
     <>
-      <div><StateFlag state={x.state} /><p className={s.reason}>{plain(stepWhy(x) ?? '')}</p></div>
+      <div><StateFlag state={x.state} /><p className={s.reason}>{plain(stepWhy(x) ?? '')}</p><ProofButton ctx={ctx} open={x.open} /></div>
       {x.purpose && (x.reported || x.state !== 'missing') ? <p className={s.reason}><b>What it is about:</b> {x.purpose.replace(/\.$/, '')}.</p> : null}
       {x.reported ? <p className={s.reason}>{x.reported.words}</p> : x.verdict ? <Said x={x} /> : x.state === 'done' || x.state === 'partial' ? <p className={s.reason}>No reviewer has looked at this step.</p> : null}
       {x.left ? <p className={s.reason}>{x.left === 1 ? 'One part of this step is a note' : `${x.left} parts of this step are notes`} for the engine or the tools: read them under Sources.</p> : null}
@@ -70,7 +71,7 @@ function Unwritten({ ctx, item: { steps, subtitle } }: { ctx: DeskContext; item:
 }
 
 /** Beside the record itself: how far its steps are, or its one state when its collection has no steps. */
-function RecordSide({ item }: { item: PipelineItem }) {
+function RecordSide({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
   if (item.stands) return <div>{item.state ? <StateFlag state={item.state} /> : null}<p className={s.reason}>{item.stands}</p></div>;
   if (!item.steps.length) {
     const said = item.state && item.state !== 'unknown';
@@ -78,7 +79,7 @@ function RecordSide({ item }: { item: PipelineItem }) {
   }
   if (item.steps.every((x) => x.state === 'missing')) return <p className={s.reason}>Nobody has worked on it yet. The page shows what each step will decide.</p>;
   if (item.steps.every((x) => x.state === 'unknown')) return <p className={s.reason}>Nobody has reported on any of its parts yet.</p>;
-  return <Production steps={item.steps} />;
+  return <Production ctx={ctx} steps={item.steps} />;
 }
 
 function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
@@ -110,7 +111,7 @@ function Record({ ctx, item }: { ctx: DeskContext; item: PipelineItem }) {
             {main?.length ? <Blocks ctx={ctx} blocks={main} /> : step ? <Empty {...emptyWords(step)} /> : <Unwritten ctx={ctx} item={item} />}
           </Panel>
           <Panel key={`side${at}`} title="Where it stands" more={step ? 'More on this step' : 'More steps'}>
-            {step ? <StepSide steps={steps} at={at} onPick={walk} /> : <RecordSide item={item} />}
+            {step ? <StepSide ctx={ctx} steps={steps} at={at} onPick={walk} /> : <RecordSide ctx={ctx} item={item} />}
             {!step && links.length ? <Section title="Connected" count={links.length}><div className={s.links}><LinksRow links={links} onOpen={ctx.open} /></div></Section> : null}
           </Panel>
         </Sheet>

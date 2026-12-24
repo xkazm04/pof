@@ -10,6 +10,7 @@ import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { Show } from '../show';
+import { ProofButton } from '../proof/ProofButton';
 import { LinksRow, RecordHead, ScrollBox, Section, StateLine, asRec, type StatItem } from '../parts';
 import { Bench } from './Bench';
 import type { Ground } from './Stage';
@@ -59,6 +60,7 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
       {item.show && item.picture ? <Section title="In 3D and in motion"><Show ctx={ctx} items={item.show} /></Section> : null}
       <Section title="How far it is">
         {item.checks.map((c) => <StateLine key={c.label} name={c.label} state={c.state}>{checkReason(item, c)}</StateLine>)}
+        <ProofButton ctx={ctx} open={item.open} />
       </Section>
       {item.uses ? (
         <Section title="Named in the project" count={uses.length || undefined} dataRole="asset-uses">

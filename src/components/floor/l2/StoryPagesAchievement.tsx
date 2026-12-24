@@ -8,7 +8,9 @@ import type { FloorL2Item, JsonValue } from '@/lib/floor/types';
 import { GamePicture } from './GamePicture';
 import type { DeskContext } from './L2Page';
 import { Fold, LinksRow, RecordHead, Section, human, plain, type StatItem } from './parts';
+import { OpenFileSchema } from '@/lib/floor/model/shared';
 import Production from './Production';
+import { ProofButton } from './proof/ProofButton';
 import { stepsOf, stepsStatus, type ProductionStep } from './recordStatus';
 import { ROOM_UNREAD, text, upper, useRoom, type Rec } from './StoryPagesShared';
 import s from './StoryPages.module.css';
@@ -38,7 +40,9 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
   };
   // Graded production steps where the game makes achievements in steps, else the parts its room measures.
   const made = stepsOf(r.steps);
-  const steps: ProductionStep[] = made.length ? made : parts.map((f) => ({ name: f.label, state: cov[f.key] ?? 'unknown', reason: (r.detail as Record<string, string> | undefined)?.[f.key] ?? why(f) }));
+  // The file that shows it unlocks stands with the part that says it is built.
+  const open = OpenFileSchema.safeParse(r.open).data;
+  const steps: ProductionStep[] = made.length ? made : parts.map((f) => ({ name: f.label, state: cov[f.key] ?? 'unknown', reason: (r.detail as Record<string, string> | undefined)?.[f.key] ?? why(f), ...(f.key === 'implemented' ? { open } : {}) }));
 
   return (
     <div className={s.sheet}>
@@ -60,7 +64,8 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
               {text(r.imageFrom) ? <p className={s.quiet}>{text(r.imageFrom)}</p> : null}
             </div>
           </div>
-          <Production steps={steps} />
+          <Production ctx={ctx} steps={steps} />
+          {made.length ? <ProofButton ctx={ctx} open={open} /> : null}
         </div>
         <div>
           {failed ? <p className={s.quiet} role="status">{ROOM_UNREAD}</p> : null}

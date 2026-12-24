@@ -23,6 +23,7 @@ import { artState, type ArtState } from './artState';
 import { framesOfGrid, sheetGrid } from './assetCells';
 import { resolveGameFile } from '../places';
 import { lookAt } from '../looks';
+import { openOf } from '../proof/open';
 import { fileWords, isPicture, keptCopy, pictureFolder, pictureOf } from './assetPictures';
 import { relatedFiles } from './assetRelated';
 import { displayName, plainNote } from './noteWords';
@@ -149,6 +150,7 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
   const { cells, framesState } = picture ? framesOf(game, picture) : {};
   const sets = some(setsOf(ctx, inv.id, id, item, picture, cells)), filed = showOf(ctx, inv.id, id), other = namedAs(game, item, name);
   const show = some([...(other.shown && !filed?.some((x) => x.path === other.shown?.path) ? [other.shown] : []), ...(filed ?? [])]);
+  const proof = art.state === 'done' ? openOf(game, item.proof) : undefined;
   const why = (art.state === 'done' ? claimWords(item, proofReader(game)) : undefined) ?? whyOf(art, item.note, !!show);
   // The measured facet is how far the item is (`artState`, the same answer the room's row gives).
   const checks = l1.facets.map((f: Facet) => (f.measured !== false
@@ -161,7 +163,7 @@ function assetPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
       collection: { id: inv.id, label: inv.label, count: inv.items.length },
       ...(item.act ? { act: actOf(game, item.act) } : {}),
       ...(note ? { note: trunc(note, 4000) } : {}),
-      ...(picture ? { picture } : {}), ...(named ? { named } : {}), ...(other.instead ? { instead: trunc(other.instead, 4000) } : {}),
+      ...(picture ? { picture } : {}), ...(named ? { named } : {}), ...(other.instead ? { instead: trunc(other.instead, 4000) } : {}), ...(proof ? { open: proof } : {}),
       ...(sets ? { sets } : {}), ...(show ? { show } : {}),
       ...(item.act ? { links: [{ kind: 'questmap', key: rowId.act(item.act), desc: 'The act it belongs to' }] } : {}),
       siblings, ...(uses ? { uses } : {}), ...(usesState ? { usesState } : {}), ...(usesWhy ? { usesWhy } : {}), ...(usesById ? { usesById } : {}), ...(usesUnread ? { usesUnread } : {}), ...(framesState ? { framesState } : {}), checks,
