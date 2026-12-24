@@ -128,6 +128,10 @@ proven says why (`unproven`: a failing check, no readable file, a changed file).
   `/floor/lore` answers an error instead of `null`; every 500 of a read route is one line in the server's log (`read/serve.ts`).
   The plan follows the same rule: a catalog room whose step results can not be read keeps its entry count, draws no
   progress and says so, one whose records can not be read is `no-source`, and so is the model spend room (`planStores.test.ts`).
+- **The model spend is the studio's; a game gets its known share.** A run names a game only as a thought's part
+  (`claude-terminal/spendShare.ts`). The room and the plan's tile show that share, the total and what names no game, and
+  never divide the rest. A run without an amount is "cost not known", counted apart and left out of the average. Council
+  runs and generated voice are not in this log, and the room says so.
 - **A catalog's tile counts, it does not grade.** It says how many records there are and how many have any step written
   ("4 of 143 started", `l0/catalogAreas.ts`). Done, Partial and Missing of a step are given in the room and on the page
   (`l2/stepGrade.ts`).

@@ -28,7 +28,10 @@ stream-json output. The thought runner is its one caller.
 - **It ends** after 100 minutes at the latest (`UI_TIMEOUTS.cliExecutionTimeout`), or with `abortExecution`; both stop the whole
   process tree (`src/lib/process-tree-kill.ts`, on Windows `killTree` of `@pof-std/bridge` with the run's start time, so a
   process that was just starting is ended too).
-- **It costs one row** in `cli_spend`, whatever the end was ([state-and-persistence.md](state-and-persistence.md)).
+- **It costs one row** in `cli_spend`, whatever the end was ([state-and-persistence.md](state-and-persistence.md)). A run
+  that ends without its result (stopped, killed) has no cost: it stores 0, read as "not known", with the tokens its
+  messages reported before it stopped. A run names its game only as a thought's part (`sessionKey` `<game>/<thought>`);
+  `spendShare.ts` counts a game's known share from that and gives no game any part of the rest.
 
 The model and effort come from `thoughtModel()` (`src/lib/model-policy.ts`): Opus at medium effort, unless the table `model_policy`
 holds another choice under `agent-session`.

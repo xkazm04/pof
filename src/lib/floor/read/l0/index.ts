@@ -19,6 +19,7 @@ import { withDamage } from '../damage';
 import { perRead, type FloorGame } from '../game';
 import { createKeep } from '../keep';
 import { lanesOf, modelSpend } from '../sources';
+import { amountOf } from '@/lib/claude-terminal/spendShare';
 import { buildAgents } from '../hall/agents';
 import { catalogsOf } from '../l2/catalog';
 import { catalogAreas } from './catalogAreas';
@@ -26,15 +27,21 @@ import { ownAreas } from './ownAreas';
 import { snapshotAreas } from './snapshotAreas';
 import { applyStructure, storedStructure } from './structure';
 
-/** Studio-wide CLI spend: real, but not this game's cost (partial says what it is not). */
-export function llmCostArea(): FloorL0Area {
-  const s = modelSpend();
+/** Model spend: the studio's total, and the known share of runs that name this game (partial says what it is not). */
+export function llmCostArea(game: FloorGame): FloorL0Area {
+  const s = modelSpend(game.dataIds);
   const unread = 'What the studio spent on models could not be read';
   if (!s) return { id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'no-source', metrics: [], note: unread, damage: unread };
+  const { studio, game: own, unnamed } = s.share;
+  const ofGame = !own.runs ? 'No run names this game yet'
+    : `${own.runs} ${own.runs === 1 ? 'run names' : 'runs name'} this game${own.unknown ? `, ${own.unknown} with cost not known` : ''}`;
   return {
     id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'partial',
-    metrics: [{ label: 'AI spend to date, all games', value: Math.round(s.totalCostUsd * 100) / 100, unit: 'USD' }],
-    note: 'Spent across all games and all studio work, not on this game alone; what one playthrough costs is not measured yet',
+    metrics: [
+      { label: 'AI spend to date, all games', value: amountOf(studio), unit: 'USD' },
+      ...(own.runs ? [{ label: 'AI spend in runs that name this game', value: amountOf(own), unit: 'USD' }] : []),
+    ],
+    note: `${ofGame}; ${unnamed.runs ? `${unnamed.runs} of ${studio.runs} runs name no game` : 'every run names its game'}. Council runs and generated voice are not in this log; what one playthrough costs is not measured yet`,
     source: 'GET /api/cli-spend',
   };
 }
@@ -82,7 +89,7 @@ function deriveAreas(game: FloorGame): FloorL0Area[] {
   const snap = [...snapshotAreas(game).filter((a) => !named.has(a.id)), ...own];
   const ids = new Set(snap.map((a) => a.id));
   const out = withDamage(game, foldMergedAreas([...snap, ...catalogAreas(game).filter((a) => !ids.has(a.id))]));
-  if (out.length) out.push(llmCostArea());
+  if (out.length) out.push(llmCostArea(game));
   return out;
 }
 

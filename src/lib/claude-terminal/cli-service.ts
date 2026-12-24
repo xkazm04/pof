@@ -103,6 +103,8 @@ export interface CLIExecution {
   attribution?: SpawnAttribution;
   /** Set once the terminal spend row has been persisted — guards single-record. */
   spendRecorded?: boolean;
+  /** Token usage each assistant message reported: what is known of a run that ends without its result. */
+  seenUsage?: Map<string, NormalizedUsage>;
   /** Set by {@link abortExecution} so the spend row is stamped 'aborted'. */
   aborted?: boolean;
 }
@@ -160,11 +162,20 @@ export function extractToolUses(msg: CLIAssistantMessage): Array<{ id: string; n
   return blocksOf(msg).filter(c => c.type === 'tool_use').map(c => ({ id: c.id || '', name: c.name || '', input: c.input || {} }));
 }
 
+/** The usage seen on the way, one figure per message (the CLI repeats a message once per content block). */
+function seenTotals(execution: CLIExecution): NormalizedUsage {
+  const out: NormalizedUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 };
+  for (const u of execution.seenUsage?.values() ?? []) {
+    for (const k of Object.keys(out) as (keyof NormalizedUsage)[]) out[k] += u[k];
+  }
+  return out;
+}
+
 /**
  * Persist one execution's spend from its terminal event. Records for EVERY spawn
  * — completed, failed, aborted, or synthetic — with best-known attribution and
- * status. Failed/aborted rows carry whatever cost is known (usually 0) and are
- * excluded from pre-flight estimates. Never throws (spend recording must not break
+ * status. A run that ends without its result (stopped, killed) has no cost: 0 is stored,
+ * read as "not known" (`spendShare.ts`), with the tokens its messages reported on the way. Never throws (spend recording must not break
  * a run's completion path).
  */
 function recordExecutionSpend(execution: CLIExecution, event: CLIExecutionEvent): void {
@@ -175,7 +186,8 @@ function recordExecutionSpend(execution: CLIExecution, event: CLIExecutionEvent)
     const status: 'completed' | 'failed' | 'aborted' =
       execution.aborted ? 'aborted' : isResult && !isError ? 'completed' : 'failed';
 
-    const usage = (isResult ? (event.data.usage as NormalizedUsage | undefined) : undefined);
+    const reported = isResult ? (event.data.usage as NormalizedUsage | undefined) : undefined;
+    const usage = reported?.outputTokens ? reported : seenTotals(execution);
     const costUsd = isResult && typeof event.data.costUsd === 'number' ? event.data.costUsd : 0;
     const evDuration = isResult && typeof event.data.durationMs === 'number' ? event.data.durationMs : 0;
     const durationMs = evDuration > 0 ? evDuration : Date.now() - execution.startTime;
@@ -186,10 +198,10 @@ function recordExecutionSpend(execution: CLIExecution, event: CLIExecutionEvent)
       taskLabel: attr.taskLabel ?? null,
       sessionKey: attr.sessionKey ?? null,
       costUsd,
-      tokensIn: usage?.inputTokens ?? 0,
-      tokensOut: usage?.outputTokens ?? 0,
-      cacheReadTokens: usage?.cacheReadTokens ?? 0,
-      cacheCreationTokens: usage?.cacheCreationTokens ?? 0,
+      tokensIn: usage.inputTokens,
+      tokensOut: usage.outputTokens,
+      cacheReadTokens: usage.cacheReadTokens,
+      cacheCreationTokens: usage.cacheCreationTokens,
       durationMs,
       success: status === 'completed',
       status,
@@ -391,6 +403,10 @@ export function startExecution(
         emitEvent(initEvent);
       } else if (parsed.type === 'assistant') {
         assistantMessageCount++;
+        if (parsed.message?.usage) {
+          const seen = extractResultMetrics({ usage: parsed.message.usage }).usage;
+          (execution.seenUsage ??= new Map()).set(parsed.message.id ?? String(assistantMessageCount), seen);
+        }
         const textContent = extractTextContent(parsed);
         if (textContent) {
           const textEvent: CLIExecutionEvent = { type: 'text', data: { content: textContent, model: parsed.message?.model }, timestamp: Date.now() };

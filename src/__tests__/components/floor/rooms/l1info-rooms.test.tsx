@@ -128,7 +128,7 @@ describe('info rooms', () => {
     const c: FloorL1 = { ...base, node: 'llm-cost', rows: [], facets: [], facts: [{ label: 'studio CLI spend to date', value: 10, source: 's' }],
       lists: [{ title: 'Spend by task type', items: ['judge-content: 2 runs, 9.50 USD', 'odd line'], source: 's' }, { title: 'Spend by day', items: ['2026-12-19: 0.50 USD, 1 runs'], source: 's' }] };
     expect(spendModel(c)).toMatchObject({ usd: 10, tasks: [{ usd: 9.5, runs: 2 }], days: [{ usd: 0.5, runs: 1 }], rest: ['odd line'] });
-    expect(report(c).textContent).toContain('This is the whole studio, not this game.');
+    expect(report(c).textContent).toContain("The studio's log, not this game's whole cost.");
   });
 });
 

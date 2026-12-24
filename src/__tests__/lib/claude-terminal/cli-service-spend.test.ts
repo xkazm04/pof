@@ -105,3 +105,21 @@ describe('cli-service — server-side spend recording', () => {
     expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ status: 'aborted', success: false }));
   });
 });
+
+describe('cli-service — a run stopped before its result', () => {
+  beforeEach(() => {
+    recordSpend.mockClear();
+    spawn.mockReset();
+    spawn.mockImplementation(() => makeFakeProc());
+  });
+
+  it('records the tokens its messages reported, once per message, and no cost', () => {
+    const id = startExecution(TMP, 'p');
+    const proc = spawn.mock.results[0].value as ReturnType<typeof makeFakeProc>;
+    const said = (mid: string, out: number) => JSON.stringify({ type: 'assistant', message: { id: mid, content: [], usage: { input_tokens: 10, output_tokens: out } } }) + '\n';
+    proc.stdout.emit('data', Buffer.from(said('a', 5) + said('a', 5) + said('b', 7)));
+    abortExecution(id);
+    proc.emit('close', 1);
+    expect(recordSpend).toHaveBeenCalledWith(expect.objectContaining({ status: 'aborted', costUsd: 0, tokensIn: 20, tokensOut: 12 }));
+  });
+});
