@@ -3,7 +3,7 @@ import path from 'node:path';
 import { openSqliteFile, holdRestoreForNextStart, resolveDbPath } from '@/lib/db';
 import { err, ok, type Result } from '@/types/result';
 import { checkedRows, healthOf } from './check';
-import { copiesDir, listCopies } from './folder';
+import { copiesDir, deletionRefusal, listCopies } from './folder';
 import { makeCopy } from './make';
 import { clearPending, readPending, readResult, writePending } from './pending';
 import type { CopiesStatus, CopyOutcome, CopyReason, PendingRestore } from './types';
@@ -33,6 +33,8 @@ export function copyNow(reason: CopyReason = 'asked', dbPath = resolveDbPath()):
 export async function requestRestore(name: unknown, dbPath = resolveDbPath()): Promise<Result<PendingRestore, string>> {
   const copy = listCopies(dbPath).find((c) => c.name === name);
   if (!copy) return err('there is no such copy');
+  const refusal = deletionRefusal(copiesDir(dbPath));
+  if (refusal) return err(`Nothing can be restored here: ${refusal} (${copiesDir(dbPath)})`);
   if (checkedRows(path.join(copiesDir(dbPath), copy.name), openSqliteFile) === null) return err('that copy does not pass its check, so it was not chosen');
   // A damaged database cannot be copied; its files are set aside at the restore either way.
   await makeCopy({ dbPath, reason: 'before-restore', open: openSqliteFile, hold: [copy.name] });

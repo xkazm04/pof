@@ -25,7 +25,7 @@ export interface PendingRestore {
   name: string;
   askedAt: string;
   /** Set while the files are being swapped, so a start that was cut off can be put right. */
-  switching?: { aside: string };
+  switching?: { aside: string; devicesEnded?: boolean };
 }
 
 export interface RestoreResult {

@@ -92,4 +92,6 @@ export const UI_TIMEOUTS = {
   thoughtOwnerBeat: 60_000,
   /** After this long without that, another Poof takes the thought for dead even if the process id looks alive. */
   thoughtOwnerStale: 5 * 60_000,
+  /** The age at which a restore's lock no longer counts, whatever program has its process id now. */
+  restoreLockStale: 2 * 60_000,
 } as const;

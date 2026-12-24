@@ -72,6 +72,12 @@ table guards on the open handle, and each route bundle may hold a handle of its 
 are moved together to `<db dir>/set-aside/<time>/` and never deleted. While another process holds the file nothing is
 moved and the request waits; a swap that was cut off is put right at the following start.
 
+A copy made before the owner removed a device still holds it as allowed, so every approval in the restored file ends
+(the copy itself is not written) and the devices ask again. Where Poof may not delete in the copies folder (no marker,
+another's marker, a link, or `POF_DB_PATH` inside the folder Poof runs from) no restore is taken, a waiting one is
+dropped, and the start goes on. The restore's lock stops counting after two minutes, so a process id given to another
+program cannot block the starts.
+
 The routes never call `getDb()`. When the Floor Plan cannot be read, the start screen asks `GET /api/copies`; if
 SQLite answers `SQLITE_CORRUPT` or `SQLITE_NOTADB` (or its check finds errors) it says the database is damaged and
 offers the newest good copy.
