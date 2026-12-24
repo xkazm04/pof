@@ -3,27 +3,31 @@
 // this CLI changed vs HEAD (new files included), so foreign in-progress work on the shared tree does not fail this
 // CLI's gate. Every tool's own exit code counts: a tool that crashed or never started is a red, not an empty result.
 //   npm run check:scoped
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { toolPath } from './tool-path.mjs';
 
 const LINTABLE = /\.(tsx?|mjs|cjs|jsx?)$/;
 /** The files vitest.config.ts collects. */
 const TEST = /^(src\/.*\.test\.tsx?|e2e\/.*\.test\.ts)$/;
 
-/** name -> [program, fixed arguments, print as it runs]. Paths, not npx: no shell, so a space in a file name is safe. */
+/** name -> [program, fixed arguments, print as it runs]. Paths, not npx: no shell, so a space in a file name is safe. `node` = one of `tool-path.mjs`. */
 const TOOLS = {
-  tsc: [process.execPath, ['node_modules/@typescript/native/bin/tsc', '--noEmit'], false],
+  tsc: ['node', ['tsc', '--noEmit'], false],
   diff: ['git', ['diff', '--name-only', '--diff-filter=d', '-z', 'HEAD'], false],
   untracked: ['git', ['ls-files', '--others', '--exclude-standard', '-z'], false],
-  eslint: [process.execPath, ['node_modules/eslint/bin/eslint.js', '--no-warn-ignored'], true],
-  vitest: [process.execPath, ['node_modules/vitest/vitest.mjs', 'run'], true],
+  eslint: ['node', ['eslint', '--no-warn-ignored'], true],
+  vitest: ['node', ['vitest', 'run'], true],
   memory: [process.execPath, ['scripts/fleet-memory-cap.mjs'], true],
 };
 
 /** @param {string} name @param {string[]} args */
 function runTool(name, args) {
-  const [exe, fixed, show] = TOOLS[name];
-  const r = spawnSync(exe, [...fixed, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: show ? 'inherit' : 'pipe' });
+  const [program, fixed, show] = TOOLS[name];
+  let exe = program, first = fixed;
+  try { if (program === 'node') [exe, first] = [process.execPath, [toolPath(fixed[0]), ...fixed.slice(1)]]; }
+  catch (e) { return { status: null, stdout: '', stderr: e instanceof Error ? e.message : String(e) }; }
+  const r = spawnSync(exe, [...first, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true, stdio: show ? 'inherit' : 'pipe' });
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr || r.error?.message || '' };
 }
 

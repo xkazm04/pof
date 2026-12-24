@@ -53,7 +53,7 @@ POF_DB_PATH=<scratch>/pof.db POF_GAME_ROOT_GTAI=<a game folder> npx next start -
 node scripts/perf/seed.mjs --root <a game folder>   # 1,350 records; --records sets the number per list
 ```
 
-Inside a worktree, set `POF_TURBOPACK_ROOT` to the main checkout for the build and the start.
+This works in a worktree as it is.
 
 - `startupMs`, `interactionP95Ms`, `blockingMs`, `jankFrames`, `idleWakeups`, `memoryMb` of the eight pages above:
   `node scripts/perf/browser.mjs --game rtai --runs 20 --passes 3 --quiet 15` (`--only plan,room` for some pages)

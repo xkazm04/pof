@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import os from "os";
 import path from "path";
+import { mainCheckout } from "./scripts/tool-path.mjs";
 
 /**
  * This computer's own names on the network, and those of `POF_ALLOWED_HOSTS` (the ones `src/lib/devices/hostName.ts` knows).
@@ -14,9 +15,12 @@ const ownNames = (): string[] => {
   return [own, `${own}.local`, ...addresses.map((a) => a.address), ...listed];
 };
 
+/** A git worktree has no packages of its own: Turbopack must be allowed to read those of the main checkout around it. */
+const root = process.env.POF_TURBOPACK_ROOT || mainCheckout(__dirname) || __dirname;
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: ownNames(),
-  // Pin the workspace root to THIS directory. Sibling projects share
+  // Pin the workspace root to THIS checkout. Sibling projects share
   // `C:/Users/kazda/kiro/`, which carries its own `package-lock.json`, so Next's
   // multi-lockfile inference can silently select the PARENT as the root. When it
   // does, `serverExternalPackages` below stops matching and Turbopack tries to
@@ -24,8 +28,8 @@ const nextConfig: NextConfig = {
   // from `better-sqlite3/lib/database.js`. That surfaces as a Playwright
   // `webServer` timeout with a bare "module-not-found" link and no named module,
   // which is very hard to read back to its cause. Pinning removes the inference.
-  turbopack: { root: process.env.POF_TURBOPACK_ROOT || __dirname },
-  outputFileTracingRoot: process.env.POF_TURBOPACK_ROOT || __dirname,
+  turbopack: { root },
+  outputFileTracingRoot: root,
   serverExternalPackages: ['better-sqlite3'],
   // The Floor Plan lived at /layout until 2026-12-23; links to a room or a matter keep their query (`?g=&at=`).
   redirects: async () => [{ source: '/layout', destination: '/', permanent: false }],
