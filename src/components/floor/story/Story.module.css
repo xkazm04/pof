@@ -36,7 +36,8 @@
 .say { display: block; width: 100%; background: none; border: 0; padding: 3px 0; text-align: left; }
 button.say:hover { text-decoration: underline; }
 .choice { padding: 6px 0; border-bottom: 1px solid var(--hairline); }
-.choice small { display: block; color: var(--ink-3); }
+.choice li + li { margin-top: 8px; }
+.choice small { display: block; font-size: inherit; color: var(--ink-3); }
 .verdict { font-weight: 700; }
 .quiet { color: var(--ink-3); }
 .link { display: inline; background: none; border: 0; padding: 0; color: var(--accent); text-align: left; text-decoration: underline; text-underline-offset: 3px; }
@@ -76,7 +77,8 @@ button.say:hover { text-decoration: underline; }
   .boardWrap { flex: none; }
   .side { flex: none; overflow: visible; }
   .row, .button, .back, .more, .say, .sources summary { min-height: 44px; }
-  .link { display: inline-flex; align-items: center; min-height: 44px; }
+  /* A 44 px press area that takes no room: the lines of one answer stay together. */
+  .link { display: inline-block; padding: 14px 0; margin: -14px 0; }
   .room[data-pane='quest'] .head, .room[data-pane='quest'] .strip, .room[data-pane='quest'] .boardWrap { display: none; }
   .room[data-pane='quest'] .body { padding-top: 12px; }
 }
