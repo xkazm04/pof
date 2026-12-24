@@ -27,7 +27,7 @@ export function LinkNotes({ ctx, item }: { ctx: DeskContext; item: FloorL2Item }
     <aside className={s.notes} aria-label="Linked records" data-role="l2-links">
       {links.length ? <LinksRow links={links} onOpen={ctx.open} /> : null}
       {cut ? <p>{`${cut} more ${cut === 1 ? 'link is' : 'links are'} not listed here.`}</p> : null}
-      {lost.length ? <ul>{lost.map((l) => <li key={l.name}><b>{l.name}</b> <span>not found</span>{l.why ? <small>{l.why}</small> : null}</li>)}</ul> : null}
+      {lost.length ? <><p>{lost.length === 1 ? 'It names a record Poof can not find:' : 'It names records Poof can not find:'}</p><ul>{lost.map((l) => <li key={l.name}><b>{l.name}</b> <span>not found</span>{l.why ? <small>{l.why}</small> : null}</li>)}</ul></> : null}
     </aside>
   );
 }

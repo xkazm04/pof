@@ -47,7 +47,7 @@ export function ProblemList({ item, ctx }: { item: DimensionItem; ctx: DeskConte
       )}
       {item.checks.length > 0 && (
         <Section title="Checks" count={item.checks.length}>
-          <ul className={s.checks}>{item.checks.map((c, i) => <li key={`${c.at}${i}`} data-failed={!c.passed || undefined} data-stale={c.stale || undefined}><b>{c.passed ? 'Passed' : 'Failed'}<small>{longDate(c.at)}</small>{c.stale ? <StaleChip /> : null}</b><Worded>{c.name}</Worded>{c.content && c.content.state !== 'unchanged' ? <small data-content={c.content.state}><Worded>{c.content.words}</Worded></small> : null}<ProofButton ctx={ctx} open={c.open} label="Open the report" /></li>)}</ul>
+          <ul className={s.checks}>{item.checks.map((c, i) => <li key={`${c.at}${i}`} data-failed={!c.passed || undefined} data-stale={c.stale || undefined}><b>{c.passed ? 'Passed' : 'Failed'}<small>{longDate(c.at)}</small>{c.stale ? <StaleChip /> : null}</b><Worded>{c.name}</Worded>{c.content && c.content.state !== 'unchanged' ? <small data-content={c.content.state}><Worded>{c.content.words}</Worded></small> : null}{c.open ? <div><ProofButton ctx={ctx} open={c.open} label="Open the report" /></div> : null}</li>)}</ul>
         </Section>
       )}
       {fixed.length > 0 && (

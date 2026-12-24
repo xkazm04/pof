@@ -113,6 +113,8 @@
 @container desk (max-width: 750px) {
   .crumbline { gap: 5px; flex-wrap: wrap; }
   .crumbline .plain span { max-width: 115px; }
+  /* Sources stays in the first line; the agent's button and the pager share the second */
+  .crumbline :is(.tell, .pager) { order: 1; }
 }
 @media (max-width: 720px) { .desk .tell, .thoughtLine a { min-height: 44px; } .thoughtLine a { line-height: 44px; } }
 @media (max-width: 720px) { .props > div { display: block; } .props dt { font-weight: 700; } }

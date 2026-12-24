@@ -4,6 +4,7 @@
 .other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
 .other p { margin: 0; min-width: 0; }
 .one { margin: 6px 0 0; overflow-wrap: anywhere; }
+.one small { margin-left: 8px; color: var(--ink-2); }
 .one a { display: inline-block; color: var(--accent-2); font-weight: 600; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .tools button:disabled { opacity: .5; cursor: default; }
