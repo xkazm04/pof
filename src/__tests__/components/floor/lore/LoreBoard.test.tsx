@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import LoreBoard from '@/components/floor/lore/LoreBoard';
-import { buildBoard, lifeline } from '@/components/floor/lore/model';
+import { buildBoard, lifeline } from '@/lib/floor/lore/model';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { recordSteps } from '@/components/floor/lore/steps';
 import { forgetViews } from '@/components/floor/lore/session';

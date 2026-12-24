@@ -11,7 +11,7 @@ import type { Lore } from '@pof-std/contracts';
 import type { FloorL2Index } from '@/lib/floor/types';
 import type { FloorSource } from '../data/floorSource';
 import { useReducedMotion } from '../media/useReducedMotion';
-import { buildBoard, eventAt, passes, type Board, type Sec, type Show } from './model';
+import { buildBoard, eventAt, passes, type Board, type Sec, type Show } from '@/lib/floor/lore/model';
 import { LoreBody, LoreHead, rowsInView } from './LoreGrid';
 import { LoreMast, LoreLegend } from './LoreMast';
 import { LoreTools } from './LoreTools';
@@ -21,8 +21,8 @@ import { LoreSources } from './LoreSources';
 import type { Proof, ReaderActions } from './proof';
 import { boardMarks, holeCount } from './marks';
 import { coord, tabOf } from './nav';
-import { citeIndex } from './cite';
-import { holeTitle } from './holes';
+import { citeIndex } from '@/lib/floor/lore/cite';
+import { holeTitle } from '@/lib/floor/lore/holes';
 import { createHot, useHotCol, type HotStore } from './hot';
 import { recordSteps } from './steps';
 import { keepView, recallView } from './session';
@@ -32,7 +32,7 @@ import { useLoreKeys } from './useLoreKeys';
 import { showPane, stepOut, useLorePane, type Pane } from './onePane';
 import { LorePaneSwitch } from './LorePaneSwitch';
 import { cx, fromAddress, l2ForRow, recordAddress, sameAddress, toAddress, type L2Target, type LoreSelection, type Sel } from './select';
-import { actLabel, norm, plural, timelineWord } from './words';
+import { actLabel, norm, plural, timelineWord } from '@/lib/floor/lore/words';
 import s from './LoreBoard.module.css';
 
 export interface StripboardProps {

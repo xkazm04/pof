@@ -4,9 +4,9 @@
  */
 import type { LoreEvidence } from '@pof-std/contracts';
 import { holeRule } from '@/lib/floor/loreEntry';
-import type { Board, Row } from './model';
-import { SECS } from './model';
-import { facetLong } from './words';
+import type { Board, Row } from '@/lib/floor/lore/model';
+import { SECS } from '@/lib/floor/lore/model';
+import { facetLong } from '@/lib/floor/lore/words';
 
 const cited = (xs: readonly LoreEvidence[]) => xs.slice(0, 4).map((x) => `- ${x.source}${x.excerpt ? `: "${x.excerpt}"` : ''}`);
 const CLOSE = 'When it is written, read the story documents again and write the game\u2019s lore with changeLore (only what changed; a settled hole is removed by id), so the board shows it. Cite a file and line for everything you mark as written.';

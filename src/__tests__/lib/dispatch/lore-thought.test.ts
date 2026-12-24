@@ -16,7 +16,7 @@ import type { Lore, Thought } from '@pof-std/contracts';
 import { GET as thoughtGET } from '@/app/api/games/[gameId]/thoughts/[id]/route';
 import { POST as createPOST } from '@/app/api/games/[gameId]/thoughts/route';
 import { askForHole } from '@/components/floor/lore/ask';
-import { buildBoard } from '@/components/floor/lore/model';
+import { buildBoard } from '@/lib/floor/lore/model';
 import { handedView } from '@/lib/dispatch/handedView';
 import { getThought, listLiveThoughts } from '@/lib/dispatch/thoughtStore';
 import { floorFixture } from '@/lib/floor/fixtures';

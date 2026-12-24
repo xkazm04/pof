@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import LoreBoard from '@/components/floor/lore/LoreBoard';
-import { buildBoard, docMark } from '@/components/floor/lore/model';
-import { FAMILY_NAME, familyOfKind, nextCell, placeFamily } from '@/components/floor/lore/words';
-import { holeTitle } from '@/components/floor/lore/holes';
+import { buildBoard, docMark } from '@/lib/floor/lore/model';
+import { FAMILY_NAME, familyOfKind, nextCell, placeFamily } from '@/lib/floor/lore/words';
+import { holeTitle } from '@/lib/floor/lore/holes';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { forgetViews } from '@/components/floor/lore/session';
 import { floorFixture } from '@/lib/floor/fixtures';

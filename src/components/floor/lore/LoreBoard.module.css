@@ -383,9 +383,7 @@
   /* the names stay while the cells and the story line go by */
   .lx-name, .lx-sname { position: sticky; left: 0; z-index: 4; background: var(--lx-rowbg, var(--paper)); border-right: 1px solid var(--lx-rule); }
   .lx-sname { background: var(--ground); }
-  /* the headings that stay on top cover the names that go under them */
-  .lx-head { z-index: 6; }
-  .lx-shead { z-index: 5; }
+  .lx-head { z-index: 6; } .lx-shead { z-index: 5; } /* over the names that go under them */
   .lx-fam { position: sticky; left: 0; width: 100vw; overflow: hidden; white-space: nowrap; }
   .lx-hl { position: sticky; left: 0; z-index: 4; justify-self: start; width: var(--lx-nw); background: var(--paper); }
   .lx-hacts { height: 44px; }

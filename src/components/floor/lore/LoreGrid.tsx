@@ -4,12 +4,12 @@
  * Clicks are delegated to the board (`Stripboard`) through `data-*` attributes.
  */
 import { Fragment, memo, useMemo } from 'react';
-import { EVENT_COL, FACET_COLS, SECS, rowsFor, type Board, type Order, type Row, type Sec, type Show } from './model';
+import { EVENT_COL, FACET_COLS, SECS, rowsFor, type Board, type Order, type Row, type Sec, type Show } from '@/lib/floor/lore/model';
 import { LoreRow, shortName, type RowMark } from './LoreRow';
 import { ActBand, Strips, type StripMarks } from './StoryHead';
 import { useHot, type HotStore } from './hot';
-import { FAMILY_NAME, FAMILY_ORDER, actLabel, facetLong, facetShort, facetWord, plural, timelineWord } from './words';
-import { noteWords } from './cite';
+import { FAMILY_NAME, FAMILY_ORDER, actLabel, facetLong, facetShort, facetWord, plural, timelineWord } from '@/lib/floor/lore/words';
+import { noteWords } from '@/lib/floor/lore/cite';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 

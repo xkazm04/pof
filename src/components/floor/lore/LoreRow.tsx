@@ -5,8 +5,8 @@
  * pointer (`eventAt`). Memoised: a selection re-renders only the rows whose mark or tab stop moved.
  */
 import { memo } from 'react';
-import { actLabel, facetLong, facetWord, timelineWord } from './words';
-import { EVENT_COL, FACET_COLS, lifeline, type Board, type Row } from './model';
+import { actLabel, facetLong, facetWord, timelineWord } from '@/lib/floor/lore/words';
+import { EVENT_COL, FACET_COLS, lifeline, type Board, type Row } from '@/lib/floor/lore/model';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 import { Tooltip } from '@/components/ui/Tooltip';

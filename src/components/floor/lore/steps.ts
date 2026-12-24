@@ -3,8 +3,8 @@
  * on a full record, and what the page footer says there.
  */
 import type { Lore } from '@pof-std/contracts';
-import { FAMILY_ORDER, familyOfKind, placeFamily } from './words';
-import { plainName } from './plain';
+import { FAMILY_ORDER, familyOfKind, placeFamily } from '@/lib/floor/lore/words';
+import { plainName } from '@/lib/floor/lore/plain';
 
 export interface RecordStep { /** The address key of the record (`<id>/record`). */ key: string; name: string }
 export interface RecordSteps { label: string; one: string; at: number; n: number; prev?: RecordStep; next?: RecordStep }

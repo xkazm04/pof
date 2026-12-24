@@ -4,17 +4,17 @@
  * record, only its rows on the board, or a request to hand to an agent.
  */
 import type { ReactNode, Ref } from 'react';
-import type { Row } from './model';
+import type { Row } from '@/lib/floor/lore/model';
 import { KIND_LABEL } from '../l2/labels';
-import { SECS } from './model';
-import { ORDER_BASIS, actLabel, holeAsk, holeGlyph, holeWord, plural, sentence } from './words';
+import { SECS } from '@/lib/floor/lore/model';
+import { ORDER_BASIS, actLabel, holeAsk, holeGlyph, holeWord, plural, sentence } from '@/lib/floor/lore/words';
 import { cx, l2ForAct, l2ForEvent, l2ForRow, type L2Target, type Sel } from './select';
 import { askForHole, askForRow, askable } from './ask';
-import { noteWords } from './cite';
-import { holeTitle } from './holes';
+import { noteWords } from '@/lib/floor/lore/cite';
+import { holeTitle } from '@/lib/floor/lore/holes';
 import { AlsoQuotes, CopyAsk, EventChips, Face, Facets, HolesAbout, NoPages, Quote, Quotes, RowChips, Speak, TlWord, type Proof } from './proof';
 import { OWNER_HOLES } from '@/lib/floor/loreEntry';
-import { plainNote } from './plain';
+import { plainNote } from '@/lib/floor/lore/plain';
 import { HoleList } from './HoleList';
 import { Icon } from './Icon';
 import g from './LoreBoard.module.css';

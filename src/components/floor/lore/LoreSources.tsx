@@ -4,8 +4,8 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Lore } from '@pof-std/contracts';
-import { ORDER_COUNT, sentence } from './words';
-import { fileOf, type CiteIndex } from './cite';
+import { ORDER_COUNT, sentence } from '@/lib/floor/lore/words';
+import { fileOf, type CiteIndex } from '@/lib/floor/lore/cite';
 import { Icon } from './Icon';
 import s from './LoreReader.module.css';
 

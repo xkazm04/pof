@@ -7,18 +7,18 @@
  */
 import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type Ref } from 'react';
 import type { LoreFacetState } from '@pof-std/contracts';
-import { FACET_COLS, SECS, type Board, type Row } from './model';
+import { FACET_COLS, SECS, type Board, type Row } from '@/lib/floor/lore/model';
 import { ActBand, Strips } from './StoryHead';
 import { Letters, Rules } from './LoreGrid';
 import { LoreRow } from './LoreRow';
 import { createHot, type HotStore } from './hot';
 import { related } from './marks';
-import { facetLong, facetShort, holeAsk, holeGlyph, nextCell, sentence } from './words';
+import { facetLong, facetShort, holeAsk, holeGlyph, nextCell, sentence } from '@/lib/floor/lore/words';
 import { cx, l2ForRow } from './select';
 import { askForRow, askable } from './ask';
-import { quoteWords } from './cite';
-import { holeTitle } from './holes';
-import { plainQuote } from './plain';
+import { quoteWords } from '@/lib/floor/lore/cite';
+import { holeTitle } from '@/lib/floor/lore/holes';
+import { plainQuote } from '@/lib/floor/lore/plain';
 import { MarkdownInline } from '@/components/floor/md/Markdown';
 import { CopyAsk, Face, Facets, NoPages, Speak, StWord, TlWord, type Proof } from './proof';
 import { rowKind } from './LoreReader';

@@ -4,9 +4,9 @@
  * key under the board says what every mark means.
  */
 import { memo, useState } from 'react';
-import type { Board, Tally } from './model';
+import type { Board, Tally } from '@/lib/floor/lore/model';
 import { Icon } from './Icon';
-import { plural } from './words';
+import { plural } from '@/lib/floor/lore/words';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 

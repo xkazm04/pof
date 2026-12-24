@@ -7,7 +7,7 @@
  */
 import type { FloorL2Index } from '@/lib/floor/types';
 import type { LoreEvent } from '@pof-std/contracts';
-import type { Board, Row, Sec } from './model';
+import type { Board, Row, Sec } from '@/lib/floor/lore/model';
 
 export type Sel =
   | { t: 'row'; n: number; f?: string; i?: number; rec?: boolean }

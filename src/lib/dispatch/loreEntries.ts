@@ -4,9 +4,9 @@
  * open on it read the same in both places.
  */
 import type { Lore, LoreEvidence, LoreGap } from '@pof-std/contracts';
-import { holeTitle } from '@/components/floor/lore/holes';
-import { buildBoard, type Board } from '@/components/floor/lore/model';
-import { facetLong, holeAsk, sentence } from '@/components/floor/lore/words';
+import { holeTitle } from '@/lib/floor/lore/holes';
+import { buildBoard, type Board } from '@/lib/floor/lore/model';
+import { facetLong, holeAsk, sentence } from '@/lib/floor/lore/words';
 import { parseLoreKey, type LoreEntryType } from '@/lib/floor/loreEntry';
 
 export interface LoreEntry {

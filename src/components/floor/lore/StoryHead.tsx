@@ -5,9 +5,9 @@
  * reader list.
  */
 import { memo } from 'react';
-import { EVENT_COL, type Board } from './model';
+import { EVENT_COL, type Board } from '@/lib/floor/lore/model';
 import { useHotCol, type HotStore } from './hot';
-import { actLabel, timelineWord } from './words';
+import { actLabel, timelineWord } from '@/lib/floor/lore/words';
 import { cx } from './select';
 import s from './LoreBoard.module.css';
 

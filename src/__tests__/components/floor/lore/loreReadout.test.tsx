@@ -5,7 +5,7 @@ import type { Lore } from '@pof-std/contracts';
 import { LoreHead } from '@/components/floor/lore/LoreGrid';
 import { LoreMast } from '@/components/floor/lore/LoreMast';
 import { createHot } from '@/components/floor/lore/hot';
-import { buildBoard } from '@/components/floor/lore/model';
+import { buildBoard } from '@/lib/floor/lore/model';
 import { floorFixture } from '@/lib/floor/fixtures';
 
 afterEach(cleanup);

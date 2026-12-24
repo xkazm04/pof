@@ -1,8 +1,8 @@
 /** The Stripboard's tool bar: search (F), what to show (with counts), the order, and the walk over what is missing (N). */
 import type { Ref } from 'react';
-import type { Show } from './model';
+import type { Show } from '@/lib/floor/lore/model';
 import { Icon } from './Icon';
-import { plural } from './words';
+import { plural } from '@/lib/floor/lore/words';
 import s from './LoreBoard.module.css';
 import { Tooltip } from '@/components/ui/Tooltip';
 

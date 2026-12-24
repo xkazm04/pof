@@ -7,10 +7,10 @@ import type { FloorAt, HallKind } from '@/lib/floor/url';
 import type { Facet, FloorHall, FloorL0, FloorL0Area, FloorL1, FloorL2Index, FloorLore, Row } from '@/lib/floor/types';
 import { AREA_STATE, isSettled } from '@/lib/floor/states';
 import { KIND_LABEL } from '../l2/labels';
-import { buildBoard } from '../lore/model';
-import { holeTitle } from '../lore/holes';
-import { holeAsk } from '../lore/words';
-import { plainName } from '../lore/plain';
+import { buildBoard } from '@/lib/floor/lore/model';
+import { holeTitle } from '@/lib/floor/lore/holes';
+import { holeAsk } from '@/lib/floor/lore/words';
+import { plainName } from '@/lib/floor/lore/plain';
 import { summarize } from '../plan/summary';
 import { symbolFor, variantFor, type ArtVariant } from '../plan/symbols';
 

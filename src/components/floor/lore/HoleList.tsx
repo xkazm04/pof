@@ -3,11 +3,11 @@
  * Pointing at one lights its rows and events on the board; choosing it opens the evidence.
  */
 import { useMemo } from 'react';
-import { HOLE_KINDS, actLabel, holeAsk, holeGlyph, holeWord, plural } from './words';
+import { HOLE_KINDS, actLabel, holeAsk, holeGlyph, holeWord, plural } from '@/lib/floor/lore/words';
 import { HOLE_GROUP, rankHoles, type RankedHole } from './rank';
-import { holeTitle } from './holes';
+import { holeTitle } from '@/lib/floor/lore/holes';
 import { cx } from './select';
-import type { Board } from './model';
+import type { Board } from '@/lib/floor/lore/model';
 import type { ReaderActions } from './proof';
 import g from './LoreBoard.module.css';
 import s from './LoreReader.module.css';
