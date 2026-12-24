@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { connectMcp, backendReachable, anyGame, exampleCall, ORIGIN } from '../dist/harness.js';
+import { connectMcp, backendReachable, anyGame, exampleCall, NO_POOF, ORIGIN } from '../dist/harness.js';
 import { EXAMPLE_SKIP, LOCAL_ONLY } from '../dist/coverage.js';
 import { TOOL_GROUPS, GROUPS_TOOL } from '../dist/tools/groups.js';
 import { EXAMPLE_GAME } from '../dist/tools/shared.js';
@@ -108,7 +108,8 @@ export function renderReference(recorded) {
 
 /** Call the examples of `wanted` through the real server and keep what they answered, under the example's own game id. */
 async function record(wanted, out = new Map(), game = null) {
-  const mcp = await connectMcp();
+  // Without a stated Poof only tools that answer by themselves are asked (`--offline`).
+  const mcp = await connectMcp(ORIGIN ? {} : { POF_APP_ORIGIN: NO_POOF });
   for (const tool of SECTIONS.flatMap((s) => s.tools)) {
     if (!tool.example || !wanted(tool.name)) continue;
     const args = exampleCall(tool, game);
@@ -134,7 +135,7 @@ async function main(argv) {
   } else if (await backendReachable()) {
     recorded = await record(() => true, new Map(), await anyGame());
   } else {
-    console.error(`Poof is not reachable at ${ORIGIN}. Start it, or run with --offline to keep the recorded responses.`);
+    console.error(`${ORIGIN ? `Poof is not reachable at ${ORIGIN}. Start it` : 'No Poof is named: set POF_APP_ORIGIN'}, or run with --offline to keep the recorded responses.`);
     process.exit(1);
   }
   const doc = renderReference(recorded);
