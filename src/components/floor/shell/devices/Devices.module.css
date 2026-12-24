@@ -13,7 +13,7 @@
 .sections { min-height: 0; overflow: auto; }
 .sections > section { padding: 16px 24px 22px; }
 .sections > section + section { border-top: 1px solid var(--line); }
-.section h3 { margin: 0 0 8px; font: 700 14px/1.4 var(--font-label); }
+.section h3 { margin: 0; font: 700 17px/1.2 var(--font-label); }
 .section p { margin: 0 0 8px; }
 .device { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 6px 0; border-top: 1px solid var(--hairline); }
 .device span { display: grid; min-width: 0; overflow-wrap: anywhere; }
