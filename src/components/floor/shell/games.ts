@@ -24,13 +24,14 @@ export function genreWord(g: string | undefined): string {
 
 export function useGameTabs(): GameTab[] {
   const { games } = useGamesList();
-  const base = useMemo(() => games.map((g) => ({ id: g.id, title: g.title, engine: engineWord(g.engine) })), [games]);
+  const base = useMemo(() => games.map((g) => ({ id: g.id, title: g.title, engine: engineWord(g.engine), problem: g.problem })), [games]);
   const ids = base.map((g) => g.id);
   const plans = useFloorSummaries(ids);
   const needs = useNeedsYou(ids, plans, useCurrentGame() ?? undefined);
   const tabs = base.map((g): GameTab => {
     const p = plans.get(g.id);
     const { engine } = g;
+    if (g.problem) return { id: g.id, title: g.title, line: 'cannot be read', hint: `${g.title}: its folder cannot be read` };
     if (!p) {
       // Until its plan is read a game shows what it said last time, or its engine alone.
       const last = rememberedLine(g.id);

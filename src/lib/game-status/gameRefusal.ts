@@ -34,3 +34,15 @@ export function unknownGame(gameId: string): string | null {
   const close = closeGameId(gameId, [...BUILT_IN_GAME_IDS, ...listRegisteredRows(getRegisteredGamesDb()).map((r) => r.id)]);
   return `"${gameId}" is not a registered game.${close ? ` Did you mean "${close}"?` : ''} Register a game folder with poof_game_register { root }.`;
 }
+
+/** Why a route cannot serve a game that did not resolve: unknown (404) and known but not readable (409) are different answers. */
+export function unreadableGameRefusal(gameId: string, problem: string): { error: string; status: 404 | 409 } {
+  const unknown = unknownGame(gameId);
+  if (unknown) return { error: `Unknown game: ${unknown}`, status: 404 };
+  return {
+    status: 409,
+    error: `"${gameId}" is registered, but Poof cannot read its folder: ${problem.replace(/\.$/, '')}. Nothing is lost: its decisions, records and proofs are kept in Poof under this id, so keep the id. `
+      + 'If the game was moved, ask the owner to open Poof at this game and give the new folder.',
+  };
+}
+

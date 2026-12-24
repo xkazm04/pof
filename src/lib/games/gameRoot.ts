@@ -5,7 +5,7 @@
  * Resolution:
  *  1. `POF_GAME_ROOT_<ID>` (id uppercased, `-` → `_`) wins when set, for a built-in AND a registered game. It is
  *     authoritative: a set value that is not on disk resolves to `null`, never falls back (a typo must not
- *     silently grade a different checkout).
+ *     silently grade a different checkout). A registered game's manifest is then read from that folder too.
  *  2. A built-in game: a godot game's `engine.root`, resolved against the PoF repo root
  *     (`resolveGamesRoot`: `POF_GAMES_ROOT`, else `process.cwd()`), or the first of `engine.otherRoots`, when it exists on disk.
  *  3. A registered game (any engine kind): the absolute folder it was registered from (`registered_games.root`),
@@ -20,6 +20,7 @@ import type { GameId } from './types';
 import { getGame, isBuiltInGameId } from './registry';
 import { resolveGamesRoot } from './gamesRoot';
 import { registeredRootOf } from './registered/registeredGames';
+import { gameRootEnvVar } from './registered/gameFolder';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -32,10 +33,7 @@ export interface GameRootDeps {
   registeredRoot?: (id: GameId) => string | null;
 }
 
-/** `POF_GAME_ROOT_GTAI` for `gtai`. */
-export function gameRootEnvVar(id: GameId): string {
-  return `POF_GAME_ROOT_${id.toUpperCase().replace(/-/g, '_')}`;
-}
+export { gameRootEnvVar };
 
 export function gameRootFor(id: GameId, deps: GameRootDeps = {}): string | null {
   const env = deps.env ?? process.env;

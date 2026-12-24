@@ -44,16 +44,26 @@ no reader holds the pair in code.
    registered already answers `created: false`.
 3. The agent then onboards the game: [bring-a-game-into-poof.md](../agents/bring-a-game-into-poof.md).
 
-Refused with the reason: a path that is not absolute, not on disk or inside Poof's repo; a missing or invalid manifest; an id that is
-built in, reserved (`RESERVED_GAME_IDS`) or taken by another folder; a folder that is registered under another id.
+A typed folder may stand in quotes or name the `pof.game.json` itself. Refused with the reason and what to do (`checkGameFolder`,
+`registered/gameFolder.ts`): a path that is not absolute, not on disk, not a folder, not readable or inside Poof's repo; a missing or
+invalid manifest; an id that is built in, reserved (`RESERVED_GAME_IDS`) or taken by another folder; a folder that is registered
+under another id.
 
-Poof stores only the id, the folder and the date (`registered_games`). **The manifest is read again every time**, so the game's repo stays the
-truth. A game whose folder is gone or whose manifest broke stays in the list with its `problem`; its routes answer 404 with the same reason.
+Poof stores only the id, the folder, the date and the last title it read (`registered_games`). **The manifest is read again every time**, so
+the game's repo stays the truth. A game whose folder is gone or whose manifest broke stays in the list, under that title, with its
+`problem`. `GET .../where` and `.../records` answer 409 for it and 404 for an id Poof does not know; the other routes answer 404 with the reason.
+
+**A moved game** keeps its id, its date and everything Poof holds under the id. Only the owner points Poof at the new folder, from the
+game's "cannot be read" page or from "Add a game": `PATCH /api/games { root, id?, confirm? }` (`registered/moveGame.ts`) takes the page's
+token, so an agent gets 403. The folder must pass the same rules and name the same id. Without `confirm` nothing changes and the answer
+says what would (two copies, or an old folder that does not answer). Nothing is copied or deleted. Every kept read is keyed by the folder
+or by a file's full path, so nothing of the old folder is served afterwards.
 
 ## The game's folder
 
 `gameRootFor(id)` (`src/lib/games/gameRoot.ts`): `POF_GAME_ROOT_<ID>` when it is set (id in capitals, `-` becomes `_`), else the registered folder, else a built-in's
 `engine.root` or one of its `otherRoots`. A set variable that points nowhere answers `null`: a typo must not read another checkout.
+For a registered game the manifest is read from that folder too, and the owner cannot move the game from the page while it is set.
 `noGameRootReason(id)` says why there is none.
 
 Paths of the built-in settings are relative to Poof's repo root, or to `POF_GAMES_ROOT`. A worktree of Poof is not beside the game folders, so

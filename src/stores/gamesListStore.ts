@@ -7,12 +7,15 @@
  * Nothing here is persisted: the list is server truth, re-read per session (a stale list naming a deleted
  * registration must not outlive a reload). `load()` de-duplicates concurrent calls; a forced one never settles for
  * a read already on its way, which may predate the change it was forced for. `register(root)` POSTs a folder and
- * re-reads the list. A failed read keeps the last good list and names its error.
+ * re-reads the list. `move` is the owner pointing a game at another folder. A failed read keeps the last good list and names its error.
  */
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { tryApiFetch } from '@/lib/api-utils';
-import { isGameSummary, isGamesList, type GameSummary, type RegisterGameRequest } from '@/lib/games/gameSummary';
+import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
+import {
+  isGameSummary, isGamesList, type GameSummary, type MoveGameOutcome, type MoveGameRequest, type RegisterGameRequest,
+} from '@/lib/games/gameSummary';
 import type { Result } from '@/types/result';
 
 export const GAMES_URL = '/api/games';
@@ -28,6 +31,8 @@ export interface GamesListState {
   error: string | null;
   load: (opts?: { force?: boolean }) => Promise<void>;
   register: (root: string) => Promise<Result<GameSummary, string>>;
+  /** The owner's click only: asks what reading a game from another folder would do, or (`confirm`) does it. */
+  move: (body: MoveGameRequest) => Promise<Result<MoveGameOutcome, string>>;
 }
 
 let inFlight: Promise<void> | null = null;
@@ -66,6 +71,18 @@ export const useGamesListStore = create<GamesListState>()((set, get) => ({
     if (!isGameSummary(r.data?.game)) return { ok: false, error: 'unexpected response shape from POST /api/games' };
     await get().load({ force: true });
     return { ok: true, data: r.data.game };
+  },
+  move: async (body) => {
+    // The page token is one secret for every game, so any listed one mints it.
+    const anchor = body.id ?? get().games.find((g) => !g.builtIn)?.id;
+    if (!anchor) return { ok: false, error: 'Poof has no game that could be moved' };
+    const gate = await tryApiFetch<{ token?: unknown }>(`/api/games/${encodeURIComponent(anchor)}/status/gate`);
+    if (!gate.ok || typeof gate.data?.token !== 'string') return { ok: false, error: gate.ok ? 'Poof gave this page no permission to change a folder' : gate.error };
+    const r = await tryApiFetch<MoveGameOutcome>(GAMES_URL, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', [STATUS_GATE_HEADER]: gate.data.token }, body: JSON.stringify(body),
+    });
+    if (r.ok && r.data.moved) await get().load({ force: true });
+    return r;
   },
 }));
 

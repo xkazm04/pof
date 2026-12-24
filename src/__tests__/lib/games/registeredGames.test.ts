@@ -120,7 +120,7 @@ describe('registerGame', () => {
     const first = gameFolder('neon', manifest());
     registerGame(first);
     const second = gameFolder('neon-copy', manifest());
-    expect(registerGame(second)).toMatchObject({ ok: false, error: `game id "neon-run" is already registered from ${first}` });
+    expect(registerGame(second)).toMatchObject({ ok: false, error: expect.stringContaining(`game id "neon-run" is already registered from ${first}. Nothing is lost`) });
     fs.writeFileSync(path.join(first, 'pof.game.json'), JSON.stringify(manifest({ id: 'neon-run-2' })));
     expect(registerGame(first)).toMatchObject({ ok: false, error: expect.stringMatching(/already registered as "neon-run"; its manifest now names "neon-run-2"/) });
   });
@@ -138,7 +138,7 @@ describe('a broken registration is listed with its reason, never dropped or thro
 
     const listed = listGameSummaries().filter((g) => !g.builtIn);
     expect(listed.map((g) => g.id)).toEqual(['gone-game', 'broken-game', 'renamed-game']);
-    expect(listed[0]).toMatchObject({ title: 'gone-game', engine: { kind: 'undecided' }, root: gone, problem: `folder ${gone} is not on disk` });
+    expect(listed[0]).toMatchObject({ title: 'Neon Run', engine: { kind: 'undecided' }, root: gone, problem: `folder ${gone} is not on disk` });
     expect(listed[1].problem).toMatch(/not a valid pof\.game\/1 manifest \(format: /);
     expect(listed[2].problem).toMatch(/now names id "other-id", but the folder was registered as "renamed-game"/);
     expect(resolveGame('gone-game')).toEqual({ ok: false, error: `folder ${gone} is not on disk` });

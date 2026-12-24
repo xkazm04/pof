@@ -38,6 +38,25 @@ export interface RegisterGameRequest {
   root: string;
 }
 
+/** PATCH /api/games body (the owner's click only): read game `id` from `root`. Without `confirm` nothing changes. */
+export interface MoveGameRequest {
+  root: string;
+  id?: GameId;
+  confirm?: boolean;
+}
+
+export interface MoveGameOutcome {
+  id: GameId;
+  from: string;
+  to: string;
+  moved: boolean;
+  /** Poof already reads the game from that folder. */
+  same?: boolean;
+  /** What happens, or would, in words for the owner. */
+  says: string;
+  game?: GameSummary;
+}
+
 export function summaryOf(game: GameDef, builtIn: boolean, root?: string): GameSummary {
   return {
     id: game.id,

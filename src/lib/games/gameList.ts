@@ -15,7 +15,7 @@ export type GameListDeps = RegisteredGamesDeps & Pick<GameRootDeps, 'exists'>;
 export function listGameSummaries(deps: GameListDeps = {}): GameSummary[] {
   const registered = listRegisteredGames(deps).map((e): GameSummary => (e.ok
     ? summaryOf(e.registered.game, false, e.root)
-    : { id: e.id, title: e.id, engine: { kind: 'undecided' }, builtIn: false, root: e.root, problem: e.problem }));
+    : { id: e.id, title: e.title ?? e.id, engine: { kind: 'undecided' }, builtIn: false, root: e.root, problem: e.problem }));
   const taken = new Set(registered.flatMap((g) => (g.root ? [rootKey(g.root)] : [])));
   const builtIn = builtInSummaries().filter((g) => {
     const root = gameRootFor(g.id, { env: deps.env, exists: deps.exists, repoRoot: deps.repoRoot });

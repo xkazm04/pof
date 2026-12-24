@@ -135,6 +135,8 @@ Every state comes from a file you opened. Then:
 
 `setView` is stored, but no page draws it: write no view. The launch countdown (`setMeta` with `launchAt`, `launchLabel`, `milestones`) shows in Vision; write it only when the game's own files give dates. The guide's "Production" and "Tech indicators" sections have the shapes and the rules (honest labels, a real gap marked `missing` or `todo`, no invented numbers).
 
+**If the game's folder has moved**, keep the `id` in `pof.game.json` as it is: the decisions, records and proofs are kept in Poof under it, so nothing is lost. You cannot point Poof at the new folder. Ask your user to open Poof, choose **Add a game** in the game switcher (or open that game) and give the new folder.
+
 **The ids `pof` and `gtai` are taken**: they are built into Poof, and registration refuses them. Choose another, for example `my-game-2`. If the game's own tools write evidence files (gate, lint and test results as JSON), the `gameId` in them must be the `id` in `pof.game.json`: a file that names another game is refused, never read as this game's result.
 
 ### 4. Offer the inbox hook (only with the user's consent)

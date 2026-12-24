@@ -17,3 +17,5 @@
 .quiet:hover { border-color: var(--accent); }
 .quiet:disabled { opacity: .55; cursor: default; }
 .error { margin-top: 8px !important; color: var(--signal-bad-ink) !important; }
+.ask { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--radius-m); background: var(--surface); overflow-wrap: anywhere; }
+.solid:disabled { opacity: .55; cursor: default; }
