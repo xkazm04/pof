@@ -3,6 +3,9 @@ import { emptyNote, ownerInbox, phrasePick, phraseStudioItem } from './waiting.j
 import { LORE_GUIDE } from './loreGuide.js';
 import { STORY_GUIDE } from './storyGuide.js';
 import { storyRead } from './storyRead.js';
+import { COMBAT_GUIDE } from './combatGuide.js';
+import { combatRead } from './combatRead.js';
+import { withFileRooms } from './fileRooms.js';
 import { LORE_SECTIONS, loreRead } from './loreRead.js';
 import { PRODUCTION_PARTS, productionPart, type ProductionPart } from './productionParts.js';
 import { DECISION_STATES, STATUS_PARTS, decisionRows, statusPart, turnRead, type OwnerRead } from './turn.js';
@@ -73,11 +76,13 @@ export const statusPaths = {
   where: (g: string) => `/api/games/${g}/where`,
   lore: (g: string) => `/api/games/${g}/floor/lore?written=1`,
   story: (g: string) => `/api/games/${g}/floor/story`,
+  combat: (g: string) => `/api/games/${g}/floor/combat`,
+  floor: (g: string) => `/api/games/${g}/floor`,
   records: (g: string, q: Record<string, string | undefined>) => `/api/games/${g}/records${qs(q)}`,
 } as const;
 
 /** The subjects `poof_status_guide` has a long part about. */
-const GUIDE_TOPICS = { lore: LORE_GUIDE, story: STORY_GUIDE } as const;
+const GUIDE_TOPICS = { lore: LORE_GUIDE, story: STORY_GUIDE, combat: COMBAT_GUIDE } as const;
 
 /** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
 export const LIST_CAP = 40;
@@ -362,8 +367,8 @@ After a pass, say briefly what the Floor Plan now shows and what waits for them.
 ## Rooms
 The Floor Plan draws one room for each thing that has a source, so fill the source. No page draws a view (\`setView\`): write none.
 - Each collection of records is a room, and the imported files make Asset files. Each \`inventory\` group is a room too (weapons in Equipment, environments in Story, the rest in Assets). \`acts\` make Story acts, \`characters\` Characters, \`achievements\` Achievements, indicators (\`recordMetric\`) Tech, lore (\`setLore\`) Codex.
-- Poof reads quests, enemies and abilities from the game's files when it knows them: do not write those again. Story map: guide topic \`story\`.
-- A subject decided but not counted has a room too. Vision shows how each group of decisions stands; the Hall shows work runs and what waits for the owner.
+- Poof reads the files of few games. \`poof_status_get { part: "rooms" }\` names in \`readFromGame\` what it fills from yours (quests, enemies, abilities); record the rest. Story map: guide topic \`story\`; times to kill the game measured: \`combat\`.
+- A subject decided but not counted has a room too. Vision shows how decision groups stand; the Hall work runs and what waits for the owner.
 Never restate what Poof derives. **Ask, never invent**: every number comes from a file, a count or a check.
 
 ## The game's records
@@ -391,7 +396,7 @@ Each time you measure, \`{ op: "recordMetric", id, label, kind, value, unit?, ta
 ## Daily run
 Plan: \`{ op: "logWork", title, state: "planned", room? }\`. Start: \`{ op: "logWork", title, state: "running", room?, note? }\` (or move a planned id to running); it returns the \`id\`. Update with \`{ op: "logWork", id, state, note }\` (a heartbeat; a run silent for 2 hours is drawn as quiet); finish with \`done\` or \`failed\` and a note on what landed. One run per lane or task.
 
-Only when the game's own files give dates (the Vision room shows them), set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
+Only when the game's files give dates (Vision shows them), set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
 
 ## Thoughts
 Work the owner asks for, in recipe parts, done by YOU in the game's folder; it arrives as a \`thought\` inbox item.
@@ -405,7 +410,7 @@ Work the owner asks for, in recipe parts, done by YOU in the game's folder; it a
 ## Floor Plan structure, lore and maps
 Poof derives each game's areas (rooms) from its data. Override them with \`{ op: "setStructure", groups: [{ id, label, order }], areas: [{ id, group, label, state, symbol?, lot?, size?, source?, note? }], reason }\` after onboarding, or when the game gains or drops an area: one write carries the whole structure. \`state\` is the area's honesty: ${FLOOR_AREA_STATES.join(', ')}; an unmeasured area gets no number. Leave \`lot\` out and a new area takes the nearest free lot; nothing else moves unless you move it. \`reason\` says why, in a sentence. \`{ op: "setStructure", clear: true, reason }\` returns to the derived default.
 For the story read \`poof_status_guide { topic: "lore" }\` (states, sources, example), then write it whole: \`{ op: "setLore", lore: <pof.lore/1 document> }\`, later \`changeLore\`. \`unknown\` is never \`missing\`.
-After capturing top-down maps of zones and arenas, copy the images into the game folder or \`~/.pof/games/<gameId>/\`, then \`{ op: "setSurvey", survey: { items: [{ l1, file, widthM, heightM, pxPerM, boundsM, scene, capturedAt, commit?, name?, note? }] } }\`; each write replaces the list.
+Copy top-down captures of zones and arenas into the game folder or \`~/.pof/games/<gameId>/\`, then \`{ op: "setSurvey", survey: { items: [{ l1, file, widthM, heightM, pxPerM, boundsM, scene, capturedAt, commit?, name?, note? }] } }\`; each write replaces the list.
 
 ## Rules
 - Errors from a write come back word for word. Fix the call; do not retry it unchanged. A locked decision refuses every action but \`evidence\` (409).
@@ -587,10 +592,10 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_status_guide',
     annotations: readOnly('Poof status: guide'),
     description:
-      'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
-    inputSchema: obj({ topic: { type: 'string', enum: Object.keys(GUIDE_TOPICS), description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map.' } }),
+      'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, record what the game is made of, hand over measured combat tests (topic "combat"), process the inbox every turn, and fill the Floor Plan\'s rooms. Read it once before the first status write of a session. Before writing quests, read topic "story".',
+    inputSchema: obj({ topic: { type: 'string', enum: Object.keys(GUIDE_TOPICS), description: 'The long part about one subject: lore = the story world (pof.lore/1); story = how a quest gets on the Story map; combat = how a measured combat test gets into the Combat lab.' } }),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
-    handler: async (args) => (args.topic === undefined ? STATUS_GUIDE : GUIDE_TOPICS[oneOf(args, 'topic', ['lore', 'story'] as const)]),
+    handler: async (args) => (args.topic === undefined ? STATUS_GUIDE : GUIDE_TOPICS[oneOf(args, 'topic', ['lore', 'story', 'combat'] as const)]),
   },
   {
     name: 'poof_status_get',
@@ -599,14 +604,14 @@ export const STATUS_TOOLS: ToolDef[] = [
       'Call it at the start of every turn. With only gameId it answers where the game stands: `next` (what to do, in order, who must act and with which call), what the owner did (`owner`, in full with poof_inbox), '
       + 'every decision by id with its state and a short answer, the claims that do not stand (`unproven`), running and planned work, live thoughts and anything unreadable. '
       + 'Pass `dimension` for one decision in full (answer, proposal, reason, provenance, problems, history); `state` and/or `area` for those decisions with their questions and answers; '
-      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `part: "lore"` for the stored story world (ids and open holes; with `section` its entries; with `id` one, in changeLore\'s shape); `part: "story"` for the Story map (counts, what is not recorded, the problems; with `id` one quest, what it needs and opens); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
+      + '`part` for every open problem, every work run, or what the rooms draw (meta, areas, assets, production counts), or one part of the stored production in full (acts, characters, inventory, metrics, economy, achievements) in the shape setProduction takes, with its `mark`; `part: "lore"` for the stored story world (ids and open holes; with `section` its entries; with `id` one, in changeLore\'s shape); `part: "story"` for the Story map (counts, what is not recorded, the problems; with `id` one quest, what it needs and opens); `part: "combat"` for the measured combat tests (counts, date, what may be old, what was not measured; with `id` one weapon\'s or enemy\'s row); `thought` for one thought: the owner\'s words, its parts and the brief to work it by.',
     inputSchema: obj({
       gameId: GAME_ID, dimension: DIMENSION, thought: { type: 'string', description: 'A thought id (t-<8 hex>).' },
       state: { type: 'string', enum: [...DECISION_STATES], description: 'Only decisions in this state.' },
       area: { type: 'string', enum: [...AREA_IDS], description: 'Only decisions of this area.' },
-      part: { type: 'string', enum: [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore', 'story'] },
+      part: { type: 'string', enum: [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore', 'story', 'combat'] },
       section: { type: 'string', enum: [...LORE_SECTIONS], description: 'With part lore: that section\'s entries.' },
-      id: { type: 'string', description: 'With a production part or a lore section: only the entry with this id. With part story: one quest.' },
+      id: { type: 'string', description: 'With a production part or a lore section: only the entry with this id. With part story: one quest. With part combat: one weapon or enemy.' },
       from: { type: 'integer', minimum: 0, description: 'With a production part, a lore section or part story: where the page starts (the answer\'s `next`).' },
     }, ['gameId']),
     handler: async (args, pof) => {
@@ -620,7 +625,8 @@ export const STATUS_TOOLS: ToolDef[] = [
       if (dimension !== undefined && !DIMENSION_ID.test(dimension)) throw new Error(`"dimension" must be a decision id like "vision.pitch"; got "${dimension}"`);
       const state = optStr(args, 'state');
       const area = optStr(args, 'area');
-      const part = args.part === undefined ? undefined : oneOf(args, 'part', [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore', 'story'] as const);
+      const part = args.part === undefined ? undefined : oneOf(args, 'part', [...STATUS_PARTS, ...PRODUCTION_PARTS, 'lore', 'story', 'combat'] as const);
+      if (part === 'combat') return combatRead(await pof.get(statusPaths.combat(gameId)), gameId, { id: optStr(args, 'id') });
       if (part === 'story') {
         return storyRead(await pof.get(statusPaths.story(gameId)), gameId, { id: optStr(args, 'id'), ...(typeof args.from === 'number' ? { from: args.from } : {}) });
       }
@@ -633,6 +639,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       if (part && isProductionPart(part)) {
         return productionPart(snap, gameId, part, { id: optStr(args, 'id'), ...(typeof args.from === 'number' ? { from: args.from } : {}) });
       }
+      if (part === 'rooms') return withFileRooms(statusPart(snap, part), () => pof.get(statusPaths.floor(gameId)));
       if (part) return statusPart(snap, part);
       if (state || area) return decisionRows(snap, { ...(state ? { state } : {}), ...(area ? { area } : {}) });
       // The turn read says what the owner did; a failed read is a line of `next`, not a failed turn.
@@ -662,6 +669,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? } (stored, but no page draws it); '
       + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements?, basedOn? } (each part replaces that part: read it first with poof_status_get { part }); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
+      + 'recordCombat { id, title, file, note? } and removeCombat { id, reason } (a measured combat test, by its result file: guide topic combat); '
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
       + 'for a thought: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit), finishThought { thoughtId, commit?, checks? } (its end, after the last approval); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), changeLore { lore: { asOf, the entries that change, remove? } } (some entries of the stored lore), setSurvey { survey } (the pof.survey/1 map captures); '

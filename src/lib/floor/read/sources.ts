@@ -77,8 +77,11 @@ export function dependOnGameFiles(game: FloorGame): void {
   if (game.dataIds.some((d) => QUEST_LEDGER_IDS.includes(d))) dependOnFile(path.join(resolveGamesRoot(), QUESTS_REL));
 }
 
-/** The combat lab's tables for the game, keyed by table, or undefined when no data id declares a combat lab. */
-export function combatTables(game: FloorGame): { gameId: string; tables: Partial<Record<CombatTableKey, CombatRows>> } | undefined {
+/**
+ * The combat lab's tables for the game, keyed by table, or undefined when no data id declares a combat lab. `unread` names
+ * the tables that are there and can not be read: their rooms stay and say so, they do not read as empty or absent.
+ */
+export function combatTables(game: FloorGame): { gameId: string; tables: Partial<Record<CombatTableKey, CombatRows>>; unread: ReadonlySet<CombatTableKey> } | undefined {
   dependOnCombatLab(game);
   return perRead(game, 'combat-lab', () => {
     for (const id of game.dataIds) {
@@ -87,7 +90,7 @@ export function combatTables(game: FloorGame): { gameId: string; tables: Partial
       const read = readCombatLab(id, { ...lab.cfg, telemetryDirs: [] }, lab.set.selected.filter((d) => !d.telemetryDirs), lab.set.pickable, 'auto', game.now);
       const tables: Partial<Record<CombatTableKey, CombatRows>> = {};
       for (const t of read.tables) if (t.state === 'ok') tables[t.key] = t.rows;
-      return { gameId: id, tables };
+      return { gameId: id, tables, unread: new Set(read.tables.filter((t) => t.state === 'invalid').map((t) => t.key)) };
     }
     return undefined;
   });

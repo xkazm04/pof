@@ -4,6 +4,7 @@
  * of seconds, `alive` (the time ran out) and `null` (nobody measured the pair).
  */
 import { PAIR_MARK } from '@/lib/floor/combat/room';
+import { jsonOf } from '@/lib/floor/doorText';
 import type { CombatValue } from '@/lib/floor/model/combat';
 import type { Result } from '@/types/result';
 
@@ -148,10 +149,9 @@ function gtaiTtk(doc: Rec): RawCombat {
 }
 
 export function parseCombat(source: string): Result<RawCombat, string> {
-  let doc: unknown;
-  try { doc = JSON.parse(source.replace(/^\uFEFF/, '')); } catch (e) {
-    return { ok: false, error: `it is not JSON (${e instanceof Error ? e.message : 'parse failed'})` };
-  }
+  const json = jsonOf(source.replace(/^\uFEFF/, ''));
+  if (!json.ok) return { ok: false, error: `it is ${json.error}` };
+  const doc = json.data;
   const format = isRec(doc) ? text(doc.format) ?? text(doc.schema) : undefined;
   try {
     if (isRec(doc) && format === 'pof.combat/1') return { ok: true, data: pofCombat(doc) };

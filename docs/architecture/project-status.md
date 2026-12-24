@@ -172,6 +172,12 @@ typed into a call: an agent hands over a result file (`recordCombat`), Poof keep
 - **Older**: the weapon or enemy tables, or a record of something tested, changed after the test ran. Where that can not be judged, nothing
   is claimed. `unmeasured` names what the game has now and the test did not include.
 
+- **What agents are told.** `poof_status_guide { topic: "combat" }` is the format with an example the writer takes
+  (`tools/pof-mcp/src/tools/combatGuide.ts`); `poof_status_get { part: "combat" }` answers each test's counts, date, what may be old and
+  what was not measured, and with `id` one weapon's or enemy's row, never the grid. `part: "rooms"` adds `readFromGame`: of quests,
+  enemies and abilities, the rooms Poof fills from the game's own files (none for most games, and then the agent records them).
+- **A table that can not be read** keeps its room on the Floor Plan (Enemies, Abilities), which says so; a weapon page says it too.
+
 ## Proven
 
 The writer's word proves nothing: a claim is **proven** only while it names a file that `places.ts` resolves in one of

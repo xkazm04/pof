@@ -220,10 +220,13 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const reg = enemyTables(game)?.sibling('enemy_register');
     const far = tally(enemies, (e) => { const st = enemyCoverage(reg, String(e.values.id ?? ''))?.state ?? 'unknown'; return st === 'missing' ? 'todo' : st; });
     if (enemies.length) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'measured', metrics: [{ label: 'combat-lab enemies', unit: 'enemies', value: enemies.length, ...(far.unknown === enemies.length ? {} : { breakdown: far }) }], note: far.unknown === enemies.length ? 'Nothing checks how far each enemy is yet' : 'Each enemy goes through the same list of checks', source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies` });
+    else if (combat.unread.has('enemies')) out.push({ id: 'enemies', group: 'assets', label: 'Enemies', state: 'no-source', metrics: [], ...lost('The game\u2019s enemy table could not be read, so nobody can say how many enemies there are'), source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies` });
     const powers = combat.tables.powers ?? [];
     const melee = combat.tables.melee ?? [];
     if (powers.length + melee.length) {
       out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'measured', metrics: [{ label: 'powers', value: powers.length, counts: 'moves' }, { label: 'melee moves', value: melee.length, counts: 'moves' }], source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
+    } else if (combat.unread.has('powers') || combat.unread.has('melee')) {
+      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'no-source', metrics: [], ...lost('The game\u2019s powers or close-combat table could not be read, so nobody can say how many moves there are'), source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
     }
   }
 

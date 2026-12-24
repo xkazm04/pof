@@ -9,6 +9,7 @@ import { readStations } from '@/lib/games/combatLab/readStations';
 import type { SourceDir } from '@/lib/games/combatLab/readCombatLab';
 import type { CombatSession, FloorCombat } from '@/lib/floor/model/combat';
 import { gameRootFor } from '@/lib/games/gameRoot';
+import { jsonOf } from '@/lib/floor/doorText';
 import { dependOn, fileStamp } from '../deps';
 import type { FloorGame } from '../game';
 import { titleOf } from '../l2/entry';
@@ -48,7 +49,9 @@ export function combatSessions(game: FloorGame, notes: string[]): CombatSession[
         try {
           if (fs.statSync(abs).size > MAX_BYTES) throw new Error('too large');
           text = fs.readFileSync(abs, 'utf8');
-          doc = JSON.parse(text.replace(/^\uFEFF/, ''));
+          const json = jsonOf(text.replace(/^\uFEFF/, ''));
+          if (!json.ok) throw new Error(json.error);
+          doc = json.data;
         } catch {
           notes.push(`The test run ${file}${where(s)} can not be read.`);
           continue;
