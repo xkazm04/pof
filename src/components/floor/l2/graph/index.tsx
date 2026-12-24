@@ -163,6 +163,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
       </>
     );
   } else side = rest;
+  const gone = lost ? <p className={s.hint} role="status">The {lost === 'node' && g ? g.words.node : lost} this link names is not in this record now.</p> : null;
   const hint = !!g && !playing && !read && view === 'diagram';
 
   return (
@@ -170,6 +171,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
       <RecordHead stamp={item.family} meta={[item.clip?.category]} title={item.title} intro={item.subtitle ?? item.purpose} status={stepsStatus(item.steps)} figures={figuresOf(item)} dataRole="graph-head" />
       <div className={s.body} data-wide={roomy || undefined}>
         <div className={s.main}>
+          {roomy ? gone : null}
           {roomy ? <CheckStrip checks={item.checks} marking={marking} chosen={check} onTell={tell} /> : null}
           {item.lesson ? <LessonBar lesson={item.lesson} /> : null}
           {stage}
@@ -180,7 +182,7 @@ export default function GraphPage({ ctx, item }: { ctx: DeskContext; item: Graph
           ) : null}
           <ScrollBox name={playing ? 'the conversation' : 'checks and production'}>
             <div className={s.sideIn}>
-              {lost ? <p className={s.hint} role="status">The {lost === 'node' && g ? g.words.node : lost} this link names is not in this record now.</p> : null}
+              {roomy ? null : gone}
               {hint && g ? <p className={s.hint}>Choose a {g.words.node}{g.edges.some((e) => e.label) ? ' or a rule' : ''} on the diagram to read it in full.</p> : null}
               {side}
             </div>

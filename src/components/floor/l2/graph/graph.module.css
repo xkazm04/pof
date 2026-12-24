@@ -157,7 +157,8 @@
 .empty p { background: var(--paper); padding: 4px 10px; max-width: 56ch; }
 
 @container desk (max-width: 980px) {
-  .body { grid-template-columns: 1fr; overflow: auto; }
+  /* One long page: each part as tall as what is in it, or the reading below the drawing has no height at all. */
+  .body { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow: auto; }
   .main { min-height: 480px; }
   .side { border-left: 0; border-top: var(--edge); }
   .bar { flex-wrap: wrap; }
