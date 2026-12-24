@@ -4,7 +4,7 @@
 import { SlowRead } from '../shell/SlowRead';
 import { thoughtMemory, useCanHand } from '../thoughts/thoughtMemory';
 import { askForQuests } from './ask';
-import { CopyButton } from './CopyButton';
+import { CopyButton } from '../shared/CopyButton';
 import { AddStoryFile } from './file/AddStoryFile';
 import s from './Story.module.css';
 

@@ -3,7 +3,7 @@
 /** The Combat lab without a grid: being read, not readable, and no combat test yet. */
 import type { FloorCombat } from '@/lib/floor/model/combat';
 import shared from '../story/Story.module.css';
-import { CopyButton } from '../story/CopyButton';
+import { CopyButton } from '../shared/CopyButton';
 import { SlowRead } from '../shell/SlowRead';
 import { thoughtMemory, useCanHand } from '../thoughts/thoughtMemory';
 import { askForTest } from './ask';

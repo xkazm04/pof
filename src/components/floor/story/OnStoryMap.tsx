@@ -5,7 +5,7 @@
  * says (`page` of a quest); without one there is no link, unless the page is a map of its own (`orMap`).
  */
 import type { FloorSource } from '../data/floorSource';
-import { PlaceLink } from './PlaceLink';
+import { PlaceLink } from '../shared/PlaceLink';
 import { storyAt } from './place';
 import { useStory } from './StoryRoom';
 

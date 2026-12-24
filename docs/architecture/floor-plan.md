@@ -11,6 +11,7 @@ where does the game stand, what needs the owner, where to go. This page describe
 | L2 | one record, on the Desk | `floor/l2/` | `read/l2/` |
 | Lore | the room `codex`, the Stripboard | `floor/lore/` | the game's agent-written lore document |
 | Story map | the place `story-map`: one board of every quest | `floor/story/` | `read/story/` |
+| Combat lab | the place `combat-lab`: the measured time to kill, weapon by enemy | `floor/combat/` | `read/combat/` |
 | Hall | what waits for the owner | `floor/hall/` | `read/hall/` |
 
 The shell (`FloorApp.tsx`, `floor/shell/`) owns the header, the footer, the address and which layer is mounted. Its header is
@@ -210,6 +211,7 @@ One encoder, `src/lib/floor/url.ts`:
 | `codex/<cast\|place\|thread\|faction\|event\|hole\|act>:<id>` | a selection on the lore board |
 | `codex/<cast\|place\|thread\|faction>:<id>/record` | that lore row's full record |
 | `story-map`, `story-map/quest:<id>` | the Story map; a chosen quest |
+| `combat-lab`, `combat-lab/pair:<weapon>~<enemy>`, `.../weapon:<id>`, `.../enemy:<id>` | the Combat lab; a chosen pair, weapon or enemy |
 | `hall`, `hall/<kind>:<id>` | the Hall, or one item in it |
 
 The Lore room claims only what the documents say. A document status Poof does not know is shown in its own words, an
@@ -235,6 +237,21 @@ history. A quest with `tell` is handed to "Send a thought" (from a problem with 
 is copied. A quest, beat or act page links back (`OnStoryMap.tsx`, matched by the quest's `page`). The board is one tab stop:
 arrows walk the row and go to the nearest mark above or below, F searches, N and Shift+N step through the problems, Esc lets
 go of the quest, then the filter, then leaves.
+
+The Combat lab (`floor/combat/`) reads `GET /api/games/[gameId]/floor/combat`: how long each weapon took to kill each enemy as
+the game measured it, with "still alive" and "not measured" kept apart from a number, the date of the run, and whether the
+weapon or enemy tables changed since. A game with no test and no test arena answers `null`. An enemy, powers or close-combat
+table that can not be read keeps its room, which says so and counts nothing from that table. The page is a grid, weapons down
+and enemies across: a number of seconds, the word "alive", or a dash for a pair nobody measured, shaded from the numbers of the
+grid shown. Headings stay in view and only the grid scrolls; choosing redraws no cell. A switch per way of measuring and a list
+of test runs appear only when there is more than one. Weapons and enemies are found by name and sorted by name, fastest or
+slowest (against the chosen enemy or weapon, else the middle value; alive counts as slowest, not measured is last). The pane
+says what to know (a warning first when the tables changed), or the chosen pair, weapon or enemy with links to their pages, to
+an agent (a record with `tell` is handed to "Send a thought" with the sentence of the cell, else the request is copied) and a
+link to copy. On 720 px an enemy or a weapon is chosen first and each step is pushed on history. Esc clears the search, then the
+choice, then leaves. The test run, the way of measuring, the orders and the scroll are kept for the session (`session.ts`).
+`shell/useOwnPlace.ts` holds what the shell reads of the two places with a board of their own, and `floor/shared/` what they
+both use.
 
 A room's list keeps its own state beside it (`rooms/model/listUrl.ts`): `list` names the room the rest belongs to, then
 `q`, `show`, `sort`, `page`, `as` (the view), `act`, `pattern` and `f` (column filters). Only what differs from the

@@ -12,8 +12,8 @@ import type { FloorSource } from '../data/floorSource';
 import { OpenThoughtLine } from '../l2/TellAbout';
 import { thoughtMemory, useCanHand, type RecordTarget } from '../thoughts/thoughtMemory';
 import { askAboutProblem, askAboutQuest } from './ask';
-import { CopyButton } from './CopyButton';
-import { PlaceLink } from './PlaceLink';
+import { CopyButton } from '../shared/CopyButton';
+import { PlaceLink } from '../shared/PlaceLink';
 import { storyAt } from './place';
 import s from './Story.module.css';
 

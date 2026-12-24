@@ -7,7 +7,7 @@ import { Endings } from './Endings';
 import { count, type Names } from './model';
 import { Capped, QuestRow } from './QuestList';
 import { askForFacts } from './ask';
-import { CopyButton } from './CopyButton';
+import { CopyButton } from '../shared/CopyButton';
 import s from './Story.module.css';
 
 const MISSING: readonly { key: keyof FloorStory['notRecorded']; say: (n: number) => string; what: string }[] = [

@@ -8,7 +8,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { FloorCombat } from '@/lib/floor/model/combat';
 import shared from '../story/Story.module.css';
 import type { FloorSource } from '../data/floorSource';
-import { usePhone } from '../story/place';
+import { Tip } from '../shared/Tip';
+import { usePhone } from '../shared/usePhone';
 import { Grid } from './Grid';
 import { Head } from './Head';
 import { Key } from './Key';
@@ -64,6 +65,7 @@ export function CombatMap({ combat, source, gameId, chosen, onBack }: CombatMapP
             <Key scale={shown.scale} limit={shown.result.limit} sorted={view.sortWeapons !== 'name' || view.sortEnemies !== 'name'} />
           </div>
           <aside className={shared.side} aria-label={chosen ? 'What is chosen' : 'What to know'}>{pane}</aside>
+          <Tip boardRef={boardRef} selector='[role="gridcell"]' role="combat-tip" />
         </div>
       )}
     </section>

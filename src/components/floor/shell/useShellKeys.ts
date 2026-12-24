@@ -35,18 +35,18 @@ export interface ShellKeyActions {
   findGo: () => void;
 }
 
-export function shellScopes(at: FloorAt, findOpen: boolean, loreRoom: boolean, storyRoom = false): { scopes: KeyScope[]; surfaces: Partial<Record<KeyScope, KeySurface>> } {
-  // A row or record of the story is still in its room, never a Desk record: the board answers under `room`.
-  const scopes: KeyScope[] = at.layer === 'plan' ? ['map'] : at.layer === 'room' || (at.layer === 'item' && (loreRoom || storyRoom)) ? ['map', 'room'] : at.layer === 'item' ? ['map', 'room', 'item'] : ['map', 'hall'];
+export function shellScopes(at: FloorAt, findOpen: boolean, loreRoom: boolean, own?: KeySurface): { scopes: KeyScope[]; surfaces: Partial<Record<KeyScope, KeySurface>> } {
+  // A row or record of the story, or a choice in a place with a board of its own, is still in its room, never a Desk record: the board answers under `room`.
+  const scopes: KeyScope[] = at.layer === 'plan' ? ['map'] : at.layer === 'room' || (at.layer === 'item' && (loreRoom || own)) ? ['map', 'room'] : at.layer === 'item' ? ['map', 'room', 'item'] : ['map', 'hall'];
   if (findOpen) scopes.push('find');
   const surfaces: Partial<Record<KeyScope, KeySurface>> = {};
-  if (at.layer === 'room' || at.layer === 'item') surfaces.room = loreRoom ? 'lore' : storyRoom ? 'story' : 'punchcard';
+  if (at.layer === 'room' || at.layer === 'item') surfaces.room = loreRoom ? 'lore' : own ?? 'punchcard';
   if (at.layer === 'item' && at.kind === 'questmap') surfaces.item = 'questmap';
   return { scopes, surfaces };
 }
 
-export function useShellKeys(at: FloorAt, findOpen: boolean, loreRoom: boolean, a: ShellKeyActions, storyRoom = false): void {
-  const ctx = shellScopes(at, findOpen, loreRoom, storyRoom);
+export function useShellKeys(at: FloorAt, findOpen: boolean, loreRoom: boolean, a: ShellKeyActions, own?: KeySurface): void {
+  const ctx = shellScopes(at, findOpen, loreRoom, own);
   const top = ctx.scopes[ctx.scopes.length - 1];
   const h: KeyHandlers = { 'find.open': a.openFind, 'thought.send': a.sendThought };
   // `?` lists the keys of the open place; the Hall shows its own list.

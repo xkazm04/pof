@@ -1,7 +1,7 @@
 /** With nothing chosen: whether the numbers may no longer hold, when and how they were got, and what they do not say. */
 import type { CombatResult, FloorCombat } from '@/lib/floor/model/combat';
 import shared from '../story/Story.module.css';
-import { Capped } from '../story/QuestList';
+import { Capped } from '../shared/Capped';
 import { Extras } from './Extras';
 import { alive, alivePairs, count, dateWords, runsWords } from './model';
 import type { Chosen } from './place';

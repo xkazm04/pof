@@ -20,7 +20,5 @@ export function useStoryPlace(at: FloorAt, gameId: string) {
   const filtered = useStoryFilter(gameId) !== null;
   const phone = usePhone();
   const esc = quest ? (phone ? 'Back' : 'Clear selection') : filtered ? 'Show all' : 'Floor Plan';
-  // The footer names the place where a room would name its wing.
-  const foot = inStory ? { wing: { label: STORY_TITLE } } : {};
-  return { inStory, quest, esc, foot, recordAt: inStory ? STORY_PLACE : at, stepBack: (leave: () => void) => stepBack(gameId, quest, leave) };
+  return { inStory, quest, esc, recordAt: inStory ? STORY_PLACE : at, stepBack: (leave: () => void) => stepBack(gameId, quest, leave) };
 }

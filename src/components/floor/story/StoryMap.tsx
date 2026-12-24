@@ -11,7 +11,7 @@ import { buildBoard, count, findQuests, namesOf, saysOf } from './model';
 import { Board } from './Board';
 import type { Rel } from './Mark';
 import { Wires } from './Wires';
-import { Tip } from './Tip';
+import { Tip } from '../shared/Tip';
 import { Head } from './Head';
 import { Look } from './Look';
 import type { StoryLeadItem } from '@/lib/floor/model/storyPlay';
@@ -133,7 +133,7 @@ export function StoryMap({ story, chosen, onBack, actions, problemActions, leads
             : <Look story={story} names={names} onPick={pick} problemActions={problemActions} play={playPane?.(pick)} />}
         </aside>
       </div>
-      <Tip boardRef={boardRef} />
+      <Tip boardRef={boardRef} selector="[data-q]" role="story-tip" />
     </section>
   );
 }

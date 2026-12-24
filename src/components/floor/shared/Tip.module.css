@@ -1,0 +1,2 @@
+.tip { position: fixed; z-index: 60; max-width: 300px; width: max-content; padding: 7px 10px; border-radius: var(--radius-s); background: var(--ink); color: var(--paper); font: 13px/1.4 var(--font-ui); pointer-events: none; transform: translate(-50%, -100%); }
+.tip[data-below] { transform: translate(-50%, 0); }

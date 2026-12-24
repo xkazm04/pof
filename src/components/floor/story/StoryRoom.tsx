@@ -4,10 +4,10 @@
  * The Story map as a place on the Floor Plan (`at=story-map`): reads the story through the `FloorSource`, starting from
  * what is held, and keeps what it shows when a later check fails.
  */
-import { useCallback, useEffect, useState } from 'react';
 import type { FloorStory } from '@/lib/floor/model/story';
-import { subscribeFloor, type FloorSource } from '../data/floorSource';
+import type { FloorSource } from '../data/floorSource';
 import { useFloorKeys } from '../keys';
+import { useFloorRead } from '../shared/useFloorRead';
 import { StoryMap } from './StoryMap';
 import { ProblemActions, QuestActions } from './TellStory';
 import { StoryEmpty, StoryError, StoryLoading, StoryNoted } from './StoryStates';
@@ -18,28 +18,12 @@ import s from './Story.module.css';
 
 type Read = { story: FloorStory | null } | { error: string };
 
+const load = (source: FloorSource, gameId: string) => source.story(gameId);
+const peek = (source: FloorSource, gameId: string) => source.peek?.story(gameId);
+
 export function useStory(source: FloorSource, gameId: string): { read: Read | null; retry: () => void } {
-  const [got, setGot] = useState<{ gameId: string; read: Read } | null>(null);
-  const [tries, setTries] = useState(0);
-  const mine = got?.gameId === gameId ? got.read : null;
-  const held = mine ? undefined : source.peek?.story(gameId);
-  useEffect(() => {
-    let live = true;
-    const look = () => {
-      void source.story(gameId).then((r) => {
-        if (!live) return;
-        setGot((was) => {
-          if (r.ok) return { gameId, read: { story: r.data } };
-          return was?.gameId === gameId && 'story' in was.read ? was : { gameId, read: { error: r.error } };
-        });
-      });
-    };
-    look();
-    const stop = subscribeFloor(gameId, look);
-    return () => { live = false; stop(); };
-  }, [source, gameId, tries]);
-  const retry = useCallback(() => { setGot(null); setTries((n) => n + 1); }, []);
-  return { read: mine ?? (held !== undefined ? { story: held } : null), retry };
+  const { read, retry } = useFloorRead<FloorStory | null>(source, gameId, load, peek);
+  return { read: read && 'data' in read ? { story: read.data } : read, retry };
 }
 
 function BackKey({ onBack }: { onBack: () => void }) {

@@ -3,7 +3,7 @@
 /** Copies a text, says so for a moment; where the browser does not allow it, the text is shown to copy by hand. */
 import { useEffect, useState } from 'react';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import s from './Story.module.css';
+import s from '../story/Story.module.css';
 
 export function CopyButton({ text, label }: { text: string | (() => string); label: string }) {
   const [got, setGot] = useState<'' | 'ok' | 'no'>('');
