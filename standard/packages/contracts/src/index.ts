@@ -14,6 +14,7 @@ export * from './certification.ts';
 export * from './dimensions.ts';
 export * from './production.ts';
 export * from './dispatch.ts';
+export * from './voiceClick.ts';
 export * from './status.ts';
 export * from './engineGame.ts';
 export * from './save.ts';

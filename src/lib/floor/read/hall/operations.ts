@@ -153,6 +153,11 @@ function targetOf(q: InboxRow): string | undefined {
   }
   const thought = thoughtOf(q);
   if (thought) return `thought:${thought}`;
+  if (q.kind === 'voice') {
+    const p = looseObject(q.payload_json);
+    const about = str(p?.quest) ?? str(p?.character);
+    return about ? `voice:${str(p?.quest) ? 'quest' : p?.event === 'cast' ? 'cast' : 'character'}:${about}` : undefined;
+  }
   if (q.problem_id) return `problem:${q.problem_id}`;
   return q.dimension ? `decision:${wireDimension(q.dimension)}` : undefined;
 }
@@ -216,7 +221,7 @@ export function buildOperations(game: FloorGame): { operations: HallOperation[];
         waitingOn: pending ? 'the agent has not applied it yet' : undefined,
         open: pending || failedLive, status: q.state, settledNote: trunc(q.settled_note, 4000), expiresAt: q.expires_at,
         at: q.created_at, settledAt: q.settled_at ?? undefined,
-        links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, gate: str(pl.gate) ? `${g}:gate:${str(pl.gate)}` : undefined, thought: thought ? `${g}:thought:${thought}` : undefined, area: dim?.split('.')[0] }),
+        links: compact({ decision: dim ? decisionId(g, dim) : undefined, problem: q.problem_id ? `${g}:problem:${q.problem_id}` : undefined, gate: str(pl.gate) ? `${g}:gate:${str(pl.gate)}` : undefined, thought: thought ? `${g}:thought:${thought}` : undefined, voice: q.kind === 'voice' && str(pl.character) ? `${g}:voice:${str(pl.character)}` : undefined, area: dim?.split('.')[0] }),
         note: done ?? (q.state === 'expired' ? EXPIRED_NOTE : undefined),
         yourNote: trunc(str(pl.note), 4000),
         src: ['db:gs_inbox'],

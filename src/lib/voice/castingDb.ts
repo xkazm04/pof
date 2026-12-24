@@ -9,6 +9,8 @@
 import type Database from 'better-sqlite3';
 import { announceVoice } from '@/lib/voice/announce';
 import { castVoice, getVoice, listVoices } from '@/lib/voice/voice-db';
+import { announceInbox, nameOf, queueVoice, voiceInbox } from '@/lib/voice/voiceInbox';
+import type { CastRequest } from '@/lib/voice/castingTypes';
 import type { VoiceRow } from '@/lib/voice/types';
 
 type Db = Database.Database;
@@ -62,8 +64,22 @@ export function createCastingDb(db: Db): void {
       verdict TEXT NOT NULL DEFAULT 'pending', note TEXT, verdictAt INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_voice_cast_candidates_round ON voice_cast_candidates(roundId);
+    CREATE TABLE IF NOT EXISTS voice_cast_requests (
+      gameId TEXT NOT NULL, characterId TEXT NOT NULL, direction TEXT, askedAt INTEGER NOT NULL,
+      afterRound INTEGER NOT NULL, PRIMARY KEY (gameId, characterId)
+    );
   `);
 }
+
+/** The requests for voices no newer round has answered, by `gameId/characterId`. */
+export function standingRequests(db: Db, gameIds: readonly string[]): Map<string, CastRequest> {
+  const rows = db.prepare(`SELECT q.* FROM voice_cast_requests q WHERE q.gameId IN (${gameIds.map(() => '?').join(',')}) AND NOT EXISTS
+    (SELECT 1 FROM voice_cast_rounds r WHERE r.gameId = q.gameId AND r.characterId = q.characterId AND r.roundNo > q.afterRound)`)
+    .all(...gameIds) as Array<CastRequest & { gameId: string; characterId: string }>;
+  return new Map(rows.map((r) => [`${r.gameId}/${r.characterId}`, { direction: r.direction, askedAt: r.askedAt }]));
+}
+export const standingRequest = (db: Db, gameId: string, characterId: string): CastRequest | null =>
+  standingRequests(db, [gameId]).get(`${gameId}/${characterId}`) ?? null;
 
 export function insertRound(db: Db, r: CastRound): void {
   db.prepare(`INSERT INTO voice_cast_rounds (id,gameId,characterId,roundNo,brief,sampleText,model,status,ownerNote,createdAt,closedAt)
@@ -125,13 +141,23 @@ export function submitRound(db: Db, roundId: string, verdicts: readonly Submitte
   if (missing) return { ok: false, error: `${missing} voice${missing === 1 ? '' : 's'} still without a verdict: give every voice cast, iterate or decline`, status: 409 };
   const casts = verdicts.filter((v) => v.verdict === 'cast');
   if (casts.length > 1) return { ok: false, error: 'only one voice can be cast per round', status: 400 };
+  const to = voiceInbox(db, round.gameId);
   db.transaction(() => {
     const upd = db.prepare('UPDATE voice_cast_candidates SET verdict=?, note=?, verdictAt=? WHERE voiceId=?');
     for (const v of verdicts) upd.run(v.verdict, v.note, at, v.voiceId);
     if (casts[0]) castVoice(db, casts[0].voiceId, at);
     db.prepare('UPDATE voice_cast_rounds SET status=?, ownerNote=?, closedAt=? WHERE id=?').run(casts[0] ? 'cast' : 'closed', note, at, roundId);
+    const cast = casts[0] ? { voiceId: casts[0].voiceId, name: (getVoice(db, casts[0].voiceId)?.name ?? casts[0].voiceId).slice(0, 200) } : undefined;
+    const iterate = verdicts.filter((v) => v.verdict === 'iterate').length;
+    const declined = verdicts.filter((v) => v.verdict === 'decline').length;
+    queueVoice(db, to, at, {
+      event: 'round-submitted', character: round.characterId, round: round.roundNo, iterate, declined,
+      ...(cast ? { cast } : {}), ...(note ? { note: note.slice(0, 4000) } : {}),
+      applied: `You judged round ${round.roundNo} for ${nameOf(round.characterId)}: ${cast ? `cast "${cast.name.slice(0, 80)}"` : `nobody cast, ${iterate} to iterate, ${declined} declined`}`,
+    });
   })();
   announceVoice(db, round.gameId, at);
+  announceInbox(to, at);
   return { ok: true, round: getRound(db, roundId)! };
 }
 

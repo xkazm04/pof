@@ -653,3 +653,17 @@ test('a thought with handed-over records keeps them and says the work is those a
   assert.match(String(out.todo), /those records and no others|records listed in `records` and no others/);
   assert.equal('records' in phraseInboxItem(item({ kind: 'thought', payload: { thoughtId: 't-0000aaaa', event: 'sent' } })), false);
 });
+
+test('a voice click says what the owner did, where the next step is made, and that it costs money', () => {
+  const voice = (payload: Record<string, unknown>) => phraseInboxItem({ id: 'v1', gameId: 'rtai', kind: 'voice', payload: { store: 'gtai', ...payload } }) as { said: string; todo: string };
+  const asked = voice({ event: 'asked', character: 'dent', applied: 'You asked for voices for Dent', note: 'gravel' });
+  assert.match(asked.said, /You asked for voices for Dent\. The owner's note: "gravel"/);
+  assert.match(asked.todo, /POST \/api\/games\/gtai\/voice\/casting /);
+  assert.match(asked.todo, /voice\.mjs round --character dent/);
+  assert.match(asked.todo, /costs money at the provider: make only what was asked for/);
+  assert.match(asked.todo, /poof_inbox_ack \{ gameId: "rtai", id: "v1"/);
+  assert.match(voice({ event: 'taken-back', character: 'dent', applied: 'x' }).todo, /^Make no voices/);
+  assert.match(voice({ event: 'round-submitted', character: 'dent', applied: 'x', iterate: 1 }).todo, /next round is yours/);
+  assert.match(voice({ event: 'round-submitted', character: 'dent', applied: 'x', cast: { voiceId: 'a', name: 'R1' } }).todo, /design no more voices/);
+  assert.match(voice({ event: 'takes-judged', quest: 'alpha', applied: 'x', since: 5000 }).todo, /view=verdicts&since=4999/);
+});

@@ -326,6 +326,16 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   **Memory:** every change regenerates `games/gtai/voice/casting/<character>.md` (each round, description,
   seed, verdict and note); the reusable lessons are curated in `CASTING.md` beside it. CLI: `voice.mjs
   casting [--character]` and `voice.mjs round --character <id> --file <round.json>`.
+- **Asking for voices** (`castingRequest.ts`; `POST voice/casting/request` `{ characterId, direction?, takeBack? }`,
+  **gated**): the owner asks on the Casting page or in the Hall's casting item whenever no round is open. It starts
+  nothing and calls no provider; `voice_cast_requests` holds one request per character, answered when a newer round
+  exists. A character stands in the Hall's "For you" while a round waits for verdicts (cast or not), or with no cast,
+  no round and nothing asked; asked for, or submitted with nobody cast, it is with the agent.
+- **What an agent hears** (`voiceInbox.ts`, `ownerActions.ts`; inbox kind `voice`, `VoiceClickSchema`): a request or
+  its taking back, a submitted round, a cast outside a round, and take verdicts (one unread item per quest, keeping the
+  first unread time; the verdicts are read from `?view=verdicts&since=`). Queued in the transaction of the write; a
+  click that changes nothing queues nothing. It goes to the registered game bound to the voice store's folder, else to
+  `gtai`; two registrations of one folder leave only the one its `pof.game.json` names (else the newest).
 - **Export** (`exportQuest`): only proven lines, mp3 to mastered Ogg Vorbis (ffmpeg; ElevenLabs has no ogg output) at
   `<gameRoot>/project/assets/audio/voice/<quest>/<line>.ogg`, and the game's
   `project/quests/<quest>/quest.json` line gets `audio: "res://…ogg"` (a String: the game's `quest_voice.gd` plays

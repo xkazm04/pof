@@ -45,6 +45,7 @@ const WRITES: Record<string, 'owner' | 'operator' | 'desk' | 'question'> = {
   'POST games/[gameId]/thoughts/[id]/resume': 'owner',
   'POST games/[gameId]/thoughts/[id]/review': 'owner',
   'POST games/[gameId]/voice/casting': 'operator',
+  'POST games/[gameId]/voice/casting/request': 'owner',
   'POST games/[gameId]/voice/casting/submit': 'owner',
   'POST games/[gameId]/voice/export': 'operator',
   'POST games/[gameId]/voice/readback': 'operator',

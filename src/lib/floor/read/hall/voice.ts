@@ -12,6 +12,9 @@
  * Audio: a candidate's preview is served by the existing voice audio route (`/voice/audio?voiceId=&as=game`), because
  * the files live in Poof's voice store, not under the game root; `path` carries that route URL. Peaks come only from a
  * registered media asset (`gs_assets.media_json.peaks`) naming the voice id; never computed here or in the browser.
+ *
+ * `request` is the owner's standing request for voices (it lists a character with no round or line too); `store` is
+ * the id whose voice doors take this character's writes, absent when this game's voices cannot be written.
  */
 import { jsonOf, looseObject } from '@/lib/floor/door';
 import { compact, trunc } from '@/lib/floor/read/derive';
@@ -19,6 +22,7 @@ import { hasTable, marks, type FloorGame } from '@/lib/floor/read/game';
 import { takeKey, voiceLines, voiceTakes, type VoiceLineRow } from '@/lib/floor/read/sources';
 import type { HallVoice } from '@/lib/floor/types';
 import { VOICE_GAMES } from '@/lib/voice/conn';
+import { standingRequests } from '@/lib/voice/castingDb';
 
 interface VoiceRow { id: string; gameId: string; characterId: string; name: string; designPrompt: string | null; previews: string; status: string }
 interface RoundRow { id: string; gameId: string; characterId: string; roundNo: number; status: string; brief: string; sampleText: string; ownerNote: string | null; createdAt: number; closedAt: number | null }
@@ -66,7 +70,9 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
   const lines = voiceLines(game);
   const takes = voiceTakes(game);
   const takesOf = (l: VoiceLineRow) => takes.get(takeKey(l.questId, l.lineId))?.n ?? 0;
-  const chars = new Set([...rounds.map((r) => r.characterId), ...lines.map((l) => l.speaker)]);
+  const requests = hasTable(db, 'voice_cast_requests') ? standingRequests(db, ids) : new Map<string, never>();
+  const store = ids.find((id) => VOICE_GAMES.includes(id));
+  const chars = new Set([...rounds.map((r) => r.characterId), ...lines.map((l) => l.speaker), ...[...requests.keys()].map((k) => k.slice(k.indexOf('/') + 1))]);
   if (!chars.size) return { voice: [], used };
   used.add('db:voice');
   const peaks = peaksByVoice(game, new Set(cands.map((c) => c.voiceId)));
@@ -104,6 +110,7 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
     const myLines = lines.filter((l) => l.speaker === cid);
     const recorded = myLines.filter((l) => takesOf(l) > 0);
     const state: HallVoice['state'] = castVoice ? 'picked' : recorded.length ? 'temp' : 'open';
+    const asked = ids.map((id) => requests.get(`${id}/${cid}`)).find(Boolean);
     const c = roster.get(cid);
     const name = c?.name ?? titleCase(cid);
     return compact({
@@ -114,6 +121,8 @@ export function buildVoice(game: FloorGame): { voice: HallVoice[]; used: Set<str
       question: `Which voice is ${name}?`,
       questionBasis: 'Poof stores casting rounds, not a question text',
       state,
+      store,
+      request: asked ? compact({ direction: trunc(asked.direction, 4000), askedAt: iso(asked.askedAt) }) : undefined,
       cast: castVoice ? compact({ voiceId: castVoice.id, label: cands.find((x) => x.voiceId === castVoice.id)?.label ?? trunc(castVoice.name, 600) }) : undefined,
       lines: myLines.map((l) => compact({ lineId: l.lineId, quest: l.questId, beat: trunc(l.beatTitle, 600), class: l.lineClass, text: trunc(l.text, 4000), takes: takesOf(l) })),
       l1: c ? { node: 'characters', id: c.id } : undefined,

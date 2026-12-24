@@ -69,6 +69,7 @@ function oneLine(v, max = 160) {
 function describe(item) {
   const p = item.payload && typeof item.payload === 'object' ? item.payload : {};
   const target = item.kind === 'thought' ? `thought ${oneLine(p.thoughtId, 20)}`
+    : item.kind === 'voice' ? (p.quest ? `takes of quest ${oneLine(p.quest, 40)}` : `the voice of ${oneLine(p.character, 40)}`)
     : item.problemId ? `problem ${item.problemId}` : item.dimension ? `decision ${item.dimension}` : 'the game';
   const what = p.applied ?? (p.choice ? `Chose: ${p.choice}` : p.value ? `Answered: ${p.value}` : item.kind);
   const note = p.note ? ` · owner's note: ${oneLine(p.note)}` : '';

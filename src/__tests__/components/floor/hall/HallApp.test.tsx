@@ -127,7 +127,7 @@ describe('HallApp', () => {
     const source: FloorSource = { ...fixtureSource, l0: async () => ({ ok: true, data: l0 }) };
     const { container: c } = mount('rtai', { source, item: { kind: 'voice', id: 'rtai:voice:dent' } });
     await ready(c);
-    expect(text(c, '[data-testid="hall-says"]')).toMatch(/A new round is asked for in the Voice room\.$/);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/is closed, so there is nothing to send\.$/);
     const link = [...c.querySelectorAll('a')].find((a) => a.textContent?.includes('Voice room'))!;
     const to = new URL(link.getAttribute('href')!, 'http://poof.test');
     expect(to.pathname).toBe('/voice');

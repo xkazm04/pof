@@ -47,6 +47,8 @@ export interface Entry {
   fresh: boolean; visual: boolean; gate: boolean; stale: boolean;
   decision?: HallDecision; exploration?: HallExploration; rounds: Round[]; variants: Variant[];
   voice?: HallVoice; voiceRounds: VoiceRound[]; temp: Take[];
+  /** The owner's standing request for voices, and the game whose doors take this character's writes. */
+  voiceAsk?: { direction?: string; askedAt?: string }; voiceStore?: string;
   /** This part on the game's Voice page (`/voice?...&cast=`); absent when the game has none. */
   castIn?: string;
   op?: HallOperation; linkedId?: string; otherId?: string; choices: Choice[];
@@ -223,12 +225,17 @@ export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
     const cast = obj(at(v, 'cast'));
     // An open round with voices is the owner's to judge, also for a character who already has a voice.
     const judging = voiceRounds.find((r) => r.status === 'open' && r.takes.length);
-    const state = judging ? 'Your verdicts' : { temp: 'TEMP', picked: 'Cast', open: 'Open' }[v.state];
+    const asked = obj(at(v, 'request'));
+    // Asked for, or a round sent with nobody cast: the next round is the agent's move.
+    const away = !judging && (!!asked || (!cast && voiceRounds.length > 0));
+    const state = judging ? 'Your verdicts' : asked ? 'Voices asked for' : away ? 'With the agent' : { temp: 'TEMP', picked: 'Cast', open: 'Open' }[v.state];
     add({
       ...base, id: v.id, kind: 'voice', urlKind: 'voice', name: v.name, state,
       sub: judging ? `${cast ? `Cast: ${str(cast.label) ?? 'a voice'}` : 'Nobody cast'} · Round ${judging.n} · ${count(judging.takes.length, 'voice')} to judge`
+        : away ? [cast ? `Cast: ${str(cast.label) ?? 'a voice'}` : 'Nobody cast', asked ? 'With the agent' : count(v.rounds.length, 'round')].join(' · ')
         : cast ? `${count(takes.length, 'voice')} · ${count(v.rounds.length, 'round')}` : temp.length ? `TEMP · ${count(temp.length, 'line')}` : takes.length ? `${count(takes.length, 'voice')} · Open` : 'Open · No samples',
-      bucket: cast ? 'Auditions' : v.state === 'temp' ? 'TEMP voices' : 'Uncast', rank: v.state === 'temp' ? 4 : 4.5, waiting: !!judging || !cast,
+      bucket: away ? 'With the agent' : cast ? 'Auditions' : v.state === 'temp' ? 'TEMP voices' : 'Uncast', rank: v.state === 'temp' ? 4 : 4.5, waiting: !!judging || (!cast && !away),
+      ...(asked ? { voiceAsk: { direction: atStr(asked, 'direction'), askedAt: atStr(asked, 'askedAt') } } : {}), voiceStore: atStr(v, 'store'),
       pic: rosterImage(c, rowId), symbol: 'voice', voice: v, voiceRounds, temp, ...(voicePage ? { castIn: voiceHref({ gameId: hall.gameId, from: { layer: 'hall', item: { kind: 'voice', id: v.id } }, cast: v.characterId }) } : {}),
     }, (atArr(at(v, 'links'), 'l0').map(str).filter((x): x is string => !!x)), v);
   }
