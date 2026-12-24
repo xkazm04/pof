@@ -13,6 +13,12 @@ import { useMenuPopover } from '@/components/ui/useMenuPopover';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type { GameTab } from './Header';
 
+/** What waits in the games that are not open, and whether every one of them was counted: an uncounted one is not zero. */
+export function elsewhere(games: readonly GameTab[], gameId: string): { n: number; all: boolean } {
+  const others = games.filter((x) => x.id !== gameId);
+  return { n: others.reduce((t, x) => t + (x.waiting?.count ?? 0), 0), all: others.every((x) => x.waiting) };
+}
+
 const BOUND: ReadonlySet<string> = new Set(FLOOR_BINDINGS.filter((b) => b.action.startsWith('game.switch.')).map((b) => b.action));
 /** The number key of the nth game, only when the keymap really binds it. */
 const keyOf = (i: number): string | null => (BOUND.has(`game.switch.${i + 1}`) ? String(i + 1) : null);
@@ -28,6 +34,9 @@ const Needs = ({ n }: { n?: number }) => (n ? (
 export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[]; gameId: string; onGame: (id: string) => void }) {
   const { open, close, toggle, panelRef, wrapperProps } = useMenuPopover();
   const cur = games.find((x) => x.id === gameId);
+  const rest = elsewhere(games, gameId);
+  const own = cur?.waiting?.count;
+  const said = [`Game: ${cur?.title ?? gameId}`, own ? needWords(own) : '', rest.n ? `${rest.all ? '' : 'at least '}${rest.n} more in other games` : ''].filter(Boolean).join(', ');
   const [adding, setAdding] = useState(false);
   // The control that opened the dialog gets the focus back; the menu closes first and hands it to its button.
   const add = (e: MouseEvent<HTMLButtonElement>) => { if (open) close(); else e.currentTarget.focus(); setAdding(true); };
@@ -52,8 +61,12 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
         </Tooltip>
       </nav>
       <span className={g.menu} {...wrapperProps}>
-        <button type="button" className={g.open} aria-haspopup="dialog" aria-expanded={open} aria-label={`Game: ${cur?.title ?? gameId}${cur?.waiting?.count ? `, ${cur.waiting.count} ${cur.waiting.count === 1 ? 'thing needs' : 'things need'} you` : ''}. Choose another`} data-role="app-game-menu" onClick={toggle}>
-          <span>{cur?.title ?? gameId}</span><Needs n={cur?.waiting?.count} />
+        <button type="button" className={g.open} aria-haspopup="dialog" aria-expanded={open} aria-label={`${said}. Choose another`} data-role="app-game-menu" onClick={toggle}>
+          <span>{cur?.title ?? gameId}</span>
+          <span className={g.marks}>
+            <Needs n={own} />
+            {rest.n > 0 && <span className={g.else} data-role="app-game-elsewhere" aria-hidden="true">+{rest.n}</span>}
+          </span>
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         {open && (
