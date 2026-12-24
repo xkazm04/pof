@@ -117,3 +117,12 @@ button.lx-chip.lx-chip:hover { border-color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .lx-reader button { transition: none; }
 }
+/* one pane (a phone): the reader has the whole width and everything in it is a finger's size */
+@media (max-width: 720px) {
+  button.lx-act2.lx-act2, button.lx-l2.lx-l2, button.lx-chip.lx-chip, button.lx-hole.lx-hole, button.lx-raw.lx-raw,
+  .lx-reader .lx-back, blockquote.lx-q cite button, .lx-reader .lx-evlist button { min-height: 44px; }
+  .lx-reader .lx-back { margin: 0; }
+  .lx-reader .lx-back kbd, button.lx-l2.lx-l2 kbd { display: none; }
+  .lx-hrow2 button { min-height: 44px; }
+  .sheet header button { width: 44px; height: 44px; }
+}

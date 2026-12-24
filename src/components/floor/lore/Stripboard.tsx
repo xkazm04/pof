@@ -28,6 +28,8 @@ import { recordSteps } from './steps';
 import { keepView, recallView } from './session';
 import { useFaces } from './load';
 import { useLoreKeys } from './useLoreKeys';
+import { showPane, stepOut, useLorePane, type Pane } from './onePane';
+import { LorePaneSwitch } from './LorePaneSwitch';
 import { cx, fromAddress, l2ForRow, recordAddress, sameAddress, toAddress, type L2Target, type LoreSelection, type Sel } from './select';
 import { actLabel, norm, plural, timelineWord } from './words';
 import s from './LoreBoard.module.css';
@@ -90,6 +92,10 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
   const sel: Sel | null = controlled && !sameAddress(toAddress(b, local), selection ?? null) ? fromAddress(b, selection) : local;
   const record = sel?.t === 'row' && sel.rec ? b.rows[sel.n] : undefined;
   const gone = !sel && !!selection && !fromAddress(b, selection);
+  const { one, pane } = useLorePane(!!sel);
+  const selected = !!sel;
+  /** The history address of a selection (the room itself for none). */
+  const placeOf = useCallback((a: LoreSelection | null) => (a ? { layer: 'item' as const, room, kind: a.kind, key: a.key } : { layer: 'room' as const, room }), [room]);
   const at = toAddress(b, sel);
   const atKey = at ? `${at.kind}:${at.key}` : '';
   const its = useMemo(() => (sel?.t === 'hole' ? b.holeRows.get(sel.id)?.rows ?? [] : sel?.t === 'ev' ? b.evRows[sel.i] : []), [b, sel]);
@@ -117,15 +123,17 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
   useEffect(() => () => keepView(gameId, view.current), [gameId]);
 
   const select = useCallback((next: Sel | null, opt: { scroll?: boolean; focus?: string | null } = {}) => {
-    setLocal(next);
-    onSelect?.(toAddress(b, next));
     hot.set(-1);
     if (next?.t === 'row' && !passes(b.rows[next.n], show, qn)) { setShowRaw('all'); setQ(''); }
-    after.current = { reveal: opt.scroll ? next : null, focus: opt.focus, readerTop: true };
+    after.current = { reveal: opt.scroll ? next : null, focus: one && opt.focus === undefined ? null : opt.focus, readerTop: true };
+    setLocal(next);
+    const to = toAddress(b, next);
+    if (one) showPane(next ? 'entry' : 'holes', selected, placeOf(to), () => onSelect?.(to));
+    else onSelect?.(to);
     setLive(!next ? 'Showing all holes' : next.t === 'row' ? `${b.rows[next.n]?.name} selected`
       : next.t === 'ev' ? `Event ${b.ev[next.i].order}, ${b.ev[next.i].label}, ${timelineWord(b.ev[next.i].state)}`
         : next.t === 'hole' ? `Hole: ${holeSay(b, next.id)}` : `Part of the story: ${actLabel(next.act)[1]}`);
-  }, [b, onSelect, show, qn, hot]);
+  }, [b, onSelect, show, qn, hot, one, selected, placeOf]);
 
   /* scroll and focus after a selection: the row into view, the reader to its focused facet, focus kept on a title */
   useLayoutEffect(() => {
@@ -145,6 +153,9 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
     }
     if (rd && a.focus !== undefined) (a.focus ? rd.querySelector<HTMLElement>(a.focus) : rd.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true });
   });
+
+  /* a board that was off the screen is put back where it was read */
+  useLayoutEffect(() => { if (one && pane === 'board' && boardRef.current) boardRef.current.scrollTop = view.current.top; }, [one, pane]);
 
   /* leaving a full record puts the focus back on the row it was opened from */
   const wasRecord = useRef(-1);
@@ -202,12 +213,13 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
   const activate = useCallback((el: HTMLElement) => {
     const { z, i, row } = coord(el);
     const r = row ? b.rows[Number(row.dataset.r)] : undefined;
-    if (z === 'h') { select(sel?.t === 'ev' && sel.i === i ? null : { t: 'ev', i }); return; }
+    // on one pane a second press shows the entry again; it never takes the selection away unseen
+    if (z === 'h') { select(!one && sel?.t === 'ev' && sel.i === i ? null : { t: 'ev', i }); return; }
     if (!r) return;
-    if (z === 'n') select(sel?.t === 'row' && sel.n === r.n && !sel.f && sel.i == null ? null : { t: 'row', n: r.n });
+    if (z === 'n') select(!one && sel?.t === 'row' && sel.n === r.n && !sel.f && sel.i == null ? null : { t: 'row', n: r.n });
     else if (z === 'f') select({ t: 'row', n: r.n, f: r.keys[i] });
     else select({ t: 'ev', i });
-  }, [b, sel, select]);
+  }, [b, sel, select, one]);
 
   const focusCell = useCallback((el: HTMLElement) => { setTab(tabOf(el)); el.focus({ preventScroll: false }); }, []);
 
@@ -220,8 +232,25 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
     if (el) box.scrollTo?.({ top: el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - measure.headH, behavior });
   }, [reduced, measure.headH]);
 
+  const showTo = useCallback((next: Pane) => {
+    if (next === 'entry' && !selected) return;
+    if (next === 'holes') { setLocal(null); showPane('holes', selected, placeOf(null), () => onSelect?.(null)); }
+    else showPane(next, selected, placeOf(toAddress(b, sel)), () => {});
+  }, [b, sel, selected, placeOf, onSelect]);
+  /* from the heading's figures: on one pane the board comes first, then the section on it */
+  const pending = useRef('');
+  const toSection = useCallback((sec: string) => {
+    if (!one) { jump(sec); return; }
+    pending.current = sec;
+    showTo('board');
+  }, [one, jump, showTo]);
+  useLayoutEffect(() => {
+    if (pane !== 'board' || !pending.current) return;
+    jump(pending.current);
+    pending.current = '';
+  }, [pane, jump]);
   // A gauge's "missing" always shows them; the tool bar is where the filter is taken off.
-  const onMissing = useCallback((sec: string) => { setShowRaw('missing'); setHole(0); jump(sec); }, [jump]);
+  const onMissing = useCallback((sec: string) => { setShowRaw('missing'); setHole(0); toSection(sec); }, [toSection]);
   const onSources = useCallback(() => setSources({ at: null }), []);
 
   const nextMissing = useCallback((dir: 1 | -1) => {
@@ -243,18 +272,19 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
     recordOpen: record ? () => { const t = l2ForRow(ix, record); if (t) open(t); } : null,
     leaveRecord: record ? leaveRecord : null, stepRecord,
     clearSearch: q ? () => setQ('') : null,
-    clearSelection: sel || gone ? () => select(null, { focus: sel?.t === 'hole' ? holeButton(sel.id) : null }) : null,
-    clearFilters: filtered ? () => { setShow('all'); setFsort(null); setOrd('story'); setQ(''); } : null,
+    clearSelection: one && pane !== 'holes' ? () => stepOut(selected, placeOf(toAddress(b, sel)), () => { setLocal(null); onSelect?.(null); })
+      : sel || gone ? () => select(null, { focus: sel?.t === 'hole' ? holeButton(sel.id) : null }) : null,
+    clearFilters: filtered && !one ? () => { setShow('all'); setFsort(null); setOrd('story'); setQ(''); } : null,
     back: onBack ?? null, closeSources: sources ? () => setSources(null) : null,
   });
 
   const actions = useMemo<ReaderActions>(() => ({
     go, open, record: openRecord,
-    hole: (id) => { const off = sel?.t === 'hole' && sel.id === id; select(off ? null : { t: 'hole', id }, { scroll: !off, focus: off ? holeButton(id) : null }); },
+    hole: (id) => { const off = !one && sel?.t === 'hole' && sel.id === id; select(off ? null : { t: 'hole', id }, { scroll: !off, focus: off ? holeButton(id) : null }); },
     clear: () => select(null, { focus: sel?.t === 'hole' ? holeButton(sel.id) : null }),
     source: (path, said) => setSources({ at: path, said }),
     preview: (id) => setPreview(id),
-  }), [go, open, openRecord, select, sel]);
+  }), [go, open, openRecord, select, sel, one]);
   const proof = useMemo<Proof>(() => ({ b, ix, noPages, gameId, cites, acts, faces, a: actions }), [b, ix, noPages, gameId, cites, acts, faces, actions]);
 
   /** The event column under a pointer on a row's timeline. */
@@ -301,10 +331,11 @@ export function Stripboard({ source, gameId, room, lore, ix, noPages = false, he
   }), [marks, sel, tabAt]);
 
   return (
-    <section data-testid="floor-lore" data-room={room} data-wing="story" data-lore-root="" className={s.lx}
-      style={{ '--lx-headh': `${measure.headH}px` } as CSSProperties} aria-label="Lore">
+    <section data-testid="floor-lore" data-room={room} data-wing="story" data-lore-root="" data-pane={one ? pane : undefined} className={s.lx}
+      style={{ '--lx-headh': `${measure.headH}px`, '--lx-events': b.ev.length } as CSSProperties} aria-label="Lore">
       <div className={s['lx-under']} inert={!!record}>
-        <LoreMast b={b} heroSrc={heroSrc} onJump={jump} onMissing={onMissing} onSources={onSources} />
+        <LoreMast b={b} heroSrc={heroSrc} onJump={toSection} onMissing={onMissing} onSources={onSources} />
+        {one && <LorePaneSwitch pane={pane} holes={lore.gaps.length} selected={selected} onShow={showTo} />}
         <div className={s['lx-main']}>
           <section className={s['lx-wrap']} aria-label="Lore board">
             <LoreTools q={q} onQ={(x) => { setQ(x); setHole(0); }} onSubmit={keys.submitSearch} inputRef={inputRef} show={show} counts={counts} onShow={(x) => setShow(show === x && x !== 'all' ? 'all' : x)}

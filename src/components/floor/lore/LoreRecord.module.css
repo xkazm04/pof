@@ -51,3 +51,19 @@
 .holes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 28px; }
 
 @media (max-width: 1300px) { .figs { display: none; } }
+/* one pane (a phone): the whole record is one page to scroll; only the slice of the board goes sideways */
+@media (max-width: 720px) {
+  .record { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+  .head { grid-template-columns: minmax(0, 1fr); padding: 6px 12px 10px; }
+  .head .back { justify-self: start; min-height: 44px; border-right: 0; }
+  .head .back kbd, .acts kbd { display: none; }
+  .acts button { min-height: 44px; }
+  .main { flex: none; display: block; }
+  .says, .right { overflow: visible; border-right: 0; }
+  .says > h2 { position: static; }
+  .slice { --lx-nw: 132px; overflow-x: auto; }
+  .slice > div { min-width: max(100%, calc(var(--lx-left) + var(--lx-events, 8) * 44px)); }
+  .under { grid-template-columns: minmax(0, 1fr); }
+  .events, .holes { grid-template-columns: minmax(0, 1fr); }
+  .events button { min-height: 44px; }
+}
