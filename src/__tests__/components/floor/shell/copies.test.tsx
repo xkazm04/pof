@@ -35,6 +35,17 @@ describe('the start screen', () => {
     await waitFor(() => expect(calls).toContain('POST /api/copies/restore'));
   });
 
+  it('does not repeat an earlier restore that went well, but says why the last one did not', async () => {
+    server(status({ database: { state: 'damaged' }, lastResult: { ok: true, at: copy.at, message: 'Restored the copy from noon.' } }));
+    render(error());
+    await waitFor(() => screen.getByTestId('damaged-database'));
+    expect(screen.queryByText(/Restored the copy/)).toBeNull();
+    cleanup();
+    server(status({ database: { state: 'damaged' }, lastResult: { ok: false, at: copy.at, message: 'Nothing was restored: a second Poof.' } }));
+    render(error());
+    await screen.findByText(/Nothing was restored/);
+  });
+
   it('says there is no copy when there is none', async () => {
     server(status({ database: { state: 'damaged' }, copies: [], lastGood: null }));
     render(error());

@@ -27,7 +27,7 @@ export function DamagedNotice({ copies }: { copies: Copies }) {
         <RestoreControl at={good.at} busy={copies.busy} label="Restore that copy" onRestore={() => { void copies.restore(good.name); }} />
       )}
       {good && !status.here && <p>Restore it on the computer Poof runs on.</p>}
-      <RestoreState copies={copies} />
+      <RestoreState copies={copies} damaged />
     </div>
   );
 }
