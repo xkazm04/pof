@@ -19,7 +19,7 @@ Poof shows a person the state of the games they make with AI agents, and takes t
 | [architecture/state-and-persistence.md](architecture/state-and-persistence.md) | The database and who owns which table, media files, what the browser keeps |
 | [architecture/runtime-patterns.md](architecture/runtime-patterns.md) | The API envelope, who may call a route that writes, the owner's page token, coding rules |
 | [architecture/devices.md](architecture/devices.md) | Answering from another machine: how a device is allowed once, what its credential is, and the honest limits |
-| [architecture/test-infrastructure.md](architecture/test-infrastructure.md) | Why the tests run the way they do: one database per worker, time budgets, the guards |
+| [architecture/test-infrastructure.md](architecture/test-infrastructure.md) | Why the tests run the way they do: one database per worker, time budgets, the guards; the performance probes |
 | [architecture/storage-retention.md](architecture/storage-retention.md) | Scratch folders: the marker each one carries, the sweep, capped capture runs |
 
 ## Plans

@@ -45,3 +45,10 @@ vitest writes snapshots with LF and rewrites a `.snap` that has other line ends,
 A database named by `process.pid` alone must be deleted (the file, `-wal` and `-shm`) inside `vi.hoisted`, before an import can open it:
 Windows reuses process ids, so a later run would open an earlier run's rows. `vitest.global-setup.ts` also deletes files
 `pof-test-*.db` in the temp folder that are older than 30 minutes. That sweep is the backstop, not a reason to skip the delete.
+
+## 5. Measuring how fast it is
+
+`scripts/perf/` measures a production build of a throwaway Poof; the scripts that write refuse port 3001. `seed.mjs` fills it, `server.mjs`
+times the reads, `browser.mjs` the pages, `open-page.mjs` what an open page costs the server, `bundle.mjs` the JavaScript a page loads,
+`agent-cost.mjs` what an agent has to read. How to start them and which numbers a scan stores: [the lens-scan overlay](../../.claude/lens-scan/config.md).
+Compare times only on a quiet computer; sizes and counts repeat on any.
