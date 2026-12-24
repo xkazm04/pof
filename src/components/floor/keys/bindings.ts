@@ -15,7 +15,7 @@ export type KeyScope = (typeof KEY_SCOPES)[number];
 /** Modal scopes: nothing below them, not even a global key, receives a key. */
 export const MODAL_SCOPES: readonly KeyScope[] = ['dialog', 'find'];
 
-export const KEY_SURFACES = ['punchcard', 'lore', 'story', 'lorerecord', 'questmap', 'diagram', 'picture', 'steps', 'match', 'keys'] as const;
+export const KEY_SURFACES = ['punchcard', 'lore', 'story', 'combat', 'lorerecord', 'questmap', 'diagram', 'picture', 'steps', 'match', 'keys'] as const;
 export type KeySurface = (typeof KEY_SURFACES)[number];
 
 export interface KeyBinding {
@@ -99,6 +99,11 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'room', surface: 'story', keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], action: 'story.move', label: 'Move between quests: along the row, or to the nearest above and below', source: 'v2: Story map' },
   { scope: 'room', surface: 'story', keys: ['Home', 'End'], action: 'story.ends', label: 'Start or end of the row', source: 'v2: Story map' },
   { scope: 'room', surface: 'story', keys: ['Enter'], action: 'story.activate', label: 'Choose the quest; from the search field, the first one found', inInputs: true, yields: true, source: 'v2: Story map' },
+  { scope: 'room', surface: 'combat', keys: ['Escape'], action: 'combat.back', label: 'Step back: the search, then what is chosen, then the plan', inInputs: true, source: 'v2: Combat lab' },
+  { scope: 'room', surface: 'combat', keys: ['f'], action: 'combat.search', label: 'Find a weapon or an enemy', source: 'v2: Combat lab' },
+  { scope: 'room', surface: 'combat', keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], action: 'combat.move', label: 'Move in the grid', source: 'v2: Combat lab' },
+  { scope: 'room', surface: 'combat', keys: ['Home', 'End'], action: 'combat.ends', label: 'Start or end of the row', source: 'v2: Combat lab' },
+  { scope: 'room', surface: 'combat', keys: ['Enter'], action: 'combat.activate', label: 'Choose what is focused; from the search field, the first one found', inInputs: true, yields: true, source: 'v2: Combat lab' },
 
   /* item: the L2 Desk */
   { scope: 'item', keys: ['Escape'], action: 'item.back', label: 'One step back', source: 'detail.js:439-442' },

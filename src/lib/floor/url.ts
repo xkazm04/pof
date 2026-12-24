@@ -20,6 +20,7 @@
 import { err, ok, type Result } from '@/types/result';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { L2_KINDS } from './model/l2';
+import { COMBAT_KINDS } from './combat/room';
 
 export const FLOOR_PATH = '/';
 /** The parameter that names the game. */
@@ -28,7 +29,8 @@ export const GAME_PARAM = 'g';
 const OLD_VIEW = 'v';
 /** Lore Stripboard selections (the prototype's in-memory `cast:`/`place:`/... links; `ev:<index>` became `event:<id>`). */
 export const LORE_SELECTION_KINDS = ['cast', 'place', 'thread', 'faction', 'event', 'hole', 'act'] as const;
-export const ITEM_KINDS: readonly string[] = [...L2_KINDS, ...LORE_SELECTION_KINDS];
+/** The Combat lab's chosen pair is a selection too (`combat/room.ts`; `weapon` and `enemy` are record kinds already). */
+export const ITEM_KINDS: readonly string[] = [...L2_KINDS, ...LORE_SELECTION_KINDS, COMBAT_KINDS[0]];
 export const HALL_KINDS = ['section', 'decision', 'exploration', 'voice', 'operation'] as const;
 export type HallKind = (typeof HALL_KINDS)[number];
 
