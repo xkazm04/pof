@@ -125,6 +125,12 @@ describe('a refusal', () => {
     const r = await get('linked/far.log');
     expect(r.status).not.toBe(200);
   });
+  it('for a link into a folder that holds secrets', async () => {
+    fs.symlinkSync(path.join(ROOT, '.ssh'), path.join(ROOT, 'handy'), 'junction');
+    put('.ssh/known_hosts', 'SECRET');
+    ok(setRecords(G, { collection: 'peat', records: [{ id: 'm', name: 'M', files: ['handy/known_hosts'] }], by: 'agent' }));
+    await refused('handy/known_hosts', 403, /passwords or keys/);
+  });
   it('says a named file that is gone is gone', async () => {
     fs.rmSync(path.join(ROOT, 'logs', 'run.log'));
     await refused('logs/run.log', 404, /no longer there/);

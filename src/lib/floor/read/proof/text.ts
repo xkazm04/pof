@@ -72,8 +72,9 @@ export function proofText(game: FloorGame, asked: string | null): Response {
   const places = gamePlaces(game), at = resolveGameFile(game.id, rel, places);
   if (!at.ok) return apiError(at.error.error, at.error.status);
   const { abs, size, place } = at.data;
-  // The name on disk is checked too: a short or differently written name must not reach a secret.
-  if (isSecretName(path.basename(fs.realpathSync.native(abs)))) return apiError(SECRET, 403);
+  // The names on disk are checked too, folders included: a short name or a link must not reach a secret.
+  const root = place === 'pof' ? places.pofDir : places.gameRoot;
+  if (isSecretName(path.relative(fs.realpathSync.native(root ?? ''), fs.realpathSync.native(abs)))) return apiError(SECRET, 403);
   if (size > TOO_BIG_BYTES) return apiError(`This file is too big to open here: ${mb(size)}.`, 413);
   const whole = size <= WHOLE_BYTES;
   let head = read(abs, 0, whole ? size : HEAD_BYTES), tail = whole ? Buffer.alloc(0) : read(abs, size - TAIL_BYTES, TAIL_BYTES);
