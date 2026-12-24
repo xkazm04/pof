@@ -9,6 +9,7 @@
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
+import { addMissingColumns } from '@/lib/db-utils';
 
 export interface RegisteredGameRow {
   id: string;
@@ -29,8 +30,7 @@ export function createRegisteredGamesTable(db: Database.Database): void {
       title TEXT
     );
   `);
-  const columns = db.prepare('PRAGMA table_info(registered_games)').all() as { name: string }[];
-  if (!columns.some((c) => c.name === 'title')) db.exec('ALTER TABLE registered_games ADD COLUMN title TEXT');
+  addMissingColumns(db, 'registered_games', { title: 'TEXT' });
 }
 
 // Keyed on the live handle (the one-DDL-per-handle rule) so a swapped connection re-runs the DDL.

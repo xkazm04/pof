@@ -25,6 +25,8 @@ import { createFloorMemo } from '@/lib/floor/read/memo';
 import { found, serveFloor } from '@/lib/floor/read/serve';
 import { resolveGameFile } from '@/lib/floor/read/places';
 import { dependOnFile } from '@/lib/floor/read/deps';
+import { keptArea } from '@/lib/floor/read/area';
+import { resolveOnce } from '@/lib/floor/read/once';
 import { mintGateToken } from '@/lib/voice/gate';
 import { PATCH } from '@/app/api/games/route';
 import { GET as WHERE } from '@/app/api/games/[gameId]/where/route';
@@ -44,10 +46,7 @@ function registered(): string {
   return old;
 }
 const row = () => listRegisteredRows(getRegisteredGamesDb())[0];
-beforeEach(() => {
-  getRegisteredGamesDb().exec('DELETE FROM registered_games');
-  fs.rmSync(GAMES, { recursive: true, force: true });
-});
+beforeEach(() => { getRegisteredGamesDb().exec('DELETE FROM registered_games'); fs.rmSync(GAMES, { recursive: true, force: true }); });
 // The database stays open: the next run's setup sweeps it.
 afterAll(() => { fs.rmSync(GAMES, { recursive: true, force: true }); });
 
@@ -123,8 +122,7 @@ describe('the last known title', () => {
   it('is added to a table of before without losing a row, and filled on the next read', () => {
     const db = new Database(':memory:');
     db.exec("CREATE TABLE registered_games (id TEXT PRIMARY KEY, root TEXT NOT NULL, added_at TEXT NOT NULL); INSERT INTO registered_games VALUES ('neon-run', 'x', 't')");
-    createRegisteredGamesTable(db);
-    createRegisteredGamesTable(db);
+    createRegisteredGamesTable(db); createRegisteredGamesTable(db);
     expect(listRegisteredRows(db)).toEqual([{ id: 'neon-run', root: 'x', added_at: 't', title: null }]);
     db.close();
     registered();
@@ -141,8 +139,9 @@ describe('after a move nothing of the old folder is served', () => {
     fs.writeFileSync(path.join(now, 'note.txt'), 'new words');
     const memo = createFloorMemo();
     const read = async () => {
-      const res = await serveFloor('neon-run', 'note', z.string(), () => {
-        const f = resolveGameFile('neon-run', 'note.txt');
+      // `resolveOnce` is kept for one read only, and the list of Poof's own area is keyed by a folder a move leaves alone.
+      const res = await serveFloor('neon-run', 'note', z.string(), (game) => {
+        const f = resolveOnce(game, 'note.txt');
         if (!f.ok) return found(null);
         dependOnFile(f.data.abs);
         return found(fs.readFileSync(f.data.abs, 'utf8'));
@@ -156,6 +155,7 @@ describe('after a move nothing of the old folder is served', () => {
     expect(gameRootFor('neon-run')).toBe(path.resolve(now));
     const file = resolveGameFile('neon-run', 'note.txt');
     expect(file.ok && fs.readFileSync(file.data.abs, 'utf8')).toBe('new words');
+    expect(keptArea('neon-run').files).toEqual([]);
   });
 });
 
@@ -175,8 +175,7 @@ describe('PATCH /api/games', () => {
   });
 
   it('moves the game on a click of the page', async () => {
-    registered();
-    const now = folder('new');
+    registered(); const now = folder('new');
     const res = await call({ id: 'neon-run', root: now, confirm: true }, page());
     expect((await res.json()).data).toMatchObject({ moved: true, to: now });
     expect(row().root).toBe(now);
