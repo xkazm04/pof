@@ -45,9 +45,11 @@ export function VerdictToggles({ value, onPick, castLocked, readOnly }: {
   );
 }
 
-export function CastingRow({ c, index, pick, note, heard, onPick, onNote, onHeard, readOnly, lineage }: {
+export function CastingRow({ c, index, pick, note, heard, onPick, onNote, onHeard, readOnly, lineage, busy }: {
   c: CandidateView; index: number; pick: Pick | null; note: string; heard: boolean;
   onPick?: (p: Pick) => void; onNote?: (v: string) => void; onHeard?: () => void; readOnly?: boolean; lineage: string | null;
+  /** The round is on its way: what is typed now could not be sent with it. */
+  busy?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { previewAudio } = useVoiceApi();
@@ -73,7 +75,7 @@ export function CastingRow({ c, index, pick, note, heard, onPick, onNote, onHear
         <VerdictToggles value={readOnly ? (candidate.verdict === 'pending' ? null : candidate.verdict) : pick} onPick={onPick} castLocked={!heard} readOnly={readOnly} />
         {readOnly
           ? <span style={{ flex: '2 1 200px', fontSize: 14, color: candidate.note ? 'var(--ink)' : 'var(--ink-3)' }}>{candidate.note ?? 'no note'}</span>
-          : <input aria-label={`Note on ${candidate.label}`} value={note} onChange={(e) => onNote?.(e.target.value)} placeholder="Note: what works, what is off" data-testid="casting-note"
+          : <input aria-label={`Note on ${candidate.label}`} value={note} onChange={(e) => onNote?.(e.target.value)} placeholder="Note: what works, what is off" data-testid="casting-note" readOnly={busy} maxLength={2000}
               className="focus-ring-inset" style={{ flex: '2 1 200px', minWidth: 160, fontSize: 15, padding: '5px 8px', borderRadius: 4, border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink)' }} />}
       </div>
       {open && (

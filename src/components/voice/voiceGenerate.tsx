@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { RoomButton, RoomTextarea } from '@/components/workroom/controls';
+import { useKeptText } from '@/components/workroom/keptText';
 import type { VoiceRow } from '@/lib/voice/types';
 import { useVoiceApi } from './voiceApi';
 import { TAKE_MODELS, type LineKey } from './voiceRoomData';
@@ -18,7 +19,7 @@ export function VoiceGenerate({ line, voices, onGenerated }: {
   line: LineKey; voices: VoiceRow[]; onGenerated: () => void;
 }) {
   const api = useVoiceApi();
-  const [direction, setDirection] = useState('');
+  const [direction, setDirection, clearDirection] = useKeptText(`direction:${api.base}:${line.questId}/${line.lineId}`);
   const [k, setK] = useState(3);
   const [voiceId, setVoiceId] = useState('');
   // null = the voice's take profile (else the provider default); only a model the owner picks is sent as an override.
@@ -36,6 +37,7 @@ export function VoiceGenerate({ line, voices, onGenerated }: {
     });
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
+    if (!r.data.stopped) clearDirection(direction);
     setMsg(r.data.stopped ? { ok: false, text: r.data.stopped } : { ok: true, text: `${r.data.takes.length} takes generated · ${r.data.chars} chars` });
     onGenerated();
   };
@@ -43,7 +45,7 @@ export function VoiceGenerate({ line, voices, onGenerated }: {
   return (
     <div data-testid="voice-generate" style={{ display: 'grid', gap: 6, padding: 9, border: '1px dashed var(--line)', borderRadius: 6 }}>
       <MicroLabel mono uppercase tone="muted">Generate takes</MicroLabel>
-      <RoomTextarea rows={2} value={direction} onChange={setDirection} label="Delivery direction" placeholder="whispered, panicking, fast" testId="voice-direction" />
+      <RoomTextarea rows={2} value={direction} onChange={setDirection} label="Delivery direction" maxLength={1000} placeholder="whispered, panicking, fast" testId="voice-direction" />
       <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', alignItems: 'end' }}>
         <label style={{ display: 'grid', gap: 2, fontSize: 14, color: 'var(--ink-3)' }}>
           Takes

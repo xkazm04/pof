@@ -2,8 +2,7 @@
  * The Art room's addresses and its one write. The token is the page's human gate (`workroom/gate.ts`), minted by the
  * same route as the decision answers' (`.../decisions/gate`); it rides in `x-voice-gate` and only a Submit click sends it.
  */
-import { tryApiFetch } from '@/lib/api-utils';
-import { gatedJson } from '@/components/workroom/gate';
+import { gatedPost } from '@/components/workroom/gate';
 import type { ArtBoard, ArtRound, ArtVerdictsSubmit } from '@/lib/games/art/artTypes';
 import type { Result } from '@/types/result';
 
@@ -26,5 +25,5 @@ export function isArtRound(v: unknown): v is ArtRound {
 
 /** ONE submit for one art round: only the changed keep/drop + comments. */
 export function postArtVerdicts(gameId: string, body: ArtVerdictsSubmit, token: string): Promise<Result<unknown, string>> {
-  return tryApiFetch<unknown>(artUrls.board(gameId), { method: 'POST', headers: gatedJson(token), body: JSON.stringify(body) });
+  return gatedPost<unknown>(artUrls.board(gameId), body, artUrls.gate(gameId), token);
 }

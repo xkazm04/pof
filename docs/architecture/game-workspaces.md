@@ -293,6 +293,12 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   only after the take has been played through** (80 %, `voiceAudio.tsx` `HEARD_FRACTION`): a UI guard against
   approving unheard audio (registry `hitl-approval`, rubber-stamping), not part of the server gate; Reject stays open.
   Cast works the same way for a voice with a preview (a stock voice has none and is judged by its takes).
+  The page (`src/components/workroom/gate.ts`, Voice and Art) renews its token at half-life and on focus or
+  visibility, keeps a still-good one when a renewal fails, and sends a write once more, with a new token, only when it
+  was refused for the token alone (`GATE_TOKEN_REFUSED`, `OPERATOR_TOKEN_REFUSED` in `gateHeader.ts`). Every Voice
+  write carries it. Typed text is kept per field in sessionStorage until the server takes it (`workroom/keptText.ts`),
+  the selected line moves only by the owner's click, and a cast that could not be saved at the provider keeps saying
+  so (`voice/castUnsaved.tsx`) until it is saved at the first take or dismissed.
 - **Routes** (`/api/games/gtai/voice`): `GET` (room state; `?view=status`; `?view=verdicts&since=<ms>`, the owner's
   verdicts and notes with each take's line and direction, read-only), `lines` (one line + bible + takes),
   `takes` (generate k; the new takes are then read back in the background by `scripts/voice/readback.py`, one
@@ -341,7 +347,7 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   tone filters (`TREATMENT_FILTERS`: highpass, lowpass, bandpass, equalizer, acompressor, volume) are
   accepted, anything else is refused, named in the report, and that voice exports untreated.
 - **UI:** `/voice?g=<game>` (`src/components/voice/`; its frame, page token and draft are shared with `/art`): Queue (grouped by quest,
-  progress per quest, Export), Line (text, speaker, bible, takes as players, approve or reject with a note,
+  progress per quest, Export: one run per quest, the note names each skipped line under its reason, `exportNote.ts`), Line (text, speaker, bible, takes as players, approve or reject with a note,
   generate k takes with a direction; "Next to judge" jumps to the next line whose takes wait for a verdict), Cast
   (voices with previews, cast, design from the bible). Players are native `<audio controls>` (`voiceAudio.tsx`); a
   source that fails to load says why instead of looking silent. A take plays **as the game plays it** by default

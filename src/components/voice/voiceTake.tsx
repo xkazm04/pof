@@ -3,13 +3,14 @@
 /**
  * One take: the player, its direction, what was sent, duration/loudness/cost, its verdict — and the
  * owner's Approve / Reject with a note. The verdict is sent ONLY from these click handlers, with the
- * page's gate token; without a token the buttons are disabled and say why.
+ * page's gate token; without a token the buttons are disabled and the room says why, once.
  */
 import { useState } from 'react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { Noted } from '@/components/ui/Noted';
 import { RoomButton, RoomTextarea } from '@/components/workroom/controls';
+import { useKeptText } from '@/components/workroom/keptText';
 import type { GateState } from '@/components/workroom/gate';
 import type { TakeView } from '@/lib/voice/room';
 import { READBACK_FLAG_WER, SILENCE_FLAG_MS, STALE_REASON_WORDS, type TakeVerdict } from '@/lib/voice/types';
@@ -30,7 +31,7 @@ export function VoiceTake({ take, voiceName, gate, onChanged }: {
   take: TakeView; voiceName: string; gate: GateState; onChanged: () => void;
 }) {
   const api = useVoiceApi();
-  const [note, setNote] = useState('');
+  const [note, setNote, clearNote] = useKeptText(`note:${api.base}:${take.id}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Approve unlocks only once this take has been HEARD (played to HEARD_FRACTION) in this page: a verdict on
@@ -41,13 +42,13 @@ export function VoiceTake({ take, voiceName, gate, onChanged }: {
   const v = VERDICT[take.verdict];
   const rb = { ...readbackStateOf(take), readbackWer: take.readbackWer };
 
-  const judge = async (verdict: 'approved' | 'rejected') => {
+  const judge = async (verdict: 'approved' | 'rejected', said: string) => {
     setBusy(true);
     setError(null);
-    const r = await api.post<unknown>('/takes/verdict', { takeId: take.id, verdict, note }, gate.token);
+    const r = await api.post<unknown>('/takes/verdict', { takeId: take.id, verdict, note: said }, gate.token);
     setBusy(false);
     if (!r.ok) { setError(r.error); return; }
-    setNote('');
+    clearNote(said);
     onChanged();
   };
 
@@ -90,19 +91,18 @@ export function VoiceTake({ take, voiceName, gate, onChanged }: {
       {take.verdictNote && <div style={{ fontSize: 14, color: 'var(--ink-3)' }}>Note: {take.verdictNote}</div>}
       {take.verdict !== 'approved' && (!take.stale || audition) && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <RoomTextarea rows={2} value={note} onChange={setNote} label="Verdict note" placeholder="What works, what to change next round" testId="voice-verdict-note" />
+          <RoomTextarea rows={2} value={note} onChange={setNote} label="Verdict note" maxLength={2000} placeholder="What works, what to change next round" testId="voice-verdict-note" />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <RoomButton testId="voice-approve" disabled={!canJudge || !heard || audition} onClick={() => void judge('approved')}>Approve</RoomButton>
-            <RoomButton testId="voice-reject" disabled={!canJudge} onClick={() => void judge('rejected')}>Reject</RoomButton>
+            <RoomButton testId="voice-approve" disabled={!canJudge || !heard || audition} onClick={() => void judge('approved', note)}>Approve</RoomButton>
+            <RoomButton testId="voice-reject" disabled={!canJudge} onClick={() => void judge('rejected', note)}>Reject</RoomButton>
           </div>
           {audition && <span data-testid="voice-audition-note" style={{ fontSize: 14, color: 'var(--partial-ink)' }}>{STALE_REASON_WORDS.audition}. Cast this speaker&apos;s voice on the Cast tab, then approve a take in it.</span>}
           {!heard && !audition && <span data-testid="voice-listen-first" style={{ fontSize: 14, color: 'var(--ink-3)' }}>Approve unlocks once you have played this take through.</span>}
         </div>
       )}
       {take.verdict === 'approved' && (
-        <RoomButton testId="voice-unapprove" disabled={!canJudge} onClick={() => void judge('rejected')}>Reject this approved take</RoomButton>
+        <RoomButton testId="voice-unapprove" disabled={!canJudge} onClick={() => void judge('rejected', '')}>Reject this approved take</RoomButton>
       )}
-      {!gate.token && <span style={{ fontSize: 14, color: 'var(--partial-ink)' }}>Verdicts are disabled: {gate.error ?? 'waiting for the room token'}</span>}
       {error && <span role="alert" style={{ fontSize: 14, color: 'var(--signal-bad-ink)' }}>{error}</span>}
     </li>
   );

@@ -2,11 +2,11 @@
 
 /**
  * The Voice page's API for ONE game (`/api/games/<id>/voice/**`): the page provides the id its voice store is kept
- * under, the parts below it ask with `useVoiceApi()`. Writes go through the envelope; `gate` adds the owner's token.
+ * under, the parts below it ask with `useVoiceApi()`. Writes go through the envelope and carry the page's
+ * token; a write refused for the token alone is sent once more with a new one (`workroom/gate.ts`).
  */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { tryApiFetch } from '@/lib/api-utils';
-import { gatedJson } from '@/components/workroom/gate';
+import { gatedPost } from '@/components/workroom/gate';
 import type { Result } from '@/types/result';
 
 export interface VoiceApi {
@@ -23,7 +23,7 @@ export function voiceApiFor(gameId: string): VoiceApi {
   const audio = (query: string, asGame: boolean) => `${base}/audio?${query}${asGame ? '&as=game' : ''}`;
   return {
     base,
-    post: <T,>(path: string, body: unknown, gate?: string | null) => tryApiFetch<T>(`${base}${path}`, { method: 'POST', headers: gatedJson(gate), body: JSON.stringify(body) }),
+    post: <T,>(path: string, body: unknown, gate?: string | null) => gatedPost<T>(`${base}${path}`, body, `${base}/gate`, gate),
     takeAudio: (takeId, asGame = false) => audio(`takeId=${encodeURIComponent(takeId)}`, asGame),
     previewAudio: (voiceId, asGame = false) => audio(`voiceId=${encodeURIComponent(voiceId)}`, asGame),
     castingArt: (character, n) => `${base}/casting/art?character=${encodeURIComponent(character)}&n=${n}`,

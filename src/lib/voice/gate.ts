@@ -24,7 +24,7 @@ import { awayButApproved, lookOnly } from '@/lib/devices/access';
 import { unknownHostReason } from '@/lib/devices/hostName';
 import { isThisComputer } from '@/lib/devices/peer';
 import { DEVICE_LOOK_ONLY } from '@/lib/devices/wire';
-import { VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
+import { GATE_TOKEN_REFUSED, VOICE_GATE_HEADER, VOICE_GATE_TTL_MS } from '@/lib/voice/gateHeader';
 
 export const GATE_HEADER = VOICE_GATE_HEADER;
 /** A page token lives 10 minutes; the room refreshes it at half-life. */
@@ -78,7 +78,7 @@ export function gateRefusal(h: Headers, now = Date.now()): string | null {
       + 'This request did not come from the room page (no browser fetch metadata), so nothing was changed.');
   }
   if (!verifyGateToken(h.get(GATE_HEADER), now)) {
-    return 'Human gate: the Voice room token is missing or expired. Reload the Voice room and click again.';
+    return GATE_TOKEN_REFUSED;
   }
   return null;
 }
