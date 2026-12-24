@@ -54,6 +54,14 @@ export function previewText(db: Database.Database, gameId: string, characterId: 
 
 export interface DesignDeps { design: (req: SpeechDesignRequest) => Promise<SpeechDesignResult>; now: () => number }
 
+/** Characters whose candidates are being designed now: they are stored only after the paid call answers. One set per
+ *  server process. */
+const designing = ((globalThis as typeof globalThis & { __pofDesignsInFlight?: Set<string> }).__pofDesignsInFlight ??= new Set<string>());
+
+/** What a second design for a character is told (the route answers it 409). */
+export const designBusy = (characterId: string): string =>
+  `Voices for ${characterId} are already being designed; nothing was sent to the provider. Wait for them, then ask again.`;
+
 export async function designForCharacter(
   db: Database.Database, root: string, gameId: string, characterId: string,
   opts: { n?: number; description?: string } = {}, deps: DesignDeps = { design: designVoice, now: Date.now },
@@ -63,6 +71,9 @@ export async function designForCharacter(
   const description = opts.description ? `${opts.description.trim().slice(0, 900)}. ${ORIGINAL_VOICE_CLAUSE}` : bibleDescription(bible!);
   const text = previewText(db, gameId, characterId);
   if (!text) return { ok: false, error: `${characterId} has no queue lines to preview (voice design needs 100+ chars)` };
+  const key = `${gameId}/${characterId}`;
+  if (designing.has(key)) return { ok: false, error: designBusy(characterId) };
+  designing.add(key);
   try {
     const r = await deps.design({ description, text });
     const n = Math.max(1, Math.min(3, opts.n ?? 3));
@@ -81,6 +92,8 @@ export async function designForCharacter(
     return { ok: true, data: { voices, chars: r.chars } };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    designing.delete(key);
   }
 }
 

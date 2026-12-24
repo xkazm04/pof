@@ -357,6 +357,8 @@ them, line by line, in play order. The page itself is described in [ui-shell.md]
   Cast previews play the same way (`audio?voiceId=&as=game`): design previews arrive up to ~9 LU apart, and a
   louder candidate otherwise wins the casting A/B on level alone. The queue and the open line re-read every
   `UI_TIMEOUTS.voiceRoomPoll` (5 s) while the tab is visible, so takes the CLI generates appear by themselves.
+  Generate runs once at a time per line and design once per character: the server refuses a second with 409 before any
+  provider call (`takesBusy`, `designBusy`), and the page keeps the run and its result across line and tab (`runs.ts`).
 - **Headless:** `games/gtai/voice/voice.mjs` (`status`, `next`, `line`, `verdicts`, `readback`, `takes`, `design`, `stock`, `voices`,
   `export`; no approve, reject or cast), driven by `/gta --voice` (`.claude/skills/gta/SKILL.md`, Voice mode).
 - **Tests:** `src/__tests__/lib/voice/` and the gate refusal test above.

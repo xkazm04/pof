@@ -8,7 +8,7 @@ import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { getVoiceDb, questRoot, VOICE_GAMES } from '@/lib/voice/conn';
-import { addStockCandidate, designForCharacter } from '@/lib/voice/design';
+import { addStockCandidate, designBusy, designForCharacter } from '@/lib/voice/design';
 import { syncQueue } from '@/lib/voice/lineQueue';
 import { listVoices } from '@/lib/voice/voice-db';
 
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       n: typeof b.n === 'number' ? b.n : undefined,
       description: typeof b.description === 'string' && b.description.trim() ? b.description : undefined,
     });
-    return r.ok ? apiSuccess(r.data) : apiError(r.error, 422);
+    return r.ok ? apiSuccess(r.data) : apiError(r.error, r.error === designBusy(b.characterId) ? 409 : 422);
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'voice voices POST failed', 500);
   }

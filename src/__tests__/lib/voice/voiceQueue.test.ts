@@ -105,14 +105,15 @@ describe('line queue', () => {
 
   it('two generates at once save a designed voice at the provider once', async () => {
     syncQueue(db, 'gtai', root);
-    const d = await designForCharacter(db, root, 'gtai', 'dock-guard', { n: 1 }, {
+    const d = await designForCharacter(db, root, 'gtai', 'rivet', { n: 1, description: 'A nervous courier robot' }, {
       design: async (q) => ({ text: q.text, chars: 1, previews: [{ generatedVoiceId: 'g1', bytes: Buffer.from('p'), durationMs: 900 }] }), now: () => 5,
     });
     if (!d.ok) throw new Error(d.error);
     let made = 0;
     const slow: TakeDeps = { ...deps, createVoice: async () => { const id = `made-${++made}`; await new Promise((ok) => setTimeout(ok, 20)); return id; } };
-    const req = { gameId: 'gtai', questId: 'zulu', lineId: 'z1', n: 1, direction: '', voiceId: d.data.voices[0].id };
-    const both = await Promise.all([generateTakes(db, req, slow), generateTakes(db, req, slow)]);
+    const req = { gameId: 'gtai', questId: 'zulu', lineId: 'z2', n: 1, direction: '', voiceId: d.data.voices[0].id };
+    // Two lines of one speaker: one line takes one generate at a time.
+    const both = await Promise.all([generateTakes(db, req, slow), generateTakes(db, { ...req, questId: 'alpha', lineId: 'a1' }, slow)]);
     expect(both.map((r) => r.ok && r.data[0].providerVoiceId)).toEqual(['made-1', 'made-1']);
     expect(made).toBe(1);
   });

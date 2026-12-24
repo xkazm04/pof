@@ -5,12 +5,13 @@
  * and the model. eleven_v3 sends the direction as audio tags; multilingual_v2 records it but delivers
  * through the voice settings only. Generation adds pending takes; it never sets a verdict.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { RoomButton, RoomTextarea } from '@/components/workroom/controls';
 import { useKeptText } from '@/components/workroom/keptText';
 import type { VoiceRow } from '@/lib/voice/types';
 import { useVoiceApi } from './voiceApi';
+import { useRun } from './runs';
 import { TAKE_MODELS, type LineKey } from './voiceRoomData';
 
 const SELECT = { fontSize: 15, padding: '4px 6px', border: '1px solid var(--line)', borderRadius: 4, background: 'var(--surface)', color: 'var(--ink)' };
@@ -24,23 +25,25 @@ export function VoiceGenerate({ line, voices, onGenerated }: {
   const [voiceId, setVoiceId] = useState('');
   // null = the voice's take profile (else the provider default); only a model the owner picks is sent as an override.
   const [model, setModel] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Kept per line, not per form: a change of line or tab and back still shows the run, then what came of it.
+  const [{ busy, msg }, start] = useRun(`takes:${api.base}:${line.questId}/${line.lineId}`);
+  const wasBusy = useRef(busy);
+  useEffect(() => {
+    if (wasBusy.current && !busy) onGenerated();
+    wasBusy.current = busy;
+  }, [busy, onGenerated]);
 
   const target = voices.find((v) => v.id === voiceId) ?? voices.find((v) => v.status === 'cast') ?? [...voices].sort((a, b) => b.createdAt - a.createdAt)[0];
   const profile = target?.takeProfile ?? null;
-  const run = async () => {
-    setBusy(true);
-    setMsg(null);
+  const run = () => start(async () => {
     const r = await api.post<{ takes: unknown[]; chars: number; stopped?: string }>('/takes', {
       ...line, n: k, direction, voiceId: voiceId || undefined, settings: model ? { model } : {},
     });
-    setBusy(false);
-    if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
-    if (!r.data.stopped) clearDirection(direction);
-    setMsg(r.data.stopped ? { ok: false, text: r.data.stopped } : { ok: true, text: `${r.data.takes.length} takes generated · ${r.data.chars} chars` });
-    onGenerated();
-  };
+    if (!r.ok) return { ok: false, text: r.error };
+    if (r.data.stopped) return { ok: false, text: r.data.stopped };
+    clearDirection(direction);
+    return { ok: true, text: `${r.data.takes.length} takes generated · ${r.data.chars} chars` };
+  });
 
   return (
     <div data-testid="voice-generate" style={{ display: 'grid', gap: 6, padding: 9, border: '1px dashed var(--line)', borderRadius: 6 }}>
@@ -66,7 +69,7 @@ export function VoiceGenerate({ line, voices, onGenerated }: {
             {TAKE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         </label>
-        <RoomButton testId="voice-generate-run" disabled={busy || voices.length === 0} onClick={() => void run()}>
+        <RoomButton testId="voice-generate-run" disabled={busy || voices.length === 0} onClick={run}>
           {busy ? 'Generating…' : `Generate ${k} takes`}
         </RoomButton>
       </div>
