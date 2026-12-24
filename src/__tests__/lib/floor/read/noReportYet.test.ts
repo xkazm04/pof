@@ -18,7 +18,7 @@ vi.mock('@/lib/floor/read/sources', async (orig) => {
     ...real,
     questLedgerId: () => (files.there ? 'gtai' : undefined),
     questLedger: () => (files.there ? { gameId: 'gtai', quests: [{ questId: 'q1', act: 'act1' }, { questId: 'q2', act: null }] } : undefined),
-    combatTables: () => (files.there ? { gameId: 'gtai', tables: { enemies: [row('swat')], powers: [row('gearbox')], melee: [] } } : undefined),
+    combatTables: () => (files.there ? { gameId: 'gtai', tables: { enemies: [row('swat')], powers: [row('gearbox')], melee: [] }, unread: new Set() } : undefined),
   };
 });
 

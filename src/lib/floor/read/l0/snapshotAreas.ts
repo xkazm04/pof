@@ -224,7 +224,11 @@ export function snapshotAreas(game: FloorGame): Area[] {
     const powers = combat.tables.powers ?? [];
     const melee = combat.tables.melee ?? [];
     if (powers.length + melee.length) {
-      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'measured', metrics: [{ label: 'powers', value: powers.length, counts: 'moves' }, { label: 'melee moves', value: melee.length, counts: 'moves' }], source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
+      // A table that can not be read has no count: never zero.
+      const metrics = [['powers', 'powers', powers] as const, ['melee', 'melee moves', melee] as const]
+        .filter(([key]) => !combat.unread.has(key)).map(([, label, rows]) => ({ label, value: rows.length, counts: 'moves' }));
+      const short = combat.unread.has('powers') ? 'powers' : combat.unread.has('melee') ? 'close-combat' : undefined;
+      out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'measured', metrics, ...(short ? lost(`The game\u2019s ${short} table could not be read, so its moves are not counted`) : {}), source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
     } else if (combat.unread.has('powers') || combat.unread.has('melee')) {
       out.push({ id: 'abilities', group: 'gameplay', label: 'Abilities', state: 'no-source', metrics: [], ...lost('The game\u2019s powers or close-combat table could not be read, so nobody can say how many moves there are'), source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee` });
     }

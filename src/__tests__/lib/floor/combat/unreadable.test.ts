@@ -50,6 +50,14 @@ describe('the plan and the game\'s tables', () => {
     expect(areas().map((a) => a.id)).toContain('enemies-records');
   });
 
+  it('never counts a table it could not read as zero moves', () => {
+    put(ROOT, `${TABLES}/powers.json`, { powers: [{ id: 'shove', damage: 1 }] });
+    put(ROOT, `${TABLES}/rivet_melee.json`, '{');
+    const [abilities] = area('abilities');
+    expect(abilities.metrics.map((m) => m.label)).toEqual(['powers']);
+    expect(abilities.damage).toBe('The game\u2019s close-combat table could not be read, so its moves are not counted');
+  });
+
   it('a weapon page says its table can not be read', () => {
     put(ROOT, `${TABLES}/weapons.json`, '{');
     const page = buildL2Page(read(), 'weapon', 'guns-1');
