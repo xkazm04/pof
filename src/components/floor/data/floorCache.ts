@@ -107,7 +107,8 @@ export function createFloorCache(fetcher: Fetcher, now: () => number = () => Dat
       // A first value that arrives after a failure is news to whoever went without it.
       const missed = e.failed !== undefined && e.held === undefined;
       mark(e, got);
-      if (got.status === 'error') return { ok: false, error: got.error };
+      // A 404 says so (`gone`): the model is not there, which is not the same as not read.
+      if (got.status === 'error') return { ok: false, error: got.error, ...(got.code === 404 ? { gone: true } : {}) };
       if (got.status === 'same') {
         if (!e.held) return { ok: false, error: 'the server said "unchanged" for a value this page does not hold' };
         e.checkedAt = now(); e.stale = false;

@@ -17,7 +17,7 @@ export function openWord(d: FindDoc): string {
   return d.kind === 'area' ? 'Open the room' : `Open ${d.where}`;
 }
 
-export const FindPreview = memo(function FindPreview({ doc, inside, art, media, mark, onOpen }: { doc: FindDoc; inside: readonly FindDoc[]; art: ArtResolver; media: MediaUrl; mark: RegExp | null; onOpen: (d: FindDoc) => void }) {
+export const FindPreview = memo(function FindPreview({ doc, checking, inside, art, media, mark, onOpen }: { doc: FindDoc; checking?: boolean; inside: readonly FindDoc[]; art: ArtResolver; media: MediaUrl; mark: RegExp | null; onOpen: (d: FindDoc) => void }) {
   const cover = coverageOf(doc);
   const noPage = doc.kind === 'row' && doc.at.layer === 'room';
   return (
@@ -30,7 +30,7 @@ export const FindPreview = memo(function FindPreview({ doc, inside, art, media, 
         <h2>{doc.name}</h2>
         {doc.sub && <p>{doc.sub}</p>}
         {doc.note && doc.note !== doc.sub && <p className={f.note}><Marked text={doc.note} mark={mark} /></p>}
-        {(doc.answer ?? doc.draft) && <div className={f.said}><b>{doc.answer ? 'The answer' : 'Drafted, waits for you'}</b><p><Marked text={doc.answer ?? doc.draft ?? ''} mark={mark} /></p></div>}
+        {checking ? <p className={f.said}>Checking the Hall{'\u2026'}</p> : (doc.answer ?? doc.draft) && <div className={f.said}><b>{doc.answer ? 'The answer' : 'Drafted, waits for you'}</b><p><Marked text={doc.answer ?? doc.draft ?? ''} mark={mark} /></p></div>}
         {inside.length > 0 && <div className={f.inside}><b>Inside</b><ul>{inside.map((d) => <li key={d.id}>{d.name}</li>)}</ul></div>}
         {cover.length > 0 && (
           <dl className={f.states}>

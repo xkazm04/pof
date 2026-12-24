@@ -51,6 +51,8 @@ export interface FloorSource {
   /** Every record with its name and picture, and the room titles, in one read (a source without it is asked room by room). */
   directory?(gameId: string): Promise<Result<FloorDirectory, string>>;
   peek?: FloorPeek;
+  /** The same models, each confirmed by the server before it is answered; listeners hear of the ones that changed. */
+  fresh?: FloorSource;
 }
 
 /* ------------------------------------------------------------------ the server */
@@ -97,24 +99,32 @@ export const subscribeFloor = (gameId: string, cb: (url?: string) => void): (() 
 export const readFailures = (gameId: string) => cache.failures(gameId);
 export const subscribeFailures = (gameId: string, cb: () => void): (() => void) => cache.subscribeFailures(gameId, cb);
 
-const directoryOf = (g: string) => read<FloorDirectory>(g, floorRoutes.directory(g));
+const directoryOf = (g: string, opts?: ReadOpts) => read<FloorDirectory>(g, floorRoutes.directory(g), opts);
+
+/** The read models, read one way (`opts`). */
+const models = (opts?: ReadOpts) => ({
+  l0: (g: string) => read<FloorL0>(g, floorRoutes.l0(g), opts),
+  l1: (g: string, room: string) => read<FloorL1 | null>(g, floorRoutes.l1(g, room), opts),
+  // The index travels with the directory: rooms and the Desk share one request.
+  l2Index: async (g: string): Promise<Result<FloorL2Index, string>> => { const d = await directoryOf(g, opts); return d.ok ? { ok: true, data: d.data.index } : d; },
+  l2: (g: string, kind: string, key: string) => read<FloorL2 | null>(g, floorRoutes.l2(g, kind, key), opts),
+  lore: (g: string) => read<FloorLore | null>(g, floorRoutes.lore(g), opts),
+  hall: (g: string) => read<FloorHall>(g, floorRoutes.hall(g), { verify: true, ...opts }),
+  theme: (g: string) => read<PofTheme | null>(g, floorRoutes.theme(g), opts),
+  directory: (g: string) => directoryOf(g, opts),
+});
+
+const mediaUrl: FloorSource['mediaUrl'] = (g, path, size) => {
+  const art = artVersions.get(floorRoutes.theme(g));
+  const url = floorRoutes.media(g, path, { ...size, ...(art && path.startsWith(`${art.dir}/`) ? { v: art.v } : {}) });
+  const revision = revisionOf(g, path);
+  return revision ? `${url}&r=${revision}` : url;
+};
 
 export const apiSource: FloorSource = {
-  l0: (g) => read(g, floorRoutes.l0(g)),
-  l1: (g, room) => read(g, floorRoutes.l1(g, room)),
-  // The index travels with the directory: rooms and the Desk share one request.
-  l2Index: async (g) => { const d = await directoryOf(g); return d.ok ? { ok: true, data: d.data.index } : d; },
-  l2: (g, kind, key) => read(g, floorRoutes.l2(g, kind, key)),
-  lore: (g) => read(g, floorRoutes.lore(g)),
-  hall: (g) => read(g, floorRoutes.hall(g), { verify: true }),
-  theme: (g) => read(g, floorRoutes.theme(g)),
-  directory: directoryOf,
-  mediaUrl: (g, path, size) => {
-    const art = artVersions.get(floorRoutes.theme(g));
-    const url = floorRoutes.media(g, path, { ...size, ...(art && path.startsWith(`${art.dir}/`) ? { v: art.v } : {}) });
-    const revision = revisionOf(g, path);
-    return revision ? `${url}&r=${revision}` : url;
-  },
+  ...models(),
+  fresh: { ...models({ refresh: true }), mediaUrl },
+  mediaUrl,
   peek: {
     l0: (g) => held(floorRoutes.l0(g)),
     l1: (g, room) => held(floorRoutes.l1(g, room)),

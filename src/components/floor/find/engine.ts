@@ -84,6 +84,18 @@ export class GameIndex {
     for (const p of t.path) for (const id of this.shared(p)) this.hold(id, n, PLACE);
   };
 
+  /** Forgets the documents from number `n` on (the last ones added), so they can be added anew. */
+  truncate(n: number): void {
+    if (n >= this.docs.length) return;
+    this.docs.length = n;
+    this.names.length = n;
+    for (let id = 0; id < this.held.length; id++) {
+      const list = this.held[id];
+      while (list.length && list[list.length - 1] >>> 3 >= n) list.pop();
+      if (this.last[id] >= n) this.last[id] = list.length ? list[list.length - 1] >>> 3 : -1;
+    }
+  }
+
   /** Adds one typed word's points to every record that holds it; the records still in the running afterwards. */
   private pass(w: string, k: number, loose: boolean, read: Map<string, string>, short: boolean): number[] {
     const { words, held, best, met, total } = this;
@@ -100,7 +112,7 @@ export class GameIndex {
     let found = false;
     const mask = letters(w), masks = this.masks;
     for (let id = 0; id < words.length; id++) {
-      if (mask & ~masks[id]) continue; // a letter of the typed word is not in it
+      if (mask & ~masks[id] || !held[id].length) continue; // a letter of the typed word is not in it, or no record holds it
       const s = words[id];
       if (s === w) take(id, EXACT);
       else if (s.startsWith(w)) take(id, w.length > 1 ? STARTS : [68, 0, 0, 0, 0, 0, 0]);
@@ -114,7 +126,7 @@ export class GameIndex {
       const close: [number, number][] = [];
       for (let id = 0; far && id < words.length; id++) {
         const s = words[id];
-        if (s.length < w.length - far || bitCount(mask & ~masks[id]) > far) continue;
+        if (!held[id].length || s.length < w.length - far || bitCount(mask & ~masks[id]) > far) continue;
         const edits = distance(w, s, far, w.length > 3);
         if (edits > far) continue;
         // Of so few letters a dropped or swapped one ("irn") is the likelier slip than a wrong one ("urn").
