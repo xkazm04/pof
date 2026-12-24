@@ -1,6 +1,6 @@
 /**
- * Server-only: the quests of the game's own records: the collection `quests`, and any other collection where a record's
- * data names `act` or `needs`. State, words and page are the record's own, as its room and page read it.
+ * Server-only: the quests of the game's own records: the collection `quests`, and any other collection where one
+ * record's data names both `act` and `needs` (a character can have an act and an item can need another; only a quest has both). State, words and page are the record's own, as its room and page read it.
  */
 import { proofReader } from '../claims';
 import { compact, trunc } from '../derive';
@@ -37,7 +37,7 @@ function whyOf(c: Collection, r: GameRecord, read: ProofRead): string | undefine
 
 export function addRecordQuests(game: FloorGame, board: Board, sources: string[], notes: string[]): void {
   const rooms = ownRooms(game);
-  const holding = rooms.filter(({ collection: c }) => c.id === QUESTS_COLLECTION || ownRecords(game, c.id).some((r) => r.data && ('act' in r.data || 'needs' in r.data)))
+  const holding = rooms.filter(({ collection: c }) => c.id === QUESTS_COLLECTION || ownRecords(game, c.id).some((r) => r.data && 'act' in r.data && 'needs' in r.data))
     .sort((a, b) => Number(b.collection.id === QUESTS_COLLECTION) - Number(a.collection.id === QUESTS_COLLECTION));
   const read = proofReader(game);
   for (const { room, collection: c } of holding) {

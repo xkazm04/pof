@@ -29,7 +29,7 @@ export const STORY_GUIDE = `# The Story map
 One board of every quest of a game: places down, acts across, with what each quest needs first. The owner reads it at 200 quests and more, so keep names short and words few. Poof guesses nothing: a fact you do not record shows as not recorded.
 
 ## Where quests come from
-- The collection \`quests\` (\`setRecords\`), and any other collection where a record's \`data\` has \`act\` or \`needs\` (then every record of it is a quest).
+- The collection \`quests\` (\`setRecords\`), and any other collection where a record's \`data\` has both \`act\` and \`needs\` (then every record of it is a quest).
 - Quest files Poof already reads, the beats of the recorded acts (the main story, \`setProduction { acts }\`) and a story imported with \`pof_story_import\`, whose \`project\` must be the game's id. An import adds links and choices to quests it names (\`realises[].entityId\`, else the same id); its own quests show only when nothing else has one.
 
 ## A record's \`data\`

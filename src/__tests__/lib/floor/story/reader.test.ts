@@ -55,8 +55,8 @@ beforeAll(() => {
       { id: 'bare', name: 'Nothing known' },
     ],
   }));
-  ok(setRecords(G, { collection: 'jobs', label: 'Jobs', by: 'agent', records: [{ id: 'nets', name: 'Mend the nets', state: 'done', data: { needs: [] } }] }));
-  ok(setRecords(G, { collection: 'tools', label: 'Tools', by: 'agent', records: [{ id: 'oar', name: 'Oar' }] }));
+  ok(setRecords(G, { collection: 'jobs', label: 'Jobs', by: 'agent', records: [{ id: 'nets', name: 'Mend the nets', state: 'done', data: { act: 'The Docks', needs: [] } }] }));
+  ok(setRecords(G, { collection: 'tools', label: 'Tools', by: 'agent', records: [{ id: 'oar', name: 'Oar', data: { needs: ['plank'] } }, { id: 'plank', name: 'Plank', data: { act: 'act-1' } }] }));
   const db = getStatusDb();
   db.prepare(`INSERT INTO gs_thoughts (game_id, id, kind, text, title, room, state, part_index, reason, branch, work_run_id, fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at, records_json)
     VALUES (?, 't-0000abcd', 'mission', 'text', 'A better rope', 'quests', 'stuck', 0, 'Which rope?', NULL, '', 0, NULL, NULL, NULL, 0, '2026-12-20T00:00:00.000Z', '2026-12-20T00:00:00.000Z', NULL, ?)`)
@@ -101,7 +101,7 @@ describe('the quests of the records and the act plan', () => {
     expect(quest(s, 'flood').needs).toEqual([]);
     expect(quest(s, 'flood').stuck?.kind).toBe('cause');
     expect(s.problems[1].say).toContain('golden key');
-    expect(s.notRecorded).toEqual({ act: 2, place: 5, line: 5, needs: 2 });
+    expect(s.notRecorded).toEqual({ act: 1, place: 5, line: 5, needs: 2 });
   });
 
   it('marks the quest a waiting thought was handed', () => {
